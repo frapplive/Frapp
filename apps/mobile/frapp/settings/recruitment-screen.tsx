@@ -102,21 +102,24 @@ function Rules() {
   return (
     <View style={styles.stack}>
       <VotingOnBids />
-      <Group>
-        <SavedNumberRow
-          setting={settingId("follow-up-days")}
-          title={WORDS.staleDays.label}
-          meta={WORDS.staleDays.hint}
-          value={String(staleDays)}
-          unit={staleDays === 1 ? WORDS.daySuffix : WORDS.daysSuffix}
-          max={RUSH_STALE_DAYS_MAX}
-          required
-          check={staleDaysProblem}
-          disabled={isOffline}
-          locked={locked}
-          onSave={page.saveStaleDays}
-        />
-      </Group>
+      <View>
+        <SectionHeader title={WORDS.staleDays.heading} />
+        <Group>
+          <SavedNumberRow
+            setting={settingId("follow-up-days")}
+            title={WORDS.staleDays.label}
+            meta={WORDS.staleDays.hint}
+            value={String(staleDays)}
+            unit={staleDays === 1 ? WORDS.daySuffix : WORDS.daysSuffix}
+            max={RUSH_STALE_DAYS_MAX}
+            required
+            check={staleDaysProblem}
+            disabled={isOffline}
+            locked={locked}
+            onSave={page.saveStaleDays}
+          />
+        </Group>
+      </View>
       {picks ? (
         <>
           <View>

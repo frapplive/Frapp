@@ -403,6 +403,9 @@
   --spacing-float-room-across: var(--radix-popper-available-width);
 }
 
+/* A ring a class draws is the keyboard's alone, as the base layer's is. */
+@custom-variant focus-visible (&:focus-visible:where(:not(:root[data-last-input="pointer"] *)));
+
 @layer base {
   /* The page is dark: what the browser draws itself (a check, a picker's
    * popup, autofill, a spinner, a scroll bar it still owns) draws dark.
@@ -454,6 +457,13 @@
   :focus-visible {
     outline: 3px solid rgba(255, 255, 255, 0.7);
     outline-offset: 2px;
+  }
+
+  /* None after a mouse or a finger. The browser calls a control it was
+   * handed the focus by script (a menu closing, a dialog opening) the
+   * keyboard's, whatever closed or opened it. */
+  :root[data-last-input="pointer"] :focus-visible {
+    outline: none;
   }
 
   /* No resize handle: a text area grows with its words. Not in

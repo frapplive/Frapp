@@ -28,7 +28,7 @@ import { remindEntry } from "../chat/remind-entry";
 import { taskPagePath } from "../tasks/task-paths";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_INSIDE_CLASS } from "../ui/focus";
 import { IconButton } from "../ui/icon-button";
 import { ContextMenu, type MenuEntry } from "../ui/menu";
 import { pressAttributes } from "../ui/press-name";
@@ -134,7 +134,7 @@ function NowOrNext() {
               className={cn(
                 HOME_ROW_CLASS,
                 "fr:px-3 fr:py-1.5 fr:hover:bg-fill-hover",
-                FOCUS_CLASS,
+                FOCUS_INSIDE_CLASS,
               )}
             >
               <span className="fr:relative fr:shrink-0">
@@ -378,7 +378,7 @@ function NeedsYouLine({
           HOME_ROW_CLASS,
           "fr:h-full fr:px-3 fr:aria-disabled:cursor-default",
           reminder && !due && "fr:pr-1",
-          FOCUS_CLASS,
+          FOCUS_INSIDE_CLASS,
         )}
       >
         <Icon aria-hidden="true" className={HOME_ROW_SYMBOL_CLASS} />

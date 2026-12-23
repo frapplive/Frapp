@@ -109,7 +109,7 @@ export interface RushBidVoteNameView {
   outcome: string | null;
   /**
    * At the end of its row in the list beside the stage: a mark, or a word
-   * ("Voting", "Skipped"). `spoken` is all of the row.
+   * ("Voting", "Skipped", "No result"). `spoken` is all of the row.
    */
   rail: {
     mark: "passed" | "notPassed" | null;
@@ -234,6 +234,13 @@ const OUTCOMES: Record<RushBidVotePhase, string | null> = {
   none: WORDS.noResult,
 };
 
+/** What each phase says in the list beside the stage. A result is a mark there, and a name still to come says nothing. */
+const RAIL_WORDS: Partial<Record<RushBidVotePhase, string>> = {
+  voting: WORDS.voting,
+  skipped: WORDS.skipped,
+  none: WORDS.noResult,
+};
+
 /** Names left without a result if the vote ends now. */
 const UNSETTLED: ReadonlySet<RushBidVoteName["status"]> = new Set([
   "waiting",
@@ -298,12 +305,22 @@ function lastOpen(
   return names.find((name) => momentAt(name, closed) === opened) ?? closed;
 }
 
+/**
+ * Where every name stands. It never comes back to what it was: a name opened
+ * again is in its next round.
+ */
+function standingOf(vote: RushBidVote): string {
+  return vote.names
+    .map((name) => `${bidVoteNameKey(name)}:${name.status}`)
+    .join("/");
+}
+
 /** Chooses a name to look at, for `rushBidVoteView`'s `pick`. */
 export function pickBidVoteName(
   vote: RushBidVote,
   nameId: string,
 ): RushBidVotePick {
-  return { nameId, during: momentOf(vote) };
+  return { nameId, during: standingOf(vote) };
 }
 
 /**
@@ -317,7 +334,7 @@ function shownName(
 ): RushBidVoteName | null {
   const { names } = vote;
   const chosen =
-    pick && pick.during === momentOf(vote)
+    pick && pick.during === standingOf(vote)
       ? names.find((name) => name.id === pick.nameId)
       : undefined;
   return (
@@ -418,12 +435,7 @@ function nameView(
     phase === "voting" &&
     name.viewer_can_answer &&
     !(bigScreen && vote.mode === "room" && vote.viewer_runs);
-  const railWord =
-    phase === "voting"
-      ? WORDS.voting
-      : phase === "skipped"
-        ? WORDS.skipped
-        : null;
+  const railWord = RAIL_WORDS[phase] ?? null;
   return {
     key: bidVoteNameKey(name),
     nameId: name.id,

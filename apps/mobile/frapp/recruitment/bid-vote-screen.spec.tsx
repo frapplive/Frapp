@@ -643,25 +643,12 @@ describe("a chapter whose plan holds paid writes", () => {
   });
 });
 
-describe("what couldn't be done", () => {
-  const failed = async () => {
-    await act(async () => state.asked.tell!(WORDS.failed.answer, "failed"));
-    expect(text()).toContain(WORDS.failed.answer);
-  };
-
-  it("is over once an answer is pressed again", async () => {
-    await draw(inTheRoom());
-    await failed();
-    await act(async () => pills()[0]!.node.props.onPress());
-    expect(text()).not.toContain(WORDS.failed.answer);
-  });
-
-  it("is over once a runner does the next thing", async () => {
-    await draw(inTheRoom({ viewer_runs: true }));
-    await failed();
-    await press(WORDS.close);
-    expect(text()).not.toContain(WORDS.failed.answer);
-  });
+it("says what couldn't be done, until the page says it is over", async () => {
+  await draw(inTheRoom());
+  await act(async () => state.asked.tell!(WORDS.failed.answer, "failed"));
+  expect(text()).toContain(WORDS.failed.answer);
+  await act(async () => state.asked.untell!());
+  expect(text()).not.toContain(WORDS.failed.answer);
 });
 
 describe("the secret ballot", () => {

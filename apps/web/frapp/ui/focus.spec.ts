@@ -2,7 +2,7 @@
 import { fileURLToPath } from "node:url";
 import type { AcceptedPlugin, Rule } from "postcss";
 import { describe, expect, it } from "vitest";
-import { FOCUS_CLASS } from "./focus";
+import { FOCUS_CLASS, FOCUS_INSIDE_CLASS } from "./focus";
 
 /**
  * The ring is made by classes that depend on each other in the stylesheet: a
@@ -44,14 +44,20 @@ function drawn(rules: readonly Rule[]): Record<string, string> {
   return set;
 }
 
-describe("FOCUS_CLASS", () => {
-  it("draws a solid ring for the keyboard, and nothing at rest", async () => {
-    const rules = await compiled(FOCUS_CLASS);
-    expect(rules).toHaveLength(FOCUS_CLASS.split(" ").length);
+describe.each([
+  ["FOCUS_CLASS", FOCUS_CLASS],
+  ["FOCUS_INSIDE_CLASS", FOCUS_INSIDE_CLASS],
+])("%s", (_name, classes) => {
+  it("draws a solid ring for the keyboard, and nothing at rest or after a mouse", async () => {
+    const rules = await compiled(classes);
+    expect(rules).toHaveLength(classes.split(" ").length);
     const forKeyboard = (rule: Rule) =>
       rule.selector.includes(":focus-visible") ||
       rule.toString().includes("&:focus-visible");
     const rest = rules.filter((rule) => !forKeyboard(rule));
+    for (const rule of rules.filter(forKeyboard)) {
+      expect(rule.toString()).toContain('[data-last-input="pointer"]');
+    }
     expect(drawn(rest)).toMatchObject({ "outline-style": "none" });
     // A state's rules come after the plain ones, and weigh more.
     expect(drawn([...rest, ...rules.filter(forKeyboard)])).toMatchObject({

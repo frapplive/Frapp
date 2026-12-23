@@ -13,7 +13,9 @@ import { rovingTarget } from "./roving";
 /**
  * The boards' segment (`.seg`), in its three jobs. One drawing: a rounded
  * track, the current segment on the held grey. Never the chapter's colour:
- * a view is not a selection of a thing (Paul, 2026-12-01, #6445).
+ * a view is not a selection of a thing (Paul, 2026-12-01, #6445). In a
+ * dialog, a popover or a chat card (`data-lifted`), whose own tone is close to
+ * the held grey, it takes a stronger fill; the phone does the same.
  *
  * - `ViewSwitch`: a page's views (Schedule, Month, Tasks; Mine, Whole
  *   chapter). It lives in the page header and nowhere
@@ -50,7 +52,7 @@ const SEGMENT_SIZE_CLASSES = {
 
 /** The held segment, by what holding it means. */
 const SEGMENT_HELD_CLASSES = {
-  plain: "fr:bg-held fr:text-text",
+  plain: "fr:bg-held fr:text-text fr:in-data-lifted:bg-fill-active",
   ok: "fr:bg-ok-wash fr:text-ok",
   warn: "fr:bg-warn-wash fr:text-warn",
 } as const;
@@ -362,7 +364,7 @@ export function Tabs<T extends string>({
                 // Its words stay whole as it narrows, over its own side padding.
                 "fr:min-w-0",
                 stretch && "fr:flex-1",
-                "fr:bg-transparent fr:text-text-muted fr:hover:text-text fr:data-[state=active]:bg-held fr:data-[state=active]:text-text",
+                "fr:bg-transparent fr:text-text-muted fr:hover:text-text fr:data-[state=active]:bg-held fr:data-[state=active]:text-text fr:in-data-lifted:data-[state=active]:bg-fill-active",
                 FOCUS_CLASS,
                 REACH_CLASS,
               )}

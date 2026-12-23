@@ -112,12 +112,15 @@ describe("a vote in the room, while a name is open", () => {
     ]);
   });
 
-  it("says Skipped at the end of a skipped name's row", () => {
-    const skipped = { status: "skipped", viewer_can_answer: false } as const;
-    expect(see(room(namesOf(skipped, {}))).names[0]?.rail).toEqual({
+  it.each([
+    ["skipped", "Skipped"],
+    ["ended", "No result"],
+  ] as const)("says what a name that was %s came to", (status, word) => {
+    const passedOver = { status, viewer_can_answer: false };
+    expect(see(room(namesOf(passedOver, {}))).names[0]?.rail).toEqual({
       mark: null,
-      word: "Skipped",
-      spoken: "Owen Bradley, Skipped",
+      word,
+      spoken: `Owen Bradley, ${word}`,
     });
   });
 

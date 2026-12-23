@@ -382,6 +382,16 @@ function isRuntime(lines: readonly Line[]): boolean {
   );
 }
 
+/** The page's root while a mouse or a finger was the last thing used, where an app marks it (web's `LastInput`). */
+const POINTER_ROOT = ':root[data-last-input="pointer"]';
+
+/**
+ * Tailwind's `focus-visible`, kept to the keyboard: a class with it draws
+ * nothing under `POINTER_ROOT`. An app that never marks its root keeps the
+ * browser's own meaning.
+ */
+const FOCUS_VARIANT = `@custom-variant focus-visible (&:focus-visible:where(:not(${POINTER_ROOT} *)));`;
+
 /**
  * What the browser and the operating system would otherwise draw themselves,
  * styled once from the tokens for the whole new tree (#6721; `frapp-ui.md`
@@ -436,6 +446,10 @@ export function renderFrappBase(): string {
       `outline: 3px solid ${color.focus}`,
       "outline-offset: 2px",
     ]),
+    "  /* None after a mouse or a finger. The browser calls a control it was\n" +
+      "   * handed the focus by script (a menu closing, a dialog opening) the\n" +
+      "   * keyboard's, whatever closed or opened it. */",
+    rule(`${POINTER_ROOT} :focus-visible`, ["outline: none"]),
     "  /* No resize handle: a text area grows with its words. Not in\n" +
       "   * `:where()`, which preflight's `textarea { resize: vertical }` would\n" +
       "   * outrank in this same layer. */",
@@ -573,6 +587,7 @@ export function renderFrappCss(): string {
   return (
     `${header}\n@theme {\n  --*: initial;\n\n${fixed}\n}\n\n` +
     `@theme inline {\n${runtime}\n}\n\n` +
+    `/* A ring a class draws is the keyboard's alone, as the base layer's is. */\n${FOCUS_VARIANT}\n\n` +
     renderFrappBase()
   );
 }

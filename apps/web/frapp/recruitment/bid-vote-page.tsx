@@ -42,7 +42,7 @@ import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusGlyph } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
-import { tellAs } from "../ui/toast";
+import { clearFailure, tellAs } from "../ui/toast";
 import { BidVoteList } from "./bid-vote-list";
 import {
   BidVoteActionButton,
@@ -51,7 +51,9 @@ import {
 } from "./bid-vote-stage";
 
 const VOTE_PARAM = WEB_ADDRESS_PARAMS.rush.vote;
-const tell = tellAs("bid-vote-page: line");
+const FAILURE = "bid-vote-page: line";
+const tell = tellAs(FAILURE);
+const untell = () => clearFailure(FAILURE);
 
 /** Below this the header has no room for the vote's rules between its title and its controls. */
 const RULES_WIDTH = container.twoUp + size.sidebar;
@@ -76,6 +78,7 @@ export function BidVotePage({ voteId }: { voteId: string }) {
   const page = useRushBidVotePage({
     voteId: moduleOff ? null : voteId,
     tell,
+    untell,
     attach: attachBidVote,
     // A docked panel makes the page narrower, not the screen it is on.
     bigScreen: useWholeWindowForm() === "wide",

@@ -616,12 +616,19 @@ const stepKey = (step: RushBidVoteStep) => Object.values(step).join(":");
 export function useRushBidVotePage({
   voteId,
   tell,
+  untell,
   attach,
   bigScreen,
   onScreen = true,
 }: {
   voteId: string | null;
   tell: Tell;
+  /**
+   * Takes down what `tell` said, if it is still up. What failed is over once
+   * the member does something else here, or another name takes the stage:
+   * "Voting on this name has closed" isn't true of the next one.
+   */
+  untell: () => void;
   /** The app's one adapter, as `useRushBidVoteLive` takes it. */
   attach: RushBidVoteAttach;
   /** `RushBidVoteViewOptions.bigScreen`: web at its desktop width. */
@@ -665,6 +672,12 @@ export function useRushBidVotePage({
     [vote, now, viewerId, pick, opened, offline, busy, bigScreen],
   );
 
+  const stageKey = view?.stage?.key;
+  const onNextName = useEffectEvent(untell);
+  useEffect(() => {
+    if (stageKey) onNextName();
+  }, [stageKey]);
+
   const [asking, setAsking] = useState<string | null>(null);
   const asked =
     [view?.headerAction, ...(view?.actions ?? [])].find(
@@ -682,9 +695,13 @@ export function useRushBidVotePage({
           ? "failed"
           : "loading",
     view,
-    answer,
+    answer: (name, choice) => {
+      untell();
+      answer(name, choice);
+    },
     ask: (action) => {
       if (action.disabled) return;
+      untell();
       if (action.confirm) setAsking(stepKey(action.step));
       else void run(action.step);
     },

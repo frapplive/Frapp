@@ -60,7 +60,7 @@ import {
 import { useKeepHomeHeights } from "@/lib/shell-cache/use-kept-copy";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS, FOCUS_INSIDE_CLASS } from "../ui/focus";
 import { IconButton } from "../ui/icon-button";
 import { ContextMenu, Menu, type MenuEntry } from "../ui/menu";
 import { scrollWithin } from "../ui/scroll-within";
@@ -466,7 +466,7 @@ export function ChannelList({
                 CHANNEL_ROW_BASE_CLASS,
                 "fr:cursor-pointer",
                 CHANNEL_ROW_CLASSES[state],
-                FOCUS_CLASS,
+                FOCUS_INSIDE_CLASS,
               )}
             >
               <S.channel

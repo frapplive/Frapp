@@ -554,17 +554,25 @@ describe("useRushBidVotePage", () => {
   function page(client: Record<string, unknown>, props: Partial<Props> = {}) {
     const { queryClient, wrapper } = harness(client);
     const tell = vi.fn();
+    const untell = vi.fn();
     const live = channels();
     const initialProps: Props = { voteId: "v1", onScreen: true, ...props };
     const { result, rerender, unmount } = renderHook(
       ({ voteId, onScreen }: Props) =>
-        useRushBidVotePage({ voteId, tell, attach: live.attach, onScreen }),
+        useRushBidVotePage({
+          voteId,
+          tell,
+          untell,
+          attach: live.attach,
+          onScreen,
+        }),
       { wrapper, initialProps },
     );
     return {
       queryClient,
       live,
       tell,
+      untell,
       unmount,
       result,
       show: (next: Partial<Props>) => rerender({ ...initialProps, ...next }),
@@ -619,6 +627,47 @@ describe("useRushBidVotePage", () => {
     expect(page({ GET: vi.fn() }, { voteId: null }).result.current.state).toBe(
       "missing",
     );
+  });
+
+  it("takes down what failed once the member goes on, or the next name is up", async () => {
+    const [first, second] = [name(), name({ id: "n2", ...AT.waiting })];
+    const { result, untell, moved } = await ready(
+      vote({ names: [first, second], ...RUNS }),
+      { PUT: vi.fn().mockResolvedValue({ data: {} }) },
+    );
+    untell.mockClear();
+    const stage = result.current.view!.stage!;
+    await act(async () => result.current.answer(stage, "yes"));
+    expect(untell).toHaveBeenCalledTimes(1);
+    const skip = result.current.view!.actions.find((a) => a.key === "skip")!;
+    await act(async () => result.current.ask(skip));
+    expect(untell).toHaveBeenCalledTimes(2);
+    // The name closing leaves it up: it says why the answer didn't count.
+    await moved(vote({ names: [settled(), second], ...RUNS }));
+    expect(untell).toHaveBeenCalledTimes(2);
+    await moved(vote({ names: [settled(), name({ id: "n2" })], ...RUNS }));
+    expect(untell).toHaveBeenCalledTimes(3);
+  });
+
+  it("forgets a look back once another name has opened and gone", async () => {
+    const [first, second] = [settled(), name({ id: "n2", ...AT.waiting })];
+    const { result, moved } = await ready(
+      vote({ names: [first, second], ...RUNS }),
+    );
+    act(() => result.current.look("n1"));
+    expect(result.current.view?.stage?.nameId).toBe("n1");
+    await moved(vote({ names: [first, name({ id: "n2" })], ...RUNS }));
+    expect(result.current.view?.stage?.nameId).toBe("n2");
+    const skipped = name({
+      id: "n2",
+      status: "skipped",
+      viewer_can_answer: false,
+    });
+    await moved(vote({ names: [first, skipped], ...RUNS }));
+    expect(result.current.view?.stage).toMatchObject({
+      nameId: "n2",
+      outcome: "Skipped",
+    });
   });
 
   it("stays on a name that ends without a result, until the next opens", async () => {

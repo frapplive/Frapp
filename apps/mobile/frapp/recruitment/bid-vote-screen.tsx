@@ -31,14 +31,11 @@ import { Symbol } from "../ui/symbol";
 import { clearFailure, tellAs } from "../ui/toast";
 import { BidVoteList } from "./bid-vote-list";
 import { BidVoteNamesSheet } from "./bid-vote-names-sheet";
-import {
-  BidVoteStage,
-  bidVoteBarActions,
-  type TakeBidVoteAction,
-} from "./bid-vote-stage";
+import { BidVoteStage, bidVoteBarActions } from "./bid-vote-stage";
 
 const FAILURE = "bid-vote-screen: line";
 const tell = tellAs(FAILURE);
+const untell = () => clearFailure(FAILURE);
 
 /**
  * The chapter's vote on bids (#7674, `spec/behavior/rush.md` § Voting on
@@ -61,6 +58,7 @@ export function BidVoteScreen({ voteId }: { voteId: string | null }) {
   const page = useRushBidVotePage({
     voteId: moduleOff ? null : voteId,
     tell,
+    untell,
     attach: attachBidVote,
     onScreen: focused,
   });
@@ -117,17 +115,8 @@ function Vote({
   const [namesOf, setNamesOf] = useState<string | null>(null);
   const [listing, setListing] = useState(false);
 
-  // What failed is over once somebody presses again.
-  const take: TakeBidVoteAction = (action) => {
-    clearFailure(FAILURE);
-    page.ask(action);
-  };
-  const answer: RushBidVotePage["answer"] = (name, choice) => {
-    clearFailure(FAILURE);
-    page.answer(name, choice);
-  };
   const { stage } = view;
-  const { asked } = page;
+  const { answer, ask: take, asked } = page;
   const bar = bidVoteBarActions(view);
   const [main, ...options] = bar;
   // Ending is the menu's, on a list as in the room.
