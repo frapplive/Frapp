@@ -55,7 +55,6 @@ import { toChapterMemberView } from '../../application/services/chapter-member-v
 import { SystemPermissions } from '#domain/constants/permissions';
 import { CHAPTER_PROFILE_PERMISSIONS } from '@repo/validation';
 import { ARCHETYPES } from '@repo/org-archetypes';
-import type { Chapter } from '#domain/entities/chapter.entity';
 import {
   FeatureEvent,
   type FeatureEventInput,
