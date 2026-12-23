@@ -90,6 +90,7 @@ describe('SchoolController POST /v1/schools/:schoolId/verification', () => {
 
     const email = {
       sendSchoolCodeEmail: jest.fn().mockResolvedValue(true),
+      sendAlumniEmailCode: jest.fn().mockResolvedValue(true),
     } as unknown as IEmailProvider;
 
     const service = new SchoolService(repo, email);

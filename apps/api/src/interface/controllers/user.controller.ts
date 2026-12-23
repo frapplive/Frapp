@@ -9,6 +9,7 @@ import {
   Patch,
   Post,
   Put,
+  Req,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -20,10 +21,12 @@ import {
   ApiCreatedResponse,
 } from '@nestjs/swagger';
 import { UserService } from '../../application/services/user.service';
+import { AlumniEmailService } from '../../application/services/alumni-email.service';
 import { AccountDeletionService } from '../../application/services/account-deletion.service';
 import { RbacService } from '../../application/services/rbac.service';
 import { LegalAcceptanceService } from '../../application/services/legal-acceptance.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
+import { clientAddress } from '../guards/custom-throttler.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { AuthSyncInterceptor } from '../interceptors/auth-sync.interceptor';
 import { FreeTier } from '../decorators/subscription.decorator';
@@ -43,7 +46,12 @@ import {
   AcceptLegalTermsDto,
   WhatsNewSeenDto,
   RecordWhatsNewSeenDto,
+  AlumniEmailDto,
+  ConfirmAlumniEmailDto,
+  SendAlumniEmailCodeDto,
+  SentAlumniEmailCodeDto,
 } from '../dtos/user.dto';
+import type { RequestContext } from '../types/request-context.types';
 import { VerifySessionLocally } from '../decorators/session-check.decorator';
 import { InternalFaultError } from '#domain/errors/domain-error';
 
@@ -59,6 +67,7 @@ export class UserController {
     private readonly accountDeletionService: AccountDeletionService,
     private readonly rbacService: RbacService,
     private readonly legalAcceptance: LegalAcceptanceService,
+    private readonly alumniEmail: AlumniEmailService,
   ) {}
 
   @Get('me')
@@ -164,6 +173,48 @@ export class UserController {
     return this.userService.ownProfile(
       await this.userService.update(userId, dto),
     );
+  }
+
+  @Post('me/alumni-email')
+  // 200, not 201: nothing is stored until the code is confirmed.
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Send a code to an email for after graduation',
+    description:
+      "Emails a six-digit code to the address (#8922). 400 `alumni_email.invalid` for one Frapp can't write to, or `alumni_email.same_as_sign_in`; 429 `alumni_email.code.cooldown` within a minute of the last code, or `alumni_email.code.rate_limited` past the hourly ceilings per address, IP or account; 503 `alumni_email.code.send_failed`.",
+  })
+  @ApiOkResponse({ type: SentAlumniEmailCodeDto })
+  sendAlumniEmailCode(
+    @CurrentUser('id') userId: string,
+    @Body() dto: SendAlumniEmailCodeDto,
+    @Req() request: RequestContext,
+  ): Promise<SentAlumniEmailCodeDto> {
+    return this.alumniEmail.sendCode(userId, dto.email, clientAddress(request));
+  }
+
+  @Post('me/alumni-email/confirm')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Confirm an email for after graduation with its code',
+    description:
+      "Stores the address the newest code went to. The caller's chapters see it instead of the sign-in email once they are an alumnus; it never signs anyone in. 400 `alumni_email.code.wrong`, `alumni_email.code.expired` or `alumni_email.code.missing`; 429 `alumni_email.code.too_many_attempts` after five wrong tries.",
+  })
+  @ApiOkResponse({ type: AlumniEmailDto })
+  confirmAlumniEmail(
+    @CurrentUser('id') userId: string,
+    @Body() dto: ConfirmAlumniEmailDto,
+  ): Promise<AlumniEmailDto> {
+    return this.alumniEmail.confirmCode(userId, dto.code);
+  }
+
+  @Delete('me/alumni-email')
+  @ApiOperation({ summary: 'Remove the email for after graduation' })
+  @ApiOkResponse({ type: AlumniEmailDto })
+  async removeAlumniEmail(
+    @CurrentUser('id') userId: string,
+  ): Promise<AlumniEmailDto> {
+    await this.alumniEmail.remove(userId);
+    return { alumni_email: null };
   }
 
   @Delete('me')

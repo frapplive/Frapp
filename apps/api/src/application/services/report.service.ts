@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { memberLabel } from '@repo/validation';
+import { SystemRoleKeys } from '#domain/constants/permissions';
 import { SEMESTER_ARCHIVE_REPOSITORY } from '#domain/repositories/semester-archive.repository.interface';
 import type { ISemesterArchiveRepository } from '#domain/repositories/semester-archive.repository.interface';
 import {
@@ -283,7 +284,14 @@ export class ReportService {
     const userMap = new Map(
       users.map(
         (u) =>
-          [u.id, { display_name: u.display_name, email: u.email }] as const,
+          [
+            u.id,
+            {
+              display_name: u.display_name,
+              email: u.email,
+              alumni_email: u.alumni_email ?? null,
+            },
+          ] as const,
       ),
     );
 
@@ -305,6 +313,9 @@ export class ReportService {
     // Unmatched entries in the map are inert — it is only ever read by a
     // member's own `role_ids`.
     const roleMap = new Map(roles.map((r) => [r.id, r.name] as const));
+    const alumniRoleId = roles.find(
+      (r) => r.system_key === SystemRoleKeys.ALUMNI,
+    )?.id;
 
     const rows = members.map((m) => {
       const u = userMap.get(m.user_id);
@@ -313,7 +324,14 @@ export class ReportService {
       );
       return {
         name: memberLabel(u?.display_name, m.user_id),
-        email: u?.email ?? '',
+        // An alumnus is listed at the email they gave for after graduation,
+        // as the Directory lists them (#8922).
+        email:
+          (alumniRoleId && m.role_ids?.includes(alumniRoleId)
+            ? u?.alumni_email
+            : null) ??
+          u?.email ??
+          '',
         roles: roleNames,
         join_date: m.created_at.split('T')[0] ?? '',
         point_balance: balances.get(m.user_id) ?? 0,

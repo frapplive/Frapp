@@ -1598,12 +1598,25 @@ export class MemberService {
     const userMap = new Map(users.map((u) => [u.id, u]));
 
     const q = query.trim().toLowerCase();
+    // The email an alumnus gave for after graduation, which their row shows
+    // (#8922). An active member's isn't shown yet, so it isn't matched.
+    const alumniEmailUserIds = new Set(
+      members
+        .filter(
+          (m) =>
+            alumniRoleId !== null &&
+            m.role_ids.includes(alumniRoleId) &&
+            userMap.get(m.user_id)?.alumni_email?.includes(q),
+        )
+        .map((m) => m.user_id),
+    );
     const nameOrEmailMatchedUserIds = new Set(
       users
         .filter(
           (u) =>
             u.display_name.toLowerCase().includes(q) ||
-            u.email.toLowerCase().includes(q),
+            u.email.toLowerCase().includes(q) ||
+            alumniEmailUserIds.has(u.id),
         )
         .map((u) => u.id),
     );
@@ -1755,13 +1768,14 @@ export class MemberService {
     user: User,
     alumniRoleId: string | null,
   ): MemberProfile {
+    const isAlumni =
+      alumniRoleId !== null && member.role_ids.includes(alumniRoleId);
     return {
       ...withoutChatTimeout(member),
       // Set by the single-member read alone, where the chapter's switch is
       // checked (`buildProfile`).
       nickname: null,
-      is_alumni:
-        alumniRoleId !== null && member.role_ids.includes(alumniRoleId),
+      is_alumni: isAlumni,
       display_name: user.display_name,
       first_name: user.first_name ?? null,
       last_name: user.last_name ?? null,
@@ -1772,7 +1786,8 @@ export class MemberService {
       pronouns: user.pronouns ?? null,
       current_city: user.current_city,
       current_company: user.current_company,
-      email: user.email,
+      // The one they gave for after graduation, once they have (#8922).
+      email: (isAlumni ? user.alumni_email : null) ?? user.email,
       phone: user.phone ?? null,
       ...sharedBirthday(user),
     };

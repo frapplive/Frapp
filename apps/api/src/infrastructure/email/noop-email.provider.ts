@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type {
   IEmailProvider,
+  SendAlumniEmailCodeParams,
   SendInterestFormCodeEmailParams,
   SendInterestFormPushedUpEmailParams,
   SendInterestFormReceiptEmailParams,
@@ -45,6 +46,14 @@ export class NoopEmailProvider implements IEmailProvider {
   sendSchoolCodeEmail(params: SendSchoolCodeEmailParams): Promise<boolean> {
     this.logger.debug(
       `email(noop${this.reportDeliveryFailure ? ',undelivered' : ''}) school code for ${params.schoolName}`,
+    );
+    return Promise.resolve(!this.reportDeliveryFailure);
+  }
+
+  /** Logs neither the code nor the address, as the school code. */
+  sendAlumniEmailCode(_params: SendAlumniEmailCodeParams): Promise<boolean> {
+    this.logger.debug(
+      `email(noop${this.reportDeliveryFailure ? ',undelivered' : ''}) alumni email code`,
     );
     return Promise.resolve(!this.reportDeliveryFailure);
   }
