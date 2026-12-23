@@ -179,8 +179,9 @@ Workflows with specific audit concerns (the full set is `.github/workflows/`):
 | Links | `links.yml` | Markdown links and heading anchors, offline — [`docs-ci.md` § What runs](../../../docs/ci-cd/docs-ci.md#what-runs) |
 
 The guardrail settings live only in provider dashboards and fail open: if one drifts, merges to
-`main` can reach production ungated. Both Vercel projects are deliberately unlinked from Git
-([ADR-21](../../../spec/architecture/adr/adr-21.md)), so the invariant to audit is that they stay
+`main` can reach production ungated. Both Vercel projects are deliberately unlinked from Git,
+because what a push shipped was a dashboard setting the repo couldn't enforce (the past pick, not a
+limit, is on `frapp-internal/decisions/deploys.mdx`). The invariant to audit is that they stay
 unlinked: Vercel `list_projects` should report `link: null` for both, and a present Git link is the
 finding.
 

@@ -11,7 +11,7 @@ import { ghRequest } from "./github.mjs";
 // GitHub counts all three as satisfying a required check, and so does branch
 // protection. `skipped` is the load-bearing one: this repo path-gates several
 // required jobs with a job-level `if:`, and a job skipped that way reports
-// Success (spec/architecture/adr/adr-15.md, amendment 2026-08-19).
+// Success.
 export const ACCEPTED_CONCLUSIONS = new Set(["success", "skipped", "neutral"]);
 
 const CHECK_RUNS_PATH = (repo, sha, page) =>

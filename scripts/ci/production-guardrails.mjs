@@ -3,11 +3,11 @@
 // Assert the provider settings that make deploy-off-`main` safe, and keep
 // asserting them.
 //
-// Retiring the `production` branch moved production deploys behind a manual
-// `workflow_dispatch`. That is only true while the Vercel projects stay
-// unlinked from Git, a dashboard setting that fails open: if it drifts,
-// ordinary merges to `main` start shipping to production with no CI gate, no
-// migration gate, and no approval, and nothing anywhere goes red.
+// Retiring the `production` branch made `deploy-production.yml` the only way to
+// production. That is only true while the Vercel projects stay unlinked from
+// Git, a dashboard setting that fails open: if it drifts, Vercel itself can put
+// a merge to `main` on the live sites with no CI gate, no migration and no
+// Promote, and nothing anywhere goes red.
 //
 //   Vercel `frapp-web` and `frapp-landing` must NOT be linked to Git.
 //
@@ -17,22 +17,23 @@
 // on push unless someone adds a build trigger in the console, which nothing
 // here checks yet: the deploy job is meant to be the only way in.
 //
-// The assertion was INVERTED on 2026-09-02 (#1579). It used to read "Production
-// Branch must not be `main`", with an ABSENT value failing because Vercel fell
-// back to the repository default branch. ADR-21 then retired the Git
-// integration outright: both projects are unlinked, `link` is null, and a
-// Production Branch no longer exists to assert. Under the old assertion that
-// permanent, intended state read as a violation, which reddened the daily run
-// and — because this same script is `deploy-production.yml`'s preflight —
-// blocked every production deploy.
+// The assertion was INVERTED on 2026-09-02 (#1579). It used to read
+// "Production Branch must not be `main`", with an ABSENT value failing because
+// Vercel fell back to the repository default branch. The Git integration was
+// then retired outright, so that no dashboard setting decides what a push
+// ships: both projects are unlinked, `link` is null, and a Production Branch
+// no longer exists to assert. Under the old assertion that permanent, intended
+// state read as a violation, which reddened the daily run and — because this
+// same script is `deploy-production.yml`'s preflight — blocked every
+// production deploy.
 //
 // So the assertion now proves the thing that actually keeps production safe
-// post-ADR-21: there is no Git link at all, therefore no Production Branch and
+// since then: there is no Git link at all, therefore no Production Branch and
 // no push path. A PRESENT link is the violation, because re-linking silently
 // restores BOTH fail-open dashboard settings the unlink removed. Inverted
 // rather than deleted, deliberately: staying unlinked is itself unversioned
 // dashboard state, so it needs an assertion exactly as the Production Branch
-// did. ADR-21 in `spec/architecture/adr/adr-21.md` is the canonical record.
+// did.
 //
 // Note what this costs. The old assertion failed CLOSED — absent meant
 // violation — so a malformed or empty response could not be mistaken for a
@@ -113,7 +114,7 @@ export function looksLikeVercelProject(project) {
 }
 
 /**
- * Vercel `frapp-web` and `frapp-landing` must NOT be linked to Git (ADR-21).
+ * Vercel `frapp-web` and `frapp-landing` must NOT be linked to Git.
  *
  * A PRESENT link is the violation: re-linking restores the Production Branch
  * and auto-deploy-from-push settings the unlink removed, both of which fail
@@ -134,17 +135,17 @@ export function assertVercelNoGitLink(project, label) {
   if (link === undefined || link === null) return [];
 
   // A link object with nothing identifying in it is still a link: the project
-  // is attached to a repository, which is the condition ADR-21 removed.
+  // is attached to a repository, which is what must not be.
   const where = [link.type, link.org && link.repo ? `${link.org}/${link.repo}` : null]
     .filter(Boolean)
     .join(" ");
   return [
-    `Vercel ${label} is linked to Git${where ? ` (${where})` : ""}. ADR-21 retired the Vercel ` +
-      `Git integration; a link restores BOTH fail-open dashboard settings it removed — the ` +
-      `Production Branch, and auto-deploy from push — so merges to main could ship to ` +
-      `production with no CI gate, no migration gate and no approval. Disconnect it in the ` +
-      `Vercel dashboard (Settings -> Git), or amend ADR-21 if the integration is coming back ` +
-      `deliberately.`,
+    `Vercel ${label} is linked to Git${where ? ` (${where})` : ""}, and it must not be. With a link, ` +
+      `Vercel can put every push to main on the live site by itself, skipping the CI checks, ` +
+      `the database migration and Promote. Disconnect it in the Vercel dashboard (the ${label} ` +
+      `project, Settings -> Git). If it was linked on purpose, this check ` +
+      `(scripts/ci/production-guardrails.mjs) has to change first, because it stops every ` +
+      `production deploy that reads this project.`,
   ];
 }
 
@@ -204,16 +205,16 @@ export async function collectFindings({
 
 function buildAlertIssueBody({ findings, runUrl }) {
   return [
-    "A production provider setting the guardrails assert has drifted.",
+    "A Vercel setting that keeps production safe has changed, or could not be read.",
     "",
-    "If a Vercel project is re-linked to Git, a merge to `main` may deploy to production",
-    "with no CI gate, no migration gate, and no approval.",
+    "`frapp-web` and `frapp-landing` must stay disconnected from Git on Vercel, so that only",
+    "`deploy-production.yml` can reach production. It stops before it changes anything until this is fixed.",
     "",
     ...findings.map((f) => `- ${f}`),
     "",
     runUrl ? `Run: ${runUrl}` : "",
     "",
-    "These settings are dashboard-only. See `frapp-internal/releases/overview.mdx`.",
+    "This setting exists only in the Vercel dashboard. See `frapp-internal/releases/overview.mdx`.",
   ]
     .filter(Boolean)
     .join("\n");

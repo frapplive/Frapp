@@ -154,7 +154,7 @@ export type CorpusRetrievalResult =
   | AiUnavailable;
 
 /**
- * Hybrid retrieval over the AI corpus (#720, ADR-28 decision 3,
+ * Hybrid retrieval over the AI corpus (#720,
  * `spec/architecture/README.md` § 13 Retrieval).
  *
  * One question, one chapter, one acting member:

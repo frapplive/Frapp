@@ -6,7 +6,7 @@
  * outbox flush loop that runs outside React after a reload.
  *
  * Each action: generate a client UUID → optimistic cache write → POST to the
- * NestJS chat controller (ADR-11 / #416) or RLS-protected delete → reconcile
+ * NestJS chat controller (#416) or RLS-protected delete → reconcile
  * by client UUID on success / rollback (4xx) or keep-pending (network).
  *
  * The "exactly once" property comes from one merge function — `mergeServerRow`
@@ -126,7 +126,7 @@ export type FrappApiClient = ReturnType<typeof createFrappClient>;
 export interface ChatActionContext {
   queryClient: QueryClient;
   /**
-   * NestJS API client (ADR-11): the transport for chat-send and
+   * NestJS API client: the transport for chat-send and
    * chat-react. Replaces the retired Supabase Edge Function invokes.
    */
   apiClient: FrappApiClient;
@@ -1172,7 +1172,7 @@ export interface ReactArgs extends RowTarget {
   emoji: string;
 }
 
-/** Optimistic reaction add via the NestJS chat actions endpoint (ADR-11). */
+/** Optimistic reaction add via the NestJS chat actions endpoint. */
 export async function react(
   ctx: ChatActionContext,
   args: ReactArgs,
@@ -1555,10 +1555,11 @@ export interface CardActionArgs extends RowTarget {
 
 /**
  * Action plumbing for inline-card buttons (RSVP / Vote / Done …). The
- * transport is the NestJS chat actions endpoint (ADR-11). For vote-change
- * (ADR-07) the response sets `updated:true`, so the cache merges via
- * `applyActionUpdate` (replaces payload on the existing row) instead of
- * `applyReactionInsert` (which would shadow the prior row).
+ * transport is the NestJS chat actions endpoint. A member has one
+ * vote row per message, so for a changed vote the response sets
+ * `updated:true` and the cache merges via `applyActionUpdate` (replaces
+ * payload on the existing row) instead of `applyReactionInsert` (which would
+ * shadow the prior row).
  */
 export async function actOnCard(
   ctx: ChatActionContext,

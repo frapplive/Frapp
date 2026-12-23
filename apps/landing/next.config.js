@@ -21,7 +21,7 @@ assertProductionLandingAppEnv({
 
 /**
  * Git SHA used as Sentry `release` (runtime init AND source-map upload).
- * ADR-21 `vercel build` injects `VERCEL_GIT_COMMIT_SHA` from `DEPLOY_SHA`.
+ * CI's `vercel build` injects `VERCEL_GIT_COMMIT_SHA` from `DEPLOY_SHA`.
  */
 const sentryGitSha = process.env.VERCEL_GIT_COMMIT_SHA || "";
 
@@ -112,8 +112,8 @@ const nextConfig = {
     ),
     /**
      * Sentry `release`, **derived** from `VERCEL_GIT_COMMIT_SHA`. Empty
-     * locally and in non-deploy CI. Staging/production `vercel build`
-     * injects that variable from `DEPLOY_SHA` (ADR-21 runner path).
+     * locally and in non-deploy CI. Staging/production `vercel build`, which
+     * runs in CI, injects that variable from `DEPLOY_SHA`.
      * Do not add `NEXT_PUBLIC_SENTRY_RELEASE` to Infisical.
      */
     NEXT_PUBLIC_SENTRY_RELEASE: sentryGitSha || "",

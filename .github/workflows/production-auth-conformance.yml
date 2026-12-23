@@ -15,10 +15,10 @@ name: Production Auth conformance
 # SUPABASE_PROJECT_REF.
 #
 # ── Why this job does NOT say `environment: production` ─────────────────────
-# ADR-19 put Required reviewers on the `production` GitHub environment. A
-# `schedule:` job that names it suspends on that gate and expires without
-# probing (#1435). Infisical `env-slug: "prod"` is the folder, not that
-# GitHub environment.
+# A scheduled job must never wait for a person. While `production` had required
+# reviewers, a scheduled job that named it waited on them and expired without
+# probing (#1435). It has none since #7341, but this job must not depend on that.
+# Infisical `env-slug: "prod"` is the folder, not that GitHub environment.
 #
 # Semantics live in scripts/ci/production-auth-conformance.mjs.
 # Unit tests: scripts/ci/__tests__/production-auth-conformance.test.mjs

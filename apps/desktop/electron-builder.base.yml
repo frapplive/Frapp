@@ -1,4 +1,4 @@
-# Packaging both desktop apps share (ADR-29). Never built from directly:
+# Packaging both desktop apps share. Never built from directly:
 # electron-builder.yml (Frapp) and electron-builder.staging.yml (Frapp
 # Staging) each extend this file and add what makes them separate apps: the
 # name, the id, the sign-in link and the file names. Those live in the two

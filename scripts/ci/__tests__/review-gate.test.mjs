@@ -93,7 +93,7 @@ test("one reviewed ref cannot mask another unreviewed ref in an atomic push", ()
 });
 
 test("a push to a ref the remote already has needs no evidence; its first push does", () => {
-  // The review runs once, before the branch's first push (ADR-23 amendment 2). A fix or a merge
+  // The review runs once, before the branch's first push. A fix or a merge
   // pushed after that goes through unreviewed.
   clear();
   assert.equal(run([`refs/heads/work ${head} refs/heads/work ${"0".repeat(40)}`]).status, 1);

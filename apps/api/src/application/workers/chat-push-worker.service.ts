@@ -271,7 +271,7 @@ export const MAX_PRESENCE_CHANNELS = 80;
  * Longest gap between a message's `created_at` and this worker seeing it that
  * the fan-out span still measures from `created_at`. Beyond it (a redelivery
  * after a long reconnect, or a clock far off) the span starts on arrival
- * instead, so one stale row can't stretch ADR-09's p99.
+ * instead, so one stale row can't stretch the p99 `traceFanOut` measures.
  */
 const FANOUT_START_MAX_AGE_MS = 10 * 60 * 1000;
 
@@ -304,7 +304,7 @@ export function fanOutStartTime(createdAt: string, now: number): Date {
 }
 
 /**
- * Push worker (ADR-09).
+ * Push worker.
  *
  * Subscribes to Postgres Changes on `chat_messages` INSERT via service role.
  * Per message: resolves the channel (cached), loads recipients, narrows them to
@@ -643,10 +643,13 @@ export class ChatPushWorkerService
   /**
    * One claimed message's fan-out as its own Sentry transaction (#2507).
    *
-   * ADR-09's scaling watermark is p99 fan-out above one second, and nothing
-   * measured it. The span runs from the row's `created_at`, the insert, to the
-   * last `notifyUser`, so it includes Realtime's delivery lag and the claim as
-   * well as the work here. `startNewTrace` gives each message its own trace:
+   * The worker shares the API's process until p99 fan-out stays above one
+   * second, or it takes over 40% of the instance's CPU; then it moves to a
+   * service of its own (`frapp-internal/services/chat-push-worker.mdx`). This
+   * span is how the first of those is measured. It runs from the row's
+   * `created_at`, the insert, to `notifyMembers` returning, so it includes
+   * Realtime's delivery lag and the claim as well as the work here.
+   * `startNewTrace` gives each message its own trace:
    * this runs in the Realtime socket's callback, outside any request, and would
    * otherwise inherit whichever trace was current when the socket was opened.
    *
@@ -669,7 +672,7 @@ export class ChatPushWorkerService
           forceTransaction: true,
           // A caught-up message (#6123) starts now: its wait was the API
           // asleep or the subscription down, not fan-out work, and counting
-          // it would push ADR-09's p99 past its watermark for no load.
+          // it would push the p99 past the one-second limit for no load.
           startTime: caughtUp
             ? new Date()
             : fanOutStartTime(row.created_at, Date.now()),
@@ -991,7 +994,7 @@ export class ChatPushWorkerService
 
   /**
    * Open a presence subscription on the same `chat:channel:<id>` topic the web
-   * client uses (ADR-10), so `readPresence` can tell who is in the channel.
+   * client uses, so `readPresence` can tell who is in the channel.
    * Once per channel per instance while it stays open; `handleMessage` calls it
    * for every message, won or not (#2846).
    *
@@ -1174,7 +1177,7 @@ export class ChatPushWorkerService
 
   /**
    * Read the Realtime Presence state for a channel. Returns a set of user
-   * ids currently tracked on the topic (see ADR-10). On any failure (no
+   * ids currently tracked on the topic. On any failure (no
    * subscription yet, malformed payload) returns an empty set — false
    * negatives are acceptable; the worst case is one extra push.
    */

@@ -22,7 +22,7 @@ const landingPostHog = {
  *
  * Landing visitors are anonymous PostHog UUIDs. Those must never become
  * Sentry `user.id` or `tags.posthog_distinct_id` — aliasing a marketing
- * visitor onto a later authenticated distinct id is rejected (ADR-22).
+ * visitor onto a later authenticated distinct id is rejected.
  */
 export function attachPostHogCorrelation(
   event: BrowserErrorEvent,

@@ -72,8 +72,7 @@ export class CurrentChapterResponseDto {
 
   @ApiPropertyOptional({
     enum: TENANT_KINDS,
-    description:
-      'The tenant kind (ADR-27): `council` draws the council shell (#5933).',
+    description: 'The tenant kind: `council` draws the council shell (#5933).',
   })
   kind?: TenantKind;
 
@@ -154,7 +153,7 @@ export class ChapterMemberViewDto extends OmitType(CurrentChapterResponseDto, [
 
 /**
  * One entry of `GET /v1/chapters`: a membership of the caller's and its
- * tenant (#5918). Declared so the tenant fields ADR-27 step 2's clients read
+ * tenant (#5918). Declared so the tenant fields clients read
  * (`slug`, `kind`, `school`) are in the contract, where `check:api-breaking`
  * can see a later change to them. Before it the route answered an untyped
  * body.
@@ -186,7 +185,7 @@ export class ChapterMembershipSummaryDto {
     type: String,
     nullable: true,
     description:
-      "The tenant's current URL slug (ADR-27), what its pages live under as `/c/<slug>/…`.",
+      "The tenant's current URL slug. No page address uses it yet.",
     example: 'fiji-rpi',
   })
   slug: string | null;
@@ -277,8 +276,7 @@ export class UpdateChapterResponseDto {
 
   @ApiPropertyOptional({
     enum: TENANT_KINDS,
-    description:
-      'The tenant kind (ADR-27): `council` draws the council shell (#5933).',
+    description: 'The tenant kind: `council` draws the council shell (#5933).',
   })
   kind?: TenantKind;
 

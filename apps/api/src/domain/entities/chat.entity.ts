@@ -121,8 +121,9 @@ export interface ChatChannel {
    * per chapter (a partial unique index), set when the chapter is seeded
    * (`DEFAULT_CHANNELS`, or the `chat_channels_flag_audit_log` trigger for an
    * API that doesn't send it) and never by an officer. It is system-write only: `canAccessChannel` refuses
-   * every member write in it whatever the caller's permissions, and the audit
-   * mirror (`ChatBridgeWorkerService`) finds it by this flag, not its name.
+   * every member write in it whatever the caller's permissions. Nothing posts
+   * in it since the audit mirror was removed (2026-11-21); older chapters keep
+   * the channel and its history.
    */
   is_audit_log: boolean;
   /**
@@ -251,7 +252,7 @@ export interface ChatMessage {
    * no-op rather than a second copy of the archive.
    *
    * Deliberately not `client_message_id`, which phase 1 originally used. That
-   * column is the *client's* optimistic-send key (ADR-03) — minted by the
+   * column is the *client's* optimistic-send key — minted by the
    * composer, round-tripped through the offline outbox, and compared against by
    * both clients to swap an optimistic bubble for the confirmed row. A foreign
    * system's identifier is a different fact, and sharing one column made every

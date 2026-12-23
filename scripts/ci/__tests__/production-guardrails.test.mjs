@@ -42,7 +42,7 @@ describe("looksLikeVercelProject", () => {
 describe("assertVercelNoGitLink", () => {
   const UNLINKED = { id: "prj_web", name: "frapp-web", link: null };
 
-  // The live, intended state post-ADR-21: both projects unlinked, so there is
+  // The live, intended state: both projects unlinked from Git, so there is
   // no Production Branch and no push path to production.
   it("passes when the project is unlinked (link: null)", () =>
     assert.deepEqual(assertVercelNoGitLink(UNLINKED, "frapp-web"), []));
@@ -60,7 +60,10 @@ describe("assertVercelNoGitLink", () => {
     assert.equal(findings.length, 1);
     assert.match(findings[0], /is linked to Git/);
     assert.match(findings[0], /github pdcarlson\/Frapp/);
-    assert.match(findings[0], /ADR-21/);
+    // The owner reads this in an alert: what is wrong, what it risks, what to do.
+    assert.match(findings[0], /it must not be/);
+    assert.match(findings[0], /skipping the CI checks, the database migration and Promote/);
+    assert.match(findings[0], /Disconnect it in the Vercel dashboard \(the frapp-web project, Settings -> Git\)/);
   });
 
   it("fails on a link object with nothing identifying in it — a link is a link", () => {
@@ -125,7 +128,7 @@ describe("collectFindings", () => {
 
   // The end-to-end shape of the #1579 regression, pinned so it cannot come
   // back: the live provider state (both projects unlinked) must be a PASS.
-  it("is clean against the real post-ADR-21 provider state", async () => {
+  it("is clean against the real provider state, both projects unlinked", async () => {
     const findings = await collectFindings({
       vercelApiKey: "v",
       vercelProjects: VERCEL_PROJECTS,
@@ -283,7 +286,7 @@ describe("syncGuardrailsAlert — a clean run whose alert can't be read or close
   });
 
   it("exits 1 on a violation, whatever the alert write did", async () => {
-    const { fetchImpl } = issuesFetch({ lookup: [] });
+    const { fetchImpl, calls } = issuesFetch({ lookup: [] });
     const out = await syncGuardrailsAlert({
       ...base,
       findings: ["frapp-web is linked to Git"],
@@ -292,5 +295,10 @@ describe("syncGuardrailsAlert — a clean run whose alert can't be read or close
     });
     assert.equal(out.exitCode, 1);
     assert.equal(out.alert.action, "created");
+    // The owner reads this body: the rule that broke, the finding, where the setting is.
+    const { body } = JSON.parse(calls.find((c) => c.method === "POST").body);
+    assert.match(body, /`frapp-web` and `frapp-landing` must stay disconnected from Git on Vercel/);
+    assert.match(body, /- frapp-web is linked to Git/);
+    assert.match(body, /only in the Vercel dashboard/);
   });
 });

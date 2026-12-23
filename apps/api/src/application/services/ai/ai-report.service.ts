@@ -88,10 +88,9 @@ function notFound(): NotFoundError {
 }
 
 /**
- * Report this (#4315, `spec/behavior/ai.md` § Stored AI text, ADR-28
- * decision 8): a member flags something the AI made, and that one exchange
- * is kept, sealed, for 30 days, for the Frapp team. It is the one place AI
- * text is stored on purpose.
+ * Report this (#4315): a member flags something the AI made, and that one
+ * exchange is kept, sealed, for 30 days, for the Frapp team. The short list of
+ * AI text Frapp keeps at all is `spec/behavior/ai.md` § Stored AI text.
  *
  * - **Only what the member could see.** A draft is reported by someone who
  *   may edit those minutes, a suggestion by someone whose Suggested list

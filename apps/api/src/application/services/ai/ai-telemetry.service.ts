@@ -30,7 +30,7 @@ export const AI_CALL_EVENT = 'ai-call-finished';
 
 /**
  * What an AI call leaves in Sentry and PostHog: counts, timings, the model
- * and the cost, and no text (ADR-28 decision 12).
+ * and the cost, and no text.
  *
  * Both are built by hand from the usage record, which has no text field, so
  * there is nothing here that could attach a prompt or an answer. No vendor

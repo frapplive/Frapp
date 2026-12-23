@@ -27,7 +27,7 @@ export type AnthropicMessagesClient = Pick<Anthropic, 'messages'>;
  *
  * What it does not do, on purpose:
  * - No provider-side state: no Files API, no stored documents, no message
- *   threads (ADR-28 decision 10). Every request carries what it needs.
+ *   threads. Every request carries what it needs.
  * - No server-side model fallback. The catalog names one model per task and
  *   the evals grade that model, so a refusal comes back as a refusal.
  * - No `thinking` or sampling parameters. Current Claude models think
@@ -105,7 +105,7 @@ export class AnthropicLanguageModel implements ILanguageModel {
 
   embed(): Promise<EmbeddingResult> {
     // Anthropic has no embedding model. The catalog routes embeddings to
-    // Google (ADR-28 decision 3).
+    // Google.
     return Promise.reject(new LanguageModelError('unsupported', 'anthropic'));
   }
 

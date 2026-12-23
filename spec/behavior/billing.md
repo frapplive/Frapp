@@ -12,6 +12,7 @@ Paul's picks of 2026-12-22 and 2026-12-23 (#8877). The price and the offer are i
 - The first 25 chapters are founding ones, free through August 31, 2027. A later chapter gets 30 days. Neither gives a card to start.
 - The database hands out the founding numbers as a chapter is inserted, one start at a time, because two chapters reading "24 so far" at once would both be number 25. A start that fails gives its number back.
 - A council, the App Review demo chapter and the deploy walk's chapter are `on_us`: not charged, no date, and no founding number used up. A council gets a price of its own, not picked yet (#8877).
+- Before the first paid invoice, or a public pricing page, Vercel moves to its paid plan: the free plan is for non-commercial use only. That purchase is Paul's.
 - A chapter in its free period is `active` with no subscription. Every gate and every shipped app reads `active` as "everything works", so the free period needs no status of its own.
 - Not built yet (#8877): chapters have no Stripe subscription, so the date is the one the subscription will start with; nothing happens when it passes; a chapter can't add a card before then, and there is no yearly plan or summer off. What was picked: a chapter that isn't paying keeps chat and can read everything else; a declined card gets 3 days; $390 a year covers all twelve months, and a monthly chapter may take June and July off, with chat only and no charge.
 

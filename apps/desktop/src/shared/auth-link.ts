@@ -1,6 +1,5 @@
 /**
- * The link that brings a Google or Apple sign-in back from the browser
- * (ADR-29 decision 5, #4841).
+ * The link that brings a Google or Apple sign-in back from the browser (#4841).
  *
  * Both providers refuse to sign in inside an embedded browser, so the web app
  * opens the provider page in the member's default browser. The provider

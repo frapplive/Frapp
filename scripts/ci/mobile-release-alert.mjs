@@ -13,7 +13,7 @@
 // so a failed store build or OTA after a good ship raised nothing either.
 //
 // It raises one `incident` alert per workflow (lib/alert-issue.mjs), which is
-// assigned to the owner and so reaches him by email, the pager (ADR-24). The
+// assigned to the owner and so reaches him by email, the pager. The
 // alert comments only when what fails changes (the failing jobs and, for the
 // desktop apps, the wrapper), so a merge train behind one broken build is one
 // email, not one per merge. It closes on the first run that proves the release

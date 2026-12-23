@@ -447,8 +447,8 @@ export const createFrappClient = (config: FrappClientConfig) => {
       }
 
       // A call that names its chapter keeps it: one read can ask another of
-      // the caller's chapters (ADR-27 serves the header's chapter to a member
-      // of it), as the phone's check-in does for a code from another of the
+      // the caller's chapters (the API serves the header's chapter to a
+      // member of it), as the phone's check-in does for a code from another of the
       // member's chapters (#4767). Every other call gets the active one.
       if (config.getChapterId && !request.headers.has("x-chapter-id")) {
         const chapterId = config.getChapterId();

@@ -71,7 +71,7 @@ const REQUIRED_ENV_VARS = [
 // "off" and hide the typo. Rules: validateDevLogEnv.
 //   - DEV_LOG_TOKEN_SHA256 / DEV_LOG_CHAPTER_ID / DEV_LOG_CHANNEL_ID
 //
-// Also optional (ADR-28): the AI features. With no provider credential and no
+// Also optional: the AI features. With no provider credential and no
 // AI_PROVIDER=scripted, every AI route answers 404 and the gateway makes no
 // call (isAiEnabled). A value that IS set is checked here, because a typo
 // would read as the wrong provider. Rules: validateAiEnv (config/ai-config.ts).

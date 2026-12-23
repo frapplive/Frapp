@@ -924,7 +924,7 @@ describe("the commit-metadata assertion", () => {
 
   // If `--meta` is dropped by a CLI upgrade the deploy still succeeds, and
   // everything downstream that reads githubCommitSha degrades silently —
-  // ADR-19's named-commit guarantee first among them.
+  // first of all the guarantee that production runs a named commit (#1340).
   it("rejects a deployment carrying no commit metadata at all", async () => {
     const { runCommand } = makeRunStub();
     const { fetchImpl } = makeFetchStub([okJson({ id: "dpl_1", target: "production" })]);

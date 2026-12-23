@@ -1,5 +1,5 @@
 /**
- * Pins the ADR-10 cross-service contract between this manager and the API's
+ * Pins the presence contract between this manager and the API's
  * push worker (`apps/api/src/application/workers/chat-push-worker.service.ts`):
  *
  *   - the channel topic is exactly `chat:channel:<id>`, with the exact
@@ -14,10 +14,12 @@
  *     `userId` (string) to skip recipients already in the channel; `ts` is
  *     written but unconsumed.
  *
- * These assertions are deliberately exact (key-set equality, not subset):
- * renaming, adding, or dropping a field here silently breaks push
- * suppression in production, so the test must fail loudly instead. See
- * `spec/architecture/adr/adr-10.md`.
+ * What breaks when only this side changes: with another topic, another
+ * `private`, or `userId` under another key, the worker finds nobody in the
+ * channel. It then sends phone pushes to members for the channel they are
+ * already reading, and nothing errors. So these assertions are deliberately
+ * exact (key-set equality, not subset), and a change here has to change the
+ * worker too.
  *
  * The manager's config also carries `postgres_changes_options` (#5022). That
  * names no room and is not part of this contract: the worker binds no
@@ -93,7 +95,7 @@ function makeFakeSupabase() {
   };
 }
 
-describe("ADR-10 presence contract (read by the push worker)", () => {
+describe("chat presence contract (read by the push worker)", () => {
   let queryClient: QueryClient;
 
   beforeEach(() => {

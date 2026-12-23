@@ -19,7 +19,7 @@ function inviteSubject(params: SendInviteEmailParams): string {
  * heading above it, so the line names who sent it, the product and the role,
  * leaving out the sender when unknown and the role for the Everyone role,
  * which is not a role at all. Both parts carry it, so even the plain-text
- * part says what the invite is for (ADR-25).
+ * part says what the invite is for.
  */
 function inviteLine(params: SendInviteEmailParams): string {
   const inviter = clipName(params.inviterName);

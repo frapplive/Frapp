@@ -1,5 +1,5 @@
 /**
- * The Frapp desktop app's main process (ADR-29).
+ * The Frapp desktop app's main process.
  *
  * A thin shell: one window showing the hosted web app, which can keep running
  * in the tray (Windows, Linux) or the dock (macOS) when the window is closed,

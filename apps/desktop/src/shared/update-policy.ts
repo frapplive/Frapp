@@ -1,6 +1,6 @@
 /**
- * The rules of the desktop app's self-update (#4843, ADR-29 decisions 7 and
- * 8), apart from the library that does it (`src/main/updater.ts`).
+ * The rules of the desktop app's self-update (#4843), apart from the library
+ * that does it (`src/main/updater.ts`).
  *
  * Installers and their update feed are plain files under one address
  * (the `Desktop release` workflow builds the address into a signed app). A feed is a small YAML file naming
@@ -10,8 +10,8 @@
  * - `latest`: what every member gets. The default.
  * - `beta`: every release lands here first. A member opts in from the menu.
  *
- * Both channels are the same signed files and both open production (ADR-24:
- * a channel is not an environment). Promoting a release copies that
+ * Both channels are the same signed files and both open the same web
+ * app: a channel is not an environment. Promoting a release copies that
  * version's own kept feed onto the latest one, so nothing is rebuilt or
  * signed again.
  */

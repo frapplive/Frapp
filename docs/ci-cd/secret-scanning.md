@@ -13,7 +13,7 @@ The old text is in Git history at `89bcc2a`.
 | `npm run ci:local-gate` | The branch's commits | Only warns |
 | CI job `ci-scripts-tests` | Every commit in the pull request, queue entry or push | Fails. This is the required check |
 
-GitHub's own secret scanning and push protection are available, because the repository is public again. Whether to add them, or switch to them, has not been decided ([ADR-17](../../spec/architecture/adr/adr-17.md)).
+GitHub's own secret scanning and push protection are available, because the repository is public again. Whether to add them, or switch to them, has not been decided.
 
 ## Setup
 

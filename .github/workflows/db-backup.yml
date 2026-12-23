@@ -19,17 +19,18 @@ name: Nightly Backup
 # https://supabase.com/docs/guides/platform/backups
 #
 # ── Why the production jobs do NOT say `environment: production` ─────────────
-# ADR-19 put Required reviewers on the `production` GitHub environment, and that
-# gate is not deploy-only: every job naming the environment pauses on it, and an
-# unapproved scheduled run just expires — a workflow that LOOKS like coverage and
-# writes nothing. #1435 records the trap. The production jobs run under a separate
+# A backup must never wait for a person. Required reviewers on an environment
+# hold every job that names it, not only deploys, and an unapproved scheduled run
+# just expires: a workflow that LOOKS like coverage and writes nothing.
+# `production` had them when #1435 recorded the trap, has none since #7341, and
+# could get them back. The production jobs run under a separate
 # `production-backup` environment instead, which GitHub created on the first run
 # that referenced it, with no protection rules. It must never gain REQUIRED
 # REVIEWERS — that would reintroduce the trap. It does have a deployment branch
 # policy of `main` only (set 2026-09-23 by #2583, after #1827 tracked it), so a
 # modified copy of this workflow dispatched from a branch cannot run under this
 # environment, and its only secrets, the Infisical pair, live there rather than
-# at repository scope (#2518). The deploy gate on `production` is untouched.
+# at repository scope (#2518).
 #
 # ── Where the dumps go ──────────────────────────────────────────────────────
 # Each job injects one Infisical environment, its own, for both the source and
@@ -241,9 +242,10 @@ jobs:
       # Never the rehearsal here. The rehearsal WRITES a canary object into the
       # project's Storage and deletes it again, and this job runs with no
       # reviewer — a `workflow_dispatch` tick would otherwise perform a write
-      # against production without the ADR-19 approval every other production
-      # write has. The staging job above is where #1421's rehearsal runs; a
-      # production Storage rehearsal is a deliberate human step for now.
+      # against production without the owner's click that a run a person starts
+      # against production waits for (the `promote` environment). The staging
+      # job above is where #1421's rehearsal runs; a production Storage
+      # rehearsal is a deliberate human step for now.
       - name: Mirror Storage objects
         uses: ./.github/actions/storage-offsite-backup
         id: storage

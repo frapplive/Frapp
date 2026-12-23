@@ -7,7 +7,7 @@
  *     (live or backfilled) also evicts the persisted heavy-command notice its
  *     sender filed under its `client_message_id` (`heavy-command-notices.ts`,
  *     #1909). Also, per channel, Broadcast for typing and Realtime Presence
- *     (`track`) for presence (ADR-10).
+ *     (`track`) for presence.
  *   - One private Broadcast topic per member (`inboxTopic`, #5754) that the
  *     database sends to: every new, edited or deleted message in a channel
  *     the member may read, as ids and times, and every reaction and vote,
@@ -52,7 +52,7 @@
  * `.on("postgres_changes", …)` on it throws. Every attach therefore goes
  * through `releaseTopic` first (see `attachChannel`). The topic string itself
  * is a cross-service contract — the push worker reads presence on the same
- * `chat:channel:<id>` topic (ADR-10) — so it must stay stable; freeing the
+ * `chat:channel:<id>` topic — so it must stay stable; freeing the
  * topic, not re-keying it, is the fix.
  */
 
@@ -175,7 +175,7 @@ interface ManagerContext {
   backfill: BackfillFetcher;
   /**
    * Viewer's app user id, used for Supabase Realtime Presence tracking on
-   * the `chat:channel:<id>` topic (ADR-10). The push worker reads the same
+   * the `chat:channel:<id>` topic. The push worker reads the same
    * topic via service role to skip recipients currently in the channel.
    * `null` / omitted disables presence tracking (e.g. signed-out tabs and
    * tests that don't need it).
@@ -626,7 +626,7 @@ class ChatRealtimeManager {
       - A viewer that has only just resolved is told to presence. Nothing
         else changed: the session that joined is this viewer's own, and web
         joins before `GET /v1/users/me` answers on most cold loads. A joined
-        channel tracks them now (ADR-10: the push worker reads presence to
+        channel tracks them now (the push worker reads presence to
         skip members reading the thread); one still joining reads the viewer
         when its SUBSCRIBED lands (`trackViewer`).
       - A different viewer gets every channel rejoined. A private channel's
@@ -726,7 +726,8 @@ class ChatRealtimeManager {
     // Backfill is intentionally NOT fired here. `openChannel`'s SUBSCRIBED
     // callback is the single gate for both initial join and reconnect, so the
     // Postgres Changes listener is always attached before the REST backfill
-    // request goes out. See ADR-05.
+    // request goes out. The other order would lose a message that lands between
+    // the two; this one can only overlap, and the merge dedupes that.
     //
     // Do emit, though: the channel is now "joining", and that is what arms the
     // degrade timer. A join that never lands is exactly the case polling has to
@@ -1364,8 +1365,8 @@ class ChatRealtimeManager {
           // through `patchCache` would also create an empty cache for a
           // channel whose first read hasn't landed.
           //
-          // And only an INSERT moves the last-seen cursor: ADR-05 advances it
-          // from new tail rows. An UPDATE is of a message already at or
+          // And only an INSERT moves the last-seen cursor, which follows the
+          // newest message held. An UPDATE is of a message already at or
           // behind the tail, so moving the cursor to it only ever moved it
           // back, and the next reconnect or poll re-read a page this client
           // already holds.
@@ -1626,11 +1627,11 @@ class ChatRealtimeManager {
   }
 
   /**
-   * ADR-10: puts the viewer in this channel's presence map so the push worker
-   * can skip them on the same topic. The viewer is read now, not when the
-   * channel was installed, so a join that lands after the viewer resolved
-   * tracks them (#3002). `track` is fire-and-forget; a failure here is
-   * harmless (worst case is one extra push), so it is not awaited.
+   * Puts the viewer in this channel's presence map so the push worker can
+   * skip them on the same topic. The viewer is read now, not when the channel
+   * was installed, so a join that lands after the viewer resolved tracks them
+   * (#3002). `track` is fire-and-forget; a failure here is harmless (worst
+   * case is one extra push), so it is not awaited.
    */
   private trackViewer(channel: RealtimeChannel): void {
     if (this.viewerAway) return;
@@ -2084,7 +2085,7 @@ class ChatRealtimeManager {
    * Puts a reaction or vote in every cache of the channel that holds its
    * message, and says whether one did.
    *
-   * A changed vote is an UPDATE of the member's one vote row (ADR-07), and on
+   * A changed vote is an UPDATE of the member's one vote row, and on
    * a multi-choice poll (#3793) so is every pick after their first. One older
    * than the row the cache holds is dropped: the voter's own client patches
    * from its HTTP answer, and the echo of an earlier tap can arrive after the

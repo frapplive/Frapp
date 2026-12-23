@@ -12,7 +12,7 @@ import { AiSpendSeamModule } from './ai-spend-seam.module';
 import { AiUsageSeamModule } from './ai-usage-seam.module';
 
 /**
- * The AI gateway (ADR-28 decision 1). A feature module imports this and
+ * The AI gateway. A feature module imports this and
  * injects `AiGatewayService`, or `AiTranscriptionService` to have a recording
  * transcribed (#712); it never injects an adapter or a seam.
  *

@@ -2,8 +2,8 @@
 
 <!-- One page per migration: its promotion entry and its rollback recipe.
      check:migration-safety reads the two headings below. Shared procedure
-     lives in ../promotion.md and ../../db-rollback-playbook.md; link to it,
-     don't copy it. -->
+     lives in frapp-internal/database/how-migrations-ship.mdx and
+     frapp-internal/database/undo-migration.mdx; name it, don't copy it. -->
 
 A chapter's school counts for its interest form only once it has a verified email domain (#8875).
 
@@ -15,4 +15,4 @@ A chapter's school counts for its interest form only once it has a verified emai
 
 ## Rollback
 
-Forward migration recreating `interest_form_schools` from `20261223045600_council_interest_form.sql` ([playbook](../../db-rollback-playbook.md#3-undo-one-migration)). Sign-ups taken in the meantime stay in the chapter's own list.
+Forward migration recreating `interest_form_schools` from `20261223045600_council_interest_form.sql` (`frapp-internal/database/undo-migration.mdx`). Sign-ups taken in the meantime stay in the chapter's own list.
