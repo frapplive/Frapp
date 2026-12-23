@@ -24,10 +24,6 @@ import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface'
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
 import { SCHOOL_REPOSITORY } from '#domain/repositories/school.repository.interface';
 import type { ISchoolRepository } from '#domain/repositories/school.repository.interface';
-import { RUSH_BID_REPOSITORY } from '#domain/repositories/rush-bid.repository.interface';
-import type { IRushBidRepository } from '#domain/repositories/rush-bid.repository.interface';
-import { PLEDGE_CLASS_REPOSITORY } from '#domain/repositories/pledge-class.repository.interface';
-import type { IPledgeClassRepository } from '#domain/repositories/pledge-class.repository.interface';
 import { Invite, type InviteShare } from '#domain/entities/invite.entity';
 import { resolveInviteToken, type ResolvedInviteToken } from './invite-token';
 import type { Role } from '#domain/entities/role.entity';
@@ -40,6 +36,7 @@ import { isSubscriptionHardLocked } from '#domain/constants/subscription-grace';
 import { isUniqueViolation } from '#domain/constants/postgres-error-codes';
 import { NotificationService } from './notification.service';
 import { RbacService } from './rbac.service';
+import { RushMarkService } from './rush-mark.service';
 import { displayNamesById } from './display-names';
 import {
   buildInvitedList,
@@ -271,6 +268,14 @@ export interface InviteDetails extends InvitePreview {
   sent_at: string;
 }
 
+/** What a redeem answers with. */
+export interface RedeemedInvite {
+  chapterId: string;
+  memberId: string;
+  /** Whether joining marked a prospect joined: the invite came from them. */
+  prospectJoined: boolean;
+}
+
 export interface BulkEmailInviteResult {
   /** The new invites, as `GET /v1/invites` lists them. */
   invites: InviteListItem[];
@@ -326,9 +331,7 @@ export class InviteService {
     private readonly legalAcceptance: LegalAcceptanceService,
     private readonly rbac: RbacService,
     @Inject(SCHOOL_REPOSITORY) private readonly schoolRepo: ISchoolRepository,
-    @Inject(RUSH_BID_REPOSITORY) private readonly bidRepo: IRushBidRepository,
-    @Inject(PLEDGE_CLASS_REPOSITORY)
-    private readonly pledgeClassRepo: IPledgeClassRepository,
+    private readonly rushMarks: RushMarkService,
   ) {}
 
   private prepareInviteData(
@@ -337,6 +340,7 @@ export class InviteService {
     role: Role,
     email: string | null = null,
     reusable = false,
+    rushCandidateId: string | null = null,
   ): Partial<Invite> {
     const expiresAt = new Date();
     expiresAt.setHours(
@@ -354,6 +358,7 @@ export class InviteService {
       created_by: createdBy,
       email,
       reusable,
+      rush_candidate_id: rushCandidateId,
     };
   }
 
@@ -663,18 +668,34 @@ export class InviteService {
     createdBy: string,
     requestedRole: string | undefined,
     emails: string[],
+    rushCandidateId: string | null = null,
   ): Promise<BulkEmailInviteResult> {
+    const uniqueEmails = dedupeEmails(emails);
+    if (rushCandidateId && uniqueEmails.length !== 1) {
+      throw new BadRequestException(
+        'An invite sent from a prospect goes to one email address.',
+      );
+    }
     const { role, context } = await this.resolveInviteRole(
       chapterId,
       requestedRole,
       createdBy,
     );
-    const uniqueEmails = dedupeEmails(emails);
+    if (rushCandidateId) {
+      await this.rushMarks.requireInvitable(rushCandidateId, chapterId);
+    }
 
     // The address rides on the row so the inviter's list can name who each
     // invite went to (`GET /v1/invites`), not show a token.
     const inviteData = uniqueEmails.map((email) =>
-      this.prepareInviteData(chapterId, createdBy, role, email),
+      this.prepareInviteData(
+        chapterId,
+        createdBy,
+        role,
+        email,
+        false,
+        rushCandidateId,
+      ),
     );
     const origin = resolveAppOrigin(this.config);
     // Refuse a public http: APP_URL before inserting tokens. mintJoinUrl
@@ -761,124 +782,6 @@ export class InviteService {
   }
 
   /**
-   * The seat an accepted bid saves (#5973, #6561,
-   * `spec/behavior/ifc-recruitment.md` § Bids): one invite bound to the PNM's
-   * rush email, carrying the chapter's new-member role, that **emails no
-   * one**. The prospect walks in through the bid itself (`BidService.accept`
-   * redeems it), and an older build's join screen lists it to their verified
-   * address (`findPendingForVerifiedEmail`), so the old path gets in without
-   * a second email. Kept apart from the daily email ceilings, since it sends
-   * nothing.
-   *
-   * It is made as from the first of `senders` (whoever confirmed it, then
-   * whoever recorded or extended the bid) who may invite someone into the
-   * role now: the redeem checks its sender the same way
-   * ({@link resolveRedeemRoles}), so a seat from anyone else would be
-   * refused when the PNM opens it. With none, or on any failure, the answer
-   * is null and the acceptance stands either way.
-   *
-   * `reuse` is the seat an earlier try made (`rush_candidates.bid_invite_id`):
-   * while it is still live it is answered again rather than a second minted,
-   * so a retried confirm never leaves two seats. It is read before the role,
-   * so a seat already saved survives the role setting being cleared since
-   * (`roleId` null), and a failed read throws rather than answer null, which
-   * the caller would take for a seat that is gone.
-   */
-  async createSeatForAcceptedProspect(input: {
-    chapterId: string;
-    senders: readonly string[];
-    roleId: string | null;
-    email: string;
-    reuse?: string | null;
-  }): Promise<Invite | null> {
-    if (input.reuse) {
-      const existing = await this.inviteRepo.findById(input.reuse);
-      // A live seat is answered again; so is one already used, whose
-      // redeem then answers "already used" for the caller to read the
-      // membership it made. A revoked or expired one gives way to a new one.
-      const status = existing ? inviteStatus(existing) : null;
-      if (
-        existing &&
-        existing.chapter_id === input.chapterId &&
-        (status === 'pending' || status === 'joined')
-      ) {
-        return existing;
-      }
-    }
-    if (!input.roleId) return null;
-    try {
-      const [role] = await this.roleRepo.findByIds(
-        [input.roleId],
-        input.chapterId,
-      );
-      if (!role || role.permissions.includes('*')) return null;
-      const createdBy = await this.firstSenderFor(
-        input.chapterId,
-        input.senders,
-        role.id,
-      );
-      if (!createdBy) return null;
-      return await this.inviteRepo.create(
-        this.prepareInviteData(
-          input.chapterId,
-          createdBy,
-          role,
-          input.email.trim().toLowerCase(),
-        ),
-      );
-    } catch (error) {
-      logThrowable(
-        this.logger,
-        'warn',
-        `Accepted prospect's seat was not saved (chapter ${input.chapterId})`,
-        error,
-      );
-      return null;
-    }
-  }
-
-  /**
-   * Takes back a seat nobody will use (#6561): one a second try at an
-   * accepted bid made before learning the first had claimed one. Never
-   * throws: a seat left behind is an email-bound invite that expires.
-   */
-  async discardSeat(inviteId: string): Promise<void> {
-    try {
-      await this.inviteRepo.revokePending([inviteId]);
-    } catch (error) {
-      logThrowable(
-        this.logger,
-        'warn',
-        `A spare bid seat was not taken back (invite ${inviteId})`,
-        error,
-      );
-    }
-  }
-
-  /**
-   * The first of `senders` who may invite someone into `roleId` now: holds
-   * `members:invite` (or everything) and reaches the role by rank, as the
-   * redeem requires of an invite's sender.
-   */
-  private async firstSenderFor(
-    chapterId: string,
-    senders: readonly string[],
-    roleId: string,
-  ): Promise<string | null> {
-    for (const sender of [...new Set(senders)]) {
-      const context = await this.rbac.getRankContext(chapterId, sender);
-      const role = context.roles.find((r) => r.id === roleId);
-      const mayInvite =
-        context.reach.wildcard ||
-        context.reach.permissions.has(SystemPermissions.MEMBERS_INVITE);
-      if (role && mayInvite && inviteRefusal(context, role) === null) {
-        return sender;
-      }
-    }
-    return null;
-  }
-
-  /**
    * Inserts the batch only when it fits under the daily emailed-invite
    * ceilings (`daily-send-limits.ts`): the chapter's, and the sender's across
    * all their chapters, each counting the emailed invites of the last 24
@@ -904,6 +807,7 @@ export class InviteService {
         role_id: data.role_id ?? null,
         expires_at: data.expires_at as string,
         email: data.email as string,
+        rush_candidate_id: data.rush_candidate_id ?? null,
       })),
       since: new Date(now.getTime() - DAILY_LIMIT_WINDOW_MS),
       chapterLimit: INVITE_EMAILS_PER_CHAPTER_PER_DAY,
@@ -1414,7 +1318,7 @@ export class InviteService {
     userId: string,
     acceptTerms = false,
     existingMemberCheck: { verifiedEmail: string | null } | null = null,
-  ): Promise<{ chapterId: string; memberId: string }> {
+  ): Promise<RedeemedInvite> {
     const { invite, share } = await this.findLiveInvite(token);
 
     const existingMember = await this.memberRepo.findByUserAndChapter(
@@ -1547,40 +1451,32 @@ export class InviteService {
     // first finish of onboarding sends them (`announceJoin`), so nobody is
     // told "welcome.email joined" or "A new member joined".
 
-    await this.joinBidClass(invite, member);
-
-    return { chapterId: invite.chapter_id, memberId: member.id };
+    return {
+      chapterId: invite.chapter_id,
+      memberId: member.id,
+      prospectJoined: await this.markProspectJoined(invite, userId),
+    };
   }
 
   /**
-   * A bid's seat redeemed (#6561): the new member joins the class the bid was
-   * extended into, whichever way they came in (the bid itself, or an older
-   * build's join screen listing the seat to their verified address). The
-   * system's own write, so an officer's rank rules don't apply. Never throws:
-   * a failure costs the class, which an officer can set, never the join.
+   * An invite sent from a prospect marks them joined, whichever address they
+   * signed in with. Never throws: a failure costs the mark, which a member can
+   * make by hand, never the join.
    */
-  private async joinBidClass(
+  private async markProspectJoined(
     invite: Invite,
-    member: { id: string; order_number?: number | null },
-  ): Promise<void> {
-    if (invite.reusable || !invite.email) return;
+    userId: string,
+  ): Promise<boolean> {
     try {
-      const bid = await this.bidRepo.findBySeatInvite(invite.id);
-      if (!bid?.pledge_class_id || bid.chapter_id !== invite.chapter_id) return;
-      await this.pledgeClassRepo.assignMembers(invite.chapter_id, [
-        {
-          member_id: member.id,
-          pledge_class_id: bid.pledge_class_id,
-          order_number: member.order_number ?? null,
-        },
-      ]);
+      return await this.rushMarks.markJoinedWith(invite, userId);
     } catch (error) {
       logThrowable(
         this.logger,
         'warn',
-        `A bid's new member was not put in their class (invite ${invite.id})`,
+        `A prospect who joined was not marked joined (invite ${invite.id})`,
         error,
       );
+      return false;
     }
   }
 

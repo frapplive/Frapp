@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 import { localIsoDate } from "@repo/formatting";
 import {
   RUSH_BOARD_WORDS,
-  rushOpenProspectCount,
+  rushProspectCounts,
   rushWorkSections,
   useRushPipeline,
   useViewerUserId,
@@ -146,7 +146,7 @@ export function RecruitmentListScreen() {
     (c) => viewerId !== null && c.owner_id === viewerId,
   );
   const openOf = (list: readonly RushPipelineCandidate[]) =>
-    data ? rushOpenProspectCount(data.stages, list) : 0;
+    data ? rushProspectCounts(data.stages, list).open : 0;
 
   const views: { value: ListView; label: string; count?: number }[] = [
     ...(access.add

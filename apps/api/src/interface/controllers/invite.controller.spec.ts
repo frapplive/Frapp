@@ -163,8 +163,26 @@ describe('InviteController', () => {
         userId,
         dto.role,
         dto.emails,
+        undefined,
       );
       expect(result).toEqual(expectedResult);
+    });
+
+    it('passes on the prospect an invite is sent from', async () => {
+      const create = jest
+        .spyOn(inviteService, 'createWithEmails')
+        .mockResolvedValue({ invites: [], failed: [] });
+      await controller.createWithEmails('chapter-1', 'user-1', {
+        emails: ['a@example.com'],
+        rush_candidate_id: 'cand-1',
+      });
+      expect(create).toHaveBeenCalledWith(
+        'chapter-1',
+        'user-1',
+        undefined,
+        ['a@example.com'],
+        'cand-1',
+      );
     });
   });
 
@@ -172,7 +190,11 @@ describe('InviteController', () => {
     it('should call inviteService.redeem with correct arguments', async () => {
       const userId = 'user-1';
       const dto: RedeemInviteDto = { token: 'invite-token-1' };
-      const expectedResult = { chapterId: 'chapter-1', memberId: 'member-1' };
+      const expectedResult = {
+        chapterId: 'chapter-1',
+        memberId: 'member-1',
+        prospectJoined: false,
+      };
 
       jest.spyOn(inviteService, 'redeem').mockResolvedValue(expectedResult);
 
@@ -193,9 +215,11 @@ describe('InviteController', () => {
         token: 'invite-token-1',
         accept_terms_privacy: true,
       };
-      jest
-        .spyOn(inviteService, 'redeem')
-        .mockResolvedValue({ chapterId: 'chapter-1', memberId: 'member-1' });
+      jest.spyOn(inviteService, 'redeem').mockResolvedValue({
+        chapterId: 'chapter-1',
+        memberId: 'member-1',
+        prospectJoined: false,
+      });
 
       await controller.redeem('user-1', null, dto);
 
@@ -208,9 +232,11 @@ describe('InviteController', () => {
     });
 
     it('asks for the existing-member check with the verified address only when the screen does (#5775)', async () => {
-      jest
-        .spyOn(inviteService, 'redeem')
-        .mockResolvedValue({ chapterId: 'chapter-1', memberId: 'member-1' });
+      jest.spyOn(inviteService, 'redeem').mockResolvedValue({
+        chapterId: 'chapter-1',
+        memberId: 'member-1',
+        prospectJoined: false,
+      });
 
       await controller.redeem('user-1', 'kg@example.com', {
         token: 'invite-token-1',

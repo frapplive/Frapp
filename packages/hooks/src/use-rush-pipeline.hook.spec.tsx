@@ -1,11 +1,19 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { rushCandidateFixture, rushPipelineFixture } from "./rush-fixtures";
+import {
+  rushCandidateFixture,
+  rushPipelineFixture,
+  rushStageFixture,
+} from "./rush-fixtures";
+import { rushKeys } from "./rush-keys";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 import {
   rushPipelineKeys,
+  useRushMark,
   useSetRushCandidateTags,
+  type RushMark,
   type RushPipeline,
+  type RushPipelineCandidate,
 } from "./use-rush-pipeline";
 
 const CHAPTER = "chapter-1";
@@ -96,5 +104,168 @@ describe("useSetRushCandidateTags", () => {
       queryClient.getQueryData<RushPipeline>(rushPipelineKeys.pipeline(CHAPTER))
         ?.candidates[0]?.tag_ids,
     ).toEqual([]);
+  });
+});
+
+/**
+ * The marks: each sends its own route, shows on the board before the answer
+ * as the API will leave it, and is put back when it is refused.
+ */
+describe("useRushMark", () => {
+  const STAGES = [
+    rushStageFixture("new", "New", "new", 0),
+    rushStageFixture("bid_ready", "Bid ready", "bid_ready", 1),
+    rushStageFixture("s_old", "Old", "closed", 2, { hidden: true }),
+    rushStageFixture("closed", "Closed", "closed", 3),
+  ];
+  const GIVEN = {
+    stage: "bid_ready",
+    bid_state: "extended",
+    bid_extended_at: "2026-11-20T12:00:00.000Z",
+    bid_extended_by_name: "Adrian Soto",
+  } satisfies Partial<RushPipelineCandidate>;
+
+  function setup(over: Partial<RushPipelineCandidate>, answer: unknown = {}) {
+    const read = rushPipelineFixture({
+      stages: STAGES,
+      candidates: [rushCandidateFixture({ id: "cand-1", ...over })],
+    });
+    const queryClient = createTestQueryClient();
+    queryClient.setQueryData(rushPipelineKeys.pipeline(CHAPTER), read);
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    const send = vi.fn(async () => answer);
+    const client = { POST: send, DELETE: send, GET: vi.fn() };
+    const POST = vi.spyOn(client, "POST");
+    const DELETE = vi.spyOn(client, "DELETE");
+    const wrapper = createHookWrapper({
+      client,
+      queryClient,
+      chapterId: CHAPTER,
+    });
+    const shown = () =>
+      queryClient.getQueryData<RushPipeline>(
+        rushPipelineKeys.pipeline(CHAPTER),
+      )!.candidates[0]!;
+    return { wrapper, shown, invalidate, POST, DELETE, read };
+  }
+
+  async function marked(mark: RushMark, over: Partial<RushPipelineCandidate>) {
+    const { wrapper, shown, ...rest } = setup(over);
+    const { result } = renderHook(() => useRushMark(mark), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({
+        candidateId: "cand-1",
+        byName: "Cole Hartman",
+      });
+    });
+    return { after: shown(), ...rest };
+  }
+
+  const PARAMS = { params: { path: { id: "cand-1" } } };
+
+  it("marks a bid given, bringing a closed prospect back to Bid ready", async () => {
+    const { after, POST } = await marked("bidGiven", {
+      stage: "closed",
+      closed_reason: "not_interested",
+      bid_state: "declined",
+      bid_answered_at: "2026-11-20T12:00:00.000Z",
+      bid_answered_via: "member",
+    });
+    expect(POST).toHaveBeenCalledWith("/v1/rush/candidates/{id}/bid", PARAMS);
+    expect(after).toMatchObject({
+      stage: "bid_ready",
+      closed_reason: null,
+      bid_state: "extended",
+      bid_extended_at: expect.any(String),
+      bid_extended_by_name: "Cole Hartman",
+      bid_answered_at: null,
+      bid_answered_via: null,
+    });
+  });
+
+  it("leaves an open prospect in their stage when a bid is given", async () => {
+    const { after } = await marked("bidGiven", { stage: "new" });
+    expect(after).toMatchObject({ stage: "new", bid_state: "extended" });
+  });
+
+  it("undoes a bid given", async () => {
+    const { after, DELETE } = await marked("bidNotGiven", GIVEN);
+    expect(DELETE).toHaveBeenCalledWith("/v1/rush/candidates/{id}/bid", PARAMS);
+    expect(after).toMatchObject({
+      stage: "bid_ready",
+      bid_state: "none",
+      bid_extended_at: null,
+      bid_extended_by_name: null,
+    });
+  });
+
+  it("closes someone who said no in the first visible Closed stage, follow-up cleared", async () => {
+    const { after, POST } = await marked("saidNo", {
+      ...GIVEN,
+      follow_up_on: "2026-11-25",
+    });
+    expect(POST).toHaveBeenCalledWith(
+      "/v1/rush/candidates/{id}/bid/decline",
+      PARAMS,
+    );
+    expect(after).toMatchObject({
+      stage: "closed",
+      closed_reason: "not_interested",
+      bid_state: "declined",
+      bid_extended_at: GIVEN.bid_extended_at,
+      bid_answered_by_name: "Cole Hartman",
+      follow_up_on: null,
+    });
+  });
+
+  it("marks someone joined where they are, and undoes it back to the bid", async () => {
+    const joined = await marked("joined", GIVEN);
+    expect(joined.POST).toHaveBeenCalledWith(
+      "/v1/rush/candidates/{id}/joined",
+      PARAMS,
+    );
+    expect(joined.after).toMatchObject({
+      stage: "bid_ready",
+      bid_state: "accepted",
+      bid_answered_via: "member",
+      bid_answered_by_name: "Cole Hartman",
+    });
+    const undone = await marked("notJoined", joined.after);
+    expect(undone.DELETE).toHaveBeenCalledWith(
+      "/v1/rush/candidates/{id}/joined",
+      PARAMS,
+    );
+    expect(undone.after).toMatchObject({
+      bid_state: "extended",
+      bid_answered_at: null,
+      bid_answered_by_name: null,
+    });
+  });
+
+  it("undoes a join with no bid given back to no bid", async () => {
+    const { after } = await marked("notJoined", { bid_state: "accepted" });
+    expect(after.bid_state).toBe("none");
+  });
+
+  it("reads the pipeline and the chat card's prospect again", async () => {
+    const { invalidate } = await marked("joined", GIVEN);
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: rushPipelineKeys.pipeline(CHAPTER),
+    });
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: rushKeys.detail(CHAPTER, "cand-1"),
+    });
+  });
+
+  it("puts the prospect back and throws the API's refusal", async () => {
+    const error = { statusCode: 409, message: "They already said no." };
+    const { wrapper, shown, read } = setup(GIVEN, { error });
+    const { result } = renderHook(() => useRushMark("joined"), { wrapper });
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({ candidateId: "cand-1" }),
+      ).rejects.toBe(error);
+    });
+    expect(shown()).toEqual(read.candidates[0]);
   });
 });

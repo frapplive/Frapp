@@ -5,8 +5,6 @@ import type {
   SendInterestFormPushedUpEmailParams,
   SendInterestFormReceiptEmailParams,
   SendInviteEmailParams,
-  SendBidConfirmEmailParams,
-  SendBidEmailParams,
   SendCouncilDecisionEmailParams,
   SendCouncilWaitingEmailParams,
   SendSchoolCodeEmailParams,
@@ -14,19 +12,7 @@ import type {
 } from '#domain/adapters/email.interface';
 import { FRAPP_TEAM_EMAIL } from '@repo/validation';
 import { logThrowable } from '../observability/log-throwable';
-import { drawHousePicture } from './house/house-picture';
-import {
-  EMAIL_CONTENT_WIDTH,
-  renderEmail,
-  type EmailContent,
-} from './layout/email-layout';
-import { bidConfirmEmail } from './templates/bid-confirm.email';
-import {
-  BID_HOUSE_CONTENT_ID,
-  BID_PICTURE_MAX_HEIGHT,
-  bidEmail,
-  type BidEmailPicture,
-} from './templates/bid.email';
+import { renderEmail, type EmailContent } from './layout/email-layout';
 import {
   councilDecisionEmail,
   councilWaitingEmail,
@@ -38,15 +24,6 @@ import { inviteEmail } from './templates/invite.email';
 import { schoolCodeEmail } from './templates/school-code.email';
 import { waitlistJoinedEmail } from './templates/waitlist.email';
 
-/** A file sent with an email; with `content_id`, a picture its HTML shows. */
-type ResendAttachment = {
-  filename: string;
-  /** Base64. */
-  content: string;
-  content_type: string;
-  content_id?: string;
-};
-
 /** What one send posts, besides who it's from. */
 type ResendMessage = {
   to: string;
@@ -55,7 +32,6 @@ type ResendMessage = {
   text: string;
   /** Resend's field name; the waitlist mail and a council's answer set one. */
   reply_to?: string;
-  attachments?: ResendAttachment[];
 };
 
 function message(to: string, content: EmailContent): ResendMessage {
@@ -147,61 +123,6 @@ export class ResendEmailProvider implements IEmailProvider {
     return this.send('interest form push-up', () =>
       message(params.to, interestFormPushedUpEmail(params)),
     );
-  }
-
-  sendBidConfirmEmail(params: SendBidConfirmEmailParams): Promise<boolean> {
-    return this.send('bid confirmation', () =>
-      message(params.to, bidConfirmEmail(params)),
-    );
-  }
-
-  /**
-   * The bid, with its picture of the house when one can be drawn (#6566).
-   * A picture that can't be drawn is logged and left out: the email goes
-   * without it, never not at all.
-   */
-  async sendBidEmail(params: SendBidEmailParams): Promise<boolean> {
-    const picture = await this.housePicture(params);
-    return this.send('bid', () => ({
-      ...message(params.to, bidEmail(params, picture ? picture.shown : null)),
-      ...(picture
-        ? {
-            attachments: [
-              {
-                filename: 'house.png',
-                content: picture.png.toString('base64'),
-                content_type: 'image/png',
-                content_id: BID_HOUSE_CONTENT_ID,
-              },
-            ],
-          }
-        : {}),
-    }));
-  }
-
-  private async housePicture(
-    params: SendBidEmailParams,
-  ): Promise<{ png: Buffer; shown: BidEmailPicture } | null> {
-    if (!params.house) return null;
-    try {
-      const { counts } = params.house;
-      const { png, width, height } = await drawHousePicture({
-        counts,
-        marks: params.house.marks,
-        accent: params.house.accent,
-        maxWidth: EMAIL_CONTENT_WIDTH,
-        maxHeight: BID_PICTURE_MAX_HEIGHT,
-      });
-      return { png, shown: { width, height, counts } };
-    } catch (error) {
-      logThrowable(
-        this.logger,
-        'warn',
-        'The bid email went without its picture of the house',
-        error,
-      );
-      return null;
-    }
   }
 
   sendCouncilWaitingEmail(

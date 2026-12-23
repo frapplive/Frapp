@@ -413,9 +413,9 @@ try {
       candidate,
     ]);
   const linkWithBid = await link(CH_A, jordan2.candidate_id);
-  // Rescinded: the state never returns to 'none', and a closed bid is no bar.
+  // The mark undone: with no bid, nothing bars the link.
   await db.query(
-    `update rush_candidates set bid_state = 'rescinded' where id = $1`,
+    `update rush_candidates set bid_state = 'none' where id = $1`,
     [jordan2.candidate_id],
   );
   const linkOtherChapter = await link(CH_B, jordan2.candidate_id);

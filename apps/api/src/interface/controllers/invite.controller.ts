@@ -59,7 +59,10 @@ import {
   FeatureEvent,
   type FeatureEventInput,
 } from '../decorators/feature-event.decorator';
-import type { BulkEmailInviteResult } from '../../application/services/invite.service';
+import type {
+  BulkEmailInviteResult,
+  RedeemedInvite,
+} from '../../application/services/invite.service';
 
 @ApiTags('Invites')
 @ApiBearerAuth()
@@ -191,6 +194,7 @@ export class InviteController {
       userId,
       dto.role,
       dto.emails,
+      dto.rush_candidate_id,
     );
   }
 
@@ -238,6 +242,12 @@ export class InviteController {
       }: FeatureEventInput<RedeemInviteDto, { chapterId: string }>) =>
         result.chapterId,
     },
+  )
+  @FeatureEvent(
+    'rush-candidate-joined',
+    ({ result }: FeatureEventInput<RedeemInviteDto, RedeemedInvite>) =>
+      result.prospectJoined ? { by_hand: false } : null,
+    { chapterId: ({ result }) => result.chapterId },
   )
   async redeem(
     @CurrentUser('id') userId: string,

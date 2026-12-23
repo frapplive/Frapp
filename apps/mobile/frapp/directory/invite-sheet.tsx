@@ -12,6 +12,10 @@ import {
 } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
 import {
+  RUSH_INVITE_ONE_ADDRESS,
+  type RushInviteProspect,
+} from "@repo/hooks/rush-invite";
+import {
   dedupeEmails,
   isInviteEmail,
   MAX_INVITE_EMAILS,
@@ -41,24 +45,34 @@ import { CopyWordsButton } from "../ui/copy-button";
  * or Make a link when the role has none, which copies the link it makes. The
  * button itself says Copied or Couldn't copy (#8554). Nobody is ever handed a
  * token.
+ *
+ * Asked for from a prospect, it opens with their address and the chapter's
+ * new-member role, and goes to that one address.
  */
 export function InviteSheet({
   open,
   onClose,
   chapterName,
+  prospect,
 }: {
   open: boolean;
   onClose: () => void;
   chapterName: string | null;
+  /** Who it is for, when it was asked for from their page. */
+  prospect?: RushInviteProspect;
 }) {
-  const [emails, setEmails] = useState<string[]>([]);
+  const start = prospect?.email ? [prospect.email] : [];
+  // `null` until the chips are touched.
+  const [edited, setEdited] = useState<string[] | null>(null);
+  const emails = edited ?? start;
   const [typed, setTyped] = useState("");
   const [pickingRole, setPickingRole] = useState(false);
   const roles = useInviteRoleChoices();
   const [role, setRole] = useState<string | null>(null);
+  const wanted = role ?? prospect?.role;
   const picked =
-    role && roles.choices.some((choice) => choice.name === role)
-      ? role
+    wanted && roles.choices.some((choice) => choice.name === wanted)
+      ? wanted
       : (roles.defaultRole ?? null);
   const send = useEmailInvites();
   const linksRead = useChapterLinks({ enabled: open });
@@ -77,9 +91,9 @@ export function InviteSheet({
   const take = (words: string) => {
     const parts = splitAddresses(words);
     if (parts.length === 0) return;
-    setEmails((current) =>
+    setEdited((current) =>
       // Kept whole, never cut: past the cap Send waits and says so.
-      dedupeEmails([...current, ...parts]),
+      dedupeEmails([...(current ?? start), ...parts]),
     );
   };
   const onType = (next: string) => {
@@ -104,16 +118,18 @@ export function InviteSheet({
         ? WORDS.notAnAddress
         : bad.length > 1
           ? WORDS.notAddresses(bad.length)
-          : all.length > MAX_INVITE_EMAILS
-            ? WORDS.tooManyAddresses(MAX_INVITE_EMAILS)
-            : null;
+          : prospect && all.length > 1
+            ? RUSH_INVITE_ONE_ADDRESS
+            : all.length > MAX_INVITE_EMAILS
+              ? WORDS.tooManyAddresses(MAX_INVITE_EMAILS)
+              : null;
   // What Send waits for that is worth saying out loud: an unfinished
-  // address, or more than the cap.
-  const loud = bad.length > 0 || all.length > MAX_INVITE_EMAILS;
+  // address, or more of them than it takes.
+  const loud = all.length > 0 && unmet !== null;
   const roleLabel = picked ? links.label(picked) : "";
 
   const close = () => {
-    setEmails([]);
+    setEdited(null);
     setTyped("");
     setPickingRole(false);
     onClose();
@@ -121,7 +137,7 @@ export function InviteSheet({
   const submit = () => {
     if (unmet || !picked) return;
     send.mutate(
-      { role: picked, emails: all },
+      { role: picked, emails: all, rush_candidate_id: prospect?.candidateId },
       {
         onSuccess: (answer) => {
           const missed = answer.failed.length;
@@ -157,7 +173,7 @@ export function InviteSheet({
       edge={pickingRole ? "flush" : "inset"}
       open={open}
       onClose={close}
-      changed={emails.length > 0 || typed.trim().length > 0}
+      changed={emails.join() !== start.join() || typed.trim().length > 0}
       // Picking the role is a step inside the invite: its way back is the
       // link under the title, and a Cancel beside "As Member" would read as
       // leaving the step while closing the whole invite.
@@ -220,9 +236,7 @@ export function InviteSheet({
                   key={email}
                   label={email}
                   wrong={!isInviteEmail(email)}
-                  onRemove={() =>
-                    setEmails((current) => current.filter((e) => e !== email))
-                  }
+                  onRemove={() => setEdited(emails.filter((e) => e !== email))}
                   removeLabel={WORDS.removeAddress(email)}
                 />
               ))}

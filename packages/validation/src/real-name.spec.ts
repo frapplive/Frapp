@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  offeredName,
   owesRealName,
   REAL_NAME_COPY,
   realNamePartLine,
@@ -100,41 +99,17 @@ describe("realNameStart", () => {
     ).toEqual({ first: "Mary Kate", last: "Olsen" });
   });
 
-  it("starts empty over a stand-in, or offers a name from elsewhere", () => {
+  it("starts empty over a stand-in", () => {
     const me = {
       display_name: "jreyes2027",
       email: "jreyes2027@example.com",
       name_confirmed_at: null,
     };
     expect(realNameStart(me)).toEqual({ first: "", last: "" });
-    expect(realNameStart(me, { first: " Leo ", last: "Park" })).toEqual({
-      first: "Leo",
-      last: "Park",
-    });
     expect(realNameStart({ ...me, display_name: "Member" })).toEqual({
       first: "",
       last: "",
     });
-  });
-
-  it("keeps the account's own name over one from elsewhere", () => {
-    expect(
-      realNameStart(
-        { display_name: "Jordan Reyes", name_confirmed_at: null },
-        { first: "Leo", last: "Park" },
-      ),
-    ).toEqual({ first: "Jordan", last: "Reyes" });
-  });
-});
-
-describe("offeredName", () => {
-  it("takes a rush sign-up's parts, or nothing when it has none", () => {
-    expect(offeredName({ first_name: " Leo ", last_name: "Park" })).toEqual({
-      first: "Leo",
-      last: "Park",
-    });
-    expect(offeredName({ first_name: "", last_name: null })).toBeNull();
-    expect(offeredName(null)).toBeNull();
   });
 });
 

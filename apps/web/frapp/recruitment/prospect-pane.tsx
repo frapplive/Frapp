@@ -6,12 +6,13 @@ import {
   formatWeekdayDay,
   parseBareDateLocalNoon,
 } from "@repo/formatting";
-import type {
-  RushContactKind,
-  RushPipelineAccess,
-  RushPipelineCandidate,
-  RushStage,
-  RushTag,
+import {
+  useCurrentChapter,
+  type RushContactKind,
+  type RushPipelineAccess,
+  type RushPipelineCandidate,
+  type RushStage,
+  type RushTag,
 } from "@repo/hooks";
 import {
   RUSH_MORE_CONTACT_KINDS,
@@ -20,6 +21,8 @@ import {
   rushContactThreadWords,
   type RushBidEvent,
 } from "@repo/hooks/rush-prospect";
+import { rushClosedStrip } from "@repo/hooks/rush-close";
+import type { RushProspectActionKind } from "@repo/hooks/rush-prospect-actions";
 import {
   RUSH_CONTACT_KIND_OPTIONS,
   useRushContactDraft,
@@ -42,6 +45,7 @@ import {
   RUSH_NOTE_MAX,
 } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
+import { InviteDialog } from "../directory/invite-dialog";
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
@@ -57,9 +61,9 @@ import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Picker } from "../ui/picker";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
 import { failed } from "./failed";
-import { ProspectStrip, useProspectBid } from "./bid-strip";
 import { DuplicateStrip } from "./duplicate";
 import { ProspectSide } from "./prospect-side";
 import { WarnStrip } from "./warn-strip";
@@ -77,14 +81,21 @@ const KIND_ICONS: Record<RushContactKind, ReactNode> = {
 };
 
 const BID_ICONS: Record<RushBidEvent, ReactNode> = {
-  extended: <S.email aria-hidden="true" />,
-  recorded: <S.check aria-hidden="true" />,
-  emailed: <S.email aria-hidden="true" />,
-  confirmed: <S.done aria-hidden="true" />,
-  invited: <S.invite aria-hidden="true" />,
-  declined: <S.close aria-hidden="true" />,
-  rescinded: <S.block aria-hidden="true" />,
-  expired: <S.excused aria-hidden="true" />,
+  given: <S.compose aria-hidden="true" />,
+  joined: <S.done aria-hidden="true" />,
+  saidNo: <S.close aria-hidden="true" />,
+};
+
+const ACTION_ICONS: Record<RushProspectActionKind, ReactNode> = {
+  bidGiven: <S.compose aria-hidden="true" />,
+  bidNotGiven: <S.undo aria-hidden="true" />,
+  saidNo: <S.close aria-hidden="true" />,
+  joined: <S.check aria-hidden="true" />,
+  notJoined: <S.undo aria-hidden="true" />,
+  invite: <S.invite aria-hidden="true" />,
+  close: <S.done aria-hidden="true" />,
+  reopen: <S.retry aria-hidden="true" />,
+  move: <S.goTo aria-hidden="true" />,
 };
 
 const NOTE_ACTION_ICONS: Record<RushNoteAction["action"], ReactNode> = {
@@ -94,17 +105,18 @@ const NOTE_ACTION_ICONS: Record<RushNoteAction["action"], ReactNode> = {
 
 /**
  * One prospect opened beside Recruitment's list (R14Prospect, #6457 steps
- * 3G3 to 3G5). The header names them, says their stage and last contact,
- * and carries one main button: the bid's (Confirm, Record an answer,
- * Extend again) or Reopen when they have one (`useProspectBid`), else the
- * next stage ("Move to Bid ready"). Every other move is behind "...", with
- * one Close prospect for the closed stages and Rescind red and last. Under
- * it, the thread: the strip that says someone else may be them, with Compare
- * (`duplicate.tsx`), the bid's or closing's, a due follow-up's with Done,
- * then what has happened, oldest first by day (how they arrived, the
- * contacts members logged, the chapter's notes), then Log a contact and the
- * note composer. The side column holds the rows a recruiter works them by
- * (`ProspectSide`), and stacks under the thread when the pane is narrow.
+ * 3G3 to 3G5). The header names them, says where they stand ("Bid given
+ * yesterday", "Joined today", else their stage and last contact), and
+ * carries one main button, the step to take next, with the rest behind
+ * "..." (`rushProspectActions`). A mark is one press and asks nothing, since
+ * another takes it back. Invite to Frapp opens the app's own invite
+ * (`InviteDialog`). Under it, the thread: the strip that says someone else
+ * may be them, with Compare (`duplicate.tsx`), the one a closed prospect
+ * wears, a due follow-up's with Done, then what has happened, oldest first
+ * by day (how they arrived, the bid's marks, the contacts members logged,
+ * the chapter's notes), then Log a contact and the note composer. The side
+ * column holds the rows a recruiter works them by (`ProspectSide`), and
+ * stacks under the thread when the pane is narrow.
  *
  * Every write keeps today's gates: the role's key (`access`), and a paid
  * write that is open (`usePaidWriteHold`). Under a hold the main move greys
@@ -149,11 +161,11 @@ export function ProspectPane({
     today,
     hold: hold.hold,
     onMove,
-    useBid: useProspectBid,
-    moveIcon: <S.goTo />,
+    failed,
+    icons: ACTION_ICONS,
   });
-  const { name, meta, bid, next } = page;
-  const more: MenuEntry[] = page.more;
+  const { name, meta, main, invite } = page;
+  const chapter = useCurrentChapter();
 
   return (
     <Pane width="fill" aria-label={name}>
@@ -164,20 +176,20 @@ export function ProspectPane({
         lead={back ? undefined : <Face size="medium" name={name} />}
         back={back}
         action={
-          bid.action ??
-          (next ? (
+          main ? (
             <Button
-              track="prospect-pane: move to"
-              variant="main"
-              unmet={hold.hold}
-              glyph={<S.goTo aria-hidden="true" />}
-              onClick={() => onMove(candidate, [next])}
+              track={main.track}
+              variant={main.quiet ? "quiet" : "main"}
+              unmet={main.unmet}
+              pending={main.pending}
+              glyph={main.icon}
+              onClick={main.onSelect}
             >
-              {WORDS.moveTo(next.label)}
+              {main.label}
             </Button>
-          ) : undefined)
+          ) : undefined
         }
-        more={more.length > 0 ? more : undefined}
+        more={page.more.length > 0 ? page.more : undefined}
         onClose={onClose}
       />
       <div
@@ -204,7 +216,14 @@ export function ProspectPane({
           <ProspectSide {...page.sideProps} />
         </aside>
       </div>
-      {bid.dialogs}
+      {invite.open ? (
+        <InviteDialog
+          open
+          onOpenChange={(open) => !open && invite.close()}
+          chapterName={chapter.data?.name ?? null}
+          prospect={invite.prospect}
+        />
+      ) : null}
     </Pane>
   );
 }
@@ -257,7 +276,7 @@ function Thread({
         viewerId={viewerId}
         hold={hold}
       />
-      <ProspectStrip candidate={candidate} stages={stages} today={today} />
+      <ClosedStrip candidate={candidate} stages={stages} />
       {strip ? (
         <WarnStrip
           symbol={<S.problem />}
@@ -312,6 +331,30 @@ function Thread({
           draftable={access.writeNotes}
         />
       ) : null}
+    </div>
+  );
+}
+
+/** Why a closed prospect was closed, in one line with its symbol (R15Recruit). */
+function ClosedStrip({
+  candidate,
+  stages,
+}: {
+  candidate: RushPipelineCandidate;
+  stages: readonly RushStage[];
+}) {
+  const strip = rushClosedStrip(candidate, stages);
+  if (!strip) return null;
+  return (
+    <div className="fr:flex fr:items-center fr:gap-3 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-2.5">
+      <StatusSymbol
+        status={strip.status}
+        word={strip.word}
+        className="fr:shrink-0"
+      />
+      <p className="fr:m-0 fr:min-w-0 fr:flex-1 fr:text-label fr:font-semibold fr:text-text">
+        {strip.lead}
+      </p>
     </div>
   );
 }
@@ -425,7 +468,6 @@ function ThreadLine({
       <EventLine
         icon={BID_ICONS[item.event]}
         time={formatTimeOfDay(new Date(item.at).toISOString())}
-        detail={item.detail}
       >
         {item.who ? (
           <>

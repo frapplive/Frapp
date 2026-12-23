@@ -17,7 +17,6 @@ import {
   NAME_LOCK_COPY,
   REAL_NAME_COPY,
   DISPLAY_NAME_MAX_LENGTH,
-  type NameParts,
 } from "@repo/validation";
 import { usePhotoChange } from "../../profile/photo-change";
 import { Button } from "../../ui/button";
@@ -53,15 +52,9 @@ import { S } from "../../ui/symbol";
  * `finishes` says so (`finishesOnboarding`; #5815).
  */
 export function YourRoom({
-  prefill = null,
   finishes,
   onDone,
 }: {
-  /**
-   * A name from elsewhere, offered when sign-in carried none (a bid's rush
-   * sign-up, #6561; `offeredName`); the account's own name wins.
-   */
-  prefill?: NameParts | null;
   /** Whether leaving this step marks onboarding done. */
   finishes: boolean;
   onDone: () => void;
@@ -73,7 +66,7 @@ export function YourRoom({
   const me = userQuery.data as YourRoomAccount | undefined;
   const nicknames = useOwnNickname({ enabled: !!me }).data;
   const keepNickname = useSetOwnNickname();
-  const room = useYourRoomName(me, prefill, nicknames);
+  const room = useYourRoomName(me, nicknames);
   const house = useHouse();
   const updateUser = useUpdateUser();
   const classLine = yourRoomClassLine(house.data);

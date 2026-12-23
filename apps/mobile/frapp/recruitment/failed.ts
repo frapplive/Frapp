@@ -3,7 +3,7 @@ import { errorToast } from "../ui/toast";
 
 /**
  * A refused write on Recruitment, said in a toast: what didn't happen, then
- * why, in the API's words ("Couldn't extend the bid. It expired."). Web's
+ * why, in the API's words ("Couldn't mark them joined. They already joined."). Web's
  * `apps/web/frapp/recruitment/failed.ts`, so every recruitment screen on
  * both apps says a failure this one way.
  */

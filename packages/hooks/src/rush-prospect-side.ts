@@ -23,7 +23,7 @@ import {
   RUSH_PROSPECT_WORDS as WORDS,
   rushStageChoices,
 } from "./rush-prospect";
-import { rushDayInSentence } from "./rush-bids";
+import { rushDayInSentence } from "./rush-dates";
 import { rushFollowUpFor, rushRowMark } from "./rush-work";
 import { actionFailure, type ActionFailure } from "./use-failure-line";
 import { useMemberDisplayNames } from "./use-members";

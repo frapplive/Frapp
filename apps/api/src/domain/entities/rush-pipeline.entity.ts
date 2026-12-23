@@ -89,9 +89,7 @@ export interface RushContactView {
 export interface RushSettingsRow {
   chapter_id: string;
   stale_days: number;
-  /** Days a bid stays open before it expires (Winston, 2026-11-24). */
-  bid_expiry_days: number;
-  /** The role an accepted PNM's invite carries; null means the default. */
+  /** The role picked for someone invited from their prospect; null means the default. */
   new_member_role_id: string | null;
   /** The recruitment contacts role (#6293; a Group until then, #5973). */
   contacts_role_id: string | null;
@@ -102,9 +100,9 @@ export interface RushSettingsRow {
    * private enough (#5985), so they're told once; cleared by a new pick.
    */
   card_channel_warned_at: string | null;
-  /** The class a bid is extended into (#6561); null means the newest. */
+  /** Nothing reads these; the table still holds what was saved. */
+  bid_expiry_days: number;
   new_member_class_id: string | null;
-  /** Whether the bid-night screen is on (#6561). */
   bid_night_screen: boolean;
   updated_at: string;
 }
@@ -112,12 +110,9 @@ export interface RushSettingsRow {
 /** What a settings save changes; a field left out keeps its value. */
 export interface RushSettingsPatch {
   stale_days?: number;
-  bid_expiry_days?: number;
   new_member_role_id?: string | null;
   contacts_role_id?: string | null;
   card_channel_id?: string | null;
-  new_member_class_id?: string | null;
-  bid_night_screen?: boolean;
 }
 
 /** A member holding the contacts role who can't open recruitment. */
@@ -129,7 +124,8 @@ export interface RushSettingsSkippedMember {
 /** A chapter's recruitment settings, defaults filled in. */
 export interface RushSettings {
   stale_days: number;
-  bid_expiry_days: number;
+  /** Always 7: phones on 0.15 to 0.20 require it. Bids don't expire. */
+  bid_expiry_days: 7;
   /** The role picked on the settings page, or null for the default. */
   new_member_role_id: string | null;
   /**
@@ -152,14 +148,6 @@ export interface RushSettings {
    */
   contacts_role_skipped: RushSettingsSkippedMember[];
   card_channel_id: string | null;
-  /**
-   * The class a bid is extended into (#6561), as picked; null means the
-   * chapter's newest class, or no class when it keeps none. Always set;
-   * optional in the contract for older builds.
-   */
-  new_member_class_id?: string | null;
-  /** Whether the bid-night screen is on (#6561); on by default. */
-  bid_night_screen?: boolean;
 }
 
 /** What the pipeline reads of one interest-form submission (#5985). */
@@ -184,11 +172,38 @@ export interface RushSignUp {
 }
 
 /**
+ * What phones on 0.15 to 0.20 require of a bid and nothing fills any more
+ * (`RETIRED_BID_FIELDS`).
+ */
+export interface RushBidRetiredFields {
+  bid_expires_at: null;
+  bid_acceptance_recorded_at: null;
+  bid_acceptance_recorded_by_name: null;
+  bid_confirm_emailed: false;
+  bid_rescind_reason: null;
+  bid_invite_sent: null;
+}
+
+/**
+ * Where a prospect's bid stands, with names in place of ids. Only what the
+ * state means is filled in: `none` has no dates or names, and `extended` has
+ * no answer.
+ */
+export interface RushBidView extends RushBidRetiredFields {
+  id: string;
+  bid_state: RushBidState;
+  bid_extended_at: string | null;
+  bid_extended_by_name: string | null;
+  bid_answered_at: string | null;
+  bid_answered_by_name: string | null;
+  bid_answered_via: RushBidAnsweredVia | null;
+}
+
+/**
  * One candidate as the pipeline shows it. Rating averages and vote counts are
  * left out for a viewer without `rush:view_results`, as on the card (#4084).
  */
-export interface RushPipelineCandidate {
-  id: string;
+export interface RushPipelineCandidate extends RushBidView {
   display_name: string;
   user_id: string | null;
   stage: string;
@@ -230,31 +245,6 @@ export interface RushPipelineCandidate {
    * prospect too. Null for one who never signed up, or withdrew everything.
    */
   sign_up: RushSignUp | null;
-  /** The bid's full state and who did what when (#5973). */
-  bid_state: RushBidState;
-  bid_extended_at: string | null;
-  bid_extended_by_name: string | null;
-  bid_expires_at: string | null;
-  bid_acceptance_recorded_at: string | null;
-  bid_acceptance_recorded_by_name: string | null;
-  /** The PNM was emailed the one-tap confirmation; never the address. */
-  bid_confirm_emailed: boolean;
-  bid_answered_at: string | null;
-  bid_answered_by_name: string | null;
-  bid_answered_via: RushBidAnsweredVia | null;
-  bid_rescind_reason: string | null;
-  /**
-   * On an accepted bid: whether the seat was saved (#6561), the invite the
-   * new member walks in with; else null. No invite email goes out.
-   */
-  bid_invite_sent: boolean | null;
-  /** When the prospect said "That wasn't me" to a recorded acceptance (#6561). */
-  bid_disowned_at?: string | null;
-  /**
-   * The prospect's note with their decline (#6561). Present only for a viewer
-   * holding `rush:manage`: the chair reads it, nobody else.
-   */
-  bid_decline_note?: string | null;
 }
 
 export interface RushPipeline {

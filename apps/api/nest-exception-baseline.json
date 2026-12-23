@@ -113,7 +113,6 @@
     "src/application/services/report-export.service.ts",
     "src/application/services/resolve-semester-archive-range.ts",
     "src/application/services/role-tier.service.ts",
-    "src/application/services/rush-bid.service.ts",
     "src/application/services/rush-pipeline.service.ts",
     "src/application/services/rush-settings.service.ts",
     "src/application/services/rush.service.ts",

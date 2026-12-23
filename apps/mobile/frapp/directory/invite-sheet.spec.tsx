@@ -57,6 +57,10 @@ vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
 import { Share } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { DIRECTORY_WORDS as WORDS, type Directory } from "@repo/hooks";
+import {
+  RUSH_INVITE_ONE_ADDRESS,
+  type RushInviteProspect,
+} from "@repo/hooks/rush-invite";
 import { COPY_STATE_WORDS } from "@repo/hooks/use-copy-state";
 import { InviteSheet } from "@/frapp/directory/invite-sheet";
 import { InvitedList } from "@/frapp/directory/invited-list";
@@ -208,6 +212,73 @@ describe("inviting on the phone", () => {
     expect(Share.share).toHaveBeenCalledWith({
       message: expect.stringMatching(/\/join\?token=secret-token$/),
     });
+  });
+});
+
+describe("inviting from a prospect's page", () => {
+  const drawFor = (over: Partial<RushInviteProspect> = {}) =>
+    draw(
+      <InviteSheet
+        open
+        onClose={vi.fn()}
+        chapterName="Northfield"
+        prospect={{
+          candidateId: "p1",
+          email: "oscar@example.edu",
+          role: "Alumni",
+          ...over,
+        }}
+      />,
+    );
+
+  it("opens with their address and the role, and sends their id with it", async () => {
+    await drawFor();
+    expect(text()).toContain("oscar@example.edu");
+    expect(text()).toContain(WORDS.asRole("Alumni"));
+    // What it opened with isn't the member's own work: a close asks nothing.
+    expect(tree!.root.findByType(Sheet).props.changed).toBe(false);
+    await press(WORDS.send(1));
+    expect(state.send).toHaveBeenCalledWith(
+      {
+        role: "Alumni",
+        emails: ["oscar@example.edu"],
+        rush_candidate_id: "p1",
+      },
+      expect.anything(),
+    );
+  });
+
+  it("goes to one address, and says so", async () => {
+    // The line under the field; a press on Send says the same above it.
+    const line = () =>
+      tree!.root.findAll(
+        (node) =>
+          node.props.accessibilityRole === "alert" &&
+          node.props.children === RUSH_INVITE_ONE_ADDRESS,
+      );
+    await drawFor();
+    expect(line()).toHaveLength(0);
+    await act(async () => field().props.onChangeText("owen@example.edu "));
+    expect(line()).not.toHaveLength(0);
+    await press(WORDS.send(2));
+    expect(state.send).not.toHaveBeenCalled();
+
+    // The address can be swapped for another one.
+    await press(WORDS.removeAddress("oscar@example.edu"));
+    expect(line()).toHaveLength(0);
+    expect(tree!.root.findByType(Sheet).props.changed).toBe(true);
+    await press(WORDS.send(1));
+    expect(state.send).toHaveBeenCalledWith(
+      expect.objectContaining({ emails: ["owen@example.edu"] }),
+      expect.anything(),
+    );
+  });
+
+  it("starts empty at the usual role for someone a member added", async () => {
+    await drawFor({ email: null, role: null });
+    expect(text()).toContain(WORDS.asRole("New Member"));
+    await press(WORDS.send(0));
+    expect(state.send).not.toHaveBeenCalled();
   });
 });
 

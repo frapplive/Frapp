@@ -263,7 +263,12 @@ export function useEmailInvites() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: ["invites", "email-invites"],
-    mutationFn: async (body: { role?: string; emails: string[] }) => {
+    mutationFn: async (body: {
+      role?: string;
+      emails: string[];
+      /** The prospect it was sent from, whom the join marks (one address). */
+      rush_candidate_id?: string;
+    }) => {
       const { data, error } = await client.POST("/v1/invites/email", { body });
       if (error) throw error;
       return data;

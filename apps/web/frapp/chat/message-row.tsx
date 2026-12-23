@@ -77,9 +77,7 @@ import { MessageGifImage } from "./gif-image";
 import { LinkPreviewCard } from "./link-preview";
 import { FaceHat, NameFlair } from "./flair";
 import { MessageBody } from "./message-body";
-import { readBidAcceptedPayload } from "@repo/chat-core/bid-accepted";
 import { S } from "../ui/symbol";
-import { BidAcceptedCard } from "./bid-accepted-card";
 import { MessageCard } from "./message-card";
 import { MessageFiles } from "./message-files";
 import { OnAccentContext } from "./on-accent";
@@ -404,8 +402,6 @@ function SentMessageBody({
   const wordsState: keyof typeof WORDS_STATE_CLASSES =
     confirmed || failed ? "settled" : "sending";
   const card = readDrawnCard(message);
-  // A yes to a bid (#6561): a card `readDrawnCard` doesn't know yet.
-  const bidCard = card ? null : readBidAcceptedPayload(message);
   const note =
     card?.kind === "minutes"
       ? minutesCardNote(message, card.payload)
@@ -572,7 +568,6 @@ function SentMessageBody({
     drawn.entries.length + drawn.imported.length > 0 &&
     hasBubbleWords(message) &&
     !card &&
-    !bidCard &&
     !message.forwarded_from &&
     message.attachment_count === 0 &&
     !(message.link_preview && !message.is_deleted) &&
@@ -682,7 +677,7 @@ function SentMessageBody({
   if (bubbles) {
     // A bubble holds words: a card, files, a GIF and a forwarded copy draw
     // bare beside it. Minutes' note is words.
-    const bubbleWords = card || bidCard ? note : hasBubbleWords(message);
+    const bubbleWords = card ? note : hasBubbleWords(message);
     const bubble = bubbleWords ? (
       <div className={BUBBLE_MEASURE_CLASS}>
         <div
@@ -714,9 +709,7 @@ function SentMessageBody({
         </div>
       </div>
     ) : null;
-    const drawnCard = bidCard ? (
-      <BidAcceptedCard payload={bidCard} />
-    ) : card ? (
+    const drawnCard = card ? (
       <MessageCard message={message} card={card} kit={kit} />
     ) : null;
     content = (
@@ -811,12 +804,7 @@ function SentMessageBody({
             </div>
           ) : null}
           {startsRun && !compact ? byline : null}
-          {bidCard ? (
-            <>
-              <BidAcceptedCard payload={bidCard} />
-              {marksUnder}
-            </>
-          ) : card ? (
+          {card ? (
             <>
               {/* Minutes sent to the channel carry the sender's note above
                   the card, never the fallback line the card already says. */}

@@ -2,7 +2,6 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
-  IsEmail,
   IsIn,
   IsInt,
   IsOptional,
@@ -18,18 +17,12 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { HouseClassDto } from './house.dto';
-import { InviteHouseDto } from './invite.dto';
 import {
   RUSH_CLOSED_REASONS,
   RUSH_CONTACT_KINDS,
   RUSH_CONTACT_NOTE_MAX,
   RUSH_FOLLOW_UP_NOTE_MAX,
   RUSH_STALE_DAYS_MAX,
-  RUSH_BID_EXPIRY_DAYS_MAX,
-  RUSH_BID_EXPIRY_DAYS_MIN,
-  RUSH_BID_DECLINE_NOTE_MAX,
-  RUSH_BID_RESCIND_REASON_MAX,
   RUSH_BID_STATES,
   type RushBidState,
   RUSH_STALE_DAYS_MIN,
@@ -48,6 +41,7 @@ import {
   type RushStageCategory,
 } from '@repo/validation';
 import type {
+  RushBidView,
   RushContactView,
   RushNoteView,
   RushPipeline,
@@ -64,10 +58,6 @@ import type {
   RushBidAnsweredVia,
   RushBidStatus,
 } from '#domain/entities/rush-candidate.entity';
-import type {
-  RushBidConfirmationPreview,
-  RushBidResult,
-} from '../../application/services/rush-bid.service';
 import type { AssertNever } from './drift-guard';
 import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
 
@@ -141,10 +131,110 @@ export class RushSignUpDto implements RushSignUp {
   referrer_name: string | null;
 }
 
-export class RushPipelineCandidateDto implements RushPipelineCandidate {
+const ALWAYS_NULL = 'Always null: phones on 0.15 to 0.20 require the field.';
+
+/** `RushBidView`: where a prospect's bid stands. */
+export class RushBidDto implements RushBidView {
   @ApiProperty({ format: 'uuid' })
   id: string;
 
+  @ApiProperty({
+    enum: RUSH_BID_STATES,
+    description:
+      '`extended`: a bid was given. `accepted`: they joined. `declined`: they said no. `bid_status` is the two-value form for shipped clients.',
+  })
+  bid_state: RushBidState;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      'When the bid was marked given. It stays once they join or say no; null in `none`, and for someone marked joined with no bid given.',
+  })
+  bid_extended_at: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  bid_extended_by_name: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'When they joined or said no; null in the other two states.',
+  })
+  bid_answered_at: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Who marked them joined or said no; null when joining Frapp marked them.',
+  })
+  bid_answered_by_name: string | null;
+
+  @ApiProperty({
+    enum: ['member', 'pnm', 'system'],
+    nullable: true,
+    description:
+      '`member`: someone marked it. `pnm`: joining Frapp with an invite sent from their prospect marked it. `system` is only on old rows.',
+  })
+  bid_answered_via: RushBidAnsweredVia | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    deprecated: true,
+    description: ALWAYS_NULL,
+  })
+  bid_expires_at: null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    deprecated: true,
+    description: ALWAYS_NULL,
+  })
+  bid_acceptance_recorded_at: null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    deprecated: true,
+    description: ALWAYS_NULL,
+  })
+  bid_acceptance_recorded_by_name: null;
+
+  @ApiProperty({
+    type: Boolean,
+    deprecated: true,
+    description: 'Always false: phones on 0.15 to 0.20 require the field.',
+  })
+  bid_confirm_emailed: false;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    deprecated: true,
+    description: ALWAYS_NULL,
+  })
+  bid_rescind_reason: null;
+
+  @ApiProperty({
+    type: Boolean,
+    nullable: true,
+    deprecated: true,
+    description: ALWAYS_NULL,
+  })
+  bid_invite_sent: null;
+}
+
+export class RushPipelineCandidateDto
+  extends RushBidDto
+  implements RushPipelineCandidate
+{
   @ApiProperty()
   display_name: string;
 
@@ -285,72 +375,6 @@ export class RushPipelineCandidateDto implements RushPipelineCandidate {
       'Their sign-up on the interest form, one merged into a prospect added by hand too. Null for one who never signed up, or deleted their information.',
   })
   sign_up: RushSignUp | null;
-
-  @ApiProperty({
-    enum: RUSH_BID_STATES,
-    description:
-      'The bid’s full state; `bid_status` is its two-value form for shipped clients. A recorded acceptance stays `extended`, with `bid_acceptance_recorded_at` set, until it is confirmed.',
-  })
-  bid_state: RushBidState;
-
-  @ApiProperty({ type: String, format: 'date-time', nullable: true })
-  bid_extended_at: string | null;
-
-  @ApiProperty({ type: String, nullable: true })
-  bid_extended_by_name: string | null;
-
-  @ApiProperty({ type: String, format: 'date-time', nullable: true })
-  bid_expires_at: string | null;
-
-  @ApiProperty({ type: String, format: 'date-time', nullable: true })
-  bid_acceptance_recorded_at: string | null;
-
-  @ApiProperty({ type: String, nullable: true })
-  bid_acceptance_recorded_by_name: string | null;
-
-  @ApiProperty({
-    description:
-      'Whether the PNM was emailed the one-tap confirmation. The address is never returned.',
-  })
-  bid_confirm_emailed: boolean;
-
-  @ApiProperty({ type: String, format: 'date-time', nullable: true })
-  bid_answered_at: string | null;
-
-  @ApiProperty({ type: String, nullable: true })
-  bid_answered_by_name: string | null;
-
-  @ApiProperty({ enum: ['member', 'pnm', 'system'], nullable: true })
-  bid_answered_via: RushBidAnsweredVia | null;
-
-  @ApiProperty({ type: String, nullable: true })
-  bid_rescind_reason: string | null;
-
-  @ApiProperty({
-    type: Boolean,
-    nullable: true,
-    description:
-      'On an accepted bid: whether the seat was saved (#6561), the invite bound to the PNM’s rush email that the new member walks in with. No invite email goes out. Null on any other.',
-  })
-  bid_invite_sent: boolean | null;
-
-  @ApiPropertyOptional({
-    type: String,
-    format: 'date-time',
-    nullable: true,
-    description:
-      'When the PNM said “That wasn’t me” to a recorded acceptance (#6561); the bid stays extended. Always sent; optional in the contract so older builds’ fixtures still type.',
-  })
-  bid_disowned_at?: string | null;
-
-  @ApiPropertyOptional({
-    type: String,
-    nullable: true,
-    maxLength: RUSH_BID_DECLINE_NOTE_MAX,
-    description:
-      'The PNM’s note with their decline (#6561). Only for a viewer holding `rush:manage`; absent for anyone else.',
-  })
-  bid_decline_note?: string | null;
 }
 
 export class RushPipelineDto implements RushPipeline {
@@ -529,18 +553,19 @@ export class RushSettingsDto implements RushSettings {
   stale_days: number;
 
   @ApiProperty({
-    minimum: RUSH_BID_EXPIRY_DAYS_MIN,
-    maximum: RUSH_BID_EXPIRY_DAYS_MAX,
-    description: 'Days a bid stays open before it expires.',
+    type: Number,
+    deprecated: true,
+    description:
+      'Always 7: phones on 0.15 to 0.20 require the field. Bids don’t expire.',
   })
-  bid_expiry_days: number;
+  bid_expiry_days: 7;
 
   @ApiProperty({
     type: String,
     format: 'uuid',
     nullable: true,
     description:
-      'The role an accepted PNM’s invite carries, as picked. Null means the default.',
+      'The role picked for someone invited from their prospect. Null means the default.',
   })
   new_member_role_id: string | null;
 
@@ -592,24 +617,9 @@ export class RushSettingsDto implements RushSettings {
     format: 'uuid',
     nullable: true,
     description:
-      'Where the day’s sign-ups card is posted (#5985), and a bid’s yes (#6561). Null posts neither.',
+      'Where the day’s sign-ups card is posted (#5985). Null posts none.',
   })
   card_channel_id: string | null;
-
-  @ApiPropertyOptional({
-    type: String,
-    format: 'uuid',
-    nullable: true,
-    description:
-      'The class a bid is extended into (#6561). Null means the chapter’s newest class, or none when it keeps no classes. Always sent; optional in the contract for older builds.',
-  })
-  new_member_class_id?: string | null;
-
-  @ApiPropertyOptional({
-    description:
-      'Whether the bid-night screen is on (#6561): counts only, never names. On by default. Always sent; optional in the contract for older builds.',
-  })
-  bid_night_screen?: boolean;
 }
 
 /** A settings save: each field it names is written; one left out is kept. */
@@ -625,13 +635,16 @@ export class SaveRushSettingsDto implements RushSettingsPatch {
   stale_days?: number;
 
   @ApiPropertyOptional({
-    minimum: RUSH_BID_EXPIRY_DAYS_MIN,
-    maximum: RUSH_BID_EXPIRY_DAYS_MAX,
+    minimum: 1,
+    maximum: 30,
+    deprecated: true,
+    description:
+      'Accepted and changes nothing: phones on 0.15 to 0.20 send it.',
   })
   @IsOptional()
   @IsInt()
-  @Min(RUSH_BID_EXPIRY_DAYS_MIN)
-  @Max(RUSH_BID_EXPIRY_DAYS_MAX)
+  @Min(1)
+  @Max(30)
   bid_expiry_days?: number;
 
   @ApiPropertyOptional({
@@ -678,24 +691,6 @@ export class SaveRushSettingsDto implements RushSettingsPatch {
   @IsOptional()
   @IsUUID()
   card_channel_id?: string | null;
-
-  @ApiPropertyOptional({
-    type: String,
-    format: 'uuid',
-    nullable: true,
-    description:
-      'The class a bid is extended into; one of this chapter’s classes. Null means the newest.',
-  })
-  @IsOptional()
-  @IsUUID()
-  new_member_class_id?: string | null;
-
-  @ApiPropertyOptional({
-    description: 'Turn the bid-night screen on or off.',
-  })
-  @IsOptional()
-  @IsStrictBoolean()
-  bid_night_screen?: boolean;
 }
 
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -855,209 +850,3 @@ export type RushStageDtoMissingFields = AssertNever<
 export type RushNoteDtoMissingFields = AssertNever<
   Exclude<keyof RushNoteView, keyof RushNoteDto>
 >;
-
-export class RushBidDto implements RushBidResult {
-  @ApiProperty({ format: 'uuid' })
-  id: string;
-
-  @ApiProperty({
-    enum: RUSH_BID_STATES,
-    description:
-      'The bid’s full state. A recorded acceptance stays `extended`, with `bid_acceptance_recorded_at` set, until it is confirmed.',
-  })
-  bid_state: RushBidState;
-
-  @ApiProperty({ type: String, format: 'date-time', nullable: true })
-  bid_extended_at: string | null;
-
-  @ApiProperty({ type: String, nullable: true })
-  bid_extended_by_name: string | null;
-
-  @ApiProperty({ type: String, format: 'date-time', nullable: true })
-  bid_expires_at: string | null;
-
-  @ApiProperty({
-    type: String,
-    format: 'date-time',
-    nullable: true,
-    description: 'Set while a recorded acceptance waits for confirmation.',
-  })
-  bid_acceptance_recorded_at: string | null;
-
-  @ApiProperty({ type: String, nullable: true })
-  bid_acceptance_recorded_by_name: string | null;
-
-  @ApiProperty({
-    description:
-      'Whether the PNM was emailed the one-tap confirmation. The address is never returned.',
-  })
-  bid_confirm_emailed: boolean;
-
-  @ApiProperty({ type: String, format: 'date-time', nullable: true })
-  bid_answered_at: string | null;
-
-  @ApiProperty({
-    type: String,
-    nullable: true,
-    description:
-      'Who recorded the decline, confirmed or rescinded; null for the PNM and for an expiry.',
-  })
-  bid_answered_by_name: string | null;
-
-  @ApiProperty({
-    enum: ['member', 'pnm', 'system'],
-    nullable: true,
-    description:
-      '`member` by a member, `pnm` by the PNM’s own tap, `system` by expiry.',
-  })
-  bid_answered_via: RushBidAnsweredVia | null;
-
-  @ApiProperty({ type: String, nullable: true })
-  bid_rescind_reason: string | null;
-
-  @ApiProperty({
-    type: Boolean,
-    nullable: true,
-    description:
-      'On an accepted bid: whether the seat was saved (#6561), the invite bound to the PNM’s rush email that the new member walks in with. No invite email goes out. Null on any other.',
-  })
-  bid_invite_sent: boolean | null;
-
-  @ApiPropertyOptional({
-    type: String,
-    format: 'date-time',
-    nullable: true,
-    description:
-      'When the PNM said “That wasn’t me” to a recorded acceptance (#6561); the bid stays extended. Always sent; optional in the contract so older builds’ fixtures still type.',
-  })
-  bid_disowned_at?: string | null;
-
-  @ApiPropertyOptional({
-    type: String,
-    nullable: true,
-    maxLength: RUSH_BID_DECLINE_NOTE_MAX,
-    description:
-      'The PNM’s note with their decline (#6561). Only for a viewer holding `rush:manage`; absent for anyone else.',
-  })
-  bid_decline_note?: string | null;
-
-  @ApiPropertyOptional({
-    description:
-      'On a confirmation: whether the accepted PNM’s seat was saved (#6561). No invite email goes out.',
-  })
-  invite_sent?: boolean;
-}
-
-export class RecordRushAcceptanceDto {
-  @ApiPropertyOptional({
-    type: String,
-    nullable: true,
-    maxLength: 320,
-    description:
-      'The PNM’s email for the one-tap confirmation and the invite. Omit to use a linked member’s account email; with neither, only `rush:manage` can confirm. Never shown to members.',
-  })
-  @IsOptional()
-  @IsEmail()
-  @MaxLength(320)
-  email?: string | null;
-}
-
-export class RescindRushBidDto {
-  @ApiProperty({ maxLength: RUSH_BID_RESCIND_REASON_MAX })
-  @IsString()
-  @MinLength(1)
-  @MaxLength(RUSH_BID_RESCIND_REASON_MAX)
-  reason: string;
-}
-
-export class RushBidConfirmTokenDto {
-  @ApiProperty({ description: 'The token from the emailed link’s fragment.' })
-  @IsString()
-  @MinLength(20)
-  @MaxLength(100)
-  token: string;
-}
-
-export class RushBidConfirmationPreviewDto implements RushBidConfirmationPreview {
-  @ApiProperty()
-  chapter_name: string;
-
-  @ApiPropertyOptional({
-    format: 'uuid',
-    description:
-      'The bid’s chapter (#6561): after Yes and sign-in, the page looks for a waiting invite (`GET /v1/invites/mine`) in it, else says Wrong account.',
-  })
-  chapter_id?: string;
-
-  @ApiPropertyOptional({
-    type: String,
-    nullable: true,
-    description:
-      'The address the seat is saved for (the email the member typed), masked ("l•••@state.edu"), for the Wrong account line.',
-  })
-  masked_email?: string | null;
-
-  @ApiProperty({ type: String, nullable: true })
-  recorded_by_name: string | null;
-
-  @ApiProperty({ type: String, format: 'date-time', nullable: true })
-  expires_at: string | null;
-
-  @ApiProperty({
-    enum: ['waiting', 'confirmed', 'closed'],
-    description:
-      '`waiting`: confirming will accept. `confirmed`: this request confirmed it. `closed`: nothing to confirm.',
-  })
-  status: 'waiting' | 'confirmed' | 'closed';
-
-  @ApiPropertyOptional({
-    description:
-      'On the tap that confirmed it: whether the seat was saved (#6561). No invite email goes out.',
-  })
-  invite_sent?: boolean;
-
-  @ApiPropertyOptional({
-    type: String,
-    format: 'date-time',
-    nullable: true,
-    description:
-      'The page’s read only (#6561): when the member recorded the yes ("Dev Patel marked your paper bid · February 10, 9:14 PM").',
-  })
-  recorded_at?: string | null;
-
-  @ApiPropertyOptional({
-    type: HouseClassDto,
-    nullable: true,
-    description: 'The page’s read only (#6561): the bid’s class.',
-  })
-  class?: HouseClassDto | null;
-
-  @ApiPropertyOptional({
-    description:
-      'The page’s read only (#6561): the class’s bids accepted ("3 of 5 in Spring 2027 have said yes"), only while the confirm is waiting; 0 otherwise.',
-  })
-  class_yes?: number;
-
-  @ApiPropertyOptional({
-    description:
-      'The page’s read only (#6561): the class’s bids in play, accepted and still out, only while the confirm is waiting; 0 otherwise.',
-  })
-  class_size?: number;
-
-  @ApiPropertyOptional({
-    type: InviteHouseDto,
-    nullable: true,
-    description:
-      'The page’s read only (#6561): the chapter’s house with no names, sent only while the confirm is waiting.',
-  })
-  house?: InviteHouseDto | null;
-}
-
-/** `POST /v1/rush/bid-confirmations/disown`: "That wasn't me" (#6561). */
-export class RushBidDisownResultDto {
-  @ApiProperty({ enum: ['disowned'] })
-  status: 'disowned';
-
-  @ApiProperty()
-  chapter_name: string;
-}

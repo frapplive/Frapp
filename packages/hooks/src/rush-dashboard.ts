@@ -1,13 +1,11 @@
+import { isRushCandidateStale, isRushFollowUpDue } from "@repo/validation";
 import {
-  isRushCandidateStale,
-  isRushFollowUpDue,
-  isRushWorkOpen,
-  type RushStageCategory,
-} from "@repo/validation";
-import { rushBidWaiting } from "./rush-bids";
-import {
+  RUSH_BID_STATE_WORDS,
   rushBoardColumns,
   rushCandidatesByColumn,
+  rushOpenColumns,
+  rushProspectCounts,
+  rushStanding,
   type RushStageView,
 } from "./rush-pipeline";
 import type { RushPipelineCandidate } from "./use-rush-pipeline";
@@ -16,8 +14,7 @@ import type { RushPipelineCandidate } from "./use-rush-pipeline";
  * The recruitment dashboard (#5973, `spec/behavior/rush.md` § Funnel,
  * `ifc-recruitment.md` § Dashboard), worked out from the same pipeline read
  * the board draws, so every number here is a count of cards the board shows:
- * the funnel is the board's columns, in the chapter's order, with Closed
- * folded as the board folds it.
+ * the funnel is the board's columns, in the chapter's order.
  *
  * Vote counts and rating averages come only from a pipeline read made with
  * `rush:view_results`, which is the only read that carries them (#4084), so
@@ -30,7 +27,7 @@ import type { RushPipelineCandidate } from "./use-rush-pipeline";
 export interface RushDashboard {
   /** One row per board column: its name and how many prospects it holds. */
   funnel: RushFunnelRow[];
-  /** Prospects not in a Closed stage, the header's count. */
+  /** Prospects neither closed nor joined, the header's count. */
   open: number;
   /** Open prospects nobody has contacted for the chapter's stale days. */
   needsFollowUp: number;
@@ -38,28 +35,16 @@ export interface RushDashboard {
   followUpsDue: number;
   /** Open prospects the viewer owns. */
   mine: number;
-  /** Bids by state, as `ifc-recruitment.md` § Dashboard lists them. */
-  bids: RushDashboardBids;
+  /** Everyone given a bid, whatever came after: joined and said no count. */
+  bidsGiven: number;
+  joined: number;
   /** Null without `rush:view_results`. */
   results: RushDashboardResults | null;
-}
-
-export interface RushDashboardBids {
-  /** Every bid extended that is still on record: out, answered or expired. */
-  extended: number;
-  /** Open, waiting for an answer (recorded acceptances included). */
-  out: number;
-  /** Recorded acceptances waiting to be confirmed. */
-  waiting: number;
-  accepted: number;
-  declined: number;
-  expired: number;
 }
 
 export interface RushFunnelRow {
   id: string;
   label: string;
-  category: RushStageCategory;
   count: number;
 }
 
@@ -95,20 +80,15 @@ export function rushDashboard(
 ): RushDashboard {
   const columns = rushBoardColumns(stages, candidates);
   const byColumn = rushCandidatesByColumn(columns, candidates);
-  const closedKeys = new Set(
-    stages.filter((stage) => stage.category === "closed").map((s) => s.key),
-  );
-  // An accepted prospect folds into Closed on the board, so isn't open.
-  const isOpen = (c: RushPipelineCandidate) =>
-    !closedKeys.has(c.stage) && isRushWorkOpen(c);
-  const inState = (state: RushPipelineCandidate["bid_state"]) =>
-    candidates.filter((c) => c.bid_state === state).length;
-  const open = candidates.filter(isOpen);
+  const counts = rushProspectCounts(stages, candidates);
+  const open = candidates.filter((c) => {
+    const standing = rushStanding(c, stages);
+    return standing === "open" || standing === "given";
+  });
 
-  const funnel = columns.map((column) => ({
+  const funnel = rushOpenColumns(columns).map((column) => ({
     id: column.id,
     label: column.label,
-    category: column.category,
     count: byColumn.get(column.id)?.length ?? 0,
   }));
 
@@ -120,7 +100,7 @@ export function rushDashboard(
 
   return {
     funnel,
-    open: open.length,
+    open: counts.open,
     needsFollowUp: open.filter((c) =>
       isRushCandidateStale(c, options.staleDays, options.today),
     ).length,
@@ -130,14 +110,8 @@ export function rushDashboard(
       options.viewerId === null
         ? 0
         : open.filter((c) => c.owner_id === options.viewerId).length,
-    bids: {
-      extended: candidates.filter((c) => c.bid_state !== "none").length,
-      out: inState("extended"),
-      waiting: candidates.filter(rushBidWaiting).length,
-      accepted: inState("accepted"),
-      declined: inState("declined"),
-      expired: inState("expired"),
-    },
+    bidsGiven: candidates.filter((c) => c.bid_extended_at !== null).length,
+    joined: counts.joined,
     results: hasResults
       ? {
           topRated: rank(
@@ -186,14 +160,13 @@ function rank(
 /** The dashboard's section titles, shared by both apps. */
 export const RUSH_DASHBOARD_TITLES = {
   funnel: "By stage",
-  bids: "Bids",
   topRated: "Top rated",
   mostVotes: "Most votes",
 } as const;
 
 /** One tile on the new look's Summary (R14Summary). */
 export interface RushSummaryStat {
-  key: "open" | "needsFollowUp" | "followUpsDue" | "bidsOut" | "accepted";
+  key: "open" | "needsFollowUp" | "followUpsDue" | "bidsGiven" | "joined";
   label: string;
   value: number;
 }
@@ -216,7 +189,11 @@ export function rushSummaryStats(dashboard: RushDashboard): RushSummaryStat[] {
       label: "Follow-ups due",
       value: dashboard.followUpsDue,
     },
-    { key: "bidsOut", label: "Bids out", value: dashboard.bids.out },
-    { key: "accepted", label: "Accepted", value: dashboard.bids.accepted },
+    { key: "bidsGiven", label: "Bids given", value: dashboard.bidsGiven },
+    {
+      key: "joined",
+      label: RUSH_BID_STATE_WORDS.accepted,
+      value: dashboard.joined,
+    },
   ];
 }

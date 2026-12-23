@@ -23,7 +23,6 @@ import type {
 } from '#domain/entities/rush-candidate.entity';
 import type { User } from '#domain/entities/user.entity';
 import { RbacService } from './rbac.service';
-import { RUSH_BID_REPOSITORY } from '#domain/repositories/rush-bid.repository.interface';
 import type {
   RushCandidateNote,
   RushFormSubmission,
@@ -222,14 +221,6 @@ describe('RushPipelineService', () => {
         { provide: RUSH_CANDIDATE_REPOSITORY, useValue: candidateRepo },
         { provide: USER_REPOSITORY, useValue: userRepo },
         { provide: RbacService, useValue: rbac },
-        {
-          provide: RUSH_BID_REPOSITORY,
-          useValue: {
-            candidatesWithConfirmationEmail: jest
-              .fn()
-              .mockResolvedValue(new Set()),
-          },
-        },
       ],
     }).compile();
 

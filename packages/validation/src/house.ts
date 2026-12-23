@@ -2,10 +2,9 @@ import { contrastRatio, parseHex } from "@repo/color";
 
 /**
  * The chapter house (#8609): the front of a real house at dusk, drawn on
- * sign-in, invites, bids, founding, Welcome back, the bid email and the
- * picture a join link previews with. One drawing, worked out here as plain
- * shapes, so web, the phone, the email and the link picture only paint it
- * and can't drift.
+ * sign-in, invites, founding, Welcome back and the picture a join link
+ * previews with. One drawing, worked out here as plain shapes, so web, the
+ * phone and the link picture only paint it and can't drift.
  *
  * Every part has a fixed place. A bigger chapter lights more windows; it
  * never adds one, so nothing can move, grow or overlap (`house.spec.ts`
@@ -39,7 +38,7 @@ export type AnonymousHouse = {
 export type HouseCounts = {
   /** Members home, you included once you are in. */
   home: number;
-  /** Everyone there is a place for: home, plus invites and bids still out. */
+  /** Everyone there is a place for: home, plus invites still out. */
   total: number;
   /** Your window: lit (`home`), kept dark for you (`seat`), or nobody's. */
   yours: "home" | "seat" | null;
@@ -78,7 +77,7 @@ export const FOUNDER_COUNTS: HouseCounts = Object.freeze({
  * - `lit`: the lights come on, one window at a time, and stay on.
  * - `arriving`: the same, with yours last and a ring round it.
  * - `newFaces`: the same, with the members who moved in since last and ringed.
- * - `greyed`: a link or a bid that no longer works: no light, no colour.
+ * - `greyed`: a link that no longer works: no light, no colour.
  * - `empty`: dark, with a plain ring where the chapter's mark goes.
  * - `lightsOn`: Frapp's own house on sign-in: every window lit, no mark.
  */
@@ -591,9 +590,9 @@ export function drawHouse(
 }
 
 /**
- * The house at rest as SVG markup, for a picture (the bid email, a join
- * link's preview). It leaves the letters of the mark to the caller, who
- * passes them as `over`, since a picture has its own way to set type.
+ * The house at rest as SVG markup, for a picture (a join link's preview). It
+ * leaves the letters of the mark to the caller, since a picture has its own
+ * way to set type.
  */
 export function houseSvg(
   drawing: HouseDrawing,
@@ -601,16 +600,11 @@ export function houseSvg(
   {
     width = HOUSE_SIZE.width,
     margin = 0,
-    ground = null,
-    over = "",
   }: {
     /** The width to draw it at, `margin` included, in px. */
     width?: number;
     /** Space left round the house, in its own units. */
     margin?: number;
-    /** A solid colour behind it. */
-    ground?: string | null;
-    over?: string;
   } = {},
 ): string {
   const w = HOUSE_SIZE.width + margin * 2;
@@ -646,11 +640,7 @@ export function houseSvg(
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${n(width)}" height="${n((width * h) / w)}" viewBox="${-margin} ${-margin} ${w} ${h}">` +
     `<defs>${drawing.gradients.map(gradient).join("")}</defs>` +
-    (ground
-      ? `<rect x="${-margin}" y="${-margin}" width="${w}" height="${h}" fill="${quoted(ground)}"/>`
-      : "") +
     drawing.layers.map((layer) => layer.shapes.map(shape).join("")).join("") +
-    over +
     "</svg>"
   );
 }
@@ -660,8 +650,8 @@ export const HOUSE_MARK_INKS = { light: "#f5f5f5", dark: "#292109" } as const;
 
 /**
  * The letters' colour on a chapter's own colour, where its derived palette
- * isn't known (an invite, a bid, a founder picking): whichever contrasts more.
- * Null for a value that isn't a colour.
+ * isn't known (an invite, a founder picking): whichever contrasts more. Null
+ * for a value that isn't a colour.
  */
 export function houseMarkInk(accent: string): string | null {
   const rgb = parseHex(accent);

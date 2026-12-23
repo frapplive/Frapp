@@ -75,7 +75,6 @@ describe("rushProspectThread", () => {
         contact("c1", 19, at(19, 18, 40)),
       ],
       notes: [note("n2", at(25, 16, 5)), note("n1", at(21, 21, 48))],
-      today: dayKey(26),
     });
     expect(days.map((day) => day.day)).toEqual([
       dayKey(19),
@@ -94,7 +93,6 @@ describe("rushProspectThread", () => {
       candidate: rushCandidateFixture({ created_at: at(19, 9) }),
       contacts: [contact("late", 21, at(25, 10))],
       notes: [note("n1", at(21, 8))],
-      today: dayKey(26),
     });
     const day21 = days.find((day) => day.day === dayKey(21));
     expect(day21?.items.map((item) => item.id)).toEqual(["late", "n1"]);
@@ -162,7 +160,7 @@ describe("rushNextStage", () => {
     );
   });
 
-  it("is nothing past the last working stage, when closed, or with a bid out", () => {
+  it("is nothing past the last working stage, when closed, or with a bid given", () => {
     expect(rushNextStage({ ...base, stage: "engaged" }, stages)).toBeNull();
     expect(rushNextStage({ ...base, stage: "closed" }, stages)).toBeNull();
     expect(
@@ -215,7 +213,7 @@ describe("rushFollowUpStrip and rushProspectMeta", () => {
     ).toBe("met · Last contacted yesterday · by Chris");
   });
 
-  it("says since when a bid is out, and when it was accepted", () => {
+  it("says when a bid was given, and when they joined", () => {
     const base = {
       ...RUSH_NO_BID,
       stage: "bid_ready",
@@ -223,187 +221,160 @@ describe("rushFollowUpStrip and rushProspectMeta", () => {
       last_contact_on: dayKey(19),
       last_contact_by_name: "Chris",
     };
-    const stages = [stage("bid_ready", 4, "bid_ready")];
+    const stages = [
+      stage("bid_ready", 4, "bid_ready"),
+      stage("closed", 5, "closed"),
+    ];
+    const given = {
+      ...base,
+      bid_state: "extended" as const,
+      bid_extended_at: at(19, 20),
+    };
+    expect(rushProspectMeta(given, stages, today)).toBe("Bid given yesterday");
+    // Closed since (they withdrew): the closed reason says where they are.
     expect(
       rushProspectMeta(
-        { ...base, bid_state: "extended", bid_extended_at: at(19, 20) },
+        { ...given, stage: "closed", closed_reason: "withdrew" },
         stages,
         today,
-        new Date(2026, 0, 20, 12),
-      ),
-    ).toBe("Bid out since yesterday");
-    // Closed since (it withdrew): the closed reason stays.
-    expect(
-      rushProspectMeta(
-        {
-          ...base,
-          stage: "closed",
-          closed_reason: "withdrew",
-          bid_state: "extended",
-          bid_extended_at: at(19, 20),
-        },
-        [stage("closed", 5, "closed")],
-        today,
-        new Date(2026, 0, 20, 12),
       ),
     ).toMatch(/^closed · Withdrew/i);
     expect(
       rushProspectMeta(
         {
-          ...base,
+          ...given,
+          stage: "closed",
           bid_state: "accepted",
-          bid_extended_at: at(12, 20),
           bid_answered_at: at(20, 9),
         },
         stages,
         today,
       ),
-    ).toBe("Accepted today");
+    ).toBe("Joined today");
     expect(
       rushProspectMeta(
-        { ...base, bid_state: "expired", bid_extended_at: at(12, 20) },
+        {
+          ...given,
+          stage: "closed",
+          closed_reason: "not_interested",
+          bid_state: "declined",
+          bid_answered_at: at(20, 9),
+        },
         stages,
         today,
       ),
-    ).toBe("bid_ready · Last contacted yesterday · by Chris");
+    ).toBe("closed · Said no to a bid · Last contacted yesterday · by Chris");
   });
 });
 
 describe("rushBidThreadItems", () => {
-  const today = dayKey(20);
-  const NOW = new Date(2026, 0, 20, 12);
   const lines = (over: Parameters<typeof rushCandidateFixture>[0]) =>
-    rushBidThreadItems(rushCandidateFixture(over), today, NOW).map((item) =>
-      item.kind === "bid"
-        ? [item.event, item.who, item.what, item.detail]
-        : [item.kind],
+    rushBidThreadItems(rushCandidateFixture(over)).map((item) =>
+      item.kind === "bid" ? [item.event, item.who, item.what] : [item.kind],
     );
+  const given = {
+    bid_state: "extended",
+    bid_extended_at: at(18, 20, 15),
+    bid_extended_by_name: "Adrian Soto",
+  } as const;
+  const givenLine = ["given", "Adrian Soto", "gave Owen a bid"];
 
-  it("draws nothing before a bid", () => {
+  it("draws nothing before a mark", () => {
     expect(lines({})).toEqual([]);
   });
 
-  it("says who extended an open bid and until when", () => {
+  it("says who gave them a bid", () => {
+    expect(lines(given)).toEqual([givenLine]);
+  });
+
+  it("says who marked them joined, and keeps the bid's line", () => {
     expect(
       lines({
-        bid_state: "extended",
-        bid_extended_at: at(18, 20, 15),
-        bid_extended_by_name: "Adrian Soto",
-        bid_expires_at: at(22, 23),
+        ...given,
+        bid_state: "accepted",
+        bid_answered_at: at(20, 9),
+        bid_answered_by_name: "Cole Hartman",
+        bid_answered_via: "member",
       }),
-    ).toEqual([
-      ["extended", "Adrian Soto", "extended a bid, open until Thursday", null],
-    ]);
+    ).toEqual([givenLine, ["joined", "Cole Hartman", "marked Owen joined"]]);
   });
 
-  it("says no open-until once the bid is past its day or the prospect closed", () => {
-    const out = {
-      bid_state: "extended" as const,
-      bid_extended_at: at(18, 20),
-      bid_extended_by_name: "Adrian Soto",
-    };
-    // Past its day, before the hourly sweep flips its state.
-    expect(lines({ ...out, bid_expires_at: at(19, 23, 30) })[0]?.[2]).toBe(
-      "extended a bid",
-    );
-    expect(
-      lines({
-        ...out,
-        bid_expires_at: at(22, 23),
-        closed_reason: "withdrew",
-      })[0]?.[2],
-    ).toBe("extended a bid");
-  });
-
-  it("adds a recorded yes while it waits to be confirmed", () => {
-    expect(
-      lines({
-        bid_state: "extended",
-        bid_extended_at: at(18, 20),
-        bid_extended_by_name: "Cole Hartman",
-        bid_acceptance_recorded_at: at(20, 11, 40),
-        bid_acceptance_recorded_by_name: "Cole Hartman",
-        bid_confirm_emailed: true,
-      }),
-    ).toEqual([
-      ["extended", "Cole Hartman", "extended a bid", null],
-      ["recorded", "Cole Hartman", "recorded that Owen accepted", null],
-      ["emailed", "Owen", "was emailed to confirm", null],
-    ]);
-  });
-
-  it("says the prospect confirmed from the email and was invited", () => {
+  it("says someone marked joined with no bid given joined, and nothing else", () => {
     expect(
       lines({
         bid_state: "accepted",
-        bid_extended_at: at(18, 20),
-        bid_extended_by_name: "Cole Hartman",
-        bid_answered_at: at(20, 9, 12),
-        bid_answered_via: "pnm",
-        bid_invite_sent: true,
-      }),
-    ).toEqual([
-      ["extended", "Cole Hartman", "extended a bid", null],
-      ["confirmed", "Owen", "confirmed from the email", null],
-      ["invited", "Owen", "was invited to join", null],
-    ]);
-  });
-
-  it("ends a bid as declined, rescinded with its reason, or expired", () => {
-    const extended = {
-      bid_extended_at: at(18, 20),
-      bid_extended_by_name: "Cole Hartman",
-      bid_answered_at: at(20, 9),
-    };
-    expect(
-      lines({
-        ...extended,
-        bid_state: "declined",
-        bid_answered_by_name: "Finn Gallagher",
-      }).at(-1),
-    ).toEqual([
-      "declined",
-      "Finn Gallagher",
-      "recorded that Owen declined",
-      null,
-    ]);
-    expect(
-      lines({
-        ...extended,
-        bid_state: "rescinded",
+        bid_answered_at: at(20, 9),
         bid_answered_by_name: "Cole Hartman",
-        bid_rescind_reason: "Missed the grade check",
-      }).at(-1),
-    ).toEqual([
-      "rescinded",
-      "Cole Hartman",
-      "rescinded the bid",
-      "Missed the grade check",
-    ]);
-    expect(
-      lines({
-        ...extended,
-        bid_state: "expired",
-        bid_answered_via: "system",
-      }).at(-1),
-    ).toEqual(["expired", null, "The bid expired with no answer", null]);
+        bid_answered_via: "member",
+      }),
+    ).toEqual([["joined", "Cole Hartman", "marked Owen joined"]]);
   });
 
-  it("puts the bid's lines in the thread by time", () => {
+  it("makes them the subject when their invite marked it", () => {
+    expect(
+      lines({
+        ...given,
+        user_id: "u9",
+        bid_state: "accepted",
+        bid_answered_at: at(20, 9),
+        bid_answered_via: "pnm",
+      }).at(-1),
+    ).toEqual(["joined", "Owen", "joined Frapp"]);
+  });
+
+  it("says who marked that they said no", () => {
+    expect(
+      lines({
+        ...given,
+        bid_state: "declined",
+        bid_answered_at: at(20, 9),
+        bid_answered_by_name: "Finn Gallagher",
+        bid_answered_via: "member",
+      }).at(-1),
+    ).toEqual(["saidNo", "Finn Gallagher", "marked that Owen said no"]);
+  });
+
+  it("writes each line without a name the read doesn't have", () => {
+    const nameless = {
+      ...given,
+      bid_extended_by_name: null,
+      bid_answered_at: at(20, 9),
+      bid_answered_via: "member",
+    } as const;
+    expect(lines({ ...nameless, bid_state: "accepted" })).toEqual([
+      ["given", null, "Owen was given a bid"],
+      ["joined", null, "Owen was marked joined"],
+    ]);
+    expect(lines({ ...nameless, bid_state: "declined" }).at(-1)).toEqual([
+      "saidNo",
+      null,
+      "Owen said no",
+    ]);
+  });
+
+  it("ignores an answer left on a bid that is only given", () => {
+    expect(
+      lines({
+        ...given,
+        bid_answered_at: at(20, 9),
+        bid_answered_via: "system",
+      }),
+    ).toEqual([givenLine]);
+  });
+
+  it("puts the marks' lines in the thread by time", () => {
     const days = rushProspectThread({
       candidate: rushCandidateFixture({
         created_at: at(15, 9),
-        bid_state: "extended",
+        ...given,
         bid_extended_at: at(18, 20),
-        bid_extended_by_name: "Cole Hartman",
       }),
       contacts: [contact("c1", 19, at(19, 10))],
       notes: [note("n1", at(18, 20))],
-      today,
     });
     expect(days.map((day) => day.items.map((item) => item.id))).toEqual([
       ["origin-p1"],
-      ["bid-extended-p1", "n1"],
+      ["bid-given-p1", "n1"],
       ["c1"],
     ]);
   });

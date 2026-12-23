@@ -3,7 +3,6 @@ import { usePathname, useRouter } from "expo-router";
 import {
   CHOOSE_CHAPTER_PATH,
   FOUND_FLOW_PATH,
-  isBidFlowPath,
   isJoinFlowPath,
   JOIN_FLOW_PATH,
   TERMS_FLOW_PATH,
@@ -33,7 +32,6 @@ export function useOnboardingRedirect(): void {
     if (
       destination === "join" &&
       pathname !== JOIN_FLOW_PATH &&
-      !isBidFlowPath(pathname) &&
       pathname !== FOUND_FLOW_PATH &&
       pathname !== CHOOSE_CHAPTER_PATH
     ) {

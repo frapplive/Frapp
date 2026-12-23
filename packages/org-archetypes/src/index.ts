@@ -433,7 +433,7 @@ export const MODULE_CATALOG: readonly ModuleCatalogEntry[] = Object.freeze([
   },
   {
     key: "rush", label: "Recruitment", icon: "funnel", tier: "paid", alwaysOn: false,
-    description: "Candidate funnel, voting, bid management.",
+    description: "Candidate funnel, voting, bids marked by hand.",
     subFeatures: Object.freeze([
       { key: "rush.funnel",    label: "Stage funnel",                  defaultOn: true },
       { key: "rush.scoring",   label: "Candidate scoring",             defaultOn: true },

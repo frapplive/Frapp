@@ -104,7 +104,7 @@ Panhellenic doesn't get `open_bidding` on its own: COB is part of `formal`, beca
 **Switching a council to `none` keeps its duties to the data it already holds.** The switch is refused while a season is open. After it, the deletion, retention, season-close and export routes still serve the council until its last PNM record is gone; only new intake (forms, registration, imports, bids) is refused.
 
 **What's configurable and what's a separate flow.**
-- **Configurable** (settings on one flow): the bid window, eligibility before bids, one acceptance per PNM, bid-day release, quiet period, the eligibility rule, retention, role titles, which modules show. These all exist in #4218.
+- **Configurable** (settings on one flow): eligibility before bids, quiet period, the eligibility rule, retention, role titles, which modules show. These all exist in #4218.
 - **A separate flow** (its own screens, tables and rules): Panhellenic formal recruitment. Rounds, invitation lists capped per round, two-sided ranking and matching don't reduce to settings on open bidding ([§ Panhellenic](#panhellenic)).
 - **Absent by design:** NPHC intake. There is no NPHC flow to configure ([§ NPHC](#nphc)).
 
@@ -183,7 +183,7 @@ Panhellenic reuses #4218's records (`pnms`, interests, eligibility, the PNM's vi
 | **Binding agreement** | The PNM | Signed in her view before matching, with the school's text |
 | **Matching** | Explicit-grant `council:matching_operate` | See [below](#matching-import-first-build-later) |
 | **Quota additions and snap bids** | `council:matching_operate` | Recorded against the match, within the rules above |
-| **Bid day** | `council:recruitment_manage` | #4218's **release** mode, required for `formal` |
+| **Bid day** | `council:recruitment_manage` | Not designed: Frapp sends and holds no bid ([`rush.md` § Bids](rush.md#bids), #8823). How `formal` releases its results is open, and so is whether Frapp holds back a COB bid at total |
 | **COB** | Chapters below total | #4218's open bidding, checked **on the chapter's side** against the total the council pushes down: a bid can be extended only while active members + bids outstanding + bids accepted this season < total. So a chapter at 220 with total 225 can have at most five bids out at once. The COB binding agreement and the one-year rule apply to eligibility. The council sees only the push-up bid events it already receives, never the member count |
 
 **Who reads the selection data.** Invitation lists (with their flex lists), PNM preferences, preference-round bid lists and match results are readable only with `council:matching_operate`, during the season and after. `council:recruitment_view`, `council:recruitment_manage` and the Council admin's `*` don't reach them, because `matching_operate` is explicit-grant. A PNM's computed schedule is visible to her, to her counselor, and to `matching_operate`; a chapter sees only the PNMs scheduled at its own parties.

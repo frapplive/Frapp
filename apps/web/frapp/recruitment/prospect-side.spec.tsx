@@ -357,15 +357,15 @@ describe("ProspectSide", () => {
     expect(state.createTag).toHaveBeenCalledWith("Legacy", expect.anything());
   });
 
-  it("leaves the bid to the pane's strip", () => {
+  it("leaves the bid to the pane's header", () => {
     renderSide({
       permissions: CHAIR,
       candidate: prospect({
-        bid_state: "declined",
-        bid_answered_by_name: "Dana",
+        bid_state: "extended",
+        bid_extended_by_name: "Dana",
       }),
     });
-    expect(screen.queryByText(/^Declined, recorded by Dana/)).toBeNull();
+    expect(screen.queryByText(/^Bid given/)).toBeNull();
     expect(screen.queryByText("Bid")).toBeNull();
   });
 

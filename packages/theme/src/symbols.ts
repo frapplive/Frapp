@@ -89,7 +89,6 @@ export const SYMBOLS = {
   send: "arrow-up",
   reply: "reply",
   thread: "message-square",
-  threadReply: "message-square-reply",
   forward: "forward",
   copy: "copy",
   duplicate: "copy-plus",

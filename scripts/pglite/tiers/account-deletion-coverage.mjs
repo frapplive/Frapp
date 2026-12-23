@@ -131,7 +131,8 @@ const KEPT_DETAILS = {
   "interest_form_verifications.email": CODE,
   "interest_form_verifications.ip_hash": CODE,
   "invites.email": OPEN,
-  "rush_bid_confirmations.email": "goes when the bid is answered or expires",
+  "rush_bid_confirmations.email":
+    "nothing writes the table any more; what it holds waits on the owner (#8823)",
   "rush_candidates.display_name": OPEN,
   "waitlist_signups.email":
     "left on the marketing site, with nothing tying it to an account",

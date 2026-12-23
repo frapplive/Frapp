@@ -295,11 +295,15 @@ Properties are listed without `feature`, which every event carries. "Counts requ
 
 **Recruitment (`rush`)**
 
-| Event                  | Recorded when                                                                                                                          | Properties                           |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| `rush-candidate-added` | A member adds a candidate. No name is sent                                                                                             | `is_existing_user`, `posted_to_chat` |
-| `rush-candidate-voted` | A member votes for a candidate. A repeat vote succeeds again and is recorded again, though the tally doesn't move                      | —                                    |
-| `rush-candidate-bid`   | A member extends a bid (`rush:bid`, [`rush.md` § Permissions](rush.md#permissions)). A repeat bid succeeds again and is recorded again | —                                    |
+| Event                          | Recorded when                                                                                                                                      | Properties                           |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `rush-candidate-added`         | A member adds a candidate. No name is sent                                                                                                         | `is_existing_user`, `posted_to_chat` |
+| `rush-candidate-voted`         | A member votes for a candidate. A repeat vote succeeds again and is recorded again, though the tally doesn't move                                  | —                                    |
+| `rush-candidate-bid`           | A member marks a bid given (`rush:bid`, [`rush.md` § Bids](rush.md#bids)). A repeat of this or any mark below succeeds again and is recorded again | —                                    |
+| `rush-candidate-bid-undone`    | A member marks a bid not given                                                                                                                     | —                                    |
+| `rush-candidate-said-no`       | A member marks that a prospect said no to a bid                                                                                                    | —                                    |
+| `rush-candidate-joined`        | A prospect is marked joined: by a member, or by redeeming an invite sent from their prospect                                                       | `by_hand`                            |
+| `rush-candidate-joined-undone` | A member marks a prospect not joined                                                                                                               | —                                    |
 
 **Reports (`reports`)**
 

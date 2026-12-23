@@ -54,23 +54,16 @@ import type {
   RushTag,
 } from '#domain/entities/rush-pipeline.entity';
 import { RbacService } from './rbac.service';
-import { rushBidPeople, rushBidView } from './rush-bid.service';
-import { RUSH_BID_REPOSITORY } from '#domain/repositories/rush-bid.repository.interface';
-import type { IRushBidRepository } from '#domain/repositories/rush-bid.repository.interface';
+import { rushBidPeople, rushBidView } from './rush-bid-view';
 
 /**
- * Who is reading the pipeline. The two permission reads are promises so the
- * controller can start them alongside the service's own reads (as
- * `RushViewer` does for the card).
+ * Who is reading the pipeline. The permission read is a promise so the
+ * controller can start it alongside the service's own reads (as `RushViewer`
+ * does for the card).
  */
 export interface RushPipelineViewer {
   id: string;
   canViewResults: Promise<boolean>;
-  /**
-   * Holds `rush:manage` (#6561): the prospects' decline notes are theirs to
-   * read. Left out, nobody's are shown.
-   */
-  canManage?: Promise<boolean>;
 }
 
 export interface RushStageInput {
@@ -94,7 +87,6 @@ export class RushPipelineService {
     private readonly candidateRepo: IRushCandidateRepository,
     @Inject(USER_REPOSITORY) private readonly userRepo: IUserRepository,
     private readonly rbac: RbacService,
-    @Inject(RUSH_BID_REPOSITORY) private readonly bidRepo: IRushBidRepository,
   ) {}
 
   /**
@@ -195,8 +187,6 @@ export class RushPipelineService {
       votes,
       results,
       staleDays,
-      emailed,
-      manager,
       submissions,
     ] = await Promise.all([
       this.listStages(chapterId),
@@ -207,8 +197,6 @@ export class RushPipelineService {
       this.pipelineRepo.listVotes(chapterId),
       viewer.canViewResults,
       this.staleDays(chapterId),
-      this.bidRepo.candidatesWithConfirmationEmail(chapterId),
-      viewer.canManage ?? Promise.resolve(false),
       this.pipelineRepo.listFormSubmissions(chapterId),
     ]);
 
@@ -244,8 +232,7 @@ export class RushPipelineService {
             ? null
             : own.reduce((sum, row) => sum + row.rating, 0) / own.length;
         return {
-          ...rushBidView(candidate, names, emailed.has(candidate.id), manager),
-          id: candidate.id,
+          ...rushBidView(candidate, names),
           display_name: candidate.display_name,
           user_id: candidate.user_id,
           stage: candidate.stage,

@@ -51,8 +51,7 @@ export interface IRushPipelineRepository {
 
   /** With the PNM link, for the board's `origin`. */
   listCandidates(chapterId: string): Promise<RushCandidateTableRow[]>;
-  /** One candidate with the pipeline's columns, or null. */
-  /** The whole row, the PNM link included (#6561: the bid's rush email). */
+  /** One candidate's whole row, the PNM link included, or null. */
   findCandidate(
     candidateId: string,
     chapterId: string,

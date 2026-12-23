@@ -43,6 +43,11 @@ export interface Invite {
    * every other invite, which works once.
    */
   reusable: boolean;
+  /**
+   * The prospect this invite was sent from (#8823): redeeming it marks them
+   * joined. Null for every other invite, and once the prospect is deleted.
+   */
+  rush_candidate_id: string | null;
 }
 
 /**

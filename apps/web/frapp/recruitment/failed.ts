@@ -3,8 +3,8 @@ import { errorToast } from "../ui/toast";
 
 /**
  * A refused write on Recruitment, said in a toast: what didn't happen, then
- * why, in the API's words ("Couldn't extend the bid. It expired."). Every
- * recruitment screen says a failure this one way.
+ * why when a member could use it ("Couldn't mark them joined. No
+ * connection."). Every recruitment screen says a failure this one way.
  */
 export function failed(title: string) {
   return (error: unknown) =>

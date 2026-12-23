@@ -2,8 +2,7 @@ import type { ReactNode } from "react";
 
 /**
  * A strip on top of a prospect's thread that asks for something: a follow-up
- * that is due, or someone else who may be them. The quiet strips that only
- * say where a bid stands are `bid-strip.tsx`'s.
+ * that is due, or someone else who may be them.
  */
 export function WarnStrip({
   symbol,

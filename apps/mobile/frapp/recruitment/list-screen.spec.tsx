@@ -321,6 +321,50 @@ describe("the chair's board", () => {
     expect(text()).toContain("Miles Cortez");
   });
 
+  it("puts someone given a bid, and someone who joined, on their own chips", async () => {
+    const given = {
+      bid_state: "extended" as const,
+      bid_extended_at: new Date(2026, 11, 9, 20).toISOString(),
+    };
+    state.pipeline = pipeline(
+      PROSPECTS.map((each) =>
+        each.id === "p3"
+          ? { ...each, ...given }
+          : each.id === "p4"
+            ? {
+                ...each,
+                ...given,
+                bid_state: "accepted" as const,
+                bid_answered_at: new Date(2026, 11, 10, 9).toISOString(),
+              }
+            : each.id === "p5"
+              ? { ...each, ...given, bid_state: "declined" as const }
+              : each,
+      ),
+    );
+    state.entry = entry(CHAIR);
+    await draw();
+    // Bid given is still open work; joined isn't, and isn't closed either.
+    expect(find(`${WORDS.everyone}, 3`)).toHaveLength(1);
+    await press(RUSH_BOARD_WORDS.board);
+    expect(find("New 2")).toHaveLength(1);
+    expect(find("Closed 1")).toHaveLength(1);
+
+    await press("Bid given 1");
+    expect(text()).toContain("Given yesterday");
+    await longPress(/^Isaac Byrne/);
+    // Their stage is hidden while the bid stands, so only closing is offered.
+    expect(find(`${RUSH_MOVE_WORDS.moveTo} Met`)).toHaveLength(0);
+    expect(find(`${RUSH_MOVE_WORDS.moveTo} Passed`)).toHaveLength(1);
+
+    await press("Joined 1");
+    expect(text()).toContain("Joined today");
+    expect(find(/^Felix Arnold/, "onLongPress")).toHaveLength(0);
+
+    await press("Closed 1");
+    expect(text()).toContain("Said no to a bid");
+  });
+
   it("moves a prospect from a long press, asking why before closing", async () => {
     state.entry = entry(CHAIR);
     await draw();

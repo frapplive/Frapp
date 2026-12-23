@@ -31,7 +31,7 @@ A line marked *(untested)* is built but no test pins it.
 - The phone skips that drop when there was no chapter before, or a first selection would clear its own startup reads.
 - The phone keeps no chapter store of its own on purpose. It reads the chapter from the token.
 - On web the claim corrects the store. A token with no claim clears the store only at sign-in and sign-out, because where the hook is off, every refresh would otherwise undo the person's choice.
-- A switch from the web's chapter menu ends with a full page load, because chat's selected channel and its live subscriptions still belong to the old chapter *(untested)*. If it fails it stays put and says so. Joining by an invite or a bid switches in place, without that load.
+- A switch from the web's chapter menu ends with a full page load, because chat's selected channel and its live subscriptions still belong to the old chapter *(untested)*. If it fails it stays put and says so. Joining by an invite switches in place, without that load.
 - New query keys come from `createChapterQueryKeys`, where the chapter id is required. The whole-cache drop stays as a second defence.
 
 **Sign-out drops the cache too:**

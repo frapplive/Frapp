@@ -11,12 +11,12 @@ export const AUTH_ROUTES = ["/sign-in"];
 /**
  * The pages a session is needed for: every page of the new Frapp's shell,
  * and its pages outside it that an account reaches (joining, the welcome,
- * Start a council, bid night, founding a chapter). Not sign-in, the public
- * pages (`/f/<slug>`, `/withdraw`, `/recruitment/confirm`), the bid page
- * (`/bid`, which asks for a sign-in itself) or `/desktop-sign-in`. The old
- * app's addresses whose job moved never reach the proxy: `next.config.js`
- * redirects them first (`frapp/flip-map.js`). `tests/proxy.spec.ts` holds
- * every page of the shell to this list.
+ * Start a council, founding a chapter). Not sign-in, the public pages
+ * (`/f/<slug>`, `/withdraw`, and `/bid` and `/recruitment/confirm`, where old
+ * bid links land), `/council-review` (which asks for a sign-in itself) or
+ * `/desktop-sign-in`. The old app's addresses whose job moved never reach the
+ * proxy: `next.config.js` redirects them first (`frapp/flip-map.js`).
+ * `tests/proxy.spec.ts` holds every page of the shell to this list.
  */
 export const PROTECTED_ROUTE_PREFIXES = [
   "/dashboard",
@@ -41,7 +41,6 @@ export const PROTECTED_ROUTE_PREFIXES = [
   "/join",
   "/welcome",
   "/start-council",
-  "/bid-night",
   // Founding a chapter (Cutover 4.4, #6562).
   "/found",
 ];
@@ -280,8 +279,8 @@ export async function proxy(request: NextRequest) {
  *
  * Everything else keeps the proxy on every request, prefetch or not:
  *
- * - `/`, sign-in, `/join`, `/welcome`, `/start-council`, `/bid-night`,
- *   `/found` and `/dashboard` are static.
+ * - `/`, sign-in, `/join`, `/welcome`, `/start-council`, `/found` and
+ *   `/dashboard` are static.
  *   Next prefetches a static route whole and reuses that for the navigation
  *   with no second request, so a skipped prefetch would skip the redirect.
  * - `/` stays the plain string because Next only adds the root's transport
@@ -314,7 +313,6 @@ export const config = {
     "/join",
     "/welcome",
     "/start-council",
-    "/bid-night",
     "/found",
     "/dashboard/:path*",
     {

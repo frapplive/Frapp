@@ -96,6 +96,15 @@ export class BulkEmailInviteDto {
   @ArrayMaxSize(MAX_INVITE_EMAILS)
   @IsInviteEmail()
   emails: string[];
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'The prospect this invite is sent from, whom redeeming it marks joined. Only with one address (400 otherwise). 404 when they aren’t this chapter’s, 409 when they withdrew.',
+  })
+  @IsOptional()
+  @IsUUID()
+  rush_candidate_id?: string;
 }
 
 export class RedeemInviteDto {
@@ -391,11 +400,7 @@ export class PendingInviteDto
   extends InvitePreviewResponseDto
   implements PendingInvite
 {
-  @ApiProperty({
-    format: 'uuid',
-    description:
-      'The invite’s chapter (#6561): the paper bid confirm checks that the seat it saved is among these.',
-  })
+  @ApiProperty({ format: 'uuid', description: 'The invite’s chapter.' })
   chapter_id: string;
 
   @ApiProperty({

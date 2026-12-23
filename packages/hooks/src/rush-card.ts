@@ -1,9 +1,8 @@
 import { serverMessageOf, statusOf } from "@repo/api-sdk";
-import { rushBidBadge } from "./rush-bids";
+import { RUSH_BID_STATE_WORDS } from "./rush-pipeline";
 import {
   RUSH_BID_STATES,
   can,
-  canExtendRushBid,
   type RushBidState,
   moduleRefusalFromServerMessage,
   subscriptionRefusalFromServerMessage,
@@ -18,8 +17,8 @@ import {
  * The card's message is a creation-time snapshot: its bid is `"none"` and it
  * has no votes at all. So the badge, the tally and the controls come from the
  * live candidate or not at all. Drawing the snapshot would call a candidate
- * with a bid "Open" and one with ten votes "0 votes", and offer Extend bid on
- * a bid already extended.
+ * who joined "Open" and one with ten votes "0 votes". The bid is marked on the
+ * prospect's page, which the card opens.
  */
 
 /** The candidate as `GET /v1/rush/candidates/{id}` returns it, as much as a card reads. */
@@ -32,7 +31,6 @@ export interface LiveRushCandidate {
    */
   vote_count: number | null;
   viewer_has_voted: boolean;
-  bid_extended: boolean;
   /**
    * The bid's full state (#5973), from `bid_state`; an API before it sent
    * only `bid_status`, read as `extended` or `none`.
@@ -64,7 +62,6 @@ export function readLiveRushCandidate(data: unknown): LiveRushCandidate | null {
     display_name: r.display_name,
     vote_count: counted ? (r.vote_count as number) : null,
     viewer_has_voted: r.viewer_has_voted === true,
-    bid_extended: r.bid_status === "extended",
     bid_state: (RUSH_BID_STATES as readonly unknown[]).includes(r.bid_state)
       ? (r.bid_state as RushBidState)
       : r.bid_status === "extended"
@@ -80,8 +77,8 @@ export function readLiveRushCandidate(data: unknown): LiveRushCandidate | null {
  * hides what it would refuse. Every seeded member role holds the member keys
  * (`RUSH_MEMBER_PERMISSIONS`), and a refusal is handled where it lands, so
  * offering a control early costs at most one 403. Waiting would leave a
- * member's card without its tally, Vote and Extend bid for as long as the
- * permissions read kept failing.
+ * member's card without its tally and Vote for as long as the permissions
+ * read kept failing.
  */
 function rushCardMay(
   permission: string,
@@ -110,26 +107,23 @@ export function canReadCardRushCandidate(
 }
 
 /**
- * One control on a rush card, in the order the card draws them. `voted` is a
+ * A rush card's one control. `voted` is a
  * disabled indicator, not an action: there is no unvote, and a repeat vote
  * changes nothing.
  */
-export type RushCardControl = "vote" | "voted" | "bid";
+export type RushCardControl = "vote" | "voted";
 
 /**
  * The controls a rush card offers.
  *
  * - **Nothing until the live candidate is read.** Before it, the card can't
- *   know whether this viewer has voted or the bid is out.
- * - **Nothing while Recruitment is known to be off.** The server refuses both
- *   writes then, and a timeline of cards each saying so would be noise. The
+ *   know whether this viewer has voted.
+ * - **Nothing while Recruitment is known to be off.** The server refuses the
+ *   vote then, and a timeline of cards each saying so would be noise. The
  *   tally stays: the reads still answer.
  * - **Voted** once the viewer has, whatever they hold now: it records what
  *   they did, not something they may do.
  * - **Vote** before that, for a viewer who may (`rush:vote`).
- * - **Extend bid** with no bid out or an expired one, for a viewer who may
- *   (`rush:bid`). Once a bid is out, answered or rescinded the badge says so
- *   and the control goes: the server refuses a repeat (409, #5973).
  *
  * A control the viewer's role can't use is left out, not disabled (#4084):
  * a role without the key has nothing to wait for. `permissions` is read as
@@ -142,28 +136,15 @@ export function rushCardControls(input: {
 }): RushCardControl[] {
   const { live, recruitmentOff, permissions } = input;
   if (!live || recruitmentOff) return [];
-  const controls: RushCardControl[] = [];
-  if (live.viewer_has_voted) controls.push("voted");
-  else if (rushCardMay("rush:vote", permissions)) controls.push("vote");
-  if (
-    canExtendRushBid(live.bid_state) &&
-    rushCardMay("rush:bid", permissions)
-  ) {
-    controls.push("bid");
-  }
-  return controls;
+  if (live.viewer_has_voted) return ["voted"];
+  return rushCardMay("rush:vote", permissions) ? ["vote"] : [];
 }
 
-/** What a rush card's badge says: where the bid stands, or Open. */
+/** What a rush card's badge says: "Bid given", "Joined", "Said no" or "Open". */
 export function rushCardBadgeLabel(live: LiveRushCandidate): string {
-  // The card has no recorded-acceptance time, so a waiting bid reads as an
-  // extended one there; the pipeline's badge tells the two apart.
-  return (
-    rushBidBadge({
-      bid_state: live.bid_state,
-      bid_acceptance_recorded_at: null,
-    })?.label ?? "Open"
-  );
+  return live.bid_state === "none"
+    ? "Open"
+    : RUSH_BID_STATE_WORDS[live.bid_state];
 }
 
 /**
@@ -183,7 +164,7 @@ export function rushCardTally(live: LiveRushCandidate): string | null {
 export const RUSH_CARD_TALLY_ERROR = "Couldn't load votes";
 
 /**
- * A gate's refusal of a vote or a bid, in a member's words. The module guard's
+ * A gate's refusal of a vote, in a member's words. The module guard's
  * own message is addressed to the officer who can turn Recruitment back on
  * ("Re-enable it in Settings → Modules"), and the subscription guard's may
  * name checkout, so neither is shown as-is. Each names the module as Settings
@@ -194,9 +175,9 @@ export const RUSH_CARD_TALLY_ERROR = "Couldn't load votes";
  */
 export const RUSH_CARD_REFUSAL_COPY = {
   subscription:
-    "Your chapter's subscription isn't active, so votes and bids can't be saved. An officer can sort this out for the chapter.",
+    "Your chapter's subscription isn't active, so votes can't be saved. An officer can sort this out for the chapter.",
   recruitmentOff:
-    "Recruitment is turned off for your chapter right now, so votes and bids can't be saved. An officer can turn recruitment back on.",
+    "Recruitment is turned off for your chapter right now, so votes can't be saved. An officer can turn recruitment back on.",
 } as const;
 
 /**

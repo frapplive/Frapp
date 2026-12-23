@@ -57,8 +57,7 @@ export type ProspectSideProps = RushProspectSideProps;
  * control shows only to a role that may use it (`rushPipelineAccess`), and
  * only while a paid write is open (`writable`), else the row reads its value.
  * What shows and what each row writes is the phone's too
- * (`@repo/hooks/rush-prospect-side`). The bid is the pane's: its strip under
- * the header and its main button (`bid-strip.tsx`, step 3G5).
+ * (`@repo/hooks/rush-prospect-side`). The bid is the pane's header's.
  */
 export function ProspectSide(props: ProspectSideProps) {
   const { candidate, stages, access, writable, onMove } = props;

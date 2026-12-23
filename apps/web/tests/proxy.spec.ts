@@ -72,7 +72,6 @@ describe("apps/web/proxy.ts", () => {
       "/welcome",
       "/start-council",
       "/found",
-      "/bid-night",
       "/dashboard",
     ];
     for (const path of staticRoutes) {
@@ -209,11 +208,12 @@ describe("apps/web/proxy.ts", () => {
   });
 
   test("leaves the new app's public pages open to a signed-out prospect", async () => {
-    // 3G9 (#7422): a prospect opens the interest form, the withdraw link and
-    // the bid confirmation with no account. Gating them would send every
-    // prospect to sign-in instead of the form. The bid page (#6561) too:
-    // the bid email opens it signed out, and the page asks for the sign-in
-    // itself; the Frapp team's council review (#8756) likewise. And the page a desktop app's sign-in ends on (#4841).
+    // 3G9 (#7422): a prospect opens the interest form and the withdraw link
+    // with no account, and an old bid link (`/bid`, `/recruitment/confirm`)
+    // still opens its page. Gating them would send every prospect to sign-in
+    // instead of the form. The Frapp team's council review (#8756) opens
+    // signed out and asks for the sign-in itself. And the page a desktop
+    // app's sign-in ends on (#4841).
     const { PROTECTED_ROUTE_PREFIXES } = await import("../proxy");
     const open = [
       "/f/sigma-spring",

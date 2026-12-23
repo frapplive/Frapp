@@ -7,9 +7,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
-  RUSH_BID_EXPIRY_DAYS_DEFAULT,
-  RUSH_BID_EXPIRY_DAYS_MAX,
-  RUSH_BID_EXPIRY_DAYS_MIN,
   RUSH_STALE_DAYS_DEFAULT,
   RUSH_STALE_DAYS_MAX,
   RUSH_STALE_DAYS_MIN,
@@ -26,10 +23,7 @@ import { CHAT_CHANNEL_REPOSITORY } from '#domain/repositories/chat.repository.in
 import type { IChatChannelRepository } from '#domain/repositories/chat.repository.interface';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
-import { PLEDGE_CLASS_REPOSITORY } from '#domain/repositories/pledge-class.repository.interface';
-import type { IPledgeClassRepository } from '#domain/repositories/pledge-class.repository.interface';
 import type { ChatChannel } from '#domain/entities/chat.entity';
-import type { PledgeClass } from '#domain/entities/pledge-class.entity';
 import { SystemPermissions } from '#domain/constants/permissions';
 import type {
   RushSettings,
@@ -50,9 +44,10 @@ function canViewRush(permissions: ReadonlySet<string>): boolean {
 /**
  * The Recruitment settings page's own settings (#5934, #5973,
  * `spec/behavior/ifc-recruitment.md` § Where the chapter's settings live):
- * the stale days, the role an accepted PNM's invite carries, the recruitment
- * contacts role (a Group until #6293) and the card channel. Stages and tags are
- * `RushPipelineService`'s. Reading needs `rush:view`; saving `rush:manage`.
+ * the stale days, the role picked when someone is invited from their prospect,
+ * the recruitment contacts role (a Group until #6293) and the card channel.
+ * Stages and tags are `RushPipelineService`'s. Reading needs `rush:view`;
+ * saving `rush:manage`.
  */
 @Injectable()
 export class RushSettingsService {
@@ -65,8 +60,6 @@ export class RushSettingsService {
     @Inject(CHAT_CHANNEL_REPOSITORY)
     private readonly channelRepo: IChatChannelRepository,
     @Inject(USER_REPOSITORY) private readonly userRepo: IUserRepository,
-    @Inject(PLEDGE_CLASS_REPOSITORY)
-    private readonly pledgeClassRepo: IPledgeClassRepository,
     private readonly channelAccess: ChannelAccessService,
     private readonly rbac: RbacService,
     private readonly inviteService: InviteService,
@@ -91,6 +84,8 @@ export class RushSettingsService {
     patch: RushSettingsPatch & {
       /** Retired (#6293): a phone build in a store may still send it. */
       contacts_group_id?: string | null;
+      /** Retired: phones on 0.15 to 0.20 send it, and it changes nothing. */
+      bid_expiry_days?: number;
     },
     actorId: string,
   ): Promise<RushSettings> {
@@ -110,19 +105,6 @@ export class RushSettingsService {
         );
       }
       write.stale_days = days;
-    }
-    if (patch.bid_expiry_days !== undefined) {
-      const days = patch.bid_expiry_days;
-      if (
-        !Number.isInteger(days) ||
-        days < RUSH_BID_EXPIRY_DAYS_MIN ||
-        days > RUSH_BID_EXPIRY_DAYS_MAX
-      ) {
-        throw new BadRequestException(
-          `Bids last from ${RUSH_BID_EXPIRY_DAYS_MIN} to ${RUSH_BID_EXPIRY_DAYS_MAX} days`,
-        );
-      }
-      write.bid_expiry_days = days;
     }
     if (patch.new_member_role_id !== undefined) {
       if (patch.new_member_role_id !== null) {
@@ -162,82 +144,18 @@ export class RushSettingsService {
       // A new pick passed the check just now: a later failure is told again.
       write.card_channel_warned_at = null;
     }
-    if (patch.new_member_class_id !== undefined) {
-      if (patch.new_member_class_id !== null) {
-        const found = await this.pledgeClassRepo.findById(
-          patch.new_member_class_id,
-          chapterId,
-        );
-        if (!found) throw new NotFoundException('Class not found');
-      }
-      write.new_member_class_id = patch.new_member_class_id;
-    }
-    if (patch.bid_night_screen !== undefined) {
-      write.bid_night_screen = patch.bid_night_screen;
-    }
     if (Object.keys(write).length === 0) return this.get(chapterId);
     const row = await this.pipelineRepo.saveSettings(chapterId, write);
     return this.view(chapterId, row);
   }
 
   /**
-   * The role an accepted PNM's invite carries: the one picked, while it is
-   * still the chapter's, else the default. Null when there is neither, and
-   * the settings page then asks the chapter to pick one.
-   */
-  async newMemberRoleId(chapterId: string): Promise<string | null> {
-    const row = await this.pipelineRepo.findSettings(chapterId);
-    return (
-      row?.new_member_role_id ?? (await this.defaultNewMemberRoleId(chapterId))
-    );
-  }
-
-  /**
-   * The class a bid is extended into (#6561): the one picked, else the
-   * chapter's newest (the end of its list), else none.
-   */
-  async bidClass(chapterId: string): Promise<PledgeClass | null> {
-    const [row, classes] = await Promise.all([
-      this.pipelineRepo.findSettings(chapterId),
-      this.pledgeClassRepo.findByChapter(chapterId),
-    ]);
-    const picked = row?.new_member_class_id ?? null;
-    if (picked) {
-      const found = classes.find((klass) => klass.id === picked);
-      if (found) return found;
-    }
-    return classes.reduce<PledgeClass | null>(
-      (newest, klass) =>
-        newest === null || klass.position >= newest.position ? klass : newest,
-      null,
-    );
-  }
-
-  /** Whether the bid-night screen is on (#6561); on with no row. */
-  async bidNightScreen(chapterId: string): Promise<boolean> {
-    const row = await this.pipelineRepo.findSettings(chapterId);
-    return row?.bid_night_screen ?? true;
-  }
-
-  /**
-   * The card channel, when it is still one only recruitment reads (#6561):
-   * the rule {@link save} checks when it is picked, checked again at every
-   * post, since roles and lists change after. Null when there is none or it
-   * no longer passes, and nothing is posted. With it, who reads it, so the
-   * caller posts as one of them.
-   */
-  async postableCardChannel(
-    chapterId: string,
-  ): Promise<{ channel: ChatChannel; readerIds: string[] } | null> {
-    const check = await this.cardChannelCheck(chapterId);
-    return check.status === 'postable' ? check : null;
-  }
-
-  /**
-   * {@link postableCardChannel}, telling apart why nothing is posted (#5985):
-   * `none` when no channel is picked or it is gone (archived, deleted), and
-   * `not_private` when it is there but someone who reads it can't open
-   * recruitment, which `rush:manage` holders are told about once.
+   * The card channel and who reads it, while only recruitment does: the rule
+   * {@link save} checks when it is picked, checked again at every post, since
+   * roles and lists change after. `none` when no channel is picked or it is
+   * gone (archived, deleted), and `not_private` when it is there but someone
+   * who reads it can't open recruitment, which `rush:manage` holders are told
+   * about once (#5985).
    */
   async cardChannelCheck(
     chapterId: string,
@@ -282,7 +200,7 @@ export class RushSettingsService {
   /**
    * The one privacy rule for the card channel, shared by the pick
    * ({@link requirePrivateEnoughChannel}) and every post
-   * ({@link postableCardChannel}): a live, non-DM channel of the chapter,
+   * ({@link cardChannelCheck}): a live, non-DM channel of the chapter,
    * who reads it, and how many of them can't open recruitment (`rush:view`).
    * Null when there is no such channel.
    */
@@ -310,12 +228,6 @@ export class RushSettingsService {
     return { channel, readers, outside };
   }
 
-  /** How long a bid stays open, from the settings row alone. */
-  async bidExpiryDays(chapterId: string): Promise<number> {
-    const row = await this.pipelineRepo.findSettings(chapterId);
-    return row?.bid_expiry_days ?? RUSH_BID_EXPIRY_DAYS_DEFAULT;
-  }
-
   private async view(
     chapterId: string,
     row: RushSettingsRow | null,
@@ -329,7 +241,7 @@ export class RushSettingsService {
     ]);
     return {
       stale_days: row?.stale_days ?? RUSH_STALE_DAYS_DEFAULT,
-      bid_expiry_days: row?.bid_expiry_days ?? RUSH_BID_EXPIRY_DAYS_DEFAULT,
+      bid_expiry_days: 7,
       new_member_role_id: row?.new_member_role_id ?? null,
       default_new_member_role_id: defaultRoleId,
       contacts_group_id: null,
@@ -337,8 +249,6 @@ export class RushSettingsService {
       contacts_role_id: roleId,
       contacts_role_skipped: skipped,
       card_channel_id: row?.card_channel_id ?? null,
-      new_member_class_id: row?.new_member_class_id ?? null,
-      bid_night_screen: row?.bid_night_screen ?? true,
     };
   }
 
@@ -368,10 +278,8 @@ export class RushSettingsService {
   /**
    * The role is the chapter's, doesn't hold everything, and is one the person
    * picking it could invite someone into themself (the invite rank rules,
-   * #4546), so an officer can't set a role above their own reach. The
-   * seat an accepted bid saves is made as from someone who may invite into
-   * it (`InviteService.createSeatForAcceptedProspect`), which the redeem
-   * checks again; it emails no one.
+   * #4546), so an officer can't set a role above their own reach. Whoever
+   * sends the invite is checked again then.
    */
   private async requireNewMemberRole(
     chapterId: string,

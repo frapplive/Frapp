@@ -90,7 +90,7 @@ describe("useLinkFormNamesake", () => {
 
   it("says a refusal in the API's words, and reloads so the stale ask goes", async () => {
     const message =
-      "This prospect has an open or accepted bid. Rescind it before linking them.";
+      "This prospect was given a bid or joined. Undo that before linking them.";
     const POST = vi.fn().mockResolvedValue({
       data: undefined,
       error: {

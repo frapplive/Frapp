@@ -365,8 +365,8 @@ export const PERMISSION_REGISTRY: readonly PermissionDefinition[] = [
   chapterPermission(
     "rush:bid",
     "rush",
-    "Record bids",
-    "Record that the chapter extended a bid to a prospect.",
+    "Mark bids given and joined",
+    "Mark that a prospect was given a bid, joined or said no, and undo a mark.",
   ),
   chapterPermission(
     "rush:manage",
@@ -570,7 +570,7 @@ const MODULE_LABELS: ReadonlyMap<string, string> = new Map(
 /**
  * The recruitment permissions a role needs to do what any member could do
  * before recruitment had permissions of its own (#4070): look a prospect up,
- * add one, write notes, vote, see the count and record a bid. The seeded
+ * add one, write notes, vote, see the count and mark a bid. The seeded
  * Member role holds them, and migration
  * `20261111010000_rush_permissions_backfill.sql` carries the same six for
  * existing roles. `rush:manage` is left out: nobody could delete or export.

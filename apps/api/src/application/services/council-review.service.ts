@@ -59,9 +59,9 @@ export type CouncilReviewPage = Omit<CouncilReviewFacts, 'council_id'>;
  * started it hears back. An email is owed on the review's row until it goes,
  * so a failed send is the sweep's to retry, never a council nobody heard of.
  *
- * The link is the team inbox's: its 256-bit token is the credential, as a
- * bid's is. The page also needs a sign-in, so who approved is on record, and
- * nobody in the council can answer for it (`decide_council_review`).
+ * The link is the team inbox's: its 256-bit token is the credential. The page
+ * also needs a sign-in, so who approved is on record, and nobody in the
+ * council can answer for it (`decide_council_review`).
  */
 @Injectable()
 export class CouncilReviewService {

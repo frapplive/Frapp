@@ -15,24 +15,24 @@ import {
   useKeptFormDraft,
   writeKeptDraft,
 } from "./kept-drafts";
-import {
-  rushMovableStages,
-  rushNotesMode,
-  type RushPipelineAccess,
-  type RushStageView,
-} from "./rush-pipeline";
-import type { RushProspectBid, RushProspectBidInput } from "./rush-bid-strip";
-import { rushMoveTargets } from "./rush-move";
+import { useRushInvite } from "./rush-invite";
+import { rushNotesMode, type RushPipelineAccess } from "./rush-pipeline";
 import {
   RUSH_PROSPECT_WORDS as WORDS,
   rushFollowUpStrip,
-  rushNextStage,
   rushProspectMeta,
   rushProspectOriginLine,
   rushProspectThread,
   type RushThreadDay,
   type RushThreadItem,
 } from "./rush-prospect";
+import {
+  RUSH_MARK_FAILED,
+  rushProspectActions,
+  rushProspectIsMember,
+  type RushProspectAction,
+  type RushProspectActionKind,
+} from "./rush-prospect-actions";
 import type { RushProspectSideProps } from "./rush-prospect-side";
 import { rushMemberOptions, type RushWriteFailed } from "./rush-work";
 import { useCandidateForm } from "./use-interest-form";
@@ -44,8 +44,10 @@ import {
   useEditRushNote,
   useLogRushContact,
   useRushContacts,
+  useRushMark,
   useRushNotes,
   type RushContactKind,
+  type RushMark,
   type RushNote,
   type RushPipelineCandidate,
   type RushStage,
@@ -111,65 +113,73 @@ export function rushTodayKey(): string {
   return localIsoDate(new Date());
 }
 
-/** The viewer, the chapter's members (viewer first), and the viewer's name. */
+/**
+ * The viewer, the chapter's members (viewer first), the viewer's name, and
+ * the roster those came from.
+ */
 export function useRushProspectViewer() {
   const viewerId = useViewerUserId();
   const roster = useChapterRoster();
   const members = rushMemberOptions(roster.data, viewerId);
   const viewerName =
     members.find((member) => member.user_id === viewerId)?.display_name ?? null;
-  return { viewerId, members, viewerName };
+  return { viewerId, members, viewerName, roster: roster.data };
 }
 
-/**
- * The header's moves: `main` is the next stage when it takes the main
- * button (the bid or Reopen takes it when it has one, and the next stage
- * then joins the other moves behind "..."), and `moves` are the stages
- * "..." offers. An open prospect reaches the closed stages through "..."'s
- * one Close prospect (`useProspectBid`), which asks which and why; a closed
- * one moves between them here.
- */
-export function rushProspectMoves<S extends RushStageView>({
-  candidate,
-  stages,
-  access,
-  writable,
-  bidHasAction,
+/** The five marks on one prospect, each with its undo (`useRushMark`). */
+function useRushProspectMarks({
+  candidateId,
+  viewerName,
+  failed,
 }: {
-  candidate: Pick<
-    RushPipelineCandidate,
-    "id" | "stage" | "closed_reason" | "bid_state" | "created_at"
-  >;
-  stages: readonly S[];
-  access: Pick<RushPipelineAccess, "move">;
-  writable: boolean;
-  bidHasAction: boolean;
-}): { main: S | null; moves: S[] } {
-  const next = access.move ? rushNextStage(candidate, stages) : null;
-  const main = next !== null && !bidHasAction ? next : null;
-  const isClosed =
-    stages.find((stage) => stage.key === candidate.stage)?.category ===
-    "closed";
-  const moves =
-    access.move && writable
-      ? rushMoveTargets(candidate, rushMovableStages(stages)).filter(
-          (stage) =>
-            (isClosed || stage.category !== "closed") &&
-            !(main !== null && stage.key === main.key),
-        )
-      : [];
-  return { main, moves };
+  candidateId: string;
+  viewerName: string | null;
+  failed: RushWriteFailed;
+}) {
+  const writes = {
+    bidGiven: useRushMark("bidGiven"),
+    bidNotGiven: useRushMark("bidNotGiven"),
+    saidNo: useRushMark("saidNo"),
+    joined: useRushMark("joined"),
+    notJoined: useRushMark("notJoined"),
+  } satisfies Record<RushMark, unknown>;
+  return {
+    pending: Object.values(writes).some((write) => write.isPending),
+    // A promise rather than `mutate`'s callbacks, which TanStack drops once
+    // the page has closed: a refusal is still said then.
+    mark: (mark: RushMark) =>
+      void writes[mark]
+        .mutateAsync({ candidateId, byName: viewerName })
+        .catch(failed(RUSH_MARK_FAILED[mark])),
+  };
 }
 
+/** The header's main button, before an app draws it. */
+type RushProspectMain<Icon> = {
+  kind: RushProspectActionKind;
+  label: string;
+  track: string;
+  icon: Icon;
+  /** Reopen isn't the step to take next, so it is drawn quiet. */
+  quiet: boolean;
+  /**
+   * A mark is on its way, so a double press doesn't also take the button
+   * that follows it, or the invite is reading what to fill in.
+   */
+  pending: boolean;
+  /** Why it is greyed (a paid write is held), or `null`. */
+  unmet: string | null;
+  onSelect: () => void;
+};
+
 /**
- * A prospect's page above its drawing, on both apps: who the viewer is, the
- * header's line (`meta`), the bid (each app's `useProspectBid`, passed in as
- * `useBid`, since it draws), the next stage when it takes the main button,
- * and "..." in its order: the bid's rows, the other moves (each with the
- * app's `moveIcon`), then a separator and Rescind, red and last. `sideProps`
- * and `threadProps` are what the details and the thread are drawn from.
+ * A prospect's page above its drawing, on both apps: the header's name and
+ * line (`meta`), its main button and "..." rows (`rushProspectActions`), each
+ * with the app's symbol for its kind, and the invite the page opens
+ * (`useRushInvite`). `sideProps` and `threadProps` are what the details and
+ * the thread are drawn from.
  */
-export function useRushProspectPage<Node, Entry, Icon>({
+export function useRushProspectPage<Icon>({
   candidate,
   stages,
   tags,
@@ -178,27 +188,59 @@ export function useRushProspectPage<Node, Entry, Icon>({
   today,
   hold,
   onMove,
-  useBid,
-  moveIcon,
+  failed,
+  icons,
 }: Pick<
   RushProspectSideProps,
   "candidate" | "stages" | "tags" | "access" | "staleDays" | "today" | "onMove"
 > & {
   /** Why a paid write is held, or `null` when writes are open. */
   hold: string | null;
-  useBid: (input: RushProspectBidInput) => RushProspectBid<Node, Entry>;
-  moveIcon: Icon;
+  failed: RushWriteFailed;
+  icons: Record<RushProspectActionKind, Icon>;
 }) {
   const writable = hold === null;
-  const { viewerId, members, viewerName } = useRushProspectViewer();
-  const bid = useBid({ candidate, stages, access, viewerId, hold, onMove });
-  const { main: next, moves } = rushProspectMoves({
+  const { viewerId, members, viewerName, roster } = useRushProspectViewer();
+  const actions = rushProspectActions({
     candidate,
     stages,
     access,
+    viewerId,
+    isMember: rushProspectIsMember(candidate, roster),
     writable,
-    bidHasAction: bid.action !== null,
   });
+  const marks = useRushProspectMarks({
+    candidateId: candidate.id,
+    viewerName,
+    failed,
+  });
+  const invite = useRushInvite(candidate, {
+    offered: [actions.main, ...actions.more].some(
+      (action) => action?.kind === "invite",
+    ),
+  });
+  const run = ({ kind, stages: into }: RushProspectAction<RushStage>) => {
+    switch (kind) {
+      case "invite":
+        return invite.start();
+      case "close":
+      case "reopen":
+      case "move":
+        return onMove(candidate, into);
+      default:
+        return marks.mark(kind);
+    }
+  };
+  const main: RushProspectMain<Icon> | null = actions.main && {
+    kind: actions.main.kind,
+    label: actions.main.label,
+    track: actions.main.track,
+    icon: icons[actions.main.kind],
+    quiet: actions.main.kind === "reopen",
+    pending: marks.pending || invite.pending,
+    unmet: hold,
+    onSelect: () => actions.main && run(actions.main),
+  };
   const sideProps: RushProspectSideProps = {
     candidate,
     stages,
@@ -223,18 +265,19 @@ export function useRushProspectPage<Node, Entry, Icon>({
   return {
     name: candidate.display_name,
     meta: rushProspectMeta(candidate, stages, today),
-    bid,
-    next,
-    more: [
-      ...bid.entries,
-      ...moves.map((stage) => ({
-        label: WORDS.moveTo(stage.label),
-        track: "rush-prospect-pane: move to",
-        icon: moveIcon,
-        onSelect: () => onMove(candidate, [stage]),
-      })),
-      ...(bid.danger.length > 0 ? ["separator" as const, ...bid.danger] : []),
-    ],
+    main,
+    more: actions.more.map((action) => ({
+      label: action.label,
+      track: action.track,
+      icon: icons[action.kind],
+      onSelect: () => run(action),
+    })),
+    /** Drawn as the app's own invite, while `open`. */
+    invite: {
+      open: invite.open,
+      close: invite.close,
+      prospect: invite.prospect,
+    },
     sideProps,
     threadProps,
   };
@@ -275,8 +318,7 @@ export function useRushProspectThread({
     /** The role writes notes it can't read. */
     notesHidden: !!mode && !mode.read && mode.write,
     holdLine: !writable && (canWork || canWrite) ? hold : null,
-    // Nothing is left to log once the work is over (R15Recruit: an accepted
-    // prospect has "no Log a contact"; a closed one keeps only notes).
+    // Nothing is left to log once they joined or were closed; notes stay.
     logContact: writable && canWork && isRushWorkOpen(candidate),
     composer: writable && canWrite,
   };
@@ -328,7 +370,6 @@ export function useRushProspectThreadItems({
       candidate,
       contacts: contacts.data,
       notes: readNotes ? (notes.data ?? []) : [],
-      today: rushTodayKey(),
     }),
     origin: rushProspectOriginLine(candidate, form.data?.source_label ?? null),
     faces,

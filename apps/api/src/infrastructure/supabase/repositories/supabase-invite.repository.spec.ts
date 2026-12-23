@@ -109,6 +109,7 @@ describe('SupabaseInviteRepository — tenant scope', () => {
           role_id: 'role-b-member',
           expires_at: '2099-01-01T00:00:00.000Z',
           email: 'x@example.com',
+          rush_candidate_id: 'cand-b',
         },
       ];
       const result = await harness.expectTenantScoped(CHAPTER_B, () =>

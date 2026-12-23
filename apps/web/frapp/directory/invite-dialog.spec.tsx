@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { RUSH_INVITE_ONE_ADDRESS } from "@repo/hooks/rush-invite";
 import { InviteDialog } from "./invite-dialog";
 
 /**
@@ -220,5 +221,79 @@ describe("InviteDialog", () => {
     expect(
       screen.queryByRole("dialog", { name: "Discard your changes?" }),
     ).toBeNull();
+  });
+
+  it("starts from a prospect's address and role, and sends their id along", async () => {
+    const onOpenChange = vi.fn();
+    render(
+      <InviteDialog
+        open
+        onOpenChange={onOpenChange}
+        chapterName="Northfield"
+        prospect={{
+          candidateId: "p1",
+          email: "oscar@example.edu",
+          role: "Actives",
+        }}
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: /As Actives/ }),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Send 1" }));
+    expect(state.send).toHaveBeenCalledWith(
+      {
+        role: "Actives",
+        emails: ["oscar@example.edu"],
+        rush_candidate_id: "p1",
+      },
+      expect.anything(),
+    );
+    // The address it came with isn't a change to lose.
+    await userEvent.keyboard("{Escape}");
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("goes to one address from a prospect: one join marks one prospect", async () => {
+    render(
+      <InviteDialog
+        open
+        onOpenChange={vi.fn()}
+        chapterName="Northfield"
+        prospect={{
+          candidateId: "p1",
+          email: "oscar@example.edu",
+          role: null,
+        }}
+      />,
+    );
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Email addresses" }),
+      "marcus@example.edu ",
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      RUSH_INVITE_ONE_ADDRESS,
+    );
+    await userEvent.click(screen.getByRole("button", { name: /^Send/ }));
+    expect(state.send).not.toHaveBeenCalled();
+  });
+
+  it("waits for an address when the prospect has none", () => {
+    render(
+      <InviteDialog
+        open
+        onOpenChange={vi.fn()}
+        chapterName="Northfield"
+        prospect={{ candidateId: "p1", email: null, role: null }}
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: /As New Member/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: /^Send/ })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   });
 });

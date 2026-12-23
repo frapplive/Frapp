@@ -1,3 +1,4 @@
+import { RUSH_CLOSED_REASON_LABELS } from "@repo/validation";
 import { describe, expect, it } from "vitest";
 import type { RushPipelineCandidate } from "./use-rush-pipeline";
 import {
@@ -54,7 +55,7 @@ describe("a row's follow-up mark", () => {
     ).toBeNull();
   });
 
-  it("marks nothing on an accepted prospect, whose work is done", () => {
+  it("marks nothing on someone who joined, whose work is done", () => {
     expect(
       rushRowMark(
         {
@@ -133,28 +134,14 @@ describe("plain-word refusals", () => {
 describe("a board card's symbol and line (R14Board, #7360)", () => {
   const CARD = {
     ...OPEN,
-    bid_expires_at: null,
-    bid_acceptance_recorded_at: null,
+    bid_extended_at: null,
+    bid_answered_at: null,
     created_by_name: "Finn Gallagher",
     origin: "manual" as const,
     possible_duplicate_id: null,
   };
 
-  it("shows the most pressing of due, gone quiet and waiting to confirm", () => {
-    const waiting = {
-      ...CARD,
-      bid_state: "extended" as const,
-      bid_acceptance_recorded_at: "2026-11-23T18:00:00.000Z",
-      last_contact_on: TODAY,
-    };
-    expect(rushCardMark(waiting, 7, TODAY)).toEqual({
-      kind: "waiting",
-      status: "waiting",
-      word: "Waiting to confirm",
-    });
-    expect(
-      rushCardMark({ ...waiting, follow_up_on: TODAY }, 7, TODAY)?.kind,
-    ).toBe("due");
+  it("shows the more pressing of due and gone quiet", () => {
     // Added November 1, nobody has reached them in 7 days.
     const quiet = { ...CARD, created_at: "2026-11-01T18:00:00.000Z" };
     expect(rushCardMark(quiet, 7, TODAY)).toEqual({
@@ -196,7 +183,14 @@ describe("a board card's symbol and line (R14Board, #7360)", () => {
     expect(rushCardMark(pair, 7, TODAY, true)).toBeNull();
   });
 
-  it("says an open bid's last day, else the last contact, else who added them", () => {
+  it("says when they joined or were given a bid, else the last contact, else who added them", () => {
+    // Noon on the day, so the day holds in any time zone CI runs in.
+    const given = {
+      ...CARD,
+      last_contact_on: TODAY,
+      bid_state: "extended" as const,
+      bid_extended_at: "2026-11-23T12:00:00",
+    };
     expect(rushCardLine(CARD, TODAY)).toBe("Added by Finn Gallagher");
     expect(rushCardLine({ ...CARD, origin: "pnm" }, TODAY)).toBe(
       "From the interest form",
@@ -204,27 +198,42 @@ describe("a board card's symbol and line (R14Board, #7360)", () => {
     expect(
       rushCardLine({ ...CARD, last_contact_on: "2026-11-23" }, TODAY),
     ).toBe("Contacted yesterday");
-    // Noon on the day, so the day holds in any time zone CI runs in.
+    expect(rushCardLine(given, TODAY)).toBe("Given yesterday");
+    expect(
+      rushCardLine(
+        {
+          ...given,
+          bid_state: "accepted",
+          bid_answered_at: "2026-11-24T12:00:00",
+        },
+        TODAY,
+      ),
+    ).toBe("Joined today");
+  });
+
+  it("says why someone was closed, a no to a bid in its own words", () => {
+    expect(
+      rushCardLine(
+        {
+          ...CARD,
+          bid_state: "declined",
+          bid_extended_at: "2026-11-23T12:00:00",
+          closed_reason: "not_interested",
+        },
+        TODAY,
+      ),
+    ).toBe("Said no to a bid");
     expect(
       rushCardLine(
         {
           ...CARD,
           bid_state: "extended",
-          bid_expires_at: "2026-11-27T12:00:00",
+          bid_extended_at: "2026-11-23T12:00:00",
+          closed_reason: "withdrew",
         },
         TODAY,
       ),
-    ).toBe("Open until Friday");
-    expect(
-      rushCardLine(
-        {
-          ...CARD,
-          bid_state: "extended",
-          bid_acceptance_recorded_at: "2026-11-23T18:00:00.000Z",
-        },
-        TODAY,
-      ),
-    ).toBe("Waiting to confirm");
+    ).toBe(RUSH_CLOSED_REASON_LABELS.withdrew);
   });
 });
 
@@ -232,7 +241,7 @@ describe("the phone list's sections", () => {
   const row = (id: string, extra: Partial<RushPipelineCandidate>) =>
     ({ ...OPEN, id, ...extra }) as unknown as RushPipelineCandidate;
 
-  it("sorts each prospect into Due, Going quiet or On track, closed and accepted in none", () => {
+  it("sorts each prospect into Due, Going quiet or On track, closed and joined in none", () => {
     const sections = rushWorkSections(
       [
         row("fresh-old", {
@@ -245,6 +254,11 @@ describe("the phone list's sections", () => {
         row("closed", {
           closed_reason: "withdrew",
           follow_up_on: "2026-11-20",
+        }),
+        row("joined", { bid_state: "accepted", follow_up_on: "2026-11-20" }),
+        row("given", {
+          bid_state: "extended",
+          created_at: "2026-11-21T09:00:00.000Z",
         }),
         row("fresh-new", { created_at: "2026-11-23T09:00:00.000Z" }),
         row("quieter", { created_at: "2026-10-01T09:00:00.000Z" }),
@@ -261,7 +275,7 @@ describe("the phone list's sections", () => {
     ).toEqual([
       ["Due", ["due-first", "due-later"]],
       ["Going quiet", ["quieter", "quiet", "planned"]],
-      ["On track", ["fresh-new", "fresh-old"]],
+      ["On track", ["fresh-new", "given", "fresh-old"]],
     ]);
   });
 

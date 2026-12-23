@@ -390,8 +390,8 @@ alter table rush_candidates
   add column pnm_id uuid references pnms(id) on delete set null,
   add column origin text not null default 'manual' check (origin in ('manual', 'pnm')),
   add column bid_state text not null default 'none'
-    check (bid_state in ('none', 'extended', 'acceptance_recorded', 'accepted', 'declined', 'expired', 'rescinded')),
-  add column bid_expires_at timestamptz,
+    check (bid_state in ('none', 'extended', 'accepted', 'declined', 'expired', 'rescinded')),
+  add column bid_expires_at timestamptz,     -- null since #8823; nothing reads it
   add column bid_verdict_at_extend text,     -- the eligibility verdict when the bid went out
   add column closed_reason text,
   add column final_vote_count integer;       -- copied from the ballots before they're purged
@@ -412,8 +412,7 @@ create table rush_stages (                   -- the chapter's own stages, each i
 
 **What the recruitment doc needs stored, and where.** That doc owns the behavior. This list is only the columns:
 - **Stage categories:** `rush_stages`. `rush_candidates.stage` keeps holding the stage key, as it does today, so existing rows keep working. Automatic moves read the category, never the label.
-- **Bid state:** a new `bid_state` column, apart from the legacy `bid_status`. The existing routes and shipped cards keep reading `bid_status`'s two values, mapped from `bid_state` (`acceptance_recorded` and `accepted` read as `extended`, everything else as `none`). A member's recorded acceptance is `acceptance_recorded` until the PNM or a `rush:manage` holder confirms it (Paul, 2026-11-11, [#4218 § Decisions for Paul](https://github.com/pdcarlson/Frapp/pull/4218) decision 6). Extend refuses any `bid_state` other than `none` or `expired`, so an old card can't undo an acceptance. The contract change runs `npm run check:api-breaking:shipped`.
-  _(Corrected 2026-11-24, #5974, to match the recruitment pipeline's bids, #5973 / PR #6001: `bid_state` has **six** values, `none`, `extended`, `accepted`, `declined`, `expired` and `rescinded`. A recorded acceptance is not a seventh state: it stays `extended` with `bid_acceptance_recorded_at` set until it is confirmed (`accepted`) or it expires. The sketch above, and its `acceptance_recorded`, predate that build; `rush.md` § Bids owns the behavior.)_
+- **Bid state:** a `bid_state` column, apart from the legacy `bid_status`. Four values are written: `none`, `extended` (bid given), `accepted` (joined) and `declined` (said no). The check still allows the older `expired` and `rescinded`. Shipped cards keep reading `bid_status`'s two values, mapped from `bid_state` (`extended` and `accepted` read as `extended`, the rest as `none`). [`rush.md` § Bids](../behavior/rush.md#bids) owns the behavior.
 - **Votes:** `final_vote_count`. The ballots in `rush_candidate_votes` are deleted after the season, so the count is copied to the row first.
 - **Notes:** the recruitment doc's notes need a chapter key, `rush:read_notes`, separate from today's `rush:notes`. #4070's backfill (`20261111010000_rush_permissions_backfill.sql`) gave `rush:notes` to every role that held the member set, New Member and Alumni included. `rush:read_notes` goes to the top two starting tiers in `STARTING_ROLE_TIERS` for new chapters (Paul, 2026-11-11, following #4068 decision 9). For existing chapters, granting it is opt-in per chapter, per #4068 decision 9.
 
@@ -460,7 +459,7 @@ _(Built 2026-11-24, #5974.)_ `pnms`, `council_recruitment_seasons`, `pnm_council
 
 _(Built 2026-11-24, #5977, the form slice.)_ `submit_interest_form` creates the chapter's candidate beside the interest, in the chapter's first `new`-category stage. A PNM-created candidate has no `created_by` (`rush_candidates.created_by` is required only where `origin = 'manual'`), and `rush_candidates_chapter_name_key` is rebuilt as `rush_candidates_chapter_manual_name_key`, partial on `origin = 'manual'`. `findByNameKey` reads a list. A chapter with no school keeps no `pnms` row: its form's submissions (`interest_form_submissions`) are the match. Test 5's hand-added half holds by construction (the form never links a hand-added row), and the function tier is `scripts/pglite/tiers/interest-forms.mjs`.
 
-**Bids going up are push events, never reads.** The recruitment doc's push-up table (bid extended, recorded, rescinded or expired; a PNM's acceptance, decline or withdrawal) is stored as `pnm_recruitment_events` rows the chapter's or PNM's action writes in the same function call:
+**Bids going up are push events, never reads.** The recruitment doc's push-up table (bid given, said no or joined; a PNM's withdrawal) is stored as `pnm_recruitment_events` rows the chapter's or PNM's action writes in the same function call:
 
 ```sql
 create table pnm_recruitment_events (
@@ -469,8 +468,7 @@ create table pnm_recruitment_events (
   council_id  uuid not null references chapters(id) on delete cascade,
   term        text not null,
   chapter_id  uuid references chapters(id) on delete set null,
-  kind        text not null check (kind in ('bid_extended', 'bid_recorded', 'bid_rescinded', 'bid_expired',
-                                            'bid_accepted', 'bid_declined', 'withdrew', 'deleted')),
+  kind        text not null check (kind in ('bid_given', 'said_no', 'joined', 'withdrew', 'deleted')),
   at          timestamptz not null default now(),
   foreign key (council_id, term) references council_recruitment_seasons (council_id, term) on delete cascade
 );
@@ -798,7 +796,7 @@ These extend the layers [`multi-tenancy.md` § How the invariant is tested](../b
 14. **In-season counts:** while the season is `open`, every council route returns interests and bids as counts, never as PNM-and-chapter pairs (acceptances excepted). After it closes, the per-chapter detail appears. A council `recruitment_view` holder never receives a phone number.
 15. **Grades never match a self-reported ID:** an import row whose student ID matches only a `self_reported` row is dropped, and no record or verdict is written.
 16. **Recruitment model:** a council whose model is `none` is refused on every `council-recruitment` route except deletion, retention, season close and export. `record_pnm_interest` refuses an `nphc`-archetype chapter inside an `open_bidding` council. A switch to `none` during an open season is refused.
-17. **Bid state:** Extend on a candidate whose `bid_state` is `accepted` or `declined` returns 409, and the legacy `bid_status` reads `extended` for `accepted` and `none` for the rest.
+17. **Bid state:** marking a bid given on a candidate whose `bid_state` is `accepted` returns 409, and the legacy `bid_status` reads `extended` for `extended` and `accepted` and `none` for the rest.
 18. **A PNM's own access log:** `read_my_record_access` returns that PNM's entries and no one else's, and a PNM session can't pass another PNM's id.
 
 **Function and migration level** (`npm run check:pglite-migrations`, which runs SQL against a real Postgres):

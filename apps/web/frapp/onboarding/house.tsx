@@ -27,8 +27,8 @@ const MARK = 40;
  * The chapter house (#8609): the front of a house at dusk, with more windows
  * lit as more of the chapter is home and yours beside the door in the
  * chapter's colour. Every onboarding screen carries it. The drawing is
- * `drawHouse` in `@repo/validation`, the phone's and the emails' too; this
- * only paints it, scaled as one piece to `width`.
+ * `drawHouse` in `@repo/validation`, the phone's too; this only paints it,
+ * scaled as one piece to `width`.
  *
  * It is decoration that tells a count: nothing waits on its motion, and
  * someone who asks for less motion sees it still, at its last frame. The
@@ -50,7 +50,7 @@ export function House({
     name: string | null;
     branding?: Record<string, unknown> | null;
     logoUrl?: string | null;
-    /** Its colour, on a screen that isn't dressed in it (an invite, a bid). */
+    /** Its colour, on a screen that isn't dressed in it (an invite). */
     accent?: string | null;
   } | null;
   width?: number;

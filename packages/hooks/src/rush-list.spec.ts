@@ -84,15 +84,36 @@ describe("rushListSorted", () => {
     ).toEqual(["stale", "planned", "quiet"]);
   });
 
-  it("orders by the stages' own order", () => {
+  it("orders by the board's columns", () => {
     const rows = [
       row("c", { stage: "closed" }),
+      row("j", { bid_state: "accepted" }),
+      row("g", { bid_state: "extended" }),
       row("m", { stage: "met" }),
       row("n"),
     ];
     expect(
       ids(rushListSorted(rows, STAGES, { key: "stage", dir: "asc" }, 7, TODAY)),
-    ).toEqual(["n", "m", "c"]);
+    ).toEqual(["n", "m", "g", "j", "c"]);
+  });
+
+  it("orders closed reasons by the words the column shows, none last", () => {
+    const rows = [
+      row("open"),
+      row("no", { closed_reason: "not_interested", bid_state: "declined" }),
+      row("passed", { closed_reason: "chapter_passed" }),
+    ];
+    expect(
+      ids(
+        rushListSorted(
+          rows,
+          STAGES,
+          { key: "closed_reason", dir: "asc" },
+          7,
+          TODAY,
+        ),
+      ),
+    ).toEqual(["passed", "no", "open"]);
   });
 });
 

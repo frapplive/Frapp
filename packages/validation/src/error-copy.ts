@@ -362,6 +362,17 @@ export const SERVER_MESSAGE_COPY: Readonly<Record<string, string>> = {
     "Your role isn't in any tier, so you can't change another member's class.",
   "A channel uses this class to decide who can see or post in it, so only someone who can manage channels can change who is in it.":
     "A channel uses this class to decide who can see or post in it, so only someone who can manage channels can change who is in it.",
+  // A prospect's marks and an invite sent from one (`RushMarkService`,
+  // `InviteService.createWithEmails`), already in a member's words.
+  "They already joined.": "They already joined.",
+  "They already said no.": "They already said no.",
+  "They haven't been given a bid.": "They haven't been given a bid.",
+  "Someone else just marked them. Check, then try again.":
+    "Someone else just marked them. Check, then try again.",
+  "You can't mark your own bid.": "You can't mark your own bid.",
+  "They asked not to be contacted.": "They asked not to be contacted.",
+  "An invite sent from a prospect goes to one email address.":
+    "An invite sent from a prospect goes to one email address.",
   // Points and hours
   "Admins cannot adjust their own points":
     "You can't adjust your own points. Ask another officer.",

@@ -9,8 +9,8 @@ import { Toaster } from "@/frapp/ui/toast";
 
 /**
  * The new Frapp's pages anyone opens with no account (3G9, #7422; ADR-27):
- * a chapter's interest form at `/f/<slug>`, the withdraw link's page and the
- * bid confirmation. The new tree's own root and stylesheet, as
+ * a chapter's interest form at `/f/<slug>`, the withdraw link's page and
+ * where an old bid link lands. The new tree's own root and stylesheet, as
  * `(shell)/layout.tsx` has, but none of its gates and no shell: a
  * prospect has no session and no chapter. Its own route
  * group inside `(frapp)`, so that layout never wraps these pages while the

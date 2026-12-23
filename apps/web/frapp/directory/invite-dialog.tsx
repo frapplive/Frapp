@@ -13,6 +13,10 @@ import {
 } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
 import {
+  RUSH_INVITE_ONE_ADDRESS,
+  type RushInviteProspect,
+} from "@repo/hooks/rush-invite";
+import {
   dedupeEmails,
   isInviteEmail,
   MAX_INVITE_EMAILS,
@@ -41,20 +45,29 @@ import { errorToast, toast } from "../ui/toast";
  * invite into. Under it, the other way in: the chapter's link for that
  * role, with when it stops working and Copy link, or Make a link when the
  * role has none. Nobody is ever handed a token.
+ *
+ * Opened from a prospect (`prospect`), it starts with the address they signed
+ * up with and the chapter's new-member role, and goes to one address: the
+ * join marks that prospect.
  */
 export function InviteDialog({
   open,
   onOpenChange,
   chapterName,
+  prospect,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   chapterName: string | null;
+  /** Read once, when the dialog mounts. */
+  prospect?: RushInviteProspect;
 }) {
-  const [emails, setEmails] = useState<string[]>([]);
+  const [emails, setEmails] = useState<string[]>(
+    prospect?.email ? [prospect.email] : [],
+  );
   const [typed, setTyped] = useState("");
   const roles = useInviteRoleChoices();
-  const [role, setRole] = useState<string | null>(null);
+  const [role, setRole] = useState<string | null>(prospect?.role ?? null);
   const picked =
     role && roles.choices.some((choice) => choice.name === role)
       ? role
@@ -108,10 +121,12 @@ export function InviteDialog({
           ? WORDS.notAddresses(bad.length)
           : all.length > MAX_INVITE_EMAILS
             ? WORDS.tooManyAddresses(MAX_INVITE_EMAILS)
-            : null;
-  // What Send waits for that is worth saying out loud: an unfinished
-  // address, or more than the cap.
-  const loud = bad.length > 0 || all.length > MAX_INVITE_EMAILS;
+            : prospect && all.length > 1
+              ? RUSH_INVITE_ONE_ADDRESS
+              : null;
+  // What Send waits for that is worth saying out loud: anything but an
+  // empty field.
+  const loud = all.length > 0 && unmet !== null;
   const roleLabel = picked ? links.label(picked) : "";
 
   const close = (next: boolean) => {
@@ -124,7 +139,11 @@ export function InviteDialog({
   const submit = () => {
     if (unmet || !picked) return;
     send.mutate(
-      { role: picked, emails: all },
+      {
+        role: picked,
+        emails: all,
+        ...(prospect ? { rush_candidate_id: prospect.candidateId } : {}),
+      },
       {
         onSuccess: (answer) => {
           const missed = answer.failed.length;
@@ -149,7 +168,9 @@ export function InviteDialog({
       track="invite-dialog: invite to"
       open={open}
       onOpenChange={close}
-      changed={emails.length > 0 || typed.trim() !== ""}
+      changed={
+        emails.some((email) => email !== prospect?.email) || typed.trim() !== ""
+      }
       busy={send.isPending}
       size="wide"
       title={WORDS.inviteTo(chapterName ?? WORDS.title)}
