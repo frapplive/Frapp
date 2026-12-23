@@ -78,6 +78,8 @@ import { buildChapterConfigFromArchetype } from '@repo/org-archetypes';
 import {
   CHAPTER_ALREADY_ON_FRAPP_CODE,
   CHAPTER_STILL_OPENING_CODE,
+} from '@repo/validation';
+import {
   ChapterOnboardingService,
   welcomeGreeting,
 } from './chapter-onboarding.service';

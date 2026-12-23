@@ -13,13 +13,17 @@ import { joinFlowPath } from "./join-paths";
  * too; the invite does the rest. A raw token or a whole join link both work
  * (`extractInviteToken`). Each new `focusRequest` puts the cursor back in
  * the field, for a page whose other rows lead here while it's already open.
+ * `onOpened` hears that a link that works as one was sent, as it opens, and
+ * never the link.
  */
 export function OtherLinkForm({
   autoFocus = false,
   focusRequest = 0,
+  onOpened,
 }: {
   autoFocus?: boolean;
   focusRequest?: number;
+  onOpened?: () => void;
 }) {
   const router = useRouter();
   const [value, setValue] = useState("");
@@ -34,6 +38,7 @@ export function OtherLinkForm({
       setError(JOIN_WORDS.pasteWrong);
       return;
     }
+    onOpened?.();
     router.replace(joinFlowPath(token));
   };
   return (

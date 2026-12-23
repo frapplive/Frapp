@@ -10,14 +10,19 @@ import {
   useCurrentUser,
   useMyPermissions,
   usePendingInvites,
+  useStartFunnel,
+  useStartStepFailed,
+  useStartStepReached,
 } from "@repo/hooks";
 import {
   JOIN_WORDS,
   SHELL_WORDS,
   START_COUNCIL_ENTRY,
   TERMS_PROMPT_COPY,
+  type StartWay,
 } from "@repo/validation";
 import { shouldSkipJoinForMember } from "@/lib/auth/join-visit";
+import { useNetwork } from "@/lib/providers/network-provider";
 import { useLeaveAccount } from "../../gate/use-leave-account";
 import {
   FOUND_PATH,
@@ -56,6 +61,9 @@ import { SchoolChapters, useSchoolChaptersPending } from "./school-chapters";
  * `/join` signed out). A member who came from sign-in's "Join your chapter"
  * with nothing waiting goes straight to their chapter (#3850,
  * `shouldSkipJoinForMember`).
+ *
+ * The start funnel's `choose-way-in` (#8874): each way in it offers finishes
+ * the step.
  */
 export function NoChapter() {
   const router = useRouter();
@@ -71,6 +79,8 @@ export function NoChapter() {
   const [pasting, setPasting] = useState(false);
   const [asks, setAsks] = useState(0);
   const [leaveFailed, setLeaveFailed] = useState(false);
+  const { isOffline } = useNetwork();
+  const record = useStartFunnel({ app: "web", enabled: signedIn });
   const leave = useLeaveAccount({ onFailed: () => setLeaveFailed(true) });
   const signOut = () => {
     setLeaveFailed(false);
@@ -109,6 +119,27 @@ export function NoChapter() {
     if (skip) router.replace(HOME_PATH);
   }, [skip, router]);
 
+  const hasChapter = chapters.data ? memberships.length > 0 : undefined;
+  useStartStepReached(
+    record,
+    settled && !skip
+      ? { step: "choose-way-in", has_chapter: hasChapter }
+      : null,
+  );
+  useStartStepFailed(
+    record,
+    "choose-way-in",
+    chapters.isError && !chapters.data ? chapters.error : null,
+    isOffline,
+  );
+  const goBy = (way: StartWay) =>
+    record({
+      step: "choose-way-in",
+      outcome: "finished",
+      way,
+      has_chapter: hasChapter,
+    });
+
   useEffect(() => {
     // The proxy only lets a signed-out visit through with an invite.
     if (session.state === "signed-out") {
@@ -143,6 +174,7 @@ export function NoChapter() {
         email={email ?? ""}
         pasting={pasting}
         onPaste={() => setPasting(true)}
+        onGo={goBy}
         leaving={leave.leaving === "sign-out"}
         onSignInAnotherWay={signOut}
       />
@@ -187,11 +219,12 @@ export function NoChapter() {
                   <Button
                     variant="main"
                     size="small"
-                    onClick={() =>
+                    onClick={() => {
+                      goBy("invite");
                       router.push(
                         `${JOIN_PATH}?token=${encodeURIComponent(offer.token)}`,
-                      )
-                    }
+                      );
+                    }}
                   >
                     {JOIN_WORDS.joinInvite}
                   </Button>
@@ -208,7 +241,11 @@ export function NoChapter() {
             }}
           />
           {pasting ? (
-            <OtherLinkForm autoFocus focusRequest={asks} />
+            <OtherLinkForm
+              autoFocus
+              focusRequest={asks}
+              onOpened={() => goBy("paste-link")}
+            />
           ) : (
             <Button className="fr:w-full" onClick={() => setPasting(true)}>
               {JOIN_WORDS.pasteLink}
@@ -229,6 +266,7 @@ export function NoChapter() {
               asChild
               variant="plain"
               className="fr:w-full"
+              onClick={() => goBy("start-chapter")}
             >
               {/* The founder's house (Cutover 4.4, #6562). */}
               <a href={FOUND_PATH}>{JOIN_WORDS.startChapter}</a>
@@ -240,6 +278,7 @@ export function NoChapter() {
               asChild
               variant="plain"
               className="fr:w-full"
+              onClick={() => goBy("start-council")}
             >
               {/* A council's officer starts it the same way (#5933). */}
               <a href={START_COUNCIL_PATH}>{START_COUNCIL_ENTRY.action}</a>
@@ -271,12 +310,15 @@ function RelayAccount({
   email,
   pasting,
   onPaste,
+  onGo,
   leaving,
   onSignInAnotherWay,
 }: {
   email: string;
   pasting: boolean;
   onPaste: () => void;
+  /** The way in taken from here, for the start funnel. */
+  onGo: (way: StartWay) => void;
   leaving: boolean;
   onSignInAnotherWay: () => void;
 }) {
@@ -314,13 +356,18 @@ function RelayAccount({
             {SIGN_IN_WORDS.signInAnotherWay}
           </Button>
           {pasting ? (
-            <OtherLinkForm autoFocus />
+            <OtherLinkForm autoFocus onOpened={() => onGo("paste-link")} />
           ) : (
             <Button className="fr:w-full" onClick={onPaste}>
               {JOIN_WORDS.pasteLink}
             </Button>
           )}
-          <Button asChild variant="plain" className="fr:w-full">
+          <Button
+            asChild
+            variant="plain"
+            className="fr:w-full"
+            onClick={() => onGo("start-chapter")}
+          >
             <a href={FOUND_PATH}>{JOIN_WORDS.startChapter}</a>
           </Button>
         </>

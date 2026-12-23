@@ -13,7 +13,10 @@ const state = vi.hoisted(() => ({
     isError: false,
     isFetching: false,
     isPlaceholderData: false,
+    error: null as unknown,
   },
+  status: "authenticated",
+  testLab: false,
   onboard: vi.fn<(body: unknown) => Promise<unknown>>(async () => ({
     id: "ch-north",
   })),
@@ -80,8 +83,9 @@ vi.mock("@/lib/onboarding/chapter-wizard/invite-link", async () => {
   };
 });
 vi.mock("@/lib/auth-session", () => ({
-  useAuthSession: () => ({ status: "authenticated" }),
+  useAuthSession: () => ({ status: state.status }),
 }));
+vi.mock("@/lib/test-lab", () => ({ isFirebaseTestLab: () => state.testLab }));
 vi.mock("@/lib/select-chapter", () => ({
   useSelectChapter: () => async (id: string) => {
     const ok = await state.select(id);
@@ -96,6 +100,9 @@ vi.mock("@/lib/onboarding/chapter-wizard/chapter-logo", () => ({
 }));
 
 import * as Clipboard from "expo-clipboard";
+import { FrappClientProvider } from "@repo/hooks";
+import { fakeStartFunnel } from "@repo/hooks/test-start-funnel";
+import { ARCHETYPES } from "@repo/org-archetypes";
 import { CONTROL_WORDS, FOUND_WORDS, JOIN_WORDS } from "@repo/validation";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
@@ -172,7 +179,10 @@ describe("the phone's founder's path", () => {
       isError: false,
       isFetching: false,
       isPlaceholderData: false,
+      error: null,
     };
+    state.status = "authenticated";
+    state.testLab = false;
     state.house = undefined;
     state.channels = [];
     state.link = { token: "tok-marcus", state: "ready" };
@@ -194,15 +204,13 @@ describe("the phone's founder's path", () => {
     isFocused: () => true,
     addListener: () => () => undefined,
   };
-  function draw() {
+  function draw(flow = <FoundFlow />) {
     const client = new QueryClient();
     act(() => {
       tree = create(
         <NavigationContext.Provider value={navigation as never}>
           <QueryClientProvider client={client}>
-            <FrappUi>
-              <FoundFlow />
-            </FrappUi>
+            <FrappUi>{flow}</FrappUi>
           </QueryClientProvider>
         </NavigationContext.Provider>,
       );
@@ -722,5 +730,172 @@ describe("the phone's founder's path", () => {
     expect(words()).not.toContain(FOUND_WORDS.linkFailed);
     await press.press(FOUND_WORDS.share);
     expect(Share.share).not.toHaveBeenCalled();
+  });
+
+  describe("the start funnel (#8874)", () => {
+    const KTG = {
+      ...NORTHFIELD,
+      org_letters: "ΚΤΓ",
+      org_name: "Kappa Tau Gamma",
+      chapter_designation: "Cyprus",
+      university: "Cyprus-Rhodes University",
+      university_short: "CRU",
+    };
+    const ROW = /Kappa Tau Gamma · Cyprus/;
+    const typed = /Kappa|Cyprus|Rhodes|CRU|rusty/i;
+    const reached = (step: string) => [`start-${step}`, { outcome: "reached" }];
+    const finished = (step: string) => [
+      `start-${step}`,
+      { outcome: "finished" },
+    ];
+    const failed = (step: string, reason: string) => [
+      `start-${step}`,
+      { outcome: "failed", reason },
+    ];
+    const picked = (how: string) => [
+      "start-find-chapter",
+      { outcome: "finished", how },
+    ];
+    const funnelled = () => {
+      const funnel = fakeStartFunnel();
+      draw(
+        <FrappClientProvider client={funnel.client}>
+          <FoundFlow />
+        </FrappClientProvider>,
+      );
+      return funnel;
+    };
+    const pickRow = async () => {
+      await type(FOUND_WORDS.findLabel, "Cyprus");
+      await press.press(ROW);
+    };
+    const pressOpen = () => press.press(FOUND_WORDS.open("Cyprus"));
+
+    beforeEach(() => {
+      state.search.data = [KTG];
+    });
+
+    it("follows a listed chapter to an open one, and sends none of its words", async () => {
+      const funnel = funnelled();
+      await pickRow();
+      await pressOpen();
+      expect(words()).toContain(FOUND_WORDS.openTitle("Cyprus"));
+      expect(funnel.events()).toEqual([
+        reached("find-chapter"),
+        picked("directory"),
+        reached("choose-look"),
+        finished("choose-look"),
+        reached("open-chapter"),
+        finished("open-chapter"),
+      ]);
+      expect(funnel.sent()).not.toMatch(typed);
+    });
+
+    it("counts a chapter typed in by hand as its own step", async () => {
+      const funnel = funnelled();
+      await press.press(FOUND_WORDS.notListed);
+      await type(FOUND_WORDS.orgLabel, "Kappa Tau Gamma");
+      await type(FOUND_WORDS.chapterLabel, "Rusty");
+      await type(FOUND_WORDS.schoolLabel, "Cyprus-Rhodes University");
+      await press.press(new RegExp(FOUND_WORDS.kindLabel));
+      await press.press(new RegExp(ARCHETYPES.ifc.label));
+      await press.press(FOUND_WORDS.next);
+      expect(funnel.events()).toEqual([
+        reached("find-chapter"),
+        picked("by-hand"),
+        reached("describe-chapter"),
+        finished("describe-chapter"),
+        reached("choose-look"),
+      ]);
+      expect(funnel.sent()).not.toMatch(typed);
+    });
+
+    it("counts a chapter already on Frapp as a stop, and the link pasted from there as a way in", async () => {
+      state.search.data = [{ ...KTG, on_frapp: true }];
+      const funnel = funnelled();
+      await pickRow();
+      await press.press(FOUND_WORDS.pasteLink);
+      await type(
+        JOIN_WORDS.pasteLabel,
+        "https://app.frapp.live/join?token=rusty123",
+      );
+      await press.press(JOIN_WORDS.pasteOpen);
+      expect(funnel.events()).toEqual([
+        reached("find-chapter"),
+        failed("find-chapter", "already_on_frapp"),
+        ["start-choose-way-in", { outcome: "finished", way: "paste-link" }],
+      ]);
+      expect(funnel.sent()).not.toMatch(typed);
+    });
+
+    it("counts a search that fails once, not once a render", async () => {
+      state.search = {
+        ...state.search,
+        data: undefined,
+        isError: true,
+        error: { statusCode: 503 },
+      };
+      const funnel = funnelled();
+      await type(FOUND_WORDS.findLabel, "Cyprus");
+      await type(FOUND_WORDS.findLabel, "Cyprus ");
+      expect(funnel.events()).toEqual([
+        reached("find-chapter"),
+        failed("find-chapter", "server"),
+      ]);
+      expect(funnel.sent()).not.toMatch(typed);
+    });
+
+    it("counts a retry as another attempt at opening, not a second look", async () => {
+      state.onboard.mockRejectedValueOnce({ statusCode: 429 });
+      const funnel = funnelled();
+      await pickRow();
+      await pressOpen();
+      await pressOpen();
+      expect(funnel.events().slice(3)).toEqual([
+        finished("choose-look"),
+        reached("open-chapter"),
+        failed("open-chapter", "rate_limited"),
+        reached("open-chapter"),
+        finished("open-chapter"),
+      ]);
+    });
+
+    it("counts a row founded meanwhile, and Find as reached again", async () => {
+      state.onboard.mockRejectedValueOnce({
+        statusCode: 409,
+        code: "chapter.already_on_frapp",
+      });
+      const funnel = funnelled();
+      await pickRow();
+      await pressOpen();
+      expect(funnel.events().slice(-2)).toEqual([
+        failed("open-chapter", "already_on_frapp"),
+        reached("find-chapter"),
+      ]);
+    });
+
+    it("counts a chapter made but not switched into as opened, and only that", async () => {
+      state.select.mockImplementation(async () => false);
+      const funnel = funnelled();
+      await pickRow();
+      await pressOpen();
+      expect(funnel.events().slice(-2)).toEqual([
+        reached("open-chapter"),
+        finished("open-chapter"),
+      ]);
+    });
+
+    it.each([
+      ["signed out", () => (state.status = "unauthenticated")],
+      ["from a Test Lab device", () => (state.testLab = true)],
+    ])("sends nothing %s", async (_, set) => {
+      set();
+      const funnel = funnelled();
+      if (state.testLab) {
+        await pickRow();
+        await pressOpen();
+      }
+      expect(funnel.events()).toEqual([]);
+    });
   });
 });

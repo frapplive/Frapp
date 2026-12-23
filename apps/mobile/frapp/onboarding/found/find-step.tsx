@@ -4,7 +4,10 @@ import {
   DIRECTORY_MIN_QUERY_LENGTH,
   useChapterDirectorySearch,
   useDebouncedValue,
+  useStartStepFailed,
+  useStartStepReached,
   type ChapterDirectoryResult,
+  type RecordStartStep,
 } from "@repo/hooks";
 import {
   choiceByHand,
@@ -17,6 +20,7 @@ import { ARCHETYPES, type ArchetypeKey } from "@repo/org-archetypes";
 import { FOUND_WORDS } from "@repo/validation";
 import { useHoldSwipeBack } from "@/lib/back-target";
 import { useBackToClose } from "@/lib/back-to-close";
+import { useConnection } from "@/lib/connection/use-connection";
 import { color, opacity, radius, size, space, text, timing } from "../../theme";
 import { Button } from "../../ui/button";
 import { Face } from "../../ui/face";
@@ -43,13 +47,19 @@ const KINDS = Object.values(ARCHETYPES).map((archetype) => ({
  * same house. Web's `find-step.tsx`. The panel and the form are this one
  * route's state, so Android's back and the iOS swipe come back to the search
  * from either, as their drawn Back does, rather than leaving the flow.
+ *
+ * Two steps of the start funnel (#8874): the search with its on-Frapp panel
+ * is `find-chapter`, which that panel is a failure of, and the form is
+ * `describe-chapter`.
  */
 export function FindStep({
   previous,
+  record,
   onChoose,
 }: {
   /** The choice before this one, so a row picked over another undoes it. */
   previous: FoundingChoice | null;
+  record: RecordStartStep;
   onChoose: (choice: FoundingChoice) => void;
 }) {
   const [query, setQuery] = useState("");
@@ -61,18 +71,36 @@ export function FindStep({
     setOnFrapp(null);
   });
   useHoldSwipeBack(aside);
+  useStartStepReached(record, {
+    step: byHand ? "describe-chapter" : "find-chapter",
+  });
 
   if (byHand) {
     return (
       <ByHand
         initialOrg={query.trim()}
         onBack={() => setByHand(false)}
-        onChoose={onChoose}
+        onChoose={(choice) => {
+          record({ step: "describe-chapter", outcome: "finished" });
+          onChoose(choice);
+        }}
       />
     );
   }
   if (onFrapp) {
-    return <OnFrappPanel row={onFrapp} onBack={() => setOnFrapp(null)} />;
+    return (
+      <OnFrappPanel
+        row={onFrapp}
+        onBack={() => setOnFrapp(null)}
+        onLinkOpened={() =>
+          record({
+            step: "choose-way-in",
+            outcome: "finished",
+            way: "paste-link",
+          })
+        }
+      />
+    );
   }
   return (
     <JoinFrame
@@ -97,15 +125,36 @@ export function FindStep({
           />
           <Results
             query={query}
+            record={record}
             onPick={(row) => {
-              if (row.on_frapp) setOnFrapp(row);
-              else onChoose(choiceFromDirectoryRow(row, previous));
+              if (row.on_frapp) {
+                record({
+                  step: "find-chapter",
+                  outcome: "failed",
+                  reason: "already_on_frapp",
+                });
+                setOnFrapp(row);
+                return;
+              }
+              record({
+                step: "find-chapter",
+                outcome: "finished",
+                how: "directory",
+              });
+              onChoose(choiceFromDirectoryRow(row, previous));
             }}
           />
           <View style={styles.notListed}>
             <LinkButton
               label={FOUND_WORDS.notListed}
-              onPress={() => setByHand(true)}
+              onPress={() => {
+                record({
+                  step: "find-chapter",
+                  outcome: "finished",
+                  how: "by-hand",
+                });
+                setByHand(true);
+              }}
             />
           </View>
         </>
@@ -123,14 +172,23 @@ export function FindStep({
  */
 function Results({
   query,
+  record,
   onPick,
 }: {
   query: string;
+  record: RecordStartStep;
   onPick: (row: ChapterDirectoryResult) => void;
 }) {
   const settled = useDebouncedValue(query, timing.searchDebounce);
   const search = useChapterDirectorySearch(settled);
   const asked = settled.trim().length >= DIRECTORY_MIN_QUERY_LENGTH;
+  const { isOffline } = useConnection();
+  useStartStepFailed(
+    record,
+    "find-chapter",
+    asked && search.isError ? search.error : null,
+    isOffline,
+  );
   if (!asked) return null;
   if (search.isError) {
     return <PanelLine tone="bad">{FOUND_WORDS.searchFailed}</PanelLine>;
@@ -191,9 +249,11 @@ function Results({
 function OnFrappPanel({
   row,
   onBack,
+  onLinkOpened,
 }: {
   row: ChapterDirectoryResult;
   onBack: () => void;
+  onLinkOpened: () => void;
 }) {
   const [pasting, setPasting] = useState(false);
   const name = directoryRowName(row);
@@ -224,7 +284,7 @@ function OnFrappPanel({
       panel={
         <>
           {pasting ? (
-            <OtherLinkForm autoFocus />
+            <OtherLinkForm autoFocus onOpened={onLinkOpened} />
           ) : (
             <Button
               wide

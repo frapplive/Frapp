@@ -9,6 +9,7 @@
  * here was written for a developer, and the caller's own sentence or the
  * status's stands in for it.
  */
+import { CHAPTER_STILL_OPENING_CODE } from "./api-error-codes";
 import { askPostRefusalCopy } from "./ask-post";
 import { ARCHIVED_CHANNEL_REFUSAL } from "./chat-archive";
 import { AUDIT_LOG_READ_ONLY_REFUSAL } from "./chat-audit-log";
@@ -127,7 +128,7 @@ export function copyForErrorCode(code: string | null): string | null {
     return "Your council no longer shares with that address.";
   }
   // The founder's second try, while the first is still running (#8873).
-  if (code === "chapter.still_opening") {
+  if (code === CHAPTER_STILL_OPENING_CODE) {
     return "Your chapter is still being set up. Try again in a moment.";
   }
   if (code === "service_entry.receipt_required") {

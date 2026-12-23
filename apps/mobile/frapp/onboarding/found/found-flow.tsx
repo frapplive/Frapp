@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   CHANNEL_LIST_KEY,
+  startFailureOf,
   useActiveChapterId,
   useChannels,
   useConfirmChapterLogo,
@@ -10,6 +11,7 @@ import {
   useHouse,
   useOnboardChapter,
   useRequestChapterLogoUploadUrl,
+  useStartFunnel,
 } from "@repo/hooks";
 import { announcementsChannelOf } from "@repo/hooks/chapter-chat-model";
 import { failureLine } from "@repo/hooks/error-copy";
@@ -27,12 +29,14 @@ import type { PickedImage } from "@/lib/chat/attachment-upload";
 import { useAuthSession } from "@/lib/auth-session";
 import { useHoldSwipeBack } from "@/lib/back-target";
 import { useBackToClose } from "@/lib/back-to-close";
+import { useConnection } from "@/lib/connection/use-connection";
 import { onboardedChapterId } from "@/lib/onboarding/chapter-wizard/invite-link";
 import {
   pickChapterLogo,
   setPickedChapterLogo,
 } from "@/lib/onboarding/chapter-wizard/chapter-logo";
 import { useSelectChapter } from "@/lib/select-chapter";
+import { isFirebaseTestLab } from "@/lib/test-lab";
 import { landInApp } from "../../shell/land-in-app";
 import { channelPath } from "../../shell/places";
 import {
@@ -72,6 +76,9 @@ const SIGN_IN_PATH = "/sign-in";
  * the chapter exists there is no before to go back to, so back goes into
  * the app at it, as Later does; with Bring
  * them in up, back closes the sheet (the sheet's own).
+ *
+ * It records the start funnel's steps from finding the chapter to opening
+ * it (#8874).
  */
 export function FoundFlow() {
   const router = useRouter();
@@ -83,6 +90,11 @@ export function FoundFlow() {
   const confirmLogo = useConfirmChapterLogo();
   const activeChapterId = useActiveChapterId();
   const me = useCurrentUser({ enabled: status === "authenticated" });
+  const { isOffline } = useConnection();
+  const record = useStartFunnel({
+    app: "mobile",
+    enabled: status === "authenticated" && !isFirebaseTestLab(),
+  });
 
   const [step, setStep] = useState<FoundStep>("find");
   const [choice, setChoice] = useState<FoundingChoice | null>(null);
@@ -159,10 +171,17 @@ export function FoundFlow() {
 
   const openChapter = async () => {
     if (!choice || opening || !foundingChoiceIsComplete(choice)) return;
+    // After a failure the look is already chosen: only the asking is again.
+    if (!failure) record({ step: "choose-look", outcome: "finished" });
+    record({ step: "open-chapter", outcome: "reached" });
     setOpening(true);
     setFailure(null);
+    let exists = false;
     try {
       const made = await onboard.mutateAsync(foundChapterBody(choice));
+      // The chapter exists from here, whether or not it opens.
+      exists = true;
+      record({ step: "open-chapter", outcome: "finished" });
       const id = onboardedChapterId(made);
       const active = id ? await selectChapter(id) : false;
       if (!id || !active) {
@@ -188,6 +207,13 @@ export function FoundFlow() {
           });
       }
     } catch (caught) {
+      if (!exists) {
+        record({
+          step: "open-chapter",
+          outcome: "failed",
+          reason: startFailureOf(caught, isOffline),
+        });
+      }
       if (isAlreadyOnFrapp(caught)) {
         // Someone founded this row while the founder picked a colour: back
         // to Find, where its row now leads to joining.
@@ -212,6 +238,7 @@ export function FoundFlow() {
     return (
       <FindStep
         previous={choice}
+        record={record}
         onChoose={(next) => {
           setChoice(next);
           setFailure(null);
@@ -230,6 +257,7 @@ export function FoundFlow() {
     return (
       <ColourStep
         choice={choice}
+        record={record}
         logoUri={logo?.uri ?? null}
         opening={opening}
         onPick={(hex) =>

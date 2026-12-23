@@ -20,7 +20,7 @@ The decision and its rejected alternatives are [ADR-22](../architecture/adr/adr-
 - A route view carries the route's template, never an id from the address.
 - `capture_pageview` stays false, because the SDK's own page view reads the real address and fires before the opt-out is known.
 - On the phone, the same screen with new params is a new visit. On web, a changed query string is not.
-- The first launch events of a cold start usually go unrecorded, because nothing is sent before the chapter's opt-out is known. That loss is accepted.
+- The first launch events of a cold start usually go unrecorded, because an app's own SDK sends nothing before the chapter's opt-out is known. That loss is accepted.
 
 ### Interaction events
 - Every interaction is recorded with its context (Paul, 2026-12-19: "every event should be collected"), so a report like "Copy link did nothing" can be read from the data.
@@ -187,6 +187,17 @@ The decision and its rejected alternatives are [ADR-22](../architecture/adr/adr-
 - Its route takes no account, so it asks for a real invite token, applies that chapter's opt-out, and accepts only a closed set of steps. Keep all three, because without them it is the public telemetry route that was rejected.
 - Steps are keyed by a random visit, not a person, and carry no chapter group, because either would make people out of visitors.
 - Joining sends nothing for analytics with it, because an API rolled back to an older version would refuse the unknown field and the join with it.
+
+## Start Funnel
+- It follows someone who is signed in until they have a chapter. Someone who came by an invite link is in the invite card funnel instead.
+- Nothing is recorded before sign-in, for the same reason sign-in failures aren't ([§ Signed-out auth failures](#signed-out-auth-failures)).
+- The events name no chapter, so the API applies the opt-out across every chapter the person is in ([`data-retention.md`](data-retention.md#analytics-events-pseudonymous)). They don't go through the apps' `track`, because it sends nothing until a chapter allows it and these people have none.
+- They are keyed by the person, as `chapter-onboarded` is, so that event ends the funnel. Starting a council has no such event, so that branch ends at `start-open-council` with `outcome` `finished`.
+- A step is named by what the person is doing, never by its screen, because a rebuilt screen would otherwise start its history over.
+- Each step is one event with what happened in `outcome`, so a funnel over the names alone reads as who got to each step. Leave `start-describe-chapter` out of one, because someone who picks a listed chapter never gets there.
+- It carries values from closed sets only. Never a chapter, a school, an address or a search, nor the length of one.
+- An event taken while offline is lost, so `offline` is counted too low.
+- The phone opens the web app to start a council, so those steps carry `app` `web` whichever app the person came from.
 
 ## Feature Events
 - Each main thing a member can do in a module is recorded by the API once it has succeeded.

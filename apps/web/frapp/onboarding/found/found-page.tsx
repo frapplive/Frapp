@@ -7,11 +7,13 @@ import { useQuery } from "@tanstack/react-query";
 import {
   houseKey,
   houseQuery,
+  startFailureOf,
   useChannels,
   useChapterAccent,
   useCurrentUser,
   useFrappClient,
   useOnboardChapter,
+  useStartFunnel,
   useUploadChapterLogo,
   type ChapterLogoUpload,
 } from "@repo/hooks";
@@ -30,7 +32,9 @@ import { FOUND_WORDS } from "@repo/validation";
 import { seatCounts } from "@repo/validation/house";
 import { announcementsChannelOf } from "@repo/hooks/chapter-chat-model";
 import { useSelectChapter } from "@/lib/auth/select-chapter";
+import { useAuthUserId } from "@/lib/auth/use-auth-user-id";
 import { downscaleImage } from "@/lib/downscale-image";
+import { useNetwork } from "@/lib/providers/network-provider";
 import { useRealtimeTable } from "@/lib/realtime/use-realtime-table";
 import { chatAddress } from "../../shell/open-channel";
 import { CHAT_PATH } from "../../shell/pages";
@@ -64,6 +68,9 @@ type Channel = {
  * the chapter switches the account into it halfway through. Billing is off
  * for the beta, so the flow ends at the chapter, in its Announcements.
  *
+ * It records the start funnel's steps from finding the chapter to opening
+ * it (#8874).
+ *
  * The officer checklist that follows founding is #6563's, not built yet.
  */
 export function FoundPage() {
@@ -73,6 +80,11 @@ export function FoundPage() {
   const selectChapter = useSelectChapter();
   const uploadLogo = useUploadChapterLogo();
   const client = useFrappClient();
+  const { isOffline } = useNetwork();
+  const record = useStartFunnel({
+    app: "web",
+    enabled: useAuthUserId() !== null,
+  });
 
   const [step, setStep] = useState<FoundStep>("find");
   const [choice, setChoice] = useState<FoundingChoice | null>(null);
@@ -127,12 +139,20 @@ export function FoundPage() {
 
   const open = async () => {
     if (!choice || !foundingChoiceIsComplete(choice) || opening) return;
+    // After a failure the look is already chosen: only the asking is again.
+    if (!failure) record({ step: "choose-look", outcome: "finished" });
+    record({ step: "open-chapter", outcome: "reached" });
     setOpening(true);
     setFailure(null);
     let id: string;
     try {
       id = (await onboard.mutateAsync(foundChapterBody(choice))).id;
     } catch (error) {
+      record({
+        step: "open-chapter",
+        outcome: "failed",
+        reason: startFailureOf(error, isOffline),
+      });
       setOpening(false);
       if (isAlreadyOnFrapp(error)) {
         // Someone founded this row while the founder was on the colour step.
@@ -147,6 +167,7 @@ export function FoundPage() {
       );
       return;
     }
+    record({ step: "open-chapter", outcome: "finished" });
     // The chapter exists either way. If it couldn't be made the active one,
     // everything after this (the logo, the house, the link, the channels)
     // would act on whichever chapter still is, so go into the app instead,
@@ -186,6 +207,7 @@ export function FoundPage() {
     return (
       <FindStep
         previous={choice}
+        record={record}
         onChoose={(next) => {
           setChoice(next);
           setFailure(null);
@@ -202,6 +224,7 @@ export function FoundPage() {
     return (
       <ColourStep
         choice={choice}
+        record={record}
         logo={logo}
         logoUrl={logoUrl}
         accent={accent}

@@ -2,6 +2,10 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { buildChapterConfigFromArchetype } from '@repo/org-archetypes';
 import type { CustomFieldEntry } from '@repo/org-archetypes';
 import {
+  CHAPTER_ALREADY_ON_FRAPP_CODE,
+  CHAPTER_STILL_OPENING_CODE,
+} from '@repo/validation';
+import {
   buildChapterPalette,
   chapterPaletteColumns,
   logChapterPaletteWarnings,
@@ -56,20 +60,6 @@ type Branding = Record<string, unknown>;
 
 /** The daily chapter-start ceiling's refusal (429), on top of its sentence. */
 export const CHAPTER_START_LIMIT_CODE = 'chapter.start_daily_limit';
-
-/**
- * The 409 for founding a chapter from a directory row a chapter on Frapp
- * already links (Cutover 4.4, #6562): Find your chapter marks that row
- * "Already on Frapp", and this holds the same line against a screen that
- * went stale, so nobody founds a second copy.
- */
-export const CHAPTER_ALREADY_ON_FRAPP_CODE = 'chapter.already_on_frapp';
-
-/**
- * The 503 for a founder's second try while their first is still setting the
- * chapter up (#8873). A 5xx, so both apps offer Try again.
- */
-export const CHAPTER_STILL_OPENING_CODE = 'chapter.still_opening';
 
 /**
  * How long a chapter with nobody in it may still be a setup that is running.

@@ -1,6 +1,8 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { FrappClientProvider, useStartFunnel } from "@repo/hooks";
+import { fakeStartFunnel } from "@repo/hooks/test-start-funnel";
 
 /** The new look's school email step (#8150). */
 const state = vi.hoisted(() => ({
@@ -222,5 +224,117 @@ describe("School email step", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("the start funnel's school check (#8874)", () => {
+  const CRU = {
+    id: "school-cru",
+    name: "Cyprus-Rhodes University",
+    short_name: "CRU",
+    verifiable: true,
+    email_domains: ["cru.example"],
+  };
+  const typed = /Cyprus|Rhodes|cru|casey|123456/i;
+  const finished = ["start-verify-school", { outcome: "finished" }];
+  const failed = (reason: string) => [
+    "start-verify-school",
+    { outcome: "failed", reason },
+  ];
+
+  /** The check as Start a council draws it: with that page's `record`. */
+  function OnTheWay() {
+    const record = useStartFunnel({ app: "web", enabled: true });
+    return <SchoolVerify record={record} onDone={onDone} />;
+  }
+  const funnelled = (check = <OnTheWay />) => {
+    const funnel = fakeStartFunnel();
+    const page = () => (
+      <FrappClientProvider client={funnel.client}>{check}</FrappClientProvider>
+    );
+    const { rerender } = render(page());
+    return { ...funnel, rerender: () => rerender(page()) };
+  };
+  const find = () =>
+    userEvent.type(screen.getByRole("searchbox", { name: "School" }), "cypr");
+  const sendCode = async () => {
+    await find();
+    await userEvent.click(
+      screen.getByRole("button", { name: /Cyprus-Rhodes University/ }),
+    );
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "School email" }),
+      "casey@cru.example",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Send code" }));
+  };
+
+  beforeEach(() => {
+    state.search.data = [CRU, UNREADY];
+    state.start.mockResolvedValue({
+      email: "casey@cru.example",
+      resend_after_seconds: 60,
+    });
+    state.confirm.mockResolvedValue({ school: CRU, status: "member" });
+  });
+
+  it("finishes when the code is right, and sends none of what was typed", async () => {
+    const funnel = funnelled();
+    await sendCode();
+    expect(funnel.events()).toEqual([]);
+    await userEvent.keyboard("123456");
+    await screen.findByText("You're verified at Cyprus-Rhodes University");
+    expect(funnel.events()).toEqual([finished]);
+    expect(funnel.sent()).not.toMatch(typed);
+  });
+
+  it("counts a search that fails once, not once a render", async () => {
+    state.search = {
+      ...state.search,
+      data: undefined,
+      isError: true,
+      error: { statusCode: 502 },
+    };
+    const funnel = funnelled();
+    await find();
+    funnel.rerender();
+    expect(funnel.events()).toEqual([failed("server")]);
+  });
+
+  it("counts a school Frapp can't check yet", async () => {
+    const funnel = funnelled();
+    await find();
+    await userEvent.click(
+      screen.getByRole("button", { name: /Example College/ }),
+    );
+    expect(funnel.events()).toEqual([failed("not_set_up")]);
+    expect(funnel.sent()).not.toContain("Example");
+  });
+
+  it("counts a code not sent and a code refused, each with its reason", async () => {
+    state.start.mockRejectedValueOnce({ statusCode: 429 });
+    state.confirm.mockRejectedValueOnce({
+      statusCode: 400,
+      message: "123456 is not the code for casey@cru.example",
+    });
+    const funnel = funnelled();
+    await sendCode();
+    expect(funnel.events()).toEqual([failed("rate_limited")]);
+    await userEvent.click(screen.getByRole("button", { name: "Send code" }));
+    await userEvent.keyboard("123456");
+    await screen.findByRole("alert");
+    expect(funnel.events()).toEqual([
+      failed("rate_limited"),
+      failed("refused"),
+    ]);
+    expect(funnel.sent()).not.toMatch(typed);
+  });
+
+  it("counts nothing where no one passes a record", async () => {
+    const funnel = funnelled(<SchoolVerify onDone={onDone} />);
+    await sendCode();
+    await userEvent.keyboard("123456");
+    await screen.findByText("You're verified at Cyprus-Rhodes University");
+    expect(funnel.events()).toEqual([]);
   });
 });

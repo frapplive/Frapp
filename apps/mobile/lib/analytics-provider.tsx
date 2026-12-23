@@ -25,7 +25,9 @@ import { isFirebaseTestLab } from "./test-lab";
 /**
  * Expo `track` for named product events. Posts `POST /v1/analytics/events`
  * only — PostHog RN does not capture those names. Without an active chapter
- * the server cannot apply per-chapter opt-out, so `track` is a no-op.
+ * `track` is a no-op, because it reads the opt-out from that chapter. What
+ * someone with no chapter does on the way to one is recorded by
+ * `useStartFunnel`, where the server applies the opt-out instead.
  *
  * Opt-out is read from `useCurrentChapter()` (`GET /v1/chapters/current`),
  * not `useOrgConfig`. Fire-and-forget: a failed post never surfaces in UI.

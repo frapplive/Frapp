@@ -13,8 +13,8 @@
 import { randomUUID } from 'node:crypto';
 import { ConfigModule } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
+import { CHAPTER_ALREADY_ON_FRAPP_CODE } from '@repo/validation';
 import {
-  CHAPTER_ALREADY_ON_FRAPP_CODE,
   ChapterOnboardingService,
   type ChapterOnboardingInput,
 } from '../../src/application/services/chapter-onboarding.service';
