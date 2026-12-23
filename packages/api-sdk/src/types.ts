@@ -14044,6 +14044,24 @@ export interface components {
             /** @description Whether the accompanying chat card was posted. Only an explicit `false` is actionable: the ledger row committed and the card did not, so no Realtime echo will arrive to reconcile the caller’s optimistic placeholder — keep a recorded row and warn, without implying the adjustment failed. Absent means the server reported no outcome (a dashboard adjustment, or a replay of a row with no stored origin channel). A replay whose origin is stored reports this field like a first attempt. Full contract: `spec/behavior/chat/integrations.md` § Slash command dispatch. */
             card_posted?: boolean;
         };
+        ChapterBillingStatusDto: {
+            /** @enum {string} */
+            subscription_status: "incomplete" | "active" | "past_due" | "canceled";
+            stripe_customer_id: string | null;
+            subscription_id: string | null;
+            /**
+             * @description The terms the chapter started on: one of the first chapters, a later one, or never charged.
+             * @enum {string|null}
+             */
+            billing_start: "founding" | "new" | "on_us" | null;
+            /** @description Which founding chapter this is, 1 to 25. Null on every other chapter. */
+            founding_number: number | null;
+            /**
+             * Format: date
+             * @description The last day the chapter is active before its subscription renews or ends (US Eastern). Null when it is never charged.
+             */
+            active_through: string | null;
+        };
         CreateCheckoutDto: {
             /** @description Email for the checkout session */
             customer_email: string;
@@ -29030,7 +29048,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ChapterBillingStatusDto"];
+                };
             };
             /** @description Error */
             default: {

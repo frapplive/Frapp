@@ -14,8 +14,7 @@ What someone changing founding, invites, joining or signed-in devices has to kno
 - A chapter nobody ever got into is a stopped setup. After 2 minutes the next person to start that chapter clears it. A member, the record that its founder got in, or a message each says somebody used it, and a used chapter is never cleared: its only member may have deleted their account since.
 - Find your chapter goes by the same rules, so a row it doesn't mark as on Frapp is one that can be started: a stopped setup isn't marked, and nor is the searcher's own chapter while a second try would still open it.
 - A school is shown by its name and short name, never by a logo or initials we made up.
-- While chapter billing is off for the beta, a new chapter starts `active` (Paul, 2026-11-15). Setting the switch back doesn't change chapters made before it. They can't be found by status alone, because demo chapters look the same: use `created_at`.
-- With billing on, a new chapter can't make paid writes until it has paid, and founding leads to checkout for that reason. Paul chose that over making more of the app free (2026-09-18), so don't add `@FreeTier()` to paid controllers.
+- A new chapter starts with everything working and nothing to pay, and founding ends on chat ([`billing.md` § What a chapter pays](billing.md#what-a-chapter-pays)).
 - The phone app never names a price or plan and never links to checkout, because that is what we told Apple in review.
 
 ## Invite Token Rules

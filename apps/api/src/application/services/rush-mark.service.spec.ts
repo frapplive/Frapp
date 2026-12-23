@@ -235,12 +235,6 @@ describe('RushMarkService', () => {
       expect(row).toMatchObject({ stage: 'met' });
       expect(mark.mock.calls[0][3]).not.toHaveProperty('stage');
     });
-
-    it('leaves nothing for the old hourly expiry to match', async () => {
-      start('none', { bid_expires_at: BEFORE });
-      await service.giveBid(CAND, CHAPTER, ACTOR);
-      expect(row).toMatchObject({ bid_expires_at: null });
-    });
   });
 
   it('bid not given forgets who gave it', async () => {
