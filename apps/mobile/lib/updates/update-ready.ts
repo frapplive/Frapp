@@ -75,8 +75,8 @@ export interface RestartToUpdateFacts {
 
 /**
  * The waiting update's name for a dismiss: its id, or one fixed name when
- * there is none (a roll-back directive, the "Roll back the app update"
- * workflow, downloads no update of its own).
+ * there is none (a roll-back directive, from the "Roll back" workflow,
+ * downloads no update of its own).
  */
 export function waitingUpdateKey(updateId: string | null | undefined): string {
   return updateId ? updateId.toLowerCase() : "embedded";
