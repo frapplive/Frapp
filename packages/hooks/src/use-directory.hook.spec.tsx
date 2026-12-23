@@ -528,6 +528,120 @@ describe("useDirectory", () => {
     );
   });
 
+  describe("alumni by the years they graduated, and Copy emails (#8922)", () => {
+    const alumnus = (
+      id: string,
+      name: string,
+      year: number,
+      extra: Record<string, unknown> = {},
+    ) =>
+      member(id, name, {
+        is_alumni: true,
+        role_ids: ["everyone", "alumni"],
+        graduation_year: year,
+        email: `${id}@example.com`,
+        ...extra,
+      });
+    const GRADS = [
+      alumnus("a1", "Ana Alder", 2018, { current_city: "Boston" }),
+      alumnus("a2", "Ben Birch", 2020, { current_city: "boston " }),
+      alumnus("a3", "Cam Cedar", 2022, {
+        current_city: "Chicago",
+        email: "k7q2@privaterelay.appleid.com",
+      }),
+      alumnus("a4", "Dee Elm", 2024, { email: "x@users.invalid" }),
+    ];
+    const pick = (
+      result: { current: ReturnType<typeof useDirectory> },
+      key: string,
+      value: string,
+    ) => {
+      const rows = result.current.filters.flatMap((row) => [
+        row,
+        ...(row.ends ?? []),
+      ]);
+      act(() => rows.find((row) => row.key === key)!.onChange(value));
+    };
+
+    beforeEach(() => {
+      setUp({ permissions: ["members:view", "roles:manage"] });
+      vi.mocked(useMembers).mockReturnValue(read([...MEMBERS, ...GRADS]));
+    });
+
+    test("a range is one filter, and the emails are exactly who it leaves", () => {
+      const { result } = renderHook(() =>
+        useDirectory({ ...base, list: "alumni" }),
+      );
+      expect(result.current.filters.map((row) => row.key).slice(0, 3)).toEqual([
+        "year",
+        "city",
+        "role",
+      ]);
+      pick(result, "year-from", "2020");
+      pick(result, "year-to", "2022");
+      expect(result.current.filterCount).toBe(1);
+      expect(result.current.filters[0]!.chip).toBe("Class of 2020 to 2022");
+      expect(result.current.rows.map((row) => row.name)).toEqual([
+        "Ben Birch",
+        "Cam Cedar",
+      ]);
+      expect(result.current.emails).toEqual({
+        text: "a2@example.com",
+        count: 1,
+        hidden: 1,
+        missing: 0,
+        coming: false,
+      });
+      pick(result, "city", "boston");
+      expect(result.current.rows.map((row) => row.name)).toEqual(["Ben Birch"]);
+      act(() => result.current.clearFilters());
+      expect(result.current.shown).toBe(5);
+    });
+
+    test("City is alumni's alone: a pick left there doesn't narrow Actives", () => {
+      const { result, rerender } = renderHook(
+        (list: "actives" | "alumni") => useDirectory({ ...base, list }),
+        { initialProps: "alumni" as "actives" | "alumni" },
+      );
+      pick(result, "city", "chicago");
+      expect(result.current.shown).toBe(2);
+      rerender("actives");
+      expect(result.current.filterCount).toBe(0);
+      expect(result.current.shown).toBe(2);
+      expect(result.current.filters.some((row) => row.key === "city")).toBe(
+        false,
+      );
+    });
+
+    test("a search copies who it found, once it has answered", () => {
+      const { result } = renderHook(() =>
+        useDirectory({ ...base, list: "alumni" }),
+      );
+      act(() => result.current.search.setQuery("alder"));
+      expect(result.current.emails.coming).toBe(true);
+      vi.mocked(useMemberSearch).mockReturnValue(read([GRADS[0]]));
+      act(() => result.current.search.setQuery("ana alder"));
+      expect(result.current.emails).toMatchObject({
+        text: "a1@example.com",
+        coming: false,
+      });
+    });
+
+    test("only the exec board copies, and only they see whose address is hidden", () => {
+      const locked = (result: { current: ReturnType<typeof useDirectory> }) =>
+        result.current.rows.filter((r) => r.emailLocked).map((r) => r.name);
+      const exec = renderHook(() => useDirectory({ ...base, list: "alumni" }));
+      expect(exec.result.current.can.copyEmails).toBe(true);
+      expect(locked(exec.result)).toEqual(["Cam Cedar"]);
+      vi.mocked(useMyPermissions).mockReturnValue(
+        read({ permissions: ["members:view", "members:invite"] }),
+      );
+      const other = renderHook(() => useDirectory({ ...base, list: "alumni" }));
+      expect(other.result.current.can.copyEmails).toBe(false);
+      expect(locked(other.result)).toEqual([]);
+    });
+  });
+
   test("a typed search looks through actives and alumni in two lists", () => {
     vi.mocked(useMemberSearch).mockReturnValue(read([MEMBERS[1], MEMBERS[3]]));
     const { result } = renderHook(() => useDirectory(base));

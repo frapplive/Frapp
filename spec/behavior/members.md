@@ -3,15 +3,20 @@
 What someone changing the directory, pledge classes, profiles, member fields or invites has to know and can't get from the code or the tests: who may see or change whose data, choices that look wrong but were made on purpose, and why. The code and its tests are the record of the rest. The old text is in Git history at `c731e38`.
 
 ## Directory
+
 - Reading the directory and any member's card needs `members:view`.
 - Search looks at custom field values too, but only at fields the viewer may read, because a match would give the value away.
 - Search looks through everyone, whichever list is open, because it is the only name search the directory has.
 - The graduation year filter never uses the chapter's word for a pledge class, because one class can span several graduation years.
+- Copy emails is on Alumni and only for the exec board (`roles:manage` or `members:remove`), though every member already sees each address, because copying a whole list is a different act from looking someone up. It copies everyone the filters and search leave, however many are drawn, and says how many were left out (Paul picked copying before sending from Frapp, 2026-12-23, #8922).
+- An Apple Hide My Email address is never copied or shown to anyone else, because mail to it from an address Apple doesn't know bounces. The exec board sees a lock on those rows. The stand-in address of an account with no email counts as no email.
+- An alumnus's email is the one they gave for after graduation when there is one, else the one they sign in with, because a school address stops working. The second one is proved by a code, never signs anyone in, and shows to the chapter only once they are an alumnus.
 - There is no sort by join date. The only date we have is when the account joined Frapp, not when the person joined the chapter.
 - On the phone the lists are one dropdown with each list's count, first in the row under the search, and Sort is the Filter sheet's first row (Paul, 2026-12-19, #8315), because five lists in a switch were cut off at a phone's width. A sort other than A to Z then shows as a chip whose X puts A to Z back, so the order never changes with nothing on screen saying why.
 - Who has the phone app and allows notifications is shown only to members who can invite or manage roles. Everyone else sees only their own. Only the platform, on or off, and the last-opened date leave the server.
 
 ## Pledge class and order number
+
 - The order of classes is the chapter's own and never alphabetical, because Greek letter names don't sort that way.
 - A member's place in the class is stored. The number shown is worked out from it among actives and never stored, so everyone moves up when seniors graduate. Alumni have none.
 - A member new to a class lands at their last-name spot and nobody else moves.
@@ -24,6 +29,7 @@ What someone changing the directory, pledge classes, profiles, member fields or 
 - Nothing assumes how a chapter runs (Paul, 2026-11-10). A chapter with no classes sees no order controls.
 
 ## Groups
+
 - A group carries no permissions. Frapp keeps one per pledge class, class year and major from the members' own details, and nobody edits who is in it.
 - Groups an officer makes by hand were removed (Paul, 2026-11-30), because a role with no permissions does the same job. Their old routes answer 410 for phone builds in stores (#6294).
 - A class year or a major never goes on a channel's list or a task's From, because members set their own and would let themselves in.
@@ -33,6 +39,7 @@ What someone changing the directory, pledge classes, profiles, member fields or 
 - Members never see the word "Group".
 
 ## Profiles
+
 - Another member is read on one card. There is no full profile page (Paul, 2026-12-17).
 - Members edit only their own profile. An officer may correct only another member's name and graduation year, with `roles:manage` and within the rank rules.
 - That correction is refused for someone who is also in another chapter, because the account row is shared and one chapter must not rename someone in another. It is checked again under a lock at the write, because an invite can be redeemed in between.
@@ -52,6 +59,7 @@ What someone changing the directory, pledge classes, profiles, member fields or 
 - The phone re-encodes every JPEG, however small, to drop the location a phone photo carries. On web the API strips it.
 
 ## Custom Fields
+
 - Who may read a field is applied in the query, never by filtering the answer, so a hidden value never leaves the server.
 - `self` is the member alone, and the President doesn't override it. `chapter` is anyone with `members:view`. `exec` is `roles:manage` or `members:remove`. `president` is the `*` holder.
 - Nobody sets another member's values, officers included. The routes take no member id, so they can't.
@@ -61,6 +69,7 @@ What someone changing the directory, pledge classes, profiles, member fields or 
 - Major and graduation year are on the account and not custom fields, so a custom field with either key is refused.
 
 ## Invite Flow
+
 - The invite list shows an officer only invites into roles they could invite someone into themselves.
 - Sending an invite again revokes the older ones to that address only after the new email went out, because the old one may be the only one that arrived.
 - Revoking sets `revoked_at` and `used_at` together, so every check for a used invite also refuses a revoked one.

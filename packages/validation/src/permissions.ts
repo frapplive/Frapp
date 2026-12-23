@@ -61,6 +61,14 @@ export function canAny(
 }
 
 /**
+ * The exec board, as Frapp tells it: whoever manages roles or can remove a
+ * member (or holds the wildcard). The API shows them exec-tier custom fields
+ * (`custom-field-visibility.ts`), and the Directory offers them Copy emails
+ * (#8922).
+ */
+export const EXEC_PERMISSIONS = ["roles:manage", "members:remove"] as const;
+
+/**
  * What it takes to open the chat report queue (#2257, #2311): `members:view`
  * **and** `channels:manage`, or the wildcard.
  *

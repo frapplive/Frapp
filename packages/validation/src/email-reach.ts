@@ -4,7 +4,7 @@
  * refuses mail from anyone but its own app, and an Apple sign-in that sent no
  * address at all gets a placeholder (`users.email` is never null).
  */
-export const APPLE_RELAY_HOST = "privaterelay.appleid.com";
+const APPLE_RELAY_HOST = "privaterelay.appleid.com";
 export const PLACEHOLDER_EMAIL_HOST = "users.invalid";
 
 /** The part after the last `@`, in lower case; empty without one. */

@@ -10,11 +10,13 @@ import { NO_BASE_ROLE_FILTER } from "./member-assignments";
 
 const ANY: DirectoryFilter = {
   roleId: null,
-  graduationYear: null,
+  graduationYears: { from: null, to: null },
+  city: null,
+  company: null,
+  major: null,
   pledgeClassId: null,
   status: null,
   phoneReach: null,
-  majorMemberIds: null,
 };
 
 const ROLES = [
@@ -74,19 +76,24 @@ describe("matchesDirectoryFilter", () => {
     ).toBe(false);
   });
 
-  test("graduation year and pledge class match exactly", () => {
-    expect(
-      matchesDirectoryFilter(member(), { ...ANY, graduationYear: 2027 }),
-    ).toBe(true);
-    expect(
-      matchesDirectoryFilter(member(), { ...ANY, graduationYear: 2026 }),
-    ).toBe(false);
-    expect(
-      matchesDirectoryFilter(member({ graduation_year: null }), {
+  test("graduation years: between the two picked, both included, an open end taking all", () => {
+    const years = (from: number | null, to: number | null, year: unknown) =>
+      matchesDirectoryFilter(member({ graduation_year: year }), {
         ...ANY,
-        graduationYear: 2027,
-      }),
-    ).toBe(false);
+        graduationYears: { from, to },
+      });
+    expect(years(2018, 2022, 2018)).toBe(true);
+    expect(years(2018, 2022, 2022)).toBe(true);
+    expect(years(2018, 2022, 2017)).toBe(false);
+    expect(years(2018, 2022, 2023)).toBe(false);
+    expect(years(2018, null, 2030)).toBe(true);
+    expect(years(null, 2022, 1980)).toBe(true);
+    expect(years(null, 2022, 2023)).toBe(false);
+    // With no year on file they are in no range.
+    expect(years(2018, null, null)).toBe(false);
+  });
+
+  test("pledge class matches exactly", () => {
     expect(
       matchesDirectoryFilter(member(), { ...ANY, pledgeClassId: "beta" }),
     ).toBe(false);
@@ -112,15 +119,27 @@ describe("matchesDirectoryFilter", () => {
     ).toBe(true);
   });
 
-  test("major: only its members; a picked major nobody is known in keeps nobody", () => {
-    const filter = { ...ANY, majorMemberIds: new Set(["u-2"]) };
-    expect(matchesDirectoryFilter(member(), filter)).toBe(false);
-    expect(matchesDirectoryFilter(member({ user_id: "u-2" }), filter)).toBe(
+  test("city, company and major match whatever the spelling", () => {
+    const lives = member({
+      current_city: "St. Louis",
+      current_company: " Globex ",
+      major: "Computer science",
+    });
+    expect(matchesDirectoryFilter(lives, { ...ANY, city: "st louis" })).toBe(
+      true,
+    );
+    expect(matchesDirectoryFilter(lives, { ...ANY, company: "globex" })).toBe(
       true,
     );
     expect(
-      matchesDirectoryFilter(member(), { ...ANY, majorMemberIds: new Set() }),
-    ).toBe(false);
+      matchesDirectoryFilter(lives, { ...ANY, major: "computer science" }),
+    ).toBe(true);
+    expect(matchesDirectoryFilter(lives, { ...ANY, city: "austin" })).toBe(
+      false,
+    );
+    expect(matchesDirectoryFilter(member(), { ...ANY, city: "austin" })).toBe(
+      false,
+    );
   });
 
   test("phone reach: by the member's reach, and unknown reach matches no pick", () => {
@@ -166,7 +185,7 @@ describe("matchesDirectoryFilter", () => {
     expect(
       filterDirectoryMembers(rows, {
         ...ANY,
-        graduationYear: 2027,
+        graduationYears: { from: 2027, to: 2027 },
         status: "active",
       }).map((row) => row.user_id),
     ).toEqual(["a", "d"]);

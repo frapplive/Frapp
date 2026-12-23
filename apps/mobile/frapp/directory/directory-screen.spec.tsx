@@ -1,5 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { rangeFilterRow } from "@repo/hooks/filter-rows";
 import {
   directoryFixture,
   directoryRowFixture,
@@ -272,6 +273,61 @@ describe("the Directory on the phone", () => {
     );
     // It stays on screen, so it answers itself (#8554).
     expect(labels()).toContain("Copied");
+  });
+
+  it("copies the emails of everyone shown on Alumni, for the exec board only (#8922)", async () => {
+    const exec = {
+      list: "alumni",
+      can: { invite: false, giveRole: false, copyEmails: true },
+      emails: {
+        text: "ana@example.com, ben@example.com",
+        count: 2,
+        hidden: 1,
+        missing: 0,
+        coming: false,
+      },
+    };
+    state.dir = directory(exec);
+    await draw();
+    await press("Copy emails");
+    const { setStringAsync } = await import("expo-clipboard");
+    expect(setStringAsync).toHaveBeenCalledWith(
+      "ana@example.com, ben@example.com",
+    );
+    expect(labels()).toContain("Copied");
+    act(() => tree!.unmount());
+    state.dir = directory({ ...exec, can: { invite: false, giveRole: false } });
+    await draw();
+    expect(labels()).not.toContain("Copy emails");
+  });
+
+  it("picks a range of years from two pills in the Filter sheet, shown as one chip (#8922)", async () => {
+    const picked = vi.fn();
+    state.dir = directory({
+      list: "alumni",
+      filterCount: 1,
+      filters: [
+        rangeFilterRow({
+          key: "year",
+          label: "Class year",
+          anyLabel: "Any year",
+          options: ["2018", "2020", "2022"].map((year) => ({
+            value: year,
+            label: year,
+          })),
+          value: { from: "2018", to: null },
+          chip: (says) => `Class of ${says}`,
+          onChange: picked,
+        }),
+      ],
+    });
+    await draw();
+    expect(text()).toContain("Class of 2018 and later");
+    await press(/^Filter/);
+    await press("Class year, To, Any year");
+    expect(text()).toContain("Class year, to");
+    await press("2022");
+    expect(picked).toHaveBeenCalledWith({ to: "2022" });
   });
 
   it("opens on Members, offers Alumni in the lists' dropdown, and Invited only to someone who can invite (#8315)", async () => {
