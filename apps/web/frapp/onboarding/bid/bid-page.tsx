@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useFragmentToken } from "../../recruitment/public/fragment-token";
-import { BidFlow, BidHolding, takeRememberedBidToken } from "./bid-flow";
+import { useReturnedToken } from "../../recruitment/public/fragment-token";
+import { BID_RETURN_KEY, BidFlow, BidHolding } from "./bid-flow";
 
 /**
  * `/bid` in the new Frapp (Cutover 4.3, #6561): the bid link's token rides
@@ -13,21 +12,7 @@ import { BidFlow, BidHolding, takeRememberedBidToken } from "./bid-flow";
  * starts fresh.
  */
 export function BidPage() {
-  const fragment = useFragmentToken({ drop: false });
-  const [token, setToken] = useState<string | null | undefined>(undefined);
-  useEffect(() => {
-    if (fragment === undefined) return;
-    const remembered = fragment ?? takeRememberedBidToken();
-    if (!fragment && remembered) {
-      window.history.replaceState(
-        null,
-        "",
-        `${window.location.pathname}${window.location.search}#${remembered}`,
-      );
-    }
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the fragment is read after the first paint
-    setToken(remembered);
-  }, [fragment]);
+  const token = useReturnedToken(BID_RETURN_KEY);
   if (token === undefined) return <BidHolding />;
   return <BidFlow key={token ?? "mine"} token={token} />;
 }

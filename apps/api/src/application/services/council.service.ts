@@ -21,6 +21,7 @@ import {
   keysForRecruitmentModel,
   reservedRoleNameReason,
   type CouncilProfile,
+  type CouncilReviewState,
   type CouncilType,
   type RecruitmentModel,
 } from '@repo/validation';
@@ -44,6 +45,7 @@ import {
 } from './chapter.service';
 import { ChapterOnboardingService } from './chapter-onboarding.service';
 import { LegalAcceptanceService } from './legal-acceptance.service';
+import { CouncilReviewService } from './council-review.service';
 import {
   buildChapterPalette,
   chapterPaletteColumns,
@@ -59,6 +61,8 @@ export interface CreateCouncilInput {
   title_key: string;
   /** The founder's own title, with `title_key: 'custom'`. */
   custom_title?: string;
+  /** The council's website or Instagram, for the Frapp team's check. */
+  reference?: string;
   /** As chapter onboarding's: the founder agrees for the council too. */
   accept_terms_privacy: boolean;
 }
@@ -70,6 +74,8 @@ export interface CouncilProfileView {
   council_type: CouncilType;
   recruitment_model: RecruitmentModel;
   verified: boolean;
+  /** Where the Frapp team's check stands (#8756). */
+  review: CouncilReviewState | null;
   school: { id: string; name: string; short_name: string } | null;
 }
 
@@ -102,8 +108,8 @@ const COUNCIL_CHANNELS: readonly TenantSeedChannel[] = [
  *
  * The founder must hold a live verified membership at the school, and the
  * school may have no council of the type yet (`other` aside). The council
- * starts unverified (`council_verified_at` null); nothing in this slice reads
- * it, and who verifies is ⚑ Q4 (`school-layer.md` § 8).
+ * starts unverified (`council_verified_at` null), and the Frapp team is told
+ * to check it (`CouncilReviewService`, #8756).
  */
 @Injectable()
 export class CouncilService {
@@ -117,6 +123,7 @@ export class CouncilService {
     private readonly chapterRepo: IChapterRepository,
     @Inject(SCHOOL_REPOSITORY)
     private readonly schoolRepo: ISchoolRepository,
+    private readonly reviews: CouncilReviewService,
   ) {}
 
   async create(userId: string, input: CreateCouncilInput): Promise<Chapter> {
@@ -168,7 +175,7 @@ export class CouncilService {
       build,
     );
 
-    return this.chapterService
+    const council = await this.chapterService
       .create(
         userId,
         {
@@ -198,11 +205,22 @@ export class CouncilService {
         }
         throw await this.onboarding.startLimitFromCreateError(error, userId);
       });
+    await this.reviews.started(council.id, {
+      title: titleName(profile, founderTitle),
+      reference: input.reference?.trim() || null,
+    });
+    return council;
   }
 
   /** `GET /v1/council`: the active council's own profile. */
-  async getProfile(councilId: string): Promise<CouncilProfileView> {
-    const council = await this.chapterRepo.findById(councilId);
+  async getProfile(
+    councilId: string,
+    userId: string,
+  ): Promise<CouncilProfileView> {
+    const [council, review] = await Promise.all([
+      this.chapterRepo.findById(councilId),
+      this.reviews.stateFor(councilId, userId),
+    ]);
     if (
       !council ||
       council.kind !== 'council' ||
@@ -222,6 +240,7 @@ export class CouncilService {
       council_type: council.council_type,
       recruitment_model: council.recruitment_model,
       verified: council.council_verified_at != null,
+      review,
       school: school
         ? { id: school.id, name: school.name, short_name: school.short_name }
         : null,
@@ -278,6 +297,13 @@ export class CouncilService {
 }
 
 type FounderTitle = { seededKey: string } | { customName: string };
+
+/** The founder's title as people read it: the seeded role's, or their own. */
+function titleName(profile: CouncilProfile, title: FounderTitle): string {
+  return 'customName' in title
+    ? title.customName
+    : profile.roles.find((role) => role.key === title.seededKey)!.name;
+}
 
 /**
  * A council's {@link TenantSeed}: its type's tiers and roles, with the

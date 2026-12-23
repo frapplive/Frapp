@@ -92,6 +92,9 @@ const PUBLIC: Readonly<Record<string, string>> = {
   "/withdraw": "The withdraw link's page.",
   "/recruitment/confirm":
     "The paper bid's confirm (#6561), opened from the confirm email.",
+  "/council-review":
+    "The Frapp team's check of a council (#8756), opened from its email, its " +
+    "token in the fragment.",
   "/bid":
     "A bid (Cutover 4.3, #6561): opened from the bid email or bid night's " +
     "code, signed in or not, its token in the fragment.",

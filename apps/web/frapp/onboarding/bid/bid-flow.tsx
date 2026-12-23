@@ -37,6 +37,7 @@ import { JoinFrame, JoinHeading } from "../join/join-frame";
 import { useJoinSession } from "../join/join-session";
 import { SignInWays, TermsLine } from "../join/sign-in-ways";
 import { BidWelcome } from "./bid-welcome";
+import { keepTokenForReturn } from "../../recruitment/public/fragment-token";
 import { HoldToAccept } from "./hold-to-accept";
 import { SayNoDialog } from "./say-no-dialog";
 
@@ -47,34 +48,10 @@ type Bid = BidPreview | MyBid;
 type BidRef = { token: string } | { bid_id: string };
 
 /** Where the link's token waits while a sign-in leaves the page and comes back. */
-const RETURN_KEY = "frapp.bid.return";
+export const BID_RETURN_KEY = "frapp.bid.return";
 
 /** The way back from Apple or Google: the bid page, its token kept aside. */
 const BID_RETURN_PATH = "/bid";
-
-/**
- * Remembers the link's token while a sign-in goes to Apple or Google, whose
- * return keeps no fragment. Session storage only: the token never rides a
- * URL a server sees.
- */
-export function rememberBidToken(token: string | null) {
-  try {
-    if (token) window.sessionStorage.setItem(RETURN_KEY, token);
-  } catch {
-    // Storage refused (a private window): the visitor opens the link again.
-  }
-}
-
-/** The token a sign-in left aside, taken once. */
-export function takeRememberedBidToken(): string | null {
-  try {
-    const token = window.sessionStorage.getItem(RETURN_KEY);
-    window.sessionStorage.removeItem(RETURN_KEY);
-    return token;
-  } catch {
-    return null;
-  }
-}
 
 /**
  * The bid page (Cutover 4.3, #6561; boards `M-Bid` 2 and 3, `N-BidStates`,
@@ -283,7 +260,7 @@ export function BidFlow({ token }: { token: string | null }) {
   const ways = (
     <SignInWays
       returnTo={BID_RETURN_PATH}
-      onStart={() => rememberBidToken(token)}
+      onStart={() => keepTokenForReturn(BID_RETURN_KEY, token)}
       onSignedIn={session.recheck}
     />
   );
@@ -609,7 +586,7 @@ export function BidFlow({ token }: { token: string | null }) {
               className="fr:w-full"
               pending={busy}
               onClick={() => {
-                rememberBidToken(token);
+                keepTokenForReturn(BID_RETURN_KEY, token);
                 void signOutForRush();
               }}
             >

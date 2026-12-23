@@ -104,6 +104,12 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   "council.type_taken",
   "council.school_unverified",
   "council.title_taken",
+  // The Frapp team's check of a council (#8756): an email's link a newer
+  // email replaced, someone in the council answering for it, or an answer
+  // someone else gave first.
+  "council_review.link_gone",
+  "council_review.own_council",
+  "council_review.decided",
   // Affiliations and PNM records (#5974): a link step the other side or a
   // race already took, a chapter whose school isn't confirmed, a council
   // with no recruitment, a season or record that isn't there (or isn't

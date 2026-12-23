@@ -390,8 +390,8 @@ export const COUNCIL_MEMBER_STEP_WORDS: Readonly<
 };
 
 /**
- * What the Chapters page draws for this viewer: requests, invites, Invite a
- * chapter and the unverified note are an officer's (`council:chapters_manage`)
+ * What the Chapters page draws for this viewer: requests, invites and Invite a
+ * chapter are an officer's (`council:chapters_manage`)
  * in a council's space; a delegate sees the member chapters alone. `read` is
  * whether they may read the list at all (`hasCouncilChapters`): a council
  * member without it is told so, never left on a skeleton.
@@ -405,7 +405,6 @@ export function councilChaptersView(input: {
   requests: boolean;
   invited: boolean;
   invite: boolean;
-  unverifiedNote: boolean;
 } {
   const officer = input.council && input.canManage;
   return {
@@ -413,7 +412,6 @@ export function councilChaptersView(input: {
     requests: officer,
     invited: officer,
     invite: officer,
-    unverifiedNote: officer,
   };
 }
 
