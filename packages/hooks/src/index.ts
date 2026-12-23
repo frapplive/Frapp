@@ -290,6 +290,7 @@ export * from "./use-welcome-back";
 export * from "./use-who-can";
 export * from "./welcome-back";
 export * from "./whats-new-seen";
+export * from "./whats-new-seen-query";
 export * from "./your-room-name";
 // The chapter house and the bid's counts live in @repo/validation, so the
 // API's bid email draws the same house (#6566); exported from here too.

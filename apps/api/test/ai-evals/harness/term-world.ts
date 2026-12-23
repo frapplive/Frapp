@@ -12,7 +12,7 @@
  * read), `AskFromService`, and the retrieval service over `eval-corpus.ts`.
  *
  * **What stands in for the database**, and so is NOT proven by a run: the
- * services under the chapter tools (`MemberService`, `TaskService`,
+ * services under the chapter tools (`MemberService`, `TaskReadService`,
  * `EventService` and the rest) are replaced by the reads below, which
  * return the term chapter's records in each service's own shape. Who may
  * see which event or task is those services' rule and is covered by their
@@ -434,7 +434,7 @@ export function createTermWorld(
     const finished =
       task.status === 'done' || task.status === 'awaiting_approval';
     const stored = finished ? TaskStatus.COMPLETED : TaskStatus.TODO;
-    // Past due from the day after its due day, as `TaskService` reads it.
+    // Past due from the day after its due day, as `TaskViewService` reads it.
     const pastDue =
       !finished &&
       Date.parse(`${task.due}T00:00:00.000Z`) + DAY_MS <= now.getTime();
@@ -1382,7 +1382,7 @@ export function createTermWorld(
     MemberService: members,
     RbacService: rbac,
     ChapterGroupService: groups,
-    TaskService: tasks,
+    TaskReadService: tasks,
     EventService: events,
     AttendanceService: attendance,
     EventExcuseService: excuses,
@@ -1593,7 +1593,12 @@ export function createTermWorld(
     calls,
     cards,
     retrieval: corpus.retrieval,
-    from: new AskFromService(scope, events as never, tasks as never),
+    from: new AskFromService(
+      scope,
+      events as never,
+      tasks as never,
+      tasks as never,
+    ),
     rbac: {
       getEffectivePermissions: rbac.getEffectivePermissions,
       findByChapter: () => quietly(roles),

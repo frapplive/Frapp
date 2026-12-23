@@ -186,7 +186,7 @@ export function taskStatusTone(task: {
 /**
  * Whether the assignee can take back their own "done": the task is completed
  * and no officer has confirmed it. The server allows `COMPLETED → IN_PROGRESS`
- * for the assignee only in that window (`task.service.ts`), as a
+ * for the assignee only in that window (`task-completion.service.ts`), as a
  * compare-and-set against a confirm, so this is the client's offer, never the
  * grant.
  */
@@ -608,7 +608,7 @@ export function readTaskSeries(value: unknown): TaskSeriesLine | null {
  * The task lifecycle ladder, as the *client* is allowed to walk it.
  *
  * Mirrors `VALID_ASSIGNEE_TRANSITIONS` in
- * `apps/api/src/application/services/task.service.ts`, which is the authority.
+ * `apps/api/src/application/services/task-completion.service.ts`, which is the authority.
  * This copy exists only so a task surface can stop *offering* a tap it knows
  * will 400; it never grants one — the server re-checks every PATCH and
  * `useUpdateTaskStatus` rolls back on rejection.

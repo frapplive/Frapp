@@ -1,8 +1,6 @@
-import { failureLine } from "@repo/hooks/error-copy";
 import { useEffect, useState } from "react";
-import { Platform, Share, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
-import QRCode from "react-native-qrcode-svg";
 import { formatTimeOfDay, localIsoDate } from "@repo/formatting";
 import { useRushEntry } from "@repo/hooks/rush-entry";
 import {
@@ -10,17 +8,13 @@ import {
   rushSignupCodes,
   rushSignedUpAt,
   rushSignupsToday,
-  rushSignupUrl,
   type RushSignupCode,
 } from "@repo/hooks/rush-signups";
 import { RUSH_BOARD_WORDS, rushMayBeDuplicate } from "@repo/hooks/rush-work";
 import { useInterestFormSettings } from "@repo/hooks/use-interest-form";
 import { useRushPipeline } from "@repo/hooks/use-rush-pipeline";
-import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { HOME_PATH, prospectPath } from "../shell/places";
-import { color, radius, size, space, text } from "../theme";
-import { Button } from "../ui/button";
-import { CopyButton } from "../ui/copy-button";
+import { size, space } from "../theme";
 import { Face } from "../ui/face";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
@@ -29,13 +23,10 @@ import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
-import { errorToast } from "../ui/toast";
+import { FormCode } from "./form-code";
 
 /** How many of today's sign-ups show before "Show all", as on web. */
 const TODAY_SHOWN = 3;
-
-/** The white margin round a QR code that lets a camera find its edge. */
-const QUIET_ZONE = space[3];
 
 /** A code's key for the picker: its label's id, `""` for the link with no code. */
 const keyOf = (code: RushSignupCode) => code.id ?? "";
@@ -132,7 +123,7 @@ function SignupsBody({
   );
 }
 
-/** The picked code: the picker, its QR code, the link with Copy, and Share. */
+/** The picked code: the picker over its QR code, link and Share. */
 function CodeCard({
   code,
   codes,
@@ -142,10 +133,8 @@ function CodeCard({
   codes: readonly RushSignupCode[];
   onPick: (key: string) => void;
 }) {
-  const url = rushSignupUrl(webAppOrigin(), code.path);
-  const shown = url.replace(/^https?:\/\//, "");
   return (
-    <View style={styles.card}>
+    <FormCode name={code.name} path={code.path}>
       {codes.length > 1 ? (
         <Picker<string>
           label={WORDS.codes}
@@ -157,46 +146,7 @@ function CodeCard({
           onChange={onPick}
         />
       ) : null}
-      <View
-        style={styles.qr}
-        accessible
-        accessibilityRole="image"
-        accessibilityLabel={WORDS.qrFor(code.name)}
-      >
-        {/* The library's own black on white, its quiet zone included: a
-            code scans dark on light, whatever the screen's look. */}
-        <QRCode
-          value={url}
-          size={size.qrCode - 2 * QUIET_ZONE}
-          quietZone={QUIET_ZONE}
-          ecl="M"
-        />
-      </View>
-      <View style={styles.link}>
-        <Text style={styles.linkWords} selectable>
-          {shown}
-        </Text>
-        <CopyButton
-          value={url}
-          label={WORDS.copyLink}
-          failed={WORDS.copyFailed}
-        />
-      </View>
-      <Button
-        variant="main"
-        symbol="share"
-        label={WORDS.share}
-        onPress={() =>
-          // iOS shares `url` as the link; Android only sends `message`.
-          // Both at once would send the link twice on iOS.
-          void Share.share(
-            Platform.OS === "ios" ? { url } : { message: url },
-          ).catch((error: unknown) =>
-            errorToast({ line: failureLine(error, WORDS.shareFailed) }),
-          )
-        }
-      />
-    </View>
+    </FormCode>
   );
 }
 
@@ -270,26 +220,6 @@ function TodaySignups({ onOpen }: { onOpen: (candidateId: string) => void }) {
 const styles = StyleSheet.create({
   body: { gap: space[6], paddingBottom: space[6] },
   inset: { paddingHorizontal: size.screenInset },
-  card: {
-    alignItems: "center",
-    gap: space[3],
-    paddingHorizontal: size.screenInset,
-  },
-  qr: {
-    width: size.qrCode,
-    height: size.qrCode,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: radius.group,
-    overflow: "hidden",
-  },
-  link: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[1],
-    maxWidth: "100%",
-  },
-  linkWords: { ...text("meta"), color: color.textMuted, flexShrink: 1 },
   section: { gap: space[1] },
   showAll: {
     paddingHorizontal: size.screenInset,

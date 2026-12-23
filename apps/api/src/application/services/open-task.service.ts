@@ -36,7 +36,12 @@ import {
   checkedDueDate,
   checkedSubtaskTitles,
 } from './task-input-checks';
-import { GROUP_NOTIFY_CONCURRENCY, TaskService } from './task.service';
+import { TaskReadService } from './task-read.service';
+import { TaskPhotoService } from './task-photo.service';
+import {
+  TaskNoticeService,
+  GROUP_NOTIFY_CONCURRENCY,
+} from './task-notice.service';
 import { displayNameFor, notifyQuietly } from './task-push';
 
 /** A posting's own fields, as an officer writes them. */
@@ -105,7 +110,9 @@ export class OpenTaskService {
     @Inject(TASK_REPOSITORY) private readonly taskRepo: ITaskRepository,
     @Inject(USER_REPOSITORY) private readonly userRepo: IUserRepository,
     private readonly audiences: TaskAudienceService,
-    private readonly tasks: TaskService,
+    private readonly taskReads: TaskReadService,
+    private readonly taskPhotos: TaskPhotoService,
+    private readonly taskNotices: TaskNoticeService,
     private readonly notificationService: NotificationService,
   ) {}
 
@@ -419,7 +426,7 @@ export class OpenTaskService {
       );
     }
     const task = await this.take(posting, assigneeId);
-    await this.tasks.notifyAssigned(task, actorId);
+    await this.taskNotices.notifyAssigned(task, actorId);
     return task;
   }
 
@@ -437,7 +444,7 @@ export class OpenTaskService {
       }
       throw new ConflictException(TASK_AUDIENCE_COPY.alreadyClaimed);
     }
-    return this.tasks.findById(result.task.id, posting.chapter_id);
+    return this.taskReads.findById(result.task.id, posting.chapter_id);
   }
 
   /**
@@ -467,7 +474,7 @@ export class OpenTaskService {
           );
       }
     }
-    await this.tasks.releasePhotos(
+    await this.taskPhotos.releasePhotos(
       chapterId,
       photos.map((photo) => photo.storage_path),
     );

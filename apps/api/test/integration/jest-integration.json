@@ -5,6 +5,7 @@
     "ts"
   ],
   "rootDir": ".",
+  "runtime": "<rootDir>/../jest-runtime.js",
   "testEnvironment": "node",
   "testRegex": ".integration-spec.ts$",
   "globalSetup": "<rootDir>/global-setup.ts",

@@ -15,14 +15,13 @@ import {
   useSidebarPreferences,
   type NeedsYouRow,
 } from "@repo/hooks";
-import { HomePlacesProvider, useKeptHomePlaces } from "@repo/hooks/home-places";
+import { HomePlacesProvider, type HomePlaces } from "@repo/hooks/home-places";
 import { useShellLook } from "@repo/hooks/shell-look";
 import {
   CHANNELS_HOME_WORDS,
   channelsHomeReads,
   eventWebHref,
 } from "@repo/validation";
-import { useKeepHomeHeights } from "@/lib/shell-cache/use-kept-copy";
 import { chatDeepLink } from "@/lib/chat/chat-links";
 import { RemindDialog } from "../chat/remind-dialog";
 import { remindEntry } from "../chat/remind-entry";
@@ -78,8 +77,7 @@ const TICK_CLASS =
  * with the list, and each is not there at all while it has nothing. While its
  * reads are out it holds the room it took last time (`HomePlace`).
  */
-export function HomeSections() {
-  const places = useKeptHomePlaces(useKeepHomeHeights());
+export function HomeSections({ places }: { places: HomePlaces }) {
   return (
     // Their rows' menus are their own: a right click here isn't the
     // list's, which opens its filters.
@@ -89,7 +87,7 @@ export function HomeSections() {
     >
       <HomePlacesProvider value={places}>
         <SetupRow />
-        <AwayCard />
+        {places.waiting ? null : <AwayCard />}
         <NowOrNext />
         <NeedsYou />
       </HomePlacesProvider>

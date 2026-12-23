@@ -9,6 +9,7 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   Max,
   MaxLength,
@@ -27,9 +28,14 @@ import {
   INTEREST_FORM_PHONE_MIN_LENGTH,
   INTEREST_FORM_QUESTIONS_MAX,
   INTEREST_FORM_REFERRER_MAX_LENGTH,
+  TENANT_KINDS,
   type FormQuestionType,
+  type TenantKind,
 } from '@repo/validation';
 import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
+
+/** More chapters than any council has; a body past it is refused. */
+const COUNCIL_FORM_PICKS_MAX = 200;
 
 // Requests ------------------------------------------------------------------------
 
@@ -67,6 +73,12 @@ export class UpdateInterestFormDto {
   @IsOptional()
   @IsStrictBoolean()
   ask_referrer?: boolean;
+}
+
+export class UpdateCouncilFormDto {
+  @ApiProperty({ description: 'False stops sign-ups; true takes them again.' })
+  @IsStrictBoolean()
+  is_open: boolean;
 }
 
 export class AddInterestFormLabelDto {
@@ -179,6 +191,32 @@ export class SubmitInterestFormDto {
   answers?: Record<string, unknown>;
 
   @ApiPropertyOptional({
+    type: [String],
+    format: 'uuid',
+    maxItems: COUNCIL_FORM_PICKS_MAX,
+    description:
+      "On a council's form, every chapter ticked. Ignored on a chapter's form.",
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(COUNCIL_FORM_PICKS_MAX)
+  @IsUUID('all', { each: true })
+  chapter_ids?: string[];
+
+  @ApiPropertyOptional({
+    type: [String],
+    format: 'uuid',
+    maxItems: COUNCIL_FORM_PICKS_MAX,
+    description:
+      "On a council's form, the chapters the page showed ticked that they unticked: each is withdrawn from, unless they joined it. Ignored on a chapter's form.",
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(COUNCIL_FORM_PICKS_MAX)
+  @IsUUID('all', { each: true })
+  left_chapter_ids?: string[];
+
+  @ApiPropertyOptional({
     type: String,
     nullable: true,
     maxLength: INTEREST_FORM_REFERRER_MAX_LENGTH,
@@ -235,7 +273,7 @@ export class InterestFormWithdrawDto extends InterestFormWithdrawTokenDto {
   @ApiProperty({
     enum: ['chapter', 'everywhere'],
     description:
-      "`chapter` withdraws from the form's chapter; `everywhere` deletes the recruitment information.",
+      "`chapter` withdraws from the form's chapter, or for a council's form from the council's list and every chapter on it but one they joined; `everywhere` deletes the recruitment information.",
   })
   @IsIn(['chapter', 'everywhere'])
   scope: 'chapter' | 'everywhere';
@@ -322,6 +360,69 @@ export class InterestFormSettingsDto {
   labels: InterestFormLabelDto[];
 }
 
+export class CouncilFormLinkDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty({ description: 'The public page is `/f/<slug>`.' })
+  slug: string;
+
+  @ApiProperty({ example: '/f/k3mz8qpt2a' })
+  path: string;
+
+  @ApiProperty({ description: 'False once an officer stopped sign-ups.' })
+  is_open: boolean;
+}
+
+export class CouncilFormSettingsDto {
+  @ApiProperty({ type: CouncilFormLinkDto })
+  form: CouncilFormLinkDto;
+
+  @ApiProperty({ type: [InterestFormLabelDto] })
+  labels: InterestFormLabelDto[];
+
+  @ApiProperty({ description: 'Whether Frapp has approved the council.' })
+  approved: boolean;
+
+  @ApiProperty({
+    description:
+      'Whether the page takes sign-ups now: approved, not stopped, and in an open season.',
+  })
+  takes_signups: boolean;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'When the next season opens, while none is open.',
+  })
+  opens_at: string | null;
+
+  @ApiProperty({ description: 'How many chapters the form lists.' })
+  chapters: number;
+
+  @ApiProperty({
+    type: [String],
+    description:
+      "Accepted chapters the form can't list because Recruitment is off there, by name.",
+  })
+  left_off: string[];
+}
+
+export class CouncilFormChapterDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty()
+  name: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  mark_text: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  accent_color: string | null;
+}
+
 export class PublicInterestFormChapterDto {
   @ApiProperty()
   name: string;
@@ -376,8 +477,29 @@ export class PublicInterestFormDto {
   @ApiProperty()
   slug: string;
 
+  @ApiProperty({
+    enum: TENANT_KINDS,
+    description:
+      "Whose form it is. `chapter` below is the council for a council's.",
+  })
+  kind: TenantKind;
+
   @ApiProperty({ description: 'False shows "Recruitment isn\'t open".' })
   is_open: boolean;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: "When a council's sign-ups open, while they aren't.",
+  })
+  opens_at: string | null;
+
+  @ApiProperty({
+    type: [CouncilFormChapterDto],
+    description: "The chapters to pick from; empty on a chapter's form.",
+  })
+  chapters: CouncilFormChapterDto[];
 
   @ApiProperty({ type: PublicInterestFormChapterDto })
   chapter: PublicInterestFormChapterDto;
@@ -453,11 +575,26 @@ export class InterestFormVerifiedDto {
       'The details this address last gave, filled in only after the code matched.',
   })
   prefill: InterestFormPrefillDto | null;
+
+  @ApiProperty({
+    type: [String],
+    format: 'uuid',
+    description:
+      "On a council's form, the listed chapters they already picked, on any form.",
+  })
+  chapter_ids: string[];
 }
 
 export class InterestFormSubmittedDto {
   @ApiProperty()
   chapter_name: string;
+
+  @ApiProperty({
+    type: [String],
+    description:
+      "The chapters a council's form gave their details to, by name; empty for a chapter's.",
+  })
+  chapters: string[];
 }
 
 export class CandidateFormAnswerDto {
@@ -555,7 +692,10 @@ export class CandidateFormDto {
 }
 
 export class InterestFormWithdrawalPreviewDto {
-  @ApiProperty()
+  @ApiProperty({ enum: TENANT_KINDS })
+  kind: TenantKind;
+
+  @ApiProperty({ description: "The chapter's name, or the council's." })
   chapter_name: string;
 
   @ApiProperty({

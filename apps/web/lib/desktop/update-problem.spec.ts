@@ -39,9 +39,10 @@ describe("parseDesktopUpdateProblem", () => {
 describe("reportDesktopUpdateProblem", () => {
   it("sends one warning naming the step, both versions and the error", () => {
     const captureMessage = vi.fn();
-    reportDesktopUpdateProblem(parseDesktopUpdateProblem(problem)!, {
+    reportDesktopUpdateProblem(
+      parseDesktopUpdateProblem(problem)!,
       captureMessage,
-    });
+    );
     expect(captureMessage).toHaveBeenCalledTimes(1);
     expect(captureMessage).toHaveBeenCalledWith(
       "Desktop app update download failed: sha512 checksum mismatch",
@@ -62,7 +63,7 @@ describe("reportDesktopUpdateProblem", () => {
     const captureMessage = vi.fn();
     reportDesktopUpdateProblem(
       { ...parseDesktopUpdateProblem(problem)!, kind: "quiet-restart", message: "came back on 0.1.3000" },
-      { captureMessage },
+      captureMessage,
     );
     expect(captureMessage.mock.calls[0]![0]).toBe(
       "Desktop app quiet restart did not install the update: came back on 0.1.3000",

@@ -154,6 +154,8 @@ describe('OpenTaskService (2026-11-18)', () => {
       } as never,
       audiences,
       tasks as never,
+      tasks as never,
+      tasks as never,
       notifications as never,
     );
   });

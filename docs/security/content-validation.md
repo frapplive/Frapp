@@ -52,7 +52,7 @@ The `image/svg+xml` content type and `.svg` extension must **never** be included
 - `UserService` (avatars) — kind `image`
 - `ChapterService` (logos) — kind `image`
 - `ServiceEntryService` (proof) — kind `proof`
-- `TaskService` (task photos) — kind `task_photo`
+- `TaskPhotoService` (task photos) — kind `task_photo`
 - `ChapterDocumentService` (chapter files) — kind `document`
 - `BackworkService` (academic library) — kind `document`
 - `ChatAttachmentService` — kind `document`, and kind `video` for a video

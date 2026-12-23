@@ -4,7 +4,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { TaskSeriesService } from './task-series.service';
-import type { TaskService } from './task.service';
+import type { TaskReadService } from './task-read.service';
+import type { TaskViewService } from './task-view.service';
+import type { TaskEditService } from './task-edit.service';
 import type { ITaskRepository } from '#domain/repositories/task.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import {
@@ -85,10 +87,9 @@ describe('TaskSeriesService (#5119)', () => {
   >;
   let members: jest.Mocked<Pick<IMemberRepository, 'findByUserAndChapter'>>;
   let tasks: jest.Mocked<
-    Pick<
-      TaskService,
-      'update' | 'findById' | 'delete' | 'checkedAttachments' | 'isPastDue'
-    >
+    Pick<TaskReadService, 'findById'> &
+      Pick<TaskViewService, 'isPastDue'> &
+      Pick<TaskEditService, 'update' | 'delete' | 'checkedAttachments'>
   >;
   let service: TaskSeriesService;
 
@@ -106,12 +107,12 @@ describe('TaskSeriesService (#5119)', () => {
       findByUserAndChapter: jest.fn().mockResolvedValue({ id: 'm' }),
     };
     tasks = {
-      // Takes the list as sent: the checker is TaskService's own spec's.
+      // Takes the list as sent: the checker is TaskEditService's own spec's.
       checkedAttachments: jest.fn().mockResolvedValue(undefined),
       update: jest.fn().mockResolvedValue({ id: 'open' }),
       findById: jest.fn().mockResolvedValue({ id: 'old' }),
       delete: jest.fn().mockResolvedValue(undefined),
-      // The rule, on one zone; whose day it is belongs to TaskService's spec.
+      // The rule, on one zone; whose day it is belongs to TaskReadService's spec.
       isPastDue: jest.fn((task: Task) =>
         Promise.resolve(
           isTaskPastDue(
@@ -125,7 +126,9 @@ describe('TaskSeriesService (#5119)', () => {
     service = new TaskSeriesService(
       repo as unknown as ITaskRepository,
       members as unknown as IMemberRepository,
-      tasks as unknown as TaskService,
+      tasks as unknown as TaskReadService,
+      tasks as unknown as TaskViewService,
+      tasks as unknown as TaskEditService,
     );
   });
 

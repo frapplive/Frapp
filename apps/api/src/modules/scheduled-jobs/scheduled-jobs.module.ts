@@ -32,7 +32,7 @@ import { RbacModule } from '../rbac/rbac.module';
  * for the `system_audit` expiry announcement (#404), and `ChatModule` for
  * `ChatReportService`, whose evidence sweep releases what a resolved chat
  * report held when the release at resolve time did not finish (#2481).
- * `TaskModule` for `TaskService`, whose assignment push each new copy of a
+ * `TaskModule` for `TaskNoticeService`, whose assignment push each new copy of a
  * repeating task sends (#5119). `RbacModule` for `RbacService`, which checks
  * that the member a recruitment follow-up or stale alert names can still work
  * prospects (#5934).

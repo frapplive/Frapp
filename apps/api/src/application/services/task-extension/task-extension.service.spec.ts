@@ -128,6 +128,7 @@ describe('TaskExtensionService (#6096)', () => {
       requests as never,
       userRepo as never,
       taskService as never,
+      taskService as never,
       audiences as never,
       rbac as never,
       notifications as never,

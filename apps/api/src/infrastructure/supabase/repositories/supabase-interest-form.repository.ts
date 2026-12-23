@@ -8,6 +8,7 @@ import type {
   ChapterInterestFormLabel,
   ClaimedPushUpEmail,
   ConfirmInterestFormCodeResult,
+  CouncilInterestFormState,
   InterestFormSubmission,
   InterestFormVerification,
   InterestFormWithdrawalPreview,
@@ -17,6 +18,7 @@ import type {
   LinkInterestFormNamesakeResult,
   PushUpChapterFormResult,
   StartInterestFormCodeResult,
+  SubmitCouncilInterestFormResult,
   SubmitInterestFormResult,
 } from '#domain/entities/interest-form.entity';
 import type {
@@ -57,10 +59,16 @@ export class SupabaseInterestFormRepository implements IInterestFormRepository {
     chapterId: string,
     slug: string,
     actor: string,
+    isOpen: boolean,
   ): Promise<ChapterInterestForm> {
     const { data, error } = await this.supabase
       .from('chapter_interest_forms')
-      .insert({ chapter_id: chapterId, slug, created_by: actor })
+      .insert({
+        chapter_id: chapterId,
+        slug,
+        created_by: actor,
+        is_open: isOpen,
+      })
       .select('*')
       .single();
     if (error) {
@@ -376,6 +384,67 @@ export class SupabaseInterestFormRepository implements IInterestFormRepository {
     });
     if (error) throw new SupabaseQueryError(error);
     return data as unknown as SubmitInterestFormResult;
+  }
+
+  async findCouncilState(
+    councilId: string,
+  ): Promise<CouncilInterestFormState | null> {
+    const { data, error } = await this.supabase.rpc(
+      'council_interest_form_state',
+      { p_council_id: councilId },
+    );
+    if (error) throw new SupabaseQueryError(error);
+    return data as unknown as CouncilInterestFormState | null;
+  }
+
+  async findCouncilPicks(councilId: string, email: string): Promise<string[]> {
+    const { data, error } = await this.supabase.rpc(
+      'council_interest_form_picks',
+      { p_council_id: councilId, p_email: email },
+    );
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
+  async submitToCouncil(params: {
+    formId: string;
+    verificationId: string;
+    proofHash: string;
+    firstName: string;
+    lastName: string;
+    preferredName: string | null;
+    classYear: number | null;
+    phone: string | null;
+    chapterIds: string[];
+    leftChapterIds: string[];
+    sourceLabel: string | null;
+    consentVersion: string;
+    consentBoxes: string[];
+    withdrawTokenHash: string;
+    withdrawTtlSeconds: number;
+  }): Promise<SubmitCouncilInterestFormResult> {
+    const { data, error } = await this.supabase.rpc(
+      'submit_council_interest_form',
+      {
+        p_form_id: params.formId,
+        p_verification_id: params.verificationId,
+        p_proof_hash: params.proofHash,
+        p_first_name: params.firstName,
+        p_last_name: params.lastName,
+        p_preferred_name: params.preferredName,
+        p_class_year: params.classYear,
+        p_phone: params.phone,
+        p_chapter_ids: params.chapterIds,
+        p_left_ids: params.leftChapterIds,
+        p_source_label: params.sourceLabel,
+        p_consent_version: params.consentVersion,
+        p_consent_boxes: params.consentBoxes,
+        p_withdraw_token_hash: params.withdrawTokenHash,
+        p_withdraw_ttl_seconds: params.withdrawTtlSeconds,
+      },
+    );
+    if (error) throw new SupabaseQueryError(error);
+    return data as unknown as SubmitCouncilInterestFormResult;
   }
 
   async previewWithdrawal(

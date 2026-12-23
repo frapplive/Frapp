@@ -19880,6 +19880,219 @@
         ]
       }
     },
+    "/v1/council/recruitment/form": {
+      "get": {
+        "description": "Written open on the first read; the season decides when it takes sign-ups. 403 `council.recruitment_off` for a council whose recruitment model is `none`.",
+        "operationId": "CouncilFormController_get_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouncilFormSettingsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The council's sign-up form and its QR codes",
+        "tags": [
+          "Council recruitment"
+        ]
+      },
+      "patch": {
+        "operationId": "CouncilFormController_update_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCouncilFormDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouncilFormSettingsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Stop sign-ups, or take them again",
+        "tags": [
+          "Council recruitment"
+        ]
+      }
+    },
+    "/v1/council/recruitment/form/labels": {
+      "post": {
+        "operationId": "CouncilFormController_addLabel_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddInterestFormLabelDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouncilFormSettingsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add a QR code for a place",
+        "tags": [
+          "Council recruitment"
+        ]
+      }
+    },
+    "/v1/council/recruitment/form/labels/{labelId}": {
+      "delete": {
+        "operationId": "CouncilFormController_removeLabel_v1",
+        "parameters": [
+          {
+            "name": "labelId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouncilFormSettingsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a place's QR code",
+        "tags": [
+          "Council recruitment"
+        ]
+      }
+    },
+    "/v1/council/recruitment/form/replace": {
+      "post": {
+        "operationId": "CouncilFormController_replace_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouncilFormSettingsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Replace the form: a new link, the old link and QR codes stop working",
+        "tags": [
+          "Council recruitment"
+        ]
+      }
+    },
     "/v1/interest-forms/withdrawal/preview": {
       "post": {
         "description": "The token rides the body, never a URL a log keeps. 400 `interest_form.withdraw.invalid` for an unknown, spent or expired token.",
@@ -20115,7 +20328,7 @@
     },
     "/v1/interest-forms/{slug}/submissions": {
       "post": {
-        "description": "400 `interest_form.proof.invalid` (expired or spent: verify again), `interest_form.consent.required` or `interest_form.answers.invalid`; 409 `interest_form.closed`.",
+        "description": "400 `interest_form.proof.invalid` (expired or spent: verify again), `interest_form.consent.required` or `interest_form.answers.invalid`; 409 `interest_form.closed`, or `interest_form.chapters.changed` when a ticked chapter is no longer listed (the proof stays good).",
         "operationId": "PublicInterestFormController_submit_v1",
         "parameters": [
           {
@@ -20159,7 +20372,7 @@
             }
           }
         },
-        "summary": "Submit the form: the PNM joins the chapter's pipeline, and the council's master list once the link is accepted",
+        "summary": "Submit the form: a chapter's puts the PNM in its pipeline, and on the council's master list once the link is accepted; a council's puts them on its list and in the pipeline of each chapter ticked",
         "tags": [
           "Interest form"
         ]
@@ -49025,6 +49238,93 @@
           "candidate_id"
         ]
       },
+      "CouncilFormLinkDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slug": {
+            "type": "string",
+            "description": "The public page is `/f/<slug>`."
+          },
+          "path": {
+            "type": "string",
+            "example": "/f/k3mz8qpt2a"
+          },
+          "is_open": {
+            "type": "boolean",
+            "description": "False once an officer stopped sign-ups."
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "path",
+          "is_open"
+        ]
+      },
+      "CouncilFormSettingsDto": {
+        "type": "object",
+        "properties": {
+          "form": {
+            "$ref": "#/components/schemas/CouncilFormLinkDto"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InterestFormLabelDto"
+            }
+          },
+          "approved": {
+            "type": "boolean",
+            "description": "Whether Frapp has approved the council."
+          },
+          "takes_signups": {
+            "type": "boolean",
+            "description": "Whether the page takes sign-ups now: approved, not stopped, and in an open season."
+          },
+          "opens_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the next season opens, while none is open."
+          },
+          "chapters": {
+            "type": "number",
+            "description": "How many chapters the form lists."
+          },
+          "left_off": {
+            "description": "Accepted chapters the form can't list because Recruitment is off there, by name.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "form",
+          "labels",
+          "approved",
+          "takes_signups",
+          "opens_at",
+          "chapters",
+          "left_off"
+        ]
+      },
+      "UpdateCouncilFormDto": {
+        "type": "object",
+        "properties": {
+          "is_open": {
+            "type": "boolean",
+            "description": "False stops sign-ups; true takes them again."
+          }
+        },
+        "required": [
+          "is_open"
+        ]
+      },
       "InterestFormWithdrawTokenDto": {
         "type": "object",
         "properties": {
@@ -49041,8 +49341,16 @@
       "InterestFormWithdrawalPreviewDto": {
         "type": "object",
         "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "chapter",
+              "council"
+            ]
+          },
           "chapter_name": {
-            "type": "string"
+            "type": "string",
+            "description": "The chapter's name, or the council's."
           },
           "at_school": {
             "type": "boolean",
@@ -49050,6 +49358,7 @@
           }
         },
         "required": [
+          "kind",
           "chapter_name",
           "at_school"
         ]
@@ -49068,12 +49377,38 @@
               "chapter",
               "everywhere"
             ],
-            "description": "`chapter` withdraws from the form's chapter; `everywhere` deletes the recruitment information."
+            "description": "`chapter` withdraws from the form's chapter, or for a council's form from the council's list and every chapter on it but one they joined; `everywhere` deletes the recruitment information."
           }
         },
         "required": [
           "token",
           "scope"
+        ]
+      },
+      "CouncilFormChapterDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "mark_text": {
+            "type": "string",
+            "nullable": true
+          },
+          "accent_color": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "mark_text",
+          "accent_color"
         ]
       },
       "PublicInterestFormChapterDto": {
@@ -49167,9 +49502,30 @@
           "slug": {
             "type": "string"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "chapter",
+              "council"
+            ],
+            "description": "Whose form it is. `chapter` below is the council for a council's."
+          },
           "is_open": {
             "type": "boolean",
             "description": "False shows \"Recruitment isn't open\"."
+          },
+          "opens_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When a council's sign-ups open, while they aren't."
+          },
+          "chapters": {
+            "description": "The chapters to pick from; empty on a chapter's form.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CouncilFormChapterDto"
+            }
           },
           "chapter": {
             "$ref": "#/components/schemas/PublicInterestFormChapterDto"
@@ -49202,7 +49558,10 @@
         },
         "required": [
           "slug",
+          "kind",
           "is_open",
+          "opens_at",
+          "chapters",
           "chapter",
           "blurb",
           "questions",
@@ -49314,12 +49673,21 @@
                 "$ref": "#/components/schemas/InterestFormPrefillDto"
               }
             ]
+          },
+          "chapter_ids": {
+            "description": "On a council's form, the listed chapters they already picked, on any form.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         },
         "required": [
           "email",
           "proof",
-          "prefill"
+          "prefill",
+          "chapter_ids"
         ]
       },
       "SubmitInterestFormDto": {
@@ -49371,6 +49739,24 @@
             },
             "description": "Answers to the chapter's questions keyed by question id, as a chat form card's answers are."
           },
+          "chapter_ids": {
+            "maxItems": 200,
+            "description": "On a council's form, every chapter ticked. Ignored on a chapter's form.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "left_chapter_ids": {
+            "maxItems": 200,
+            "description": "On a council's form, the chapters the page showed ticked that they unticked: each is withdrawn from, unless they joined it. Ignored on a chapter's form.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
           "referrer": {
             "type": "string",
             "nullable": true,
@@ -49404,10 +49790,18 @@
         "properties": {
           "chapter_name": {
             "type": "string"
+          },
+          "chapters": {
+            "description": "The chapters a council's form gave their details to, by name; empty for a chapter's.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
-          "chapter_name"
+          "chapter_name",
+          "chapters"
         ]
       },
       "JoinWaitlistDto": {
