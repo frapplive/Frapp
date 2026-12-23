@@ -56,6 +56,7 @@ const COVER_PARAMS: readonly string[] = [
   events.meeting,
   events.minutes,
   documents.document,
+  councilRecruitment.form,
 ];
 
 /** A record open beside its place's list, or over it. */

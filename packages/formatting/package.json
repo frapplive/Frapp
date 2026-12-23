@@ -2,6 +2,7 @@
   "name": "@repo/formatting",
   "version": "0.0.0",
   "private": true,
+  "sideEffects": false,
   "description": "Shared date, time, duration and phone-number helpers \u2014 display formatting plus calendar-day arithmetic \u2014 and the spreadsheet-cell rule every CSV export uses. DOM-free so every runtime shares one implementation.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

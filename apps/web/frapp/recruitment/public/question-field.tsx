@@ -184,7 +184,10 @@ export function QuestionField({
     </>
   );
   return (
-    <li className="fr:flex fr:min-w-0 fr:flex-col fr:gap-2">
+    <li
+      data-problem={invalid}
+      className="fr:flex fr:min-w-0 fr:flex-col fr:gap-2"
+    >
       {textual ? (
         <label
           id={labelId}

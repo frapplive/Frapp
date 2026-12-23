@@ -25,8 +25,8 @@ import {
   readWhatsNewSeen,
   restoreWhatsNewQuiet,
   skipWhatsNew,
-  useWhatsNewPending,
 } from "@/lib/whats-new";
+import { useWhatsNewPending } from "@/lib/whats-new-unread";
 import { startWhatsNewFresh } from "@/lib/whats-new-fresh";
 
 /** Long enough for the landing route's own dialogs to have opened first. */
@@ -39,12 +39,9 @@ const BLOCKING_LAYER =
 type Membership = { chapter_id: string };
 
 /**
- * When What's new opens by itself (#3943), for both apps' hosts: today's
- * (`components/whats-new/whats-new-host.tsx`) and the new Frapp's
- * (`frapp/shell/whats-new-host.tsx`, #6447). Each draws the dialog in its
- * own look; this is the one decision behind both, over the one set of
- * browser markers (`lib/whats-new.ts`), so a tester who moves between the
- * apps is shown an entry once and a fix reaches both.
+ * When What's new opens by itself (#3943), for the host that
+ * draws it (`frapp/shell/whats-new-host.tsx`, #6447), over the browser's
+ * markers (`lib/whats-new.ts`).
  *
  * It waits its turn. Nothing is decided until the member's account and
  * chapter are known, so a member with no chapter is never checked. A visit

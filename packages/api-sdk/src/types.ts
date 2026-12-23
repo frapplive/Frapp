@@ -6039,6 +6039,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/council/recruitment/form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The council's sign-up form and its QR codes
+         * @description Written open on the first read; the season decides when it takes sign-ups. 403 `council.recruitment_off` for a council whose recruitment model is `none`.
+         */
+        get: operations["CouncilFormController_get_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Stop sign-ups, or take them again */
+        patch: operations["CouncilFormController_update_v1"];
+        trace?: never;
+    };
+    "/v1/council/recruitment/form/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a QR code for a place */
+        post: operations["CouncilFormController_addLabel_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council/recruitment/form/labels/{labelId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a place's QR code */
+        delete: operations["CouncilFormController_removeLabel_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council/recruitment/form/replace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Replace the form: a new link, the old link and QR codes stop working */
+        post: operations["CouncilFormController_replace_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/interest-forms/withdrawal/preview": {
         parameters: {
             query?: never;
@@ -6146,8 +6218,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Submit the form: the PNM joins the chapter's pipeline, and the council's master list once the link is accepted
-         * @description 400 `interest_form.proof.invalid` (expired or spent: verify again), `interest_form.consent.required` or `interest_form.answers.invalid`; 409 `interest_form.closed`.
+         * Submit the form: a chapter's puts the PNM in its pipeline, and on the council's master list once the link is accepted; a council's puts them on its list and in the pipeline of each chapter ticked
+         * @description 400 `interest_form.proof.invalid` (expired or spent: verify again), `interest_form.consent.required` or `interest_form.answers.invalid`; 409 `interest_form.closed`, or `interest_form.chapters.changed` when a ticked chapter is no longer listed (the proof stays good).
          */
         post: operations["PublicInterestFormController_submit_v1"];
         delete?: never;
@@ -16280,11 +16352,45 @@ export interface components {
              */
             candidate_id: string;
         };
+        CouncilFormLinkDto: {
+            /** Format: uuid */
+            id: string;
+            /** @description The public page is `/f/<slug>`. */
+            slug: string;
+            /** @example /f/k3mz8qpt2a */
+            path: string;
+            /** @description False once an officer stopped sign-ups. */
+            is_open: boolean;
+        };
+        CouncilFormSettingsDto: {
+            form: components["schemas"]["CouncilFormLinkDto"];
+            labels: components["schemas"]["InterestFormLabelDto"][];
+            /** @description Whether Frapp has approved the council. */
+            approved: boolean;
+            /** @description Whether the page takes sign-ups now: approved, not stopped, and in an open season. */
+            takes_signups: boolean;
+            /**
+             * Format: date-time
+             * @description When the next season opens, while none is open.
+             */
+            opens_at: string | null;
+            /** @description How many chapters the form lists. */
+            chapters: number;
+            /** @description Accepted chapters the form can't list because Recruitment is off there, by name. */
+            left_off: string[];
+        };
+        UpdateCouncilFormDto: {
+            /** @description False stops sign-ups; true takes them again. */
+            is_open: boolean;
+        };
         InterestFormWithdrawTokenDto: {
             /** @description The token from the "Withdraw or delete my info" link in the confirmation email. */
             token: string;
         };
         InterestFormWithdrawalPreviewDto: {
+            /** @enum {string} */
+            kind: "chapter" | "council";
+            /** @description The chapter's name, or the council's. */
             chapter_name: string;
             /** @description Whether the address has a school-wide recruitment record that `everywhere` deletes. */
             at_school: boolean;
@@ -16293,10 +16399,17 @@ export interface components {
             /** @description The token from the "Withdraw or delete my info" link in the confirmation email. */
             token: string;
             /**
-             * @description `chapter` withdraws from the form's chapter; `everywhere` deletes the recruitment information.
+             * @description `chapter` withdraws from the form's chapter, or for a council's form from the council's list and every chapter on it but one they joined; `everywhere` deletes the recruitment information.
              * @enum {string}
              */
             scope: "chapter" | "everywhere";
+        };
+        CouncilFormChapterDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            mark_text: string | null;
+            accent_color: string | null;
         };
         PublicInterestFormChapterDto: {
             name: string;
@@ -16324,8 +16437,20 @@ export interface components {
         };
         PublicInterestFormDto: {
             slug: string;
+            /**
+             * @description Whose form it is. `chapter` below is the council for a council's.
+             * @enum {string}
+             */
+            kind: "chapter" | "council";
             /** @description False shows "Recruitment isn't open". */
             is_open: boolean;
+            /**
+             * Format: date-time
+             * @description When a council's sign-ups open, while they aren't.
+             */
+            opens_at: string | null;
+            /** @description The chapters to pick from; empty on a chapter's form. */
+            chapters: components["schemas"]["CouncilFormChapterDto"][];
             chapter: components["schemas"]["PublicInterestFormChapterDto"];
             blurb: string | null;
             /** @description Empty while the form is closed. */
@@ -16367,6 +16492,8 @@ export interface components {
             proof: string;
             /** @description The details this address last gave, filled in only after the code matched. */
             prefill: components["schemas"]["InterestFormPrefillDto"] | null;
+            /** @description On a council's form, the listed chapters they already picked, on any form. */
+            chapter_ids: string[];
         };
         SubmitInterestFormDto: {
             /** @description The proof a matched code answered (`POST …/verify`). Spent by this submission. */
@@ -16381,6 +16508,10 @@ export interface components {
             answers?: {
                 [key: string]: string | string[];
             };
+            /** @description On a council's form, every chapter ticked. Ignored on a chapter's form. */
+            chapter_ids?: string[];
+            /** @description On a council's form, the chapters the page showed ticked that they unticked: each is withdrawn from, unless they joined it. Ignored on a chapter's form. */
+            left_chapter_ids?: string[];
             /** @description "Who referred you?", free text. */
             referrer?: string | null;
             /** @description The QR code's source label; one the form doesn't have is recorded as none. */
@@ -16392,6 +16523,8 @@ export interface components {
         };
         InterestFormSubmittedDto: {
             chapter_name: string;
+            /** @description The chapters a council's form gave their details to, by name; empty for a chapter's. */
+            chapters: string[];
         };
         JoinWaitlistDto: {
             /**
@@ -33354,6 +33487,156 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilFormController_get_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilFormSettingsDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilFormController_update_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCouncilFormDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilFormSettingsDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilFormController_addLabel_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddInterestFormLabelDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilFormSettingsDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilFormController_removeLabel_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                labelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilFormSettingsDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilFormController_replace_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilFormSettingsDto"];
+                };
             };
             /** @description Error */
             default: {

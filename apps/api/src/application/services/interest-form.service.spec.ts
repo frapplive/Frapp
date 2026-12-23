@@ -72,6 +72,22 @@ const AT_SCHOOL = {
   council: { id: COUNCIL, name: 'RPI IFC' },
 };
 
+const COUNCIL_STATE = {
+  approved: true,
+  takes_signups: true,
+  opens_at: null,
+  school: {
+    id: 'school-1',
+    name: 'Rensselaer Polytechnic Institute',
+    domains: ['rpi.edu'],
+  },
+  chapters: [
+    { id: 'ch-a', name: 'Alpha House', branding: {}, accent_color: null },
+    { id: 'ch-b', name: 'Beta House', branding: {}, accent_color: '#123456' },
+  ],
+  left_off: ['Off House'],
+};
+
 function setup() {
   const forms = {
     findLiveForm: jest.fn().mockResolvedValue(form()),
@@ -115,8 +131,32 @@ function setup() {
       email: 'a@rpi.edu',
       display_name: 'Alex Smith',
     }),
+    findCouncilState: jest.fn().mockResolvedValue(COUNCIL_STATE),
+    findCouncilPicks: jest.fn().mockResolvedValue([]),
+    submitToCouncil: jest.fn().mockResolvedValue({
+      ok: true,
+      email: 'a@rpi.edu',
+      submitted_at: SIGNED_UP,
+      picks: [
+        {
+          chapter_id: 'ch-b',
+          candidate_id: 'cand-b',
+          new: true,
+          first: true,
+          display_name: 'Alex Smith',
+        },
+        {
+          chapter_id: 'ch-a',
+          candidate_id: 'cand-a',
+          new: false,
+          first: false,
+          display_name: 'Alex Smith',
+        },
+      ],
+    }),
     previewWithdrawal: jest.fn().mockResolvedValue({
       ok: true,
+      kind: 'chapter',
       chapter_name: 'Phi Gamma Delta',
       at_school: true,
     }),
@@ -155,6 +195,7 @@ function setup() {
   const email = {
     sendInterestFormCodeEmail: jest.fn().mockResolvedValue(true),
     sendInterestFormReceiptEmail: jest.fn().mockResolvedValue(true),
+    sendCouncilFormReceiptEmail: jest.fn().mockResolvedValue(true),
     sendInterestFormPushedUpEmail: jest.fn().mockResolvedValue(true),
   };
   const member = (
@@ -228,6 +269,7 @@ describe('InterestFormService — settings', () => {
       CHAPTER,
       expect.stringMatching(/^[a-z0-9]{10}$/),
       ACTOR,
+      false,
     );
     expect(view.offered).toBe(true);
     expect(view.form?.is_open).toBe(false);
@@ -373,8 +415,11 @@ describe('InterestFormService — the public page', () => {
       'ask_referrer',
       'blurb',
       'chapter',
+      'chapters',
       'consent',
       'is_open',
+      'kind',
+      'opens_at',
       'questions',
       'slug',
       'source_label',
@@ -561,7 +606,7 @@ describe('InterestFormService — a submission', () => {
 
     expect(forms.findContactsRoleId).toHaveBeenCalledWith(CHAPTER);
 
-    expect(done).toEqual({ chapter_name: 'Phi Gamma Delta' });
+    expect(done).toEqual({ chapter_name: 'Phi Gamma Delta', chapters: [] });
     expect(notifications.notifyMembers).toHaveBeenCalledWith(
       CHAPTER,
       ['manager', 'viewer', 'president'],
@@ -620,6 +665,7 @@ describe('InterestFormService — a submission', () => {
     forms.findFirstSubmission.mockRejectedValue(new Error('read failed'));
     await expect(service.submit(SLUG, SUBMISSION)).resolves.toEqual({
       chapter_name: 'Phi Gamma Delta',
+      chapters: [],
     });
     expect(signupsCard.addSignUp).not.toHaveBeenCalled();
     expect(email.sendInterestFormReceiptEmail).toHaveBeenCalled();
@@ -649,6 +695,7 @@ describe('InterestFormService — a submission', () => {
     notifications.notifyMembers.mockRejectedValue(new Error('push down'));
     await expect(service.submit(SLUG, SUBMISSION)).resolves.toEqual({
       chapter_name: 'Phi Gamma Delta',
+      chapters: [],
     });
   });
 
@@ -995,6 +1042,7 @@ describe('InterestFormService — the withdraw link', () => {
   it('shows the chapter for a live token, looked up by its hash', async () => {
     const { service, forms } = setup();
     await expect(service.previewWithdrawal(TOKEN)).resolves.toEqual({
+      kind: 'chapter',
       chapter_name: 'Phi Gamma Delta',
       at_school: true,
     });
@@ -1022,5 +1070,181 @@ describe('InterestFormService — the withdraw link', () => {
       hashInterestFormSecret('interest-form-withdraw', TOKEN),
       'everywhere',
     );
+  });
+});
+
+describe("InterestFormService — a council's form", () => {
+  const councilSetup = (council: Partial<Chapter> = {}) => {
+    const made = setup();
+    made.chapters.findById.mockResolvedValue(
+      chapter({
+        id: COUNCIL,
+        name: 'RPI IFC',
+        kind: 'council',
+        recruitment_model: 'open_bidding',
+        ...council,
+      }),
+    );
+    return made;
+  };
+  const TICKED = {
+    ...SUBMISSION,
+    answers: undefined,
+    chapter_ids: ['ch-a', 'ch-b', 'ch-a'],
+    left_chapter_ids: ['ch-c', 'ch-c'],
+  };
+
+  it('is written open on the first read, with who it lists and leaves off', async () => {
+    const { service, forms } = councilSetup();
+    forms.findLiveForm.mockResolvedValueOnce(null);
+    forms.createForm.mockResolvedValueOnce(form({ is_open: true }));
+    await expect(
+      service.getCouncilSettings(COUNCIL, ACTOR),
+    ).resolves.toMatchObject({
+      form: { slug: SLUG, path: `/f/${SLUG}`, is_open: true },
+      approved: true,
+      takes_signups: true,
+      chapters: 2,
+      left_off: ['Off House'],
+    });
+    expect(forms.createForm).toHaveBeenCalledWith(
+      COUNCIL,
+      expect.any(String),
+      ACTOR,
+      true,
+    );
+  });
+
+  it("refuses a council that doesn't recruit, and its page answers 404", async () => {
+    const { service, forms } = councilSetup({ recruitment_model: 'none' });
+    await expect(
+      service.getCouncilSettings(COUNCIL, ACTOR),
+    ).rejects.toMatchObject({ body: { code: 'council.recruitment_off' } });
+    await expect(service.getPublic(SLUG)).rejects.toMatchObject({
+      body: { code: 'interest_form.not_found' },
+    });
+    expect(forms.createForm).not.toHaveBeenCalled();
+  });
+
+  it('shows the chapters to pick from, and words that name the council and the school', async () => {
+    const { service } = councilSetup();
+    const page = await service.getPublic(SLUG);
+    expect(page).toMatchObject({
+      kind: 'council',
+      is_open: true,
+      opens_at: null,
+      questions: [],
+      ask_referrer: false,
+      verify: { domains: ['rpi.edu'] },
+    });
+    expect(page.chapters.map((c) => c.name)).toEqual([
+      'Alpha House',
+      'Beta House',
+    ]);
+    const words = page.consent.runs.map((run) => run.text).join('');
+    expect(words).toContain(
+      'The council sees which chapters you picked, and which one you join. It can share these details with staff at Rensselaer Polytechnic Institute.',
+    );
+  });
+
+  it.each([
+    ['before the season', {}, true, '2027-01-11T14:00:00.000Z'],
+    ['before approval', { approved: false }, true, null],
+    ['once stopped', {}, false, null],
+  ])(
+    'takes nobody %s, and says when only if it knows',
+    async (_when, state, isOpen, opensAt) => {
+      const { service, forms } = councilSetup();
+      forms.findBySlug.mockResolvedValue(form({ is_open: isOpen }));
+      forms.findCouncilState.mockResolvedValue({
+        ...COUNCIL_STATE,
+        takes_signups: false,
+        opens_at: '2027-01-11T14:00:00.000Z',
+        ...state,
+      });
+      await expect(service.getPublic(SLUG)).resolves.toMatchObject({
+        is_open: false,
+        opens_at: opensAt,
+        chapters: [],
+      });
+    },
+  );
+
+  it('ticks what the address already picked, once the code matched', async () => {
+    const { service, forms } = councilSetup();
+    forms.findCouncilPicks.mockResolvedValueOnce(['ch-b']);
+    await expect(
+      service.confirmCode(SLUG, 'A@rpi.edu', '123456'),
+    ).resolves.toMatchObject({ chapter_ids: ['ch-b'] });
+    expect(forms.findCouncilPicks).toHaveBeenCalledWith(COUNCIL, 'a@rpi.edu');
+    expect(forms.findPrefill).toHaveBeenCalledWith(
+      COUNCIL,
+      ['school-1'],
+      'a@rpi.edu',
+    );
+  });
+
+  it('sends each pick once, tells only a chapter they are new to, and emails the names', async () => {
+    const { service, forms, notifications, signupsCard, email } =
+      councilSetup();
+    await expect(service.submit(SLUG, TICKED)).resolves.toEqual({
+      chapter_name: 'RPI IFC',
+      chapters: ['Alpha House', 'Beta House'],
+    });
+    expect(forms.submit).not.toHaveBeenCalled();
+    expect(forms.submitToCouncil.mock.calls[0][0]).toMatchObject({
+      chapterIds: ['ch-a', 'ch-b'],
+      leftChapterIds: ['ch-c'],
+      sourceLabel: 'tabling-quad',
+      consentVersion: INTEREST_FORM_CONSENT_VERSION,
+    });
+    expect(notifications.notifyMembers).toHaveBeenCalledTimes(1);
+    expect(notifications.notifyMembers).toHaveBeenCalledWith(
+      'ch-b',
+      ['manager'],
+      expect.objectContaining({
+        title: 'New sign-up',
+        body: 'Alex Smith picked your chapter on the RPI IFC form.',
+        data: { target: { screen: 'rush', candidateId: 'cand-b' } },
+      }),
+    );
+    expect(signupsCard.addSignUp).toHaveBeenCalledTimes(1);
+    expect(signupsCard.addSignUp).toHaveBeenCalledWith(
+      'ch-b',
+      new Date(SIGNED_UP),
+    );
+    expect(email.sendInterestFormReceiptEmail).not.toHaveBeenCalled();
+    expect(email.sendCouncilFormReceiptEmail).toHaveBeenCalledWith({
+      to: 'a@rpi.edu',
+      councilName: 'RPI IFC',
+      chapterNames: ['Alpha House', 'Beta House'],
+      formUrl: `https://app.frapp.live/f/${SLUG}`,
+      withdrawUrl: expect.stringMatching(
+        /^https:\/\/app\.frapp\.live\/withdraw#[A-Za-z0-9_-]{43}$/,
+      ),
+    });
+  });
+
+  it('stands when a chapter could not be told', async () => {
+    const { service, notifications } = councilSetup();
+    notifications.notifyMembers.mockRejectedValueOnce(new Error('push down'));
+    await expect(service.submit(SLUG, TICKED)).resolves.toMatchObject({
+      chapter_name: 'RPI IFC',
+    });
+  });
+
+  it.each([
+    ['chapters_changed', 'interest_form.chapters.changed'],
+    ['form_closed', 'interest_form.closed'],
+    ['consent_outdated', 'interest_form.consent.required'],
+    ['bad_proof', 'interest_form.proof.invalid'],
+    ['wrong_domain', 'interest_form.verification_unavailable'],
+  ])('answers %s with %s, and emails nobody', async (reason, code) => {
+    const { service, forms, email } = councilSetup();
+    forms.submitToCouncil.mockResolvedValueOnce({ ok: false, reason });
+    await expect(service.submit(SLUG, TICKED)).rejects.toMatchObject({
+      body: { code },
+    });
+    expect(email.sendCouncilFormReceiptEmail).not.toHaveBeenCalled();
   });
 });

@@ -233,6 +233,17 @@ export function councilSeasonEnded(
   return Date.parse(season.closes_at) <= now.getTime();
 }
 
+/** Whether sign-ups can come in on it now. */
+export function councilSeasonOpen(
+  season: Pick<CouncilSeason, "opens_at" | "closes_at">,
+  now: Date = new Date(),
+): boolean {
+  return (
+    Date.parse(season.opens_at) <= now.getTime() &&
+    !councilSeasonEnded(season, now)
+  );
+}
+
 /**
  * Where the season stands: "Bids until Friday, February 12". The next date
  * that matters: when sign-ups open, then the bid window's, else the season's
