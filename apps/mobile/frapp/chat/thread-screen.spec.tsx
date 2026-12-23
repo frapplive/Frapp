@@ -113,15 +113,45 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => {
         : {
             typistLabelFor: (id: string) =>
               ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
+            byId: { u1: "Jordan Ellis", u2: "Sam Rivera" },
+            isPending: false,
+            isError: false,
             nicknameFor: () => null,
+            nameFor: (id: string) =>
+              ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
+            chatNameFor: (id: string) =>
+              ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
             avatarFor: () => null,
             avatarTintFor: () => null,
+            roleColorFor: () => null,
           },
+    useChapterRoster: (...args: Parameters<typeof real.useChapterRoster>) =>
+      liveRoster.on ? real.useChapterRoster(...args) : { data: [] },
     useRosterCatchUp: (...args: Parameters<typeof real.useRosterCatchUp>) => {
       if (liveRoster.on) real.useRosterCatchUp(...args);
     },
   };
 });
+vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
+  // Imported authors' own pictures (#1231): none here.
+  useAuthorAvatars: () => ({ data: undefined }),
+  useChannels: () => ({
+    data: state.channels,
+    isError: false,
+    isFetching: false,
+    refetch: vi.fn(),
+  }),
+}));
+vi.mock("@repo/hooks/use-chat-background", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat-background")>()),
+  useHolidayFlair: () => false,
+  useHanukkahCandles: () => null,
+}));
+vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-roles")>()),
+  useMentionRoles: () => ({ data: [] }),
+}));
 vi.mock("@repo/hooks", async () => {
   const members = await import("@repo/hooks/use-members");
   const { FrappClientProvider } =
@@ -202,8 +232,6 @@ vi.mock("@repo/hooks", async () => {
       isStarred: () => false,
     }),
     useToggleGifFavorite: () => ({ mutate: vi.fn() }),
-    // Imported authors' own pictures (#1231): none here.
-    useAuthorAvatars: () => ({ data: undefined }),
     useChannels: () => ({
       data: state.channels,
       isError: false,
@@ -213,25 +241,7 @@ vi.mock("@repo/hooks", async () => {
     useViewerUserId: () => state.viewerId,
     FrappClientProvider,
     useRosterCatchUp: members.useRosterCatchUp,
-    useMemberDisplayNames: () =>
-      liveRoster.on
-        ? members.useMemberDisplayNames()
-        : {
-            byId: { u1: "Jordan Ellis", u2: "Sam Rivera" },
-            isPending: false,
-            isError: false,
-            nameFor: (id: string) =>
-              ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
-            chatNameFor: (id: string) =>
-              ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
-            avatarFor: () => null,
-            avatarTintFor: () => null,
-            roleColorFor: () => null,
-          },
-    useHolidayFlair: () => false,
-    useHanukkahCandles: () => null,
-    useChapterRoster: () => ({ data: [] }),
-    useMentionRoles: () => ({ data: [] }),
+    useMemberDisplayNames: members.useMemberDisplayNames,
     useMentionPickerSources: () => ({
       members: state.pickerMembers,
       roles: [],

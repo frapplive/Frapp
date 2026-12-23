@@ -165,6 +165,8 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
     isFetching: false,
     refetch: state.refetchChannels,
   }),
+  // Imported authors' own pictures (#1231): none here.
+  useAuthorAvatars: () => ({ data: undefined }),
 }));
 // Not a public path of `@repo/hooks`, so mocked by its file.
 vi.mock(
@@ -181,6 +183,16 @@ vi.mock(
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   usePermissionList: () => state.permissions,
+  useViewerUserId: () => "u2",
+}));
+// The default channel's moved-in tiles (#6560): their own spec covers them.
+vi.mock("@repo/hooks/use-house", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-house")>()),
+  useHouse: () => ({ data: undefined }),
+}));
+vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-roles")>()),
+  useMentionRoles: () => ({ data: [{ name: "Treasurer" }] }),
 }));
 // What the header's menu opens beside it has its own specs; here, the rows.
 // Delete channel's typed-name dialog is drawn for real: where it lands after
@@ -204,9 +216,16 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => {
             typistLabelFor: (id: string) =>
               ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
             nicknameFor: () => null,
+            nameFor: (id: string) =>
+              ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
+            chatNameFor: (id: string) =>
+              ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
             avatarFor: () => null,
             avatarTintFor: () => null,
+            roleColorFor: (id: string) => state.roleColors[id] ?? null,
           },
+    useChapterRoster: (...args: Parameters<typeof real.useChapterRoster>) =>
+      liveRoster.on ? real.useChapterRoster(...args) : { data: [] },
     useRosterCatchUp: (...args: Parameters<typeof real.useRosterCatchUp>) => {
       if (liveRoster.on) real.useRosterCatchUp(...args);
     },
@@ -298,6 +317,8 @@ vi.mock("@repo/hooks/use-chat-background", async () => ({
   useChatBackground: (channelId: string | null) => ({
     data: channelId ? state.background[channelId] : undefined,
   }),
+  useHolidayFlair: () => state.flairOn,
+  useHanukkahCandles: () => null,
 }));
 vi.mock("@repo/hooks/use-chapters", async () => ({
   ...(await vi.importActual<typeof import("@repo/hooks/use-chapters")>(
@@ -402,9 +423,6 @@ vi.mock("@repo/hooks", async () => {
     ...useNew,
     MARK_AS_READ_LABEL: rowActions.MARK_AS_READ_LABEL,
     useChapterAccent: () => null,
-    // The default channel's moved-in tiles (#6560): their own spec covers them.
-    useHouse: () => ({ data: undefined }),
-    movedInArrivals: () => [],
     // The composer's plus (#6995): its own spec covers it.
     useRequestChatUploadUrls: () => ({ mutateAsync: vi.fn() }),
     useGifAvailability: () => ({ available: false, provider: "" }),
@@ -433,8 +451,6 @@ vi.mock("@repo/hooks", async () => {
     ) => ({ data: enabled ? state.attachments[messageId] : undefined }),
     useReportMessage: () => ({ mutate: state.report, isPending: false }),
     useCurrentChapter: () => ({ data: undefined }),
-    // Imported authors' own pictures (#1231): none here.
-    useAuthorAvatars: () => ({ data: undefined }),
     useChannels: () => ({
       data: state.channels,
       isError: false,
@@ -443,21 +459,7 @@ vi.mock("@repo/hooks", async () => {
     }),
     FrappClientProvider,
     useRosterCatchUp: members.useRosterCatchUp,
-    useMemberDisplayNames: () =>
-      liveRoster.on
-        ? members.useMemberDisplayNames()
-        : {
-            byId: { u1: "Jordan Ellis", u2: "Sam Rivera", u3: "Ava Stone" },
-            nameFor: (id: string) =>
-              ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
-            chatNameFor: (id: string) =>
-              ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
-            avatarFor: () => null,
-            avatarTintFor: () => null,
-            roleColorFor: (id: string) => state.roleColors[id] ?? null,
-          },
-    useHolidayFlair: () => state.flairOn,
-    useHanukkahCandles: () => null,
+    useMemberDisplayNames: members.useMemberDisplayNames,
     useChapterRoster: () => ({ data: [] }),
     useChannelMembers: (_id: string, options?: { enabled?: boolean }) => {
       // Only the screen's own count read passes options; the composer's `@`
@@ -465,7 +467,6 @@ vi.mock("@repo/hooks", async () => {
       if (options) state.membersEnabled.push(options.enabled ?? true);
       return { data: state.members };
     },
-    useMentionRoles: () => ({ data: [{ name: "Treasurer" }] }),
     useMentionPickerSources: () => ({
       members: state.pickerMembers,
       roles: [],

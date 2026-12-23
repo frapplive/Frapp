@@ -325,6 +325,20 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   useUpdateCategory: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useDeleteCategory: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useReorderCategories: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  // Who wrote each row (`useChatRowPeople`).
+  useAuthorAvatars: () => ({ data: undefined }),
+  useChannels: () => ({ data: page.channels }),
+}));
+vi.mock("@repo/hooks/use-house", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-house")>()),
+  useHouse: (options?: { enabled?: boolean }) => {
+    page.houseAsked.push(options?.enabled !== false);
+    return { data: options?.enabled === false ? undefined : page.house };
+  },
+}));
+vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-roles")>()),
+  useMentionRoles: () => ({ data: page.mentionRoles }),
 }));
 vi.mock(
   "../../../../packages/hooks/src/use-chat-sidebar",
@@ -340,6 +354,7 @@ vi.mock(
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   usePermissionList: () => page.permissions,
+  useViewerUserId: () => "u1",
 }));
 // The questions the channel rows ask have their own specs
 // (`delete-channel-dialog`, `new-channel-dialog`, `category-*`); here they
@@ -367,6 +382,9 @@ vi.mock("@repo/hooks/use-chat-background", async (importOriginal) => ({
   // A loading conversation's chapter default: not read here.
   useChapterChatBackgroundWhile: () => ({ data: undefined }),
   useChatBackground: () => ({ data: page.background }),
+  // The season's flair reads the chapter (`row-people.spec.tsx`).
+  useHolidayFlair: () => false,
+  useHanukkahCandles: () => null,
 }));
 // A document card's reach line (#8187) reads the API; set per test.
 const reach = vi.hoisted(() => ({
@@ -430,6 +448,12 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => {
       liveRoster.on
         ? real.useMemberDisplayNames()
         : {
+            byId: { u1: "Elias Brandt", u2: "Maya Kim", u3: "Sam Whitlock" },
+            isPending: false,
+            isError: false,
+            nameFor: (id: string) => `Person ${id}`,
+            chatNameFor: (id: string) => `Person ${id}`,
+            roleColorFor: () => null,
             typistLabelFor: (id: string) => typistNames[id] ?? `Person ${id}`,
             nicknameFor: (id: string) => (id === "u4" ? "Big Mike" : null),
             avatarFor: () => null,
@@ -438,15 +462,12 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => {
     useRosterCatchUp: (...args: Parameters<typeof real.useRosterCatchUp>) => {
       if (liveRoster.on) real.useRosterCatchUp(...args);
     },
+    useChapterRoster: () => ({ data: page.roster }),
   };
 });
 vi.mock("@repo/hooks", async (importOriginal) => {
-  const names = await import("@repo/hooks/use-members");
   return {
     ...(await importOriginal<typeof import("@repo/hooks")>()),
-    // The season's flair reads the chapter (`row-people.spec.tsx`).
-    useHolidayFlair: () => false,
-    useHanukkahCandles: () => null,
     // The Important line reads the API; `important-line.spec.tsx` draws it.
     useImportantMessages: () => page.important,
     // Send later's hook schedules through the API (`scheduled.spec.tsx`).
@@ -472,30 +493,9 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     },
     useRemindMe: () => vi.fn(),
     useChannelMembers: () => ({ data: [{ user_id: "u1" }, { user_id: "u2" }] }),
-    useMemberDisplayNames: () =>
-      liveRoster.on
-        ? names.useMemberDisplayNames()
-        : {
-            byId: { u1: "Elias Brandt", u2: "Maya Kim", u3: "Sam Whitlock" },
-            isPending: false,
-            isError: false,
-            nameFor: (id: string) => `Person ${id}`,
-            chatNameFor: (id: string) => `Person ${id}`,
-            avatarFor: () => null,
-            avatarTintFor: () => null,
-            roleColorFor: () => null,
-          },
-    useAuthorAvatars: () => ({ data: undefined }),
-    useHouse: (options?: { enabled?: boolean }) => {
-      page.houseAsked.push(options?.enabled !== false);
-      return { data: options?.enabled === false ? undefined : page.house };
-    },
-    useChannels: () => ({ data: page.channels }),
     useCategories: () => ({ data: [] }),
     useChannelUnreadCounts: () => ({ data: page.unread, isError: false }),
     useComposerHold: () => page.hold,
-    useChapterRoster: () => ({ data: page.roster }),
-    useMentionRoles: () => ({ data: page.mentionRoles }),
     useMyPermissions: () => ({ data: { permissions: page.permissions } }),
     useCurrentChapter: () => ({
       data: { enabled_modules: page.modules },
@@ -507,7 +507,6 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useSidebarPinsKnown: () => true,
     useSetChannelPinned: () => ({ mutate: page.pinToTop }),
     useLeaveChannel: () => ({ mutate: page.leave }),
-    useViewerUserId: () => "u1",
     // Today's rows the new menu gained (#7590): the GIF star's reads and the
     // three moderation forms' hooks, which a closed form still calls.
     useGifAvailability: () => ({ available: true, provider: "Klipy" }),

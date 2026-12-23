@@ -3,14 +3,13 @@ import {
   rosterMembership,
   type MemberLookup,
 } from "@repo/chat-core/message-actions";
-import { useMemberDisplayNames } from "@repo/hooks";
+import { useMemberDisplayNames } from "./use-members";
 
 /**
- * What a conversation's message sheet asks of the roster (#7590): a
- * member's name, and whether the roster lists them (Block's question). A
- * Block the API refused as "not a member" is the one sure sign they left,
- * so `markDeparted` stops Block being offered for them, as today's does.
- * The channel and its thread each read it.
+ * What a conversation's message menu asks of the roster (#7590), on web and
+ * the phone: a member's name, and whether the roster lists them (Block's
+ * question). A Block the API refused as "not a member" is the one sure sign
+ * they left, so `markDeparted` stops Block being offered for them.
  */
 export function useRosterLookups(): {
   nameFor: (userId: string) => string | null;

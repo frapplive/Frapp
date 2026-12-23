@@ -28,7 +28,8 @@ import {
 import { reactionChipsComing, visibleReactions } from "@repo/chat-core/blocks";
 import { decorateThread } from "@repo/chat-core/grouping";
 import { useMessageJump } from "@repo/hooks/message-jump";
-import { reactionActionType, type ChatMessage } from "@repo/chat-core/types";
+import { reactionToggle } from "@repo/chat-core/reaction-spelling";
+import type { ChatMessage } from "@repo/chat-core/types";
 import {
   COMPOSER_WORDS,
   MESSAGE_MENU_WORDS,
@@ -464,12 +465,11 @@ export function ThreadPane({
       canReply: false,
       startReply: () => undefined,
       canReact: canReply,
-      toggleReaction: (message, emoji) => {
-        const reactors = message.reactions[reactionActionType(emoji)] ?? [];
-        const mine = !!viewerId && reactors.includes(viewerId);
-        const write = mine ? unreact : react;
-        void settle(message.id, write(message.id, emoji, rootOf(message.id)));
-      },
+      toggleReaction: reactionToggle(
+        viewerId,
+        (id, emoji) => settle(id, react(id, emoji, rootOf(id))),
+        (id, emoji) => settle(id, unreact(id, emoji, rootOf(id))),
+      ),
       retry: (message) =>
         void retry(message.client_message_id).then(({ error }) =>
           notSent(error),
