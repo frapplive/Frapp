@@ -140,12 +140,6 @@ vi.mock("@repo/hooks", () => ({
     isStarred: () => false,
   }),
   useToggleGifFavorite: () => ({ mutate: vi.fn() }),
-  // The `@` and `+` list (4h), closed here.
-  // An edit's `+` links read as the label a pick writes (#6990).
-  useRecordMentionLabelFor: () => () => "+Ride list",
-  // What went out, for the tasks it links (#7062).
-  useRefreshTaskMentionsAfterSend: () => (content: string) =>
-    state.refreshedMentions.push(content),
   useNowDate: () => new Date("2026-12-05T12:00:00Z"),
   useRecordMentionsOn: () => ({
     tasks: false,
@@ -154,6 +148,17 @@ vi.mock("@repo/hooks", () => ({
     any: false,
   }),
   useRecordMentionOptions: () => ({ options: [], isLoading: false }),
+}));
+// An edit's `+` links read as the label a pick writes (#6990).
+vi.mock("@repo/hooks/record-mentions", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useRecordMentionLabelFor: () => () => "+Ride list",
+}));
+// What went out, for the tasks it links (#7062).
+vi.mock("@repo/hooks/task-mentions", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useRefreshTaskMentionsAfterSend: () => (content: string) =>
+    state.refreshedMentions.push(content),
 }));
 vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: state.offline }),

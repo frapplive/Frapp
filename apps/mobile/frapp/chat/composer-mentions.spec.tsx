@@ -39,8 +39,6 @@ vi.mock("@repo/hooks", async () => {
     taskMentionFacts,
     recordMentionFact,
     useChapterAccent: () => null,
-    useRecordMentionLabelFor: () => (target: { id: string }) => target.id,
-    useRefreshTaskMentionsAfterSend: () => () => undefined,
     useNowDate: () => state.now,
     useRecordMentionsOn: () => ({
       tasks: state.tasksOn,
@@ -67,6 +65,16 @@ vi.mock("@repo/hooks", async () => {
     }),
   };
 });
+// An edit's `+` links read as the label a pick writes (#6990).
+vi.mock("@repo/hooks/record-mentions", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useRecordMentionLabelFor: () => (target: { id: string }) => target.id,
+}));
+// What went out, for the tasks it links (#7062).
+vi.mock("@repo/hooks/task-mentions", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useRefreshTaskMentionsAfterSend: () => () => undefined,
+}));
 
 import {
   ASK_COPY,

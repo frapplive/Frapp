@@ -477,10 +477,6 @@ vi.mock("@repo/hooks", async () => {
       any: false,
     }),
     useRecordMentionOptions: () => ({ options: [], isLoading: false }),
-    useRecordMentionLabelFor: () => (target: { id: string }) => target.id,
-    // What went out, for the tasks it links (#7062).
-    useRefreshTaskMentionsAfterSend: () => (content: string) =>
-      state.refreshedMentions.push(content),
     useNowDate: () => new Date("2026-12-05T12:00:00Z"),
     useTaskMention: () => ({ data: undefined }),
     useRecordMention: () => ({ data: undefined }),
@@ -510,6 +506,17 @@ vi.mock("@repo/hooks", async () => {
     useConversationOpenMark: () => state.mark,
   };
 });
+// An edit's `+` links read as the label a pick writes (#6990).
+vi.mock("@repo/hooks/record-mentions", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useRecordMentionLabelFor: () => (target: { id: string }) => target.id,
+}));
+// What went out, for the tasks it links (#7062).
+vi.mock("@repo/hooks/task-mentions", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useRefreshTaskMentionsAfterSend: () => (content: string) =>
+    state.refreshedMentions.push(content),
+}));
 vi.mock("@tanstack/react-query", async () => {
   const real = await vi.importActual<typeof import("@tanstack/react-query")>(
     "@tanstack/react-query",
