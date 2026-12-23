@@ -78,6 +78,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Frapp Intelligence is now in your chat list, with your latest threads right under it.",
       "Recruitment has a vote on bids by your chapter's own rules, in place of the old Vote button.",
       "New Suggestions page: say what you'd like in Frapp, and upvote and comment on other chapters' ideas.",
+      "Settings says how long your chapter is free, in Plan and billing.",
+      "If starting your chapter fails partway, you can try again.",
     ],
     web: [
       "Text boxes on the web are now round and filled, like the ones on your phone.",

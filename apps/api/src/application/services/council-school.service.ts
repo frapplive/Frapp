@@ -13,6 +13,7 @@ import {
   type SchoolPage,
   type SchoolPageChapter,
   type SchoolPiece,
+  runsRecruitment,
 } from '@repo/validation';
 import {
   EMAIL_PROVIDER,
@@ -120,7 +121,7 @@ export class CouncilSchoolService {
     ]);
     return {
       domains,
-      recruits: recruits(council),
+      recruits: runsRecruitment(council.recruitment_model),
       shares: shares.map((share) => ({
         id: share.id,
         email: share.email,
@@ -318,7 +319,8 @@ export class CouncilSchoolService {
       ? options.read.flatMap((piece) => LOGGED_FIELDS[piece] ?? [])
       : [];
     const [list, members, officers] = await Promise.all([
-      recruits(council) && reads('numbers', 'chapter_numbers', 'names')
+      runsRecruitment(council.recruitment_model) &&
+      reads('numbers', 'chapter_numbers', 'names')
         ? this.shares.readList(council.id, options.userId, fields)
         : null,
       reads('chapters', 'joined', 'picks')
@@ -340,7 +342,7 @@ export class CouncilSchoolService {
         term: list?.season?.term ?? null,
         shared_by: options.sharedBy,
         pieces: [...options.pieces],
-        numbers: recruits(council)
+        numbers: runsRecruitment(council.recruitment_model)
           ? {
               signed_up: people.length,
               joined: people.filter((person) =>
@@ -354,7 +356,7 @@ export class CouncilSchoolService {
           interested: list ? (counts.get(id)?.interested ?? 0) : null,
           joined: list ? (counts.get(id)?.joined ?? 0) : null,
         })),
-        candidates: recruits(council)
+        candidates: runsRecruitment(council.recruitment_model)
           ? people.map((person) =>
               candidateOf(
                 person,
@@ -405,7 +407,9 @@ export class CouncilSchoolService {
   private pieces(council: Chapter, ticked: SchoolPiece[]): SchoolPiece[] {
     const pieces = schoolPieces(ticked).filter(
       (piece) =>
-        recruits(council) || piece === 'chapters' || piece === 'officers',
+        runsRecruitment(council.recruitment_model) ||
+        piece === 'chapters' ||
+        piece === 'officers',
     );
     if (pieces.length === 0) {
       throw new InvalidInputError({
@@ -424,10 +428,6 @@ export class CouncilSchoolService {
   ): void {
     void this.analytics.trackForChapter(name, councilId, properties);
   }
-}
-
-function recruits(council: Chapter): boolean {
-  return !!council.recruitment_model && council.recruitment_model !== 'none';
 }
 
 function markOf(tenant: {

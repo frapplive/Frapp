@@ -42,6 +42,7 @@ export * from "./coming-up-tracking";
 export * from "./composer-send-later";
 export * from "./conversation-read-cursor";
 export * from "./council-chapter-steps";
+export * from "./council-invite";
 export * from "./council-events";
 export * from "./desktop-downloads";
 export * from "./directory-list";
