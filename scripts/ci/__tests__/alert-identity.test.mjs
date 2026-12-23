@@ -116,8 +116,9 @@ test("every script that raises an alert is covered here", () => {
   // escape the agreement checks below.
   const raisers = readdirSync(SCRIPTS_DIR)
     .filter((file) => file.endsWith(".mjs"))
-    // dev-log.mjs imports only the label, to skip alert issues; it raises none.
-    .filter((file) => file !== "dev-log.mjs" && readFileSync(join(SCRIPTS_DIR, file), "utf8").includes("lib/alert-issue.mjs"))
+    // Neither raises one: dev-log.mjs imports only the label, to skip alert issues, and
+    // app-alerts-open.mjs only looks whether mobile-release-alert.mjs's are open.
+    .filter((file) => !["dev-log.mjs", "app-alerts-open.mjs"].includes(file) && readFileSync(join(SCRIPTS_DIR, file), "utf8").includes("lib/alert-issue.mjs"))
     .map((file) => file.replace(/\.mjs$/, ""))
     .sort();
   assert.deepEqual(raisers, [...new Set(ALERTS.map((alert) => alert.script))].sort());

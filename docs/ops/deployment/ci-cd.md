@@ -63,9 +63,9 @@ layers are that job's steps named `inputs.environment == 'production'`:
    (`beta.app.frapp.live` moves to the new build; stable's moves when Promote runs, [`release-rings.md` § Releasing](../../../spec/behavior/release-rings.md#releasing)) → **tag**. A failure after the approval opens the
    P1 *Deploy production failed* alert issue ([`alert-routing.md`](../alert-routing.md#automated-github-issue-alerts)).
 8. **Store builds and OTA updates, only when asked** — with `mobile_build` set to `ios`,
-   `android`, `all` or `auto`, and only after a `full` ship and its tag succeed, `mobile-plan`
-   decides per platform ([`mobile.md` § 6.6](mobile.md#66-store-submission)). A store build:
-   `_mobile-build.yml` builds the same commit on GitHub's runners with `eas build --local` (#5162), uploads it without releasing it, and opens
+   `android`, `all`, `auto` or `update`, `mobile-plan` decides per platform while the deploy runs
+   ([`mobile.md` § 6.6](mobile.md#66-store-submission)), and nothing it names starts before a `full`
+   ship and its tag succeed. A store build: `_mobile-build.yml` builds the same commit on GitHub's runners with `eas build --local` (#5162), uploads it without releasing it, and opens
    the `shipped-builds.json` PR. An OTA update (`auto` or `update` only, where the native inputs still match
    the recorded store build): `_mobile-update.yml` publishes the same commit through the guard,
    once the `walk` job has opened that commit's app on an emulator

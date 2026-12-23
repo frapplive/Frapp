@@ -76,6 +76,9 @@ describe("the expression reader", () => {
     assert.throws(() => evaluate("${{ always() }}", ctx), /not supported/);
     assert.throws(() => evaluate("${{ inputs.nope == 'x' }}", ctx), /unknown context path/);
     assert.throws(() => evaluate("${{ inputs.b == 'false' }}", ctx), /comparing boolean with string/);
+    assert.equal(evaluate("${{ contains(needs.*.result, 'success') }}", ctx), true);
+    assert.equal(evaluate("${{ inputs.b || contains(needs.*.result, 'failure') }}", ctx), false);
+    assert.throws(() => evaluate("${{ contains(inputs.a, 'ios') }}", ctx), /expected needs/);
   });
 });
 
@@ -99,30 +102,27 @@ describe("the mobile_build input", () => {
 
 // Three jobs read the input: `mobile-plan` decides once, from the trusted
 // ref, and `mobile` (store build) and `ota` (update) act on its two outputs.
-describe("the app jobs run only after a live, tagged full ship, for a value named in full", () => {
+describe("the app jobs act only after a live, tagged full ship, for a value named in full", () => {
   const MODES = ["none", "ios", "android", "all", "auto", "update", "", "bogus"];
   const RESULTS = ["success", "failure", "skipped", "cancelled"];
   const PLAN_VALUES = ["none", "ios", "android", "all", "", "bogus"];
   const live = (dry_run_only, scope, deploy, release) =>
     !dry_run_only && scope !== "migrations-only" && deploy === "success" && release === "success";
 
+  // It runs beside the deploy (#8841), so it can't read how that went: the next
+  // test holds what acts on it to a live, tagged ship.
   it("plans exactly when every condition holds, across every combination", () => {
     const condition = jobOf(CALLER, "mobile-plan").if;
     assert.ok(condition, "the mobile-plan job has no if:");
     let planned = 0;
     for (const mobile_build of MODES)
       for (const dry_run_only of [true, false])
-        for (const scope of ["full", "migrations-only", ""])
-          for (const deploy of RESULTS)
-            for (const release of RESULTS) {
-              const runs = evaluate(condition, {
-                inputs: { mobile_build, dry_run_only, scope },
-                needs: { deploy: { result: deploy }, release: { result: release } },
-              });
-              const expected = ["ios", "android", "all", "auto", "update"].includes(mobile_build) && live(dry_run_only, scope, deploy, release);
-              assert.equal(runs, expected, JSON.stringify({ mobile_build, dry_run_only, scope, deploy, release }));
-              if (runs) planned += 1;
-            }
+        for (const scope of ["full", "migrations-only", ""]) {
+          const runs = evaluate(condition, { inputs: { mobile_build, dry_run_only, scope } });
+          const expected = ["ios", "android", "all", "auto", "update"].includes(mobile_build) && live(dry_run_only, scope, "success", "success");
+          assert.equal(runs, expected, JSON.stringify({ mobile_build, dry_run_only, scope }));
+          if (runs) planned += 1;
+        }
     // Five modes, two scopes that ship (`full`, and an empty scope that ships
     // like `full`): the table above was not vacuous.
     assert.equal(planned, 10);
@@ -136,20 +136,20 @@ describe("the app jobs run only after a live, tagged full ship, for a value name
     for (const mobile_build of MODES)
       for (const dry_run_only of [true, false])
         for (const scope of ["full", "migrations-only"])
-          for (const deploy of ["success", "failure"])
+          for (const [deploy, release] of [["success", "success"], ["failure", "skipped"], ["success", "failure"], ["success", "cancelled"]])
             for (const plan of RESULTS)
               for (const out of PLAN_VALUES) {
                 const ctx = {
                   inputs: { mobile_build, dry_run_only, scope },
                   needs: {
                     deploy: { result: deploy },
-                    release: { result: "success" },
+                    release: { result: release },
                     "mobile-plan": { result: plan, outputs: { build: out, update: out } },
                     walk: { result: "success" },
                   },
                 };
-                const ok = live(dry_run_only, scope, deploy, "success") && plan === "success" && ["ios", "android", "all"].includes(out);
-                const key = JSON.stringify({ mobile_build, dry_run_only, scope, deploy, plan, out });
+                const ok = live(dry_run_only, scope, deploy, release) && plan === "success" && ["ios", "android", "all"].includes(out);
+                const key = JSON.stringify({ mobile_build, dry_run_only, scope, deploy, release, plan, out });
                 assert.equal(evaluate(build, ctx), ok, `mobile ${key}`);
                 // An update only ever comes from `auto` or `update`, whatever the plan says.
                 const updates = ["auto", "update"].includes(mobile_build);
@@ -204,6 +204,86 @@ describe("the app jobs run only after a live, tagged full ship, for a value name
     }
   });
 
+  // #8841: the next deploy after a merge waits for this run to end, so the two alert
+  // jobs start only when they have something to raise or close.
+  describe("the app alert jobs", () => {
+    const outcome = (over = {}, results = {}) => {
+      const { app_alerts = "none", run_attempt = "1", held = "none", cancelled = false, ref = "refs/heads/main" } = over;
+      const needs = { validate: "success", release: "success", "mobile-plan": "success", walk: "success", mobile: "skipped", ota: "success", desktop: "success", ...results };
+      return {
+        cancelled,
+        github: { ref, run_attempt },
+        needs: Object.fromEntries(
+          Object.entries(needs).map(([job, result]) => [job, { result, outputs: job === "validate" ? { app_alerts } : job === "mobile-plan" ? { held } : {} }]),
+        ),
+      };
+    };
+    // `needs.*` is the job's own needs, so a job it doesn't wait for can't count.
+    const starts = (id, ctx) => {
+      const job = jobOf(CALLER, id);
+      const own = String(job.keys.get("needs")).match(/[\w-]+/g);
+      return evaluate(job.if, { ...ctx, needs: Object.fromEntries(own.map((need) => [need, ctx.needs[need]])) });
+    };
+
+    it("stay out of a clean run with no alert open", () => {
+      assert.equal(starts("mobile-outcome", outcome()), false);
+      assert.equal(starts("desktop-outcome", outcome()), false);
+      // A run that built for a store, or for one platform only.
+      assert.equal(starts("mobile-outcome", outcome({}, { mobile: "success", ota: "skipped", walk: "skipped" })), false);
+    });
+
+    it("run when an alert is open, or `validate` couldn't tell, so a closed one still closes", () => {
+      for (const app_alerts of ["open", ""]) {
+        assert.equal(starts("mobile-outcome", outcome({ app_alerts })), true, app_alerts);
+        assert.equal(starts("desktop-outcome", outcome({ app_alerts })), true, app_alerts);
+      }
+    });
+
+    it("run on every re-run: the first attempt looked before it raised its own alert", () => {
+      assert.equal(starts("mobile-outcome", outcome({ run_attempt: "2" })), true);
+      assert.equal(starts("desktop-outcome", outcome({ run_attempt: "2" })), true);
+    });
+
+    it("run when an app job failed or never got a machine, or a phone waits for a store build", () => {
+      for (const result of ["failure", "cancelled"]) {
+        for (const job of ["mobile-plan", "walk", "mobile", "ota"]) assert.equal(starts("mobile-outcome", outcome({}, { [job]: result })), true, `${job} ${result}`);
+        assert.equal(starts("desktop-outcome", outcome({}, { desktop: result })), true, result);
+      }
+      for (const held of ["ios", "android", "all", ""]) assert.equal(starts("mobile-outcome", outcome({ held })), true, held);
+    });
+
+    it("never run for a ship that didn't happen, though the plan and the walk beside it passed", () => {
+      for (const release of ["skipped", "failure", "cancelled"]) {
+        assert.equal(starts("mobile-outcome", outcome({ app_alerts: "open" }, { release, ota: "skipped" })), false, release);
+      }
+      assert.equal(starts("mobile-outcome", outcome({ app_alerts: "open" }, { "mobile-plan": "skipped" })), false, "mobile_build: none");
+      assert.equal(starts("desktop-outcome", outcome({ app_alerts: "open" }, { desktop: "skipped" })), false);
+      for (const id of ["mobile-outcome", "desktop-outcome"]) {
+        assert.equal(starts(id, outcome({ app_alerts: "open", cancelled: true })), false, id);
+        assert.equal(starts(id, outcome({ app_alerts: "open", ref: "refs/heads/x" })), false, id);
+      }
+    });
+
+    it("read the look `validate` takes, which can't stop a deploy", () => {
+      assert.match(readFileSync(CALLER, "utf8"), /^ {6}app_alerts: \$\{\{ steps\.app-alerts\.outputs\.app_alerts \}\}$/m);
+      const look = stepNamed(CALLER, "validate", "See whether an app alert is open");
+      assert.equal(scriptOf(look), "node scripts/ci/app-alerts-open.mjs");
+      assert.match(look.body, /^ {8}id: app-alerts$/m);
+      assert.match(look.body, /^ {8}continue-on-error: true$/m);
+    });
+  });
+
+  // The plan checked this before it ran beside the deploy (#8841). `ota` and `mobile`
+  // check it themselves (eas-update.test.mjs, and the tag steps below).
+  it("seeds App Review only for the commit production still serves, checked before any secret arrives", () => {
+    const names = stepsOf(CALLER, "app-review-seed").map((s) => s.name);
+    const check = stepNamed(CALLER, "app-review-seed", "Check the commit is still what production serves");
+    assert.ok(names.indexOf(check.name) < names.indexOf("Inject production secrets from Infisical"));
+    assert.equal(check.if, null);
+    assert.equal(check.env.get("DEPLOY_SHA"), VALIDATED_SHA);
+    assert.match(scriptOf(check), /^set -euo pipefail\ngit fetch .*refs\/tags\/v\*:refs\/tags\/v\*'\nnode scripts\/ci\/check-latest-tag\.mjs$/);
+  });
+
   it("tells the alert which phones `update` left waiting, and seeds App Review only for a run that can build for iOS", () => {
     const text = readFileSync(CALLER, "utf8");
     assert.match(text, /^ {6}held: \$\{\{ steps\.plan\.outputs\.held \}\}$/m);
@@ -214,7 +294,8 @@ describe("the app jobs run only after a live, tagged full ship, for a value name
   });
 
   it("waits for the deploy, the tag and the plan, and acts on the validated SHA", () => {
-    assert.equal(jobOf(CALLER, "mobile-plan").keys.get("needs"), "[validate, deploy, release]");
+    // Beside the deploy, but never before the owner's click.
+    assert.equal(jobOf(CALLER, "mobile-plan").keys.get("needs"), "[validate, approve]");
     for (const [id, uses, output, walked = ""] of [
       ["mobile", "./.github/workflows/_mobile-build.yml", "build"],
       ["ota", "./.github/workflows/_mobile-update.yml", "update", ", walk"],

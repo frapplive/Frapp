@@ -322,8 +322,12 @@ platform:
   version has other native inputs. That means native code changed without the version bump the
   `mobile-validate` check now requires; bump `expo.version` so the next ship can update over the
   air again.
-- **Nothing, and a red job,** when the commit is no longer the latest `v*` tag or a recorded
-  build's commit can't be read. Re-run once fixed, or dispatch again with a named platform.
+- **Nothing, and a red job,** when a recorded build's commit can't be read. Re-run once fixed, or
+  dispatch again with a named platform.
+
+It runs beside the deploy (#8841), so the update isn't one more wait for a machine behind the tag.
+The jobs that act on it still start only after the deploy and the tag, and the guard and each store
+build refuse a commit that is no longer the latest `v*` tag.
 
 Merge each `shipped-builds.json` PR before the next `auto` ship: an unrecorded build is invisible
 to the plan, which would build that version again instead of updating it. A store build then
