@@ -1,5 +1,13 @@
 import { Module } from '@nestjs/common';
-import { TaskService } from '../../application/services/task.service';
+import { TaskReadService } from '../../application/services/task-read.service';
+import { TaskViewService } from '../../application/services/task-view.service';
+import { TaskPhotoService } from '../../application/services/task-photo.service';
+import { TaskNoticeService } from '../../application/services/task-notice.service';
+import { TaskCardService } from '../../application/services/task-card.service';
+import { TaskCreateService } from '../../application/services/task-create.service';
+import { TaskEditService } from '../../application/services/task-edit.service';
+import { TaskCompletionService } from '../../application/services/task-completion.service';
+import { TaskGroupService } from '../../application/services/task-group.service';
 import { TaskSeriesService } from '../../application/services/task-series.service';
 import { TaskNudgeService } from '../../application/services/task-nudge.service';
 import { TaskController } from '../../interface/controllers/task.controller';
@@ -27,7 +35,7 @@ import { TASK_EXTENSION_REQUEST_REPOSITORY } from '#domain/repositories/task-ext
 import { SupabaseTaskExtensionRequestRepository } from '../../infrastructure/supabase/repositories/supabase-task-extension-request.repository';
 
 @Module({
-  // ChatModule → ChatService (posts the /task card); AuthModule → USER_REPOSITORY
+  // ChatModule → ChatSendService (posts the /task card); AuthModule → USER_REPOSITORY
   // (resolves assigner/assignee display names embedded in the card payload).
   // ChapterModule → ROLE_REPOSITORY and CHAPTER_GROUP_REPOSITORY: who a task
   // for a role or group reaches (TaskAudienceService, 2026-11-18).
@@ -44,7 +52,17 @@ import { SupabaseTaskExtensionRequestRepository } from '../../infrastructure/sup
   ],
   controllers: [TaskController, OpenTaskController],
   providers: [
-    TaskService,
+    // One job each: the reads and the views they hand out, photos, who is
+    // told, the chat card, then the writes (made, changed, done, many at once).
+    TaskReadService,
+    TaskViewService,
+    TaskPhotoService,
+    TaskNoticeService,
+    TaskCardService,
+    TaskCreateService,
+    TaskEditService,
+    TaskCompletionService,
+    TaskGroupService,
     // "All upcoming tasks" edits and deletes of a repeating task (#5119).
     TaskSeriesService,
     // Who a task for a role, group or several people reaches, and tasks up
@@ -66,14 +84,17 @@ import { SupabaseTaskExtensionRequestRepository } from '../../infrastructure/sup
     // Task photos (#4565).
     { provide: STORAGE_PROVIDER, useClass: SupabaseStorageService },
   ],
-  // ActivityModule reads tasks through the service (#3897); the scheduled
-  // jobs push each new repeating-task copy through it (#5119).
+  // ActivityModule reads tasks through TaskReadService (#3897); the scheduled
+  // jobs push each new repeating-task copy through TaskNoticeService (#5119).
   // An accepted suggestion for "someone" posts a task up for grabs
   // (AiSuggestionModule). Ask's task card checks who a task may be from
   // (ActModule, 2026-11-22).
   // Activity's Needs you lists the waiting requests for more time (#6096).
   exports: [
-    TaskService,
+    TaskReadService,
+    TaskNoticeService,
+    TaskCreateService,
+    TaskEditService,
     OpenTaskService,
     TaskAudienceService,
     TaskExtensionService,

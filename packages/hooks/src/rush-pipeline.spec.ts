@@ -1,13 +1,18 @@
+import { RUSH_CLOSED_REASON_LABELS } from "@repo/validation";
 import { describe, expect, it } from "vitest";
 import {
-  RUSH_BID_COLUMN,
   rushBoardColumns,
-  rushOpenProspectCount,
-  rushPlacedByBid,
   rushCandidatesByColumn,
+  rushClosedReasonLabel,
+  rushJoinedByInvite,
+  rushOpenColumns,
   rushPipelineAccess,
+  rushPlacedByBid,
+  rushProspectCounts,
   rushRatingSummary,
   rushStageLabel,
+  rushStanding,
+  rushStandingLabel,
   type RushCandidateLike,
   type RushStageView,
 } from "./rush-pipeline";
@@ -50,6 +55,7 @@ describe("rushPipelineAccess (#5924)", () => {
     readNotes: false,
     vote: false,
     bid: false,
+    invite: false,
     viewResults: false,
     manage: false,
   };
@@ -75,6 +81,7 @@ describe("rushPipelineAccess (#5924)", () => {
         "rush:read_notes",
         "rush:vote",
         "rush:bid",
+        "members:invite",
         "rush:view_results",
         "rush:manage",
       ]),
@@ -89,6 +96,7 @@ describe("rushPipelineAccess (#5924)", () => {
         "rush:add",
         "rush:read_notes",
         "rush:bid",
+        "members:invite",
       ]),
     ).toEqual({
       ...none,
@@ -97,59 +105,145 @@ describe("rushPipelineAccess (#5924)", () => {
       move: true,
       readNotes: true,
       bid: true,
+      invite: true,
     });
   });
 });
 
-describe("bids on the board (#5973)", () => {
-  const withBid = (
-    id: string,
-    stageKey: string,
-    bid_state: RushCandidateLike["bid_state"],
-  ): RushCandidateLike => ({
-    ...prospect(id, stageKey, "2026-11-0" + id.slice(-1) + "T00:00:00Z"),
-    bid_state,
+/** A prospect with a mark, or none. */
+const marked = (
+  id: string,
+  stageKey: string,
+  bid_state: RushCandidateLike["bid_state"],
+): RushCandidateLike => ({
+  ...prospect(id, stageKey, `2026-11-0${id.slice(-1)}T00:00:00Z`),
+  bid_state,
+});
+
+describe("rushStanding", () => {
+  it.each([
+    ["new", "none", "open"],
+    ["new", "extended", "given"],
+    ["new", "accepted", "joined"],
+    // Said no, then reopened.
+    ["new", "declined", "open"],
+    ["closed", "none", "closed"],
+    ["closed", "declined", "closed"],
+    // Closing someone given a bid takes them off the board.
+    ["closed", "extended", "closed"],
+    // Someone who joined is never closed, whatever stage they were in.
+    ["closed", "accepted", "joined"],
+  ] as const)("stage %s, bid %s: %s", (key, bid, standing) => {
+    expect(rushStanding(marked("p1", key, bid), STAGES)).toBe(standing);
   });
 
-  it("adds Bid extended before Closed while a bid is out, holding it whatever its stage", () => {
+  it("names the place in the board's words", () => {
+    const label = (key: string, bid: RushCandidateLike["bid_state"]) =>
+      rushStandingLabel(STAGES, marked("p1", key, bid));
+    expect(label("new", "extended")).toBe("Bid given");
+    expect(label("s_passed", "accepted")).toBe("Joined");
+    expect(label("contacted", "none")).toBe("Contacted");
+    expect(label("closed", "declined")).toBe("Closed · Said no to a bid");
+  });
+});
+
+describe("the marks on the board", () => {
+  it("adds Bid given and Joined before Closed while anyone is in them", () => {
     const candidates = [
-      withBid("p1", "new", "extended"),
-      withBid("p2", "contacted", "none"),
+      marked("p1", "new", "extended"),
+      marked("p2", "contacted", "none"),
+      marked("p3", "s_passed", "accepted"),
+      marked("p4", "closed", "declined"),
     ];
     const columns = rushBoardColumns(STAGES, candidates);
-    expect(columns.map((c) => c.id)).toEqual([
-      "new",
-      "contacted",
-      RUSH_BID_COLUMN,
-      "closed",
+    expect(columns.map((c) => [c.kind, c.label])).toEqual([
+      ["stage", "New"],
+      ["stage", "Contacted"],
+      ["given", "Bid given"],
+      ["joined", "Joined"],
+      ["closed", "Closed"],
     ]);
-    expect(columns[2]).toMatchObject({ label: "Bid extended", stages: [] });
     const by = rushCandidatesByColumn(columns, candidates);
-    expect(by.get(RUSH_BID_COLUMN)?.map((c) => c.id)).toEqual(["p1"]);
-    expect(by.get("new")).toEqual([]);
-  });
-
-  it("folds an accepted prospect into Closed, and an answered bid back to its stage", () => {
-    const candidates = [
-      withBid("p1", "contacted", "accepted"),
-      withBid("p2", "contacted", "declined"),
-    ];
-    const columns = rushBoardColumns(STAGES, candidates);
-    expect(columns.map((c) => c.id)).not.toContain(RUSH_BID_COLUMN);
-    const by = rushCandidatesByColumn(columns, candidates);
-    expect(by.get("closed")?.map((c) => c.id)).toEqual(["p1"]);
-    expect(by.get("contacted")?.map((c) => c.id)).toEqual(["p2"]);
-    expect(rushPlacedByBid(candidates[0]!)).toBe(true);
-    expect(rushPlacedByBid(candidates[1]!)).toBe(false);
-  });
-
-  it("counts an accepted prospect out of the open ones, as the board folds it", () => {
     expect(
-      rushOpenProspectCount(STAGES, [
-        withBid("p1", "contacted", "accepted"),
-        withBid("p2", "contacted", "extended"),
+      columns.map((column) => by.get(column.id)?.map((c) => c.id)),
+    ).toEqual([[], ["p2"], ["p1"], ["p3"], ["p4"]]);
+  });
+
+  it("draws only prospects still in play on web's board and in the funnel", () => {
+    const columns = rushBoardColumns(STAGES, [
+      marked("p1", "new", "extended"),
+      marked("p2", "new", "accepted"),
+    ]);
+    expect(rushOpenColumns(columns).map((c) => c.label)).toEqual([
+      "New",
+      "Contacted",
+      "Bid given",
+    ]);
+  });
+
+  it("keeps no column for a hidden stage a mark has emptied", () => {
+    const columns = rushBoardColumns(STAGES, [marked("p1", "met", "extended")]);
+    expect(columns.map((c) => c.label)).not.toContain("Met");
+  });
+
+  it("holds the card of someone a mark placed", () => {
+    expect(rushPlacedByBid(marked("p1", "new", "extended"))).toBe(true);
+    expect(rushPlacedByBid(marked("p1", "new", "accepted"))).toBe(true);
+    expect(rushPlacedByBid(marked("p1", "new", "declined"))).toBe(false);
+  });
+
+  it("counts a bid given as open, and joined apart from closed", () => {
+    expect(
+      rushProspectCounts(STAGES, [
+        marked("p1", "contacted", "none"),
+        marked("p2", "contacted", "extended"),
+        marked("p3", "contacted", "accepted"),
+        marked("p4", "closed", "accepted"),
+        marked("p5", "s_passed", "none"),
       ]),
-    ).toBe(1);
+    ).toEqual({ open: 2, joined: 2, closed: 1 });
+  });
+});
+
+describe("rushClosedReasonLabel", () => {
+  it("says a no in place of the reason it closed them with", () => {
+    expect(
+      rushClosedReasonLabel({
+        closed_reason: "not_interested",
+        bid_state: "declined",
+      }),
+    ).toBe("Said no to a bid");
+  });
+
+  it("keeps a reason given since, and one with no bid behind it", () => {
+    expect(
+      rushClosedReasonLabel({
+        closed_reason: "withdrew",
+        bid_state: "declined",
+      }),
+    ).toBe(RUSH_CLOSED_REASON_LABELS.withdrew);
+    expect(
+      rushClosedReasonLabel({
+        closed_reason: "not_interested",
+        bid_state: "none",
+      }),
+    ).toBe(RUSH_CLOSED_REASON_LABELS.not_interested);
+    expect(rushClosedReasonLabel({ closed_reason: null })).toBeNull();
+  });
+});
+
+describe("rushJoinedByInvite", () => {
+  it("takes the join's own mark and a linked account", () => {
+    expect(rushJoinedByInvite({ bid_answered_via: "pnm", user_id: "u1" })).toBe(
+      true,
+    );
+    expect(
+      rushJoinedByInvite({ bid_answered_via: "member", user_id: "u1" }),
+    ).toBe(false);
+    // An answer by email, from before anyone joined on Frapp.
+    expect(rushJoinedByInvite({ bid_answered_via: "pnm", user_id: null })).toBe(
+      false,
+    );
   });
 });
 
@@ -158,7 +252,7 @@ describe("rushBoardColumns", () => {
     const columns = rushBoardColumns(STAGES, []);
     expect(columns.map((c) => c.id)).toEqual(["new", "contacted", "closed"]);
     const closed = columns[columns.length - 1];
-    expect(closed).toMatchObject({ label: "Closed", category: "closed" });
+    expect(closed).toMatchObject({ label: "Closed", kind: "closed" });
     expect(closed?.stages.map((s) => s.key)).toEqual(["closed", "s_passed"]);
   });
 
@@ -227,6 +321,16 @@ describe("rushStageLabel", () => {
 
   it("is the bare label for a working stage", () => {
     expect(rushStageLabel(STAGES, { stage: "contacted" })).toBe("Contacted");
+  });
+
+  it("says someone closed after a no said no, in place of its reason", () => {
+    expect(
+      rushStageLabel(STAGES, {
+        stage: "closed",
+        closed_reason: "not_interested",
+        bid_state: "declined",
+      }),
+    ).toBe("Closed · Said no to a bid");
   });
 
   it("says so for a stage the chapter doesn't have", () => {

@@ -1,12 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   COUNCIL_ARCHETYPE,
   councilEnabledModules,
@@ -51,6 +43,12 @@ import {
   chapterPaletteColumns,
   logChapterPaletteWarnings,
 } from './chapter-palette';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 /** `POST /v1/councils`' input, validated by `CreateCouncilDto`. */
 export interface CreateCouncilInput {
@@ -129,7 +127,7 @@ export class CouncilService {
   async create(userId: string, input: CreateCouncilInput): Promise<Chapter> {
     const name = input.name.trim();
     if (!name || name.length > COUNCIL_NAME_MAX) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `A council's name is 1 to ${COUNCIL_NAME_MAX} characters.`,
       );
     }
@@ -143,7 +141,7 @@ export class CouncilService {
     // An unknown or suspended school reads as one the founder isn't verified
     // at, so the refusal says nothing about which schools exist.
     if (!school || school.status === 'suspended' || !membership) {
-      throw new ForbiddenException({
+      throw new NotAllowedError({
         code: COUNCIL_SCHOOL_UNVERIFIED_CODE,
         message: 'Verify your school email at this school to start a council.',
       });
@@ -229,7 +227,7 @@ export class CouncilService {
     ) {
       // `ChapterGuard` served this route only for a council, so this is a
       // row the constraint should have made impossible.
-      throw new NotFoundException('Council not found');
+      throw new NotFoundError('Council not found');
     }
     const school = council.council_school_id
       ? await this.schoolRepo.findById(council.council_school_id)
@@ -261,13 +259,13 @@ export class CouncilService {
         (role) => role.pickable && role.key === input.title_key,
       );
       if (!seeded) {
-        throw new BadRequestException('Pick one of the titles offered.');
+        throw new InvalidInputError('Pick one of the titles offered.');
       }
       return { seededKey: seeded.key };
     }
     const title = (input.custom_title ?? '').trim().replace(/\s+/g, ' ');
     if (!title || title.length > COUNCIL_TITLE_MAX) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `Your title is 1 to ${COUNCIL_TITLE_MAX} characters.`,
       );
     }
@@ -277,7 +275,7 @@ export class CouncilService {
     if (same?.pickable) return { seededKey: same.key };
     const reserved = reservedRoleNameReason(title);
     if (same || reserved !== null) {
-      throw new ConflictException({
+      throw new ConflictError({
         code: COUNCIL_TITLE_TAKEN_CODE,
         message:
           !same && reserved !== null
@@ -288,8 +286,8 @@ export class CouncilService {
     return { customName: title };
   }
 
-  private typeTaken(profile: CouncilProfile): ConflictException {
-    return new ConflictException({
+  private typeTaken(profile: CouncilProfile): ConflictError {
+    return new ConflictError({
       code: COUNCIL_TYPE_TAKEN_CODE,
       message: `Your school's ${profile.label} is already on Frapp. Ask its officers for an invite.`,
     });

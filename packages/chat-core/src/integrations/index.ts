@@ -80,7 +80,7 @@ export const RUSH_SUBCOMMANDS = [
   },
   {
     name: "bid",
-    phrase: "extend a bid",
+    phrase: "mark a bid given",
     usage: "bid @candidate",
     permissions: ["members:view", "rush:view", "rush:bid"],
   },

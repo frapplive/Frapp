@@ -1,4 +1,3 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { ChatChannel, ChatMessage } from '#domain/entities/chat.entity';
 import { MEMBER_ACCESS_HOLDER } from '#domain/utils/channel-access';
 import type { ChannelAccessHolder } from '#domain/utils/channel-access';
@@ -8,12 +7,14 @@ import {
   createChatServiceFixture,
   type ChatServiceFixture,
 } from '../../../test/helpers/chat-service.fixture';
-import type { ChatService } from './chat.service';
+import type { ChatEditService } from './chat-edit.service';
+import type { ChatSendService } from './chat-send.service';
 import { ChatThreadService } from './chat-thread.service';
+import { InvalidInputError, NotFoundError } from '#domain/errors/domain-error';
 
 /**
  * Message threads (#3785, spec/behavior/chat/README.md § Message threads):
- * sending into a thread through `ChatService.sendMessage`, and the thread
+ * sending into a thread through `ChatSendService.sendMessage`, and the thread
  * reads and follows in `ChatThreadService`.
  */
 const root: ChatMessage = {
@@ -46,13 +47,14 @@ const MEMBER: ChannelAccessHolder = {
   entries: new Set(['role:00000000-0000-4000-8000-0000000000aa']),
 };
 
-describe('ChatService.sendMessage into a thread', () => {
-  let service: ChatService;
+describe('ChatSendService.sendMessage into a thread', () => {
+  let chatSends: ChatSendService;
+  let chatEdits: ChatEditService;
   let f: ChatServiceFixture;
 
   beforeEach(async () => {
     f = await createChatServiceFixture();
-    service = f.service;
+    ({ chatSends, chatEdits } = f);
     f.mockMessageRepo.findById.mockImplementation(async (id: string) =>
       id === 'root-1' ? root : id === 'reply-1' ? reply : null,
     );
@@ -60,7 +62,7 @@ describe('ChatService.sendMessage into a thread', () => {
   });
 
   const send = (extra: Record<string, unknown> = {}) =>
-    service.sendMessage({
+    chatSends.sendMessage({
       chapter_id: 'ch-1',
       channel_id: 'ch-chan-1',
       sender_id: 'user-1',
@@ -128,8 +130,11 @@ describe('ChatService.sendMessage into a thread', () => {
     ]);
     const mentions = jest
       .spyOn(
-        (service as unknown as { mentions: { resolveForSend: () => unknown } })
-          .mentions,
+        (
+          chatSends as unknown as {
+            mentions: { resolveForSend: () => unknown };
+          }
+        ).mentions,
         'resolveForSend',
       )
       .mockResolvedValue({ mentions: ['mentioned-1'], rolePicks: [] } as never);
@@ -160,7 +165,7 @@ describe('ChatService.sendMessage into a thread', () => {
     f.mockMessageRepo.update.mockResolvedValue({ ...reply, content: 'fixed' });
 
     await expect(
-      service.editMessage('reply-1', 'ch-1', 'user-1', 'fixed'),
+      chatEdits.editMessage('reply-1', 'ch-1', 'user-1', 'fixed'),
     ).resolves.toEqual(expect.objectContaining({ content: 'fixed' }));
   });
 
@@ -173,7 +178,7 @@ describe('ChatService.sendMessage into a thread', () => {
     });
 
     await expect(
-      service.editMessage('msg-1', 'ch-1', 'user-1', 'fixed'),
+      chatEdits.editMessage('msg-1', 'ch-1', 'user-1', 'fixed'),
     ).rejects.toThrow();
   });
 
@@ -232,7 +237,7 @@ describe('ChatService.sendMessage into a thread', () => {
       member_ids: ['user-1', 'author-1'],
     });
 
-    await expect(send()).rejects.toThrow(BadRequestException);
+    await expect(send()).rejects.toThrow(InvalidInputError);
     expect(f.mockMessageRepo.create).not.toHaveBeenCalled();
   });
 
@@ -259,12 +264,12 @@ describe('ChatService.sendMessage into a thread', () => {
       channel_id: 'other-channel',
     });
 
-    await expect(send()).rejects.toThrow(BadRequestException);
+    await expect(send()).rejects.toThrow(InvalidInputError);
   });
 
   it('refuses a thread reply that also quote-replies', async () => {
     await expect(send({ reply_to_id: 'root-1' })).rejects.toThrow(
-      BadRequestException,
+      InvalidInputError,
     );
     expect(f.mockMessageRepo.create).not.toHaveBeenCalled();
   });
@@ -281,7 +286,7 @@ describe('ChatService.sendMessage into a thread', () => {
     it('answers the root and the quote it names', async () => {
       f.mockMessageRepo.findById.mockResolvedValue(root);
       await expect(
-        service.assertSendTargets(channel as ChatChannel, {
+        chatSends.assertSendTargets(channel as ChatChannel, {
           reply_to_id: null,
           thread_root_id: 'root-1',
         }),
@@ -290,7 +295,7 @@ describe('ChatService.sendMessage into a thread', () => {
 
     it('refuses a thread in a channel that takes none', async () => {
       await expect(
-        service.assertSendTargets({ ...channel, type: 'DM' } as ChatChannel, {
+        chatSends.assertSendTargets({ ...channel, type: 'DM' } as ChatChannel, {
           reply_to_id: null,
           thread_root_id: 'root-1',
         }),
@@ -303,7 +308,7 @@ describe('ChatService.sendMessage into a thread', () => {
         channel_id: 'other-channel',
       });
       await expect(
-        service.assertSendTargets(channel as ChatChannel, {
+        chatSends.assertSendTargets(channel as ChatChannel, {
           reply_to_id: 'root-1',
           thread_root_id: null,
         }),
@@ -314,11 +319,11 @@ describe('ChatService.sendMessage into a thread', () => {
 
     it('refuses a quote and a thread together', async () => {
       await expect(
-        service.assertSendTargets(channel as ChatChannel, {
+        chatSends.assertSendTargets(channel as ChatChannel, {
           reply_to_id: 'root-1',
           thread_root_id: 'root-1',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
     });
   });
 
@@ -383,7 +388,7 @@ describe('ChatThreadService', () => {
 
     await expect(
       service.getThread('ch-chan-1', 'root-1', 'ch-1', 'user-1'),
-    ).rejects.toThrow(NotFoundException);
+    ).rejects.toThrow(NotFoundError);
   });
 
   it('answers 404 for a thread reply passed as a root', async () => {
@@ -391,13 +396,13 @@ describe('ChatThreadService', () => {
 
     await expect(
       service.getReplies('ch-chan-1', 'reply-1', 'ch-1', 'user-1'),
-    ).rejects.toThrow(NotFoundException);
+    ).rejects.toThrow(NotFoundError);
     expect(threads.findReplies).not.toHaveBeenCalled();
   });
 
   it('authorizes the channel before reading the root', async () => {
     channelAccess.assertChannelAccess.mockRejectedValue(
-      new NotFoundException('Channel not found'),
+      new NotFoundError('Channel not found'),
     );
 
     await expect(
@@ -489,7 +494,7 @@ describe('ChatThreadService', () => {
 
     await expect(
       service.setFollow('ch-chan-1', 'root-1', 'ch-1', 'user-1', 'following'),
-    ).rejects.toThrow(BadRequestException);
+    ).rejects.toThrow(InvalidInputError);
     expect(threads.setFollowState).not.toHaveBeenCalled();
   });
 

@@ -9,10 +9,15 @@ import { useLayoutEffect, useRef, useState } from "react";
  * query can't). `null` until it has been measured, and where the browser has
  * no ResizeObserver (jsdom).
  *
+ * `box` is what is measured: `border` for an element whose padding changes with
+ * the width it reads, or the two chase each other every frame.
+ *
  * `PaneHeader` folds by it, Recruitment's list drops columns by it and the
  * prospect's pane and the chat composer stack by it.
  */
-export function useElementWidth<T extends HTMLElement>() {
+export function useElementWidth<T extends HTMLElement>(
+  box: "content" | "border" = "content",
+) {
   const ref = useRef<T | null>(null);
   const [width, setWidth] = useState<number | null>(null);
   // Measured before the first paint, so nothing is drawn at a guess and then
@@ -28,10 +33,14 @@ export function useElementWidth<T extends HTMLElement>() {
       );
     }
     const observer = new ResizeObserver(([entry]) => {
-      if (entry) setWidth(entry.contentRect.width);
+      if (!entry) return;
+      setWidth(
+        (box === "border" && entry.borderBoxSize?.[0]?.inlineSize) ||
+          entry.contentRect.width,
+      );
     });
-    observer.observe(node);
+    observer.observe(node, { box: `${box}-box` });
     return () => observer.disconnect();
-  }, []);
+  }, [box]);
   return { ref, width };
 }

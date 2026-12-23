@@ -1,5 +1,4 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { SemesterRolloverService } from './semester-rollover.service';
 import { SEMESTER_ARCHIVE_REPOSITORY } from '#domain/repositories/semester-archive.repository.interface';
 import type { ISemesterArchiveRepository } from '#domain/repositories/semester-archive.repository.interface';
@@ -12,6 +11,7 @@ import {
 import { RbacService } from './rbac.service';
 import type { Role } from '#domain/entities/role.entity';
 import type { SemesterArchive } from '#domain/entities/semester-archive.entity';
+import { ConflictError, NotAllowedError } from '#domain/errors/domain-error';
 
 describe('SemesterRolloverService', () => {
   let service: SemesterRolloverService;
@@ -156,7 +156,7 @@ describe('SemesterRolloverService', () => {
       expect(result.label).toBe('Spring 2026');
     });
 
-    it('should throw ConflictException when rollover already done this month', async () => {
+    it('should throw ConflictError when rollover already done this month', async () => {
       const thisMonth = new Date();
       mockArchiveRepo.findLatestByChapter.mockResolvedValue({
         ...baseArchive,
@@ -171,10 +171,10 @@ describe('SemesterRolloverService', () => {
           startDate: '2026-01-10',
           endDate: '2026-05-15',
         }),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
     });
 
-    it('should throw ConflictException when same calendar month', async () => {
+    it('should throw ConflictError when same calendar month', async () => {
       // First of the current month in UTC, matching the service's getUTCMonth()
       // comparison (a local-time construction can land in the prior month for
       // negative-offset zones near a month boundary).
@@ -195,7 +195,7 @@ describe('SemesterRolloverService', () => {
           startDate: '2026-01-01',
           endDate: '2026-01-31',
         }),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
     });
   });
 
@@ -337,7 +337,7 @@ describe('SemesterRolloverService', () => {
 
       await expect(
         service.rollover({ ...input, promoteNewMembers: true }),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
 
       expect(mockArchiveRepo.create).not.toHaveBeenCalled();
       expect(mockArchiveRepo.createWithPromotion).not.toHaveBeenCalled();
@@ -397,7 +397,7 @@ describe('SemesterRolloverService', () => {
 
       await expect(
         service.rollover({ ...input, promoteNewMembers: true }),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
 
       // Refusing beats archiving with a silent no-op promotion: an officer who
       // ticked the box must not be told the semester rolled over while nobody
@@ -416,7 +416,7 @@ describe('SemesterRolloverService', () => {
 
       await expect(
         service.rollover({ ...input, promoteNewMembers: true }),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
 
       expect(mockArchiveRepo.create).not.toHaveBeenCalled();
       expect(mockArchiveRepo.createWithPromotion).not.toHaveBeenCalled();
@@ -434,7 +434,7 @@ describe('SemesterRolloverService', () => {
 
       await expect(
         service.rollover({ ...input, promoteNewMembers: true }),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
 
       // A blocked rollover must not promote anyone as a side effect.
       expect(mockArchiveRepo.createWithPromotion).not.toHaveBeenCalled();

@@ -123,10 +123,10 @@ function applyServerRowToById(
   // Carry reactions AND hydrated action rows from whichever prior entry
   // exists (server key wins). Server message rows never carry actions —
   // `normalizeRow` always emits `actions: []`; the rows arrive only via the
-  // initial-load hydration and the actions channel — so a re-merge of the
+  // initial-load hydration and the inbox's action signals — so a re-merge of the
   // same message (backfill overlap on a missing last-seen cursor, or a
-  // pin/edit UPDATE echo) must not wipe them: the actions channel only
-  // delivers *new* inserts, so a wiped tally has no self-heal path.
+  // pin/edit UPDATE echo) must not wipe them: the inbox only
+  // delivers *new* ones, so a wiped tally has no self-heal path.
   const overwritten = byId[serverKey];
   const prior = overwritten ?? byId[clientKey];
   const reactions = prior?.reactions ?? {};
@@ -639,7 +639,7 @@ export function removeMessage(cache: ChannelCache, key: string): ChannelCache {
  * officer's report-scoped removal (#2311), whose response is the report and
  * never the message.
  *
- * The same tombstone the server writes (`ChatService` soft delete: the
+ * The same tombstone the server writes (`ChatEditService` soft delete: the
  * placeholder body, `is_deleted`, `metadata` wiped — so no attachment count),
  * merged through {@link mergeServerRow} so reactions and action rows carry
  * over exactly as they do for a delete echo. A no-op when the message is not

@@ -1,11 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  Logger,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   DISCORD_OAUTH_STATE_REPOSITORY,
   type IDiscordOAuthStateRepository,
@@ -18,6 +11,11 @@ import {
 } from '#domain/repositories/discord-author-link.repository.interface';
 import { isUuid } from '#domain/utils/is-uuid';
 import { DiscordOAuthService } from './discord-oauth.service';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+} from '#domain/errors/domain-error';
 
 export interface DiscordAuthorLinkView {
   available: boolean;
@@ -96,7 +94,7 @@ export class DiscordAuthorLinkService {
     handshake: string,
   ): Promise<DiscordAuthorLinkView & { messages_linked: number }> {
     if (!isUuid(handshake)) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'That Discord link is not valid. Connect Discord again.',
       );
     }
@@ -111,7 +109,7 @@ export class DiscordAuthorLinkService {
       // One answer for expired, spent, never parked, another chapter and
       // another member: telling them apart would tell a caller holding a
       // stolen token which one it was.
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'That Discord link has expired or was started by someone else. Connect Discord again.',
       );
     }
@@ -129,12 +127,12 @@ export class DiscordAuthorLinkService {
         // Not an oracle worth closing: the caller just proved they control
         // this Discord account, so they are the one person entitled to know
         // it is already claimed here.
-        throw new ConflictException(
+        throw new ConflictError(
           'That Discord account is already linked to another member of this chapter.',
         );
       }
       if (error instanceof DiscordAuthorLinkNotMemberError) {
-        throw new ForbiddenException(
+        throw new NotAllowedError(
           'You are no longer a member of this chapter.',
         );
       }

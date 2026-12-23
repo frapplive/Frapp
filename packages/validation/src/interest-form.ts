@@ -1,5 +1,5 @@
 /**
- * A chapter's interest form (#5977, `spec/behavior/ifc-recruitment.md`
+ * A chapter's interest form, and a council's (#8802) (#5977, `spec/behavior/ifc-recruitment.md`
  * § Chapter interest forms): the public page at `/f/<form-slug>` a PNM fills
  * in, and its settings on the Recruitment module page. One home for its
  * limits, its refusal codes, its words and the approved consent text, so the
@@ -68,7 +68,18 @@ export const INTEREST_FORM_AGREE_BOX = "agree_18";
  * change to {@link interestFormConsentText}'s words: the stored version
  * must name the words the person saw.
  */
-export const INTEREST_FORM_CONSENT_VERSION = "2026-11-24";
+export const INTEREST_FORM_CONSENT_VERSION = "2026-12-22";
+
+/**
+ * Every version a person can have read, oldest first. A submission sends back
+ * the one its page showed, so a page opened before the words changed is
+ * recorded under the words it had (#8788). One that names none is a page from
+ * before pages sent it: the first.
+ */
+export const INTEREST_FORM_CONSENT_VERSIONS = [
+  "2026-11-24",
+  INTEREST_FORM_CONSENT_VERSION,
+] as const;
 
 /** The required box, word for word (Paul approved, #5932, 2026-11-24). */
 export const INTEREST_FORM_AGREE_LABEL = "I agree, and I'm 18 or older";
@@ -91,7 +102,8 @@ export interface ConsentNames {
 /**
  * The consent and privacy text above the submit button
  * (`ifc-recruitment.md` § Consent and privacy text), approved by Paul on
- * #5932 (2026-11-24). Legal copy: don't reword it here, change the spec
+ * #5932 (2026-11-24), with what the council sees and shares reworded on
+ * 2026-12-22 (#8788). Legal copy: don't reword it here, change the spec
  * first and bump {@link INTEREST_FORM_CONSENT_VERSION}.
  *
  * How the draft's placeholders fill:
@@ -123,7 +135,7 @@ export function interestFormConsentText(names: ConsentNames): ConsentRun[] {
       runs.push({ text: "the council it joins" });
     }
     runs.push({
-      text: `, which keeps one recruitment list for ${names.school}. The council sees how many chapters you've signed up with, and which one you join. Other chapters don't see that you signed up here.`,
+      text: `, which keeps one recruitment list for ${names.school}. The council sees which chapters you picked, and which one you join. It can share these details with staff at ${names.school}. Other chapters don't see that you signed up here.`,
     });
   }
   runs.push({
@@ -135,6 +147,25 @@ export function interestFormConsentText(names: ConsentNames): ConsentRun[] {
     });
   }
   return runs;
+}
+
+/**
+ * The consent text on a council's form (`ifc-recruitment.md` § The council's
+ * form), drawn on 2026-12-22 for Paul's picks. It shares
+ * {@link INTEREST_FORM_CONSENT_VERSION} with the chapter form's: bump it with
+ * any change here too.
+ */
+export function councilFormConsentText(names: {
+  council: string;
+  school: string;
+}): ConsentRun[] {
+  return [
+    { text: "By signing up, you share this information with " },
+    { text: names.council, strong: true },
+    {
+      text: ` at ${names.school} and the chapters you pick, so they can contact you about joining. Chapters don't see who else you picked. The council sees which chapters you picked, and which one you join. It can share these details with staff at ${names.school}. Frapp stores this for them. You can change your chapters, withdraw, or delete your recruitment information entirely, at any time from the links we email you. We don't ask for your grades here. If the council checks eligibility, you'll be asked to sign a separate release in Frapp, unless you've already signed one with ${names.school}. Either way, we'll tell you when your eligibility is checked, and you can revoke at any time.`,
+    },
+  ];
 }
 
 /** The consent text as one string, as an email or a test reads it. */
@@ -213,6 +244,7 @@ export const INTEREST_FORM_REFUSAL = {
   wrongCode: "interest_form.code.wrong",
   tooManyAttempts: "interest_form.code.too_many_attempts",
   badProof: "interest_form.proof.invalid",
+  chaptersChanged: "interest_form.chapters.changed",
   consentRequired: "interest_form.consent.required",
   invalidAnswers: "interest_form.answers.invalid",
   sensitiveQuestion: "interest_form.question.sensitive",
@@ -280,6 +312,27 @@ export const INTEREST_FORM_REFUSAL_COPY = {
   unavailable:
     "This chapter's school isn't set up to check email addresses yet.",
   consentRequired: "Tick the box to agree before you send.",
+  chaptersChanged:
+    "The chapters on this form changed. Check your picks and send it again.",
+} as const;
+
+/** The public page's words on a council's form, where a chapter's differ. */
+export const COUNCIL_FORM_COPY = {
+  closedTitle: "Sign-ups aren't open",
+  closedBody: "This council isn't taking sign-ups right now. Check back later.",
+  opens: (day: string) => `They open ${day}.`,
+  chapters: "Chapters you want to meet",
+  picked: (count: number) => `${count} picked`,
+  submit: "Sign up",
+  submitting: "Signing up…",
+  doneTitle: "You're signed up",
+  /** Above the list of chapters they picked. */
+  doneChapters: (count: number) =>
+    count === 1
+      ? "This chapter has your details:"
+      : `These ${count} chapters have your details:`,
+  doneNone: (council: string) => `${council} has your details.`,
+  doneEmailed: "We've emailed you a link to change or delete this.",
 } as const;
 
 /** After submitting. */
@@ -295,6 +348,8 @@ export const INTEREST_FORM_WITHDRAW_COPY = {
   chapter: (chapter: string) => `Withdraw from ${chapter}`,
   chapterLine: (chapter: string) =>
     `${chapter} stops recruiting you and loses the details you gave them.`,
+  councilLine: (council: string) =>
+    `Takes you off ${council}'s list and out of every chapter on it, except one you've joined.`,
   everywhere: "Delete my information everywhere",
   everywhereLine:
     "Deletes your recruitment record, your interest in every chapter and every form answer. Chapters keep only a name a member typed.",

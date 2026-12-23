@@ -1,9 +1,4 @@
 import * as caughtFailure from '../../infrastructure/observability/report-caught-failure';
-import {
-  BadRequestException,
-  ConflictException,
-  NotFoundException,
-} from '@nestjs/common';
 import { CreateKeyTakenError } from '#domain/repositories/create-key-taken.error';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { Event } from '#domain/entities/event.entity';
@@ -14,6 +9,11 @@ import {
   createEventServiceFixture,
   type EventServiceFixture,
 } from '#test/helpers/event-service.fixture';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 describe('EventService', () => {
   let service: EventServiceFixture['service'];
@@ -279,11 +279,11 @@ describe('EventService', () => {
     expect(result).toEqual(baseEvent);
   });
 
-  it('should throw NotFoundException when event not found', async () => {
+  it('should throw NotFoundError when event not found', async () => {
     mockEventRepo.findById.mockResolvedValue(null);
 
     await expect(service.findById('evt-1', 'ch-1')).rejects.toThrow(
-      NotFoundException,
+      NotFoundError,
     );
     await expect(service.findById('evt-1', 'ch-1')).rejects.toThrow(
       'Event not found',
@@ -590,7 +590,7 @@ describe('EventService', () => {
 
         await expect(
           service.findById('evt-targeted', 'ch-1', 'user-1'),
-        ).rejects.toThrow(NotFoundException);
+        ).rejects.toThrow(NotFoundError);
       });
 
       it('returns a role-targeted event for a viewer with a matching role', async () => {
@@ -698,7 +698,7 @@ describe('EventService', () => {
         client_message_id: KEY,
       });
 
-      await expect(keyedCreate()).rejects.toThrow(ConflictException);
+      await expect(keyedCreate()).rejects.toThrow(ConflictError);
       expect(mockEventRepo.create).not.toHaveBeenCalled();
     });
 
@@ -840,7 +840,7 @@ describe('EventService', () => {
       mockRbacService.memberHasAnyPermission.mockResolvedValue(true);
       await expect(
         create({ optional_user_ids: ['user-stranger'] }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(mockEventRepo.create).not.toHaveBeenCalled();
     });
 
@@ -889,7 +889,7 @@ describe('EventService', () => {
         service.update('evt-1', 'ch-1', {
           optional_user_ids: ['user-stranger'],
         }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(mockEventRepo.update).not.toHaveBeenCalled();
     });
 
@@ -900,7 +900,7 @@ describe('EventService', () => {
       });
       await expect(
         service.update('evt-1', 'ch-1', { required_user_ids: ['user-a'] }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
     });
 
     it('posts an event that leaves a person out as its record mention (#8279)', async () => {
@@ -1113,7 +1113,7 @@ describe('EventService', () => {
       mockMemberRepo.findByUserAndChapter.mockResolvedValue({ role_ids: [] });
       await expect(
         service.invite('evt-1', 'ch-1', 'user-other', ['user-c'], 'optional'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockEventRepo.update).not.toHaveBeenCalled();
     });
 
@@ -1341,7 +1341,7 @@ describe('EventService', () => {
           end_time: baseEvent.end_time,
           check_in_zone: [{ lat: 0, lng: 0 }],
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockEventRepo.create).not.toHaveBeenCalled();
     });
 
@@ -1379,7 +1379,7 @@ describe('EventService', () => {
         start_time: '2026-02-26T19:00:00.000Z',
         end_time: '2026-02-26T18:00:00.000Z',
       }),
-    ).rejects.toThrow(BadRequestException);
+    ).rejects.toThrow(InvalidInputError);
   });
 
   describe('dates, tentative and on the calendar only (#6098)', () => {
@@ -1429,7 +1429,7 @@ describe('EventService', () => {
           required_role_ids: ['role-rush'],
           created_by: 'user-officer',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockEventRepo.create).not.toHaveBeenCalled();
     });
 
@@ -1528,7 +1528,7 @@ describe('EventService', () => {
       service.update('evt-1', 'ch-1', {
         end_time: '2026-02-26T17:00:00.000Z',
       }),
-    ).rejects.toThrow(BadRequestException);
+    ).rejects.toThrow(InvalidInputError);
   });
 
   it('should delete event', async () => {
@@ -1571,7 +1571,7 @@ describe('EventService', () => {
       mockEventTypeRepo.findById.mockResolvedValueOnce(null);
       await expect(
         service.create({ ...schedule, event_type_id: 'type-other' }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockEventRepo.create).not.toHaveBeenCalled();
     });
 
@@ -1579,7 +1579,7 @@ describe('EventService', () => {
       mockEventTypeRepo.findById.mockResolvedValueOnce(null);
       await expect(
         service.update('evt-1', 'ch-1', { event_type_id: 'type-other' }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockEventRepo.update).not.toHaveBeenCalled();
     });
 

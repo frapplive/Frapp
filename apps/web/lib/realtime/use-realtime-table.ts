@@ -35,6 +35,20 @@ type Options = {
   enabled?: boolean;
 };
 
+/** The topics joined right now, for {@link isRealtimeTableLive}. */
+const liveTopics = new Set<string>();
+
+/**
+ * Whether a mounted {@link useRealtimeTable} is hearing this table's pings
+ * right now, so a timed re-read can slow down while it is.
+ */
+export function isRealtimeTableLive(
+  table: ChangeTable,
+  scopeId: string | null | undefined,
+): boolean {
+  return Boolean(scopeId) && liveTopics.has(changeTopic(table, scopeId!));
+}
+
 /**
  * Refetch-on-change for a scoped slice of a table.
  *
@@ -53,6 +67,11 @@ type Options = {
  * `{table, op}` ping on a scoped private topic instead, and the tables stay
  * default-deny. Chat is the opposite case — it merges `payload.new` into a
  * cache — so it keeps `postgres_changes` plus a row-level policy.
+ *
+ * A ping sent while the channel was down is never sent again, so a join that
+ * follows a drop invalidates the keys as a ping would (#8804). A page back in
+ * view, or back online, is TanStack's own refetch; this is for a socket that
+ * dropped behind a window nobody left.
  *
  * The subscription is gated by `enabled` and by a defined `scopeId`, so we never
  * attach to a topic with an empty scope (`notif:`), which would be a topic other
@@ -87,16 +106,37 @@ export function useRealtimeTable({
   useEffect(() => {
     if (!enabled || !scopeId) return undefined;
     const topic = changeTopic(table, scopeId);
+    let detached = false;
+    let dropped = false;
+    const readAgain = () => {
+      for (const key of invalidateRef.current) {
+        queryClient.invalidateQueries({ queryKey: [...key] });
+      }
+    };
     const detach = attachRealtimeChannel(
       topic,
-      (channel) =>
-        channel.on("broadcast", { event: CHANGE_EVENT }, () => {
-          for (const key of invalidateRef.current) {
-            queryClient.invalidateQueries({ queryKey: [...key] });
-          }
-        }),
-      { private: true },
+      (channel) => channel.on("broadcast", { event: CHANGE_EVENT }, readAgain),
+      {
+        private: true,
+        onSubscribed: () => {
+          if (detached) return;
+          liveTopics.add(topic);
+          if (dropped) readAgain();
+          dropped = false;
+        },
+        // A channel this effect already let go still reports its own close,
+        // after a successor on the same topic may have joined.
+        onDisconnected: () => {
+          if (detached) return;
+          liveTopics.delete(topic);
+          dropped = true;
+        },
+      },
     );
-    return detach;
+    return () => {
+      detached = true;
+      liveTopics.delete(topic);
+      detach();
+    };
   }, [enabled, queryClient, scopeId, table]);
 }

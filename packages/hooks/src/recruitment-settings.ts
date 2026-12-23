@@ -5,8 +5,6 @@ import {
   INTEREST_FORM_QUESTIONS_MAX,
   INTEREST_FORM_SETTINGS_COPY,
   LOCKED_WORDS,
-  RUSH_BID_EXPIRY_DAYS_MAX,
-  RUSH_BID_EXPIRY_DAYS_MIN,
   RUSH_SETTINGS_COPY,
   RUSH_STALE_DAYS_MAX,
   RUSH_STALE_DAYS_MIN,
@@ -58,8 +56,9 @@ import type { Tell } from "./use-failure-line";
 /**
  * Settings › Chapter › Recruitment (3F9, #7451): today's Recruitment module
  * page moved over as it is, nothing added (Paul, 2026-12-10). Rules hold the
- * follow-up and bid days and the three picks (the role an accepted prospect
- * joins with, who hears about sign-ups, where their card goes); Tools hold
+ * follow-up days and the three picks (the role picked for someone invited
+ * from their prospect, who hears about sign-ups, where their card goes);
+ * Tools hold
  * the interest form, the stages and the tags, each opening its own view
  * (`?view=interest-form|stages|tags`), and one question of the form is a
  * step inside its view (`&item=<questionId>`, or `new`).
@@ -73,10 +72,6 @@ import type { Tell } from "./use-failure-line";
 export const RECRUITMENT_WORDS = {
   ...RUSH_SETTINGS_COPY,
   form: INTEREST_FORM_SETTINGS_COPY,
-  daysLabel: {
-    stale: "Days without a logged contact before a prospect needs follow-up",
-    bid: "Days a bid stays open before it expires",
-  },
   stageCount: (count: number) =>
     count === 1 ? "1 stage" : `${count.toLocaleString("en-US")} stages`,
   tagCount: (count: number) =>
@@ -166,49 +161,21 @@ export function useRecruitmentAccess(): RecruitmentAccess {
   );
 }
 
-// ── Rules: the days ─────────────────────────────────────────────────────────
-
-export type RecruitmentDays = "stale" | "bid";
-
-export const RECRUITMENT_DAYS: Record<
-  RecruitmentDays,
-  {
-    min: number;
-    max: number;
-    label: string;
-    hint: string;
-    failed: string;
-    field: keyof Pick<RushSettingsPatch, "stale_days" | "bid_expiry_days">;
-  }
-> = {
-  stale: {
-    min: RUSH_STALE_DAYS_MIN,
-    max: RUSH_STALE_DAYS_MAX,
-    label: RUSH_SETTINGS_COPY.staleDays.label,
-    hint: RUSH_SETTINGS_COPY.staleDays.hint,
-    failed: RUSH_SETTINGS_COPY.staleDays.failed,
-    field: "stale_days",
-  },
-  bid: {
-    min: RUSH_BID_EXPIRY_DAYS_MIN,
-    max: RUSH_BID_EXPIRY_DAYS_MAX,
-    label: RUSH_SETTINGS_COPY.bidDays.label,
-    hint: RUSH_SETTINGS_COPY.bidDays.hint,
-    failed: RUSH_SETTINGS_COPY.bidDays.failed,
-    field: "bid_expiry_days",
-  },
-};
+// ── Rules: the follow-up days ───────────────────────────────────────────────
 
 /** What is wrong with typed days, or `null` once they can be sent. */
-export function daysProblem(
-  kind: RecruitmentDays,
-  typed: string,
-): string | null {
-  const { min, max } = RECRUITMENT_DAYS[kind];
+export function staleDaysProblem(typed: string): string | null {
   const trimmed = typed.trim();
   const days = Number(trimmed);
-  if (!/^\d+$/.test(trimmed) || days < min || days > max) {
-    return RUSH_SETTINGS_COPY.daysRange(min, max);
+  if (
+    !/^\d+$/.test(trimmed) ||
+    days < RUSH_STALE_DAYS_MIN ||
+    days > RUSH_STALE_DAYS_MAX
+  ) {
+    return RUSH_SETTINGS_COPY.daysRange(
+      RUSH_STALE_DAYS_MIN,
+      RUSH_STALE_DAYS_MAX,
+    );
   }
   return null;
 }
@@ -491,7 +458,7 @@ function listOf<T>(data: unknown): T[] | undefined {
 
 /**
  * Rules and Tools' reads: the pipeline (the follow-up days, the stages and
- * tags), the settings (the bid days and the picks), the form's status, and
+ * tags), the settings (the picks), the form's status, and
  * the roles and channels the picks list. Nothing is read without
  * `rush:view`.
  */
@@ -519,22 +486,14 @@ export function useRecruitmentSettings({ tell }: { tell: Tell }) {
     channels,
     picks,
     saving: save.isPending,
-    days: (kind: RecruitmentDays): number | null =>
-      kind === "stale"
-        ? (pipeline.data?.stale_days ?? null)
-        : (settings.data?.bid_expiry_days ?? null),
-    /** A days field's save, for a `SavedField`. */
-    saveDays: async (
-      kind: RecruitmentDays,
-      typed: string,
-    ): Promise<true | string> => {
+    staleDays: pipeline.data?.stale_days ?? null,
+    /** The follow-up days' save, for a `SavedField`. */
+    saveStaleDays: async (typed: string): Promise<true | string> => {
       try {
-        await save.mutateAsync({
-          [RECRUITMENT_DAYS[kind].field]: Number(typed.trim()),
-        });
+        await save.mutateAsync({ stale_days: Number(typed.trim()) });
         return true;
       } catch (error) {
-        return failureLine(error, RECRUITMENT_DAYS[kind].failed);
+        return failureLine(error, RUSH_SETTINGS_COPY.staleDays.failed);
       }
     },
     pick: async (

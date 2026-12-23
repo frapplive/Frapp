@@ -1,10 +1,4 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
 import { DEFAULT_RUSH_STAGES, RUSH_NOTE_MAX } from '@repo/validation';
 import type { RushStageCategory } from '@repo/validation';
 import {
@@ -23,14 +17,20 @@ import type {
 } from '#domain/entities/rush-candidate.entity';
 import type { User } from '#domain/entities/user.entity';
 import { RbacService } from './rbac.service';
-import { RUSH_BID_REPOSITORY } from '#domain/repositories/rush-bid.repository.interface';
 import type {
   RushCandidateNote,
   RushFormSubmission,
+  RushProspectInviteRow,
   RushStage,
   RushTag,
 } from '#domain/entities/rush-pipeline.entity';
 import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const CHAPTER = 'ch-1';
 const VIEWER = 'viewer-1';
@@ -133,6 +133,7 @@ describe('RushPipelineService', () => {
     bid_disowned_at: null,
     pnm_id: null,
     origin: 'manual',
+    withdrew_at: null,
   };
 
   beforeEach(async () => {
@@ -157,6 +158,7 @@ describe('RushPipelineService', () => {
       upsertRating: jest.fn().mockResolvedValue(undefined),
       listVotes: jest.fn().mockResolvedValue([]),
       listFormSubmissions: jest.fn().mockResolvedValue([]),
+      listProspectInvites: jest.fn().mockResolvedValue([]),
       listNotes: jest.fn().mockResolvedValue([]),
       findNote: jest.fn().mockResolvedValue(null),
       createNote: jest
@@ -222,14 +224,6 @@ describe('RushPipelineService', () => {
         { provide: RUSH_CANDIDATE_REPOSITORY, useValue: candidateRepo },
         { provide: USER_REPOSITORY, useValue: userRepo },
         { provide: RbacService, useValue: rbac },
-        {
-          provide: RUSH_BID_REPOSITORY,
-          useValue: {
-            candidatesWithConfirmationEmail: jest
-              .fn()
-              .mockResolvedValue(new Set()),
-          },
-        },
       ],
     }).compile();
 
@@ -318,7 +312,7 @@ describe('RushPipelineService', () => {
   describe('saveStages', () => {
     const rejectsWith = async (input: RushStageInput[], message: RegExp) => {
       await expect(service.saveStages(CHAPTER, input)).rejects.toThrow(
-        BadRequestException,
+        InvalidInputError,
       );
       await expect(service.saveStages(CHAPTER, input)).rejects.toThrow(message);
       expect(pipelineRepo.saveStages).not.toHaveBeenCalled();
@@ -575,6 +569,55 @@ describe('RushPipelineService', () => {
       });
     });
 
+    it('says who withdrew, and who last invited them to Frapp', async () => {
+      jest.useFakeTimers({ now: new Date('2026-12-23T17:00:00.000Z') });
+      const invite = {
+        rush_candidate_id: 'cand-1',
+        created_by: 'user-1',
+        created_at: '2026-12-22T15:00:00.000Z',
+        used_at: null,
+        expires_at: '2026-12-29T15:00:00.000Z',
+      };
+      const read = async (rows: RushProspectInviteRow[]) => {
+        pipelineRepo.listProspectInvites.mockResolvedValue(rows);
+        const { candidates } = await service.getPipeline(CHAPTER, {
+          id: VIEWER,
+          canViewResults: Promise.resolve(false),
+        });
+        return candidates[0].invite;
+      };
+      try {
+        const sent = {
+          sent_at: invite.created_at,
+          sent_by_name: 'Alice Member',
+          pending: true,
+        };
+        // Newest first, as the repository reads them.
+        await expect(
+          read([invite, { ...invite, created_at: '2026-12-10T15:00:00.000Z' }]),
+        ).resolves.toEqual(sent);
+        await expect(
+          read([{ ...invite, used_at: '2026-12-23T00:00:00.000Z' }]),
+        ).resolves.toEqual({ ...sent, pending: false });
+        await expect(
+          read([{ ...invite, expires_at: '2026-12-23T16:59:00.000Z' }]),
+        ).resolves.toEqual({ ...sent, pending: false });
+        await expect(read([])).resolves.toBeNull();
+      } finally {
+        jest.useRealTimers();
+      }
+
+      pipelineRepo.listCandidates.mockResolvedValue([
+        { ...baseRow, withdrew_at: '2026-12-01T00:00:00.000Z' },
+        { ...baseRow, id: 'cand-2' },
+      ]);
+      const { candidates } = await service.getPipeline(CHAPTER, {
+        id: VIEWER,
+        canViewResults: Promise.resolve(false),
+      });
+      expect(candidates.map((one) => one.withdrew)).toEqual([true, false]);
+    });
+
     /** One interest-form submission, as the repository reads it. */
     const submission = (
       candidate_id: string,
@@ -753,7 +796,7 @@ describe('RushPipelineService', () => {
       pipelineRepo.findCandidate.mockResolvedValue(null);
       await expect(
         service.moveStage('cand-x', CHAPTER, 'contacted', undefined),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       expect(pipelineRepo.setCandidateStage).not.toHaveBeenCalled();
     });
 
@@ -767,7 +810,7 @@ describe('RushPipelineService', () => {
     ])('refuses %s', async (_case, stage, reason) => {
       await expect(
         service.moveStage('cand-1', CHAPTER, stage, reason),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(pipelineRepo.setCandidateStage).not.toHaveBeenCalled();
     });
 
@@ -825,7 +868,7 @@ describe('RushPipelineService', () => {
 
     it('refuses a blank tag name', async () => {
       await expect(service.createTag(CHAPTER, '   ')).rejects.toBeInstanceOf(
-        BadRequestException,
+        InvalidInputError,
       );
       expect(pipelineRepo.createTag).not.toHaveBeenCalled();
     });
@@ -833,7 +876,7 @@ describe('RushPipelineService', () => {
     it('maps a unique violation on create to 409', async () => {
       pipelineRepo.createTag.mockRejectedValue({ code: PG_UNIQUE_VIOLATION });
       await expect(service.createTag(CHAPTER, 'Legacy')).rejects.toBeInstanceOf(
-        ConflictException,
+        ConflictError,
       );
     });
 
@@ -842,15 +885,15 @@ describe('RushPipelineService', () => {
       pipelineRepo.renameTag.mockRejectedValue({ code: PG_UNIQUE_VIOLATION });
       await expect(
         service.renameTag('t1', CHAPTER, 'Athlete'),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
     });
 
     it('404s renaming or deleting an unknown tag', async () => {
       await expect(
         service.renameTag('t-x', CHAPTER, 'Athlete'),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       await expect(service.deleteTag('t-x', CHAPTER)).rejects.toBeInstanceOf(
-        NotFoundException,
+        NotFoundError,
       );
       expect(pipelineRepo.findTag).toHaveBeenCalledWith('t-x', CHAPTER);
       expect(pipelineRepo.renameTag).not.toHaveBeenCalled();
@@ -867,7 +910,7 @@ describe('RushPipelineService', () => {
       pipelineRepo.listTags.mockResolvedValue([tag('t1', 'Legacy')]);
       await expect(
         service.setCandidateTags('cand-1', CHAPTER, ['t1', 't-foreign']),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(pipelineRepo.setCandidateTags).not.toHaveBeenCalled();
     });
 
@@ -890,7 +933,7 @@ describe('RushPipelineService', () => {
       candidateRepo.findById.mockResolvedValue(null);
       await expect(
         service.setCandidateTags('cand-x', CHAPTER, []),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 
@@ -898,7 +941,7 @@ describe('RushPipelineService', () => {
     it.each([0, 6, 2.5])('refuses %s', async (rating) => {
       await expect(
         service.rate('cand-1', CHAPTER, VIEWER, rating),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(pipelineRepo.upsertRating).not.toHaveBeenCalled();
     });
 
@@ -916,7 +959,7 @@ describe('RushPipelineService', () => {
       candidateRepo.findById.mockResolvedValue(null);
       await expect(
         service.rate('cand-x', CHAPTER, VIEWER, 3),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 
@@ -974,13 +1017,13 @@ describe('RushPipelineService', () => {
       pipelineRepo.findNote.mockResolvedValue(note({ author_id: VIEWER }));
       await expect(
         service.addNote('cand-1', CHAPTER, VIEWER, 'hi'),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       await expect(
         service.editNote('note-1', 'cand-1', CHAPTER, VIEWER, 'hi'),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       await expect(
         service.deleteNote('note-1', 'cand-1', CHAPTER, VIEWER, true),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(pipelineRepo.createNote).not.toHaveBeenCalled();
       expect(pipelineRepo.updateNote).not.toHaveBeenCalled();
       expect(pipelineRepo.deleteNote).not.toHaveBeenCalled();
@@ -1011,7 +1054,7 @@ describe('RushPipelineService', () => {
     ])('refuses a %s note', async (_case, body) => {
       await expect(
         service.addNote('cand-1', CHAPTER, 'author-1', body),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(pipelineRepo.createNote).not.toHaveBeenCalled();
     });
 
@@ -1044,17 +1087,17 @@ describe('RushPipelineService', () => {
       pipelineRepo.findNote.mockResolvedValue(note());
       await expect(
         service.editNote('note-1', 'cand-1', CHAPTER, 'someone-else', 'x'),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(pipelineRepo.updateNote).not.toHaveBeenCalled();
     });
 
     it('404s editing or deleting an unknown note', async () => {
       await expect(
         service.editNote('note-x', 'cand-1', CHAPTER, 'author-1', 'x'),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       await expect(
         service.deleteNote('note-x', 'cand-1', CHAPTER, 'author-1', true),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it.each([
@@ -1076,7 +1119,7 @@ describe('RushPipelineService', () => {
       pipelineRepo.findNote.mockResolvedValue(note());
       await expect(
         service.deleteNote('note-1', 'cand-1', CHAPTER, 'someone-else', false),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(pipelineRepo.deleteNote).not.toHaveBeenCalled();
     });
 
@@ -1084,16 +1127,16 @@ describe('RushPipelineService', () => {
       candidateRepo.findById.mockResolvedValue(null);
       await expect(
         service.listNotes('cand-x', CHAPTER, VIEWER),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       await expect(
         service.addNote('cand-x', CHAPTER, VIEWER, 'x'),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       await expect(
         service.editNote('note-1', 'cand-x', CHAPTER, VIEWER, 'x'),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       await expect(
         service.deleteNote('note-1', 'cand-x', CHAPTER, VIEWER, true),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 
@@ -1235,7 +1278,7 @@ describe('RushPipelineService', () => {
       ])('refuses %s', async (_label, input) => {
         await expect(
           service.logContact('cand-1', CHAPTER, 'user-1', input, NOW),
-        ).rejects.toBeInstanceOf(BadRequestException);
+        ).rejects.toBeInstanceOf(InvalidInputError);
         expect(pipelineRepo.createContact).not.toHaveBeenCalled();
       });
 
@@ -1252,7 +1295,7 @@ describe('RushPipelineService', () => {
             { kind: 'text', contacted_on: '2026-11-24' },
             NOW,
           ),
-        ).rejects.toBeInstanceOf(ForbiddenException);
+        ).rejects.toBeInstanceOf(NotAllowedError);
       });
     });
 
@@ -1328,7 +1371,7 @@ describe('RushPipelineService', () => {
         pipelineRepo.setOwner.mockResolvedValue(null);
         await expect(
           service.setOwner('cand-1', CHAPTER, 'author-1', 'author-1', false),
-        ).rejects.toBeInstanceOf(ConflictException);
+        ).rejects.toBeInstanceOf(ConflictError);
       });
 
       it('takes a prospect only while unowned when asked to, from rush:manage too', async () => {
@@ -1355,7 +1398,7 @@ describe('RushPipelineService', () => {
           ...baseRow,
           owner_id: 'user-1',
         });
-        await expect(claim()).rejects.toBeInstanceOf(ConflictException);
+        await expect(claim()).rejects.toBeInstanceOf(ConflictError);
         // Theirs already.
         await expect(claim('user-1')).resolves.toMatchObject({
           owner_id: 'user-1',
@@ -1378,10 +1421,10 @@ describe('RushPipelineService', () => {
 
         await expect(
           service.setOwner('cand-1', CHAPTER, 'user-1', 'user-1', false),
-        ).rejects.toBeInstanceOf(ForbiddenException);
+        ).rejects.toBeInstanceOf(NotAllowedError);
         await expect(
           service.setOwner('cand-1', CHAPTER, 'user-1', null, false),
-        ).rejects.toBeInstanceOf(ForbiddenException);
+        ).rejects.toBeInstanceOf(NotAllowedError);
       });
 
       it('lets rush:manage assign anyone who can work prospects', async () => {
@@ -1395,7 +1438,7 @@ describe('RushPipelineService', () => {
         rbac.memberHasAnyPermission.mockResolvedValue(false);
         await expect(
           service.setOwner('cand-1', CHAPTER, 'chair', 'outsider', true),
-        ).rejects.toBeInstanceOf(BadRequestException);
+        ).rejects.toBeInstanceOf(InvalidInputError);
         expect(rbac.memberHasAnyPermission).toHaveBeenLastCalledWith(
           CHAPTER,
           'outsider',
@@ -1445,7 +1488,7 @@ describe('RushPipelineService', () => {
       ])('refuses %s', async (_label, due_on) => {
         await expect(
           service.setFollowUp('cand-1', CHAPTER, 'user-1', { due_on }, NOW),
-        ).rejects.toBeInstanceOf(BadRequestException);
+        ).rejects.toBeInstanceOf(InvalidInputError);
       });
 
       it('refuses a closed prospect and a member who cannot work prospects', async () => {
@@ -1462,7 +1505,7 @@ describe('RushPipelineService', () => {
             { due_on: '2026-11-26' },
             NOW,
           ),
-        ).rejects.toBeInstanceOf(BadRequestException);
+        ).rejects.toBeInstanceOf(InvalidInputError);
 
         rbac.memberHasAnyPermission.mockResolvedValue(false);
         await expect(
@@ -1473,7 +1516,7 @@ describe('RushPipelineService', () => {
             { due_on: '2026-11-26', for_user_id: 'outsider' },
             NOW,
           ),
-        ).rejects.toBeInstanceOf(BadRequestException);
+        ).rejects.toBeInstanceOf(InvalidInputError);
         expect(pipelineRepo.setFollowUp).not.toHaveBeenCalled();
       });
 
@@ -1496,7 +1539,7 @@ describe('RushPipelineService', () => {
         });
         await expect(
           service.setOwner('cand-1', CHAPTER, 'user-1', 'user-1', true),
-        ).rejects.toBeInstanceOf(BadRequestException);
+        ).rejects.toBeInstanceOf(InvalidInputError);
         expect(pipelineRepo.setOwner).not.toHaveBeenCalled();
       });
 
@@ -1539,10 +1582,10 @@ describe('RushPipelineService', () => {
             { due_on: '2026-11-26', for_user_id: 'author-1' },
             NOW,
           ),
-        ).rejects.toBeInstanceOf(ForbiddenException);
+        ).rejects.toBeInstanceOf(NotAllowedError);
         await expect(
           service.clearFollowUp('cand-1', CHAPTER, 'user-1'),
-        ).rejects.toBeInstanceOf(ForbiddenException);
+        ).rejects.toBeInstanceOf(NotAllowedError);
         expect(pipelineRepo.setFollowUp).not.toHaveBeenCalled();
       });
 

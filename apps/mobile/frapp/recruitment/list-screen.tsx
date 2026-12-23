@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 import { localIsoDate } from "@repo/formatting";
 import {
   RUSH_BOARD_WORDS,
-  rushOpenProspectCount,
+  rushProspectCounts,
   rushWorkSections,
   useRushPipeline,
   useViewerUserId,
@@ -13,6 +13,8 @@ import {
 import { onFirstTry } from "@repo/hooks/first-try";
 import { useKeptView } from "@repo/hooks/kept-view";
 import { useRushEntry } from "@repo/hooks/rush-entry";
+import { useRushMarks } from "@repo/hooks/rush-marks";
+import { rushCanMarkJoined } from "@repo/hooks/rush-prospect-actions";
 import {
   RUSH_NO_FILTERS,
   rushFilter,
@@ -45,6 +47,7 @@ import {
   SkeletonRow,
 } from "../ui/states";
 import { AddProspectSheet } from "./add-prospect-sheet";
+import { MARK_SAYS } from "./failed";
 import { MoveQuestion, useRecruitmentMover } from "./move-sheet";
 import { ProspectRows } from "./prospect-rows";
 import { StageBoard } from "./stage-board";
@@ -127,6 +130,11 @@ export function RecruitmentListScreen() {
 
   const data = pipeline.data;
   const candidates: readonly RushPipelineCandidate[] = data?.candidates ?? [];
+  const marks = useRushMarks({
+    stages: data?.stages ?? [],
+    access,
+    says: MARK_SAYS,
+  });
   const live = data
     ? rushLivePicks(picks, { candidates, tags: data.tags, viewerId })
     : picks;
@@ -155,7 +163,7 @@ export function RecruitmentListScreen() {
     (c) => viewerId !== null && c.owner_id === viewerId,
   );
   const openOf = (list: readonly RushPipelineCandidate[]) =>
-    data ? rushOpenProspectCount(data.stages, list) : 0;
+    data ? rushProspectCounts(data.stages, list).open : 0;
 
   const views: { value: ListView; label: string; count?: number }[] = [
     ...(access.add
@@ -236,6 +244,12 @@ export function RecruitmentListScreen() {
         today={today}
         onOpen={openProspect}
         onMove={mover.request}
+        onMarkJoined={(candidate) =>
+          hold.hold === null &&
+          rushCanMarkJoined(candidate, data.stages, access, viewerId)
+            ? () => marks.mark("joined", candidate)
+            : null
+        }
       />
     );
   } else {

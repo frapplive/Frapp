@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  Inject,
-  Injectable,
-  Logger,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { TaskProofKind } from '@repo/validation';
 import {
   CHECK_IN_GRACE_MINUTES,
@@ -98,15 +93,16 @@ import { itemKey, NO_SNOOZES, snoozesAt, withSnooze } from './activity-snoozes';
 import type { Snoozes } from './activity-snoozes';
 import { displayNamesById } from './display-names';
 import { ChatBlockService } from './chat-block.service';
-import { ChatService } from './chat.service';
+import { ChatChannelListService } from './chat-channel-list.service';
 import { ChannelAccessService } from './channel-access.service';
 import { EventService } from './event.service';
 import { attendanceFor, checkInAdmits } from './event-role-targeting';
 import type { EnabledModules } from './module-gate';
 import { RbacService } from './rbac.service';
 import { ServiceEntryService } from './service-entry.service';
-import { TaskService } from './task.service';
-import type { AssignedTaskItem, TaskGroupCopyView } from './task.service';
+import { TaskReadService } from './task-read.service';
+import type { AssignedTaskItem, TaskGroupCopyView } from './task-read.service';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 /** The sections of the read, as `unavailable` names them. */
 export const ACTIVITY_SECTIONS = [
@@ -668,7 +664,7 @@ export function activityTaskGroup(
   const ranked = [...item.copies].sort((a, b) => rank(a) - rank(b));
   const opened =
     ranked.find((copy) => copy.assignee_id === userId) ?? ranked[0];
-  // A copy not yet confirmed, read whole (`TaskService.activityLists`).
+  // A copy not yet confirmed, read whole (`TaskReadService.activityLists`).
   const source = item.shared;
   return {
     ...item.group,
@@ -743,7 +739,7 @@ interface EventViewer {
  * - **Hours approvals** need `service:approve`, and leave out the caller's own
  *   entries, which the approve route refuses.
  * - **Polls** are chat messages. A poll is listed only when its channel is in
- *   {@link ChatService.getChannels}, chat's own list of what the caller may
+ *   {@link ChatChannelListService.getChannels}, chat's own list of what the caller may
  *   read, and never when the caller has blocked its author.
  * - **Events** come through `EventService.activityReads` (one call for every
  *   event list, #6061), narrowed with the viewer, so an event that leaves the
@@ -763,10 +759,10 @@ export class ActivityService {
   private readonly logger = new Logger(ActivityService.name);
 
   constructor(
-    private readonly taskService: TaskService,
+    private readonly taskReads: TaskReadService,
     private readonly serviceEntryService: ServiceEntryService,
     private readonly eventService: EventService,
-    private readonly chatService: ChatService,
+    private readonly chatChannelLists: ChatChannelListService,
     private readonly chatBlocks: ChatBlockService,
     private readonly rbacService: RbacService,
     private readonly linkService: ActivityLinkService,
@@ -883,7 +879,7 @@ export class ActivityService {
     let chatRead: Promise<PollChatReads> | null = null;
     const chatReads = () =>
       (chatRead ??= Promise.all([
-        this.chatService.getChannels(chapterId, userId),
+        this.chatChannelLists.getChannels(chapterId, userId),
         this.chatBlocks.listBlockedUserIds(chapterId, userId),
       ]).then(([channels, blockedUserIds]) => ({ channels, blockedUserIds })));
 
@@ -1198,7 +1194,7 @@ export class ActivityService {
   ): Promise<void> {
     const ahead = until.getTime() - now.getTime();
     if (!(ahead > 0) || ahead > SNOOZE_MAX_AHEAD_MS) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'until must be in the future and no more than 90 days away',
       );
     }
@@ -1634,14 +1630,14 @@ export class ActivityService {
     //   again and is not counted as done.
     // - waiting: finished tasks waiting on a confirm, the 25 waiting longest,
     //   and how many wait in all, for `needs_you_count`. Confirming your own
-    //   completion is refused (`TaskService.confirmCompletion`, the
+    //   completion is refused (`TaskCompletionService.confirmCompletion`, the
     //   no-self-award rule), so yours are not offered as waiting on you.
     // - made and items: only while the caller can still read tasks they don't
     //   hold. A creator who has lost `tasks:manage` gets a 403 from
     //   `GET /v1/tasks/:id`, and a row that opens to a refusal is worse than
     //   no row. Items count a task for everyone once (#5492).
     const [lists, extensions] = await Promise.all([
-      this.taskService.activityLists(chapterId, userId, canManage, {
+      this.taskReads.activityLists(chapterId, userId, canManage, {
         weekStart: new Date(weekStart),
         limit: LIST_LIMIT,
         now,
@@ -1650,7 +1646,7 @@ export class ActivityService {
       // are; the push goes to the task's creator and the group it is from.
       // A failed read of them costs this list alone, not the task section.
       canManage && withExtensions
-        ? this.taskService
+        ? this.taskReads
             .waitingExtensions(chapterId, userId, LIST_LIMIT)
             .catch((error: unknown) => {
               reportCaughtFailure(this.logger, {

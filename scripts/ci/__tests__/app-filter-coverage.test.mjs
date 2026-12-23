@@ -33,12 +33,13 @@ const APPS = {
     reads: "mobile_reads",
     jobs: ["mobile-validate"],
   },
-  // api-docker-build, api-integration-tests and the contract steps in
-  // lint-and-typecheck gate on it too (#7326, #1568; moved-checks.test.mjs).
+  // api-docker-build gates on it too, and so do the live database tests in
+  // web-app-walk (api-integration-tests.test.mjs) and the contract steps in
+  // lint-and-typecheck (#7326, #1568; moved-checks.test.mjs).
   api: {
     dir: "apps/api",
     reads: "api_reads",
-    jobs: ["api-tests", "api-integration-tests", "api-docker-build"],
+    jobs: ["api-tests", "api-docker-build"],
   },
   web: {
     dir: "apps/web",

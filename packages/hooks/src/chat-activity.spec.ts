@@ -20,6 +20,8 @@ import {
   CHAT_JOIN_CHECK_MS,
   CHAT_READ_STAMP_INTERVAL_MS,
   claimViewedChannel,
+  readingChannelId,
+  settleViewedChannel,
   createChatActivityHandler,
   viewedChannelId,
   type ChatActivity,
@@ -72,6 +74,14 @@ describe("createChatActivityHandler (#3698)", () => {
 
   const invalidatedKeys = () =>
     invalidate.mock.calls.map(([filters]) => filters?.queryKey);
+
+  test("a drop reads and stamps nothing", async () => {
+    viewing = "c-1";
+    handler().handle({ type: "dropped" });
+    await vi.advanceTimersByTimeAsync(CHAT_READ_STAMP_INTERVAL_MS);
+    expect(markRead).not.toHaveBeenCalled();
+    expect(invalidate).not.toHaveBeenCalled();
+  });
 
   test("a message elsewhere re-reads exactly the unread counts and the latest messages", async () => {
     const { handle } = handler();
@@ -560,6 +570,19 @@ describe("createChatActivityHandler: the inbox's first join (#4961)", () => {
 });
 
 describe("claimViewedChannel (#3698)", () => {
+  test("one passed through is on screen, and not read until it settles (#8804)", () => {
+    const release = claimViewedChannel("c1", { settled: false });
+    expect(viewedChannelId()).toBe("c1");
+    expect(readingChannelId()).toBeNull();
+    // Another thread's settling, come too late, isn't this one's.
+    settleViewedChannel("c0");
+    expect(readingChannelId()).toBeNull();
+    settleViewedChannel("c1");
+    expect(readingChannelId()).toBe("c1");
+    release();
+    expect(readingChannelId()).toBeNull();
+  });
+
   test("a claim names the channel until its own release", () => {
     const release = claimViewedChannel("c1");
     expect(viewedChannelId()).toBe("c1");

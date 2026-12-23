@@ -14,8 +14,7 @@ function subscribeReduced(notify: () => void) {
 /**
  * Whether the person asked their device for less motion, followed live. The
  * server, which can't know, answers yes, so nothing moves before the page
- * has asked. The house, the front door and Hold to accept read it (#6559,
- * #6560, #6561).
+ * has asked.
  */
 export function usePrefersReducedMotion(): boolean {
   return useSyncExternalStore(

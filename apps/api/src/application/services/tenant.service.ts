@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { tenantSlugSchema, type TenantKind } from '@repo/validation';
 import {
   TENANT_SLUG_REPOSITORY,
@@ -12,6 +12,7 @@ import {
   CHAPTER_REPOSITORY,
   type IChapterRepository,
 } from '#domain/repositories/chapter.repository.interface';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 export interface ResolvedTenant {
   id: string;
@@ -27,8 +28,8 @@ export interface ResolvedTenant {
  * all get exactly this, so `resolve` can't be used to learn which chapters
  * are on Frapp or what they renamed to (ADR-27 § Consequences, API).
  */
-function tenantNotFound(): NotFoundException {
-  return new NotFoundException({
+function tenantNotFound(): NotFoundError {
+  return new NotFoundError({
     code: 'tenant.not_found',
     message: 'No chapter of yours has that address.',
   });

@@ -1,18 +1,14 @@
-import {
-  BadGatewayException,
-  ServiceUnavailableException,
-} from '@nestjs/common';
 import Stripe from 'stripe';
 import { errorFingerprint } from './error-fingerprint';
 import { toReportableError } from './reportable-error';
 import { StripePriceAccountMismatchError } from '../billing/stripe-price-consistency';
 import { SupabaseQueryError } from '../supabase/supabase-query-error';
+import { UnavailableError, UpstreamError } from '#domain/errors/domain-error';
 
-function rethrown(cause: unknown): ServiceUnavailableException {
-  return new ServiceUnavailableException(
-    'Billing service is temporarily unavailable',
-    { cause: toReportableError(cause) },
-  );
+function rethrown(cause: unknown): UnavailableError {
+  return new UnavailableError('Billing service is temporarily unavailable', {
+    cause: toReportableError(cause),
+  });
 }
 
 describe('errorFingerprint (#2131)', () => {
@@ -27,7 +23,7 @@ describe('errorFingerprint (#2131)', () => {
 
     expect(errorFingerprint(rethrown(badPrice))).toEqual([
       '{{ default }}',
-      'ServiceUnavailableException',
+      'UnavailableError',
       'StripeInvalidRequestError:resource_missing',
     ]);
   });
@@ -53,7 +49,7 @@ describe('errorFingerprint (#2131)', () => {
   it('keys a normalized PostgREST object on its code, never its message', () => {
     const lookup = (code: string) =>
       errorFingerprint(
-        new BadGatewayException('Stored file cleanup did not complete', {
+        new UpstreamError('Stored file cleanup did not complete', {
           cause: toReportableError({
             code,
             message: 'row for member@example.com',
@@ -64,7 +60,7 @@ describe('errorFingerprint (#2131)', () => {
 
     expect(lookup('PGRST301')).toEqual([
       '{{ default }}',
-      'BadGatewayException',
+      'UpstreamError',
       'NonErrorThrowable:PGRST301',
     ]);
     expect(lookup('42P01')).not.toEqual(lookup('PGRST301'));
@@ -76,7 +72,7 @@ describe('errorFingerprint (#2131)', () => {
     // 503's cause; every variant is built in one method.
     const readiness = (mismatch: StripePriceAccountMismatchError) =>
       errorFingerprint(
-        new ServiceUnavailableException(
+        new UnavailableError(
           { code: 'DEGRADED', message: 'billing degraded' },
           { cause: toReportableError(mismatch) },
         ),
@@ -114,7 +110,7 @@ describe('errorFingerprint (#2131)', () => {
 
     expect(missingPrice).toEqual([
       '{{ default }}',
-      'ServiceUnavailableException',
+      'UnavailableError',
       'StripePriceAccountMismatchError',
       'StripeInvalidRequestError:resource_missing',
     ]);
@@ -153,21 +149,17 @@ describe('errorFingerprint (#2131)', () => {
       ),
     ).toEqual([
       '{{ default }}',
-      'ServiceUnavailableException',
+      'UnavailableError',
       'SupabaseQueryError:42P01',
     ]);
   });
 
   it('leaves an ordinary error, and a chain with a non-Error cause, to default grouping', () => {
     expect(errorFingerprint(new Error('boom'))).toBeUndefined();
-    expect(
-      errorFingerprint(new ServiceUnavailableException('x')),
-    ).toBeUndefined();
+    expect(errorFingerprint(new UnavailableError('x'))).toBeUndefined();
     // LinkedErrors skips a non-Error cause, so there is no chain to key.
     expect(
-      errorFingerprint(
-        new ServiceUnavailableException('x', { cause: { code: 'E1' } }),
-      ),
+      errorFingerprint(new UnavailableError('x', { cause: { code: 'E1' } })),
     ).toBeUndefined();
   });
 
@@ -176,15 +168,17 @@ describe('errorFingerprint (#2131)', () => {
       name: 'has spaces in it',
       code: 'member@example.com',
     });
-    expect(
-      errorFingerprint(new ServiceUnavailableException('x', { cause })),
-    ).toEqual(['{{ default }}', 'ServiceUnavailableException', 'Error']);
+    expect(errorFingerprint(new UnavailableError('x', { cause }))).toEqual([
+      '{{ default }}',
+      'UnavailableError',
+      'Error',
+    ]);
   });
 
   it('stops walking a pathological chain', () => {
     let error: Error = new Error('root');
     for (let i = 0; i < 10; i += 1) {
-      error = new ServiceUnavailableException(`level ${i}`, { cause: error });
+      error = new UnavailableError(`level ${i}`, { cause: error });
     }
     expect(errorFingerprint(error)).toHaveLength(1 + 4);
   });

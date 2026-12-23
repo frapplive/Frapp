@@ -1,11 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Inject,
-  Injectable,
-  Logger,
-  type OnModuleInit,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import {
   isModuleEnabled,
   readMeetingContent,
@@ -49,11 +42,18 @@ import { EventService } from './event.service';
 import { assertModuleEnabled, type EnabledModules } from './module-gate';
 import { RbacService } from './rbac.service';
 import {
-  TaskService,
+  TaskReadService,
   type PostingFollow,
   type TaskDoneMark,
-} from './task.service';
-import { isRefusal } from '#domain/errors/domain-error';
+} from './task-read.service';
+import { TaskEditService } from './task-edit.service';
+import { TaskCreateService } from './task-create.service';
+import { TaskAudienceService } from './task-audience.service';
+import {
+  ConflictError,
+  InvalidInputError,
+  isRefusal,
+} from '#domain/errors/domain-error';
 
 /**
  * What an action item's box follows: its task, an unclaimed posting's mark,
@@ -198,7 +198,10 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     private readonly meetings: MeetingService,
     private readonly suggestions: AiSuggestionService,
     private readonly consent: AiConsentService,
-    private readonly tasks: TaskService,
+    private readonly taskReads: TaskReadService,
+    private readonly taskEdits: TaskEditService,
+    private readonly taskCreates: TaskCreateService,
+    private readonly taskAudiences: TaskAudienceService,
     @Inject(AI_SUGGESTION_REPOSITORY)
     private readonly suggestionRepo: IAiSuggestionRepository,
     @Inject(MEETING_ACTION_ITEM_TASK_REPOSITORY)
@@ -344,7 +347,7 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     assertModuleEnabled(enabledModules, 'meetings');
     const { meeting } = await this.meetings.get(chapterId, meetingId, userId);
     if (meeting.status !== 'posted') {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'meeting.action_item.not_posted',
         message: 'Only posted minutes’ action items can become tasks.',
       });
@@ -352,7 +355,7 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     const item = readMeetingContent(meeting.content).action_items[index];
     const key = actionItemKey(input.text.trim());
     if (!item || actionItemKey(item.text.trim()) !== key) {
-      throw new ConflictException({
+      throw new ConflictError({
         code: 'meeting.action_item.changed',
         message: 'These minutes changed. Reload them and try again.',
       });
@@ -360,7 +363,7 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     // An item of only punctuation names nothing to do, as Suggested tasks
     // never proposes one; and every such item would share one key.
     if (key === actionItemKey('')) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'meeting.action_item.empty',
         message: 'This action item has no words to make a task of.',
       });
@@ -375,7 +378,7 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     // accepted whose task or posting was deleted since has nothing to
     // follow, and is made a task again, as a deleted task frees an item.
     if (existing || forItem.some((row) => row.status === 'accepting')) {
-      throw new ConflictException({
+      throw new ConflictError({
         code: 'meeting.action_item.already_task',
         message: 'This action item is already a task.',
       });
@@ -431,12 +434,12 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
       dueDate: input.due_date === undefined ? item.due_date : input.due_date,
     });
     if (!task) {
-      throw new ConflictException({
+      throw new ConflictError({
         code: 'meeting.action_item.already_task',
         message: 'Someone just made this a task.',
       });
     }
-    const mark = (await this.tasks.doneMarks(chapterId, [task.id])).get(
+    const mark = (await this.taskReads.doneMarks(chapterId, [task.id])).get(
       task.id,
     );
     return mark
@@ -476,7 +479,7 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     if (!claimed) return null;
     let made: { id: string; group_id: string | null };
     try {
-      made = await this.tasks.create({
+      made = await this.taskCreates.create({
         chapter_id: chapterId,
         title: task.title,
         description: task.description,
@@ -503,7 +506,7 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     } catch (error) {
       // Unlinked, the task would sit beside an item that reads as free. Take
       // it back so a retry makes it once.
-      await this.tasks
+      await this.taskEdits
         .delete(made.id, chapterId)
         .catch(() => undefined)
         .then(() => this.releaseQuietly(chapterId, meetingId, key));
@@ -566,7 +569,7 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
       try {
         const people =
           who.kind === 'invited'
-            ? (invited ??= await this.tasks.activeAmong(
+            ? (invited ??= await this.taskAudiences.activeAmong(
                 meeting.chapter_id,
                 await this.meetings.invitedMemberIds(
                   meeting.chapter_id,
@@ -631,7 +634,7 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     const mark = await this.markFor(chapterId, key, rows, links);
     if (!mark) {
       // Deleted in the moment between: the item is free again.
-      throw new ConflictException({
+      throw new ConflictError({
         code: 'meeting.action_item.changed',
         message: 'These minutes changed. Reload them and try again.',
       });
@@ -652,9 +655,9 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     // An item that became an event is not free to be a task (#8159). Its
     // event isn't named here: only that it has one.
     if ('eventId' in target) return this.eventMark(null);
-    const mark = (await this.tasks.doneMarks(chapterId, [target.taskId])).get(
-      target.taskId,
-    );
+    const mark = (
+      await this.taskReads.doneMarks(chapterId, [target.taskId])
+    ).get(target.taskId);
     return mark ? this.toMark(target.taskId, mark) : null;
   }
 
@@ -748,12 +751,12 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
       !link.task_id && link.task_group_id ? [link.task_group_id] : [],
     );
     const [postings, copyOf] = await Promise.all([
-      this.tasks.followPostings(
+      this.taskReads.followPostings(
         chapterId,
         accepted.map((row) => row.id),
       ),
       orphaned.length > 0
-        ? this.tasks.copyOfGroups(chapterId, orphaned)
+        ? this.taskReads.copyOfGroups(chapterId, orphaned)
         : new Map<string, string>(),
     ]);
     for (const { key, id } of accepted) {
@@ -803,7 +806,7 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     );
     const [marks, events] = await Promise.all([
       taskIds.length > 0
-        ? this.tasks.doneMarks(chapterId, taskIds)
+        ? this.taskReads.doneMarks(chapterId, taskIds)
         : new Map<string, TaskDoneMark>(),
       // Only events the viewer may see are named. One hidden from them still
       // marks its item done, naming nothing (`eventIdsAmong` already left

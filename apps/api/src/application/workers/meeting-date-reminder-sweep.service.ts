@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CronExpression } from '@nestjs/schedule';
 import { ReportedCron } from './reported-cron.decorator';
 import { ScheduledWorkProbe } from './scheduled-work-probe.service';
@@ -16,6 +16,7 @@ import { RbacService } from '../services/rbac.service';
 import { NotificationService } from '../services/notification.service';
 import { REMINDER_NOTIFICATION_CATEGORY } from './chat-reminder-sweep.service';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 /** Due reminders one read takes. A tick keeps reading while a read comes back full. */
 export const DATE_REMINDER_SWEEP_BATCH = 50;
@@ -134,7 +135,7 @@ export class MeetingDateReminderSweepService {
     const view = await this.meetings
       .get(reminder.chapter_id, reminder.meeting_id, reminder.user_id)
       .catch((error: unknown) => {
-        if (error instanceof NotFoundException) return null;
+        if (error instanceof NotFoundError) return null;
         throw error;
       });
     if (!view) return false;

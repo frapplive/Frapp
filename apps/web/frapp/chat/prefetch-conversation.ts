@@ -38,7 +38,7 @@ export function isCandidateChannelId(
  *   mounting thread's side reads.
  * - Registers `chatRealtime.beginNewestRead(channelId)` (`#7745`) so the
  *   channel's initial `SUBSCRIBED` event skips redundant REST backfill when
- *   `INBOX_TOPIC` stayed live with zero activity.
+ *   the inbox stayed live with zero activity.
  * - Records `start` via `recordHistoryStart` so a short channel still reports
  *   `hasOlder: false`.
  * - Uses `CHANNEL_OPEN_HOLD_MS` for `staleTime` and `gcTime` (never pinning

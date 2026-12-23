@@ -62,6 +62,17 @@ import type { ReleaseNote } from "./release-note-rules";
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
   {
+    date: "2026-12-23",
+    title: "New in this update",
+    changes: [
+      "Recruitment for a council lists every candidate, the form they filled out and the chapters they picked.",
+      "Unread counts and reactions in chat show up right away, even when the whole chapter is typing at once.",
+      "Recruitment for a council has one sign-up form where people pick the chapters they want to meet.",
+      "A chat you only pass through stays unread, and is marked read once you stop on it.",
+      "Recruitment for a council can be shared with your school: add an address and tick what it sees.",
+    ],
+  },
+  {
     date: "2026-12-22",
     title: "New in this update",
     changes: [
@@ -103,6 +114,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "The message you're replying to or editing now shows inside the message box.",
       "Picking Reply or Edit on a message now puts you in the message box, ready to type.",
       "Study hours are now Calendar sessions where the host marks who came, a timer for studying alone, and a private list of who owes hours.",
+      "Directory lists, bids and join notices use plain words that fit any chapter.",
     ],
     web: [
       "Closing an event, task or file you opened from a chat takes you back to that chat.",

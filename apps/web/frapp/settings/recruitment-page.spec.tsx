@@ -15,8 +15,6 @@ const state = vi.hoisted(() => ({
   createTag: vi.fn(),
   removeLabel: vi.fn(),
   form: null as unknown,
-  bidClass: null as string | null,
-  bidNight: true,
 }));
 const toast = vi.hoisted(() => vi.fn());
 
@@ -123,7 +121,6 @@ vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
   useRushSettings: () =>
     query({
       stale_days: 7,
-      bid_expiry_days: 3,
       new_member_role_id: null,
       default_new_member_role_id: "pledge",
       contacts_group_id: null,
@@ -131,8 +128,6 @@ vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
       contacts_role_id: null,
       contacts_role_skipped: [],
       card_channel_id: null,
-      new_member_class_id: state.bidClass,
-      bid_night_screen: state.bidNight,
     }),
   useSaveRushSettings: () => mutation(state.settingsSave),
   useSaveRushStages: () => mutation(state.stagesSave),
@@ -154,14 +149,6 @@ vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
     query([
       { id: "pledge", name: "New member", permissions: [] },
       { id: "chair", name: "Recruitment chair", permissions: [] },
-    ]),
-}));
-vi.mock("@repo/hooks/use-pledge-classes", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  usePledgeClasses: () =>
-    query([
-      { id: "k26", name: "Fall 2026" },
-      { id: "k27", name: "Spring 2027" },
     ]),
 }));
 vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
@@ -197,8 +184,6 @@ describe("Settings › Chapter › Recruitment", () => {
     state.offline = false;
     state.pipelineFailed = false;
     state.form = FORM;
-    state.bidClass = null;
-    state.bidNight = true;
     for (const fn of [
       state.settingsSave,
       state.formUpdate,
@@ -218,7 +203,8 @@ describe("Settings › Chapter › Recruitment", () => {
     expect(screen.getByLabelText("Needs follow-up after (days)")).toHaveValue(
       "7",
     );
-    expect(screen.getByLabelText("Bids expire after (days)")).toHaveValue("3");
+    // A bid is marked by hand, so nothing here sets how one runs.
+    expect(screen.queryByText(/^Bid/)).toBeNull();
     expect(screen.getByText("Open")).toBeInTheDocument();
     expect(screen.getByText("7 stages")).toBeInTheDocument();
     expect(screen.getByText("1 tag")).toBeInTheDocument();
@@ -398,53 +384,21 @@ describe("Settings › Chapter › Recruitment", () => {
     expect(screen.queryByText("Locked for your role")).toBeNull();
   });
 
-  // Cutover 4.3 (#6561): the class a yes moves into, and bid night's switch.
-  it("picks the new member class for bids", async () => {
-    state.bidClass = "k26";
-    render(<RecruitmentPage />);
-    expect(screen.getByRole("heading", { name: "Bids" })).toBeInTheDocument();
-    await userEvent.click(
-      screen.getByRole("button", { name: /New member class/ }),
-    );
-    await userEvent.click(screen.getByRole("option", { name: "Spring 2027" }));
-    expect(state.settingsSave).toHaveBeenCalledWith({
-      new_member_class_id: "k27",
-    });
-  });
-
-  it("turns the bid night screen off", async () => {
-    render(<RecruitmentPage />);
-    const toggle = screen.getByRole("switch", { name: "Bid night screen" });
-    expect(toggle).toHaveAttribute("aria-checked", "true");
-    await userEvent.click(toggle);
-    expect(state.settingsSave).toHaveBeenCalledWith({
-      bid_night_screen: false,
-    });
-  });
-
-  it("shows the bid rules as facts with a lock for a role that can't change them", () => {
+  it("reads every rule as a fact with a lock to a role that can't change them", () => {
     state.permissions = ["members:view", "rush:view"];
-    state.bidNight = false;
-    state.bidClass = "k26";
     render(<RecruitmentPage />);
-    // No switch and no picker: the value in words, and a lock.
+    // No picker: the value in words, and a lock.
     expect(
-      screen.queryByRole("switch", { name: "Bid night screen" }),
-    ).toBeNull();
-    expect(
-      screen.queryByRole("button", { name: /New member class/ }),
+      screen.queryByRole("button", { name: /New member role/ }),
     ).toBeNull();
     const values = screen
       .getAllByRole("button", { name: "Locked for your role" })
       .map((lock) => lock.parentElement?.textContent);
     expect(values).toEqual([
       "7 days",
-      "3 days",
       "New member (default)",
       "No role",
       "No card",
-      "Fall 2026",
-      "Off",
     ]);
   });
 });

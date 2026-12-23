@@ -1,15 +1,15 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import {
   RUSH_BOARD_WORDS,
   RUSH_MOVE_WORDS,
+  rushCardMoves,
+  rushClosedReasonLabel,
   rushMemberOptions,
-  rushMovableStages,
-  rushMoveTargets,
   rushMayBeDuplicate,
   rushRowMark,
-  rushStageLabel,
+  rushStandingLabel,
   useChapterRoster,
   useMemberDisplayNames,
   useSetRushOwner,
@@ -31,18 +31,22 @@ import {
   type RushListSortKey,
 } from "@repo/hooks/rush-list";
 import { size } from "@repo/theme/tokens";
-import {
-  RUSH_CLOSED_REASON_LABELS,
-  formatRushDay,
-  formatRushRatingAverage,
-} from "@repo/validation";
+import { formatRushDay, formatRushRatingAverage } from "@repo/validation";
 import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
-import { FOCUS_CLASS } from "../ui/focus";
 import { ContextMenu, MoreMenu, type MenuEntry } from "../ui/menu";
 import { useElementWidth } from "../ui/element-width";
+import {
+  TABLE_BODY_CLASS,
+  TABLE_CLASS,
+  TableCell,
+  TableHeader,
+  TableName,
+  TableNothing,
+  tableRowClass,
+} from "../ui/table";
 import { errorToast } from "../ui/toast";
 
 export type ProspectListProps = {
@@ -75,20 +79,22 @@ export type ProspectListProps = {
 };
 
 /** A column a narrow list can leave out. */
-type Foldable = "lastContact" | "rating" | "owner" | "followUp";
+type Foldable = "lastContact" | "rating" | "owner" | "followUp" | "stage";
 
 /**
  * Below what width each column folds, least read first, on the list's own
  * width: beside chat the list is often under 600, and a table that scrolls
- * sideways hides the row's "..." off the edge. Name, Stage
- * and the "..." always show; the prospect's pane holds every fact a folded
- * column drops. Follow-up's width holds the closed list's reason too.
+ * sideways hides the row's "..." off the edge. Name and the "..." always
+ * show, and Stage down to a phone's window, where it left a name one
+ * letter; the prospect's pane holds every fact a folded column drops.
+ * Follow-up's width holds the closed list's reason too.
  */
 const FOLDS: Readonly<Record<Foldable, number>> = {
   lastContact: size.paneNarrow + size.row * 4,
   rating: size.paneNarrow + size.row * 2,
   owner: size.paneNarrow,
   followUp: size.paneNarrow - size.row,
+  stage: size.paneNarrow / 2,
 };
 
 /**
@@ -99,9 +105,7 @@ const FOLDS: Readonly<Record<Foldable, number>> = {
  * A row's name opens the prospect beside the list, and its menu ("...", or a
  * right click) has Open, Move to and Give to.
  *
- * It is a real table, so a screen reader reads each cell with its column's
- * name and hears which way a column is sorted. Its body is drawn as a group:
- * rows on one raised, edged surface, ruled apart, the open one held.
+ * Drawn with `ui/table.tsx`, as a council's Recruitment is.
  *
  * Not built: R14List's checkboxes and "N selected · Give to" bar (there is
  * no endpoint that gives many at once) and its source line.
@@ -138,7 +142,6 @@ export function ProspectList({
   const roster = useChapterRoster({ enabled: canGive });
   const members = rushMemberOptions(roster.data, viewerId);
   const setOwner = useSetRushOwner();
-  const movable = rushMovableStages(stages);
 
   const rows = useMemo(
     () => rushListSorted(candidates, stages, sort, staleDays, today),
@@ -180,7 +183,7 @@ export function ProspectList({
         onSelect: () => onOpen(candidate),
       },
       ...(canMove
-        ? rushMoveTargets(candidate, movable).map((stage): MenuEntry => ({
+        ? rushCardMoves(candidate, stages).map((stage): MenuEntry => ({
             label: `${RUSH_MOVE_WORDS.moveTo} ${stage.label}`,
             track: "list: move to",
             icon: <S.goTo />,
@@ -207,7 +210,7 @@ export function ProspectList({
   };
 
   const header = (key: RushListSortKey, label: string) => (
-    <SortHeader
+    <TableHeader
       label={label}
       sort={sort.key === key ? sort.dir : null}
       onSort={() => pickSort(key)}
@@ -216,14 +219,11 @@ export function ProspectList({
 
   return (
     <div ref={ref} className="fr:min-w-0">
-      <table
-        aria-label={RUSH_LIST_WORDS.label}
-        className="fr:w-full fr:border-separate fr:border-spacing-0 fr:text-label"
-      >
+      <table aria-label={RUSH_LIST_WORDS.label} className={TABLE_CLASS}>
         <thead>
           <tr>
             {header("name", RUSH_LIST_WORDS.name)}
-            {header("stage", RUSH_LIST_WORDS.stage)}
+            {shows("stage") ? header("stage", RUSH_LIST_WORDS.stage) : null}
             {closed && shows("followUp")
               ? header("closed_reason", RUSH_LIST_WORDS.closedReason)
               : null}
@@ -240,15 +240,7 @@ export function ProspectList({
             </th>
           </tr>
         </thead>
-        <tbody
-          className={cn(
-            // The body is a group: one raised, edged surface, ruled apart.
-            "fr:[&>tr>td]:border-t fr:[&>tr>td]:border-line",
-            "fr:[&>tr>td:first-child]:border-l fr:[&>tr>td:last-child]:border-r fr:[&>tr:last-child>td]:border-b",
-            "fr:[&>tr:first-child>td:first-child]:rounded-tl-group fr:[&>tr:first-child>td:last-child]:rounded-tr-group",
-            "fr:[&>tr:last-child>td:first-child]:rounded-bl-group fr:[&>tr:last-child>td:last-child]:rounded-br-group",
-          )}
-        >
+        <tbody className={TABLE_BODY_CLASS}>
           {rows.map((candidate) => {
             const entries = entriesFor(candidate);
             const current = candidate.id === openId;
@@ -260,6 +252,7 @@ export function ProspectList({
               stages.find((s) => s.key === candidate.stage)?.category ===
                 "closed",
             );
+            const reason = rushClosedReasonLabel(candidate);
             const rating =
               candidate.rating_average != null
                 ? formatRushRatingAverage(candidate.rating_average)
@@ -269,46 +262,34 @@ export function ProspectList({
                 key={candidate.id}
                 data-row={candidate.id}
                 aria-current={current ? "true" : undefined}
-                className={cn(
-                  "fr:group",
-                  current ? "fr:[&>td]:bg-held" : "fr:[&>td]:bg-raised",
-                )}
+                className={tableRowClass(current)}
               >
-                <Cell wide>
+                <TableCell wide>
                   <span className="fr:flex fr:min-w-0 fr:items-center fr:gap-3">
                     <Face size="medium" name={candidate.display_name} />
-                    <button
-                      type="button"
-                      onClick={() => onOpen(candidate)}
-                      className={cn(
-                        "fr:min-w-0 fr:cursor-pointer fr:truncate fr:rounded-tile fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:text-body fr:font-semibold fr:text-text fr:hover:underline",
-                        FOCUS_CLASS,
-                      )}
-                    >
+                    <TableName onOpen={() => onOpen(candidate)}>
                       {candidate.display_name}
-                    </button>
+                    </TableName>
                     {rushMayBeDuplicate(candidate) ? (
                       <StatusSymbol status="duplicate" className="fr:-ml-2" />
                     ) : null}
                   </span>
-                </Cell>
-                <Cell muted>
-                  {closed
-                    ? (stages.find((s) => s.key === candidate.stage)?.label ??
-                      rushStageLabel(stages, candidate))
-                    : rushStageLabel(stages, candidate)}
-                </Cell>
+                </TableCell>
+                {shows("stage") ? (
+                  <TableCell muted>
+                    {closed
+                      ? (stages.find((s) => s.key === candidate.stage)?.label ??
+                        rushStandingLabel(stages, candidate))
+                      : rushStandingLabel(stages, candidate)}
+                  </TableCell>
+                ) : null}
                 {closed && shows("followUp") ? (
-                  <Cell muted>
-                    {candidate.closed_reason ? (
-                      RUSH_CLOSED_REASON_LABELS[candidate.closed_reason]
-                    ) : (
-                      <Nothing />
-                    )}
-                  </Cell>
+                  <TableCell muted>
+                    {reason ?? <TableNothing label={RUSH_LIST_WORDS.none} />}
+                  </TableCell>
                 ) : null}
                 {shows("owner") ? (
-                  <Cell>
+                  <TableCell>
                     <span className="fr:flex fr:min-w-0 fr:items-center fr:gap-2">
                       {candidate.owner_id ? (
                         <>
@@ -338,10 +319,10 @@ export function ProspectList({
                         </>
                       )}
                     </span>
-                  </Cell>
+                  </TableCell>
                 ) : null}
                 {!closed && shows("followUp") ? (
-                  <Cell>
+                  <TableCell>
                     {mark ? (
                       <span
                         className={
@@ -353,21 +334,21 @@ export function ProspectList({
                         {mark.label}
                       </span>
                     ) : (
-                      <Nothing />
+                      <TableNothing label={RUSH_LIST_WORDS.none} />
                     )}
-                  </Cell>
+                  </TableCell>
                 ) : null}
                 {shows("lastContact") ? (
-                  <Cell muted>
+                  <TableCell muted>
                     {candidate.last_contact_on ? (
                       formatRushDay(candidate.last_contact_on, today)
                     ) : (
-                      <Nothing />
+                      <TableNothing label={RUSH_LIST_WORDS.none} />
                     )}
-                  </Cell>
+                  </TableCell>
                 ) : null}
                 {showRating ? (
-                  <Cell muted>
+                  <TableCell muted>
                     {rating ? (
                       <span
                         aria-label={RUSH_BOARD_WORDS.rating(rating)}
@@ -381,11 +362,11 @@ export function ProspectList({
                         {rating}
                       </span>
                     ) : (
-                      <Nothing />
+                      <TableNothing label={RUSH_LIST_WORDS.none} />
                     )}
-                  </Cell>
+                  </TableCell>
                 ) : null}
-                <Cell>
+                <TableCell>
                   {/* Shown on hover, once the row has the focus, while its
                       menu is open, and always to a finger, so a keyboard tabs
                       from the name to it. */}
@@ -407,7 +388,7 @@ export function ProspectList({
                       }
                     />
                   </span>
-                </Cell>
+                </TableCell>
               </tr>
             );
             return (
@@ -423,83 +404,5 @@ export function ProspectList({
         </tbody>
       </table>
     </div>
-  );
-}
-
-/**
- * One cell. Its body carries the row's hover, so the wash lies over the
- * raised surface rather than under it.
- */
-function Cell({
-  wide = false,
-  muted = false,
-  children,
-}: {
-  /** The name's column: takes the room the others leave, and truncates. */
-  wide?: boolean;
-  muted?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <td
-      className={cn("fr:p-0 fr:align-middle", wide && "fr:w-full fr:max-w-0")}
-    >
-      <div
-        className={cn(
-          "fr:flex fr:min-h-row fr:items-center fr:px-3 fr:whitespace-nowrap fr:transition-colors fr:group-hover:bg-fill-hover",
-          muted ? "fr:text-text-muted" : "fr:text-text",
-        )}
-      >
-        {children}
-      </div>
-    </td>
-  );
-}
-
-/** An empty fact: a quiet dash, read out as "None". */
-function Nothing() {
-  return (
-    <>
-      <span aria-hidden="true" className="fr:text-text-off">
-        –
-      </span>
-      <span className="fr:sr-only">{RUSH_LIST_WORDS.none}</span>
-    </>
-  );
-}
-
-function SortHeader({
-  label,
-  sort,
-  onSort,
-}: {
-  label: string;
-  sort: "asc" | "desc" | null;
-  onSort: () => void;
-}) {
-  const Arrow = sort === "asc" ? S.arrowUp : S.arrowDown;
-  return (
-    <th
-      scope="col"
-      aria-sort={
-        sort === "asc" ? "ascending" : sort === "desc" ? "descending" : "none"
-      }
-      className="fr:px-3 fr:pb-2 fr:text-left fr:font-regular"
-    >
-      <button
-        type="button"
-        onClick={onSort}
-        className={cn(
-          "fr:inline-flex fr:cursor-pointer fr:items-center fr:gap-1 fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:text-meta fr:whitespace-nowrap fr:text-text-muted fr:hover:text-text",
-          sort && "fr:text-text",
-          FOCUS_CLASS,
-        )}
-      >
-        {label}
-        {sort ? (
-          <Arrow aria-hidden="true" className="fr:size-icon-small" />
-        ) : null}
-      </button>
-    </th>
   );
 }

@@ -1,8 +1,3 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
 import { TASK_PEOPLE_MAX } from '@repo/validation';
 import {
   TASK_SUGGESTION_DESCRIPTION_MAX_LENGTH,
@@ -12,11 +7,18 @@ import {
   taskChangeView,
   taskWithGuess,
 } from './ai-suggestion-task-kind';
+import {
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const MEMBER = '44444444-4444-4444-8444-444444444444';
 
 describe('TaskSuggestionKind (#4309)', () => {
   const kind = new TaskSuggestionKind(
+    {} as never,
+    {} as never,
     {} as never,
     {} as never,
     {} as never,
@@ -80,6 +82,8 @@ describe('TaskSuggestionKind (#4309)', () => {
     const create = jest.fn().mockResolvedValue({ id: 'copy-1' });
     const groupKind = new TaskSuggestionKind(
       { create } as never,
+      { create } as never,
+      { create } as never,
       {} as never,
       {} as never,
       {} as never,
@@ -142,7 +146,7 @@ describe('TaskSuggestionKind (#4309)', () => {
       description: null,
     });
     expect(() => kind.applyEdits(base, { title: '  ' })).toThrow(
-      BadRequestException,
+      InvalidInputError,
     );
   });
 
@@ -251,6 +255,8 @@ describe('TaskSuggestionKind (#4309)', () => {
       const create = jest.fn().mockResolvedValue({ id: 'task-1' });
       const post = jest.fn().mockResolvedValue({ id: 'posting-1' });
       const accepting = new TaskSuggestionKind(
+        { create } as never,
+        { create } as never,
         { create } as never,
         { create: post } as never,
         {} as never,
@@ -414,6 +420,8 @@ describe('TaskSuggestionKind (#4309)', () => {
       const invitedMemberIdsOf = jest.fn().mockResolvedValue(invitedIds);
       const handler = new TaskSuggestionKind(
         { create, activeAmong } as never,
+        { create, activeAmong } as never,
+        { create, activeAmong } as never,
         {} as never,
         { invitedMemberIdsOf } as never,
         {} as never,
@@ -453,7 +461,7 @@ describe('TaskSuggestionKind (#4309)', () => {
           source: MEETING,
         }),
       ).rejects.toMatchObject({
-        response: { code: 'ai.suggestion.incomplete' },
+        body: { code: 'ai.suggestion.incomplete' },
       });
       expect(create).not.toHaveBeenCalled();
     });
@@ -472,7 +480,7 @@ describe('TaskSuggestionKind (#4309)', () => {
           source: MEETING,
         }),
       ).rejects.toMatchObject({
-        response: { code: 'ai.suggestion.incomplete' },
+        body: { code: 'ai.suggestion.incomplete' },
       });
       expect(create).not.toHaveBeenCalled();
     });
@@ -498,7 +506,7 @@ describe('TaskSuggestionKind (#4309)', () => {
           source: MEETING,
         }),
       ).rejects.toMatchObject({
-        response: { code: 'ai.suggestion.incomplete' },
+        body: { code: 'ai.suggestion.incomplete' },
       });
       expect(nobody.create).not.toHaveBeenCalled();
     });
@@ -625,6 +633,8 @@ describe('TaskSuggestionKind (#4309)', () => {
       const create = jest.fn().mockResolvedValue({ id: 'task-1' });
       const making = new TaskSuggestionKind(
         { create } as never,
+        { create } as never,
+        { create } as never,
         {} as never,
         {} as never,
         {} as never,
@@ -657,6 +667,8 @@ describe('TaskSuggestionKind (#4309)', () => {
     it('posts a tier task up for grabs with its points and proof', async () => {
       const post = jest.fn().mockResolvedValue({ id: 'posting-1' });
       const posting = new TaskSuggestionKind(
+        {} as never,
+        {} as never,
         {} as never,
         { create: post } as never,
         {} as never,
@@ -766,7 +778,7 @@ describe('TaskSuggestionKind (#4309)', () => {
       ).not.toHaveProperty('recurrence_rule');
       expect(() =>
         kind.applyEdits(base, { recurrence_rule: 'every week' }),
-      ).toThrow(BadRequestException);
+      ).toThrow(InvalidInputError);
     });
 
     it('refuses to accept a repeat for several people, with no day, or from a tier', () => {
@@ -787,6 +799,8 @@ describe('TaskSuggestionKind (#4309)', () => {
     it('makes the task with its rule', async () => {
       const create = jest.fn().mockResolvedValue({ id: 'task-1' });
       const making = new TaskSuggestionKind(
+        { create } as never,
+        { create } as never,
         { create } as never,
         {} as never,
         {} as never,
@@ -813,6 +827,8 @@ describe('TaskSuggestionKind (#4309)', () => {
       const create = jest.fn();
       const post = jest.fn();
       const linking = new TaskSuggestionKind(
+        { findById, create } as never,
+        { findById, create } as never,
         { findById, create } as never,
         { create: post } as never,
         {} as never,
@@ -844,7 +860,7 @@ describe('TaskSuggestionKind (#4309)', () => {
         kind.applyEdits(kind.normalizeProposal({ title: 'A' })!, {
           existing_task_id: 'not-an-id',
         }),
-      ).toThrow(BadRequestException);
+      ).toThrow(InvalidInputError);
     });
 
     it('still counts a changed title as an edit', () => {
@@ -866,6 +882,8 @@ describe('TaskSuggestionKind (#4309)', () => {
       const assertMayCreate = jest.fn().mockResolvedValue(undefined);
       const create = jest.fn();
       const linking = new TaskSuggestionKind(
+        { create } as never,
+        { create } as never,
         { create } as never,
         {} as never,
         {} as never,
@@ -903,10 +921,12 @@ describe('TaskSuggestionKind (#4309)', () => {
         {} as never,
         {} as never,
         {} as never,
+        {} as never,
+        {} as never,
         {
           findById: jest
             .fn()
-            .mockRejectedValue(new NotFoundException('Event not found')),
+            .mockRejectedValue(new NotFoundError('Event not found')),
           assertMayCreate: jest.fn().mockResolvedValue(undefined),
         } as never,
       );
@@ -920,7 +940,7 @@ describe('TaskSuggestionKind (#4309)', () => {
           userId: 'officer-1',
           payload,
         }),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it('refuses an officer who may not make events, and makes nothing', async () => {
@@ -929,11 +949,13 @@ describe('TaskSuggestionKind (#4309)', () => {
         {} as never,
         {} as never,
         {} as never,
+        {} as never,
+        {} as never,
         {
           findById,
           assertMayCreate: jest
             .fn()
-            .mockRejectedValue(new ForbiddenException('No events')),
+            .mockRejectedValue(new NotAllowedError('No events')),
         } as never,
       );
       const payload = linking.applyEdits(
@@ -947,7 +969,7 @@ describe('TaskSuggestionKind (#4309)', () => {
           payload,
           enabledModules: { events: false },
         }),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(findById).not.toHaveBeenCalled();
     });
 
@@ -976,17 +998,19 @@ describe('TaskSuggestionKind (#4309)', () => {
       const base = kind.normalizeProposal({ title: 'A' })!;
       expect(() =>
         kind.applyEdits(base, { existing_event_id: 'nope' }),
-      ).toThrow(BadRequestException);
+      ).toThrow(InvalidInputError);
       expect(() =>
         kind.applyEdits(base, {
           existing_event_id: EVENT,
           existing_task_id: EVENT,
         }),
-      ).toThrow(BadRequestException);
+      ).toThrow(InvalidInputError);
     });
 
     it("reads the event's name, description and day for the change log", async () => {
       const linking = new TaskSuggestionKind(
+        {} as never,
+        {} as never,
         {} as never,
         {} as never,
         {} as never,

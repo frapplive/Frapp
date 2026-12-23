@@ -1,4 +1,4 @@
-import { BadRequestException, Logger } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
 import { Event } from '#domain/entities/event.entity';
 import {
@@ -7,6 +7,7 @@ import {
   occurrenceRows,
   type EventServiceFixture,
 } from '#test/helpers/event-service.fixture';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 // Moved out of `event.service.spec.ts` with the methods (#3270). Cases drive
 // `EventService.create` / `update` / `delete`, which delegate here.
@@ -625,7 +626,7 @@ describe('EventSeriesService', () => {
           recurrence_rule:
             'FREQ=WEEKLY;INTERVAL=1;BYDAY=TU;UNTIL=20270115;TZID=America/New_York',
         }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(mockEventRepo.create).not.toHaveBeenCalled();
     });
 
@@ -845,7 +846,7 @@ describe('EventSeriesService', () => {
             { start_time: '2026-03-22T17:00:00.000Z' },
             'series',
           ),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
         expect(mockEventRepo.update).not.toHaveBeenCalled();
       });
 
@@ -1261,7 +1262,7 @@ describe('EventSeriesService', () => {
             },
             'series',
           ),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
 
         expect(mockEventRepo.update).not.toHaveBeenCalled();
         expect(mockEventRepo.deleteReplacedOccurrences).not.toHaveBeenCalled();
@@ -1275,7 +1276,7 @@ describe('EventSeriesService', () => {
         // whole defect. Refuse rather than report a 200 that wrote nothing.
         await expect(
           service.update('parent-1', 'ch-1', { name: 'Renamed' }, 'series'),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
 
         expect(mockEventRepo.update).not.toHaveBeenCalled();
         expect(mockEventRepo.updateMany).not.toHaveBeenCalled();
@@ -1651,7 +1652,7 @@ describe('EventSeriesService', () => {
             },
             'series',
           ),
-        ).rejects.toBeInstanceOf(BadRequestException);
+        ).rejects.toBeInstanceOf(InvalidInputError);
         expect(mockEventRepo.update).not.toHaveBeenCalled();
         expect(mockEventRepo.createMany).not.toHaveBeenCalled();
       });
@@ -1673,7 +1674,7 @@ describe('EventSeriesService', () => {
             },
             'series',
           ),
-        ).rejects.toBeInstanceOf(BadRequestException);
+        ).rejects.toBeInstanceOf(InvalidInputError);
         expect(mockEventRepo.update).not.toHaveBeenCalled();
         expect(mockEventRepo.createMany).not.toHaveBeenCalled();
       });
@@ -1725,7 +1726,7 @@ describe('EventSeriesService', () => {
             { recurrence_rule: 'DAILY' },
             'series',
           ),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
 
         expect(mockEventRepo.deleteReplacedOccurrences).not.toHaveBeenCalled();
         expect(mockEventRepo.update).not.toHaveBeenCalled();
@@ -1788,7 +1789,7 @@ describe('EventSeriesService', () => {
             },
             'series',
           ),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
         expect(mockEventRepo.update).not.toHaveBeenCalled();
         expect(mockEventRepo.updateMany).not.toHaveBeenCalled();
       });
@@ -2497,7 +2498,7 @@ describe('EventSeriesService', () => {
               start_time: '2026-03-22T18:00:00.000Z',
               end_time: '2026-03-22T19:00:00.000Z',
             }),
-          ).rejects.toBeInstanceOf(BadRequestException);
+          ).rejects.toBeInstanceOf(InvalidInputError);
           expect(mockEventRepo.update).not.toHaveBeenCalled();
         });
 
@@ -2535,7 +2536,7 @@ describe('EventSeriesService', () => {
             recurrence_rule:
               'FREQ=WEEKLY;INTERVAL=1;BYDAY=SU;UNTIL=20260305;TZID=UTC',
           }),
-        ).rejects.toBeInstanceOf(BadRequestException);
+        ).rejects.toBeInstanceOf(InvalidInputError);
         expect(mockEventRepo.update).not.toHaveBeenCalled();
       });
     });

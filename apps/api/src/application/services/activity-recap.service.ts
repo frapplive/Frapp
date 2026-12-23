@@ -12,7 +12,7 @@ import type { EnabledModules } from './module-gate';
 import { PointsService } from './points.service';
 import { ServiceEntryService } from './service-entry.service';
 import { StudyHoursService } from './study-hours.service';
-import { TaskService } from './task.service';
+import { TaskReadService } from './task-read.service';
 
 /** The parts of the recap, as `unavailable` names them. */
 export const RECAP_PARTS = [
@@ -112,7 +112,7 @@ export class ActivityRecapService {
   private readonly logger = new Logger(ActivityRecapService.name);
 
   constructor(
-    private readonly taskService: TaskService,
+    private readonly taskReads: TaskReadService,
     private readonly eventService: EventService,
     private readonly pointsService: PointsService,
     private readonly serviceEntryService: ServiceEntryService,
@@ -234,7 +234,7 @@ export class ActivityRecapService {
     { start, end }: Window,
   ): Promise<number> {
     const doneSince = (at: Date) =>
-      this.taskService.count(chapterId, userId, false, {
+      this.taskReads.count(chapterId, userId, false, {
         status: TaskStatus.COMPLETED,
         completedSince: at.toISOString(),
       });

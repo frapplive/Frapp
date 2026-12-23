@@ -1,7 +1,7 @@
-import { NotFoundException } from '@nestjs/common';
 import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { MeetingController } from './meeting.controller';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 /**
  * The permissions each minutes route asks for at the guard, beyond the
@@ -106,7 +106,7 @@ describe('MeetingController send', () => {
   const build = (refuse = false) => {
     const meetings = {
       channelCardFor: jest.fn(async () => {
-        if (refuse) throw new NotFoundException('Minutes not found');
+        if (refuse) throw new NotFoundError('Minutes not found');
         return CARD;
       }),
     };
@@ -146,7 +146,7 @@ describe('MeetingController send', () => {
     const { controller, chat } = build(true);
     await expect(
       controller.send('ch', 'user', 'mtg', { channel_id: 'chan' }),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    ).rejects.toBeInstanceOf(NotFoundError);
     expect(chat.sendMinutesCard).not.toHaveBeenCalled();
   });
 });

@@ -112,7 +112,7 @@ describe("useBadgeSyncRuntime", () => {
     expect(mockState.setBadgeCount).toHaveBeenCalledWith(7);
   });
 
-  // ChatService writes a notifications row (target.screen: "chat") for every
+  // The API writes a notifications row (target.screen: "chat") for every
   // DM/group-DM/announcement message, on top of the read-receipt count
   // useChannelUnreadCounts already reflects for that channel — counting an
   // unread chat-targeted notification row here would double it.

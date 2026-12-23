@@ -31,8 +31,7 @@ import { SearchModule } from '../search/search.module';
  */
 @Module({
   imports: [
-    // `ChatService`, held only through `ChatChannelReadsService`: the
-    // member's channel list and unread counts.
+    // `ChatChannelReadsService`: the member's channel list and unread counts.
     ChatModule,
     // `ChatCatchUpService.readStretch`: the one reader of chat for a model.
     ChatCatchUpModule,

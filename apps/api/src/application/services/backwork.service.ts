@@ -1,12 +1,4 @@
-import {
-  Inject,
-  Injectable,
-  NotFoundException,
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Logger,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   MAX_BACKWORK_UPLOAD_BYTES,
   MAX_BACKWORK_UPLOAD_LABEL,
@@ -61,7 +53,13 @@ import {
   courseEditRefusal,
 } from '#domain/utils/backwork-course-rules';
 import { stripUploadedPhotoMetadata } from './uploaded-photo-metadata';
-import { ServerError } from '#domain/errors/domain-error';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+  ServerError,
+} from '#domain/errors/domain-error';
 
 const BACKWORK_BUCKET = 'backwork';
 
@@ -272,7 +270,7 @@ export class BackworkService {
     if (
       (await this.resourceRepo.countByStoragePath(chapterId, storagePath)) > 0
     ) {
-      throw new ConflictException(
+      throw new ConflictError(
         'storage_path is already in use; request a new upload URL',
       );
     }
@@ -338,7 +336,7 @@ export class BackworkService {
         : existing.uploader_id === input.uploader_id
           ? 'This file is already in your drafts.'
           : 'Someone in your chapter already saved this file as a draft.';
-      throw new ConflictException({
+      throw new ConflictError({
         message,
         existingResourceId: existing.id,
       });
@@ -360,7 +358,7 @@ export class BackworkService {
 
     const isRedacted = input.is_redacted ?? false;
     const refusal = fileRefusal(input, isRedacted);
-    if (refusal) throw new BadRequestException(refusal);
+    if (refusal) throw new InvalidInputError(refusal);
 
     const columns = await this.resolveColumns(input.chapter_id, input);
     const created = await this.resourceRepo.create({
@@ -524,7 +522,7 @@ export class BackworkService {
     uploaderId: string,
   ): Promise<string> {
     const draft = await this.findOwnDraft(id, chapterId, uploaderId);
-    if (!draft) throw new NotFoundException('Draft not found');
+    if (!draft) throw new NotFoundError('Draft not found');
     return this.storageProvider.getSignedDownloadUrl(
       BACKWORK_BUCKET,
       draft.storage_path,
@@ -546,7 +544,7 @@ export class BackworkService {
     replacement?: { storage_path: string; file_hash: string },
   ): Promise<BackworkResource> {
     const draft = await this.findOwnDraft(id, chapterId, uploaderId);
-    if (!draft) throw new NotFoundException('Draft not found');
+    if (!draft) throw new NotFoundError('Draft not found');
     if (!replacement) {
       // Clears the one key in SQL (#5237), so an edit landing meanwhile stays.
       const [row] = await this.resourceRepo.editDraftFields(
@@ -555,14 +553,14 @@ export class BackworkService {
         uploaderId,
         { set: {}, clear: ['pages_unchecked'] },
       );
-      if (!row) throw new NotFoundException('Draft not found');
+      if (!row) throw new NotFoundError('Draft not found');
       return row;
     }
 
     // Only a draft still waiting for its check takes a new file: the check
     // is the one flow that flattens the file again (#5252).
     if (!draft.draft_fields?.pages_unchecked) {
-      throw new ConflictException("This draft's pages are already checked.");
+      throw new ConflictError("This draft's pages are already checked.");
     }
     await this.claimUnusedStoragePath(chapterId, replacement.storage_path);
     const existing = await this.resourceRepo.findByFileHash(
@@ -570,7 +568,7 @@ export class BackworkService {
       replacement.file_hash,
     );
     if (existing && existing.id !== id) {
-      throw new ConflictException({
+      throw new ConflictError({
         message: 'A file with the same hash already exists in this chapter',
         existingResourceId: existing.id,
       });
@@ -588,7 +586,7 @@ export class BackworkService {
         file_hash: replacement.file_hash,
       },
     );
-    if (!row) throw new NotFoundException('Draft not found');
+    if (!row) throw new NotFoundError('Draft not found');
     await this.deleteFileIfUnused(
       chapterId,
       draft.storage_path,
@@ -678,13 +676,13 @@ export class BackworkService {
       chapterId,
       uploaderId,
     );
-    if (!draft) throw new NotFoundException('Draft not found');
+    if (!draft) throw new NotFoundError('Draft not found');
     const deleted = await this.resourceRepo.deleteDraft(
       id,
       chapterId,
       uploaderId,
     );
-    if (!deleted) throw new NotFoundException('Draft not found');
+    if (!deleted) throw new NotFoundError('Draft not found');
     await this.deleteFileIfUnused(
       chapterId,
       draft.storage_path,
@@ -785,7 +783,7 @@ export class BackworkService {
   ): Promise<BackworkResource & { downloadUrl: string }> {
     const resource = await this.resourceRepo.findById(id, chapterId);
     if (!resource) {
-      throw new NotFoundException('Backwork resource not found');
+      throw new NotFoundError('Backwork resource not found');
     }
 
     const downloadUrl = await this.storageProvider.getSignedDownloadUrl(
@@ -843,7 +841,7 @@ export class BackworkService {
       includeDrafts: true,
     });
     if (!resource) {
-      throw new NotFoundException('Backwork resource not found');
+      throw new NotFoundError('Backwork resource not found');
     }
 
     // The row first, then its file only if no other row still names it
@@ -873,7 +871,7 @@ export class BackworkService {
     // of another chapter's departments by UUID.
     const updated = await this.departmentRepo.update(id, chapterId, data);
     if (!updated) {
-      throw new NotFoundException('Department not found');
+      throw new NotFoundError('Department not found');
     }
     return updated;
   }
@@ -889,7 +887,7 @@ export class BackworkService {
   ): Promise<BackworkProfessor> {
     const updated = await this.professorRepo.update(id, chapterId, data);
     if (!updated) {
-      throw new NotFoundException('Professor not found');
+      throw new NotFoundError('Professor not found');
     }
     return updated;
   }
@@ -913,7 +911,7 @@ export class BackworkService {
       chapterId,
     );
     if (!department) {
-      throw new NotFoundException('Department not found');
+      throw new NotFoundError('Department not found');
     }
     // Stored as files store it (#5580), so a course named from "MATH 2010"
     // is the course the files under "2010" join.
@@ -922,7 +920,7 @@ export class BackworkService {
       input.course_number,
     );
     if (!courseNumber) {
-      throw new BadRequestException('course_number must not be blank');
+      throw new InvalidInputError('course_number must not be blank');
     }
     // Read only to answer a refused or impossible edit with a clear 403 or
     // 400; the write itself (`backwork_course_write`) applies the edit to the
@@ -947,9 +945,9 @@ export class BackworkService {
       },
       isAdmin,
     );
-    if (refusal) throw new ForbiddenException(refusal);
+    if (refusal) throw new NotAllowedError(refusal);
     const tooLong = courseTextTooLong(name, add);
-    if (tooLong) throw new BadRequestException(tooLong);
+    if (tooLong) throw new InvalidInputError(tooLong);
     const resultingName = !setName
       ? (stored?.name ?? null)
       : isAdmin
@@ -962,12 +960,12 @@ export class BackworkService {
       resultingName,
     );
     if (predicted.length > MAX_COURSE_NICKNAMES) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `A course takes at most ${MAX_COURSE_NICKNAMES} nicknames`,
       );
     }
     if (!stored && !name && add.length === 0) {
-      throw new BadRequestException('Give the course a name or a nickname');
+      throw new InvalidInputError('Give the course a name or a nickname');
     }
     const written = await this.writeCourse(chapterId, {
       departmentId: department.id,
@@ -978,7 +976,7 @@ export class BackworkService {
       add,
       remove,
     });
-    if (!written) throw new NotFoundException('Department not found');
+    if (!written) throw new NotFoundError('Department not found');
     return written;
   }
 
@@ -986,7 +984,7 @@ export class BackworkService {
   async deleteCourse(id: string, chapterId: string): Promise<void> {
     const existing = await this.courseRepo.findById(id, chapterId);
     if (!existing) {
-      throw new NotFoundException('Course not found');
+      throw new NotFoundError('Course not found');
     }
     await this.courseRepo.delete(id, chapterId);
   }
@@ -1001,11 +999,11 @@ export class BackworkService {
   async deleteDepartment(id: string, chapterId: string): Promise<void> {
     const existing = await this.departmentRepo.findById(id, chapterId);
     if (!existing) {
-      throw new NotFoundException('Department not found');
+      throw new NotFoundError('Department not found');
     }
     const referenced = await this.resourceRepo.countByDepartment(chapterId, id);
     if (referenced > 0) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `Cannot delete: ${referenced} resource(s) still reference this department. Merge it into another department first.`,
       );
     }
@@ -1015,11 +1013,11 @@ export class BackworkService {
   async deleteProfessor(id: string, chapterId: string): Promise<void> {
     const existing = await this.professorRepo.findById(id, chapterId);
     if (!existing) {
-      throw new NotFoundException('Professor not found');
+      throw new NotFoundError('Professor not found');
     }
     const referenced = await this.resourceRepo.countByProfessor(chapterId, id);
     if (referenced > 0) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `Cannot delete: ${referenced} resource(s) still reference this professor. Merge it into another professor first.`,
       );
     }
@@ -1042,14 +1040,14 @@ export class BackworkService {
     chapterId: string,
   ): Promise<{ reassigned: number }> {
     if (sourceId === targetId) {
-      throw new BadRequestException('Cannot merge a department into itself');
+      throw new InvalidInputError('Cannot merge a department into itself');
     }
     const [source, target] = await Promise.all([
       this.departmentRepo.findById(sourceId, chapterId),
       this.departmentRepo.findById(targetId, chapterId),
     ]);
     if (!source || !target) {
-      throw new NotFoundException('Department not found');
+      throw new NotFoundError('Department not found');
     }
     // Courses first, so the source's names survive the delete below (its FK
     // cascades): each folds into the target's entry for the same course
@@ -1070,14 +1068,14 @@ export class BackworkService {
     chapterId: string,
   ): Promise<{ reassigned: number }> {
     if (sourceId === targetId) {
-      throw new BadRequestException('Cannot merge a professor into itself');
+      throw new InvalidInputError('Cannot merge a professor into itself');
     }
     const [source, target] = await Promise.all([
       this.professorRepo.findById(sourceId, chapterId),
       this.professorRepo.findById(targetId, chapterId),
     ]);
     if (!source || !target) {
-      throw new NotFoundException('Professor not found');
+      throw new NotFoundError('Professor not found');
     }
     const reassigned = await this.resourceRepo.reassignProfessor(
       chapterId,
@@ -1119,7 +1117,7 @@ export class BackworkService {
         remove: [],
         clamp: true,
       });
-      if (!written) throw new NotFoundException('Department not found');
+      if (!written) throw new NotFoundError('Department not found');
       await this.courseRepo.delete(course.id, chapterId);
     }
   }
@@ -1135,7 +1133,7 @@ export class BackworkService {
     name: string,
   ): Promise<void> {
     const tooLong = courseTextTooLong(name, []);
-    if (tooLong) throw new BadRequestException(tooLong);
+    if (tooLong) throw new InvalidInputError(tooLong);
     await this.writeCourse(chapterId, {
       departmentId,
       courseNumber,
@@ -1160,7 +1158,7 @@ export class BackworkService {
       return await this.courseRepo.write(chapterId, edit);
     } catch (error) {
       if ((error as { code?: string }).code === '23514') {
-        throw new BadRequestException(
+        throw new InvalidInputError(
           'That name or nickname is too long, or there are too many nicknames',
         );
       }

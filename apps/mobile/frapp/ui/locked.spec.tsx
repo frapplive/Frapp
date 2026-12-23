@@ -163,7 +163,7 @@ describe("a locked saved field", () => {
     await draw(
       <>
         <SavedNumberRow
-          title="Bids expire after"
+          title="Needs follow-up after"
           value="3"
           unit="days"
           locked

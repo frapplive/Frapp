@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type {
   ChapterCustomField,
   CustomFieldVisibility,
@@ -26,6 +20,11 @@ import {
   ChapterAuditLogService,
   type AuditDiff,
 } from './chapter-audit-log.service';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 /**
  * What `create` and `update` accept.
@@ -227,12 +226,12 @@ export class CustomFieldService {
     const pairs: { def: ChapterCustomField; value: string | null }[] = [];
     for (const entry of entries) {
       if (seen.has(entry.field_id)) {
-        throw new BadRequestException('Each field may appear once per save');
+        throw new InvalidInputError('Each field may appear once per save');
       }
       seen.add(entry.field_id);
       const def = defById.get(entry.field_id);
       if (!def) {
-        throw new BadRequestException(
+        throw new InvalidInputError(
           "That field isn't one of your chapter's profile fields",
         );
       }
@@ -263,7 +262,7 @@ export class CustomFieldService {
       const blank = (value ?? '').trim() === '';
       if (blank && def.required && before === null) continue;
       const checked = checkCustomFieldValue(def, value);
-      if (!checked.ok) throw new BadRequestException(checked.message);
+      if (!checked.ok) throw new InvalidInputError(checked.message);
       // Stored E.164 when it is a whole number, as the profile's own Phone
       // is (#5798), so every screen formats it alike. A cleared field is
       // stored as null in the same write, so a save is one statement.
@@ -315,7 +314,7 @@ export class CustomFieldService {
     // Major and Graduation year are the profile's own fields (#581): a field
     // keyed for them would be one no member is ever asked for.
     if (PROFILE_OWNED_CUSTOM_FIELD_KEYS.includes(dto.key)) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Major and graduation year are already on every profile. Name this field something else.',
       );
     }
@@ -323,7 +322,7 @@ export class CustomFieldService {
     // Defense-in-depth: a select field is meaningless without choices (the
     // shared zod schema enforces the same on the client/contract boundary).
     if (dto.type === 'select' && !(dto.options?.choices?.length ?? 0)) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'A select field requires a non-empty options.choices list',
       );
     }
@@ -351,7 +350,7 @@ export class CustomFieldService {
       field = await this.fields.create(row);
     } catch (error) {
       if (error instanceof CustomFieldKeyConflictError) {
-        throw new ConflictException(
+        throw new ConflictError(
           'A custom field with this key already exists in this chapter',
         );
       }
@@ -386,7 +385,7 @@ export class CustomFieldService {
       dto.options !== undefined &&
       !(dto.options?.choices?.length ?? 0)
     ) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'A select field requires a non-empty options.choices list',
       );
     }
@@ -410,7 +409,7 @@ export class CustomFieldService {
     }
 
     const field = await this.fields.update(id, chapterId, patch);
-    if (!field) throw new NotFoundException('Custom field not found');
+    if (!field) throw new NotFoundError('Custom field not found');
 
     await this.auditLog.record({
       chapterId,
@@ -472,7 +471,7 @@ export class CustomFieldService {
     chapterId: string,
   ): Promise<ChapterCustomField> {
     const field = await this.fields.findById(id, chapterId);
-    if (!field) throw new NotFoundException('Custom field not found');
+    if (!field) throw new NotFoundError('Custom field not found');
     return field;
   }
 }

@@ -649,31 +649,17 @@ describe("what today's chat draws on a row (#7590)", () => {
     expect(screen.getAllByText(MESSAGE_WORDS.pinned)).toHaveLength(1);
   });
 
-  it("draws a yes to a bid as the # Rush card, never its fallback line (#6561)", () => {
+  it("draws an old yes to a bid as its words", () => {
     draw(
       message({
         kind: "bid_accepted",
         content: "Leo Park said yes · Spring 2027 · 3 of 5",
-        payload: {
-          candidate_id: "cand-1",
-          display_name: "Leo Park",
-          class_id: "s27",
-          class_name: "Spring 2027",
-          class_yes: 3,
-          class_size: 5,
-          class_channel_id: "chan-s27",
-        },
+        payload: { candidate_id: "cand-1", display_name: "Leo Park" },
       } as Partial<ChatMessage>),
     );
-    expect(screen.getByText("Leo Park said yes")).toBeInTheDocument();
-    expect(screen.getByText("Spring 2027 · 3 of 5")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Say welcome" })).toHaveAttribute(
-      "href",
-      "/chat?channel=chan-s27",
-    );
     expect(
-      screen.queryByText("Leo Park said yes · Spring 2027 · 3 of 5"),
-    ).toBeNull();
+      screen.getByText("Leo Park said yes · Spring 2027 · 3 of 5"),
+    ).toBeInTheDocument();
   });
 
   it("plays a video link in the row only once it is pressed", async () => {

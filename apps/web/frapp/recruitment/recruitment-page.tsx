@@ -13,7 +13,7 @@ import { localIsoDate } from "@repo/formatting";
 import {
   RUSH_BOARD_WORDS,
   RUSH_MOVE_WORDS,
-  rushOpenProspectCount,
+  rushProspectCounts,
   rushPipelineAccess,
   useCurrentChapter,
   useMyPermissions,
@@ -25,6 +25,7 @@ import {
 } from "@repo/hooks";
 import {
   RUSH_CLOSED_STAGES,
+  RUSH_JOINED,
   RUSH_NO_FILTERS,
   RUSH_NO_OWNER,
   rushFilter,
@@ -39,7 +40,8 @@ import {
   type RushListSort,
 } from "@repo/hooks/rush-list";
 import { useListLayout } from "@repo/hooks/list-layout";
-import { failureLine } from "@repo/hooks/error-copy";
+import { useRushMarks } from "@repo/hooks/rush-marks";
+import { rushCanMarkJoined } from "@repo/hooks/rush-prospect-actions";
 import { matchesWordStarts } from "@repo/hooks/fuzzy-match";
 import { useKeptView } from "@repo/hooks/kept-view";
 import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
@@ -60,10 +62,10 @@ import { LinkButton } from "../ui/section-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard } from "../ui/states";
-import { errorToast } from "../ui/toast";
 import { Board } from "./board";
 import { CodeCard } from "./code-card";
 import { AddProspectDialog, ClosedReasonDialog } from "./dialogs";
+import { failed, MARK_SAYS } from "./failed";
 import { ProspectList } from "./list";
 import { ProspectPane } from "./prospect-pane";
 import { RecruitmentSignups } from "./signups";
@@ -100,8 +102,8 @@ const VIEWS = [
  * the phone's 3G7 reads too), with the ones that are on as removable chips
  * under the header. R14Board draws
  * them as a chip row and R14List the stages as tabs; here there is
- * nothing under the header at rest. The header's "N closed" opens the List
- * on Closed (3G2, #7473). Today's Follow up view, `?view=follow-up`, opens
+ * nothing under the header at rest. The header's "N joined" and "N closed"
+ * open the List on those people (3G2, #7473). Today's Follow up view, `?view=follow-up`, opens
  * with the Follow-up filter on (#7713).
  *
  * A prospect opens beside the board or list at `?prospect=<id>` (3G3 and
@@ -171,13 +173,7 @@ export function RecruitmentPage() {
   const [adding, setAdding] = useState(false);
   const mover = useRushMoveRequest<RushStage>({
     onError: (candidate, error) =>
-      errorToast({
-        line: failureLine(
-          error,
-          RUSH_MOVE_WORDS.failed(candidate.display_name),
-        ),
-        track: "recruitment-page: failed",
-      }),
+      failed(RUSH_MOVE_WORDS.failed(candidate.display_name))(error),
   });
   const today = localIsoDate(new Date());
 
@@ -246,6 +242,11 @@ export function RecruitmentPage() {
   }
 
   const candidates: readonly RushPipelineCandidate[] = data?.candidates ?? [];
+  const marks = useRushMarks({
+    stages: data?.stages ?? [],
+    access,
+    says: MARK_SAYS,
+  });
   const typed = query.trim();
   const byStage = view === "list";
   // What the read can still honour: a deleted tag's pick drops out.
@@ -264,8 +265,7 @@ export function RecruitmentPage() {
   const shown = typed
     ? filtered.filter((c) => matchesWordStarts(c.display_name, typed))
     : filtered;
-  const open = data ? rushOpenProspectCount(data.stages, candidates) : 0;
-  const closed = candidates.length - open;
+  const counts = rushProspectCounts(data?.stages ?? [], candidates);
   const working = data !== undefined && body === undefined;
   // Search and the filters narrow the board and the list; Summary and
   // Sign-ups look at the whole pipeline.
@@ -288,10 +288,31 @@ export function RecruitmentPage() {
     setView("list");
     setPicks({ ...RUSH_NO_FILTERS, owner: RUSH_NO_OWNER });
   };
-  const showClosed = () => {
+  const showOnList = (stage: string) => {
     setView("list");
-    setPicks((current) => ({ ...current, stage: RUSH_CLOSED_STAGES }));
+    setPicks((current) => ({ ...current, stage }));
   };
+  // The header's counts of who is no longer on the board, each a link to them.
+  const elsewhere = [
+    ...(counts.joined > 0
+      ? [
+          {
+            label: RUSH_BOARD_WORDS.joinedCount(counts.joined),
+            track: "recruitment-page: joined count",
+            onSelect: () => showOnList(RUSH_JOINED),
+          },
+        ]
+      : []),
+    ...(counts.closed > 0
+      ? [
+          {
+            label: RUSH_BOARD_WORDS.closedCount(counts.closed),
+            track: "recruitment-page: closed count",
+            onSelect: () => showOnList(RUSH_CLOSED_STAGES),
+          },
+        ]
+      : []),
+  ];
   const opened = openId
     ? (candidates.find((c) => c.id === openId) ?? null)
     : null;
@@ -412,16 +433,8 @@ export function RecruitmentPage() {
       >
         <PaneHeader
           title={term}
-          meta={data ? RUSH_BOARD_WORDS.openCount(open) : undefined}
-          metaLink={
-            data && closed > 0
-              ? {
-                  label: RUSH_BOARD_WORDS.closedCount(closed),
-                  track: "recruitment-page: closed count",
-                  onSelect: showClosed,
-                }
-              : undefined
-          }
+          meta={data ? RUSH_BOARD_WORDS.openCount(counts.open) : undefined}
+          metaLinks={elsewhere}
           views={
             access.view && moduleOn ? (
               <ViewSwitch
@@ -485,26 +498,28 @@ export function RecruitmentPage() {
               />
             ) : data ? (
               <>
-                {/* Closed prospects aren't on the board, so a search or a
-                  filter that finds only them finds nobody here. */}
+                {/* Joined and closed prospects aren't on the board, so a
+                  search or a filter that finds only them finds nobody here. */}
                 {(typed || filterCount > 0) &&
                 (view === "list"
                   ? shown.length === 0
-                  : rushOpenProspectCount(data.stages, shown) === 0) ? (
+                  : rushProspectCounts(data.stages, shown).open === 0) ? (
                   <EmptyLine>{RUSH_BOARD_WORDS.noMatch}</EmptyLine>
                 ) : view === "list" ? (
                   candidates.length === 0 ? (
                     noneYet
                   ) : shown.length === 0 ? (
-                    // Everyone is closed: the list holds the open ones.
+                    // Everyone joined or is closed: the list holds the open ones.
                     <EmptyLine
                       action={
-                        <LinkButton
-                          track="recruitment-page: see closed"
-                          onClick={showClosed}
-                        >
-                          {RUSH_BOARD_WORDS.seeClosed(closed)}
-                        </LinkButton>
+                        counts.closed > 0 ? (
+                          <LinkButton
+                            track="recruitment-page: see closed"
+                            onClick={() => showOnList(RUSH_CLOSED_STAGES)}
+                          >
+                            {RUSH_BOARD_WORDS.seeClosed(counts.closed)}
+                          </LinkButton>
+                        ) : undefined
                       }
                     >
                       {RUSH_BOARD_WORDS.noneOpen}
@@ -537,6 +552,18 @@ export function RecruitmentPage() {
                     today={today}
                     onOpen={openProspect}
                     onMove={mover.request}
+                    canMarkJoined={(candidate) =>
+                      writable &&
+                      rushCanMarkJoined(
+                        candidate,
+                        data.stages,
+                        access,
+                        viewerId,
+                      )
+                    }
+                    onMarkJoined={(candidate) =>
+                      marks.mark("joined", candidate)
+                    }
                     empty={candidates.length === 0 ? noneYet : undefined}
                   />
                 )}

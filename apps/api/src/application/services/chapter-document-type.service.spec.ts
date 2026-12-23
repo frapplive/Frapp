@@ -1,8 +1,3 @@
-import {
-  BadRequestException,
-  ConflictException,
-  NotFoundException,
-} from '@nestjs/common';
 import { DOCUMENT_TYPES_MAX } from '@repo/validation';
 import type { IChapterDocumentTypeRepository } from '#domain/repositories/chapter-document-type.repository.interface';
 import type { ChapterDocumentType } from '#domain/entities/chapter-document.entity';
@@ -10,6 +5,11 @@ import {
   ChapterDocumentTypeService,
   normalizeTypeName,
 } from './chapter-document-type.service';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const type = (
   name: string,
@@ -60,7 +60,7 @@ describe('ChapterDocumentTypeService', () => {
     it('refuses a name the chapter has in another case', async () => {
       typeRepo.findByChapter.mockResolvedValue([type('Bylaws')]);
       await expect(service.create('ch-1', 'BYLAWS')).rejects.toThrow(
-        ConflictException,
+        ConflictError,
       );
       expect(typeRepo.create).not.toHaveBeenCalled();
     });
@@ -68,19 +68,19 @@ describe('ChapterDocumentTypeService', () => {
     it('reports a lost race on the unique index as a conflict', async () => {
       typeRepo.create.mockResolvedValue(null);
       await expect(service.create('ch-1', 'Minutes')).rejects.toThrow(
-        ConflictException,
+        ConflictError,
       );
     });
 
     it('refuses an empty name and a full list', async () => {
       await expect(service.create('ch-1', '   ')).rejects.toThrow(
-        BadRequestException,
+        InvalidInputError,
       );
       typeRepo.findByChapter.mockResolvedValue(
         Array.from({ length: DOCUMENT_TYPES_MAX }, (_, i) => type(`T${i}`, i)),
       );
       await expect(service.create('ch-1', 'One more')).rejects.toThrow(
-        BadRequestException,
+        InvalidInputError,
       );
     });
   });
@@ -116,7 +116,7 @@ describe('ChapterDocumentTypeService', () => {
       typeRepo.findByName.mockResolvedValue(type('Minutes'));
       await expect(
         service.update('t-Mins', 'ch-1', { name: 'minutes' }),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
       expect(typeRepo.rename).not.toHaveBeenCalled();
     });
 
@@ -125,14 +125,14 @@ describe('ChapterDocumentTypeService', () => {
       typeRepo.rename.mockResolvedValue(null);
       await expect(
         service.update('t-Agenda', 'ch-1', { name: 'Schedule' }),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
     });
 
     it('refuses a name with no letter or number', async () => {
       typeRepo.findById.mockResolvedValue(type('Agenda'));
       await expect(
         service.update('t-Agenda', 'ch-1', { name: '***' }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
     });
 
     it('moves without renaming, and treats {} as a no-op', async () => {
@@ -152,7 +152,7 @@ describe('ChapterDocumentTypeService', () => {
     it('is a 404 for another chapter’s type', async () => {
       await expect(
         service.update('t-x', 'ch-1', { name: 'Anything' }),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
     });
   });
 
@@ -168,7 +168,7 @@ describe('ChapterDocumentTypeService', () => {
     it('is a 404 for a type not in the chapter', async () => {
       typeRepo.deleteWithDocuments.mockResolvedValue(false);
       await expect(service.delete('t-x', 'ch-1')).rejects.toThrow(
-        NotFoundException,
+        NotFoundError,
       );
     });
   });
@@ -197,7 +197,7 @@ describe('ChapterDocumentTypeService', () => {
       );
       await expect(
         service.resolveForUpload('ch-1', 'New kind'),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
 
       typeRepo.findByName.mockResolvedValue(type('T3'));
       await expect(service.resolveForUpload('ch-1', 't3')).resolves.toBe('T3');

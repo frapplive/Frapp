@@ -30,13 +30,13 @@ describe("NumberField", () => {
   it("names itself with its unit, on the number pad", () => {
     const box = draw(
       <NumberField
-        label="Bids expire after"
+        label="Needs follow-up after"
         unit="days"
         value="3"
         onChange={vi.fn()}
       />,
     );
-    expect(box.props.accessibilityLabel).toBe("Bids expire after (days)");
+    expect(box.props.accessibilityLabel).toBe("Needs follow-up after (days)");
     expect(box.props.keyboardType).toBe("number-pad");
   });
 

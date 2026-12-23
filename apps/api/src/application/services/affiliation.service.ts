@@ -1,9 +1,4 @@
-import {
-  ConflictException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import {
   AFFILIATION_EXISTS_CODE,
   AFFILIATION_INVALID_TRANSITION_CODE,
@@ -36,6 +31,7 @@ import type {
 } from '#domain/entities/council-chapter.entity';
 import type { SchoolChapterStatus } from '#domain/entities/school.entity';
 import { InterestFormService } from './interest-form.service';
+import { ConflictError, NotFoundError } from '#domain/errors/domain-error';
 
 export interface AffiliationSchoolView {
   link_id: string;
@@ -433,15 +429,15 @@ function chapterListing(row: TenantListing): ChapterListingView {
   };
 }
 
-function notFound(): NotFoundException {
-  return new NotFoundException({
+function notFound(): NotFoundError {
+  return new NotFoundError({
     code: AFFILIATION_NOT_FOUND_CODE,
     message: "That link isn't there any more.",
   });
 }
 
-function exists(): ConflictException {
-  return new ConflictException({
+function exists(): ConflictError {
+  return new ConflictError({
     code: AFFILIATION_EXISTS_CODE,
     message: 'That link already exists.',
   });
@@ -457,13 +453,13 @@ function refusal(reason: AffiliationRefusal): Error {
     case 'exists':
       return exists();
     case 'no_shared_school':
-      return new ConflictException({
+      return new ConflictError({
         code: AFFILIATION_NO_SHARED_SCHOOL_CODE,
         message:
           "The chapter hasn't confirmed this council's school yet, so it can't join.",
       });
     case 'invalid_transition':
-      return new ConflictException({
+      return new ConflictError({
         code: AFFILIATION_INVALID_TRANSITION_CODE,
         message: 'That link changed. Refresh to see where it stands.',
       });

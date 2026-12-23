@@ -96,13 +96,14 @@ export class CreateRushCandidateResponseDto implements RushCandidate {
   @ApiProperty({
     enum: ['none', 'extended'],
     description:
-      'The two values shipped clients read: `extended` for a bid out or accepted, `none` otherwise. `bid_state` is the whole.',
+      'The two values shipped clients read: `extended` for a bid given or someone who joined, `none` otherwise. `bid_state` is the whole.',
   })
   bid_status: RushBidStatus;
 
   @ApiProperty({
     enum: RUSH_BID_STATES,
-    description: 'The bid’s full state (#5973).',
+    description:
+      '`extended`: a bid was given. `accepted`: they joined. `declined`: they said no.',
   })
   bid_state: RushBidState;
 
@@ -154,13 +155,14 @@ export class RushCandidateViewDto implements RushCandidateView {
   @ApiProperty({
     enum: ['none', 'extended'],
     description:
-      'The two values shipped clients read: `extended` for a bid out or accepted, `none` otherwise. `bid_state` is the whole.',
+      'The two values shipped clients read: `extended` for a bid given or someone who joined, `none` otherwise. `bid_state` is the whole.',
   })
   bid_status: RushBidStatus;
 
   @ApiProperty({
     enum: RUSH_BID_STATES,
-    description: 'The bid’s full state (#5973).',
+    description:
+      '`extended`: a bid was given. `accepted`: they joined. `declined`: they said no.',
   })
   bid_state: RushBidState;
 

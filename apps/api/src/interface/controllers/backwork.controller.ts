@@ -4,7 +4,6 @@ import {
   Delete,
   Get,
   HttpCode,
-  InternalServerErrorException,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -59,6 +58,7 @@ import {
   CheckBackworkDraftDto,
   BackworkDraftFileUrlDto,
 } from '../dtos/backwork.dto';
+import { InternalFaultError } from '#domain/errors/domain-error';
 
 @ApiTags('Backwork')
 @ApiBearerAuth()
@@ -96,7 +96,7 @@ export class BackworkController {
       sizeBytes: dto.size_bytes,
     });
     if (!ticket.signedUrl || !ticket.storagePath) {
-      throw new InternalServerErrorException(
+      throw new InternalFaultError(
         'Storage did not return a signed upload URL or storage path.',
       );
     }

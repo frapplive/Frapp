@@ -9,9 +9,9 @@ import { failedUploadsLine } from "./failed-uploads-notice";
 
 /**
  * The composer's rules, once, for web and the phone (#7626, step 1 of the
- * shared composer). Each app's `chat/composer.tsx` is a shell: it keeps its
- * own state (the field, the menus, what is on its way), hands that here,
- * and draws what comes back. It computes none of this itself: which parts
+ * shared composer). Each app's `chat/composer.tsx` is a shell: it takes the
+ * field and what is on its way from `@repo/hooks/use-composer`, keeps its own
+ * menus, hands all of that here, and draws what comes back. It computes none of this itself: which parts
  * show and in what order, whether Send is ready, what a press on a grey
  * Send does, its glyph, and what the plus is. How each part is drawn (its
  * sizes, colours and glyphs) is `composerAnatomy` in `@repo/theme/tokens`.

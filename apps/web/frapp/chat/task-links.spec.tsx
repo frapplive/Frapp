@@ -80,13 +80,21 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
           ),
     isLoading: false,
   }),
-  useRecordMentionLabelFor: () => state.labelFor,
   useRecordMention: ({ id }: { id: string }) => ({ data: state.resolved[id] }),
-  useRefreshTaskMentionsAfterSend: () => state.refresh,
   useTaskMention: () => ({ data: state.mention }),
   useNowDate: () => state.now,
   useRequestChatUploadUrls: () => ({ mutateAsync: vi.fn() }),
   useUploadSignedUrl: () => ({ mutateAsync: vi.fn() }),
+}));
+// An edit's `+` links read as the label a pick writes (#6990).
+vi.mock("@repo/hooks/record-mentions", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useRecordMentionLabelFor: () => state.labelFor,
+}));
+// What went out, for the tasks it links (#7062).
+vi.mock("@repo/hooks/task-mentions", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useRefreshTaskMentionsAfterSend: () => state.refresh,
 }));
 
 /** Whose drafts the stored composer keeps (`useChatDraftScope`). */

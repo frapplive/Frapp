@@ -39,8 +39,9 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
     "A chapter's interest form, opened from a QR code with no account.",
   "/withdraw":
     "The withdraw link's page, opened from an email with no account.",
+  "/bid": "Where an old bid link lands, opened from an email.",
   "/recruitment/confirm":
-    "The bid confirmation, opened from an email with no account.",
+    "Where an old bid confirmation link lands, opened from an email.",
   // `/billing` (#7918): no page of its own. It reads the viewer's
   // permissions and replaces itself with Plan and billing or chat, drawing
   // a loading shape for that moment, as today's `/billing` does.
@@ -68,15 +69,12 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
   // leads into it.
   "/found":
     "Founding a chapter, before the app, with Back on each step until it opens.",
-  // A bid (Cutover 4.3, #6561): a prospect's, before the app, served to
-  // every browser (`app/(frapp)/(open)/layout.tsx`); it goes
-  // forward by signing in, the yes or Say no, then the welcome's steps.
   // The Frapp team's check of a council (#8756), from its email: two answers
   // and nowhere to go back to.
   "/council-review": "The council review, with no shell around it.",
-  "/bid": "A bid, before the app, with no shell around it.",
-  // Bid night: the projector page, full screen, with nothing to go back to.
-  "/bid-night": "Bid night on the projector, full screen with no chrome.",
+  // What a council shares with its school (#8827): one page for someone who
+  // belongs to no space.
+  "/school": "The school's page, with no shell around it.",
   // Sign-in (Cutover 4.6, #6564): before the app, outside the shell; it goes
   // forward by signing in, and the email code and password have their own
   // Back to the ways in.

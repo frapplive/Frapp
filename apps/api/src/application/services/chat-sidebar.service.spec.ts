@@ -1,9 +1,4 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import {
-  BadRequestException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
 import { ChatSidebarService } from './chat-sidebar.service';
 import { ChannelAccessService } from './channel-access.service';
 import {
@@ -15,6 +10,11 @@ import {
   type IChatCategoryRepository,
 } from '#domain/repositories/chat.repository.interface';
 import type { ChatSidebarPreferences } from '#domain/entities/chat-sidebar.entity';
+import {
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const CHAPTER = 'chap-1';
 const USER = 'user-1';
@@ -151,7 +151,7 @@ describe('ChatSidebarService', () => {
 
     it('refuses an empty body', async () => {
       await expect(service.updateFilters(CHAPTER, USER, {})).rejects.toThrow(
-        BadRequestException,
+        InvalidInputError,
       );
       expect(repo.updateFilters).not.toHaveBeenCalled();
     });
@@ -195,7 +195,7 @@ describe('ChatSidebarService', () => {
           `category:${CATEGORY}`,
           true,
         ),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(repo.setSectionCollapsed).not.toHaveBeenCalled();
     });
 
@@ -223,10 +223,10 @@ describe('ChatSidebarService', () => {
       async (key) => {
         await expect(
           service.setSectionCollapsed(CHAPTER, USER, key, true),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
         await expect(
           service.setSectionCollapsed(CHAPTER, USER, key, false),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
         expect(repo.setSectionCollapsed).not.toHaveBeenCalled();
       },
     );
@@ -245,10 +245,10 @@ describe('ChatSidebarService', () => {
     });
 
     it('stores nothing for a channel the member cannot read', async () => {
-      access.assertChannelAccess.mockRejectedValue(new ForbiddenException());
+      access.assertChannelAccess.mockRejectedValue(new NotAllowedError());
 
       await expect(service.pin(CHAPTER, USER, 'ch-secret')).rejects.toThrow(
-        ForbiddenException,
+        NotAllowedError,
       );
       expect(repo.pin).not.toHaveBeenCalled();
     });

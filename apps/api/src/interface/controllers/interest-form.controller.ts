@@ -28,6 +28,8 @@ import { PermissionsGuard } from '../guards/permissions.guard';
 import { clientAddress } from '../guards/custom-throttler.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import { RequireModule } from '../decorators/module.decorator';
+import { FreeTier } from '../decorators/subscription.decorator';
+import { TenantKinds } from '../decorators/tenant-kinds.decorator';
 import {
   CurrentChapterId,
   CurrentUser,
@@ -35,6 +37,7 @@ import {
 import {
   AddInterestFormLabelDto,
   CandidateFormDto,
+  CouncilFormSettingsDto,
   ConfirmInterestFormCodeDto,
   LinkedCandidateDto,
   InterestFormCodeSentDto,
@@ -47,6 +50,7 @@ import {
   PublicInterestFormDto,
   StartInterestFormCodeDto,
   SubmitInterestFormDto,
+  UpdateCouncilFormDto,
   UpdateInterestFormDto,
 } from '../dtos/interest-form.dto';
 import {
@@ -164,7 +168,7 @@ export class InterestFormController {
     summary:
       'Same person: fold this form prospect into the hand-added one of the same name',
     description:
-      "The hand-added prospect gains the PNM, the submissions, tags, notes, ratings, votes and contacts; this one is deleted. 409 `interest_form.namesake.gone` when no link is offered any more, `interest_form.namesake.has_bid` while this prospect's bid is open or accepted.",
+      'The hand-added prospect gains the PNM, the submissions, tags, notes, ratings, votes and contacts; this one is deleted. 409 `interest_form.namesake.gone` when no link is offered any more, `interest_form.namesake.has_bid` while this prospect is marked as given a bid or joined.',
   })
   @ApiOkResponse({ type: LinkedCandidateDto })
   linkNamesake(
@@ -228,9 +232,96 @@ export class InterestFormController {
 }
 
 /**
+ * The council's own form (#8802, `ifc-recruitment.md` § The council's form),
+ * on its Recruitment page: its link, a code per place, and whether it takes
+ * sign-ups. `council:recruitment_view` reads it, as it reads the list they
+ * land on; every change takes `council:recruitment_manage`.
+ */
+@ApiTags('Council recruitment')
+@ApiBearerAuth()
+@UseGuards(SupabaseAuthGuard, ChapterGuard, PermissionsGuard)
+@TenantKinds('council')
+@FreeTier()
+@Controller('council/recruitment/form')
+export class CouncilFormController {
+  constructor(private readonly forms: InterestFormService) {}
+
+  @Get()
+  @RequirePermissions(SystemPermissions.COUNCIL_RECRUITMENT_VIEW)
+  @ApiOperation({
+    summary: "The council's sign-up form and its QR codes",
+    description:
+      'Written open on the first read; the season decides when it takes sign-ups. 403 `council.recruitment_off` for a council whose recruitment model is `none`.',
+  })
+  @ApiOkResponse({ type: CouncilFormSettingsDto })
+  get(
+    @CurrentChapterId() councilId: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<CouncilFormSettingsDto> {
+    return this.forms.getCouncilSettings(councilId, userId);
+  }
+
+  @Patch()
+  @RequirePermissions(SystemPermissions.COUNCIL_RECRUITMENT_MANAGE)
+  @ApiOperation({ summary: 'Stop sign-ups, or take them again' })
+  @ApiOkResponse({ type: CouncilFormSettingsDto })
+  async update(
+    @CurrentChapterId() councilId: string,
+    @CurrentUser('id') userId: string,
+    @Body() body: UpdateCouncilFormDto,
+  ): Promise<CouncilFormSettingsDto> {
+    await this.forms.updateSettings(councilId, userId, body);
+    return this.forms.getCouncilSettings(councilId, userId);
+  }
+
+  @Post('labels')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(SystemPermissions.COUNCIL_RECRUITMENT_MANAGE)
+  @ApiOperation({ summary: 'Add a QR code for a place' })
+  @ApiOkResponse({ type: CouncilFormSettingsDto })
+  async addLabel(
+    @CurrentChapterId() councilId: string,
+    @CurrentUser('id') userId: string,
+    @Body() body: AddInterestFormLabelDto,
+  ): Promise<CouncilFormSettingsDto> {
+    await this.forms.addLabel(councilId, userId, body.label);
+    return this.forms.getCouncilSettings(councilId, userId);
+  }
+
+  @Delete('labels/:labelId')
+  @RequirePermissions(SystemPermissions.COUNCIL_RECRUITMENT_MANAGE)
+  @ApiOperation({ summary: "Remove a place's QR code" })
+  @ApiOkResponse({ type: CouncilFormSettingsDto })
+  async removeLabel(
+    @CurrentChapterId() councilId: string,
+    @CurrentUser('id') userId: string,
+    @Param('labelId', ParseUUIDPipe) labelId: string,
+  ): Promise<CouncilFormSettingsDto> {
+    await this.forms.removeLabel(councilId, userId, labelId);
+    return this.forms.getCouncilSettings(councilId, userId);
+  }
+
+  @Post('replace')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(SystemPermissions.COUNCIL_RECRUITMENT_MANAGE)
+  @ApiOperation({
+    summary:
+      'Replace the form: a new link, the old link and QR codes stop working',
+  })
+  @ApiOkResponse({ type: CouncilFormSettingsDto })
+  async replace(
+    @CurrentChapterId() councilId: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<CouncilFormSettingsDto> {
+    await this.forms.replace(councilId, userId);
+    return this.forms.getCouncilSettings(councilId, userId);
+  }
+}
+
+/**
  * The public page's routes (`/f/<form-slug>`, ADR-27): no account, no
  * `ChapterGuard`. The slug is the only key; a replaced form's slug, an
- * unknown one and a chapter that takes no interest all answer 404
+ * unknown one and a tenant that has no form all answer 404
  * `interest_form.not_found`. Codes and submissions are held to ceilings per
  * address and per IP by the database (`start_interest_form_code`), on top of
  * the global per-address write limit.
@@ -326,9 +417,9 @@ export class PublicInterestFormController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
-      "Submit the form: the PNM joins the chapter's pipeline, and the council's master list once the link is accepted",
+      "Submit the form: a chapter's puts the PNM in its pipeline, and on the council's master list once the link is accepted; a council's puts them on its list and in the pipeline of each chapter ticked",
     description:
-      '400 `interest_form.proof.invalid` (expired or spent: verify again), `interest_form.consent.required` or `interest_form.answers.invalid`; 409 `interest_form.closed`.',
+      '400 `interest_form.proof.invalid` (expired or spent: verify again), `interest_form.consent.required` or `interest_form.answers.invalid`; 409 `interest_form.closed`, or `interest_form.chapters.changed` when a ticked chapter is no longer listed (the proof stays good).',
   })
   @ApiOkResponse({ type: InterestFormSubmittedDto })
   submit(

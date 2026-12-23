@@ -5,7 +5,7 @@ Rules 1, 2, 5 and 8 of [`.claude/skills/realtime-resilience/SKILL.md`](../../../
 The old text is in Git history at `d12b766`.
 
 - Reconnecting goes on underneath polling, so polling stops by itself on the next join.
-- An effect that keeps a subscription open must not depend on what it refreshes. Change pings are never replayed, so a needless leave and rejoin loses any that land in between.
+- An effect that keeps a subscription open must not depend on what it refreshes. Change pings are never replayed, so a needless leave and rejoin loses any that land in between. A rejoin after a drop reads again what a ping would have refreshed.
 
 ## A refused join is not a drop
 

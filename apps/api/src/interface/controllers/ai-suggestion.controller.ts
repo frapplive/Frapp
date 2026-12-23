@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Get,
@@ -54,6 +53,7 @@ import {
   type TaskSuggestionEditsDto,
 } from '../dtos/ai-suggestion.dto';
 import { VerifySessionLocally } from '../decorators/session-check.decorator';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 /**
  * A request names changes for one kind; a suggested event's come first. The
@@ -113,7 +113,7 @@ export class AiSuggestionController {
     @Query() query: ListAiSuggestionsQueryDto,
   ): Promise<AiSuggestionListDto> {
     if (!query.source_type !== !query.source_id) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Send source_type and source_id together, or neither.',
       );
     }

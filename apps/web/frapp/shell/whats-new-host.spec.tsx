@@ -62,8 +62,8 @@ import {
   WHATS_NEW_SEEN_STORAGE_KEY,
   readWhatsNewSeen,
   resetWhatsNewForTests,
-  useWhatsNewUnread,
 } from "@/lib/whats-new";
+import { useWhatsNewUnread } from "@/lib/whats-new-unread";
 import { WhatsNewHost, WHATS_NEW_OPEN_DELAY_MS } from "./whats-new-host";
 
 function UnreadProbe() {

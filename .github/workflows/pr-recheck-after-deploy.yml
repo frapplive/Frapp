@@ -11,9 +11,8 @@ name: PR recheck after deploy
 # A re-run keeps its run's commit, which for a pull request is the test merge
 # with `main` as it stood when the run started, so re-running CI can't pick up a
 # fix that landed on `main` since. The gate's jobs read the published migration
-# snapshot (staging's and production's applied state) when they run, and
-# `migration-drift` also reads live `origin/main`, so a re-run sees the new
-# database state. Paul chose this scope over also merging `main` into red PRs.
+# snapshot (staging's and production's applied state) when they run, so a re-run
+# sees the new database state. Paul chose this scope over also merging `main` into red PRs.
 #
 # ── Why it fires on Migration snapshot, not on the deploys ──────────────────
 # The gate reads the databases through the snapshot, which

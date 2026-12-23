@@ -85,7 +85,7 @@ class FakeWebSocket {
   }
 }
 
-const TOPIC = "chat:inbox:global";
+const TOPIC = "inbox:user-1";
 const WIRE_TOPIC = `realtime:${TOPIC}`;
 
 const latestSocket = () =>

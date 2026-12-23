@@ -1,10 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import {
-  BadRequestException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
 import { ALBUM_PHOTOS_MAX, CHANNEL_PHOTOS_PAGE } from '@repo/validation';
 import {
   PhotoAlbumService,
@@ -27,6 +22,11 @@ import {
   downloadsGeotaggedPhoto,
 } from '#test/helpers/geotagged-photo.fixture';
 import type { ChannelAccessService } from './channel-access.service';
+import {
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const CHAPTER = 'ch-1';
 const CREATOR = 'u-creator';
@@ -107,7 +107,7 @@ describe('PhotoAlbumService (#6263)', () => {
   let rbac: { memberHasAnyPermission: jest.Mock };
   let blocks: { listBlockedUserIds: jest.Mock };
   let channelAccess: {
-    canRead: jest.Mock;
+    readableOrNotFound: jest.Mock;
     filterAccessibleChannelIds: jest.Mock;
   };
   let service: PhotoAlbumService;
@@ -153,7 +153,7 @@ describe('PhotoAlbumService (#6263)', () => {
     blocks = { listBlockedUserIds: jest.fn().mockResolvedValue([BLOCKED]) };
     // Reads every channel it's asked about unless a test says otherwise.
     channelAccess = {
-      canRead: jest.fn().mockResolvedValue(true),
+      readableOrNotFound: jest.fn().mockResolvedValue(OPEN_CHANNEL),
       filterAccessibleChannelIds: jest.fn(
         async (_chapter: string, _user: string, ids: string[]) => new Set(ids),
       ),
@@ -314,7 +314,7 @@ describe('PhotoAlbumService (#6263)', () => {
           service.removePhoto(ALBUM, CHAPTER, MEMBER, 'p1'),
         ];
         for (const attempt of attempts) {
-          await expect(attempt).rejects.toThrow(NotFoundException);
+          await expect(attempt).rejects.toThrow(NotFoundError);
         }
         expect(repo.findVisiblePhotos).not.toHaveBeenCalled();
         expect(repo.update).not.toHaveBeenCalled();
@@ -331,7 +331,7 @@ describe('PhotoAlbumService (#6263)', () => {
           service.get(ALBUM, CHAPTER, MEMBER),
         ).resolves.toMatchObject({ id: ALBUM });
         await expect(service.get(ALBUM, CHAPTER, MEMBER)).rejects.toThrow(
-          NotFoundException,
+          NotFoundError,
         );
       });
 
@@ -345,10 +345,10 @@ describe('PhotoAlbumService (#6263)', () => {
           }),
         );
         await expect(service.get(ALBUM, CHAPTER, MEMBER)).rejects.toThrow(
-          NotFoundException,
+          NotFoundError,
         );
         await expect(service.remove(ALBUM, CHAPTER, MEMBER)).rejects.toThrow(
-          NotFoundException,
+          NotFoundError,
         );
         expect(repo.delete).not.toHaveBeenCalled();
       });
@@ -396,7 +396,7 @@ describe('PhotoAlbumService (#6263)', () => {
       repo.findById.mockResolvedValue(null);
 
       await expect(service.get(ALBUM, CHAPTER, MEMBER)).rejects.toThrow(
-        NotFoundException,
+        NotFoundError,
       );
     });
 
@@ -454,13 +454,13 @@ describe('PhotoAlbumService (#6263)', () => {
     it('refuses a member who neither made it nor holds albums:manage', async () => {
       await expect(
         service.update(ALBUM, CHAPTER, MEMBER, { title: 'Mine now' }),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       await expect(service.remove(ALBUM, CHAPTER, MEMBER)).rejects.toThrow(
-        ForbiddenException,
+        NotAllowedError,
       );
       await expect(
         service.removePhoto(ALBUM, CHAPTER, MEMBER, 'p1'),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(repo.update).not.toHaveBeenCalled();
       expect(repo.delete).not.toHaveBeenCalled();
       expect(repo.deletePhoto).not.toHaveBeenCalled();
@@ -504,7 +504,7 @@ describe('PhotoAlbumService (#6263)', () => {
 
       await expect(
         service.update(ALBUM, CHAPTER, CREATOR, { cover_photo_id: 'other' }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
 
       await service.update(ALBUM, CHAPTER, CREATOR, { cover_photo_id: 'p1' });
       await service.update(ALBUM, CHAPTER, CREATOR, { cover_photo_id: null });
@@ -602,7 +602,7 @@ describe('PhotoAlbumService (#6263)', () => {
           service.addPhotos(ALBUM, CHAPTER, MEMBER, {
             chat_attachment_ids: ['att-1'],
           }),
-        ).rejects.toThrow(ForbiddenException);
+        ).rejects.toThrow(NotAllowedError);
       }
       expect(repo.insertPhotos).not.toHaveBeenCalled();
     });
@@ -620,7 +620,7 @@ describe('PhotoAlbumService (#6263)', () => {
           service.addPhotos(ALBUM, CHAPTER, MEMBER, {
             chat_attachment_ids: ['att-1'],
           }),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
       }
     });
 
@@ -645,14 +645,14 @@ describe('PhotoAlbumService (#6263)', () => {
         service.addPhotos(ALBUM, CHAPTER, MEMBER, {
           uploads: [{ storage_path: `chapters/other/photos/${U1}/a.jpg` }],
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
 
       storage.listFiles.mockResolvedValue([]);
       await expect(
         service.addPhotos(ALBUM, CHAPTER, MEMBER, {
           uploads: [{ storage_path: `${PREFIX}${U1}/a.jpg` }],
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(repo.insertPhotos).not.toHaveBeenCalled();
     });
 
@@ -687,7 +687,7 @@ describe('PhotoAlbumService (#6263)', () => {
         service.addPhotos(ALBUM, CHAPTER, MEMBER, {
           uploads: [{ storage_path: `${PREFIX}${U1}/preview/preview.jpg` }],
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(repo.insertPhotos).not.toHaveBeenCalled();
     });
 
@@ -708,7 +708,7 @@ describe('PhotoAlbumService (#6263)', () => {
         service.addPhotos(ALBUM, CHAPTER, MEMBER, {
           uploads: [{ storage_path: `${PREFIX}${U1}/a.jpg` }],
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
     });
 
     it("strips each upload's location, its preview copy's too, before the rows are written (#6470)", async () => {
@@ -750,21 +750,21 @@ describe('PhotoAlbumService (#6263)', () => {
         service.addPhotos(ALBUM, CHAPTER, MEMBER, {
           uploads: [{ storage_path: `${PREFIX}${U1}/a.jpg` }],
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(storage.uploadFile).not.toHaveBeenCalled();
     });
 
     it('refuses an empty add, and says so when a racing write took a photo first', async () => {
       await expect(
         service.addPhotos(ALBUM, CHAPTER, MEMBER, {}),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
 
       repo.insertPhotos.mockResolvedValue('duplicate');
       await expect(
         service.addPhotos(ALBUM, CHAPTER, MEMBER, {
           uploads: [{ storage_path: `${PREFIX}${U1}/a.jpg` }],
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
     });
   });
 
@@ -824,10 +824,10 @@ describe('PhotoAlbumService (#6263)', () => {
         id,
       });
       expect(() => parseChannelPhotosCursor('2026-11-01')).toThrow(
-        BadRequestException,
+        InvalidInputError,
       );
       expect(() => parseChannelPhotosCursor('not a time|' + id)).toThrow(
-        BadRequestException,
+        InvalidInputError,
       );
     });
 
@@ -840,12 +840,12 @@ describe('PhotoAlbumService (#6263)', () => {
       });
       await expect(
         service.listChannelPhotos(CHAPTER, MEMBER, 'chan-1', null),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
 
       repo.findChannel.mockResolvedValue(null);
       await expect(
         service.listChannelPhotos(CHAPTER, MEMBER, 'chan-1', null),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(repo.findChannelPhotos).not.toHaveBeenCalled();
     });
   });
@@ -876,7 +876,7 @@ describe('PhotoAlbumService (#6263)', () => {
         service.requestUploadUrls(CHAPTER, [
           { filename: 'notes.pdf', content_type: 'application/pdf' },
         ]),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(storage.getSignedUploadUrl).not.toHaveBeenCalled();
     });
   });
@@ -951,7 +951,7 @@ describe('PhotoAlbumService (#6263)', () => {
     });
 
     it('keeps an album for a private channel, which only its readers see (#6439 A)', async () => {
-      repo.findChannel.mockResolvedValue({
+      channelAccess.readableOrNotFound.mockResolvedValue({
         ...OPEN_CHANNEL,
         type: 'PRIVATE',
       });
@@ -975,7 +975,7 @@ describe('PhotoAlbumService (#6263)', () => {
     });
 
     it('keeps one for a channel limited to some roles too', async () => {
-      repo.findChannel.mockResolvedValue({
+      channelAccess.readableOrNotFound.mockResolvedValue({
         ...OPEN_CHANNEL,
         who_can_see: ['tier:officers'],
       });
@@ -990,10 +990,10 @@ describe('PhotoAlbumService (#6263)', () => {
         { ...OPEN_CHANNEL, type: 'GROUP_DM' },
         { ...OPEN_CHANNEL, is_audit_log: true },
       ]) {
-        repo.findChannel.mockResolvedValue(channel);
+        channelAccess.readableOrNotFound.mockResolvedValue(channel);
         await expect(
           service.setChannelAlbum(CHAPTER, CREATOR, CHANNEL, true),
-        ).rejects.toThrow(ForbiddenException);
+        ).rejects.toThrow(NotAllowedError);
       }
       expect(repo.setChannelAlbum).not.toHaveBeenCalled();
 
@@ -1003,40 +1003,34 @@ describe('PhotoAlbumService (#6263)', () => {
     });
 
     it("404s the switch, either way, to someone who can't read the channel", async () => {
-      channelAccess.canRead.mockResolvedValue(false);
+      channelAccess.readableOrNotFound.mockRejectedValue(
+        new NotFoundError('Channel not found'),
+      );
       await expect(
         service.channelAlbum(CHAPTER, CREATOR, CHANNEL),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       await expect(
         service.setChannelAlbum(CHAPTER, CREATOR, CHANNEL, true),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       await expect(
         service.setChannelAlbum(CHAPTER, CREATOR, CHANNEL, false),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(repo.findChannelAlbum).not.toHaveBeenCalled();
       expect(repo.setChannelAlbum).not.toHaveBeenCalled();
-      expect(channelAccess.canRead).toHaveBeenCalledWith(
-        CHANNEL,
-        CHAPTER,
-        CREATOR,
-      );
+      // Every call, since each names the three ids itself.
+      const asked = [CHANNEL, CHAPTER, CREATOR];
+      expect(channelAccess.readableOrNotFound.mock.calls).toEqual([
+        asked,
+        asked,
+        asked,
+      ]);
     });
 
     it('refuses when the channel closed between the read and the write', async () => {
       repo.setChannelAlbum.mockResolvedValue('closed');
       await expect(
         service.setChannelAlbum(CHAPTER, CREATOR, CHANNEL, true),
-      ).rejects.toThrow(ForbiddenException);
-    });
-
-    it('404s a channel the chapter lacks', async () => {
-      repo.findChannel.mockResolvedValue(null);
-      await expect(
-        service.channelAlbum(CHAPTER, CREATOR, CHANNEL),
-      ).rejects.toThrow(NotFoundException);
-      await expect(
-        service.setChannelAlbum(CHAPTER, CREATOR, CHANNEL, true),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotAllowedError);
     });
 
     it('titles the album within an album title, never blank', () => {

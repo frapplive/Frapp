@@ -22,7 +22,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { color, scrollbar, size, space } from "../theme";
 import { BlurTarget, GlassBackdrop, useBlurTarget } from "./glass";
-import { useFloatingBarRoom } from "./glass-tab-bar";
+import { useFloatingBarBottom, useFloatingBarRoom } from "./glass-tab-bar";
 import { PullToRefresh } from "./pull-to-refresh";
 import { Wash } from "./wash";
 
@@ -159,6 +159,12 @@ type ScreenProps = {
    * a record leaves it out.
    */
   keep?: string;
+  /**
+   * Short content still reaches the screen's foot, down to where a floating
+   * bar would stand: a thread whose composer waits there, as a conversation's
+   * does (a prospect's, R14Phones). For a screen that floats no `bar`.
+   */
+  fills?: boolean;
   /** Drawn over the content, outside its scroll view: it never moves a row. */
   overlay?: ReactNode;
   /**
@@ -191,12 +197,14 @@ export function Screen({
   scrollRef,
   onScroll,
   keep,
+  fills = false,
   overlay,
   refreshable = false,
   children,
 }: ScreenProps) {
   const insets = useSafeAreaInsets();
-  const room = useFloatingBarRoom();
+  const barRoom = useFloatingBarRoom();
+  const foot = useFloatingBarBottom();
   const target = useBlurTarget();
   const [locked, setLocked] = useState(false);
   const scroller = useRef<ScrollView | null>(null);
@@ -253,7 +261,9 @@ export function Screen({
       style={styles.fill}
       contentContainerStyle={[
         styles.content,
-        { paddingBottom: room },
+        fills
+          ? [styles.fills, { paddingBottom: foot }]
+          : { paddingBottom: barRoom },
         headerFloats &&
           (bleed
             ? styles.bleed
@@ -333,6 +343,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.ground },
   fill: { flex: 1 },
   content: { paddingTop: space[2] },
+  fills: { flexGrow: 1 },
   bleed: { paddingTop: 0 },
   floatingHeader: { position: "absolute", top: 0, left: 0, right: 0 },
 });

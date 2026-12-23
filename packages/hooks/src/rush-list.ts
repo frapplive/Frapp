@@ -1,5 +1,10 @@
 import { sortRushStages, toastLine } from "@repo/validation";
-import type { RushPipelineAccess, RushStageView } from "./rush-pipeline";
+import {
+  rushClosedReasonLabel,
+  rushStanding,
+  type RushPipelineAccess,
+  type RushStageView,
+} from "./rush-pipeline";
 import type { RushPipelineCandidate } from "./use-rush-pipeline";
 import { rushOwnerProblem, rushRowMark, RUSH_FIELD_WORDS } from "./rush-work";
 import { errorCopy } from "./error-copy";
@@ -60,7 +65,8 @@ type SortCandidate = Pick<
 >;
 
 /**
- * The list's rows in the sort picked. Owner puts nobody last going up;
+ * The list's rows in the sort picked. Stage is the board's order: the
+ * working stages, bid given, joined, closed. Owner puts nobody last going up;
  * Follow-up puts the prospects that need one first, then follow-ups by day,
  * then prospects with nothing due; Last contact puts never-contacted last
  * going down. Descending is the ascending order turned round.
@@ -75,15 +81,18 @@ export function rushListSorted<C extends SortCandidate>(
   const order = new Map(
     sortRushStages(stages).map((stage, index) => [stage.key, index]),
   );
-  const closedKeys = new Set(
-    stages.filter((s) => s.category === "closed").map((s) => s.key),
-  );
+  const stageRank = (candidate: C) => {
+    const past = ["open", "given", "joined", "closed"].indexOf(
+      rushStanding(candidate, stages),
+    );
+    return past * stages.length + (order.get(candidate.stage) ?? 0);
+  };
   const followUpKey = (candidate: C) => {
     const work = rushRowMark(
       candidate,
       staleDays,
       today,
-      closedKeys.has(candidate.stage),
+      rushStanding(candidate, stages) === "closed",
     );
     if (work?.tone === "stale") return "0";
     if (work) return `1${candidate.follow_up_on}`;
@@ -94,7 +103,7 @@ export function rushListSorted<C extends SortCandidate>(
       case "name":
         return a.display_name.localeCompare(b.display_name);
       case "stage":
-        return (order.get(a.stage) ?? 0) - (order.get(b.stage) ?? 0);
+        return stageRank(a) - stageRank(b);
       case "rating":
         return (a.rating_average ?? 0) - (b.rating_average ?? 0);
       case "owner":
@@ -104,7 +113,9 @@ export function rushListSorted<C extends SortCandidate>(
       case "last_contact":
         return (a.last_contact_on ?? "").localeCompare(b.last_contact_on ?? "");
       case "closed_reason":
-        return (a.closed_reason ?? "￿").localeCompare(b.closed_reason ?? "￿");
+        return (rushClosedReasonLabel(a) ?? "￿").localeCompare(
+          rushClosedReasonLabel(b) ?? "￿",
+        );
       case "added":
         return a.created_at.localeCompare(b.created_at);
     }

@@ -1,19 +1,23 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_RUSH_STAGES,
-  RUSH_BID_CONFIRM_WORDS,
+  RUSH_BID_STATES,
   RUSH_CONTACT_KINDS,
   RUSH_STAGE_LABEL_MAX,
   RUSH_STAGES_MAX,
   firstVisibleRushStage,
   formatRushDay,
+  formatRushPastDay,
   formatRushRatingAverage,
   isRushCandidateStale,
   isRushContactKind,
   isRushFollowUpDue,
   isRushFollowUpForViewer,
   isRushManualClosedReason,
+  rushBidGivenStage,
   rushDaysBetween,
+  rushLegacyBidStatus,
+  rushReopenStage,
   rushStaleOn,
   shiftRushDayKey,
   rushStagesProblem,
@@ -155,6 +159,27 @@ describe("firstVisibleRushStage", () => {
   });
 });
 
+describe("where a closed prospect goes back to", () => {
+  const stages = [
+    { key: "closed", category: "closed" as const, position: 9, hidden: false },
+    { key: "bid", category: "bid_ready" as const, position: 5, hidden: false },
+    { key: "met", category: "met" as const, position: 2, hidden: false },
+    { key: "new", category: "new" as const, position: 0, hidden: true },
+  ];
+
+  it("reopens into the first working stage the chapter shows", () => {
+    expect(rushReopenStage(stages)?.key).toBe("met");
+    expect(rushReopenStage([stages[0]!])).toBeUndefined();
+  });
+
+  it("puts one given a bid in Bid ready, or where Reopen does", () => {
+    expect(rushBidGivenStage(stages)?.key).toBe("bid");
+    expect(
+      rushBidGivenStage(stages.filter((stage) => stage.key !== "bid"))?.key,
+    ).toBe("met");
+  });
+});
+
 describe("formatRushRatingAverage", () => {
   it.each([
     [3, "3"],
@@ -268,6 +293,16 @@ describe("contacts, follow-ups and the stale alert (#5934)", () => {
     expect(rushDaysBetween("2026-11-24", "2026-12-01")).toBe(7);
   });
 
+  it("says a day something was done by its weekday for the past week", () => {
+    const today = "2026-11-24"; // a Tuesday
+    expect(formatRushPastDay("2026-11-24", today)).toBe("Today");
+    expect(formatRushPastDay("2026-11-23", today)).toBe("Yesterday");
+    expect(formatRushPastDay("2026-11-22", today)).toBe("Sunday");
+    expect(formatRushPastDay("2026-11-18", today)).toBe("Wednesday");
+    expect(formatRushPastDay("2026-11-17", today)).toBe("November 17");
+    expect(formatRushPastDay("2025-12-01", today)).toBe("December 1, 2025");
+  });
+
   it("knows the contact kinds", () => {
     expect(RUSH_CONTACT_KINDS).toHaveLength(6);
     expect(isRushContactKind("social_dm")).toBe(true);
@@ -275,11 +310,15 @@ describe("contacts, follow-ups and the stale alert (#5934)", () => {
   });
 });
 
-describe("RUSH_BID_CONFIRM_WORDS.invited", () => {
-  it("says the seat is saved for sign-in, never that an invite was emailed (#6561)", () => {
-    const line = RUSH_BID_CONFIRM_WORDS.invited("Northfield");
-    expect(line).not.toMatch(/emailed/i);
-    expect(line).toContain("Sign in");
-    expect(line).toContain("Northfield");
+describe("rushLegacyBidStatus", () => {
+  it("reads as a bid out for a bid given and for someone who joined, else none", () => {
+    expect(
+      RUSH_BID_STATES.map((state) => [state, rushLegacyBidStatus(state)]),
+    ).toEqual([
+      ["none", "none"],
+      ["extended", "extended"],
+      ["accepted", "extended"],
+      ["declined", "none"],
+    ]);
   });
 });

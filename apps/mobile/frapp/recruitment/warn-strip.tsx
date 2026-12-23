@@ -6,8 +6,8 @@ import { Symbol, type SymbolName } from "../ui/symbol";
 /**
  * A strip on top of a prospect's thread that asks for something, web's
  * `warn-strip.tsx` on the phone: a follow-up that is due, or someone else
- * who may be them. The quiet strips that only say where a bid stands are
- * `bid-strip.tsx`'s.
+ * who may be them. The quiet strip that only says they are closed is
+ * `closed-strip.tsx`'s.
  */
 export function WarnStrip({
   symbol,

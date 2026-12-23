@@ -168,7 +168,7 @@ describe("a locked saved field", () => {
   it("draws a number with its unit at the row's end", () => {
     drawn(
       <SavedNumberRow
-        title="Bids expire after"
+        title="Needs follow-up after"
         value="3"
         unit="days"
         locked="Your rank or higher"
@@ -176,7 +176,7 @@ describe("a locked saved field", () => {
       />,
     );
     expect(screen.queryByRole("textbox")).toBeNull();
-    expect(screen.getByText("Bids expire after")).toBeInTheDocument();
+    expect(screen.getByText("Needs follow-up after")).toBeInTheDocument();
     const lock = screen.getByRole("button", { name: "Your rank or higher" });
     expect(lock.parentElement).toHaveTextContent(/^3 days$/);
   });

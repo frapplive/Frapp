@@ -104,24 +104,16 @@ describe('SupabasePnmRepository — two councils at one school', () => {
     return { harness, repo: new SupabasePnmRepository(harness.client) };
   }
 
-  it("findSeason and findSeasons read one council's seasons", async () => {
+  it("findSeason reads one council's season", async () => {
     const { harness, repo } = setup();
     const row = await harness.expectTenantScoped(CHAPTER_A, () =>
       repo.findSeason(CHAPTER_A, 'Spring 2027'),
     );
     expect(row?.council_id).toBe(CHAPTER_A);
-    const rows = await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.findSeasons(CHAPTER_B),
-    );
-    expect(rows.map((r) => r.council_id)).toEqual([CHAPTER_B]);
   });
 
-  it("findRegistrations and findRegistrantIds read one council's list", async () => {
+  it("findRegistrantIds and findAllRegistrantIds read one council's list", async () => {
     const { harness, repo } = setup();
-    const rows = await harness.expectTenantScoped(CHAPTER_A, () =>
-      repo.findRegistrations(CHAPTER_A, 'Spring 2027'),
-    );
-    expect(rows.map((r) => r.council_id)).toEqual([CHAPTER_A]);
     const ids = await harness.expectTenantScoped(CHAPTER_B, () =>
       repo.findRegistrantIds(CHAPTER_B, [PNM]),
     );
@@ -137,6 +129,27 @@ describe('SupabasePnmRepository — two councils at one school', () => {
       repo.findDismissals(CHAPTER_A),
     );
     expect(rows.map((r) => r.council_id)).toEqual([CHAPTER_A]);
+  });
+
+  it('readMasterList names the council, the season and who is reading', async () => {
+    const { harness, repo } = setup();
+    await repo.readMasterList(CHAPTER_A, null, 'user-1');
+    expect(harness.rpcCalls).toEqual([
+      {
+        fn: 'council_master_list',
+        args: {
+          p_council_id: CHAPTER_A,
+          p_term: null,
+          p_actor_user_id: 'user-1',
+        },
+      },
+    ]);
+  });
+
+  it('asks nothing for no PNMs', async () => {
+    const { harness, repo } = setup();
+    await expect(repo.findLivePnmsAtSchool(CHAPTER_A, [])).resolves.toEqual([]);
+    expect(harness.ops).toHaveLength(0);
   });
 
   it('merge passes the acting council to merge_pnms', async () => {
@@ -176,27 +189,6 @@ describe('SupabasePnmRepository — two schools', () => {
 });
 
 describe('SupabasePnmRepository — two chapters', () => {
-  function setup() {
-    const harness = createTenantHarness({
-      tables: {
-        pnm_interests: [interest(CHAPTER_A), interest(CHAPTER_B)],
-      },
-    });
-    return { harness, repo: new SupabasePnmRepository(harness.client) };
-  }
-
-  it('findInterests reads only the chapters named', async () => {
-    const { harness, repo } = setup();
-    // A council reads its accepted chapters together, so the filter is a
-    // list, not one chapter: the list is what keeps the other chapter out.
-    const rows = await repo.findInterests([PNM], [CHAPTER_A]);
-    expect(rows.map((r) => r.chapter_id)).toEqual([CHAPTER_A]);
-    expect(harness.ops[0]).toMatchObject({ table: 'pnm_interests' });
-    expect(harness.ops[0].filters).toContainEqual(
-      expect.objectContaining({ column: 'chapter_id', value: [CHAPTER_A] }),
-    );
-  });
-
   it("isLinkedToChapter reads only that chapter's interest and candidate", async () => {
     const candidate = (chapterId: string) => ({
       id: `rc-${chapterId.slice(-4)}`,
@@ -228,13 +220,5 @@ describe('SupabasePnmRepository — two chapters', () => {
     );
 
     expect(linked).toBe(true);
-  });
-
-  it('asks nothing for no PNMs or no chapters', async () => {
-    const { harness, repo } = setup();
-    await expect(repo.findInterests([], [CHAPTER_A])).resolves.toEqual([]);
-    await expect(repo.findInterests([PNM], [])).resolves.toEqual([]);
-    await expect(repo.findLivePnmsAtSchool(CHAPTER_A, [])).resolves.toEqual([]);
-    expect(harness.ops).toHaveLength(0);
   });
 });

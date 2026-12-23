@@ -1,10 +1,4 @@
-import {
-  ConflictException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import {
   ARCHIVED_CHANNEL_REFUSAL,
   AUDIT_LOG_READ_ONLY_REFUSAL,
@@ -45,6 +39,11 @@ import {
 } from '#domain/utils/channel-access';
 import type { ChannelOperation } from '#domain/utils/channel-access';
 import { RbacService, type ChapterMemberAccess } from './rbac.service';
+import {
+  ConflictError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 /**
  * The refusal for any write in the audit log (`#chapter-audit`, #3909):
@@ -90,8 +89,8 @@ const TIMEOUT_REFUSES: ReadonlySet<ChannelAccessOperation> = new Set([
  * member-facing sentence; the clients key on the code and read until when
  * from `GET /v1/chat/timeout`.
  */
-export function chatTimedOutRefusal(): ForbiddenException {
-  return new ForbiddenException({
+export function chatTimedOutRefusal(): NotAllowedError {
+  return new NotAllowedError({
     code: CHAT_TIMED_OUT_CODE,
     message: CHAT_TIMED_OUT_REFUSAL,
   });
@@ -101,8 +100,8 @@ export function chatTimedOutRefusal(): ForbiddenException {
  * The coded 403 for a write a mute refuses (#6334). The clients key on the
  * code and name the channel from what they already show.
  */
-export function chatMutedRefusal(): ForbiddenException {
-  return new ForbiddenException({
+export function chatMutedRefusal(): NotAllowedError {
+  return new NotAllowedError({
     code: CHAT_MUTED_CODE,
     message: CHAT_MUTED_REFUSAL,
   });
@@ -145,7 +144,7 @@ function assertAuditLogTakes(
     isMessageChange(operation) &&
     !auditLogAllowsChange(operation, message)
   ) {
-    throw new ForbiddenException(AUDIT_LOG_READ_ONLY_MESSAGE);
+    throw new NotAllowedError(AUDIT_LOG_READ_ONLY_MESSAGE);
   }
 }
 
@@ -264,7 +263,7 @@ export interface ChannelMemberEntry {
  * a channel read at all: `assertChannelAccess`, `getMessages` and every list
  * surface take no grant, so "a report about a DM does not open the DM to
  * officers" stays true by construction. Today one method accepts it,
- * `ChatService.deleteReportedMessage`.
+ * `ChatEditService.deleteReportedMessage`.
  */
 export class ReportedMessageGrant {
   private constructor(
@@ -287,10 +286,10 @@ export class ReportedMessageGrant {
    */
   static fromOpenReport(report: ChatMessageReportView): ReportedMessageGrant {
     if (report.status !== 'open') {
-      throw new ConflictException('This report is no longer open');
+      throw new ConflictError('This report is no longer open');
     }
     if (!report.message_id) {
-      throw new ConflictException('The reported message no longer exists');
+      throw new ConflictError('The reported message no longer exists');
     }
     return new ReportedMessageGrant(
       report.id,
@@ -320,16 +319,16 @@ function assertGrantNames(
   operation: MessageOperation,
 ): void {
   if (operation !== 'read' && operation !== 'delete') {
-    throw new ForbiddenException('A report does not grant write access');
+    throw new NotAllowedError('A report does not grant write access');
   }
   if (grant.chapterId !== chapterId || grant.messageId !== messageId) {
-    throw new ForbiddenException('You do not have access to this channel');
+    throw new NotAllowedError('You do not have access to this channel');
   }
 }
 
 /**
  * Single source of truth for chat channel-level authorization. The chat hot
- * path (`ChatService` for reads and sends, `ChatReactionService` for reactions
+ * path (every chat service that reads, sends or changes a message, `ChatReactionService` for reactions
  * and card votes) and the poll surface (`PollService`) authorize through this
  * service so they cannot drift: every read / send / vote is
  * decided by the shared `canAccessChannel` predicate against the same
@@ -367,7 +366,7 @@ export class ChannelAccessService {
     const operation: ChannelOperation = access === 'react' ? 'read' : access;
     const channel = await this.channelRepo.findById(channelId, chapterId);
     if (!channel) {
-      throw new NotFoundException('Channel not found');
+      throw new NotFoundError('Channel not found');
     }
 
     const member = await this.memberRepo.findByUserAndChapter(
@@ -412,13 +411,13 @@ export class ChannelAccessService {
           operation: 'read',
         })
       ) {
-        throw new ForbiddenException(
+        throw new NotAllowedError(
           channel.is_audit_log
             ? AUDIT_LOG_READ_ONLY_MESSAGE
             : ARCHIVED_CHANNEL_REFUSAL,
         );
       }
-      throw new ForbiddenException('You do not have access to this channel');
+      throw new NotAllowedError('You do not have access to this channel');
     }
 
     // A timeout (#6006) refuses what the channel would otherwise take: after
@@ -465,14 +464,28 @@ export class ChannelAccessService {
     try {
       return await this.assertChannelAccess(channelId, chapterId, userId);
     } catch (error) {
-      if (
-        error instanceof ForbiddenException ||
-        error instanceof NotFoundException
-      ) {
+      if (error instanceof NotAllowedError || error instanceof NotFoundError) {
         return null;
       }
       throw error;
     }
+  }
+
+  /**
+   * The channel when `userId` reads it, and otherwise a 404 saying `missing`:
+   * a channel they can't read answers exactly as one that doesn't exist, so a
+   * route can't be used to learn which channels there are. `missing` names
+   * what was asked for, when that is something in the channel (a link).
+   */
+  async readableOrNotFound(
+    channelId: string,
+    chapterId: string,
+    userId: string,
+    missing = 'Channel not found',
+  ): Promise<ChatChannel> {
+    const channel = await this.readable(channelId, chapterId, userId);
+    if (!channel) throw new NotFoundError(missing);
+    return channel;
   }
 
   /** Whether `userId` reads the channel in this chapter ({@link readable}). */
@@ -621,12 +634,10 @@ export class ChannelAccessService {
    * for that change on this line ({@link assertAuditLogTakes}).
    *
    * Lives here, beside `assertChannelAccess`, for the reason that method's own
-   * docblock gives: more than one surface authorizes a message now (`ChatService`
-   * for pin/delete, `ChatReactionService` for reactions and votes,
+   * docblock gives: more than one surface authorizes a message now (`ChatMarkService`
+   * for pins, `ChatEditService` for edits and deletes, `ChatReactionService` for reactions and votes,
    * `ChatReminderService` for reminders), and two copies of a message-level
    * authorization helper is exactly the drift this service exists to prevent.
-   * `ChatService` keeps a thin private delegate so its call sites read
-   * unchanged.
    *
    * `grant` is the one way past the channel predicate, and it is narrow by
    * construction — see {@link ReportedMessageGrant}. With a grant the
@@ -645,7 +656,7 @@ export class ChannelAccessService {
     // pointing one at another message cannot even learn whether that id exists.
     if (grant) assertGrantNames(grant, messageId, chapterId, operation);
     const message = await this.messageRepo.findById(messageId);
-    if (!message) throw new NotFoundException('Message not found');
+    if (!message) throw new NotFoundError('Message not found');
     if (grant) {
       const channel = await this.assertGrantedMessageInChapter(
         message,
@@ -667,8 +678,8 @@ export class ChannelAccessService {
       // A message whose channel is in another chapter surfaces as a
       // channel-level 404 — normalize it so callers cannot distinguish
       // "message missing" from "message in a chapter you can't see".
-      if (error instanceof NotFoundException) {
-        throw new NotFoundException('Message not found');
+      if (error instanceof NotFoundError) {
+        throw new NotFoundError('Message not found');
       }
       throw error;
     }
@@ -702,13 +713,13 @@ export class ChannelAccessService {
       message.channel_id,
       chapterId,
     );
-    if (!channel) throw new NotFoundException('Message not found');
+    if (!channel) throw new NotFoundError('Message not found');
     const member = await this.memberRepo.findByUserAndChapter(
       userId,
       chapterId,
     );
     if (!member) {
-      throw new ForbiddenException('You do not have access to this channel');
+      throw new NotAllowedError('You do not have access to this channel');
     }
     return channel;
   }

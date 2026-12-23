@@ -1,4 +1,3 @@
-import { BadRequestException } from '@nestjs/common';
 import { GUARDS_METADATA } from '@nestjs/common/constants';
 import type { AiSuggestion } from '#domain/entities/ai-suggestion.entity';
 import { AiSuggestionController } from './ai-suggestion.controller';
@@ -7,6 +6,7 @@ import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { AiSuggestionDto } from '../dtos/ai-suggestion.dto';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 const CHAPTER = '11111111-1111-4111-8111-111111111111';
 const USER = '22222222-2222-4222-8222-222222222222';
@@ -165,7 +165,7 @@ describe('AiSuggestionController (#4309)', () => {
     );
     await expect(
       controller.list(CHAPTER, USER, null, { source_type: 'meeting' }),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toBeInstanceOf(InvalidInputError);
     expect(listForUser).not.toHaveBeenCalled();
 
     await controller.list(CHAPTER, USER, null, {

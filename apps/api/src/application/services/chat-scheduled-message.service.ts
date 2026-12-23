@@ -1,12 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { errorCodeOf } from '#domain/utils/error-code';
 import {
   CHAT_MUTED_CODE,
@@ -38,10 +30,16 @@ import type {
 import type { ChatMessage } from '#domain/entities/chat.entity';
 import { ChannelAccessService } from './channel-access.service';
 import { ChatAttachmentService } from './chat-attachment.service';
-import { ChatService } from './chat.service';
+import { ChatSendService } from './chat-send.service';
 import { NotificationService } from './notification.service';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
-import { isRefusal } from '#domain/errors/domain-error';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+  isRefusal,
+} from '#domain/errors/domain-error';
 
 /** How far ahead a message may be scheduled. Slack's limit is 120 days too. */
 const SCHEDULE_MAX_AHEAD_MS = 120 * 24 * 60 * 60 * 1000;
@@ -80,7 +78,7 @@ export type ScheduledSendOutcome =
  * `spec/behavior/chat/README.md` § Scheduled messages).
  *
  * Scheduling checks that the author may post in the channel now; the send at
- * the time goes through {@link ChatService.sendMessage} as the author, so it
+ * the time goes through {@link ChatSendService.sendMessage} as the author, so it
  * checks again then, and posts with the same pushes and mentions a live post
  * gets. The row's id is the message's `client_message_id`, so a send retried
  * after a crash answers the message already posted.
@@ -105,7 +103,7 @@ export class ChatScheduledMessageService {
     private readonly chapterRepo: IChapterRepository,
     private readonly channelAccess: ChannelAccessService,
     private readonly attachmentService: ChatAttachmentService,
-    private readonly chat: ChatService,
+    private readonly chatSends: ChatSendService,
     private readonly notifications: NotificationService,
   ) {}
 
@@ -142,7 +140,7 @@ export class ChatScheduledMessageService {
     );
     // The live send's own rules, so a mistake is said now rather than by a
     // failed row later; the send checks them again at the time.
-    await this.chat.assertSendTargets(channel, {
+    await this.chatSends.assertSendTargets(channel, {
       reply_to_id: replyToId,
       thread_root_id: threadRootId,
     });
@@ -151,7 +149,7 @@ export class ChatScheduledMessageService {
     // A soft cap: two requests at once may land one over it.
     const pending = await this.repo.countPending(chapterId, userId);
     if (pending >= SCHEDULE_MAX_PENDING) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `You can have at most ${SCHEDULE_MAX_PENDING} scheduled messages at once`,
       );
     }
@@ -188,12 +186,12 @@ export class ChatScheduledMessageService {
     // Files can't be changed here; with files, the text may go.
     const hasFiles = row.attachments.length > 0;
     if (input.content === null && !hasFiles) {
-      throw new BadRequestException('A scheduled message needs text');
+      throw new InvalidInputError('A scheduled message needs text');
     }
     // A send that posted and then died before deleting the row leaves it
     // here; an edit to it would be lost to the post's replay.
     if (await this.alreadyPosted(row)) {
-      throw new ConflictException('This message has already been sent');
+      throw new ConflictError('This message has already been sent');
     }
     const patch: ChatScheduledMessagePatch = {};
     if (input.content !== undefined) {
@@ -223,7 +221,7 @@ export class ChatScheduledMessageService {
       new Date(now).toISOString(),
     );
     if (!updated) {
-      throw new ConflictException(
+      throw new ConflictError(
         'This message is being sent right now and can no longer be changed',
       );
     }
@@ -249,10 +247,10 @@ export class ChatScheduledMessageService {
       new Date(now).toISOString(),
     );
     if (deleted.outcome === 'missing') {
-      throw new NotFoundException('Scheduled message not found');
+      throw new NotFoundError('Scheduled message not found');
     }
     if (deleted.outcome === 'held') {
-      throw new ConflictException(
+      throw new ConflictError(
         'This message is being sent right now and can no longer be deleted',
       );
     }
@@ -282,7 +280,7 @@ export class ChatScheduledMessageService {
   ): Promise<ChatMessage> {
     const row = await this.requireOwn(chapterId, userId, id);
     if (row.status !== 'pending') {
-      throw new ConflictException(
+      throw new ConflictError(
         'Edit this message to send it again; it did not post at its time',
       );
     }
@@ -292,7 +290,7 @@ export class ChatScheduledMessageService {
       new Date(now).toISOString(),
     );
     if (!claimed) {
-      throw new ConflictException('This message is already being sent');
+      throw new ConflictError('This message is already being sent');
     }
     const result = await this.deliver(claimed);
     if (result.outcome === 'sent') return result.message;
@@ -329,10 +327,10 @@ export class ChatScheduledMessageService {
         return {
           outcome: 'failed',
           reason: 'chapter_locked',
-          cause: new ForbiddenException('This chapter is read-only'),
+          cause: new NotAllowedError('This chapter is read-only'),
         };
       }
-      ({ message } = await this.chat.sendMessage({
+      ({ message } = await this.chatSends.sendMessage({
         chapter_id: row.chapter_id,
         channel_id: row.channel_id,
         sender_id: row.user_id,
@@ -441,7 +439,7 @@ export class ChatScheduledMessageService {
     id: string,
   ): Promise<ChatScheduledMessage> {
     const row = await this.repo.findForAuthor(chapterId, userId, id);
-    if (!row) throw new NotFoundException('Scheduled message not found');
+    if (!row) throw new NotFoundError('Scheduled message not found');
     return row;
   }
 }
@@ -450,7 +448,7 @@ export class ChatScheduledMessageService {
 function cleanContent(raw: string, hasFiles: boolean): string {
   const content = withoutObjectReplacement(raw);
   if (!content.trim() && !hasFiles) {
-    throw new BadRequestException('A scheduled message needs text');
+    throw new InvalidInputError('A scheduled message needs text');
   }
   return content;
 }
@@ -462,17 +460,17 @@ function checkSendAt(raw: string, now: number): string {
   // Without an offset the time would be read on the server's clock, not the
   // member's, and post hours off with no error.
   if (!HAS_OFFSET.test(raw)) {
-    throw new BadRequestException(
+    throw new InvalidInputError(
       'send_at must be a date and time with a time zone offset',
     );
   }
   const at = Date.parse(raw);
-  if (Number.isNaN(at)) throw new BadRequestException('send_at is not a time');
+  if (Number.isNaN(at)) throw new InvalidInputError('send_at is not a time');
   if (at < now - SCHEDULE_PAST_GRACE_MS) {
-    throw new BadRequestException('Pick a time in the future');
+    throw new InvalidInputError('Pick a time in the future');
   }
   if (at > now + SCHEDULE_MAX_AHEAD_MS) {
-    throw new BadRequestException(
+    throw new InvalidInputError(
       'A message can be scheduled at most 120 days ahead',
     );
   }
@@ -489,13 +487,11 @@ function refusalReason(error: unknown): ChatScheduledMessageFailure | null {
   // didn't send and the row stays to edit or send again, as for any other
   // refusal.
   const code =
-    error instanceof ForbiddenException
-      ? errorCodeOf(error.getResponse())
-      : null;
+    error instanceof NotAllowedError ? errorCodeOf(error.getResponse()) : null;
   if (code === CHAT_TIMED_OUT_CODE || code === CHAT_MUTED_CODE) {
     return 'not_sendable';
   }
-  if (error instanceof ForbiddenException) return 'no_access';
+  if (error instanceof NotAllowedError) return 'no_access';
   if (isRefusal(error)) {
     const status = error.getStatus();
     if (status === 404) return 'no_access';

@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  Inject,
-  Injectable,
-  Logger,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   CHAPTER_AUDIT_LOG_REPOSITORY,
   type IChapterAuditLogRepository,
@@ -18,6 +13,7 @@ import { clampListLimit } from '#domain/constants/list-query-limits';
 import { chapterLogKindActions } from '@repo/validation';
 import { instantOrThrow } from './instant-bound';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 /**
  * The before/after diff shape the settings family writes — one key per changed
@@ -162,13 +158,13 @@ export class ChapterAuditLogService {
     // moment can differ textually ('…Z' vs '…+00:00'), so lexicographic order
     // is not a total order over valid input.
     if (startsAt !== undefined && endsAt !== undefined && startsAt > endsAt) {
-      throw new BadRequestException('start_date must not be after end_date');
+      throw new InvalidInputError('start_date must not be after end_date');
     }
 
     let kindActions: readonly string[] | undefined;
     if (options.kind !== undefined) {
       const actions = chapterLogKindActions(options.kind);
-      if (!actions) throw new BadRequestException('kind is not a Logs kind');
+      if (!actions) throw new InvalidInputError('kind is not a Logs kind');
       kindActions = actions;
     }
 

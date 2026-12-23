@@ -1,10 +1,10 @@
+import { JOIN_MARK_MS } from "@repo/hooks/join-mark";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   clearJoinMark,
   INVITE_VISIT_MS,
   INVITE_VISIT_STORAGE_KEY,
   inviteVisitId,
-  JOIN_MARK_MS,
   joinThenFor,
   rememberJoinMark,
   isJoinSkipCandidate,

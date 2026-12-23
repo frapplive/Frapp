@@ -62,8 +62,8 @@ export function House({
     branding?: Record<string, unknown> | null;
     logoUrl?: string | null;
     /**
-     * Its colour, on a screen that isn't dressed in it (an invite, a bid, a
-     * colour being picked); null when it has none, for Frapp's gold.
+     * Its colour, on a screen that isn't dressed in it (an invite, a colour
+     * being picked); null when it has none, for Frapp's gold.
      */
     accent?: string | null;
   } | null;

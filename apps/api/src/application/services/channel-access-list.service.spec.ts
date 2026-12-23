@@ -1,4 +1,3 @@
-import { BadRequestException } from '@nestjs/common';
 import type { IChapterGroupRepository } from '#domain/repositories/chapter-group.repository.interface';
 import { createChapterGroupRepoMock } from '#test/helpers/chapter-group-repo.mock';
 import type { Role } from '#domain/entities/role.entity';
@@ -7,6 +6,7 @@ import type { IRoleTierRepository } from '#domain/repositories/role-tier.reposit
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import type { IChatCategoryRepository } from '#domain/repositories/chat.repository.interface';
 import { ChannelAccessListService } from './channel-access-list.service';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 function role(id: string, name: string, extra: Partial<Role> = {}): Role {
   return {
@@ -227,7 +227,7 @@ describe('ChannelAccessListService.normalize — groups (#4076)', () => {
   it("refuses another chapter's group", async () => {
     await expect(
       service().normalize('ch-1', { who_can_post: [`group:${FOREIGN}`] }),
-    ).rejects.toThrow(BadRequestException);
+    ).rejects.toThrow(InvalidInputError);
   });
 
   it('refuses a class year, whose members set their own year', async () => {
@@ -303,7 +303,7 @@ describe('ChannelAccessListService — named people (#8451)', () => {
         { allowUsers: true },
       ),
     ).rejects.toThrow(
-      new BadRequestException(
+      new InvalidInputError(
         "That person isn't in this chapter anymore. Reload and pick again.",
       ),
     );
@@ -318,7 +318,7 @@ describe('ChannelAccessListService — named people (#8451)', () => {
         { allowUsers: true },
       ),
     ).rejects.toThrow(
-      new BadRequestException(
+      new InvalidInputError(
         "That person isn't in this chapter anymore. Reload and pick again.",
       ),
     );
@@ -328,7 +328,7 @@ describe('ChannelAccessListService — named people (#8451)', () => {
     const { service } = makeService();
     await expect(
       service.normalize('ch-1', { who_can_see: [`user:${U1}`] }),
-    ).rejects.toThrow(BadRequestException);
+    ).rejects.toThrow(InvalidInputError);
   });
 
   it('names listed chapter members in namesFor and omits departed members', async () => {

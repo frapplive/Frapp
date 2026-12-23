@@ -1,7 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { SystemPermissions } from '#domain/constants/permissions';
-import { NotFoundError, isRefusal } from '#domain/errors/domain-error';
-import type { ChatChannel } from '#domain/entities/chat.entity';
 import { ChapterDocumentService } from './chapter-document.service';
 import { ChannelAccessService } from './channel-access.service';
 
@@ -47,7 +45,11 @@ export class DocumentChannelService {
       chapterId,
       userId,
     );
-    const channel = await this.readableChannel(chapterId, userId, channelId);
+    const channel = await this.channelAccess.readableOrNotFound(
+      channelId,
+      chapterId,
+      userId,
+    );
     // With groups, whatever the channel's lists name: the file's may name one.
     const readers = await this.channelAccess.channelReaders(
       channel,
@@ -65,26 +67,5 @@ export class DocumentChannelService {
         ),
     ).length;
     return { members: readers.length, cant_open: cantOpen };
-  }
-
-  /** The channel, when the caller reads it; a 404 otherwise. */
-  private async readableChannel(
-    chapterId: string,
-    userId: string,
-    channelId: string,
-  ): Promise<ChatChannel> {
-    try {
-      return await this.channelAccess.assertChannelAccess(
-        channelId,
-        chapterId,
-        userId,
-        'read',
-      );
-    } catch (error) {
-      if (isRefusal(error) && error.getStatus() === 403) {
-        throw new NotFoundError('Channel not found');
-      }
-      throw error;
-    }
   }
 }

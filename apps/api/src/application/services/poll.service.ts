@@ -1,11 +1,4 @@
-import {
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-  BadRequestException,
-  ForbiddenException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { ChannelOperation } from '#domain/utils/channel-access';
 import {
   isPollClosed,
@@ -29,6 +22,11 @@ import { stampCardClosed } from './card-close';
 import { ChannelAccessService } from './channel-access.service';
 import { ChatBlockService } from './chat-block.service';
 import { maskBlockedPoll } from './chat-block-mask';
+import {
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 @Injectable()
 export class PollService {
@@ -82,13 +80,13 @@ export class PollService {
     if (rejection) {
       switch (rejection.reason) {
         case 'closed':
-          throw new BadRequestException('Poll has expired');
+          throw new InvalidInputError('Poll has expired');
         case 'unknown_option':
-          throw new BadRequestException(
+          throw new InvalidInputError(
             `Invalid option index: ${rejection.option}`,
           );
         case 'cardinality':
-          throw new BadRequestException(
+          throw new InvalidInputError(
             'Single-choice poll requires exactly one option',
           );
       }
@@ -236,7 +234,7 @@ export class PollService {
   ): Promise<ChatMessage> {
     const message = await this.messageRepo.findById(messageId);
     if (!message) {
-      throw new NotFoundException('Poll not found');
+      throw new NotFoundError('Poll not found');
     }
 
     await this.channelAccess.assertChannelAccess(
@@ -248,7 +246,7 @@ export class PollService {
 
     if (allowCard && message.kind === 'poll') return message;
     if (message.type !== 'POLL') {
-      throw new BadRequestException('Message is not a poll');
+      throw new InvalidInputError('Message is not a poll');
     }
 
     return message;
@@ -289,17 +287,17 @@ export class PollService {
       { allowCard: true },
     );
 
-    // Mirrors `editMessage`'s guard (chat.service.ts) — deletion is soft, so
+    // Mirrors `editMessage`'s guard (chat-edit.service.ts) — deletion is soft, so
     // the row is still reachable by id, and a close must not resurrect a
     // deleted poll's question/options into `metadata` (deleteMessage wipes
     // `metadata` to `{}`; this method would otherwise spread the pre-delete
     // copy it just read back in below).
     if (message.is_deleted) {
-      throw new BadRequestException('Cannot close a deleted poll');
+      throw new InvalidInputError('Cannot close a deleted poll');
     }
 
     if (message.sender_id !== userId && !(await canModerate())) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'Only the poll creator or a member who manages channels can close it',
       );
     }
@@ -308,10 +306,10 @@ export class PollService {
 
     const metadata = message.metadata as PollMetadata;
     if (metadata.closed_at) {
-      throw new BadRequestException('Poll is already closed');
+      throw new InvalidInputError('Poll is already closed');
     }
     if (this.isPollExpired(metadata)) {
-      throw new BadRequestException('Poll has expired');
+      throw new InvalidInputError('Poll has expired');
     }
 
     return this.messageRepo.update(messageId, {
@@ -328,7 +326,7 @@ export class PollService {
    * its poll in `payload`, not `metadata`, so the close is stamped there:
    * `payload.closed_at` / `closed_by`, the same pair the REST shape keeps in
    * `metadata`. The API is the only writer — a client can't update a message's
-   * payload, and `ChatService.sendMessage` strips the pair from a card a
+   * payload, and `ChatSendService.sendMessage` strips the pair from a card a
    * client posts. The row update reaches every open client as a Realtime
    * UPDATE, which is how both cards draw it closed live, and the card vote
    * path (`ChatReactionService`) refuses a vote once `closed_at` is set.
@@ -342,14 +340,14 @@ export class PollService {
   ): Promise<ChatMessage> {
     const payload = message.payload;
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-      throw new BadRequestException('Malformed poll card');
+      throw new InvalidInputError('Malformed poll card');
     }
     const card = payload as CardPollPayload;
     if (card.closed_at) {
-      throw new BadRequestException('Poll is already closed');
+      throw new InvalidInputError('Poll is already closed');
     }
     if (isPollClosed(card.closes_at)) {
-      throw new BadRequestException('Poll has expired');
+      throw new InvalidInputError('Poll has expired');
     }
 
     return stampCardClosed(
@@ -364,7 +362,7 @@ export class PollService {
   /**
    * Post a `system_audit` notice into the poll's channel announcing that it
    * expired (#404). Uses `messageRepo.create` directly rather than
-   * `ChatService.sendMessage` — the same reason `postWelcomeMessage`
+   * `ChatSendService.sendMessage` — the same reason `postWelcomeMessage`
    * bypasses it: that path would reject
    * `SYSTEM_SENDER_ID` as a poster. `push-rules.ts` already suppresses push
    * for `system_audit`, so this is visible in the channel without paging
@@ -386,7 +384,7 @@ export class PollService {
    * the quote, and a quote of a blocked member's message is already masked
    * (§ What a block does and does not hide, "quoted in someone else's reply").
    * It replies in a channel with a who-can-post list too, where
-   * `ChatService.sendMessage` refuses a member not on the list; the chat spec
+   * `ChatSendService.sendMessage` refuses a member not on the list; the chat spec
    * records this notice as the one server-written exception.
    */
   async announceExpiry(pollId: string, channelId: string): Promise<void> {

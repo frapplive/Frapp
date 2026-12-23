@@ -38,9 +38,8 @@ name: Deploy staging
 # inherit hands the called job nothing else.
 #
 # ── Names other things depend on ────────────────────────────────────────────
-# `migration-snapshot.yml` triggers on this workflow's NAME, "Deploy staging",
-# and the `download-migration-snapshot` action reads this FILE's runs. The
-# `deploy-outcome` job selects `ALERT_CONFIG: deploy-staging` in
+# `migration-snapshot.yml` triggers on this workflow's NAME, "Deploy staging".
+# The `deploy-outcome` job selects `ALERT_CONFIG: deploy-staging` in
 # `scripts/ci/deploy-alert.mjs`, which keys on the job names `deploy` and
 # `deploy-outcome` and on the `plan` output. Renaming any of them breaks those
 # silently.

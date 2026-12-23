@@ -104,7 +104,7 @@ Panhellenic doesn't get `open_bidding` on its own: COB is part of `formal`, beca
 **Switching a council to `none` keeps its duties to the data it already holds.** The switch is refused while a season is open. After it, the deletion, retention, season-close and export routes still serve the council until its last PNM record is gone; only new intake (forms, registration, imports, bids) is refused.
 
 **What's configurable and what's a separate flow.**
-- **Configurable** (settings on one flow): the bid window, eligibility before bids, one acceptance per PNM, bid-day release, quiet period, the eligibility rule, retention, role titles, which modules show. These all exist in #4218.
+- **Configurable** (settings on one flow): eligibility before bids, quiet period, the eligibility rule, retention, role titles, which modules show. These all exist in #4218.
 - **A separate flow** (its own screens, tables and rules): Panhellenic formal recruitment. Rounds, invitation lists capped per round, two-sided ranking and matching don't reduce to settings on open bidding ([§ Panhellenic](#panhellenic)).
 - **Absent by design:** NPHC intake. There is no NPHC flow to configure ([§ NPHC](#nphc)).
 
@@ -180,11 +180,11 @@ Panhellenic reuses #4218's records (`pnms`, interests, eligibility, the PNM's vi
 | **PNM preferences** | The PNM, in her own view | After each round, she ranks the chapters she wants to return to. A PNM push-up |
 | **PNM schedules** | System, from both lists | Who visits which chapter in which party slot. The PNM sees only her own |
 | **Preference-round bid lists** | Chapter, `rush:manage` | The ranked list, pushed up once |
-| **Binding agreement** | The PNM | Signed in her view before matching, with the school's text |
+| **Binding agreement** | The PNM | Signed outside Frapp before matching, with the school's text |
 | **Matching** | Explicit-grant `council:matching_operate` | See [below](#matching-import-first-build-later) |
 | **Quota additions and snap bids** | `council:matching_operate` | Recorded against the match, within the rules above |
-| **Bid day** | `council:recruitment_manage` | #4218's **release** mode, required for `formal` |
-| **COB** | Chapters below total | #4218's open bidding, checked **on the chapter's side** against the total the council pushes down: a bid can be extended only while active members + bids outstanding + bids accepted this season < total. So a chapter at 220 with total 225 can have at most five bids out at once. The COB binding agreement and the one-year rule apply to eligibility. The council sees only the push-up bid events it already receives, never the member count |
+| **Bid day** | `council:recruitment_manage` | Not designed: Frapp sends and holds no bid ([`rush.md` § Bids](rush.md#bids), #8823). How `formal` releases its results is open, and so is whether Frapp holds back a COB bid at total |
+| **COB** | Chapters below total | #4218's open bidding, checked **on the chapter's side** against the total the council pushes down: active members + bids marked given + people marked joined this season < total. So a chapter at 220 with total 225 can have at most five bids out at once. The bid and its binding agreement are signed outside Frapp ([`rush.md` § Bids](rush.md#bids)); the one-year rule applies to eligibility. The council sees only the bid counts it already receives, never the member count |
 
 **Who reads the selection data.** Invitation lists (with their flex lists), PNM preferences, preference-round bid lists and match results are readable only with `council:matching_operate`, during the season and after. `council:recruitment_view`, `council:recruitment_manage` and the Council admin's `*` don't reach them, because `matching_operate` is explicit-grant. A PNM's computed schedule is visible to her, to her counselor, and to `matching_operate`; a chapter sees only the PNMs scheduled at its own parties.
 
@@ -202,7 +202,7 @@ Panhellenic reuses #4218's records (`pnms`, interests, eligibility, the PNM's vi
 #### Matching: import first, build later
 
 **Recommendation: Frapp doesn't run Panhellenic matching in its first Panhellenic release.**
-1. **Phase 4a, import.** The council exports the final lists and preferences in the format its matching provider takes, runs the match there (CampusDirector, ICS, or the NPC process the campus already uses), and imports the results. Frapp then runs bid day, the PNM's acceptance, the binding agreement and COB.
+1. **Phase 4a, import.** The council exports the final lists and preferences in the format its matching provider takes, runs the match there (CampusDirector, ICS, or the NPC process the campus already uses), and imports the results. Bid day, the PNM's acceptance and the binding agreement happen outside Frapp, and each chapter marks who was given a bid and who joined ([`rush.md` § Bids](rush.md#bids)).
 2. **Phase 4b, build,** only if Paul decides it's worth the risk. A match engine needs NPC sign-off on its method, a reproducible run log, and test fixtures from real past seasons. The two-sided ranking matches the deferred-acceptance family (derived from the research's comparison with medical residency matching), but NPC's exact rules aren't public in what was found.
 
 Why: matching errors are public, the method is NPC's, and the vendors already serve hundreds of Panhellenics. What Frapp adds is everything around the match, which is most of what a chapter and a PNM touch.
@@ -292,7 +292,7 @@ The NPHC council is the cheapest council to support: chat, events, documents and
 
 ## Default role titles
 
-Every council gets #4222 § 5.3's structure: the Executive board, Officers and Delegates tiers, a Council admin role holding `*`, and one floor role with `system_key = MEMBER`. The seeded titles change by type, Panhellenic adds a fourth tier, and a council whose model is `none` has the `council-recruitment` keys removed from every tier (#4222 seeds `council:recruitment_view` on the Executive board). Every title renames.
+Every council gets #4222 § 5.3's structure: the Executive board, Officers and Delegates tiers, a Council admin role holding `*`, and one floor role with `system_key = MEMBER`. The seeded titles change by type, Panhellenic adds a fourth tier, and a council whose model is `none` has no `council-recruitment` keys in its role editor. Every title renames.
 
 | Type | Executive board | Extra tier | Delegates tier |
 | --- | --- | --- | --- |
@@ -308,7 +308,8 @@ Titles are common ones from campus pages, not a standard: Panhellenic from [Ole 
 
 | Role | Keys beyond its tier |
 | --- | --- |
-| VP Recruitment (IFC, Panhellenic) | `council:recruitment_manage`, as #4222 seeds it. The eligibility keys only by explicit grant |
+| President (every type) | `council:recruitment_view` (#8788) |
+| VP Recruitment (IFC, Panhellenic) | `council:recruitment_view` and `council:recruitment_manage`. The eligibility keys only by explicit grant |
 | VP Recruitment Counselors (Panhellenic) | **New** `council:counselors_manage`: assign counselors to PNM groups, publish disaffiliation records |
 | Recruitment Counselor (Panhellenic) | **New** `council:pnm_group_view`: her assigned group's names and schedules only |
 | Running the match (Panhellenic) | **New** `council:matching_operate`, **explicit grant**: `*` doesn't satisfy it and no role edit can add it |
@@ -337,7 +338,7 @@ Titles are common ones from campus pages, not a standard: Panhellenic from [Ole 
 | --- | --- | --- |
 | **IFC MVP** (#4192 phases 1–3) | Everything #4218 lists, **plus** the council profile mechanism with only the IFC profile active, the recruitment model column with `open_bidding` and `none`, the model and archetype checks on every council-recruitment route and push-up, and no interest forms for `nphc`-archetype chapters | Building the checks into the MVP costs one column and one guard; adding them after IFC routes ship means auditing every one. The `nphc` form rule has to ship with forms, or an NPHC chapter could publish one on day one |
 | **Small councils** (new, can follow the MVP closely) | NPHC, MGC and `other` profiles with model `none`; their role packs; polls opened to the council kind; the service-total push-up; the council home and tab set by model; the `nphc` vocabulary change ([decision 1](#decisions-for-paul)) | Mostly tenant features that already exist. It lets a school onboard every council at once instead of only the IFC |
-| **Panhellenic 4a** | The Panhellenic profile; counselors and disaffiliation; rounds, release figures, invitation lists, preferences, schedules; matching **by import**; quota and total; binding agreements; bid-day release; COB | #4218's Panhellenic section; this file details it |
+| **Panhellenic 4a** | The Panhellenic profile; counselors and disaffiliation; rounds, release figures, invitation lists, preferences, schedules; matching **by import**; quota and total; COB | #4218's Panhellenic section; this file details it |
 | **Panhellenic 4b** (only if Paul says so) | Frapp's own match engine | [§ Matching](#matching-import-first-build-later) |
 | **Later** | MGC information-night sign-up; a public chapter page; board-composition caps; step-show scoring; a chapter → FSL-office intake packet (needs the school-office tenant) | Each waits for a council to ask |
 

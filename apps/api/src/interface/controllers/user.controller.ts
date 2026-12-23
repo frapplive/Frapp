@@ -6,7 +6,6 @@ import {
   Get,
   HttpCode,
   HttpStatus,
-  InternalServerErrorException,
   Patch,
   Post,
   Put,
@@ -46,6 +45,7 @@ import {
   RecordWhatsNewSeenDto,
 } from '../dtos/user.dto';
 import { VerifySessionLocally } from '../decorators/session-check.decorator';
+import { InternalFaultError } from '#domain/errors/domain-error';
 
 @ApiTags('Users')
 @ApiBearerAuth()
@@ -199,7 +199,7 @@ export class UserController {
       dto.size_bytes,
     );
     if (!ticket.signedUrl || !ticket.storagePath) {
-      throw new InternalServerErrorException(
+      throw new InternalFaultError(
         'Storage did not return a signed upload URL or storage path.',
       );
     }

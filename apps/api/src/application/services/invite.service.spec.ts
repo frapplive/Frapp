@@ -16,15 +16,7 @@ function flushMicrotasks(): Promise<void> {
 }
 
 import { Test, TestingModule } from '@nestjs/testing';
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  GoneException,
-  HttpException,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
 import {
   DEAD_INVITE_DETAILS_DAYS,
@@ -48,8 +40,6 @@ import type { Chapter } from '#domain/entities/chapter.entity';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
 import { SCHOOL_REPOSITORY } from '#domain/repositories/school.repository.interface';
-import { RUSH_BID_REPOSITORY } from '#domain/repositories/rush-bid.repository.interface';
-import { PLEDGE_CLASS_REPOSITORY } from '#domain/repositories/pledge-class.repository.interface';
 import type { ISchoolRepository } from '#domain/repositories/school.repository.interface';
 import type { Invite, InviteShare } from '#domain/entities/invite.entity';
 import type { Role } from '#domain/entities/role.entity';
@@ -57,6 +47,7 @@ import type { Member } from '#domain/entities/member.entity';
 import { SystemRoleKeys } from '#domain/constants/permissions';
 import { NotificationService } from './notification.service';
 import { RbacService } from './rbac.service';
+import { RushMarkService } from './rush-mark.service';
 import type { RankContext } from '#domain/utils/rank-context';
 import {
   CHAPTER_ID,
@@ -76,6 +67,14 @@ import {
   roleFixture,
   userFixture,
 } from '#test/helpers/entity-fixtures';
+import {
+  ConflictError,
+  GoneError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+  RateLimitedError,
+} from '#domain/errors/domain-error';
 
 jest.mock('@sentry/nestjs', () => ({
   captureException: jest.fn(() => 'event-exception'),
@@ -95,7 +94,12 @@ describe('InviteService', () => {
   >;
   let mockActivation: jest.Mocked<Pick<ActivationService, 'record'>>;
   let mockRbac: jest.Mocked<
-    Pick<RbacService, 'findUserIdsWithAnyPermissions' | 'getRankContext'>
+    Pick<
+      RbacService,
+      | 'findUserIdsWithAnyPermissions'
+      | 'getRankContext'
+      | 'memberHasAnyPermission'
+    >
   >;
   let mockEmailProvider: jest.Mocked<IEmailProvider>;
   let mockConfig: jest.Mocked<Pick<ConfigService, 'get'>>;
@@ -103,8 +107,9 @@ describe('InviteService', () => {
   let mockSchoolRepo: jest.Mocked<
     Pick<ISchoolRepository, 'findLiveVerifiedEmailsByUsers'>
   >;
-  let mockBidRepo: { findBySeatInvite: jest.Mock };
-  let mockPledgeClassRepo: { assignMembers: jest.Mock };
+  let mockRushMarks: jest.Mocked<
+    Pick<RushMarkService, 'markJoinedWith' | 'requireInvitable'>
+  >;
   let mockChapterRepo: jest.Mocked<IChapterRepository>;
   let mockLegalAcceptance: jest.Mocked<
     Pick<LegalAcceptanceService, 'requireOrAccept'>
@@ -198,6 +203,7 @@ describe('InviteService', () => {
     // Nobody can act on a join unless a test says so (#3656).
     mockRbac = {
       findUserIdsWithAnyPermissions: jest.fn().mockResolvedValue([]),
+      memberHasAnyPermission: jest.fn().mockResolvedValue(true),
       // The inviter holds `*` unless a test says otherwise, so the rank rule
       // (#4071) lets every role but the President's through. The chapter's
       // roles are whatever `mockRoleRepo.findByChapter` answers, read through
@@ -221,13 +227,13 @@ describe('InviteService', () => {
     mockEmailProvider = {
       sendInviteEmail: jest.fn().mockResolvedValue(true),
       sendSchoolCodeEmail: jest.fn().mockResolvedValue(true),
-      sendBidConfirmEmail: jest.fn().mockResolvedValue(true),
-      sendBidEmail: jest.fn().mockResolvedValue(true),
       sendWaitlistJoinedEmail: jest.fn().mockResolvedValue(true),
       sendCouncilWaitingEmail: jest.fn().mockResolvedValue(true),
       sendCouncilDecisionEmail: jest.fn().mockResolvedValue(true),
+      sendCouncilSchoolShareEmail: jest.fn().mockResolvedValue(true),
       sendInterestFormCodeEmail: jest.fn().mockResolvedValue(true),
       sendInterestFormReceiptEmail: jest.fn().mockResolvedValue(true),
+      sendCouncilFormReceiptEmail: jest.fn().mockResolvedValue(true),
       sendInterestFormPushedUpEmail: jest.fn().mockResolvedValue(true),
     };
     mockConfig = { get: jest.fn().mockReturnValue(undefined) };
@@ -249,8 +255,10 @@ describe('InviteService', () => {
     mockSchoolRepo = {
       findLiveVerifiedEmailsByUsers: jest.fn().mockResolvedValue(new Map()),
     };
-    mockBidRepo = { findBySeatInvite: jest.fn().mockResolvedValue(null) };
-    mockPledgeClassRepo = { assignMembers: jest.fn().mockResolvedValue([]) };
+    mockRushMarks = {
+      markJoinedWith: jest.fn().mockResolvedValue(false),
+      requireInvitable: jest.fn().mockResolvedValue(undefined),
+    };
     // #422: `resolveInviteRole` reads `chapters.default_invite_role_id`
     // through the chapter repository whenever the caller does not name a
     // role. Defaults to "no default configured", which is the pre-#422 world
@@ -302,8 +310,7 @@ describe('InviteService', () => {
         { provide: LegalAcceptanceService, useValue: mockLegalAcceptance },
         { provide: RbacService, useValue: mockRbac },
         { provide: SCHOOL_REPOSITORY, useValue: mockSchoolRepo },
-        { provide: RUSH_BID_REPOSITORY, useValue: mockBidRepo },
-        { provide: PLEDGE_CLASS_REPOSITORY, useValue: mockPledgeClassRepo },
+        { provide: RushMarkService, useValue: mockRushMarks },
       ],
     }).compile();
 
@@ -326,6 +333,7 @@ describe('InviteService', () => {
       revoked_at: null,
       email_failed_at: null,
       reusable: false,
+      rush_candidate_id: null,
       ...overrides,
     };
   }
@@ -345,6 +353,7 @@ describe('InviteService', () => {
       created_by: data.created_by!,
       email: data.email ?? null,
       reusable: data.reusable ?? false,
+      rush_candidate_id: data.rush_candidate_id ?? null,
     });
   }
 
@@ -448,8 +457,10 @@ describe('InviteService', () => {
           inviter,
         });
       const refusalOf = async (promise: Promise<unknown>) => {
-        const error = (await promise.catch((e: unknown) => e)) as HttpException;
-        expect(error).toBeInstanceOf(HttpException);
+        const error = (await promise.catch(
+          (e: unknown) => e,
+        )) as RateLimitedError;
+        expect(error).toBeInstanceOf(RateLimitedError);
         expect(error.getStatus()).toBe(429);
         return error.getResponse() as { code: string; message: string };
       };
@@ -638,6 +649,83 @@ describe('InviteService', () => {
         'b@example.com',
       ]);
       expect(result.failed).toEqual([]);
+    });
+
+    describe('sent from a prospect', () => {
+      const send = (emails: string[]) =>
+        service.createWithEmails('ch-1', 'user-1', 'Member', emails, {
+          candidateId: 'cand-1',
+          enabledModules: null,
+        });
+
+      it('stores the prospect on the invite, for one address however often it is listed', async () => {
+        await send(['leo@example.edu', ' LEO@example.edu ']);
+        expect(mockRushMarks.requireInvitable).toHaveBeenCalledWith(
+          'cand-1',
+          'ch-1',
+        );
+        expect(
+          mockInviteRepo.createEmailed.mock.calls[0][0].invites,
+        ).toMatchObject([
+          { email: 'leo@example.edu', rush_candidate_id: 'cand-1' },
+        ]);
+      });
+
+      it('refuses more than one address, and writes nothing', async () => {
+        await expect(
+          send(['leo@example.edu', 'sam@example.edu']),
+        ).rejects.toThrow(InvalidInputError);
+        expect(mockInviteRepo.createEmailed).not.toHaveBeenCalled();
+      });
+
+      it('makes and emails nothing for a prospect who may not be invited', async () => {
+        mockRushMarks.requireInvitable.mockRejectedValue(
+          new ConflictError('They asked not to be contacted.'),
+        );
+        await expect(send(['leo@example.edu'])).rejects.toThrow(
+          'They asked not to be contacted.',
+        );
+        expect(mockInviteRepo.createEmailed).not.toHaveBeenCalled();
+        expect(mockEmailProvider.sendInviteEmail).not.toHaveBeenCalled();
+      });
+
+      it("is refused to a role that can't mark bids, and with Recruitment off", async () => {
+        mockRbac.memberHasAnyPermission.mockResolvedValue(false);
+        await expect(send(['leo@example.edu'])).rejects.toThrow(
+          "Your role can't invite someone from Recruitment.",
+        );
+        expect(mockRbac.memberHasAnyPermission).toHaveBeenCalledWith(
+          'ch-1',
+          'user-1',
+          [SystemPermissions.RUSH_BID],
+        );
+
+        mockRbac.memberHasAnyPermission.mockResolvedValue(true);
+        await expect(
+          service.createWithEmails(
+            'ch-1',
+            'user-1',
+            'Member',
+            ['leo@example.edu'],
+            { candidateId: 'cand-1', enabledModules: { rush: false } },
+          ),
+        ).rejects.toThrow(NotAllowedError);
+        expect(mockRushMarks.requireInvitable).not.toHaveBeenCalled();
+        expect(mockInviteRepo.createEmailed).not.toHaveBeenCalled();
+      });
+
+      it('is on no other emailed invite', async () => {
+        await service.createWithEmails('ch-1', 'user-1', 'Member', [
+          'leo@example.edu',
+          'sam@example.edu',
+        ]);
+        expect(mockRushMarks.requireInvitable).not.toHaveBeenCalled();
+        expect(
+          mockInviteRepo.createEmailed.mock.calls[0][0].invites.map(
+            (invite) => invite.rush_candidate_id,
+          ),
+        ).toEqual([null, null]);
+      });
     });
 
     it("names no role in the email for the chapter's Everyone role, whatever it is called (#5628)", async () => {
@@ -882,6 +970,30 @@ describe('InviteService', () => {
     });
   });
 
+  it("makes a prospect's own link, and none for one who may not be invited", async () => {
+    mockInviteRepo.create.mockImplementation((data) =>
+      Promise.resolve(inviteRow(data)),
+    );
+    const prospect = { candidateId: 'cand-1', enabledModules: null };
+
+    await service.create('ch-1', 'user-1', 'Member', prospect);
+    expect(mockInviteRepo.create.mock.calls[0][0]).toMatchObject({
+      rush_candidate_id: 'cand-1',
+      reusable: false,
+    });
+
+    mockRushMarks.requireInvitable.mockRejectedValue(
+      new ConflictError('They asked not to be contacted.'),
+    );
+    await expect(
+      service.create('ch-1', 'user-1', 'Member', prospect),
+    ).rejects.toThrow('They asked not to be contacted.');
+    expect(mockInviteRepo.create).toHaveBeenCalledTimes(1);
+
+    await service.create('ch-1', 'user-1', 'Member');
+    expect(mockInviteRepo.create.mock.calls[1][0].rush_candidate_id).toBeNull();
+  });
+
   it('records the invite-created activation milestone on a single invite (#267)', async () => {
     mockInviteRepo.create.mockResolvedValue(
       inviteRow({ expires_at: '2099-01-01' }),
@@ -918,7 +1030,7 @@ describe('InviteService', () => {
       role_ids: [memberRole.id],
       joined_via_invite_id: 'inv-1',
     });
-    expect(result).toEqual({ chapterId: 'ch-1', memberId: 'member-1' });
+    expect(result).toMatchObject({ chapterId: 'ch-1', memberId: 'member-1' });
     // Activation funnel step 3 (#267) — recorded only on a successful join.
     expect(mockActivation.record).toHaveBeenCalledWith(
       'ch-1',
@@ -1067,14 +1179,14 @@ describe('InviteService', () => {
     ])('answers 410 for a %s invite, as redeem does', async (_label, found) => {
       mockInviteRepo.findByToken.mockResolvedValue(found);
       await expect(service.preview('preview-token')).rejects.toBeInstanceOf(
-        GoneException,
+        GoneError,
       );
     });
 
     it('answers 410 when the chapter is gone', async () => {
       mockChapterRepo.findById.mockResolvedValue(null);
       await expect(service.preview('preview-token')).rejects.toBeInstanceOf(
-        GoneException,
+        GoneError,
       );
     });
 
@@ -1141,7 +1253,7 @@ describe('InviteService', () => {
                 (DEAD_INVITE_DETAILS_DAYS + 1) * 24 * 60 * 60 * 1000,
             ),
           ),
-        ).rejects.toBeInstanceOf(NotFoundException);
+        ).rejects.toBeInstanceOf(NotFoundError);
       });
 
       it('reads a working link into a locked chapter as locked, not live', async () => {
@@ -1173,11 +1285,11 @@ describe('InviteService', () => {
       it('answers 404 for an unknown token or a gone chapter', async () => {
         mockInviteRepo.findByToken.mockResolvedValueOnce(null);
         await expect(service.details('nope')).rejects.toBeInstanceOf(
-          NotFoundException,
+          NotFoundError,
         );
         mockChapterRepo.findById.mockResolvedValueOnce(null);
         await expect(service.details('preview-token')).rejects.toBeInstanceOf(
-          NotFoundException,
+          NotFoundError,
         );
       });
 
@@ -1238,7 +1350,7 @@ describe('InviteService', () => {
           mockInviteRepo.findByToken.mockResolvedValue(invite());
           await expect(
             service.askForNewLink('preview-token', 'asker'),
-          ).rejects.toBeInstanceOf(ConflictException);
+          ).rejects.toBeInstanceOf(ConflictError);
           expect(mockNotificationService.notifyMembers).not.toHaveBeenCalled();
         });
 
@@ -1248,7 +1360,7 @@ describe('InviteService', () => {
           } as never);
           await expect(
             service.askForNewLink('preview-token', 'asker'),
-          ).rejects.toBeInstanceOf(ConflictException);
+          ).rejects.toBeInstanceOf(ConflictError);
           expect(mockNotificationService.notifyMembers).not.toHaveBeenCalled();
         });
       });
@@ -1339,7 +1451,6 @@ describe('InviteService', () => {
           // An invite into the Everyone role names no role (#4191).
           role: null,
           expires_at: LIVE_UNTIL,
-          // Which chapter, so the paper bid confirm can find its seat (#6561).
           chapter_id: 'ch-1',
           token: 'mine-token',
         },
@@ -1386,86 +1497,40 @@ describe('InviteService', () => {
     });
   });
 
-  // #6561: a bid's seat, however it is redeemed (the bid page, or an older
-  // build's join screen listing it to the verified address), puts the new
-  // member in the bid's class; nothing else does, and a failure never fails
-  // the join.
-  describe('redeem joins a bid seat to its class (#6561)', () => {
-    const seatInvite = () =>
-      inviteRow({ id: 'inv-seat', email: 'leo@state.edu', reusable: false });
-    const member = {
-      id: 'mem-leo',
-      user_id: 'user-2',
-      chapter_id: 'ch-1',
-      order_number: null,
-    } as unknown as Member;
+  describe('redeem marks the prospect it was sent from joined', () => {
+    const invite = inviteRow({ rush_candidate_id: 'cand-1' });
+    const member = memberFixture({ id: 'mem-leo', user_id: 'user-2' });
 
-    it('sets the class the bid was extended into', async () => {
-      arrangeRedeem({ invite: seatInvite(), member });
-      mockBidRepo.findBySeatInvite.mockResolvedValue({
-        id: 'cand-1',
-        chapter_id: 'ch-1',
-        pledge_class_id: 'class-spring',
+    it('once the member is in, and says so', async () => {
+      arrangeRedeem({ invite, member });
+      mockRushMarks.markJoinedWith.mockImplementation(() => {
+        expect(mockMemberRepo.create).toHaveBeenCalled();
+        return Promise.resolve(true);
       });
-
-      await service.redeem('test-uuid', 'user-2');
-
-      expect(mockBidRepo.findBySeatInvite).toHaveBeenCalledWith('inv-seat');
-      expect(mockPledgeClassRepo.assignMembers).toHaveBeenCalledWith('ch-1', [
-        {
-          member_id: 'mem-leo',
-          pledge_class_id: 'class-spring',
-          order_number: null,
-        },
-      ]);
-    });
-
-    // Deleting an account clears the address on its invites (#8769).
-    it('sets the class of a seat whose address was cleared', async () => {
-      arrangeRedeem({ invite: { ...seatInvite(), email: null }, member });
-      mockBidRepo.findBySeatInvite.mockResolvedValue({
-        id: 'cand-1',
-        chapter_id: 'ch-1',
-        pledge_class_id: 'class-spring',
-      });
-
-      await service.redeem('test-uuid', 'user-2');
-
-      expect(mockPledgeClassRepo.assignMembers).toHaveBeenCalledTimes(1);
-    });
-
-    it('sets nothing for an invite that is no bid seat', async () => {
-      arrangeRedeem({ invite: seatInvite(), member });
-
-      await service.redeem('test-uuid', 'user-2');
-
-      expect(mockPledgeClassRepo.assignMembers).not.toHaveBeenCalled();
-    });
-
-    it('never looks for a seat behind a chapter link', async () => {
-      arrangeRedeem({
-        invite: inviteRow({ email: null, reusable: true }),
-        member,
-      });
-
-      await service.redeem('test-uuid', 'user-2');
-
-      expect(mockBidRepo.findBySeatInvite).not.toHaveBeenCalled();
-    });
-
-    it('still joins when the class write fails', async () => {
-      arrangeRedeem({ invite: seatInvite(), member });
-      mockBidRepo.findBySeatInvite.mockResolvedValue({
-        id: 'cand-1',
-        chapter_id: 'ch-1',
-        pledge_class_id: 'class-spring',
-      });
-      mockPledgeClassRepo.assignMembers.mockRejectedValue(new Error('down'));
 
       await expect(service.redeem('test-uuid', 'user-2')).resolves.toEqual({
         chapterId: 'ch-1',
         memberId: 'mem-leo',
+        prospectJoined: true,
       });
+      expect(mockRushMarks.markJoinedWith).toHaveBeenCalledWith(
+        invite,
+        'user-2',
+      );
+    });
+
+    it('still joins when the mark fails', async () => {
+      arrangeRedeem({ invite, member });
+      mockRushMarks.markJoinedWith.mockRejectedValue(new Error('down'));
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+
+      await expect(service.redeem('test-uuid', 'user-2')).resolves.toEqual({
+        chapterId: 'ch-1',
+        memberId: 'mem-leo',
+        prospectJoined: false,
+      });
+      expect(String(warn.mock.calls[0]?.[0])).toContain('was not marked');
+      warn.mockRestore();
     });
   });
 
@@ -1501,7 +1566,7 @@ describe('InviteService', () => {
         service.redeem('locked-token', 'user-2'),
       ).rejects.toMatchObject({
         status: 403,
-        response: expect.objectContaining({
+        body: expect.objectContaining({
           code: 'chapter.subscription.canceled',
         }),
       });
@@ -1527,7 +1592,7 @@ describe('InviteService', () => {
         service.redeem('locked-token', 'user-2'),
       ).rejects.toMatchObject({
         status: 403,
-        response: expect.objectContaining({
+        body: expect.objectContaining({
           code: 'chapter.subscription.write_locked',
         }),
       });
@@ -1637,7 +1702,7 @@ describe('InviteService', () => {
         service.redeem('test-uuid', 'user-2', true, { verifiedEmail: null }),
       ).rejects.toMatchObject({
         status: 409,
-        response: {
+        body: {
           code: 'invite.possible_existing_member',
           message: 'Kamryn Gavin is already a member of Sigma Chi.',
         },
@@ -1664,7 +1729,7 @@ describe('InviteService', () => {
           verifiedEmail: 'k.gavin@uni.edu',
         }),
       ).rejects.toMatchObject({
-        response: {
+        body: {
           code: 'invite.possible_existing_member',
           message: 'Someone with your email is already a member of Sigma Chi.',
         },
@@ -1681,7 +1746,7 @@ describe('InviteService', () => {
           verifiedEmail: 'KG@gmail.com',
         }),
       ).rejects.toMatchObject({
-        response: {
+        body: {
           code: 'invite.possible_existing_member',
           message: 'Kamryn Gavin is already a member of Sigma Chi.',
         },
@@ -1691,7 +1756,7 @@ describe('InviteService', () => {
     it('joins a true namesake who chose to (no check sent)', async () => {
       await expect(
         service.redeem('test-uuid', 'user-2', true, null),
-      ).resolves.toEqual({ chapterId: 'ch-1', memberId: 'member-new' });
+      ).resolves.toMatchObject({ chapterId: 'ch-1', memberId: 'member-new' });
       expect(mockMemberRepo.findChapterMemberIdentities).not.toHaveBeenCalled();
     });
 
@@ -1704,7 +1769,7 @@ describe('InviteService', () => {
         service.redeem('test-uuid', 'user-2', true, {
           verifiedEmail: 'ks@example.com',
         }),
-      ).resolves.toEqual({ chapterId: 'ch-1', memberId: 'member-new' });
+      ).resolves.toMatchObject({ chapterId: 'ch-1', memberId: 'member-new' });
     });
 
     it('joins when the members can’t be read: a warning never blocks', async () => {
@@ -1714,7 +1779,7 @@ describe('InviteService', () => {
 
       await expect(
         service.redeem('test-uuid', 'user-2', true, { verifiedEmail: null }),
-      ).resolves.toEqual({ chapterId: 'ch-1', memberId: 'member-new' });
+      ).resolves.toMatchObject({ chapterId: 'ch-1', memberId: 'member-new' });
     });
 
     it('answers a dead token with 410 before any match is read', async () => {
@@ -1737,7 +1802,7 @@ describe('InviteService', () => {
         expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
       });
     const refusal = () =>
-      new ForbiddenException({
+      new NotAllowedError({
         code: 'legal.acceptance_required',
         message:
           'Agree to the Terms of Service and Privacy Policy to continue.',
@@ -1778,7 +1843,7 @@ describe('InviteService', () => {
         service.redeem('terms-token', 'user-2'),
       ).rejects.toMatchObject({
         status: 403,
-        response: expect.objectContaining({
+        body: expect.objectContaining({
           code: 'legal.acceptance_required',
         }),
       });
@@ -1795,7 +1860,7 @@ describe('InviteService', () => {
 
       await expect(
         service.redeem('terms-token', 'user-2'),
-      ).rejects.toBeInstanceOf(GoneException);
+      ).rejects.toBeInstanceOf(GoneError);
       expect(mockLegalAcceptance.requireOrAccept).not.toHaveBeenCalled();
     });
 
@@ -1806,7 +1871,7 @@ describe('InviteService', () => {
 
       await expect(
         service.redeem('terms-token', 'user-2'),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
       expect(mockLegalAcceptance.requireOrAccept).not.toHaveBeenCalled();
     });
 
@@ -1821,7 +1886,7 @@ describe('InviteService', () => {
       await expect(
         service.redeem('terms-token', 'user-2'),
       ).rejects.toMatchObject({
-        response: expect.objectContaining({
+        body: expect.objectContaining({
           code: 'chapter.subscription.canceled',
         }),
       });
@@ -1968,7 +2033,7 @@ describe('InviteService', () => {
 
       const result = await redeemThenFinish();
 
-      expect(result).toEqual({ chapterId: 'ch-1', memberId: 'member-1' });
+      expect(result).toMatchObject({ chapterId: 'ch-1', memberId: 'member-1' });
       expect(mockNotificationService.notifyMembers).not.toHaveBeenCalled();
     });
 
@@ -1991,7 +2056,7 @@ describe('InviteService', () => {
     );
 
     await expect(service.redeem('test-uuid', 'user-2')).rejects.toThrow(
-      GoneException,
+      GoneError,
     );
     expect(mockActivation.record).not.toHaveBeenCalled();
   });
@@ -2016,7 +2081,7 @@ describe('InviteService', () => {
       role_ids: [memberRole.id],
       joined_via_invite_id: 'inv-1',
     });
-    expect(result).toEqual({ chapterId: 'ch-1', memberId: 'member-1' });
+    expect(result).toMatchObject({ chapterId: 'ch-1', memberId: 'member-1' });
   });
 
   // FRA-320: the fallback used to match the literal name 'Member', so a chapter
@@ -2143,7 +2208,7 @@ describe('InviteService', () => {
     );
 
     const promise = service.redeem('test-uuid', 'user-2');
-    await expect(promise).rejects.toThrow(GoneException);
+    await expect(promise).rejects.toThrow(GoneError);
     await expect(promise).rejects.toThrow('Invite expired');
     expect(mockMemberRepo.create).not.toHaveBeenCalled();
   });
@@ -2154,7 +2219,7 @@ describe('InviteService', () => {
     );
 
     const promise = service.redeem('test-uuid', 'user-2');
-    await expect(promise).rejects.toThrow(GoneException);
+    await expect(promise).rejects.toThrow(GoneError);
     await expect(promise).rejects.toThrow('Invite already used');
     expect(mockMemberRepo.create).not.toHaveBeenCalled();
   });
@@ -2163,7 +2228,7 @@ describe('InviteService', () => {
     arrangeExistingMember();
 
     const promise = service.redeem('test-uuid', 'user-2');
-    await expect(promise).rejects.toThrow(ConflictException);
+    await expect(promise).rejects.toThrow(ConflictError);
     await expect(promise).rejects.toThrow('Already a member of this chapter');
     expect(mockInviteRepo.markUsedAtomically).not.toHaveBeenCalled();
     expect(mockMemberRepo.create).not.toHaveBeenCalled();
@@ -2434,7 +2499,7 @@ describe('InviteService', () => {
     it('tells only the inviter when nobody else can act on a join', async () => {
       mockRbac.findUserIdsWithAnyPermissions.mockResolvedValue(['user-2']);
 
-      await expect(redeemThenFinish()).resolves.toEqual({
+      await expect(redeemThenFinish()).resolves.toMatchObject({
         chapterId: 'ch-1',
         memberId: member.id,
       });
@@ -2456,7 +2521,7 @@ describe('InviteService', () => {
         .spyOn(Logger.prototype, 'error')
         .mockImplementation(() => undefined);
 
-      await expect(redeemThenFinish()).resolves.toEqual({
+      await expect(redeemThenFinish()).resolves.toMatchObject({
         chapterId: 'ch-1',
         memberId: member.id,
       });
@@ -2479,7 +2544,7 @@ describe('InviteService', () => {
         .spyOn(Logger.prototype, 'error')
         .mockImplementation(() => undefined);
 
-      await expect(redeemThenFinish()).resolves.toEqual({
+      await expect(redeemThenFinish()).resolves.toMatchObject({
         chapterId: 'ch-1',
         memberId: member.id,
       });
@@ -2511,7 +2576,7 @@ describe('InviteService', () => {
   it('should reject if invite not found', async () => {
     mockInviteRepo.findByToken.mockResolvedValue(null);
     const promise = service.redeem('test-uuid', 'user-2');
-    await expect(promise).rejects.toThrow(GoneException);
+    await expect(promise).rejects.toThrow(GoneError);
     await expect(promise).rejects.toThrow('Invite not found');
   });
 
@@ -2520,7 +2585,7 @@ describe('InviteService', () => {
     mockInviteRepo.markUsedAtomically.mockResolvedValue(null);
 
     const promise = service.redeem('test-uuid', 'user-2');
-    await expect(promise).rejects.toThrow(GoneException);
+    await expect(promise).rejects.toThrow(GoneError);
     await expect(promise).rejects.toThrow('Invite already used');
   });
 
@@ -2646,7 +2711,7 @@ describe('InviteService', () => {
     arrangeExistingMember();
 
     const promise = service.redeem('test-uuid', 'user-2');
-    await expect(promise).rejects.toThrow(ConflictException);
+    await expect(promise).rejects.toThrow(ConflictError);
     await expect(promise).rejects.toThrow('Already a member of this chapter');
     expect(mockMemberRepo.findByUserAndChapter).toHaveBeenCalledWith(
       'user-2',
@@ -2733,7 +2798,7 @@ describe('InviteService', () => {
       await expect(
         service.createChapterLink('ch-1', 'user-1'),
       ).rejects.toMatchObject({
-        response: expect.objectContaining({
+        body: expect.objectContaining({
           code: 'invite.chapter_link_conflict',
         }),
       });
@@ -2848,7 +2913,7 @@ describe('InviteService', () => {
       });
 
       await expect(service.redeem('test-uuid', 'user-2')).rejects.toThrow(
-        GoneException,
+        GoneError,
       );
     });
   });
@@ -2869,7 +2934,7 @@ describe('InviteService', () => {
       );
 
       await expect(service.revoke('inv-1', 'ch-1', 'user-1')).rejects.toThrow(
-        BadRequestException,
+        InvalidInputError,
       );
       await expect(service.revoke('inv-1', 'ch-1', 'user-1')).rejects.toThrow(
         'Invite has already been used',
@@ -2877,21 +2942,21 @@ describe('InviteService', () => {
       expect(mockInviteRepo.markRevoked).not.toHaveBeenCalled();
     });
 
-    it('should throw NotFoundException when invite does not exist', async () => {
+    it('should throw NotFoundError when invite does not exist', async () => {
       mockInviteRepo.findById.mockResolvedValue(null);
 
       await expect(service.revoke('inv-x', 'ch-1', 'user-1')).rejects.toThrow(
-        NotFoundException,
+        NotFoundError,
       );
     });
 
-    it('should throw NotFoundException when invite belongs to different chapter', async () => {
+    it('should throw NotFoundError when invite belongs to different chapter', async () => {
       mockInviteRepo.findById.mockResolvedValue(
         inviteRow({ chapter_id: 'ch-2' }),
       );
 
       await expect(service.revoke('inv-1', 'ch-1', 'user-1')).rejects.toThrow(
-        NotFoundException,
+        NotFoundError,
       );
     });
   });
@@ -2904,140 +2969,6 @@ describe('InviteService', () => {
   // #4071, #1830 (Paul, 2026-11-16): an invite grants only a role ranked
   // below the inviter, and never the President's, checked at create and
   // again at redeem.
-  // #5973, #6561: an accepted PNM's seat is made as from someone the redeem
-  // will accept as its sender, or not at all, and it emails no one.
-  describe('createSeatForAcceptedProspect', () => {
-    beforeEach(() => {
-      mockRoleRepo.findByChapter.mockResolvedValue(tieredChapterRoles());
-      mockRoleRepo.findByIds.mockImplementation((ids: string[]) =>
-        Promise.resolve(tieredChapterRoles().filter((r) => ids.includes(r.id))),
-      );
-      mockRbac.getRankContext.mockImplementation((_c: string, userId: string) =>
-        Promise.resolve(tieredRankContext(userId)),
-      );
-      mockInviteRepo.create.mockImplementation((row: Partial<Invite>) =>
-        Promise.resolve({ ...row, id: 'inv-seat' } as Invite),
-      );
-    });
-
-    it('seats as the first sender who may invite, and emails no one', async () => {
-      const seat = await service.createSeatForAcceptedProspect({
-        chapterId: CHAPTER_ID,
-        senders: [USER.brother, USER.riskChair],
-        roleId: 'role-pledge',
-        email: 'Jake@RPI.edu',
-      });
-      expect(seat).toEqual(
-        expect.objectContaining({
-          id: 'inv-seat',
-          created_by: USER.riskChair,
-          email: 'jake@rpi.edu',
-          role: 'Associate',
-          reusable: false,
-        }),
-      );
-      expect(mockEmailProvider.sendInviteEmail).not.toHaveBeenCalled();
-      expect(mockInviteRepo.createEmailed).not.toHaveBeenCalled();
-    });
-
-    it('answers the seat an earlier try made while it is live', async () => {
-      const live = {
-        id: 'inv-old',
-        chapter_id: CHAPTER_ID,
-        token: 'tok-old',
-        used_at: null,
-        revoked_at: null,
-        expires_at: new Date(Date.now() + 86_400_000).toISOString(),
-      } as Invite;
-      mockInviteRepo.findById.mockResolvedValue(live);
-      await expect(
-        service.createSeatForAcceptedProspect({
-          chapterId: CHAPTER_ID,
-          senders: [USER.riskChair],
-          roleId: 'role-pledge',
-          email: 'jake@rpi.edu',
-          reuse: 'inv-old',
-        }),
-      ).resolves.toBe(live);
-      expect(mockInviteRepo.create).not.toHaveBeenCalled();
-    });
-
-    it('keeps a live seat even once the role setting is cleared', async () => {
-      const live = {
-        id: 'inv-old',
-        chapter_id: CHAPTER_ID,
-        token: 'tok-old',
-        used_at: null,
-        revoked_at: null,
-        expires_at: new Date(Date.now() + 86_400_000).toISOString(),
-      } as Invite;
-      mockInviteRepo.findById.mockResolvedValue(live);
-      await expect(
-        service.createSeatForAcceptedProspect({
-          chapterId: CHAPTER_ID,
-          senders: [USER.riskChair],
-          roleId: null,
-          email: 'jake@rpi.edu',
-          reuse: 'inv-old',
-        }),
-      ).resolves.toBe(live);
-      // Without a role and without a live seat, there is none to answer.
-      mockInviteRepo.findById.mockResolvedValue(null);
-      await expect(
-        service.createSeatForAcceptedProspect({
-          chapterId: CHAPTER_ID,
-          senders: [USER.riskChair],
-          roleId: null,
-          email: 'jake@rpi.edu',
-          reuse: 'inv-old',
-        }),
-      ).resolves.toBeNull();
-      expect(mockInviteRepo.create).not.toHaveBeenCalled();
-    });
-
-    it('makes a new seat when the earlier one was revoked', async () => {
-      mockInviteRepo.findById.mockResolvedValue({
-        id: 'inv-old',
-        chapter_id: CHAPTER_ID,
-        used_at: new Date().toISOString(),
-        revoked_at: new Date().toISOString(),
-        expires_at: new Date(Date.now() + 86_400_000).toISOString(),
-      } as Invite);
-      const seat = await service.createSeatForAcceptedProspect({
-        chapterId: CHAPTER_ID,
-        senders: [USER.riskChair],
-        roleId: 'role-pledge',
-        email: 'jake@rpi.edu',
-        reuse: 'inv-old',
-      });
-      expect(seat?.id).toBe('inv-seat');
-    });
-
-    it('seats nobody when no sender may invite into the role', async () => {
-      await expect(
-        service.createSeatForAcceptedProspect({
-          chapterId: CHAPTER_ID,
-          senders: [USER.brother],
-          roleId: 'role-pledge',
-          email: 'jake@rpi.edu',
-        }),
-      ).resolves.toBeNull();
-      expect(mockInviteRepo.create).not.toHaveBeenCalled();
-      expect(mockEmailProvider.sendInviteEmail).not.toHaveBeenCalled();
-    });
-
-    it('never seats into a role that holds everything', async () => {
-      await expect(
-        service.createSeatForAcceptedProspect({
-          chapterId: CHAPTER_ID,
-          senders: [USER.president],
-          roleId: 'role-president',
-          email: 'jake@rpi.edu',
-        }),
-      ).resolves.toBeNull();
-    });
-  });
-
   describe('invite role rank rule', () => {
     beforeEach(() => {
       mockRoleRepo.findByChapter.mockResolvedValue(tieredChapterRoles());
@@ -3052,7 +2983,7 @@ describe('InviteService', () => {
       );
       await expect(
         service.create(CHAPTER_ID, USER.riskChair, 'Vice President'),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(mockInviteRepo.create).not.toHaveBeenCalled();
     });
 
@@ -3066,7 +2997,7 @@ describe('InviteService', () => {
       // Their own role is no different.
       await expect(
         service.create(CHAPTER_ID, USER.riskChair, 'Risk chair'),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(mockInviteRepo.create).not.toHaveBeenCalled();
     });
 
@@ -3096,10 +3027,10 @@ describe('InviteService', () => {
       );
       await expect(
         service.create(CHAPTER_ID, USER.president, 'Grand Poobah'),
-      ).rejects.toMatchObject({ response: { code: 'invite.role_unknown' } });
+      ).rejects.toMatchObject({ body: { code: 'invite.role_unknown' } });
       await expect(
         service.create(CHAPTER_ID, USER.president, 'Grand Poobah'),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(mockInviteRepo.create).not.toHaveBeenCalled();
     });
 
@@ -3120,7 +3051,7 @@ describe('InviteService', () => {
       );
       await expect(
         service.create(CHAPTER_ID, USER.president, 'President'),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
     });
 
     function liveInvite(role: string, createdBy: string): Invite {
@@ -3156,7 +3087,7 @@ describe('InviteService', () => {
       await expect(
         service.redeem('old-token', 'user-joiner'),
       ).rejects.toMatchObject({
-        response: { code: 'invite.role_out_of_reach' },
+        body: { code: 'invite.role_out_of_reach' },
       });
       // Fails closed: no second President, and no quiet join as someone else.
       expect(mockInviteRepo.markUsedAtomically).not.toHaveBeenCalled();
@@ -3174,7 +3105,7 @@ describe('InviteService', () => {
 
       await expect(
         service.redeem('old-token', 'user-joiner'),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(mockRbac.getRankContext).toHaveBeenCalledWith(
         CHAPTER_ID,
         USER.riskChair,
@@ -3194,7 +3125,7 @@ describe('InviteService', () => {
 
       await expect(
         service.redeem('old-token', 'user-joiner'),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(mockMemberRepo.create).not.toHaveBeenCalled();
     });
 
@@ -3229,7 +3160,7 @@ describe('InviteService', () => {
       await expect(
         service.redeem('old-token', 'user-joiner'),
       ).rejects.toMatchObject({
-        response: { code: 'invite.role_out_of_reach' },
+        body: { code: 'invite.role_out_of_reach' },
       });
       expect(mockMemberRepo.create).not.toHaveBeenCalled();
     });
@@ -3255,7 +3186,7 @@ describe('InviteService', () => {
       ).resolves.toMatchObject({ role: 'Everyone' });
       await expect(
         service.create(CHAPTER_ID, USER.brother, 'Brother'),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(
         await service.findInvitableRoleIds(CHAPTER_ID, USER.brother),
       ).toContain('role-everyone');
@@ -3277,7 +3208,7 @@ describe('InviteService', () => {
       } as unknown as Chapter);
 
       await expect(service.preview('old-token')).rejects.toMatchObject({
-        response: { code: 'invite.role_out_of_reach' },
+        body: { code: 'invite.role_out_of_reach' },
       });
     });
 
@@ -3425,7 +3356,7 @@ describe('InviteService', () => {
 
       await expect(
         service.createChapterLink(CHAPTER_ID, USER.riskChair, 'Vice President'),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(mockInviteRepo.create).not.toHaveBeenCalled();
     });
 
@@ -3437,7 +3368,7 @@ describe('InviteService', () => {
 
       await expect(
         service.revoke('inv-treasurer', CHAPTER_ID, USER.riskChair),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       expect(mockInviteRepo.markRevoked).not.toHaveBeenCalled();
     });
 
@@ -3496,7 +3427,7 @@ describe('InviteService', () => {
 
       await expect(
         service.create(CHAPTER_ID, USER.riskChair, 'Vice President'),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
     });
 
     it('offers each officer only the roles they may invite into', async () => {
@@ -3641,7 +3572,7 @@ describe('InviteService', () => {
       mockRoleRepo.findByChapter.mockResolvedValue([pledgeRole]);
 
       await expect(service.create('ch-1', 'user-1')).rejects.toThrow(
-        BadRequestException,
+        InvalidInputError,
       );
     });
 
@@ -3924,7 +3855,7 @@ describe('InviteService', () => {
 
         const made = service.createChapterLink('ch-1', 'user-1', 'Pledge');
 
-        await expect(made).rejects.toBeInstanceOf(ConflictException);
+        await expect(made).rejects.toBeInstanceOf(ConflictError);
         await expect(made).rejects.toThrow(
           'Turn off the Committee renamed link first',
         );
@@ -4039,7 +3970,7 @@ describe('InviteService', () => {
 
         await expect(
           service.revoke('inv-vp', CHAPTER_ID, USER.riskChair),
-        ).rejects.toBeInstanceOf(NotFoundException);
+        ).rejects.toBeInstanceOf(NotFoundError);
         expect(mockInviteRepo.markRevoked).not.toHaveBeenCalled();
       });
     });
@@ -4118,7 +4049,7 @@ describe('InviteService', () => {
       arrangeShare(parent({ used_at: '2024-01-03', revoked_at: '2024-01-03' }));
 
       await expect(service.redeem('share-token', 'user-2')).rejects.toThrow(
-        GoneException,
+        GoneError,
       );
       await expect(
         service.details('share-token', new Date('2024-01-05')),
@@ -4130,10 +4061,10 @@ describe('InviteService', () => {
       arrangeShare(parent({ chapter_id: 'ch-other' }));
 
       await expect(service.details('share-token')).rejects.toThrow(
-        NotFoundException,
+        NotFoundError,
       );
       await expect(service.redeem('share-token', 'user-2')).rejects.toThrow(
-        GoneException,
+        GoneError,
       );
       expect(mockMemberRepo.create).not.toHaveBeenCalled();
     });
@@ -4142,7 +4073,7 @@ describe('InviteService', () => {
       arrangeShare(parent({ reusable: false }));
 
       await expect(service.details('share-token')).rejects.toThrow(
-        NotFoundException,
+        NotFoundError,
       );
     });
 
@@ -4196,7 +4127,7 @@ describe('InviteService', () => {
               (DEAD_INVITE_DETAILS_DAYS + 1) * 24 * 60 * 60 * 1000,
           ),
         ),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
     });
 
     it("a chapter link nobody shared has no sharer; a personal invite's sender does", async () => {

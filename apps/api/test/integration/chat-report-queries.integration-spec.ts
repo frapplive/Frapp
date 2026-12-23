@@ -5,11 +5,12 @@
 // the row the report repository writes keeps the option text once the poll is
 // soft-deleted, which in the unit suites is a mock returning what it was given.
 // So this file files the report from the message row PostgREST returns, applies
-// the write `ChatService.softDeleteMessage` makes, and reads the officer queue
+// the write `ChatEditService.softDeleteMessage` makes, and reads the officer queue
 // back.
 //
 // Run: `npm run test:integration -w apps/api` (needs a local Supabase stack;
-// skips cleanly without one). CI runs it in the advisory `api-integration-tests` job (docs/guides/testing.md §6a).
+// skips cleanly without one). CI runs it on every API change
+// (docs/guides/testing.md §6a).
 
 import { randomUUID } from 'node:crypto';
 import { reportedContentSnapshot } from '../../src/application/services/chat-report.service';

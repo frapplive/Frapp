@@ -3,13 +3,14 @@
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import * as Sentry from "@sentry/nextjs";
-import { useQueryClient } from "@tanstack/react-query";
+import { hashKey, useQueryClient } from "@tanstack/react-query";
 import {
   addressedUnreadTotal,
   CHANNEL_UNREAD_COUNTS_KEY,
   countsLookUnread,
   quietsPlainUnread,
   invalidateNotificationLists,
+  isNotificationListKey,
   unreadStylingMutedIds,
   sidebarUnreadCounts,
   useActiveChapterId,
@@ -22,6 +23,7 @@ import {
   useUpdateUserSettings,
   useUserSettings,
 } from "@repo/hooks";
+import { isChatFeedUp } from "@repo/hooks/chat-feed";
 import { unreadNonChatNotificationCount } from "@repo/hooks/notification-rows";
 import { isDirectChannel } from "@repo/validation";
 import {
@@ -29,12 +31,13 @@ import {
   type NotificationRow,
 } from "@/lib/notifications/deep-link";
 import { asArray } from "@/lib/as-array";
+import { useFrappUser } from "@/lib/auth/use-frapp-user";
 import { desktopBridge } from "@/lib/desktop/bridge";
 import {
   desktopAppSettingForShell,
   desktopPlatform,
 } from "@/lib/desktop/get-the-desktop-app";
-import { restartParkedReads } from "@/lib/desktop/parked-reads";
+import { readsLanded, restartParkedReads } from "@/lib/desktop/parked-reads";
 import {
   type DesktopNotice,
   type NoticeRow,
@@ -45,6 +48,7 @@ import {
   parseDesktopUpdateProblem,
   reportDesktopUpdateProblem,
 } from "@/lib/desktop/update-problem";
+import { isRealtimeTableLive } from "@/lib/realtime/use-realtime-table";
 
 type UnreadRow = {
   channel_id: string;
@@ -53,12 +57,32 @@ type UnreadRow = {
 };
 
 /**
- * How often the list and the counts are read again whatever realtime says.
+ * How often the list and the counts are read again when realtime can't be
+ * trusted to have said it.
  * A window hidden in the tray has its timers slowed and its socket can drop
  * with nobody looking, and a realtime ping that was missed is never replayed.
  * A minute is also the slowest a hidden page's timer is allowed to run.
+ * While the feeds are up most rounds are let go ({@link DESKTOP_QUIET_ROUNDS}).
  */
 export const DESKTOP_REFRESH_MS = 60_000;
+
+/**
+ * How many of those rounds are let go in a row while both live feeds, chat's
+ * and the notifications', are up (#8804): four, so a read every five minutes.
+ * They already tell this app what changed; the slower read is for a feed that
+ * says it is up and isn't.
+ */
+export const DESKTOP_QUIET_ROUNDS = 4;
+
+/**
+ * A round this late means the computer slept. A hidden window's timer is held
+ * to a minute or so, never this long, and a socket that died in its sleep
+ * still reads as up for a moment after waking, so that round and the next
+ * both read.
+ */
+export const DESKTOP_ASLEEP_MS = 3 * 60_000;
+
+const UNREAD_COUNTS_HASH = hashKey(CHANNEL_UNREAD_COUNTS_KEY);
 
 /** Where a click on a notification goes; null opens nothing. */
 export type NotificationLink = (row: NotificationRow) => string | null;
@@ -93,6 +117,7 @@ export function useDesktopRuntime(
   const queryClient = useQueryClient();
   const router = useRouter();
   const chapterId = useActiveChapterId();
+  const { userId } = useFrappUser();
 
   // Which desktop app this is, on everything this page reports (#6593): the
   // shell reports nothing itself, so this is how the versions in use, and an
@@ -112,11 +137,11 @@ export function useDesktopRuntime(
     const bridge = desktopBridge();
     if (!bridge?.takeUpdateProblem) return;
     const ask = (): void => {
-      void bridge
-        .takeUpdateProblem!()
+      void bridge.takeUpdateProblem!()
         .then((value) => {
           const problem = parseDesktopUpdateProblem(value);
-          if (problem) reportDesktopUpdateProblem(problem, Sentry);
+          if (problem)
+            reportDesktopUpdateProblem(problem, Sentry.captureMessage);
         })
         .catch(() => {
           // The shell is quitting; nothing to report from here.
@@ -180,9 +205,7 @@ export function useDesktopRuntime(
     desktopBridge()?.platform,
   );
   const alreadyRecorded =
-    desktopAppSetting === null
-      ? null
-      : settings.data?.[desktopAppSetting];
+    desktopAppSetting === null ? null : settings.data?.[desktopAppSetting];
   const recording = useRef(false);
   useEffect(() => {
     if (desktopAppSetting === null || alreadyRecorded !== false) return;
@@ -220,10 +243,35 @@ export function useDesktopRuntime(
   }, []);
 
   useEffect(() => {
+    const feedsUp = () =>
+      isChatFeedUp() && isRealtimeTableLive("notifications", userId);
+    // A read that failed keeps its old rows, and its retries wait while the
+    // window is hidden, so only another round starts it again.
+    const landed = () =>
+      readsLanded(
+        queryClient,
+        (queryKey) =>
+          isNotificationListKey(queryKey) ||
+          hashKey(queryKey) === UNREAD_COUNTS_HASH,
+      );
+    // Whether the last round found the feeds up, so that everything since has
+    // reached this app: the round that finds them back always reads.
+    let readWhileUp = false;
+    let letGo = 0;
+    let lastRound = Date.now();
     const timer = setInterval(() => {
+      const now = Date.now();
+      const slept = now - lastRound >= DESKTOP_ASLEEP_MS;
+      lastRound = now;
+      const up = feedsUp();
+      const quiet =
+        up && readWhileUp && !slept && letGo < DESKTOP_QUIET_ROUNDS && landed();
+      letGo = quiet ? letGo + 1 : 0;
+      readWhileUp = up && !slept;
       // First a read that failed while hidden and never loaded, which no
       // refetch below would start again (`parked-reads.ts`).
       void restartParkedReads(queryClient).finally(() => {
+        if (quiet) return;
         void invalidateNotificationLists(queryClient);
         void queryClient.invalidateQueries({
           queryKey: CHANNEL_UNREAD_COUNTS_KEY,
@@ -231,7 +279,7 @@ export function useDesktopRuntime(
       });
     }, DESKTOP_REFRESH_MS);
     return () => clearInterval(timer);
-  }, [queryClient]);
+  }, [queryClient, userId]);
 
   // Rows already handled. `null` until the first read of the list, which is
   // taken as seen: opening the app raises nothing for what was waiting.

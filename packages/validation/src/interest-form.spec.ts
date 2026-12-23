@@ -24,7 +24,7 @@ describe("the interest form's consent text", () => {
     ).toBe(
       "By submitting, you share this information with Phi Gamma Delta at RPI so they can contact you about joining. " +
         "Your name, email, class year and phone also go to RPI IFC, the council Phi Gamma Delta belongs to on Frapp, which keeps one recruitment list for RPI. " +
-        "The council sees how many chapters you've signed up with, and which one you join. Other chapters don't see that you signed up here. " +
+        "The council sees which chapters you picked, and which one you join. It can share these details with staff at RPI. Other chapters don't see that you signed up here. " +
         "Frapp stores this for them. You can withdraw from this chapter, or delete your recruitment information entirely, at any time from the link we email you. We don't ask for your grades here. " +
         "If the council checks eligibility, you'll be asked to sign a separate release in Frapp, unless you've already signed one with RPI. Either way, we'll tell you when your eligibility is checked, and you can revoke at any time.",
     );

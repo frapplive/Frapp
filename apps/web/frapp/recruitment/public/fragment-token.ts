@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 /**
  * The token an emailed link carries in its fragment (`/withdraw#<token>`,
- * `/recruitment/confirm#<token>`). The browser never sends a fragment, so the
+ * `/council-review#<token>`). The browser never sends a fragment, so the
  * token reaches no server log and no analytics path; the page posts it in a
  * body.
  *

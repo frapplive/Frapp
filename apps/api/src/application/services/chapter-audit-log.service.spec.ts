@@ -1,4 +1,3 @@
-import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ChapterAuditLogService } from './chapter-audit-log.service';
 import {
@@ -12,6 +11,7 @@ import {
 import { SystemRoleKeys } from '#domain/constants/permissions';
 import type { Role } from '#domain/entities/role.entity';
 import { roleFixture } from '#test/helpers/entity-fixtures';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 // The chapter's seeded President role. Every `list` case below reads as the
 // President unless it says otherwise, so the visibility assertions on the
@@ -308,7 +308,7 @@ describe('ChapterAuditLogService', () => {
 
       await expect(
         service.list('chapter-1', PRESIDENT, { kind: 'billing' }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockRepo.findByChapter).not.toHaveBeenCalled();
     });
 
@@ -344,7 +344,7 @@ describe('ChapterAuditLogService', () => {
         // The TYPE is asserted, not just the message: a plain `Error` here
         // would surface as a 500 and every message-only assertion would still
         // pass, which is the opposite of what this test is for.
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
 
       await expect(
         service.list('chapter-1', PRESIDENT, {
@@ -401,13 +401,13 @@ describe('ChapterAuditLogService', () => {
 
         await expect(
           service.list('chapter-1', PRESIDENT, { startDate: value }),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
         await expect(
           service.list('chapter-1', PRESIDENT, { endDate: value }),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
         await expect(
           service.list('chapter-1', PRESIDENT, { before: value }),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
 
         expect(mockRepo.findByChapter).not.toHaveBeenCalled();
       },

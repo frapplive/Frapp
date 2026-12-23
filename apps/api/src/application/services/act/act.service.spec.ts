@@ -1,4 +1,3 @@
-import { ForbiddenException } from '@nestjs/common';
 import { LanguageModelError } from '#domain/adapters/language-model.interface';
 import type { AiConsentService } from '../ai/ai-consent.service';
 import type { AiGatewayService } from '../ai/ai-gateway.service';
@@ -9,6 +8,7 @@ import { ActService } from './act.service';
 import type { ActDraft, ActTool } from './act-tool';
 import { GivePointsActTool } from './act-tools';
 import { CHAPTER, JORDAN, NOW, OFFICER, ZONE, plan } from './act-test-kit';
+import { NotAllowedError } from '#domain/errors/domain-error';
 
 function tool(
   name: string,
@@ -108,16 +108,16 @@ describe('ActService', () => {
       });
       await expect(
         service.act(input('give Jordan 5 points'), NOW),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       await expect(service.availableActions(input(''))).rejects.toBeInstanceOf(
-        ForbiddenException,
+        NotAllowedError,
       );
       await expect(
         service.proposePointsForEvent(
           { ...input(''), eventId: 'e', amount: 5, reason: null },
           NOW,
         ),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(generateObject).not.toHaveBeenCalled();
       expect(suggestions.proposeBatch).not.toHaveBeenCalled();
     });
@@ -143,7 +143,7 @@ describe('ActService', () => {
       });
       await expect(
         service.act(input('make a task'), NOW),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(generateObject).not.toHaveBeenCalled();
     });
 
@@ -495,7 +495,7 @@ describe('ActService', () => {
       });
       await expect(
         service.proposePlanned(input(''), 'create_task', planned, NOW),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(task.draft).not.toHaveBeenCalled();
       expect(suggestions.proposeBatch).not.toHaveBeenCalled();
     });
@@ -532,7 +532,7 @@ describe('ActService', () => {
     ).resolves.toBeUndefined();
     consent.check.mockResolvedValue({ allowed: false, reason: 'chapter_off' });
     await expect(service.assertMayAct(CHAPTER, OFFICER)).rejects.toMatchObject({
-      response: { code: 'ai.chapter_off' },
+      body: { code: 'ai.chapter_off' },
     });
   });
 });

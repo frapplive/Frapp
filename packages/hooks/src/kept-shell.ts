@@ -43,7 +43,7 @@ export type HomePart = "setup" | "now" | "needs-you";
 /** Each section's height, 0 for one that had nothing to show. */
 export type HomeHeights = Partial<Record<HomePart, number>>;
 
-const HOME_PARTS: readonly HomePart[] = ["setup", "now", "needs-you"];
+export const HOME_PARTS: readonly HomePart[] = ["setup", "now", "needs-you"];
 
 /** The heights that are heights: any build may have written them (`keptRowBuild`). */
 function keptHeights(value: unknown): HomeHeights | null {
@@ -77,6 +77,8 @@ export type KeptChapter = {
   theme_palette?: Record<string, unknown> | null;
   enabled_modules?: Record<string, boolean> | null;
   kind?: unknown;
+  /** A council's recruitment model; `null` for a chapter. */
+  recruitment_model?: unknown;
 };
 
 /** A channel category as the channel list heads its sections. */

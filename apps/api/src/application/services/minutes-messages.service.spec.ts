@@ -1,4 +1,3 @@
-import { BadRequestException } from '@nestjs/common';
 import { actionItemKey } from '#domain/utils/minutes-action-item-key';
 import {
   MINUTES_MESSAGES_PER_POST_MAX,
@@ -6,6 +5,7 @@ import {
   minutesMessageId,
   tellItems,
 } from './minutes-messages.service';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 const CHAPTER = '00000000-0000-4000-8000-000000000001';
 const MEETING = '00000000-0000-4000-8000-000000000002';
@@ -50,6 +50,7 @@ function build() {
     findByUserAndChapter: jest.fn(async () => ({ id: 'member-row' })),
   };
   const service = new MinutesMessagesService(
+    chat as never,
     chat as never,
     sent as never,
     members as never,
@@ -129,7 +130,7 @@ describe('MinutesMessagesService (2026-12-03)', () => {
   it('gives the item back when the chat refuses it, so it stays a task', async () => {
     const { service, sent, chat } = build();
     chat.sendMessage.mockRejectedValue(
-      new BadRequestException('You cannot post here'),
+      new InvalidInputError('You cannot post here'),
     );
     const done = await service.sendPosted(
       posted([

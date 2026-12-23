@@ -32,8 +32,6 @@ import { DevLogController } from '../controllers/dev-log.controller';
 import { InviteController } from '../controllers/invite.controller';
 import { MemberController } from '../controllers/member.controller';
 import { InviteDetailsController } from '../controllers/invite-details.controller';
-import { BidController } from '../controllers/bid.controller';
-import { RushBidConfirmationController } from '../controllers/rush-bid-confirmation.controller';
 import { ActController } from '../controllers/act.controller';
 import { ChatHintController } from '../controllers/chat-hint.controller';
 import { EventController } from '../controllers/event.controller';
@@ -1249,31 +1247,6 @@ describe('CustomThrottlerGuard', () => {
         'POST /invites/funnel',
         InviteDetailsController,
         InviteDetailsController.prototype.funnelStep,
-        120,
-      ),
-      // A prospect's bid (#6561): the link's token is the credential.
-      route(
-        'POST /bids/preview',
-        BidController,
-        BidController.prototype.preview,
-        120,
-      ),
-      route(
-        'POST /bids/decline',
-        BidController,
-        BidController.prototype.decline,
-        120,
-      ),
-      route(
-        'POST /bids/accept',
-        BidController,
-        BidController.prototype.accept,
-        10,
-      ),
-      route(
-        'POST /rush/bid-confirmations/disown',
-        RushBidConfirmationController,
-        RushBidConfirmationController.prototype.disown,
         120,
       ),
       route(

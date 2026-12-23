@@ -8,7 +8,7 @@ import type {
 } from './notification.service';
 
 /**
- * The push helpers TaskService and OpenTaskService share: a member's name for
+ * The push helpers TaskNoticeService and OpenTaskService share: a member's name for
  * a push line, and a push nobody retries.
  */
 

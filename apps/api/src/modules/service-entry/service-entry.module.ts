@@ -12,7 +12,7 @@ import { ChatModule } from '../chat/chat.module';
 import { AuthModule } from '../auth/auth.module';
 
 @Module({
-  // ChatModule → ChatService (posts the /hours card); AuthModule → USER_REPOSITORY
+  // ChatModule → ChatSendService (posts the /hours card); AuthModule → USER_REPOSITORY
   // (resolves the member display name embedded in the card payload).
   imports: [
     RbacModule,

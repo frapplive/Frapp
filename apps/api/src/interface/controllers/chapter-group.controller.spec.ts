@@ -1,4 +1,3 @@
-import { GoneException } from '@nestjs/common';
 import { TestingModule } from '@nestjs/testing';
 import { createUnguardedTestingModule } from '#test/helpers/guard-stubs.factory';
 import {
@@ -8,6 +7,7 @@ import {
 import { ChapterGroupService } from '../../application/services/chapter-group.service';
 import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
 import { SystemPermissions } from '#domain/constants/permissions';
+import { GoneError } from '#domain/errors/domain-error';
 
 describe('ChapterGroupController (#4076, #6293, #6317)', () => {
   let controller: ChapterGroupController;
@@ -56,7 +56,7 @@ describe('ChapterGroupController (#4076, #6293, #6317)', () => {
       () => controller.removeMember('g-1', 'u-4'),
     ];
     for (const call of calls) {
-      expect(call).toThrow(GoneException);
+      expect(call).toThrow(GoneError);
       expect(call).toThrow(GROUPS_GONE);
     }
     expect(GROUPS_GONE).toMatch(/role with no permissions/);

@@ -43,7 +43,8 @@ empty list). That file only shrinks, so any new violation fails.
 Use the `task` feature as the reference, since it follows every convention below:
 `domain/entities/task.entity.ts`, `domain/repositories/task.repository.interface.ts`,
 `infrastructure/supabase/repositories/supabase-task.repository.ts`,
-`application/services/task.service.ts`, `interface/dtos/task.dto.ts`,
+`application/services/task-create.service.ts` (one service per job: `task-read`, `task-edit`,
+`task-completion` and the rest sit beside it), `interface/dtos/task.dto.ts`,
 `interface/controllers/task.controller.ts`, `modules/task/task.module.ts`, and the spec beside each.
 
 0. Before writing a helper, guard, constant or validation rule, search for an existing one and
@@ -86,11 +87,8 @@ Use the `task` feature as the reference, since it follows every convention below
   service that refuses a request throws a domain error (`NotFoundError`, `InvalidInputError`, …
   from `#domain/errors/domain-error`), never a Nest HTTP exception; a failure with no words for a
   member throws `ServerError`, never a bare `Error`; and a service tells another's refusal apart
-  with `isRefusal(error)`, never `instanceof HttpException`. Lint enforces the first two outside
-  the files still on `apps/api/nest-exception-baseline.json`. Don't convert a file on that
-  baseline on its own: services catch each other's refusals by class, so the conversion moves
-  them all in one pass (#7760). When a new throw of yours is caught by an existing service, check
-  that catch
+  with `isRefusal(error)`, never `instanceof HttpException`. Lint enforces the first two. When a new
+  throw of yours is caught by an existing service, check that catch
   ([`spec/engineering.md` § 3](../../../spec/engineering.md#3-errors-and-result-shapes)).
 - Write methods take `TablesInsert<'table'>` / `TablesUpdate<'table'>` and pass them to
   `.insert()` / `.update()` with no cast and no `@ts-expect-error`. `as never`, `as any`,

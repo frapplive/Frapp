@@ -91,8 +91,8 @@ export function AppMoved({ children }: { children: ReactNode }) {
 
 /**
  * The same page on production: a link a member or prospect was sent before
- * the move (a withdraw link, a bid, an invite, a form's QR code) keeps its
- * path and token, which the move copied, so it still works there.
+ * the move (a withdraw link, an invite, a form's QR code) keeps its path and
+ * token, which the move copied, so it still works there.
  */
 export function productionAddress(location: {
   pathname: string;

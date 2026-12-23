@@ -1,4 +1,4 @@
-import { HttpException } from '@nestjs/common';
+import { isRefusal } from '#domain/errors/domain-error';
 import {
   BACKWORK_SEARCH_COLUMNS,
   EVENT_SEARCH_COLUMNS,
@@ -612,8 +612,8 @@ describe('SupabaseSearchRepository — query shape', () => {
   it('a failed query surfaces as a SupabaseQueryError, not a 500 carrying its text', async () => {
     // Search's own `throwIfError` used to throw
     // `InternalServerErrorException(error.message)`, which put PostgREST's
-    // text in the response body. A `SupabaseQueryError` is not an
-    // HttpException, so `AllExceptionsFilter` answers it with the generic
+    // text in the response body. A `SupabaseQueryError` is not a
+    // refusal, so `AllExceptionsFilter` answers it with the generic
     // 500 body and sends the code and the query's stack to Sentry (#1264).
     const { client } = recordingClient({
       data: null,
@@ -629,7 +629,7 @@ describe('SupabaseSearchRepository — query shape', () => {
       .catch((error: unknown) => error);
 
     expect(thrown).toBeInstanceOf(SupabaseQueryError);
-    expect(thrown).not.toBeInstanceOf(HttpException);
+    expect(isRefusal(thrown)).toBe(false);
     expect(thrown).toMatchObject({ code: '42P01' });
   });
 

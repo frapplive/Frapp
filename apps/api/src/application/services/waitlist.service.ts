@@ -1,11 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { sha256Hex } from '#domain/utils/token-hash';
-import {
-  BadRequestException,
-  Inject,
-  Injectable,
-  Logger,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   FOUNDING_CHAPTER_COUNT,
   WAITLIST_DETAILS_INVALID_CODE,
@@ -19,6 +14,7 @@ import {
   type IWaitlistRepository,
 } from '#domain/repositories/waitlist.repository.interface';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 /**
  * Trimmed, with inner runs of space folded; blank or `null` clears it, and
@@ -89,7 +85,7 @@ export class WaitlistService {
       organization: cleanText(input.organization),
     });
     if (!saved) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: WAITLIST_DETAILS_INVALID_CODE,
         message: 'Join the waitlist again to add your chapter.',
       });

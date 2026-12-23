@@ -296,7 +296,7 @@ describe("assertProductionWebPublicEnv", () => {
   });
 
   it("reports EVERY wrong variable in one throw, so one attempt names them all", () => {
-    // Fail-fast costs a typed `DEPLOY TO PRODUCTION` and a fresh reviewer
+    // Fail-fast costs a new run and a fresh reviewer
     // Approve per variable; the three 2026-09-14 attempts each burned one.
     let message = "";
     try {

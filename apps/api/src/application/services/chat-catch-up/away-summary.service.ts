@@ -27,7 +27,7 @@ import { aiConsentRefusal } from '../ai/ai-consent-refusal';
 import { AiConsentService } from '../ai/ai-consent.service';
 import { AiGatewayService, type AiUnavailable } from '../ai/ai-gateway.service';
 import { ChatNotificationPreferenceService } from '../chat-notification-preference.service';
-import { ChatService } from '../chat.service';
+import { ChatChannelListService } from '../chat-channel-list.service';
 import { ChatCatchUpService, type ChatReader } from './chat-catch-up.service';
 
 const TASK = 'chat.catch-up';
@@ -132,7 +132,7 @@ export class AwaySummaryService {
   private readonly logger = new Logger(AwaySummaryService.name);
 
   constructor(
-    private readonly chat: ChatService,
+    private readonly chatChannelLists: ChatChannelListService,
     private readonly preferences: ChatNotificationPreferenceService,
     private readonly reader: ChatCatchUpService,
     private readonly consent: AiConsentService,
@@ -262,9 +262,9 @@ export class AwaySummaryService {
     now: Date,
   ): Promise<{ id: string; name: string; from: string }[]> {
     const [counts, latest, list, preferences] = await Promise.all([
-      this.chat.getUnreadCounts(chapterId, userId),
-      this.chat.getLatestMessages(chapterId, userId),
-      this.chat.getChannelList(chapterId, userId),
+      this.chatChannelLists.getUnreadCounts(chapterId, userId),
+      this.chatChannelLists.getLatestMessages(chapterId, userId),
+      this.chatChannelLists.getChannelList(chapterId, userId),
       this.preferences.getChannelNotificationPreferences(chapterId, userId),
     ]);
     const byId = new Map(list.map((channel) => [channel.id, channel]));

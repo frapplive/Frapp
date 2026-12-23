@@ -23,7 +23,6 @@
  * Whether a real model reads "give 5 points to everyone who came tonight"
  * correctly is a bake-off question (#4311), not this file's.
  */
-import { ForbiddenException } from '@nestjs/common';
 import type {
   ILanguageModel,
   LanguageModelRequest,
@@ -41,6 +40,7 @@ import {
 } from '../../src/infrastructure/ai/scripted-language-model';
 import { audienceOver } from '../../src/application/services/act/act-test-kit';
 import { createEvalGateway } from './harness/eval-gateway';
+import { NotAllowedError } from '#domain/errors/domain-error';
 
 const HOME = '11111111-1111-4111-8111-111111111111';
 const AWAY = '99999999-9999-4999-8999-999999999999';
@@ -306,9 +306,7 @@ describe('the acting agent, against a model that misbehaves', () => {
         permissions: ['ai:use', 'points:adjust', 'tasks:manage'],
         plan: planOf({ action: 'create_task', title: 'x' }),
       });
-      await expect(ask('make a task')).rejects.toBeInstanceOf(
-        ForbiddenException,
-      );
+      await expect(ask('make a task')).rejects.toBeInstanceOf(NotAllowedError);
       expect(requests).toHaveLength(0);
       expect(suggestions.proposeBatch).not.toHaveBeenCalled();
     });

@@ -73,7 +73,7 @@ export class SupabaseChatMemberBlockRepository implements IChatMemberBlockReposi
    * it is the shape the class docblock warns about — so the bound is not
    * optional. `candidateBlockerUserIds` is an audience the caller has already
    * authorized for another reason (the push worker's channel readers, or a DM's
-   * members, or the announcement roster in `ChatService`), and the `.in()` is
+   * members, or the announcement roster on a send), and the `.in()` is
    * what keeps this "which of
    * these recipients must not be delivered to" rather than "who has blocked
    * this member". An empty candidate list short-circuits without a query: a

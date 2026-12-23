@@ -1,12 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { ROLE_REPOSITORY } from '#domain/repositories/role.repository.interface';
 import type { IRoleRepository } from '#domain/repositories/role.repository.interface';
@@ -73,7 +65,13 @@ import {
   ChapterAuditLogService,
   type AuditDiff,
 } from './chapter-audit-log.service';
-import { ServerError } from '#domain/errors/domain-error';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+  ServerError,
+} from '#domain/errors/domain-error';
 
 /** `target_type` of the rows the Roles tab's writers record (#2599). */
 const AUDIT_TARGET_TYPE = 'role';
@@ -132,7 +130,7 @@ function assertSafeToPick(role: {
 }): void {
   const refusal = selfAssignableRefusal(role);
   if (refusal) {
-    throw new BadRequestException({
+    throw new InvalidInputError({
       // SELF_ASSIGNABLE_KEYED_CODE, SELF_ASSIGNABLE_TIERED_CODE or
       // SELF_ASSIGNABLE_PERMISSIONS_CODE, named so the error-code
       // classification spec sees all three.
@@ -159,7 +157,7 @@ function assertEveryoneKeepsFloor(
       role.permissions.includes(permission) && !after.includes(permission),
   );
   if (removed.length > 0) {
-    throw new BadRequestException({
+    throw new InvalidInputError({
       code: 'role.everyone_fixed',
       message: `Every member keeps ${removed.join(', ')} through the Everyone role, so it can't be turned off there.`,
     });
@@ -178,7 +176,7 @@ export function assertPermissionsHeld(
 ): void {
   const missing = permissionsNotHeld(reach, granted);
   if (missing.length > 0) {
-    throw new ForbiddenException(grantRefusal(missing));
+    throw new NotAllowedError(grantRefusal(missing));
   }
 }
 
@@ -293,14 +291,14 @@ export class RbacService {
   ): Promise<Role> {
     const context = await this.getRankContext(chapterId, actorUserId);
     if (!canReach(context.reach, OUTSIDE_TIERS_RANK)) {
-      throw new ForbiddenException(RANK_REFUSAL);
+      throw new NotAllowedError(RANK_REFUSAL);
     }
     const tierId = data.tier_id ?? null;
     let tierPermissions: readonly string[] = [];
     if (tierId !== null) {
       const tier = this.chapterTier(context, tierId);
       if (!canReach(context.reach, tier.position)) {
-        throw new ForbiddenException(RANK_REFUSAL);
+        throw new NotAllowedError(RANK_REFUSAL);
       }
       tierPermissions = tier.permissions;
     }
@@ -349,7 +347,7 @@ export class RbacService {
       data.permissions !== undefined &&
       (data.tier_id !== undefined || data.permission_overrides !== undefined)
     ) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Send either permissions, or tier_id and permission_overrides, not both',
       );
     }
@@ -360,7 +358,7 @@ export class RbacService {
         permission.trim() === '' ||
         (on !== true && on !== false && on !== null)
       ) {
-        throw new BadRequestException(
+        throw new InvalidInputError(
           'permission_overrides maps a permission to true, false or null',
         );
       }
@@ -368,7 +366,7 @@ export class RbacService {
     const context = await this.getRankContext(chapterId, actorUserId);
     const role = await this.roleInChapter(roleId, chapterId);
     if (!canReach(context.reach, roleRank(role, context.positions))) {
-      throw new ForbiddenException(RANK_REFUSAL);
+      throw new NotAllowedError(RANK_REFUSAL);
     }
 
     let tierId = role.tier_id;
@@ -377,7 +375,7 @@ export class RbacService {
       if (tierId !== null) {
         const tier = this.chapterTier(context, tierId);
         if (!canReach(context.reach, tier.position)) {
-          throw new ForbiddenException(RANK_REFUSAL);
+          throw new NotAllowedError(RANK_REFUSAL);
         }
       }
     }
@@ -499,7 +497,7 @@ export class RbacService {
     const allowed =
       role.self_assignable === true && !selfAssignableRefusal(role);
     if (!allowed) {
-      throw new ForbiddenException({
+      throw new NotAllowedError({
         code: NOT_SELF_ASSIGNABLE_CODE,
         message: join
           ? 'Officers give this role. Ask one if you need it.'
@@ -510,7 +508,7 @@ export class RbacService {
       userId,
       chapterId,
     );
-    if (!member) throw new NotFoundException('Member not found');
+    if (!member) throw new NotFoundError('Member not found');
     const result = await this.memberRepo.setSelfAssignedRole(
       chapterId,
       member.id,
@@ -518,19 +516,19 @@ export class RbacService {
       join,
     );
     if (result.outcome === 'no_member') {
-      throw new NotFoundException('Member not found');
+      throw new NotFoundError('Member not found');
     }
     // An event that lists a role skips the alumni check-in rule for its
     // holders, as an officer's choice of who attends; a role an alum picked
     // for themselves is not one (spec/behavior/alumni.md).
     if (result.outcome === 'alumni') {
-      throw new ForbiddenException({
+      throw new NotAllowedError({
         code: NOT_SELF_ASSIGNABLE_CODE,
         message: "Alumni don't pick roles. Ask an officer if you need one.",
       });
     }
     if (result.outcome !== 'ok' || !result.role_ids) {
-      throw new ConflictException({
+      throw new ConflictError({
         code: NOT_SELF_ASSIGNABLE_CODE,
         message:
           'This role changed while you were saving. Reload and try again.',
@@ -578,7 +576,7 @@ export class RbacService {
       SystemPermissions.ROLES_MANAGE,
     ]);
     if (!allowed) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'Only officers who manage roles can post a role picker',
       );
     }
@@ -588,7 +586,7 @@ export class RbacService {
         .map((role) => role.id.toLowerCase()),
     );
     if (roleIds.some((id) => !marked.has(id.toLowerCase()))) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'A role picker lists only roles members pick themselves (Non-chapter business). Reload and pick again.',
       );
     }
@@ -603,7 +601,7 @@ export class RbacService {
     const context = await this.getRankContext(chapterId, actorUserId);
     const role = await this.roleInChapter(roleId, chapterId);
     if (!canReach(context.reach, roleRank(role, context.positions))) {
-      throw new ForbiddenException(RANK_REFUSAL);
+      throw new NotAllowedError(RANK_REFUSAL);
     }
     return this.delete(roleId, chapterId, actorUserId);
   }
@@ -636,7 +634,7 @@ export class RbacService {
   ): Promise<Role[]> {
     const context = await this.getRankContext(chapterId, actorUserId);
     const stale = () =>
-      new ConflictException(
+      new ConflictError(
         "The chapter's roles changed since this page loaded. Reload and try again.",
       );
     // Stored ids are lower-case; a request's may not be.
@@ -647,14 +645,14 @@ export class RbacService {
     if (named.some((role) => role === undefined)) throw stale();
     const askedRoles = named as Role[];
     if (askedRoles.length === 0 || askedRoles.some(isEveryoneRole)) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'role_ids must list the roles of one list, without the Everyone role',
       );
     }
     const tierIds = new Set(context.tiers.map((tier) => tier.id));
     const key = roleListKey(askedRoles[0], tierIds);
     if (askedRoles.some((role) => roleListKey(role, tierIds) !== key)) {
-      throw new BadRequestException('role_ids must all be in one list');
+      throw new InvalidInputError('role_ids must all be in one list');
     }
     const list = rolesInList(context.roles, tierIds, key);
     const askedIds = new Set(asked);
@@ -672,7 +670,7 @@ export class RbacService {
     for (const write of writes) {
       const role = byId.get(write.id)!;
       if (!canReach(context.reach, roleRank(role, context.positions))) {
-        throw new ForbiddenException(RANK_REFUSAL);
+        throw new NotAllowedError(RANK_REFUSAL);
       }
     }
 
@@ -697,7 +695,7 @@ export class RbacService {
   private chapterTier(context: RankContext, tierId: string): RoleTier {
     const tier = context.tiers.find((candidate) => candidate.id === tierId);
     if (!tier) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         "tier_id must name one of this chapter's tiers",
       );
     }
@@ -717,7 +715,7 @@ export class RbacService {
     const floor = tiers.find((t) => t.id === actives?.tier_id);
     const target = tiers.find((t) => t.id === tierId);
     if (floor && target && target.position < floor.position) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'role.below_everyone',
         message: `New Member and Alumni stay at or below the ${actives?.name ?? 'Actives'} tier.`,
       });
@@ -730,9 +728,9 @@ export class RbacService {
     chapterId: string,
   ): Promise<Role> {
     const role = await this.roleRepo.findById(roleId);
-    if (!role) throw new NotFoundException('Role not found');
+    if (!role) throw new NotFoundError('Role not found');
     if (role.chapter_id !== chapterId)
-      throw new ForbiddenException('Role not in current chapter');
+      throw new NotAllowedError('Role not in current chapter');
     return role;
   }
 
@@ -763,12 +761,12 @@ export class RbacService {
         (key) => keysForRecruitmentModel([key], model).length === 0,
       );
       if (refused.length === 0) return;
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'roles.permission.reserved',
         message: `This council doesn't run recruitment, so its roles can't hold ${refused.join(', ')}.`,
       });
     }
-    throw new BadRequestException({
+    throw new InvalidInputError({
       code: 'roles.permission.reserved',
       message: `Only a council's roles can hold ${reserved.join(', ')}.`,
     });
@@ -784,7 +782,7 @@ export class RbacService {
     // `roles:manage` mint a new `*` role would bypass the presidency-transfer
     // safeguard entirely (spec/behavior/rbac.md).
     if (data.permissions?.includes(WILDCARD)) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'New roles cannot carry the wildcard (*) permission; use the presidency-transfer flow instead',
       );
     }
@@ -795,7 +793,7 @@ export class RbacService {
       data.name!,
     );
     if (existing)
-      throw new ConflictException('Role name already exists in this chapter');
+      throw new ConflictError('Role name already exists in this chapter');
 
     const role = await this.roleRepo.create({
       ...data,
@@ -836,9 +834,9 @@ export class RbacService {
     data: Partial<Role>,
   ): Promise<Role> {
     const role = await this.roleRepo.findById(roleId);
-    if (!role) throw new NotFoundException('Role not found');
+    if (!role) throw new NotFoundError('Role not found');
     if (role.chapter_id !== chapterId)
-      throw new ForbiddenException('Role not in current chapter');
+      throw new NotAllowedError('Role not in current chapter');
 
     // Only what this write adds can be refused: a list, or overrides it
     // switches on.
@@ -856,7 +854,7 @@ export class RbacService {
       data.permissions?.includes(WILDCARD) &&
       !role.permissions.includes(WILDCARD)
     ) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'The wildcard (*) permission cannot be added to a role; use the presidency-transfer flow instead',
       );
     }
@@ -872,7 +870,7 @@ export class RbacService {
       data.permissions &&
       !data.permissions.includes(WILDCARD)
     ) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'The President role must keep the wildcard (*) permission; use the presidency-transfer flow to move it',
       );
     }
@@ -885,7 +883,7 @@ export class RbacService {
       data.permission_overrides[WILDCARD] !==
         role.permission_overrides?.[WILDCARD]
     ) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'The wildcard (*) permission cannot be set or cleared as an override; use the presidency-transfer flow instead',
       );
     }
@@ -897,13 +895,13 @@ export class RbacService {
     // keeps `members:view` (`assertEveryoneKeepsFloor` in `updateAsMember`).
     if (role.system_key === SystemRoleKeys.EVERYONE) {
       if (data.name !== undefined && data.name !== role.name) {
-        throw new BadRequestException({
+        throw new InvalidInputError({
           code: 'role.everyone_fixed',
           message: 'The Everyone role keeps its name.',
         });
       }
       if (data.tier_id !== undefined && data.tier_id !== null) {
-        throw new BadRequestException({
+        throw new InvalidInputError({
           code: 'role.everyone_fixed',
           message: 'The Everyone role stays outside the tiers.',
         });
@@ -923,7 +921,7 @@ export class RbacService {
       data.tier_id !== role.tier_id &&
       !(role.tier_id === null && data.tier_id !== null)
     ) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'role.everyone_fixed',
         message: `The ${role.name} role stays in its tier.`,
       });
@@ -948,7 +946,7 @@ export class RbacService {
         data.name,
       );
       if (existing)
-        throw new ConflictException('Role name already exists in this chapter');
+        throw new ConflictError('Role name already exists in this chapter');
     }
 
     // `system_key` is the identity every authorization and lifecycle lookup
@@ -977,7 +975,7 @@ export class RbacService {
         (error as { code?: string }).code === PG_CHECK_VIOLATION &&
         String((error as Error).message).includes('roles_self_assignable_safe')
       ) {
-        throw new ConflictException({
+        throw new ConflictError({
           code: NOT_SELF_ASSIGNABLE_CODE,
           message:
             'Members started picking this role while you were saving. Reload and try again.',
@@ -1007,16 +1005,15 @@ export class RbacService {
     actorUserId: string,
   ): Promise<void> {
     const role = await this.roleRepo.findById(roleId);
-    if (!role) throw new NotFoundException('Role not found');
+    if (!role) throw new NotFoundError('Role not found');
     if (role.chapter_id !== chapterId)
-      throw new ForbiddenException('Role not in current chapter');
-    if (role.is_system)
-      throw new ForbiddenException('Cannot delete system roles');
+      throw new NotAllowedError('Role not in current chapter');
+    if (role.is_system) throw new NotAllowedError('Cannot delete system roles');
 
     // One transaction (#4547): the id leaves every holder's role_ids. The
     // Everyone role stays on each row, so nobody is locked out by a delete.
     const deletion = await this.roleRepo.delete(chapterId, roleId);
-    if (!deletion) throw new NotFoundException('Role not found');
+    if (!deletion) throw new NotFoundError('Role not found');
     await this.chapterAuditLogService.record({
       chapterId,
       actorUserId,
@@ -1043,7 +1040,7 @@ export class RbacService {
     if (currentMemberId === targetMemberId) {
       // A self-transfer would strip then re-add the wildcard role on the same
       // row — a no-op the RPC would otherwise report as success.
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Cannot transfer presidency to the current President',
       );
     }
@@ -1052,29 +1049,29 @@ export class RbacService {
     const targetMember = await this.memberRepo.findById(targetMemberId);
 
     if (!currentMember || !targetMember) {
-      throw new NotFoundException('Member not found');
+      throw new NotFoundError('Member not found');
     }
 
     if (targetMember.chapter_id !== chapterId) {
-      throw new BadRequestException('Target member is not in this chapter');
+      throw new InvalidInputError('Target member is not in this chapter');
     }
 
     if (currentMember.chapter_id !== chapterId) {
-      throw new BadRequestException('Current member is not in this chapter');
+      throw new InvalidInputError('Current member is not in this chapter');
     }
 
     const roles = await this.roleRepo.findByChapter(chapterId);
     const presidentRole = this.findPresidentRole(roles);
 
     if (!presidentRole) {
-      throw new NotFoundException('President role not found');
+      throw new NotFoundError('President role not found');
     }
 
     const currentHasPresident = currentMember.role_ids.includes(
       presidentRole.id,
     );
     if (!currentHasPresident) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'Only the current President can transfer presidency',
       );
     }
@@ -1094,7 +1091,7 @@ export class RbacService {
     // stale between the read above and this write). Same outcome as the
     // in-memory guard: only the current President can transfer presidency.
     if (!transferred) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'Only the current President can transfer presidency',
       );
     }
@@ -1248,7 +1245,7 @@ export class RbacService {
     next_role_name: string | null;
   }> {
     const chapter = await this.chapterRepo.findById(chapterId);
-    if (!chapter) throw new NotFoundException('Chapter not found');
+    if (!chapter) throw new NotFoundError('Chapter not found');
     if (!chapter.needs_president) {
       return { needs_president: false, eligible: false, next_role_name: null };
     }
@@ -1284,22 +1281,20 @@ export class RbacService {
     claimingMemberId: string,
   ): Promise<void> {
     const chapter = await this.chapterRepo.findById(chapterId);
-    if (!chapter) throw new NotFoundException('Chapter not found');
+    if (!chapter) throw new NotFoundError('Chapter not found');
     if (!chapter.needs_president) {
-      throw new BadRequestException(
-        'This chapter does not need a new President',
-      );
+      throw new InvalidInputError('This chapter does not need a new President');
     }
 
     const claimingMember = await this.memberRepo.findById(claimingMemberId);
     if (!claimingMember || claimingMember.chapter_id !== chapterId) {
-      throw new NotFoundException('Member not found');
+      throw new NotFoundError('Member not found');
     }
 
     const roles = await this.roleRepo.findByChapter(chapterId);
     const presidentRole = this.findPresidentRole(roles);
     if (!presidentRole) {
-      throw new NotFoundException('President role not found');
+      throw new NotFoundError('President role not found');
     }
 
     const eligible = await this.resolveEligibleClaimants(
@@ -1308,7 +1303,7 @@ export class RbacService {
       presidentRole,
     );
     if (!eligible || !eligible.memberIds.has(claimingMemberId)) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         "Only a member holding the chapter's next-highest-ranked role can claim the presidency",
       );
     }
@@ -1320,7 +1315,7 @@ export class RbacService {
       presidentRole.id,
     );
     if (!claimed) {
-      throw new ConflictException(
+      throw new ConflictError(
         'This chapter no longer needs a new President — someone else already claimed it',
       );
     }
@@ -1348,7 +1343,7 @@ export class RbacService {
     // `council-recruitment` ones when its model is `none`, plus the chapter
     // keys it shares.
     const chapter = await this.chapterRepo.findById(chapterId);
-    if (!chapter) throw new NotFoundException('Chapter not found');
+    if (!chapter) throw new NotFoundError('Chapter not found');
     const isCouncil = chapter.kind === 'council';
     const model = chapter.recruitment_model ?? 'none';
     const servesTenant = (value: string): boolean =>
@@ -1821,7 +1816,7 @@ function withoutUndefined<T extends object>(changes: T): Partial<T> {
 export function assertNotReservedMentionName(name: string | undefined): void {
   const reason = name === undefined ? null : reservedRoleNameReason(name);
   if (reason !== null) {
-    throw new ConflictException({
+    throw new ConflictError({
       code: 'role.everyone_name',
       message: `${reason} Pick another name.`,
     });

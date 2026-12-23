@@ -16,8 +16,8 @@ export interface PledgeClass {
 }
 
 /**
- * A `chapter_pledge_classes` row as the table holds it: the class and its own
- * channel (#6561), opened on its first join through a bid. Kept off
+ * A `chapter_pledge_classes` row as the table holds it: the class and a
+ * channel of its own (#6561), which nothing writes. Kept off
  * {@link PledgeClass}, which the class routes return.
  */
 export type PledgeClassRow = PledgeClass & {

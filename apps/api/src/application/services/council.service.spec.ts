@@ -1,9 +1,3 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  HttpException,
-} from '@nestjs/common';
 import { COUNCIL_PROFILES } from '@repo/validation';
 import { CouncilService, councilSeed } from './council.service';
 import type { CouncilReviewService } from './council-review.service';
@@ -13,6 +7,12 @@ import type { LegalAcceptanceService } from './legal-acceptance.service';
 import type { IChapterRepository } from '#domain/repositories/chapter.repository.interface';
 import type { ISchoolRepository } from '#domain/repositories/school.repository.interface';
 import type { Chapter } from '#domain/entities/chapter.entity';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  RateLimitedError,
+} from '#domain/errors/domain-error';
 
 const USER = 'user-1';
 const SCHOOL = '7d1f2a3b-0000-4000-8000-000000000001';
@@ -154,7 +154,7 @@ describe('CouncilService.create', () => {
     expect(held.map((r) => r.name)).toEqual(['VP Recruitment']);
     expect(
       seed.roles.find((r) => r.name === 'VP Recruitment')?.extra_permissions,
-    ).toEqual(['council:recruitment_manage']);
+    ).toEqual(['council:recruitment_view', 'council:recruitment_manage']);
   });
 
   // Delegate carries `MEMBER`; it is matched by its key, not its name.
@@ -213,8 +213,8 @@ describe('CouncilService.create', () => {
       const error = await service
         .create(USER, input({ title_key: 'custom', custom_title: title }))
         .catch((e: unknown) => e);
-      expect(error).toBeInstanceOf(ConflictException);
-      expect((error as ConflictException).getResponse()).toMatchObject({
+      expect(error).toBeInstanceOf(ConflictError);
+      expect((error as ConflictError).getResponse()).toMatchObject({
         code: 'council.title_taken',
       });
     }
@@ -228,8 +228,8 @@ describe('CouncilService.create', () => {
         input({ title_key: 'custom', custom_title: 'Frapp Liaison' }),
       )
       .catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(ConflictException);
-    expect((error as ConflictException).getResponse()).toMatchObject({
+    expect(error).toBeInstanceOf(ConflictError);
+    expect((error as ConflictError).getResponse()).toMatchObject({
       code: 'council.title_taken',
       message:
         '"Frapp Liaison" starts with @Frapp, which is kept for asking Frapp, so nobody could mention it. Pick another title.',
@@ -240,7 +240,7 @@ describe('CouncilService.create', () => {
     const { service } = setup();
     await expect(
       service.create(USER, input({ title_key: 'admin' })),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toBeInstanceOf(InvalidInputError);
   });
 
   it('refuses a founder not verified at the school, and an unknown or suspended school alike', async () => {
@@ -265,8 +265,8 @@ describe('CouncilService.create', () => {
       const s = setup();
       arrange(s);
       const error = await s.service.create(USER, input()).catch((e) => e);
-      expect(error).toBeInstanceOf(ForbiddenException);
-      expect((error as ForbiddenException).getResponse()).toMatchObject({
+      expect(error).toBeInstanceOf(NotAllowedError);
+      expect((error as NotAllowedError).getResponse()).toMatchObject({
         code: 'council.school_unverified',
       });
       expect(s.chapterService.create).not.toHaveBeenCalled();
@@ -279,8 +279,8 @@ describe('CouncilService.create', () => {
 
     const error = await service.create(USER, input()).catch((e) => e);
 
-    expect(error).toBeInstanceOf(ConflictException);
-    expect((error as ConflictException).getResponse()).toMatchObject({
+    expect(error).toBeInstanceOf(ConflictError);
+    expect((error as ConflictError).getResponse()).toMatchObject({
       code: 'council.type_taken',
     });
     expect(chapterService.create).not.toHaveBeenCalled();
@@ -308,15 +308,15 @@ describe('CouncilService.create', () => {
 
     const error = await service.create(USER, input()).catch((e) => e);
 
-    expect(error).toBeInstanceOf(ConflictException);
-    expect((error as ConflictException).getResponse()).toMatchObject({
+    expect(error).toBeInstanceOf(ConflictError);
+    expect((error as ConflictError).getResponse()).toMatchObject({
       code: 'council.type_taken',
     });
   });
 
   it('shares the daily start ceiling with chapters', async () => {
     const { service, onboarding, chapterService } = setup();
-    const refusal = new HttpException('limit', 429);
+    const refusal = new RateLimitedError('limit');
     onboarding.chapterStartRefusal.mockResolvedValue(refusal);
 
     await expect(service.create(USER, input())).rejects.toBe(refusal);
