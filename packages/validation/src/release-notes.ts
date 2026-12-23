@@ -70,6 +70,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Recruitment for a council has one sign-up form where people pick the chapters they want to meet.",
       "A chat you only pass through stays unread, and is marked read once you stop on it.",
       "Recruitment for a council can be shared with your school: add an address and tick what it sees.",
+      "Recruitment no longer sends bids: give them yourself, then mark each prospect Bid given, Said no or Joined.",
+      "Recruitment prospects can be invited to Frapp from their own page, and are marked Joined when they join.",
     ],
   },
   {
