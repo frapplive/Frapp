@@ -14,7 +14,7 @@
 # It is safe to run again: every step looks for what it would create first.
 #
 # The bucket stays private, which is what the organization requires
-# (`storage.publicAccessPrevention`, docs/ops/deployment/google-cloud.md), so
+# (`storage.publicAccessPrevention`, frapp-internal/services/google-cloud.mdx), so
 # this needs no exception to any organization policy, no load balancer change
 # and no DNS record. Three grants do the work:
 #

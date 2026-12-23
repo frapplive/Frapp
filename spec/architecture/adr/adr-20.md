@@ -61,7 +61,7 @@ the ones a later reader would otherwise re-litigate.
   reads recorded, and a promotion may have happened since. No tree-side count is quoted here on
   purpose: every merge moves it, so re-derive with `ls supabase/migrations/*.sql | wc -l`. The dated
   reads of what each project actually holds live in the promotion log,
-  `docs/ops/database/promotion-log.md` (2026-08-29, 2026-09-06 and 2026-09-07), not here — one home,
+  `frapp-internal/database-changes/index.mdx` (2026-08-29, 2026-09-06 and 2026-09-07), not here — one home,
   so a promotion updates one place. (Corrected 2026-10-01: this said the Management API was last
   read on 2026-08-29 and that the counts had not been re-read. The promotion log records a
   Management API re-read on 2026-09-06 and a SQL read on 2026-09-07, both 54 on `frapp-prod`.)
@@ -209,7 +209,7 @@ the ones a later reader would otherwise re-litigate.
   claim that the flag is checked. The point of closing it was the hand comparison: an audit that
   diffs roster against live now finds no difference on any flag and no longer has to re-derive the
   lock-dependence reasoning to conclude the difference did not matter. Canonical page for the
-  current state: [`github-branch-protection-runbook.md`](../../../docs/ops/github-branch-protection-runbook.md).
+  current state: `frapp-internal/releases/branch-protection.mdx`.
 
 - **Amendment (2026-09-04) — the doc-table checker was deleted; the parse-as-source-text constraint
   on `required-checks.mjs` lapses with it, and the agreement it enforced is now a review
@@ -239,7 +239,7 @@ the ones a later reader would otherwise re-litigate.
 
   **What the deletion costs, named rather than left to be rediscovered as a bug.** The deleted
   checker compared exactly one doc against these arrays:
-  `docs/ops/github-branch-protection-runbook.md`, which restates the roster by hand and is
+  `frapp-internal/releases/required-checks.mdx`, which restates the roster by hand and is
   the one doc deliberately permitted to. Until 2026-09-04 a machine held those two in step. Nothing
   does now — a roster edit that leaves that runbook stale merges green, and the same is true of
   every other doc that describes these arrays in prose. Keeping them in agreement is a reviewer's

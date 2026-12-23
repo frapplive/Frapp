@@ -190,7 +190,7 @@ describe("route literals", () => {
  *
  * It lives here because this file already walks `app/`, and it is why
  * `isRouteFile` no longer skips `.spec.` files: nothing to skip.
- * `docs/mobile/testing.md` § Gotchas owns the rule itself and
+ * `frapp-internal/phone/gotchas.mdx` owns the rule itself and
  * says where a screen-adjacent spec goes instead.
  */
 describe("app/ is the shipped route graph", () => {
@@ -206,7 +206,7 @@ describe("app/ is the shipped route graph", () => {
         .map((t) => `  app/${t}`)
         .join(
           "\n",
-        )}\n\nMove each one beside the screen it tests, under frapp/ (frapp/onboarding/join/invite-flow.spec.tsx is the pattern). See docs/mobile/testing.md § Gotchas.`,
+        )}\n\nMove each one beside the screen it tests, under frapp/ (frapp/onboarding/join/invite-flow.spec.tsx is the pattern). See frapp-internal/phone/gotchas.mdx.`,
     ).toEqual([]);
   });
 });

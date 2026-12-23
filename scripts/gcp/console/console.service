@@ -11,7 +11,7 @@
 
 [Unit]
 Description=Frapp developer console
-Documentation=https://github.com/frapplive/Frapp/blob/main/docs/guides/developer-console.md
+Documentation=https://github.com/frapplive/frapp-internal/blob/main/console/index.mdx
 After=network-online.target
 Wants=network-online.target
 # Nothing to run until the updater has fetched a first release.

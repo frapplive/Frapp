@@ -18,7 +18,7 @@ import { createKeyedRateLimiter } from "./rate-limit";
  * - **an expected refusal** (a wrong password, an unconfirmed address, an
  *   expired link, a rate limit) at `info`. It is counted, never paged: the
  *   production alert rule pages on `error` and above
- *   (`docs/ops/alert-routing.md` § Signed-out auth failures);
+ *   (`frapp-internal/alerts/app-error-alerts.mdx` § Signed-out auth failures);
  * - **anything else** at `error`: a 5xx, a dead request while online, a
  *   failure with no code at all, the project's hourly email cap
  *   ({@link EMAIL_SEND_CAPPED_CODE}), or a code this list doesn't know (a

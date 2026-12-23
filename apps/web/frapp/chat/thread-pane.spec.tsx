@@ -816,6 +816,18 @@ describe("the thread pane", () => {
     expect(react).toHaveBeenNthCalledWith(2, "r1", "\u{1F44D}", "root");
   });
 
+  it("takes the viewer's own reaction back from a reply, naming its thread", async () => {
+    const react = vi.fn(async () => undefined);
+    const unreact = vi.fn(async () => undefined);
+    thread.current.messages = [
+      { ...REPLIES[0]!, reactions: { "reaction:\u{1F44D}": ["u3", "u1"] } },
+    ];
+    pane({ tools: tools({ react, unreact }) });
+    await userEvent.click(screen.getByRole("button", { name: /reacted with/ }));
+    expect(unreact).toHaveBeenCalledExactlyOnceWith("r1", "\u{1F44D}", "root");
+    expect(react).not.toHaveBeenCalled();
+  });
+
   it("counts and names a reply's reactors after the block list (#2632, #6627)", async () => {
     thread.current.messages = [
       {

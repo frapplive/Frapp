@@ -43,7 +43,7 @@
 #
 # It is safe to run again: an existing job is updated to match this file, so a
 # rerun is also how a new token (when the old one expires) reaches the job.
-# Runbook: docs/ops/deployment/cloud-run.md § Nightly backup trigger.
+# Runbook: frapp-internal/database/backup-trigger.mdx.
 
 set -euo pipefail
 

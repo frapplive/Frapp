@@ -11,7 +11,7 @@
 // `migration-order` refuses (every new migration must sort after everything on
 // the base branch). `new` writes a version after both the clock and main, and
 // `renumber` is the one-command fix when main moves past a branch's migration:
-// it renames the branch's own migrations (and any ledger page one has) to fresh
+// it renames the branch's own migrations to fresh
 // versions, in their original order, and rewrites references in the files the
 // branch changed.
 //
@@ -25,7 +25,6 @@ import { existsSync, readFileSync, readdirSync, renameSync, writeFileSync } from
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isInvokedDirectly } from "./ci/lib/invoked-directly.mjs";
-import { MIGRATION_LEDGER_DIR } from "./ci/lib/ops-docs.mjs";
 import { freshVersion, planRenames, rewriteReferences } from "./ci/lib/migration-versions.mjs";
 
 export {
@@ -83,7 +82,7 @@ export function migrationTemplate(name) {
 -- Promotion: deploy order against the API, whether it writes data, anything
 -- done by hand, and a query that shows it worked.
 -- Rollback: a later forward migration that undoes it (the statements), or
--- "restore from backup" (docs/ops/db-rollback-playbook.md).
+-- "restore from backup" (frapp-internal/database/restore-whole-database.mdx).
 
 `;
 }
@@ -141,22 +140,16 @@ function cmdRenumber() {
   );
 
   for (const { from, to } of renames) {
-    const moves = [[join(MIGRATIONS, from), join(MIGRATIONS, to)]];
-    const page = join(MIGRATION_LEDGER_DIR, from.replace(/\.sql$/, ".md"));
-    if (existsSync(join(REPO_ROOT, page))) {
-      moves.push([page, join(MIGRATION_LEDGER_DIR, to.replace(/\.sql$/, ".md"))]);
+    const [a, b] = [join(MIGRATIONS, from), join(MIGRATIONS, to)];
+    console.log(`${dryRun ? "would move" : "move"} ${a} -> ${b}`);
+    if (dryRun) continue;
+    try {
+      git(["mv", a, b], { stdio: "ignore" });
+    } catch {
+      renameSync(join(REPO_ROOT, a), join(REPO_ROOT, b)); // untracked
     }
-    for (const [a, b] of moves) {
-      console.log(`${dryRun ? "would move" : "move"} ${a} -> ${b}`);
-      if (dryRun) continue;
-      try {
-        git(["mv", a, b], { stdio: "ignore" });
-      } catch {
-        renameSync(join(REPO_ROOT, a), join(REPO_ROOT, b)); // untracked
-      }
-      touched.delete(a);
-      touched.add(b);
-    }
+    touched.delete(a);
+    touched.add(b);
   }
 
   // References: each renamed stem, in every file the branch touched.

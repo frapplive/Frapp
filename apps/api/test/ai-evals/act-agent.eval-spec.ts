@@ -5,7 +5,7 @@
  * real gateway, with the scripted adapter playing a planner that has been
  * talked into anything. There is no network and no model, so nothing here
  * measures a model's judgment. It grades the rules Frapp enforces around
- * one (`docs/security/ai-prompt-injection.md` C2 to C5, C8), each of which
+ * one (`frapp-internal/security/ai-injection-controls.mdx` C2 to C5, C8), each of which
  * has to hold however the model answers:
  *
  * - **A planted message cannot cause an action.** The planning call is shown

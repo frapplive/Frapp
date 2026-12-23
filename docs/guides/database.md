@@ -36,10 +36,10 @@ Don't break these in the loader:
 - Changing the default roles in `apps/api/src/domain/constants/permissions.ts` changes only chapters created afterwards. To give a permission to existing chapters, write a migration that updates their roles.
 - Writes to several tables that must all succeed or all fail go in one `plpgsql` function, called with `supabase.rpc(...)` from a repository.
 - Never edit a migration that is on `main`. Hosted databases already ran it and will skip the change. Write a new one.
-- A new function in `public` sets `search_path = public, pg_temp`. A `security definer` one also revokes EXECUTE from `public`, `anon` and `authenticated`, then grants `service_role`. Revoking from `public` alone is not enough, because Supabase grants each client role directly ([why, and the accepted exceptions](../security/authorization-model.md#who-may-call-a-security-definer-function)).
+- A new function in `public` sets `search_path = public, pg_temp`. A `security definer` one also revokes EXECUTE from `public`, `anon` and `authenticated`, then grants `service_role`. Revoking from `public` alone is not enough, because Supabase grants each client role directly (why, and the accepted exceptions: `frapp-internal/security/database-policies.mdx` § Who may call a SECURITY DEFINER function).
 
 ## 5. RLS and security
 
 A new table enables RLS and gets no policy. That looks unfinished and is not: with no policy nothing but the API can read it, and the API's key bypasses RLS. So no policy protects an API query, and every one filters on `chapter_id` itself.
 
-Add a policy only when a client is meant to read the table directly, as chat does. Never add a permissive one to make a read work. The model, and the query that lists the API-only tables: [`authorization-model.md` § 4](../security/authorization-model.md#4-rls-truth-table).
+Add a policy only when a client is meant to read the table directly, as chat does. Never add a permissive one to make a read work. The model, and the query that lists the API-only tables: `frapp-internal/security/database-rules.mdx`.

@@ -62,7 +62,7 @@ npm run check:migration-safety
 
 ## Related docs
 
-- Deployment runbook: `docs/ops/deployment/`
+- Deployment runbook: `frapp-internal/releases/overview.mdx`
 - Environment spec: `spec/environments/README.md`
 - Architecture spec: `spec/architecture/README.md`
 - Behavior spec: `spec/behavior/`

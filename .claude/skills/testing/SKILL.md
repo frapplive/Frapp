@@ -59,7 +59,7 @@ is reused for up to 5 minutes;
 ## CI parity checklist
 
 1. **Start with the core local gate:** run `npm run ci:local-gate` ([`package.json`](../../../package.json), [`scripts/run-local-ci-gate.mjs`](../../../scripts/run-local-ci-gate.mjs)). It runs the secret scan (with `--soft-missing`, so it passes silently when `gitleaks` is not installed), monorepo lint, monorepo type-check, API unit tests, API contract freshness check, migration safety with a commit range, and npm audit (`--soft-network`).
-2. **Run extra jobs your change touches:** see the CI job roster and required/path-gating posture in [`docs/ops/github-branch-protection-runbook.md` § Required Status Checks](../../../docs/ops/github-branch-protection-runbook.md#required-status-checks) (sourced from [`scripts/ci/lib/required-checks.mjs`](../../../scripts/ci/lib/required-checks.mjs)) and inspect the matching job ID directly in [`.github/workflows/ci.yml`](../../../.github/workflows/ci.yml) for exact per-job commands.
+2. **Run extra jobs your change touches:** see the CI job roster and required/path-gating posture in `frapp-internal/releases/required-checks.mdx` § Required Status Checks (sourced from [`scripts/ci/lib/required-checks.mjs`](../../../scripts/ci/lib/required-checks.mjs)) and inspect the matching job ID directly in [`.github/workflows/ci.yml`](../../../.github/workflows/ci.yml) for exact per-job commands.
 
 ### Local execution notes (what YAML alone does not explain)
 
@@ -73,7 +73,7 @@ is reused for up to 5 minutes;
   - `npm run check:migration-safety` and `npm run check:secrets`: pass `-- --base "$(git merge-base origin/main HEAD)" --head HEAD` so commit-range rules run (`npm run ci:local-gate` threads these automatically).
 - **Prebuilt package traps:**
   - `clean-checkout-typecheck` is where CI runs `npm run check-types` and `npm run lint`, for every workspace. It runs them on a tree with no prebuilt `packages/*/dist`, which also guards `turbo.json`'s `^build` wiring.
-  - `mobile-validate` runs `npx expo export --platform ios` *before* `packages/*` are built, so a local `packages/*/dist` can hide a resolution failure ([`docs/mobile/testing.md` § Gotchas](../../../docs/mobile/testing.md#gotchas)).
+  - `mobile-validate` runs `npx expo export --platform ios` *before* `packages/*` are built, so a local `packages/*/dist` can hide a resolution failure (`frapp-internal/phone/gotchas.mdx`).
 - **Mobile native declarations order:** `npm run check:mobile-native-declarations` refuses to run while a generated `apps/mobile/ios` or `android` directory exists — run it before `npx expo prebuild --no-install --clean --platform all`.
 - **Two-connection role-lock race (`-- --apply-migrations`):** `npm run check:role-lock-race` runs directly against local Supabase (which already has migrations applied); against a bare Postgres container (`DATABASE_URL=...`), pass `-- --apply-migrations` as `pglite-migrations` does in CI.
 - **Tooling & offline flags:**

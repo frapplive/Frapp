@@ -22,7 +22,7 @@ export const APP_MOVED_WORDS = {
 
 /**
  * The Google Group Play's closed test admits testers through, and the page
- * where a member of it opts in (`docs/ops/deployment/mobile.md` § Android:
+ * where a member of it opts in (`frapp-internal/releases/store-testers.mdx` § Android:
  * the closed test). The opt-in page is Play's fixed address for the app; it
  * refuses an account that isn't in the group yet, so the group comes first.
  * Until Play lists Frapp publicly, an Android phone can only install it this

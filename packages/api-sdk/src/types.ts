@@ -7717,8 +7717,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get what waits on the caller in chat
-         * @description The chat half of Needs you on Channels (`spec/behavior/activity.md` § Needs you on Channels). `asks`: open polls, sign-up sheets, headcounts and forms from others, in channels the caller can read, that they haven’t answered; soonest to close first, those with no closing time last, at most 25. A card with no closing time is left out once it is 14 days old, and one the caller hid (`PUT /v1/activity/snoozes`) while that lasts. Polls are left out while the chapter has Polls off. `reminders`: the caller’s own message reminders, due ones newest first, then waiting ones soonest first. `bid_vote`: the running vote on bids (`spec/behavior/rush.md` § Voting on bids) while names in it wait on the caller. The caller’s tasks are not here; `GET /v1/tasks` serves them.
+         * Get what waits on the caller in chat, and on their chapter’s officers
+         * @description The chat half of Needs you on Channels (`spec/behavior/activity.md` § Needs you). `asks`: open polls, sign-up sheets, headcounts and forms from others, in channels the caller can read, that they haven’t answered; soonest to close first, those with no closing time last, at most 25. A card with no closing time is left out once it is 14 days old, and one the caller hid (`PUT /v1/activity/snoozes`) while that lasts. Polls are left out while the chapter has Polls off. `council_invites`: councils that invited this chapter, for a caller who can answer (`chapter-config:manage`). `reminders`: the caller’s own message reminders, due ones newest first, then waiting ones soonest first. `bid_vote`: the running vote on bids (`spec/behavior/rush.md` § Voting on bids) while names in it wait on the caller. The caller’s tasks are not here; `GET /v1/tasks` serves them.
          */
         get: operations["ActivityController_getNeedsYou_v1"];
         put?: never;
@@ -10103,6 +10103,11 @@ export interface components {
             org_archetype?: string;
             /** @description chapter_directory row id when the chapter was matched */
             directory_id?: string;
+            /**
+             * Format: uuid
+             * @description The chapter's school (`GET /v1/schools`), for a chapter added by hand. Linked and confirmed as the founder. Ignored with `directory_id`, whose row names its own school.
+             */
+            school_id?: string;
             branding?: components["schemas"]["BrandingDto"];
             /** @description The admin accepted the Terms of Service and Privacy Policy, for the chapter and for themselves. Must be true (spec/behavior/legal.md). The acceptance timestamp and policy version are recorded server-side from the session — never from this payload. */
             accept_terms_privacy: boolean;
@@ -18676,6 +18681,18 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
+        NeedsYouCouncilInviteDto: {
+            /**
+             * Format: uuid
+             * @description The link `PATCH /v1/chapter/affiliations/councils/{linkId}` answers.
+             */
+            link_id: string;
+            council_name: string;
+            /** @description Whether the council would see who fills out the chapter’s interest form, its bids given and who joins: it runs recruitment, and the chapter has a form. */
+            recruits: boolean;
+            /** Format: date-time */
+            created_at: string;
+        };
         NeedsYouBidVoteDto: {
             /** Format: uuid */
             vote_id: string;
@@ -18692,6 +18709,8 @@ export interface components {
         NeedsYouDto: {
             /** @description The chat cards waiting on the caller’s answer, soonest to close first and those with no closing time last, at most 25. */
             asks: components["schemas"]["NeedsYouAskDto"][];
+            /** @description Councils that invited this chapter and wait on its answer, newest first. Only for a caller with `chapter-config:manage`; empty for everyone else, and while the council is pending approval. */
+            council_invites: components["schemas"]["NeedsYouCouncilInviteDto"][];
             /** @description The caller’s message reminders: due ones newest first, then waiting ones soonest first. */
             reminders: components["schemas"]["ActivityReminderDto"][];
             /** @description The running vote on bids while names in it wait on the caller’s answer. Null otherwise, with Recruitment off, for a council, and when it could not be read. */

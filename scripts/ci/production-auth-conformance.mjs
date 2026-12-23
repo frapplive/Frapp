@@ -70,7 +70,7 @@ import {
   result,
 } from "./lib/conformance-checks.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
-import { ALERT_ROUTING } from "./lib/ops-docs.mjs";
+import { ALERT_ESCALATION } from "./lib/ops-docs.mjs";
 
 export const PRODUCTION_SITE_URL = "https://app.frapp.live";
 export const PRODUCTION_AUTH_SMTP_ADMIN_EMAIL = "no-reply@mail.frapp.live";
@@ -510,10 +510,7 @@ export async function runProductionAuthConformance({
         // The lib appends the agent note to every body it writes; this is
         // the one body write outside it, so it adds the note itself.
         body: {
-          body: withAgentNote(
-            buildAlertIssueBody({ results, runUrl, previousBody: issue.body }),
-            repo,
-          ),
+          body: withAgentNote(buildAlertIssueBody({ results, runUrl, previousBody: issue.body })),
         },
       });
     }
@@ -544,7 +541,7 @@ export async function runProductionAuthConformance({
   } else if (alert.action === "failed") {
     logger.log?.(
       "::error::Production's settings are conformant but the alert issue could not be closed. " +
-        `It is still open; if this persists, the owner closes it by hand (${ALERT_ROUTING} § Escalation).`,
+        `It is still open; if this persists, the owner closes it by hand (${ALERT_ESCALATION}).`,
     );
   }
   return { outcome, results, alert };
@@ -560,7 +557,7 @@ const PRODUCTION_ALERT_UNREAD =
  * So does a conformant run whose alert could not be read or closed: exiting 0
  * there would hide a P1 left open on a healthy environment, every day (#2627).
  * An unproven recovery and an inconclusive run leave the alert open on purpose
- * and exit 0 (docs/ops/alert-routing.md).
+ * and exit 0 (frapp-internal/alerts/watchdog-schedule.mdx).
  */
 export function conformanceExitCode({ outcome, alert }) {
   if (outcome === "failed") return 1;

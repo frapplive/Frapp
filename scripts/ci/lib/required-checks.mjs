@@ -66,7 +66,7 @@ const RUNNING_CHECKS = [
   // green, or every open PR blocks on a context nobody reports. Applying is a
   // human step with an admin PAT, and a live PUT of the whole roster; the
   // read-only `npm run configure:branch-protection:verify` is a laptop step too,
-  // and an agent session runs neither (docs/ops/github-branch-protection-runbook.md
+  // and an agent session runs neither (frapp-internal/releases/branch-protection.mdx
   // § Prerequisites, which also covers the `--dry-run` separator trap). The notes below that say "same
   // caveat as ci-scripts-tests" inherit this one.
   "ci-scripts-tests",
@@ -140,7 +140,7 @@ const RUNNING_CHECKS = [
  * moved-checks.test.mjs holds both.
  *
  * How to drop them, and in what order:
- * docs/ops/github-branch-protection-runbook.md § Dropping the nine moved names.
+ * frapp-internal/releases/branch-protection-override.mdx § Dropping the nine moved names.
  */
 export const MOVED_CHECKS = {
   "packages-build": "lint-and-typecheck",
@@ -164,12 +164,12 @@ export const DOCS_CHECKS = [];
 // Checks emitted by .github/workflows/migration-drift-gate.yml. Each judges the
 // migrations the change adds. A check of whether a database is behind `main`
 // doesn't belong here: a PR cannot change that answer, so requiring one froze the
-// repo in #1373 (docs/ops/github-branch-protection-runbook.md § Required Status Checks).
+// repo in #1373 (frapp-internal/releases/required-checks.mdx § Required Status Checks).
 export const DRIFT_CHECKS = [
   // No migration this change introduces sorts before a version staging or
   // production has already applied; the Supabase CLI refuses that outright
   // (#1373). It reads only introduced migrations, so a PR can always answer it
-  // (docs/ops/database/drift-and-ordering.md). ROLLOUT: same caveat as
+  // (frapp-internal/database/migration-drift.mdx). ROLLOUT: same caveat as
   // ci-scripts-tests; a green run on a migration-free change proves only that the job
   // starts, and the evidence both projects are readable is the
   // `migration-snapshot.yml` publish summary (#2518).
@@ -204,7 +204,7 @@ export const REQUIRE_UP_TO_DATE = false;
 // `configure-branch-protection.mjs` reads it back through the rules API and
 // `--verify` fails when it is off or differs from this, but it never writes it:
 // turning it on is Paul's step in the ruleset UI
-// (docs/ops/github-branch-protection-runbook.md § Merge queue).
+// (frapp-internal/releases/merge-queue.mdx).
 //
 // ROLLOUT: every workflow emitting a required check listens for `merge_group`
 // (merge-queue-triggers.test.mjs). Turn the queue on only after the PR adding
