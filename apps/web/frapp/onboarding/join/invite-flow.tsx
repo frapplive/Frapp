@@ -61,15 +61,14 @@ import { SignInWays, TermsLine } from "./sign-in-ways";
  * `/join` opened with an invite (Cutover 4.2, #6560; boards `M-Join` 1,
  * `N-InviteStates`, `N-WebDesktop`'s laptop invite): the chapter's house
  * before any account, "<Sharer> saved you a seat", and the ways in, where one
- * tap is the sign-in and the join together. Replaces today's invite card
- * (`components/join/join-with-invite.tsx`) for a previewer, on the same
- * rules:
+ * tap is the sign-in and the join together. When it joins, asks or refuses
+ * is `useInviteJoin` in `@repo/hooks/use-invite-join`, which the phone reads
+ * too; this draws it:
  *
  * - A way in returns here marked `then=join`, and the join runs only when
  *   this browser also left its own mark (`joinThenFor`), so a crafted link
  *   never joins anyone. The mark is read once on arrival and taken off the
- *   address. The only gate above this page is the preview switch, which
- *   hands the same address, mark included, to today's page if it refuses.
+ *   address.
  * - Joined, your window lights with a ring (`arriving`), the
  *   count turns over, and after a beat the flow goes on to Your room.
  * - Already in the chapter: your room lit, "Open <chapter>", never a second

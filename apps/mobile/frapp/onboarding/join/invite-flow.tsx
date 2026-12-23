@@ -52,9 +52,9 @@ import { SignInWays, TermsLine } from "./sign-in-ways";
  * `/join` opened with an invite, on the phone (Cutover 4.2, #6560;
  * boards `M-Join` 1 and `N-InviteStates`): the chapter's house before any
  * account, "<Sharer> saved you a seat", and the ways in, where one tap is
- * the sign-in and the join together. Web's `invite-flow.tsx`, case for case
- * and word for word, on today's phone rules
- * (`components/onboarding/join-with-invite.tsx`):
+ * the sign-in and the join together. Web's `invite-flow.tsx`, word for word.
+ * When it joins, asks or refuses is `useInviteJoin` in
+ * `@repo/hooks/use-invite-join`, which web reads too; this draws it:
  *
  * - A way in remembers the invite marked `join` (`rememberInviteToken`),
  *   and that mark is what joins: a sign-in can leave the app, and the
