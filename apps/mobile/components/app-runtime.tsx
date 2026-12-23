@@ -4,6 +4,7 @@ import { useKeptShellRuntime } from "@/lib/launch/kept-shell-provider";
 import { useChatRealtimeBinding } from "@/lib/chat/use-chat-runtime";
 import { useConnectionRuntime } from "@/lib/connection/use-connection";
 import { useBadgeSyncRuntime } from "@/lib/notifications/use-badge-sync";
+import { useBidVoteLiveRuntime } from "@/lib/notifications/use-bid-vote-live";
 import { useDeletedPushSweepRuntime } from "@/lib/notifications/use-deleted-push-sweep";
 import { useNotificationSyncRuntime } from "@/lib/notifications/use-notification-sync";
 import { usePushRuntime } from "@/lib/notifications/use-push-runtime";
@@ -61,6 +62,10 @@ import { useResumeUpdates } from "@/lib/updates/use-resume-updates";
  * seconds, and reads the notices about whichever screen is open
  * (`lib/notifications/use-notification-sync.ts`).
  *
+ * **The vote on bids** (#7674) hears the chapter's vote move and its count go
+ * up, for its own page, the row at the top of Recruitment and Needs you alike
+ * (`lib/notifications/use-bid-vote-live.ts`). One listener for all three.
+ *
  * **Chapter presence** (#3917) publishes the member on the chapter's
  * presence topic and reads everyone's dot off it, while the app is in the
  * foreground; screens read the result (`lib/presence/chapter-presence.ts`).
@@ -101,6 +106,7 @@ export function AppRuntime(): null {
   // Pushes of messages deleted while the app was closed (#5154).
   useDeletedPushSweepRuntime();
   useNotificationSyncRuntime();
+  useBidVoteLiveRuntime();
   useChapterPresenceRuntime();
   useMeetingRecorderRuntime();
   useResumeUpdates();

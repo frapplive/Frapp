@@ -31,7 +31,8 @@ export class AskConversationSummaryDto implements AskConversationSummary {
 
   @ApiProperty({
     format: 'date-time',
-    description: 'When a turn was last added or the chat was renamed.',
+    description:
+      'When a turn was last added. Opening or renaming the chat does not move it.',
   })
   updated_at: string;
 
@@ -128,14 +129,14 @@ export class AskConversationTurnDto implements AskConversationTurn {
 
   @ApiProperty({
     description:
-      'The answer was taken out: it used channel messages whose author no longer shares them with AI, or, when the chat was opened, something the caller can no longer open (a channel, a message, a document, minutes, backwork, a live read their role no longer allows, or a member they have blocked). Its text is empty and it has no sources; the question and any card ids stay. A client shows `ASK_HISTORY_COPY.removedAnswer` in its place. When a check could not be read (a database error), the answer comes back the same way in that response only, and a later open may show it again.',
+      'The answer was taken out: it used channel messages whose author no longer shares them with AI, or, when the chat was opened, something the caller can no longer open (a channel, a message, a document, minutes, backwork, a live read their role no longer allows, or a member they have blocked). Its text is empty and it has no sources; the question and any card ids stay. A client shows `ASK_THREADS_COPY.removedAnswer` in its place. When a check could not be read (a database error), the answer comes back the same way in that response only, and a later open may show it again.',
   })
   removed: boolean;
 
   @ApiPropertyOptional({
     type: [AskAttachedShownDto],
     description:
-      'The records attached to the question, named as they were when it was asked. Absent on turns from before attaching and on a turn whose answer was taken out.',
+      'The records attached to the question, or the channel it was asked from, named as they were when it was asked. Absent on turns from before attaching, on a turn whose answer was taken out, and on a turn that ended in a card once the caller can no longer open one of them.',
   })
   attached?: AskAttachedShownDto[];
 

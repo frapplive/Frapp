@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { anyFilterRow, filtersOn } from "@repo/hooks/filter-rows";
 import { moreLabel, STATUS_SYMBOLS } from "@repo/validation";
+import { AnswerPills } from "../ui/answer-pills";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Chip, EventDot } from "../ui/chip";
@@ -36,7 +37,9 @@ import {
   SkeletonLine,
   SkeletonRow,
 } from "../ui/states";
-import { StatusSymbol } from "../ui/status-symbol";
+import { ProgressBar } from "../ui/progress";
+import { StarFigure, Stars } from "../ui/stars";
+import { StatusGlyph, StatusSymbol } from "../ui/status-symbol";
 import { Switch } from "../ui/switch";
 import { LockedValue, ViewOnly } from "../ui/locked";
 import { errorToast, toast } from "../ui/toast";
@@ -103,6 +106,13 @@ function Buttons() {
         <Button variant="main" size="small" unmet="Proof link needed">
           Mark done
         </Button>
+      </Sample>
+      <Sample label="LinkButton: the lesser way, quiet, and greyed with a reason">
+        <LinkButton>Add people</LinkButton>
+        <LinkButton tone="quiet">Enter a result</LinkButton>
+        <LinkButton tone="quiet" unmet="You're offline">
+          Enter a result
+        </LinkButton>
       </Sample>
       <Sample label="New button">
         <NewButton thing="event" />
@@ -292,6 +302,45 @@ function StatusSymbols() {
           detail="Luke Anders · Monday, November 2"
         />
       </Sample>
+      <Sample label="StatusGlyph: the picture alone, beside its own word">
+        <span className="fr:flex fr:items-center fr:gap-2.5 fr:text-heading">
+          <StatusGlyph status="done" large />
+          Passed
+        </span>
+      </Sample>
+    </Samples>
+  );
+}
+
+const RATING = {
+  counted: { lit: 4, average: "4.5", count: "14 ratings" },
+  plain: { lit: 3, average: "3" },
+};
+
+/** Samples of a turnout: the bar's fill and the quorum it is held to. */
+const TURNOUT = {
+  plain: 0.6,
+  met: { share: 31 / 47, mark: { share: 24 / 47, label: "Quorum 24" } },
+  short: { share: 19 / 47, mark: { share: 1, label: "Quorum 47" } },
+};
+
+function ProgressAndStars() {
+  return (
+    <Samples>
+      <Sample stack label="ProgressBar: thin, and with a mark to reach">
+        <ProgressBar share={TURNOUT.plain} />
+        <ProgressBar
+          size="thick"
+          fillClass="fr:bg-accent-primary"
+          {...TURNOUT.met}
+        />
+        <ProgressBar size="thick" fillClass="fr:bg-warn" {...TURNOUT.short} />
+      </Sample>
+      <Sample label="Stars: a rating to read, whole stars lit">
+        <Stars {...RATING.counted} />
+        <Stars {...RATING.plain} />
+        <StarFigure average="4.5" label="Rated 4.5 of 5" />
+      </Sample>
     </Samples>
   );
 }
@@ -299,6 +348,9 @@ function StatusSymbols() {
 function Faces() {
   return (
     <Samples>
+      <Sample label="a page's one name (stage)">
+        <Face name="Joel Bergstrom" size="stage" />
+      </Sample>
       <Sample label="a person: small, base, medium, large">
         <Face name="Elias Brandt" size="small" tint={PEOPLE[0].tint} />
         <Face name="Devin Okafor" tint={PEOPLE[1].tint} />
@@ -727,6 +779,11 @@ function Switches() {
   const [proof, setProof] = useState<"none" | "photo" | "link">("none");
   const [here, setHere] = useState<"here" | "late" | "excused" | null>(null);
   const [which, setWhich] = useState<"this" | "upcoming">("this");
+  const [answer, setAnswer] = useState<"yes" | "no">("yes");
+  const answers = [
+    { answer: "yes", label: "Yes", picked: answer === "yes" },
+    { answer: "no", label: "No", picked: answer === "no" },
+  ] as const;
   return (
     <div className="fr:flex fr:flex-col fr:gap-5">
       <Samples>
@@ -764,6 +821,21 @@ function Switches() {
               { value: "photo", label: "Photo" },
               { value: "link", label: "Link" },
             ]}
+          />
+        </Sample>
+        <Sample label="AnswerPills: a secret answer, in a row and on a page's stage">
+          <AnswerPills
+            label="Your vote"
+            track="Gallery: answer"
+            options={answers}
+            onPick={setAnswer}
+          />
+          <AnswerPills
+            size="stage"
+            label="Your vote, large"
+            track="Gallery: answer"
+            options={answers}
+            onPick={setAnswer}
           />
         </Sample>
         <Sample label="Choice, nothing answered yet, each answer in its own tint">
@@ -841,6 +913,26 @@ function Switches() {
               value: "hours",
               label: "Hours",
               content: <EmptyLine>No service logged yet.</EmptyLine>,
+            },
+          ]}
+        />
+      </Sample>
+      <Sample stack label="Tabs: inside one card, as wide as their words">
+        <Tabs
+          stretch={false}
+          label="Who voted"
+          value={answer}
+          onChange={setAnswer}
+          tabs={[
+            {
+              value: "yes",
+              label: "Yes 2",
+              content: <EmptyLine>Tess Vaughn, Jordan Ellis</EmptyLine>,
+            },
+            {
+              value: "no",
+              label: "No 1",
+              content: <EmptyLine>Maya Kim</EmptyLine>,
             },
           ]}
         />
@@ -1563,6 +1655,7 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Emoji", body: <Emojis /> },
   { name: "Message card", body: <MessageCards /> },
   { name: "Status symbol", body: <StatusSymbols /> },
+  { name: "Progress and Stars", body: <ProgressAndStars /> },
   { name: "Face", body: <Faces /> },
   { name: "Chapter house", body: <HouseSection /> },
   { name: "Empty line, Error card and Skeleton", body: <States /> },

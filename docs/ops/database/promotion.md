@@ -46,9 +46,9 @@ merging into a branch never named a commit, and Render's auto-deploy-on-commit
 meant a push shipped whatever was at the tip without waiting for CI.
 
 **`Deploy production`.** Actions → _Deploy production_ → Run workflow. Give it
-the commit SHA you want live, or leave `sha` empty (below), and type `DEPLOY TO
-PRODUCTION`. It refuses any SHA that is not an ancestor of `main` or whose CI
-was not green, **rehearses the
+the commit SHA you want live, or leave `sha` empty (below). The owner approves the
+run once, before anything ships. It refuses any SHA that is not an ancestor of
+`main` or whose CI was not green, **rehearses the
 migration against production's live applied state**, fences the working tree,
 applies it — and then, depending on `scope`:
 

@@ -15,15 +15,21 @@ export function FactSymbol({
   icon,
   word,
   label,
+  tone = "quiet",
 }: {
   icon: SymbolName;
   word: string;
   label?: string;
+  /** Gold is Frapp speaking (a suggestion it is building). */
+  tone?: "quiet" | "gold";
 }) {
+  const ink = tone === "gold" ? color.houseGold : color.textMuted;
   return (
     <HoverWord word={word} style={[styles.fact, !label && styles.square]}>
-      <Symbol name={icon} tint={color.textMuted} />
-      {label ? <Text style={styles.label}>{label}</Text> : null}
+      <Symbol name={icon} tint={ink} />
+      {label ? (
+        <Text style={[styles.label, { color: ink }]}>{label}</Text>
+      ) : null}
     </HoverWord>
   );
 }
@@ -41,5 +47,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: 0,
   },
-  label: { ...text("label"), color: color.textMuted },
+  label: text("label"),
 });

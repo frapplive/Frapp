@@ -1,13 +1,14 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { PlanTerms } from "@repo/hooks/plan-billing-settings";
 
 const state = vi.hoisted(() => ({
   status: "active" as string | undefined,
   chapterPending: false,
   chapterError: false,
   billing: {
-    data: { stripe_customer_id: "cus_1" } as
-      { stripe_customer_id?: string | null } | undefined,
+    data: { stripe_customer_id: "cus_1", subscription_id: "sub_1" } as
+      ({ stripe_customer_id?: string | null } & PlanTerms) | undefined,
     isPending: false,
     isSuccess: true,
     isError: false,
@@ -98,7 +99,7 @@ describe("the phone's Plan and billing", () => {
     state.chapterPending = false;
     state.chapterError = false;
     state.billing = {
-      data: { stripe_customer_id: "cus_1" },
+      data: { stripe_customer_id: "cus_1", subscription_id: "sub_1" },
       isPending: false,
       isSuccess: true,
       isError: false,
@@ -143,12 +144,31 @@ describe("the phone's Plan and billing", () => {
   it("shows the plan and its status, and that plan changes are on the web", async () => {
     await draw();
     const text = said();
-    expect(text).toContain("Pro");
+    expect(text).toContain("Frapp");
+    // The phone names no plan: Apple was told so in review.
+    expect(text).not.toContain("Pro");
     expect(text).toContain("Active");
     expect(text).toContain("Plan changes are made on the web dashboard.");
     // A footnote, not a row that looks pressable and opens nothing (#7900).
     expect(text).not.toContain("Manage on the web");
     expect(state.reads).toBeGreaterThan(0);
+  });
+
+  it("shows a founding chapter its number and last free day, and no price", async () => {
+    state.billing = {
+      ...state.billing,
+      data: {
+        stripe_customer_id: null,
+        subscription_id: null,
+        billing_start: "founding",
+        founding_number: 7,
+        active_through: "2099-08-31",
+      },
+    };
+    await draw();
+    expect(said()).toContain("Founding chapter, 7 of 25");
+    expect(said()).toContain("Free until August 31, 2099");
+    expect(said()).not.toContain("$");
   });
 
   it("has no pay, upgrade, checkout or portal control, for any status", async () => {

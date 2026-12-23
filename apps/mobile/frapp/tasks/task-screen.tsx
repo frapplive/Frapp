@@ -19,6 +19,7 @@ import {
 } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
 import { loneMenuRow } from "@repo/hooks/event-menu";
+import { beforeTheLine } from "@repo/hooks/task-row-menu";
 import {
   TASK_PAGE_WORDS,
   useTaskPage,
@@ -954,15 +955,3 @@ const styles = StyleSheet.create({
   stepBox: { flex: 1 },
   historyLine: { ...text("label"), color: color.textMuted },
 });
-
-/** A row put last before the ⋯'s first line, or last when it has none. */
-function beforeTheLine(
-  entries: MenuEntry[],
-  row: MenuEntry | null,
-): MenuEntry[] {
-  if (!row) return entries;
-  const line = entries.indexOf("separator");
-  return line < 0
-    ? [...entries, row]
-    : [...entries.slice(0, line), row, ...entries.slice(line)];
-}

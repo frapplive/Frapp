@@ -37,7 +37,8 @@ import {
   type ChapterProfileSettings,
   type ChapterProfileView,
 } from "./settings-chapter-profile";
-import type { Mutation, SavedOrSaid } from "./screen-model-deps";
+import { savedOrSaid } from "./saved-or-said";
+import type { Mutation } from "./screen-model-deps";
 import type { Tell } from "./use-failure-line";
 import { useConfirmAsking } from "./use-confirm-asking";
 
@@ -45,9 +46,8 @@ import { useConfirmAsking } from "./use-confirm-asking";
  * Settings › Chapter › Chapter profile (3F4, #7446): the rules above the
  * drawing that web's pages (`apps/web/frapp/settings/chapter-profile-*.tsx`)
  * and the phone's screens (`apps/mobile/frapp/settings/chapter-profile-*`)
- * share. Each app hands in its own mutations, its toast and its
- * `savedOrSaid` (what a field that saves on its own resolves to), and keeps
- * only the drawing.
+ * share. Each app hands in its own mutations and its toast, and keeps only
+ * the drawing.
  */
 
 /** Says a change can't be made offline, and is true when it can't. */
@@ -72,7 +72,6 @@ export function chapterProfileOfflineRefusal(
 export function chapterProfileFieldSave(
   profile: ChapterProfileFields,
   update: Pick<Mutation<Record<string, unknown>>, "mutateAsync">,
-  savedOrSaid: SavedOrSaid,
 ): (
   field: keyof ChapterProfileFields,
 ) => (next: string) => Promise<true | string> {
@@ -113,7 +112,6 @@ export function chapterAboutRows(
  */
 export function chapterConfigSave(
   patch: Pick<Mutation<PatchChapterConfig>, "mutateAsync">,
-  savedOrSaid: SavedOrSaid,
 ): (diff: PatchChapterConfig) => Promise<true | string> {
   return (diff) =>
     savedOrSaid(async () => {
@@ -225,14 +223,12 @@ export function chapterMarkControls({
   patch,
   isOffline,
   lettersPending,
-  savedOrSaid,
   say,
 }: {
   settings: ChapterProfileSettings;
   patch: Pick<Mutation<PatchChapterConfig>, "mutateAsync">;
   isOffline: boolean;
   lettersPending: boolean;
-  savedOrSaid: SavedOrSaid;
   say: Tell;
 }) {
   const canManage = settings.canManage && !isOffline;
@@ -269,13 +265,11 @@ export function useAccentPicker({
   settings,
   update,
   isOffline,
-  savedOrSaid,
   say,
 }: {
   settings: ChapterProfileSettings;
   update: Pick<Mutation<{ accent_color: string }>, "mutateAsync">;
   isOffline: boolean;
-  savedOrSaid: SavedOrSaid;
   say: Tell;
 }) {
   const [picking, setPicking] = useState<string | null>(null);

@@ -3,27 +3,17 @@
 import { useRouter } from "next/navigation";
 import {
   useId,
-  useMemo,
-  useState,
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
 } from "react";
 import { hsvToHex, type Hsv } from "@repo/color";
 import {
-  memberLabel,
   settingsPageById,
   settingsPagePath,
   useChapterRoleColors,
   useIsPermissionHidden,
 } from "@repo/hooks";
-import { parseChapterRoles } from "@repo/hooks/chapter-roles";
-import {
-  holderTakeable,
-  MEMBER_ROLES_WORDS,
-  ROLE_HOLDER_WORDS,
-  useTakeRole,
-} from "@repo/hooks/member-roles";
 import {
   ROLES_PAGE_WORDS,
   roleHoldersValue,
@@ -40,6 +30,7 @@ import {
   useRoleChannels,
 } from "@repo/hooks/role-channels";
 import { rolesViewState } from "@repo/hooks/roles-view-model";
+import { useRoleHolders } from "@repo/hooks/use-role-holders";
 import {
   roleTierChoices,
   useRoleColorPicker,
@@ -87,7 +78,7 @@ import {
   failed,
   menuEntries,
 } from "./roles-parts";
-import { SavedField, savedOrSaid } from "./saved-field";
+import { SavedField } from "./saved-field";
 
 /**
  * A role, opened (R15Settings "A role, opened"; `?view=role&item=<id>`):
@@ -178,9 +169,7 @@ function RoleBody({
         required
         disabled={isOffline || everyone}
         locked={lockedReason}
-        onSave={(name) =>
-          savedOrSaid(() => view.rename(name), view.renameFailed)
-        }
+        onSave={view.rename}
       />
       <Group>
         <Row
@@ -308,13 +297,7 @@ function RoleBody({
   );
 }
 
-/**
- * Who holds the role, A to Z, each with Remove for an officer who may take
- * it from them (#7898 row 1): the role is theirs to change (`writable`),
- * isn't Everyone or the President's, and the member sits within their reach
- * by the rank rules, as giving it is gated (the API checks both again). Removing one role is undone by
- * giving it back, so it isn't asked first; a toast says it's done.
- */
+/** Who holds the role, each with Remove where it is theirs (`useRoleHolders`). */
 function HolderRows({
   data,
   role,
@@ -325,66 +308,20 @@ function HolderRows({
   /** The viewer may change this role, and is online (`useRoleView`). */
   writable: boolean;
 }) {
-  const { reach, roles, tiers, canManage, rolesQuery, membersQuery } = data;
-  const takeRole = useTakeRole();
-  const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
-  const chapterRoles = useMemo(
-    () => parseChapterRoles(rolesQuery.data),
-    [rolesQuery.data],
-  );
-  const holders = useMemo(
-    () =>
-      (membersQuery.data ?? [])
-        .filter((member) => (member.role_ids ?? []).includes(role.id))
-        .map((member) => ({
-          member,
-          name: memberLabel(member.display_name, member.user_id),
-        }))
-        .sort((a, b) => a.name.localeCompare(b.name)),
-    [membersQuery.data, role.id],
-  );
-  const mayTake = (member: { user_id: string; role_ids?: string[] | null }) =>
-    holderTakeable({ writable, canManage, reach, role, roles, tiers, member });
-  const take = (member: (typeof holders)[number]["member"], name: string) => {
-    if (!member.id || pending.has(member.id)) return;
-    const id = member.id;
-    setPending((prev) => new Set(prev).add(id));
-    takeRole
-      .take({
-        memberId: id,
-        userId: member.user_id,
-        roleId: role.id,
-        roles: chapterRoles,
-      })
-      .then(
-        () =>
-          toast({
-            line: ROLE_HOLDER_WORDS.removed(name, role.name),
-            track: "roles-role: removed",
-          }),
-        (error: unknown) => failed(MEMBER_ROLES_WORDS.failed, error),
-      )
-      .finally(() =>
-        setPending((prev) => {
-          const next = new Set(prev);
-          next.delete(id);
-          return next;
-        }),
-      );
-  };
-  return holders.map(({ member, name }) => (
+  const holders = useRoleHolders(data, role, { writable, failed, toast });
+  return holders.map(({ userId, name, removeLabel, take, taking }) => (
     <Row
-      key={member.user_id}
+      key={userId}
       size="compact"
       title={name}
       trailing={
-        mayTake(member) ? (
+        take ? (
           <IconButton
             size="small"
-            label={ROLE_HOLDER_WORDS.remove(name, role.name)}
+            label={removeLabel}
             word={CONTROL_WORDS.remove}
-            disabled={pending.has(member.id)}
-            onClick={() => take(member, name)}
+            disabled={taking}
+            onClick={take}
           >
             <S.close aria-hidden="true" />
           </IconButton>

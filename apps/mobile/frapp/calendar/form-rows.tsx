@@ -7,14 +7,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import {
-  color,
-  entryText,
-  size,
-  space,
-  text,
-  useEntryPad,
-} from "../theme";
+import { color, entryText, size, space, text, useEntryPad } from "../theme";
 import { Beside, type Box, openBeside } from "../ui/beside";
 import { PickerList, type PickerOption } from "../ui/picker";
 import { useAccent } from "../ui/provider";
@@ -52,6 +45,7 @@ export function FormTitle({
   value,
   onChange,
   label,
+  placeholder = label,
   maxLength,
   multiline = false,
   display = false,
@@ -60,6 +54,8 @@ export function FormTitle({
   value: string;
   onChange: (value: string) => void;
   label: string;
+  /** What it says while it is blank, when that isn't its name. */
+  placeholder?: string;
   maxLength: number;
   multiline?: boolean;
   display?: boolean;
@@ -73,7 +69,7 @@ export function FormTitle({
       onChangeText={onChange}
       maxLength={maxLength}
       accessibilityLabel={label}
-      placeholder={label}
+      placeholder={placeholder}
       placeholderTextColor={color.textFaint}
       selectionColor={accent.text}
       keyboardAppearance="dark"

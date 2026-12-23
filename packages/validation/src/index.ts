@@ -58,6 +58,7 @@ export * from "./channel-access-lists";
 // A channel's settings on both apps (#6031).
 export * from "./channel-settings-copy";
 export * from "./channels-home-words";
+export * from "./chapter-billing";
 export * from "./chapter-branding";
 export * from "./chapter-config";
 export * from "./chapter-goals";
@@ -376,6 +377,8 @@ export * from "./role-hues";
 export * from "./role-preview-copy";
 export * from "./role-rank";
 export * from "./role-summary";
+// The chapter's vote on bids: its modes, answers, limits and quorum (#7674).
+export * from "./rush-bid-vote";
 // The recruitment pipeline's stage categories, closed reasons and limits (#5924).
 export * from "./rush-pipeline";
 export * from "./rush-signups-card";
@@ -396,12 +399,16 @@ export * from "./shell-places";
 export * from "./sign-up-links";
 export * from "./signed-upload";
 export * from "./similar-task";
+// The start funnel (#8874): steps, closed property sets, why a step failed.
+export * from "./start-funnel";
 export * from "./status-labels";
 // Study hours: the timer's cap, what a mark gives, and what can be owed (#8758).
 export * from "./study-hours";
 // Client-side subscription write gate. Moved out of `apps/web/lib/subscription.ts`
 // so it sits next to `can` and `isModuleEnabled` as the third shared client gate.
 export * from "./subscription";
+// The suggestions board (#8869).
+export * from "./suggestions";
 // Tasks for everyone: one group task, a copy each (#4295 step 3).
 export * from "./task-audience";
 export * from "./task-due";

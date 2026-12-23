@@ -10,6 +10,7 @@
  * their bodies into what a row says. The Study side's rows are
  * `study-hours.ts`.
  */
+import { codeOf, statusOf } from "@repo/api-sdk";
 import { formatDay, formatWeekdayDay, localIsoDate } from "@repo/formatting";
 import {
   DEFAULT_POINT_WORDS,
@@ -18,6 +19,7 @@ import {
   pointWord,
   POINTS_PERIOD_LABELS,
   pointsTitle,
+  SERVICE_RECEIPT_REQUIRED_CODE,
   signedPoints,
   type PointWords,
   type StatusSymbolName,
@@ -688,4 +690,37 @@ export function proofRequired(input: {
   if (input.refusedForProof) return true;
   const workflow = input.workflows?.find((wf) => wf.key === "wf_hours_receipt");
   return workflow?.enabled === true;
+}
+
+/**
+ * Was this create refused because the chapter requires proof?
+ *
+ * The API says so with a 400 carrying `SERVICE_RECEIPT_REQUIRED_CODE`. The
+ * code, never the message: an installed build is matched against whatever the API
+ * sends for as long as it stays installed, and the message is English copy
+ * that may be reworded. A member can't read the `wf_hours_receipt` workflow
+ * beforehand: the chapter config route needs `chapter-config:view`.
+ */
+export function receiptRequiredOf(error: unknown): boolean {
+  return (
+    statusOf(error) === 400 && codeOf(error) === SERVICE_RECEIPT_REQUIRED_CODE
+  );
+}
+
+/**
+ * Was this create, sent with a `proof_path`, refused over that path?
+ *
+ * Any 400 but the receipt policy's. The form's own checks keep the other
+ * fields inside what the API accepts, so a 400 to a create carrying proof is
+ * the API turning the path down: minted under another chapter or for
+ * another member, naming no object in the bucket, or already on another
+ * member's entry. (A resend of
+ * this member's own saved entry isn't refused: it answers with that entry.)
+ * Retrying with the same path can never win, so the form drops it and the
+ * next Send uploads the proof again. Read by status, not by the API's
+ * sentences, which carry no code and may be reworded; at worst a 400 for
+ * some other reason costs one extra upload.
+ */
+export function proofPathRefusedOf(error: unknown): boolean {
+  return statusOf(error) === 400 && !receiptRequiredOf(error);
 }

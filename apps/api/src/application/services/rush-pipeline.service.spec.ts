@@ -9,14 +9,18 @@ import { RUSH_PIPELINE_REPOSITORY } from '#domain/repositories/rush-pipeline.rep
 import type { IRushPipelineRepository } from '#domain/repositories/rush-pipeline.repository.interface';
 import { RUSH_CANDIDATE_REPOSITORY } from '#domain/repositories/rush-candidate.repository.interface';
 import type { IRushCandidateRepository } from '#domain/repositories/rush-candidate.repository.interface';
+import { RUSH_BID_VOTE_REPOSITORY } from '#domain/repositories/rush-bid-vote.repository.interface';
+import type { IRushBidVoteRepository } from '#domain/repositories/rush-bid-vote.repository.interface';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
 import type {
   RushCandidate,
   RushCandidateTableRow,
 } from '#domain/entities/rush-candidate.entity';
+import type { RushBidVoteName } from '#domain/entities/rush-bid-vote.entity';
 import type { User } from '#domain/entities/user.entity';
 import { RbacService } from './rbac.service';
+import type { RushReadRights } from './rush-read-rights';
 import type {
   RushCandidateNote,
   RushFormSubmission,
@@ -34,6 +38,43 @@ import {
 
 const CHAPTER = 'ch-1';
 const VIEWER = 'viewer-1';
+
+/** What the reader may see: prospects alone, unless said. */
+const reading = (
+  rights: Partial<RushReadRights> = {},
+): Promise<RushReadRights> =>
+  Promise.resolve({
+    seesProspects: true,
+    seesRatings: false,
+    runsVotes: false,
+    ...rights,
+  });
+
+/** A name the chapter voted on, passed 39 to 4. */
+const settledName = (
+  id: string,
+  over: Partial<RushBidVoteName> = {},
+): RushBidVoteName => ({
+  id,
+  vote_id: 'vote-1',
+  chapter_id: CHAPTER,
+  candidate_id: 'cand-1',
+  position: 0,
+  round: 1,
+  status: 'closed',
+  opened_at: '2026-11-20T01:00:00.000Z',
+  eligible: 47,
+  quorum_needed: 24,
+  pass_percent: 67,
+  can_abstain: true,
+  names_seen_by: 'nobody',
+  closed_at: '2026-11-20T02:00:00.000Z',
+  result: 'passed',
+  yes_count: 39,
+  no_count: 4,
+  abstain_count: 2,
+  ...over,
+});
 
 const stageRow = (
   key: string,
@@ -90,6 +131,9 @@ describe('RushPipelineService', () => {
   let service: RushPipelineService;
   let pipelineRepo: jest.Mocked<IRushPipelineRepository>;
   let candidateRepo: jest.Mocked<Pick<IRushCandidateRepository, 'findById'>>;
+  let bidVoteRepo: jest.Mocked<
+    Pick<IRushBidVoteRepository, 'listSettledNames'>
+  >;
   let userRepo: jest.Mocked<Pick<IUserRepository, 'findByIds'>>;
   let rbac: jest.Mocked<Pick<RbacService, 'memberHasAnyPermission'>>;
 
@@ -119,18 +163,9 @@ describe('RushPipelineService', () => {
     bid_extended_at: null,
     bid_extended_by: null,
     bid_expires_at: null,
-    bid_acceptance_recorded_at: null,
-    bid_acceptance_recorded_by: null,
     bid_answered_at: null,
     bid_answered_by: null,
     bid_answered_via: null,
-    bid_rescind_reason: null,
-    bid_invite_sent: null,
-    bid_token_hash: null,
-    bid_invite_id: null,
-    pledge_class_id: null,
-    bid_decline_note: null,
-    bid_disowned_at: null,
     pnm_id: null,
     origin: 'manual',
     withdrew_at: null,
@@ -156,7 +191,6 @@ describe('RushPipelineService', () => {
       setCandidateTags: jest.fn().mockResolvedValue(undefined),
       listRatings: jest.fn().mockResolvedValue([]),
       upsertRating: jest.fn().mockResolvedValue(undefined),
-      listVotes: jest.fn().mockResolvedValue([]),
       listFormSubmissions: jest.fn().mockResolvedValue([]),
       listProspectInvites: jest.fn().mockResolvedValue([]),
       listNotes: jest.fn().mockResolvedValue([]),
@@ -210,6 +244,7 @@ describe('RushPipelineService', () => {
     candidateRepo = {
       findById: jest.fn().mockResolvedValue(baseCandidate),
     };
+    bidVoteRepo = { listSettledNames: jest.fn().mockResolvedValue([]) };
     userRepo = {
       findByIds: jest.fn().mockResolvedValue([
         { id: 'user-1', display_name: 'Alice Member' },
@@ -222,6 +257,7 @@ describe('RushPipelineService', () => {
         RushPipelineService,
         { provide: RUSH_PIPELINE_REPOSITORY, useValue: pipelineRepo },
         { provide: RUSH_CANDIDATE_REPOSITORY, useValue: candidateRepo },
+        { provide: RUSH_BID_VOTE_REPOSITORY, useValue: bidVoteRepo },
         { provide: USER_REPOSITORY, useValue: userRepo },
         { provide: RbacService, useValue: rbac },
       ],
@@ -471,7 +507,6 @@ describe('RushPipelineService', () => {
 
   describe('getPipeline', () => {
     const OTHER = 'other-rater';
-    const VOTER = 'other-voter';
 
     beforeEach(() => {
       pipelineRepo.listCandidates.mockResolvedValue([
@@ -507,16 +542,12 @@ describe('RushPipelineService', () => {
           updated_at: '2026-09-01T00:00:00.000Z',
         })),
       );
-      pipelineRepo.listVotes.mockResolvedValue([
-        { candidate_id: 'cand-1', voter_id: VIEWER },
-        { candidate_id: 'cand-1', voter_id: VOTER },
-      ]);
     });
 
     it('leaves results out for a viewer without rush:view_results', async () => {
       const pipeline = await service.getPipeline(CHAPTER, {
         id: VIEWER,
-        canViewResults: Promise.resolve(false),
+        rights: reading(),
       });
 
       expect(pipeline.tags).toEqual([tag('t1', 'Legacy')]);
@@ -524,14 +555,12 @@ describe('RushPipelineService', () => {
       for (const candidate of pipeline.candidates) {
         expect(candidate).not.toHaveProperty('rating_average');
         expect(candidate).not.toHaveProperty('rating_count');
-        expect(candidate).not.toHaveProperty('vote_count');
       }
       expect(first).toMatchObject({
         id: 'cand-1',
         tag_ids: ['t1'],
         created_by_name: 'Alice Member',
         viewer_rating: 4,
-        viewer_has_voted: true,
       });
       expect(first).toMatchObject({ origin: 'manual' });
       // A candidate the PNM's interest form created names no adder (#5977).
@@ -542,31 +571,31 @@ describe('RushPipelineService', () => {
         created_by_name: null,
         origin: 'pnm',
         viewer_rating: null,
-        viewer_has_voted: false,
       });
     });
 
     it('includes results for a viewer with rush:view_results', async () => {
       const pipeline = await service.getPipeline(CHAPTER, {
         id: VIEWER,
-        canViewResults: Promise.resolve(true),
+        rights: reading({ seesRatings: true }),
       });
 
       const [first, second] = pipeline.candidates;
       expect(first).toMatchObject({
         rating_average: 3.5,
         rating_count: 2,
-        vote_count: 2,
         viewer_rating: 4,
-        viewer_has_voted: true,
       });
       expect(second).toMatchObject({
         rating_average: null,
         rating_count: 0,
-        vote_count: 0,
         viewer_rating: null,
-        viewer_has_voted: false,
       });
+      // What phones up to 0.20 read of the one-tap vote: no count, not voted.
+      for (const candidate of pipeline.candidates) {
+        expect(candidate.viewer_has_voted).toBe(false);
+        expect(candidate).not.toHaveProperty('vote_count');
+      }
     });
 
     it('says who withdrew, and who last invited them to Frapp', async () => {
@@ -582,7 +611,7 @@ describe('RushPipelineService', () => {
         pipelineRepo.listProspectInvites.mockResolvedValue(rows);
         const { candidates } = await service.getPipeline(CHAPTER, {
           id: VIEWER,
-          canViewResults: Promise.resolve(false),
+          rights: reading(),
         });
         return candidates[0].invite;
       };
@@ -613,7 +642,7 @@ describe('RushPipelineService', () => {
       ]);
       const { candidates } = await service.getPipeline(CHAPTER, {
         id: VIEWER,
-        canViewResults: Promise.resolve(false),
+        rights: reading(),
       });
       expect(candidates.map((one) => one.withdrew)).toEqual([true, false]);
     });
@@ -643,7 +672,7 @@ describe('RushPipelineService', () => {
       const read = async () => {
         const pipeline = await service.getPipeline(CHAPTER, {
           id: VIEWER,
-          canViewResults: Promise.resolve(false),
+          rights: reading(),
         });
         return Object.fromEntries(
           pipeline.candidates.map((c) => [c.id, c.possible_duplicate_id]),
@@ -713,7 +742,7 @@ describe('RushPipelineService', () => {
       const read = async () => {
         const pipeline = await service.getPipeline(CHAPTER, {
           id: VIEWER,
-          canViewResults: Promise.resolve(false),
+          rights: reading(),
         });
         return Object.fromEntries(
           pipeline.candidates.map((c) => [c.id, c.sign_up]),
@@ -766,20 +795,114 @@ describe('RushPipelineService', () => {
     });
 
     it.each([true, false])(
-      'never exposes rater or voter ids (results=%s)',
-      async (canViewResults) => {
+      'never exposes rater ids (results=%s)',
+      async (seesRatings) => {
         const pipeline = await service.getPipeline(CHAPTER, {
           id: VIEWER,
-          canViewResults: Promise.resolve(canViewResults),
+          rights: reading({ seesRatings }),
         });
         const wire = JSON.stringify(pipeline);
         expect(wire).not.toContain(OTHER);
-        expect(wire).not.toContain(VOTER);
         expect(wire).not.toContain(VIEWER);
         expect(wire).not.toContain('rater_id');
-        expect(wire).not.toContain('voter_id');
       },
     );
+
+    describe('bid votes (#7674)', () => {
+      const votesFor = async (rights: Partial<RushReadRights> = {}) =>
+        (
+          await service.getPipeline(CHAPTER, {
+            id: VIEWER,
+            rights: reading(rights),
+          })
+        ).candidates.map((candidate) => candidate.bid_votes);
+
+      it('puts each result on its prospect, the count only for whoever may run votes', async () => {
+        bidVoteRepo.listSettledNames.mockResolvedValue([
+          settledName('n1', { result: 'not_passed' }),
+          settledName('n2', { closed_at: '2026-11-27T02:00:00.000Z' }),
+        ]);
+        expect(await votesFor()).toEqual([
+          [
+            {
+              name_id: 'n1',
+              result: 'not_passed',
+              closed_at: '2026-11-20T02:00:00.000Z',
+              viewer_sees_names: false,
+              names_seen_by: 'nobody',
+            },
+            {
+              name_id: 'n2',
+              result: 'passed',
+              closed_at: '2026-11-27T02:00:00.000Z',
+              viewer_sees_names: false,
+              names_seen_by: 'nobody',
+            },
+          ],
+          [],
+        ]);
+        expect((await votesFor({ runsVotes: true }))[0][1]).toEqual({
+          name_id: 'n2',
+          result: 'passed',
+          closed_at: '2026-11-27T02:00:00.000Z',
+          yes_count: 39,
+          no_count: 4,
+          abstain_count: 2,
+          viewer_sees_names: false,
+          names_seen_by: 'nobody',
+        });
+      });
+
+      it('gives everyone the count where everyone may see the names', async () => {
+        bidVoteRepo.listSettledNames.mockResolvedValue([
+          settledName('n1', { names_seen_by: 'everyone' }),
+          settledName('n2', { names_seen_by: 'runner' }),
+        ]);
+        const [[everyone, runner]] = await votesFor();
+        expect(everyone).toMatchObject({
+          yes_count: 39,
+          viewer_sees_names: true,
+        });
+        expect(runner).not.toHaveProperty('yes_count');
+        expect(runner.viewer_sees_names).toBe(false);
+        const [[, forRunner]] = await votesFor({ runsVotes: true });
+        expect(forRunner.viewer_sees_names).toBe(true);
+      });
+
+      it('leaves the count out of an entered result, which has none', async () => {
+        bidVoteRepo.listSettledNames.mockResolvedValue([
+          settledName('n1', {
+            opened_at: null,
+            eligible: null,
+            quorum_needed: null,
+            pass_percent: null,
+            can_abstain: null,
+            names_seen_by: null,
+            yes_count: null,
+            no_count: null,
+            abstain_count: null,
+          }),
+        ]);
+        const [[entered]] = await votesFor({ runsVotes: true });
+        expect(entered).toEqual({
+          name_id: 'n1',
+          result: 'passed',
+          closed_at: '2026-11-20T02:00:00.000Z',
+          viewer_sees_names: false,
+          names_seen_by: null,
+        });
+      });
+
+      it('never shows a prospect who is also a member the vote on them', async () => {
+        pipelineRepo.listCandidates.mockResolvedValue([
+          { ...baseRow, user_id: VIEWER },
+        ]);
+        bidVoteRepo.listSettledNames.mockResolvedValue([
+          settledName('n1', { names_seen_by: 'everyone' }),
+        ]);
+        expect(await votesFor({ runsVotes: true })).toEqual([[]]);
+      });
+    });
   });
 
   describe('moveStage', () => {
@@ -1158,19 +1281,21 @@ describe('RushPipelineService', () => {
       pipelineRepo.findSettings.mockResolvedValue({
         chapter_id: CHAPTER,
         stale_days: 5,
-        bid_expiry_days: 7,
         new_member_role_id: null,
         contacts_role_id: null,
         card_channel_id: null,
         card_channel_warned_at: null,
-        new_member_class_id: null,
-        bid_night_screen: true,
+        vote_role_ids: null,
+        vote_quorum_percent: 50,
+        vote_pass_percent: 67,
+        vote_can_abstain: true,
+        vote_names_seen_by: 'nobody',
         updated_at: 'x',
       });
 
       const pipeline = await service.getPipeline(CHAPTER, {
         id: VIEWER,
-        canViewResults: Promise.resolve(false),
+        rights: reading(),
       });
 
       expect(pipeline.stale_days).toBe(5);
@@ -1687,7 +1812,7 @@ describe('RushPipelineService', () => {
         ]);
         const pipeline = await service.getPipeline(CHAPTER, {
           id: VIEWER,
-          canViewResults: Promise.resolve(false),
+          rights: reading(),
         });
         expect(pipeline.candidates[0].follow_up_note).toBeNull();
         expect(pipeline.candidates[1].follow_up_note).toBe('Dinner');

@@ -552,7 +552,6 @@ export const WORKFLOWS_SEED: readonly WorkflowEntry[] = Object.freeze([
   { key: "wf_event_photo",      label: "Require photo proof for event attendance",                 enabled: false },
   { key: "wf_dues_grace",       label: "Dues grace period before late status",                     enabled: true,  threshold: 7, units: "days" },
   { key: "wf_hours_receipt",    label: "Service hours require receipt (photo or signature)",       enabled: true },
-  { key: "wf_rush_anon_vote",   label: "Rush vote is anonymous (one click per active)",           enabled: true },
   { key: "wf_standards_private",label: "Standards reports are private to standards chair + president", enabled: true },
   { key: "wf_advisor_digest",   label: "Send chapter advisor a weekly digest email",               enabled: false },
   { key: "wf_nationals_export", label: "Auto-export monthly report to nationals",                  enabled: false },

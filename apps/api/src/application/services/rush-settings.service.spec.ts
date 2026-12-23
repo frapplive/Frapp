@@ -1,5 +1,6 @@
 import { RushSettingsService } from './rush-settings.service';
 import type { IRushPipelineRepository } from '#domain/repositories/rush-pipeline.repository.interface';
+import type { IRushBidVoteRepository } from '#domain/repositories/rush-bid-vote.repository.interface';
 import type { IRoleRepository } from '#domain/repositories/role.repository.interface';
 import type { IRoleTierRepository } from '#domain/repositories/role-tier.repository.interface';
 import type { IChatChannelRepository } from '#domain/repositories/chat.repository.interface';
@@ -39,7 +40,12 @@ const role = (
 describe('RushSettingsService', () => {
   let row: RushSettingsRow | null;
   let pipelineRepo: { findSettings: jest.Mock; saveSettings: jest.Mock };
-  let roleRepo: { findByChapter: jest.Mock; findByIds: jest.Mock };
+  let bidVoteRepo: { listMemberIds: jest.Mock };
+  let roleRepo: {
+    findByChapter: jest.Mock;
+    findByIds: jest.Mock;
+    findByChapterAndSystemKey: jest.Mock;
+  };
   let tierRepo: { findByChapter: jest.Mock };
   let channelRepo: { findById: jest.Mock };
   let userRepo: { findByIds: jest.Mock };
@@ -63,13 +69,15 @@ describe('RushSettingsService', () => {
         row = {
           chapter_id,
           stale_days: 7,
-          bid_expiry_days: 7,
           new_member_role_id: null,
           contacts_role_id: null,
           card_channel_id: null,
           card_channel_warned_at: null,
-          new_member_class_id: null,
-          bid_night_screen: true,
+          vote_role_ids: null,
+          vote_quorum_percent: 50,
+          vote_pass_percent: 67,
+          vote_can_abstain: true,
+          vote_names_seen_by: 'nobody',
           ...row,
           ...(patch as Partial<RushSettingsRow>),
           updated_at: 'now',
@@ -77,7 +85,13 @@ describe('RushSettingsService', () => {
         return Promise.resolve(row);
       }),
     };
+    bidVoteRepo = {
+      listMemberIds: jest.fn().mockResolvedValue(['u-view', 'u-none']),
+    };
     roleRepo = {
+      findByChapterAndSystemKey: jest.fn((_chapter: string, key: string) =>
+        Promise.resolve(key === 'MEMBER' ? roles[3] : null),
+      ),
       findByChapter: jest.fn().mockResolvedValue(roles),
       findByIds: jest.fn((ids: string[]) =>
         Promise.resolve(roles.filter((r) => ids.includes(r.id))),
@@ -153,6 +167,7 @@ describe('RushSettingsService', () => {
     };
     service = new RushSettingsService(
       pipelineRepo as unknown as IRushPipelineRepository,
+      bidVoteRepo as unknown as IRushBidVoteRepository,
       roleRepo as unknown as IRoleRepository,
       tierRepo as unknown as IRoleTierRepository,
       channelRepo as unknown as IChatChannelRepository,
@@ -174,6 +189,12 @@ describe('RushSettingsService', () => {
       contacts_role_id: null,
       contacts_role_skipped: [],
       card_channel_id: null,
+      vote_role_ids: ['brother'],
+      vote_quorum_percent: 50,
+      vote_pass_percent: 67,
+      vote_can_abstain: true,
+      vote_names_seen_by: 'nobody',
+      vote_member_count: 2,
     });
   });
 
@@ -307,6 +328,69 @@ describe('RushSettingsService', () => {
     await expect(
       service.save(CHAPTER, { card_channel_id: null }, ACTOR),
     ).resolves.toMatchObject({ card_channel_id: null });
+  });
+
+  // `spec/behavior/rush.md` § Voting on bids.
+  describe('the rules for a vote on bids (#7674)', () => {
+    it('saves the rules it is sent, with who votes now', async () => {
+      bidVoteRepo.listMemberIds.mockResolvedValue(['u-other']);
+      await expect(
+        service.save(
+          CHAPTER,
+          {
+            vote_role_ids: ['pledge-a', 'president'],
+            vote_quorum_percent: 60,
+            vote_pass_percent: 75,
+            vote_can_abstain: false,
+            vote_names_seen_by: 'runner',
+          },
+          ACTOR,
+        ),
+      ).resolves.toMatchObject({
+        vote_role_ids: ['pledge-a', 'president'],
+        vote_quorum_percent: 60,
+        vote_pass_percent: 75,
+        vote_can_abstain: false,
+        vote_names_seen_by: 'runner',
+        vote_member_count: 1,
+      });
+      expect(pipelineRepo.saveSettings).toHaveBeenCalledWith(CHAPTER, {
+        vote_role_ids: ['pledge-a', 'president'],
+        vote_quorum_percent: 60,
+        vote_pass_percent: 75,
+        vote_can_abstain: false,
+        vote_names_seen_by: 'runner',
+      });
+      // Turning abstaining off is a value, not a field left out.
+      await service.save(CHAPTER, { vote_can_abstain: true }, ACTOR);
+      expect(pipelineRepo.saveSettings).toHaveBeenLastCalledWith(CHAPTER, {
+        vote_can_abstain: true,
+      });
+    });
+
+    it("refuses another chapter's role, and saves nothing", async () => {
+      await expect(
+        service.save(
+          CHAPTER,
+          { vote_role_ids: ['pledge-a', 'elsewhere'] },
+          ACTOR,
+        ),
+      ).rejects.toThrow(new NotFoundError('Role not found'));
+      expect(roleRepo.findByIds).toHaveBeenCalledWith(
+        ['pledge-a', 'elsewhere'],
+        CHAPTER,
+      );
+      expect(pipelineRepo.saveSettings).not.toHaveBeenCalled();
+    });
+
+    it('reads as nobody when nothing is picked and the Actives role is gone', async () => {
+      roleRepo.findByChapterAndSystemKey.mockResolvedValue(null);
+      bidVoteRepo.listMemberIds.mockResolvedValue([]);
+      await expect(service.get(CHAPTER)).resolves.toMatchObject({
+        vote_role_ids: [],
+        vote_member_count: 0,
+      });
+    });
   });
 
   // The rule a pick passes, checked again at every post.

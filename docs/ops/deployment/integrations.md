@@ -96,7 +96,7 @@ was not matched to it; of these settings, staging depends only on the portal (§
 | Branding | Brand color / accent color | `#1A1A1A` (the mark field) / `#EFB63B` (house gold), per [`brand-identity.md` § 2](../../../spec/ui/brand-identity.md#2-the-mark) |
 | Billing → Customer portal | Features | Stripe's defaults: update payment method, invoice history, update billing info, cancel. Updating the payment method is how a `past_due` chapter recovers ([`billing.md`](../../../spec/behavior/billing.md)), and Billing promises invoices ([`surfaces.md`](../../../spec/product/surfaces.md)). The portal header and redirect link are empty, because the API passes `return_url` on every session. |
 | Business → Customer emails | Successful payments, refunds | On (were off) |
-| Billing → Subscriptions and emails | Trial-ends reminder (7 days), upcoming renewals, expiring cards, card payment failures, bank debit failures | All on (all were off). The trial reminder matters because every new chapter starts on a trial (`TRIAL_PERIOD_DAYS` in `stripe.service.ts`). |
+| Billing → Subscriptions and emails | Trial-ends reminder (7 days), upcoming renewals, expiring cards, card payment failures, bank debit failures | All on (all were off). The trial reminder covers a checkout that opens a trial (`TRIAL_PERIOD_DAYS` in `stripe.service.ts`); a new chapter's own free period is Frapp's, and Stripe knows nothing of it. |
 | Billing → Subscriptions and emails | Payment method updates | A link to a Stripe-hosted page (was "mix of both (Legacy)", with every custom link pointing at the `www.frapp.live` homepage) |
 | Billing → Subscriptions and emails | Include a link for customers to manage their subscriptions | On (was off) |
 

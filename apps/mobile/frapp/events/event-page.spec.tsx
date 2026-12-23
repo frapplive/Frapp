@@ -98,6 +98,7 @@ vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock("expo-router", () => ({
+  useFocusEffect: () => undefined,
   useRouter: () => ({ back: vi.fn(), push: state.push }),
 }));
 // Marking is `take-attendance.spec.tsx`'s; here it only stands in People.
@@ -261,6 +262,7 @@ vi.mock("@repo/hooks/use-members", () => ({
 // Who may ask (#7997): off unless a test turns it on, so each ⋯ reads as
 // it did for a member without Frapp Intelligence.
 const askAccess = vi.hoisted(() => ({ current: "no" as "yes" | "no" }));
+const startThread = vi.hoisted(() => vi.fn(() => "t-new"));
 vi.mock("@/frapp/ask/ask-access", () => ({
   useMayAsk: () => askAccess.current,
 }));
@@ -277,6 +279,7 @@ vi.mock("@repo/hooks", async () => {
   });
   return {
     ...names,
+    useAskThreads: () => ({ startThread }),
     EVENT_PEOPLE_SHOWN: 8,
     useChapterAccent: () => null,
     useCurrentChapter: () => ({ data: undefined }),
@@ -340,7 +343,7 @@ import {
   type MeetingActionItem,
 } from "@repo/validation";
 import { ASK_COPY as ASK_ROW_COPY } from "@repo/validation";
-import { askAboutPath } from "@/frapp/shell/places";
+import { askThreadPath } from "@/frapp/shell/places";
 import { EventScreen } from "@/frapp/events/event-page";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -1104,7 +1107,7 @@ describe("an event's screen on the phone", () => {
     expect(state.removeMinutes).not.toHaveBeenCalled();
   });
 
-  it("opens Ask with the event attached from its ⋯ (#7997)", async () => {
+  it("starts a thread with the event attached from its ⋯ (#7997)", async () => {
     askAccess.current = "yes";
     try {
       state.permissions = ["members:view"];
@@ -1119,7 +1122,10 @@ describe("an event's screen on the phone", () => {
       await openMore();
       expect(labelled("Copy link").length).toBeGreaterThan(0);
       await press(ASK_ROW_COPY.ask_here);
-      expect(state.push).toHaveBeenCalledWith(askAboutPath("event", "e1"));
+      expect(startThread).toHaveBeenCalledWith({
+        from: { kind: "event", id: "e1" },
+      });
+      expect(state.push).toHaveBeenCalledWith(askThreadPath("t-new"));
     } finally {
       askAccess.current = "no";
       state.permissions = [];

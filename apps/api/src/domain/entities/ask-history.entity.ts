@@ -1,5 +1,5 @@
 /**
- * Ask History (#7363, #7364; `spec/behavior/ai.md` § One conversation and §
+ * Ask History (#7363, #7364; `spec/behavior/ai.md` § Threads and §
  * Stored AI text): a member's chats with Frapp, kept sealed for 90 days
  * after each was last opened (`20261208180921_ask_conversations.sql`).
  */

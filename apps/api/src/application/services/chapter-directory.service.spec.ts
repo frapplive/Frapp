@@ -36,17 +36,21 @@ describe('ChapterDirectoryService.search', () => {
       ['dir-2'],
     );
 
-    await expect(service.search('northfield')).resolves.toEqual([
+    await expect(service.search('casey', 'northfield')).resolves.toEqual([
       { ...row('dir-1'), on_frapp: false },
       { ...row('dir-2'), on_frapp: true },
     ]);
-    expect(repo.findLinkedIds).toHaveBeenCalledWith(['dir-1', 'dir-2']);
+    // Their own from the last day stays open to them (#8873).
+    expect(repo.findLinkedIds).toHaveBeenCalledWith(['dir-1', 'dir-2'], {
+      startedBy: 'casey',
+      since: expect.any(Date),
+    });
   });
 
   it('answers a boolean only, never the chapter that links the row', async () => {
     const { service } = serviceWith([row('dir-1')], ['dir-1']);
 
-    const [result] = await service.search('northfield');
+    const [result] = await service.search('casey', 'northfield');
     expect(Object.keys(result).sort()).toEqual(
       [...Object.keys(row('dir-1')), 'on_frapp'].sort(),
     );
@@ -55,7 +59,7 @@ describe('ChapterDirectoryService.search', () => {
   it('reads no chapters when the search finds nothing', async () => {
     const { repo, service } = serviceWith([], []);
 
-    await expect(service.search('zzz')).resolves.toEqual([]);
+    await expect(service.search('casey', 'zzz')).resolves.toEqual([]);
     expect(repo.findLinkedIds).not.toHaveBeenCalled();
   });
 });

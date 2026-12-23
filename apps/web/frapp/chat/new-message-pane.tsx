@@ -1,5 +1,6 @@
 "use client";
 
+import { matchWords } from "@repo/hooks/lit-words";
 import {
   useEffect,
   useId,
@@ -9,27 +10,13 @@ import {
   type KeyboardEvent,
 } from "react";
 import {
-  dmChannelIdOf,
-  memberLabel,
-  memberTitle,
-  messageableMembers,
-  newMessagePeopleNote,
-  otherMemberId,
-  searchNewMessage,
-  useActiveChapterId,
-  useBlockedUserIds,
-  useChapterRoster,
-  useCreateGroupDm,
-  useGetOrCreateDm,
-  useMemberDisplayNames,
-  useViewerUserId,
   dmSearchNoMatches,
+  memberTitle,
   NEW_MESSAGE_TITLE,
-  newGroupFailedBody,
+  otherMemberId,
   type DmSearchMember,
-  conversationTitle,
 } from "@repo/hooks";
-import { failureLine } from "@repo/hooks/error-copy";
+import { useNewMessage } from "@repo/hooks/use-new-message";
 import {
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
@@ -50,15 +37,7 @@ import { LinkButton } from "../ui/section-header";
 import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
 import { errorToast } from "../ui/toast";
 import { Composer } from "./composer";
-import {
-  keepNewMessageDraft,
-  readNewMessageDraft,
-  stageFirstMessage,
-} from "@repo/chat-core/first-message";
-import { lit, matchWords } from "./search-pane";
-
-/** How many conversations sit over the people: they come first, not instead. */
-const CONVERSATIONS_SHOWN = 3;
+import { lit } from "./search-pane";
 
 const OPTION_CLASSES = {
   rest: "fr:bg-transparent",
@@ -80,17 +59,8 @@ type Option =
  * the people of one goes into it, never into a second conversation with the
  * same people.
  *
- * Who is offered, and what a name finds, are the shared rules
- * (`messageableMembers`, `searchNewMessage` in `@repo/hooks/dm-search`):
- * never yourself, the system or a member you blocked, and nobody until the
- * block list has been read, which the list says in words.
- *
- * Send makes the conversation and opens it; the words go with it and are
- * sent there, through the outbox every send goes through
- * (`stageFirstMessage`). Until the conversation has queued them the box keeps
- * them, dimmed while it starts, and they stay the kept draft. Closing keeps
- * the people and the words for the pencil to bring back, and
- * a start that answers after the pane closed sends nothing.
+ * Who is offered, what a name finds, starting the conversation and the draft
+ * a close keeps are `useNewMessage`'s, shared with the phone's screen.
  */
 export function NewMessagePane({
   conversations,
@@ -109,115 +79,37 @@ export function NewMessagePane({
   /** In a narrow window, back to Messages' list. */
   back?: { to: string; onBack: () => void };
 }) {
-  const viewerId = useViewerUserId();
-  const chapterId = useActiveChapterId();
-  const roster = useChapterRoster();
-  const blockList = useBlockedUserIds();
-  const { byId, avatarFor, avatarTintFor } = useMemberDisplayNames();
   const { isOffline } = useNetwork();
-  const startDm = useGetOrCreateDm({ awaitRefetch: false }).mutateAsync;
-  const startGroup = useCreateGroupDm().mutateAsync;
-
-  // Opens on what was left the last time (`@repo/chat-core/first-message`), kept under
-  // the id the pencil reads it by: the one known from the last visit until
-  // the live read answers.
-  const draftOwner = useChatViewerId();
-  const [kept] = useState(() => readNewMessageDraft(draftOwner, chapterId));
-  const [picked, setPicked] = useState<readonly string[]>(kept.to);
-  const [text, setText] = useState(kept.text);
-  // Who is signed in became known after the pane opened: what they kept
-  // comes back, unless something has been written here since.
-  const [keptFor, setKeptFor] = useState(draftOwner);
-  if (keptFor !== draftOwner) {
-    setKeptFor(draftOwner);
-    const theirs = readNewMessageDraft(draftOwner, chapterId);
-    if (picked.length === 0 && text === "") {
-      setPicked(theirs.to);
-      setText(theirs.text);
-    }
-  }
-  const [query, setQuery] = useState("");
+  const form = useNewMessage({
+    conversations,
+    // The one known from the last visit until the live read answers.
+    draftOwner: useChatViewerId(),
+    openConversation: onOpen,
+    failed: (line) =>
+      errorToast({ line, track: "new-message-pane: error copy" }),
+  });
+  const { viewerId, picked, query, setQuery, searching, note, nameOf } = form;
+  const { avatarFor, avatarTintFor } = form;
   const [active, setActive] = useState(0);
-  const [starting, setStarting] = useState(false);
   const input = useRef<HTMLInputElement | null>(null);
   const listId = useId();
-  // Whether the pane is still open when a start it sent answers.
-  const open = useRef(true);
-  useEffect(() => {
-    open.current = true;
-    return () => {
-      open.current = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    keepNewMessageDraft(draftOwner, chapterId, { to: picked, text });
-  }, [draftOwner, chapterId, picked, text]);
-
-  const blockListReady = blockList.status === "ready";
-  const people = useMemo(
-    () =>
-      messageableMembers({
-        roster: (roster.data ?? []) as DmSearchMember[],
-        viewerId,
-        blockedIds: blockList.ids,
-        blockListReady,
-      }),
-    [roster.data, viewerId, blockList.ids, blockListReady],
-  );
-  // Someone kept from last time who can't be messaged anymore (blocked
-  // since, or gone from the chapter) leaves the field once that is known.
-  if (
-    roster.data !== undefined &&
-    blockListReady &&
-    viewerId !== null &&
-    picked.some((id) => !people.some((member) => member.user_id === id))
-  ) {
-    setPicked(
-      picked.filter((id) => people.some((member) => member.user_id === id)),
-    );
-  }
-  const result = useMemo(
-    () =>
-      searchNewMessage({
-        query,
-        pickedIds: picked,
-        conversations,
-        titleOf: (channel) => conversationTitle(channel, viewerId, byId),
-        people,
-        names: byId,
-        viewerId,
-      }),
-    [query, picked, conversations, people, byId, viewerId],
-  );
   const options = useMemo<Option[]>(
     () => [
-      ...result.conversations
-        .slice(0, CONVERSATIONS_SHOWN)
-        .map((channel): Option => ({
-          kind: "conversation",
-          id: `${listId}-c-${channel.id}`,
-          channel,
-        })),
-      ...result.people.map((member): Option => ({
+      ...form.conversations.map((channel): Option => ({
+        kind: "conversation",
+        id: `${listId}-c-${channel.id}`,
+        channel,
+      })),
+      ...form.people.map((member): Option => ({
         kind: "person",
         id: `${listId}-p-${member.user_id}`,
         member,
       })),
     ],
-    [result, listId],
+    [form.conversations, form.people, listId],
   );
   const at = Math.min(active, Math.max(options.length - 1, 0));
-  const searching = query.trim().length > 0;
   const words = useMemo(() => matchWords(query), [query]);
-  const nameOf = (userId: string) => memberLabel(byId[userId], userId);
-
-  // Why nobody is listed, so an empty list never reads as "nobody matches".
-  const {
-    ready: peopleReady,
-    loading,
-    note,
-  } = newMessagePeopleNote({ viewerId, roster, blockList });
 
   const choose = (option: Option | undefined) => {
     if (!option) return;
@@ -225,17 +117,12 @@ export function NewMessagePane({
       onOpen(option.channel.id);
       return;
     }
-    setPicked((now) =>
-      now.includes(option.member.user_id)
-        ? now
-        : [...now, option.member.user_id],
-    );
-    setQuery("");
+    form.pick(option.member.user_id);
     setActive(0);
     input.current?.focus();
   };
   const remove = (userId: string) => {
-    setPicked((now) => now.filter((id) => id !== userId));
+    form.remove(userId);
     input.current?.focus();
   };
 
@@ -252,7 +139,7 @@ export function NewMessagePane({
       choose(options[at]);
     } else if (event.key === "Backspace" && query === "" && picked.length > 0) {
       event.preventDefault();
-      setPicked(picked.slice(0, -1));
+      form.removeLast();
     } else if (event.key === "Escape") {
       event.preventDefault();
       // The first Escape belongs to the name being typed.
@@ -268,53 +155,6 @@ export function NewMessagePane({
     scrollWithin(document.getElementById(activeId));
   }, [activeId]);
 
-  // The words stay in the box, dimmed, until the conversation has them:
-  // nothing typed is ever cleared on a promise (`false` tells the composer).
-  const send = (words: string): false => {
-    if (starting || picked.length === 0) return false;
-    setStarting(true);
-    void (async () => {
-      try {
-        const existing = result.exact?.id ?? null;
-        const made =
-          existing ??
-          dmChannelIdOf(
-            picked.length === 1
-              ? await startDm({ member_id: picked[0]! })
-              : await startGroup({ member_ids: [...picked] }),
-          );
-        if (!made) throw new Error("No conversation came back");
-        // Closed, or left for another conversation, while it was starting:
-        // nothing is sent and nobody is moved. The draft is still kept.
-        if (!open.current) return;
-        stageFirstMessage(made, words, () =>
-          keepNewMessageDraft(draftOwner, chapterId, { to: [], text: "" }),
-        );
-        onOpen(made);
-      } catch (error) {
-        if (!open.current) return;
-        // The words are still in the box: nothing was sent.
-        setStarting(false);
-        errorToast({
-          line:
-            picked.length === 1
-              ? failureLine(error, NEW_MESSAGE_WORDS.startFailed)
-              : newGroupFailedBody(error, NEW_MESSAGE_WORDS.startFailed),
-          track: "new-message-pane: error copy",
-        });
-      }
-    })();
-    return false;
-  };
-
-  const toNames =
-    picked.length === 1
-      ? nameOf(picked[0]!)
-      : conversationTitle(
-          { name: "", type: "GROUP_DM", member_ids: [...picked] },
-          viewerId,
-          byId,
-        );
   let lastKind: Option["kind"] | null = null;
 
   // A pane that fills: its edge is `panePad`, the header's too (#6769).
@@ -379,7 +219,7 @@ export function NewMessagePane({
         </ChipField>
       </div>
       <p role="status" aria-live="polite" className="fr:sr-only">
-        {searching && peopleReady
+        {searching && form.ready
           ? options.length === 0
             ? dmSearchNoMatches(query)
             : NEW_MESSAGE_WORDS.resultCount(options.length)
@@ -421,7 +261,7 @@ export function NewMessagePane({
               const title =
                 option.kind === "person"
                   ? nameOf(option.member.user_id)
-                  : conversationTitle(option.channel, viewerId, byId);
+                  : form.titleOf(option.channel);
               // A person's title under their name, as R15Messages draws
               // "Events Chair"; the name alone when they have none.
               const role =
@@ -481,7 +321,7 @@ export function NewMessagePane({
               );
             })}
           </div>
-          {loading ? (
+          {form.loading ? (
             <Skeleton label={NEW_MESSAGE_WORDS.loading} className="fr:pt-3">
               <SkeletonRow lead="person" />
               <SkeletonRow lead="person" width="long" />
@@ -500,7 +340,7 @@ export function NewMessagePane({
             >
               {note.line}
             </EmptyLine>
-          ) : result.full ? (
+          ) : form.full ? (
             <EmptyLine className="fr:px-2.5">
               {NEW_MESSAGE_WORDS.full}
             </EmptyLine>
@@ -516,20 +356,24 @@ export function NewMessagePane({
         askElsewhere="new"
         placeholder={
           picked.length > 0
-            ? COMPOSER_WORDS.personPlaceholder(toNames)
+            ? COMPOSER_WORDS.personPlaceholder(form.toNames)
             : NEW_MESSAGE_WORDS.placeholder
         }
-        draft={text}
-        onDraftChange={setText}
+        draft={form.text}
+        onDraftChange={form.setText}
         target={null}
         onCancelTarget={() => undefined}
         onTyping={() => undefined}
-        onSend={send}
+        onSend={(body) => {
+          form.send(body);
+          // `false`: the words stay in the box until the conversation has them.
+          return false;
+        }}
         onSaveEdit={() => Promise.resolve()}
         hold={isOffline ? NEW_MESSAGE_WORDS.offline : null}
         needs={picked.length === 0 ? NEW_MESSAGE_WORDS.needsSomeone : null}
         takesFocus={false}
-        busy={starting}
+        busy={form.starting}
         // One left edge with the title and the field above (R15Messages).
         className={cn("fr:pt-3.5 fr:pb-4", edgeClass)}
       />

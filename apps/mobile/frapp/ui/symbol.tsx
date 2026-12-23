@@ -70,6 +70,7 @@ import Gift from "lucide-react-native/icons/gift";
 import Globe from "lucide-react-native/icons/globe";
 import GraduationCap from "lucide-react-native/icons/graduation-cap";
 import GripVertical from "lucide-react-native/icons/grip-vertical";
+import Hammer from "lucide-react-native/icons/hammer";
 import Hand from "lucide-react-native/icons/hand";
 import Handshake from "lucide-react-native/icons/handshake";
 import Hash from "lucide-react-native/icons/hash";
@@ -104,6 +105,7 @@ import Menu from "lucide-react-native/icons/menu";
 import Merge from "lucide-react-native/icons/merge";
 import MessageCircle from "lucide-react-native/icons/message-circle";
 import MessageSquare from "lucide-react-native/icons/message-square";
+import MessageSquarePlus from "lucide-react-native/icons/message-square-plus";
 import MessageSquareOff from "lucide-react-native/icons/message-square-off";
 import MessagesSquare from "lucide-react-native/icons/messages-square";
 import Mic from "lucide-react-native/icons/mic";
@@ -163,6 +165,7 @@ import UserMinus from "lucide-react-native/icons/user-minus";
 import UserPlus from "lucide-react-native/icons/user-plus";
 import Users from "lucide-react-native/icons/users";
 import Volleyball from "lucide-react-native/icons/volleyball";
+import Vote from "lucide-react-native/icons/vote";
 import Wallet from "lucide-react-native/icons/wallet";
 import WifiOff from "lucide-react-native/icons/wifi-off";
 import Wrench from "lucide-react-native/icons/wrench";
@@ -233,7 +236,7 @@ const ICON: Record<IconName, LucideIcon> = {
   news: Gift,
   notifications: Bell,
   notificationsOff: BellOff,
-  ask: Sparkle,
+  suggested: Sparkle,
   history: RotateCcwClock,
   conversations: MessagesSquare,
   edit: Pencil,
@@ -292,6 +295,7 @@ const ICON: Record<IconName, LucideIcon> = {
   star: Star,
   unstar: StarOff,
   poll: ChartNoAxesColumn,
+  vote: Vote,
   signup: ClipboardList,
   thumbsUp: ThumbsUp,
   thumbsDown: ThumbsDown,
@@ -316,6 +320,8 @@ const ICON: Record<IconName, LucideIcon> = {
   indent: ListIndentIncrease,
   outdent: ListIndentDecrease,
   merge: Merge,
+  suggestions: MessageSquarePlus,
+  building: Hammer,
   scan: ScanSearch,
   done: CircleCheck,
   waiting: Clock,
@@ -429,12 +435,14 @@ export function Symbol({
     );
   }
   const Icon = ICON[name];
+  const filled = FILLED_SYMBOLS.includes(name);
   return (
     <Icon
       size={SIZE[step]}
       color={tint}
-      strokeWidth={STROKE}
-      fill={FILLED_SYMBOLS.includes(name) ? tint : "none"}
+      // A line over the fill would show twice as strong in a see-through tint.
+      strokeWidth={filled ? 0 : STROKE}
+      fill={filled ? tint : "none"}
       accessibilityElementsHidden
       importantForAccessibility="no"
     />

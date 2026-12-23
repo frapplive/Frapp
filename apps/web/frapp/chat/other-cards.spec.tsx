@@ -38,9 +38,7 @@ const data = vi.hoisted(() => ({
   chapterRoles: [] as unknown[],
   setPicked: vi.fn(),
   candidate: undefined as unknown,
-  vote: vi.fn(),
   rushOn: true,
-  hold: null as string | null,
   toast: vi.fn(),
   exportRows: vi.fn(),
 }));
@@ -65,7 +63,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     data: id ? data.candidate : undefined,
     isError: false,
   }),
-  useVoteRushCandidate: () => ({ mutate: data.vote, isPending: false }),
   // A posted answer's source chips.
   useFetchBackworkResource: () => vi.fn(),
   useMinutesMeetings: () => ({ byId: new Map() }),
@@ -120,7 +117,7 @@ vi.mock("./chapter-modules", () => ({
     pollsGate: "on",
     retry: vi.fn(),
   }),
-  usePaidWriteHold: () => ({ hold: data.hold, loading: false }),
+  usePaidWriteHold: () => ({ hold: null, loading: false }),
 }));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: false }),
@@ -160,9 +157,7 @@ beforeEach(() => {
   data.chapterRoles = [];
   data.setPicked.mockReset();
   data.candidate = undefined;
-  data.vote.mockReset();
   data.rushOn = true;
-  data.hold = null;
   data.toast.mockReset();
   data.exportRows.mockReset();
   data.exportRows.mockResolvedValue(undefined);
@@ -804,49 +799,20 @@ const RUSH = {
 
 describe("the recruitment card", () => {
   beforeEach(() => {
-    data.permissions = [
-      "members:view",
-      "rush:view",
-      "rush:vote",
-      "rush:bid",
-      "rush:view_results",
-    ];
-  });
-
-  it("draws the candidate, who added them, the votes and where the bid stands", () => {
+    data.permissions = ["members:view", "rush:view", "rush:vote", "rush:bid"];
     data.candidate = {
       id: "c1",
       display_name: "Jordan Ellis",
-      vote_count: 3,
-      viewer_has_voted: true,
-      bid_status: "none",
       bid_state: "none",
     };
+  });
+
+  it("draws the candidate, who added them and where the bid stands, and opens the prospect", () => {
     draw(message({ kind: "rush", payload: RUSH }));
     expect(screen.getByText("Rush · Open")).toBeTruthy();
     expect(screen.getByText("Jordan Ellis")).toBeTruthy();
-    expect(
-      screen.getByText("added by Sam Abernathy · 3 votes · you voted"),
-    ).toBeTruthy();
-    expect(
-      (screen.getByRole("button", { name: "Voted" }) as HTMLButtonElement)
-        .disabled,
-    ).toBe(true);
-  });
-
-  it("votes with a press, and opens the prospect for the rest", async () => {
-    data.candidate = {
-      id: "c1",
-      display_name: "Jordan Ellis",
-      vote_count: 0,
-      viewer_has_voted: false,
-      bid_status: "none",
-      bid_state: "none",
-    };
-    draw(message({ kind: "rush", payload: RUSH }));
-    await userEvent.click(screen.getByRole("button", { name: "Vote" }));
-    expect(data.vote).toHaveBeenCalledWith("c1", expect.anything());
-    expect(screen.queryByRole("button", { name: /bid/i })).toBeNull();
+    expect(screen.getByText("Added by Sam Abernathy")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /vote|bid/i })).toBeNull();
     expect(
       screen.getByRole("link", { name: "Open prospect" }).getAttribute("href"),
     ).toBe("/rush?prospect=c1");
@@ -857,36 +823,23 @@ describe("the recruitment card", () => {
     ["accepted", "Rush · Joined"],
     ["declined", "Rush · Said no"],
   ])("says where they stand when the bid is %s", (bid_state, line) => {
-    data.candidate = {
-      id: "c1",
-      display_name: "Jordan Ellis",
-      viewer_has_voted: false,
-      bid_state,
-    };
+    data.candidate = { id: "c1", display_name: "Jordan Ellis", bid_state };
     draw(message({ kind: "rush", payload: RUSH }));
     expect(screen.getByText(line)).toBeTruthy();
   });
 
-  it("offers nothing while Recruitment is off, and holds a lapsed chapter's press", async () => {
-    data.candidate = {
-      id: "c1",
-      display_name: "Jordan Ellis",
-      vote_count: 0,
-      viewer_has_voted: false,
-      bid_status: "none",
-      bid_state: "none",
-    };
+  it("draws nothing live for a viewer who can't open Recruitment", () => {
+    data.permissions = ["members:view"];
+    draw(message({ kind: "rush", payload: RUSH }));
+    expect(screen.getByText("Rush")).toBeTruthy();
+    expect(screen.getByText("Jordan Ellis")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Open prospect" })).toBeNull();
+  });
+
+  it("offers no link while Recruitment is off", () => {
     data.rushOn = false;
     draw(message({ kind: "rush", payload: RUSH }));
-    expect(screen.queryByRole("button", { name: "Vote" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Open prospect" })).toBeNull();
-    cleanup();
-
-    data.rushOn = true;
-    data.hold = "Payment past due";
-    draw(message({ kind: "rush", payload: RUSH }));
-    await userEvent.click(screen.getByRole("button", { name: "Vote" }));
-    expect(data.vote).not.toHaveBeenCalled();
   });
 });
 

@@ -132,6 +132,23 @@ describe("the bell", () => {
     ).toBeDisabled();
   });
 
+  it("draws Frapp's own mark on what Frapp answered (#8869)", async () => {
+    state.rows = [
+      {
+        ...row("1", null),
+        title: "Frapp answered your suggestion",
+        data: { target: { screen: "suggestions", suggestionId: "s1" } },
+      },
+    ];
+    const { panel } = await openBell();
+    // The mark is for the eye only, so it is found as a hidden picture: the
+    // row's own words name Frapp.
+    expect(
+      within(panel).getByRole("img", { name: "Frapp", hidden: true }),
+    ).toBeInTheDocument();
+    expect(within(panel).getByText("Frapp", { selector: "b" })).toBeVisible();
+  });
+
   it("lists today's under Today, and marks an unread one", async () => {
     state.rows = [row("1", null)];
     const { panel } = await openBell("Notifications, 1 unread");
@@ -444,6 +461,17 @@ describe("entryAddress", () => {
     expect(chat({ target: { screen: "chat", channelId: "c1" } })).toBe(
       "/chat?channel=c1",
     );
+  });
+
+  it("opens the board on the suggestion Frapp answered (#8869)", () => {
+    expect(
+      entryAddress({
+        id: "n-suggestion",
+        title: "Frapp answered your suggestion",
+        created_at: now,
+        data: { target: { screen: "suggestions", suggestionId: "s1" } },
+      }),
+    ).toBe("/suggestions?suggestion=s1");
   });
 
   it("opens the page of its kind when a notice names no item", () => {

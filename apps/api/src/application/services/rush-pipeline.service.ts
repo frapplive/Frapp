@@ -28,6 +28,8 @@ import type {
 } from '#domain/repositories/rush-pipeline.repository.interface';
 import { RUSH_CANDIDATE_REPOSITORY } from '#domain/repositories/rush-candidate.repository.interface';
 import type { IRushCandidateRepository } from '#domain/repositories/rush-candidate.repository.interface';
+import { RUSH_BID_VOTE_REPOSITORY } from '#domain/repositories/rush-bid-vote.repository.interface';
+import type { IRushBidVoteRepository } from '#domain/repositories/rush-bid-vote.repository.interface';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
 import { isUniqueViolation } from '#domain/constants/postgres-error-codes';
@@ -38,6 +40,7 @@ import type {
   RushCandidateTableRow,
 } from '#domain/entities/rush-candidate.entity';
 import type {
+  RushCandidateRating,
   RushContactView,
   RushFormSubmission,
   RushNoteView,
@@ -48,7 +51,13 @@ import type {
   RushTag,
 } from '#domain/entities/rush-pipeline.entity';
 import { RbacService } from './rbac.service';
-import { rushBidPeople, rushBidView } from './rush-bid-view';
+import {
+  RETIRED_VOTE_FIELDS,
+  rushBidPeople,
+  rushBidView,
+} from './rush-bid-view';
+import { rushBidVoteResultView } from './rush-bid-vote-view';
+import type { RushReadRights } from './rush-read-rights';
 import {
   ConflictError,
   InvalidInputError,
@@ -58,12 +67,11 @@ import {
 
 /**
  * Who is reading the pipeline. The permission read is a promise so the
- * controller can start it alongside the service's own reads (as `RushViewer`
- * does for the card).
+ * controller can start it alongside the service's own reads.
  */
 export interface RushPipelineViewer {
   id: string;
-  canViewResults: Promise<boolean>;
+  rights: Promise<RushReadRights>;
 }
 
 export interface RushStageInput {
@@ -85,6 +93,8 @@ export class RushPipelineService {
     private readonly pipelineRepo: IRushPipelineRepository,
     @Inject(RUSH_CANDIDATE_REPOSITORY)
     private readonly candidateRepo: IRushCandidateRepository,
+    @Inject(RUSH_BID_VOTE_REPOSITORY)
+    private readonly bidVoteRepo: IRushBidVoteRepository,
     @Inject(USER_REPOSITORY) private readonly userRepo: IUserRepository,
     private readonly rbac: RbacService,
   ) {}
@@ -184,22 +194,22 @@ export class RushPipelineService {
       candidates,
       candidateTags,
       ratings,
-      votes,
-      results,
+      rights,
       staleDays,
       submissions,
       sentInvites,
+      settledNames,
     ] = await Promise.all([
       this.listStages(chapterId),
       this.pipelineRepo.listTags(chapterId),
       this.pipelineRepo.listCandidates(chapterId),
       this.pipelineRepo.listCandidateTags(chapterId),
       this.pipelineRepo.listRatings(chapterId),
-      this.pipelineRepo.listVotes(chapterId),
-      viewer.canViewResults,
+      viewer.rights,
       this.staleDays(chapterId),
       this.pipelineRepo.listFormSubmissions(chapterId),
       this.pipelineRepo.listProspectInvites(chapterId),
+      this.bidVoteRepo.listSettledNames(chapterId),
     ]);
 
     const signUps = signUpsByCandidate(submissions);
@@ -220,7 +230,7 @@ export class RushPipelineService {
 
     const tagIds = groupBy(candidateTags, (row) => row.candidate_id);
     const ratingsBy = groupBy(ratings, (row) => row.candidate_id);
-    const votesBy = groupBy(votes, (row) => row.candidate_id);
+    const bidVotes = groupBy(settledNames, (row) => row.candidate_id);
     const duplicates = possibleDuplicates(candidates, submissions);
     const now = Date.now();
 
@@ -230,15 +240,11 @@ export class RushPipelineService {
       stale_days: staleDays,
       candidates: candidates.map((candidate): RushPipelineCandidate => {
         const own = ratingsBy.get(candidate.id) ?? [];
-        const ballots = votesBy.get(candidate.id) ?? [];
         const signUp = signUps.get(candidate.id);
         const invite = invites.get(candidate.id);
-        const average =
-          own.length === 0
-            ? null
-            : own.reduce((sum, row) => sum + row.rating, 0) / own.length;
         return {
           ...rushBidView(candidate, names),
+          ...RETIRED_VOTE_FIELDS,
           display_name: candidate.display_name,
           user_id: candidate.user_id,
           stage: candidate.stage,
@@ -249,16 +255,9 @@ export class RushPipelineService {
           origin: candidate.origin,
           created_at: candidate.created_at,
           tag_ids: (tagIds.get(candidate.id) ?? []).map((row) => row.tag_id),
-          ...(results
-            ? {
-                rating_average: average,
-                rating_count: own.length,
-                vote_count: ballots.length,
-              }
-            : {}),
+          ...(rights.seesRatings ? rushRatingSummary(own) : {}),
           viewer_rating:
             own.find((row) => row.rater_id === viewer.id)?.rating ?? null,
-          viewer_has_voted: ballots.some((row) => row.voter_id === viewer.id),
           owner_id: candidate.owner_id,
           owner_name: nameOf(candidate.owner_id),
           last_contact_on: candidate.last_contact_on,
@@ -282,6 +281,14 @@ export class RushPipelineService {
               }
             : null,
           withdrew: candidate.withdrew_at !== null,
+          // A prospect who is also a member never sees the vote on them.
+          bid_votes:
+            candidate.user_id === viewer.id
+              ? []
+              : (bidVotes.get(candidate.id) ?? []).map((name) => ({
+                  name_id: name.id,
+                  ...rushBidVoteResultView(name, rights.runsVotes),
+                })),
           invite: invite
             ? {
                 sent_at: invite.created_at,
@@ -996,11 +1003,22 @@ function groupBy<T>(
   return out;
 }
 
+/** One prospect's ratings as a reader with `rush:view_results` sees them. */
+export function rushRatingSummary(
+  ratings: readonly Pick<RushCandidateRating, 'rating'>[],
+): { rating_average: number | null; rating_count: number } {
+  const total = ratings.reduce((sum, row) => sum + row.rating, 0);
+  return {
+    rating_average: ratings.length === 0 ? null : total / ratings.length,
+    rating_count: ratings.length,
+  };
+}
+
 /**
  * Each prospect's sign-up (#5985): the newest submission, whose answers
  * stand, and when the first came in. `submissions` is newest first.
  */
-function signUpsByCandidate(
+export function signUpsByCandidate(
   submissions: readonly RushFormSubmission[],
 ): Map<string, { newest: RushFormSubmission; at: string }> {
   const out = new Map<string, { newest: RushFormSubmission; at: string }>();

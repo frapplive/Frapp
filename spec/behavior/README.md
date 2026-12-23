@@ -51,6 +51,7 @@ the targets resolve — so add the row in the same change that adds the topic fi
 | Chapter branding                                     | [`branding.md`](branding.md)               |
 | Settings shell, customization, audit                 | [`settings/`](settings/README.md)          |
 | Ops integrations                                     | [`integrations.md`](integrations.md)       |
+| Suggestions board, shared by every chapter           | [`suggestions.md`](suggestions.md)         |
 | Meetings (AI-drafted minutes, suggested tasks)       | [`meetings.md`](meetings.md)               |
 | Vault (encrypted private storage; parked, not built) | [`vault.md`](vault.md)                     |
 | AI features (corpus scope, citations, non-goals)     | [`ai.md`](ai.md)                           |
@@ -62,7 +63,7 @@ the targets resolve — so add the row in the same change that adds the topic fi
 
 ## Security Invariants
 - Every endpoint needs a sign-in. A new public one is a deliberate addition, and its token, signature or limit is its credential.
-- All data access is scoped by `chapter_id`. No endpoint reaches another chapter's data.
+- All data access is scoped by `chapter_id`. No endpoint reaches another chapter's data, except the suggestions board, which every chapter reads without names ([`suggestions.md`](suggestions.md#who-sees-a-name)).
 - The Stripe webhook has no rate limit, because Stripe sends bursts from a few shared addresses and a 429 would drop billing events. Its signature is the control.
 - The calendar feed has no ordinary limit either, because calendar services share addresses the same way. Its token is the control, and only lookups that find no link are limited.
 - A request over a limit that carries an invalid sign-in token gets a 401 and not a 429, so the app refreshes or signs out as it would anyway.

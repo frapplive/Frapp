@@ -531,6 +531,8 @@ officer's typed request into a proposal they confirm
   Changed in #4899, 2026-11-13: the request may now carry the channel's id as `from`, of which the
   model gets the channel's name and nothing else ([The tool loop](#the-tool-loop-added-2026-11-13-epic-4898)). The message under the
   answer, a staged reply and the channel's history are still not in it.
+  Changed in #8548, 2026-12-22: the earlier turns are those of that channel's own thread, so one
+  channel's question never carries another's.
   Channel messages can still come back from the search as labelled sources, under the same consent
   and access rules as for a question typed in Ask (§ 3.3). And asking writes nothing to chat:
   the route, Ask's services and Act's import no module that writes a chat message or a

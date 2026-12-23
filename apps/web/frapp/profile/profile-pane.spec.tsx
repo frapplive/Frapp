@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -10,6 +11,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { FrappClientProvider } from "@repo/hooks";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
+import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
+import { birthdayDraftProblem } from "@repo/validation";
 import { Toaster } from "../ui/toast";
 import { ProfilePane } from "./profile-pane";
 
@@ -24,6 +27,7 @@ const state = vi.hoisted(() => ({
   me: undefined as Record<string, unknown> | undefined,
   member: undefined as Record<string, unknown> | undefined,
   save: vi.fn(),
+  saving: false,
   settings: vi.fn(),
   settingsData: { status: "online" } as Record<string, unknown>,
   requestPhotoUrl: vi.fn(),
@@ -68,7 +72,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
-  useUpdateUser: () => ({ mutateAsync: state.save, isPending: false }),
   useUserSettings: () => ({ data: state.settingsData }),
   useUpdateUserSettings: () => ({
     mutate: state.settings,
@@ -104,6 +107,7 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   usePermissionList: () => ["members:view"],
+  useUpdateUser: () => ({ mutateAsync: state.save, isPending: state.saving }),
 }));
 vi.mock("@repo/hooks/use-nickname", () => ({
   useOwnNicknameRow: () => ({
@@ -185,6 +189,7 @@ beforeEach(() => {
     is_alumni: false,
   };
   state.save.mockReset().mockResolvedValue({});
+  state.saving = false;
   state.settings.mockReset().mockResolvedValue({});
   state.settingsData = { status: "online" };
   state.requestPhotoUrl.mockReset().mockResolvedValue({
@@ -520,6 +525,155 @@ describe("Edit profile", () => {
     expect(state.save).toHaveBeenCalledWith({ major: "Economics" });
   });
 
+  it("keeps Save greyed until something changed, and closes once it is saved", async () => {
+    let land = () => {};
+    state.save.mockReturnValueOnce(
+      new Promise<void>((resolve) => (land = resolve)),
+    );
+    const { user } = await edit();
+    const save = screen.getByRole("button", { name: "Save" });
+    expect(save).toBeDisabled();
+    await user.type(screen.getByLabelText("Major"), " and Economics");
+    expect(save).toBeEnabled();
+    await user.click(save);
+    // It waits for the save, then goes.
+    expect(screen.getByRole("heading", { name: "Edit profile" })).toBeTruthy();
+    await act(async () => land());
+    expect(screen.queryByRole("heading", { name: "Edit profile" })).toBeNull();
+  });
+
+  it("stays open on a failed save, and Try again sends what it says by then", async () => {
+    state.save.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const { user } = await edit();
+    render(<Toaster />);
+    const major = screen.getByLabelText("Major");
+    await user.type(major, " and Econ");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    const again = await screen.findByRole("button", { name: "Try again" });
+    expect(major).toHaveValue("Computer Science and Econ");
+    await user.type(major, "omics");
+    await user.click(again);
+    expect(state.save).toHaveBeenLastCalledWith({
+      major: "Computer Science and Economics",
+    });
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("heading", { name: "Edit profile" }),
+      ).toBeNull(),
+    );
+  });
+
+  it("says it saved, and offers no Try again for a save that can't win", async () => {
+    state.save.mockRejectedValueOnce({ statusCode: 403, message: "No" });
+    const { user } = await edit();
+    render(<Toaster />);
+    // Opened fresh: no draft came back.
+    expect(screen.queryByText("Draft restored")).toBeNull();
+    await user.type(screen.getByLabelText("Major"), "s");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(
+      await screen.findByText(new RegExp(OWN_PROFILE_WORDS.saveFailed)),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(OWN_PROFILE_WORDS.saved)).toBeTruthy();
+  });
+
+  it("shows Save busy while it saves", async () => {
+    state.saving = true;
+    await edit();
+    expect(screen.getByRole("button", { name: "Save" })).toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
+  });
+
+  it("sends each field as itself", async () => {
+    state.me = { ...MAYA, graduation_year: 2020, birthday_year: 2002 };
+    const { user } = await edit();
+    const fill = async (label: string, value: string) => {
+      await user.clear(screen.getByLabelText(label));
+      await user.type(screen.getByLabelText(label), value);
+    };
+    await fill("First name", "May");
+    await fill("Last name", "Kimura");
+    await fill("Phone", "5185550199");
+    // Written the way it reads as it is typed.
+    expect(screen.getByLabelText("Phone")).toHaveValue("(518) 555-0199");
+    await fill("Major", "Economics");
+    await fill("Graduating", "2021");
+    await fill("Day", "9");
+    await fill("Year, optional", "2001");
+    await user.click(
+      screen.getByRole("switch", { name: OWN_PROFILE_WORDS.shareBirthday }),
+    );
+    await fill("Bio", "Hello.");
+    await fill("Pronouns", "she/her");
+    await fill("City", "Troy");
+    await fill("Company", "Acme");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(state.save).toHaveBeenCalledWith({
+      first_name: "May",
+      last_name: "Kimura",
+      phone: "+15185550199",
+      major: "Economics",
+      graduation_year: 2021,
+      birthday_month: 3,
+      birthday_day: 9,
+      birthday_year: 2001,
+      birthday_visibility: "chapter",
+      bio: "Hello.",
+      pronouns: "she/her",
+      current_city: "Troy",
+      current_company: "Acme",
+    });
+  });
+
+  it("says a wrong birthday under Birthday once Save is pressed", async () => {
+    const { user } = await edit();
+    await user.clear(screen.getByLabelText("Day"));
+    await user.type(screen.getByLabelText("Day"), "45");
+    const problem = birthdayDraftProblem(3, 45, null);
+    expect(screen.queryByText(problem!.message)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(state.save).not.toHaveBeenCalled();
+    expect(screen.getByText(problem!.message)).toBeTruthy();
+  });
+
+  it("a restored draft put back as it was just closes on Save", async () => {
+    const { user, view } = await edit();
+    await user.type(screen.getByLabelText("Major"), "s");
+    view.unmount();
+    open();
+    await user.type(screen.getByLabelText("Major"), "{Backspace}");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(state.save).not.toHaveBeenCalled();
+    expect(screen.queryByRole("heading", { name: "Edit profile" })).toBeNull();
+  });
+
+  it("closing the tab asks only while something would be lost", async () => {
+    const leaving = () => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const { user } = await edit();
+    expect(leaving()).toBe(false);
+    await user.type(screen.getByLabelText("Major"), "s");
+    expect(leaving()).toBe(true);
+    await user.type(screen.getByLabelText("Major"), "{Backspace}");
+    expect(leaving()).toBe(false);
+  });
+
+  it("writes a local phone number the way it reads once the field is left", async () => {
+    const { user } = await edit();
+    const phone = screen.getByLabelText("Phone");
+    await user.clear(phone);
+    await user.type(phone, "5550142");
+    await user.tab();
+    expect(phone).toHaveValue("555-0142");
+  });
+
   it("refuses a cleared first name on the field", async () => {
     const { user } = await edit();
     await user.clear(screen.getByLabelText("First name"));
@@ -545,6 +699,11 @@ describe("Edit profile", () => {
     );
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     await user.click(screen.getByRole("button", { name: "Discard" }));
+    expect(screen.queryByRole("heading", { name: "Edit profile" })).toBeNull();
+    // Thrown away, not kept: Profile no longer opens on it.
+    cleanup();
+    open();
+    expect(screen.queryByText("Draft restored")).toBeNull();
     expect(screen.queryByRole("heading", { name: "Edit profile" })).toBeNull();
   });
 

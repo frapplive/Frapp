@@ -4,9 +4,13 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import {
   councilStepErrorCopy,
+  startFailureOf,
   useAccessibleChapters,
   useCreateCouncil,
   useMySchools,
+  useStartFunnel,
+  useStartStepFailed,
+  useStartStepReached,
 } from "@repo/hooks";
 import {
   COUNCIL_CUSTOM_TITLE_KEY,
@@ -26,6 +30,8 @@ import {
   type CouncilType,
 } from "@repo/validation";
 import { useSelectChapter } from "@/lib/auth/select-chapter";
+import { useAuthUserId } from "@/lib/auth/use-auth-user-id";
+import { useNetwork } from "@/lib/providers/network-provider";
 import { AcceptanceLabel } from "../gate/terms-page";
 import { SchoolVerify } from "../onboarding/school-verify";
 import { HOME_PATH, JOIN_PATH } from "../routes";
@@ -80,6 +86,11 @@ const TYPE_OPTIONS: readonly PickerOption<CouncilType>[] = COUNCIL_TYPES.map(
  * With no verified school the form can't start: it says so and asks for
  * the school email in the same pane (`SchoolVerify`, #8150), then the form
  * follows once the school is proved.
+ *
+ * It records the start funnel's council steps (#8874): the school, the
+ * form, and asking for the council. The schools not loading fails the
+ * first, because that read is the check. A council made is finished, opened
+ * or not.
  */
 export function StartCouncilPage() {
   const router = useRouter();
@@ -95,6 +106,23 @@ export function StartCouncilPage() {
     null,
   );
   const [opening, setOpening] = useState(false);
+  const { isOffline } = useNetwork();
+  const record = useStartFunnel({
+    app: "web",
+    enabled: useAuthUserId() !== null,
+  });
+  useStartStepReached(
+    record,
+    schools.data
+      ? { step: schools.data.length > 0 ? "describe-council" : "verify-school" }
+      : null,
+  );
+  useStartStepFailed(
+    record,
+    "verify-school",
+    schools.isError && !schools.data ? schools.error : null,
+    isOffline,
+  );
 
   useFailureToast(failure, {
     track: "start-council-page: failed",
@@ -150,7 +178,7 @@ export function StartCouncilPage() {
         <p className="fr:m-0 fr:text-body fr:text-text-muted">
           {COPY.noSchool}
         </p>
-        <SchoolVerify onDone={() => void schools.refetch()} />
+        <SchoolVerify record={record} onDone={() => void schools.refetch()} />
       </div>,
     );
   }
@@ -210,8 +238,12 @@ export function StartCouncilPage() {
     if (problem) return;
     // Bulk upload's batch ends with the space: ask first (#3499).
     if (!(await confirmDrop("switch"))) return;
+    // A failure still standing means the same form is asked for again.
+    if (!failure) record({ step: "describe-council", outcome: "finished" });
+    record({ step: "open-council", outcome: "reached" });
     const custom = effective.titleKey === COUNCIL_CUSTOM_TITLE_KEY;
     const reference = effective.reference.trim();
+    let made = false;
     try {
       const council = await createCouncil.mutateAsync({
         school_id: effective.schoolId!,
@@ -222,8 +254,17 @@ export function StartCouncilPage() {
         ...(reference ? { reference } : {}),
         accept_terms_privacy: true,
       });
+      made = true;
+      record({ step: "open-council", outcome: "finished" });
       await openCouncil({ id: council.id, name: council.name });
     } catch (error) {
+      if (!made) {
+        record({
+          step: "open-council",
+          outcome: "failed",
+          reason: startFailureOf(error, isOffline),
+        });
+      }
       setFailure(
         actionFailure(error, councilStepErrorCopy(error, COPY.createFailed)),
       );

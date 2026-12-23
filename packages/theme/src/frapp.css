@@ -207,6 +207,8 @@
   --spacing-face-large: 2.5rem;
   --spacing-face-portrait: 8rem;
   --spacing-face-card: 4rem;
+  --spacing-face-stage: 5.25rem;
+  --spacing-stage-foot: 12.5rem;
   --spacing-card-band: 56px;
   --spacing-mark: 1.875rem;
   --spacing-mark-wide: 2.75rem;
@@ -302,6 +304,10 @@
   --text-timer--line-height: 4rem;
   --text-timer--font-weight: 300;
   --text-timer--letter-spacing: -0.03em;
+  --text-display-stage: 3.5rem;
+  --text-display-stage--line-height: 4rem;
+  --text-display-stage--font-weight: 300;
+  --text-display-stage--letter-spacing: -0.03em;
   --text-display-large: 2rem;
   --text-display-large--line-height: 2.5rem;
   --text-display-large--font-weight: 300;
@@ -404,6 +410,9 @@
   --spacing-float-room-across: var(--radix-popper-available-width);
 }
 
+/* A ring a class draws is the keyboard's alone, as the base layer's is. */
+@custom-variant focus-visible (&:focus-visible:where(:not(:root[data-last-input="pointer"] *)));
+
 @layer base {
   /* The page is dark: what the browser draws itself (a check, a picker's
    * popup, autofill, a spinner, a scroll bar it still owns) draws dark.
@@ -455,6 +464,13 @@
   :focus-visible {
     outline: 3px solid rgba(255, 255, 255, 0.7);
     outline-offset: 2px;
+  }
+
+  /* None after a mouse or a finger. The browser calls a control it was
+   * handed the focus by script (a menu closing, a dialog opening) the
+   * keyboard's, whatever closed or opened it. */
+  :root[data-last-input="pointer"] :focus-visible {
+    outline: none;
   }
 
   /* No resize handle: a text area grows with its words. Not in

@@ -83,7 +83,6 @@ export class RushMarkService {
       bid_state: 'extended',
       bid_extended_at: new Date().toISOString(),
       bid_extended_by: actorId,
-      bid_expires_at: null,
       ...NO_ANSWER,
       ...(await this.reopened(row)),
     });
@@ -145,7 +144,6 @@ export class RushMarkService {
     if (row.bid_state !== 'declined') throw refused(row.bid_state);
     const marked = await this.write(row, {
       bid_state: 'extended',
-      bid_expires_at: null,
       ...NO_ANSWER,
       ...(await this.reopened(row)),
     });
@@ -178,7 +176,6 @@ export class RushMarkService {
     if (row.bid_state !== 'accepted') return this.view(row);
     const marked = await this.write(row, {
       bid_state: row.bid_extended_at === null ? 'none' : 'extended',
-      bid_expires_at: null,
       ...NO_ANSWER,
     });
     return this.view(marked);

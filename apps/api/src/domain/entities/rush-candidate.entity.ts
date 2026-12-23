@@ -54,21 +54,12 @@ export interface RushCandidateWork {
 }
 
 /**
- * Columns the table still holds from when a bid was sent and answered in
- * Frapp. Nothing reads them, and only {@link bid_expires_at} is written: null
- * whenever a bid is marked given, so `expire_rush_bids` never matches it.
+ * The one column left from when a bid was sent in Frapp: always null, and
+ * nothing here reads or writes it. The API before #8902 still writes null to
+ * it, so it is dropped in a later release.
  */
 export interface RushCandidateRetiredColumns {
-  bid_expires_at: string | null;
-  bid_acceptance_recorded_at: string | null;
-  bid_acceptance_recorded_by: string | null;
-  bid_rescind_reason: string | null;
-  bid_invite_sent: boolean | null;
-  bid_token_hash: string | null;
-  bid_invite_id: string | null;
-  pledge_class_id: string | null;
-  bid_decline_note: string | null;
-  bid_disowned_at: string | null;
+  bid_expires_at: null;
 }
 
 /**
@@ -104,20 +95,16 @@ export type RushCandidateTableRow = RushCandidateRow &
   RushCandidateRetiredColumns &
   RushCandidatePnmLink;
 
-export interface RushCandidateVote {
-  id: string;
-  candidate_id: string;
-  chapter_id: string;
-  voter_id: string;
-  created_at: string;
+/**
+ * What phones up to 0.20 read of the one-tap vote, which nothing records
+ * (`RETIRED_VOTE_FIELDS`).
+ */
+export interface RushVoteRetiredFields {
+  viewer_has_voted: false;
+  /** Declared and never sent, which those phones read as a hidden count. */
+  vote_count?: never;
 }
 
-/**
- * Live card projection. `vote_count` and `viewer_has_voted` are the only
- * ballot fields the card may show — voter names stay off the wire.
- * `vote_count` is left out for a viewer without `rush:view_results` (#4084).
- */
-export interface RushCandidateView extends RushCandidate {
-  vote_count?: number;
-  viewer_has_voted: boolean;
-}
+/** A candidate as the chat card's routes answer it. */
+export interface RushCandidateView
+  extends RushCandidate, RushVoteRetiredFields {}

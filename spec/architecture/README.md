@@ -191,17 +191,18 @@ What may be uploaded and how it is checked: [`content-validation.md`](../../docs
 
 ## 8. Realtime (Supabase Realtime)
 
-Realtime is used four ways.
+Realtime is used five ways.
 
 - **Table changes, for the open thread.** A client sees the open channel's `chat_messages` rows that row level security lets it read. Realtime runs that check once per listener for every row, so never listen to a busy table without a filter.
 - **The chat inbox, for every other chat signal.** Database triggers work out who may read the channel as the row is written, and send each of them one private broadcast on `inbox:<user id>`: ids and times for a message, the row for a reaction or vote (#5754).
 - **Presence**, for who has a channel open. Typing is a broadcast.
 - **Change pings, for everything else.** Database triggers send a private broadcast on a topic such as `events:<chapter id>`, and the client reads again through the API. These tables have no client read policy, so table changes would deliver nothing.
+- **The vote on bids** (#7674). The vote's own database functions send a bare `change` to read again on `bid-vote:<chapter id>`, which anyone in the chapter may listen to, and a `count` of how many have voted on a name on `bid-vote-count:<vote id>`, which only that vote's voters and whoever may run votes can join. Neither ever carries an answer or a person. An open vote page also reads again every 15 seconds.
 
 Traps:
 
 - A table that isn't in the `supabase_realtime` publication joins fine and stays silent. So does a ping topic that doesn't match its trigger.
-- Ping and inbox topics are spelled in `packages/chat-core/src/change-topics.ts`, in the `realtime_notify_*` triggers, and in the `realtime_messages_scoped_select` policy. Change them together, in a new migration.
+- Ping, inbox and vote topics are spelled in `packages/chat-core/src/change-topics.ts`, in what sends them (the `realtime_notify_*` triggers and `rush_bid_vote_signal`), and in the `realtime_messages_scoped_select` policy. Change them together, in a new migration.
 - Realtime sends a table's deletes to everyone who listens to it, whatever row level security says. The open thread is the only listener, and gets bare ids. A reaction taken back travels through the inbox. App builds from before 2026-12-23 listen for those deletes too.
 - A private topic is checked when it is joined, not per message. So a trigger that sends to one member's topic must decide each time whether they may still have it.
 - Supabase counts every broadcast once per member it goes to, against a limit for the whole project. Over the limit it drops them or disconnects listeners, and the writer is not told. A dropped inbox signal leaves a badge or a reaction stale until the app next reads.

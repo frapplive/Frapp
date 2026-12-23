@@ -12,6 +12,11 @@ import {
   useFrappAiChoice,
   useUpdateAiChapterSettings,
 } from "./use-ai";
+import {
+  AskThreadMemoryContext,
+  type AskThreadMemory,
+} from "./ask-threads-context";
+import { askHistoryKeys } from "./use-ask-history";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
 const answered = (data: unknown) => ({
@@ -118,6 +123,56 @@ describe("the AI hooks", () => {
       body: { sheet_version: 1, answer: "yes" },
     });
     expect(queryClient.getQueryData(aiConsentKey)).toEqual(saved);
+  });
+
+  it("reads the member's threads again after a No, which deletes them", async () => {
+    const threads = askHistoryKeys.list("chapter-1");
+    queryClient.setQueryData(threads, []);
+    const PUT = vi
+      .fn()
+      .mockImplementation((_path: string, { body }) =>
+        Promise.resolve(answered({ ...STATE, answer: body.answer })),
+      );
+    const { result } = renderHook(() => useAnswerAiConsent(), {
+      wrapper: wrapper({ PUT }),
+    });
+    await act(() =>
+      result.current.mutateAsync({ sheet_version: 1, answer: "yes" }),
+    );
+    expect(queryClient.getQueryState(threads)?.isInvalidated).toBe(false);
+    await act(() =>
+      result.current.mutateAsync({ sheet_version: 1, answer: "no" }),
+    );
+    expect(queryClient.getQueryState(threads)?.isInvalidated).toBe(true);
+  });
+
+  it("drops the answered threads held here on a No, and none on a Yes", async () => {
+    const forgetAnswered = vi.fn();
+    const PUT = vi
+      .fn()
+      .mockImplementation((_path: string, { body }) =>
+        Promise.resolve(answered({ ...STATE, answer: body.answer })),
+      );
+    const Under = wrapper({ PUT });
+    const { result } = renderHook(() => useAnswerAiConsent(), {
+      wrapper: ({ children }) => (
+        <Under>
+          <AskThreadMemoryContext.Provider
+            value={{ forgetAnswered } as unknown as AskThreadMemory}
+          >
+            {children}
+          </AskThreadMemoryContext.Provider>
+        </Under>
+      ),
+    });
+    await act(() =>
+      result.current.mutateAsync({ sheet_version: 1, answer: "yes" }),
+    );
+    expect(forgetAnswered).not.toHaveBeenCalled();
+    await act(() =>
+      result.current.mutateAsync({ sheet_version: 1, answer: "no" }),
+    );
+    expect(forgetAnswered).toHaveBeenCalledTimes(1);
   });
 
   it("reads the sheet again when the answer was to an old version", async () => {

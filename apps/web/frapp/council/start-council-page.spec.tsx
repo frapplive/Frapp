@@ -1,6 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { FrappClientProvider } from "@repo/hooks";
+import { fakeStartFunnel } from "@repo/hooks/test-start-funnel";
+import { COUNCIL_TYPE_TAKEN_CODE } from "@repo/validation";
 
 /** Start a council in the new Frapp (3H step 3, #7695). */
 const state = vi.hoisted(() => ({
@@ -16,6 +19,8 @@ const state = vi.hoisted(() => ({
   select: vi.fn(async () => true),
   push: vi.fn(),
   assign: vi.fn(),
+  confirmDrop: vi.fn(async () => true),
+  userId: "u1" as string | null,
 }));
 
 const said = vi.hoisted(() => ({ toast: vi.fn() }));
@@ -41,9 +46,12 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/auth/select-chapter", () => ({
   useSelectChapter: () => state.select,
 }));
+vi.mock("@/lib/auth/use-auth-user-id", () => ({
+  useAuthUserId: () => state.userId,
+}));
 vi.mock("../shell/confirm-drop-uploads", () => ({
   useConfirmDropUploads: () => ({
-    confirmDrop: async () => true,
+    confirmDrop: state.confirmDrop,
     dialog: null,
   }),
 }));
@@ -70,6 +78,7 @@ beforeEach(() => {
     error: null,
   };
   state.memberships = [{ chapter_id: "c1" }];
+  state.userId = "u1";
   state.create.mockResolvedValue({ id: "council-1", name: "RPI IFC" });
   state.select.mockResolvedValue(true);
   Object.defineProperty(window, "location", {
@@ -234,5 +243,141 @@ describe("Start a council", () => {
     render(<StartCouncilPage />);
     await userEvent.click(screen.getByRole("button", { name: /Close/ }));
     expect(state.push).toHaveBeenLastCalledWith("/join");
+  });
+});
+
+describe("the start funnel (#8874)", () => {
+  const CRU = {
+    id: "school-cru",
+    name: "Cyprus-Rhodes University",
+    short_name: "CRU",
+  };
+  const reached = (step: string) => [`start-${step}`, { outcome: "reached" }];
+  const finished = (step: string) => [`start-${step}`, { outcome: "finished" }];
+  const failed = (step: string, reason: string) => [
+    `start-${step}`,
+    { outcome: "failed", reason },
+  ];
+  const typed = /Cyprus|Rhodes|CRU|Casey|rusty/i;
+
+  const funnelled = () => {
+    const funnel = fakeStartFunnel();
+    const page = () => (
+      <FrappClientProvider client={funnel.client}>
+        <StartCouncilPage />
+      </FrappClientProvider>
+    );
+    const { rerender } = render(page());
+    return { ...funnel, rerender: () => rerender(page()) };
+  };
+  const fill = async () => {
+    await pick("Council type", "Interfraternity Council");
+    await pick("Your title", "Something else");
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Your title, as you'd write it" }),
+      "Casey, chair",
+    );
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Council's website or Instagram" }),
+      "@rusty",
+    );
+    await userEvent.click(screen.getByRole("checkbox"));
+  };
+
+  beforeEach(() => {
+    state.schools.data = [mine(CRU)];
+    state.create.mockResolvedValue({ id: "council-1", name: "CRU IFC" });
+  });
+
+  it("follows the form to a council made, and sends none of its words", async () => {
+    const funnel = funnelled();
+    await fill();
+    expect(funnel.events()).toEqual([reached("describe-council")]);
+    await userEvent.click(startButton());
+    expect(funnel.events()).toEqual([
+      reached("describe-council"),
+      finished("describe-council"),
+      reached("open-council"),
+      finished("open-council"),
+    ]);
+    expect(funnel.sent()).not.toMatch(typed);
+  });
+
+  it("is at the school check while no school is proved, then at the form", () => {
+    state.schools.data = [];
+    const funnel = funnelled();
+    funnel.rerender();
+    expect(funnel.events()).toEqual([reached("verify-school")]);
+    state.schools.data = [mine(CRU)];
+    funnel.rerender();
+    expect(funnel.events()).toEqual([
+      reached("verify-school"),
+      reached("describe-council"),
+    ]);
+  });
+
+  it("counts their schools not loading once, as the check failing", () => {
+    state.schools = {
+      data: undefined,
+      isPending: false,
+      isError: true,
+      isFetching: false,
+      error: { statusCode: 500, message: "Casey's schools" },
+    };
+    const funnel = funnelled();
+    funnel.rerender();
+    expect(funnel.events()).toEqual([failed("verify-school", "server")]);
+  });
+
+  it("counts a refused council with the reason, and a retry as another attempt", async () => {
+    state.create.mockRejectedValueOnce({
+      statusCode: 409,
+      code: COUNCIL_TYPE_TAKEN_CODE,
+    });
+    const funnel = funnelled();
+    await fill();
+    await userEvent.click(startButton());
+    await vi.waitFor(() => expect(said.toast).toHaveBeenCalled());
+    await userEvent.click(startButton());
+    await vi.waitFor(() => expect(state.assign).toHaveBeenCalled());
+    expect(funnel.events().slice(1)).toEqual([
+      finished("describe-council"),
+      reached("open-council"),
+      failed("open-council", "already_on_frapp"),
+      reached("open-council"),
+      finished("open-council"),
+    ]);
+  });
+
+  it("counts a council made but not opened as made, and opening it as nothing more", async () => {
+    state.select.mockResolvedValueOnce(false);
+    const funnel = funnelled();
+    await fill();
+    await userEvent.click(startButton());
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Open CRU IFC" }),
+    );
+    expect(funnel.events().slice(2)).toEqual([
+      reached("open-council"),
+      finished("open-council"),
+    ]);
+  });
+
+  it("counts nothing asked for while the form is short or an upload is kept", async () => {
+    const funnel = funnelled();
+    await userEvent.click(startButton());
+    await fill();
+    state.confirmDrop.mockResolvedValueOnce(false);
+    await userEvent.click(startButton());
+    expect(state.create).not.toHaveBeenCalled();
+    expect(funnel.events()).toEqual([reached("describe-council")]);
+  });
+
+  it("sends nothing signed out", async () => {
+    state.userId = null;
+    const funnel = funnelled();
+    await fill();
+    await userEvent.click(startButton());
+    expect(funnel.events()).toEqual([]);
   });
 });

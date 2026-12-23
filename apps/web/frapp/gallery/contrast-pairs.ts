@@ -134,6 +134,13 @@ add("Code on your own chat bubble", "text", color.text, "raised, on the chapter'
 // eyebrow, on the window's ground and on a pane.
 add("Frapp's gold eyebrow on a join page", "house-gold", color.houseGold, "ground", [color.ground]);
 add("Frapp's gold eyebrow on a join page", "house-gold", color.houseGold, "pane", SOLID.pane);
+// The second word of Frapp Intelligence's mark (#8548), beside words
+// already measured: its pane's header, an answer's frame in a channel, and
+// a picker's row (the `@` list, Search), highlighted or not.
+const MARK = "The gold half of Frapp Intelligence's name";
+add(MARK, "house-gold", color.houseGold, "the private frame on pane", [...SOLID.pane, color.houseGoldPrivate]);
+add(MARK, "house-gold", color.houseGold, "float", SOLID.float);
+add(MARK, "house-gold", color.houseGold, "highlight on float", [color.float, color.fillActive]);
 
 // Faces without a photo.
 faceTint.forEach((tint, index) =>
@@ -174,6 +181,11 @@ for (const backdrop of glassBackdrops()) {
   // The open page's row and the phone's selected tab sit on the solid held
   // grey (#6707), so the wash under the glass can't lighten them.
   add("The sidebar row of the open page", "accent-text", accent.text, "the held lens on glass", [...stack, color.held]);
+  // Frapp Intelligence's row in the channel list, and what it opened (#8548).
+  add(MARK, "house-gold", color.houseGold, "glass, over the wash", stack);
+  add(MARK, "house-gold", color.houseGold, "hover on glass", [...stack, color.fillHover]);
+  add(MARK, "house-gold", color.houseGold, "the held lens on glass", [...stack, color.held]);
+  add("The sidebar row of the thread beside the page", "text", color.text, "the held lens on glass", [...stack, color.held]);
   add("The connection mark, offline", "bad", color.bad, "glass, over the wash", stack);
   add("The connection mark, slow", "warn", color.warn, "glass, over the wash", stack);
   // Your face in the collapsed sidebar, away (#6680). The rail's button has

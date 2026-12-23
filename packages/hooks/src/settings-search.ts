@@ -1,11 +1,13 @@
 import {
   CHAPTER_LOGS_PERMISSIONS,
+  RUSH_SETTINGS_COPY,
   SEMESTER_ROLLOVER_PERMISSIONS,
   canAll,
   isBetaOffModule,
   type PhoneSettingsPage,
 } from "@repo/validation";
 import { MODULE_SETTINGS } from "./module-settings";
+import { INTELLIGENCE_PAGE_WORDS } from "./settings-user-pages";
 
 /**
  * Settings search: one list of every setting a member can change or, in
@@ -1045,6 +1047,91 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     web: { page: "rush" },
   },
   {
+    id: "bid-vote-voters",
+    label: RUSH_SETTINGS_COPY.voting.who,
+    area: "chapter",
+    section: "Recruitment",
+    home: { page: "recruitment" },
+    newSettingsOnly: true,
+    keywords: [
+      "bid vote",
+      "vote on bids",
+      "voting on bids",
+      "voters",
+      "roles that vote",
+    ],
+    requires: RUSH_MANAGE,
+    module: "rush",
+    web: { page: "rush" },
+  },
+  {
+    id: "bid-vote-quorum",
+    label: RUSH_SETTINGS_COPY.voting.quorum,
+    area: "chapter",
+    section: "Recruitment",
+    home: { page: "recruitment" },
+    newSettingsOnly: true,
+    keywords: [
+      "bid vote",
+      "vote on bids",
+      "voting on bids",
+      "how many vote",
+      "percent",
+    ],
+    requires: RUSH_MANAGE,
+    module: "rush",
+    web: { page: "rush" },
+  },
+  {
+    id: "bid-vote-pass",
+    label: RUSH_SETTINGS_COPY.voting.pass,
+    area: "chapter",
+    section: "Recruitment",
+    home: { page: "recruitment" },
+    newSettingsOnly: true,
+    keywords: [
+      "bid vote",
+      "vote on bids",
+      "voting on bids",
+      "two thirds",
+      "majority",
+      "percent",
+    ],
+    requires: RUSH_MANAGE,
+    module: "rush",
+    web: { page: "rush" },
+  },
+  {
+    id: "bid-vote-abstain",
+    label: RUSH_SETTINGS_COPY.voting.abstain,
+    area: "chapter",
+    section: "Recruitment",
+    home: { page: "recruitment" },
+    newSettingsOnly: true,
+    keywords: ["bid vote", "vote on bids", "voting on bids", "abstain"],
+    requires: RUSH_MANAGE,
+    module: "rush",
+    web: { page: "rush" },
+  },
+  {
+    id: "bid-vote-names",
+    label: RUSH_SETTINGS_COPY.voting.namesSeenBy,
+    area: "chapter",
+    section: "Recruitment",
+    home: { page: "recruitment" },
+    newSettingsOnly: true,
+    keywords: [
+      "bid vote",
+      "vote on bids",
+      "voting on bids",
+      "anonymous",
+      "secret ballot",
+    ],
+    requires: RUSH_MANAGE,
+    module: "rush",
+    web: { page: "rush" },
+  },
+  {
     id: "follow-up-days",
     label: "Needs follow-up after",
     area: "chapter",
@@ -1550,15 +1637,22 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
     phone: { screen: "/preferences", page: "ai", anchor: "ai" },
   },
   {
-    // Delete your History (R15Settings, Paul's pick of November 30): only
+    // Delete your threads (R15Settings, Paul's pick of November 30): only
     // the new Settings has it (`newSettingsOnly`), so today's search never
     // sends anyone to a page without it.
     id: "delete-history",
-    label: "Delete your History",
+    label: INTELLIGENCE_PAGE_WORDS.deleteHistory,
     area: "personal",
     section: "Frapp Intelligence",
     home: { page: "intelligence" },
-    keywords: ["ask history", "clear chats", "delete chats", "ai history"],
+    keywords: [
+      "delete threads",
+      "clear threads",
+      "ask history",
+      "clear chats",
+      "delete chats",
+      "ai history",
+    ],
     needsAi: true,
     newSettingsOnly: true,
     web: { page: "ai", anchor: "ai" },

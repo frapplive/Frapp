@@ -62,6 +62,8 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
     state.namesAsked.push(enabled);
     return { data: enabled ? state.accessNames : undefined };
   },
+  useCategories: () => ({ data: state.categories }),
+  useSetChannelDisplayLock: () => ({ mutate: state.setLock, isPending: false }),
 }));
 vi.mock("@repo/hooks/use-class-words", () => ({
   useClassWords: () => ({
@@ -80,18 +82,28 @@ vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
   }),
   useWhoLooks: () => () => undefined,
 }));
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
-  useChapterAccent: () => null,
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
   useMembers: () => ({ data: [], isLoading: false }),
   useMemberDisplayNames: () => ({
     byId: new Map(),
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
-  useSidebarPreferences: () => ({ pinnedIds: state.pinned }),
-  useSidebarPinsKnown: () => state.pinsKnown,
-  useSetChannelPinned: () => ({ mutate: state.setPinned }),
+}));
+vi.mock(
+  "../../../../packages/hooks/src/use-chat-sidebar",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("../../../../packages/hooks/src/use-chat-sidebar")
+    >()),
+    useSidebarPreferences: () => ({ pinnedIds: state.pinned }),
+    useSidebarPinsKnown: () => state.pinsKnown,
+    useSetChannelPinned: () => ({ mutate: state.setPinned }),
+  }),
+);
+vi.mock("@repo/hooks/use-photo-albums", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-photo-albums")>()),
   useChannelAlbumRow: () => ({
     shown: false,
     following: false,
@@ -100,22 +112,33 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     busy: false,
     set: vi.fn(),
   }),
-  useDeleteChannel: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useCategories: () => ({ data: state.categories }),
+}));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   usePermissionList: () => state.permissions,
+}));
+vi.mock("@repo/hooks/use-chat-reports", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat-reports")>()),
   useChatReports: (_status: string, channelId?: string, enabled = true) => {
     state.reportsAsked.push([channelId, enabled]);
     return { data: enabled ? state.reports : undefined };
   },
+}));
+vi.mock("@repo/hooks/use-chat-background", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat-background")>()),
   useChatBackground: () => ({ data: state.background }),
   useChapterChatBackground: () => ({
     data: { background: "gold-glow", holiday_season: false },
   }),
+}));
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useChapterAccent: () => null,
+  useDeleteChannel: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useSetChannelBackground: () => ({ mutateAsync: state.setBackground }),
   useRequestChatBackgroundPhotoUrl: () => ({
     mutateAsync: state.requestPhotoUrl,
   }),
-  useSetChannelDisplayLock: () => ({ mutate: state.setLock, isPending: false }),
 }));
 vi.mock("@/lib/chat/chat-background-photo", () => ({
   saveChatBackgroundPick: (...args: unknown[]) => state.saveBackground(...args),

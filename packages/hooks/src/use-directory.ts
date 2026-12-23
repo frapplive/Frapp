@@ -52,7 +52,6 @@ import {
   groupByPledgeClass,
   isCurrentList,
   offeredSort,
-  searchWords,
   sortStanding,
   DIRECTORY_WORDS,
   type ClassSection,
@@ -71,6 +70,7 @@ import {
 import { filtersOn, type FilterRow } from "./filter-rows";
 import { onFirstTry } from "./first-try";
 import { useKeptView } from "./kept-view";
+import { matchWords } from "./lit-words";
 import { NO_BASE_ROLE_FILTER, NO_BASE_ROLE_LABEL } from "./member-assignments";
 import {
   assignsRole,
@@ -867,7 +867,7 @@ export function useDirectory(input: {
       setQuery,
       on: typed.length > 0,
       /** The typed words, lower-cased, to light in a name. */
-      words: searchWords(typed),
+      words: matchWords(typed),
       loading: typed.length > 0 && (deferred !== typed || searchRead.isPending),
       isError: searchRead.isError && searchRead.data === undefined,
       retry: () => void searchRead.refetch(),

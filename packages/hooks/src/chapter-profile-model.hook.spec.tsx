@@ -19,7 +19,6 @@ function render(accent: string) {
       settings,
       update,
       isOffline: false,
-      savedOrSaid: vi.fn(),
       say: vi.fn(),
     }),
   );

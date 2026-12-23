@@ -45,7 +45,7 @@ import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
 import { DateField } from "../ui/date-field";
 import { Field, TextArea, TextField } from "../ui/field";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_INSIDE_CLASS } from "../ui/focus";
 import { growField } from "../ui/grow-field";
 import { IconButton } from "../ui/icon-button";
 import { PaneHeader } from "../ui/pane-header";
@@ -507,7 +507,7 @@ function AddRow({ label, onAdd }: { label: string; onAdd: () => void }) {
         onClick={onAdd}
         className={cn(
           "fr:flex fr:min-h-row-compact fr:w-full fr:cursor-pointer fr:items-center fr:gap-2 fr:border-0 fr:bg-transparent fr:px-control-inset fr:font-sans fr:text-label fr:text-text-muted fr:hover:bg-fill-hover fr:hover:text-text",
-          FOCUS_CLASS,
+          FOCUS_INSIDE_CLASS,
         )}
       >
         <S.plus aria-hidden="true" className="fr:size-icon-small" />

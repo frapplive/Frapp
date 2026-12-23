@@ -63,7 +63,7 @@ function historyOutcome(event: AskConversationEvent): AskHistoryOutcome | null {
 }
 
 /**
- * One conversation (`spec/behavior/ai.md` § One conversation): the member
+ * One conversation (`spec/behavior/ai.md` § Threads): the member
  * types one thing in one place, and Frapp either answers it or proposes a
  * card, without the member choosing a mode first.
  *
@@ -118,7 +118,9 @@ export class AskConversationService {
           conversationId: keep.conversationId,
           question: input.question,
           outcome,
-          chatAuthorIds: read.authorIds,
+          // A card holds no answer to take out when an author stops sharing
+          // chat, so its turn names none.
+          chatAuthorIds: 'card' in outcome ? [] : read.authorIds,
           reads: read.reads,
           ...(read.attached ? { attached: read.attached } : {}),
           ...(input.photoPaths?.length ? { photos: input.photoPaths } : {}),

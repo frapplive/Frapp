@@ -23,9 +23,9 @@ import { ASK_COPY, ASK_POST_COPY, type AskAccess } from "@repo/validation";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
-import { S } from "../ui/symbol";
 import { AskTurn } from "./ask-answer";
 import { useMeetGate } from "./meet-dialog";
+import { FrappIntelligenceMark } from "./wordmark";
 
 /**
  * `@Frapp` in a channel of the new chat, answered to the asker alone
@@ -39,18 +39,18 @@ import { useMeetGate } from "./meet-dialog";
  * command's reply the same way ("Only visible to you"), and Discord an
  * ephemeral one ("Only you can see this · Dismiss message").
  *
- * **It is a turn of the one conversation, not a message.** The turn lives in
- * the Ask conversation `AskHost` holds, so the Ask page shows it too and a
- * follow-up there leans on it. Nothing about it is a row in the channel's
- * messages: it is gone on reload, like the rest of the conversation
- * (`spec/behavior/ai.md` § One conversation).
+ * **It is a turn of a thread, not a message** (#8548). The first question in
+ * a channel starts a thread, kept with the member's others, and a follow-up
+ * there builds on the last answer in it (`spec/behavior/ai.md` § Threads).
+ * Nothing about it is a row in the channel's messages: it leaves the channel
+ * on reload, and the thread is in the chat list.
  *
  * **It reads as Frapp speaking privately** (R11Channel): a dashed frame of
- * the house gold, inset to the words' column, with the crest, "Frapp
- * Intelligence" and "Only you can see this" on its first line, the member's
- * own question quoted under that, then the answer. Post for everyone here
- * stages it in the composer's strip (`useAskPostStage`); Dismiss takes it
- * out of the channel, and it stays in Ask.
+ * the house gold, inset to the words' column, with Frapp Intelligence's mark
+ * and "Only you can see this" on its first line, the member's own question
+ * quoted under that, then the answer. Post for everyone here stages it in
+ * the composer's strip (`useAskPostStage`); Dismiss takes it out of the
+ * channel, and it stays in its thread.
  *
  * **An answer being written redraws its own row and nothing else**
  * (`@repo/hooks` `ask-channel-turns`).
@@ -97,14 +97,20 @@ export function useChannelAskAccess(): AskAccess {
 }
 
 /**
- * Asking from a channel's composer, or `null` for a member without Ask (who
- * gets no Frapp in the `@` list, and whose `@Frapp` is ordinary text).
+ * Asking from this channel's composer, or `null` for a member without Ask
+ * (who gets no Frapp in the `@` list, and whose `@Frapp` is ordinary text).
+ * Only a question still being answered in this channel's thread is `busy`.
  */
-export function useChannelAsk(): Pick<ChannelAskCore, "busy" | "send"> | null {
+export function useChannelAsk(channelId: string): {
+  busy: boolean;
+  send: (ask: Omit<Parameters<ChannelAskCore["send"]>[0], "channelId">) => void;
+} | null {
   const channel = useContext(AskInChannelContext);
+  const busy = channel?.busyChannels.has(channelId) ?? false;
+  const send = channel?.send;
   return useMemo(
-    () => (channel ? { busy: channel.busy, send: channel.send } : null),
-    [channel],
+    () => (send ? { busy, send: (ask) => send({ channelId, ...ask }) } : null),
+    [send, busy, channelId],
   );
 }
 
@@ -113,7 +119,7 @@ export function useChannelAskStore(): AskTurnsStore | null {
   return useContext(AskTurnsContext);
 }
 
-/** Takes a turn out of the channel; it stays in Ask. A no-op without Ask. */
+/** Takes a turn out of the channel; it stays in its thread. A no-op without Ask. */
 export function useDismissChannelTurn(): (id: string) => void {
   const channel = useContext(AskInChannelContext);
   const dismiss = channel?.conversation.dismissFromChannel;
@@ -147,20 +153,16 @@ export const ChannelAskTurn = memo(function ChannelAskTurn({
   const channel = useContext(AskInChannelContext);
   const exchange = useAskTurnIn(useContext(AskTurnsContext), id);
   if (!channel || !exchange) return null;
+  const working =
+    !!exchange.origin && channel.busyChannels.has(exchange.origin.channelId);
   return (
     <article
       data-ask-channel-turn={exchange.id}
       aria-label={`${ASK_COPY.name}. ${ASK_COPY.only_you}.`}
       className="fr:mt-1.5 fr:mb-0.5 fr:ml-10 fr:flex fr:flex-col fr:gap-2 fr:rounded-group fr:border fr:border-dashed fr:border-house-gold-line fr:bg-house-gold-private fr:px-3.5 fr:py-3"
     >
-      <p className="fr:m-0 fr:flex fr:flex-wrap fr:items-center fr:gap-x-2">
-        <S.ask
-          aria-hidden="true"
-          className="fr:size-icon-small fr:text-house-gold"
-        />
-        <span className="fr:text-body fr:font-semibold fr:text-text">
-          {ASK_COPY.name}
-        </span>
+      <p className="fr:m-0 fr:flex fr:flex-wrap fr:items-baseline fr:gap-x-2">
+        <FrappIntelligenceMark size="body" />
         <span className="fr:text-meta fr:text-text-muted">
           {ASK_COPY.only_you}
         </span>
@@ -174,7 +176,7 @@ export const ChannelAskTurn = memo(function ChannelAskTurn({
         quoted
         exchange={exchange}
         cards={channel.conversation}
-        busy={channel.busy && exchange.phase !== "working"}
+        busy={working && exchange.phase !== "working"}
         onRetry={() => channel.retry(exchange.id)}
         onThinkHarder={() => channel.retry(exchange.id, true)}
         onAnswerConsent={() => channel.retry(exchange.id)}

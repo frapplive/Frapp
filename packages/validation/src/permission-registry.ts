@@ -353,14 +353,20 @@ export const PERMISSION_REGISTRY: readonly PermissionDefinition[] = [
   chapterPermission(
     "rush:vote",
     "rush",
-    "Vote on and rate prospects",
-    "Cast a vote on a prospect and rate them from 1 to 5.",
+    "Rate prospects",
+    "Rate a prospect from 1 to 5 stars.",
   ),
   chapterPermission(
     "rush:view_results",
     "rush",
-    "See vote results",
-    "See how many votes a prospect has and their average rating.",
+    "See ratings",
+    "See a prospect's average rating and how many members rated them.",
+  ),
+  chapterPermission(
+    "rush:run_vote",
+    "rush",
+    "Run a vote and see the count",
+    "Start a vote on bids, open and close each name, enter a result, and see how many said yes and no.",
   ),
   chapterPermission(
     "rush:bid",
@@ -570,7 +576,7 @@ const MODULE_LABELS: ReadonlyMap<string, string> = new Map(
 /**
  * The recruitment permissions a role needs to do what any member could do
  * before recruitment had permissions of its own (#4070): look a prospect up,
- * add one, write notes, vote, see the count and mark a bid. The seeded
+ * add one, write notes, rate them, see the ratings and mark a bid. The seeded
  * Member role holds them, and migration
  * `20261111010000_rush_permissions_backfill.sql` carries the same six for
  * existing roles. `rush:manage` is left out: nobody could delete or export.

@@ -1,7 +1,6 @@
 "use client";
 
 import type { ComponentType, ReactNode } from "react";
-import { AskBars } from "../ask/ask-bars";
 import { ScheduleBars } from "../calendar/calendar-bars";
 import { ConversationFrame } from "../chat/conversation-frame";
 import { MessagesFrame } from "../chat/messages-frame";
@@ -47,15 +46,6 @@ function ProfileFrame() {
   );
 }
 
-function AskFrame() {
-  return (
-    <Pane>
-      <PaneHeader title={shellPage(PAGE_PATHS.ask).title} />
-      <AskBars />
-    </Pane>
-  );
-}
-
 /**
  * Each page before its code or the access check is in, by its address: the
  * same bars the page draws while its reads are out. Drawn by the server too
@@ -74,5 +64,4 @@ export const PAGE_FRAMES: Partial<Record<string, ComponentType>> = {
   ),
   [PLACE_PATHS.photos]: framed(PLACE_PATHS.photos, <AlbumsBars />),
   [PAGE_PATHS.profile]: ProfileFrame,
-  [PAGE_PATHS.ask]: AskFrame,
 };

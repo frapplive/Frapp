@@ -28,42 +28,43 @@ vi.mock("react-native", async () => {
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("@repo/hooks", async () => {
-  const names = await vi.importActual<
-    typeof import("@repo/hooks/display-names")
-  >("@repo/hooks/display-names");
-  const searching = await vi.importActual<
-    typeof import("@repo/hooks/use-search")
-  >("@repo/hooks/use-search");
-  return {
-    ...names,
-    isSearchRunnable: searching.isSearchRunnable,
-    SEARCH_MIN_QUERY_LENGTH: searching.SEARCH_MIN_QUERY_LENGTH,
-    useChapterAccent: () => null,
-    useCurrentChapter: () => ({ data: undefined }),
-    useViewerUserId: () => "u1",
-    useSearch: (query: string, filters?: SearchFilters) => {
-      search.asked.push({ query, filters });
-      return search.answer;
-    },
-    useChannels: () => ({
-      data: [
-        { id: "c1", name: "Brothers", type: "TEXT" },
-        { id: "c2", name: "Cabinet", type: "TEXT" },
-      ],
-      isError: false,
-      isFetching: false,
-      refetch: vi.fn(),
-    }),
-    useMemberDisplayNames: () => ({
-      byId: { u1: "Elias Brandt", u2: "Ravi Shah" },
-      nameFor: (id: string) =>
-        ({ u1: "Elias Brandt", u2: "Ravi Shah" })[id] ?? null,
-      avatarFor: () => null,
-      avatarTintFor: () => null,
-    }),
-  };
-});
+// The search is `useConversationSearch`'s, so each read is answered where it
+// imports it from.
+vi.mock("@repo/hooks/use-search", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-search")>()),
+  useSearch: (query: string, filters?: SearchFilters) => {
+    search.asked.push({ query, filters });
+    return search.answer;
+  },
+}));
+vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
+  useChannels: () => ({
+    data: [
+      { id: "c1", name: "Brothers", type: "TEXT" },
+      { id: "c2", name: "Cabinet", type: "TEXT" },
+    ],
+    isError: false,
+    isFetching: false,
+    refetch: vi.fn(),
+  }),
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
+  useMemberDisplayNames: () => ({
+    byId: { u1: "Elias Brandt", u2: "Ravi Shah" },
+    nameFor: (id: string) =>
+      ({ u1: "Elias Brandt", u2: "Ravi Shah" })[id] ?? null,
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
+}));
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useChapterAccent: () => null,
+  useCurrentChapter: () => ({ data: undefined }),
+  useViewerUserId: () => "u1",
+}));
 // What is typed is asked for at once here; the wait is the hook's own.
 vi.mock("@repo/hooks/use-debounced-value", () => ({
   useDebouncedValue: <T,>(value: T) => value,
@@ -74,7 +75,6 @@ import { SEARCH_MIN_QUERY_LENGTH } from "@repo/hooks/use-search";
 import { SIDE_PANE_WORDS } from "@repo/validation";
 import { resetJumpRequests, useJumpRequests } from "@/frapp/chat/jump-request";
 import { SearchScreen } from "@/frapp/chat/search-screen";
-import { litRuns, matchWords } from "@/frapp/ui/lit";
 import { channelPath } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -304,32 +304,5 @@ describe("a search inside a conversation on the phone", () => {
     expect(retry).toBeDefined();
     await act(async () => retry!.props.onPress());
     expect(refetch).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("lighting the match", () => {
-  it("lights every place a searched word appears, whatever its case", () => {
-    expect(litRuns("Dues are DUE", matchWords("due"))).toEqual([
-      { text: "Due", lit: true },
-      { text: "s are ", lit: false },
-      { text: "DUE", lit: true },
-    ]);
-  });
-
-  it("takes the longer word where two start at the same place", () => {
-    expect(litRuns("dues", matchWords("du dues"))).toEqual([
-      { text: "dues", lit: true },
-    ]);
-  });
-
-  it("leaves the words alone with nothing to light", () => {
-    expect(litRuns("Dues", [])).toEqual([{ text: "Dues", lit: false }]);
-  });
-
-  it("lights the right letters when lowercasing would lengthen one", () => {
-    expect(litRuns("İstanbul dues", matchWords("dues"))).toEqual([
-      { text: "İstanbul ", lit: false },
-      { text: "dues", lit: true },
-    ]);
   });
 });

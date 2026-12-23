@@ -139,8 +139,8 @@ export const SHELL_PATHS = {
   newMessage: "/new-message",
   notifications: "/notifications",
   ask: "/ask",
-  /** Ask's History, pushed over Ask by its header's button (#7369). */
-  askHistory: "/ask-history",
+  /** Every thread, pushed over a thread by its header's button (#7369). */
+  askThreads: "/ask-threads",
   settings: "/settings",
   /** One page of Settings or Chapter settings (#6456): `settingsPageRoute`. */
   settingsPage: "/settings-page",
@@ -150,6 +150,8 @@ export const SHELL_PATHS = {
   serviceEntry: "/service-entry",
   /** One prospect, pushed over Recruitment's list (3G8, #7501): `prospectPath`. */
   prospect: "/prospect",
+  /** A vote on bids (#7674): `bidVotePath`. */
+  bidVote: "/bid-vote",
   /** One album, pushed over Photos (#7694): `albumPath`. */
   photoAlbum: "/photo-album",
   /** Recruitment's sign-up codes at the table, pushed over its list (3G10, #7502). */
@@ -174,6 +176,10 @@ export const SHELL_PATHS = {
   /** The officer setup checklist (#6563), pushed from its row atop Chat. */
   setup: "/setup",
   whatsNew: "/whats-new",
+  /** Suggestions for Frapp (#8869), pushed from your own menu. */
+  suggestions: "/suggestions",
+  /** One suggestion, pushed over that list: `suggestionScreenPath`. */
+  suggestion: "/suggestion",
   /** New minutes: pick the meeting, then Write minutes (#8191): `SHELL_PATHS.minutesNew`. */
   minutesNew: "/minutes-new",
   gallery: "/gallery",
@@ -278,6 +284,21 @@ export function editProfilePath(focus: string | null = null): string {
     : SHELL_PATHS.editProfile;
 }
 
+/** Which suggestion a suggestion's screen shows. */
+export const SUGGESTION_ID_PARAM = "id";
+
+/** One suggestion, `/suggestion?id=<id>` (#8869), as web's `?suggestion=`. */
+export function suggestionScreenPath(id: string): string {
+  return `${SHELL_PATHS.suggestion}?${SUGGESTION_ID_PARAM}=${encodeURIComponent(id)}`;
+}
+
+/** Whether it opens into Edit: `edit=1`, from its row's menu. */
+export const SUGGESTION_EDIT_PARAM = "edit";
+
+export function editSuggestionPath(id: string): string {
+  return `${suggestionScreenPath(id)}&${SUGGESTION_EDIT_PARAM}=1`;
+}
+
 /** A service entry's page's name for which entry it is. */
 export const ENTRY_PARAM = "entry";
 
@@ -334,6 +355,14 @@ export const PROSPECT_PARAM = "prospect";
 /** One prospect's screen, `/prospect?prospect=<id>` (3G8, #7501), pushed from Recruitment. */
 export function prospectPath(candidateId: string): string {
   return `${SHELL_PATHS.prospect}?${PROSPECT_PARAM}=${encodeURIComponent(candidateId)}`;
+}
+
+/** The vote screen's name for which vote it shows, as web's `/rush?vote=`. */
+export const BID_VOTE_PARAM = WEB_ADDRESS_PARAMS.rush.vote;
+
+/** A vote on bids, `/bid-vote?vote=<id>` (#7674). */
+export function bidVotePath(voteId: string): string {
+  return `${SHELL_PATHS.bidVote}?${BID_VOTE_PARAM}=${encodeURIComponent(voteId)}`;
 }
 
 /** One candidate on a council's list (#8788), as web's `?candidate=`. */
@@ -549,21 +578,17 @@ export function calendarPostingPath(postingId: string): string {
   return `${CALENDAR_TASKS_PATH}&${CALENDAR_POSTING_PARAM}=${encodeURIComponent(postingId)}`;
 }
 
-/**
- * Ask's names for the record it opens with attached (#7997): the screen whose
- * ⋯ pushed it, `/ask?event=<id>`, as web's panel attaches the page beside.
- */
-export const ASK_FROM_PARAMS = {
-  event: "event",
-  task: "task",
-  channel: "channel",
-} as const;
+/** The address's name for the thread Ask shows: its key on this phone. */
+export const ASK_THREAD_PARAM = "thread";
 
-export type AskFromKind = keyof typeof ASK_FROM_PARAMS;
+/** One thread, `/ask?thread=<key>` (#8548), by a key `useAskThreads` gave. */
+export function askThreadPath(key: string): string {
+  return `${SHELL_PATHS.ask}?${ASK_THREAD_PARAM}=${encodeURIComponent(key)}`;
+}
 
-/** Ask with one event, task or channel attached (#7997). */
-export function askAboutPath(kind: AskFromKind, id: string): string {
-  return `${SHELL_PATHS.ask}?${ASK_FROM_PARAMS[kind]}=${encodeURIComponent(id)}`;
+/** Every thread, over the one it was opened from. */
+export function askThreadsPath(key: string): string {
+  return `${SHELL_PATHS.askThreads}?${ASK_THREAD_PARAM}=${encodeURIComponent(key)}`;
 }
 
 /** The address's name for the task a task's screen shows. */
@@ -755,9 +780,12 @@ export const CHAPTER_ONLY_PATHS: readonly string[] = [
   SHELL_PATHS.resourceAccess,
   SHELL_PATHS.resourceFile,
   PLACE_PATHS.recruitment,
+  SHELL_PATHS.bidVote,
   PLACE_PATHS.photos,
   SHELL_PATHS.photoAlbum,
   SHELL_PATHS.setup,
+  SHELL_PATHS.suggestions,
+  SHELL_PATHS.suggestion,
 ];
 
 /**
