@@ -16,8 +16,9 @@ import { rovingTarget } from "./roving";
  * a view is not a selection of a thing (Paul, 2026-12-01, #6445).
  *
  * - `ViewSwitch`: a page's views (Schedule, Month, Tasks; Mine, Whole
- *   chapter). It lives in the page header and nowhere
- *   else: a switcher sitting over a list stays banned.
+ *   chapter). It lives in the page header (on the suggestions board, on the
+ *   header's second line) and nowhere else: a switcher sitting over a list
+ *   stays banned.
  * - `Tabs`: sections inside one page, across the body at the page's width,
  *   or inside one card.
  * - `Choice`: two to four short answers that stay visible in a form or a row
@@ -203,15 +204,19 @@ export function ViewSwitch<T extends string>({
   value,
   onChange,
   label,
+  none = label,
   track,
   size = "base",
   className,
 }: {
   views: readonly SegmentOption<T>[];
-  value: T;
+  /** `null` while the page shows none of them (a search): none is held. */
+  value: T | null;
   onChange: (value: T) => void;
   /** What the views are of, for a screen reader: "Calendar views". */
   label: string;
+  /** What the folded switch says while none is held: "All suggestions". */
+  none?: string;
   /** Its recorded name when the label is built at runtime (`press-name.ts`). */
   track?: string;
   size?: SegmentSize;
@@ -223,6 +228,7 @@ export function ViewSwitch<T extends string>({
     return (
       <Picker
         label={label}
+        placeholder={none}
         value={value}
         onChange={onChange}
         align="end"

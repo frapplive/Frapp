@@ -121,6 +121,11 @@ export type RowEmphasis = "normal" | "unread" | "read";
 type RowProps = {
   /** A face, a symbol on a tile, a time. */
   lead?: ReactNode;
+  /**
+   * A control before the row's words that takes its own press (a
+   * suggestion's upvote, #8869). `lead` is part of the row's press.
+   */
+  leadControl?: ReactNode;
   title: string;
   /**
    * Drawn in the title's words' place: Search's row that names Frapp
@@ -148,6 +153,8 @@ type RowProps = {
    * rest: "Until 8:30 PM" on an event that is on (#8304).
    */
   metaLive?: string;
+  /** After the meta line, on the same line: the faces of who upvoted. */
+  metaEnd?: ReactNode;
   /** The standing's symbol before the meta line, in its tone. */
   metaSymbol?: SymbolName;
   /**
@@ -275,6 +282,7 @@ export function Row(props: RowProps) {
  */
 function RowView({
   lead,
+  leadControl,
   title,
   titleMark,
   lit,
@@ -282,6 +290,7 @@ function RowView({
   metaComing = false,
   metaTone = "muted",
   metaLive,
+  metaEnd,
   metaSymbol,
   metaTint = null,
   detail,
@@ -319,6 +328,7 @@ function RowView({
           styles.meta,
           { color: metaTint ?? META_TINT[metaTone] },
           metaSymbol && styles.standingWord,
+          metaEnd ? styles.metaBeside : null,
         ]}
       >
         {metaLive ? (
@@ -358,6 +368,11 @@ function RowView({
         <View style={styles.standing}>
           <Symbol name={metaSymbol} size="small" tint={META_TINT[metaTone]} />
           {metaLine}
+        </View>
+      ) : metaEnd ? (
+        <View style={styles.standing}>
+          {metaLine}
+          {metaEnd}
         </View>
       ) : (
         metaLine
@@ -446,6 +461,9 @@ function RowView({
         (pressed || thing.isOpen) && pressable && !current && styles.pressed,
       ]}
     >
+      {leadControl ? (
+        <View style={styles.leadControl}>{leadControl}</View>
+      ) : null}
       {pressable ? (
         <Pressable
           {...pressTag(recorded)}
@@ -687,6 +705,12 @@ const styles = StyleSheet.create({
   },
   head: { flexDirection: "row", alignItems: "center", gap: space[3] },
   lead: { flexShrink: 0, alignItems: "center", justifyContent: "center" },
+  // The words' own inset is the gap after it.
+  leadControl: {
+    flexShrink: 0,
+    justifyContent: "center",
+    paddingLeft: size.controlInset,
+  },
   words: { flex: 1 },
   title: { ...text("bodyLarge", "semibold"), color: color.text },
   titleUnread: { ...text("bodyLarge", "bold") },
@@ -696,6 +720,7 @@ const styles = StyleSheet.create({
   metaLive: { color: color.ok },
   standing: { flexDirection: "row", alignItems: "center", gap: space[1.5] },
   standingWord: { ...text("meta", "semibold"), flexShrink: 1 },
+  metaBeside: { flexShrink: 1 },
   // A control in a row is centred on the row, with the same gap on its
   // right as the row's words have on the left (#6706). The column centres
   // whatever it holds: a pill, a chip or a switch hugs with `alignSelf`,

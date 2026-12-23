@@ -17,6 +17,7 @@ import {
   prospectPath,
   serviceReviewPath,
   settingsPageRoute,
+  suggestionScreenPath,
   taskPath,
 } from "./places";
 
@@ -58,6 +59,8 @@ export function notificationPath(
         : null;
     case "reports":
       return REPORT_QUEUE_PATH;
+    case "suggestion":
+      return suggestionScreenPath(opens.suggestionId);
     case "event":
       return eventPath(opens.eventId);
     case "task":

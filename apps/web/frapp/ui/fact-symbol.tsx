@@ -21,11 +21,14 @@ export function FactSymbol({
   icon,
   word,
   label,
+  tone = "quiet",
   className,
 }: {
   icon: ReactNode;
   word: string;
   label?: string;
+  /** Gold is Frapp speaking (a suggestion it is building). */
+  tone?: "quiet" | "gold";
   className?: string;
 }) {
   return (
@@ -34,7 +37,8 @@ export function FactSymbol({
         type="button"
         aria-label={word}
         className={cn(
-          "fr:inline-flex fr:h-status-button fr:shrink-0 fr:cursor-default fr:items-center fr:gap-1 fr:rounded-full fr:border-0 fr:bg-transparent fr:p-0 fr:text-label fr:text-text-muted fr:[&_svg]:size-icon",
+          "fr:inline-flex fr:h-status-button fr:shrink-0 fr:cursor-default fr:items-center fr:gap-1 fr:rounded-full fr:border-0 fr:bg-transparent fr:p-0 fr:text-label fr:[&_svg]:size-icon",
+          tone === "gold" ? "fr:text-house-gold" : "fr:text-text-muted",
           label ? "fr:px-1" : "fr:w-status-button fr:justify-center",
           FOCUS_CLASS,
           REACH_CLASS,

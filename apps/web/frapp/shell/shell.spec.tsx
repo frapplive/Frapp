@@ -17,6 +17,7 @@ import {
   COUNCIL_CHAPTERS_COPY,
   hasCouncilChapters,
   hasShellPlace,
+  SUGGESTION_WORDS,
 } from "@repo/validation";
 import { COUNCIL_ONLY_ROUTES, COUNCIL_ROUTES } from "../routes";
 import {
@@ -178,6 +179,8 @@ describe("the shell's pages", () => {
       // A council's Chapters (#7695): web only in the new look, named by the
       // word today's council pages on both apps read.
       COUNCIL_CHAPTERS_COPY.title,
+      // The board's own words, on both apps (#8869).
+      SUGGESTION_WORDS.title,
     ]);
     for (const page of SHELL_PAGES) {
       expect([page.path, shared.has(page.title)]).toEqual([page.path, true]);
@@ -279,6 +282,8 @@ describe("the notifications panel's pages, by kind", () => {
     billing: null,
     // A new report opens Settings' report queue since 3F10 (#7452).
     reports: "/settings/chapter/chat?tab=chat&view=reports",
+    // Each names its own suggestion (#8869); one that didn't opens nothing.
+    suggestions: null,
     import: null,
     other: null,
   };
@@ -302,6 +307,7 @@ describe("the notifications panel's pages, by kind", () => {
     recruitment: screen("rush"),
     billing: screen("billing"),
     reports: screen("chat_reports"),
+    suggestions: screen("suggestions"),
     import: screen("discord_import"),
     other: {},
   };

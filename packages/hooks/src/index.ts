@@ -151,6 +151,7 @@ export * from "./start-minutes";
 export * from "./study-hours";
 export * from "./study-hours-page";
 export * from "./study-marking";
+export * from "./suggestions-board";
 export * from "./task-card";
 // Mentioning a task in chat with `+` (#6485).
 export * from "./task-mentions";
@@ -183,6 +184,7 @@ export * from "./use-away-card";
 export * from "./use-away-stretch";
 export * from "./use-backwork";
 export * from "./use-billing";
+export * from "./use-blocked-people";
 export * from "./use-calendar-feed";
 export * from "./use-changed-conversations";
 export * from "./use-channel-jump";
@@ -279,6 +281,8 @@ export * from "./use-settings-search-report";
 export * from "./use-setup-checklist";
 export * from "./use-smooth-text";
 export * from "./use-study-hours";
+export * from "./use-suggestion-actions";
+export * from "./use-suggestions";
 // Asking for more time on a task (#6096).
 export * from "./use-task-extensions";
 export * from "./use-tasks";

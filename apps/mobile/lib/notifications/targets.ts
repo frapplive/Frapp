@@ -139,6 +139,11 @@ const ROUTES: Record<
   },
   // The chapter's vote on bids (#7674): the vote's screen.
   bid_vote: { ...addressedScreen("/rush", WEB.rush.vote), param: "voteId" },
+  // Frapp answered or built a suggestion (#8869): that suggestion's screen.
+  suggestions: {
+    ...addressedScreen("/suggestions", WEB.suggestions.suggestion),
+    param: "suggestionId",
+  },
 };
 
 /**

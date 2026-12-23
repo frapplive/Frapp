@@ -65,6 +65,8 @@ const TENANT_SCOPE_BACKLOG: Record<string, string> = {
     'thread replies and chat_thread_follows are message-scoped like reactions (#3785); ChatThreadService authorizes the channel inside the chapter, then resolves the root in that channel, before any call. Backlog.',
   'supabase-waitlist.repository.ts':
     'waitlist_signups holds marketing-site sign-ups (#7520), written before any account or chapter exists; it has no chapter column. Its behaviour is in `supabase-waitlist.repository.behavior.spec.ts`.',
+  'supabase-suggestion.repository.ts':
+    'the suggestions board is one board every chapter reads (#8869), so its reads span chapters on purpose. What stays in a chapter is names: `suggestion_person` decides that in the database, and scripts/pglite/tiers/suggestions-board.mjs proves it. Its behaviour is in `supabase-suggestion.repository.behavior.spec.ts`.',
   'supabase-activation-milestone.repository.ts':
     'chapter-scoped and upsert-only; low blast radius, and no hook call site in the query-key migration. Backlog.',
 };

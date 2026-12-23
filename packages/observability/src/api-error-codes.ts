@@ -90,6 +90,9 @@ export const CLIENT_CONTRACT_ERROR_CODES = [
   // An action item saved for more than one of a member, several members and
   // everyone invited (#6449): the draft's pickers set one.
   "meeting.action_item.who",
+  // Blocking yourself or Frapp on the suggestions board (#8869): neither one's
+  // menu offers it.
+  "suggestion.block_refused",
 ] as const;
 
 export const MEMBER_CAUSED_ERROR_CODES = [
@@ -359,6 +362,14 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   // set yet. The member did nothing wrong; the event says why.
   "attendance.calendar_only",
   "attendance.time_tbd",
+  // The suggestions board (#8869): one merged, removed or hidden by a block
+  // since the list was read, the day's posts all used, a team member taken
+  // off the team while the page was open, and a merge into one that was
+  // itself merged meanwhile.
+  "suggestion.not_found",
+  "suggestion.daily_limit",
+  "suggestion.team_only",
+  "suggestion.merge_refused",
   // A picked Drive folder with files in it (#5583): Google lets a picker
   // sign-in share only the folder, not what's inside, so the officer shares
   // it with Frapp's address in Drive and the panel connects once they have.
