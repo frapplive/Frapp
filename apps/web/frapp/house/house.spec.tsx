@@ -1,0 +1,145 @@
+import { act, cleanup, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  FRAPP_HOUSE,
+  type HouseCommand,
+  type HouseEvent,
+  type HouseView,
+} from "@repo/house-scene/view";
+
+const report = vi.hoisted(() => ({
+  reportHouseFailure: vi.fn(),
+  reportHousePace: vi.fn(),
+}));
+vi.mock("./house-report", () => report);
+
+const scene = vi.hoisted(() => ({
+  all: [] as FakeScene[],
+  broken: false,
+}));
+type FakeScene = {
+  told: HouseCommand[];
+  over: boolean;
+  tell: (event: HouseEvent) => void;
+};
+vi.mock("@repo/house-scene", () => ({
+  HouseScene: class implements FakeScene {
+    told: HouseCommand[] = [];
+    over = false;
+    constructor(
+      _: HTMLCanvasElement,
+      public tell: (event: HouseEvent) => void,
+    ) {
+      if (scene.broken) throw new Error("No canvas");
+      scene.all.push(this);
+    }
+    send(command: HouseCommand) {
+      this.told.push(command);
+    }
+    glance() {}
+    stop() {
+      this.over = true;
+    }
+  },
+}));
+
+import { HouseProvider, useHouse } from "./house";
+
+const FREE = { top: 40, right: 0, bottom: 40, left: 440 };
+const ROOM: HouseView = { ...FRAPP_HOUSE, place: "room" };
+
+function Page({ view = FRAPP_HOUSE }: { view?: HouseView }) {
+  const { arrived } = useHouse(view, FREE);
+  return arrived ? <p>Words</p> : null;
+}
+
+const settled = ({ place, room }: HouseView): HouseEvent => ({
+  type: "settled",
+  place,
+  room,
+});
+const canvas = () => document.querySelector("canvas");
+const tell = (...events: HouseEvent[]) =>
+  act(() => events.forEach((event) => scene.all.at(-1)!.tell(event)));
+const show = async (page: React.ReactNode) => {
+  const { rerender } = render(<HouseProvider>{page}</HouseProvider>);
+  await act(() => vi.dynamicImportSettled());
+  return (next: React.ReactNode) =>
+    rerender(<HouseProvider>{next}</HouseProvider>);
+};
+
+describe("the house behind the pages before the app", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    scene.all = [];
+    scene.broken = false;
+  });
+  afterEach(cleanup);
+
+  it("draws nothing for a page that doesn't stand on it", async () => {
+    await show(<p>Plain</p>);
+    expect(canvas()).toBeNull();
+    expect(scene.all).toHaveLength(0);
+  });
+
+  it("tells a drawing that has just loaded what to show, the free part first", async () => {
+    await show(<Page />);
+    const { told } = scene.all[0]!;
+    expect(told.map(({ type }) => type)).toEqual([
+      "motion",
+      "pause",
+      "frame",
+      "view",
+    ]);
+    expect(told.at(-1)).toEqual({ type: "view", view: FRAPP_HOUSE });
+    // The words never wait for the drawing to load.
+    expect(screen.getByText("Words")).toBeTruthy();
+  });
+
+  it("keeps one drawing from page to page, and the words away on the walk in", async () => {
+    const go = await show(<Page key="sign-in" />);
+    tell(settled(FRAPP_HOUSE), { type: "drawn" });
+    go(<Page key="found" view={ROOM} />);
+    expect(screen.queryByText("Words")).toBeNull();
+    tell(settled(ROOM));
+    expect(screen.getByText("Words")).toBeTruthy();
+    expect(scene.all).toHaveLength(1);
+  });
+
+  it("stops while no page stands on it", async () => {
+    const go = await show(<Page />);
+    go(<p>Plain</p>);
+    expect(scene.all[0]!.told.at(-1)).toEqual({ type: "pause", paused: true });
+    expect(scene.all[0]!.over).toBe(false);
+  });
+
+  it.each([
+    ["can't start", () => (scene.broken = true), () => {}],
+    ["breaks", () => {}, () => tell({ type: "failed", message: "No canvas" })],
+  ])(
+    "leaves the words on plain ground when it %s",
+    async (_, before, after) => {
+      before();
+      const go = await show(<Page />);
+      after();
+      expect(canvas()).toBeNull();
+      expect(report.reportHouseFailure).toHaveBeenCalledOnce();
+      go(<Page view={ROOM} />);
+      expect(screen.getByText("Words")).toBeTruthy();
+    },
+  );
+
+  it("reports how it ran", async () => {
+    await show(<Page />);
+    const pace: HouseEvent = {
+      type: "pace",
+      place: "street",
+      frames: 200,
+      slow: 2,
+      worst: 40,
+      density: 2,
+    };
+    tell(pace);
+    expect(report.reportHousePace).toHaveBeenCalledWith(pace);
+  });
+});

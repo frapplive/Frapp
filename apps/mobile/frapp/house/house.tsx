@@ -30,15 +30,9 @@ import { launchGate } from "@/lib/launch/launch-gate";
 import { ownPage } from "@/lib/own-page";
 import { useReduceMotion } from "@/lib/use-reduce-motion";
 import { loadWebView, type WebViewHandle } from "@/lib/webview";
-import { color, motion } from "../theme";
+import { color, motion, timing } from "../theme";
 import { reportHouseFailure, reportHousePace } from "./house-report";
 import { houseStill } from "./house-still";
-
-/**
- * How long the launch logo waits for the drawing. After it the still picture
- * stands in: signing in never waits on a slow phone's WebView.
- */
-export const LOGO_WAITS_MS = 1_500;
 
 /** How many times the page may be lost before the still picture stays. */
 const TRIES = 3;
@@ -62,12 +56,7 @@ export function HouseProvider({ children }: { children: ReactNode }) {
   const [standing, setStanding] = useState<string | null>(null);
   const [page, setPage] = useState({ lost: 0, drawn: false });
   const web = useRef<WebViewHandle | null>(null);
-  const [link] = useState(
-    () =>
-      new HouseLink((commands) =>
-        web.current?.injectJavaScript(houseScript(commands)),
-      ),
-  );
+  const [link] = useState(() => new HouseLink());
   const stage: HouseStage =
     !canDraw || page.lost >= TRIES ? "gone" : page.drawn ? "up" : "opening";
 
@@ -80,7 +69,7 @@ export function HouseProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!holding) return;
     const release = launchGate.hold();
-    const timer = setTimeout(release, LOGO_WAITS_MS);
+    const timer = setTimeout(release, timing.houseLaunchWait);
     return () => {
       clearTimeout(timer);
       release();
@@ -107,7 +96,9 @@ export function HouseProvider({ children }: { children: ReactNode }) {
     (event: HouseEvent) => {
       switch (event.type) {
         case "ready":
-          return link.opened();
+          return link.opened((commands) =>
+            web.current?.injectJavaScript(houseScript(commands)),
+          );
         case "settled":
           return setStanding(houseSpot(event));
         case "drawn":

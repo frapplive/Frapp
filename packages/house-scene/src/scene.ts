@@ -117,7 +117,7 @@ export class HouseScene {
 
   /** Where the mouse is across the picture, -1 to 1. */
   glance(across: number): void {
-    this.glanceAt = clamp(across, -1, 1);
+    this.glanceAt = this.parts.stage.reduced ? 0 : clamp(across, -1, 1);
   }
 
   stop(): void {

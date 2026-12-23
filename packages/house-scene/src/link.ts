@@ -1,18 +1,18 @@
 import type { HouseCommand, HouseFrame, HouseView } from "./view";
 
+type HouseSend = (commands: HouseCommand[]) => void;
+
 /**
  * An app's end of the drawing. It keeps the last of everything it was told to
  * show, so a drawing that has just opened, for the first time or after a phone
  * closed it to free memory, is told all of it at once.
  */
 export class HouseLink {
-  private open = false;
+  private send: HouseSend | null = null;
   private view: HouseView | null = null;
   private frame: HouseFrame | null = null;
   private reduced = false;
   private paused = false;
-
-  constructor(private readonly send: (commands: HouseCommand[]) => void) {}
 
   show(view: HouseView): void {
     this.view = view;
@@ -39,9 +39,12 @@ export class HouseLink {
     this.say({ type: "finish" });
   }
 
-  /** The drawing is there. The frame goes before the view, so nothing is drawn in the wrong place first. */
-  opened(): void {
-    this.open = true;
+  /**
+   * The drawing is there, and `send` reaches it. The frame goes before the
+   * view, so nothing is drawn in the wrong place first.
+   */
+  opened(send: HouseSend): void {
+    this.send = send;
     const { reduced, paused, frame, view } = this;
     const all: HouseCommand[] = [
       { type: "motion", reduced },
@@ -49,15 +52,15 @@ export class HouseLink {
     ];
     if (frame) all.push({ type: "frame", frame });
     if (view) all.push({ type: "view", view });
-    this.send(all);
+    send(all);
   }
 
   /** The drawing is gone, and the next one has yet to open. */
   closed(): void {
-    this.open = false;
+    this.send = null;
   }
 
   private say(command: HouseCommand): void {
-    if (this.open) this.send([command]);
+    this.send?.([command]);
   }
 }

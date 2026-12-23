@@ -1399,6 +1399,11 @@ export const timing = {
    * never strands a joiner on a blank step (today's welcome waits as long).
    */
   pushAskWait: 4000,
+  /**
+   * The phone: how long the launch logo waits for the house to be drawn. After
+   * it a still picture stands in, so signing in never waits on a slow phone.
+   */
+  houseLaunchWait: 1500,
   /** One turn of the small ring on a row whose file is going up (#7974). */
   spin: 900,
   /**

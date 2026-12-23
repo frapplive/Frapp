@@ -33,7 +33,8 @@ vi.mock("./house-still", () => ({ houseStill: () => 1 }));
 import * as router from "expo-router";
 import { setWebViewLoaderForTests, type WebViewProps } from "@/lib/webview";
 import { WORDS_WAIT_MS } from "@repo/hooks/house-behind";
-import { HouseProvider, LOGO_WAITS_MS, useHouse } from "./house";
+import { timing } from "../theme";
+import { HouseProvider, useHouse } from "./house";
 
 const { __blur, __refocus } = router as unknown as Record<
   "__blur" | "__refocus",
@@ -57,9 +58,9 @@ function FakeWebView({ ref, ...props }: WebViewProps) {
   return null;
 }
 
-let words: { arrived: boolean; hurry: () => void };
+const words = { arrived: false, hurry: () => {} };
 function Screen({ view = FRAPP_HOUSE }: { view?: HouseView }) {
-  words = useHouse(view, FREE);
+  Object.assign(words, useHouse(view, FREE));
   return null;
 }
 
@@ -127,7 +128,7 @@ describe("the house behind the screens before the app", () => {
   it("holds the launch logo for the drawing, but not for long", () => {
     draw();
     expect(launch.holds.size).toBe(1);
-    act(() => void vi.advanceTimersByTime(LOGO_WAITS_MS));
+    act(() => void vi.advanceTimersByTime(timing.houseLaunchWait));
     expect(launch.holds.size).toBe(0);
   });
 
