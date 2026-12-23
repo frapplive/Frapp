@@ -6,7 +6,7 @@ import { db, miss } from "../harness.mjs";
 //
 // #8902: the marks sending a bid made go, with the seats nobody used and every
 // column, table and function only sending wrote. A mark made by hand stays as it
-// was, whatever the bid under it was.
+// was, whatever the bid under it was, and so does Joined on a member.
 //
 // The migration ran on an empty database before the tiers, so this puts back
 // what it dropped, by running the two migrations that added it again (both skip
@@ -28,14 +28,22 @@ console.log("\n=== Functional: what old bids left is wiped (#8902) ===");
     expired: id("a6"),
     rescinded: id("a7"),
     takenBack: id("a8"),
+    // Joined was taken back by hand, which left the old bid's own mark.
+    putBack: id("a9"),
   };
-  const BY_HAND = {
+  const KEPT = {
     given: id("b1"),
     joinedOnOldBid: id("b2"),
     saidNo: id("b3"),
+    member: id("b4"),
   };
   const PNM = { old: id("d1"), given: id("d2") };
-  const SEAT = { unused: id("e1"), used: id("e2"), plain: id("e3") };
+  const SEAT = {
+    unused: id("e1"),
+    used: id("e2"),
+    plain: id("e3"),
+    revoked: id("e4"),
+  };
   const CLASS = id("f1");
   const DIR = join(process.cwd(), "supabase/migrations");
   const migration = (name) =>
@@ -67,6 +75,7 @@ console.log("\n=== Functional: what old bids left is wiped (#8902) ===");
       insert into users (id, supabase_auth_id, email) values
         ('${USER}', gen_random_uuid(), 'u8902@example.com');
       insert into chapters (id, name, university) values ('${CH}', 'A8902', 'U');
+      insert into members (user_id, chapter_id) values ('${USER}', '${CH}');
       insert into chapter_pledge_classes (id, chapter_id, name, position) values
         ('${CLASS}', '${CH}', 'Alpha', 1);
       insert into schools (id, name, short_name, status) values
@@ -79,7 +88,9 @@ console.log("\n=== Functional: what old bids left is wiped (#8902) ===");
       insert into invites (id, token, chapter_id, role, expires_at, created_by, used_at, email) values
         ('${SEAT.unused}', 't8902-1', '${CH}', 'New Member', now() + interval '7 days', '${USER}', null, 'seat@example.com'),
         ('${SEAT.used}', 't8902-2', '${CH}', 'New Member', now() + interval '7 days', '${USER}', now(), 'used@example.com'),
-        ('${SEAT.plain}', 't8902-3', '${CH}', 'New Member', now() + interval '7 days', '${USER}', null, 'plain@example.com');
+        ('${SEAT.plain}', 't8902-3', '${CH}', 'New Member', now() + interval '7 days', '${USER}', null, 'plain@example.com'),
+        ('${SEAT.revoked}', 't8902-4', '${CH}', 'New Member', now() + interval '7 days', '${USER}', now(), 'revoked@example.com');
+      update invites set revoked_at = now() where id = '${SEAT.revoked}';
       insert into rush_candidates
         (id, chapter_id, display_name, created_by, stage, closed_reason, pnm_id, bid_state, bid_status,
          bid_extended_at, bid_extended_by, bid_expires_at, bid_answered_at, bid_answered_by, bid_answered_via,
@@ -100,16 +111,21 @@ console.log("\n=== Functional: what old bids left is wiped (#8902) ===");
          '2026-12-01T00:00:00Z', '${USER}', '2026-12-08T00:00:00Z', '2026-12-05T00:00:00Z', '${USER}', 'member', null, null, null, null),
         ('${OLD.takenBack}', '${CH}', 'O taken back', '${USER}', 'met', null, null, 'none', 'none',
          '2026-12-01T00:00:00Z', '${USER}', null, '2026-12-05T00:00:00Z', '${USER}', 'member', null, null, null, null),
-        ('${BY_HAND.given}', '${CH}', 'H given', '${USER}', 'bid', null, '${PNM.given}', 'extended', 'extended',
+        ('${OLD.putBack}', '${CH}', 'O put back', '${USER}', 'bid', null, null, 'extended', 'extended',
+         '2026-12-10T00:00:00Z', '${USER}', null, null, null, null, null, null, '${SEAT.revoked}', null),
+        ('${KEPT.given}', '${CH}', 'H given', '${USER}', 'bid', null, '${PNM.given}', 'extended', 'extended',
          '2026-12-23T15:20:40Z', '${USER}', null, null, null, null, null, null, null, null),
-        ('${BY_HAND.joinedOnOldBid}', '${CH}', 'H joined', '${USER}', 'bid', null, null, 'accepted', 'extended',
+        ('${KEPT.joinedOnOldBid}', '${CH}', 'H joined', '${USER}', 'bid', null, null, 'accepted', 'extended',
          '2026-12-10T00:00:00Z', '${USER}', null, '2026-12-24T00:00:00Z', '${USER}', 'member', null, null, null, null),
-        ('${BY_HAND.saidNo}', '${CH}', 'H said no', '${USER}', 'closed', 'not_interested', null, 'declined', 'none',
-         '2026-12-24T00:00:00Z', '${USER}', null, '2026-12-25T00:00:00Z', '${USER}', 'member', null, null, null, null);
+        ('${KEPT.saidNo}', '${CH}', 'H said no', '${USER}', 'closed', 'not_interested', null, 'declined', 'none',
+         '2026-12-24T00:00:00Z', '${USER}', null, '2026-12-25T00:00:00Z', '${USER}', 'member', null, null, null, null),
+        ('${KEPT.member}', '${CH}', 'K member', '${USER}', 'bid', null, null, 'accepted', 'extended',
+         '2026-12-10T00:00:00Z', '${USER}', null, '2026-12-12T00:00:00Z', null, 'pnm', null, null, null, null);
+      update rush_candidates set user_id = '${USER}' where id = '${KEPT.member}';
       insert into rush_bid_confirmations (candidate_id, chapter_id, email, token_hash) values
         ('${OLD.extended}', '${CH}', 'open@example.com', 'c8902-1');
     `);
-    const byHand = await read(BY_HAND, `${MARK}, ${REST}`);
+    const kept = await read(KEPT, `${MARK}, ${REST}`);
     const oldRest = await read(OLD, REST);
     const council = async () =>
       Object.fromEntries(
@@ -141,9 +157,9 @@ console.log("\n=== Functional: what old bids left is wiped (#8902) ===");
       same(await read(OLD, REST), oldRest),
     );
     check(
-      "a mark made by hand stays as it was, on an old bid too",
-      same(await read(BY_HAND, `${MARK}, ${REST}`), byHand),
-      byHand,
+      "a mark made by hand stays as it was, on an old bid too, and so does Joined on a member",
+      same(await read(KEPT, `${MARK}, ${REST}`), kept),
+      kept,
     );
     const councilAfter = await council();
     check(
@@ -159,7 +175,7 @@ console.log("\n=== Functional: what old bids left is wiped (#8902) ===");
       ])
     ).map((r) => r.id);
     check(
-      "a seat nobody used goes; a used one and a plain invite stay",
+      "a seat nobody joined with goes, revoked or not; a used one and a plain invite stay",
       same(left, [SEAT.used, SEAT.plain]),
       left,
     );
