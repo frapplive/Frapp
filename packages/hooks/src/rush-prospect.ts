@@ -391,7 +391,8 @@ export function rushProspectThread({
  * their stage (the board's "Engaged since Monday"), so it says the stage
  * and the last contact, which are known: "Engaged · Last contacted Monday ·
  * by Chris". Someone a mark placed says that instead: "Bid given Monday",
- * "Joined today".
+ * "Joined today". A closed one's stage and reason are in the strip under
+ * this line (`rushClosedStrip`), so only the contact is said here.
  */
 export function rushProspectMeta(
   candidate: Pick<
@@ -414,6 +415,8 @@ export function rushProspectMeta(
       return marked(RUSH_BID_STATE_WORDS.extended, candidate.bid_extended_at);
     case "joined":
       return marked(RUSH_BID_STATE_WORDS.accepted, candidate.bid_answered_at);
+    case "closed":
+      return rushLastContactLine(candidate, today);
     default:
       return `${rushStageLabel(stages, candidate)} · ${rushLastContactLine(
         candidate,

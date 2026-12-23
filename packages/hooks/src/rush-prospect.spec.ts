@@ -231,14 +231,14 @@ describe("rushFollowUpStrip and rushProspectMeta", () => {
       bid_extended_at: at(19, 20),
     };
     expect(rushProspectMeta(given, stages, today)).toBe("Bid given yesterday");
-    // Closed since (they withdrew): the closed reason says where they are.
+    // Closed since (they withdrew): the strip says so, the line doesn't.
     expect(
       rushProspectMeta(
         { ...given, stage: "closed", closed_reason: "withdrew" },
         stages,
         today,
       ),
-    ).toMatch(/^closed · Withdrew/i);
+    ).toBe("Last contacted yesterday · by Chris");
     expect(
       rushProspectMeta(
         {
@@ -263,7 +263,7 @@ describe("rushFollowUpStrip and rushProspectMeta", () => {
         stages,
         today,
       ),
-    ).toBe("closed · Said no to a bid · Last contacted yesterday · by Chris");
+    ).toBe("Last contacted yesterday · by Chris");
   });
 });
 
