@@ -97,11 +97,18 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Chat no longer imports a Discord server. Messages your chapter already imported stay.",
       "Events and tasks open right away when you tap them, on the web and your phone.",
       "A chat you read earlier opens on its messages right away on the web, even hours later.",
+      "A new council is checked by the Frapp team, and its officers see when it's approved.",
+      "Joining from an invite no longer gets stuck partway through signing in.",
+      "Chat, Calendar, Directory and event pages hold still while they load, so nothing jumps under your tap.",
+      "The message you're replying to or editing now shows inside the message box.",
+      "Picking Reply or Edit on a message now puts you in the message box, ready to type.",
+      "Study hours are now Calendar sessions where the host marks who came, a timer for studying alone, and a private list of who owes hours.",
     ],
     web: [
       "Closing an event, task or file you opened from a chat takes you back to that chat.",
       "Chat, Calendar and every other page show their layout right away instead of a blank window while they load.",
       "Chat messages have room as you write in a narrow window or a thread, and no line is cut off when you resize.",
+      "Messages no longer show through the Jump to latest button in chat.",
     ],
     phone: [
       "Photos waiting to send stay inside the chat message box as you scroll them.",
@@ -114,6 +121,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Photos waiting in a chat message stay there, still uploading, when you look at another chat and come back.",
       "The blur at the top of a chat now fades out gradually.",
       "A thread with a long title no longer covers the back button.",
+      "Fixed ways the app could sign out by itself, like when it updated or closed at the wrong moment.",
     ],
   },
   {
