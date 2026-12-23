@@ -47,13 +47,13 @@ export interface RushPipelineAccess {
   writeNotes: boolean;
   /** Read notes (`rush:read_notes`). */
   readNotes: boolean;
-  /** Vote and rate (`rush:vote`). */
-  vote: boolean;
+  /** Rate a prospect (`rush:vote`). */
+  rate: boolean;
   /** Mark a bid given, said no or joined, and undo a mark (`rush:bid`). */
   bid: boolean;
   /** Invite a prospect to the chapter on Frapp (`members:invite`). */
   invite: boolean;
-  /** See vote counts and rating averages (`rush:view_results`). */
+  /** See rating averages (`rush:view_results`). */
   viewResults: boolean;
   /** Edit stages and tags; delete anyone's note (`rush:manage`). */
   manage: boolean;
@@ -71,7 +71,7 @@ export function rushPipelineAccess(
     move: may("rush:add"),
     writeNotes: may("rush:notes"),
     readNotes: may("rush:read_notes"),
-    vote: may("rush:vote"),
+    rate: may("rush:vote"),
     bid: may("rush:bid"),
     invite: may("members:invite"),
     viewResults: may("rush:view_results"),

@@ -4,7 +4,6 @@ import { useState, type ReactNode } from "react";
 import {
   RUSH_NEEDS_FOLLOW_UP,
   useMemberDisplayNames,
-  type RushPipelineAccess,
   type RushPipelineCandidate,
   type RushTag,
 } from "@repo/hooks";
@@ -20,7 +19,6 @@ import {
   useRushProspectOwner,
   useRushProspectRating,
   useRushProspectTags,
-  useRushProspectVote,
   useRushSignUpReferrer,
   useRushTagSearch,
   type RushProspectFollowUpProps,
@@ -95,7 +93,7 @@ export function ProspectSide(props: ProspectSideProps) {
         <section className="fr:flex fr:flex-col fr:gap-1">
           <SectionHeader title={WORDS.thinks} />
           <dl className="fr:m-0 fr:flex fr:flex-col fr:gap-1">
-            {access.vote ? (
+            {access.rate ? (
               <PropertyRow label={WORDS.yourRating}>
                 <Rating candidate={candidate} writable={writable} />
               </PropertyRow>
@@ -103,15 +101,6 @@ export function ProspectSide(props: ProspectSideProps) {
             {view.results ? (
               <PropertyRow label={WORDS.everyone}>
                 <Value>{view.results}</Value>
-              </PropertyRow>
-            ) : null}
-            {view.showVotes ? (
-              <PropertyRow label={WORDS.votes}>
-                <Votes
-                  candidate={candidate}
-                  access={access}
-                  writable={writable}
-                />
               </PropertyRow>
             ) : null}
           </dl>
@@ -371,49 +360,6 @@ function Rating({
         );
       })}
     </div>
-  );
-}
-
-/** The vote (`useRushProspectVote`): Vote, then Voted. */
-function Votes({
-  candidate,
-  access,
-  writable,
-}: {
-  candidate: RushPipelineCandidate;
-  access: RushPipelineAccess;
-  writable: boolean;
-}) {
-  const { count, pending, vote } = useRushProspectVote(
-    candidate,
-    access,
-    failed,
-  );
-  return (
-    <span className="fr:flex fr:items-center fr:gap-2">
-      {access.vote ? (
-        candidate.viewer_has_voted ? (
-          <Chip
-            tone="on"
-            lead={
-              <S.thumbsUp aria-hidden="true" className="fr:size-icon-small" />
-            }
-          >
-            {WORDS.voted}
-          </Chip>
-        ) : writable ? (
-          <Button size="small" pending={pending} onClick={vote}>
-            <S.thumbsUp aria-hidden="true" className="fr:size-icon-small" />
-            {WORDS.vote}
-          </Button>
-        ) : null
-      ) : null}
-      {count !== undefined ? (
-        <span className="fr:text-label fr:text-text-muted fr:tabular-nums">
-          {count}
-        </span>
-      ) : null}
-    </span>
   );
 }
 

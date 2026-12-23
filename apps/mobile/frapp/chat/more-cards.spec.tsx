@@ -14,14 +14,11 @@ const data = vi.hoisted(() => ({
   now: 0,
   permissions: [] as string[] | undefined,
   chapter: undefined as unknown,
-  chapterPending: false,
-  offline: false,
   toast: vi.fn(),
   opened: [] as string[],
   ownForm: undefined as unknown,
   serviceEntry: undefined as unknown,
   rush: undefined as unknown,
-  vote: vi.fn(),
   pickable: {
     roles: [] as {
       id: string;
@@ -57,7 +54,7 @@ vi.mock("../ui/toast", async (importOriginal) => ({
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(data.toast),
 }));
 vi.mock("@/lib/connection/use-connection", () => ({
-  useConnection: () => ({ isOffline: data.offline }),
+  useConnection: () => ({ isOffline: false }),
 }));
 vi.mock("@repo/hooks/own-form-response", () => ({
   useOwnFormResponse: () => ({ data: data.ownForm }),
@@ -81,8 +78,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useCurrentChapter: () => ({
     data: data.chapter,
     isError: false,
-    isPending: data.chapterPending,
-    fetchStatus: data.chapterPending ? "fetching" : "idle",
+    isPending: false,
+    fetchStatus: "idle",
     refetch: vi.fn(),
   }),
   useServiceEntry: (id: string) => ({
@@ -92,7 +89,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     data: id ? data.rush : undefined,
     isError: false,
   }),
-  useVoteRushCandidate: () => ({ mutate: data.vote, isPending: false }),
   usePickableRoles: () => data.pickable,
   useRoles: () => ({ data: data.roles }),
   useSetPickedRole: () => ({ mutate: data.setPicked, isPending: false }),
@@ -154,14 +150,11 @@ beforeEach(() => {
     subscription_status: "active",
     past_due_since: null,
   };
-  data.chapterPending = false;
-  data.offline = false;
   data.toast.mockReset();
   data.opened = [];
   data.ownForm = undefined;
   data.serviceEntry = undefined;
   data.rush = undefined;
-  data.vote.mockReset();
   data.pickable = {
     roles: [],
     heldKnown: true,
@@ -888,36 +881,17 @@ describe("the rush card", () => {
     added_by_name: "Maya Kim",
   };
 
-  it("draws who was added, by whom, and the live tally", () => {
-    data.permissions = ["members:view", "rush:view", "rush:view_results"];
-    data.rush = {
-      id: "c1",
-      display_name: "Jamie Park",
-      vote_count: 3,
-      viewer_has_voted: true,
-      bid_state: "none",
-    };
-    draw(message({ kind: "rush", payload: RUSH } as Partial<ChatMessage>));
-    expect(text()).toContain("Jamie Park");
-    expect(text()).toContain(
-      `${MORE_CARD_WORDS.addedBy("Maya Kim")} · 3 votes · you voted`,
-    );
-    expect(text()).toContain(MORE_CARD_WORDS.voted);
+  beforeEach(() => {
+    data.permissions = ["members:view", "rush:view", "rush:vote", "rush:bid"];
+    data.rush = { id: "c1", display_name: "Jamie Park", bid_state: "none" };
   });
 
-  it("votes for a role that may, and leaves the bid to the prospect's page", () => {
-    data.permissions = ["members:view", "rush:view", "rush:vote", "rush:bid"];
-    data.rush = {
-      id: "c1",
-      display_name: "Jamie Park",
-      vote_count: null,
-      viewer_has_voted: false,
-      bid_state: "none",
-    };
+  it("draws who was added and by whom, and opens the prospect", () => {
     draw(message({ kind: "rush", payload: RUSH } as Partial<ChatMessage>));
-    press(only("button", MORE_CARD_WORDS.vote));
-    expect(data.vote).toHaveBeenCalledWith("c1", expect.anything());
-    expect(controls("button", /bid/i)).toEqual([]);
+    expect(text()).toContain(CHAT_CARD_WORDS.typed("Recruitment", "Open"));
+    expect(text()).toContain("Jamie Park");
+    expect(text()).toContain(MORE_CARD_WORDS.addedBy("Maya Kim"));
+    expect(controls("button", /vote|bid/i)).toEqual([]);
     vi.mocked(useRouter().push).mockClear();
     press(only("link", MORE_CARD_WORDS.openProspect));
     expect(vi.mocked(useRouter().push).mock.calls).toEqual([
@@ -930,77 +904,22 @@ describe("the rush card", () => {
     ["accepted", "Joined"],
     ["declined", "Said no"],
   ])("says where the bid stands on the type line (%s)", (bid_state, word) => {
-    data.permissions = ["members:view", "rush:view", "rush:vote", "rush:bid"];
-    data.rush = {
-      id: "c1",
-      display_name: "Jamie Park",
-      vote_count: null,
-      viewer_has_voted: false,
-      bid_state,
-    };
+    data.rush = { id: "c1", display_name: "Jamie Park", bid_state };
     draw(message({ kind: "rush", payload: RUSH } as Partial<ChatMessage>));
     expect(text()).toContain(CHAT_CARD_WORDS.typed("Recruitment", word));
     expect(controls("button", /bid/i)).toEqual([]);
   });
 
-  it("holds Vote while offline, says why, and sends nothing", () => {
-    data.permissions = ["members:view", "rush:view", "rush:vote"];
-    data.offline = true;
-    data.rush = {
-      id: "c1",
-      display_name: "Jamie Park",
-      vote_count: null,
-      viewer_has_voted: false,
-      bid_state: "none",
-    };
+  it("draws nothing live for a viewer who can't open Recruitment", () => {
+    data.permissions = ["members:view"];
     draw(message({ kind: "rush", payload: RUSH } as Partial<ChatMessage>));
-    const vote = only("button", MORE_CARD_WORDS.vote);
-    expect(vote.props.accessibilityHint).toBe(CHAT_CARD_WORDS.offline);
-    press(vote);
-    expect(data.vote).not.toHaveBeenCalled();
+    expect(text()).toContain("Jamie Park");
+    expect(controls("link", /./)).toEqual([]);
   });
 
-  it("takes no tap on a card still sending, or while the chapter loads", () => {
-    data.permissions = ["members:view", "rush:view", "rush:vote"];
-    data.rush = {
-      id: "c1",
-      display_name: "Jamie Park",
-      vote_count: null,
-      viewer_has_voted: false,
-      bid_state: "none",
-    };
-    draw(
-      message({
-        kind: "rush",
-        payload: RUSH,
-        _status: "pending",
-      } as Partial<ChatMessage>),
-    );
-    expect(
-      only("button", MORE_CARD_WORDS.vote).props.accessibilityState.busy,
-    ).toBe(true);
-    press(only("button", MORE_CARD_WORDS.vote));
-    data.chapterPending = true;
-    draw(message({ kind: "rush", payload: RUSH } as Partial<ChatMessage>));
-    expect(
-      only("button", MORE_CARD_WORDS.vote).props.accessibilityState.busy,
-    ).toBe(true);
-    press(only("button", MORE_CARD_WORDS.vote));
-    expect(data.vote).not.toHaveBeenCalled();
-  });
-
-  it("offers nothing while Recruitment is off", () => {
-    data.permissions = ["members:view", "rush:view", "rush:vote"];
+  it("offers no link while Recruitment is off", () => {
     data.chapter = { enabled_modules: { rush: false } };
-    data.rush = {
-      id: "c1",
-      display_name: "Jamie Park",
-      vote_count: null,
-      viewer_has_voted: false,
-      bid_state: "none",
-    };
     draw(message({ kind: "rush", payload: RUSH } as Partial<ChatMessage>));
-    expect(controls("button", /./)).toEqual([]);
     expect(controls("link", /./)).toEqual([]);
   });
 });

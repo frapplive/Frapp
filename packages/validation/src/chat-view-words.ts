@@ -971,14 +971,8 @@ export const MORE_CARD_WORDS = {
   rolesLoading: "Loading roles…",
   rolesFailed: "Couldn't load these roles.",
   rolesGone: "These roles are gone.",
-  /** A rush card's controls. */
-  vote: "Vote",
-  voted: "Voted",
-  voteFailed: "Couldn't record that vote.",
-  /** To the prospect's own page, where the bid is marked. */
+  /** A rush card's link to the prospect's own page, where the bid is marked. */
   openProspect: "Open prospect",
-  /** The phone's line: "Added by Sam Abernathy · 3 votes". */
+  /** Who added a rush card's candidate. */
   addedBy: (name: string) => `Added by ${name}`,
-  /** Web's, after the candidate: "Jordan Ellis · added by Sam Abernathy". */
-  addedByAfter: (name: string) => `added by ${name}`,
 } as const;

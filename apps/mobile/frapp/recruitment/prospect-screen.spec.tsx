@@ -120,10 +120,6 @@ vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
     isPending: false,
   }),
 }));
-vi.mock("@repo/hooks/use-rush", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks/use-rush")>()),
-  useVoteRushCandidate: mutation("vote"),
-}));
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   useViewerUserId: () => "me",
@@ -745,7 +741,7 @@ describe("the Details sheet", () => {
     );
   });
 
-  it("rates and votes for rush:vote, and shows results only to rush:view_results", async () => {
+  it("rates for rush:vote, and shows results only to rush:view_results", async () => {
     state.entry = entry([...MEMBER, "rush:vote"]);
     await draw();
     await press(PROSPECT_PHONE_WORDS.details);
@@ -756,8 +752,6 @@ describe("the Details sheet", () => {
       { candidateId: "p1", rating: 4 },
       expect.anything(),
     );
-    await press(WORDS.vote);
-    expect(state.calls.vote).toHaveBeenCalledWith("p1", expect.anything());
   });
 
   it("shows tags with Add to a role that writes notes", async () => {

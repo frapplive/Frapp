@@ -1,30 +1,26 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import { isCardReadMiss } from "./card-read-miss";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
-import { rushPipelineKeys } from "./use-rush-pipeline";
 import { rushKeys } from "./rush-keys";
 
-export { rushKeys };
-
-/** A candidate as the rush routes return it. Voter names are never on it. */
+/** A candidate as the rush routes return it. */
 export type RushCandidateView = components["schemas"]["RushCandidateViewDto"];
 
 /**
- * One candidate, for a chat rush card's live tally and badge. The route needs
+ * One candidate, for a chat rush card's live badge. The route needs
  * `members:view` and `rush:view`; a caller passes `undefined` when the viewer
- * lacks either (`canReadCardRushCandidate`), and the hook asks nothing. Its
- * `vote_count` is absent for a viewer without `rush:view_results` (#4084).
+ * lacks either (`canReadCardRushCandidate`), and the hook asks nothing.
  *
  * A 404, or a 403 a retry won't change, resolves to `null` rather than
  * throwing, as `useServiceEntry` does (`isCardReadMiss`): a candidate since
- * deleted, or a permission since lost, then clears the tally instead of
+ * deleted, or a permission since lost, then clears the badge instead of
  * keeping the last read, and an expected miss is neither retried nor
  * reported. Any other failure still throws, including `ChapterGuard`'s
  * `chapter.context.mismatch`, which clears once the token catches up with a
- * chapter switch and keeps its error line.
+ * chapter switch, so it keeps its retry.
  */
 export function useRushCandidate(id: string | undefined) {
   const client = useFrappClient();
@@ -44,34 +40,5 @@ export function useRushCandidate(id: string | undefined) {
     },
     enabled: !!chapterId && !!id,
     staleTime: 15_000,
-  });
-}
-
-/**
- * Vote for a candidate (`rush:vote`). Idempotent on the server (a repeat
- * answers 201 with the same view), and there is no unvote. The returned view replaces the
- * card's live read.
- */
-export function useVoteRushCandidate() {
-  const client = useFrappClient();
-  const queryClient = useQueryClient();
-  const chapterId = useActiveChapterId();
-  return useMutation({
-    mutationKey: ["rush", "vote-rush-candidate"],
-    mutationFn: async (id: string) => {
-      const { data, error } = await client.POST(
-        "/v1/rush/candidates/{id}/vote",
-        { params: { path: { id } } },
-      );
-      if (error) throw error;
-      return data;
-    },
-    onSuccess: (view) => {
-      queryClient.setQueryData(rushKeys.detail(chapterId, view.id), view);
-      // The pipeline shows the same vote (#5924).
-      void queryClient.invalidateQueries({
-        queryKey: rushPipelineKeys.pipeline(chapterId),
-      });
-    },
   });
 }

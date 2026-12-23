@@ -704,6 +704,98 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
       ],
     ],
   },
+  // Counts and the mode only: an answer, a result or a name is never sent.
+  'RushBidVoteController.start': {
+    'rush-bid-vote-started': [
+      [
+        'in the room',
+        { result: { mode: 'room', names: [{}, {}, {}] } },
+        { mode: 'room', name_count: 3 },
+      ],
+    ],
+  },
+  'RushBidVoteController.enterResults': {
+    'rush-bid-vote-results-entered': [
+      [
+        'two results',
+        {
+          body: { results: [{ passed: true }, { passed: false }] },
+          result: { mode: 'outside', names: [{}, {}] },
+        },
+        { mode: 'outside', name_count: 2 },
+      ],
+    ],
+  },
+  'RushBidVoteController.cast': {
+    'rush-bid-vote-ballot-cast': [
+      [
+        'an answer',
+        { body: { answer: 'no' }, result: { voted: 12, mode: 'until' } },
+        { mode: 'until' },
+      ],
+    ],
+  },
+  'RushBidVoteController.closeName': {
+    'rush-bid-vote-closed': [
+      [
+        'one name in the room',
+        {
+          result: {
+            mode: 'room',
+            names: [{ status: 'closed', result: 'passed' }, { status: 'open' }],
+          },
+        },
+        { mode: 'room', settled_count: 1, short_count: 0 },
+      ],
+    ],
+  },
+  'RushBidVoteController.close': {
+    'rush-bid-vote-closed': [
+      [
+        'a day vote, one name short',
+        {
+          result: {
+            mode: 'until',
+            names: [
+              { status: 'closed', result: 'passed' },
+              { status: 'closed', result: 'not_passed' },
+              { status: 'too_few' },
+              { status: 'ended' },
+            ],
+          },
+        },
+        { mode: 'until', settled_count: 2, short_count: 1 },
+      ],
+    ],
+  },
+  'RushBidVoteController.extend': {
+    'rush-bid-vote-extended': [
+      [
+        'the short names open again',
+        {
+          result: {
+            mode: 'until',
+            names: [{ status: 'closed' }, { status: 'open' }],
+          },
+        },
+        { mode: 'until', name_count: 1 },
+      ],
+    ],
+  },
+  'RushBidVoteController.end': {
+    'rush-bid-vote-ended': [
+      [
+        'with one name left without a result',
+        {
+          result: {
+            mode: 'room',
+            names: [{ status: 'closed' }, { status: 'ended' }],
+          },
+        },
+        { mode: 'room', name_count: 2, settled_count: 1 },
+      ],
+    ],
+  },
   'RushMarkController.joined': {
     'rush-candidate-joined': [['marked by a member', {}, { by_hand: true }]],
   },

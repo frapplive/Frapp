@@ -5409,27 +5409,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get a candidate with live vote and bid status */
+        /** Get a candidate with its live bid status */
         get: operations["RushController_getOne_v1"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/rush/candidates/{id}/vote": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Cast a vote on a candidate (idempotent; a repeat vote returns 201 again, not a conflict) */
-        post: operations["RushController_vote_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5718,6 +5701,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/rush/candidates/{id}/vote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Gone: the chapter votes on bids instead
+         * @deprecated
+         */
+        post: operations["RetiredRushController_vote_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/rush/candidates/{id}/bid/accept": {
         parameters: {
             query?: never;
@@ -5731,7 +5734,7 @@ export interface paths {
          * Gone: mark them joined instead
          * @deprecated
          */
-        post: operations["RetiredRushBidController_accept_v1"];
+        post: operations["RetiredRushController_accept_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5751,7 +5754,7 @@ export interface paths {
          * Gone: mark them joined instead
          * @deprecated
          */
-        post: operations["RetiredRushBidController_confirm_v1"];
+        post: operations["RetiredRushController_confirm_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5771,7 +5774,211 @@ export interface paths {
          * Gone: mark the bid not given instead
          * @deprecated
          */
-        post: operations["RetiredRushBidController_rescind_v1"];
+        post: operations["RetiredRushController_rescind_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rush/bid-votes/running": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The vote running now, for its voters and whoever runs votes */
+        get: operations["RushBidVoteController_running_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rush/bid-votes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One vote, running or ended (404 for a caller who neither votes in it nor runs votes) */
+        get: operations["RushBidVoteController_get_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rush/bid-votes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put everyone who is Bid ready to a vote (409 when one is running or nobody is Bid ready) */
+        post: operations["RushBidVoteController_start_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rush/bid-votes/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enter the results of a vote held elsewhere (409 while a vote is running, or when someone isn’t Bid ready) */
+        post: operations["RushBidVoteController_enterResults_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rush/bid-votes/names/{nameId}/ballot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Answer on an open name, or change the answer (409 once voting on it has closed) */
+        put: operations["RushBidVoteController_cast_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rush/bid-votes/names/{nameId}/voters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who gave each answer on a settled name (403 when the rule it opened with keeps that from the caller) */
+        get: operations["RushBidVoteController_voters_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rush/bid-votes/names/{nameId}/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** In the room: open a waiting or skipped name, or vote on a closed one again with today’s voters and rules and no ballots */
+        post: operations["RushBidVoteController_openName_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rush/bid-votes/names/{nameId}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** In the room: close voting on a name and settle it (409 short of quorum; idempotent) */
+        post: operations["RushBidVoteController_closeName_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rush/bid-votes/names/{nameId}/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** In the room: leave the open name without a result and open the next waiting one */
+        post: operations["RushBidVoteController_skipName_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rush/bid-votes/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close a day vote before its time: names with quorum are settled, the rest are too few (idempotent) */
+        post: operations["RushBidVoteController_close_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rush/bid-votes/{id}/extend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Keep a day vote’s names that were short of quorum open another day, with the same voters, rules and ballots */
+        post: operations["RushBidVoteController_extend_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rush/bid-votes/{id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** End a vote: settled names stand, the rest end without a result (409 for a day vote still open; idempotent) */
+        post: operations["RushBidVoteController_end_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5878,7 +6085,7 @@ export interface paths {
         put?: never;
         /**
          * Same person: fold this form prospect into the hand-added one of the same name
-         * @description The hand-added prospect gains the PNM, the submissions, tags, notes, ratings, votes and contacts; this one is deleted. 409 `interest_form.namesake.gone` when no link is offered any more, `interest_form.namesake.has_bid` while this prospect is marked as given a bid or joined.
+         * @description The hand-added prospect gains the PNM, the submissions, tags, notes, ratings, votes and contacts; this one is deleted. 409 `interest_form.namesake.gone` when no link is offered any more, `interest_form.namesake.has_bid` while this prospect is marked as given a bid or joined, `interest_form.namesake.in_vote` while the chapter is voting on either of them.
          */
         post: operations["InterestFormController_linkNamesake_v1"];
         /**
@@ -7242,7 +7449,7 @@ export interface paths {
         };
         /**
          * Get what waits on the caller in chat
-         * @description The chat half of Needs you on Channels (`spec/behavior/activity.md` § Needs you on Channels). `asks`: open polls, sign-up sheets, headcounts and forms from others, in channels the caller can read, that they haven’t answered; soonest to close first, those with no closing time last, at most 25. A card with no closing time is left out once it is 14 days old, and one the caller hid (`PUT /v1/activity/snoozes`) while that lasts. Polls are left out while the chapter has Polls off. `reminders`: the caller’s own message reminders, due ones newest first, then waiting ones soonest first. The caller’s tasks are not here; `GET /v1/tasks` serves them.
+         * @description The chat half of Needs you on Channels (`spec/behavior/activity.md` § Needs you on Channels). `asks`: open polls, sign-up sheets, headcounts and forms from others, in channels the caller can read, that they haven’t answered; soonest to close first, those with no closing time last, at most 25. A card with no closing time is left out once it is 14 days old, and one the caller hid (`PUT /v1/activity/snoozes`) while that lasts. Polls are left out while the chapter has Polls off. `reminders`: the caller’s own message reminders, due ones newest first, then waiting ones soonest first. `bid_vote`: the running vote on bids (`spec/behavior/rush.md` § Voting on bids) while names in it wait on the caller. The caller’s tasks are not here; `GET /v1/tasks` serves them.
          */
         get: operations["ActivityController_getNeedsYou_v1"];
         put?: never;
@@ -15565,9 +15772,15 @@ export interface components {
             created_by: string | null;
             /** Format: date-time */
             created_at: string;
-            /** @description Ballot count. Voter names are never returned. Absent when the caller lacks `rush:view_results` (#4084); a client shows no count then, never 0. */
+            /**
+             * @deprecated
+             * @description Never sent.
+             */
             vote_count?: number;
-            /** @description Whether the authenticated caller has already voted. */
+            /**
+             * @deprecated
+             * @description Always false: phones up to 0.20 require the field.
+             */
             viewer_has_voted: boolean;
         };
         RushNameMatchDto: {
@@ -15670,6 +15883,26 @@ export interface components {
             /** @description Not used yet, and still in date. */
             pending: boolean;
         };
+        RushCandidateBidVoteDto: {
+            /**
+             * @description Null until the name is settled.
+             * @enum {string|null}
+             */
+            result: "passed" | "not_passed" | null;
+            /**
+             * Format: date-time
+             * @description When the name was settled.
+             */
+            closed_at: string | null;
+            /** @description Sent, with the other two counts, once the name is settled and only to a caller who holds `rush:run_vote` or may see the names. Left out on an entered result, which has no count. */
+            yes_count?: number;
+            no_count?: number;
+            abstain_count?: number;
+            /** @description The caller may read who gave each answer (`GET /v1/rush/bid-votes/names/{nameId}/voters`). */
+            viewer_sees_names: boolean;
+            /** Format: uuid */
+            name_id: string;
+        };
         RushPipelineCandidateDto: {
             /** Format: uuid */
             id: string;
@@ -15758,8 +15991,15 @@ export interface components {
             rating_count?: number;
             /** @description The caller's own rating, or null. */
             viewer_rating: number | null;
-            /** @description Ballot count. Absent without `rush:view_results`. */
+            /**
+             * @deprecated
+             * @description Never sent.
+             */
             vote_count?: number;
+            /**
+             * @deprecated
+             * @description Always false: phones up to 0.20 require the field.
+             */
             viewer_has_voted: boolean;
             /**
              * Format: uuid
@@ -15799,6 +16039,8 @@ export interface components {
             withdrew: boolean;
             /** @description The newest invite to Frapp sent from this prospect and not turned off; null when there is none. */
             invite: components["schemas"]["RushProspectInviteDto"] | null;
+            /** @description What the chapter’s votes on them decided, oldest first. Empty on the caller’s own record. */
+            bid_votes: components["schemas"]["RushCandidateBidVoteDto"][];
         };
         RushPipelineDto: {
             /** @description In board order: by category, then position. */
@@ -15919,6 +16161,20 @@ export interface components {
              * @description Where the day’s sign-ups card is posted (#5985). Null posts none.
              */
             card_channel_id: string | null;
+            /** @description The roles that vote on bids. The Actives role until others are picked; empty only when the chapter has none. */
+            vote_role_ids: string[];
+            /** @description The members holding any of `vote_role_ids`, each once. */
+            vote_member_count: number;
+            /** @description Percent of a name’s voters who must vote for it to be settled. */
+            vote_quorum_percent: number;
+            /** @description Percent of the yes and no votes that must be yes to pass. 67 is two thirds exactly, and 50 is more than half. */
+            vote_pass_percent: number;
+            vote_can_abstain: boolean;
+            /**
+             * @description Who can see how each member voted, once a name is settled: nobody, whoever holds `rush:run_vote`, or everyone who can see the vote or the prospect.
+             * @enum {string}
+             */
+            vote_names_seen_by: "nobody" | "runner" | "everyone";
         };
         SaveRushSettingsDto: {
             stale_days?: number;
@@ -15948,6 +16204,13 @@ export interface components {
              * @description A channel everyone who can read holds `rush:view`; null posts no card.
              */
             card_channel_id?: string | null;
+            /** @description Roles of this chapter. A change here or below applies to names opened after it, never to one that is open. */
+            vote_role_ids?: string[];
+            vote_quorum_percent?: number;
+            vote_pass_percent?: number;
+            vote_can_abstain?: boolean;
+            /** @enum {string} */
+            vote_names_seen_by?: "nobody" | "runner" | "everyone";
         };
         RushContactDto: {
             /** Format: uuid */
@@ -16075,6 +16338,136 @@ export interface components {
              * @description Always null: phones on 0.15 to 0.20 require the field.
              */
             bid_invite_sent: boolean | null;
+        };
+        RushBidVoteNameDto: {
+            /**
+             * @description Null until the name is settled.
+             * @enum {string|null}
+             */
+            result: "passed" | "not_passed" | null;
+            /**
+             * Format: date-time
+             * @description When the name was settled.
+             */
+            closed_at: string | null;
+            /** @description Sent, with the other two counts, once the name is settled and only to a caller who holds `rush:run_vote` or may see the names. Left out on an entered result, which has no count. */
+            yes_count?: number;
+            no_count?: number;
+            abstain_count?: number;
+            /** @description The caller may read who gave each answer (`GET /v1/rush/bid-votes/names/{nameId}/voters`). */
+            viewer_sees_names: boolean;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            candidate_id: string;
+            /** @description Their place in the vote, from 1. */
+            position: number;
+            /** @description Goes up by one each time the name is voted on again. A `count` signal is for one round. */
+            round: number;
+            /**
+             * @description `waiting` hasn’t opened; `open` takes answers; `closed` has a result; `too_few` closed short of quorum in a day vote and can be kept open; `skipped` was passed over and can be opened; `ended` ended without a result.
+             * @enum {string}
+             */
+            status: "waiting" | "open" | "too_few" | "closed" | "skipped" | "ended";
+            display_name: string;
+            class_year: number | null;
+            /**
+             * Format: uuid
+             * @description The member who is the prospect’s main point of contact.
+             */
+            owner_id: string | null;
+            owner_name: string | null;
+            /** @description Left out, with `rating_count`, for a caller without `rush:view_results`; null when nobody has rated them. */
+            rating_average?: number | null;
+            rating_count?: number;
+            /** @description How many members may vote on the name. This and the four rules below are copied from the settings when the name opens, so they are null before that and on an entered result. */
+            eligible: number | null;
+            /** @description How many must vote for the name to be settled. */
+            quorum_needed: number | null;
+            /** @description Percent of the yes and no votes that must be yes to pass. */
+            pass_percent: number | null;
+            can_abstain: boolean | null;
+            /** @enum {string|null} */
+            names_seen_by: "nobody" | "runner" | "everyone" | null;
+            /** @description How many have voted. While a name is open this is all anyone is told, whoever runs the vote included. 0 for a name that ended without a result, whose ballots are deleted, and for an entered result. */
+            voted: number;
+            /** @description The name is open and the caller is one of its voters. */
+            viewer_can_answer: boolean;
+            /**
+             * @description The caller’s own answer. Null once an anonymous name is settled, because its ballots are deleted.
+             * @enum {string|null}
+             */
+            viewer_answer: "yes" | "no" | "abstain" | null;
+        };
+        RushBidVoteDto: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description `room` opens one name at a time; `until` opens all of them and closes at `closes_at`; `outside` is a vote held elsewhere whose results were entered.
+             * @enum {string}
+             */
+            mode: "room" | "until" | "outside";
+            /** @enum {string} */
+            status: "open" | "ended";
+            /**
+             * Format: date-time
+             * @description When a day vote closes. Null for the other modes.
+             */
+            closes_at: string | null;
+            /** Format: date-time */
+            started_at: string;
+            /** @description The caller holds `rush:run_vote`. */
+            viewer_runs: boolean;
+            /** @description In the vote’s order. A prospect who is the caller is left out, so `position` can skip one. */
+            names: components["schemas"]["RushBidVoteNameDto"][];
+        };
+        RunningRushBidVoteDto: {
+            /** @description Null when none is running, or when the caller neither votes in it nor holds `rush:run_vote`. */
+            vote: components["schemas"]["RushBidVoteDto"] | null;
+        };
+        StartRushBidVoteDto: {
+            /** @enum {string} */
+            mode: "room" | "until";
+            /**
+             * Format: date-time
+             * @description Required for `until`: from 5 minutes to 14 days from now. Not read for `room`.
+             */
+            closes_at?: string;
+        };
+        RushBidVoteResultInputDto: {
+            /** Format: uuid */
+            candidate_id: string;
+            passed: boolean;
+        };
+        EnterRushBidVoteResultsDto: {
+            /** @description Prospects who are Bid ready, each once. */
+            results: components["schemas"]["RushBidVoteResultInputDto"][];
+        };
+        CastRushBidVoteDto: {
+            /**
+             * @description Replaces the caller’s earlier answer while the name is open.
+             * @enum {string}
+             */
+            answer: "yes" | "no" | "abstain";
+        };
+        RushBidVoteBallotDto: {
+            /** @description How many have voted on the name. */
+            voted: number;
+            /**
+             * @description The mode of the vote the name is in.
+             * @enum {string}
+             */
+            mode: "room" | "until";
+        };
+        RushBidVotePersonDto: {
+            /** Format: uuid */
+            user_id: string;
+            display_name: string;
+        };
+        RushBidVoteAnswersDto: {
+            yes: components["schemas"]["RushBidVotePersonDto"][];
+            no: components["schemas"]["RushBidVotePersonDto"][];
+            abstain: components["schemas"]["RushBidVotePersonDto"][];
         };
         InterestFormOptionDto: {
             id: string;
@@ -17811,11 +18204,26 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
+        NeedsYouBidVoteDto: {
+            /** Format: uuid */
+            vote_id: string;
+            /** @enum {string} */
+            mode: "room" | "until";
+            /**
+             * Format: date-time
+             * @description When a day vote closes. Null for a vote in the room.
+             */
+            closes_at: string | null;
+            /** @description How many names are open that the caller may answer and hasn’t: 1 or more. */
+            left: number;
+        };
         NeedsYouDto: {
             /** @description The chat cards waiting on the caller’s answer, soonest to close first and those with no closing time last, at most 25. */
             asks: components["schemas"]["NeedsYouAskDto"][];
             /** @description The caller’s message reminders: due ones newest first, then waiting ones soonest first. */
             reminders: components["schemas"]["ActivityReminderDto"][];
+            /** @description The running vote on bids while names in it wait on the caller’s answer. Null otherwise, with Recruitment off, for a council, and when it could not be read. */
+            bid_vote: components["schemas"]["NeedsYouBidVoteDto"] | null;
         };
         ActivityArchiveDto: {
             /** @description Events that invited the caller whose check-in has closed (15 minutes after the end), ending in the last 30 days and starting after the caller joined, newest first, at most 25. Each meeting of a series is its own row. `checked_in` says whether the caller was marked present or late; `check_in_open` is always false. */
@@ -31953,36 +32361,6 @@ export interface operations {
             };
         };
     };
-    RushController_vote_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RushCandidateViewDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
     RushController_bid_v1: {
         parameters: {
             query?: never;
@@ -32795,7 +33173,7 @@ export interface operations {
             };
         };
     };
-    RetiredRushBidController_accept_v1: {
+    RetiredRushController_vote_v1: {
         parameters: {
             query?: never;
             header?: never;
@@ -32806,15 +33184,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RushBidDto"];
+                    "application/json": components["schemas"]["RushCandidateViewDto"];
                 };
             };
-            /** @description This is no longer available. Update the app to mark who joined or said no. */
+            /** @description This is no longer available. */
             410: {
                 headers: {
                     [name: string]: unknown;
@@ -32832,7 +33210,7 @@ export interface operations {
             };
         };
     };
-    RetiredRushBidController_confirm_v1: {
+    RetiredRushController_accept_v1: {
         parameters: {
             query?: never;
             header?: never;
@@ -32851,7 +33229,7 @@ export interface operations {
                     "application/json": components["schemas"]["RushBidDto"];
                 };
             };
-            /** @description This is no longer available. Update the app to mark who joined or said no. */
+            /** @description This is no longer available. */
             410: {
                 headers: {
                     [name: string]: unknown;
@@ -32869,7 +33247,7 @@ export interface operations {
             };
         };
     };
-    RetiredRushBidController_rescind_v1: {
+    RetiredRushController_confirm_v1: {
         parameters: {
             query?: never;
             header?: never;
@@ -32888,12 +33266,415 @@ export interface operations {
                     "application/json": components["schemas"]["RushBidDto"];
                 };
             };
-            /** @description This is no longer available. Update the app to mark who joined or said no. */
+            /** @description This is no longer available. */
             410: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    RetiredRushController_rescind_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RushBidDto"];
+                };
+            };
+            /** @description This is no longer available. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    RushBidVoteController_running_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunningRushBidVoteDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    RushBidVoteController_get_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RushBidVoteDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    RushBidVoteController_start_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartRushBidVoteDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RushBidVoteDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    RushBidVoteController_enterResults_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnterRushBidVoteResultsDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RushBidVoteDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    RushBidVoteController_cast_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nameId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CastRushBidVoteDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RushBidVoteBallotDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    RushBidVoteController_voters_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nameId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RushBidVoteAnswersDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    RushBidVoteController_openName_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nameId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RushBidVoteDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    RushBidVoteController_closeName_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nameId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RushBidVoteDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    RushBidVoteController_skipName_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nameId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RushBidVoteDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    RushBidVoteController_close_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RushBidVoteDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    RushBidVoteController_extend_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RushBidVoteDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    RushBidVoteController_end_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RushBidVoteDto"];
+                };
             };
             /** @description Error */
             default: {

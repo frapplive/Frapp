@@ -1,4 +1,5 @@
 import {
+  formatClosesAt,
   formatDueDate,
   formatEventDays,
   formatEventWhen,
@@ -133,6 +134,33 @@ describe('formatEventWhen', () => {
     expect(
       formatEventWhen('2026-11-10T05:00:00Z', '2026-11-10T17:00:00Z', NY),
     ).toBe('Tuesday, November 10, 12 AM–12 PM');
+  });
+});
+
+describe('formatClosesAt', () => {
+  const NEW_YORK = 'America/New_York';
+  // 3:00 PM on Friday, November 13 in New York.
+  const now = new Date('2026-11-13T20:00:00Z');
+  const at = (iso: string, timeZone = NEW_YORK, labelZone = false) =>
+    formatClosesAt(new Date(iso), { timeZone, labelZone, now });
+
+  it('names today and tomorrow, and any other day by its date', () => {
+    expect(at('2026-11-14T01:30:00Z')).toBe('today at 8:30 PM');
+    expect(at('2026-11-15T01:00:00Z')).toBe('tomorrow at 8:00 PM');
+    expect(at('2026-11-16T01:00:00Z')).toBe('Sunday, November 15 at 8:00 PM');
+  });
+
+  it("reads the day on the reader's own calendar", () => {
+    expect(at('2026-11-14T05:00:00Z', 'America/Los_Angeles')).toBe(
+      'today at 9:00 PM',
+    );
+    expect(at('2026-11-14T05:00:00Z')).toBe('tomorrow at 12:00 AM');
+  });
+
+  it('names the zone for a reader whose own is unknown', () => {
+    expect(at('2026-11-15T01:00:00Z', NEW_YORK, true)).toBe(
+      'tomorrow at 8:00 PM EST',
+    );
   });
 });
 

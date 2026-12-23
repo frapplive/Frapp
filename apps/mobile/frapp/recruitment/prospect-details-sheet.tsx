@@ -3,7 +3,6 @@ import { Linking, StyleSheet, Text, View } from "react-native";
 import {
   RUSH_NEEDS_FOLLOW_UP,
   useMemberDisplayNames,
-  type RushPipelineAccess,
   type RushPipelineCandidate,
   type RushTag,
 } from "@repo/hooks";
@@ -19,7 +18,6 @@ import {
   useRushProspectOwner,
   useRushProspectRating,
   useRushProspectTags,
-  useRushProspectVote,
   useRushSignUpReferrer,
   useRushTagSearch,
   type RushProspectFollowUpProps,
@@ -115,7 +113,7 @@ function ProspectDetails(props: ProspectDetailsProps) {
         <View style={styles.section}>
           <SectionHeader title={WORDS.thinks} />
           <View style={styles.rows}>
-            {access.vote ? (
+            {access.rate ? (
               <PropertyRow label={WORDS.yourRating}>
                 <Rating candidate={candidate} writable={writable} />
               </PropertyRow>
@@ -123,15 +121,6 @@ function ProspectDetails(props: ProspectDetailsProps) {
             {view.results ? (
               <PropertyRow label={WORDS.everyone}>
                 <Value>{view.results}</Value>
-              </PropertyRow>
-            ) : null}
-            {view.showVotes ? (
-              <PropertyRow label={WORDS.votes}>
-                <Votes
-                  candidate={candidate}
-                  access={access}
-                  writable={writable}
-                />
               </PropertyRow>
             ) : null}
           </View>
@@ -362,43 +351,6 @@ function Rating({
           />
         );
       })}
-    </View>
-  );
-}
-
-/** The vote (`useRushProspectVote`): Vote, then Voted. */
-function Votes({
-  candidate,
-  access,
-  writable,
-}: {
-  candidate: RushPipelineCandidate;
-  access: RushPipelineAccess;
-  writable: boolean;
-}) {
-  const { count, pending, vote } = useRushProspectVote(
-    candidate,
-    access,
-    failed,
-  );
-  return (
-    <View style={styles.inline}>
-      {access.vote ? (
-        candidate.viewer_has_voted ? (
-          <Chip tone="on" label={WORDS.voted} />
-        ) : writable ? (
-          <Button
-            size="base"
-            symbol="thumbsUp"
-            label={WORDS.vote}
-            pending={pending}
-            onPress={vote}
-          />
-        ) : null
-      ) : null}
-      {count !== undefined ? (
-        <Text style={styles.count}>{String(count)}</Text>
-      ) : null}
     </View>
   );
 }
@@ -699,11 +651,6 @@ const styles = StyleSheet.create({
     gap: space[2],
   },
   stars: { flexDirection: "row", alignItems: "center" },
-  count: {
-    ...text("label"),
-    color: color.textMuted,
-    fontVariant: ["tabular-nums"],
-  },
   chips: {
     flexDirection: "row",
     flexWrap: "wrap",

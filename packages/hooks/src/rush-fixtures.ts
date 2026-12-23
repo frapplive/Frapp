@@ -79,18 +79,14 @@ export const RUSH_NO_BID: RushBidFields = {
 
 /**
  * The results fields as a viewer with `rush:view_results` reads them before
- * anyone has rated or voted. Not in `rushCandidateFixture`'s defaults: the
+ * anyone has rated. Not in `rushCandidateFixture`'s defaults: the
  * API leaves them out for a viewer without that permission (#4084), and the
  * rules read their absence.
  */
 export const RUSH_NO_RESULTS = {
   rating_average: null,
   rating_count: 0,
-  vote_count: 0,
-} satisfies Pick<
-  RushPipelineCandidate,
-  "rating_average" | "rating_count" | "vote_count"
->;
+} satisfies Pick<RushPipelineCandidate, "rating_average" | "rating_count">;
 
 /** A prospect: open, new, nobody's, never contacted, no bid. */
 export function rushCandidateFixture(

@@ -133,10 +133,6 @@ vi.mock("../directory/invite-dialog", () => ({
     );
   },
 }));
-vi.mock("@repo/hooks/use-rush", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks/use-rush")>()),
-  useVoteRushCandidate: () => ({ mutate: vi.fn(), isPending: false }),
-}));
 vi.mock("@repo/hooks/use-interest-form", () => ({
   useCandidateForm: () => query(state.form),
   useLinkFormNamesake: ({

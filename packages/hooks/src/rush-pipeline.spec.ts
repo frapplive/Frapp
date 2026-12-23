@@ -53,7 +53,7 @@ describe("rushPipelineAccess (#5924)", () => {
     move: false,
     writeNotes: false,
     readNotes: false,
-    vote: false,
+    rate: false,
     bid: false,
     invite: false,
     viewResults: false,

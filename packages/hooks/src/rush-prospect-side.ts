@@ -29,7 +29,6 @@ import { rushDayInSentence } from "./rush-dates";
 import { rushFollowUpFor, rushRowMark } from "./rush-work";
 import { actionFailure, type ActionFailure } from "./use-failure-line";
 import { useMemberDisplayNames } from "./use-members";
-import { useVoteRushCandidate } from "./use-rush";
 import {
   useConfirmFormReferrer,
   useDismissFormReferrer,
@@ -116,8 +115,6 @@ export function rushProspectSideView({
   const standing = rushStanding(candidate, stages);
   const marked = standing === "given" || standing === "joined";
   const results = access.viewResults ? rushRatingSummary(candidate) : null;
-  const showVotes =
-    access.vote || (access.viewResults && candidate.vote_count !== undefined);
   return {
     closed: current?.category === "closed",
     canMove: access.move && writable && !marked,
@@ -132,8 +129,7 @@ export function rushProspectSideView({
     canAnswerReferrer: access.add && writable && !self,
     stale: rushRowMark(candidate, staleDays, today)?.tone === "stale",
     results,
-    showVotes,
-    thinks: access.vote || results !== null || showVotes,
+    thinks: access.rate || results !== null,
     canTag: access.writeNotes && writable,
     canCreateTag: access.manage && writable,
   };
@@ -418,25 +414,6 @@ export function useRushProspectRating(
         { candidateId: candidate.id, rating: step },
         { onError: failed(WORDS.failed.rating) },
       ),
-  };
-}
-
-/**
- * The vote (`rush:vote`): Vote until you have, then Voted, with no unvote,
- * as the API has none. How many have voted shows only to a role that sees
- * results; the room never sees who.
- */
-export function useRushProspectVote(
-  candidate: RushPipelineCandidate,
-  access: RushPipelineAccess,
-  failed: RushWriteFailed,
-) {
-  const vote = useVoteRushCandidate();
-  return {
-    count: access.viewResults ? candidate.vote_count : undefined,
-    pending: vote.isPending,
-    vote: () =>
-      vote.mutate(candidate.id, { onError: failed(WORDS.failed.vote) }),
   };
 }
 

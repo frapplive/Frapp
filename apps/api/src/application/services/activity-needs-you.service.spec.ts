@@ -1,3 +1,4 @@
+import * as caughtFailure from '../../infrastructure/observability/report-caught-failure';
 import type {
   ActivityCardReads,
   ChatChannelView,
@@ -8,6 +9,7 @@ import type { IChatMessageRepository } from '#domain/repositories/chat.repositor
 import type { ChatBlockService } from './chat-block.service';
 import type { ChatReminderService } from './chat-reminder.service';
 import type { ChatChannelListService } from './chat-channel-list.service';
+import type { RushBidVoteService } from './rush-bid-vote.service';
 import {
   ActivityNeedsYouService,
   NEEDS_YOU_ASK_LIMIT,
@@ -87,6 +89,7 @@ function setup(
     ...member,
   });
   const listFor = jest.fn().mockResolvedValue([{ id: 'reminder-1' }]);
+  const waitingOn = jest.fn().mockResolvedValue(null);
   const service = new ActivityNeedsYouService(
     {
       getChannels: jest
@@ -101,8 +104,9 @@ function setup(
     { readActivityCards } as unknown as IChatMessageRepository,
     { readMember } as unknown as IActivityItemReadRepository,
     { listFor } as unknown as ChatReminderService,
+    { waitingOn } as unknown as RushBidVoteService,
   );
-  return { service, readActivityCards, readMember, listFor };
+  return { service, readActivityCards, readMember, listFor, waitingOn };
 }
 
 const idsOf = async (built: ReturnType<typeof setup>) =>
@@ -238,7 +242,52 @@ describe('ActivityNeedsYouService', () => {
     );
   });
 
-  it('fails whole when a read fails, so a client keeps the list it has', async () => {
+  describe('the vote on bids (#7674)', () => {
+    const waiting = {
+      vote_id: 'vote-1',
+      mode: 'until',
+      closes_at: hoursFromNow(24),
+      left: 3,
+    };
+
+    it('serves the running vote while names in it wait on the caller', async () => {
+      const { service, waitingOn } = setup({});
+      waitingOn.mockResolvedValue(waiting);
+      expect(
+        (await service.getNeedsYou('chapter', ME, null, NOW)).bid_vote,
+      ).toEqual(waiting);
+      expect(waitingOn).toHaveBeenCalledWith('chapter', ME);
+    });
+
+    it('reads no vote while the chapter has Recruitment off', async () => {
+      const { service, waitingOn } = setup({});
+      waitingOn.mockResolvedValue(waiting);
+      expect(
+        (await service.getNeedsYou('chapter', ME, { rush: false }, NOW))
+          .bid_vote,
+      ).toBeNull();
+      expect(waitingOn).not.toHaveBeenCalled();
+    });
+
+    it('serves the rest when the vote can’t be read', async () => {
+      const report = jest
+        .spyOn(caughtFailure, 'reportCaughtFailure')
+        .mockImplementation(() => undefined);
+      const { service, waitingOn } = setup({ polls: [poll('p', null)] });
+      waitingOn.mockRejectedValue(new Error('down'));
+      const view = await service.getNeedsYou('chapter', ME, null, NOW);
+      expect(view.bid_vote).toBeNull();
+      expect(view.asks.map((ask) => ask.message_id)).toEqual(['p']);
+      expect(view.reminders).toEqual([{ id: 'reminder-1' }]);
+      expect(report).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ level: 'error', site: 'needs-you-bid-vote' }),
+      );
+      report.mockRestore();
+    });
+  });
+
+  it('fails whole when a chat read fails, so a client keeps the list it has', async () => {
     const { service, readMember } = setup({ polls: [poll('p', null)] });
     readMember.mockRejectedValue(new Error('down'));
     await expect(service.getNeedsYou('chapter', ME, null, NOW)).rejects.toThrow(

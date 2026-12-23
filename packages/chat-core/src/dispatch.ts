@@ -84,7 +84,7 @@ export interface DispatchResult {
    */
   cause?: unknown;
   /**
-   * The command named several things and ran nothing: `/<vocab> vote|bid
+   * The command named several things and ran nothing: `/<vocab> bid
    * <name>` when two prospects share the name (`ifc-recruitment.md` § Name
    * lookup). The caller offers `options` and runs the same command again with
    * the picked option's `args`, which name it by id. Set only with `ok:
@@ -1729,9 +1729,9 @@ function rushMatchDetail(match: RushNameMatch): string {
 }
 
 /**
- * Dispatch `/<vocab> add|vote|bid`. `add` is a heavy command (loading
- * placeholder + `POST /v1/rush/candidates` + `card_posted`). `vote` and `bid`
- * mutate in place with no placeholder — the existing card live-updates.
+ * Dispatch `/<vocab> add|bid`. `add` is a heavy command (loading placeholder
+ * + `POST /v1/rush/candidates` + `card_posted`). `bid` mutates in place with
+ * no placeholder — the existing card live-updates.
  */
 async function dispatchRush(
   ctx: ChatActionContext,
@@ -1751,13 +1751,9 @@ async function dispatchRush(
     );
   }
 
-  const token =
-    parsed.value.action === "vote"
-      ? (parsed.value.candidateId ?? parsed.value.candidateToken ?? "")
-      : parsed.value.candidateToken;
+  const token = parsed.value.candidateToken;
   const lookup = await resolveRushCandidate(ctx, token);
   if (lookup.kind === "several") {
-    const action = parsed.value.action;
     return {
       ok: false,
       error: "Several prospects match that name. Pick one.",
@@ -1766,7 +1762,7 @@ async function dispatchRush(
         options: lookup.matches.map((match) => ({
           label: match.display_name,
           detail: rushMatchDetail(match),
-          args: `${action} ${match.id}`,
+          args: `bid ${match.id}`,
         })),
       },
     };
@@ -1774,23 +1770,16 @@ async function dispatchRush(
   if (lookup.kind === "none") {
     return { ok: false, error: "No candidate matches that name" };
   }
-  const id = lookup.id;
-
-  const path =
-    parsed.value.action === "vote"
-      ? "/v1/rush/candidates/{id}/vote"
-      : "/v1/rush/candidates/{id}/bid";
-  const fallback =
-    parsed.value.action === "vote"
-      ? "Couldn't record that vote"
-      : "Couldn't mark that bid given";
 
   try {
-    const result = await ctx.apiClient.POST(path, {
-      params: { path: { id } },
+    const result = await ctx.apiClient.POST("/v1/rush/candidates/{id}/bid", {
+      params: { path: { id: lookup.id } },
     });
     if (!responseStatus(result).ok) {
-      return { ok: false, error: apiErrorMessage(result.error, fallback) };
+      return {
+        ok: false,
+        error: apiErrorMessage(result.error, "Couldn't mark that bid given"),
+      };
     }
   } catch {
     return { ok: false, error: "Couldn't reach the recruitment service" };

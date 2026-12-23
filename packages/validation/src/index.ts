@@ -375,6 +375,8 @@ export * from "./role-hues";
 export * from "./role-preview-copy";
 export * from "./role-rank";
 export * from "./role-summary";
+// The chapter's vote on bids: its modes, answers, limits and quorum (#7674).
+export * from "./rush-bid-vote";
 // The recruitment pipeline's stage categories, closed reasons and limits (#5924).
 export * from "./rush-pipeline";
 export * from "./rush-signups-card";
