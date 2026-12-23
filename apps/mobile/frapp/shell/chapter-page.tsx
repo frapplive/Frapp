@@ -12,8 +12,10 @@ import {
   SHELL_WORDS,
   SWITCH_CHAPTER_FAILED,
   hasCouncilChapters,
+  hasCouncilRecruitment,
   type ShellPlace,
 } from "@repo/validation";
+import { COUNCIL_RECRUITMENT_WORDS } from "@repo/hooks/council-recruitment";
 import { useAuthSession } from "@/lib/auth-session";
 import { useSelectChapter } from "@/lib/select-chapter";
 import { tenantRowBody } from "@/lib/tenant-kind";
@@ -79,8 +81,8 @@ export function useHasChapterSettings(): boolean {
  * that is the chapter's, in one place. Its mark and name, then the
  * Directory, Resources, Recruitment and Photos, then Chapter settings and Switch
  * chapter, each drawn only for someone who has it (`shellPlaces`). A
- * council's page leads with its Chapters (#8307), as web's council sidebar
- * draws it first after Messages.
+ * council's page leads with its Recruitment (#8788) and Chapters (#8307), as
+ * web's council sidebar draws them after Messages.
  *
  * Switch chapter opens a sheet of the member's chapters: one short pick
  * over the page, with a check on the one that is open. The board draws the
@@ -106,6 +108,7 @@ export function ChapterPage() {
   const settings = useHasChapterSettings();
   const several = memberships.length > 1;
   const councilChapters = hasCouncilChapters(access);
+  const councilRecruitment = hasCouncilRecruitment(access);
 
   const pick = (id: string) => {
     if (id === chapterId) {
@@ -160,8 +163,25 @@ export function ChapterPage() {
         ) : null}
       </View>
       <View style={styles.groups}>
-        {pagePlaces.length > 0 || councilChapters ? (
+        {pagePlaces.length > 0 || councilChapters || councilRecruitment ? (
           <Group>
+            {councilRecruitment ? (
+              <Row
+                key="council-recruitment"
+                size="base"
+                lead={
+                  <Symbol
+                    name={PLACE_SYMBOLS.recruitment}
+                    tint={color.textMuted}
+                  />
+                }
+                title={COUNCIL_RECRUITMENT_WORDS.title}
+                trailing={
+                  <Symbol name="open" size="small" tint={color.textFaint} />
+                }
+                onOpen={() => open(SHELL_PATHS.councilRecruitment)}
+              />
+            ) : null}
             {councilChapters ? (
               <Row
                 key="council-chapters"

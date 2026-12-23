@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import {
+  isRecruitmentModel,
   isTenantKind,
   shellPlaces,
   type ShellAccess,
@@ -29,6 +30,9 @@ export function shellLook(
       : undefined,
     enabledModules: chapter?.enabled_modules,
     kind: isTenantKind(chapter?.kind) ? chapter.kind : undefined,
+    recruitmentModel: isRecruitmentModel(chapter?.recruitment_model)
+      ? chapter.recruitment_model
+      : undefined,
   };
   return { chapter, access, places: shellPlaces(access) };
 }

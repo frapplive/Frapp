@@ -46,9 +46,15 @@ export const PROTECTED_ROUTE_PREFIXES = [
   "/found",
 ];
 
-function needsAuth(pathname: string) {
-  return PROTECTED_ROUTE_PREFIXES.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+/** Gated alone: a council's Recruitment, with a public page under it. */
+export const PROTECTED_PAGES = ["/recruitment"];
+
+export function needsAuth(pathname: string) {
+  return (
+    PROTECTED_PAGES.includes(pathname) ||
+    PROTECTED_ROUTE_PREFIXES.some(
+      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+    )
   );
 }
 
@@ -316,6 +322,7 @@ export const config = {
     "/start-council",
     "/bid-night",
     "/found",
+    "/recruitment",
     "/dashboard/:path*",
     {
       source:

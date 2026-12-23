@@ -50,12 +50,26 @@ describe("council profiles", () => {
   );
 
   it("drops every council-recruitment key under the none model", () => {
-    const board = COUNCIL_PROFILES.ifc.tiers[0]!.permissions;
-    expect(board).toContain("council:recruitment_view");
-    const none = keysForRecruitmentModel(board, "none");
-    expect(none).not.toContain("council:recruitment_view");
-    expect(none).toContain("council:announce");
-    expect(keysForRecruitmentModel(board, "open_bidding")).toEqual([...board]);
+    const keys = ["council:announce", "council:recruitment_view"];
+    expect(keysForRecruitmentModel(keys, "none")).toEqual(["council:announce"]);
+    expect(keysForRecruitmentModel(keys, "open_bidding")).toEqual(keys);
+  });
+
+  // The list names who is talking to which chapter, and a council's officers
+  // are in those chapters (#8788).
+  it("opens the recruitment list to the President and the VP Recruitment, never a whole tier", () => {
+    for (const profile of Object.values(COUNCIL_PROFILES)) {
+      for (const tier of profile.tiers) {
+        expect(tier.permissions).not.toContain("council:recruitment_view");
+      }
+      const readers = profile.roles
+        .filter((r) => r.extraPermissions.includes("council:recruitment_view"))
+        .map((r) => r.name);
+      expect(["President", "VP Recruitment"]).toEqual(
+        expect.arrayContaining(readers),
+      );
+      expect(readers).toContain("President");
+    }
   });
 
   it("defaults each type to the model council-types.md gives it", () => {
