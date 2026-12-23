@@ -40,7 +40,7 @@ A line marked *(untested)* is built but no test pins it.
   - requests for more time on a task, and asks for a meeting's minutes
   - custom-field values, snoozed Activity rows and scheduled messages, which go with the `members` row
 - Deleting an account counts as saying No to AI. The member's passages leave the chat index, and answers in other members' Ask chats that read their messages are taken out, at the next hourly pass rather than at once.
-- An invite sent to the person, or that they joined with, loses its address and stays as the chapter's record. An address they joined under before leaving a chapter can stay, because nothing ties it to them any more. The Discord name saved when they connected a server is cleared too. Accounts deleted before 2026-12-23 keep both.
+- An invite sent to the person's current address, or that their membership says they joined with, loses its address and stays as the chapter's record. One still waiting keeps working as a one-use link, but isn't offered at sign-in any more. An address they used before can stay, because nothing ties it to them. The Discord name saved when they connected a server is cleared too. Accounts deleted before this rule (2026-12-23) keep both.
 - An Ask photo's row goes at once, but the file waits for the hourly sweep, which deletes it once it is a day old.
 - The Google Calendar link is only marked for disconnection, because Frapp still needs the token to delete its calendar from the person's Google account. It gives up after three days and deletes the row anyway.
 - Report exports are dropped for every chapter the person is in now, whole, because one person can't be cut out of a PDF. Exports can be made again and no row points at them.
