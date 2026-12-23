@@ -228,6 +228,7 @@ export * from "./message-link";
 export * from "./message-text";
 // Web addresses in written text (#2775).
 export * from "./message-urls";
+export * from "./mid-sentence";
 // Posted minutes sent to a channel as a card (#7285).
 export * from "./minutes-card";
 // A draft's action items in the new app: who each is for, and its Tasks tab (#7289).
@@ -299,7 +300,6 @@ export * from "./permission-registry";
 export * from "./permissions";
 export * from "./personal-settings";
 export * from "./phone";
-export * from "./mid-sentence";
 export * from "./phone-reach";
 // Photos' album limits (#6263).
 export * from "./photo-albums";
