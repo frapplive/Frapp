@@ -257,8 +257,11 @@ function Roles({
           label={WORDS.roles}
           className="fr:min-w-menu"
           trigger={
-            <Button size="small" track="Add council event role">
-              <S.plus aria-hidden="true" />
+            <Button
+              size="small"
+              track="Add council event role"
+              glyph={<S.plus aria-hidden="true" />}
+            >
               {WORDS.addRole}
             </Button>
           }

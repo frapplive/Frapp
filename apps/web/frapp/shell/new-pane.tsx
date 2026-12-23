@@ -16,7 +16,7 @@ import { PaneBack, PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
 import { EmptyLine } from "../ui/states";
 import { S, type SymbolIcon } from "../ui/symbol";
-import { newIntentPath, PLACE_PATHS, profilePath } from "./pages";
+import { newIntentPath, PAGE_PATHS, PLACE_PATHS, profilePath } from "./pages";
 import { useShellAccess } from "./use-shell-access";
 
 /**
@@ -42,14 +42,16 @@ const ACTIONS: Partial<
   upload: { href: newIntentPath(PLACE_PATHS.resources), icon: S.upload },
 };
 
+/** A council's New event opens on its own Calendar (#8909). */
+const COUNCIL_EVENT_NEW = newIntentPath(PAGE_PATHS.councilCalendar);
+
 /**
  * The actions this member can start from the browser, in the shared order
  * and behind the one rule for who may use each (`availableNewActions`),
  * which the phone's + reads too.
  */
-function useNewActions(): NewActionKey[] {
-  const { permissions, enabledModules, kind } = useShellAccess().access;
-  const council = kind === "council";
+function useNewActions(council: boolean): NewActionKey[] {
+  const { permissions, enabledModules } = useShellAccess().access;
   return useMemo(() => {
     const available = new Set(
       availableNewActions({ permissions, enabledModules, council }),
@@ -72,7 +74,8 @@ export function NewPane({
   back: { to: string; onBack: () => void } | null;
   onClose: () => void;
 }) {
-  const actions = useNewActions();
+  const council = useShellAccess().access.kind === "council";
+  const actions = useNewActions(council);
   const pane = useRef<HTMLElement>(null);
   // Escape and the first Tab are the pane's from the moment it opens.
   useEffect(() => pane.current?.focus({ preventScroll: true }), []);
@@ -98,6 +101,8 @@ export function NewPane({
           ) : (
             actions.map((key) => {
               const action = ACTIONS[key]!;
+              const href =
+                council && key === "newEvent" ? COUNCIL_EVENT_NEW : action.href;
               const Icon = action.icon;
               return (
                 <Row
@@ -111,7 +116,7 @@ export function NewPane({
                   }
                   title={NEW_ACTION_LABELS[key]}
                   track={NEW_ACTION_LABELS[key]}
-                  href={action.href}
+                  href={href}
                   onFollow={onClose}
                 />
               );

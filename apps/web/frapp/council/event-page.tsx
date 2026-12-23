@@ -300,7 +300,10 @@ function Count({
       ) : short ? (
         <StatusSymbol status="waiting" word={WORDS.short} />
       ) : standing === "open" ? (
-        <span aria-hidden="true" className="fr:size-status-button" />
+        <span
+          aria-hidden="true"
+          className="fr:size-status-button fr:max-narrow:hidden"
+        />
       ) : null}
     </span>
   );
@@ -474,19 +477,33 @@ function PersonRow({
         },
       ]
     : [];
+  const line = councilPersonLine(person);
+  const came = [
+    ...(person.typed ? [WORDS.typed] : []),
+    formatTimeOfDay(person.checked_in_at),
+  ];
   return (
     <Row
       size="compact"
       lead={<Face size="small" name={person.name} />}
       title={person.name}
-      meta={councilPersonLine(person) ?? undefined}
+      meta={
+        <>
+          {line}
+          {/* The name keeps its room in a narrow window. */}
+          <span className="fr:narrow:hidden">
+            {[...(line ? [""] : []), ...came].join(" · ")}
+          </span>
+        </>
+      }
       menu={entries}
       menuLabel={moreLabel(person.name)}
       trailing={
         <span className="fr:flex fr:items-center fr:gap-2 fr:text-meta fr:whitespace-nowrap fr:text-text-muted">
-          {person.typed ? <span>{WORDS.typed}</span> : null}
-          <span className="fr:tabular-nums">
-            {formatTimeOfDay(person.checked_in_at)}
+          <span className="fr:flex fr:gap-2 fr:tabular-nums fr:max-narrow:hidden">
+            {came.map((word) => (
+              <span key={word}>{word}</span>
+            ))}
           </span>
           {entries.length > 0 ? (
             <MoreMenu label={moreLabel(person.name)} entries={entries} />

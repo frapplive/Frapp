@@ -171,6 +171,17 @@ export const SHELL_PATHS = {
   councilCandidate: "/council-candidate",
   /** One chapter's candidates, pushed over it: `councilRecruitmentChapterPath`. */
   councilRecruitmentChapter: "/council-recruitment-chapter",
+  /**
+   * A council's Calendar (#8909), pushed from the council's page, as web's
+   * sidebar opens `/council-events`. The Calendar tab is a chapter's.
+   */
+  councilCalendar: "/council-calendar",
+  /** One event on it, pushed over the list: `councilEventPath`. */
+  councilEvent: "/council-event",
+  /** One chapter at an event, pushed over it: `councilEventChapterPath`. */
+  councilEventChapter: "/council-event-chapter",
+  /** Its New event, and Edit: `councilEventEditPath`. */
+  councilEventNew: "/council-event-new",
   /** The council's own sign-up form (#8802), as web's `?form=1`. */
   councilForm: "/council-form",
   /** The officer setup checklist (#6563), pushed from its row atop Chat. */
@@ -383,6 +394,21 @@ export function councilCandidatePath(
 export const COUNCIL_CHAPTER_PARAM = "chapter";
 export function councilRecruitmentChapterPath(chapterId: string): string {
   return `${SHELL_PATHS.councilRecruitmentChapter}?${COUNCIL_CHAPTER_PARAM}=${encodeURIComponent(chapterId)}`;
+}
+
+/** One event on a council's calendar (#8909), as web's `?council-event=`. */
+export const COUNCIL_EVENT_PARAM = WEB_ADDRESS_PARAMS.councilEvents.event;
+export function councilEventPath(eventId: string): string {
+  return `${SHELL_PATHS.councilEvent}?${COUNCIL_EVENT_PARAM}=${encodeURIComponent(eventId)}`;
+}
+export function councilEventEditPath(eventId: string): string {
+  return `${SHELL_PATHS.councilEventNew}?${COUNCIL_EVENT_PARAM}=${encodeURIComponent(eventId)}`;
+}
+export function councilEventChapterPath(
+  eventId: string,
+  chapterId: string,
+): string {
+  return `${SHELL_PATHS.councilEventChapter}?${COUNCIL_EVENT_PARAM}=${encodeURIComponent(eventId)}&${COUNCIL_CHAPTER_PARAM}=${encodeURIComponent(chapterId)}`;
 }
 
 /**
@@ -798,6 +824,10 @@ export const COUNCIL_ONLY_PATHS: readonly string[] = [
   SHELL_PATHS.councilCandidate,
   SHELL_PATHS.councilRecruitmentChapter,
   SHELL_PATHS.councilForm,
+  SHELL_PATHS.councilCalendar,
+  SHELL_PATHS.councilEvent,
+  SHELL_PATHS.councilEventChapter,
+  SHELL_PATHS.councilEventNew,
 ];
 
 /** Each quick action's symbol on the plus sheet. */
