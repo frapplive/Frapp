@@ -223,7 +223,8 @@ export function TaskCircle({
 /**
  * The circle as a press (R2Schedule's circle): Mark done on one's own task,
  * Mark joined on a board's card. Raised over the row's or the card's
- * stretched target, so the press is the circle's.
+ * stretched target, so the press is the circle's. A double click is one
+ * press: the row may have left after the first, with another now under it.
  */
 export function CircleButton({
   word,
@@ -257,7 +258,9 @@ export function CircleButton({
           FOCUS_CLASS,
           REACH_CLASS,
         )}
-        onClick={onPress}
+        onClick={(event) => {
+          if (event.detail < 2) onPress();
+        }}
       >
         <TaskCircle overdue={overdue} done={done} />
       </button>

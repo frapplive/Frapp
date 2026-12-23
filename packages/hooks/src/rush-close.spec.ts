@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  rushClosedStages,
-  rushClosedStrip,
-  rushReopenStage,
-} from "./rush-close";
+import { rushClosedStages, rushClosedStrip } from "./rush-close";
 import { rushCandidateFixture, rushStageFixture } from "./rush-fixtures";
 
 const STAGES = [
@@ -17,14 +13,12 @@ const STAGES = [
 const strip = (over: Parameters<typeof rushCandidateFixture>[0]) =>
   rushClosedStrip(rushCandidateFixture(over), STAGES);
 
-describe("closing and reopening", () => {
-  it("closes into the visible Closed stages, and reopens to the first working one", () => {
+describe("rushClosedStages", () => {
+  it("is the visible Closed stages, in board order", () => {
     expect(rushClosedStages(STAGES).map((stage) => stage.key)).toEqual([
       "closed",
       "s_passed",
     ]);
-    expect(rushReopenStage(STAGES)?.key).toBe("new");
-    expect(rushReopenStage([STAGES[2]!])).toBeNull();
   });
 });
 

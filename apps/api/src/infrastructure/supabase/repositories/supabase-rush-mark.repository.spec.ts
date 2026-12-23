@@ -28,13 +28,7 @@ describe('SupabaseRushMarkRepository — tenant scope', () => {
           inA({ id: CAND_A, ...bid }),
           inB({ id: CAND_B, ...bid }),
         ],
-        pnm_interests: [
-          inA({ id: 'i-a', pnm_id: 'pnm-1', withdrawn_at: '2026-12-01' }),
-          inB({ id: 'i-b', pnm_id: 'pnm-1', withdrawn_at: null }),
-        ],
       },
-      // Whether they withdrew is what the read answers, per chapter.
-      collisionExempt: { pnm_interests: ['withdrawn_at'] },
     });
     repo = new SupabaseRushMarkRepository(harness.client);
   });
@@ -62,16 +56,5 @@ describe('SupabaseRushMarkRepository — tenant scope', () => {
     await expect(
       repo.mark(CAND_B, CHAPTER_B, 'extended', { user_id: 'user-1' }),
     ).resolves.toMatchObject({ bid_status: 'extended', user_id: 'user-1' });
-  });
-
-  it('reads a withdrawal from the caller chapter alone', async () => {
-    await expect(
-      harness.expectTenantScoped(CHAPTER_B, () =>
-        repo.hasWithdrawnInterest('pnm-1', CHAPTER_B),
-      ),
-    ).resolves.toBe(false);
-    await expect(repo.hasWithdrawnInterest('pnm-1', CHAPTER_A)).resolves.toBe(
-      true,
-    );
   });
 });

@@ -18925,6 +18925,50 @@
         "tags": [
           "Rush"
         ]
+      },
+      "delete": {
+        "operationId": "RushMarkController_undoSaidNo_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RushBidDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Mark that they didn’t say no: back to the bid as it was given, and reopened (idempotent; 409 with no bid given, or once they joined)",
+        "tags": [
+          "Rush"
+        ]
       }
     },
     "/v1/rush/candidates/{id}/joined": {
@@ -36683,6 +36727,11 @@
           "role": {
             "type": "string",
             "description": "Role name to assign: one of the chapter's roles (400 otherwise), ranked below the caller and never one carrying `*` (403 otherwise; #1830). Omit to use the chapter's configured default invite role."
+          },
+          "rush_candidate_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The prospect this invite is sent from, whom redeeming it marks joined. Needs `rush:bid` too (403 otherwise), with Recruitment on. 404 when they aren’t this chapter’s, 409 when they withdrew."
           }
         }
       },
@@ -36855,7 +36904,7 @@
           "rush_candidate_id": {
             "type": "string",
             "format": "uuid",
-            "description": "The prospect this invite is sent from, whom redeeming it marks joined. Only with one address (400 otherwise). 404 when they aren’t this chapter’s, 409 when they withdrew."
+            "description": "The prospect this invite is sent from, whom redeeming it marks joined. Needs `rush:bid` too (403 otherwise), with Recruitment on. 404 when they aren’t this chapter’s, 409 when they withdrew. Only with one address (400 otherwise)."
           }
         },
         "required": [
@@ -46790,6 +46839,27 @@
           "referrer_name"
         ]
       },
+      "RushProspectInviteDto": {
+        "type": "object",
+        "properties": {
+          "sent_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sent_by_name": {
+            "type": "string"
+          },
+          "pending": {
+            "type": "boolean",
+            "description": "Not used yet, and still in date."
+          }
+        },
+        "required": [
+          "sent_at",
+          "sent_by_name",
+          "pending"
+        ]
+      },
       "RushPipelineCandidateDto": {
         "type": "object",
         "properties": {
@@ -47019,6 +47089,20 @@
                 "$ref": "#/components/schemas/RushSignUpDto"
               }
             ]
+          },
+          "withdrew": {
+            "type": "boolean",
+            "description": "They withdrew or had their information deleted, and haven’t signed up again, even if a member reopened them since. An invite sent from them is refused (409)."
+          },
+          "invite": {
+            "nullable": true,
+            "description": "The newest invite to Frapp sent from this prospect and not turned off; null when there is none.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RushProspectInviteDto"
+              }
+            ]
           }
         },
         "required": [
@@ -47057,7 +47141,9 @@
           "follow_up_user_id",
           "follow_up_user_name",
           "possible_duplicate_id",
-          "sign_up"
+          "sign_up",
+          "withdrew",
+          "invite"
         ]
       },
       "RushPipelineDto": {

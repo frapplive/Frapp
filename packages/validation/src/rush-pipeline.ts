@@ -95,14 +95,6 @@ export function isRushManualClosedReason(
   );
 }
 
-/**
- * Whether a closed prospect asked the chapter to stop: they withdrew or had
- * their information deleted. Nobody invites them from their prospect.
- */
-export function rushProspectWithdrew(closedReason: string | null): boolean {
-  return closedReason === "withdrew" || closedReason === "deleted_info";
-}
-
 export const RUSH_RATING_MIN = 1;
 export const RUSH_RATING_MAX = 5;
 export const RUSH_STAGE_LABEL_MAX = 40;
@@ -153,6 +145,22 @@ export function firstVisibleRushStage<
   return sortRushStages(stages).find(
     (stage) => stage.category === category && !stage.hidden,
   );
+}
+
+/** Where Reopen puts a closed prospect: the first visible working stage. */
+export function rushReopenStage<
+  T extends { category: RushStageCategory; position: number; hidden: boolean },
+>(stages: readonly T[]): T | undefined {
+  return sortRushStages(stages).find(
+    (stage) => stage.category !== "closed" && !stage.hidden,
+  );
+}
+
+/** Where a bid given puts a closed prospect: Bid ready, or where Reopen does. */
+export function rushBidGivenStage<
+  T extends { category: RushStageCategory; position: number; hidden: boolean },
+>(stages: readonly T[]): T | undefined {
+  return firstVisibleRushStage(stages, "bid_ready") ?? rushReopenStage(stages);
 }
 
 /**

@@ -842,7 +842,7 @@ New registry entries (`councilPermission(...)`) are mirrored in `SystemPermissio
 |---|---|---|
 | `council:chapters_manage` | council | Propose, accept, suspend and end member chapters |
 | `council:recruitment_view` | council-recruitment | Read the master list: PNM fields, the forms they filled out, the chapters they picked, bid counts per chapter, who joined where ([§ 3.3](#33-who-sees-what)) |
-| `council:recruitment_manage` | council-recruitment | The council's registration form, roster imports, merges, deleting a PNM on request, season dates and rules, bid-day release, and PNM phone numbers |
+| `council:recruitment_manage` | council-recruitment | The council's registration form, roster imports, merges, deleting a PNM on request, season dates and rules, and PNM phone numbers |
 | `council:grades_import` | council-recruitment | **Explicit grant.** Upload grade files and see the import summary (counts). Reads no grade |
 | `council:eligibility_manage` | council-recruitment | **Explicit grant.** Read GPA, credits and student ID, set the eligibility rule, override a verdict. Includes `council:grades_import`. Every read is logged |
 | `council:recruitment_reports` | council-recruitment | Export the Greek life office's reports |

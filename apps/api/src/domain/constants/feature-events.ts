@@ -273,6 +273,7 @@ export const FEATURE_EVENTS = {
   'rush-candidate-bid': { feature: 'rush', properties: [] },
   'rush-candidate-bid-undone': { feature: 'rush', properties: [] },
   'rush-candidate-said-no': { feature: 'rush', properties: [] },
+  'rush-candidate-said-no-undone': { feature: 'rush', properties: [] },
   // `by_hand`: false when they joined Frapp with an invite sent from their
   // prospect, true when a member marked them.
   'rush-candidate-joined': { feature: 'rush', properties: ['by_hand'] },

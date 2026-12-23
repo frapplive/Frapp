@@ -101,6 +101,20 @@ export function Board({
     setHeldId(null);
     setOver(null);
   };
+  /**
+   * Marks a card's prospect joined, which takes the card away: a keyboard's
+   * place goes on to the next card, or the one before it.
+   */
+  const markJoined = (candidate: RushPipelineCandidate) => {
+    const from = document.activeElement;
+    if (from?.matches(":focus-visible")) {
+      const card = from.closest("[data-card]");
+      (card?.nextElementSibling ?? card?.previousElementSibling)
+        ?.querySelector<HTMLElement>("button")
+        ?.focus();
+    }
+    onMarkJoined(candidate);
+  };
   /** Where a drop on a column lands: its stage, unless it is hidden. */
   const landingsOf = (columnId: string) =>
     (columns.find((column) => column.id === columnId)?.stages ?? []).filter(
@@ -244,7 +258,7 @@ export function Board({
                             word={RUSH_ACTION_WORDS.joined}
                             label={`${RUSH_ACTION_WORDS.joined}: ${candidate.display_name}`}
                             track="board: mark joined"
-                            onPress={() => onMarkJoined(candidate)}
+                            onPress={() => markJoined(candidate)}
                           />
                         ) : null
                       }

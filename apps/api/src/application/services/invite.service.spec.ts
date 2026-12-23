@@ -95,7 +95,12 @@ describe('InviteService', () => {
   >;
   let mockActivation: jest.Mocked<Pick<ActivationService, 'record'>>;
   let mockRbac: jest.Mocked<
-    Pick<RbacService, 'findUserIdsWithAnyPermissions' | 'getRankContext'>
+    Pick<
+      RbacService,
+      | 'findUserIdsWithAnyPermissions'
+      | 'getRankContext'
+      | 'memberHasAnyPermission'
+    >
   >;
   let mockEmailProvider: jest.Mocked<IEmailProvider>;
   let mockConfig: jest.Mocked<Pick<ConfigService, 'get'>>;
@@ -199,6 +204,7 @@ describe('InviteService', () => {
     // Nobody can act on a join unless a test says so (#3656).
     mockRbac = {
       findUserIdsWithAnyPermissions: jest.fn().mockResolvedValue([]),
+      memberHasAnyPermission: jest.fn().mockResolvedValue(true),
       // The inviter holds `*` unless a test says otherwise, so the rank rule
       // (#4071) lets every role but the President's through. The chapter's
       // roles are whatever `mockRoleRepo.findByChapter` answers, read through
@@ -644,7 +650,10 @@ describe('InviteService', () => {
 
     describe('sent from a prospect', () => {
       const send = (emails: string[]) =>
-        service.createWithEmails('ch-1', 'user-1', 'Member', emails, 'cand-1');
+        service.createWithEmails('ch-1', 'user-1', 'Member', emails, {
+          candidateId: 'cand-1',
+          enabledModules: null,
+        });
 
       it('stores the prospect on the invite, for one address however often it is listed', async () => {
         await send(['leo@example.edu', ' LEO@example.edu ']);
@@ -675,6 +684,31 @@ describe('InviteService', () => {
         );
         expect(mockInviteRepo.createEmailed).not.toHaveBeenCalled();
         expect(mockEmailProvider.sendInviteEmail).not.toHaveBeenCalled();
+      });
+
+      it("is refused to a role that can't mark bids, and with Recruitment off", async () => {
+        mockRbac.memberHasAnyPermission.mockResolvedValue(false);
+        await expect(send(['leo@example.edu'])).rejects.toThrow(
+          "Your role can't invite someone from Recruitment.",
+        );
+        expect(mockRbac.memberHasAnyPermission).toHaveBeenCalledWith(
+          'ch-1',
+          'user-1',
+          [SystemPermissions.RUSH_BID],
+        );
+
+        mockRbac.memberHasAnyPermission.mockResolvedValue(true);
+        await expect(
+          service.createWithEmails(
+            'ch-1',
+            'user-1',
+            'Member',
+            ['leo@example.edu'],
+            { candidateId: 'cand-1', enabledModules: { rush: false } },
+          ),
+        ).rejects.toThrow(ForbiddenException);
+        expect(mockRushMarks.requireInvitable).not.toHaveBeenCalled();
+        expect(mockInviteRepo.createEmailed).not.toHaveBeenCalled();
       });
 
       it('is on no other emailed invite', async () => {
@@ -931,6 +965,30 @@ describe('InviteService', () => {
         { batch_size: 2 },
       );
     });
+  });
+
+  it("makes a prospect's own link, and none for one who may not be invited", async () => {
+    mockInviteRepo.create.mockImplementation((data) =>
+      Promise.resolve(inviteRow(data)),
+    );
+    const prospect = { candidateId: 'cand-1', enabledModules: null };
+
+    await service.create('ch-1', 'user-1', 'Member', prospect);
+    expect(mockInviteRepo.create.mock.calls[0][0]).toMatchObject({
+      rush_candidate_id: 'cand-1',
+      reusable: false,
+    });
+
+    mockRushMarks.requireInvitable.mockRejectedValue(
+      new ConflictError('They asked not to be contacted.'),
+    );
+    await expect(
+      service.create('ch-1', 'user-1', 'Member', prospect),
+    ).rejects.toThrow('They asked not to be contacted.');
+    expect(mockInviteRepo.create).toHaveBeenCalledTimes(1);
+
+    await service.create('ch-1', 'user-1', 'Member');
+    expect(mockInviteRepo.create.mock.calls[1][0].rush_candidate_id).toBeNull();
   });
 
   it('records the invite-created activation milestone on a single invite (#267)', async () => {

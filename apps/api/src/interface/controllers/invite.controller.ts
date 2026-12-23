@@ -36,6 +36,7 @@ import {
 import {
   CurrentUser,
   CurrentChapterId,
+  CurrentEnabledModules,
   CurrentMember,
   CurrentVerifiedEmail,
 } from '../decorators/current-user.decorator';
@@ -61,6 +62,7 @@ import {
 } from '../decorators/feature-event.decorator';
 import type {
   BulkEmailInviteResult,
+  InviteProspect,
   RedeemedInvite,
 } from '../../application/services/invite.service';
 
@@ -84,9 +86,15 @@ export class InviteController {
   async create(
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
+    @CurrentEnabledModules() enabledModules: Record<string, boolean> | null,
     @Body() dto: CreateInviteDto,
   ): Promise<InviteListItemDto> {
-    return this.inviteService.create(chapterId, userId, dto.role);
+    return this.inviteService.create(
+      chapterId,
+      userId,
+      dto.role,
+      prospectOf(dto, enabledModules),
+    );
   }
 
   @Get('chapter-link')
@@ -187,6 +195,7 @@ export class InviteController {
   async createWithEmails(
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
+    @CurrentEnabledModules() enabledModules: Record<string, boolean> | null,
     @Body() dto: BulkEmailInviteDto,
   ): Promise<BulkEmailInviteResponseDto> {
     return this.inviteService.createWithEmails(
@@ -194,7 +203,7 @@ export class InviteController {
       userId,
       dto.role,
       dto.emails,
-      dto.rush_candidate_id,
+      prospectOf(dto, enabledModules),
     );
   }
 
@@ -355,4 +364,14 @@ export class InviteController {
     await this.inviteService.revoke(id, chapterId, userId);
     return { success: true };
   }
+}
+
+/** The prospect an invite is sent from, for the service's own gates. */
+function prospectOf(
+  dto: { rush_candidate_id?: string },
+  enabledModules: Record<string, boolean> | null,
+): InviteProspect | null {
+  return dto.rush_candidate_id
+    ? { candidateId: dto.rush_candidate_id, enabledModules }
+    : null;
 }

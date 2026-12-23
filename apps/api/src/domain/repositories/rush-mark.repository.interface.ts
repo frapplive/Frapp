@@ -38,9 +38,4 @@ export interface IRushMarkRepository {
     from: RushBidState,
     mark: RushMarkWrite,
   ): Promise<RushCandidateRow | null>;
-  /**
-   * Whether this PNM withdrew their interest in this chapter
-   * (`pnm_interests.withdrawn_at`, set by the withdraw link).
-   */
-  hasWithdrawnInterest(pnmId: string, chapterId: string): Promise<boolean>;
 }

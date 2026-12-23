@@ -51,7 +51,7 @@ import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { ClosedStrip } from "./closed-strip";
 import { DuplicateStrip } from "./duplicate";
-import { failed } from "./failed";
+import { failed, MARK_SAYS } from "./failed";
 import { KIND_SYMBOLS, LogContact } from "./log-contact-sheet";
 import { MoveQuestion, useRecruitmentMover } from "./move-sheet";
 import { ProspectDetailsSheet } from "./prospect-details-sheet";
@@ -62,6 +62,7 @@ const BID_SYMBOLS: Record<RushBidEvent, SymbolName> = {
   given: "compose",
   joined: "done",
   saidNo: "close",
+  invited: "invite",
 };
 
 /** Each of the page's actions, in the "..." menu. */
@@ -140,11 +141,7 @@ export function ProspectScreen({ candidateId }: { candidateId: string }) {
       body = gone ? <EmptyLine line={RUSH_BOARD_WORDS.gone} /> : <Loading />;
     }
     return (
-      <Screen
-        header={<Header lead="back" backTo={entry.term} thing={entry.term} />}
-      >
-        {body}
-      </Screen>
+      <Screen header={<Header lead="back" thing={entry.term} />}>{body}</Screen>
     );
   }
 
@@ -157,7 +154,6 @@ export function ProspectScreen({ candidateId }: { candidateId: string }) {
         tags={data.tags}
         access={entry.access}
         staleDays={data.stale_days}
-        term={entry.term}
         onMove={mover.request}
       />
       <MoveQuestion mover={mover} />
@@ -195,7 +191,6 @@ function ProspectBody({
   tags,
   access,
   staleDays,
-  term,
   onMove,
 }: {
   candidate: RushPipelineCandidate;
@@ -203,7 +198,6 @@ function ProspectBody({
   tags: readonly RushTag[];
   access: RushPipelineAccess;
   staleDays: number;
-  term: string;
   onMove: (
     candidate: RushPipelineCandidate,
     stages: readonly RushStage[],
@@ -223,7 +217,7 @@ function ProspectBody({
     today,
     hold: hold.hold,
     onMove,
-    failed,
+    says: MARK_SAYS,
     icons: ACTION_SYMBOLS,
   });
   const { name, main, invite } = page;
@@ -233,8 +227,8 @@ function ProspectBody({
       fills
       header={
         <Header
+          // Plain "Back": it opens from the list and from the chat card.
           lead="back"
-          backTo={term}
           title={name}
           titleIcon={<Face size="medium" name={name} />}
           titleLine={page.meta}

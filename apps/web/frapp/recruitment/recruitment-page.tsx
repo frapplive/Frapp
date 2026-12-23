@@ -16,9 +16,7 @@ import {
   rushProspectCounts,
   rushPipelineAccess,
   useCurrentChapter,
-  useMemberDisplayNames,
   useMyPermissions,
-  useRushMark,
   useRushMoveRequest,
   useRushPipeline,
   useViewerUserId,
@@ -42,11 +40,8 @@ import {
   type RushListSort,
 } from "@repo/hooks/rush-list";
 import { useListLayout } from "@repo/hooks/list-layout";
-import {
-  RUSH_MARK_FAILED,
-  rushCanMarkJoined,
-} from "@repo/hooks/rush-prospect-actions";
-import { failureLine } from "@repo/hooks/error-copy";
+import { useRushMarks } from "@repo/hooks/rush-marks";
+import { rushCanMarkJoined } from "@repo/hooks/rush-prospect-actions";
 import { matchesWordStarts } from "@repo/hooks/fuzzy-match";
 import { useKeptView } from "@repo/hooks/kept-view";
 import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
@@ -67,11 +62,10 @@ import { LinkButton } from "../ui/section-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard } from "../ui/states";
-import { errorToast } from "../ui/toast";
 import { Board } from "./board";
 import { CodeCard } from "./code-card";
 import { AddProspectDialog, ClosedReasonDialog } from "./dialogs";
-import { failed } from "./failed";
+import { failed, MARK_SAYS } from "./failed";
 import { ProspectList } from "./list";
 import { ProspectPane } from "./prospect-pane";
 import { RecruitmentSignups } from "./signups";
@@ -179,16 +173,8 @@ export function RecruitmentPage() {
   const [adding, setAdding] = useState(false);
   const mover = useRushMoveRequest<RushStage>({
     onError: (candidate, error) =>
-      errorToast({
-        line: failureLine(
-          error,
-          RUSH_MOVE_WORDS.failed(candidate.display_name),
-        ),
-        track: "recruitment-page: failed",
-      }),
+      failed(RUSH_MOVE_WORDS.failed(candidate.display_name))(error),
   });
-  const markJoined = useRushMark("joined");
-  const { nameFor } = useMemberDisplayNames();
   const today = localIsoDate(new Date());
 
   const onClose = () => router.push(CHAT_PATH);
@@ -256,6 +242,11 @@ export function RecruitmentPage() {
   }
 
   const candidates: readonly RushPipelineCandidate[] = data?.candidates ?? [];
+  const marks = useRushMarks({
+    stages: data?.stages ?? [],
+    access,
+    says: MARK_SAYS,
+  });
   const typed = query.trim();
   const byStage = view === "list";
   // What the read can still honour: a deleted tag's pick drops out.
@@ -570,14 +561,9 @@ export function RecruitmentPage() {
                         viewerId,
                       )
                     }
-                    onMarkJoined={(candidate) => {
-                      markJoined
-                        .mutateAsync({
-                          candidateId: candidate.id,
-                          byName: viewerId ? nameFor(viewerId) : null,
-                        })
-                        .catch(failed(RUSH_MARK_FAILED.joined));
-                    }}
+                    onMarkJoined={(candidate) =>
+                      marks.mark("joined", candidate)
+                    }
                     empty={candidates.length === 0 ? noneYet : undefined}
                   />
                 )}

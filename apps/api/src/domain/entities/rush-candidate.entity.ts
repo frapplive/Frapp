@@ -1,8 +1,8 @@
 import type { RushBidState, RushClosedReason } from '@repo/validation';
 
 /**
- * The two-value bid status shipped clients read (`ifc-recruitment.md`
- * § Compatibility with shipped clients); {@link RushBidState} is the whole.
+ * The two-value bid status shipped clients read (`rush.md` § Bids, "Shipped
+ * phones"); {@link RushBidState} is the whole.
  */
 export type RushBidStatus = 'none' | 'extended';
 
@@ -83,6 +83,11 @@ export interface RushCandidatePnmLink {
   pnm_id: string | null;
   /** `manual` (a member added them) or `pnm` (their interest form); never changes. */
   origin: 'manual' | 'pnm';
+  /**
+   * When they last withdrew or had their information deleted. It outlasts a
+   * member reopening them, and goes when they sign up again; triggers write it.
+   */
+  withdrew_at: string | null;
 }
 
 /**

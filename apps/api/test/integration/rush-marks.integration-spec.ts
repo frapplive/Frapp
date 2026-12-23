@@ -39,6 +39,7 @@ describeIntegration('Marking prospects against live Postgres', () => {
   let chair: Person;
   let recruiter: Person;
   let member: Person;
+  let inviter: Person;
   const joiners: Person[] = [];
 
   const chapterId = randomUUID();
@@ -46,16 +47,18 @@ describeIntegration('Marking prospects against live Postgres', () => {
   const schoolId = randomUUID();
   const everyone = randomUUID();
   const recruiting = randomUUID();
+  const inviting = randomUUID();
   const president = randomUUID();
 
   const emails: SendInviteEmailParams[] = [];
 
   beforeAll(async () => {
     supabase = createServiceRoleClient();
-    [chair, recruiter, member] = await Promise.all([
+    [chair, recruiter, member, inviter] = await Promise.all([
       signUp(supabase, 'Chair'),
       signUp(supabase, 'Recruiter'),
       signUp(supabase, 'Member'),
+      signUp(supabase, 'Inviter'),
     ]);
     const seed = (table: string, rows: object[]) =>
       seedRows(supabase, table, rows);
@@ -85,6 +88,12 @@ describeIntegration('Marking prospects against live Postgres', () => {
         permissions: ['members:view', 'members:invite', 'rush:bid'],
       },
       {
+        id: inviting,
+        chapter_id: chapterId,
+        name: 'Inviting',
+        permissions: ['members:view', 'members:invite'],
+      },
+      {
         id: president,
         chapter_id: chapterId,
         name: 'President',
@@ -95,6 +104,7 @@ describeIntegration('Marking prospects against live Postgres', () => {
       { user_id: chair.id, chapter_id: chapterId, role_ids: [president] },
       { user_id: recruiter.id, chapter_id: chapterId, role_ids: [recruiting] },
       { user_id: member.id, chapter_id: chapterId, role_ids: [everyone] },
+      { user_id: inviter.id, chapter_id: chapterId, role_ids: [inviting] },
     ]);
     await seed('schools', [
       { id: schoolId, name: 'Marks State', short_name: 'Marks' },
@@ -125,7 +135,7 @@ describeIntegration('Marking prospects against live Postgres', () => {
       .from('schools' as never)
       .delete()
       .eq('id', schoolId);
-    for (const person of [chair, recruiter, member, ...joiners]) {
+    for (const person of [chair, recruiter, member, inviter, ...joiners]) {
       if (!person) continue;
       await supabase.from('users').delete().eq('id', person.id);
       await supabase.auth.admin.deleteUser(person.authId);
@@ -257,6 +267,19 @@ describeIntegration('Marking prospects against live Postgres', () => {
     });
     expect((await mark(recruiter, 'delete', id, 'bid')).status).toBe(409);
 
+    // Undone, they have the bid they had, given by who gave it.
+    const { bid_extended_at: day } = await row(id);
+    const undone = await mark(recruiter, 'delete', id, 'bid/decline');
+    expect(undone.status).toBe(200);
+    expect(await row(id)).toMatchObject({
+      bid_state: 'extended',
+      bid_extended_at: day,
+      bid_extended_by: recruiter.id,
+      closed_reason: null,
+      bid_answered_at: null,
+    });
+
+    await mark(recruiter, 'post', id, 'bid/decline');
     expect((await mark(chair, 'post', id, 'bid')).status).toBe(201);
     const back = await row(id);
     expect(back).toMatchObject({
@@ -379,6 +402,25 @@ describeIntegration('Marking prospects against live Postgres', () => {
     });
   });
 
+  it('marks the prospect joined when a link made from them is used, once', async () => {
+    const id = await prospect();
+    const made = await send(chair, 'post', 'invites', {
+      role: 'Everyone',
+      rush_candidate_id: id,
+    });
+    expect(made.status).toBe(201);
+    const token = made.body.token as string;
+    const { joiner, status, body } = await join(token);
+    expect(status).toBe(201);
+    expect(body).toMatchObject({ prospectJoined: true });
+    expect(await row(id)).toMatchObject({
+      bid_state: 'accepted',
+      bid_answered_via: 'pnm',
+      user_id: joiner.id,
+    });
+    expect((await join(token)).status).not.toBe(201);
+  });
+
   it('keeps who marked them when they join after a mark by hand', async () => {
     const id = await prospect();
     const token = await invite(id);
@@ -406,9 +448,13 @@ describeIntegration('Marking prospects against live Postgres', () => {
   });
 
   describe('an invite sent from a prospect', () => {
-    // The recruiter's: one person's invites are throttled by the minute.
-    const inviteFrom = (id: string, to: string[] = ['one@example.test']) =>
-      send(recruiter, 'post', 'invites/email', {
+    // One person's invites are throttled by the minute, so two people send.
+    const inviteFrom = (
+      id: string,
+      to: string[] = ['one@example.test'],
+      person = recruiter,
+    ) =>
+      send(person, 'post', 'invites/email', {
         emails: to,
         rush_candidate_id: id,
       });
@@ -421,16 +467,31 @@ describeIntegration('Marking prospects against live Postgres', () => {
       return data.length;
     };
 
-    it('is refused for someone who withdrew', async () => {
-      const id = await prospect({ stage: 'closed', closed_reason: 'withdrew' });
-      expect(await inviteFrom(id)).toMatchObject({
-        status: 409,
-        body: { message: 'They asked not to be contacted.' },
-      });
+    const close = (id: string, reason: string | null) =>
+      supabase
+        .from('rush_candidates')
+        .update({ stage: reason ? 'closed' : 'met', closed_reason: reason })
+        .eq('id', id);
+
+    it('is refused for someone who withdrew, reopened by a member or not', async () => {
+      const id = await prospect();
+      for (const reason of ['withdrew', null]) {
+        expect((await close(id, reason)).error).toBeNull();
+        expect(await inviteFrom(id)).toMatchObject({
+          status: 409,
+          body: { message: 'They asked not to be contacted.' },
+        });
+        expect(
+          await send(recruiter, 'post', 'invites', {
+            role: 'Everyone',
+            rush_candidate_id: id,
+          }),
+        ).toMatchObject({ status: 409 });
+      }
       expect(await invitesFor(id)).toBe(0);
     });
 
-    it('is refused for someone who withdrew and was reopened', async () => {
+    it('is refused once they withdraw from the form, until they sign up again', async () => {
       const pnmId = randomUUID();
       await seedRows(supabase, 'pnms', [
         {
@@ -447,18 +508,32 @@ describeIntegration('Marking prospects against live Postgres', () => {
           pnm_id: pnmId,
           chapter_id: chapterId,
           source: 'interest_form',
-          withdrawn_at: '2026-12-01T00:00:00Z',
         },
       ]);
       const id = await prospect({ pnm_id: pnmId, origin: 'pnm' });
+      const withdraw = (at: string | null) =>
+        supabase
+          .from('pnm_interests' as never)
+          .update({ withdrawn_at: at } as never)
+          .eq('pnm_id', pnmId);
+      expect((await withdraw('2026-12-01T00:00:00Z')).error).toBeNull();
       expect((await inviteFrom(id)).status).toBe(409);
+      expect(await invitesFor(id)).toBe(0);
+      expect((await withdraw(null)).error).toBeNull();
+      expect((await inviteFrom(id)).status).toBe(201);
+      expect(await invitesFor(id)).toBe(1);
+    });
+
+    it('takes the key that marks bids, since the join marks one', async () => {
+      const id = await prospect();
+      expect((await inviteFrom(id, undefined, inviter)).status).toBe(403);
       expect(await invitesFor(id)).toBe(0);
     });
 
     it('goes to one address, and only from this chapter’s prospect', async () => {
       const id = await prospect();
       expect(
-        await inviteFrom(id, ['one@example.test', 'two@example.test']),
+        await inviteFrom(id, ['one@example.test', 'two@example.test'], chair),
       ).toMatchObject({
         status: 400,
         body: {
@@ -466,7 +541,7 @@ describeIntegration('Marking prospects against live Postgres', () => {
         },
       });
       const elsewhere = await prospect({ chapter_id: otherChapterId });
-      expect((await inviteFrom(elsewhere)).status).toBe(404);
+      expect((await inviteFrom(elsewhere, undefined, chair)).status).toBe(404);
       expect(await invitesFor(id)).toBe(0);
       expect(await invitesFor(elsewhere)).toBe(0);
     });

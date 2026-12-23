@@ -8,9 +8,8 @@ import {
   sortRushStages,
   type RushContactKind,
 } from "@repo/validation";
-import { rushDayInSentence, rushInstantInSentence } from "./rush-dates";
+import { rushDayInSentence } from "./rush-dates";
 import {
-  RUSH_BID_STATE_WORDS,
   rushAddedByLine,
   rushJoinedByInvite,
   rushMovableStages,
@@ -19,7 +18,12 @@ import {
   rushStanding,
   type RushStageView,
 } from "./rush-pipeline";
-import { rushLastContactLine, RUSH_FIELD_WORDS } from "./rush-work";
+import {
+  rushBidGivenLine,
+  rushJoinedLine,
+  rushLastContactLine,
+  RUSH_FIELD_WORDS,
+} from "./rush-work";
 import type {
   RushContact,
   RushNote,
@@ -209,8 +213,8 @@ export function rushProspectOriginLine(
   return sourceLabel ? `Signed up at ${sourceLabel}` : "Signed up";
 }
 
-/** What a line in the thread says a mark recorded. */
-export type RushBidEvent = "given" | "joined" | "saidNo";
+/** What a line in the thread says a mark, or an invite, recorded. */
+export type RushBidEvent = "given" | "joined" | "saidNo" | "invited";
 
 export type RushThreadItem =
   | { kind: "origin"; id: string; at: number; timed: true }
@@ -254,19 +258,20 @@ export type RushBidThreadCandidate = Pick<
   | "bid_answered_at"
   | "bid_answered_by_name"
   | "bid_answered_via"
+  | "invite"
 >;
 
 /**
- * A prospect's marks as lines in their thread: who gave them a bid, then who
- * marked them joined or that they said no. Someone who joined from their
- * invite is the line's own subject: "Oscar joined Frapp". The read keeps the
- * marks that stand, so one undone since isn't drawn. Names come as the read
- * gives them; it carries no ids, so the viewer isn't called You here.
+ * A prospect's marks as lines in their thread: who gave them a bid, who
+ * marked them joined or that they said no, and who last invited them to
+ * Frapp. Someone who joined from their invite is the line's own subject:
+ * "Oscar joined Frapp". The read keeps the marks that stand, so one undone
+ * since isn't drawn. Names come as the read gives them; it carries no ids,
+ * so the viewer isn't called You here.
  */
 export function rushBidThreadItems(
   candidate: RushBidThreadCandidate,
 ): RushThreadItem[] {
-  if (candidate.bid_state === "none") return [];
   const name = firstName(candidate.display_name);
   const items: RushThreadItem[] = [];
   const add = (
@@ -286,6 +291,16 @@ export function rushBidThreadItems(
       what,
     });
   };
+  const { invite } = candidate;
+  if (invite) {
+    add(
+      "invited",
+      invite.sent_at,
+      invite.sent_by_name,
+      `invited ${name} to Frapp`,
+    );
+  }
+  if (candidate.bid_state === "none") return items;
   const giver = candidate.bid_extended_by_name;
   add(
     "given",
@@ -389,10 +404,11 @@ export function rushProspectThread({
 /**
  * The quiet line under the prospect's name. No read says when they entered
  * their stage (the board's "Engaged since Monday"), so it says the stage
- * and the last contact, which are known: "Engaged · Last contacted Monday ·
- * by Chris". Someone a mark placed says that instead: "Bid given Monday",
- * "Joined today". A closed one's stage and reason are in the strip under
- * this line (`rushClosedStrip`), so only the contact is said here.
+ * and the last contact, which are known: "Engaged · Contacted Monday". Who it
+ * was is in the history below. Someone a mark placed says that instead: "Bid
+ * given Monday", "Joined today". A closed one's stage and reason are in the
+ * strip under this line (`rushClosedStrip`), so it says the bid they still
+ * have, or the contact.
  */
 export function rushProspectMeta(
   candidate: Pick<
@@ -400,7 +416,6 @@ export function rushProspectMeta(
     | "stage"
     | "closed_reason"
     | "last_contact_on"
-    | "last_contact_by_name"
     | "bid_state"
     | "bid_extended_at"
     | "bid_answered_at"
@@ -408,15 +423,15 @@ export function rushProspectMeta(
   stages: readonly RushStageView[],
   today: string,
 ): string {
-  const marked = (word: string, at: string | null) =>
-    at ? `${word} ${rushInstantInSentence(at, today)}` : word;
   switch (rushStanding(candidate, stages)) {
     case "given":
-      return marked(RUSH_BID_STATE_WORDS.extended, candidate.bid_extended_at);
+      return rushBidGivenLine(candidate, today);
     case "joined":
-      return marked(RUSH_BID_STATE_WORDS.accepted, candidate.bid_answered_at);
+      return rushJoinedLine(candidate, today);
     case "closed":
-      return rushLastContactLine(candidate, today);
+      return candidate.bid_state === "extended"
+        ? rushBidGivenLine(candidate, today)
+        : rushLastContactLine(candidate, today);
     default:
       return `${rushStageLabel(stages, candidate)} · ${rushLastContactLine(
         candidate,

@@ -3,7 +3,6 @@
 import { useState, type ReactNode } from "react";
 import {
   RUSH_NEEDS_FOLLOW_UP,
-  rushStageLabel,
   useMemberDisplayNames,
   type RushPipelineAccess,
   type RushPipelineCandidate,
@@ -57,7 +56,8 @@ export type ProspectSideProps = RushProspectSideProps;
  * control shows only to a role that may use it (`rushPipelineAccess`), and
  * only while a paid write is open (`writable`), else the row reads its value.
  * What shows and what each row writes is the phone's too
- * (`@repo/hooks/rush-prospect-side`). The bid is the pane's header's.
+ * (`@repo/hooks/rush-prospect-side`). Marking the bid is the pane's
+ * header's; Stage only reads "Bid given" or "Joined".
  */
 export function ProspectSide(props: ProspectSideProps) {
   const { candidate, stages, access, writable, onMove } = props;
@@ -78,7 +78,7 @@ export function ProspectSide(props: ProspectSideProps) {
               }
             />
           ) : (
-            <Value>{rushStageLabel(stages, candidate)}</Value>
+            <Value>{view.stage}</Value>
           )}
         </PropertyRow>
         <PropertyRow label={WORDS.owner}>

@@ -76,7 +76,6 @@ const FROM: Record<RushBidState, Partial<RushCandidateTableRow>> = {
 describe('RushMarkService', () => {
   let row: RushCandidateTableRow | null;
   let mark: jest.Mock;
-  let hasWithdrawnInterest: jest.Mock;
   let stages: RushStage[];
   let service: RushMarkService;
 
@@ -89,6 +88,7 @@ describe('RushMarkService', () => {
       chapter_id: CHAPTER,
       user_id: null,
       pnm_id: null,
+      withdrew_at: null,
       stage: 'met',
       closed_reason: null,
       bid_extended_at: null,
@@ -114,9 +114,8 @@ describe('RushMarkService', () => {
       row = { ...row, ...write };
       return Promise.resolve(row);
     });
-    hasWithdrawnInterest = jest.fn().mockResolvedValue(false);
     service = new RushMarkService(
-      { mark, hasWithdrawnInterest },
+      { mark },
       {
         findCandidate: jest.fn((id: string, chapter: string) =>
           Promise.resolve(id === CAND && chapter === CHAPTER ? row : null),
@@ -275,6 +274,33 @@ describe('RushMarkService', () => {
     });
   });
 
+  describe('undoSaidNo', () => {
+    it('goes back to the bid as it was given, and reopens them', async () => {
+      start('declined');
+      await expect(
+        service.undoSaidNo(CAND, CHAPTER, ACTOR),
+      ).resolves.toMatchObject({
+        bid_state: 'extended',
+        bid_extended_at: BEFORE,
+        bid_extended_by_name: 'N user-b',
+        bid_answered_at: null,
+        bid_answered_by_name: null,
+        bid_answered_via: null,
+      });
+      expect(row).toMatchObject({ stage: 'ready', closed_reason: null });
+    });
+
+    it('answers a bid given as it stands, and refuses one who joined', async () => {
+      start('extended');
+      await service.undoSaidNo(CAND, CHAPTER, ACTOR);
+      expect(mark).not.toHaveBeenCalled();
+      start('accepted');
+      await expect(service.undoSaidNo(CAND, CHAPTER, ACTOR)).rejects.toThrow(
+        ConflictError,
+      );
+    });
+  });
+
   describe('joined', () => {
     it('leaves the stage and the bid alone', async () => {
       start('extended');
@@ -397,24 +423,18 @@ describe('RushMarkService', () => {
       await expect(
         service.requireInvitable(CAND, CHAPTER),
       ).resolves.toBeUndefined();
-      expect(hasWithdrawnInterest).toHaveBeenCalledWith('pnm-1', CHAPTER);
     });
 
-    it.each(['withdrew', 'deleted_info'] as const)(
-      'refuses one closed as %s',
-      async (closed_reason) => {
-        start('none', { stage: 'closed', closed_reason });
-        await expect(service.requireInvitable(CAND, CHAPTER)).rejects.toThrow(
-          new ConflictError('They asked not to be contacted.'),
-        );
-      },
-    );
-
-    it('refuses one who withdrew their interest, even once reopened', async () => {
-      start('none', { pnm_id: 'pnm-1' });
-      hasWithdrawnInterest.mockResolvedValue(true);
+    it('refuses one who withdrew, still after a bid given reopened them', async () => {
+      start('none', {
+        stage: 'closed',
+        closed_reason: 'deleted_info',
+        withdrew_at: BEFORE,
+      });
+      await service.giveBid(CAND, CHAPTER, ACTOR);
+      expect(row).toMatchObject({ closed_reason: null });
       await expect(service.requireInvitable(CAND, CHAPTER)).rejects.toThrow(
-        ConflictError,
+        new ConflictError('They asked not to be contacted.'),
       );
     });
 

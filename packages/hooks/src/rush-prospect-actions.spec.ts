@@ -72,6 +72,23 @@ describe("rushProspectActions", () => {
     expect(actions(JOINED, { isMember: null })).toEqual([null, ["Not joined"]]);
   });
 
+  it("offers another invite behind the dots while one is out", () => {
+    const invite = {
+      sent_at: "2026-12-20T12:00:00Z",
+      sent_by_name: "Cole Hartman",
+      pending: true,
+    };
+    expect(actions({ ...JOINED, invite })).toEqual([
+      null,
+      ["Invite again", "Not joined"],
+    ]);
+    expect(actions({ ...GIVEN, invite })[1]).toContain("Invite again");
+    // Used or out of date: a new one leads again.
+    expect(
+      actions({ ...JOINED, invite: { ...invite, pending: false } })[0],
+    ).toBe("Invite to Frapp");
+  });
+
   it("reopens a closed prospect, and marks a bid given to one who said no", () => {
     const moves = [
       "Move to New",
@@ -86,7 +103,7 @@ describe("rushProspectActions", () => {
     ]);
   });
 
-  it("keeps Reopen behind the dots of someone closed with a bid given", () => {
+  it("offers someone closed with a bid given Reopen behind the dots, and no invite", () => {
     const [main, more] = actions({
       ...GIVEN,
       stage: "closed",
@@ -95,15 +112,17 @@ describe("rushProspectActions", () => {
     expect(main).toBe("Mark joined");
     expect(more).toContain("Reopen");
     expect(more).not.toContain("Close prospect");
+    expect(more).not.toContain("Invite to Frapp");
   });
 
-  it("offers no invite to someone who withdrew", () => {
-    const [, more] = actions({
-      ...GIVEN,
-      stage: "s_withdrew",
-      closed_reason: "withdrew",
-    });
-    expect(more).not.toContain("Invite to Frapp");
+  it("offers no invite to someone who withdrew, reopened since or not", () => {
+    expect(actions({ ...GIVEN, withdrew: true })[1]).not.toContain(
+      "Invite to Frapp",
+    );
+    expect(actions({ ...JOINED, withdrew: true })).toEqual([
+      null,
+      ["Not joined"],
+    ]);
   });
 
   it("leaves out what the viewer's role can't do", () => {
@@ -115,6 +134,10 @@ describe("rushProspectActions", () => {
     expect(actions({ stage: "bid_ready" }, { access })[0]).toBeNull();
     expect(actions(GIVEN, { access })).toEqual([null, ["Close prospect"]]);
     expect(actions(JOINED, { access })).toEqual([null, []]);
+    // An invite marks them joined, so inviting alone isn't enough.
+    expect(
+      actions(JOINED, { access: { bid: false, move: true, invite: true } }),
+    ).toEqual([null, []]);
     const bidOnly = { bid: true, move: false, invite: false };
     expect(actions({ stage: "met" }, { access: bidOnly })).toEqual([
       null,

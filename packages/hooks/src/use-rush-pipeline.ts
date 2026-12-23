@@ -7,7 +7,7 @@ import {
   queryOptions,
 } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
-import { firstVisibleRushStage, sortRushStages } from "@repo/validation";
+import { firstVisibleRushStage, rushBidGivenStage } from "@repo/validation";
 import {
   useActiveChapterId,
   useFrappClient,
@@ -708,7 +708,7 @@ export function useSaveRushSettings() {
 
 /** One mark on a prospect, or the undo of one (`rush:bid`). */
 export type RushMark =
-  "bidGiven" | "bidNotGiven" | "saidNo" | "joined" | "notJoined";
+  "bidGiven" | "bidNotGiven" | "saidNo" | "notSaidNo" | "joined" | "notJoined";
 
 export type RushMarkInput = {
   candidateId: string;
@@ -729,8 +729,8 @@ const NO_BID = {
 
 /**
  * A prospect as `mark` leaves them, so the cache shows it before the answer:
- * the API's own moves (`RushMarkService`). A bid given brings a closed
- * prospect back to the working stages, and a no closes them.
+ * the API's own moves (`RushMarkService`). A no closes them; a bid given, or
+ * a no taken back, brings a closed prospect back to the working stages.
  */
 function rushMarked(
   candidate: RushPipelineCandidate,
@@ -744,40 +744,40 @@ function rushMarked(
     bid_answered_by_name: byName,
     bid_answered_via: "member" as const,
   };
+  const closed =
+    stages.find((stage) => stage.key === candidate.stage)?.category ===
+    "closed";
+  const back = closed ? rushBidGivenStage(stages) : undefined;
+  const reopened = back ? { stage: back.key, closed_reason: null } : {};
   switch (mark) {
-    case "bidGiven": {
-      const closed =
-        stages.find((stage) => stage.key === candidate.stage)?.category ===
-        "closed";
-      const reopened = closed
-        ? (firstVisibleRushStage(stages, "bid_ready") ??
-          sortRushStages(stages).find(
-            (stage) => stage.category !== "closed" && !stage.hidden,
-          ))
-        : undefined;
+    case "bidGiven":
       return {
         ...candidate,
         ...NO_ANSWER,
+        ...reopened,
         bid_state: "extended",
         bid_extended_at: at,
         bid_extended_by_name: byName,
-        ...(reopened ? { stage: reopened.key, closed_reason: null } : {}),
       };
-    }
     case "bidNotGiven":
       return { ...candidate, ...NO_BID, ...NO_ANSWER, bid_state: "none" };
     case "saidNo": {
-      const closed = firstVisibleRushStage(stages, "closed");
+      const into = firstVisibleRushStage(stages, "closed");
       return {
         ...candidate,
         ...answer,
         ...NO_FOLLOW_UP,
         bid_state: "declined",
-        ...(closed
-          ? { stage: closed.key, closed_reason: "not_interested" }
-          : {}),
+        ...(into ? { stage: into.key, closed_reason: "not_interested" } : {}),
       };
     }
+    case "notSaidNo":
+      return {
+        ...candidate,
+        ...NO_ANSWER,
+        ...reopened,
+        bid_state: "extended",
+      };
     case "joined":
       return {
         ...candidate,
@@ -803,6 +803,8 @@ function sendRushMark(client: FrappClient, mark: RushMark, id: string) {
       return client.DELETE("/v1/rush/candidates/{id}/bid", { params });
     case "saidNo":
       return client.POST("/v1/rush/candidates/{id}/bid/decline", { params });
+    case "notSaidNo":
+      return client.DELETE("/v1/rush/candidates/{id}/bid/decline", { params });
     case "joined":
       return client.POST("/v1/rush/candidates/{id}/joined", { params });
     case "notJoined":

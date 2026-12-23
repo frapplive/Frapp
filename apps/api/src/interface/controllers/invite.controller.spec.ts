@@ -74,14 +74,31 @@ describe('InviteController', () => {
         .spyOn(inviteService, 'create')
         .mockResolvedValue(expectedResult as any);
 
-      const result = await controller.create(chapterId, userId, dto);
+      const result = await controller.create(chapterId, userId, null, dto);
 
       expect(inviteService.create).toHaveBeenCalledWith(
         chapterId,
         userId,
         dto.role,
+        null,
       );
       expect(result).toEqual(expectedResult);
+    });
+
+    it('passes on the prospect a link is made for, and the module switches', async () => {
+      const create = jest
+        .spyOn(inviteService, 'create')
+        .mockResolvedValue({ token: 'invite-token-1' } as any);
+      await controller.create(
+        'chapter-1',
+        'user-1',
+        { rush: true },
+        { role: 'Member', rush_candidate_id: 'cand-1' },
+      );
+      expect(create).toHaveBeenCalledWith('chapter-1', 'user-1', 'Member', {
+        candidateId: 'cand-1',
+        enabledModules: { rush: true },
+      });
     });
   });
 
@@ -156,14 +173,19 @@ describe('InviteController', () => {
         .spyOn(inviteService, 'createWithEmails')
         .mockResolvedValue(expectedResult as any);
 
-      const result = await controller.createWithEmails(chapterId, userId, dto);
+      const result = await controller.createWithEmails(
+        chapterId,
+        userId,
+        null,
+        dto,
+      );
 
       expect(inviteService.createWithEmails).toHaveBeenCalledWith(
         chapterId,
         userId,
         dto.role,
         dto.emails,
-        undefined,
+        null,
       );
       expect(result).toEqual(expectedResult);
     });
@@ -172,16 +194,18 @@ describe('InviteController', () => {
       const create = jest
         .spyOn(inviteService, 'createWithEmails')
         .mockResolvedValue({ invites: [], failed: [] });
-      await controller.createWithEmails('chapter-1', 'user-1', {
-        emails: ['a@example.com'],
-        rush_candidate_id: 'cand-1',
-      });
+      await controller.createWithEmails(
+        'chapter-1',
+        'user-1',
+        { rush: true },
+        { emails: ['a@example.com'], rush_candidate_id: 'cand-1' },
+      );
       expect(create).toHaveBeenCalledWith(
         'chapter-1',
         'user-1',
         undefined,
         ['a@example.com'],
-        'cand-1',
+        { candidateId: 'cand-1', enabledModules: { rush: true } },
       );
     });
   });

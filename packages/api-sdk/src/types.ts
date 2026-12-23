@@ -5693,7 +5693,8 @@ export interface paths {
         put?: never;
         /** Mark that they said no to the bid, which closes the prospect (idempotent; 409 with no bid given, or once they joined) */
         post: operations["RushMarkController_saidNo_v1"];
-        delete?: never;
+        /** Mark that they didn’t say no: back to the bid as it was given, and reopened (idempotent; 409 with no bid given, or once they joined) */
+        delete: operations["RushMarkController_undoSaidNo_v1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -11784,6 +11785,11 @@ export interface components {
         CreateInviteDto: {
             /** @description Role name to assign: one of the chapter's roles (400 otherwise), ranked below the caller and never one carrying `*` (403 otherwise; #1830). Omit to use the chapter's configured default invite role. */
             role?: string;
+            /**
+             * Format: uuid
+             * @description The prospect this invite is sent from, whom redeeming it marks joined. Needs `rush:bid` too (403 otherwise), with Recruitment on. 404 when they aren’t this chapter’s, 409 when they withdrew.
+             */
+            rush_candidate_id?: string;
         };
         /**
          * @description pending: still joinable. joined: someone joined with it. expired: unused past expires_at. revoked: an officer revoked it.
@@ -11842,7 +11848,7 @@ export interface components {
             emails: string[];
             /**
              * Format: uuid
-             * @description The prospect this invite is sent from, whom redeeming it marks joined. Only with one address (400 otherwise). 404 when they aren’t this chapter’s, 409 when they withdrew.
+             * @description The prospect this invite is sent from, whom redeeming it marks joined. Needs `rush:bid` too (403 otherwise), with Recruitment on. 404 when they aren’t this chapter’s, 409 when they withdrew. Only with one address (400 otherwise).
              */
             rush_candidate_id?: string;
         };
@@ -15500,6 +15506,13 @@ export interface components {
             /** @description Who referred them: the member the form matched, else the name as they typed it. */
             referrer_name: string | null;
         };
+        RushProspectInviteDto: {
+            /** Format: date-time */
+            sent_at: string;
+            sent_by_name: string;
+            /** @description Not used yet, and still in date. */
+            pending: boolean;
+        };
         RushPipelineCandidateDto: {
             /** Format: uuid */
             id: string;
@@ -15625,6 +15638,10 @@ export interface components {
             possible_duplicate_id: string | null;
             /** @description Their sign-up on the interest form, one merged into a prospect added by hand too. Null for one who never signed up, or deleted their information. */
             sign_up: components["schemas"]["RushSignUpDto"] | null;
+            /** @description They withdrew or had their information deleted, and haven’t signed up again, even if a member reopened them since. An invite sent from them is refused (409). */
+            withdrew: boolean;
+            /** @description The newest invite to Frapp sent from this prospect and not turned off; null when there is none. */
+            invite: components["schemas"]["RushProspectInviteDto"] | null;
         };
         RushPipelineDto: {
             /** @description In board order: by category, then position. */
@@ -32334,6 +32351,36 @@ export interface operations {
         };
     };
     RushMarkController_saidNo_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RushBidDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    RushMarkController_undoSaidNo_v1: {
         parameters: {
             query?: never;
             header?: never;

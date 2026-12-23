@@ -70,12 +70,13 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     ],
     defaultRole: "Member",
   }),
-  useChapterLinks: () => ({ data: { links: [] } }),
-  useCreateChapterLink: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-invites")>()),
   useEmailInvites: mutation("invite"),
+  useCreateProspectLink: mutation("ownLink"),
+  useChapterLinks: () => ({ data: { links: [] } }),
+  useCreateChapterLink: mutation("chapterLink"),
   useInvitableRoleIds: () => ({ data: ["m", "nm"], isPending: false }),
 }));
 vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
@@ -135,6 +136,7 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   useMemberDisplayNames: () => ({
     avatarFor: () => null,
     avatarTintFor: () => null,
+    nameFor: () => "Cole Hartman",
   }),
 }));
 vi.mock("@repo/hooks/use-interest-form", () => ({
@@ -174,7 +176,7 @@ import {
   RUSH_ACTION_WORDS as ACTIONS,
   RUSH_MARK_FAILED,
 } from "@repo/hooks/rush-prospect-actions";
-import { RUSH_CONTACT_KIND_PAST } from "@repo/validation";
+import { RUSH_CONTACT_KIND_PAST, TOAST_UNDO_WORD } from "@repo/validation";
 import {
   PROSPECT_PHONE_WORDS,
   ProspectScreen,
@@ -456,6 +458,13 @@ describe("a prospect's bid, marked by hand", () => {
     state.pipeline = pipeline([candidate(extra)]);
     await draw();
   };
+
+  it("reads Bid given in the details, with no stage to pick", async () => {
+    await show(given);
+    await press(PROSPECT_PHONE_WORDS.details);
+    expect(labels().filter((label) => /^Stage of/.test(label))).toEqual([]);
+    expect(text()).toMatch(/Stage\W*Bid given/);
+  });
   const openMore = () => press("More for Owen Bradley");
   const byMe = { candidateId: "p1", byName: "Cole Hartman" };
 
@@ -483,6 +492,32 @@ describe("a prospect's bid, marked by hand", () => {
     await openMore();
     await press(ACTIONS.bidNotGiven);
     expect(state.calls.bidNotGivenAsync).toHaveBeenCalledWith(byMe);
+  });
+
+  it("offers Undo for a mark that takes them off the board", async () => {
+    await show(given);
+    await press(ACTIONS.joined);
+    const [notice] = state.toast.mock.calls.at(-1)!;
+    expect(notice).toMatchObject({
+      line: "Marked Owen joined",
+      action: { label: TOAST_UNDO_WORD },
+    });
+    await act(async () => notice.action.onAction());
+    expect(state.calls.notJoinedAsync).toHaveBeenCalledWith(byMe);
+  });
+
+  it("says who invited them, and then offers to invite again", async () => {
+    await show({
+      ...joined,
+      invite: {
+        pending: true,
+        sent_at: new Date(2026, 11, 10, 10).toISOString(),
+        sent_by_name: "Dana Reyes",
+      },
+    });
+    expect(text()).toContain("invited Owen to Frapp");
+    await openMore();
+    expect(labels()).toContain(ACTIONS.inviteAgain);
   });
 
   it("invites someone who joined, with their address, the role and their id", async () => {

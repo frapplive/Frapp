@@ -302,6 +302,7 @@ Properties are listed without `feature`, which every event carries. "Counts requ
 | `rush-candidate-bid`           | A member marks a bid given (`rush:bid`, [`rush.md` § Bids](rush.md#bids)). A repeat of this or any mark below succeeds again and is recorded again | —                                    |
 | `rush-candidate-bid-undone`    | A member marks a bid not given                                                                                                                     | —                                    |
 | `rush-candidate-said-no`       | A member marks that a prospect said no to a bid                                                                                                    | —                                    |
+| `rush-candidate-said-no-undone` | A member marks that a prospect didn't say no | — |
 | `rush-candidate-joined`        | A prospect is marked joined: by a member, or by redeeming an invite sent from their prospect                                                       | `by_hand`                            |
 | `rush-candidate-joined-undone` | A member marks a prospect not joined                                                                                                               | —                                    |
 

@@ -9,6 +9,7 @@ import type {
   RushCandidateRating,
   RushCandidateTag,
   RushFormSubmission,
+  RushProspectInviteRow,
   RushSettingsPatch,
   RushSettingsRow,
   RushStage,
@@ -94,6 +95,12 @@ export interface IRushPipelineRepository {
    * signed up and when, and which namesakes are offered (#5985).
    */
   listFormSubmissions(chapterId: string): Promise<RushFormSubmission[]>;
+
+  /**
+   * Every invite sent from a prospect, newest first, without the ones turned
+   * off and the ones whose email never went out.
+   */
+  listProspectInvites(chapterId: string): Promise<RushProspectInviteRow[]>;
 
   listNotes(
     candidateId: string,

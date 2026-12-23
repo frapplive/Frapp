@@ -101,7 +101,7 @@ Stage, fit rating and bid are three separate things, because a chapter acts on e
 Built in #5934 (slice 2 of #5833). The reasoning and the recruitment week they're checked against: [`ifc-recruitment.md` § Contact tracking and follow-ups](ifc-recruitment.md#contact-tracking-and-follow-ups).
 
 - **Log a contact** (`rush:add`): the kind (text, call, in person, social DM, email, at an event), the day (today by default; any day back to 120 days, never a later one), and an optional note of up to 500 characters. Who logged it is recorded. On the phone it is two taps from the prospect: Log contact, then the kind.
-  - The prospect's **last contact** is the newest logged day and who logged it ("Last contacted November 18 · by Chris"). A contact dated earlier than the last one doesn't move it back.
+  - The prospect's **last contact** is the newest logged day ("Contacted November 18"); the history says who logged it. A contact dated earlier than the last one doesn't move it back.
   - Logging any contact **clears the follow-up**.
   - A contact's note reads like a recruitment note: only with `rush:read_notes`, and never on a prospect linked to the reader. Everyone with `rush:view` sees that the contact happened. Nobody logs a contact with themself.
   - Contacts stay when the member who logged them deletes their account, under "Deleted User", as notes do.
@@ -125,13 +125,16 @@ Built in #5934 (slice 2 of #5833). The reasoning and the recruitment week they'r
   | **Bid given** | No bid, Said no | A closed prospect goes back to the first visible Bid ready stage, or the first visible open one when there is none |
   | **Bid not given** | Bid given | Nothing |
   | **Said no** | Bid given | Closes the prospect as Not interested and clears the follow-up, as closing by hand does |
+  | **Not said no** | Said no | Goes back to Bid given as it was marked, and to the stage a bid given puts them in. Offered as Undo on the message that says the prospect was closed, which puts the follow-up back too |
   | **Joined** | Any | The stage stays. Someone can join with no bid marked |
   | **Not joined** | Joined | Goes back to Bid given when a bid had been marked, else to no bid |
 
   A mark already made answers the same again and writes nothing. Any other state answers 409 in words ("They already joined."), and when two people make different marks at once, one is told someone else just did.
+- **While a mark places someone,** their details read Bid given or Joined as the stage, with no stage to pick.
 - **Nobody marks their own prospect record.**
-- **Invite to Frapp** (`members:invite`) on a prospect given a bid or joined opens the chapter's normal invite with their sign-up address and the new member role ([§ Settings](#settings)) filled in. It isn't offered for someone already in the chapter or who withdrew. An invite sent from a prospect goes to one address, and the API refuses one for a prospect who withdrew, even after someone reopened them.
-- **Joining marks itself.** When an invite sent from a prospect is redeemed, that prospect is marked joined and linked to the account. Only that invite does it: nothing matches by email or name, and sending the same address a new invite from the Members screens drops the link. A mark that fails never fails the join. One already marked joined by hand keeps who marked them.
+- **Invite to Frapp** (`members:invite` and `rush:bid`) on a prospect given a bid or joined opens the chapter's normal invite with their sign-up address and the new member role ([§ Settings](#settings)) filled in. It isn't offered for someone closed, already in the chapter, or who withdrew. An invite sent from a prospect goes to one address, or is a link made for them alone, never the chapter's own link. Once one is out their thread says who sent it, and until it is used or runs out the action reads **Invite again** and waits behind the dots.
+- **Someone who withdrew** (`rush_candidates.withdrew_at`: they withdrew or had their information deleted) is sent no invite from their prospect, even after a member reopened them, until they sign up again.
+- **Joining marks itself.** When an invite sent from a prospect is redeemed, that prospect is marked joined and linked to the account. Only that invite does it: nothing matches by email or name, and sending the same address a new invite from the Members screens drops the link. A mark that fails never fails the join. One already marked joined by hand keeps who marked them. Merging two prospects keeps the invites sent from either.
 - **Joined closes the work.** Someone who joined is out of the open count and is not counted as closed, never goes stale, has no follow-up due and offers no Log a contact ([§ Contacts, owner and follow-ups](#contacts-owner-and-follow-ups)); the morning pushes skip them.
 - **An old bid or confirm link** (`/bid`, `/recruitment/confirm`) opens one web page that says to ask the chapter. It reads no token and calls nothing.
 - **Shipped phones.** `bid_status` keeps its two values for them: `extended` for a bid given or joined, `none` otherwise. The buttons that phones on 0.15 to 0.20 still draw for recording, confirming and rescinding answer 410 with words to update the app.

@@ -11,8 +11,8 @@ import {
 /**
  * What the app's invite opens with when it was asked for from a prospect.
  * Web's `InviteDialog` and the phone's `InviteSheet` take it as their one
- * `prospect` prop, and send `candidateId` as `rush_candidate_id`, so the
- * join marks the prospect.
+ * `prospect` prop, and send `candidateId` as `rush_candidate_id` with the
+ * email and with the link they make, so the join marks the prospect.
  */
 export type RushInviteProspect = {
   candidateId: string;
@@ -25,6 +25,9 @@ export type RushInviteProspect = {
    */
   role: string | null;
 };
+
+/** The empty address field's words on a prospect's invite, which takes one. */
+export const RUSH_INVITE_ADDRESS_HINT = "Type or paste an address";
 
 /** Why Send waits on an invite from a prospect that holds two addresses. */
 export const RUSH_INVITE_ONE_ADDRESS = "One address only";

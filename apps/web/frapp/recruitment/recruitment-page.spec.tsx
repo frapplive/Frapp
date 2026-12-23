@@ -141,19 +141,29 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     refetch: () => Promise.resolve(),
   }),
   useViewerUserId: () => "me",
-  useRushMark: (mark: string) => ({
-    mutateAsync: (input: unknown) => state.mark(mark, input),
-  }),
+}));
+// The marks, the move and the add are read inside `@repo/hooks`, past a
+// barrel mock.
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  useViewerUserId: () => "me",
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
   useMemberDisplayNames: () => ({
     nameFor: (id: string) => (id === "me" ? "Finn Gallagher" : id),
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
 }));
-// The move and the add are read inside `@repo/hooks`, past a barrel mock.
 vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-rush-pipeline")>()),
   useMoveRushStage: () => ({ mutate: state.move }),
+  useRushMark: (mark: string) => ({
+    mutateAsync: async (input: unknown) => state.mark(mark, input),
+    isPending: false,
+  }),
+  useSetRushFollowUp: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useAddRushProspect: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("@repo/hooks/list-layout", () => ({
@@ -466,7 +476,7 @@ describe("Recruitment's board (R14Board)", () => {
     render(<RecruitmentPage />);
     const given = within(column("Bid given"));
     expect(given.getAllByRole("listitem")).toHaveLength(1);
-    expect(given.getByText("Given yesterday")).toBeInTheDocument();
+    expect(given.getByText("Bid given yesterday")).toBeInTheDocument();
     expect(given.queryByLabelText(/^Rated/)).toBeNull();
     expect(given.getByRole("listitem")).toHaveAttribute("draggable", "false");
     expect(within(column("Bid ready")).getByText("0")).toBeInTheDocument();
@@ -485,6 +495,20 @@ describe("Recruitment's board (R14Board)", () => {
     });
     // The press is the ring's, not the card's.
     expect(state.pushAddress).not.toHaveBeenCalled();
+    await waitFor(() => expect(state.toast).toHaveBeenCalledOnce());
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Marked Oscar joined",
+        action: expect.objectContaining({ label: "Undo" }),
+      }),
+    );
+    state.toast.mock.calls[0]![0].action.onAction();
+    await waitFor(() =>
+      expect(state.mark).toHaveBeenLastCalledWith(
+        "notJoined",
+        expect.objectContaining({ candidateId: "oscar" }),
+      ),
+    );
     cleanup();
 
     state.mark = vi.fn().mockRejectedValue({ statusCode: 409 });
@@ -495,6 +519,28 @@ describe("Recruitment's board (R14Board)", () => {
         expect.objectContaining({ line: "Couldn't mark them joined." }),
       ),
     );
+  });
+
+  it("moves the keyboard to the next card when a ring takes one away", async () => {
+    const user = userEvent.setup();
+    state.permissions = [...EXEC, "rush:bid"];
+    const given = { stage: "bid_ready", bid_state: "extended" } as const;
+    state.pipeline = {
+      ...bigPipeline(),
+      candidates: [
+        prospect("a", { display_name: "Ada Lane", ...given }),
+        prospect("b", { display_name: "Ben Ortiz", ...given }),
+      ],
+    };
+    render(<RecruitmentPage />);
+    const ring = (name: string) =>
+      screen.getByRole("button", { name: `Mark joined: ${name}` });
+    ring("Ada Lane").focus();
+    await user.keyboard("{Enter}");
+    expect(document.activeElement).toHaveTextContent("Ben Ortiz");
+    ring("Ben Ortiz").focus();
+    await user.keyboard("{Enter}");
+    expect(document.activeElement).toHaveTextContent("Ada Lane");
   });
 
   it("draws no ring without rush:bid, or while paid writes are held", () => {

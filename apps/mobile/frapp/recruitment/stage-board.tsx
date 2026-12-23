@@ -25,7 +25,8 @@ import { RECRUITMENT_LIST_WORDS as WORDS } from "./words";
  *
  * Dragging is web's; here a long press on a row opens Move to in a sheet
  * headed by the row, the same targets as a web card's menu
- * (`rushCardMoves`), for whoever may move prospects now.
+ * (`rushCardMoves`), for whoever may move prospects now. The ring at a row's
+ * end marks someone given a bid joined, as web's card does.
  */
 export function StageBoard({
   stages,
@@ -36,6 +37,7 @@ export function StageBoard({
   today,
   onOpen,
   onMove,
+  onMarkJoined,
 }: {
   stages: readonly RushStage[];
   /** Every prospect: the chips are drawn from all of them. */
@@ -51,19 +53,25 @@ export function StageBoard({
     candidate: RushPipelineCandidate,
     stages: readonly RushStage[],
   ) => void;
+  /** Marks a row's prospect joined, or `null` for a row without the ring. */
+  onMarkJoined: (candidate: RushPipelineCandidate) => (() => void) | null;
 }) {
   const kept = new Set(shown.map((candidate) => candidate.id));
   const tabs = rushStageTabs(stages, all).map((tab) => ({
     ...tab,
     candidates: tab.candidates.filter((candidate) => kept.has(candidate.id)),
   }));
-  const [picked, setPicked] = useKeptView<string | null>(
+  const [picked, setPicked] = useKeptView<{ id: string; at: number } | null>(
     "recruitment:stage",
     null,
   );
-  // The first chip until another is picked, and again if the picked one
-  // leaves (an officer hid its stage while it was open).
-  const tab = tabs.find((t) => t.id === picked) ?? tabs[0] ?? null;
+  // The first chip until another is picked. When the picked one leaves (its
+  // last person joined, an officer hid its stage), the chip that took its
+  // place, so the eye stays where it was.
+  const tab =
+    tabs.find((t) => t.id === picked?.id) ??
+    tabs[Math.min(picked?.at ?? 0, tabs.length - 1)] ??
+    null;
   const menuFor = canMove
     ? (candidate: RushPipelineCandidate): MenuEntry[] =>
         rushCardMoves(candidate, stages).map((stage) => ({
@@ -82,12 +90,12 @@ export function StageBoard({
         accessibilityLabel={WORDS.stages}
         contentContainerStyle={styles.chips}
       >
-        {tabs.map((t) => (
+        {tabs.map((t, at) => (
           <Chip
             key={t.id}
             label={`${t.label} ${t.candidates.length}`}
             pressed={t.id === tab?.id}
-            onPress={() => setPicked(t.id)}
+            onPress={() => setPicked({ id: t.id, at })}
           />
         ))}
       </ScrollView>
@@ -104,6 +112,7 @@ export function StageBoard({
               closed={tab.closed}
               onOpen={onOpen}
               menuFor={menuFor}
+              onMarkJoined={onMarkJoined}
             />
           )}
         </View>

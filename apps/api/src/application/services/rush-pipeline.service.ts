@@ -50,6 +50,7 @@ import type {
   RushNoteView,
   RushPipeline,
   RushPipelineCandidate,
+  RushProspectInviteRow,
   RushStage,
   RushTag,
 } from '#domain/entities/rush-pipeline.entity';
@@ -188,6 +189,7 @@ export class RushPipelineService {
       results,
       staleDays,
       submissions,
+      sentInvites,
     ] = await Promise.all([
       this.listStages(chapterId),
       this.pipelineRepo.listTags(chapterId),
@@ -198,9 +200,11 @@ export class RushPipelineService {
       viewer.canViewResults,
       this.staleDays(chapterId),
       this.pipelineRepo.listFormSubmissions(chapterId),
+      this.pipelineRepo.listProspectInvites(chapterId),
     ]);
 
     const signUps = signUpsByCandidate(submissions);
+    const invites = newestInvites(sentInvites);
     const names = await this.userNames([
       ...candidates.flatMap((candidate) => [
         candidate.created_by,
@@ -210,6 +214,7 @@ export class RushPipelineService {
         ...rushBidPeople(candidate),
       ]),
       ...[...signUps.values()].map(({ newest }) => newest.referrer_user_id),
+      ...[...invites.values()].map((invite) => invite.created_by),
     ]);
     const nameOf = (id: string | null) =>
       id === null ? null : memberLabel(names.get(id), id);
@@ -218,6 +223,7 @@ export class RushPipelineService {
     const ratingsBy = groupBy(ratings, (row) => row.candidate_id);
     const votesBy = groupBy(votes, (row) => row.candidate_id);
     const duplicates = possibleDuplicates(candidates, submissions);
+    const now = Date.now();
 
     return {
       stages,
@@ -227,6 +233,7 @@ export class RushPipelineService {
         const own = ratingsBy.get(candidate.id) ?? [];
         const ballots = votesBy.get(candidate.id) ?? [];
         const signUp = signUps.get(candidate.id);
+        const invite = invites.get(candidate.id);
         const average =
           own.length === 0
             ? null
@@ -273,6 +280,19 @@ export class RushPipelineService {
                 referrer_name:
                   nameOf(signUp.newest.referrer_user_id) ??
                   signUp.newest.referrer_text,
+              }
+            : null,
+          withdrew: candidate.withdrew_at !== null,
+          invite: invite
+            ? {
+                sent_at: invite.created_at,
+                sent_by_name: memberLabel(
+                  names.get(invite.created_by),
+                  invite.created_by,
+                ),
+                pending:
+                  invite.used_at === null &&
+                  new Date(invite.expires_at).getTime() > now,
               }
             : null,
         };
@@ -990,6 +1010,19 @@ function signUpsByCandidate(
   for (const row of submissions) {
     const newest = out.get(row.candidate_id)?.newest ?? row;
     out.set(row.candidate_id, { newest, at: row.created_at });
+  }
+  return out;
+}
+
+/** The newest invite sent from each prospect, by their id. */
+function newestInvites(
+  sent: readonly RushProspectInviteRow[],
+): Map<string, RushProspectInviteRow> {
+  const out = new Map<string, RushProspectInviteRow>();
+  for (const invite of sent) {
+    if (!out.has(invite.rush_candidate_id)) {
+      out.set(invite.rush_candidate_id, invite);
+    }
   }
   return out;
 }

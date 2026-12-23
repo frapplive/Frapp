@@ -4,14 +4,14 @@ import {
   chapterLinkExpiryLabel,
   DIRECTORY_WORDS as WORDS,
   useChapterLinkPicker,
-  useChapterLinks,
-  useCreateChapterLink,
   useEmailInvites,
   useInviteLink,
+  useInviteLinks,
   useInviteRoleChoices,
 } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
 import {
+  RUSH_INVITE_ADDRESS_HINT,
   RUSH_INVITE_ONE_ADDRESS,
   type RushInviteProspect,
 } from "@repo/hooks/rush-invite";
@@ -47,7 +47,8 @@ import { CopyWordsButton } from "../ui/copy-button";
  * token.
  *
  * Asked for from a prospect, it opens with their address and the chapter's
- * new-member role, and goes to that one address.
+ * new-member role, and goes to that one address. Its link is a single-use one
+ * of theirs, so either way the join marks them.
  */
 export function InviteSheet({
   open,
@@ -75,13 +76,12 @@ export function InviteSheet({
       ? wanted
       : (roles.defaultRole ?? null);
   const send = useEmailInvites();
-  const linksRead = useChapterLinks({ enabled: open });
-  const links = useChapterLinkPicker(linksRead.data, roles);
+  const source = useInviteLinks({ open, prospect });
+  const links = useChapterLinkPicker(source.read.data, roles);
   const { link, failed, button } = useInviteLink({
     open,
     role: picked,
-    read: linksRead,
-    create: useCreateChapterLink(),
+    ...source,
     copying: useCopying(open),
     mint: webJoinUrl,
     onMakeFailed: (error) =>
@@ -173,7 +173,11 @@ export function InviteSheet({
       edge={pickingRole ? "flush" : "inset"}
       open={open}
       onClose={close}
-      changed={emails.join() !== start.join() || typed.trim().length > 0}
+      // Taking the filled-in address back out is nothing to lose.
+      changed={
+        emails.some((email) => !start.includes(email)) ||
+        typed.trim().length > 0
+      }
       // Picking the role is a step inside the invite: its way back is the
       // link under the title, and a Cancel beside "As Member" would read as
       // leaving the step while closing the whole invite.
@@ -242,26 +246,36 @@ export function InviteSheet({
               ))}
             </View>
           ) : null}
-          <TextField
-            accessibilityLabel={WORDS.inviteAddresses}
-            placeholder={emails.length === 0 ? WORDS.inviteAddressesHint : ""}
-            value={typed}
-            onChangeText={onType}
-            onSubmitEditing={() => {
-              take(typed);
-              setTyped("");
-            }}
-            onBlur={() => {
-              if (typed.trim()) {
+          {/* A prospect's invite goes to one address, so once it has one
+              there is nothing left to type. */}
+          {prospect && emails.length > 0 && !typed ? null : (
+            <TextField
+              accessibilityLabel={WORDS.inviteAddresses}
+              placeholder={
+                emails.length > 0
+                  ? ""
+                  : prospect
+                    ? RUSH_INVITE_ADDRESS_HINT
+                    : WORDS.inviteAddressesHint
+              }
+              value={typed}
+              onChangeText={onType}
+              onSubmitEditing={() => {
                 take(typed);
                 setTyped("");
-              }
-            }}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoCorrect={false}
-            submitBehavior="submit"
-          />
+              }}
+              onBlur={() => {
+                if (typed.trim()) {
+                  take(typed);
+                  setTyped("");
+                }
+              }}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+              submitBehavior="submit"
+            />
+          )}
           {loud ? (
             <Text style={styles.bad} accessibilityRole="alert">
               {unmet}

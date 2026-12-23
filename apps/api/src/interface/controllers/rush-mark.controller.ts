@@ -76,6 +76,22 @@ export class RushMarkController {
     return this.marks.markSaidNo(id, chapterId, userId);
   }
 
+  @Delete('bid/decline')
+  @RequirePermissions(SystemPermissions.RUSH_BID)
+  @ApiOperation({
+    summary:
+      'Mark that they didn’t say no: back to the bid as it was given, and reopened (idempotent; 409 with no bid given, or once they joined)',
+  })
+  @ApiOkResponse({ type: RushBidDto })
+  @FeatureEvent('rush-candidate-said-no-undone')
+  async undoSaidNo(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<RushBidDto> {
+    return this.marks.undoSaidNo(id, chapterId, userId);
+  }
+
   @Post('joined')
   @HttpCode(HttpStatus.OK)
   @RequirePermissions(SystemPermissions.RUSH_BID)

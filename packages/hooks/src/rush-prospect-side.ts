@@ -12,6 +12,8 @@ import { matchesWordStarts } from "./fuzzy-match";
 import {
   rushAppliedTags,
   rushRatingSummary,
+  rushStanding,
+  rushStandingLabel,
   type RushPipelineAccess,
 } from "./rush-pipeline";
 import {
@@ -109,12 +111,18 @@ export function rushProspectSideView({
   // Nobody works themself as a prospect (`rush.md` § Contacts, owner and
   // follow-ups).
   const self = viewerId !== null && candidate.user_id === viewerId;
+  // A mark places them, not their stage, so a stage picked here would change
+  // nothing they could see: the row reads "Bid given" or "Joined".
+  const standing = rushStanding(candidate, stages);
+  const marked = standing === "given" || standing === "joined";
   const results = access.viewResults ? rushRatingSummary(candidate) : null;
   const showVotes =
     access.vote || (access.viewResults && candidate.vote_count !== undefined);
   return {
     closed: current?.category === "closed",
-    canMove: access.move && writable,
+    canMove: access.move && writable && !marked,
+    /** The Stage row's words when it isn't a picker. */
+    stage: rushStandingLabel(stages, candidate),
     stageOptions: rushStageChoices(candidate, stages).map((stage) => ({
       value: stage.key,
       label: stage.label,

@@ -1,7 +1,10 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { RUSH_INVITE_ONE_ADDRESS } from "@repo/hooks/rush-invite";
+import {
+  RUSH_INVITE_ADDRESS_HINT,
+  RUSH_INVITE_ONE_ADDRESS,
+} from "@repo/hooks/rush-invite";
 import { InviteDialog } from "./invite-dialog";
 
 /**
@@ -13,6 +16,7 @@ import { InviteDialog } from "./invite-dialog";
 const state = vi.hoisted(() => ({
   send: vi.fn(),
   makeLink: vi.fn(),
+  makeOwnLink: vi.fn(),
   links: [] as unknown[],
   toast: vi.fn(),
 }));
@@ -31,11 +35,19 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     defaultRole: "New Member",
   }),
   useEmailInvites: () => ({ mutate: state.send, isPending: false }),
+}));
+// The link row's reads sit past the barrel (`use-invite-link`).
+vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-invites")>()),
   useChapterLinks: () => ({
     data: { links: state.links, defaultRole: "New Member" },
   }),
   useCreateChapterLink: () => ({
     mutateAsync: state.makeLink,
+    isPending: false,
+  }),
+  useCreateProspectLink: () => ({
+    mutateAsync: state.makeOwnLink,
     isPending: false,
   }),
 }));
@@ -254,6 +266,47 @@ describe("InviteDialog", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
+  it("makes a prospect a link of their own, not the chapter's for the role", async () => {
+    state.links = [
+      {
+        id: "l1",
+        role: "New Member",
+        status: "pending",
+        token: "tok",
+        expires_at: "2026-12-07T12:00:00Z",
+      },
+    ];
+    state.makeOwnLink.mockResolvedValue({
+      id: "l2",
+      role: "New Member",
+      status: "pending",
+      token: "own",
+      expires_at: "2026-12-07T12:00:00Z",
+    });
+    const user = userEvent.setup();
+    const write = vi.spyOn(navigator.clipboard, "writeText");
+    render(
+      <InviteDialog
+        open
+        onOpenChange={vi.fn()}
+        chapterName="Northfield"
+        prospect={{ candidateId: "p1", email: null, role: "New Member" }}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Make a link" }));
+    expect(
+      await screen.findByRole("button", { name: "Copied" }),
+    ).toBeInTheDocument();
+    expect(state.makeOwnLink).toHaveBeenCalledWith({
+      role: "New Member",
+      rush_candidate_id: "p1",
+    });
+    expect(state.makeLink).not.toHaveBeenCalled();
+    expect(write).toHaveBeenCalledWith(
+      `${window.location.origin}/join?token=own`,
+    );
+  });
+
   it("goes to one address from a prospect: one join marks one prospect", async () => {
     render(
       <InviteDialog
@@ -289,6 +342,9 @@ describe("InviteDialog", () => {
     );
     expect(
       screen.getByRole("button", { name: /As New Member/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByPlaceholderText(RUSH_INVITE_ADDRESS_HINT),
     ).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByRole("button", { name: /^Send/ })).toHaveAttribute(

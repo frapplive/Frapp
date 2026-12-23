@@ -1,5 +1,5 @@
-import { rushProspectWithdrew } from "@repo/validation";
-import { rushClosedStages, rushReopenStage } from "./rush-close";
+import { rushReopenStage } from "@repo/validation";
+import { rushClosedStages } from "./rush-close";
 import { rushMoveTargets } from "./rush-move";
 import {
   rushJoinedByInvite,
@@ -18,9 +18,13 @@ import type { RushMark, RushPipelineCandidate } from "./use-rush-pipeline";
  * {@link rushCanMarkJoined} for its ring.
  */
 
-/** A mark, the invite, or a move; each app gives each kind its symbol. */
+/**
+ * A mark, the invite, or a move; each app gives each kind its symbol. Said no
+ * is taken back by its toast's Undo, or by giving the bid again, so it has no
+ * action of its own.
+ */
 export type RushProspectActionKind =
-  RushMark | "invite" | "close" | "reopen" | "move";
+  Exclude<RushMark, "notSaidNo"> | "invite" | "close" | "reopen" | "move";
 
 export type RushProspectAction<S extends RushStageView = RushStageView> = {
   kind: RushProspectActionKind;
@@ -42,15 +46,21 @@ export const RUSH_ACTION_WORDS = {
   bidNotGiven: "Bid not given",
   notJoined: "Not joined",
   invite: "Invite to Frapp",
+  /** While one they haven't used is out. */
+  inviteAgain: "Invite again",
   close: "Close prospect",
   reopen: "Reopen",
-} as const satisfies Record<Exclude<RushProspectActionKind, "move">, string>;
+} as const satisfies Record<
+  Exclude<RushProspectActionKind, "move"> | "inviteAgain",
+  string
+>;
 
 /** What a refused mark says it didn't do. */
 export const RUSH_MARK_FAILED: Record<RushMark, string> = {
   bidGiven: "Couldn't mark the bid given",
   bidNotGiven: "Couldn't undo the bid",
   saidNo: "Couldn't mark that they said no",
+  notSaidNo: "Couldn't undo that they said no",
   joined: "Couldn't mark them joined",
   notJoined: "Couldn't undo that they joined",
 };
@@ -64,6 +74,8 @@ type ActionCandidate = Pick<
   | "bid_answered_via"
   | "user_id"
   | "created_at"
+  | "withdrew"
+  | "invite"
 >;
 
 /**
@@ -114,14 +126,16 @@ export function rushProspectIsMember(
  *   isn't.
  * - **Bid given.** Mark joined, then Said no, Bid not given and Invite to
  *   Frapp as rows.
- * - **Joined.** Invite to Frapp, with Not joined as the one row.
+ * - **Joined.** Invite to Frapp, with Not joined as the one row. Once an
+ *   invite is out, sending another is a row too.
  * - **Closed.** Reopen, unless a bid still given takes the main button.
  *
  * Close prospect is a row on anyone neither closed nor joined. The other
  * stages are rows for someone their stage places: a move changes nothing you
  * see on one a mark placed. An action the viewer's role can't take is left
- * out. Under a hold (`writable` false) the rows go, and the main button stays
- * for the app to grey with the reason.
+ * out, and so is the invite for someone who withdrew. Under a hold (`writable`
+ * false) the rows go, and the main button stays for the app to grey with the
+ * reason.
  */
 export function rushProspectActions<S extends RushStageView>({
   candidate,
@@ -145,10 +159,11 @@ export function rushProspectActions<S extends RushStageView>({
   const act = (
     kind: Exclude<RushProspectActionKind, "move">,
     to: S[] = [],
+    label: string = RUSH_ACTION_WORDS[kind],
   ): RushProspectAction<S> => ({
     kind,
-    label: RUSH_ACTION_WORDS[kind],
-    track: `rush-prospect-pane: ${RUSH_ACTION_WORDS[kind].toLowerCase()}`,
+    label,
+    track: `rush-prospect-pane: ${label.toLowerCase()}`,
     stages: to,
   });
   const moveTo = (stage: S): RushProspectAction<S> => ({
@@ -158,28 +173,28 @@ export function rushProspectActions<S extends RushStageView>({
     stages: [stage],
   });
 
+  // An invite marks them joined when they use it, so it takes both keys.
+  const invited = candidate.invite?.pending === true;
   const invite =
-    access.invite &&
-    isMember === false &&
-    !rushProspectWithdrew(candidate.closed_reason)
-      ? [act("invite")]
+    access.invite && access.bid && isMember === false && !candidate.withdrew
+      ? [act("invite", [], invited ? RUSH_ACTION_WORDS.inviteAgain : undefined)]
       : [];
   const reopenTo =
-    standing === "closed" && access.move ? rushReopenStage(stages) : null;
+    standing === "closed" && access.move ? rushReopenStage(stages) : undefined;
   const reopen = reopenTo ? [act("reopen", [reopenTo])] : [];
 
   // What takes the main button, in order, and the rows this state adds.
   const first: RushProspectAction<S>[] = [];
   const rows: RushProspectAction<S>[] = [];
   if (state === "accepted") {
-    first.push(...invite);
+    (invited ? rows : first).push(...invite);
     if (marks) rows.push(act("notJoined"));
   } else if (state === "extended") {
     if (marks) {
       first.push(act("joined"));
       rows.push(act("saidNo"), act("bidNotGiven"));
     }
-    rows.push(...invite);
+    if (standing === "given") rows.push(...invite);
   } else if (marks && (standing === "open" || state === "declined")) {
     const ready =
       stages.find((stage) => stage.key === candidate.stage)?.category ===

@@ -245,6 +245,30 @@ export interface RushPipelineCandidate extends RushBidView {
    * prospect too. Null for one who never signed up, or withdrew everything.
    */
   sign_up: RushSignUp | null;
+  /**
+   * They withdrew or had their information deleted, and haven't signed up
+   * again, whoever reopened them since: no invite goes out from here.
+   */
+  withdrew: boolean;
+  /** The newest invite sent from this prospect and not turned off, or null. */
+  invite: RushProspectInvite | null;
+}
+
+/** An invite to Frapp as the prospect it was sent from shows it. */
+export interface RushProspectInvite {
+  sent_at: string;
+  sent_by_name: string;
+  /** Not used yet, and still in date. */
+  pending: boolean;
+}
+
+/** The columns of `invites` a {@link RushProspectInvite} is read from. */
+export interface RushProspectInviteRow {
+  rush_candidate_id: string;
+  created_by: string;
+  created_at: string;
+  used_at: string | null;
+  expires_at: string;
 }
 
 export interface RushPipeline {

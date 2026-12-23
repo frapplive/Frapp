@@ -18,6 +18,7 @@ const state = vi.hoisted(() => ({
   hold: null as string | null,
   add: vi.fn(),
   move: vi.fn(),
+  mark: vi.fn(),
 }));
 
 // A picker's options are a FlatList's rows.
@@ -46,6 +47,15 @@ vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
   useRushPipeline: () => state.pipeline,
   useAddRushProspect: () => ({ mutateAsync: state.add, isPending: false }),
   useMoveRushStage: () => ({ mutate: state.move, isPending: false }),
+  useRushMark: (mark: string) => ({
+    mutateAsync: async (input: unknown) => state.mark(mark, input),
+    isPending: false,
+  }),
+  useSetRushFollowUp: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
+  useMemberDisplayNames: () => ({ nameFor: () => "Cole Hartman" }),
 }));
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
@@ -351,7 +361,7 @@ describe("the chair's board", () => {
     expect(find("Closed 1")).toHaveLength(1);
 
     await press("Bid given 1");
-    expect(text()).toContain("Given yesterday");
+    expect(text()).toContain("Bid given yesterday");
     await longPress(/^Isaac Byrne/);
     // Their stage is hidden while the bid stands, so only closing is offered.
     expect(find(`${RUSH_MOVE_WORDS.moveTo} Met`)).toHaveLength(0);
@@ -363,6 +373,56 @@ describe("the chair's board", () => {
 
     await press("Closed 1");
     expect(text()).toContain("Said no to a bid");
+  });
+
+  it("marks someone given a bid joined from the row's ring, then shows the chip that took its place", async () => {
+    const given = (extra: Partial<RushPipelineCandidate> = {}) =>
+      PROSPECTS.map((each) =>
+        each.id === "p3"
+          ? {
+              ...each,
+              bid_state: "extended" as const,
+              bid_extended_at: new Date(2026, 11, 9, 20).toISOString(),
+              ...extra,
+            }
+          : each,
+      );
+    state.pipeline = pipeline(given());
+    state.entry = entry([...CHAIR, "rush:bid"]);
+    await draw();
+    await press(RUSH_BOARD_WORDS.board);
+    expect(find(/^Mark joined/)).toHaveLength(0);
+    await press("Bid given 1");
+    await press("Mark joined: Isaac Byrne");
+    expect(state.mark).toHaveBeenCalledWith("joined", {
+      candidateId: "p3",
+      byName: "Cole Hartman",
+    });
+    act(() => tree!.unmount());
+
+    // Nobody is left under Bid given, so its chip goes.
+    state.pipeline = pipeline(
+      given({
+        bid_state: "accepted",
+        bid_answered_at: new Date(2026, 11, 10, 9).toISOString(),
+      }),
+    );
+    await draw();
+    expect(find(/^Bid given/)).toHaveLength(0);
+    expect(text()).toContain("Joined today");
+  });
+
+  it("draws no ring for a role that can't mark bids", async () => {
+    state.pipeline = pipeline(
+      PROSPECTS.map((each) =>
+        each.id === "p3" ? { ...each, bid_state: "extended" as const } : each,
+      ),
+    );
+    state.entry = entry(CHAIR);
+    await draw();
+    await press(RUSH_BOARD_WORDS.board);
+    await press("Bid given 1");
+    expect(find(/^Mark joined/)).toHaveLength(0);
   });
 
   it("moves a prospect from a long press, asking why before closing", async () => {

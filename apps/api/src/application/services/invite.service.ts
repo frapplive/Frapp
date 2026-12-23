@@ -35,6 +35,7 @@ import {
 import { isSubscriptionHardLocked } from '#domain/constants/subscription-grace';
 import { isUniqueViolation } from '#domain/constants/postgres-error-codes';
 import { NotificationService } from './notification.service';
+import { assertModuleEnabled, type EnabledModules } from './module-gate';
 import { RbacService } from './rbac.service';
 import { RushMarkService } from './rush-mark.service';
 import { displayNamesById } from './display-names';
@@ -225,6 +226,12 @@ function toListItem(invite: Invite, now: Date): InviteListItem {
   };
 }
 
+/** The prospect an invite is sent from, with the chapter's module switches. */
+export interface InviteProspect {
+  candidateId: string;
+  enabledModules: EnabledModules;
+}
+
 export interface InviteListItem {
   id: string;
   token: string;
@@ -367,6 +374,27 @@ export class InviteService {
       reusable,
       rush_candidate_id: rushCandidateId,
     };
+  }
+
+  /**
+   * An invite sent from a prospect marks them joined when it is redeemed, so
+   * it needs what marking them does: Recruitment on, and `rush:bid`.
+   */
+  private async requireProspect(
+    { candidateId, enabledModules }: InviteProspect,
+    chapterId: string,
+    actorId: string,
+  ): Promise<void> {
+    assertModuleEnabled(enabledModules, 'rush');
+    const may = await this.rbac.memberHasAnyPermission(chapterId, actorId, [
+      SystemPermissions.RUSH_BID,
+    ]);
+    if (!may) {
+      throw new ForbiddenException(
+        "Your role can't invite someone from Recruitment.",
+      );
+    }
+    await this.rushMarks.requireInvitable(candidateId, chapterId);
   }
 
   /**
@@ -517,6 +545,7 @@ export class InviteService {
     chapterId: string,
     createdBy: string,
     requestedRole?: string,
+    prospect: InviteProspect | null = null,
   ): Promise<InviteListItem> {
     // No billing check here by design — subscription state is enforced at the
     // request boundary by ChapterGuard, not in this service. Do not read that
@@ -529,7 +558,15 @@ export class InviteService {
       requestedRole,
       createdBy,
     );
-    const data = this.prepareInviteData(chapterId, createdBy, role);
+    if (prospect) await this.requireProspect(prospect, chapterId, createdBy);
+    const data = this.prepareInviteData(
+      chapterId,
+      createdBy,
+      role,
+      null,
+      false,
+      prospect?.candidateId ?? null,
+    );
     const invite = await this.inviteRepo.create(data);
     // Funnel step 2 (#267). Recorded after the write so an invite that failed
     // to persist never counts as one the chapter created.
@@ -675,10 +712,10 @@ export class InviteService {
     createdBy: string,
     requestedRole: string | undefined,
     emails: string[],
-    rushCandidateId: string | null = null,
+    prospect: InviteProspect | null = null,
   ): Promise<BulkEmailInviteResult> {
     const uniqueEmails = dedupeEmails(emails);
-    if (rushCandidateId && uniqueEmails.length !== 1) {
+    if (prospect && uniqueEmails.length !== 1) {
       throw new BadRequestException(
         'An invite sent from a prospect goes to one email address.',
       );
@@ -688,9 +725,7 @@ export class InviteService {
       requestedRole,
       createdBy,
     );
-    if (rushCandidateId) {
-      await this.rushMarks.requireInvitable(rushCandidateId, chapterId);
-    }
+    if (prospect) await this.requireProspect(prospect, chapterId, createdBy);
 
     // The address rides on the row so the inviter's list can name who each
     // invite went to (`GET /v1/invites`), not show a token.
@@ -701,7 +736,7 @@ export class InviteService {
         role,
         email,
         false,
-        rushCandidateId,
+        prospect?.candidateId ?? null,
       ),
     );
     const origin = resolveAppOrigin(this.config);

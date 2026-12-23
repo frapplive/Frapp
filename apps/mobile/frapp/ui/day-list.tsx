@@ -10,6 +10,7 @@ import {
   text,
 } from "../theme";
 import { type MenuEntry, useThingMenu } from "./menu";
+import { pressTag } from "./press-name";
 import { Symbol } from "./symbol";
 
 /**
@@ -217,6 +218,42 @@ export function TaskCircle({
       accessibilityElementsHidden
       importantForAccessibility="no"
     />
+  );
+}
+
+/**
+ * The circle as a press, web's `CircleButton`: Mark done on one's own task,
+ * Mark joined on the board's row.
+ */
+export function CircleButton({
+  label,
+  track,
+  overdue,
+  done,
+  disabled = false,
+  onPress,
+}: {
+  /** What a press does, and to whose or which. */
+  label: string;
+  /** The name its presses are recorded under. */
+  track: string;
+  overdue?: boolean;
+  done?: boolean;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      {...pressTag(track)}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      hitSlop={space[2]}
+      onPress={onPress}
+    >
+      <TaskCircle overdue={overdue} done={done} />
+    </Pressable>
   );
 }
 

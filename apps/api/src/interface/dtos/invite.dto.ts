@@ -57,11 +57,19 @@ import { HouseClassDto } from './house.dto';
 const ROLE_DESCRIPTION =
   "Role name to assign: one of the chapter's roles (400 otherwise), ranked below the caller and never one carrying `*` (403 otherwise; #1830). Omit to use the chapter's configured default invite role.";
 
+const PROSPECT_DESCRIPTION =
+  'The prospect this invite is sent from, whom redeeming it marks joined. Needs `rush:bid` too (403 otherwise), with Recruitment on. 404 when they aren’t this chapter’s, 409 when they withdrew.';
+
 export class CreateInviteDto {
   @ApiPropertyOptional({ description: ROLE_DESCRIPTION })
   @IsOptional()
   @IsString()
   role?: string;
+
+  @ApiPropertyOptional({ format: 'uuid', description: PROSPECT_DESCRIPTION })
+  @IsOptional()
+  @IsUUID()
+  rush_candidate_id?: string;
 }
 
 /**
@@ -99,8 +107,7 @@ export class BulkEmailInviteDto {
 
   @ApiPropertyOptional({
     format: 'uuid',
-    description:
-      'The prospect this invite is sent from, whom redeeming it marks joined. Only with one address (400 otherwise). 404 when they aren’t this chapter’s, 409 when they withdrew.',
+    description: `${PROSPECT_DESCRIPTION} Only with one address (400 otherwise).`,
   })
   @IsOptional()
   @IsUUID()

@@ -5,14 +5,14 @@ import {
   chapterLinkExpiryLabel,
   DIRECTORY_WORDS as WORDS,
   useChapterLinkPicker,
-  useChapterLinks,
-  useCreateChapterLink,
   useEmailInvites,
   useInviteLink,
+  useInviteLinks,
   useInviteRoleChoices,
 } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
 import {
+  RUSH_INVITE_ADDRESS_HINT,
   RUSH_INVITE_ONE_ADDRESS,
   type RushInviteProspect,
 } from "@repo/hooks/rush-invite";
@@ -47,8 +47,8 @@ import { errorToast, toast } from "../ui/toast";
  * role has none. Nobody is ever handed a token.
  *
  * Opened from a prospect (`prospect`), it starts with the address they signed
- * up with and the chapter's new-member role, and goes to one address: the
- * join marks that prospect.
+ * up with and the chapter's new-member role, and goes to one address. Its
+ * link is a single-use one of theirs, so either way the join marks them.
  */
 export function InviteDialog({
   open,
@@ -73,13 +73,12 @@ export function InviteDialog({
       ? role
       : (roles.defaultRole ?? null);
   const send = useEmailInvites();
-  const linksRead = useChapterLinks({ enabled: open });
-  const links = useChapterLinkPicker(linksRead.data, roles);
+  const source = useInviteLinks({ open, prospect });
+  const links = useChapterLinkPicker(source.read.data, roles);
   const { link, failed, button } = useInviteLink({
     open,
     role: picked,
-    read: linksRead,
-    create: useCreateChapterLink(),
+    ...source,
     copying: useCopying(open),
     mint: (token) => mintJoinUrl(window.location.origin, token),
     onMakeFailed: (error) =>
@@ -202,7 +201,13 @@ export function InviteDialog({
           <input
             type="email"
             aria-label={WORDS.inviteAddresses}
-            placeholder={emails.length === 0 ? WORDS.inviteAddressesHint : ""}
+            placeholder={
+              emails.length > 0
+                ? ""
+                : prospect
+                  ? RUSH_INVITE_ADDRESS_HINT
+                  : WORDS.inviteAddressesHint
+            }
             value={typed}
             onChange={(event) => setTyped(event.target.value)}
             onKeyDown={onKeyDown}

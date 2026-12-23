@@ -466,7 +466,7 @@ export const PERMISSION_REGISTRY: readonly PermissionDefinition[] = [
     "council:recruitment_manage",
     "council-recruitment",
     "Run recruitment",
-    "Run the registration form, imports and merges, season dates and rules, bid-day release, and see PNM phone numbers.",
+    "Run the registration form, imports and merges, season dates and rules, and see PNM phone numbers.",
   ),
   councilPermission(
     "council:recruitment_reports",

@@ -19,7 +19,13 @@ import { GoneError } from '#domain/errors/domain-error';
  */
 describe('RushMarkController permissions', () => {
   const controller = new RushMarkController({} as RushMarkService);
-  const ROUTES = ['undoBid', 'saidNo', 'joined', 'undoJoined'] as const;
+  const ROUTES = [
+    'undoBid',
+    'saidNo',
+    'undoSaidNo',
+    'joined',
+    'undoJoined',
+  ] as const;
 
   it.each([RushMarkController, RetiredRushBidController])(
     '%p is floored at members:view behind the rush module',
@@ -87,12 +93,14 @@ describe('RushMarkController permissions', () => {
     const marks = {
       undoBid: jest.fn(),
       markSaidNo: jest.fn(),
+      undoSaidNo: jest.fn(),
       markJoined: jest.fn(),
       undoJoined: jest.fn(),
     };
     const wired = new RushMarkController(marks as unknown as RushMarkService);
     await wired.undoBid('ch-1', 'user-1', 'cand-1');
     await wired.saidNo('ch-1', 'user-1', 'cand-1');
+    await wired.undoSaidNo('ch-1', 'user-1', 'cand-1');
     await wired.joined('ch-1', 'user-1', 'cand-1');
     await wired.undoJoined('ch-1', 'user-1', 'cand-1');
     for (const called of Object.values(marks)) {

@@ -1,5 +1,9 @@
 import { statusOf } from "@repo/api-sdk";
-import { rushDayInSentence, rushInstantInSentence } from "./rush-dates";
+import {
+  rushDayInSentence,
+  rushInstantInSentence,
+  rushPastDayInSentence,
+} from "./rush-dates";
 import {
   RUSH_BID_STATE_WORDS,
   rushAddedByLine,
@@ -30,7 +34,6 @@ type WorkCandidate = Pick<
   | "bid_state"
   | "created_at"
   | "last_contact_on"
-  | "last_contact_by_name"
   | "follow_up_on"
   | "follow_up_note"
   | "follow_up_user_id"
@@ -145,16 +148,34 @@ export function rushRowMark(
 
 export const RUSH_NEEDS_FOLLOW_UP = "Needs follow-up";
 
-/** "Last contacted November 18 · by Chris", or "No contact logged yet". */
+/** "Contacted Monday", or "No contact logged yet". */
 export function rushLastContactLine(
-  candidate: Pick<WorkCandidate, "last_contact_on" | "last_contact_by_name">,
+  candidate: Pick<WorkCandidate, "last_contact_on">,
   today: string,
 ): string {
-  if (!candidate.last_contact_on) return RUSH_NO_CONTACT_YET;
-  const when = rushDayInSentence(candidate.last_contact_on, today);
-  return candidate.last_contact_by_name
-    ? `Last contacted ${when} · by ${candidate.last_contact_by_name}`
-    : `Last contacted ${when}`;
+  return candidate.last_contact_on
+    ? `Contacted ${rushPastDayInSentence(candidate.last_contact_on, today)}`
+    : RUSH_NO_CONTACT_YET;
+}
+
+/** "Bid given Monday", or "Bid given" when nobody recorded the day. */
+export function rushBidGivenLine(
+  candidate: Pick<RushPipelineCandidate, "bid_extended_at">,
+  today: string,
+): string {
+  return dated(RUSH_BID_STATE_WORDS.extended, candidate.bid_extended_at, today);
+}
+
+/** "Joined today", or "Joined" when nobody recorded the day. */
+export function rushJoinedLine(
+  candidate: Pick<RushPipelineCandidate, "bid_answered_at">,
+  today: string,
+): string {
+  return dated(RUSH_BID_STATE_WORDS.accepted, candidate.bid_answered_at, today);
+}
+
+function dated(word: string, at: string | null, today: string): string {
+  return at ? `${word} ${rushInstantInSentence(at, today)}` : word;
 }
 
 export const RUSH_NO_CONTACT_YET = "No contact logged yet";
@@ -298,7 +319,7 @@ export function rushCardMark(
 /**
  * A card's or a row's quiet line, under the name (R14Board): when they joined
  * ("Joined today"), why they were closed ("Said no to a bid"), when they were
- * given a bid ("Given Monday"), else the last logged contact ("Contacted
+ * given a bid ("Bid given Monday"), else the last logged contact ("Contacted
  * yesterday"), else who added them ("Added by Finn Gallagher").
  */
 export function rushCardLine(
@@ -315,19 +336,15 @@ export function rushCardLine(
   today: string,
 ): string {
   if (candidate.bid_state === "accepted") {
-    return candidate.bid_answered_at
-      ? `${RUSH_BID_STATE_WORDS.accepted} ${rushInstantInSentence(candidate.bid_answered_at, today)}`
-      : RUSH_BID_STATE_WORDS.accepted;
+    return rushJoinedLine(candidate, today);
   }
   const closed =
     candidate.closed_reason == null ? null : rushClosedReasonLabel(candidate);
   if (closed) return closed;
-  if (candidate.bid_state === "extended" && candidate.bid_extended_at) {
-    return `Given ${rushInstantInSentence(candidate.bid_extended_at, today)}`;
+  if (candidate.bid_state === "extended") {
+    return rushBidGivenLine(candidate, today);
   }
-  if (candidate.last_contact_on) {
-    return `Contacted ${rushDayInSentence(candidate.last_contact_on, today)}`;
-  }
+  if (candidate.last_contact_on) return rushLastContactLine(candidate, today);
   return rushAddedByLine(candidate);
 }
 

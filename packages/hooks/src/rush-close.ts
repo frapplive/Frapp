@@ -1,4 +1,3 @@
-import { sortRushStages } from "@repo/validation";
 import {
   rushMovableStages,
   rushStageLabel,
@@ -19,20 +18,6 @@ export function rushClosedStages<S extends RushStageView>(
 ): S[] {
   return rushMovableStages(stages).filter(
     (stage) => stage.category === "closed",
-  );
-}
-
-/**
- * The first working stage, where Reopen puts a closed prospect back: no read
- * says which stage they left (#7476).
- */
-export function rushReopenStage<S extends RushStageView>(
-  stages: readonly S[],
-): S | null {
-  return (
-    sortRushStages(
-      rushMovableStages(stages).filter((stage) => stage.category !== "closed"),
-    )[0] ?? null
   );
 }
 

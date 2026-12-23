@@ -5,11 +5,13 @@ import { db, miss } from "../harness.mjs";
 // ─── Functional: bids marked by hand (20261223054924) ───────────────────────
 //
 // #8823: `rescinded` becomes `none`, `expired` becomes `extended`, no bid keeps
-// an expiry day, a seat not used yet carries its prospect, and
-// `create_emailed_invites` writes that link. The migration ran on an empty
-// database before the tiers, so this replays its two data steps against
-// seeded prospects, twice, to show they are idempotent, and pins that every
-// value they don't name stays: who, when, notes, reasons, emails and hashes.
+// an expiry day, a seat not used yet carries its prospect,
+// `create_emailed_invites` writes that link and folding two prospects moves it,
+// and `withdrew_at` follows who asked the chapter to stop. The migration ran on
+// an empty database before the tiers, so this replays it from its data steps on
+// against seeded prospects, twice, to show they are idempotent, and pins that
+// every value they don't name stays: who, when, notes, reasons, emails and
+// hashes.
 //
 // Everything runs inside one transaction and is rolled back.
 console.log(
@@ -31,6 +33,20 @@ console.log(
     rescinded: id("a6"),
     crossed: id("a7"),
   };
+  // Who asked the chapter to stop, and who never did: one still closed for it,
+  // one a member reopened since, one at a chapter with no school, and one the
+  // chapter closed for its own reason.
+  const ASKED = {
+    closed: id("b0"),
+    reopened: id("b1"),
+    noSchool: id("b2"),
+    passed: id("b3"),
+  };
+  const SCHOOL = id("d0");
+  const PNM = { reopened: id("d1"), passed: id("d2"), fold: id("d3") };
+  const FORM = id("d4");
+  // The same person twice: from the form, and added by hand.
+  const FOLD = { form: id("c0"), byHand: id("c1") };
   const INVITE = {
     unused: id("e1"),
     used: id("e2"),
@@ -75,6 +91,19 @@ console.log(
         )
       ).map((r) => [r.id, r.rush_candidate_id]),
     );
+  const withdrew = async (which) =>
+    (
+      await rows(`select withdrew_at from rush_candidates where id = $1`, [
+        which,
+      ])
+    )[0].withdrew_at?.toISOString() ?? null;
+  const signUp = (candidate, pnm, email) =>
+    db.query(
+      `insert into interest_form_submissions
+         (form_id, chapter_id, pnm_id, candidate_id, email, first_name, last_name, consent_version, consent_boxes)
+       values ($1, $2, $3, $4, $5, 'Sam', 'Lee', 'v1', '{agree_18}')`,
+      [FORM, CH.a, pnm, candidate, email],
+    );
   const without = (row, keys) =>
     Object.fromEntries(Object.entries(row).filter(([k]) => !keys.includes(k)));
 
@@ -113,6 +142,25 @@ console.log(
       insert into rush_bid_confirmations (candidate_id, chapter_id, email, token_hash) values
         ('${CAND.extended}', '${CH.a}', 'open@example.com', 'c8823-1'),
         ('${CAND.expired}', '${CH.a}', 'late@example.com', 'c8823-2');
+      insert into schools (id, name, short_name, status) values
+        ('${SCHOOL}', 'Marks Tier School', 'MTS', 'verified');
+      insert into pnms (id, school_id, school_email, first_name, last_name, created_via) values
+        ('${PNM.reopened}', '${SCHOOL}', 'reopened@mts-tier.edu', 'Sam', 'Lee', 'interest_form'),
+        ('${PNM.passed}', '${SCHOOL}', 'passed@mts-tier.edu', 'Sam', 'Lee', 'interest_form'),
+        ('${PNM.fold}', '${SCHOOL}', 'fold@mts-tier.edu', 'Sam', 'Lee', 'interest_form');
+      insert into pnm_interests (pnm_id, chapter_id, source, withdrawn_at) values
+        ('${PNM.reopened}', '${CH.a}', 'interest_form', '2026-12-05T00:00:00Z'),
+        ('${PNM.passed}', '${CH.a}', 'interest_form', null),
+        ('${PNM.fold}', '${CH.a}', 'interest_form', null);
+      insert into chapter_interest_forms (id, chapter_id, slug) values
+        ('${FORM}', '${CH.a}', 'markstier8823');
+      insert into rush_candidates (id, chapter_id, display_name, created_by, origin, pnm_id, stage, closed_reason) values
+        ('${ASKED.closed}', '${CH.a}', 'W closed', '${USER}', 'manual', null, 'closed', 'withdrew'),
+        ('${ASKED.reopened}', '${CH.a}', 'W reopened', '${USER}', 'pnm', '${PNM.reopened}', 'met', null),
+        ('${ASKED.noSchool}', '${CH.a}', 'W no school', '${USER}', 'pnm', null, 'met', null),
+        ('${ASKED.passed}', '${CH.a}', 'W passed', '${USER}', 'pnm', '${PNM.passed}', 'closed', 'no_response'),
+        ('${FOLD.form}', '${CH.a}', 'F form', '${USER}', 'pnm', '${PNM.fold}', 'met', null),
+        ('${FOLD.byHand}', '${CH.a}', 'F by hand', '${USER}', 'manual', null, 'met', null);
     `);
     const before = await prospects();
     const heldBefore = await confirmations();
@@ -169,6 +217,14 @@ console.log(
       same(await confirmations(), heldBefore) && heldBefore.length === 2,
       { held: await confirmations() },
     );
+    check(
+      "who already asked the chapter to stop is marked so, closed for it or reopened since; nobody else is",
+      (await withdrew(ASKED.closed)) !== null &&
+        (await withdrew(ASKED.reopened)) === "2026-12-05T00:00:00.000Z" &&
+        (await withdrew(ASKED.noSchool)) === null &&
+        (await withdrew(ASKED.passed)) === null &&
+        (await withdrew(CAND.declined)) === null,
+    );
     const linked = await links();
     check(
       "a seat not used yet carries its prospect; a used one, another chapter's and a plain invite don't",
@@ -183,6 +239,38 @@ console.log(
     check(
       "a second run changes nothing",
       same(await prospects(), after) && same(await links(), linked),
+    );
+
+    const closeFor = (which, reason) =>
+      db.query(
+        `update rush_candidates
+            set stage = case when $2::text is null then 'met' else 'closed' end,
+                closed_reason = $2
+          where id = $1`,
+        [which, reason],
+      );
+    const interest = (pnm, at) =>
+      db.query(
+        `update pnm_interests set withdrawn_at = $2 where pnm_id = $1 and chapter_id = $3`,
+        [pnm, at, CH.a],
+      );
+    await closeFor(ASKED.noSchool, "withdrew");
+    await closeFor(ASKED.noSchool, null);
+    const outlasts = await withdrew(ASKED.noSchool);
+    await signUp(ASKED.noSchool, null, "noschool@example.com");
+    check(
+      "withdrawing outlasts a member reopening them, until they sign up again",
+      outlasts !== null && (await withdrew(ASKED.noSchool)) === null,
+      { outlasts, after: await withdrew(ASKED.noSchool) },
+    );
+    await interest(PNM.passed, "2026-12-20T00:00:00Z");
+    const asked = await withdrew(ASKED.passed);
+    await interest(PNM.passed, null);
+    check(
+      "someone the chapter closed for its own reason is marked when they withdraw, and not once they are back",
+      asked === "2026-12-20T00:00:00.000Z" &&
+        (await withdrew(ASKED.passed)) === null,
+      { asked, after: await withdrew(ASKED.passed) },
     );
 
     // The API before this one runs `expire_rush_bids` every hour until the new
@@ -226,6 +314,33 @@ console.log(
       sent.rush_candidate_id === CAND.extended &&
         plain.rush_candidate_id === null,
       { sent, plain },
+    );
+
+    const toForm = await create({
+      token: "t8823-7",
+      email: "fold@example.com",
+      rush_candidate_id: FOLD.form,
+    });
+    await signUp(FOLD.form, PNM.fold, "fold@mts-tier.edu");
+    await db.query(
+      `update interest_form_submissions set link_candidate_id = $2 where candidate_id = $1`,
+      [FOLD.form, FOLD.byHand],
+    );
+    await interest(PNM.fold, "2026-12-21T00:00:00Z");
+    const [{ r: folded }] = await rows(
+      `select link_interest_form_namesake($1, $2) as r`,
+      [CH.a, FOLD.form],
+    );
+    const [moved] = await rows(
+      `select rush_candidate_id from invites where id = $1`,
+      [toForm.id],
+    );
+    check(
+      "folding two prospects moves the invite, and that they withdrew, to the one that stays",
+      folded.ok === true &&
+        moved.rush_candidate_id === FOLD.byHand &&
+        (await withdrew(FOLD.byHand)) === "2026-12-21T00:00:00.000Z",
+      { folded, moved },
     );
 
     await db.query(`delete from rush_candidates where id = $1`, [

@@ -188,6 +188,17 @@ describe("ProspectSide", () => {
     ]);
   });
 
+  it("reads the bid as where they stand, with no stage to pick and no row of its own", () => {
+    renderSide({
+      permissions: CHAIR,
+      candidate: prospect({ stage: "bid_ready", bid_state: "extended" }),
+    });
+    // The day and who gave it are the header's.
+    expect(screen.getByText(/^Bid given/)).toHaveTextContent(/^Bid given$/);
+    expect(screen.queryByText("Bid")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Stage of/ })).toBeNull();
+  });
+
   it("claims an unowned prospect, and a chair assigns anyone", async () => {
     const user = userEvent.setup();
     const { unmount } = renderSide();
@@ -355,18 +366,6 @@ describe("ProspectSide", () => {
     );
     await user.click(screen.getByRole("button", { name: "Create “Legacy”" }));
     expect(state.createTag).toHaveBeenCalledWith("Legacy", expect.anything());
-  });
-
-  it("leaves the bid to the pane's header", () => {
-    renderSide({
-      permissions: CHAIR,
-      candidate: prospect({
-        bid_state: "extended",
-        bid_extended_by_name: "Dana",
-      }),
-    });
-    expect(screen.queryByText(/^Bid given/)).toBeNull();
-    expect(screen.queryByText("Bid")).toBeNull();
   });
 
   it("shows the sign-up form's answers for a prospect who signed up", () => {

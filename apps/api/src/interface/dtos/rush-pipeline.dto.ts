@@ -46,6 +46,7 @@ import type {
   RushNoteView,
   RushPipeline,
   RushPipelineCandidate,
+  RushProspectInvite,
   RushSettings,
   RushSettingsPatch,
   RushSettingsSkippedMember,
@@ -231,6 +232,17 @@ export class RushBidDto implements RushBidView {
   bid_invite_sent: null;
 }
 
+export class RushProspectInviteDto implements RushProspectInvite {
+  @ApiProperty({ format: 'date-time' })
+  sent_at: string;
+
+  @ApiProperty()
+  sent_by_name: string;
+
+  @ApiProperty({ description: 'Not used yet, and still in date.' })
+  pending: boolean;
+}
+
 export class RushPipelineCandidateDto
   extends RushBidDto
   implements RushPipelineCandidate
@@ -375,6 +387,20 @@ export class RushPipelineCandidateDto
       'Their sign-up on the interest form, one merged into a prospect added by hand too. Null for one who never signed up, or deleted their information.',
   })
   sign_up: RushSignUp | null;
+
+  @ApiProperty({
+    description:
+      'They withdrew or had their information deleted, and haven’t signed up again, even if a member reopened them since. An invite sent from them is refused (409).',
+  })
+  withdrew: boolean;
+
+  @ApiProperty({
+    type: RushProspectInviteDto,
+    nullable: true,
+    description:
+      'The newest invite to Frapp sent from this prospect and not turned off; null when there is none.',
+  })
+  invite: RushProspectInvite | null;
 }
 
 export class RushPipelineDto implements RushPipeline {

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_RUSH_STAGES,
   RUSH_BID_STATES,
-  RUSH_CLOSED_REASONS,
   RUSH_CONTACT_KINDS,
   RUSH_STAGE_LABEL_MAX,
   RUSH_STAGES_MAX,
@@ -15,9 +14,10 @@ import {
   isRushFollowUpDue,
   isRushFollowUpForViewer,
   isRushManualClosedReason,
+  rushBidGivenStage,
   rushDaysBetween,
   rushLegacyBidStatus,
-  rushProspectWithdrew,
+  rushReopenStage,
   rushStaleOn,
   shiftRushDayKey,
   rushStagesProblem,
@@ -159,6 +159,27 @@ describe("firstVisibleRushStage", () => {
   });
 });
 
+describe("where a closed prospect goes back to", () => {
+  const stages = [
+    { key: "closed", category: "closed" as const, position: 9, hidden: false },
+    { key: "bid", category: "bid_ready" as const, position: 5, hidden: false },
+    { key: "met", category: "met" as const, position: 2, hidden: false },
+    { key: "new", category: "new" as const, position: 0, hidden: true },
+  ];
+
+  it("reopens into the first working stage the chapter shows", () => {
+    expect(rushReopenStage(stages)?.key).toBe("met");
+    expect(rushReopenStage([stages[0]!])).toBeUndefined();
+  });
+
+  it("puts one given a bid in Bid ready, or where Reopen does", () => {
+    expect(rushBidGivenStage(stages)?.key).toBe("bid");
+    expect(
+      rushBidGivenStage(stages.filter((stage) => stage.key !== "bid"))?.key,
+    ).toBe("met");
+  });
+});
+
 describe("formatRushRatingAverage", () => {
   it.each([
     [3, "3"],
@@ -286,16 +307,6 @@ describe("contacts, follow-ups and the stale alert (#5934)", () => {
     expect(RUSH_CONTACT_KINDS).toHaveLength(6);
     expect(isRushContactKind("social_dm")).toBe(true);
     expect(isRushContactKind("pigeon")).toBe(false);
-  });
-});
-
-describe("rushProspectWithdrew", () => {
-  it("is true only for someone who asked the chapter to stop", () => {
-    expect(RUSH_CLOSED_REASONS.filter(rushProspectWithdrew)).toEqual([
-      "withdrew",
-      "deleted_info",
-    ]);
-    expect(rushProspectWithdrew(null)).toBe(false);
   });
 });
 

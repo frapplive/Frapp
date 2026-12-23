@@ -204,13 +204,12 @@ describe("rushFollowUpStrip and rushProspectMeta", () => {
           stage: "met",
           closed_reason: null,
           last_contact_on: dayKey(19),
-          last_contact_by_name: "Chris",
           ...RUSH_NO_BID,
         },
         [stage("met", 1, "met")],
         today,
       ),
-    ).toBe("met · Last contacted yesterday · by Chris");
+    ).toBe("met · Contacted yesterday");
   });
 
   it("says when a bid was given, and when they joined", () => {
@@ -219,7 +218,6 @@ describe("rushFollowUpStrip and rushProspectMeta", () => {
       stage: "bid_ready",
       closed_reason: null,
       last_contact_on: dayKey(19),
-      last_contact_by_name: "Chris",
     };
     const stages = [
       stage("bid_ready", 4, "bid_ready"),
@@ -231,14 +229,14 @@ describe("rushFollowUpStrip and rushProspectMeta", () => {
       bid_extended_at: at(19, 20),
     };
     expect(rushProspectMeta(given, stages, today)).toBe("Bid given yesterday");
-    // Closed since (they withdrew): the strip says so, the line doesn't.
+    // Closed since (they withdrew): the strip says so, and they still have it.
     expect(
       rushProspectMeta(
         { ...given, stage: "closed", closed_reason: "withdrew" },
         stages,
         today,
       ),
-    ).toBe("Last contacted yesterday · by Chris");
+    ).toBe("Bid given yesterday");
     expect(
       rushProspectMeta(
         {
@@ -263,7 +261,7 @@ describe("rushFollowUpStrip and rushProspectMeta", () => {
         stages,
         today,
       ),
-    ).toBe("Last contacted yesterday · by Chris");
+    ).toBe("Contacted yesterday");
   });
 });
 
@@ -332,6 +330,19 @@ describe("rushBidThreadItems", () => {
         bid_answered_via: "member",
       }).at(-1),
     ).toEqual(["saidNo", "Finn Gallagher", "marked that Owen said no"]);
+  });
+
+  it("says who invited them to Frapp, used or not", () => {
+    const invite = {
+      sent_at: at(21, 9),
+      sent_by_name: "Adrian Soto",
+      pending: true,
+    };
+    const invitedLine = ["invited", "Adrian Soto", "invited Owen to Frapp"];
+    expect(lines({ invite })).toEqual([invitedLine]);
+    expect(lines({ ...given, invite: { ...invite, pending: false } })).toEqual(
+      expect.arrayContaining([givenLine, invitedLine]),
+    );
   });
 
   it("writes each line without a name the read doesn't have", () => {

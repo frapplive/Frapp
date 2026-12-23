@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { localIsoDate } from "@repo/formatting";
 import {
   RUSH_CONTACT_KIND_LABELS,
@@ -16,6 +16,7 @@ import {
   writeKeptDraft,
 } from "./kept-drafts";
 import { useRushInvite } from "./rush-invite";
+import { useRushMarks, type RushMarkSays } from "./rush-marks";
 import { rushNotesMode, type RushPipelineAccess } from "./rush-pipeline";
 import {
   RUSH_PROSPECT_WORDS as WORDS,
@@ -27,7 +28,6 @@ import {
   type RushThreadItem,
 } from "./rush-prospect";
 import {
-  RUSH_MARK_FAILED,
   rushProspectActions,
   rushProspectIsMember,
   type RushProspectAction,
@@ -44,10 +44,8 @@ import {
   useEditRushNote,
   useLogRushContact,
   useRushContacts,
-  useRushMark,
   useRushNotes,
   type RushContactKind,
-  type RushMark,
   type RushNote,
   type RushPipelineCandidate,
   type RushStage,
@@ -126,34 +124,6 @@ export function useRushProspectViewer() {
   return { viewerId, members, viewerName, roster: roster.data };
 }
 
-/** The five marks on one prospect, each with its undo (`useRushMark`). */
-function useRushProspectMarks({
-  candidateId,
-  viewerName,
-  failed,
-}: {
-  candidateId: string;
-  viewerName: string | null;
-  failed: RushWriteFailed;
-}) {
-  const writes = {
-    bidGiven: useRushMark("bidGiven"),
-    bidNotGiven: useRushMark("bidNotGiven"),
-    saidNo: useRushMark("saidNo"),
-    joined: useRushMark("joined"),
-    notJoined: useRushMark("notJoined"),
-  } satisfies Record<RushMark, unknown>;
-  return {
-    pending: Object.values(writes).some((write) => write.isPending),
-    // A promise rather than `mutate`'s callbacks, which TanStack drops once
-    // the page has closed: a refusal is still said then.
-    mark: (mark: RushMark) =>
-      void writes[mark]
-        .mutateAsync({ candidateId, byName: viewerName })
-        .catch(failed(RUSH_MARK_FAILED[mark])),
-  };
-}
-
 /** The header's main button, before an app draws it. */
 type RushProspectMain<Icon> = {
   kind: RushProspectActionKind;
@@ -172,6 +142,27 @@ type RushProspectMain<Icon> = {
   onSelect: () => void;
 };
 
+/** How long after a press on the main button a second tap is the same one. */
+const DOUBLE_TAP_MS = 600;
+
+/**
+ * Whether a press on the button now labelled `label` counts. The main button
+ * turns into the next one the moment it is pressed, so the second tap of a
+ * double tap would land on that: Mark bid given, then Mark joined.
+ */
+function useOncePerTap(): (label: string) => boolean {
+  const last = useRef<{ label: string; at: number } | null>(null);
+  return useCallback((label) => {
+    const now = Date.now();
+    const before = last.current;
+    if (before && before.label !== label && now - before.at < DOUBLE_TAP_MS) {
+      return false;
+    }
+    last.current = { label, at: now };
+    return true;
+  }, []);
+}
+
 /**
  * A prospect's page above its drawing, on both apps: the header's name and
  * line (`meta`), its main button and "..." rows (`rushProspectActions`), each
@@ -188,7 +179,7 @@ export function useRushProspectPage<Icon>({
   today,
   hold,
   onMove,
-  failed,
+  says,
   icons,
 }: Pick<
   RushProspectSideProps,
@@ -196,7 +187,8 @@ export function useRushProspectPage<Icon>({
 > & {
   /** Why a paid write is held, or `null` when writes are open. */
   hold: string | null;
-  failed: RushWriteFailed;
+  /** How the app says a mark (`useRushMarks`). */
+  says: RushMarkSays;
   icons: Record<RushProspectActionKind, Icon>;
 }) {
   const writable = hold === null;
@@ -209,16 +201,13 @@ export function useRushProspectPage<Icon>({
     isMember: rushProspectIsMember(candidate, roster),
     writable,
   });
-  const marks = useRushProspectMarks({
-    candidateId: candidate.id,
-    viewerName,
-    failed,
-  });
+  const marks = useRushMarks({ stages, access, says });
   const invite = useRushInvite(candidate, {
     offered: [actions.main, ...actions.more].some(
       (action) => action?.kind === "invite",
     ),
   });
+  const once = useOncePerTap();
   const run = ({ kind, stages: into }: RushProspectAction<RushStage>) => {
     switch (kind) {
       case "invite":
@@ -228,7 +217,7 @@ export function useRushProspectPage<Icon>({
       case "move":
         return onMove(candidate, into);
       default:
-        return marks.mark(kind);
+        return marks.mark(kind, candidate);
     }
   };
   const main: RushProspectMain<Icon> | null = actions.main && {
@@ -239,7 +228,10 @@ export function useRushProspectPage<Icon>({
     quiet: actions.main.kind === "reopen",
     pending: marks.pending || invite.pending,
     unmet: hold,
-    onSelect: () => actions.main && run(actions.main),
+    onSelect: () => {
+      const action = actions.main;
+      if (action && once(action.label)) run(action);
+    },
   };
   const sideProps: RushProspectSideProps = {
     candidate,

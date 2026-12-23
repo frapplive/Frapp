@@ -26,6 +26,7 @@ import { RbacService } from './rbac.service';
 import type {
   RushCandidateNote,
   RushFormSubmission,
+  RushProspectInviteRow,
   RushStage,
   RushTag,
 } from '#domain/entities/rush-pipeline.entity';
@@ -132,6 +133,7 @@ describe('RushPipelineService', () => {
     bid_disowned_at: null,
     pnm_id: null,
     origin: 'manual',
+    withdrew_at: null,
   };
 
   beforeEach(async () => {
@@ -156,6 +158,7 @@ describe('RushPipelineService', () => {
       upsertRating: jest.fn().mockResolvedValue(undefined),
       listVotes: jest.fn().mockResolvedValue([]),
       listFormSubmissions: jest.fn().mockResolvedValue([]),
+      listProspectInvites: jest.fn().mockResolvedValue([]),
       listNotes: jest.fn().mockResolvedValue([]),
       findNote: jest.fn().mockResolvedValue(null),
       createNote: jest
@@ -564,6 +567,55 @@ describe('RushPipelineService', () => {
         viewer_rating: null,
         viewer_has_voted: false,
       });
+    });
+
+    it('says who withdrew, and who last invited them to Frapp', async () => {
+      jest.useFakeTimers({ now: new Date('2026-12-23T17:00:00.000Z') });
+      const invite = {
+        rush_candidate_id: 'cand-1',
+        created_by: 'user-1',
+        created_at: '2026-12-22T15:00:00.000Z',
+        used_at: null,
+        expires_at: '2026-12-29T15:00:00.000Z',
+      };
+      const read = async (rows: RushProspectInviteRow[]) => {
+        pipelineRepo.listProspectInvites.mockResolvedValue(rows);
+        const { candidates } = await service.getPipeline(CHAPTER, {
+          id: VIEWER,
+          canViewResults: Promise.resolve(false),
+        });
+        return candidates[0].invite;
+      };
+      try {
+        const sent = {
+          sent_at: invite.created_at,
+          sent_by_name: 'Alice Member',
+          pending: true,
+        };
+        // Newest first, as the repository reads them.
+        await expect(
+          read([invite, { ...invite, created_at: '2026-12-10T15:00:00.000Z' }]),
+        ).resolves.toEqual(sent);
+        await expect(
+          read([{ ...invite, used_at: '2026-12-23T00:00:00.000Z' }]),
+        ).resolves.toEqual({ ...sent, pending: false });
+        await expect(
+          read([{ ...invite, expires_at: '2026-12-23T16:59:00.000Z' }]),
+        ).resolves.toEqual({ ...sent, pending: false });
+        await expect(read([])).resolves.toBeNull();
+      } finally {
+        jest.useRealTimers();
+      }
+
+      pipelineRepo.listCandidates.mockResolvedValue([
+        { ...baseRow, withdrew_at: '2026-12-01T00:00:00.000Z' },
+        { ...baseRow, id: 'cand-2' },
+      ]);
+      const { candidates } = await service.getPipeline(CHAPTER, {
+        id: VIEWER,
+        canViewResults: Promise.resolve(false),
+      });
+      expect(candidates.map((one) => one.withdrew)).toEqual([true, false]);
     });
 
     /** One interest-form submission, as the repository reads it. */

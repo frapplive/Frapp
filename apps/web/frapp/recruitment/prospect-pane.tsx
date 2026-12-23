@@ -63,7 +63,7 @@ import { Picker } from "../ui/picker";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
-import { failed } from "./failed";
+import { failed, MARK_SAYS } from "./failed";
 import { DuplicateStrip } from "./duplicate";
 import { ProspectSide } from "./prospect-side";
 import { WarnStrip } from "./warn-strip";
@@ -84,6 +84,7 @@ const BID_ICONS: Record<RushBidEvent, ReactNode> = {
   given: <S.compose aria-hidden="true" />,
   joined: <S.done aria-hidden="true" />,
   saidNo: <S.close aria-hidden="true" />,
+  invited: <S.invite aria-hidden="true" />,
 };
 
 const ACTION_ICONS: Record<RushProspectActionKind, ReactNode> = {
@@ -98,6 +99,12 @@ const ACTION_ICONS: Record<RushProspectActionKind, ReactNode> = {
   move: <S.goTo aria-hidden="true" />,
 };
 
+/** The main actions that are a mark, not a move. */
+const MARK_KINDS: ReadonlySet<RushProspectActionKind> = new Set([
+  "bidGiven",
+  "joined",
+]);
+
 const NOTE_ACTION_ICONS: Record<RushNoteAction["action"], ReactNode> = {
   edit: <S.edit />,
   delete: <S.delete />,
@@ -109,7 +116,7 @@ const NOTE_ACTION_ICONS: Record<RushNoteAction["action"], ReactNode> = {
  * yesterday", "Joined today", else their stage and last contact), and
  * carries one main button, the step to take next, with the rest behind
  * "..." (`rushProspectActions`). A mark is one press and asks nothing, since
- * another takes it back. Invite to Frapp opens the app's own invite
+ * its toast's Undo or another press takes it back (`useRushMarks`). Invite to Frapp opens the app's own invite
  * (`InviteDialog`). Under it, the thread: the strip that says someone else
  * may be them, with Compare (`duplicate.tsx`), the one a closed prospect
  * wears, a due follow-up's with Done, then what has happened, oldest first
@@ -161,7 +168,7 @@ export function ProspectPane({
     today,
     hold: hold.hold,
     onMove,
-    failed,
+    says: MARK_SAYS,
     icons: ACTION_ICONS,
   });
   const { name, meta, main, invite } = page;
@@ -182,7 +189,9 @@ export function ProspectPane({
               variant={main.quiet ? "quiet" : "main"}
               unmet={main.unmet}
               pending={main.pending}
-              glyph={main.icon}
+              // A mark keeps its words where the header is tight: a bare tick
+              // doesn't say what it will mark.
+              glyph={MARK_KINDS.has(main.kind) ? undefined : main.icon}
               onClick={main.onSelect}
             >
               {main.label}

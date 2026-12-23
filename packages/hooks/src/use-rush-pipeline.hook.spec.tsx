@@ -218,6 +218,29 @@ describe("useRushMark", () => {
     });
   });
 
+  it("takes back a no: the bid as it was given, and open again", async () => {
+    const { after, DELETE } = await marked("notSaidNo", {
+      ...GIVEN,
+      stage: "closed",
+      closed_reason: "not_interested",
+      bid_state: "declined",
+      bid_answered_at: "2026-11-21T12:00:00.000Z",
+      bid_answered_by_name: "Cole Hartman",
+      bid_answered_via: "member",
+    });
+    expect(DELETE).toHaveBeenCalledWith(
+      "/v1/rush/candidates/{id}/bid/decline",
+      PARAMS,
+    );
+    expect(after).toMatchObject({
+      ...GIVEN,
+      closed_reason: null,
+      bid_answered_at: null,
+      bid_answered_by_name: null,
+      bid_answered_via: null,
+    });
+  });
+
   it("marks someone joined where they are, and undoes it back to the bid", async () => {
     const joined = await marked("joined", GIVEN);
     expect(joined.POST).toHaveBeenCalledWith(

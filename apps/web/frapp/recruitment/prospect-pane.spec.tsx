@@ -35,6 +35,7 @@ const state = vi.hoisted(() => ({
   editNote: vi.fn(),
   deleteNote: vi.fn(),
   mark: vi.fn(),
+  followUp: vi.fn(),
   invite: vi.fn(),
   candidates: [] as unknown[],
   form: null as unknown,
@@ -68,7 +69,7 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
     ],
   }),
   useMemberDisplayNames: () => ({
-    nameFor: (id: string) => id,
+    nameFor: (id: string) => (id === "me" ? "Finn Gallagher" : id),
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
@@ -95,13 +96,17 @@ vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
     mutate: state.clearFollowUp,
     isPending: false,
   }),
-  useSetRushFollowUp: () => ({ mutate: vi.fn(), isPending: false }),
+  useSetRushFollowUp: () => ({
+    mutate: vi.fn(),
+    mutateAsync: async (input: unknown) => state.followUp(input),
+    isPending: false,
+  }),
   useSetRushOwner: () => ({ mutate: vi.fn(), isPending: false }),
   useRateRushCandidate: () => ({ mutate: vi.fn(), isPending: false }),
   useCreateRushTag: () => ({ mutate: vi.fn(), isPending: false }),
   useSetRushCandidateTags: () => ({ change: vi.fn(), isPending: false }),
   useRushMark: (mark: string) => ({
-    mutateAsync: (input: unknown) => state.mark(mark, input),
+    mutateAsync: async (input: unknown) => state.mark(mark, input),
     isPending: false,
   }),
   useRushSettings: () => query({ new_member_role_id: "r-new" }),
@@ -572,9 +577,30 @@ describe("ProspectPane's bid, marked by hand (#8823)", () => {
         byName: "Finn Gallagher",
       });
       expect(screen.queryByRole("dialog")).toBeNull();
-      expect(state.toast).not.toHaveBeenCalled();
     },
   );
+
+  it("offers Undo for a mark that takes them off the board, and only then", async () => {
+    const user = userEvent.setup();
+    renderPane(CHAIR, prospect({ stage: "bid_ready" }));
+    await user.click(screen.getByRole("button", { name: "Mark bid given" }));
+    cleanup();
+    renderPane(CHAIR, prospect({ ...GIVEN, follow_up_on: "2026-12-30" }));
+    await openMore(user);
+    await user.click(screen.getByRole("menuitem", { name: "Said no" }));
+    await vi.waitFor(() => expect(state.toast).toHaveBeenCalledOnce());
+    const [said] = state.toast.mock.calls[0]!;
+    expect(said).toMatchObject({
+      line: "Marked that Owen said no",
+      action: { label: "Undo" },
+    });
+    said.action.onAction();
+    await vi.waitFor(() => expect(state.followUp).toHaveBeenCalledOnce());
+    expect(state.mark).toHaveBeenLastCalledWith(
+      "notSaidNo",
+      expect.objectContaining({ candidateId: "p1" }),
+    );
+  });
 
   it("keeps the rest of a given bid behind More", async () => {
     const user = userEvent.setup();
@@ -612,6 +638,23 @@ describe("ProspectPane's bid, marked by hand (#8823)", () => {
     expect(screen.getByText("Closed · Said no to a bid")).toBeInTheDocument();
     // Offered another, from More: Reopen is the button.
     expect(screen.getByRole("button", { name: "Reopen" })).toBeInTheDocument();
+  });
+
+  it("says who invited them, and offers another behind More until it is used", async () => {
+    const user = userEvent.setup();
+    const invite = {
+      sent_at: daysAgo(0, 12, 0).toISOString(),
+      sent_by_name: "Cole Hartman",
+      pending: true,
+    };
+    renderPane(CHAIR, prospect({ ...JOINED, invite }));
+    expect(
+      threadLine("Cole Hartman invited Owen to Frapp"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Invite to Frapp" }),
+    ).toBeNull();
+    expect(await openMore(user)).toEqual(["Invite again", "Not joined"]);
   });
 
   it("says each mark in the thread, with who made it", () => {

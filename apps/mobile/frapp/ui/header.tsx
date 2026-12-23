@@ -294,13 +294,14 @@ export function Header({
             <Text
               accessibilityRole="header"
               accessibilityLabel={title}
-              numberOfLines={1}
+              // The name gives way last: a long one takes a second line.
+              numberOfLines={2}
               style={styles.personName}
             >
               {emojiText(title, "title")}
             </Text>
             {titleLine ? (
-              <Text numberOfLines={2} style={styles.titleLineText}>
+              <Text numberOfLines={1} style={styles.titleLineText}>
                 {titleLine}
               </Text>
             ) : null}

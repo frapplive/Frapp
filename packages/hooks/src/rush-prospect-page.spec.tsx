@@ -43,7 +43,7 @@ function page(
     hold = null,
   }: { post?: (path: string) => Promise<unknown>; hold?: string | null } = {},
 ) {
-  const candidate = rushCandidateFixture(over);
+  let candidate = rushCandidateFixture(over);
   const queryClient = createTestQueryClient();
   queryClient.setQueryData(
     rushPipelineKeys.pipeline(CHAPTER),
@@ -72,7 +72,10 @@ function page(
         today: "2026-11-24",
         hold,
         onMove,
-        failed: (title) => () => said.push(title),
+        says: {
+          failed: (title) => () => said.push(title),
+          tell: ({ line }) => said.push(line),
+        },
         icons: ICONS,
       }),
     {
@@ -89,7 +92,12 @@ function page(
       const { main, more } = view.result.current;
       [main, ...more].find((entry) => entry?.label === label)!.onSelect();
     });
-  return { ...view, press, onMove, said, post, candidate };
+  /** The prospect as the pipeline reads them after a write. */
+  const become = (next: Partial<RushPipelineCandidate>) => {
+    candidate = { ...candidate, ...next };
+    view.rerender();
+  };
+  return { ...view, press, become, onMove, said, post, candidate };
 }
 
 describe("useRushProspectPage", () => {
@@ -126,6 +134,23 @@ describe("useRushProspectPage", () => {
     expect(onMove).not.toHaveBeenCalled();
     act(() => answer());
     await waitFor(() => expect(result.current.main?.pending).toBe(false));
+  });
+
+  it("takes a double tap on the main button once, not as two marks", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const { press, become, onMove, post } = page({ stage: "new" });
+      press("Move to Bid ready");
+      become({ stage: "bid_ready" });
+      press("Mark bid given");
+      expect(onMove).toHaveBeenCalledTimes(1);
+      expect(post).not.toHaveBeenCalled();
+      vi.setSystemTime(Date.now() + 1000);
+      press("Mark bid given");
+      await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("says a refused mark, even once the page has closed", async () => {

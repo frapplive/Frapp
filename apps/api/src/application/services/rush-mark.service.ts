@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { firstVisibleRushStage, rushProspectWithdrew } from '@repo/validation';
+import { firstVisibleRushStage, rushBidGivenStage } from '@repo/validation';
 import {
   ConflictError,
   NotAllowedError,
@@ -131,6 +131,27 @@ export class RushMarkService {
     return this.view(marked);
   }
 
+  /**
+   * Not said no: undoes {@link markSaidNo}, back to the bid as it was given
+   * and to the chapter's working stages.
+   */
+  async undoSaidNo(
+    candidateId: string,
+    chapterId: string,
+    actorId: string,
+  ): Promise<RushBidView> {
+    const row = await this.rowFor(candidateId, chapterId, actorId);
+    if (row.bid_state === 'extended') return this.view(row);
+    if (row.bid_state !== 'declined') throw refused(row.bid_state);
+    const marked = await this.write(row, {
+      bid_state: 'extended',
+      bid_expires_at: null,
+      ...NO_ANSWER,
+      ...(await this.reopened(row)),
+    });
+    return this.view(marked);
+  }
+
   /** Joined, marked by hand. */
   async markJoined(
     candidateId: string,
@@ -202,18 +223,14 @@ export class RushMarkService {
 
   /**
    * Refuses an invite sent from a prospect who isn't this chapter's (404) or
-   * who withdrew from it (409), which stands after someone reopens them.
+   * who withdrew and hasn't signed up again (409), whoever reopened them since.
    */
   async requireInvitable(
     candidateId: string,
     chapterId: string,
   ): Promise<void> {
     const row = await this.require(candidateId, chapterId);
-    if (
-      rushProspectWithdrew(row.closed_reason) ||
-      (row.pnm_id !== null &&
-        (await this.markRepo.hasWithdrawnInterest(row.pnm_id, chapterId)))
-    ) {
+    if (row.withdrew_at !== null) {
       throw new ConflictError('They asked not to be contacted.');
     }
   }
@@ -223,9 +240,7 @@ export class RushMarkService {
     const stages = await this.pipeline.listStages(row.chapter_id);
     const now = stages.find((stage) => stage.key === row.stage);
     if (now?.category !== 'closed') return {};
-    const next =
-      firstVisibleRushStage(stages, 'bid_ready') ??
-      stages.find((stage) => stage.category !== 'closed' && !stage.hidden);
+    const next = rushBidGivenStage(stages);
     return next ? { stage: next.key, closed_reason: null } : {};
   }
 

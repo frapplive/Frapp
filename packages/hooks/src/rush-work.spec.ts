@@ -87,19 +87,12 @@ describe("a row's follow-up mark", () => {
 });
 
 describe("the prospect screen's lines", () => {
-  it("says when they were last contacted and by whom", () => {
-    expect(
-      rushLastContactLine(
-        { last_contact_on: "2026-11-24", last_contact_by_name: "Chris" },
-        TODAY,
-      ),
-    ).toBe("Last contacted today · by Chris");
-    expect(
-      rushLastContactLine(
-        { last_contact_on: "2026-11-20", last_contact_by_name: "Chris" },
-        TODAY,
-      ),
-    ).toBe("Last contacted November 20 · by Chris");
+  it("says when they were last contacted, by weekday in the past week", () => {
+    const on = (day: string) =>
+      rushLastContactLine({ last_contact_on: day }, TODAY);
+    expect(on("2026-11-24")).toBe("Contacted today");
+    expect(on("2026-11-20")).toBe("Contacted Friday");
+    expect(on("2026-11-10")).toBe("Contacted November 10");
     expect(rushLastContactLine(OPEN, TODAY)).toBe("No contact logged yet");
   });
 
@@ -198,7 +191,7 @@ describe("a board card's symbol and line (R14Board, #7360)", () => {
     expect(
       rushCardLine({ ...CARD, last_contact_on: "2026-11-23" }, TODAY),
     ).toBe("Contacted yesterday");
-    expect(rushCardLine(given, TODAY)).toBe("Given yesterday");
+    expect(rushCardLine(given, TODAY)).toBe("Bid given yesterday");
     expect(
       rushCardLine(
         {
