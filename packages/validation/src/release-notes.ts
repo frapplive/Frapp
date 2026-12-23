@@ -62,6 +62,14 @@ import type { ReleaseNote } from "./release-note-rules";
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
   {
+    date: "2026-12-23",
+    title: "New in this update",
+    changes: [
+      "Recruitment for a council lists every candidate, the form they filled out and the chapters they picked.",
+      "Unread counts and reactions in chat show up right away, even when the whole chapter is typing at once.",
+    ],
+  },
+  {
     date: "2026-12-22",
     title: "New in this update",
     changes: [
