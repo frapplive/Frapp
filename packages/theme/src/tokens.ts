@@ -610,6 +610,8 @@ export const size = {
   /** A dialog that asks a short question, and one that holds a small form. */
   dialog: 420,
   dialogWide: 580,
+  /** A form with what it makes drawn beside it (a school address and its page). */
+  dialogSplit: 760,
   /** A toast. */
   toast: 440,
   /**

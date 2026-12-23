@@ -134,6 +134,8 @@ export function DialogCancel({
 const DIALOG_SIZE_CLASSES = {
   base: "fr:w-dialog",
   wide: "fr:w-dialog-wide",
+  /** Two columns: a form, and what it makes beside it. */
+  split: "fr:w-dialog-split",
 } as const;
 
 type DialogFrameProps = {

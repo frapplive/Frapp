@@ -30327,6 +30327,270 @@
         ]
       }
     },
+    "/v1/council/school-shares": {
+      "get": {
+        "operationId": "CouncilSchoolSharesController_list_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouncilSchoolSharesDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The school addresses the council shares with",
+        "tags": [
+          "Council school page"
+        ]
+      },
+      "post": {
+        "description": "Emails the address, once the council is approved. 400 `council_school.wrong_address` for one that isn't at the council's school; 409 `council_school.exists` when it already has a page, `council_school.full` past 20.",
+        "operationId": "CouncilSchoolSharesController_add_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddSchoolShareDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouncilSchoolSharesDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Share with a school address",
+        "tags": [
+          "Council school page"
+        ]
+      }
+    },
+    "/v1/council/school-shares/preview": {
+      "get": {
+        "description": "For the preview beside the ticks: `schoolPageFor` in `@repo/validation` cuts it to the ticked pieces, as the API does for the school. Never a phone number. Logged per candidate.",
+        "operationId": "CouncilSchoolSharesController_preview_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchoolPageDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Everything the council could share, as the school would see it",
+        "tags": [
+          "Council school page"
+        ]
+      }
+    },
+    "/v1/council/school-shares/{id}": {
+      "patch": {
+        "description": "404 `council_school.not_found`.",
+        "operationId": "CouncilSchoolSharesController_change_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeSchoolShareDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouncilSchoolSharesDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change what an address sees",
+        "tags": [
+          "Council school page"
+        ]
+      },
+      "delete": {
+        "description": "Its page closes at once. 404 `council_school.not_found`.",
+        "operationId": "CouncilSchoolSharesController_stop_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouncilSchoolSharesDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Stop sharing with an address",
+        "tags": [
+          "Council school page"
+        ]
+      }
+    },
+    "/v1/school-pages/mine": {
+      "get": {
+        "description": "One per council that ticked something for the address you signed in with, cut to what it ticked; empty when none did. Logged per candidate shown.",
+        "operationId": "SchoolPagesController_mine_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SchoolPageDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The pages councils share with your address",
+        "tags": [
+          "Council school page"
+        ]
+      }
+    },
     "/v1/chapters/current/setup": {
       "get": {
         "operationId": "ChapterSetupController_read_v1",
@@ -59595,6 +59859,393 @@
         "required": [
           "token",
           "decision"
+        ]
+      },
+      "SchoolPiece": {
+        "type": "string",
+        "enum": [
+          "numbers",
+          "chapter_numbers",
+          "names",
+          "emails",
+          "phones",
+          "joined",
+          "picks",
+          "chapters",
+          "officers"
+        ]
+      },
+      "SchoolShareDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "pieces": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SchoolPiece"
+            }
+          },
+          "opened_by_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "The name of whoever last opened it, signed in with this address; null until someone has."
+          },
+          "opened_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "mail_due_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the email about it goes next; null once it went. It waits while the council isn't approved."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "pieces",
+          "opened_by_name",
+          "opened_at",
+          "mail_due_at",
+          "created_at"
+        ]
+      },
+      "CouncilSchoolSharesDto": {
+        "type": "object",
+        "properties": {
+          "domains": {
+            "description": "The domains an address must be on.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "recruits": {
+            "type": "boolean",
+            "description": "Whether the council recruits. One that does not has only `chapters` and `officers` to share."
+          },
+          "shares": {
+            "description": "First added first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SchoolShareDto"
+            }
+          }
+        },
+        "required": [
+          "domains",
+          "recruits",
+          "shares"
+        ]
+      },
+      "SchoolPageNumbersDto": {
+        "type": "object",
+        "properties": {
+          "signed_up": {
+            "type": "number"
+          },
+          "joined": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "signed_up",
+          "joined"
+        ]
+      },
+      "SchoolPageChapterRowDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "mark_text": {
+            "type": "string",
+            "nullable": true,
+            "description": "What its mark shows; null for its initials."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "interested": {
+            "type": "number",
+            "nullable": true,
+            "description": "Null unless `chapter_numbers` is shared."
+          },
+          "joined": {
+            "type": "number",
+            "nullable": true,
+            "description": "Null unless `chapter_numbers` is shared."
+          }
+        },
+        "required": [
+          "name",
+          "mark_text",
+          "id",
+          "interested",
+          "joined"
+        ]
+      },
+      "SchoolPageChapterDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "mark_text": {
+            "type": "string",
+            "nullable": true,
+            "description": "What its mark shows; null for its initials."
+          }
+        },
+        "required": [
+          "name",
+          "mark_text"
+        ]
+      },
+      "SchoolPageFormDto": {
+        "type": "object",
+        "properties": {
+          "chapter": {
+            "nullable": true,
+            "description": "Whose form it was; null for the council's own.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SchoolPageChapterDto"
+              }
+            ]
+          },
+          "filled_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "chapter",
+          "filled_at"
+        ]
+      },
+      "SchoolPageCandidateDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "first_name": {
+            "type": "string"
+          },
+          "last_name": {
+            "type": "string"
+          },
+          "preferred_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "class_year": {
+            "type": "number",
+            "nullable": true
+          },
+          "registered_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "school_email": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null unless `emails` is shared."
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null unless `phones` is shared, and always on the preview."
+          },
+          "has_phone": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "On the council's preview, whether there is a number the school would see; null on the school's page."
+          },
+          "joined": {
+            "nullable": true,
+            "description": "Null unless `joined` is shared.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SchoolPageChapterDto"
+            }
+          },
+          "forms": {
+            "nullable": true,
+            "description": "Null unless `picks` is shared.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SchoolPageFormDto"
+            }
+          },
+          "picked": {
+            "nullable": true,
+            "description": "Null unless `picks` is shared.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SchoolPageChapterDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "first_name",
+          "last_name",
+          "preferred_name",
+          "class_year",
+          "registered_at",
+          "school_email",
+          "phone",
+          "has_phone",
+          "joined",
+          "forms",
+          "picked"
+        ]
+      },
+      "SchoolPageOfficerDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "title"
+        ]
+      },
+      "SchoolPageDto": {
+        "type": "object",
+        "properties": {
+          "council_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "council_name": {
+            "type": "string"
+          },
+          "council_mark_text": {
+            "type": "string",
+            "nullable": true
+          },
+          "term": {
+            "type": "string",
+            "nullable": true,
+            "description": "The open season, else the next, else the last."
+          },
+          "shared_by": {
+            "type": "string",
+            "nullable": true,
+            "description": "Who added the address."
+          },
+          "pieces": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SchoolPiece"
+            }
+          },
+          "numbers": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SchoolPageNumbersDto"
+              }
+            ]
+          },
+          "chapters": {
+            "nullable": true,
+            "description": "The member chapters by name; null when not shared.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SchoolPageChapterRowDto"
+            }
+          },
+          "candidates": {
+            "nullable": true,
+            "description": "Newest sign-up first; null when not shared.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SchoolPageCandidateDto"
+            }
+          },
+          "officers": {
+            "nullable": true,
+            "description": "Null when not shared.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SchoolPageOfficerDto"
+            }
+          }
+        },
+        "required": [
+          "council_id",
+          "council_name",
+          "council_mark_text",
+          "term",
+          "shared_by",
+          "pieces",
+          "numbers",
+          "chapters",
+          "candidates",
+          "officers"
+        ]
+      },
+      "AddSchoolShareDto": {
+        "type": "object",
+        "properties": {
+          "pieces": {
+            "type": "array",
+            "description": "What the address sees. `emails`, `phones`, `joined` and `picks` are columns of the candidate list, so they count only with `names`.",
+            "items": {
+              "$ref": "#/components/schemas/SchoolPiece"
+            }
+          },
+          "email": {
+            "type": "string",
+            "example": "fsl@northfield.edu",
+            "maxLength": 320
+          }
+        },
+        "required": [
+          "pieces",
+          "email"
+        ]
+      },
+      "ChangeSchoolShareDto": {
+        "type": "object",
+        "properties": {
+          "pieces": {
+            "type": "array",
+            "description": "What the address sees. `emails`, `phones`, `joined` and `picks` are columns of the candidate list, so they count only with `names`.",
+            "items": {
+              "$ref": "#/components/schemas/SchoolPiece"
+            }
+          }
+        },
+        "required": [
+          "pieces"
         ]
       },
       "SetupLineKey": {

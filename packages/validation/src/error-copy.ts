@@ -20,6 +20,7 @@ import {
   ROLE_ASSIGN_OUT_OF_REACH_CODE,
   ROLE_ASSIGN_PERMISSION_NOT_HELD_CODE,
 } from "./role-assignment";
+import { COUNCIL_SCHOOL_REFUSAL, SCHOOL_SHARES_MAX } from "./council-school";
 import { subscriptionRefusalFromServerMessage } from "./subscription";
 import {
   SELF_ASSIGNABLE_REFUSAL_COPY,
@@ -115,6 +116,16 @@ export function copyForErrorCode(code: string | null): string | null {
   // is or opens on `@Frapp` (#4191, #4858). Web's role and tier forms read
   // no server sentence, so without this they fell back to "try again".
   if (code === ROLE_RESERVED_NAME_CODE) return ROLE_RESERVED_NAME_COPY;
+  // A school address (#8827). `wrong_address` is refused in the form first.
+  if (code === COUNCIL_SCHOOL_REFUSAL.exists) {
+    return "You already share with that address.";
+  }
+  if (code === COUNCIL_SCHOOL_REFUSAL.full) {
+    return `You can share with ${SCHOOL_SHARES_MAX} addresses. Stop sharing with one first.`;
+  }
+  if (code === COUNCIL_SCHOOL_REFUSAL.notFound) {
+    return "Your council no longer shares with that address.";
+  }
   if (code === "service_entry.receipt_required") {
     return "Add a photo of your proof, then submit.";
   }
