@@ -672,7 +672,7 @@ const DIRECT_READ_LEDGER: Record<string, Entry & { creates: number }> = {
       {
         creates: 1,
         status: 'no-foreign-content' as const,
-        why: '`to resources_reader` only, a role no client could assume. `20261222180257` drops the policy and the role.',
+        why: '`to resources_reader` only, a role no client could assume. `20261223004622` drops the policy and the role.',
       },
     ]),
   ),
