@@ -103,6 +103,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "The message you're replying to or editing now shows inside the message box.",
       "Picking Reply or Edit on a message now puts you in the message box, ready to type.",
       "Study hours are now Calendar sessions where the host marks who came, a timer for studying alone, and a private list of who owes hours.",
+      "Directory lists, bids and join notices use plain words that fit any chapter.",
     ],
     web: [
       "Closing an event, task or file you opened from a chat takes you back to that chat.",
