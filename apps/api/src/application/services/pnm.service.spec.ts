@@ -10,6 +10,7 @@ import type { IAffiliationRepository } from '#domain/repositories/affiliation.re
 import type { IChapterRepository } from '#domain/repositories/chapter.repository.interface';
 import type {
   CouncilRecruitmentSeason,
+  MasterList,
   Pnm,
 } from '#domain/entities/pnm.entity';
 
@@ -58,6 +59,81 @@ function season(
   };
 }
 
+/** What `council_master_list` answers for two candidates and two chapters. */
+function list(over: Partial<MasterList> = {}): MasterList {
+  const person = {
+    preferred_name: null,
+    class_year: 2030,
+    email_verified: true,
+    form_at: null,
+    form_label: null,
+  };
+  return {
+    season: season('open'),
+    seasons: [season('open')],
+    chapters: [
+      {
+        id: CH_B,
+        name: 'Beta',
+        branding: null,
+        interested: 1,
+        bids: 1,
+        bids_out: 0,
+        joined: 1,
+      },
+      {
+        id: CH_A,
+        name: 'Alpha',
+        branding: { short_name: 'ALF' },
+        interested: 2,
+        bids: 1,
+        bids_out: 1,
+        joined: 0,
+      },
+    ],
+    people: [
+      {
+        ...person,
+        id: 'pnm-1',
+        first_name: 'Pat',
+        last_name: 'Tier',
+        school_email: 'pat@rpi.edu',
+        has_phone: true,
+        registered_at: '2027-01-12T00:00:00Z',
+        form_at: '2027-01-12T00:00:00Z',
+        form_label: 'quad-table',
+        picks: [
+          { chapter_id: CH_A, form_at: null, label: null, joined: false },
+          {
+            chapter_id: CH_B,
+            form_at: '2027-01-11T00:00:00Z',
+            label: 'instagram',
+            joined: true,
+          },
+        ],
+      },
+      {
+        ...person,
+        id: 'pnm-2',
+        first_name: 'Sam',
+        last_name: 'Tier',
+        school_email: 'sam@rpi.edu',
+        has_phone: false,
+        registered_at: '2027-01-11T00:00:00Z',
+        picks: [
+          {
+            chapter_id: CH_A,
+            form_at: '2027-01-11T00:00:00Z',
+            label: null,
+            joined: false,
+          },
+        ],
+      },
+    ],
+    ...over,
+  };
+}
+
 const council = (over: Record<string, unknown> = {}) => ({
   id: COUNCIL,
   kind: 'council',
@@ -70,28 +146,12 @@ const council = (over: Record<string, unknown> = {}) => ({
 
 function setup() {
   const pnms = {
-    findSeasons: jest.fn().mockResolvedValue([]),
+    findLatestSeason: jest.fn(),
     findSeason: jest.fn().mockResolvedValue(season('open')),
     createSeason: jest.fn(),
     updateSeason: jest.fn(),
-    findRegistrations: jest.fn().mockResolvedValue([
-      {
-        id: 'r1',
-        pnm_id: 'pnm-1',
-        council_id: COUNCIL,
-        term: TERM,
-        status: 'registered',
-        created_at: '2027-01-11T00:00:00Z',
-      },
-      {
-        id: 'r2',
-        pnm_id: 'pnm-2',
-        council_id: COUNCIL,
-        term: TERM,
-        status: 'registered',
-        created_at: '2027-01-12T00:00:00Z',
-      },
-    ]),
+    readMasterList: jest.fn().mockResolvedValue(list()),
+    advanceSeasons: jest.fn().mockResolvedValue([]),
     findRegistrantIds: jest.fn().mockResolvedValue(['pnm-1']),
     findAllRegistrantIds: jest.fn().mockResolvedValue(['pnm-1', 'pnm-2']),
     findLivePnmsAtSchool: jest.fn().mockResolvedValue([
@@ -102,11 +162,6 @@ function setup() {
         school_email: 'sam@rpi.edu',
         phone: null,
       }),
-    ]),
-    findInterests: jest.fn().mockResolvedValue([
-      { id: 'i1', pnm_id: 'pnm-1', chapter_id: CH_A },
-      { id: 'i2', pnm_id: 'pnm-1', chapter_id: CH_B },
-      { id: 'i3', pnm_id: 'pnm-2', chapter_id: CH_A },
     ]),
     logCouncilAccess: jest.fn().mockResolvedValue(undefined),
     findDismissals: jest.fn().mockResolvedValue([]),
@@ -127,10 +182,6 @@ function setup() {
         status: 'proposed',
       },
     ]),
-    findListings: jest.fn().mockResolvedValue([
-      { id: CH_A, name: 'Alpha' },
-      { id: CH_B, name: 'Beta' },
-    ]),
   };
   const chapters = { findById: jest.fn().mockResolvedValue(council()) };
   const interestForms = { pushUpChapter: jest.fn().mockResolvedValue(0) };
@@ -143,114 +194,77 @@ function setup() {
   return { service, pnms, affiliations, chapters, interestForms };
 }
 
+afterEach(() => jest.restoreAllMocks());
+
 describe('PnmService — the master list', () => {
-  it('in season shows counts, never which chapters, and never a phone number', async () => {
+  it('shows every form a candidate filled out, first one first, and every chapter they picked (#8788)', async () => {
     const { service, pnms } = setup();
 
-    const list = await service.masterList(COUNCIL, ACTOR, TERM);
+    const view = await service.masterList(COUNCIL, ACTOR, null);
 
-    expect(list.counts_only).toBe(true);
-    expect(list.pnms).toHaveLength(2);
-    for (const row of list.pnms) {
-      expect(row.interested_chapter_ids).toBeNull();
-      expect(row).not.toHaveProperty('phone');
+    expect(pnms.readMasterList).toHaveBeenCalledWith(COUNCIL, null, ACTOR);
+    expect(view.candidates[0]).toMatchObject({
+      id: 'pnm-1',
+      forms: [
+        {
+          chapter_id: CH_B,
+          label: 'instagram',
+          filled_at: '2027-01-11T00:00:00Z',
+        },
+        {
+          chapter_id: null,
+          label: 'quad-table',
+          filled_at: '2027-01-12T00:00:00Z',
+        },
+      ],
+      chapter_ids: [CH_A, CH_B],
+      joined_chapter_ids: [CH_B],
+    });
+    expect(view.candidates[1]).toMatchObject({
+      forms: [{ chapter_id: CH_A, label: null }],
+      chapter_ids: [CH_A],
+      joined_chapter_ids: [],
+    });
+  });
+
+  it("gives each chapter's counts by name with its mark, never its branding", async () => {
+    const { service } = setup();
+
+    const { chapters } = await service.masterList(COUNCIL, ACTOR, null);
+
+    expect(chapters.map((c) => [c.name, c.interested, c.bids_out])).toEqual([
+      ['Alpha', 2, 1],
+      ['Beta', 1, 0],
+    ]);
+    expect(chapters[0]).not.toHaveProperty('branding');
+    expect(chapters[0]).toHaveProperty('mark_text');
+  });
+
+  it('never carries a phone number or a pick by itself: only whether there is one, and who joined', async () => {
+    const { service } = setup();
+
+    const view = await service.masterList(COUNCIL, ACTOR, null);
+
+    expect(view.candidates.map((c) => c.has_phone)).toEqual([true, false]);
+    for (const candidate of view.candidates) {
+      expect(candidate).not.toHaveProperty('phone');
+      expect(candidate).not.toHaveProperty('picks');
+      expect(candidate).not.toHaveProperty('bid_state');
     }
-    const pat = list.pnms.find((r) => r.id === 'pnm-1')!;
-    expect(pat.interest_count).toBe(2);
-    expect(pat.has_phone).toBe(true);
-    // No per-chapter totals in season: beside the counts they could tell
-    // where a PNM signed up (Winston, 2026-11-24).
-    expect(list.chapter_totals).toEqual([]);
-    expect(JSON.stringify(list)).not.toContain('5550001111');
-    // Interests only in the council's accepted chapters, never a proposed one.
-    expect(pnms.findInterests).toHaveBeenCalledWith(
-      ['pnm-1', 'pnm-2'],
-      [CH_A, CH_B],
-      '2027-02-10T00:00:00Z',
+  });
+
+  it('a council with no season yet gets an empty page', async () => {
+    const { service, pnms } = setup();
+    pnms.readMasterList.mockResolvedValue(
+      list({ season: null, seasons: [], chapters: [], people: [] }),
     );
-    // PNMs only at the council's own school.
-    expect(pnms.findLivePnmsAtSchool).toHaveBeenCalledWith(SCHOOL, [
-      'pnm-1',
-      'pnm-2',
-    ]);
-  });
 
-  it('a planned season is counts only too', async () => {
-    const { service, pnms } = setup();
-    pnms.findSeason.mockResolvedValue(season('planned'));
-
-    const list = await service.masterList(COUNCIL, ACTOR, TERM);
-
-    expect(list.counts_only).toBe(true);
-    expect(list.pnms.every((r) => r.interested_chapter_ids === null)).toBe(
-      true,
-    );
-    expect(list.chapter_totals).toEqual([]);
-  });
-
-  it('after the season closes, shows which member chapters', async () => {
-    const { service, pnms } = setup();
-    pnms.findSeason.mockResolvedValue(season('closed'));
-
-    const list = await service.masterList(COUNCIL, ACTOR, TERM);
-
-    expect(list.counts_only).toBe(false);
-    expect(
-      list.pnms.find((r) => r.id === 'pnm-1')!.interested_chapter_ids,
-    ).toEqual([CH_A, CH_B]);
-    expect(list.chapter_totals).toEqual([
-      { chapter_id: CH_A, name: 'Alpha', interested: 2 },
-      { chapter_id: CH_B, name: 'Beta', interested: 1 },
-    ]);
-  });
-
-  it('logs one row per PNM shown before returning them', async () => {
-    const { service, pnms } = setup();
-
-    await service.masterList(COUNCIL, ACTOR, TERM);
-
-    expect(pnms.logCouncilAccess).toHaveBeenCalledWith(COUNCIL, ACTOR, [
-      { pnmId: 'pnm-1', fields: ['name', 'school_email', 'class_year'] },
-      { pnmId: 'pnm-2', fields: ['name', 'school_email', 'class_year'] },
-    ]);
-  });
-
-  it('returns nothing when the log write fails', async () => {
-    const { service, pnms } = setup();
-    pnms.logCouncilAccess.mockRejectedValue(new Error('log down'));
-
-    await expect(service.masterList(COUNCIL, ACTOR, TERM)).rejects.toThrow(
-      'log down',
-    );
-  });
-
-  it('an unverified council gets an empty list and reads no record', async () => {
-    const { service, chapters, pnms } = setup();
-    chapters.findById.mockResolvedValue(council({ council_verified_at: null }));
-
-    const list = await service.masterList(COUNCIL, ACTOR, TERM);
-
-    expect(list.pnms).toEqual([]);
-    expect(pnms.findRegistrations).not.toHaveBeenCalled();
-    expect(pnms.logCouncilAccess).not.toHaveBeenCalled();
-  });
-
-  it('a council with only proposed links gets an empty list', async () => {
-    const { service, affiliations, pnms } = setup();
-    affiliations.findLiveLinksForCouncil.mockResolvedValue([
-      {
-        id: 'l3',
-        council_id: COUNCIL,
-        chapter_id: 'chapter-c',
-        status: 'proposed',
-      },
-    ]);
-    affiliations.findListings.mockResolvedValue([]);
-
-    const list = await service.masterList(COUNCIL, ACTOR, TERM);
-
-    expect(list.pnms).toEqual([]);
-    expect(pnms.findRegistrations).not.toHaveBeenCalled();
+    await expect(service.masterList(COUNCIL, ACTOR, null)).resolves.toEqual({
+      season: null,
+      seasons: [],
+      chapters: [],
+      candidates: [],
+    });
   });
 
   it('refuses a council whose recruitment model is none', async () => {
@@ -269,7 +283,7 @@ describe('PnmService — the master list', () => {
 
   it('a season the council lacks is 404', async () => {
     const { service, pnms } = setup();
-    pnms.findSeason.mockResolvedValue(null);
+    pnms.readMasterList.mockResolvedValue(null);
 
     await expect(service.masterList(COUNCIL, ACTOR, TERM)).rejects.toThrow(
       NotFoundException,
@@ -462,6 +476,7 @@ describe('PnmService — the merge queue', () => {
 describe('PnmService — seasons', () => {
   it('creates a season with the 180-day default, and refuses a duplicate term', async () => {
     const { service, pnms } = setup();
+    jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2027-01-05T00:00:00Z'));
     pnms.createSeason.mockResolvedValueOnce(season('planned'));
 
     await service.createSeason(COUNCIL, {
@@ -489,11 +504,39 @@ describe('PnmService — seasons', () => {
     ).rejects.toThrow(ConflictException);
   });
 
-  it("opening a season pushes each accepted chapter's form PNMs up, once (#5977)", async () => {
+  it('sets a season planned, open or closed by its dates (#8788)', async () => {
+    const { service, pnms } = setup();
+    pnms.createSeason.mockResolvedValue(season('open'));
+    const input = {
+      term: TERM,
+      opens_at: '2027-01-10T00:00:00Z',
+      closes_at: '2027-02-10T00:00:00Z',
+    };
+    for (const [now, status] of [
+      ['2027-01-09T23:59:59Z', 'planned'],
+      ['2027-01-10T00:00:00Z', 'open'],
+      ['2027-02-10T00:00:00Z', 'closed'],
+    ]) {
+      jest.spyOn(Date, 'now').mockReturnValue(Date.parse(now));
+      await service.createSeason(COUNCIL, input);
+      expect(pnms.createSeason).toHaveBeenLastCalledWith(
+        expect.objectContaining({ status }),
+      );
+    }
+  });
+
+  it("a season whose dates open it pushes each accepted chapter's form PNMs up, once (#5977)", async () => {
     const { service, pnms, interestForms } = setup();
+    jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2027-01-08T12:00:00Z'));
     pnms.findSeason.mockResolvedValueOnce(season('planned'));
     pnms.updateSeason.mockResolvedValueOnce(season('open'));
-    await service.updateSeason(COUNCIL, TERM, { status: 'open' });
+    await service.updateSeason(COUNCIL, TERM, {
+      opens_at: '2027-01-08T00:00:00Z',
+    });
+    expect(pnms.updateSeason).toHaveBeenCalledWith(COUNCIL, TERM, {
+      opens_at: '2027-01-08T00:00:00Z',
+      status: 'open',
+    });
     await new Promise((resolve) => setImmediate(resolve));
     expect(interestForms.pushUpChapter.mock.calls.map(([id]) => id)).toEqual([
       CH_A,
@@ -504,9 +547,22 @@ describe('PnmService — seasons', () => {
     interestForms.pushUpChapter.mockClear();
     pnms.findSeason.mockResolvedValueOnce(season('open'));
     pnms.updateSeason.mockResolvedValueOnce(season('open'));
-    await service.updateSeason(COUNCIL, TERM, { status: 'open' });
+    await service.updateSeason(COUNCIL, TERM, { pnm_retention_days: 90 });
     await new Promise((resolve) => setImmediate(resolve));
     expect(interestForms.pushUpChapter).not.toHaveBeenCalled();
+  });
+
+  it('the hourly sweep sends up the chapters of each season it opened (#8788)', async () => {
+    const { service, pnms, interestForms } = setup();
+    const now = new Date('2027-01-10T01:00:00Z');
+
+    await expect(service.advanceSeasons(now)).resolves.toBe(0);
+    expect(interestForms.pushUpChapter).not.toHaveBeenCalled();
+
+    pnms.advanceSeasons.mockResolvedValueOnce([COUNCIL]);
+    await expect(service.advanceSeasons(now)).resolves.toBe(1);
+    expect(pnms.advanceSeasons).toHaveBeenLastCalledWith(now);
+    expect(interestForms.pushUpChapter).toHaveBeenCalledTimes(2);
   });
 
   it('refuses a season that closes before it opens', async () => {

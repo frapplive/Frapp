@@ -292,7 +292,7 @@ The NPHC council is the cheapest council to support: chat, events, documents and
 
 ## Default role titles
 
-Every council gets #4222 § 5.3's structure: the Executive board, Officers and Delegates tiers, a Council admin role holding `*`, and one floor role with `system_key = MEMBER`. The seeded titles change by type, Panhellenic adds a fourth tier, and a council whose model is `none` has the `council-recruitment` keys removed from every tier (#4222 seeds `council:recruitment_view` on the Executive board). Every title renames.
+Every council gets #4222 § 5.3's structure: the Executive board, Officers and Delegates tiers, a Council admin role holding `*`, and one floor role with `system_key = MEMBER`. The seeded titles change by type, Panhellenic adds a fourth tier, and a council whose model is `none` has no `council-recruitment` keys in its role editor. Every title renames.
 
 | Type | Executive board | Extra tier | Delegates tier |
 | --- | --- | --- | --- |
@@ -308,7 +308,8 @@ Titles are common ones from campus pages, not a standard: Panhellenic from [Ole 
 
 | Role | Keys beyond its tier |
 | --- | --- |
-| VP Recruitment (IFC, Panhellenic) | `council:recruitment_manage`, as #4222 seeds it. The eligibility keys only by explicit grant |
+| President (every type) | `council:recruitment_view` (#8788) |
+| VP Recruitment (IFC, Panhellenic) | `council:recruitment_view` and `council:recruitment_manage`. The eligibility keys only by explicit grant |
 | VP Recruitment Counselors (Panhellenic) | **New** `council:counselors_manage`: assign counselors to PNM groups, publish disaffiliation records |
 | Recruitment Counselor (Panhellenic) | **New** `council:pnm_group_view`: her assigned group's names and schedules only |
 | Running the match (Panhellenic) | **New** `council:matching_operate`, **explicit grant**: `*` doesn't satisfy it and no role edit can add it |

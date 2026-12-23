@@ -24,7 +24,7 @@ export function interestFormPushedUpEmail(
     heading: `Your details went to ${councilName ?? 'the council'}`,
     blocks: [
       `${chapter} has joined ${council} on Frapp. As the form you filled in said, your name, email, class year and phone now also go to ${council}, which keeps one recruitment list for your school.`,
-      `The council sees how many chapters you've signed up with, and which one you join. Other chapters don't see that you signed up with ${inLine}.`,
+      `The council sees which chapters you picked, and which one you join. It can share these details with staff at your school. Other chapters don't see that you signed up with ${inLine}.`,
       `To withdraw or delete your recruitment information, use the "Withdraw or delete my info" link in the confirmation email ${inLine}'s form sent you.`,
     ].map((text) => ({ kind: 'line' as const, text })),
     footer: emailFooter(named),
