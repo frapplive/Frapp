@@ -1,4 +1,3 @@
-import { ConflictException } from '@nestjs/common';
 import { ChatReportService } from './chat-report.service';
 import { ChatService } from './chat.service';
 import { ChatAttachmentService } from './chat-attachment.service';
@@ -19,6 +18,7 @@ import {
   inB,
   type TenantHarness,
 } from '#test/helpers/tenant-scope.harness';
+import { ConflictError } from '#domain/errors/domain-error';
 
 /**
  * A reported photo survives its sender's delete and is released when the
@@ -258,7 +258,7 @@ describe('Reported attachment evidence, end to end (#2481)', () => {
     expect(row.evidence_released_at).not.toBeNull();
     await expect(
       reports.listReportEvidence(filed.id, CHAPTER_A, OFFICER),
-    ).rejects.toThrow(ConflictException);
+    ).rejects.toThrow(ConflictError);
   });
 
   it('deletes nothing when a report over a live message is dismissed, and the later delete purges', async () => {

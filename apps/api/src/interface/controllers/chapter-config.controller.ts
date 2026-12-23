@@ -1,7 +1,6 @@
 import {
   Body,
   Controller,
-  ForbiddenException,
   Get,
   Param,
   ParseUUIDPipe,
@@ -26,6 +25,7 @@ import {
 } from '../decorators/feature-event.decorator';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { PatchChapterConfigDto } from '../dtos/chapter-config.dto';
+import { NotAllowedError } from '#domain/errors/domain-error';
 
 /**
  * The settings a `PATCH :id/config` can change, by DTO field. Typed as a
@@ -137,7 +137,7 @@ export class ChapterConfigController {
     // an uppercased-but-otherwise-matching id must not 403 a legitimate
     // same-chapter request.
     if (id.toLowerCase() !== chapterId.toLowerCase()) {
-      throw new ForbiddenException({
+      throw new NotAllowedError({
         code: 'chapter.context.mismatch',
         message:
           'The chapter id in the URL disagrees with your active chapter context.',

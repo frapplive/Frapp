@@ -8,7 +8,6 @@
  * fencing, consent gates, and passing the requesting chapter id to repository
  * reads and usage records.
  */
-import { ForbiddenException } from '@nestjs/common';
 import {
   DEFAULT_MEETING_SECTIONS,
   MEETING_TEXT_MAX_LENGTH,
@@ -43,6 +42,7 @@ import {
   SYNTHETIC_CHAPTER,
   member,
 } from './synthetic-chapter';
+import { NotAllowedError } from '#domain/errors/domain-error';
 
 const CHAPTER_NOTES = MEETING_NOTES_CASES.find(
   (c) => c.id === 'notes-chapter-2026-10-19',
@@ -419,7 +419,7 @@ describe('minutes.notes: prompt, schema, outline, consent, and chapter boundarie
         runMinutesNotesWith(GOOD_NOTES, {
           consent: { allowed: false, reason },
         }),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
     }
   });
 

@@ -755,7 +755,12 @@ try {
         reason(expired),
       ],
       want: [
-        { ok: true, at_school: true, chapter_name: "Form Alpha" },
+        {
+          ok: true,
+          kind: "chapter",
+          at_school: true,
+          chapter_name: "Form Alpha",
+        },
         false,
         "bad_scope",
         "bad_token",

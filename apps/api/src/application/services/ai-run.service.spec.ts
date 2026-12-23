@@ -1,8 +1,8 @@
-import { NotFoundException } from '@nestjs/common';
 import { AiRunService } from './ai-run.service';
 import { AiRunRegistry, type AiRunHandler } from './ai-run-registry';
 import type { AiRunWorkerService } from '../workers/ai-run-worker.service';
 import { FakeAiRunRepository } from '#test/helpers/fake-ai-run.repository';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 const CHAPTER = '11111111-1111-4111-8111-111111111111';
 const OTHER_CHAPTER = '22222222-2222-4222-8222-222222222222';
@@ -180,7 +180,7 @@ describe('AiRunService', () => {
     it('answers not available while AI is off, and writes nothing', async () => {
       delete process.env.AI_PROVIDER;
       await expect(draft()).rejects.toMatchObject({
-        response: { code: 'ai.not_available' },
+        body: { code: 'ai.not_available' },
       });
       expect(runs.rows).toHaveLength(0);
       expect(worker.wake).not.toHaveBeenCalled();
@@ -230,13 +230,13 @@ describe('AiRunService', () => {
     it('nobody else: a 404, as for a run that does not exist', async () => {
       await expect(
         service.getForMember(CHAPTER, MEMBER, runId),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it('nobody in another chapter, the member who started it included', async () => {
       await expect(
         service.getForMember(OTHER_CHAPTER, OFFICER, runId),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it('a kind with no view rule is private to its two members', async () => {
@@ -256,7 +256,7 @@ describe('AiRunService', () => {
 
       await expect(
         service.getForMember(CHAPTER, MEMBER, id),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       expect(canView).not.toHaveBeenCalled();
     });
 
@@ -302,7 +302,7 @@ describe('AiRunService', () => {
       await expect(
         service.getForMember(CHAPTER, OFFICER, runId),
       ).rejects.toMatchObject({
-        response: { code: 'ai.not_available' },
+        body: { code: 'ai.not_available' },
       });
     });
   });
@@ -326,7 +326,7 @@ describe('AiRunService', () => {
 
     await expect(
       service.getForMember(CHAPTER, MEMBER, indexing.id),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    ).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it('cancels a queued run once', async () => {

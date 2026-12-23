@@ -415,7 +415,7 @@ export const markNotificationReadOnOpenMutationKey = [
  * True for a cached in-app list (`notificationKeys.list`), not the
  * preferences entries that share the `notifications` prefix.
  */
-function isNotificationListKey(queryKey: readonly unknown[]): boolean {
+export function isNotificationListKey(queryKey: readonly unknown[]): boolean {
   return queryKey[0] === "notifications" && queryKey[1] !== "preferences";
 }
 
@@ -624,16 +624,14 @@ export function markChannelNotificationsReadInCache(
 }
 
 /**
- * Refetch the in-app lists when one of them shows an unread chat row for
- * `channelId`, without writing anything: for a server change the client can't
- * predict row by row (leaving a group DM clears nothing, hiding a DM clears
- * its rows).
+ * Whether a cached in-app list holds an unread chat row for `channelId`: a
+ * message's, or a reaction's or a reminder's, which a read of it clears.
  */
-export function refetchIfChannelNotificationsShown(
+export function hasUnreadChannelNotifications(
   queryClient: QueryClient,
   channelId: string,
-): void {
-  const shown = queryClient
+): boolean {
+  return queryClient
     .getQueriesData({
       predicate: (query) => isNotificationListKey(query.queryKey),
     })
@@ -648,7 +646,21 @@ export function refetchIfChannelNotificationsShown(
             chatChannelOf(row as CachedNotificationRow) === channelId,
         ),
     );
-  if (shown) void invalidateNotificationLists(queryClient);
+}
+
+/**
+ * Refetch the in-app lists when one of them shows an unread chat row for
+ * `channelId`, without writing anything: for a server change the client can't
+ * predict row by row (leaving a group DM clears nothing, hiding a DM clears
+ * its rows).
+ */
+export function refetchIfChannelNotificationsShown(
+  queryClient: QueryClient,
+  channelId: string,
+): void {
+  if (hasUnreadChannelNotifications(queryClient, channelId)) {
+    void invalidateNotificationLists(queryClient);
+  }
 }
 
 export function useMarkNotificationRead({

@@ -1,4 +1,3 @@
-import { BadRequestException } from '@nestjs/common';
 import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { TestingModule } from '@nestjs/testing';
 import { createUnguardedTestingModule } from '#test/helpers/guard-stubs.factory';
@@ -18,6 +17,7 @@ import { SystemPermissions } from '#domain/constants/permissions';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { MarkActivityReadDto } from '../dtos/activity.dto';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 describe('ActivityController', () => {
   let controller: ActivityController;
@@ -325,7 +325,7 @@ describe('ActivityController', () => {
         controller.getRecap('chapter-1', 'user-1', null, undefined, {
           week_start: monthAgo.toISOString(),
         }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(recapService.getRecap).not.toHaveBeenCalled();
     });
   });

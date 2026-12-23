@@ -1,4 +1,3 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import type { ChatMessageAction } from '#domain/entities/chat.entity';
 import { CHANNEL_OPEN_PAGE_LIMIT } from '../../infrastructure/supabase/channel-open-early-read';
 import {
@@ -12,6 +11,7 @@ import type { ChatLinkPreviewService } from './chat-link-preview.service';
 import type { ChatBackgroundService } from './chat-background.service';
 import type { ChatBlockService } from './chat-block.service';
 import type { IChatMessageActionRepository } from '#domain/repositories/chat.repository.interface';
+import { NotAllowedError, NotFoundError } from '#domain/errors/domain-error';
 
 const CHAPTER = 'chapter-1';
 const CHANNEL = 'channel-1';
@@ -194,8 +194,8 @@ describe('ChatChannelOpenService (#7465)', () => {
   });
 
   it.each([
-    ['a 403 for a channel the caller cannot read', new ForbiddenException()],
-    ['a 404 for a channel outside the chapter', new NotFoundException()],
+    ['a 403 for a channel the caller cannot read', new NotAllowedError()],
+    ['a 404 for a channel outside the chapter', new NotFoundError()],
   ])('answers %s before reading anything else', async (_name, refusal) => {
     chat.getChannel.mockRejectedValue(refusal);
     await expect(service.open(CHANNEL, CHAPTER, VIEWER)).rejects.toBe(refusal);

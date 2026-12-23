@@ -10,12 +10,6 @@ import {
   aiSuggestionChangeContext,
   type AiSuggestionChangeWords,
 } from './ai-suggestion-change-log.service';
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
 import type { AiSuggestion } from '#domain/entities/ai-suggestion.entity';
 import type {
   IAiSuggestionRepository,
@@ -33,6 +27,12 @@ import {
   RequestSuggestionSource,
   type AiSuggestionSourceAccess,
 } from './ai-suggestion-sources';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const CHAPTER = '11111111-1111-4111-8111-111111111111';
 const OFFICER = '22222222-2222-4222-8222-222222222222';
@@ -1170,7 +1170,7 @@ describe('AiSuggestionService (#4309)', () => {
       permissions[OFFICER] = ['members:view']; // the role was taken away
       await expect(
         service.accept(CHAPTER, OFFICER, created[0].id, { enabledModules }),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(tasks.create).not.toHaveBeenCalled();
     });
 
@@ -1180,7 +1180,7 @@ describe('AiSuggestionService (#4309)', () => {
       openable.delete(MEETING);
       await expect(
         service.accept(CHAPTER, OFFICER, created[0].id, { enabledModules }),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it('applies the officer’s edits and records that it was edited', async () => {
@@ -1228,7 +1228,7 @@ describe('AiSuggestionService (#4309)', () => {
       });
       await expect(
         service.accept(CHAPTER, OFFICER, created[0].id, { enabledModules }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(tasks.create).not.toHaveBeenCalled();
       expect(repo.rows[0].status).toBe('pending');
 
@@ -1248,11 +1248,11 @@ describe('AiSuggestionService (#4309)', () => {
       const { service, tasks, repo } = build();
       const { created } = await proposeTen(service);
       tasks.create.mockRejectedValueOnce(
-        new BadRequestException('Assignee must be a member of the chapter'),
+        new InvalidInputError('Assignee must be a member of the chapter'),
       );
       await expect(
         service.accept(CHAPTER, OFFICER, created[0].id, { enabledModules }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(repo.rows[0]).toMatchObject({
         status: 'pending',
         decided_by: null,
@@ -1278,7 +1278,7 @@ describe('AiSuggestionService (#4309)', () => {
 
       await expect(
         service.accept(CHAPTER, MEMBER, created[0].id, { enabledModules }),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
     });
 
     it('holds the suggestion, text and all, while the task is made, and turns away a second tap meanwhile', async () => {
@@ -1304,12 +1304,12 @@ describe('AiSuggestionService (#4309)', () => {
       await expect(
         service.accept(CHAPTER, OFFICER, created[0].id, { enabledModules }),
       ).rejects.toMatchObject({
-        response: { code: 'ai.suggestion.accepting' },
+        body: { code: 'ai.suggestion.accepting' },
       });
       await expect(
         service.dismiss(CHAPTER, OFFICER, created[0].id),
       ).rejects.toMatchObject({
-        response: { code: 'ai.suggestion.accepting' },
+        body: { code: 'ai.suggestion.accepting' },
       });
 
       finish({ id: '77777777-7777-4777-8777-777777777777', title: 'Task 1' });
@@ -1329,7 +1329,7 @@ describe('AiSuggestionService (#4309)', () => {
         service.accept(CHAPTER, OFFICER, created[0].id, {
           enabledModules: { tasks: false },
         }),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(tasks.create).not.toHaveBeenCalled();
     });
   });
@@ -1457,7 +1457,7 @@ describe('AiSuggestionService (#4309)', () => {
       await expect(
         service.handleElsewhere(CHAPTER, OFFICER, created[0].id, options),
       ).rejects.toMatchObject({
-        response: { code: 'ai.suggestion.decided' },
+        body: { code: 'ai.suggestion.decided' },
       });
       expect(made).toHaveLength(0);
     });
@@ -1474,7 +1474,7 @@ describe('AiSuggestionService (#4309)', () => {
       await expect(
         service.handleElsewhere(CHAPTER, OFFICER, created[0].id, options),
       ).rejects.toMatchObject({
-        response: { code: 'ai.suggestion.accepting' },
+        body: { code: 'ai.suggestion.accepting' },
       });
       expect(options.unmake).toHaveBeenCalledTimes(1);
       expect(made).toHaveLength(0);
@@ -1557,7 +1557,7 @@ describe('AiSuggestionService (#4309)', () => {
           wordsOf: () => null,
           unmake: options.unmake,
         }),
-      ).rejects.toMatchObject({ response: { code: 'ai.suggestion.decided' } });
+      ).rejects.toMatchObject({ body: { code: 'ai.suggestion.decided' } });
       expect(repo.rows[0].status).toBe('dismissed');
       expect(made).toHaveLength(1);
     });
@@ -1572,12 +1572,12 @@ describe('AiSuggestionService (#4309)', () => {
           accepts: () => false,
         }),
       ).rejects.toMatchObject({
-        response: { code: 'ai.suggestion.not_handled_here' },
+        body: { code: 'ai.suggestion.not_handled_here' },
       });
       await expect(
         service.handleElsewhere(CHAPTER, MEMBER, created[0].id, options),
       ).rejects.toMatchObject({
-        response: { code: 'ai.suggestion.forbidden' },
+        body: { code: 'ai.suggestion.forbidden' },
       });
       expect(options.make).not.toHaveBeenCalled();
     });
@@ -1635,7 +1635,7 @@ describe('AiSuggestionService (#4309)', () => {
       service.now = () => new Date(NOW.getTime() + 15 * 24 * 60 * 60 * 1000);
       await expect(
         service.accept(CHAPTER, OFFICER, created[0].id, { enabledModules }),
-      ).rejects.toMatchObject({ response: { code: 'ai.suggestion.expired' } });
+      ).rejects.toMatchObject({ body: { code: 'ai.suggestion.expired' } });
     });
   });
 });
@@ -1715,10 +1715,10 @@ describe("a member's own request as a source (#718)", () => {
     expect(theirs.items).toHaveLength(0);
     await expect(
       service.accept(CHAPTER, OTHER_OFFICER, created[0].id, { enabledModules }),
-    ).rejects.toMatchObject({ response: { code: 'ai.suggestion.not_found' } });
+    ).rejects.toMatchObject({ body: { code: 'ai.suggestion.not_found' } });
     await expect(
       service.dismiss(CHAPTER, OTHER_OFFICER, created[0].id),
-    ).rejects.toMatchObject({ response: { code: 'ai.suggestion.not_found' } });
+    ).rejects.toMatchObject({ body: { code: 'ai.suggestion.not_found' } });
     expect(tasks.create).not.toHaveBeenCalled();
 
     const mine = await service.listForUser(CHAPTER, OFFICER, {

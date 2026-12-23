@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { ForbiddenException, Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { LanguageModelError } from '#domain/adapters/language-model.interface';
 import { ACT_PROPOSAL_EXPIRY_DAYS } from '@repo/validation';
 import { aiCatalogEntry } from '#domain/constants/ai-model-catalog';
@@ -28,6 +28,7 @@ import {
   type ActToolContext,
 } from './act-tool';
 import { GivePointsActTool } from './act-tools';
+import { NotAllowedError } from '#domain/errors/domain-error';
 
 /** What a chat hint may offer, from {@link ActService.chatHintOffer}. */
 export interface ChatHintOffer {
@@ -428,7 +429,7 @@ export class ActService {
         held.has(SystemPermissions.MEMBERS_VIEW)
       )
     ) {
-      throw new ForbiddenException({
+      throw new NotAllowedError({
         code: 'ai.act.forbidden',
         message:
           'You do not have permission to have Frapp Intelligence take actions.',

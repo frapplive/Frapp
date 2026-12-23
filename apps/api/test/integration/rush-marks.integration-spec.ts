@@ -467,7 +467,7 @@ describeIntegration('Marking prospects against live Postgres', () => {
       return data.length;
     };
 
-    const close = (id: string, reason: string | null) =>
+    const close = (id: string, reason: 'withdrew' | null) =>
       supabase
         .from('rush_candidates')
         .update({ stage: reason ? 'closed' : 'met', closed_reason: reason })
@@ -475,7 +475,7 @@ describeIntegration('Marking prospects against live Postgres', () => {
 
     it('is refused for someone who withdrew, reopened by a member or not', async () => {
       const id = await prospect();
-      for (const reason of ['withdrew', null]) {
+      for (const reason of ['withdrew', null] as const) {
         expect((await close(id, reason)).error).toBeNull();
         expect(await inviteFrom(id)).toMatchObject({
           status: 409,

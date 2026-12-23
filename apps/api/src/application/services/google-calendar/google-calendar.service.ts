@@ -1,11 +1,4 @@
-import {
-  BadGatewayException,
-  BadRequestException,
-  Inject,
-  Injectable,
-  Logger,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHash, randomBytes } from 'node:crypto';
 import { GOOGLE_CALENDAR_SIGN_IN_COPY } from '@repo/validation';
@@ -32,6 +25,11 @@ import { apiBaseUrl } from '#domain/utils/api-base-url';
 import { isUuid } from '#domain/utils/is-uuid';
 import { sealRefreshToken } from './google-calendar-token';
 import { GoogleCalendarSyncService } from './google-calendar-sync.service';
+import {
+  InvalidInputError,
+  UnavailableError,
+  UpstreamError,
+} from '#domain/errors/domain-error';
 
 /** Google's redirect back to the API. Registered on the OAuth client. */
 const GOOGLE_CALENDAR_CALLBACK_PATH = '/v1/google-calendar/callback';
@@ -245,7 +243,7 @@ export class GoogleCalendarService {
       ? await this.repo.consumeState(stateId, chapterId, userId, new Date())
       : null;
     if (!state) {
-      throw new BadRequestException(GOOGLE_CALENDAR_SIGN_IN_COPY.expired);
+      throw new InvalidInputError(GOOGLE_CALENDAR_SIGN_IN_COPY.expired);
     }
 
     let grant;
@@ -259,7 +257,7 @@ export class GoogleCalendarService {
       this.logger.warn(
         `Google Calendar sign-in failed: ${toReportableError(error).message}`,
       );
-      throw new BadGatewayException(GOOGLE_CALENDAR_SIGN_IN_COPY.failed, {
+      throw new UpstreamError(GOOGLE_CALENDAR_SIGN_IN_COPY.failed, {
         cause: toReportableError(error),
       });
     }
@@ -275,7 +273,7 @@ export class GoogleCalendarService {
       if (!shared) {
         await this.google.revoke(grant.refreshToken).catch(() => undefined);
       }
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Frapp needs permission to make its own calendar. Connect again and leave that box ticked on Google’s page.',
       );
     }
@@ -328,7 +326,7 @@ export class GoogleCalendarService {
 
   private requireAvailable(): void {
     if (!this.isAvailable()) {
-      throw new ServiceUnavailableException(
+      throw new UnavailableError(
         'Google Calendar is not set up on this server.',
       );
     }
@@ -345,9 +343,7 @@ export class GoogleCalendarService {
   private appReturnUrl(value: string | null): string {
     const url = value ?? '';
     if (!isAppReturnUrl(url, { allowDevApps: this.allowDevApps })) {
-      throw new BadRequestException(
-        'return_url must be the app’s own address.',
-      );
+      throw new InvalidInputError('return_url must be the app’s own address.');
     }
     return url;
   }

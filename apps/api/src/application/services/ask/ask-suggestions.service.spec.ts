@@ -1,6 +1,6 @@
-import { ForbiddenException } from '@nestjs/common';
 import { AskSuggestionsService } from './ask-suggestions.service';
 import type { AgentReadTool } from './agent/agent-tool';
+import { NotAllowedError } from '#domain/errors/domain-error';
 
 /**
  * The opening suggestions (#4700): each one comes from a record the member's
@@ -89,7 +89,7 @@ function setup(account: Account = {}) {
   const act = {
     availableActions: jest.fn(async () => {
       const actions =
-        account.actions ?? new ForbiddenException({ code: 'ai.act.forbidden' });
+        account.actions ?? new NotAllowedError({ code: 'ai.act.forbidden' });
       if (actions instanceof Error) throw actions;
       return actions;
     }),

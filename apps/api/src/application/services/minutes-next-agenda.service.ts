@@ -1,13 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-  type OnModuleInit,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import {
   EVENT_AGENDA_ITEM_MAX,
@@ -39,6 +30,12 @@ import { audienceKey } from './meeting-draft-context.service';
 import { MeetingService } from './meeting.service';
 import { assertModuleEnabled, type EnabledModules } from './module-gate';
 import { RbacService } from './rbac.service';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** How long Undo stays possible, and the suggestion's words are kept for it. */
@@ -250,7 +247,7 @@ export class MinutesNextAgendaService implements OnModuleInit {
       : null;
     if (!source) {
       // Minutes whose meeting was deleted have no "next" to go to.
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'ai.suggestion.not_handled_here',
         message: 'These minutes have no meeting to follow.',
       });
@@ -331,7 +328,7 @@ export class MinutesNextAgendaService implements OnModuleInit {
       return { state: 'placed', visible };
     } catch (error) {
       // A full agenda: offered there instead, for an officer to make room.
-      if (error instanceof ConflictException) {
+      if (error instanceof ConflictError) {
         return { state: 'offered', visible };
       }
       throw error;
@@ -356,7 +353,7 @@ export class MinutesNextAgendaService implements OnModuleInit {
         this.sees(chapterId, userId, item.event_id),
       ]);
       if (!mayEdit || !visible) {
-        throw new ForbiddenException({
+        throw new NotAllowedError({
           code: 'ai.suggestion.forbidden',
           message: 'You can’t edit that meeting’s agenda.',
         });
@@ -367,7 +364,7 @@ export class MinutesNextAgendaService implements OnModuleInit {
         sentSuggestionKey(item.id),
       ]);
       if (added.size > 0) {
-        throw new ConflictException({
+        throw new ConflictError({
           code: 'ai.suggestion.decided',
           message: 'An officer already added it to a meeting’s agenda.',
         });
@@ -394,7 +391,7 @@ export class MinutesNextAgendaService implements OnModuleInit {
     try {
       await this.events.removeAgendaItem(eventId, chapterId, agendaItemId);
     } catch (error) {
-      if (error instanceof NotFoundException) return;
+      if (error instanceof NotFoundError) return;
       reportCaughtFailure(this.logger, {
         level: 'warning',
         site: 'next-agenda-take-off',
@@ -433,7 +430,7 @@ export class MinutesNextAgendaService implements OnModuleInit {
       .findById(eventId, chapterId, userId)
       .then(() => true)
       .catch((error: unknown) => {
-        if (error instanceof NotFoundException) return false;
+        if (error instanceof NotFoundError) return false;
         throw error;
       });
   }
@@ -464,7 +461,7 @@ export function nextAgendaItemIdOf(suggestionId: string): string {
 
 /** A read that answers null for a missing event and rethrows anything else. */
 function nullIfNotFound(error: unknown): null {
-  if (error instanceof NotFoundException) return null;
+  if (error instanceof NotFoundError) return null;
   throw error;
 }
 

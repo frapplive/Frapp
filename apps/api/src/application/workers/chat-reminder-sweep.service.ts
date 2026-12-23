@@ -1,10 +1,4 @@
-import {
-  ForbiddenException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CronExpression } from '@nestjs/schedule';
 import { ReportedCron } from './reported-cron.decorator';
 import { ScheduledWorkProbe } from './scheduled-work-probe.service';
@@ -20,6 +14,7 @@ import { maskBlockedReminderMessage } from '../services/chat-block-mask';
 import { chatPushPreview } from '../services/chat-push-preview';
 import { NotificationService } from '../services/notification.service';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+import { NotAllowedError, NotFoundError } from '#domain/errors/domain-error';
 
 /** Due reminders one read takes. A tick keeps reading while a read comes back full. */
 export const REMINDER_SWEEP_BATCH = 50;
@@ -176,10 +171,7 @@ export class ChatReminderSweepService {
         'read',
       );
     } catch (error) {
-      if (
-        error instanceof ForbiddenException ||
-        error instanceof NotFoundException
-      ) {
+      if (error instanceof NotAllowedError || error instanceof NotFoundError) {
         return null;
       }
       throw error;

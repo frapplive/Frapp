@@ -4,7 +4,6 @@ import {
   Delete,
   Get,
   HttpCode,
-  InternalServerErrorException,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -79,6 +78,7 @@ import {
   DocumentChannelReachQueryDto,
   DocumentChannelReachDto,
 } from '../dtos/chapter-document.dto';
+import { InternalFaultError } from '#domain/errors/domain-error';
 
 @ApiTags('Documents')
 @ApiBearerAuth()
@@ -143,7 +143,7 @@ export class ChapterDocumentController {
       userId,
     );
     if (tickets.some((ticket) => !ticket.signedUrl || !ticket.storagePath)) {
-      throw new InternalServerErrorException(
+      throw new InternalFaultError(
         'Storage did not return a signed upload URL or storage path.',
       );
     }
@@ -825,7 +825,7 @@ function toUploadUrlResponse(ticket: {
   documentId: string;
 }): DocumentUploadUrlResponseDto {
   if (!ticket.signedUrl || !ticket.storagePath) {
-    throw new InternalServerErrorException(
+    throw new InternalFaultError(
       'Storage did not return a signed upload URL or storage path.',
     );
   }

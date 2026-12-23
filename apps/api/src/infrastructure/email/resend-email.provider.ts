@@ -6,6 +6,7 @@ import type {
   SendInterestFormReceiptEmailParams,
   SendInviteEmailParams,
   SendCouncilDecisionEmailParams,
+  SendCouncilFormReceiptEmailParams,
   SendCouncilWaitingEmailParams,
   SendSchoolCodeEmailParams,
   SendWaitlistJoinedEmailParams,
@@ -13,6 +14,7 @@ import type {
 import { FRAPP_TEAM_EMAIL } from '@repo/validation';
 import { logThrowable } from '../observability/log-throwable';
 import { renderEmail, type EmailContent } from './layout/email-layout';
+import { councilFormReceiptEmail } from './templates/council-form-receipt.email';
 import {
   councilDecisionEmail,
   councilWaitingEmail,
@@ -114,6 +116,14 @@ export class ResendEmailProvider implements IEmailProvider {
   ): Promise<boolean> {
     return this.send('interest form receipt', () =>
       message(params.to, interestFormReceiptEmail(params)),
+    );
+  }
+
+  sendCouncilFormReceiptEmail(
+    params: SendCouncilFormReceiptEmailParams,
+  ): Promise<boolean> {
+    return this.send('council form receipt', () =>
+      message(params.to, councilFormReceiptEmail(params)),
     );
   }
 

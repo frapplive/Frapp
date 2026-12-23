@@ -16,7 +16,6 @@ import type { MessageActions } from "@repo/chat-core/message-actions";
 import { FORWARD_UNAVAILABLE_BODY } from "@repo/hooks/forward-destinations";
 import {
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
-  ASK_COPY,
   COMPOSER_WORDS,
   SLASH_WORDS,
   CONTROL_WORDS,
@@ -47,12 +46,7 @@ vi.mock("../ui/toast", async (importOriginal) => {
 });
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { PaneHeader } from "../ui/pane-header";
-import {
-  Composer,
-  heldReason,
-  type ComposerCreate,
-  type ComposerSlash,
-} from "./composer";
+import { Composer, type ComposerCreate, type ComposerSlash } from "./composer";
 import {
   PLUS_MENU_CREATE_ROWS,
   PLUS_MENU_PERMISSIONS,
@@ -82,10 +76,18 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     any: false,
   }),
   useRecordMentionOptions: () => ({ options: [], isLoading: false }),
-  useRecordMentionLabelFor: () => taskLabelForStub,
-  useRefreshTaskMentionsAfterSend: () => refreshTaskMentionsStub,
   useRequestChatUploadUrls: () => ({ mutateAsync: vi.fn() }),
   useUploadSignedUrl: () => ({ mutateAsync: vi.fn() }),
+}));
+// An edit's `+` links read as the label a pick writes (#6990).
+vi.mock("@repo/hooks/record-mentions", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useRecordMentionLabelFor: () => taskLabelForStub,
+}));
+// What went out, for the tasks it links (#7062).
+vi.mock("@repo/hooks/task-mentions", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useRefreshTaskMentionsAfterSend: () => refreshTaskMentionsStub,
 }));
 
 /**
@@ -1280,29 +1282,6 @@ describe("slash commands in a channel's own box (#7873)", () => {
       expect.anything(),
       expect.anything(),
     );
-  });
-});
-
-describe("what a send holds back", () => {
-  it("holds today's slash commands and questions for Frapp, and lets everything else through", () => {
-    expect(heldReason("/poll Lunch?")).toBe(SLASH_WORDS.cantRunHere("poll"));
-    // Recruitment's waits until after the flip; a title is words.
-    expect(heldReason("/rush add @sam")).toBe(SLASH_WORDS.notHere("rush"));
-    expect(heldReason("/title Rush week")).toBeNull();
-    // Where there is nowhere to draw the answer (#7370): told where to ask,
-    // held while Ask isn't known, ordinary words without it.
-    expect(heldReason("@Frapp when is dues day?", "yes")).toBe(
-      ASK_COPY.not_in_reply,
-    );
-    expect(heldReason("@Frapp when is dues day?", "unknown")).toBe(
-      ASK_COPY.ask_unknown,
-    );
-    expect(heldReason("@Frapp when is dues day?", "no")).toBeNull();
-    // A channel's composer reads the question itself.
-    expect(heldReason("@Frapp when is dues day?", "yes", [], true)).toBeNull();
-    expect(heldReason("tailgate starts at 11")).toBeNull();
-    expect(heldReason("/notacommand hello")).toBeNull();
-    expect(heldReason("and/or")).toBeNull();
   });
 });
 

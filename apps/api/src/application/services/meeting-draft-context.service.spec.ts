@@ -1,4 +1,3 @@
-import { NotFoundException } from '@nestjs/common';
 import type { Meeting } from '#domain/entities/meeting.entity';
 import type { Event } from '#domain/entities/event.entity';
 import type { MinutesRosterMember } from '#domain/utils/minutes-draft';
@@ -17,6 +16,7 @@ import type { MeetingActionItemTaskLink } from '#domain/entities/meeting-action-
 import type { IMeetingActionItemMessageRepository } from '#domain/repositories/meeting-action-item-message.repository.interface';
 import type { RbacService } from './rbac.service';
 import { SystemPermissions } from '#domain/constants/permissions';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 const CHAPTER = 'ch-1';
 const FORMAL_FROM = {
@@ -136,7 +136,7 @@ function setup(options: {
     findById: jest.fn(() =>
       tonight
         ? Promise.resolve(tonight)
-        : Promise.reject(new NotFoundException('Event not found')),
+        : Promise.reject(new NotFoundError('Event not found')),
     ),
     findVisibleByIds: jest.fn((ids: string[]) =>
       Promise.resolve(options.events.filter((e) => ids.includes(e.id))),

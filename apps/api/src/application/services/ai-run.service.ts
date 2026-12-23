@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type {
   AiRun,
   AiRunFailureReason,
@@ -21,11 +21,11 @@ import {
   AiRunWorkerService,
   handlerView,
 } from '../workers/ai-run-worker.service';
-import { ServerError } from '#domain/errors/domain-error';
+import { NotFoundError, ServerError } from '#domain/errors/domain-error';
 
 /** The refusal every AI run route gives while the server has no AI. */
-function aiNotAvailable(): NotFoundException {
-  return new NotFoundException({
+function aiNotAvailable(): NotFoundError {
+  return new NotFoundError({
     code: 'ai.not_available',
     message: 'AI features are not available.',
   });
@@ -141,7 +141,7 @@ export class AiRunService {
     if (!isAiEnabled()) throw aiNotAvailable();
     const run = await this.runs.findById(chapterId, runId);
     if (!run || !(await this.canRead(run, userId))) {
-      throw new NotFoundException('AI run not found');
+      throw new NotFoundError('AI run not found');
     }
     return this.toView(run);
   }

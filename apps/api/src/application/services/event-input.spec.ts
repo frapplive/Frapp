@@ -1,4 +1,3 @@
-import { BadRequestException } from '@nestjs/common';
 import {
   attendanceCreate,
   attendanceUpdate,
@@ -6,6 +5,7 @@ import {
   normalizePeople,
   peopleUpdate,
 } from './event-input';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 /**
  * Who's coming by tier (Paul, 2026-11-22; `spec/behavior/events.md`
@@ -137,7 +137,7 @@ describe('normalizePeople (#6304)', () => {
         required_user_ids: ['a1'],
         excluded_user_ids: ['a1'],
       }),
-    ).toThrow(BadRequestException);
+    ).toThrow(InvalidInputError);
   });
 
   it('keeps a calendar-only event free of Required or Optional people', () => {

@@ -3,6 +3,7 @@
 import {
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type ChangeEvent,
@@ -12,18 +13,11 @@ import {
   type RefObject,
 } from "react";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
+import type { SlashCommand } from "@repo/chat-core/integrations";
 import {
-  titleCommandText,
-  type SlashCommand,
-} from "@repo/chat-core/integrations";
-import {
-  slashBareStep,
-  slashCommandOf,
-  slashElsewhereLine,
   slashListQuery,
   slashListRows,
   slashRefusal,
-  slashStep,
   type SlashGate,
   type SlashRunFailure,
   type SlashSeed,
@@ -37,46 +31,28 @@ import {
   composerModel,
   type ComposerPart,
 } from "@repo/chat-core/composer-model";
-import {
-  composerTargetKey,
-  editUnchanged,
-  type ComposerTarget,
-} from "@repo/chat-core/composer-target";
+import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import {
   plusCreateRows,
   type PlusCreateContext,
 } from "@repo/chat-core/plus-menu";
 import {
   gifToSend,
-  scheduleFromComposer,
-  sendLaterRefusal,
   useGifAvailability,
-  useRefreshTaskMentionsAfterSend,
-  useRecordMentionLabelFor,
   type AskPostInComposer,
   type ComposerSendLater,
   type GifToSend,
 } from "@repo/hooks";
-import { forwardFailure } from "@repo/hooks/forward-destinations";
 import {
   acceptAttribute,
-  apiTextLength,
   askMentionQuestion,
-  askElsewhereRefusal,
-  readChannelAsk,
-  CHAT_MESSAGE_CONTENT_MAX_LENGTH,
   COMPOSER_WORDS,
   CREATE_CARD_WORDS,
-  editMentionPicks,
-  recordTokensAsLabels,
-  tooLongRefusal,
   SLASH_WORDS,
-  type AskAccess,
   type DraftPicks,
   type MentionPick,
   type MentionRolePick,
   type PickedMentionSpan,
-  type RecordMentionPick,
   COMPOSER_CARD_WORDS,
 } from "@repo/validation";
 import { composerAnatomy } from "@repo/theme/tokens";
@@ -87,11 +63,6 @@ import { COMPOSER_BOX_CLASS, COMPOSER_PLACE_CLASS } from "./composer-look";
 import { useElementWidth } from "../ui/element-width";
 import { growField } from "../ui/grow-field";
 import { dismissToast, errorToast } from "../ui/toast";
-import {
-  composerSendFailure,
-  failedSendNotice,
-  type FailedSendNotice,
-} from "@repo/chat-core/failed-send-notice";
 import { IconButton } from "../ui/icon-button";
 import { COMPOSER_GLYPH } from "../ui/composer-glyphs";
 import { SendButton } from "../ui/send-button";
@@ -109,6 +80,11 @@ import {
 } from "./mention-list";
 import { FieldChips, fieldChipsStyle } from "./field-chips";
 import { S } from "../ui/symbol";
+import {
+  type ComposerToasts,
+  useComposerSend,
+  useComposerState,
+} from "@repo/hooks/use-composer";
 import type { ComposerHold } from "@repo/chat-core/composer-hold";
 import { composerQuote } from "@repo/chat-core/composer-quote";
 import { ComposerUploads } from "./composer-uploads";
@@ -118,10 +94,9 @@ import { WaitingGif } from "./composer-gif";
 import type { WaitingCardWarn } from "@repo/hooks/use-event-reach";
 import {
   composerCardKey,
-  composerCardFailure,
   composerCardThing,
 } from "@repo/chat-core/composer-card";
-import { useStagedFiles, type StagedFile } from "./staged-files";
+import { useStagedFiles } from "./staged-files";
 import { ownOrigins } from "./own-link";
 import { SendLater } from "./send-later";
 import {
@@ -210,7 +185,8 @@ import { useChannelAskAccess } from "../ask/ask-in-channel";
  * What shows, in what order, and what Send does is the shared composer
  * model (`@repo/chat-core/composer-model`, #7626), the phone's too, and
  * every size and colour is the composer's anatomy (`composerAnatomy`): this
- * file draws them and keeps its own state. Lines about the send (a hold,
+ * file draws them. What the field holds and what a send does is
+ * `@repo/hooks/use-composer`, the phone's too. Lines about the send (a hold,
  * what it needs, why a press didn't go) sit over the box, as the phone's
  * do.
  */
@@ -429,23 +405,23 @@ export function Composer({
   const [dragging, setDragging] = useState(false);
   const staged = useStagedFiles(uploadTo, uploadThreadRootId);
   const gifs = useGifAvailability();
-  const [held, setHeld] = useState<string | null>(null);
-  // A Send later on its way: Send and the plus wait for its answer, so
-  // nothing it took can go twice.
-  const [scheduleOut, setScheduleOut] = useState(false);
-  // Whether this composer is still on screen when a schedule answers.
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-  // What a press on a grey Send said; drawn only while it is still why.
-  const [said, setSaid] = useState<string | null>(null);
-  // Said over the box once Send was pressed without it, until it is met.
-  const [needsSaid, setNeedsSaid] = useState(false);
-  if (!needs && needsSaid) setNeedsSaid(false);
+  const askAccess = useChannelAskAccess();
+  const askNames = mentions?.spacedNames ?? NO_NAMES;
+  const composer = useComposerState({
+    target,
+    draft,
+    onDraft: onDraftChange,
+    roster: {
+      members: mentions?.members ?? [],
+      roles: mentions?.roles ?? [],
+    },
+    origins: ownOrigins(),
+    needs,
+    heldFor: "",
+    toasts: COMPOSER_TOASTS,
+  });
+  const { text, targetKey, hold: setHeld, say: setSaid } = composer;
+  const saving = composer.sending !== null;
   const editing = target?.kind === "edit" ? target : null;
   const forwarding = target?.kind === "forward" ? target : null;
   const answer = target?.kind === "ask" ? target : null;
@@ -454,110 +430,22 @@ export function Composer({
   const carrying = forwarding;
   // The words go as a note with what waits: never a command or a question.
   const noting = carrying !== null || cardWaiting !== null;
-  // An edit, card or forward that didn't go says so once in an error toast
-  // (#8544), with Try again where trying again can work: the card's own
-  // Retry (#8187), none when it was refused and would be again (#8279).
-  // Try again presses Send, and only while the same thing still waits.
-  const sendNow = useRef<() => void>(() => undefined);
-  const failedSend = useRef<FailedSendNotice | null>(null);
-  useEffect(() => {
-    const notice = failedSendNotice(
-      {
-        show: (line, track, retry) => errorToast({ line, track, retry }),
-        dismiss: dismissToast,
-      },
-      () => sendNow.current(),
-    );
-    // Kept after it closes: an answer may still come, to be said without
-    // Try again.
-    failedSend.current = notice;
-    return () => notice.close();
-  }, []);
   const removeCard = () => {
     card?.onRemove();
     field.current?.focus();
   };
-  const askAccess = useChannelAskAccess();
-  const askNames = mentions?.spacedNames ?? NO_NAMES;
-  // While editing, the field holds the message being changed; the draft
-  // waits underneath.
-  const [editText, setEditText] = useState("");
-  const [saving, setSaving] = useState(false);
-  // A message newly picked for editing fills the field with its words, set
-  // while rendering, as React's "adjusting state when a prop changes" does.
-  const editingId = editing?.messageId ?? null;
-  const [filledFor, setFilledFor] = useState<string | null>(null);
-  // The words as the edit opened, so an unchanged Save just closes.
-  const [editOpened, setEditOpened] = useState("");
-  // The events, tasks and documents an edit's words already mention, read as
-  // the labels a `+` pick writes (#6509, #6843), as an `@` name reads as the
-  // name: the member edits words, not addresses, and an unchanged mention
-  // saves as the same token.
-  const linkLabelFor = useRecordMentionLabelFor();
-  const [editSeed, setEditSeed] = useState<{
-    scope: string;
-    tasks: RecordMentionPick[];
-    people: readonly MentionPick[];
-    roles: readonly MentionRolePick[];
-    /** Whether its picks were read with the chapter's names in. */
-    rostered: boolean;
-  } | null>(null);
-  // The chapter's names, once they are in: an edit opened before them reads
-  // its picks again when they come (#8371).
-  const roster = {
-    members: mentions?.members ?? [],
-    roles: mentions?.roles ?? [],
-  };
-  const rostered = roster.members.length > 0 || roster.roles.length > 0;
-  if (
-    editing &&
-    editingId === filledFor &&
-    editSeed &&
-    rostered &&
-    !editSeed.rostered
-  ) {
-    setEditSeed({
-      ...editSeed,
-      ...editMentionPicks(
-        editOpened,
-        { mentioned: editing.mentioned, rolePicks: editing.rolePicks },
-        roster,
-      ),
-      rostered: true,
-    });
-  }
-  if (editingId !== filledFor) {
-    setFilledFor(editingId);
-    if (editing) {
-      const shown = recordTokensAsLabels(
-        editing.text,
-        linkLabelFor,
-        undefined,
-        ownOrigins(),
-      );
-      setEditText(shown.text);
-      setEditOpened(shown.text);
-      setEditSeed({
-        scope: editScope(editing.messageId),
-        tasks: shown.picks,
-        // The people and roles it already reached stay picks (#8371).
-        ...editMentionPicks(
-          shown.text,
-          { mentioned: editing.mentioned, rolePicks: editing.rolePicks },
-          roster,
-        ),
-        rostered,
-      });
-    }
-  }
-  const refreshTaskMentions = useRefreshTaskMentionsAfterSend(ownOrigins());
-  // The draft as it is now, for a schedule's answer to read: the member may
-  // have written again while it was out.
-  const draftNow = useRef(draft);
-  useEffect(() => {
-    draftNow.current = draft;
-  }, [draft]);
-  const text = editing ? editText : draft;
+  // The picks an edit's field starts from.
+  const { edit } = composer;
+  const editSeed = useMemo(
+    () =>
+      edit && {
+        scope: editScope(edit.of),
+        tasks: [...edit.links],
+        people: edit.people,
+        roles: edit.roles,
+      },
+    [edit],
+  );
   // A forward on its way: the field and the quote wait for its
   // answer, as today's Forward can't be closed while its request is out.
   // Otherwise a remove pressed then would look like a cancel the request
@@ -590,8 +478,8 @@ export function Composer({
     cardEditing: card?.editing ?? false,
     hold,
     needs,
-    needsSaid,
-    canSend: !scheduleOut,
+    needsSaid: composer.needsSaid,
+    canSend: !composer.scheduleOut,
     busy,
     sending:
       answer && askPost?.posting
@@ -606,8 +494,8 @@ export function Composer({
       askAccess === "yes" &&
       askMentionQuestion(text, askNames) !== null,
     warned: Boolean(answer && askPost?.warned),
-    held,
-    said,
+    held: composer.held,
+    said: composer.said,
     dragging,
     adds: {
       photos: Boolean(uploadTo),
@@ -640,7 +528,6 @@ export function Composer({
 
   // A reply or an edit starting, or a conversation changing, puts the cursor
   // in the box.
-  const targetKey = composerTargetKey(target);
   // Each pick is a target of its own, so Reply picked again on the message
   // already waiting counts too. A card's target is made as it is drawn, so a
   // card goes by its key.
@@ -660,28 +547,15 @@ export function Composer({
       field.current?.focus();
     }
   }, [warnShown]);
-  // What waits now, for a send's answer to read: another message can be
-  // picked while one is on its way.
-  const waitingKey = useRef(targetKey);
-  useEffect(() => {
-    waitingKey.current = targetKey;
-    failedSend.current?.waiting(targetKey);
-  }, [targetKey]);
-
   // Grows with its lines, up to its cap, then scrolls.
   useEffect(() => {
     growField(field.current);
   }, [text]);
 
   const write = (next: string) => {
-    setHeld(null);
     setChoosing(null);
-    setSaid(null);
-    if (editing) setEditText(next);
-    else {
-      onDraftChange(next);
-      if (next.trim()) onTyping();
-    }
+    composer.write(next);
+    if (!editing && next.trim()) onTyping();
   };
 
   const mention = useMentionList({
@@ -773,14 +647,13 @@ export function Composer({
     setHeld(null);
     setChoosing(null);
     setSaid(null);
-    onDraftChange("");
+    composer.emptyDraft();
     mention.clearPicks();
-    draftNow.current = "";
     void slash
       .run(command, args)
       .then((answer) => {
         if (answer === null) return;
-        if (mounted.current && draftNow.current === "") {
+        if (composer.isShown() && composer.isEmptyNow()) {
           onDraftChange(words);
           mention.restorePicks(picks);
           if (answer.choices) {
@@ -803,313 +676,58 @@ export function Composer({
       });
   };
 
-  const submit = () => {
-    // A press with nothing written says why nothing happened (#6678): the
-    // word under the pointer alone never shows for a quick click.
-    switch (model.send.press) {
-      case "wait":
-        return;
-      case "needs":
-        setHeld(null);
-        setNeedsSaid(true);
-        return;
-      case "say":
-        setSaid(model.send.why);
-        return;
-      case "send":
-        break;
-    }
-    failedSend.current?.clear();
-    if (editing) {
-      // Nothing changed: it closes without a request, as the phone's does.
-      if (editUnchanged(editOpened, editText)) {
-        mention.clearPicks();
-        onCancelTarget();
-        return;
-      }
-      const of = targetKey;
-      setSaving(true);
-      const shown = editText.trim();
-      const saved = mention.bodyFor(shown);
-      void onSaveEdit(
-        editing.messageId,
-        saved,
-        mention.picksFor(shown),
-        mention.rolePicksFor(shown),
-      )
-        .then(() => {
-          refreshTaskMentions(saved);
-          // Only this edit closes, never a reply or another edit started
-          // while its save was on its way.
-          if (waitingKey.current !== of) return;
-          mention.clearPicks();
-          onCancelTarget();
-        })
-        // Still open, with why it didn't save.
-        .catch((error: unknown) =>
-          failedSend.current?.fail({
-            of,
-            ...composerSendFailure(COMPOSER_WORDS.editFailed, error),
-            track: "composer: edit failed",
-          }),
-        )
-        .finally(() => setSaving(false));
-      return;
-    }
-    const shown = text.trim();
-    // A lone `/` is no message, and a bare `/title` has nothing to title.
-    const bare = noting || answer ? null : slashBareStep(shown);
-    if (bare?.kind === "held") {
-      setHeld(bare.line);
-      return;
-    }
-    if (bare?.kind === "drop" && staged.files.length === 0) return;
-    // `/title Rush week` is the message `# Rush week` (#6415): words, which
-    // go as any message does, with their reply, files and mentions.
-    const words =
-      bare?.kind === "drop" ? "" : (titleCommandText(shown) ?? shown);
-    // Each task picked from the `+` list goes out as its token.
-    const sent = mention.bodyFor(words);
-    if (answer) {
-      // An answer posted for everyone here, with what is written going as
-      // a message after it; the field keeps the words until it has posted.
-      if (!askPost) return;
-      // Words posted with it are for everyone: never a question for Frapp.
-      const refusal = askElsewhereRefusal(text, askNames, askAccess, "note");
-      if (refusal) {
-        setHeld(refusal);
+  const { send, laterShown, scheduleAt } = useComposerSend(composer, {
+    model,
+    picks: mention,
+    files: {
+      count: staged.files.length,
+      uploading: staged.uploading,
+      ready: staged.ready,
+      take: staged.take,
+      putBack: staged.putBack,
+      drop: staged.drop,
+      waitingNow: staged.waitingNow,
+    },
+    names: askNames,
+    ask: {
+      access: askAccess,
+      asks: ask !== null,
+      busy: ask?.busy ?? false,
+      where: askElsewhere,
+    },
+    onAsk: ask?.send,
+    askPost,
+    commands: {
+      slash,
+      formWhy: (kind) => formRows.find((row) => row.kind === kind)?.why,
+    },
+    onStep: (step) => {
+      if (step.kind === "run") {
+        runSlash(step.command, step.args);
         return;
       }
-      if (apiTextLength(sent) > CHAT_MESSAGE_CONTENT_MAX_LENGTH) {
-        setHeld(
-          tooLongRefusal("your message", CHAT_MESSAGE_CONTENT_MAX_LENGTH),
-        );
-        return;
-      }
-      setHeld(null);
-      askPost.post(sent, mention.picksFor(words));
-      return;
-    }
-    if (ask && !noting) {
-      // A question for Frapp, asked and never posted (#4713). Each refusal
-      // keeps the words and says what to change; while it isn't known
-      // whether this member has Ask, it is held the same way, since posting
-      // it could put the question in front of the channel.
-      const reading = readChannelAsk({
-        text,
-        names: askNames,
-        access: askAccess,
-        attachments: staged.files.length,
-        busy: ask.busy,
-      });
-      if (reading.kind === "refused") {
-        setHeld(reading.reason);
-        return;
-      }
-      if (reading.kind === "ask") {
-        setHeld(null);
-        setSaid(null);
-        // A reply staged was context for a message that isn't being sent.
-        if (target?.kind === "reply") onCancelTarget();
-        ask.send(reading.question);
-        onDraftChange("");
-        mention.clearPicks();
-        return;
-      }
-    }
-    // A channel's own box runs its commands, or opens their forms (#7873).
-    if (slash && !noting) {
-      const step = slashStep({
-        text: shown,
-        gate: slash.gate,
-        composer: {
-          files: staged.files.length,
-          replying: target?.kind === "reply",
-        },
-        formWhy: (kind) => formRows.find((row) => row.kind === kind)?.why,
-        resolveMember: slash.resolveMember,
-      });
-      switch (step.kind) {
-        case "held":
-          setHeld(step.line);
-          return;
-        case "form":
-          setHeld(null);
-          setSaid(null);
-          onDraftChange("");
-          mention.clearPicks();
-          create?.onOpen(step.form, step.seed ?? undefined);
-          return;
-        case "run":
-          runSlash(step.command, step.args);
-          return;
-        case "words":
-          break;
-      }
-    }
-    const why = heldReason(
-      text,
-      askAccess,
-      askNames,
-      ask !== null && !noting,
-      noting ? "note" : askElsewhere,
-    );
-    if (why) {
-      setHeld(why);
-      return;
-    }
-    if (cardWaiting) {
-      if (!card) return;
-      if (apiTextLength(sent) > CHAT_MESSAGE_CONTENT_MAX_LENGTH) {
-        setHeld(
-          tooLongRefusal("your message", CHAT_MESSAGE_CONTENT_MAX_LENGTH),
-        );
-        return;
-      }
-      const of = targetKey;
-      setSaving(true);
-      setHeld(null);
-      void card
-        .onSend(sent, mention.picksFor(words))
-        .then(() => {
-          // The card and its note went together; the host lets the card go.
-          refreshTaskMentions(sent);
-          onDraftChange("");
-          mention.clearPicks();
-        })
-        // Both stay, with why, and nothing was made (#8187).
-        .catch((error: unknown) => {
-          failedSend.current?.fail({
-            of,
-            ...composerCardFailure(error),
-            track: "composer: card failed",
-          });
-        })
-        .finally(() => setSaving(false));
-      return;
-    }
-    if (carrying) {
-      if (!onForward) return;
-      // Said here, in the API's own words for a field past its limit: its
-      // refusal would read as the message itself being unforwardable.
-      if (apiTextLength(sent) > CHAT_MESSAGE_CONTENT_MAX_LENGTH) {
-        setHeld(
-          tooLongRefusal("your message", CHAT_MESSAGE_CONTENT_MAX_LENGTH),
-        );
-        return;
-      }
-      const of = targetKey;
-      setSaving(true);
-      void onForward(carrying.messageId, sent, mention.picksFor(words))
-        .then(() => {
-          // The note went with it. The quote goes only if it still holds
-          // what was sent, never one picked while this was on its way, as
-          // the phone's does.
-          refreshTaskMentions(sent);
-          onDraftChange("");
-          mention.clearPicks();
-          if (waitingKey.current === of) onCancelTarget();
-        })
-        // Still waiting, with why it didn't go, in the words today's
-        // Forward says it in.
-        .catch((error: unknown) =>
-          failedSend.current?.fail({
-            of,
-            ...forwardFailure(error),
-            track: "composer: forward failed",
-          }),
-        )
-        .finally(() => setSaving(false));
-      return;
-    }
-    if (
-      onSend(
-        sent,
-        staged.ready,
-        mention.picksFor(words),
-        mention.rolePicksFor(words),
-      ) !== false
-    ) {
       setHeld(null);
       setSaid(null);
-      refreshTaskMentions(sent);
+      onDraftChange("");
+      mention.clearPicks();
+      create?.onOpen(step.form, step.seed ?? undefined);
+    },
+    onSend: ({ body, mentionPicks, rolePicks }) => {
+      if (onSend(body, staged.ready, mentionPicks, rolePicks) === false) {
+        return false;
+      }
       onDraftChange("");
       staged.clear();
-      mention.clearPicks();
-    }
-  };
-  useEffect(() => {
-    sendNow.current = submit;
+    },
+    onSaveEdit,
+    onSendCard: card?.onSend,
+    onForward,
+    onCancelTarget,
+    sendLater,
   });
-
-  // Send later, for a new message or a reply once there is something to
-  // send: never an edit, a forward, a card or an answer to post.
-  const laterShown =
-    sendLater !== null &&
-    model.send.state === "ready" &&
-    (target === null || target.kind === "reply");
-  const scheduling = useRef(false);
-  const scheduleAt = (at: Date): Promise<void> => {
-    if (!sendLater) return Promise.resolve();
-    const shown = text.trim();
-    const titled = titleCommandText(shown) ?? shown;
-    const sent = mention.bodyFor(titled);
-    const replyToId = target?.kind === "reply" ? target.messageId : null;
-    const of = targetKey;
-    // What the box held, put back whole if it fails: the words, their
-    // picks and the files, cleared together as today's composer does.
-    const picks = mention.heldPicks();
-    let taken: StagedFile[] = [];
-    return scheduleFromComposer({
-      sendLater,
-      inFlight: scheduling,
-      hold: setScheduleOut,
-      refusal: sendLaterRefusal({
-        text: shown,
-        files: staged.files.length,
-        uploading: staged.uploading,
-        command: slashCommandOf(shown) !== null,
-        // A question for Frapp is never posted (#4713); while it isn't
-        // known whether this member has Ask, it is held the same way.
-        asksFrapp:
-          askAccess !== "no" && askMentionQuestion(shown, askNames) !== null,
-        offline: sendLater.offline,
-      }),
-      send: {
-        text: sent,
-        attachments: staged.ready,
-        mentionPicks: mention.picksFor(titled),
-        rolePicks: mention.rolePicksFor(titled),
-        replyToId,
-      },
-      at,
-      words: shown,
-      clear: () => {
-        setHeld(null);
-        setSaid(null);
-        onDraftChange("");
-        mention.clearPicks();
-        taken = staged.take();
-        // Read as empty at once: an answer may come before the box draws.
-        draftNow.current = "";
-      },
-      untouched: () => draftNow.current === "" && staged.waitingNow() === 0,
-      restore: () => {
-        onDraftChange(text);
-        mention.restorePicks(picks);
-        staged.putBack(taken);
-      },
-      discard: () => staged.drop(taken),
-      shown: () => mounted.current,
-      report: (line, { lasting }) =>
-        errorToast({ line, track: "composer: schedule failed", lasting }),
-      scheduled: () => {
-        staged.drop(taken);
-        refreshTaskMentions(sent);
-      },
-      replyStaged: () => waitingKey.current === of,
-      cancelReply: onCancelTarget,
-    });
+  const submit = () => {
+    if (model.send.press === "needs") setHeld(null);
+    send();
   };
 
   const addFiles = (picked: readonly File[]) => {
@@ -1623,35 +1241,17 @@ export function Composer({
   );
 }
 
+const COMPOSER_TOASTS: ComposerToasts = {
+  show: (line, track, retry) => errorToast({ line, track, retry }),
+  dismiss: dismissToast,
+  schedule: (line, { lasting }) =>
+    errorToast({ line, track: "composer: schedule failed", lasting }),
+};
+
 /** No chapter names read yet: `@Frapp` is read on its own. */
 const NO_NAMES: readonly string[] = [];
 const NO_ROLES: readonly MentionRoleRow[] = [];
 const NO_CHIPS: readonly PickedMentionSpan[] = [];
-
-/**
- * Why a send is held: a slash command where none runs (a thread's reply, a
- * forward's note, New message), or a question for Frapp where it can't be
- * asked. Never posted as words,
- * since the channel would see them as a message.
- *
- * `asks` says this composer asks a question itself (a channel's, which reads
- * it first); elsewhere (`where`: a thread's reply, a forward's or a
- * card's note, New message) there is nowhere to draw the answer, so a member with
- * Ask, or one not known yet, is told where to ask instead
- * (`askElsewhereRefusal`).
- */
-export function heldReason(
-  text: string,
-  access: AskAccess = "no",
-  names: readonly string[] = NO_NAMES,
-  asks = false,
-  where: "reply" | "note" | "new" = "reply",
-): string | null {
-  const command = slashElsewhereLine(text);
-  if (command) return command;
-  if (asks) return null;
-  return askElsewhereRefusal(text, names, access, where);
-}
 
 /** Said in place of the composer where the member can't post. */
 export function ComposerClosed({ line }: { line: string }) {

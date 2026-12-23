@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import { BadRequestException } from '@nestjs/common';
 import {
   FOUNDING_CHAPTER_COUNT,
   WAITLIST_DETAILS_INVALID_CODE,
@@ -7,6 +6,7 @@ import {
 import type { IEmailProvider } from '#domain/adapters/email.interface';
 import type { IWaitlistRepository } from '#domain/repositories/waitlist.repository.interface';
 import { WaitlistService } from './waitlist.service';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 /** Lets the confirmation, which runs after the answer, finish. */
 const settle = () => new Promise((resolve) => setImmediate(resolve));
@@ -147,8 +147,8 @@ describe('WaitlistService.saveDetails', () => {
     const refusal = await service
       .saveDetails({ token: 'old', school: 'X' })
       .catch((error: unknown) => error);
-    expect(refusal).toBeInstanceOf(BadRequestException);
-    expect((refusal as BadRequestException).getResponse()).toMatchObject({
+    expect(refusal).toBeInstanceOf(InvalidInputError);
+    expect((refusal as InvalidInputError).getResponse()).toMatchObject({
       code: WAITLIST_DETAILS_INVALID_CODE,
     });
   });

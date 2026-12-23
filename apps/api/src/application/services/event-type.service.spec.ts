@@ -1,12 +1,12 @@
-import {
-  BadRequestException,
-  ConflictException,
-  NotFoundException,
-} from '@nestjs/common';
 import { EVENT_TYPE_COLOR_KEYS, EVENT_TYPES_MAX } from '@repo/validation';
 import type { IEventTypeRepository } from '#domain/repositories/event-type.repository.interface';
 import type { EventType } from '#domain/entities/event-type.entity';
 import { EventTypeService } from './event-type.service';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const type = (overrides: Partial<EventType> = {}): EventType => ({
   id: 'type-1',
@@ -133,7 +133,7 @@ describe('EventTypeService', () => {
       repo.create.mockResolvedValue(null);
       await expect(
         service.create('ch-1', { name: 'Social' }),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
     });
 
     it('refuses past the cap', async () => {
@@ -144,7 +144,7 @@ describe('EventTypeService', () => {
       );
       await expect(
         service.create('ch-1', { name: 'One more' }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(repo.create).not.toHaveBeenCalled();
     });
   });
@@ -198,14 +198,14 @@ describe('EventTypeService', () => {
       repo.update.mockResolvedValue(undefined);
       await expect(
         service.update('type-x', 'ch-1', { name: 'Formal' }),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it('is a 409 for a taken name', async () => {
       repo.update.mockResolvedValue(null);
       await expect(
         service.update('type-1', 'ch-1', { name: 'Social' }),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
     });
 
     it('reads the type back for an empty patch, writing nothing', async () => {
@@ -226,7 +226,7 @@ describe('EventTypeService', () => {
 
     it('is a 404 for a type outside the chapter', async () => {
       await expect(service.remove('type-x', 'ch-1')).rejects.toBeInstanceOf(
-        NotFoundException,
+        NotFoundError,
       );
       expect(repo.delete).not.toHaveBeenCalled();
     });
@@ -278,7 +278,7 @@ describe('EventTypeService', () => {
     it("refuses another chapter's type with a 400", async () => {
       await expect(
         service.assertBelongs('type-other', 'ch-1'),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(repo.findById).toHaveBeenCalledWith('type-other', 'ch-1');
     });
   });

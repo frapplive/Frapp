@@ -1,10 +1,4 @@
-import {
-  ForbiddenException,
-  GoneException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import {
   ACCOUNT_DELETED_MESSAGE,
   LEGAL_ACCEPTANCE_REQUIRED_CODE,
@@ -16,6 +10,11 @@ import {
   type IUserRepository,
 } from '#domain/repositories/user.repository.interface';
 import type { User } from '#domain/entities/user.entity';
+import {
+  GoneError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 /** Where a user stands against the Terms the server enforces now. */
 export interface LegalAcceptanceStatus {
@@ -102,7 +101,7 @@ export class LegalAcceptanceService {
     if (status.required) {
       // Both reach the client (#1020). `isTermsRequiredError` checks the code
       // first and keeps the shared message as its fallback.
-      throw new ForbiddenException({
+      throw new NotAllowedError({
         code: LEGAL_ACCEPTANCE_REQUIRED_CODE,
         message: LEGAL_ACCEPTANCE_REQUIRED_MESSAGE,
       });
@@ -112,11 +111,11 @@ export class LegalAcceptanceService {
 
   private async load(userId: string): Promise<User> {
     const user = await this.userRepo.findById(userId);
-    if (!user) throw new NotFoundException('User not found');
+    if (!user) throw new NotFoundError('User not found');
     // A tombstoned account can still hold a working token for a moment during
     // deletion (see UserService.update). Refuse rather than stamp a record
     // onto it; the repository's update would refuse the write anyway.
-    if (user.deleted_at) throw new GoneException(ACCOUNT_DELETED_MESSAGE);
+    if (user.deleted_at) throw new GoneError(ACCOUNT_DELETED_MESSAGE);
     return user;
   }
 }

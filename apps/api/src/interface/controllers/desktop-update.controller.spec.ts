@@ -1,8 +1,8 @@
-import { NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import type { Response } from 'express';
 import { DesktopReleaseStoreError } from '#domain/adapters/desktop-release-store.interface';
 import type { DesktopUpdateService } from '../../application/services/desktop-update/desktop-update.service';
 import { DesktopUpdateController } from './desktop-update.controller';
+import { NotFoundError, UnavailableError } from '#domain/errors/domain-error';
 
 function setup(linkFor: jest.Mock) {
   const controller = new DesktopUpdateController({
@@ -38,7 +38,7 @@ describe('DesktopUpdateController', () => {
     );
 
     await expect(controller.file('secrets.yml', send)).rejects.toBeInstanceOf(
-      NotFoundException,
+      NotFoundError,
     );
     expect(response.redirect).not.toHaveBeenCalled();
   });
@@ -51,7 +51,7 @@ describe('DesktopUpdateController', () => {
     const failure = await controller
       .file('latest.yml', send)
       .catch((error: unknown) => error);
-    expect(failure).toBeInstanceOf(ServiceUnavailableException);
+    expect(failure).toBeInstanceOf(UnavailableError);
     expect((failure as Error).message).not.toContain('sign_403');
   });
 

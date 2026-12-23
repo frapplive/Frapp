@@ -1,12 +1,4 @@
-import {
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   CHAT_SINCE_NOT_FOUND_CODE,
   canChangeMessageFlag,
@@ -115,6 +107,12 @@ import { chatPushPreview } from './chat-push-preview';
 import { storedGifOf, type MessageGif } from './gif.service';
 import { NotificationService } from './notification.service';
 import { LinkPreviewSweepService } from '../workers/link-preview-sweep.service';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const MAX_PINNED_MESSAGES = 50;
 // `required_permissions` and `is_read_only` were how a page from before #3722
@@ -363,12 +361,12 @@ function cardPayloadForSend(
   if (!fromClient) return card;
   if (kind === 'form') {
     if (jsonLength(card) > CHAT_FORM_CARD_PAYLOAD_MAX_CHARS) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'This form is too long to post. Shorten some questions or options and try again.',
       );
     }
   } else if (jsonLength(card) > CHAT_CARD_PAYLOAD_MAX_CHARS) {
-    throw new BadRequestException(
+    throw new InvalidInputError(
       'This card is too long to post. Shorten it and try again.',
     );
   }
@@ -381,26 +379,26 @@ function checkedCardPayload(
 ): Record<string, any> | null {
   if (kind === 'poll') {
     const checked = normalizePollCard(payload);
-    if ('error' in checked) throw new BadRequestException(checked.error);
+    if ('error' in checked) throw new InvalidInputError(checked.error);
     return { ...checked.card };
   }
   if (kind === 'signup') {
     const checked = normalizeSignupCard(payload);
-    if ('error' in checked) throw new BadRequestException(checked.error);
+    if ('error' in checked) throw new InvalidInputError(checked.error);
     return { ...checked.card };
   }
   // A form card (#3926 step 3) the same way: the answer route checks every
   // answer against its questions.
   if (kind === 'form') {
     const checked = normalizeFormCard(payload);
-    if ('error' in checked) throw new BadRequestException(checked.error);
+    if ('error' in checked) throw new InvalidInputError(checked.error);
     return { ...checked.card };
   }
   // Find a time (#6335) likewise: the answer route trusts its option ids and
   // the Schedule route its times.
   if (kind === 'find_time') {
     const checked = normalizeFindTimeCard(payload);
-    if ('error' in checked) throw new BadRequestException(checked.error);
+    if ('error' in checked) throw new InvalidInputError(checked.error);
     return { ...checked.card };
   }
   // A role picker (#4958) keeps only its title and role ids. The caller has
@@ -408,7 +406,7 @@ function checkedCardPayload(
   // (`ChatController.sendMessage`).
   if (kind === 'role_picker') {
     const checked = normalizeRolePickerCard(payload);
-    if ('error' in checked) throw new BadRequestException(checked.error);
+    if ('error' in checked) throw new InvalidInputError(checked.error);
     return { ...checked.card };
   }
   return payload ?? null;
@@ -620,7 +618,7 @@ export class ChatService {
     chapterId: string,
   ): Promise<ChatChannel> {
     const channel = await this.channelRepo.findById(id, chapterId);
-    if (!channel) throw new NotFoundException('Channel not found');
+    if (!channel) throw new NotFoundError('Channel not found');
     return channel;
   }
 
@@ -635,7 +633,7 @@ export class ChatService {
     userId: string,
   ): Promise<ChatChannel> {
     if (input.type === 'DM' || input.type === 'GROUP_DM') {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Use the DM endpoint to create direct messages',
       );
     }
@@ -644,7 +642,7 @@ export class ChatService {
       (input.required_permissions ?? []).length > 0 ||
       input.is_read_only === true
     ) {
-      throw new BadRequestException(LEGACY_ACCESS_FIELDS_MESSAGE);
+      throw new InvalidInputError(LEGACY_ACCESS_FIELDS_MESSAGE);
     }
 
     await this.accessLists.assertCategoryInChapter(
@@ -700,7 +698,7 @@ export class ChatService {
     // which also covers the chapter default, Activity and the push default a
     // DM has no use for (the push worker defaults every DM to `all`).
     if (isDirectChannel(existing)) {
-      throw new BadRequestException(DIRECT_CHANNEL_SETTINGS_MESSAGE);
+      throw new InvalidInputError(DIRECT_CHANNEL_SETTINGS_MESSAGE);
     }
     const {
       who_can_see: whoCanSee,
@@ -719,12 +717,12 @@ export class ChatService {
     // mirror. Description, group and push default stay editable.
     if (existing.is_audit_log) {
       if (legacyReadOnly === false) {
-        throw new BadRequestException(
+        throw new InvalidInputError(
           'The audit log channel is always read-only',
         );
       }
       if (data.name !== undefined && data.name !== existing.name) {
-        throw new BadRequestException("The audit log channel can't be renamed");
+        throw new InvalidInputError("The audit log channel can't be renamed");
       }
     }
 
@@ -732,7 +730,7 @@ export class ChatService {
       legacyPermissions !== undefined ||
       (legacyReadOnly !== undefined && legacyReadOnly !== existing.is_read_only)
     ) {
-      throw new BadRequestException(LEGACY_ACCESS_FIELDS_MESSAGE);
+      throw new InvalidInputError(LEGACY_ACCESS_FIELDS_MESSAGE);
     }
 
     await this.accessLists.assertCategoryInChapter(chapterId, data.category_id);
@@ -800,12 +798,12 @@ export class ChatService {
     const isCreator =
       existing.created_by !== null && existing.created_by === userId;
     if (!hasManagePermission && !isCreator) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         "Only the channel's creator or a member with channels:manage can set Always formal",
       );
     }
     if (isDirectChannel(existing)) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         "A DM or group DM can't be set to Always formal",
       );
     }
@@ -823,10 +821,10 @@ export class ChatService {
     // the mirror has nowhere else to post. Refused like a rename; DMs and
     // group DMs belong to their members, so no officer deletes one (#3633).
     if (existing.is_audit_log) {
-      throw new BadRequestException("The audit log channel can't be deleted");
+      throw new InvalidInputError("The audit log channel can't be deleted");
     }
     if (isDirectChannel(existing)) {
-      throw new BadRequestException("A DM or group DM can't be deleted");
+      throw new InvalidInputError("A DM or group DM can't be deleted");
     }
     // The delete cascades to the channel's scheduled messages, so their
     // uploads are read first and discarded once the rows are gone (#5017).
@@ -866,10 +864,10 @@ export class ChatService {
   ): Promise<ChatChannel> {
     const memberIds = normalizedMemberIds(input.member_ids);
     if (memberIds.length !== 2) {
-      throw new BadRequestException('A DM requires exactly 2 members');
+      throw new InvalidInputError('A DM requires exactly 2 members');
     }
     if (memberIds[0] === memberIds[1]) {
-      throw new BadRequestException("You can't start a DM with yourself");
+      throw new InvalidInputError("You can't start a DM with yourself");
     }
 
     const existing = await this.channelRepo.findDm(input.chapter_id, memberIds);
@@ -909,7 +907,7 @@ export class ChatService {
   ): Promise<ChatChannel> {
     const memberIds = [...new Set(normalizedMemberIds(members))];
     if (memberIds.length < 2 || memberIds.length > MAX_GROUP_DM_MEMBERS) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `Group DMs require 2 to ${MAX_GROUP_DM_MEMBERS} members`,
       );
     }
@@ -969,15 +967,15 @@ export class ChatService {
       userId,
     );
     if (channel.type !== 'GROUP_DM') {
-      throw new BadRequestException('Only a group conversation can be named');
+      throw new InvalidInputError('Only a group conversation can be named');
     }
     if (channel.archived_at) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         "This conversation has ended, so its name can't change",
       );
     }
     if (name !== null && isUnnamedGroupDmName(name)) {
-      throw new BadRequestException("That name can't be used. Try another.");
+      throw new InvalidInputError("That name can't be used. Try another.");
     }
     const updated = await this.channelRepo.update(channelId, chapterId, {
       name: name ?? unnamedGroupDmName(),
@@ -1010,7 +1008,7 @@ export class ChatService {
       ),
     );
     if (members.some((member) => !member)) {
-      throw new NotFoundException(
+      throw new NotFoundError(
         'Only members of your chapter can be in a direct message. Check who you picked and try again.',
       );
     }
@@ -1064,7 +1062,7 @@ export class ChatService {
       if (!receipt) {
         // Lost a race with a concurrent delete — `assertChannelAccess` proved
         // this row existed and was a DM a moment ago, and a type never changes.
-        throw new NotFoundException('Channel not found');
+        throw new NotFoundError('Channel not found');
       }
       // Hiding marks the DM read, so it clears the notifications about it as
       // a read does (#3788).
@@ -1080,7 +1078,7 @@ export class ChatService {
     }
 
     if (channel.type !== 'GROUP_DM') {
-      throw new BadRequestException('Only a direct message can be left');
+      throw new InvalidInputError('Only a direct message can be left');
     }
 
     const updated = await this.channelRepo.leaveGroupDm(
@@ -1092,7 +1090,7 @@ export class ChatService {
       // Lost a race with a concurrent delete, or the type changed under us
       // between the check above and the RPC — `assertChannelAccess` already
       // proved this row existed and was a GROUP_DM a moment ago.
-      throw new NotFoundException('Channel not found');
+      throw new NotFoundError('Channel not found');
     }
     // A left/archived Group DM must not keep serving the push worker's stale
     // member list — same reasoning as `updateChannel`'s cache invalidation.
@@ -1134,7 +1132,7 @@ export class ChatService {
       chapterId,
     );
     if (!member) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Only a member of this chapter can be added to one of its channels',
       );
     }
@@ -1145,7 +1143,7 @@ export class ChatService {
       userId,
     );
     // Deleted between the check above and the RPC.
-    if (!updated) throw new NotFoundException('Channel not found');
+    if (!updated) throw new NotFoundError('Channel not found');
     // `member_ids` decides who is pushed this channel's messages
     // (`ChannelCacheService`), so the worker must not keep the old list.
     this.channelCache.invalidate(channelId);
@@ -1187,8 +1185,8 @@ export class ChatService {
       // current chapter member listed. Re-read to tell the two apart; a type
       // never changes.
       const stillThere = await this.channelRepo.findById(channelId, chapterId);
-      if (!stillThere) throw new NotFoundException('Channel not found');
-      throw new ConflictException(
+      if (!stillThere) throw new NotFoundError('Channel not found');
+      throw new ConflictError(
         'A private channel must keep at least one member of the chapter. Delete the channel instead.',
       );
     }
@@ -1207,7 +1205,7 @@ export class ChatService {
   ): Promise<ChatChannel> {
     const channel = await this.requireChannelInChapter(channelId, chapterId);
     if (channel.type !== 'PRIVATE') {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Only a private channel has members that can be added or removed',
       );
     }
@@ -1256,7 +1254,7 @@ export class ChatService {
           // Coded, because "Channel not found" is a 404 on this route too and
           // the backfill drops its cursor only for this one (#2807).
           if (error instanceof ChatMessageCursorNotFoundError) {
-            throw new NotFoundException({
+            throw new NotFoundError({
               code: CHAT_SINCE_NOT_FOUND_CODE,
               message: 'The since message is not in this channel',
             });
@@ -1315,17 +1313,17 @@ export class ChatService {
       // `metadata.gif` and the words are the message's text. Files never go
       // with one.
       if (attachments.length > 0) {
-        throw new BadRequestException('A GIF message has no attachments');
+        throw new InvalidInputError('A GIF message has no attachments');
       }
       if ((input.kind ?? 'text') !== 'text') {
-        throw new BadRequestException('Only a plain message can be a GIF');
+        throw new InvalidInputError('Only a plain message can be a GIF');
       }
     } else if (
       !input.content.trim() &&
       attachments.length === 0 &&
       !input.forwarded_from
     ) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'A message needs content or at least one attachment',
       );
     }
@@ -1335,7 +1333,7 @@ export class ChatService {
       SERVER_ONLY_KINDS.has(input.kind) &&
       input.system_originated !== true
     ) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         `Messages of kind "${input.kind}" are server-originated and cannot be posted directly`,
       );
     }
@@ -1380,7 +1378,7 @@ export class ChatService {
     if (misplacedAnnouncement(kind, channel, threadRootId)) {
       const replay = await committedReplay();
       if (replay) return replay;
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'Announcements can only be posted in the announcements channel',
       );
     }
@@ -1409,7 +1407,7 @@ export class ChatService {
     if (kind === 'role_picker') {
       try {
         if (!input.assertRolePicker) {
-          throw new ForbiddenException(
+          throw new NotAllowedError(
             'Only officers who manage roles can post a role picker',
           );
         }
@@ -1761,7 +1759,7 @@ export class ChatService {
     const note = typedCardNote(input.content);
     const content = note === null ? token : `${token}\n${note}`;
     if (content.length > CHAT_MESSAGE_CONTENT_MAX_LENGTH) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'That note is too long to send with the link. Shorten it and try again.',
       );
     }
@@ -1839,7 +1837,7 @@ export class ChatService {
     source: ChatMessage,
   ): Promise<ChatForwardedMessage> {
     const refuse = () =>
-      new BadRequestException("This message can't be forwarded");
+      new InvalidInputError("This message can't be forwarded");
     if (source.is_deleted || (source.kind ?? 'text') !== 'text') {
       throw refuse();
     }
@@ -1924,14 +1922,14 @@ export class ChatService {
       // which the caller's channel check already decided.
       replyTo = await this.messageRepo.findById(targets.reply_to_id);
       if (!replyTo || replyTo.channel_id !== channel.id) {
-        throw new BadRequestException(
+        throw new InvalidInputError(
           'reply_to_id must reference a message in the same channel',
         );
       }
       // A quote in the timeline cannot point into a thread, whose replies the
       // timeline never shows (#3785).
       if (replyTo.thread_root_id) {
-        throw new BadRequestException(
+        throw new InvalidInputError(
           'reply_to_id cannot reference a reply inside a thread',
         );
       }
@@ -1945,21 +1943,21 @@ export class ChatService {
     input: { reply_to_id?: string | null },
   ): Promise<ChatMessage> {
     if (!channelAllowsThreads(channel)) {
-      throw new BadRequestException('This channel does not take threads');
+      throw new InvalidInputError('This channel does not take threads');
     }
     if (input.reply_to_id) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'A thread reply cannot also quote-reply; send one or the other',
       );
     }
     const root = await this.messageRepo.findById(rootId);
     if (!root || root.channel_id !== channel.id) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'thread_root_id must reference a message in the same channel',
       );
     }
     if (root.thread_root_id) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'A thread cannot be started on a thread reply',
       );
     }
@@ -1967,7 +1965,7 @@ export class ChatService {
     // the purge would take the members' replies with it (the foreign key
     // cascades). Threading imported history is slice 3 (#3785).
     if (root.kind === 'imported') {
-      throw new BadRequestException('An imported message cannot be threaded');
+      throw new InvalidInputError('An imported message cannot be threaded');
     }
     return root;
   }
@@ -2076,7 +2074,7 @@ export class ChatService {
     );
 
     if (message.sender_id !== senderId) {
-      throw new ForbiddenException('You can only edit your own messages');
+      throw new NotAllowedError('You can only edit your own messages');
     }
 
     // An imported Discord message is a record of what was said then. Its
@@ -2086,11 +2084,11 @@ export class ChatService {
     // `@repo/chat-core`); this is the rule, since a client is not a control.
     // After the ownership check, so a non-owner learns nothing about the row.
     if (message.kind === 'imported') {
-      throw new ForbiddenException('Imported messages cannot be edited');
+      throw new NotAllowedError('Imported messages cannot be edited');
     }
 
     if (message.is_deleted) {
-      throw new BadRequestException('Cannot edit a deleted message');
+      throw new InvalidInputError('Cannot edit a deleted message');
     }
 
     // A card's body is its payload, and its `content` is the line a push,
@@ -2100,13 +2098,13 @@ export class ChatService {
     // (`canEditMessage` in `@repo/chat-core`); this is the rule, so an edit
     // can't make that line disagree with the card.
     if ((message.kind ?? 'text') !== 'text') {
-      throw new BadRequestException('A card cannot be edited');
+      throw new InvalidInputError('A card cannot be edited');
     }
 
     // A GIF message is the GIF, with no text to change (#4631); the clients
     // hide Edit on it (`canEditMessage`), and this is the rule.
     if (message.metadata && 'gif' in message.metadata) {
-      throw new BadRequestException('A GIF cannot be edited');
+      throw new InvalidInputError('A GIF cannot be edited');
     }
 
     // Cleaned as a send is (#4346). An edit has no attachments to stand in for
@@ -2114,7 +2112,7 @@ export class ChatService {
     // member can act on, as a blank send is.
     content = withoutObjectReplacement(content);
     if (!content.trim()) {
-      throw new BadRequestException('An edited message needs some text');
+      throw new InvalidInputError('An edited message needs some text');
     }
 
     // Re-resolve mentions against the new body. Skipping this leaves the stored
@@ -2274,7 +2272,7 @@ export class ChatService {
       !hasManagePermission &&
       !isAskAnswerPostedBy(message, requesterId)
     ) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'You can only delete your own messages unless you have channels:manage permission',
       );
     }
@@ -2459,7 +2457,7 @@ export class ChatService {
       'flag',
     );
     if (message.is_deleted) {
-      throw new BadRequestException('Cannot flag a deleted message');
+      throw new InvalidInputError('Cannot flag a deleted message');
     }
     if (message.flag === flag) {
       return this.maskOne(message, chapterId, userId);
@@ -2532,14 +2530,14 @@ export class ChatService {
         hasManagePermission,
       )
     ) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'Only the sender, whoever added the flag, or an officer can change it',
       );
     }
   }
 
-  private flagRaceConflict(): ConflictException {
-    return new ConflictException(
+  private flagRaceConflict(): ConflictError {
+    return new ConflictError(
       'This message’s flag changed, or the message was deleted, just now. Reload and try again.',
     );
   }
@@ -2595,7 +2593,7 @@ export class ChatService {
     // card's close is with Polls.
     if (findTime) assertModuleEnabled(enabledModules, 'events');
     if (isCardClosed(payload)) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         (copy as (typeof CLOSE_COPY)['signup']).alreadyClosed,
       );
     }
@@ -2616,7 +2614,7 @@ export class ChatService {
             if (closed) return closed;
             const now = await this.messageRepo.findById(id);
             if (now && !now.is_deleted) {
-              throw new BadRequestException(CLOSE_COPY.find_time.alreadyClosed);
+              throw new InvalidInputError(CLOSE_COPY.find_time.alreadyClosed);
             }
             return null;
           }
@@ -2644,18 +2642,18 @@ export class ChatService {
     // Nothing to elevate, and pinning a tombstone would make it the
     // channel's durable, prominent row (#1575).
     if (message.is_deleted) {
-      throw new BadRequestException('Cannot pin a deleted message');
+      throw new InvalidInputError('Cannot pin a deleted message');
     }
 
     if (message.is_pinned) {
-      throw new BadRequestException('Message is already pinned');
+      throw new InvalidInputError('Message is already pinned');
     }
 
     const pinnedCount = await this.messageRepo.countPinnedByChannel(
       message.channel_id,
     );
     if (pinnedCount >= MAX_PINNED_MESSAGES) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `Maximum of ${MAX_PINNED_MESSAGES} pinned messages per channel. Unpin an older message first.`,
       );
     }
@@ -2682,7 +2680,7 @@ export class ChatService {
     );
 
     if (!message.is_pinned) {
-      throw new BadRequestException('Message is not pinned');
+      throw new InvalidInputError('Message is not pinned');
     }
 
     return redactDeletedMessage(
@@ -2792,12 +2790,12 @@ export class ChatService {
       userId,
     );
     if (message.thread_root_id) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         "A thread reply can't be marked unread in its channel",
       );
     }
     if (message.is_deleted) {
-      throw new BadRequestException("A deleted message can't be marked unread");
+      throw new InvalidInputError("A deleted message can't be marked unread");
     }
     const before = new Date(Date.parse(message.created_at) - 1).toISOString();
     return this.readReceiptRepo.upsert(message.channel_id, userId, before);

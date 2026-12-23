@@ -95,7 +95,10 @@ function Withdraw({ token }: { token: string }) {
     {
       scope: "chapter",
       label: COPY.chapter(chapter),
-      line: COPY.chapterLine(chapter),
+      line:
+        preview.data.kind === "council"
+          ? COPY.councilLine(chapter)
+          : COPY.chapterLine(chapter),
     },
     {
       scope: "everywhere",

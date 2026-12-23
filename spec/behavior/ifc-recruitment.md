@@ -118,11 +118,8 @@ Every route leads to the same record. A PNM is never created twice.
 1. **A chapter's interest form** ([below](#chapter-interest-forms)).
    - Once the chapter's council link is accepted, a submission is a push-up event that creates or finds the PNM and adds an interest.
    - The chapter's candidate is created in the same step.
-2. **The council's registration form.** The council has its own form, the same shape as a chapter form but with no chapter. Schools that run formal IFC registration point students there.
-   - It creates or finds the PNM, and adds no chapter interest.
-   - The council can add one question: "Which chapters are you interested in?"
-     - Each chapter ticked gets an interest, sourced `council_registration`, pushed **down**: that chapter gets a candidate.
-     - That's the PNM's own choice, so it isn't a chapter reading anything.
+2. **The council's own form** ([below](#the-councils-form)).
+   - It creates or finds the PNM. Each chapter ticked gets an interest and a candidate, sourced `council_registration`: the PNM's own choice, so it isn't a chapter reading anything.
 3. **An import from the school.** A CSV the school or council uploads, such as the incoming class or the school's own registration export.
    - Each row is created or matched as a PNM in an **imported, unverified** state, with the student ID the school supplied.
    - **An imported PNM is never shown to any chapter** until they verify their email and then either show interest or opt in to being shared ([§ What chapters see](#what-chapters-see-on-the-master-list)). Being on a school's list isn't consent to be recruited.
@@ -203,6 +200,7 @@ Built for the web and the phone in #8788 (2026-12-22). It has two views, on one 
 - **The season shown** is the open one, else the next one planned, else the last one that ended. The others are behind the page's menu. In an ended season, Chapters puts the biggest new class first, and a chapter's own page puts who joined first; the web also names them under each chapter.
 - **With `council:recruitment_manage`:** start a season and change its dates, compare two records that may be one person and merge them or say they aren't, and show a phone number.
 - **Download** saves the list as a spreadsheet, on the web only.
+- **Share form** opens [the council's form](#the-councils-form): its QR code, link and codes.
 - **A council still waiting for approval** can set its season's dates. Its list stays empty.
 
 ### What chapters see on the master list
@@ -301,6 +299,7 @@ All in one transaction, written server-side (ADR-27):
    - With no school, it finds or creates the PNM within the chapter.
 2. **Adds an interest,** with the source (`chapter_form`) and QR label. A repeat submission updates it.
 3. **Creates or updates the chapter's candidate,** in the first stage, with `pnm_id` set.
+   - Someone who withdrew and signs up again goes back to the first New stage (#8610). One the chapter closed for another reason stays closed.
    - If an unlinked candidate in the chapter has the same name, the chapter is asked to confirm a link (`rush:add`).
 4. **Pushes the interest up**, if the chapter's council link is accepted ([above](#before-the-chapters-council-link-is-accepted)).
 5. **Tells the chapter:**
@@ -326,7 +325,7 @@ _(Built 2026-11-24, #5977.)_ What the build does, and where it differs from the 
   - **It never pushes.** The sign-up's own push has already named the prospect to the people who act on it. The day's card makes the channel unread once, as any message does; the sign-ups after it don't.
   - **On both apps:** the count, then the newest four with Show all. Show all leaves the card at the top of the conversation. Each row names the prospect, their class and who referred them, carries the "Possible duplicate" symbol, and opens their page. An unowned one offers Claim (`rush:add`, not while paid writes are held, never on oneself); an owned one shows the owner's face. A reader without `rush:view` sees the day and nobody.
   - **When the channel stops being private enough,** holders of `rush:manage` get one "Recruitment cards stopped" notification per pick of the channel (`rush_settings.card_channel_warned_at`). Picking a channel again clears it.
-- **Not on the page yet:** the chapter's events open to PNMs (the "Open to PNMs" switch comes with § Events and attendance), the council registration link (no council form exists yet), and "Get the app".
+- **Not on the page yet:** the chapter's events open to PNMs (the "Open to PNMs" switch comes with § Events and attendance), the link to the council's form (#8802 built that form, not this link), and "Get the app".
 - **The withdraw link** the consent text promises is in every confirmation email (Winston, 2026-11-24): "Withdraw or delete my info" opens `/withdraw`, with a single-purpose token in the URL fragment (never a server log). It expires after a year, is stored only as a hash on the submission, and is spent by its one use. The page offers one choice of two, then a confirmation: **Withdraw from {Chapter}** (the interest withdrawn, the candidate to Closed, "Withdrew", and the chapter's copy of the form answers deleted) or **Delete my information everywhere** (the PNM record with its interests and registrations, and every form answer from the address, deleted; each chapter's candidate to Closed, "Deleted their information", unlinked, and renamed "Withdrawn prospect" when the form made it). `withdraw_interest_form` does either in one transaction. The routes are rate-limited per IP (120 previews and 5 withdrawals a minute). The day's sign-ups card stores no name, so there is nothing in chat to rewrite; a hand-added candidate's card keeps the name a member typed. The rest of [§ The PNM's own view](#the-pnms-own-view) is still to come.
 - **The phone** has the same settings since [#6030](https://github.com/frapplive/Frapp/issues/6030): Chapter settings → Recruitment → Interest form opens and closes the form, shares or copies each link and shows its QR code large on screen for a PNM to scan, switches the referrer question, edits the blurb and each question (its own screen), adds and removes QR codes, and replaces the form. A recruitment chair who can open the pipeline but not the chapter's settings reaches it there too, through a Modules group holding Recruitment alone. Before #6030 the phone only opened and closed the form, shared its link and switched the referrer question (#5977). A candidate's page on both apps shows what their form gave.
 - **Name lookup:** two candidates with one name answer `409 rush.several_match` with their ids ([§ Name lookup](#name-lookup)). The slash command answers "Several prospects match that name. Pick one." with the matches as choices, each naming its prospect by id; the new web chat's box lists them over the field and runs the command again for the one picked (#5985). The new chat still holds `/rush` itself ("isn't in the new chat yet", `slash-step.ts`), so no member reaches the list until `/rush` runs there (#8499).
@@ -351,6 +350,34 @@ The text sits above the submit button, never behind a link. Legal and privacy co
 - which boxes were ticked;
 - the time;
 - the source label.
+
+### The council's form
+
+Built for the web and the phone in #8802 (2026-12-23). One form for the whole council: a PNM ticks the chapters they want to meet, and each gets them in New.
+
+**The form itself**
+- It is the chapter form's page, codes, emails and withdraw link, at `/f/<form-slug>`, with the council as its tenant. It has no questions, blurb or referrer yet.
+- It exists from the first time an officer opens it, taking sign-ups. The council's season decides when it does: it needs an approved council that recruits, with a season open. Before that the page says the day sign-ups open.
+- **The chapters on it** are the ones the council has accepted, with Recruitment on, less NPHC chapters. The officers' page names those left off because Recruitment is off.
+
+**What a submission does** (`submit_council_interest_form`, one transaction)
+- Creates or finds the PNM, puts them on the season's master list, and gives each ticked chapter an interest and a candidate by [the chapter form's rules](#what-a-submission-does).
+- Ticking none is allowed: they're on the council's list alone.
+- **Sending it again sets the picks.** The page starts from every chapter they picked before, on any form. One they untick is withdrawn from, except a chapter they've joined; one merely left unticked isn't, since it may have come onto the form after the page opened. Unticking and ticking again doesn't undo a chapter's own pass. What they told a chapter on its own form stays with their sign-up there.
+- If a ticked chapter left the form meanwhile, nothing is stored (`409 interest_form.chapters.changed`): the page reads the list again and keeps the answers.
+- **Each ticked chapter is told** as for its own form, only about someone new to it. Council officers get no notification per sign-up.
+- **Withdrawing** from its link takes the person off the council's list and out of every chapter on it, except one they've joined.
+
+**For the council's officers,** from Recruitment
+- Anyone with `council:recruitment_view` can show the QR code, share the link and pick a place's own code.
+- `council:recruitment_manage` adds and removes codes, stops and takes sign-ups, and replaces the link. A removed code's printed QR still opens the form.
+- **Where they signed up** counts each person once, on the first form they filled out, so its rows add up to the list. It counts the season that matters now, whichever season the list was left on, since that is the one the code signs people up for.
+
+**Its consent text** (`councilFormConsentText`, drawn 2026-12-22 for Paul's picks; the lawyer's review is owed with the chapter form's, #5932):
+
+> By signing up, you share this information with **{Council}** at {School} and the chapters you pick, so they can contact you about joining. Chapters don't see who else you picked. The council sees which chapters you picked, and which one you join. It can share these details with staff at {School}. Frapp stores this for them. You can change your chapters, withdraw, or delete your recruitment information entirely, at any time from the links we email you. We don't ask for your grades here. If the council checks eligibility, you'll be asked to sign a separate release in Frapp, unless you've already signed one with {School}. Either way, we'll tell you when your eligibility is checked, and you can revoke at any time.
+
+The box and what is stored are the chapter form's.
 
 ## The chapter Rush module
 

@@ -1,4 +1,3 @@
-import { NotFoundException } from '@nestjs/common';
 import type { EventAttendanceFields } from '@repo/validation';
 import { SystemPermissions } from '#domain/constants/permissions';
 import {
@@ -13,6 +12,7 @@ import {
   visibleEventWithOrganizerRole,
   type EventViewerLookups,
 } from './event-role-targeting';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 const OPEN: EventAttendanceFields & { id: string } = {
   id: 'open',
@@ -231,7 +231,7 @@ describe('event read gate', () => {
             'u1',
             lookups({ member: { role_ids: [] } }),
           ),
-        ).rejects.toThrow(new NotFoundException('Event not found'));
+        ).rejects.toThrow(new NotFoundError('Event not found'));
       }
     });
   });
@@ -407,7 +407,7 @@ describe('who organizes an event (#6449)', () => {
     it("is the same 404 for a missing event and for one the caller can't see, its own creator included", async () => {
       await expect(
         visibleEventWithOrganizerRole(null, 'ch-1', 'creator', lookups({})),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       await expect(
         visibleEventWithOrganizerRole(
           MINE_OFFICERS_ONLY,
@@ -415,7 +415,7 @@ describe('who organizes an event (#6449)', () => {
           'creator',
           lookups({ member: { role_ids: ['role-member'] } }),
         ),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
     });
 
     it('answers no role for someone who is not a member of the chapter', async () => {

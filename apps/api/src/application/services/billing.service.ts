@@ -1,11 +1,4 @@
-import {
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-  BadRequestException,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   BILLING_PROVIDER,
   chargeIdFromLatestCharge,
@@ -45,6 +38,11 @@ import { toReportableError } from '../../infrastructure/observability/reportable
 import { pseudonymizeChapterId } from '../../infrastructure/observability/pseudonyms';
 import { reportSwallowed } from '../../infrastructure/observability/report-swallowed';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+import {
+  InvalidInputError,
+  NotFoundError,
+  UnavailableError,
+} from '#domain/errors/domain-error';
 
 export interface CreateCheckoutInput {
   chapterId: string;
@@ -145,7 +143,7 @@ export class BillingService {
   async getChapterBillingStatus(chapterId: string) {
     const chapter = await this.chapterRepo.findById(chapterId);
     if (!chapter) {
-      throw new NotFoundException('Chapter not found');
+      throw new NotFoundError('Chapter not found');
     }
 
     return {
@@ -158,7 +156,7 @@ export class BillingService {
   async createCheckoutSession(input: CreateCheckoutInput): Promise<string> {
     const chapter = await this.chapterRepo.findById(input.chapterId);
     if (!chapter) {
-      throw new NotFoundException('Chapter not found');
+      throw new NotFoundError('Chapter not found');
     }
 
     // refuse-new (#929, owner-approved 2026-08-20). A chapter that already owns
@@ -179,13 +177,13 @@ export class BillingService {
     // Both strings are stable and distinct so a client can map them to the
     // portal.
     if (chapter.subscription_status === 'active') {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Chapter already has an active subscription. Manage it from the billing portal.',
       );
     }
 
     if (chapter.subscription_status === 'past_due') {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Chapter subscription is past due, not cancelled. Update the payment ' +
           'method from the billing portal — starting a new checkout would ' +
           'create a second subscription and bill the chapter twice.',
@@ -197,7 +195,7 @@ export class BillingService {
     // this stops it first, and outside the `try` below, whose catch answers
     // every error as a Stripe outage.
     if (chapter.synthetic) {
-      throw new BadRequestException('This chapter cannot be billed.');
+      throw new InvalidInputError('This chapter cannot be billed.');
     }
 
     let checkoutUrl: string;
@@ -269,10 +267,9 @@ export class BillingService {
       // `cause` is the channel that reaches Sentry. AllExceptionsFilter
       // captures this 503; LinkedErrors follows `Error.cause`. `extra` on
       // `captureException` would be dropped by `beforeSend` (allowlist).
-      throw new ServiceUnavailableException(
-        'Billing service is temporarily unavailable',
-        { cause: toReportableError(error) },
-      );
+      throw new UnavailableError('Billing service is temporarily unavailable', {
+        cause: toReportableError(error),
+      });
     }
 
     // Funnel step 6 (#267): intent to pay. Recorded only once Stripe has
@@ -311,11 +308,11 @@ export class BillingService {
   async createPortalSession(input: CreatePortalInput): Promise<string> {
     const chapter = await this.chapterRepo.findById(input.chapterId);
     if (!chapter) {
-      throw new NotFoundException('Chapter not found');
+      throw new NotFoundError('Chapter not found');
     }
 
     if (!chapter.stripe_customer_id) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Chapter has no billing account. Complete checkout first.',
       );
     }
@@ -333,10 +330,9 @@ export class BillingService {
         `Failed to create portal session for chapter ${input.chapterId}`,
         error,
       );
-      throw new ServiceUnavailableException(
-        'Billing service is temporarily unavailable',
-        { cause: toReportableError(error) },
-      );
+      throw new UnavailableError('Billing service is temporarily unavailable', {
+        cause: toReportableError(error),
+      });
     }
   }
 
@@ -378,7 +374,7 @@ export class BillingService {
       this.logger.warn(
         `Deferring ${event.type} ${event.id}: another worker holds the claim`,
       );
-      throw new ServiceUnavailableException(
+      throw new UnavailableError(
         'Webhook event is already being processed; retry shortly',
       );
     }

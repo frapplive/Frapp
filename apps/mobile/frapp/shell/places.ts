@@ -169,6 +169,8 @@ export const SHELL_PATHS = {
   councilCandidate: "/council-candidate",
   /** One chapter's candidates, pushed over it: `councilRecruitmentChapterPath`. */
   councilRecruitmentChapter: "/council-recruitment-chapter",
+  /** The council's own sign-up form (#8802), as web's `?form=1`. */
+  councilForm: "/council-form",
   /** The officer setup checklist (#6563), pushed from its row atop Chat. */
   setup: "/setup",
   whatsNew: "/whats-new",
@@ -767,6 +769,7 @@ export const COUNCIL_ONLY_PATHS: readonly string[] = [
   SHELL_PATHS.councilRecruitment,
   SHELL_PATHS.councilCandidate,
   SHELL_PATHS.councilRecruitmentChapter,
+  SHELL_PATHS.councilForm,
 ];
 
 /** Each quick action's symbol on the plus sheet. */

@@ -1,9 +1,4 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import {
-  BadRequestException,
-  ConflictException,
-  NotFoundException,
-} from '@nestjs/common';
 import { RushService } from './rush.service';
 import { RUSH_CANDIDATE_REPOSITORY } from '#domain/repositories/rush-candidate.repository.interface';
 import type { IRushCandidateRepository } from '#domain/repositories/rush-candidate.repository.interface';
@@ -15,7 +10,11 @@ import { ChatService } from './chat.service';
 import { RushMarkService } from './rush-mark.service';
 import { RushPipelineService } from './rush-pipeline.service';
 import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
-import { ConflictError } from '#domain/errors/domain-error';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const sees = (id: string) => ({ id, canViewResults: Promise.resolve(true) });
 const blind = (id: string) => ({
@@ -137,11 +136,11 @@ describe('RushService', () => {
           display_name: '   ',
           created_by: 'user-1',
         }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(mockRushRepo.create).not.toHaveBeenCalled();
     });
 
-    it('maps a unique-name violation to ConflictException', async () => {
+    it('maps a unique-name violation to ConflictError', async () => {
       mockRushRepo.create.mockRejectedValue({ code: PG_UNIQUE_VIOLATION });
 
       await expect(
@@ -150,7 +149,7 @@ describe('RushService', () => {
           display_name: 'Jane Doe',
           created_by: 'user-1',
         }),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
     });
 
     describe('card_posted', () => {
@@ -228,7 +227,7 @@ describe('RushService', () => {
       mockRushRepo.findById.mockResolvedValue(null);
       await expect(
         service.vote('missing', 'ch-1', sees('user-2')),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       expect(mockRushRepo.insertVote).not.toHaveBeenCalled();
     });
   });
@@ -329,7 +328,7 @@ describe('RushService', () => {
       mockRushRepo.findByNameKey.mockResolvedValue([]);
       await expect(
         service.findViewByName('ch-1', sees('user-1'), 'Nobody'),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it('reads the one prospect a name matches', async () => {
@@ -355,8 +354,8 @@ describe('RushService', () => {
       const refusal = await service
         .findViewByName('ch-1', sees('user-1'), baseCandidate.display_name)
         .catch((error: unknown) => error);
-      expect(refusal).toBeInstanceOf(ConflictException);
-      expect((refusal as ConflictException).getResponse()).toEqual({
+      expect(refusal).toBeInstanceOf(ConflictError);
+      expect((refusal as ConflictError).getResponse()).toEqual({
         code: 'rush.several_match',
         message: 'Several prospects match',
       });
@@ -385,7 +384,7 @@ describe('RushService', () => {
     it('rejects a blank name', async () => {
       await expect(
         service.findViewByName('ch-1', sees('user-1'), '   '),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(mockRushRepo.findByNameKey).not.toHaveBeenCalled();
     });
   });

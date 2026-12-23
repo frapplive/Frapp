@@ -34,7 +34,6 @@
  * time, and `TermWorld.documentFor` turns a cited source back.
  */
 import { createHash } from 'node:crypto';
-import { NotFoundException } from '@nestjs/common';
 import {
   DEFAULT_MEETING_SECTIONS,
   isModuleEnabled,
@@ -110,6 +109,7 @@ import type {
   ProposedCard,
   RecordedToolCall,
 } from './types';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
@@ -415,7 +415,7 @@ export function createTermWorld(
       quietly(asked === chapterId ? profiles : []),
     findByUserAndChapter: (asked: string, inChapter: string) => {
       const entry = inChapter === chapterId ? person(asked) : undefined;
-      if (!entry) throw new NotFoundException('Member not found');
+      if (!entry) throw new NotFoundError('Member not found');
       return quietly(memberRow(entry));
     },
   };
@@ -494,7 +494,7 @@ export function createTermWorld(
         inChapter === chapterId
           ? taskRows.find((entry) => entry.id === id)
           : undefined;
-      if (!task) throw new NotFoundException('Task not found');
+      if (!task) throw new NotFoundError('Task not found');
       return quietly(task);
     },
   };
@@ -549,7 +549,7 @@ export function createTermWorld(
       inChapter === chapterId
         ? eventRows.find((entry) => entry.id === id)
         : undefined;
-    if (!found) throw new NotFoundException('Event not found');
+    if (!found) throw new NotFoundError('Event not found');
     return found;
   };
   const events = {
@@ -1038,7 +1038,7 @@ export function createTermWorld(
           inChapter === chapterId
             ? openTo(asker).find((row) => row.id === channelId)
             : undefined;
-        if (!channel) throw new NotFoundException('Channel not found');
+        if (!channel) throw new NotFoundError('Channel not found');
         return quietly(channel);
       },
     } as never,
@@ -1321,7 +1321,7 @@ export function createTermWorld(
         asked === chapterId
           ? meetingRows.find((entry) => entry.meeting.id === id)
           : undefined;
-      if (!row) throw new NotFoundException('Minutes not found');
+      if (!row) throw new NotFoundError('Minutes not found');
       return quietly({
         meeting: row.meeting,
         content: row.content,

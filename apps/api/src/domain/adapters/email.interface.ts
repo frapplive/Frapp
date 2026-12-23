@@ -54,6 +54,17 @@ export interface SendInterestFormReceiptEmailParams {
   withdrawUrl: string;
 }
 
+export interface SendCouncilFormReceiptEmailParams {
+  to: string;
+  councilName: string;
+  /** The chapters they picked, by name; empty for none. */
+  chapterNames: string[];
+  /** The council's form, where they can change their picks. */
+  formUrl: string;
+  /** "Withdraw or delete my info": the single-purpose link (#5977). */
+  withdrawUrl: string;
+}
+
 export interface SendInterestFormPushedUpEmailParams {
   to: string;
   chapterName: string;
@@ -105,6 +116,10 @@ export interface IEmailProvider {
   /** The confirmation after an interest-form submission (#5977). */
   sendInterestFormReceiptEmail(
     params: SendInterestFormReceiptEmailParams,
+  ): Promise<boolean>;
+  /** The confirmation after signing up on a council's form (#8802). */
+  sendCouncilFormReceiptEmail(
+    params: SendCouncilFormReceiptEmailParams,
   ): Promise<boolean>;
   /**
    * A form submitter's details went to the council once the chapter's link

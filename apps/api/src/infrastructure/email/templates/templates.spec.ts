@@ -6,6 +6,7 @@ import {
 import { renderEmail } from '../layout/email-layout';
 import { interestFormCodeEmail } from './interest-form-code.email';
 import { interestFormPushedUpEmail } from './interest-form-pushed-up.email';
+import { councilFormReceiptEmail } from './council-form-receipt.email';
 import { interestFormReceiptEmail } from './interest-form-receipt.email';
 import { inviteEmail } from './invite.email';
 import { schoolCodeEmail } from './school-code.email';
@@ -85,6 +86,17 @@ const emails = [
     'Northfield',
   ],
   [
+    'council form receipt',
+    councilFormReceiptEmail({
+      to,
+      councilName: 'Northfield',
+      chapterNames: ['Alpha House'],
+      formUrl: 'https://x/i',
+      withdrawUrl: 'https://x/w',
+    }),
+    'Northfield',
+  ],
+  [
     'pushed up',
     interestFormPushedUpEmail({
       to,
@@ -139,11 +151,38 @@ describe('the onboarding emails in the new look (#6566)', () => {
     ).toBe(
       [
         'Northfield',
-        'Your code to check your email on the interest form: 318204',
+        'Your code to check your email: 318204',
         "It works for 10 minutes. If you didn't ask for it, you can ignore this email; nothing is sent to anyone until the code is typed on the form.",
         'Sent by Frapp for Northfield',
       ].join('\n\n'),
     );
+  });
+
+  it("keeps the council form's receipt in its words, with no chapters named when none were picked", () => {
+    const params = {
+      to,
+      councilName: 'State IFC',
+      chapterNames: ['Alpha House', 'Beta House'],
+      formUrl: 'https://x/i',
+      withdrawUrl: 'https://x/w',
+    };
+    const content = councilFormReceiptEmail(params);
+    expect(content.subject).toBe("You're signed up with State IFC");
+    expect(renderEmail(content).text).toBe(
+      [
+        "You're signed up",
+        'State IFC and the chapters you picked have your details, and will be in touch about recruitment.',
+        'Chapters: Alpha House, Beta House',
+        'Change my chapters: https://x/i',
+        'Withdraw or delete my info: https://x/w',
+        'Sent by Frapp for State IFC',
+      ].join('\n\n'),
+    );
+    const none = renderEmail(
+      councilFormReceiptEmail({ ...params, chapterNames: [] }),
+    ).text;
+    expect(none).toContain('State IFC has your details');
+    expect(none).not.toContain('Chapters:');
   });
 
   it('keeps the interest form receipt in its words', () => {

@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { isModuleEnabled } from '@repo/validation';
 import { SystemPermissions, WILDCARD } from '#domain/constants/permissions';
 import type { AskConversationOwner } from '#domain/repositories/ask-history.repository.interface';
@@ -27,6 +27,7 @@ import { TaskAudienceService } from '../task-audience.service';
 import { AGENT_READ_TOOLS, type AgentReadTool } from './agent/agent-tool';
 import type { AskHistoryRead } from './ask-history-reads';
 import { toolsMemberMayUse, type AgentToolSpec } from './ask-tool';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 /**
  * What one open decides for a saved turn:
@@ -231,7 +232,7 @@ export class AskHistoryAccessService {
                 );
                 return [[id, reads ? READS_TASK : null] as const];
               } catch (error) {
-                if (error instanceof NotFoundException) return [];
+                if (error instanceof NotFoundError) return [];
                 throw error;
               }
             }),

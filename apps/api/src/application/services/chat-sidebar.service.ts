@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import {
   categoryIdFromSectionKey,
   DEFAULT_SIDEBAR_SORT,
@@ -22,6 +17,7 @@ import {
   type IChatCategoryRepository,
 } from '#domain/repositories/chat.repository.interface';
 import { ChannelAccessService } from './channel-access.service';
+import { InvalidInputError, NotFoundError } from '#domain/errors/domain-error';
 
 /** What every `/v1/chat-sidebar` route answers with. */
 export interface ChatSidebarView {
@@ -120,7 +116,7 @@ export class ChatSidebarService {
       given.sort = filters.sort;
     }
     if (Object.keys(given).length === 0) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Send unread_only, hide_muted, sort, or several.',
       );
     }
@@ -145,14 +141,14 @@ export class ChatSidebarService {
     collapsed: boolean,
   ): Promise<ChatSidebarView> {
     if (!isSidebarSectionKey(sectionKey)) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `Unknown sidebar section. Use ${SIDEBAR_FIXED_SECTION_KEYS.join(', ')}, or category:<id>.`,
       );
     }
     const categoryId = categoryIdFromSectionKey(sectionKey);
     if (collapsed && categoryId !== null) {
       const category = await this.categoryRepo.findById(categoryId, chapterId);
-      if (!category) throw new NotFoundException('Category not found');
+      if (!category) throw new NotFoundError('Category not found');
     }
     await this.sidebarRepo.setSectionCollapsed(
       chapterId,

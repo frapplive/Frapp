@@ -1,5 +1,4 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException } from '@nestjs/common';
 import { TASK_REPOSITORY } from '#domain/repositories/task.repository.interface';
 import type { ITaskRepository } from '#domain/repositories/task.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
@@ -44,6 +43,7 @@ import { TaskCreateService } from '../../src/application/services/task-create.se
 import { TaskEditService } from '../../src/application/services/task-edit.service';
 import { TaskCompletionService } from '../../src/application/services/task-completion.service';
 import { TaskGroupService } from '../../src/application/services/task-group.service';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 /** What `task_read_details` returns for tasks with nothing attached (#5746). */
 export function noDetails(
@@ -143,8 +143,8 @@ export const inProgress = (overrides: Partial<Task> = {}): Task => ({
 /** The body a refused (400) write answers with. */
 export const refusalOf = async (promise: Promise<unknown>) => {
   const error = await promise.catch((caught: unknown) => caught);
-  expect(error).toBeInstanceOf(BadRequestException);
-  return (error as BadRequestException).getResponse();
+  expect(error).toBeInstanceOf(InvalidInputError);
+  return (error as InvalidInputError).getResponse();
 };
 
 /**

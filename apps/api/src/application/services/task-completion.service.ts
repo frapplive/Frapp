@@ -1,11 +1,4 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { TASK_REPOSITORY } from '#domain/repositories/task.repository.interface';
 import type { ITaskRepository } from '#domain/repositories/task.repository.interface';
 import type { Task, TaskView } from '#domain/entities/task.entity';
@@ -34,6 +27,11 @@ import { type CompletionInput } from './task-inputs';
 import { TaskViewService } from './task-view.service';
 import { TaskPhotoService } from './task-photo.service';
 import { TaskNoticeService } from './task-notice.service';
+import {
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const VALID_ASSIGNEE_TRANSITIONS: Record<TaskStatus, TaskStatus[]> = {
   [TaskStatus.TODO]: [TaskStatus.IN_PROGRESS],
@@ -71,11 +69,11 @@ export class TaskCompletionService {
   ): Promise<TaskView> {
     const task = await this.taskRepo.findById(id, chapterId);
     if (!task) {
-      throw new NotFoundException('Task not found');
+      throw new NotFoundError('Task not found');
     }
 
     if (task.assignee_id !== userId && !isAdmin) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'Only the assignee or an admin can update task status',
       );
     }
@@ -102,11 +100,11 @@ export class TaskCompletionService {
         task.status === TaskStatus.COMPLETED
       ) {
         // Admin can revert (reject) - handled in rejectCompletion
-        throw new BadRequestException(
+        throw new InvalidInputError(
           'Use the reject completion endpoint to revert a completed task',
         );
       }
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `Invalid status transition from ${task.status} to ${newStatus}`,
       );
     }
@@ -148,24 +146,24 @@ export class TaskCompletionService {
       // sentence, capitalised, so a phone build from before that check shows
       // it rather than "Try again" (`isMemberSentence` in @repo/hooks).
       if (!proofLink || !proofLinkOpens(proofLink)) {
-        throw new BadRequestException(TASK_PROOF_LINK_INVALID_MESSAGE);
+        throw new InvalidInputError(TASK_PROOF_LINK_INVALID_MESSAGE);
       }
     }
     const note = completion.completion_note?.trim() || null;
     if (note && note.length > TASK_COMPLETION_NOTE_MAX) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `completion_note must be at most ${TASK_COMPLETION_NOTE_MAX} characters`,
       );
     }
 
     if (task.proof_kind === 'photo' && proofPhotos.length === 0) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: TASK_PROOF_REQUIRED_CODE,
         message: TASK_PROOF_REQUIRED_MESSAGE,
       });
     }
     if (task.proof_kind === 'link' && !proofLink) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: TASK_PROOF_REQUIRED_CODE,
         message: TASK_PROOF_LINK_REQUIRED_MESSAGE,
       });
@@ -173,7 +171,7 @@ export class TaskCompletionService {
     // A send-back reopened the completion and cleared its proof, so any
     // proof sent now is new; with none, a reply to the reason is the change.
     if (task.sent_back_at && proofPhotos.length === 0 && !proofLink && !note) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: TASK_RESUBMIT_NEEDS_CHANGE_CODE,
         message: TASK_RESUBMIT_NEEDS_CHANGE_MESSAGE,
       });
@@ -221,7 +219,7 @@ export class TaskCompletionService {
     }
     if (!updated) {
       await this.photos.dropPhotos(chapterId, task.id, photos);
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'This task changed while you were marking it done. Look again and retry.',
       );
     }
@@ -254,7 +252,7 @@ export class TaskCompletionService {
     chapterId: string,
   ): Promise<TaskView> {
     if (!this.isReopenable(task)) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'An officer already confirmed this task, so it stays done',
       );
     }
@@ -266,7 +264,7 @@ export class TaskCompletionService {
     if (!updated) {
       // Null is any write that moved it first: an officer's confirm, their
       // reject, or this member's own take-back from another device.
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'This task is no longer waiting on confirmation',
       );
     }
@@ -286,7 +284,7 @@ export class TaskCompletionService {
   ): Promise<TaskView> {
     const task = await this.taskRepo.findById(id, chapterId);
     if (!task) {
-      throw new NotFoundException('Task not found');
+      throw new NotFoundError('Task not found');
     }
 
     // Confirming awards `point_reward` to the assignee's ledger, so a holder of
@@ -301,13 +299,13 @@ export class TaskCompletionService {
     // must not depend on what state their own task happens to be in, and an
     // authorization failure is the more fundamental of the two.
     if (task.assignee_id === callerUserId) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'Admins cannot confirm their own task completions',
       );
     }
 
     if (task.status !== TaskStatus.COMPLETED) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Task must be marked COMPLETED by assignee before confirmation',
       );
     }
@@ -315,13 +313,13 @@ export class TaskCompletionService {
     // No points and no proof: it was Done when marked (#4635), so there is
     // nothing to confirm.
     if (!taskNeedsSignOff(task)) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         "This task doesn't need an officer to confirm it",
       );
     }
 
     if (task.points_awarded) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Points have already been awarded for this task',
       );
     }
@@ -336,7 +334,7 @@ export class TaskCompletionService {
     // fast-path guard and the RPC — so keep the message broad enough for both.
     const updated = await this.taskRepo.confirmCompletionAtomic(id, chapterId);
     if (!updated) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Task confirmation failed — task is no longer eligible or points were already awarded',
       );
     }
@@ -361,33 +359,33 @@ export class TaskCompletionService {
     // assignee, and the push carries it.
     const reason = comment?.trim() ?? '';
     if (!reason) {
-      throw new BadRequestException('Say what needs to change to send it back');
+      throw new InvalidInputError('Say what needs to change to send it back');
     }
     if (reason.length > TASK_SEND_BACK_REASON_MAX) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `The reason must be at most ${TASK_SEND_BACK_REASON_MAX} characters`,
       );
     }
     const task = await this.taskRepo.findById(id, chapterId);
     if (!task) {
-      throw new NotFoundException('Task not found');
+      throw new NotFoundError('Task not found');
     }
 
     // No one sends back their own task (#5917), as no one confirms it
     // ({@link confirmCompletion}): an officer's own completion is undone with
     // Mark not done. Before the status guard, as there.
     if (task.assignee_id === options.actorUserId) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'Admins cannot send back their own task completions',
       );
     }
 
     if (task.status !== TaskStatus.COMPLETED) {
-      throw new BadRequestException('Only completed tasks can be rejected');
+      throw new InvalidInputError('Only completed tasks can be rejected');
     }
 
     if (!this.isReopenable(task)) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Cannot reject a task that has already been confirmed and points awarded',
       );
     }
@@ -406,7 +404,7 @@ export class TaskCompletionService {
       pointsAwarded: task.points_awarded,
     });
     if (!updated) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Task is no longer waiting on confirmation — it was confirmed or moved back already',
       );
     }

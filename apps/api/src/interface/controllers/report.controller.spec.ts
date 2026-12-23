@@ -1,5 +1,4 @@
 import { ServerResponse } from 'node:http';
-import { BadRequestException } from '@nestjs/common';
 import { TestingModule } from '@nestjs/testing';
 import { createUnguardedTestingModule } from '#test/helpers/guard-stubs.factory';
 import { ReportController } from './report.controller';
@@ -21,6 +20,7 @@ import {
   ROSTER_COLUMNS,
   SERVICE_COLUMNS,
 } from '#domain/constants/report-columns';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 // Mock the toCSV utility function
 jest.mock('#domain/utils/csv', () => ({
@@ -517,7 +517,7 @@ describe('ReportController', () => {
         reportService.getRosterReport.mockResolvedValue(complete([]));
 
         await expect(controller.roster(chapterId, format)).rejects.toThrow(
-          BadRequestException,
+          InvalidInputError,
         );
         expect(reportExportService.exportPdf).not.toHaveBeenCalled();
         expect(toCSV).not.toHaveBeenCalled();

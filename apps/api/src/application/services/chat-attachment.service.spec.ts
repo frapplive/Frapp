@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
 import { MAX_UPLOAD_BYTES, MAX_VIDEO_UPLOAD_BYTES } from '@repo/validation';
 import type { ReportedAttachment } from '#domain/entities/chat-moderation.entity';
@@ -22,6 +17,11 @@ import {
   CLEAN_PHOTO,
   downloadsGeotaggedPhoto,
 } from '#test/helpers/geotagged-photo.fixture';
+import {
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 jest.mock('@sentry/nestjs', () => ({
   captureException: jest.fn(() => 'event-exception'),
@@ -95,7 +95,7 @@ describe('ChatAttachmentService', () => {
         attachments.listAttachmentsForMessages('ch-chan-1', 'ch-1', 'user-1', [
           'msg-1',
         ]),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockAttachmentRepo.findByMessages).not.toHaveBeenCalled();
       expect(mockStorageProvider.getSignedDownloadUrls).not.toHaveBeenCalled();
     });
@@ -256,7 +256,7 @@ describe('ChatAttachmentService', () => {
             'user-1',
             ['msg-1', 'msg-2'],
           ),
-        ).rejects.toThrow(ForbiddenException);
+        ).rejects.toThrow(NotAllowedError);
 
         // Past the 30-minute reuse window, Storage is called once more to re-sign.
         mockChannelRepo.findById.mockResolvedValue(baseChannel);
@@ -317,7 +317,7 @@ describe('ChatAttachmentService', () => {
           'user-1',
           'msg-1',
         ),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockMessageRepo.findById).not.toHaveBeenCalled();
       expect(mockAttachmentRepo.findByMessage).not.toHaveBeenCalled();
       expect(mockStorageProvider.getSignedDownloadUrls).not.toHaveBeenCalled();
@@ -342,7 +342,7 @@ describe('ChatAttachmentService', () => {
           'user-1',
           'msg-1',
         ),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockStorageProvider.getSignedDownloadUrls).not.toHaveBeenCalled();
     });
 
@@ -370,7 +370,7 @@ describe('ChatAttachmentService', () => {
           'user-1',
           'msg-1',
         ),
-      ).rejects.toThrow(new NotFoundException('Message not found'));
+      ).rejects.toThrow(new NotFoundError('Message not found'));
       expect(mockChatBlocks.listBlockedUserIds).toHaveBeenCalledWith(
         'ch-1',
         'user-1',
@@ -650,7 +650,7 @@ describe('ChatAttachmentService', () => {
 
       await expect(
         attachments.resolveAuthorAvatars(CHANNEL, CHAPTER, USER, ['msg-1']),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockMessageRepo.findAuthorAvatarPaths).not.toHaveBeenCalled();
       expect(mockStorageProvider.getSignedDownloadUrls).not.toHaveBeenCalled();
     });
@@ -714,7 +714,7 @@ describe('ChatAttachmentService', () => {
       mockChannelRepo.findById.mockResolvedValue(null);
       await expect(
         attachments.resolveAuthorAvatars(CHANNEL, CHAPTER, USER, ['msg-1']),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
     });
 
     it('still rejects soft-deleted messages even after listMessageAttachments cached their URLs', async () => {
@@ -765,7 +765,7 @@ describe('ChatAttachmentService', () => {
       });
       await expect(
         attachments.listMessageAttachments(CHANNEL, CHAPTER, USER, 'msg-1'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
     });
   });
 
@@ -1192,9 +1192,7 @@ describe('ChatAttachmentService', () => {
           'virus.exe',
           'application/x-msdownload',
         ),
-      ).rejects.toThrow(
-        new BadRequestException('File extension is not allowed'),
-      );
+      ).rejects.toThrow(new InvalidInputError('File extension is not allowed'));
     });
 
     it('should reject blocked .sh files', async () => {
@@ -1206,7 +1204,7 @@ describe('ChatAttachmentService', () => {
           'script.sh',
           'application/x-sh',
         ),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
     });
 
     it('should reject blocked .bat files', async () => {
@@ -1218,7 +1216,7 @@ describe('ChatAttachmentService', () => {
           'run.bat',
           'application/x-bat',
         ),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
     });
 
     it('should reject disallowed content type even with allowed extension', async () => {
@@ -1232,9 +1230,7 @@ describe('ChatAttachmentService', () => {
           'application/zip',
         ),
       ).rejects.toThrow(
-        new BadRequestException(
-          'Content type "application/zip" is not allowed',
-        ),
+        new InvalidInputError('Content type "application/zip" is not allowed'),
       );
     });
 
@@ -1282,7 +1278,7 @@ describe('ChatAttachmentService', () => {
           'image/png',
           MAX_UPLOAD_BYTES + 1,
         ),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
     });
 
     it('should not require a declared size', async () => {
@@ -1329,7 +1325,7 @@ describe('ChatAttachmentService', () => {
             'photo.png',
             'image/png',
           ),
-        ).rejects.toThrow(ForbiddenException);
+        ).rejects.toThrow(NotAllowedError);
 
         // The point of the fix: no URL is minted, so no bytes can land.
         expect(mockStorageProvider.getSignedUploadUrl).not.toHaveBeenCalled();
@@ -1351,7 +1347,7 @@ describe('ChatAttachmentService', () => {
             'photo.png',
             'image/png',
           ),
-        ).rejects.toThrow(ForbiddenException);
+        ).rejects.toThrow(NotAllowedError);
 
         expect(mockStorageProvider.getSignedUploadUrl).not.toHaveBeenCalled();
       });
@@ -1396,7 +1392,7 @@ describe('ChatAttachmentService', () => {
           { filename: 'photo.png', contentType: 'image/png' },
           { filename: 'virus.exe', contentType: 'application/x-msdownload' },
         ]),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
 
       expect(mockStorageProvider.getSignedUploadUrl).not.toHaveBeenCalled();
     });
@@ -1404,7 +1400,7 @@ describe('ChatAttachmentService', () => {
     it('refuses an empty pick and one longer than a message carries', async () => {
       await expect(
         attachments.requestChatUploadUrls('ch-chan-1', 'ch-1', 'user-1', []),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       await expect(
         attachments.requestChatUploadUrls(
           'ch-chan-1',
@@ -1415,7 +1411,7 @@ describe('ChatAttachmentService', () => {
             contentType: 'image/jpeg',
           })),
         ),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockStorageProvider.getSignedUploadUrl).not.toHaveBeenCalled();
     });
 
@@ -1431,7 +1427,7 @@ describe('ChatAttachmentService', () => {
         attachments.requestChatUploadUrls('ch-chan-1', 'ch-1', 'user-1', [
           { filename: 'photo.png', contentType: 'image/png' },
         ]),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockStorageProvider.getSignedUploadUrl).not.toHaveBeenCalled();
     });
   });
@@ -2217,7 +2213,7 @@ describe('ChatAttachmentService', () => {
         async (_label, sizeBytes, seconds, message) => {
           await expect(
             mint('clip.mp4', 'video/mp4', sizeBytes, seconds),
-          ).rejects.toThrow(new BadRequestException(message));
+          ).rejects.toThrow(new InvalidInputError(message));
           expect(mockStorageProvider.getSignedUploadUrl).not.toHaveBeenCalled();
         },
       );
@@ -2240,7 +2236,7 @@ describe('ChatAttachmentService', () => {
       ])('refuses %s', async (_label, filename, contentType) => {
         await expect(
           mint(filename, contentType, 4_000_000, 42),
-        ).rejects.toBeInstanceOf(BadRequestException);
+        ).rejects.toBeInstanceOf(InvalidInputError);
         expect(mockStorageProvider.getSignedUploadUrl).not.toHaveBeenCalled();
       });
 
@@ -2554,7 +2550,7 @@ describe('ChatAttachmentService', () => {
         stores({ [file.storage_path]: MAX_UPLOAD_BYTES + 1 });
 
         await expect(attachments.checkStoredFiles([file])).rejects.toThrow(
-          new BadRequestException('File exceeds the 25 MB upload limit'),
+          new InvalidInputError('File exceeds the 25 MB upload limit'),
         );
       });
 
@@ -2571,7 +2567,7 @@ describe('ChatAttachmentService', () => {
               content_type: 'image/png',
             },
           ]),
-        ).rejects.toBeInstanceOf(BadRequestException);
+        ).rejects.toBeInstanceOf(InvalidInputError);
       });
 
       // A size read before the upload proves nothing: the client could
@@ -2580,7 +2576,7 @@ describe('ChatAttachmentService', () => {
         stores({});
 
         await expect(attachments.checkStoredFiles([photo])).rejects.toThrow(
-          new BadRequestException('Attachment has not been uploaded'),
+          new InvalidInputError('Attachment has not been uploaded'),
         );
       });
 

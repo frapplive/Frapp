@@ -1,4 +1,3 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import {
   ChatReminderService,
   REMINDER_UNAVAILABLE_PREVIEW,
@@ -6,6 +5,10 @@ import {
 import { BLOCKED_MESSAGE_CONTENT } from './chat-block-mask';
 import type { StoredChatMessageReminder } from '#domain/repositories/chat-message-reminder.repository.interface';
 import type { StoredReminderMessage } from '#domain/repositories/chat-message-reminder.repository.interface';
+import {
+  InvalidInputError,
+  NotAllowedError,
+} from '#domain/errors/domain-error';
 
 const CHAPTER = 'chap-1';
 const USER = 'user-1';
@@ -138,7 +141,7 @@ describe('ChatReminderService', () => {
       const { service, reminderRepo, channelAccess } = build();
       await expect(
         service.setReminder(MESSAGE, CHAPTER, USER, at, NOW),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(channelAccess.assertMessageAccess).not.toHaveBeenCalled();
       expect(reminderRepo.upsert).not.toHaveBeenCalled();
     });
@@ -146,7 +149,7 @@ describe('ChatReminderService', () => {
     it('sets nothing on a message the caller cannot read', async () => {
       const { service, reminderRepo, channelAccess } = build();
       channelAccess.assertMessageAccess.mockRejectedValue(
-        new ForbiddenException(),
+        new NotAllowedError(),
       );
       await expect(
         service.setReminder(
@@ -156,7 +159,7 @@ describe('ChatReminderService', () => {
           new Date(NOW.getTime() + MINUTE),
           NOW,
         ),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(reminderRepo.upsert).not.toHaveBeenCalled();
     });
   });

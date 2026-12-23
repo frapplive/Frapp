@@ -55,8 +55,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     any: false,
   }),
   useRecordMentionOptions: () => ({ options: [], isLoading: false }),
-  useRecordMentionLabelFor: () => taskLabelForStub,
-  useRefreshTaskMentionsAfterSend: () => refreshTaskMentionsStub,
   useRequestChatUploadUrls: () => ({ mutateAsync: vi.fn() }),
   useUploadSignedUrl: () => ({ mutateAsync: vi.fn() }),
   useViewerUserId: () => "me",
@@ -80,6 +78,16 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
   useGetOrCreateDm: () => ({ mutateAsync: page.startDm }),
   useCreateGroupDm: () => ({ mutateAsync: page.startGroup }),
+}));
+// An edit's `+` links read as the label a pick writes (#6990).
+vi.mock("@repo/hooks/record-mentions", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useRecordMentionLabelFor: () => taskLabelForStub,
+}));
+// What went out, for the tasks it links (#7062).
+vi.mock("@repo/hooks/task-mentions", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useRefreshTaskMentionsAfterSend: () => refreshTaskMentionsStub,
 }));
 vi.mock("@/lib/chat/viewer-id", () => ({ useChatViewerId: () => "me" }));
 vi.mock("@/lib/providers/network-provider", () => ({

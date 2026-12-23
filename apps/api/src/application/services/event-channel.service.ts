@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Injectable,
-} from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   agendaCheckOffOpen,
   agendaSectionOf,
@@ -13,7 +8,13 @@ import {
 } from '@repo/validation';
 import type { Event } from '#domain/entities/event.entity';
 import { SystemPermissions } from '#domain/constants/permissions';
-import { NotFoundError, isRefusal } from '#domain/errors/domain-error';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+  isRefusal,
+} from '#domain/errors/domain-error';
 import type { ChatChannel } from '#domain/entities/chat.entity';
 import { nextMeetingByChannel } from '#domain/utils/event-channel';
 import { ChannelAccessService } from './channel-access.service';
@@ -136,13 +137,13 @@ export class EventChannelService {
   ): Promise<void> {
     if (!channelId) return;
     if (!(await this.canEdit(chapterId, userId))) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'Only someone who can edit events picks the channel an event shows in.',
       );
     }
     const channel = await this.chat.getChannel(channelId, chapterId, userId);
     if (channel.type === 'DM' || channel.type === 'GROUP_DM') {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'An event shows in a channel, not a direct conversation.',
       );
     }
@@ -205,7 +206,7 @@ export class EventChannelService {
     }
     const text = normalizeAgendaText(input.text);
     if (!text) {
-      throw new BadRequestException('An agenda item needs some text.');
+      throw new InvalidInputError('An agenda item needs some text.');
     }
     const fromMessage = input.from_message
       ? await this.readableMessage(chapterId, userId, input.from_message)
@@ -245,7 +246,7 @@ export class EventChannelService {
     if (!item) return event;
     const canEdit = await this.canEdit(chapterId, userId);
     if (!canEdit && item.added_by !== userId) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'You can take off an agenda item you added. The chair can take off any.',
       );
     }
@@ -298,7 +299,7 @@ export class EventChannelService {
     // Everyone invited reads the agenda, and none of them is in the adder's
     // direct conversation: its ids stay out of it.
     if (channel.type === 'DM' || channel.type === 'GROUP_DM') {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         "A message from a direct conversation can't be linked on an agenda.",
       );
     }
@@ -309,7 +310,7 @@ export class EventChannelService {
 /** A meeting that is over takes nothing onto its agenda, and gives nothing up. */
 function assertNotOver(event: Pick<Event, 'end_time'>, now: Date): void {
   if (Date.parse(event.end_time) > now.getTime()) return;
-  throw new ConflictException({
+  throw new ConflictError({
     code: 'event.agenda_over',
     message: 'This meeting is over, so its agenda no longer changes.',
   });

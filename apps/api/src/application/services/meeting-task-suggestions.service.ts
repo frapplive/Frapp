@@ -1,11 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Inject,
-  Injectable,
-  Logger,
-  type OnModuleInit,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import {
   isModuleEnabled,
   readMeetingContent,
@@ -56,7 +49,11 @@ import {
 import { TaskEditService } from './task-edit.service';
 import { TaskCreateService } from './task-create.service';
 import { TaskAudienceService } from './task-audience.service';
-import { isRefusal } from '#domain/errors/domain-error';
+import {
+  ConflictError,
+  InvalidInputError,
+  isRefusal,
+} from '#domain/errors/domain-error';
 
 /**
  * What an action item's box follows: its task, an unclaimed posting's mark,
@@ -350,7 +347,7 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     assertModuleEnabled(enabledModules, 'meetings');
     const { meeting } = await this.meetings.get(chapterId, meetingId, userId);
     if (meeting.status !== 'posted') {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'meeting.action_item.not_posted',
         message: 'Only posted minutes’ action items can become tasks.',
       });
@@ -358,7 +355,7 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     const item = readMeetingContent(meeting.content).action_items[index];
     const key = actionItemKey(input.text.trim());
     if (!item || actionItemKey(item.text.trim()) !== key) {
-      throw new ConflictException({
+      throw new ConflictError({
         code: 'meeting.action_item.changed',
         message: 'These minutes changed. Reload them and try again.',
       });
@@ -366,7 +363,7 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     // An item of only punctuation names nothing to do, as Suggested tasks
     // never proposes one; and every such item would share one key.
     if (key === actionItemKey('')) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'meeting.action_item.empty',
         message: 'This action item has no words to make a task of.',
       });
@@ -381,7 +378,7 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     // accepted whose task or posting was deleted since has nothing to
     // follow, and is made a task again, as a deleted task frees an item.
     if (existing || forItem.some((row) => row.status === 'accepting')) {
-      throw new ConflictException({
+      throw new ConflictError({
         code: 'meeting.action_item.already_task',
         message: 'This action item is already a task.',
       });
@@ -437,7 +434,7 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
       dueDate: input.due_date === undefined ? item.due_date : input.due_date,
     });
     if (!task) {
-      throw new ConflictException({
+      throw new ConflictError({
         code: 'meeting.action_item.already_task',
         message: 'Someone just made this a task.',
       });
@@ -637,7 +634,7 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     const mark = await this.markFor(chapterId, key, rows, links);
     if (!mark) {
       // Deleted in the moment between: the item is free again.
-      throw new ConflictException({
+      throw new ConflictError({
         code: 'meeting.action_item.changed',
         message: 'These minutes changed. Reload them and try again.',
       });

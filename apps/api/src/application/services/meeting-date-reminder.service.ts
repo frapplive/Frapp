@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { MEETING_DATE_REMINDER_REPOSITORY } from '#domain/repositories/meeting-date-reminder.repository.interface';
 import type {
   IMeetingDateReminderRepository,
@@ -11,6 +6,7 @@ import type {
 } from '#domain/repositories/meeting-date-reminder.repository.interface';
 import { MeetingService } from './meeting.service';
 import { assertReminderWindow } from './reminder-window';
+import { InvalidInputError, NotFoundError } from '#domain/errors/domain-error';
 
 /** Whether a `YYYY-MM-DD` day exists: not "2026-02-30", which the column refuses. */
 export function isCalendarDay(day: string): boolean {
@@ -63,7 +59,7 @@ export class MeetingDateReminderService {
     meetingId: string,
   ): Promise<MeetingDateReminderRef[]> {
     if (!(await this.meetings.canRead(chapterId, meetingId, userId))) {
-      throw new NotFoundException('Minutes not found');
+      throw new NotFoundError('Minutes not found');
     }
     const rows = await this.reminders.findByUserAndMeeting(
       userId,
@@ -87,7 +83,7 @@ export class MeetingDateReminderService {
   ): Promise<MeetingDateReminderRef> {
     assertReminderWindow(input.remindAt, now);
     if (!isCalendarDay(input.date)) {
-      throw new BadRequestException('date must be a real day');
+      throw new InvalidInputError('date must be a real day');
     }
     const view = await this.meetings.get(chapterId, meetingId, userId);
     const text = input.text.trim();
@@ -95,7 +91,7 @@ export class MeetingDateReminderService {
       (date) => date.date === input.date && date.text.trim() === text,
     );
     if (!item) {
-      throw new NotFoundException(
+      throw new NotFoundError(
         'That date isn’t in these minutes anymore. Reload them.',
       );
     }

@@ -1,11 +1,5 @@
 import * as caughtFailure from '../../infrastructure/observability/report-caught-failure';
 import { Test, TestingModule } from '@nestjs/testing';
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
 import { CreateKeyTakenError } from '#domain/repositories/create-key-taken.error';
 import {
   MAX_UPLOAD_BYTES,
@@ -37,6 +31,12 @@ import { ChapterServiceConfigService } from './chapter-service-config.service';
 import { ChatService } from './chat.service';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 /**
  * The receipt-policy refusal, pinned to its wire body. Mobile s20 asks for a
@@ -49,8 +49,8 @@ async function expectReceiptRequired(pending: Promise<unknown>) {
     () => undefined,
     (thrown: unknown) => thrown,
   );
-  expect(error).toBeInstanceOf(BadRequestException);
-  expect((error as BadRequestException).getResponse()).toEqual({
+  expect(error).toBeInstanceOf(InvalidInputError);
+  expect((error as InvalidInputError).getResponse()).toEqual({
     code: 'service_entry.receipt_required',
     message: SERVICE_RECEIPT_REQUIRED_MESSAGE,
   });
@@ -196,11 +196,11 @@ describe('ServiceEntryService', () => {
       expect(result).toEqual(baseEntry);
     });
 
-    it('should throw NotFoundException when entry does not exist', async () => {
+    it('should throw NotFoundError when entry does not exist', async () => {
       mockServiceEntryRepo.findById.mockResolvedValue(null);
 
       await expect(service.findById('se-1', 'ch-1')).rejects.toThrow(
-        NotFoundException,
+        NotFoundError,
       );
       await expect(service.findById('se-1', 'ch-1')).rejects.toThrow(
         'Service entry not found',
@@ -265,7 +265,7 @@ describe('ServiceEntryService', () => {
         client_message_id: KEY,
       });
 
-      await expect(keyedCreate()).rejects.toThrow(ConflictException);
+      await expect(keyedCreate()).rejects.toThrow(ConflictError);
       expect(mockServiceEntryRepo.create).not.toHaveBeenCalled();
     });
 
@@ -531,7 +531,7 @@ describe('ServiceEntryService', () => {
             description: 'Test',
             proof_path: proofPath,
           }),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
       }
       expect(mockServiceEntryRepo.create).not.toHaveBeenCalled();
       expect(mockStorageProvider.listFiles).not.toHaveBeenCalled();
@@ -553,7 +553,7 @@ describe('ServiceEntryService', () => {
       expect(mockServiceEntryRepo.create).not.toHaveBeenCalled();
     });
 
-    it('should throw BadRequestException for invalid date', async () => {
+    it('should throw InvalidInputError for invalid date', async () => {
       await expect(
         service.create({
           chapter_id: 'ch-1',
@@ -562,7 +562,7 @@ describe('ServiceEntryService', () => {
           duration_minutes: 60,
           description: 'Test',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       await expect(
         service.create({
           chapter_id: 'ch-1',
@@ -575,7 +575,7 @@ describe('ServiceEntryService', () => {
       expect(mockServiceEntryRepo.create).not.toHaveBeenCalled();
     });
 
-    it('should throw BadRequestException for invalid duration_minutes', async () => {
+    it('should throw InvalidInputError for invalid duration_minutes', async () => {
       await expect(
         service.create({
           chapter_id: 'ch-1',
@@ -584,7 +584,7 @@ describe('ServiceEntryService', () => {
           duration_minutes: 0,
           description: 'Test',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       await expect(
         service.create({
           chapter_id: 'ch-1',
@@ -608,7 +608,7 @@ describe('ServiceEntryService', () => {
           duration_minutes: 60,
           description: 'Community cleanup',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       await expectReceiptRequired(
         service.create({
           chapter_id: 'ch-1',
@@ -846,7 +846,7 @@ describe('ServiceEntryService', () => {
         });
 
         const attempt = service.create(resend);
-        await expect(attempt).rejects.toThrow(BadRequestException);
+        await expect(attempt).rejects.toThrow(InvalidInputError);
         await expect(attempt).rejects.toThrow(PROOF_PATH_TAKEN_MESSAGE);
         expect(mockServiceEntryRepo.create).not.toHaveBeenCalled();
       });
@@ -949,7 +949,7 @@ describe('ServiceEntryService', () => {
       );
     });
 
-    it('should throw BadRequestException for empty description', async () => {
+    it('should throw InvalidInputError for empty description', async () => {
       await expect(
         service.create({
           chapter_id: 'ch-1',
@@ -958,7 +958,7 @@ describe('ServiceEntryService', () => {
           duration_minutes: 60,
           description: '',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       await expect(
         service.create({
           chapter_id: 'ch-1',
@@ -1060,7 +1060,7 @@ describe('ServiceEntryService', () => {
           channel_id: 'channel-1',
           client_message_id: 'cmid-1',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
 
       expect(mockServiceEntryRepo.create).not.toHaveBeenCalled();
       expect(mockChatService.sendMessage).not.toHaveBeenCalled();
@@ -1239,7 +1239,7 @@ describe('ServiceEntryService', () => {
           contentType: 'application/pdf',
           sizeBytes: MAX_UPLOAD_BYTES + 1,
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockStorageProvider.getSignedUploadUrl).not.toHaveBeenCalled();
     });
   });
@@ -1280,16 +1280,16 @@ describe('ServiceEntryService', () => {
       expect(result).toEqual({ url: 'https://signed-download' });
     });
 
-    it('should throw ForbiddenException for another member', async () => {
+    it('should throw NotAllowedError for another member', async () => {
       mockServiceEntryRepo.findById.mockResolvedValue(proofEntry);
 
       await expect(
         service.getProofDownloadUrl('se-1', 'ch-1', 'user-2', false),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockStorageProvider.getSignedDownloadUrl).not.toHaveBeenCalled();
     });
 
-    it('should throw NotFoundException when the entry has no proof', async () => {
+    it('should throw NotFoundError when the entry has no proof', async () => {
       mockServiceEntryRepo.findById.mockResolvedValue(baseEntry);
 
       await expect(
@@ -1322,7 +1322,7 @@ describe('ServiceEntryService', () => {
 
       await expect(
         service.getProofDownloadUrl('se-1', 'ch-1', 'user-1', false),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       await expect(
         service.getProofDownloadUrl('se-1', 'ch-1', 'user-1', false),
       ).rejects.toThrow('Proof file is not available for download');
@@ -1474,7 +1474,7 @@ describe('ServiceEntryService', () => {
 
       await expect(
         service.approve('se-1', 'ch-1', 'user-1', null),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       await expect(
         service.approve('se-1', 'ch-1', 'user-1', null),
       ).rejects.toThrow('Admins cannot approve their own service entries');
@@ -1493,7 +1493,7 @@ describe('ServiceEntryService', () => {
 
       await expect(
         service.approve('se-1', 'ch-1', 'user-1', null),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       await expect(
         service.approve('se-1', 'ch-1', 'user-1', null),
       ).rejects.toThrow('Admins cannot approve their own service entries');
@@ -1543,20 +1543,20 @@ describe('ServiceEntryService', () => {
       expect(result).toEqual(approved);
     });
 
-    it('should throw BadRequestException when entry is not PENDING', async () => {
+    it('should throw InvalidInputError when entry is not PENDING', async () => {
       const approvedEntry = { ...baseEntry, status: 'APPROVED' as const };
       mockServiceEntryRepo.findById.mockResolvedValue(approvedEntry);
 
       await expect(
         service.approve('se-1', 'ch-1', 'admin-1', null),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       await expect(
         service.approve('se-1', 'ch-1', 'admin-1', null),
       ).rejects.toThrow('Only PENDING entries can be approved');
       expect(mockServiceEntryRepo.approveAtomic).not.toHaveBeenCalled();
     });
 
-    it('should throw BadRequestException when points already awarded (data consistency)', async () => {
+    it('should throw InvalidInputError when points already awarded (data consistency)', async () => {
       const alreadyAwarded = {
         ...baseEntry,
         status: 'PENDING' as const,
@@ -1566,14 +1566,14 @@ describe('ServiceEntryService', () => {
 
       await expect(
         service.approve('se-1', 'ch-1', 'admin-1', null),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       await expect(
         service.approve('se-1', 'ch-1', 'admin-1', null),
       ).rejects.toThrow('Points already awarded for this entry');
       expect(mockServiceEntryRepo.approveAtomic).not.toHaveBeenCalled();
     });
 
-    it('should throw BadRequestException when a concurrent approval won the race (RPC no-op)', async () => {
+    it('should throw InvalidInputError when a concurrent approval won the race (RPC no-op)', async () => {
       // Fast-path guards pass on a stale read, but the compare-and-set RPC
       // updates zero rows because another approval already flipped the entry —
       // the at-most-once guarantee. No notification is sent for the loser.
@@ -1582,7 +1582,7 @@ describe('ServiceEntryService', () => {
 
       await expect(
         service.approve('se-1', 'ch-1', 'admin-1', null),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       await expect(
         service.approve('se-1', 'ch-1', 'admin-1', null),
       ).rejects.toThrow(
@@ -1844,13 +1844,13 @@ describe('ServiceEntryService', () => {
       expect(result).toEqual(rejected);
     });
 
-    it('should throw BadRequestException when entry is not PENDING', async () => {
+    it('should throw InvalidInputError when entry is not PENDING', async () => {
       const rejectedEntry = { ...baseEntry, status: 'REJECTED' as const };
       mockServiceEntryRepo.findById.mockResolvedValue(rejectedEntry);
 
       await expect(
         service.reject('se-1', 'ch-1', 'admin-1', null),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       await expect(
         service.reject('se-1', 'ch-1', 'admin-1', null),
       ).rejects.toThrow('Only PENDING entries can be rejected');
@@ -1967,25 +1967,25 @@ describe('ServiceEntryService', () => {
       );
     });
 
-    it('should throw ForbiddenException when member tries to delete another user entry', async () => {
+    it('should throw NotAllowedError when member tries to delete another user entry', async () => {
       mockServiceEntryRepo.findById.mockResolvedValue(baseEntry);
 
       await expect(
         service.delete('se-1', 'ch-1', 'other-user', false),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       await expect(
         service.delete('se-1', 'ch-1', 'other-user', false),
       ).rejects.toThrow('You can only delete your own service entries');
       expect(mockServiceEntryRepo.deleteIfPending).not.toHaveBeenCalled();
     });
 
-    it('should throw BadRequestException when entry is not PENDING', async () => {
+    it('should throw InvalidInputError when entry is not PENDING', async () => {
       const approvedEntry = { ...baseEntry, status: 'APPROVED' as const };
       mockServiceEntryRepo.findById.mockResolvedValue(approvedEntry);
 
       await expect(
         service.delete('se-1', 'ch-1', 'user-1', false),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       await expect(
         service.delete('se-1', 'ch-1', 'user-1', false),
       ).rejects.toThrow('Only PENDING entries can be deleted');

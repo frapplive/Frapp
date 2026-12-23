@@ -1,9 +1,4 @@
 import * as caughtFailure from '../../infrastructure/observability/report-caught-failure';
-import {
-  BadRequestException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
 import { TASK_REPEAT_NEEDS_DUE_DATE } from '@repo/validation';
 import { Task, TaskStatus } from '#domain/entities/task.entity';
 import {
@@ -16,6 +11,11 @@ import {
   taskServices,
   type TaskServices,
 } from '#test/helpers/task-services.fixture';
+import {
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 describe('TaskEditService', () => {
   let mockTaskRepo: TaskServices['mockTaskRepo'];
@@ -168,7 +168,7 @@ describe('TaskEditService', () => {
           due_date: '2099-03-15',
           due_at: '2099-03-20T17:00:00Z',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockTaskRepo.updateUnconfirmed).not.toHaveBeenCalled();
     });
 
@@ -258,7 +258,7 @@ describe('TaskEditService', () => {
 
       await expect(
         taskEdits.update('task-1', 'ch-1', 'admin-1', { title: 'New' }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockTaskRepo.updateUnconfirmed).not.toHaveBeenCalled();
     });
 
@@ -276,7 +276,7 @@ describe('TaskEditService', () => {
 
       await expect(
         taskEdits.update('task-1', 'ch-1', 'admin-1', { title: 'New' }),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
     });
 
     it('keeps the edit when releasing the reminders fails', async () => {
@@ -313,11 +313,11 @@ describe('TaskEditService', () => {
       expect(mockTaskRepo.delete).toHaveBeenCalledWith('task-1', 'ch-1');
     });
 
-    it('should throw NotFoundException when task not found', async () => {
+    it('should throw NotFoundError when task not found', async () => {
       mockTaskRepo.findById.mockResolvedValue(null);
 
       await expect(taskEdits.delete('task-1', 'ch-1')).rejects.toThrow(
-        NotFoundException,
+        NotFoundError,
       );
       expect(mockTaskRepo.delete).not.toHaveBeenCalled();
     });
@@ -387,7 +387,7 @@ describe('TaskEditService', () => {
           false,
           true,
         ),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockTaskRepo.setSubtaskDone).not.toHaveBeenCalled();
     });
 

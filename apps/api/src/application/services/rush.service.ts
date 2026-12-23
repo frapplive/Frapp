@@ -1,12 +1,5 @@
 import { memberLabel } from '@repo/validation';
-import {
-  BadRequestException,
-  ConflictException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { RUSH_CANDIDATE_REPOSITORY } from '#domain/repositories/rush-candidate.repository.interface';
 import type { IRushCandidateRepository } from '#domain/repositories/rush-candidate.repository.interface';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
@@ -20,6 +13,11 @@ import { ChatService } from './chat.service';
 import { RushPipelineService } from './rush-pipeline.service';
 import { RushMarkService } from './rush-mark.service';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 export interface CreateRushCandidateInput {
   chapter_id: string;
@@ -81,7 +79,7 @@ export class RushService {
   ): Promise<RushCandidateView> {
     const candidate = await this.rushRepo.findById(id, chapterId);
     if (!candidate) {
-      throw new NotFoundException('Candidate not found');
+      throw new NotFoundError('Candidate not found');
     }
     return this.toView(candidate, viewer);
   }
@@ -93,11 +91,11 @@ export class RushService {
   ): Promise<RushCandidateView> {
     const nameKey = lowerTrim(name ?? '');
     if (!nameKey) {
-      throw new BadRequestException('Candidate name is required');
+      throw new InvalidInputError('Candidate name is required');
     }
     const matches = await this.rushRepo.findByNameKey(chapterId, nameKey);
     if (matches.length === 0) {
-      throw new NotFoundException('Candidate not found');
+      throw new NotFoundError('Candidate not found');
     }
     // Two prospects can share a name once candidates link to PNMs, so a
     // lookup never picks one silently: it answers 409 `rush.several_match`,
@@ -105,7 +103,7 @@ export class RushService {
     // (`ifc-recruitment.md` § Name lookup). The matches aren't on the 409
     // itself: the API's error body carries a code and a message only.
     if (matches.length > 1) {
-      throw new ConflictException({
+      throw new ConflictError({
         code: RUSH_SEVERAL_MATCH_CODE,
         message: 'Several prospects match',
       });
@@ -123,7 +121,7 @@ export class RushService {
   ): Promise<RushNameMatch[]> {
     const nameKey = lowerTrim(name ?? '');
     if (!nameKey) {
-      throw new BadRequestException('Candidate name is required');
+      throw new InvalidInputError('Candidate name is required');
     }
     const matches = await this.rushRepo.findByNameKey(chapterId, nameKey);
     if (matches.length === 0) return [];
@@ -143,10 +141,10 @@ export class RushService {
   ): Promise<CreateRushCandidateResult> {
     const displayName = input.display_name.trim();
     if (displayName.length === 0) {
-      throw new BadRequestException('display_name is required');
+      throw new InvalidInputError('display_name is required');
     }
     if (displayName.length > 200) {
-      throw new BadRequestException('display_name is too long (max 200)');
+      throw new InvalidInputError('display_name is too long (max 200)');
     }
 
     let candidate: RushCandidate;
@@ -167,7 +165,7 @@ export class RushService {
       });
     } catch (error) {
       if (isUniqueViolation(error)) {
-        throw new ConflictException(
+        throw new ConflictError(
           'A candidate with that name already exists in this chapter',
         );
       }
@@ -187,7 +185,7 @@ export class RushService {
   ): Promise<RushCandidateView> {
     const candidate = await this.rushRepo.findById(id, chapterId);
     if (!candidate) {
-      throw new NotFoundException('Candidate not found');
+      throw new NotFoundError('Candidate not found');
     }
     await this.rushRepo.insertVote(id, chapterId, voter.id);
     return this.toView(candidate, voter);
@@ -201,7 +199,7 @@ export class RushService {
     await this.marks.giveBid(id, chapterId, viewer.id);
     const candidate = await this.rushRepo.findById(id, chapterId);
     if (!candidate) {
-      throw new NotFoundException('Candidate not found');
+      throw new NotFoundError('Candidate not found');
     }
     return this.toView(candidate, viewer);
   }

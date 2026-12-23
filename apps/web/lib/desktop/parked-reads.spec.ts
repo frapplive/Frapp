@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { focusManager, QueryClient, QueryObserver } from "@tanstack/react-query";
-import { restartParkedReads } from "./parked-reads";
+import { readsLanded, restartParkedReads } from "./parked-reads";
 
 /** A read that fails `failures` times first, as a first read at sign-in before the network is up. */
 function failingFirst(answer: string, failures = 1) {
@@ -112,5 +112,47 @@ describe("restartParkedReads", () => {
     await settle();
     expect(read.calls()).toBe(before);
     stop();
+  });
+});
+
+describe("readsLanded (#8804)", () => {
+  afterEach(() => {
+    focusManager.setFocused(undefined);
+  });
+
+  it("is false while a read with old rows failed and waits, and for that read alone", async () => {
+    const queryClient = client();
+    const answers = ["rows"];
+    const watch = (key: string, queryFn: () => Promise<string>) =>
+      new QueryObserver(queryClient, { queryKey: [key], queryFn }).subscribe(
+        () => {},
+      );
+    const stops = [
+      watch("notifications", async () => {
+        const answer = answers.shift();
+        if (!answer) throw new Error("Failed to fetch");
+        return answer;
+      }),
+      watch("tasks", async () => "rows"),
+    ];
+    const landed = (name: string) =>
+      readsLanded(queryClient, ([key]) => key === name);
+    expect(landed("notifications")).toBe(false);
+    await settle();
+    expect(landed("notifications")).toBe(true);
+
+    focusManager.setFocused(false);
+    void queryClient.invalidateQueries({ queryKey: ["notifications"] });
+    await settle();
+    expect(queryClient.getQueryData(["notifications"])).toBe("rows");
+    expect(landed("notifications")).toBe(false);
+    expect(landed("tasks")).toBe(true);
+
+    // Once its rows are back it has landed again.
+    answers.push("newer");
+    void queryClient.invalidateQueries({ queryKey: ["notifications"] });
+    await settle();
+    expect(landed("notifications")).toBe(true);
+    for (const stop of stops) stop();
   });
 });

@@ -1,8 +1,9 @@
-import { BadRequestException, Logger } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import type { Meeting, MeetingSummary } from '#domain/entities/meeting.entity';
 import * as caught from '../../infrastructure/observability/report-caught-failure';
 import { actionItemKey } from '#domain/utils/minutes-task-proposals';
 import { MeetingTaskSuggestionsService } from './meeting-task-suggestions.service';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 const CHAPTER = '11111111-1111-4111-8111-111111111111';
 const WHO_SOLO = {
@@ -395,7 +396,7 @@ describe("actionItemTasks: the minutes' checkboxes", () => {
         { meetings: true, tasks: true },
       ),
     ).rejects.toMatchObject({
-      response: expect.objectContaining({
+      body: expect.objectContaining({
         code: 'meeting.action_item.already_task',
       }),
     });
@@ -691,7 +692,7 @@ describe("actionItemTasks: the minutes' checkboxes", () => {
           null,
         ),
       ).rejects.toMatchObject({
-        response: { code: 'meeting.action_item.already_task' },
+        body: { code: 'meeting.action_item.already_task' },
       });
       expect(tasks.create).not.toHaveBeenCalled();
       expect(itemTasks.claim).not.toHaveBeenCalled();
@@ -1025,7 +1026,7 @@ describe('makeTask: an action item made a task from the minutes (#6062)', () => 
           MODULES,
         ),
       ).rejects.toMatchObject({
-        response: { code: 'meeting.action_item.already_task' },
+        body: { code: 'meeting.action_item.already_task' },
       });
       expect(tasks.create).not.toHaveBeenCalled();
       expect(itemTasks.claim).not.toHaveBeenCalled();
@@ -1066,7 +1067,7 @@ describe('makeTask: an action item made a task from the minutes (#6062)', () => 
         MODULES,
       ),
     ).rejects.toMatchObject({
-      response: { code: 'meeting.action_item.empty' },
+      body: { code: 'meeting.action_item.empty' },
     });
     expect(tasks.create).not.toHaveBeenCalled();
   });
@@ -1133,7 +1134,7 @@ describe('makeTask: an action item made a task from the minutes (#6062)', () => 
         MODULES,
       ),
     ).rejects.toMatchObject({
-      response: { code: 'meeting.action_item.changed' },
+      body: { code: 'meeting.action_item.changed' },
     });
     expect(tasks.create).not.toHaveBeenCalled();
   });
@@ -1151,7 +1152,7 @@ describe('makeTask: an action item made a task from the minutes (#6062)', () => 
         MODULES,
       ),
     ).rejects.toMatchObject({
-      response: { code: 'meeting.action_item.not_posted' },
+      body: { code: 'meeting.action_item.not_posted' },
     });
   });
 
@@ -1168,7 +1169,7 @@ describe('makeTask: an action item made a task from the minutes (#6062)', () => 
         MODULES,
       ),
     ).rejects.toMatchObject({
-      response: { code: 'meeting.action_item.already_task' },
+      body: { code: 'meeting.action_item.already_task' },
     });
     expect(tasks.create).not.toHaveBeenCalled();
   });
@@ -1545,7 +1546,7 @@ describe('makePostedTasks: named action items become tasks as minutes post (#644
     const report = jest.spyOn(caught, 'reportCaughtFailure');
     try {
       tasks.create.mockRejectedValueOnce(
-        new BadRequestException('Everyone you pick must be an active member'),
+        new InvalidInputError('Everyone you pick must be an active member'),
       );
       await service.makePostedTasks(
         posted([line('Book the bus', { owner_user_id: JAKE })]),

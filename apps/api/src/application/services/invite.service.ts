@@ -1,16 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  GoneException,
-  HttpException,
-  HttpStatus,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { INVITE_REPOSITORY } from '#domain/repositories/invite.repository.interface';
 import type { IInviteRepository } from '#domain/repositories/invite.repository.interface';
@@ -81,6 +70,14 @@ import {
   findPossibleExistingMember,
   possibleExistingMemberMessage,
 } from '#domain/utils/possible-existing-member';
+import {
+  ConflictError,
+  GoneError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+  RateLimitedError,
+} from '#domain/errors/domain-error';
 
 /**
  * What an invite is for, read without using it up (#3352). Only what the
@@ -390,7 +387,7 @@ export class InviteService {
       SystemPermissions.RUSH_BID,
     ]);
     if (!may) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         "Your role can't invite someone from Recruitment.",
       );
     }
@@ -534,7 +531,7 @@ export class InviteService {
     );
     if (everyone) return everyone.name;
 
-    throw new BadRequestException({
+    throw new InvalidInputError({
       code: 'invite.role_unresolved',
       message:
         'No role was named, this chapter has no default invite role configured, and it has no seeded Everyone role to fall back to.',
@@ -663,7 +660,7 @@ export class InviteService {
         link.role === role.name && inviteRoleIn(context, link)?.id !== role.id,
     );
     if (holder) {
-      throw new ConflictException({
+      throw new ConflictError({
         code: 'invite.chapter_link_conflict',
         message: `A chapter link made before a role was renamed still uses the name "${role.name}". Turn off the ${withCurrentRoleName(context, holder).role} link first, then make this one.`,
       });
@@ -678,7 +675,7 @@ export class InviteService {
       // Another officer made one for this role at the same moment
       // (`invites_one_chapter_link_per_role_id`, or the name index above).
       if (isUniqueViolation(error)) {
-        throw new ConflictException({
+        throw new ConflictError({
           code: 'invite.chapter_link_conflict',
           message:
             'Another officer just made a chapter link for this role. Reload to see it.',
@@ -716,7 +713,7 @@ export class InviteService {
   ): Promise<BulkEmailInviteResult> {
     const uniqueEmails = dedupeEmails(emails);
     if (prospect && uniqueEmails.length !== 1) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'An invite sent from a prospect goes to one email address.',
       );
     }
@@ -881,13 +878,10 @@ export class InviteService {
       ...ceilings[0],
       roomAt: new Date(now.getTime() + 60_000),
     };
-    throw new HttpException(
-      {
-        code: INVITE_EMAIL_LIMIT_CODE,
-        message: emailInviteLimitMessage(binding, needed, now),
-      },
-      HttpStatus.TOO_MANY_REQUESTS,
-    );
+    throw new RateLimitedError({
+      code: INVITE_EMAIL_LIMIT_CODE,
+      message: emailInviteLimitMessage(binding, needed, now),
+    });
   }
 
   /**
@@ -937,11 +931,11 @@ export class InviteService {
     // Either kind of token (#6560): a member's copy of a chapter link opens
     // its parent, so the parent's used, revoked and expired states decide.
     const resolved = await resolveInviteToken(this.inviteRepo, token);
-    if (!resolved) throw new GoneException('Invite not found');
+    if (!resolved) throw new GoneError('Invite not found');
     const { invite } = resolved;
-    if (invite.used_at) throw new GoneException('Invite already used');
+    if (invite.used_at) throw new GoneError('Invite already used');
     if (new Date(invite.expires_at) < new Date())
-      throw new GoneException('Invite expired');
+      throw new GoneError('Invite expired');
     return resolved;
   }
 
@@ -1008,7 +1002,7 @@ export class InviteService {
     const { invite } = await this.findLiveInvite(token);
     const described = await this.describe(invite);
     // A chapter deleted under a live invite: as dead as the link gets.
-    if (!described) throw new GoneException('Invite not found');
+    if (!described) throw new GoneError('Invite not found');
     // One the redeem would refuse (#1830) says so now, with the redeem's own
     // refusal, rather than offering a Join that can't work.
     if (described.refused) throw inviteRoleOutOfReach();
@@ -1053,10 +1047,10 @@ export class InviteService {
     sharerUserId: string | null;
   }> {
     const resolved = await resolveInviteToken(this.inviteRepo, token);
-    if (!resolved) throw new NotFoundException('Invite not found');
+    if (!resolved) throw new NotFoundError('Invite not found');
     const { invite } = resolved;
     const described = await this.describe(invite);
-    if (!described) throw new NotFoundException('Invite not found');
+    if (!described) throw new NotFoundError('Invite not found');
     const state = linkState(invite, described, now);
     const live = state === 'live';
     // A member's copy was sent when it was made, not when the officer made
@@ -1071,7 +1065,7 @@ export class InviteService {
       now.getTime() - new Date(sentAt).getTime() >
         DEAD_INVITE_DETAILS_DAYS * DAY_MS
     ) {
-      throw new NotFoundException('Invite not found');
+      throw new NotFoundError('Invite not found');
     }
     let memberCount = 0;
     if (live) {
@@ -1211,7 +1205,7 @@ export class InviteService {
     // A member's copy asks its parent's sender (#6560): the officer who can
     // make a new link.
     const resolved = await resolveInviteToken(this.inviteRepo, token);
-    if (!resolved) throw new NotFoundException('Invite not found');
+    if (!resolved) throw new NotFoundError('Invite not found');
     const { invite } = resolved;
     const [described, membership, asker, senderMembership] = await Promise.all([
       this.describe(invite),
@@ -1222,16 +1216,16 @@ export class InviteService {
         invite.chapter_id,
       ),
     ]);
-    if (!described) throw new NotFoundException('Invite not found');
+    if (!described) throw new NotFoundError('Invite not found');
     if (membership) {
-      throw new ConflictException({
+      throw new ConflictError({
         code: 'invite.already_member',
         message: "You're already in this chapter.",
       });
     }
     const state = linkState(invite, described, new Date());
     if (state === 'live') {
-      throw new ConflictException({
+      throw new ConflictError({
         code: 'invite.still_live',
         message: 'This invite still works. Use it to join.',
       });
@@ -1368,7 +1362,7 @@ export class InviteService {
       invite.chapter_id,
     );
     if (existingMember)
-      throw new ConflictException('Already a member of this chapter');
+      throw new ConflictError('Already a member of this chapter');
 
     // The chapter that matters here is the INVITE's, which `ChapterGuard`
     // never sees — it resolves the caller's active chapter, and a brand-new
@@ -1385,7 +1379,7 @@ export class InviteService {
     // ("open it from your chapter list"), not advice to wait for a restore.
     const chapter = await this.chapterRepo.findById(invite.chapter_id);
     if (chapter && isSubscriptionHardLocked(chapter)) {
-      throw new ForbiddenException({
+      throw new NotAllowedError({
         code:
           chapter.subscription_status === 'canceled'
             ? 'chapter.subscription.canceled'
@@ -1417,7 +1411,7 @@ export class InviteService {
         existingMemberCheck.verifiedEmail,
       );
       if (message) {
-        throw new ConflictException({
+        throw new ConflictError({
           code: POSSIBLE_EXISTING_MEMBER_CODE,
           message,
         });
@@ -1429,7 +1423,7 @@ export class InviteService {
     let claimedAt: string | null = null;
     if (!invite.reusable) {
       claimedAt = await this.inviteRepo.markUsedAtomically(invite.id);
-      if (!claimedAt) throw new GoneException('Invite already used');
+      if (!claimedAt) throw new GoneError('Invite already used');
     }
 
     let member: Awaited<ReturnType<IMemberRepository['create']>>;
@@ -1816,11 +1810,11 @@ export class InviteService {
     // An invite ranked above the caller is not listed for them, so it is not
     // found here either (#4546).
     if (!invite || invite.chapter_id !== chapterId || !visible(invite)) {
-      throw new NotFoundException('Invite not found');
+      throw new NotFoundError('Invite not found');
     }
 
     if (invite.used_at) {
-      throw new BadRequestException('Invite has already been used');
+      throw new InvalidInputError('Invite has already been used');
     }
 
     // A redeem racing this write may still land its membership; the revoke
@@ -1837,8 +1831,8 @@ const INVITE_REDEEM_REFUSAL =
   "This invite is for a role its sender can't give. Ask an officer for a new invite.";
 
 /** The 403 preview and redeem answer for such an invite. */
-function inviteRoleOutOfReach(): ForbiddenException {
-  return new ForbiddenException({
+function inviteRoleOutOfReach(): NotAllowedError {
+  return new NotAllowedError({
     code: 'invite.role_out_of_reach',
     message: INVITE_REDEEM_REFUSAL,
   });
@@ -1852,7 +1846,7 @@ function inviteRoleOutOfReach(): ForbiddenException {
  */
 function assertInviteRoleWithinReach(context: RankContext, role: Role): void {
   const refusal = inviteRefusal(context, role);
-  if (refusal) throw new ForbiddenException(refusal);
+  if (refusal) throw new NotAllowedError(refusal);
 }
 
 /**
@@ -1862,7 +1856,7 @@ function assertInviteRoleWithinReach(context: RankContext, role: Role): void {
 function existingInviteRole(context: RankContext, roleName: string): Role {
   const role = context.roles.find((candidate) => candidate.name === roleName);
   if (role) return role;
-  throw new BadRequestException({
+  throw new InvalidInputError({
     code: 'invite.role_unknown',
     message: `This chapter has no role named "${roleName}".`,
   });

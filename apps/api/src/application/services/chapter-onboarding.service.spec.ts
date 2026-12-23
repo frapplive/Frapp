@@ -74,7 +74,6 @@ jest.mock('@sentry/nestjs', () => ({
 import * as Sentry from '@sentry/nestjs';
 
 import { Test, TestingModule } from '@nestjs/testing';
-import { HttpException } from '@nestjs/common';
 import { buildChapterConfigFromArchetype } from '@repo/org-archetypes';
 import {
   CHAPTER_ALREADY_ON_FRAPP_CODE,
@@ -96,6 +95,7 @@ import { SupabaseQueryError } from '../../infrastructure/supabase/supabase-query
 import type { Chapter } from '#domain/entities/chapter.entity';
 import type { ChapterOnboardingInput } from './chapter-onboarding.service';
 import { chapterFixture } from '#test/helpers/entity-fixtures';
+import { RateLimitedError } from '#domain/errors/domain-error';
 
 // Read from the real package, not the mock above: compared against the mocked
 // value, a mock that dropped the constant would make both sides `undefined`.
@@ -200,7 +200,7 @@ describe('ChapterOnboardingService', () => {
     await expect(service.onboard('user-1', directoryDto)).rejects.toMatchObject(
       {
         status: 409,
-        response: { code: CHAPTER_ALREADY_ON_FRAPP_CODE },
+        body: { code: CHAPTER_ALREADY_ON_FRAPP_CODE },
       },
     );
     expect(findLinkedIds).toHaveBeenCalledWith([
@@ -222,7 +222,7 @@ describe('ChapterOnboardingService', () => {
     await expect(service.onboard('user-1', directoryDto)).rejects.toMatchObject(
       {
         status: 409,
-        response: { code: CHAPTER_ALREADY_ON_FRAPP_CODE },
+        body: { code: CHAPTER_ALREADY_ON_FRAPP_CODE },
       },
     );
   });
@@ -304,8 +304,8 @@ describe('ChapterOnboardingService', () => {
       ]);
       const error = (await service
         .onboard('user-1', directoryDto)
-        .catch((e: unknown) => e)) as HttpException;
-      expect(error).toBeInstanceOf(HttpException);
+        .catch((e: unknown) => e)) as RateLimitedError;
+      expect(error).toBeInstanceOf(RateLimitedError);
       expect(error.getStatus()).toBe(429);
       expect(error.getResponse()).toEqual({
         code: 'chapter.start_daily_limit',
@@ -330,8 +330,8 @@ describe('ChapterOnboardingService', () => {
       );
       const error = (await service
         .onboard('user-1', directoryDto)
-        .catch((e: unknown) => e)) as HttpException;
-      expect(error).toBeInstanceOf(HttpException);
+        .catch((e: unknown) => e)) as RateLimitedError;
+      expect(error).toBeInstanceOf(RateLimitedError);
       expect(error.getStatus()).toBe(429);
       expect(error.getResponse()).toEqual({
         code: 'chapter.start_daily_limit',
@@ -346,7 +346,7 @@ describe('ChapterOnboardingService', () => {
       );
       const error = (await service
         .onboard('user-1', directoryDto)
-        .catch((e: unknown) => e)) as HttpException;
+        .catch((e: unknown) => e)) as RateLimitedError;
       expect(error.getStatus()).toBe(429);
       expect((error.getResponse() as { message: string }).message).toMatch(
         /You can start another in about a minute\.$/,

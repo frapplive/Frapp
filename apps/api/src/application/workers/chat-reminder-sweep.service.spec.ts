@@ -1,4 +1,3 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import {
   ChatReminderSweepService,
   REMINDER_NOTIFICATION_CATEGORY,
@@ -9,6 +8,7 @@ import * as caughtFailure from '../../infrastructure/observability/report-caught
 import type { StoredChatMessageReminder } from '#domain/repositories/chat-message-reminder.repository.interface';
 import type { StoredReminderMessage } from '#domain/repositories/chat-message-reminder.repository.interface';
 import { workDue } from '#test/helpers/scheduled-work-probe.stub';
+import { NotAllowedError, NotFoundError } from '#domain/errors/domain-error';
 
 const NOW = Date.parse('2026-11-14T12:00:00.000Z');
 const AT = new Date(NOW).toISOString();
@@ -127,7 +127,7 @@ describe('ChatReminderSweepService', () => {
     expect(notificationService.notifyUser).not.toHaveBeenCalled();
   });
 
-  it.each([new ForbiddenException(), new NotFoundException()])(
+  it.each([new NotAllowedError(), new NotFoundError()])(
     'fires without a push when the member can no longer read the channel (%p)',
     async (refusal) => {
       const { sweep, channelAccess, notificationService } = build();

@@ -1,4 +1,4 @@
-import { ExecutionContext, ForbiddenException } from '@nestjs/common';
+import { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { RUSH_MEMBER_PERMISSIONS } from '@repo/validation';
 import { RushController } from './rush.controller';
@@ -12,6 +12,7 @@ import {
   SystemPermissions,
   SystemRoleKeys,
 } from '#domain/constants/permissions';
+import { NotAllowedError } from '#domain/errors/domain-error';
 
 /**
  * Recruitment's permissions (#4070). Until then every rush route asked only
@@ -85,7 +86,7 @@ describe('RushController permissions', () => {
 
       await expect(
         guardFor(others).canActivate(contextFor(handler)),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
     });
 
     it('admits the seeded Member role, as before the keys existed', async () => {

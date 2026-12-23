@@ -1,11 +1,5 @@
 import * as caughtFailure from '../../infrastructure/observability/report-caught-failure';
 import {
-  NotFoundException,
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-} from '@nestjs/common';
-import {
   ARCHIVED_CHANNEL_REFUSAL,
   CHAT_SINCE_NOT_FOUND_CODE,
   isUnnamedGroupDmName,
@@ -35,6 +29,12 @@ import { ReportedMessageGrant } from './channel-access.service';
 import type { ChatMessageReportView } from '#domain/entities/chat-moderation.entity';
 import { BLOCKED_MESSAGE_CONTENT } from './chat-block-mask';
 import { SYSTEM_SENDER_ID } from '#domain/constants/chat';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 describe('ChatService', () => {
   let service: ChatService;
@@ -192,7 +192,7 @@ describe('ChatService', () => {
           },
           'u-creator',
         ),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
     });
 
     // A channel only some can see needs a list of who: ROLE_GATED with no
@@ -211,7 +211,7 @@ describe('ChatService', () => {
             },
             'u-creator',
           ),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
 
         expect(mockChannelRepo.create).not.toHaveBeenCalled();
       },
@@ -428,7 +428,7 @@ describe('ChatService', () => {
             },
             'u-creator',
           ),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
       });
 
       // A page left open across the deploy still sends the old fields.
@@ -537,7 +537,7 @@ describe('ChatService', () => {
           service.updateChannel('chan-1', 'ch-1', {
             who_can_post: [`role:${EXEC_ROLE}`],
           }),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
       });
 
       it('refuses an empty list', async () => {
@@ -617,7 +617,7 @@ describe('ChatService', () => {
           service.updateChannel('chan-1', 'ch-1', {
             category_id: 'cat-other-chapter',
           }),
-        ).rejects.toThrow(NotFoundException);
+        ).rejects.toThrow(NotFoundError);
         expect(mockCategoryRepo.findById).toHaveBeenCalledWith(
           'cat-other-chapter',
           'ch-1',
@@ -639,7 +639,7 @@ describe('ChatService', () => {
             },
             'u-creator',
           ),
-        ).rejects.toThrow(NotFoundException);
+        ).rejects.toThrow(NotFoundError);
         expect(mockChannelRepo.create).not.toHaveBeenCalled();
       });
 
@@ -670,7 +670,7 @@ describe('ChatService', () => {
 
           await expect(
             service.updateChannel('chan-1', 'ch-1', { who_can_see: null }),
-          ).rejects.toThrow(BadRequestException);
+          ).rejects.toThrow(InvalidInputError);
           expect(mockChannelRepo.update).not.toHaveBeenCalled();
         },
       );
@@ -866,7 +866,7 @@ describe('ChatService', () => {
             service.updateChannel('chan-1', 'ch-1', {
               default_notification_level: 'off',
             }),
-          ).rejects.toThrow(BadRequestException);
+          ).rejects.toThrow(InvalidInputError);
           expect(mockChannelRepo.update).not.toHaveBeenCalled();
         },
       );
@@ -926,7 +926,7 @@ describe('ChatService', () => {
             who_can_see: [],
             is_default: true,
           }),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
         expect(mockChannelRepo.setDefault).not.toHaveBeenCalled();
       });
 
@@ -974,7 +974,7 @@ describe('ChatService', () => {
 
           await expect(
             service.updateChannel('chan-1', 'ch-1', { is_default: true }),
-          ).rejects.toThrow(BadRequestException);
+          ).rejects.toThrow(InvalidInputError);
           expect(mockChannelRepo.setDefault).not.toHaveBeenCalled();
           expect(mockChannelRepo.update).not.toHaveBeenCalled();
         },
@@ -1021,7 +1021,7 @@ describe('ChatService', () => {
 
       await expect(
         service.updateChannel('chan-1', 'ch-1', { who_can_see: [] }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
 
       expect(mockChannelCache.invalidate).not.toHaveBeenCalled();
     });
@@ -1290,7 +1290,7 @@ describe('ChatService', () => {
 
         await expect(
           service.getChannel('ch-priv-theirs', 'ch-1', 'user-1'),
-        ).rejects.toThrow(ForbiddenException);
+        ).rejects.toThrow(NotAllowedError);
       });
 
       it('404s a channel that does not resolve within the chapter', async () => {
@@ -1298,7 +1298,7 @@ describe('ChatService', () => {
 
         await expect(
           service.getChannel('ch-nope', 'ch-1', 'user-1'),
-        ).rejects.toThrow(NotFoundException);
+        ).rejects.toThrow(NotFoundError);
       });
 
       it('still resolves the channel for updateChannel without a per-user check', async () => {
@@ -1443,7 +1443,7 @@ describe('ChatService', () => {
           chapter_id: 'ch-1',
           member_ids: ['user-1'],
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
     });
 
     it('refuses a DM with yourself and creates nothing', async () => {
@@ -1512,7 +1512,7 @@ describe('ChatService', () => {
         )
         .catch((error: unknown) => error);
 
-      expect(refusal).toBeInstanceOf(NotFoundException);
+      expect(refusal).toBeInstanceOf(NotFoundError);
       expect((refusal as Error).message).not.toContain('user-elsewhere');
       expect(mockMemberRepo.findByUserAndChapter).toHaveBeenCalledWith(
         'user-elsewhere',
@@ -1559,7 +1559,7 @@ describe('ChatService', () => {
     it('should reject group DM exceeding 10 members', async () => {
       const memberIds = Array.from({ length: 11 }, (_, i) => `user-${i}`);
       await expect(service.createGroupDm('ch-1', memberIds)).rejects.toThrow(
-        BadRequestException,
+        InvalidInputError,
       );
     });
 
@@ -1618,7 +1618,7 @@ describe('ChatService', () => {
 
       await expect(
         service.createGroupDm('ch-1', ['user-1', 'user-2', 'user-3']),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockChannelRepo.create).not.toHaveBeenCalled();
     });
   });
@@ -1665,7 +1665,7 @@ describe('ChatService', () => {
 
         await expect(
           service.addPrivateChannelMember('ch-chan-1', 'ch-1', 'outsider'),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
         expect(mockChannelRepo.addPrivateChannelMember).not.toHaveBeenCalled();
         expect(mockChannelCache.invalidate).not.toHaveBeenCalled();
       });
@@ -1680,7 +1680,7 @@ describe('ChatService', () => {
 
           await expect(
             service.addPrivateChannelMember('ch-chan-1', 'ch-1', 'user-2'),
-          ).rejects.toThrow(BadRequestException);
+          ).rejects.toThrow(InvalidInputError);
           expect(
             mockChannelRepo.addPrivateChannelMember,
           ).not.toHaveBeenCalled();
@@ -1692,7 +1692,7 @@ describe('ChatService', () => {
 
         await expect(
           service.addPrivateChannelMember('ch-chan-1', 'ch-1', 'user-2'),
-        ).rejects.toThrow(NotFoundException);
+        ).rejects.toThrow(NotFoundError);
         expect(mockChannelRepo.addPrivateChannelMember).not.toHaveBeenCalled();
       });
 
@@ -1702,7 +1702,7 @@ describe('ChatService', () => {
 
         await expect(
           service.addPrivateChannelMember('ch-chan-1', 'ch-1', 'user-2'),
-        ).rejects.toThrow(NotFoundException);
+        ).rejects.toThrow(NotFoundError);
         expect(mockChannelCache.invalidate).not.toHaveBeenCalled();
       });
 
@@ -1780,7 +1780,7 @@ describe('ChatService', () => {
 
         await expect(
           service.removePrivateChannelMember('ch-chan-1', 'ch-1', 'user-1'),
-        ).rejects.toThrow(ConflictException);
+        ).rejects.toThrow(ConflictError);
         expect(mockChannelCache.invalidate).not.toHaveBeenCalled();
       });
 
@@ -1792,7 +1792,7 @@ describe('ChatService', () => {
 
         await expect(
           service.removePrivateChannelMember('ch-chan-1', 'ch-1', 'user-1'),
-        ).rejects.toThrow(NotFoundException);
+        ).rejects.toThrow(NotFoundError);
       });
 
       it('refuses a Group DM, whose membership changes only by leaving', async () => {
@@ -1804,7 +1804,7 @@ describe('ChatService', () => {
 
         await expect(
           service.removePrivateChannelMember('ch-chan-1', 'ch-1', 'user-2'),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
         expect(
           mockChannelRepo.removePrivateChannelMember,
         ).not.toHaveBeenCalled();
@@ -1815,7 +1815,7 @@ describe('ChatService', () => {
 
         await expect(
           service.removePrivateChannelMember('ch-chan-1', 'ch-1', 'user-1'),
-        ).rejects.toThrow(NotFoundException);
+        ).rejects.toThrow(NotFoundError);
       });
     });
   });
@@ -1887,7 +1887,7 @@ describe('ChatService', () => {
 
       await expect(
         service.nameGroupConversation('ch-chan-1', 'ch-1', 'user-1', 'Mine'),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockChannelRepo.update).not.toHaveBeenCalled();
     });
 
@@ -1902,7 +1902,7 @@ describe('ChatService', () => {
 
       await expect(
         service.nameGroupConversation('ch-chan-1', 'ch-1', 'user-1', 'Ours'),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
     });
 
     it('refuses an archived group, which is frozen to every write', async () => {
@@ -1914,7 +1914,7 @@ describe('ChatService', () => {
 
       await expect(
         service.nameGroupConversation('ch-chan-1', 'ch-1', 'user-1', 'Solo'),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockChannelRepo.update).not.toHaveBeenCalled();
     });
 
@@ -1954,7 +1954,7 @@ describe('ChatService', () => {
 
       await expect(
         service.nameGroupConversation('ch-chan-x', 'ch-other', 'user-1', 'X'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockChannelRepo.update).not.toHaveBeenCalled();
     });
 
@@ -1976,7 +1976,7 @@ describe('ChatService', () => {
 
       await expect(
         service.nameGroupConversation('ch-chan-1', 'ch-1', 'user-1', 'general'),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockChannelRepo.update).not.toHaveBeenCalled();
       expect(mockChannelCache.invalidate).not.toHaveBeenCalled();
     });
@@ -2014,7 +2014,7 @@ describe('ChatService', () => {
 
       await expect(
         service.leaveChannel('ch-chan-1', 'ch-1', 'user-1'),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockChannelRepo.leaveGroupDm).not.toHaveBeenCalled();
     });
 
@@ -2026,7 +2026,7 @@ describe('ChatService', () => {
 
       await expect(
         service.leaveChannel('ch-chan-1', 'ch-1', 'user-1'),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockChannelRepo.leaveGroupDm).not.toHaveBeenCalled();
     });
 
@@ -2035,7 +2035,7 @@ describe('ChatService', () => {
 
       await expect(
         service.leaveChannel('ch-chan-x', 'ch-other', 'user-1'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockChannelRepo.leaveGroupDm).not.toHaveBeenCalled();
     });
 
@@ -2048,7 +2048,7 @@ describe('ChatService', () => {
 
       await expect(
         service.leaveChannel('ch-chan-1', 'ch-1', 'user-1'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockChannelCache.invalidate).not.toHaveBeenCalled();
     });
 
@@ -2147,7 +2147,7 @@ describe('ChatService', () => {
 
         await expect(
           service.leaveChannel('ch-dm', 'ch-1', 'user-1'),
-        ).rejects.toThrow(ForbiddenException);
+        ).rejects.toThrow(NotAllowedError);
         expect(mockReadReceiptRepo.hideDirectMessage).not.toHaveBeenCalled();
       });
 
@@ -2157,7 +2157,7 @@ describe('ChatService', () => {
 
         await expect(
           service.leaveChannel('ch-dm', 'ch-1', 'user-1'),
-        ).rejects.toThrow(NotFoundException);
+        ).rejects.toThrow(NotFoundError);
       });
     });
 
@@ -2170,7 +2170,7 @@ describe('ChatService', () => {
 
       await expect(
         service.leaveChannel('ch-chan-1', 'ch-1', 'user-1'),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockChannelRepo.leaveGroupDm).not.toHaveBeenCalled();
       expect(mockReadReceiptRepo.hideDirectMessage).not.toHaveBeenCalled();
     });
@@ -2223,7 +2223,7 @@ describe('ChatService', () => {
 
       await expect(
         service.setDisplayLock('ch-chan-1', 'ch-1', 'u-member', false, true),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockChannelRepo.update).not.toHaveBeenCalled();
     });
 
@@ -2232,7 +2232,7 @@ describe('ChatService', () => {
 
       await expect(
         service.setDisplayLock('ch-chan-1', 'ch-1', 'u-member', false, false),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
     });
 
     it.each(['DM', 'GROUP_DM'] as const)('refuses a %s', async (type) => {
@@ -2240,7 +2240,7 @@ describe('ChatService', () => {
 
       await expect(
         service.setDisplayLock('ch-chan-1', 'ch-1', 'u-officer', true, true),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockChannelRepo.update).not.toHaveBeenCalled();
     });
 
@@ -2254,7 +2254,7 @@ describe('ChatService', () => {
 
       await expect(
         service.setDisplayLock('ch-chan-1', 'ch-1', 'u-creator', false, true),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockChannelRepo.update).not.toHaveBeenCalled();
     });
 
@@ -2290,7 +2290,7 @@ describe('ChatService', () => {
 
       await expect(
         service.setDisplayLock('ch-chan-1', 'ch-1', 'u-member', false, true),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
     });
 
     it('writes nothing when the lock is already in that state', async () => {
@@ -2308,7 +2308,7 @@ describe('ChatService', () => {
 
       await expect(
         service.setDisplayLock('ch-chan-1', 'ch-1', 'u-officer', true, true),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
     });
   });
 
@@ -2356,7 +2356,7 @@ describe('ChatService', () => {
     it('should throw if channel not found', async () => {
       mockChannelRepo.findById.mockResolvedValue(null);
       await expect(service.deleteChannel('ch-chan-x', 'ch-1')).rejects.toThrow(
-        NotFoundException,
+        NotFoundError,
       );
     });
 
@@ -2448,7 +2448,7 @@ describe('ChatService', () => {
       mockChannelRepo.findById.mockResolvedValue(null);
 
       await expect(service.deleteChannel('ch-chan-x', 'ch-1')).rejects.toThrow(
-        NotFoundException,
+        NotFoundError,
       );
 
       expect(mockChannelCache.invalidate).not.toHaveBeenCalled();
@@ -2496,7 +2496,7 @@ describe('ChatService', () => {
         service.getMessages('ch-chan-1', 'ch-1', 'user-1', {
           before: '2026-02-30T00:00:00Z',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockMessageRepo.findByChannel).not.toHaveBeenCalled();
     });
 
@@ -2525,8 +2525,8 @@ describe('ChatService', () => {
         .getMessages('ch-chan-1', 'ch-1', 'user-1', { since: 'msg-purged' })
         .catch((error: unknown) => error);
 
-      expect(refusal).toBeInstanceOf(NotFoundException);
-      expect((refusal as NotFoundException).getResponse()).toEqual(
+      expect(refusal).toBeInstanceOf(NotFoundError);
+      expect((refusal as NotFoundError).getResponse()).toEqual(
         expect.objectContaining({ code: CHAT_SINCE_NOT_FOUND_CODE }),
       );
     });
@@ -2685,7 +2685,7 @@ describe('ChatService', () => {
 
       await expect(
         service.getMessages('ch-chan-x', 'ch-1', 'user-1'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockMessageRepo.findByChannel).not.toHaveBeenCalled();
     });
 
@@ -2694,7 +2694,7 @@ describe('ChatService', () => {
 
       await expect(
         service.getMessages('ch-chan-1', 'ch-1', 'outsider'),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockMessageRepo.findByChannel).not.toHaveBeenCalled();
     });
 
@@ -2707,7 +2707,7 @@ describe('ChatService', () => {
 
       await expect(
         service.getMessages('ch-chan-1', 'ch-1', 'user-1'),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
     });
 
     it('should allow reads of a channel whose who-can-see list names the caller', async () => {
@@ -2735,7 +2735,7 @@ describe('ChatService', () => {
 
       await expect(
         service.getMessages('ch-chan-1', 'ch-1', 'user-1'),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
     });
   });
 
@@ -2997,7 +2997,7 @@ describe('ChatService', () => {
             sender_id: 'user-1',
             content: '   ',
           }),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
       });
 
       it('refuses an attachment whose path belongs to another channel', async () => {
@@ -3021,7 +3021,7 @@ describe('ChatService', () => {
               },
             ],
           }),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
         expect(mockAttachmentRepo.createMany).not.toHaveBeenCalled();
       });
 
@@ -3435,7 +3435,7 @@ describe('ChatService', () => {
             content: 'look',
             attachments: [PHOTO],
           }),
-        ).rejects.toBeInstanceOf(ForbiddenException);
+        ).rejects.toBeInstanceOf(NotAllowedError);
 
         expect(strip).not.toHaveBeenCalled();
         expect(mockMessageRepo.create).not.toHaveBeenCalled();
@@ -3506,7 +3506,7 @@ describe('ChatService', () => {
             content: 'forged card',
             kind,
           }),
-        ).rejects.toBeInstanceOf(ForbiddenException);
+        ).rejects.toBeInstanceOf(NotAllowedError);
       }
 
       expect(mockMessageRepo.create).not.toHaveBeenCalled();
@@ -3807,7 +3807,7 @@ describe('ChatService', () => {
         'refuses a poll card with %s and writes nothing',
         async (_l, payload) => {
           await expect(sendCard('poll', payload)).rejects.toThrow(
-            BadRequestException,
+            InvalidInputError,
           );
           expect(mockMessageRepo.create).not.toHaveBeenCalled();
         },
@@ -3928,7 +3928,7 @@ describe('ChatService', () => {
             title: 'Sober drivers',
             slots: [{ id: 'fri', label: 'Friday', capacity: 0 }],
           }),
-        ).rejects.toBeInstanceOf(BadRequestException);
+        ).rejects.toBeInstanceOf(InvalidInputError);
         expect(mockMessageRepo.create).not.toHaveBeenCalled();
       });
 
@@ -4001,14 +4001,14 @@ describe('ChatService', () => {
       it('refuses a card with too few times, writing nothing', async () => {
         await expect(
           sendFindTime({ ...card, options: card.options.slice(0, 2) }),
-        ).rejects.toBeInstanceOf(BadRequestException);
+        ).rejects.toBeInstanceOf(InvalidInputError);
         expect(mockMessageRepo.create).not.toHaveBeenCalled();
       });
 
       it('refuses it while Events is off', async () => {
         await expect(
           sendFindTime(card, { events: false }),
-        ).rejects.toBeInstanceOf(ForbiddenException);
+        ).rejects.toBeInstanceOf(NotAllowedError);
         expect(mockMessageRepo.create).not.toHaveBeenCalled();
       });
     });
@@ -4061,7 +4061,7 @@ describe('ChatService', () => {
       it('refuses a card it cannot read, writing nothing', async () => {
         await expect(
           sendForm({ title: 'Room picks', questions: [] }),
-        ).rejects.toBeInstanceOf(BadRequestException);
+        ).rejects.toBeInstanceOf(InvalidInputError);
         expect(mockMessageRepo.create).not.toHaveBeenCalled();
       });
 
@@ -4163,10 +4163,10 @@ describe('ChatService', () => {
 
       it('refuses a picker the check refuses, or one sent with no check, writing nothing', async () => {
         await expect(
-          sendPicker(jest.fn().mockRejectedValue(new ForbiddenException('no'))),
-        ).rejects.toBeInstanceOf(ForbiddenException);
+          sendPicker(jest.fn().mockRejectedValue(new NotAllowedError('no'))),
+        ).rejects.toBeInstanceOf(NotAllowedError);
         await expect(sendPicker(undefined)).rejects.toBeInstanceOf(
-          ForbiddenException,
+          NotAllowedError,
         );
         expect(mockMessageRepo.create).not.toHaveBeenCalled();
       });
@@ -4175,7 +4175,7 @@ describe('ChatService', () => {
         const check = jest.fn();
         await expect(
           sendPicker(check, { title: 'T', role_ids: [] }),
-        ).rejects.toBeInstanceOf(BadRequestException);
+        ).rejects.toBeInstanceOf(InvalidInputError);
         expect(check).not.toHaveBeenCalled();
       });
 
@@ -4184,7 +4184,7 @@ describe('ChatService', () => {
         mockMessageRepo.findByClientMessageId.mockResolvedValue(committed);
 
         const result = await sendPicker(
-          jest.fn().mockRejectedValue(new BadRequestException('unmarked')),
+          jest.fn().mockRejectedValue(new InvalidInputError('unmarked')),
         );
 
         expect(result).toEqual({ message: committed, deduplicated: true });
@@ -4222,8 +4222,8 @@ describe('ChatService', () => {
           (error: unknown) => error,
         );
 
-        expect(refusal).toBeInstanceOf(ForbiddenException);
-        expect((refusal as ForbiddenException).getResponse()).toEqual({
+        expect(refusal).toBeInstanceOf(NotAllowedError);
+        expect((refusal as NotAllowedError).getResponse()).toEqual({
           code: 'chapter.module.disabled',
           message: moduleDisabledMessage('polls'),
         });
@@ -4285,7 +4285,7 @@ describe('ChatService', () => {
             client_message_id: '22222222-2222-2222-2222-222222222222',
             enabled_modules: { polls: false },
           }),
-        ).rejects.toBeInstanceOf(ForbiddenException);
+        ).rejects.toBeInstanceOf(NotAllowedError);
         expect(mockMessageRepo.create).not.toHaveBeenCalled();
       });
 
@@ -4300,7 +4300,7 @@ describe('ChatService', () => {
             kind: 'dues',
             enabled_modules: { dues: false },
           }),
-        ).rejects.toBeInstanceOf(ForbiddenException);
+        ).rejects.toBeInstanceOf(NotAllowedError);
         expect(mockMessageRepo.create).not.toHaveBeenCalled();
       });
 
@@ -4331,7 +4331,7 @@ describe('ChatService', () => {
           kind: 'ask_answer',
           payload: { v: 1, asked_by: 'user-2' },
         }),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockMessageRepo.create).not.toHaveBeenCalled();
     });
 
@@ -4474,7 +4474,7 @@ describe('ChatService', () => {
           sender_id: 'outsider',
           content: 'Hello',
         }),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockMessageRepo.create).not.toHaveBeenCalled();
     });
 
@@ -4486,7 +4486,7 @@ describe('ChatService', () => {
           sender_id: 'user-1',
           content: '   ',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
     });
 
     it('should reject when channel is not found for chapter', async () => {
@@ -4499,7 +4499,7 @@ describe('ChatService', () => {
           sender_id: 'user-1',
           content: 'Hello world',
         }),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
 
       expect(mockMessageRepo.create).not.toHaveBeenCalled();
     });
@@ -4514,7 +4514,7 @@ describe('ChatService', () => {
           sender_id: 'outsider',
           content: 'Hello world',
         }),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockMessageRepo.create).not.toHaveBeenCalled();
     });
 
@@ -4532,7 +4532,7 @@ describe('ChatService', () => {
           sender_id: 'user-1',
           content: 'Hello world',
         }),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockMessageRepo.create).not.toHaveBeenCalled();
     });
 
@@ -4551,7 +4551,7 @@ describe('ChatService', () => {
           content: 'Hello world',
           reply_to_id: 'msg-other',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockMessageRepo.create).not.toHaveBeenCalled();
     });
 
@@ -4603,7 +4603,7 @@ describe('ChatService', () => {
               sender_id: 'user-1',
               content: 'Posting in the audit log',
             }),
-          ).rejects.toThrow(ForbiddenException);
+          ).rejects.toThrow(NotAllowedError);
           expect(mockMessageRepo.create).not.toHaveBeenCalled();
         },
       );
@@ -4623,7 +4623,7 @@ describe('ChatService', () => {
             sender_id: 'user-1',
             content: 'Posting in the audit log',
           }),
-        ).rejects.toThrow(ForbiddenException);
+        ).rejects.toThrow(NotAllowedError);
         expect(mockMessageRepo.create).not.toHaveBeenCalled();
       });
     });
@@ -4675,7 +4675,7 @@ describe('ChatService', () => {
             content: 'Agreed',
             reply_to_id: 'msg-same',
           }),
-        ).rejects.toThrow(ForbiddenException);
+        ).rejects.toThrow(NotAllowedError);
         expect(mockMessageRepo.findById).not.toHaveBeenCalled();
         expect(mockMessageRepo.create).not.toHaveBeenCalled();
       });
@@ -4828,7 +4828,7 @@ describe('ChatService', () => {
 
       await expect(
         service.editMessage('msg-1', 'ch-1', 'user-2', 'Hacked'),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(
         mockNotificationService.rewriteChatMessagePreview,
       ).not.toHaveBeenCalled();
@@ -4839,7 +4839,7 @@ describe('ChatService', () => {
 
       await expect(
         service.editMessage('msg-1', 'ch-1', 'user-2', 'Hacked'),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
     });
 
     // #2878: a member who linked their Discord account is the sender of their
@@ -4918,7 +4918,7 @@ describe('ChatService', () => {
 
       await expect(
         service.editMessage('msg-1', 'ch-1', 'user-1', 'Updated'),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
     });
 
     // An edit writes new member-authored content into the channel, so it must
@@ -4934,7 +4934,7 @@ describe('ChatService', () => {
 
       await expect(
         service.editMessage('msg-1', 'ch-1', 'user-1', 'Rewritten'),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
 
       expect(mockMessageRepo.update).not.toHaveBeenCalled();
     });
@@ -5089,7 +5089,7 @@ describe('ChatService', () => {
 
       await expect(
         service.deleteMessage('msg-1', 'ch-1', 'user-2', false),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
     });
 
     describe('a Frapp Intelligence answer posted to the channel (#4713)', () => {
@@ -5116,7 +5116,7 @@ describe('ChatService', () => {
 
         await expect(
           service.deleteMessage('msg-1', 'ch-1', 'user-3', false),
-        ).rejects.toThrow(ForbiddenException);
+        ).rejects.toThrow(NotAllowedError);
         expect(mockMessageRepo.update).not.toHaveBeenCalled();
       });
 
@@ -5128,7 +5128,7 @@ describe('ChatService', () => {
 
         await expect(
           service.deleteMessage('msg-1', 'ch-1', 'user-2', false),
-        ).rejects.toThrow(ForbiddenException);
+        ).rejects.toThrow(NotAllowedError);
       });
     });
 
@@ -5516,7 +5516,7 @@ describe('ChatService', () => {
     it('holds the channel’s own rules: no card in a channel the sender can’t reach', async () => {
       mockChannelRepo.findById.mockResolvedValue(null);
       await expect(send({ content: 'hi' })).rejects.toBeInstanceOf(
-        NotFoundException,
+        NotFoundError,
       );
       expect(mockMessageRepo.create).not.toHaveBeenCalled();
     });
@@ -5661,7 +5661,7 @@ describe('ChatService', () => {
     it('holds the channel’s own rules', async () => {
       mockChannelRepo.findById.mockResolvedValue(null);
       await expect(send({ content: 'hi' })).rejects.toBeInstanceOf(
-        NotFoundException,
+        NotFoundError,
       );
       expect(mockMessageRepo.create).not.toHaveBeenCalled();
     });
@@ -5875,7 +5875,7 @@ describe('ChatService', () => {
       mockMessageRepo.findById.mockResolvedValue({ ...original, ...overrides });
 
       await expect(forward()).rejects.toThrow(
-        new BadRequestException("This message can't be forwarded"),
+        new InvalidInputError("This message can't be forwarded"),
       );
       expect(mockMessageRepo.create).not.toHaveBeenCalled();
     });
@@ -5883,7 +5883,7 @@ describe('ChatService', () => {
     it('answers 404 for a message the caller cannot read', async () => {
       mockMessageRepo.findById.mockResolvedValue(null);
 
-      await expect(forward()).rejects.toThrow(NotFoundException);
+      await expect(forward()).rejects.toThrow(NotFoundError);
       expect(mockMessageRepo.create).not.toHaveBeenCalled();
     });
 
@@ -5918,21 +5918,21 @@ describe('ChatService', () => {
         channel_id: 'ch-hidden',
       });
 
-      await expect(forward()).rejects.toThrow(ForbiddenException);
+      await expect(forward()).rejects.toThrow(NotAllowedError);
       expect(mockMessageRepo.create).not.toHaveBeenCalled();
     });
 
     it('answers 404 for a destination in another chapter', async () => {
       channels(null);
 
-      await expect(forward()).rejects.toThrow(NotFoundException);
+      await expect(forward()).rejects.toThrow(NotFoundError);
       expect(mockMessageRepo.create).not.toHaveBeenCalled();
     });
 
     it('answers 403 for a destination the caller cannot post in', async () => {
       channels({ ...announcementsChannel, id: DEST });
 
-      await expect(forward()).rejects.toThrow(ForbiddenException);
+      await expect(forward()).rejects.toThrow(NotAllowedError);
       expect(mockMessageRepo.create).not.toHaveBeenCalled();
     });
 
@@ -6024,10 +6024,10 @@ describe('ChatService', () => {
 
       await expect(
         service.setMessageFlag('msg-1', 'ch-1', 'user-2', false, 'funny'),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       await expect(
         service.clearMessageFlag('msg-1', 'ch-1', 'user-2', false),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockMessageRepo.compareAndSetFlag).not.toHaveBeenCalled();
     });
 
@@ -6056,10 +6056,10 @@ describe('ChatService', () => {
 
       await expect(
         service.setMessageFlag('msg-1', 'ch-1', 'user-2', false, 'important'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       await expect(
         service.clearMessageFlag('msg-1', 'ch-1', 'user-2', true),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockMessageRepo.compareAndSetFlag).not.toHaveBeenCalled();
     });
 
@@ -6091,7 +6091,7 @@ describe('ChatService', () => {
 
       await expect(
         service.setMessageFlag('msg-1', 'ch-1', 'user-2', false, 'important'),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
     });
 
     it('treats setting the flag a message already has as done, for anyone', async () => {
@@ -6117,7 +6117,7 @@ describe('ChatService', () => {
 
       await expect(
         service.setMessageFlag('msg-1', 'ch-1', 'user-1', false, 'important'),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
     });
 
     it('clears all three fields, and is a no-op on an unflagged message', async () => {
@@ -6231,7 +6231,7 @@ describe('ChatService', () => {
           () => Promise.resolve(false),
           { events: false },
         ),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockMessageRepo.updateIfLiveAndUnscheduled).not.toHaveBeenCalled();
     });
   });
@@ -6277,7 +6277,7 @@ describe('ChatService', () => {
           };
         }
       ).channelAccess;
-      const refusal = new ForbiddenException('No access');
+      const refusal = new NotAllowedError('No access');
       const spy = jest
         .spyOn(access, 'assertChannelAccess')
         .mockRejectedValue(refusal);
@@ -6305,7 +6305,7 @@ describe('ChatService', () => {
 
       await expect(
         service.closeCard('msg-1', 'ch-1', 'user-1', async () => false),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(mockMessageRepo.updateIfLive).not.toHaveBeenCalled();
 
       await service.closeCard('msg-1', 'ch-1', 'user-1', async () => true);
@@ -6429,7 +6429,7 @@ describe('ChatService', () => {
 
       await expect(
         service.pinMessage('msg-1', 'ch-1', 'user-1'),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
     });
 
     it('refuses to pin a deleted message (#1575)', async () => {
@@ -6451,7 +6451,7 @@ describe('ChatService', () => {
 
       await expect(
         service.pinMessage('msg-1', 'ch-1', 'user-1'),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
     });
   });
 
@@ -6515,7 +6515,7 @@ describe('ChatService', () => {
 
       await expect(
         service.unpinMessage('msg-1', 'ch-1', 'user-1'),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
     });
   });
 
@@ -6837,7 +6837,7 @@ describe('ChatService', () => {
       // predicate.
       await expect(
         service.getMessages('ch-dm', 'ch-1', OFFICER),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockMessageRepo.findByChannel).not.toHaveBeenCalled();
     });
 
@@ -6846,7 +6846,7 @@ describe('ChatService', () => {
       // still the 403 it was, wildcard or not.
       await expect(
         service.deleteMessage('msg-sibling', 'ch-1', OFFICER, true),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockMessageRepo.update).not.toHaveBeenCalled();
     });
 
@@ -6873,7 +6873,7 @@ describe('ChatService', () => {
 
       await expect(
         service.deleteReportedMessage(grantFor(), 'ch-1', OFFICER),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockMessageRepo.update).not.toHaveBeenCalled();
     });
 
@@ -6884,7 +6884,7 @@ describe('ChatService', () => {
 
       await expect(
         service.deleteReportedMessage(foreign, 'ch-1', OFFICER),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockMessageRepo.update).not.toHaveBeenCalled();
     });
 
@@ -6893,7 +6893,7 @@ describe('ChatService', () => {
 
       await expect(
         service.deleteReportedMessage(grantFor(), 'ch-1', OFFICER),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockMessageRepo.update).not.toHaveBeenCalled();
     });
 
@@ -6902,7 +6902,7 @@ describe('ChatService', () => {
 
       await expect(
         service.deleteReportedMessage(grantFor(), 'ch-1', OFFICER),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockMessageRepo.update).not.toHaveBeenCalled();
     });
 
@@ -6995,7 +6995,7 @@ describe('ChatService', () => {
 
       await expect(
         service.editMessage('msg-1', 'ch-other', 'user-1', 'Hacked'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockMessageRepo.update).not.toHaveBeenCalled();
     });
 
@@ -7004,7 +7004,7 @@ describe('ChatService', () => {
 
       await expect(
         service.deleteMessage('msg-1', 'ch-other', 'user-1', true),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockMessageRepo.update).not.toHaveBeenCalled();
     });
 
@@ -7013,7 +7013,7 @@ describe('ChatService', () => {
 
       await expect(
         service.pinMessage('msg-1', 'ch-other', 'user-1'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockMessageRepo.update).not.toHaveBeenCalled();
     });
 
@@ -7026,7 +7026,7 @@ describe('ChatService', () => {
 
       await expect(
         service.unpinMessage('msg-1', 'ch-other', 'user-1'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockMessageRepo.update).not.toHaveBeenCalled();
     });
   });
@@ -7079,7 +7079,7 @@ describe('ChatService', () => {
 
       await expect(
         service.markMessageUnread('msg-1', 'ch-1', 'user-1'),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockReadReceiptRepo.upsert).not.toHaveBeenCalled();
     });
 
@@ -7091,7 +7091,7 @@ describe('ChatService', () => {
 
       await expect(
         service.markMessageUnread('msg-1', 'ch-1', 'user-1'),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockReadReceiptRepo.upsert).not.toHaveBeenCalled();
     });
   });
@@ -7230,7 +7230,7 @@ describe('ChatService', () => {
 
     /**
      * Scores only the channel-access 403 as a denial. `sendMessage` can throw
-     * `ForbiddenException` for a second, unrelated reason (`SERVER_ONLY_KINDS`)
+     * `NotAllowedError` for a second, unrelated reason (`SERVER_ONLY_KINDS`)
      * that the mint has no counterpart for, so treating every 403 as an
      * authorization answer would let two different refusals read as agreement.
      * Anything else — a 404, a validation error, a mock left unprimed — is a
@@ -7251,7 +7251,7 @@ describe('ChatService', () => {
         return 'allowed';
       } catch (error) {
         if (
-          error instanceof ForbiddenException &&
+          error instanceof NotAllowedError &&
           CHANNEL_ACCESS_DENIED.has(error.message)
         ) {
           return 'denied';

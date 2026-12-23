@@ -1,4 +1,3 @@
-import { BadRequestException } from '@nestjs/common';
 import type { ChatChannel } from '#domain/entities/chat.entity';
 import { ChatNotificationPreferenceService } from './chat-notification-preference.service';
 import {
@@ -6,6 +5,7 @@ import {
   createChatServiceFixture,
   type ChatServiceFixture,
 } from '#test/helpers/chat-service.fixture';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 // Moved out of `chat.service.spec.ts` with the methods (#1380).
 describe('ChatNotificationPreferenceService', () => {
@@ -209,7 +209,7 @@ describe('ChatNotificationPreferenceService', () => {
           'user-1',
           minutes,
         ),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockChatNotificationPrefs.setChannelMute).not.toHaveBeenCalled();
     });
 

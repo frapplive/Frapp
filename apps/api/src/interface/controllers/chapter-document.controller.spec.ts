@@ -1,4 +1,3 @@
-import { InternalServerErrorException } from '@nestjs/common';
 import { TestingModule } from '@nestjs/testing';
 import { createUnguardedTestingModule } from '#test/helpers/guard-stubs.factory';
 import { ChapterDocumentController } from './chapter-document.controller';
@@ -12,6 +11,7 @@ import {
   PERMISSIONS_KEY,
 } from '../decorators/permissions.decorator';
 import { SystemPermissions } from '#domain/constants/permissions';
+import { InternalFaultError } from '#domain/errors/domain-error';
 
 describe('ChapterDocumentController', () => {
   let controller: ChapterDocumentController;
@@ -91,7 +91,7 @@ describe('ChapterDocumentController', () => {
 
       await expect(
         controller.requestUploadUrl(chapterId, 'user-1', dto),
-      ).rejects.toBeInstanceOf(InternalServerErrorException);
+      ).rejects.toBeInstanceOf(InternalFaultError);
     });
   });
 
@@ -146,7 +146,7 @@ describe('ChapterDocumentController', () => {
           'doc-1',
           dto,
         ),
-      ).rejects.toBeInstanceOf(InternalServerErrorException);
+      ).rejects.toBeInstanceOf(InternalFaultError);
     });
   });
 

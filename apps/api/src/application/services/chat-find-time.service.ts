@@ -1,11 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { ChatMessage } from '#domain/entities/chat.entity';
 import {
   CHAT_MESSAGE_REPOSITORY,
@@ -23,6 +16,12 @@ import {
 import { loadOrganizedCard } from './card-close';
 import { ChannelAccessService } from './channel-access.service';
 import { assertModuleEnabled, type EnabledModules } from './module-gate';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const SCHEDULE_COPY = {
   deleted: 'Cannot schedule a deleted Find a time',
@@ -83,17 +82,15 @@ export class ChatFindTimeService {
     );
     assertModuleEnabled(enabledModules, 'events');
     if (isFindTimeScheduled(payload)) {
-      throw new ConflictException(ALREADY_SCHEDULED);
+      throw new ConflictError(ALREADY_SCHEDULED);
     }
     if (!findTimeOption(payload, input.option_id)) {
-      throw new BadRequestException(`Invalid time: ${input.option_id}`);
+      throw new InvalidInputError(`Invalid time: ${input.option_id}`);
     }
     const event = await this.eventRepo.findById(input.event_id, chapterId);
-    if (!event) throw new NotFoundException('Event not found');
+    if (!event) throw new NotFoundError('Event not found');
     if (event.created_by !== userId) {
-      throw new ForbiddenException(
-        'Link an event you made for this Find a time',
-      );
+      throw new NotAllowedError('Link an event you made for this Find a time');
     }
 
     // A card closed at its end time, or early, keeps that close as it was.
@@ -112,7 +109,7 @@ export class ChatFindTimeService {
     );
     if (scheduled) return scheduled;
     const now = await this.messageRepo.findById(message.id);
-    if (now && !now.is_deleted) throw new ConflictException(ALREADY_SCHEDULED);
-    throw new BadRequestException(SCHEDULE_COPY.deleted);
+    if (now && !now.is_deleted) throw new ConflictError(ALREADY_SCHEDULED);
+    throw new InvalidInputError(SCHEDULE_COPY.deleted);
   }
 }

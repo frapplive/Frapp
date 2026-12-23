@@ -1,11 +1,4 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   ALBUM_ADD_MAX,
   ALBUM_PHOTOS_MAX,
@@ -53,6 +46,11 @@ import {
 } from './signed-objects';
 import { keptPhotoEdge, keptThumbhash } from './photo-metadata';
 import { stripUploadedPhotosMetadata } from './uploaded-photo-metadata';
+import {
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 /** Signed-URL lifetime for an album photo, in seconds, as chat's. */
 const PHOTO_URL_TTL_SECONDS = 60 * 60;
@@ -81,7 +79,7 @@ export function parseChannelPhotosCursor(raw: string): {
   const createdAt = raw.slice(0, at);
   const id = raw.slice(at + 1);
   if (at <= 0 || !UUID.test(id) || Number.isNaN(Date.parse(createdAt))) {
-    throw new BadRequestException('before is not a page cursor');
+    throw new InvalidInputError('before is not a page cursor');
   }
   return { created_at: createdAt, id };
 }
@@ -306,9 +304,9 @@ export class PhotoAlbumService {
     before: { created_at: string; id: string } | null,
   ) {
     const channel = await this.albums.findChannel(chapterId, channelId);
-    if (!channel) throw new NotFoundException('Channel not found');
+    if (!channel) throw new NotFoundError('Channel not found');
     if (!isOpenToWholeChapter(channel)) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'Photos can only come from a channel the whole chapter can read',
       );
     }
@@ -376,7 +374,7 @@ export class PhotoAlbumService {
   ): Promise<ChannelAlbumView> {
     const channel = await this.readableChannel(chapterId, userId, channelId);
     if (following && !canKeepPhotoAlbum(channel)) {
-      throw new ForbiddenException(CHANNEL_ALBUM_REFUSED);
+      throw new NotAllowedError(CHANNEL_ALBUM_REFUSED);
     }
     const result = await this.albums.setChannelAlbum(
       chapterId,
@@ -386,8 +384,7 @@ export class PhotoAlbumService {
       userId,
     );
     // The database refused the channel (its own copy of the rule).
-    if (result === 'closed')
-      throw new ForbiddenException(CHANNEL_ALBUM_REFUSED);
+    if (result === 'closed') throw new NotAllowedError(CHANNEL_ALBUM_REFUSED);
     const album = await this.albums.findChannelAlbum(chapterId, channelId);
     return this.channelAlbumView(channelId, channel, album);
   }
@@ -436,14 +433,14 @@ export class PhotoAlbumService {
         input.cover_photo_id !== null &&
         !photos.some((photo) => photo.id === input.cover_photo_id)
       ) {
-        throw new BadRequestException('That photo is not in this album');
+        throw new InvalidInputError('That photo is not in this album');
       }
       changes.cover_photo_id = input.cover_photo_id;
     }
     let current = album;
     if (Object.keys(changes).length > 0) {
       const updated = await this.albums.update(albumId, chapterId, changes);
-      if (!updated) throw new NotFoundException('Album not found');
+      if (!updated) throw new NotFoundError('Album not found');
       current = updated;
     }
     return this.assemble(current, chapterId, userId, { ...reader, photos });
@@ -548,10 +545,10 @@ export class PhotoAlbumService {
     const uploads = input.uploads ?? [];
     const attachmentIds = [...new Set(input.chat_attachment_ids ?? [])];
     if (uploads.length + attachmentIds.length === 0) {
-      throw new BadRequestException('Pick at least one photo to add');
+      throw new InvalidInputError('Pick at least one photo to add');
     }
     if (uploads.length + attachmentIds.length > ALBUM_ADD_MAX) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `Add at most ${ALBUM_ADD_MAX} photos at a time`,
       );
     }
@@ -566,7 +563,7 @@ export class PhotoAlbumService {
     if (rows.length > 0) {
       const held = await this.albums.countPhotos(chapterId, albumId);
       if (held + rows.length > ALBUM_PHOTOS_MAX) {
-        throw new BadRequestException(
+        throw new InvalidInputError(
           `An album holds at most ${ALBUM_PHOTOS_MAX} photos`,
         );
       }
@@ -594,7 +591,7 @@ export class PhotoAlbumService {
         rows,
       );
       if (inserted === 'duplicate') {
-        throw new BadRequestException(
+        throw new InvalidInputError(
           'One of these photos is already in an album; refresh and try again',
         );
       }
@@ -615,7 +612,7 @@ export class PhotoAlbumService {
     );
     this.assertCanEdit(album, userId, reader);
     const removed = await this.albums.deletePhoto(chapterId, albumId, photoId);
-    if (!removed) throw new NotFoundException('Photo not found');
+    if (!removed) throw new NotFoundError('Photo not found');
     if (removed.storage_path) {
       await this.deleteUploads(
         [
@@ -661,7 +658,7 @@ export class PhotoAlbumService {
   ): Promise<{ album: PhotoAlbum; reader: Reader }> {
     const album = await this.albums.findById(albumId, chapterId);
     if (!album || album.channel_deleted_at) {
-      throw new NotFoundException('Album not found');
+      throw new NotFoundError('Album not found');
     }
     const reader = await this.reader(
       chapterId,
@@ -672,7 +669,7 @@ export class PhotoAlbumService {
       album.channel_id !== null &&
       !reader.readable.includes(album.channel_id)
     ) {
-      throw new NotFoundException('Album not found');
+      throw new NotFoundError('Album not found');
     }
     return { album, reader };
   }
@@ -687,7 +684,7 @@ export class PhotoAlbumService {
       this.albums.findChannel(chapterId, channelId),
       this.channelAccess.canRead(channelId, chapterId, userId),
     ]);
-    if (!channel || !reads) throw new NotFoundException('Channel not found');
+    if (!channel || !reads) throw new NotFoundError('Channel not found');
     return channel;
   }
 
@@ -741,7 +738,7 @@ export class PhotoAlbumService {
     reader: Reader,
   ): void {
     if (album.created_by === userId || reader.managesAll) return;
-    throw new ForbiddenException(
+    throw new NotAllowedError(
       "Only the album's creator or an officer can change it",
     );
   }
@@ -787,12 +784,12 @@ export class PhotoAlbumService {
   ): Promise<NewAlbumPhoto[]> {
     const paths = uploads.map((upload) => upload.storage_path.trim());
     if (new Set(paths).size !== paths.length) {
-      throw new BadRequestException('The same photo is listed twice');
+      throw new InvalidInputError('The same photo is listed twice');
     }
     const prefix = albumUploadPrefix(chapterId);
     for (const path of paths) {
       if (mintedUploadId(prefix, path) === null) {
-        throw new BadRequestException(
+        throw new InvalidInputError(
           "storage_path must be a path from this chapter's album upload URLs",
         );
       }
@@ -859,10 +856,10 @@ export class PhotoAlbumService {
         row.external_url !== null ||
         !row.content_type?.startsWith('image/')
       ) {
-        throw new BadRequestException('That photo is no longer in chat');
+        throw new InvalidInputError('That photo is no longer in chat');
       }
       if (!isOpenToWholeChapter(row.channel)) {
-        throw new ForbiddenException(
+        throw new NotAllowedError(
           'Photos can only come from a channel the whole chapter can read',
         );
       }

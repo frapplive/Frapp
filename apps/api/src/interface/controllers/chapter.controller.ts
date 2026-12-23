@@ -4,7 +4,6 @@ import {
   Controller,
   Delete,
   Get,
-  InternalServerErrorException,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -57,6 +56,7 @@ import {
   FeatureEvent,
   type FeatureEventInput,
 } from '../decorators/feature-event.decorator';
+import { InternalFaultError } from '#domain/errors/domain-error';
 
 /**
  * Compile-time guard that every field `PATCH /chapters/current` can write is
@@ -221,7 +221,7 @@ export class ChapterController {
       dto.content_type,
     );
     if (!ticket.signedUrl || !ticket.storagePath) {
-      throw new InternalServerErrorException(
+      throw new InternalFaultError(
         'Storage did not return a signed upload URL or storage path.',
       );
     }

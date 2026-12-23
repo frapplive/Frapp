@@ -1,9 +1,4 @@
 import {
-  ConflictException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
-import {
   DOCUMENT_TEXT_EXTRACT_MAX_BYTES,
   type IDocumentTextExtractor,
 } from '#domain/adapters/document-text-extractor.interface';
@@ -19,6 +14,11 @@ import {
   BackworkFillService,
   boundedFillSignal,
 } from './backwork-fill.service';
+import {
+  ConflictError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const CHAPTER = 'chapter-1';
 const USER = 'user-1';
@@ -327,14 +327,14 @@ describe('BackworkFillService', () => {
     backwork.findOwnDraft
       .mockResolvedValueOnce(draft({}))
       .mockResolvedValueOnce(null);
-    await expect(run()).rejects.toBeInstanceOf(NotFoundException);
+    await expect(run()).rejects.toBeInstanceOf(NotFoundError);
     expect(gateway.generateObject).not.toHaveBeenCalled();
     expect(release).toHaveBeenCalledTimes(1);
   });
 
   it('refuses a second fill of a draft while one is running', async () => {
     const { run, backwork, gateway } = setup({ claimed: false });
-    await expect(run()).rejects.toBeInstanceOf(ConflictException);
+    await expect(run()).rejects.toBeInstanceOf(ConflictError);
     expect(backwork.claimAiFill).toHaveBeenCalledWith(
       DRAFT,
       CHAPTER,
@@ -351,7 +351,7 @@ describe('BackworkFillService', () => {
     expect(done.release).toHaveBeenCalledTimes(1);
 
     const failed = setup({ file: null });
-    await expect(failed.run()).rejects.toBeInstanceOf(NotFoundException);
+    await expect(failed.run()).rejects.toBeInstanceOf(NotFoundError);
     expect(failed.release).toHaveBeenCalledTimes(1);
   });
 
@@ -445,13 +445,13 @@ describe('BackworkFillService', () => {
 
   it('refuses before reading the file when the member has not said yes', async () => {
     const { run, backwork } = setup({ allowed: false });
-    await expect(run()).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(run()).rejects.toBeInstanceOf(NotAllowedError);
     expect(backwork.findOwnDraft).not.toHaveBeenCalled();
   });
 
   it("is a 404 for a draft that isn't the caller's", async () => {
     const { run, gateway } = setup({ found: false });
-    await expect(run()).rejects.toBeInstanceOf(NotFoundException);
+    await expect(run()).rejects.toBeInstanceOf(NotFoundError);
     expect(gateway.generateObject).not.toHaveBeenCalled();
   });
 

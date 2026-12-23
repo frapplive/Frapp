@@ -1,7 +1,7 @@
 import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.interface';
 import * as Sentry from '@sentry/nestjs';
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadGatewayException, Logger, NotFoundException } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import { AccountDeletionService } from './account-deletion.service';
 import { AnalyticsService } from './analytics.service';
 import { ChannelCacheService } from './channel-cache.service';
@@ -21,6 +21,7 @@ import { AUTH_ADMIN_PROVIDER } from '#domain/adapters/auth-admin.interface';
 import type { IAuthAdminProvider } from '#domain/adapters/auth-admin.interface';
 import { SupabaseQueryError } from '../../infrastructure/supabase/supabase-query-error';
 import { memberFixture, userFixture } from '#test/helpers/entity-fixtures';
+import { NotFoundError, UpstreamError } from '#domain/errors/domain-error';
 
 jest.mock('@sentry/nestjs', () => ({
   captureException: jest.fn(() => 'event-exception'),
@@ -275,7 +276,7 @@ describe('AccountDeletionService', () => {
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
 
     await expect(service.deleteAccount('user-1')).rejects.toBeInstanceOf(
-      BadGatewayException,
+      UpstreamError,
     );
     expect(mockUserRepo.anonymize).not.toHaveBeenCalled();
     expect(mockChatAttachments.discardCascadedUploads).not.toHaveBeenCalled();
@@ -399,7 +400,7 @@ describe('AccountDeletionService', () => {
     // The asymmetry with reports above is the contract: nothing else ever
     // deletes a profile photo, so this one has to be fatal.
     await expect(service.deleteAccount('user-1')).rejects.toThrow(
-      BadGatewayException,
+      UpstreamError,
     );
     expect(mockUserRepo.anonymize).not.toHaveBeenCalled();
     expect(mockAuthAdmin.deleteAuthUser).not.toHaveBeenCalled();
@@ -494,9 +495,7 @@ describe('AccountDeletionService', () => {
   it('404s for an unknown user without touching anything', async () => {
     mockUserRepo.findById.mockResolvedValue(null);
 
-    await expect(service.deleteAccount('ghost')).rejects.toThrow(
-      NotFoundException,
-    );
+    await expect(service.deleteAccount('ghost')).rejects.toThrow(NotFoundError);
     expect(mockUserRepo.anonymize).not.toHaveBeenCalled();
     expect(mockAuthAdmin.deleteAuthUser).not.toHaveBeenCalled();
   });
@@ -524,7 +523,7 @@ describe('AccountDeletionService', () => {
       .deleteAccount('user-1')
       .catch((error: unknown) => error);
 
-    expect(thrown).toBeInstanceOf(BadGatewayException);
+    expect(thrown).toBeInstanceOf(UpstreamError);
     // The storage failure rides on `cause` so Sentry can tell one 502 from
     // another; the client message never carries it (#2131).
     expect(thrown).toMatchObject({ cause: storageError });
@@ -545,7 +544,7 @@ describe('AccountDeletionService', () => {
       .mockRejectedValueOnce(new Error('second prefix 500'));
 
     await expect(service.deleteAccount('user-1')).rejects.toThrow(
-      BadGatewayException,
+      UpstreamError,
     );
     // First folder's objects are gone (they belonged to the requester and the
     // retry re-covers the remainder), but no account data was touched.
@@ -569,7 +568,7 @@ describe('AccountDeletionService', () => {
       .deleteAccount('user-1')
       .catch((error: unknown) => error);
 
-    expect(thrown).toBeInstanceOf(BadGatewayException);
+    expect(thrown).toBeInstanceOf(UpstreamError);
     // The query's own error is the cause, stack and all, so Sentry's linked
     // exception points at the repository; `details` was never on it.
     expect((thrown as Error).cause).toBe(failure);
@@ -586,7 +585,7 @@ describe('AccountDeletionService', () => {
     mockAnalytics.forgetUser.mockResolvedValue(false);
 
     await expect(service.deleteAccount('user-1')).rejects.toThrow(
-      BadGatewayException,
+      UpstreamError,
     );
     expect(mockUserRepo.anonymize).toHaveBeenCalled();
     expect(mockAuthAdmin.deleteAuthUser).not.toHaveBeenCalled();
@@ -601,7 +600,7 @@ describe('AccountDeletionService', () => {
       .deleteAccount('user-1')
       .catch((error: unknown) => error);
 
-    expect(thrown).toBeInstanceOf(BadGatewayException);
+    expect(thrown).toBeInstanceOf(UpstreamError);
     expect(thrown).toMatchObject({ cause: authError });
     expect((thrown as Error).message).not.toContain('gotrue down');
     expect(mockUserRepo.anonymize).toHaveBeenCalled();
@@ -613,7 +612,7 @@ describe('AccountDeletionService', () => {
     mockUserRepo.anonymize.mockResolvedValue(null);
 
     await expect(service.deleteAccount('user-1')).rejects.toThrow(
-      NotFoundException,
+      NotFoundError,
     );
     expect(mockAuthAdmin.deleteAuthUser).not.toHaveBeenCalled();
   });

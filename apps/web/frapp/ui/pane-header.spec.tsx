@@ -25,10 +25,13 @@ vi.mock("./element-width", () => ({
 
 /** Whether the controls crowd the title, as the browser would measure it. */
 const crowded = vi.hoisted(() => ({ current: false }));
+/** Whether they run past its edge, the same way. */
+const overflows = vi.hoisted(() => ({ current: false }));
 /** Whether the meta line has no room for its count and links. */
 const lineCrowded = vi.hoisted(() => ({ current: false }));
 vi.mock("./header-fit", () => ({
   titleCrowded: () => crowded.current,
+  rowOverflows: () => overflows.current,
   metaLineCrowded: () => lineCrowded.current,
 }));
 
@@ -397,6 +400,30 @@ describe("a pane header at a phone's width", () => {
     ).toBeNull();
   });
 
+  it("folds them while narrow once they run past the edge, also late", () => {
+    width.current = 570;
+    overflows.current = false;
+    const header = (action?: ReactNode) => (
+      <HoverWords>
+        <PaneHeader
+          title="Recruitment"
+          views={twoViews()}
+          action={action}
+          onClose={() => {}}
+        />
+      </HoverWords>
+    );
+    const { rerender } = render(header());
+    const more = () =>
+      screen.queryByRole("button", { name: "More controls for Recruitment" });
+    expect(more()).toBeNull();
+    // The page's action comes with its data, after the first draw.
+    overflows.current = true;
+    rerender(header(<button type="button">Share form</button>));
+    expect(more()).not.toBeNull();
+    overflows.current = false;
+  });
+
   it('never draws a "..." with nothing in it: a slot that draws nothing stays', () => {
     // Resources' panes for a member who can't manage: an element that
     // renders nothing, and one view, which draws no switch.
@@ -623,6 +650,39 @@ describe("a pane header's meta links", () => {
     );
     expect(screen.queryByText("64 open")).toBeNull();
     expect(screen.getByRole("heading", { name: "Rush" })).toBeVisible();
+  });
+
+  it("fold before the views do in a narrow header that runs past its edge", () => {
+    width.current = 600;
+    lineCrowded.current = true;
+    overflows.current = true;
+    render(
+      <HoverWords>
+        <PaneHeader
+          title="Rush"
+          meta="64 open"
+          metaLinks={[{ label: "23 closed", onSelect: closed }]}
+          views={
+            <ViewSwitch
+              label="Views"
+              views={[
+                { value: "board", label: "Board" },
+                { value: "list", label: "List" },
+              ]}
+              value="board"
+              onChange={() => {}}
+            />
+          }
+        />
+      </HoverWords>,
+    );
+    // One "...", holding the views and the link; the count is left out.
+    expect(
+      screen.getByRole("button", { name: "More controls for Rush" }),
+    ).toBeVisible();
+    expect(screen.queryByText("64 open")).toBeNull();
+    expect(screen.queryByRole("button", { name: "23 closed" })).toBeNull();
+    overflows.current = false;
   });
 
   it("move into More when the header folds tight", async () => {

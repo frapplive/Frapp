@@ -1,12 +1,4 @@
-import {
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-  BadRequestException,
-  GoneException,
-  ForbiddenException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   ACCOUNT_DELETED_MESSAGE,
   BLANK_NAME_REFUSAL,
@@ -42,6 +34,12 @@ import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { assertUploadRequestAllowed } from './chapter-upload';
 import { stripUploadedPhotoMetadata } from './uploaded-photo-metadata';
+import {
+  GoneError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 /**
  * How old an unconfirmed upload in a member's folder must be before a photo
@@ -67,7 +65,7 @@ export class UserService {
 
   async findById(id: string): Promise<User> {
     const user = await this.userRepo.findById(id);
-    if (!user) throw new NotFoundException('User not found');
+    if (!user) throw new NotFoundError('User not found');
     return user;
   }
 
@@ -92,7 +90,7 @@ export class UserService {
       // The save that confirms the name is setup's own, so it passes the
       // lock an unconfirmed, settled member is under; nothing after it does.
       if (!confirming && (await this.nameLock.isLocked(current))) {
-        throw new ForbiddenException(NAME_LOCK_COPY.refusal);
+        throw new NotAllowedError(NAME_LOCK_COPY.refusal);
       }
       // Recorded before it is saved: a failed audit write refuses the rename
       // instead of saving one no chapter can see (#5801).
@@ -248,7 +246,7 @@ export class UserService {
     const folder = profileFolderPrefix(chapterId, userId);
     const parsed = parseProfilePhotoPath(storagePath);
     if (!parsed || parsed.folder !== folder) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'storage_path must be a photo in your own profile folder',
       );
     }
@@ -259,7 +257,7 @@ export class UserService {
       folder,
     );
     if (!stored.some((object) => object.path === storagePath)) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'No uploaded photo at storage_path. Upload it before confirming.',
       );
     }
@@ -328,9 +326,9 @@ export class UserService {
    */
   private async requireLiveUser(id: string): Promise<User> {
     const existing = await this.userRepo.findById(id);
-    if (!existing) throw new NotFoundException('User not found');
+    if (!existing) throw new NotFoundError('User not found');
     if (existing.deleted_at) {
-      throw new GoneException(ACCOUNT_DELETED_MESSAGE);
+      throw new GoneError(ACCOUNT_DELETED_MESSAGE);
     }
     return existing;
   }
@@ -373,10 +371,10 @@ function namePartsPatch(current: User, data: Partial<User>): Partial<User> {
   const last = tidyNamePart(
     data.last_name !== undefined ? data.last_name : current.last_name,
   );
-  if (!first) throw new BadRequestException(BLANK_NAME_REFUSAL);
+  if (!first) throw new InvalidInputError(BLANK_NAME_REFUSAL);
   const joined = last ? `${first} ${last}` : first;
   if ([...joined].length > DISPLAY_NAME_MAX_LENGTH) {
-    throw new BadRequestException(
+    throw new InvalidInputError(
       tooLongRefusal('your name', DISPLAY_NAME_MAX_LENGTH),
     );
   }
@@ -402,7 +400,7 @@ function confirmsRealName(current: User, data: Partial<User>): boolean {
     return false;
   }
   if (realNamePartProblem(data.last_name) !== null) {
-    throw new BadRequestException(REAL_NAME_COPY.lastNameRequired);
+    throw new InvalidInputError(REAL_NAME_COPY.lastNameRequired);
   }
   return realNamePartProblem(data.first_name) === null;
 }
@@ -424,7 +422,7 @@ function birthdayPatch(current: User, data: Partial<User>): Partial<User> {
   const hasYear = data.birthday_year !== undefined;
   if (!hasMonth && !hasDay && !hasYear) return data;
   if (hasMonth !== hasDay) {
-    throw new BadRequestException(
+    throw new InvalidInputError(
       'Send birthday_month and birthday_day together.',
     );
   }
@@ -432,12 +430,12 @@ function birthdayPatch(current: User, data: Partial<User>): Partial<User> {
   const day = hasDay ? data.birthday_day : current.birthday_day;
   if (month == null || day == null) {
     if (month != null || day != null) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Send birthday_month and birthday_day together.',
       );
     }
     if (hasYear && data.birthday_year != null) {
-      throw new BadRequestException('A birth year needs a month and day.');
+      throw new InvalidInputError('A birth year needs a month and day.');
     }
     return {
       ...data,
@@ -448,7 +446,7 @@ function birthdayPatch(current: User, data: Partial<User>): Partial<User> {
   }
   const year = hasYear ? data.birthday_year : (current.birthday_year ?? null);
   if (!isValidBirthday(month, day, year)) {
-    throw new BadRequestException(
+    throw new InvalidInputError(
       'That birthday has a day its month does not have.',
     );
   }

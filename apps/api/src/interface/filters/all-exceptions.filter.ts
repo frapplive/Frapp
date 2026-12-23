@@ -77,14 +77,14 @@ function extractMessage(exception: HttpException): string | string[] {
  * The structured `code` a client can branch on, or `undefined` (#1020).
  *
  * A throw opts in by passing an object that carries one:
- * `new ForbiddenException({ code: 'chapter.module.disabled', message })`.
+ * `new NotAllowedError({ code: 'chapter.module.disabled', message })`.
  * Only a non-empty string counts, so a numeric or blank `code` leaves the key
  * off the body rather than sending a value no client could match.
  *
- * Only an `HttpException` is read. A raw error that reaches this filter as a
- * 500 can carry a `code` of its own (PostgREST's `{ code: '23505', … }`,
- * Node's `ECONNRESET`), and that one names an implementation detail, not a
- * refusal, so it stays in the server log.
+ * Only a refusal is read, as the Nest exception it is or stands for. A raw
+ * error that reaches this filter as a 500 can carry a `code` of its own
+ * (PostgREST's `{ code: '23505', … }`, Node's `ECONNRESET`), and that one names
+ * an implementation detail, not a refusal, so it stays in the server log.
  */
 function extractCode(exception: HttpException): string | undefined {
   return errorCodeOf(exception.getResponse());
@@ -93,8 +93,8 @@ function extractCode(exception: HttpException): string | undefined {
 /**
  * The single seam for error-shaped observability (issues #846, #481).
  *
- * Every denial the API issues — 401 from the auth guard, 403 from the chapter
- * or role guards, 429 from the throttler — arrives here as an `HttpException`,
+ * Every denial the API issues — 401 from the auth guard, 403 from a guard or a
+ * service, 429 from the throttler or a service's own limit — arrives here,
  * which is why the work plan's "wire through the existing seams, not scattered
  * ad-hoc calls" resolves to this class and not `LoggingInterceptor`. The
  * interceptor logs every request at `log` level and cannot tell a denial from a
@@ -122,7 +122,7 @@ function extractCode(exception: HttpException): string | undefined {
  *    never reach PostHog Logs (#2078). Exception messages stay off that row.
  *    401 / 403 / 429 already have `security_event` and are not double-logged
  *    as `request` here. Matched 4xx keep the interceptor as the request-log
- *    seam so a controller `NotFoundException` is not emitted twice.
+ *    seam so a controller `NotFoundError` is not emitted twice.
  *  - **Every status** → the response body, one `ApiErrorResponseDto`. Its
  *    contract, `code` included, is `spec/architecture/README.md` § 10.
  *

@@ -1,8 +1,3 @@
-import {
-  BadRequestException,
-  GoneException,
-  NotFoundException,
-} from '@nestjs/common';
 import { RushSettingsService } from './rush-settings.service';
 import type { IRushPipelineRepository } from '#domain/repositories/rush-pipeline.repository.interface';
 import type { IRoleRepository } from '#domain/repositories/role.repository.interface';
@@ -13,6 +8,11 @@ import type { RushSettingsRow } from '#domain/entities/rush-pipeline.entity';
 import type { ChannelAccessService } from './channel-access.service';
 import type { RbacService } from './rbac.service';
 import type { InviteService } from './invite.service';
+import {
+  GoneError,
+  InvalidInputError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const CHAPTER = 'ch-1';
 const ACTOR = 'officer-1';
@@ -207,10 +207,10 @@ describe('RushSettingsService', () => {
   it('refuses stale days out of range', async () => {
     await expect(
       service.save(CHAPTER, { stale_days: 0 }, ACTOR),
-    ).rejects.toThrow(BadRequestException);
+    ).rejects.toThrow(InvalidInputError);
     await expect(
       service.save(CHAPTER, { stale_days: 61 }, ACTOR),
-    ).rejects.toThrow(BadRequestException);
+    ).rejects.toThrow(InvalidInputError);
   });
 
   it('refuses a role the person picking it could not invite someone into', async () => {
@@ -238,10 +238,10 @@ describe('RushSettingsService', () => {
   it("refuses another chapter's role and a role that can do everything", async () => {
     await expect(
       service.save(CHAPTER, { new_member_role_id: 'elsewhere' }, ACTOR),
-    ).rejects.toThrow(NotFoundException);
+    ).rejects.toThrow(NotFoundError);
     await expect(
       service.save(CHAPTER, { new_member_role_id: 'president' }, ACTOR),
-    ).rejects.toThrow(BadRequestException);
+    ).rejects.toThrow(InvalidInputError);
     expect(pipelineRepo.saveSettings).not.toHaveBeenCalled();
   });
 
@@ -263,17 +263,17 @@ describe('RushSettingsService', () => {
   it("refuses another chapter's role, or the President's, for the contacts", async () => {
     await expect(
       service.save(CHAPTER, { contacts_role_id: 'elsewhere' }, ACTOR),
-    ).rejects.toThrow(NotFoundException);
+    ).rejects.toThrow(NotFoundError);
     await expect(
       service.save(CHAPTER, { contacts_role_id: 'president' }, ACTOR),
-    ).rejects.toThrow(BadRequestException);
+    ).rejects.toThrow(InvalidInputError);
     expect(pipelineRepo.saveSettings).not.toHaveBeenCalled();
   });
 
   it('answers a Group pick from an older app 410 Gone, and lets its null through as nothing', async () => {
     await expect(
       service.save(CHAPTER, { contacts_group_id: 'group-1' }, ACTOR),
-    ).rejects.toThrow(GoneException);
+    ).rejects.toThrow(GoneError);
     await expect(
       service.save(CHAPTER, { contacts_group_id: null }, ACTOR),
     ).resolves.toMatchObject({ contacts_group_id: null });
@@ -290,7 +290,7 @@ describe('RushSettingsService', () => {
     for (const id of ['dm', 'missing']) {
       await expect(
         service.save(CHAPTER, { card_channel_id: id }, ACTOR),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
     }
   });
 
@@ -298,7 +298,7 @@ describe('RushSettingsService', () => {
     const refusal = await service
       .save(CHAPTER, { card_channel_id: 'hidden' }, ACTOR)
       .catch((error: unknown) => error);
-    expect(refusal).toBeInstanceOf(NotFoundException);
+    expect(refusal).toBeInstanceOf(NotFoundError);
     expect((refusal as Error).message).toBe('Channel not found');
   });
 
