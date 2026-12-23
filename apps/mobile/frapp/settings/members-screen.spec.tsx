@@ -446,9 +446,14 @@ describe("the phone's Members and invites", () => {
   it("drops what only the old type used, and goes back from an unnamed answer", async () => {
     await draw(<MembersPageScreen view="fields" item="new" />);
     await act(async () => control("Name", "onChangeText").onChangeText("Size"));
-    expect(screenText(tree!)).toContain("Longest answer");
+    await act(async () =>
+      control("Longest answer", "onChangeText").onChangeText("9"),
+    );
     await act(async () => control("Type", "onChange").onChange("select"));
     expect(screenText(tree!)).not.toContain("Longest answer");
+    await act(async () => control("Type", "onChange").onChange("text"));
+    expect(control("Longest answer", "onChangeText").value).toBe("");
+    await act(async () => control("Type", "onChange").onChange("select"));
     await type("Add an option", "S");
     await press("Add field");
     expect(state.createField).toHaveBeenCalledWith(
