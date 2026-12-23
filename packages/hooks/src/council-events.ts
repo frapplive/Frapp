@@ -1,8 +1,6 @@
-import {
-  eventQuickDraftFrom,
-  localDateTimeToIso,
-} from "@repo/chat-core/dispatch";
+import { localDateTimeToIso } from "@repo/chat-core/dispatch";
 import { EVENT_FORM_WORDS } from "@repo/chat-core/event-form";
+import { eventQuickDraftFrom } from "@repo/chat-core/event-quick-draft";
 import type { components } from "@repo/api-sdk";
 import {
   formatTimeOfDay,
@@ -432,7 +430,9 @@ export interface CouncilEventDraft {
   description: string;
 }
 
-export function newCouncilEventDraft(now: Date = new Date()): CouncilEventDraft {
+export function newCouncilEventDraft(
+  now: Date = new Date(),
+): CouncilEventDraft {
   const { date, startTime, endTime } = eventQuickDraftFrom({}, now);
   return {
     name: "",
