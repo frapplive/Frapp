@@ -88,7 +88,7 @@ const BID_ICONS: Record<RushBidEvent, ReactNode> = {
 };
 
 const ACTION_ICONS: Record<RushProspectActionKind, ReactNode> = {
-  bidGiven: <S.compose aria-hidden="true" />,
+  bidGiven: <S.recruitment aria-hidden="true" />,
   bidNotGiven: <S.undo aria-hidden="true" />,
   saidNo: <S.close aria-hidden="true" />,
   joined: <S.check aria-hidden="true" />,
@@ -189,9 +189,10 @@ export function ProspectPane({
               variant={main.quiet ? "quiet" : "main"}
               unmet={main.unmet}
               pending={main.pending}
-              // A mark keeps its words where the header is tight: a bare tick
-              // doesn't say what it will mark.
-              glyph={MARK_KINDS.has(main.kind) ? undefined : main.icon}
+              // Beside the board a tight header has room for a mark's words,
+              // and a bare tick doesn't say what it marks. In a phone's window
+              // it has none.
+              glyph={!back && MARK_KINDS.has(main.kind) ? undefined : main.icon}
               onClick={main.onSelect}
             >
               {main.label}

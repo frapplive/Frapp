@@ -64,6 +64,7 @@ import * as Clipboard from "expo-clipboard";
 import { DIRECTORY_WORDS as WORDS, type Directory } from "@repo/hooks";
 import {
   RUSH_INVITE_ADDRESS_HINT,
+  RUSH_INVITE_LINK_TITLE,
   RUSH_INVITE_ONE_ADDRESS,
   type RushInviteProspect,
 } from "@repo/hooks/rush-invite";
@@ -304,6 +305,9 @@ describe("inviting from a prospect's page", () => {
       expires_at: "2026-12-14T00:00:00Z",
     });
     await drawFor();
+    // It works once, so it isn't the link anyone can join with.
+    expect(text()).toContain(RUSH_INVITE_LINK_TITLE);
+    expect(text()).not.toContain(WORDS.linkTitle);
     await press(WORDS.makeLink);
     expect(state.makeOwnLink).toHaveBeenCalledWith({
       role: "Alumni",

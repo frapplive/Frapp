@@ -939,7 +939,7 @@ describe("the rush card", () => {
       bid_state,
     };
     draw(message({ kind: "rush", payload: RUSH } as Partial<ChatMessage>));
-    expect(text()).toContain(CHAT_CARD_WORDS.typed("Rush", word));
+    expect(text()).toContain(CHAT_CARD_WORDS.typed("Recruitment", word));
     expect(controls("button", /bid/i)).toEqual([]);
   });
 

@@ -13,6 +13,7 @@ import {
 import { failureLine } from "@repo/hooks/error-copy";
 import {
   RUSH_INVITE_ADDRESS_HINT,
+  RUSH_INVITE_LINK_TITLE,
   RUSH_INVITE_ONE_ADDRESS,
   type RushInviteProspect,
 } from "@repo/hooks/rush-invite";
@@ -265,7 +266,7 @@ export function InviteDialog({
         <div className="fr:flex fr:items-center fr:gap-3 fr:border-t fr:border-line fr:pt-4">
           <div className="fr:min-w-0 fr:flex-1">
             <p className="fr:m-0 fr:text-label fr:font-semibold fr:text-text">
-              {WORDS.linkTitle}
+              {prospect ? RUSH_INVITE_LINK_TITLE : WORDS.linkTitle}
             </p>
             {link ? (
               <p className="fr:m-0 fr:truncate fr:text-meta fr:text-text-muted">

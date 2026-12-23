@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   RUSH_INVITE_ADDRESS_HINT,
+  RUSH_INVITE_LINK_TITLE,
   RUSH_INVITE_ONE_ADDRESS,
 } from "@repo/hooks/rush-invite";
 import { InviteDialog } from "./invite-dialog";
@@ -293,6 +294,8 @@ describe("InviteDialog", () => {
         prospect={{ candidateId: "p1", email: null, role: "New Member" }}
       />,
     );
+    // It works once, so it isn't the link anyone can join with.
+    expect(screen.getByText(RUSH_INVITE_LINK_TITLE)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Make a link" }));
     expect(
       await screen.findByRole("button", { name: "Copied" }),

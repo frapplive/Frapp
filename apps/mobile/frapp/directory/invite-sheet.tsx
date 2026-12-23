@@ -12,6 +12,7 @@ import {
 import { failureLine } from "@repo/hooks/error-copy";
 import {
   RUSH_INVITE_ADDRESS_HINT,
+  RUSH_INVITE_LINK_TITLE,
   RUSH_INVITE_ONE_ADDRESS,
   type RushInviteProspect,
 } from "@repo/hooks/rush-invite";
@@ -283,7 +284,9 @@ export function InviteSheet({
           ) : null}
           <View style={styles.link}>
             <View style={styles.fill}>
-              <Text style={styles.linkTitle}>{WORDS.linkTitle}</Text>
+              <Text style={styles.linkTitle}>
+                {prospect ? RUSH_INVITE_LINK_TITLE : WORDS.linkTitle}
+              </Text>
               {link ? (
                 <Text style={styles.linkLine} numberOfLines={2}>
                   {WORDS.linkLine(roleLabel, chapterLinkExpiryLabel(link))}

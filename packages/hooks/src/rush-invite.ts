@@ -29,6 +29,9 @@ export type RushInviteProspect = {
 /** The empty address field's words on a prospect's invite, which takes one. */
 export const RUSH_INVITE_ADDRESS_HINT = "Type or paste an address";
 
+/** What a prospect's own link is called: it works once, for them. */
+export const RUSH_INVITE_LINK_TITLE = "One-time link";
+
 /** Why Send waits on an invite from a prospect that holds two addresses. */
 export const RUSH_INVITE_ONE_ADDRESS = "One address only";
 
