@@ -1,0 +1,198 @@
+.sky {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  height: clamp(800px, 62vw, 900px);
+  padding-top: clamp(112px, 9vw, 136px);
+}
+.words {
+  position: relative;
+  z-index: 3;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 var(--site-gutter);
+  pointer-events: none;
+}
+.text {
+  max-width: 480px;
+  pointer-events: auto;
+}
+.text h1 {
+  font-size: clamp(38px, 3.7vw, 58px);
+  letter-spacing: -0.035em;
+  text-wrap: pretty;
+}
+@media (min-width: 1025px) {
+  .text h1 {
+    width: max-content;
+    max-width: min(9.4em, 40vw);
+  }
+}
+.say {
+  max-width: 29em;
+  margin-top: 20px;
+  font-size: clamp(17.5px, 1.4vw, 20px);
+  line-height: 1.5;
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 26px;
+}
+.terms {
+  max-width: 31em;
+  margin-top: 20px;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.date {
+  white-space: nowrap;
+}
+
+.stage {
+  position: absolute;
+  inset: 0 max(0px, calc((100% - 1440px) / 2));
+  z-index: 2;
+}
+.building {
+  position: absolute;
+  bottom: 118px;
+  left: 39.5%;
+  z-index: 0;
+  width: 62%;
+}
+.building svg {
+  filter: brightness(0.8) saturate(0.92);
+}
+.phone {
+  --phone-height: clamp(520px, 46.5vw, 670px);
+  position: absolute;
+  bottom: 24px;
+  left: 52.5%;
+  z-index: 2;
+}
+.laptop {
+  position: absolute;
+  bottom: 34px;
+  left: 71%;
+  z-index: 1;
+  width: 33%;
+}
+.lid {
+  padding: 9px 9px 8px;
+  border-radius: 14px 14px 0 0;
+  background: #0b0a0d;
+  box-shadow:
+    0 0 0 1.5px #8a7f96,
+    0 24px 60px rgba(0, 0, 0, 0.4);
+}
+.lid img {
+  width: 100%;
+  border-radius: 5px;
+}
+.base {
+  height: 15px;
+  margin: 0 -6%;
+  border-radius: 2px 2px 14px 14px;
+  background: linear-gradient(#cfc6d8, #8f849d);
+}
+.lawn {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  height: 150px;
+  background: linear-gradient(#2c4a45, #16262a);
+  box-shadow: 0 -1px 0 #4a6b62;
+}
+
+@media (min-width: 900px) and (max-width: 1239px) {
+  .text {
+    max-width: 380px;
+  }
+  .text h1 {
+    font-size: 40px;
+  }
+  .building {
+    left: 43%;
+    width: 64%;
+  }
+  .phone {
+    --phone-height: 540px;
+    left: 50%;
+  }
+  .laptop {
+    width: 36%;
+  }
+}
+
+/* On a phone the words come first, then the phone and the laptop, then the building behind them all. */
+@media (max-width: 899px) {
+  .sky {
+    height: auto;
+    padding-top: 92px;
+  }
+  .text {
+    max-width: 600px;
+  }
+  .say {
+    margin-top: 14px;
+  }
+  .buttons {
+    gap: 10px;
+    margin-top: 20px;
+  }
+  .buttons a {
+    min-height: 50px;
+    padding: 0 20px;
+    font-size: 16px;
+  }
+  .terms {
+    margin-top: 16px;
+    font-size: 14.5px;
+  }
+  .stage {
+    position: relative;
+    inset: auto;
+    max-width: 600px;
+    margin: 34px auto 0;
+    padding-bottom: 46px;
+  }
+  .phone {
+    --phone-height: 560px;
+    position: relative;
+    bottom: auto;
+    left: 16px;
+  }
+  .laptop {
+    top: 250px;
+    bottom: auto;
+    left: 210px;
+    width: 400px;
+  }
+  .building {
+    position: relative;
+    bottom: auto;
+    left: 3%;
+    width: 94%;
+    margin-top: 64px;
+  }
+  .building svg {
+    filter: none;
+  }
+  .lawn {
+    height: 104px;
+  }
+}
+@media (max-width: 379px) {
+  .text h1 {
+    font-size: 35px;
+  }
+  .buttons a {
+    padding: 0 17px;
+    font-size: 15.5px;
+  }
+}

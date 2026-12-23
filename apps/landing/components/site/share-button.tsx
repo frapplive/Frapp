@@ -1,66 +1,82 @@
 "use client";
 
-import { FOUNDING_CHAPTER_COUNT } from "@repo/validation";
+import { Share } from "lucide-react";
 import { useState } from "react";
-import { captureLandingCta } from "../../lib/posthog/client";
-import type { LandingCtaSurface } from "../../lib/posthog/events";
+import { captureLandingCta, captureShareEnded } from "../../lib/posthog/client";
+import type {
+  LandingCtaSurface,
+  LandingShareResult,
+} from "../../lib/posthog/events";
+import { PRICE_LINE } from "../../lib/site";
+import styles from "./button.module.css";
 
-const SHARE_TEXT = `Frapp is a chat app for chapters. The first ${FOUNDING_CHAPTER_COUNT} chapters get their first semester free.`;
+const SHARE_TEXT = `Frapp is a chat app for chapters. ${PRICE_LINE}.`;
+const SAID_FOR_MS = 2_000;
+
+/** The phone's own share sheet where there is one, otherwise the clipboard. */
+async function shareSite(): Promise<LandingShareResult> {
+  const url = window.location.origin;
+  if (
+    typeof navigator.share === "function" &&
+    window.matchMedia("(pointer: coarse)").matches
+  ) {
+    try {
+      await navigator.share({ title: "Frapp", text: SHARE_TEXT, url });
+      return "shared";
+    } catch (error) {
+      // Closing the sheet is the visitor's answer: leave their clipboard be.
+      if (error instanceof DOMException && error.name === "AbortError")
+        return "closed";
+      // The browser refused the share: fall through to copying.
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    return "copied";
+  } catch {
+    return "failed";
+  }
+}
 
 /**
  * "Share with your exec board" (or, on the Chapters page, "Copy link" to send
- * another chapter): the phone's own share sheet where there is one,
- * otherwise the site's address goes on the clipboard and the button says so.
+ * another chapter). The button says so when the address was copied, and when
+ * it couldn't be.
  */
 export function ShareButton({
   surface,
-  tall = false,
   refer = false,
 }: {
   surface: LandingCtaSurface;
-  tall?: boolean;
-  /** The Chapters page's "Refer a chapter" card: a quiet "Copy link". */
+  /** The Chapters page's "Refer a chapter" card: a smaller "Copy link". */
   refer?: boolean;
 }) {
-  const [copied, setCopied] = useState(false);
+  const [said, setSaid] = useState<string | null>(null);
 
   async function share() {
     captureLandingCta(refer ? "refer-chapter" : "share-exec-board", surface);
-    const url = window.location.origin;
-    if (typeof navigator.share === "function" && window.matchMedia("(pointer: coarse)").matches) {
-      try {
-        await navigator.share({ title: "Frapp", text: SHARE_TEXT, url });
-        return;
-      } catch (error) {
-        // Closing the sheet is the visitor's answer: leave their clipboard be.
-        if (error instanceof DOMException && error.name === "AbortError") return;
-        // The browser refused the share: fall through to copying.
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-    } catch {
-      // No clipboard either; nothing more to do from here.
-    }
+    const result = await shareSite();
+    captureShareEnded(result, surface);
+    if (result !== "copied" && result !== "failed") return;
+    setSaid(result === "copied" ? "Link copied" : "Couldn't copy it");
+    window.setTimeout(() => setSaid(null), SAID_FOR_MS);
   }
 
-  if (refer) {
-    return (
-      <button type="button" className={copied ? "pb yes" : "pb gh"} onClick={share} aria-live="polite">
-        <span className={copied ? "pw off" : "pw"}>Copy link</span>
-        <span className={copied ? "pw" : "pw off"}>Copied</span>
-      </button>
-    );
-  }
   return (
     <button
       type="button"
-      className={["shr", tall ? "tall" : "", copied ? "ok" : ""].filter(Boolean).join(" ")}
+      className={[styles.button, styles.outlined, refer ? styles.small : ""]
+        .filter(Boolean)
+        .join(" ")}
       onClick={share}
-      aria-live="polite"
     >
-      {copied ? "Copied" : "Share with your exec board"}
+      <Share size={refer ? 17 : 21} strokeWidth={1.75} aria-hidden="true" />
+      <span className={styles.swap}>
+        <span aria-hidden={said ? true : undefined}>
+          {refer ? "Copy link" : "Share with your exec board"}
+        </span>
+        <span role="status">{said}</span>
+      </span>
     </button>
   );
 }

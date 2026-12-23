@@ -1,13 +1,13 @@
 import type { NavGlyphName } from "@repo/theme/nav-glyphs";
+import { FOUNDING_CHAPTER_COUNT } from "@repo/validation";
 
 /**
- * The site's version stamp (#6138). Every page view, call to action and
- * waitlist sign-up carries it, so versions of the site can be compared once
- * enough people have seen each. Change it whenever the site's pitch changes
- * enough to be worth comparing; the waitlist API takes 1 to 40 of
- * `[A-Za-z0-9._-]` (`WAITLIST_SITE_VERSION_PATTERN`).
+ * The site's version stamp (#6138). Every page view and call to action
+ * carries it, so versions of the site can be compared once enough people have
+ * seen each. Change it whenever the site's pitch changes enough to be worth
+ * comparing.
  */
-export const SITE_VERSION = "2026-12-a";
+export const SITE_VERSION = "2026-12-b";
 
 /**
  * The host the site is served at. The apex (frapp.live) redirects here, so
@@ -20,12 +20,30 @@ export const SITE_URL = "https://www.frapp.live";
  * What the home `<head>` says Frapp is, in the words people search with
  * (#7939). The visible headline and the share card keep the taglines.
  */
-export const HOME_TITLE = "Frapp: the chapter app for fraternities and sororities";
+export const HOME_TITLE =
+  "Frapp: the chapter app for fraternities and sororities";
 export const HOME_DESCRIPTION =
   "Frapp is the chapter app for fraternities and sororities: channels and direct messages, and what gets said there turns into events, attendance, tasks, minutes and answers.";
 
-/** The site's headline: Home's hero and the footer under the brand. */
-export const TAGLINE = "The group chat that remembers.";
+/*
+ * The price (Paul, 2026-12-22), written once: every page that states it reads
+ * it from here. "Free" and what comes after it always go in one sentence, so
+ * nobody reads the first half alone.
+ */
+export const MONTHLY_PRICE = "$39 a month";
+export const FREE_UNTIL = "August 31, 2027";
+export const PRICE_LINE = `The first ${FOUNDING_CHAPTER_COUNT} chapters are free until ${FREE_UNTIL}, then it's ${MONTHLY_PRICE}`;
+/** The same sentence as a heading, with its date kept on one line. */
+export const PRICE_HEADING = PRICE_LINE.replace(
+  FREE_UNTIL,
+  FREE_UNTIL.replaceAll(" ", "\u00a0"),
+);
+export const PRICE_DETAIL =
+  "The $39 covers everybody in your chapter during the school year, with Frapp Intelligence included, and summers are free. You don't need a card to start, so you can set it up tonight by yourself and invite your exec board when you like how it looks.";
+
+/** What Frapp is, under the brand in the footer. */
+export const FOOTER_LINE =
+  "A chat app for your chapter with the calendar, meetings, tasks and files in it.";
 
 /**
  * The brand tagline (`spec/ui/brand-identity.md` §1), which the home
@@ -44,16 +62,18 @@ export const FEATURES: readonly FeatureLink[] = [
   { name: "Chat", href: "/chat", glyph: "chat" },
   { name: "Events", href: "/events", glyph: "events" },
   { name: "Tasks", href: "/tasks", glyph: "tasks" },
-  { name: "Minutes", href: "/minutes", glyph: "meetings" },
+  { name: "Meetings", href: "/minutes", glyph: "meetings" },
   { name: "Documents", href: "/documents", glyph: "documents" },
   { name: "Ask", href: "/ask", glyph: null },
 ];
 
-export const PLATFORMS = ["iPhone", "Android", "Mac", "Windows", "Web"] as const;
+/** What Frapp runs on today. Android is in Google's closed test, so it is only "on the way". */
+export const PLATFORMS = ["iPhone", "Mac", "Windows", "Web"] as const;
 
 export const ROUTES = {
   home: "/",
-  joined: "/joined",
+  /** The price, at the end of Home until it has its own page. */
+  pricing: "/#pricing",
   chapters: "/chapters",
   apps: "/apps",
   about: "/about",

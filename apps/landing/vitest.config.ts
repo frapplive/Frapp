@@ -1,6 +1,18 @@
-import { defineConfig } from "vitest/config";
+import { defineConfig, type Plugin } from "vitest/config";
+
+/** Next turns an imported picture into its address and size; vitest has to be told. */
+const pictures: Plugin = {
+  name: "landing-pictures",
+  enforce: "pre",
+  load(id) {
+    if (!id.endsWith(".webp")) return null;
+    const src = JSON.stringify(`/_next/static/media/${id.split("/").pop()}`);
+    return `export default { src: ${src}, width: 1200, height: 800 };`;
+  },
+};
 
 export default defineConfig({
+  plugins: [pictures],
   /*
    * The tsconfig keeps `jsx: "preserve"` for Next, which leaves JSX for the
    * transformer to handle. `app/pages.spec.ts` renders every page to

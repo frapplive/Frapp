@@ -1,0 +1,15 @@
+.building {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .light {
+    opacity: 0.1;
+    transition: opacity 0.7s calc(var(--order) * 0.34s + 0.4s);
+  }
+  [data-lit] .light {
+    opacity: 1;
+  }
+}

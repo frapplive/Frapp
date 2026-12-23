@@ -57,7 +57,9 @@ const Agenda = (
 const Year = (
   <FrappCard key="year" title="Frapp noticed" when="Friday, 9:00 AM">
     <div className="ft">Alumni holiday dinner</div>
-    <div className="fs">Held on December 12, 2025. Not on this year&apos;s calendar yet.</div>
+    <div className="fs">
+      Held on December 12, 2025. Not on this year&apos;s calendar yet.
+    </div>
     <div className="fa">
       <FlipButton label="Add to calendar" done="On the calendar" />
       <FlipButton label="Dismiss" done="Dismissed" ghost />
@@ -67,7 +69,9 @@ const Year = (
 
 const Points = (
   <FrappCard key="points" title="Frapp set it up">
-    <div className="you">give 5 points to everyone who came to chapter tonight</div>
+    <div className="you">
+      give 5 points to everyone who came to the meeting tonight
+    </div>
     <div className="ft" style={{ marginTop: 12 }}>
       5 points each to the 44 members who checked in.
     </div>
@@ -84,8 +88,8 @@ export function MoreTimeCard({ when }: { when?: string }) {
     <FrappCard title="Frapp approved one more day" when={when}>
       <div className="ft">Send grad dinner invitations</div>
       <div className="fs">
-        Miles asked for more time because of an exam on the due date. It is now due a day later, and no
-        officer had to step in.
+        Miles asked for more time because of an exam on the due date. It is now
+        due a day later, and no officer had to step in.
       </div>
     </FrappCard>
   );
@@ -105,10 +109,18 @@ const MakeTask = (
 );
 
 const Draft = (
-  <FrappCard key="draft" title="Frapp drafted the minutes" when="Sunday, 7:58 PM">
-    <div className="pt">Grad dinner stays April 18. Jordan is asking if the alumni house is free.</div>
+  <FrappCard
+    key="draft"
+    title="Frapp drafted the minutes"
+    when="Sunday, 7:58 PM"
+  >
+    <div className="pt">
+      Grad dinner stays April 18. Jordan is asking if the alumni house is free.
+    </div>
     <div className="pt">Invitations go out to graduates by March 1.</div>
-    <div className="pt">The house committee fixes the back steps before the alumni come.</div>
+    <div className="pt">
+      The house committee fixes the back steps before the alumni come.
+    </div>
     <div className="fa">
       <FlipButton label="Review and post" done="Posted to the chapter" />
       <span className="fs" style={{ margin: "0 0 0 6px" }}>
@@ -123,7 +135,8 @@ const TaskSuggest = (
     <div className="ft">Ask if the alumni house is free</div>
     <div className="fs">Jordan Ellis · Due Friday</div>
     <div className="fs quote">
-      From the notes: &quot;Jordan thinks the alumni house is free that weekend but nobody has asked.&quot;
+      From the notes: &quot;Jordan thinks the alumni house is free that weekend
+      but nobody has asked.&quot;
     </div>
     <div className="fa">
       <FlipButton label="Add" done="Added" />
@@ -164,14 +177,19 @@ const FromFile = (
 
 const Private = (
   <FrappCard key="private" title="Frapp checked who can open it">
-    <div className="ft">The rush budget is only open to the rush committee.</div>
-    <div className="fs">Frapp answers from it for them, and keeps it out of answers for everyone else.</div>
+    <div className="ft">
+      The recruitment budget is only open to the recruitment committee.
+    </div>
+    <div className="fs">
+      Frapp answers from it for them, and keeps it out of answers for everyone
+      else.
+    </div>
   </FrappCard>
 );
 
 const Series = (
   <FrappCard key="series" title="Frapp set it up">
-    <div className="you">put chapter on the calendar every sunday at 7</div>
+    <div className="you">put our meeting on the calendar every sunday at 7</div>
     <div className="fr">
       <div>
         <div className="h">Chapter meeting</div>

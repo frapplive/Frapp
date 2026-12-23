@@ -1,0 +1,82 @@
+.sign {
+  position: relative;
+  z-index: 4;
+  width: min(440px, 86%);
+  margin: 0 auto;
+  padding-bottom: 30px;
+}
+/* Its two posts. */
+.sign::before,
+.sign::after {
+  content: "";
+  position: absolute;
+  top: 60%;
+  bottom: 0;
+  width: 14px;
+  background: linear-gradient(90deg, #cfc6d8, #8f849d);
+}
+.sign::before {
+  left: 14%;
+}
+.sign::after {
+  right: 14%;
+}
+.plate {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  height: 112px;
+  padding: 8px 22px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: linear-gradient(#f7f1e4, #e4dac6);
+  box-shadow:
+    0 0 0 4px #8b7db0,
+    0 16px 34px rgba(0, 0, 0, 0.45);
+  color: #241d18;
+  text-align: center;
+}
+.plate > div {
+  width: 100%;
+}
+.plate span {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+  font-size: 42px;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+}
+
+.setup {
+  --setup-pad: 18px;
+  position: relative;
+  z-index: 4;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 2px 0 18px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 22px;
+  background: rgba(11, 10, 13, 0.86);
+}
+
+@media (max-width: 899px) {
+  .sign {
+    width: min(330px, 84%);
+    padding-bottom: 24px;
+  }
+  .plate {
+    height: 84px;
+    padding: 6px 14px;
+  }
+  .plate span {
+    font-size: 30px;
+  }
+  .setup {
+    --setup-pad: 12px;
+    padding-bottom: 14px;
+  }
+}

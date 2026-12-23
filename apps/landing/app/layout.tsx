@@ -22,7 +22,7 @@ const figtree = localFont({
  * The home `<head>`: a title and description that say what Frapp is for, in
  * the words people search with (#7939, `HOME_TITLE` in `lib/site.ts`). The
  * share card still draws the brand tagline (`spec/ui/brand-identity.md` §1),
- * so its alt says it; the page's own headline is the site's (`TAGLINE`).
+ * so its alt says it.
  * Every page's canonical resolves against `metadataBase`, the served host.
  */
 export const metadata: Metadata = {

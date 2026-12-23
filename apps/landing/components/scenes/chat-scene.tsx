@@ -22,7 +22,11 @@ const CHANNELS: {
     sub: "48 members",
     composer: "Message # everyone",
     msgs: [
-      { who: PEOPLE.elias, at: "9:02 AM", text: "chapter tonight at 7, mandatory" },
+      {
+        who: PEOPLE.elias,
+        at: "9:02 AM",
+        text: "meeting tonight at 7, mandatory",
+      },
       { who: PEOPLE.tess, at: "9:10 AM", text: "lab til 8, sending an excuse" },
       { who: PEOPLE.jordan, at: "9:14 AM", text: "what's the door code" },
     ],
@@ -53,12 +57,16 @@ const CHANNELS: {
     more: { who: PEOPLE.miles, at: "2:44 PM", text: "on it this weekend" },
   },
   {
-    label: "# rush",
-    title: "# rush",
-    sub: "Rush committee",
-    composer: "Message # rush",
+    label: "# recruitment",
+    title: "# recruitment",
+    sub: "Recruitment committee",
+    composer: "Message # recruitment",
     msgs: [
-      { who: PEOPLE.maya, at: "4:20 PM", text: "3 guys coming to the bbq thursday" },
+      {
+        who: PEOPLE.maya,
+        at: "4:20 PM",
+        text: "3 people coming to the bbq thursday",
+      },
       { who: PEOPLE.miles, at: "4:22 PM", text: "i can pick them up" },
       { who: PEOPLE.jordan, at: "4:30 PM", text: "adding them to the list" },
     ],
@@ -107,15 +115,28 @@ export function ChannelsPanelScene() {
     <div ref={ref} className={run ? "vz run" : "vz"}>
       <div style={{ position: "absolute", left: 64, top: 124 }}>
         {CHANNELS.map((c, n) => (
-          <button key={c.label} type="button" className="cw" aria-pressed={n === index} onClick={() => pick(n)}>
+          <button
+            key={c.label}
+            type="button"
+            className="cw"
+            aria-pressed={n === index}
+            onClick={() => pick(n)}
+          >
             {c.label}
           </button>
         ))}
       </div>
-      <div className="cwn lg2" style={{ left: 560, top: 56, width: 656, height: 508 }}>
+      <div
+        className="cwn lg2"
+        style={{ left: 560, top: 56, width: 656, height: 508 }}
+      >
         <div className="tp">
           {CHANNELS.map((c, n) => (
-            <div key={c.label} className={n === index ? "cg in" : "cg"} aria-hidden={n !== index}>
+            <div
+              key={c.label}
+              className={n === index ? "cg in" : "cg"}
+              aria-hidden={n !== index}
+            >
               <div className="tb2">
                 {c.title}
                 <span>{c.sub}</span>
@@ -138,7 +159,13 @@ export function ChannelsScene() {
   return (
     <div ref={ref} className={run ? "vz run" : "vz"} style={{ padding: 6 }}>
       {CHANNELS.map((c, n) => (
-        <button key={c.label} type="button" className="cw" aria-pressed={n === index} onClick={() => pick(n)}>
+        <button
+          key={c.label}
+          type="button"
+          className="cw"
+          aria-pressed={n === index}
+          onClick={() => pick(n)}
+        >
           {c.label}
         </button>
       ))}

@@ -1,0 +1,37 @@
+/* Home's own type. `:where` keeps it as weak as a plain element rule, so a room's class always wins. */
+
+.home {
+  background: #100e14;
+  font-size: 18px;
+  line-height: 1.55;
+}
+:where(.home) h1,
+:where(.home) h2,
+:where(.home) h3 {
+  font-weight: 300;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+:where(.home) h2 {
+  font-size: clamp(31px, 3.5vw, 51px);
+}
+:where(.home) p {
+  text-wrap: pretty;
+}
+/* A room's paragraph. */
+.say {
+  max-width: 29em;
+  margin-top: 20px;
+  color: #fff;
+  font-size: clamp(17.5px, 1.4vw, 20px);
+  line-height: 1.5;
+}
+.say a {
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.5);
+  text-underline-offset: 4px;
+}
+.beside {
+  margin-bottom: 6px;
+}

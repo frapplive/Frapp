@@ -67,8 +67,8 @@ Rather than duplicating per-project tables here, use the two canonical sources:
   missing from Infisical):
   - **`frapp-web` (`apps/web`):** requires `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
     and `NEXT_PUBLIC_SUPABASE_URL` (plus optional keys in `APP_CONFIG_KEYS["frapp-web"].optional`).
-  - **`frapp-landing` (`apps/landing`):** requires **both** `NEXT_PUBLIC_API_URL` and
-    `NEXT_PUBLIC_APP_URL` (plus optional keys in `APP_CONFIG_KEYS["frapp-landing"].optional`).
+  - **`frapp-landing` (`apps/landing`):** requires `NEXT_PUBLIC_APP_URL` (plus optional
+    keys in `APP_CONFIG_KEYS["frapp-landing"].optional`).
 - **Per-environment values and semantics:**
   [`ENV_REFERENCE.md` § apps/web](../../internal/environment/ENV_REFERENCE.md#appsweb-nextjs--vercel)
   and
