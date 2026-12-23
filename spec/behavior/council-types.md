@@ -367,7 +367,7 @@ These are requests to the workers who own each design, sent through Winston's hu
 
 **URLs and UI (ADR-27, the UI design):**
 1. **The council tab set** reads the recruitment model, not only `kind` (ADR-27's mobile rollout). Every council keeps Chat and Events first and second; the third is Recruitment, or Chapters for a `none` council.
-2. **Council creation:** picking NPHC, MGC or Other skips every recruitment step and seeds that type's role pack. The Unverified badge and link flow are unchanged.
+2. **Council creation:** picking NPHC, MGC or Other skips every recruitment step and seeds that type's role pack. The approval step and link flow are unchanged.
 3. **Campus home** draws each council's card by type ([§ What each council's space shows](#what-each-councils-space-shows)). An NPHC or MGC chapter's entry has no "I'm interested" action, only the officer contact the chapter chooses to show.
 
 ## Decisions for Paul

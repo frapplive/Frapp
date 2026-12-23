@@ -45,7 +45,7 @@ describe("console-machine.sh's options", () => {
     const script = read(SCRIPT);
     assert.doesNotMatch(script, /DATABASE_URL|SUPABASE_PUBLISHABLE_KEY|ANTHROPIC_API_KEY/);
     // The real machine gets its certificate from a certificate authority; only a test run signs its own.
-    assert.match(script, /\[\[ -z "\$TEST_MODE" \]\] \|\| TLS="tls internal"/);
+    assert.match(script, /\[\[ -z "\$TEST_MODE" \]\] \|\| TLS='tls internal\\n\\tbind 127\.0\.0\.1'/);
   });
 });
 

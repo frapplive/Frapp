@@ -47,7 +47,7 @@ export const SystemPermissions = {
 
   ROLES_MANAGE: 'roles:manage',
   // With `roles:manage`, reach your own rank as well as below it when giving
-  // and taking roles (Paul, 2026-11-20, #5725): `canAssignAt` in role-rank.ts.
+  // and taking roles (Paul, 2026-11-20, #5725): `assignsAtRank` in @repo/validation.
   ROLES_ASSIGN_OWN_LEVEL: 'roles:assign_own_level',
 
   CHANNELS_CREATE: 'channels:create',
@@ -68,7 +68,9 @@ export const SystemPermissions = {
   BACKWORK_UPLOAD: 'backwork:upload',
   BACKWORK_ADMIN: 'backwork:admin',
 
-  GEOFENCES_MANAGE: 'geofences:manage',
+  // The stored string is from when this managed study zones (#8758). Roles
+  // hold it, so it keeps its name.
+  STUDY_HOURS_MANAGE: 'geofences:manage',
 
   POLLS_CREATE: 'polls:create',
   POLLS_VIEW_ALL: 'polls:view_all',
@@ -207,9 +209,8 @@ export const ALUMNI_ROLE_NAME = 'Alumni';
 
 /**
  * What the top two starting tiers give their roles in a new chapter (#4068
- * decision 9). `announcements:post` decides no channel's posters since #3722,
- * but the Discord importer still starts a read-only channel's posters from
- * its holders (#4286), so it keeps officers posting there too.
+ * decision 9). `announcements:post` decides nothing since #3722 and the
+ * Discord import's removal (#8715); it stays only because saved roles hold it.
  */
 const OFFICER_DEFAULT_PERMISSIONS = [
   SystemPermissions.SERVICE_APPROVE,

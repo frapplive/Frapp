@@ -2,7 +2,6 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SetupChecklist, SetupRow as Line } from "@repo/hooks";
-import { studyZonesAddress } from "@repo/hooks/points-tools";
 import { SETUP_CHECKLIST_WORDS as WORDS } from "@repo/validation";
 
 /**
@@ -49,9 +48,8 @@ const rows = [
   line("roles", false, WORDS.onlyYouHaveOne),
   line("event", false, WORDS.noEvent),
   line("document", false, WORDS.noDocument),
-  line("study-zone", false, WORDS.noZone),
 ];
-const list = { rows, done: 1, total: 5, progress: WORDS.progress(1, 5) };
+const list = { rows, done: 1, total: 4, progress: WORDS.progress(1, 4) };
 const setup = (changes: Partial<SetupChecklist> = {}): SetupChecklist => ({
   offered: true,
   title: "Set up Northfield",
@@ -74,7 +72,7 @@ describe("the setup row over the channels", () => {
   it("says how far along it is, and opens the page", async () => {
     render(<SetupRow />);
     await userEvent.click(
-      screen.getByRole("button", { name: /Set up Northfield.*1 of 5 done/ }),
+      screen.getByRole("button", { name: /Set up Northfield.*1 of 4 done/ }),
     );
     expect(h.push).toHaveBeenCalledWith("/setup");
     expect(h.asked).toHaveBeenLastCalledWith({ pageOpen: false });
@@ -110,7 +108,7 @@ describe("the setup page", () => {
   it("draws a part of the bar for each line, the done ones lit", () => {
     const { container } = render(<SetupPage />);
     const bar = container.querySelector('[data-part="progress-parts"]')!;
-    expect(bar.children).toHaveLength(5);
+    expect(bar.children).toHaveLength(4);
     expect(bar.querySelectorAll("[data-done]")).toHaveLength(1);
   });
 
@@ -133,7 +131,6 @@ describe("the setup page", () => {
         "/events?new=1",
       ],
       ["Upload the bylaws, not done, Nothing in Resources", "/documents?new=1"],
-      ["Add a study zone, not done, No zones yet", studyZonesAddress()],
     ]);
   });
 

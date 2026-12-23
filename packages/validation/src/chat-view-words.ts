@@ -532,20 +532,20 @@ export const COMPOSER_WORDS = {
   /** Send, greyed, says why under the pointer. */
   nothingToSend: "Write something first",
   emoji: "Emoji",
-  /** The strip over the field while you answer a message. */
+  /** In the box over the words while you answer a message (`composerQuote`). */
   replyingTo: "Replying to",
   stopReplying: "Stop replying",
-  /** The strip over the field while you change your own message. */
+  /** And while you change your own message. */
   editing: "Editing your message",
   stopEditing: "Stop editing",
   saveEdit: "Save",
   /**
-   * The strip over the field while a message waits to be forwarded here
-   * (#6524): "Forwarding a message from Maya Kim", or the first alone where
+   * And while a message waits to be forwarded here
+   * (#6524): "Forwarding from Maya Kim", or the first alone where
    * its author can't be named.
    */
   forwarding: "Forwarding a message",
-  forwardingFrom: "Forwarding a message from",
+  forwardingFrom: "Forwarding from",
   stopForwarding: "Don't forward",
   /** Over the field while a forward waits offline: it has no outbox. */
   forwardOffline:

@@ -11,9 +11,9 @@
  * it is a tab of Chapter settings, and a pathname can't tell Plan and
  * billing from Roles, so
  * mapping `/settings` would mark a lapse alert read on a visit to Roles. A
- * billing row is read when it is opened. The report queue and Discord import
- * live inside Chapter settings too (#3837), so they mark their own rows read
- * while they are open (`MarkScreensSeen` in `settings-page.tsx`).
+ * billing row is read when it is opened. The report queue lives
+ * inside Chapter settings too (#3837), so it marks its own rows read while it
+ * is open (`ReadNotices` in `settings/chapter-chat-page.tsx`).
  */
 import { MINUTES_LINK_PATH_PREFIX } from "@repo/validation";
 import { PAGE_PATHS, PLACE_PATHS } from "./pages";
@@ -23,10 +23,7 @@ const SCREENS_BY_ROUTE: readonly (readonly [string, readonly string[]])[] = [
   // every task, the reviews and requests for more time waiting on the
   // member, the suggested tasks (#7460) and the weekly recap (#4985), which
   // the old Activity page held before the flip (#6460).
-  [
-    PLACE_PATHS.calendar,
-    ["events", "tasks", "activity", "ai_suggestions"],
-  ],
+  [PLACE_PATHS.calendar, ["events", "tasks", "activity", "ai_suggestions"]],
   // Suggested tasks are reviewed under the minutes they came from too,
   // where the notice for them opens (#7811).
   [MINUTES_LINK_PATH_PREFIX.slice(0, -1), ["ai_suggestions"]],

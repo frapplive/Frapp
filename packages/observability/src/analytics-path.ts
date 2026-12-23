@@ -22,7 +22,7 @@ export function pathOnlyAnalyticsPath(value: string): string | undefined {
  * A path segment that names a screen: lowercase words joined by hyphens
  * (`chat-thread`), a route group (`(tabs)`), or an already-templated param
  * (`[id]`), at most 24 characters. Every web, landing and mobile route is one
- * of these (the longest, `discord-import`, is 14); anything else (an id, a
+ * of these (the longest, `desktop-sign-in`, is 15); anything else (an id, a
  * token, an email, a code) is what the template must not keep.
  */
 const SCREEN_SEGMENT =

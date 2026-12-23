@@ -266,7 +266,7 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     title: "Chapter chat",
     cluster: 2,
     symbol: "chat",
-    keywords: ["channels", "announcements", "polls", "discord"],
+    keywords: ["channels", "announcements", "polls"],
     tabs: [
       { id: "chat", title: "Chat" },
       { id: "announcements", title: "Announcements" },
@@ -296,8 +296,7 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     keywords: ["service hours", "study hours", "leaderboard", "goals"],
     tabs: [
       { id: "points", title: "Points" },
-      { id: "service", title: "Service hours" },
-      { id: "study", title: "Study hours" },
+      { id: "hours", title: "Hours" },
     ],
   },
   {
@@ -414,10 +413,21 @@ export function settingsPageBySlug(
   );
 }
 
+/**
+ * Views that are gone, by the one that took their place, so a kept link
+ * still lands: study zones and the weekly study goal (#8758).
+ */
+const MOVED_VIEWS: ReadonlyMap<string, SettingsPageView> = new Map([
+  ["study-zones", "study-hours"],
+  ["goal-study", "study-hours"],
+]);
+
 /** A `?view=` value as one of the lists a page opens, or `undefined`. */
 export function settingsPageView(
   value: string | string[] | null | undefined,
 ): SettingsPageView | undefined {
+  const moved = typeof value === "string" ? MOVED_VIEWS.get(value) : undefined;
+  if (moved) return moved;
   return typeof value === "string" &&
     (SETTINGS_PAGE_VIEWS as readonly string[]).includes(value)
     ? (value as SettingsPageView)
@@ -426,12 +436,15 @@ export function settingsPageView(
 
 /**
  * A `?item=` value: which tier, role or group a view opens (3F5, #7447),
- * or which study zone Study zones' map editor opens (`new` for a new one,
- * #7713), beside `?view=`. An id is opaque here; the page finds it or says it's gone.
+ * or whose study hours Study hours opens (#8758), beside its `?view=`. An id
+ * is opaque here; the page finds it or says it's gone. A view that is gone
+ * named an item of its own (a study zone), which its new place doesn't have.
  */
 export function settingsPageItem(
   value: string | string[] | null | undefined,
+  view: string | string[] | null | undefined,
 ): string | undefined {
+  if (typeof view === "string" && MOVED_VIEWS.has(view)) return undefined;
   return typeof value === "string" && value.trim() !== "" ? value : undefined;
 }
 
@@ -588,7 +601,7 @@ export function chapterSettingsPages(
 }
 
 /**
- * "Points and hours · Service hours": where a setting lives, as the list
+ * "Points and hours · Hours": where a setting lives, as the list
  * names it. A tab the page's name already says is left off: "Chapter chat",
  * never "Chapter chat · Chat" (Paul's recording, 2026-12-19).
  */
@@ -825,7 +838,9 @@ export function settingsAddress(
     ...(slug ? { slug: decodeURIComponent(slug) } : {}),
     view: settingsPageView(query.get("view")),
     // Only a Chapter page opens a tier, role or group, as its route reads.
-    item: chapter ? settingsPageItem(query.get("item")) : undefined,
+    item: chapter
+      ? settingsPageItem(query.get("item"), query.get("view"))
+      : undefined,
   };
 }
 

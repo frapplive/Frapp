@@ -110,8 +110,67 @@ function setup() {
 }
 
 describe('AffiliationService — the chapter side', () => {
+  describe("the invite of a council that isn't approved yet (#8756)", () => {
+    const held = () => {
+      const made = setup();
+      made.repo.findLiveLinksForChapter.mockResolvedValue([councilLink()]);
+      made.repo.findListings.mockImplementation((ids: string[]) =>
+        Promise.resolve(ids.includes(COUNCIL) ? [ifcListing] : []),
+      );
+      made.repo.findChapterLink.mockResolvedValue(councilLink());
+      made.repo.setCouncilLinkStatus.mockResolvedValue({
+        ok: true,
+        link: councilLink({ status: 'accepted' }),
+      });
+      return made;
+    };
+
+    it('is held back: the chapter sees the council with no invite', async () => {
+      const { service } = held();
+      expect((await service.getForChapter(CHAPTER)).councils).toEqual([
+        expect.objectContaining({
+          council: expect.objectContaining({ id: COUNCIL, verified: false }),
+          link: null,
+        }),
+      ]);
+    });
+
+    it('joins the chapter when it asks for itself', async () => {
+      const { service, repo } = held();
+      await service.requestCouncil(CHAPTER, 'actor', COUNCIL);
+      expect(repo.setCouncilLinkStatus).toHaveBeenCalledWith(
+        COUNCIL,
+        CHAPTER,
+        'chapter',
+        'accepted',
+        'actor',
+        'cl-1',
+      );
+    });
+
+    it("can't be answered from a screen that still shows it", async () => {
+      const { service, repo } = held();
+      await expect(
+        service.decideForChapter(CHAPTER, 'actor', 'cl-1', 'accepted'),
+      ).rejects.toThrow();
+      expect(repo.setCouncilLinkStatus).not.toHaveBeenCalled();
+    });
+  });
+
+  it('still shows an unapproved council the chapter asked to join', async () => {
+    const { service, repo } = setup();
+    repo.findLiveLinksForChapter.mockResolvedValue([
+      councilLink({ proposed_by_side: 'chapter' }),
+    ]);
+
+    expect((await service.getForChapter(CHAPTER)).councils).toHaveLength(1);
+  });
+
   it("lists the chapter's school and the councils at it, with the link and offer", async () => {
     const { service, repo } = setup();
+    repo.findCouncilsAtSchools.mockResolvedValue([
+      { ...ifcListing, council_verified_at: '2026-12-22T00:00:00Z' },
+    ]);
     repo.findLiveLinksForChapter.mockResolvedValue([councilLink()]);
 
     const view = await service.getForChapter(CHAPTER);
@@ -127,7 +186,7 @@ describe('AffiliationService — the chapter side', () => {
     ]);
     expect(view.councils).toEqual([
       expect.objectContaining({
-        council: expect.objectContaining({ id: COUNCIL, verified: false }),
+        council: expect.objectContaining({ id: COUNCIL, verified: true }),
         link: expect.objectContaining({
           id: 'cl-1',
           proposed_by_side: 'council',

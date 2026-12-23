@@ -27,8 +27,7 @@ export function moduleDisabledMessage(key: string): string {
  * **Why the message.** The guard also throws `code: 'chapter.module.disabled'`,
  * but until #1020 `AllExceptionsFilter` dropped it, so a branch keyed on the
  * code typechecked, passed any test that hand-built a body with `code`, and
- * never fired in production: that was mobile study's module branch until
- * #2393. The code reaches clients now, but only this message names the
+ * never fired in production. The code reaches clients now, but only this message names the
  * module, and installed builds match it; checking the code first is #2995.
  * Nor is a bare 403 a substitute, because the same routes 403 for permission
  * denials that must keep their own copy.

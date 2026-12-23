@@ -1,0 +1,417 @@
+// Startup data answered from its early read, against the real SQL (#8721).
+//
+// `read_first_screen` fetches the rows of every section asked for beside the
+// session check, and the sections take them up under the keys their
+// repositories read. This holds each section to the answer its separate reads
+// give, and to making none of them.
+//
+// Run: `npm run test:integration -w apps/api -- first-screen-early` (needs a
+// local Supabase stack; skips cleanly without one). CI runs it in the advisory
+// `api-integration-tests` job (docs/guides/testing.md §6a).
+
+// The app validates these at import. Nothing here reaches Stripe.
+process.env.STRIPE_SECRET_KEY ||= 'sk_test_dummy';
+process.env.STRIPE_WEBHOOK_SECRET ||= 'whsec_test_dummy';
+process.env.STRIPE_PRICE_ID ||= 'price_test_dummy';
+
+import { randomUUID } from 'node:crypto';
+import { type INestApplication, Logger } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { AppModule } from '../../src/app.module';
+import {
+  BOOTSTRAP_SECTION_NAMES,
+  BOOTSTRAP_SECTION_PARTS,
+  type BootstrapSectionName,
+  BootstrapService,
+} from '../../src/application/services/bootstrap.service';
+import { configureApp } from '../../src/bootstrap';
+import type { FrappSupabaseClient } from '../../src/infrastructure/supabase/database.types';
+import { readFirstScreenEarly } from '../../src/infrastructure/supabase/first-screen-early-read';
+import {
+  closeApp,
+  createServiceRoleClient,
+  describeIntegration,
+  type Person,
+  seedRows,
+  signUp,
+  withoutTokens,
+} from './stack';
+
+const EARLY_READ = 'db /rest/v1/rpc/read_first_screen';
+
+/** What the guards ask; `request-trip-limits` says why these are left out. */
+const CHECKS = new Set([
+  'auth /auth/v1/user',
+  'auth /auth/v1/.well-known/jwks.json',
+  'db /rest/v1/rpc/get_request_context',
+  'db /rest/v1/rpc/member_session_alive',
+]);
+
+describeIntegration('Startup data from its early read', () => {
+  let app: INestApplication;
+  let supabase: FrappSupabaseClient;
+  /** Blocks a member, is in a group and in two chapters. */
+  let viewer: Person;
+  let officer: Person;
+  let blocked: Person;
+  let outsider: Person;
+  /** Not named yet. */
+  let newcomer: Person;
+  const logged: { path: string; calls: string[] }[] = [];
+
+  const chapterId = randomUUID();
+  const secondChapterId = randomUUID();
+  const memberRole = randomUUID();
+  const officerRole = randomUUID();
+  const pledgeClass = randomUUID();
+  const general = randomUUID();
+  const house = randomUUID();
+  const officers = randomUUID();
+  const dm = randomUUID();
+
+  const seed = (table: string, rows: object[]) =>
+    seedRows(supabase, table, rows);
+
+  const at = (minutes: number) =>
+    new Date(Date.UTC(2026, 0, 1) + minutes * 60_000).toISOString();
+
+  const seedPeople = async () => {
+    await seed(
+      'chapters',
+      [chapterId, secondChapterId].map((id) => ({
+        id,
+        name: `first-${id.slice(0, 8)}`,
+        university: 'Integration Test University',
+        subscription_status: 'active',
+      })),
+    );
+    // The database gives a new chapter its current one.
+    await seed('tenant_slugs', [
+      {
+        slug: `old-${chapterId.slice(0, 8)}`,
+        chapter_id: chapterId,
+        retired_at: at(0),
+      },
+    ]);
+    await seed('roles', [
+      {
+        id: memberRole,
+        chapter_id: chapterId,
+        name: 'Brother',
+        permissions: ['members:view'],
+        display_order: 2,
+      },
+      {
+        id: officerRole,
+        chapter_id: chapterId,
+        name: 'President',
+        permissions: ['*'],
+        display_order: 1,
+      },
+    ]);
+    await seed('role_tiers', [
+      { chapter_id: chapterId, position: 1, name: 'Actives' },
+    ]);
+    // The database makes the group that goes with a pledge class.
+    await seed('chapter_pledge_classes', [
+      { id: pledgeClass, chapter_id: chapterId, name: 'Alpha', position: 0 },
+    ]);
+    const member = (person: Person, role: string, extra: object = {}) => ({
+      user_id: person.id,
+      chapter_id: chapterId,
+      role_ids: [role],
+      pledge_class_id: null,
+      ...extra,
+    });
+    await seed('members', [
+      member(viewer, memberRole, { pledge_class_id: pledgeClass }),
+      member(blocked, memberRole),
+      member(officer, officerRole),
+      member(newcomer, memberRole),
+      {
+        ...member(viewer, memberRole),
+        chapter_id: secondChapterId,
+        role_ids: [],
+      },
+      { ...member(outsider, memberRole), chapter_id: secondChapterId },
+    ]);
+  };
+
+  const seedChat = async () => {
+    const { data: group } = await supabase
+      .from('chapter_groups')
+      .select('id')
+      .eq('pledge_class_id', pledgeClass)
+      .single();
+    const channel = (id: string, name: string, extra: object = {}) => ({
+      id,
+      chapter_id: chapterId,
+      name,
+      type: 'PUBLIC',
+      who_can_see: null,
+      member_ids: null,
+      ...extra,
+    });
+    await seed('chat_channels', [
+      channel(general, 'general'),
+      channel(house, 'house', {
+        type: 'ROLE_GATED',
+        who_can_see: [`group:${(group as { id: string }).id}`],
+      }),
+      channel(officers, 'officers', {
+        type: 'ROLE_GATED',
+        who_can_see: [`role:${officerRole}`],
+      }),
+      channel(dm, 'dm', { type: 'DM', member_ids: [viewer.id, officer.id] }),
+    ]);
+    await seed('chat_channel_categories', [
+      { chapter_id: chapterId, name: 'Second', display_order: 2 },
+      { chapter_id: chapterId, name: 'First', display_order: 1 },
+    ]);
+    await seed('chat_member_blocks', [
+      {
+        chapter_id: chapterId,
+        blocker_user_id: viewer.id,
+        blocked_user_id: blocked.id,
+      },
+    ]);
+    await seed(
+      'chat_messages',
+      [officer, blocked, viewer].flatMap((sender, n) =>
+        [general, officers].map((channelId) => ({
+          channel_id: channelId,
+          sender_id: sender.id,
+          content: `message ${n}`,
+          type: 'TEXT',
+          mentions: [viewer.id],
+          created_at: at(10 + n),
+        })),
+      ),
+    );
+    await seed('channel_read_receipts', [
+      {
+        channel_id: dm,
+        user_id: viewer.id,
+        last_read_at: at(5),
+        hidden_at: at(6),
+      },
+      {
+        channel_id: general,
+        user_id: viewer.id,
+        last_read_at: at(5),
+        hidden_at: null,
+      },
+    ]);
+    await seed('chat_notification_preferences', [
+      {
+        user_id: viewer.id,
+        chapter_id: chapterId,
+        scope: 'channel',
+        scope_id: general,
+        level: 'off',
+        muted_until: at(1_000_000),
+      },
+    ]);
+    await seed(
+      'chat_sidebar_pins',
+      [general, officers].map((channelId) => ({
+        user_id: viewer.id,
+        chapter_id: chapterId,
+        channel_id: channelId,
+      })),
+    );
+    await seed('chat_sidebar_preferences', [
+      { user_id: viewer.id, chapter_id: chapterId, unread_only: true },
+    ]);
+  };
+
+  const seedTheRest = async () => {
+    await seed('user_settings', [{ user_id: viewer.id, theme: 'dark' }]);
+    await seed('user_release_rings', [{ user_id: viewer.id, ring: 'beta' }]);
+    await seed('new_frapp_preview', [
+      { user_id: viewer.id, switched_on: true, switched_at: at(1) },
+    ]);
+    const event = (name: string, start: number, extra: object = {}) => ({
+      chapter_id: chapterId,
+      name,
+      start_time: at(start),
+      end_time: at(start + 60),
+      ...extra,
+    });
+    await seed('events', [
+      event('Later', 500),
+      event('Sooner', 100, { required_role_ids: [officerRole] }),
+    ]);
+    await seed('chapter_document_folders', [
+      {
+        chapter_id: chapterId,
+        name: 'Exec',
+        who_can_see: [`role:${officerRole}`],
+      },
+      {
+        chapter_id: chapterId,
+        name: 'House',
+        who_can_see: [`role:${memberRole}`],
+      },
+    ]);
+    // Neither is plainly open, so the folders' lists have to answer.
+    await seed(
+      'chapter_documents',
+      ['Exec', 'House'].map((folder) => ({
+        chapter_id: chapterId,
+        title: folder,
+        folder,
+        storage_path: `chapters/${chapterId}/documents/${randomUUID()}/f.pdf`,
+        uploaded_by: blocked.id,
+      })),
+    );
+    const notice = (person: Person, n: number, data: object) => ({
+      chapter_id: chapterId,
+      user_id: person.id,
+      title: `notice ${n}`,
+      body: 'body',
+      data,
+      created_at: at(n),
+    });
+    await seed(
+      'notifications',
+      [viewer, officer].flatMap((person) => [
+        notice(person, 1, {}),
+        notice(person, 2, { target: { screen: 'chat', channelId: general } }),
+        notice(person, 3, { target: { screen: 'events' } }),
+      ]),
+    );
+  };
+
+  beforeAll(async () => {
+    supabase = createServiceRoleClient();
+    [viewer, officer, blocked, outsider, newcomer] = await Promise.all(
+      ['Viewer', 'Officer', 'Blocked', 'Outsider', 'Member'].map((name) =>
+        signUp(supabase, name),
+      ),
+    );
+    await seedPeople();
+    await seedChat();
+    await seedTheRest();
+
+    process.env.LOG_REQUEST_TRIPS = '1';
+    const module = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+    app = module.createNestApplication();
+    configureApp(app);
+    jest.spyOn(Logger.prototype, 'log').mockImplementation((line: unknown) => {
+      if (typeof line === 'string' && line.startsWith('{"method"')) {
+        logged.push(JSON.parse(line) as (typeof logged)[number]);
+      }
+    });
+    await app.init();
+    // An account's first request waits on the sync that finds its row, which
+    // drops the early read; the sections are about every request after it.
+    for (const person of [viewer, officer]) await ask(person, ['user']);
+  }, 60_000);
+
+  afterAll(async () => {
+    delete process.env.LOG_REQUEST_TRIPS;
+    await closeApp(app);
+    if (!supabase) return;
+    await supabase
+      .from('chapters')
+      .delete()
+      .in('id', [chapterId, secondChapterId]);
+    for (const person of [viewer, officer, blocked, outsider, newcomer]) {
+      if (!person) continue;
+      await supabase.from('users').delete().eq('id', person.id);
+      await supabase.auth.admin.deleteUser(person.authId);
+    }
+  });
+
+  /** The sections asked for, and the calls their request made for them. */
+  const ask = async (
+    person: Person,
+    include?: readonly BootstrapSectionName[],
+  ) => {
+    logged.length = 0;
+    const response = await request(app.getHttpServer())
+      .get(`/v1/bootstrap${include ? `?include=${include.join(',')}` : ''}`)
+      .set('Authorization', `Bearer ${person.token}`)
+      .set('x-chapter-id', chapterId);
+    const line = logged.find((entry) => entry.path === '/v1/bootstrap');
+    return {
+      status: response.status,
+      body: response.body as Record<string, unknown>,
+      calls: (line?.calls ?? []).filter((call) => !CHECKS.has(call)),
+    };
+  };
+
+  /** Outside a request nothing was read early, so this makes every read. */
+  const separately = (
+    person: Person,
+    include?: readonly BootstrapSectionName[],
+  ) => app.get(BootstrapService).load(person.id, chapterId, include);
+
+  /** The calls a section still makes for itself, beside the early read. */
+  const LEFT: Partial<Record<BootstrapSectionName, string[]>> = {
+    // Blocking someone changes which chat rows are asked for.
+    notifications: ['db /rest/v1/notifications'],
+  };
+
+  describe.each([
+    ['a member who blocks someone', () => viewer, LEFT],
+    ['an officer', () => officer, {}],
+  ])('for %s', (_, person, left) => {
+    it.each(BOOTSTRAP_SECTION_NAMES)(
+      'answers %s from it alone',
+      async (name) => {
+        const { status, body, calls } = await ask(person(), [name]);
+        expect(status).toBe(200);
+        const expected = await separately(person(), [name]);
+        expect(expected[name]).not.toBeNull();
+        expect(withoutTokens(body)).toEqual(withoutTokens(expected));
+        // The documents list has a function of its own (#7606).
+        if (name !== 'documents') {
+          expect(calls).toEqual([
+            ...(BOOTSTRAP_SECTION_PARTS[name].length > 0 ? [EARLY_READ] : []),
+            ...(left[name] ?? []),
+          ]);
+        }
+      },
+    );
+
+    it('answers every section at once', async () => {
+      const { status, body, calls } = await ask(person());
+      expect(status).toBe(200);
+      expect(withoutTokens(body)).toEqual(
+        withoutTokens(await separately(person())),
+      );
+      expect(calls.filter((call) => call === EARLY_READ)).toHaveLength(1);
+    });
+  });
+
+  it('brings nothing for a caller outside the chapter', async () => {
+    const early = await readFirstScreenEarly(
+      supabase,
+      { authUserId: outsider.authId, chapterId, params: {}, query: {} },
+      ['people', 'account', 'chat', 'notices'],
+    );
+    expect(early.size).toBe(0);
+    expect((await ask(outsider)).status).toBe(403);
+  });
+
+  // Sign in with Apple hands the name over a moment after the first request
+  // made the row (`AuthService.syncUser`), so the row changes under this one.
+  it('answers a name on the request that brings it', async () => {
+    expect((await ask(newcomer, ['user'])).body.user).toMatchObject({
+      display_name: 'Member',
+    });
+    const { error } = await supabase.auth.admin.updateUserById(
+      newcomer.authId,
+      { user_metadata: { full_name: 'Sam Example' } },
+    );
+    if (error) throw error;
+    expect((await ask(newcomer, ['user'])).body.user).toMatchObject({
+      display_name: 'Sam Example',
+    });
+  });
+});

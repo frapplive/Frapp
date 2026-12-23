@@ -7,7 +7,7 @@ import {
   type IDiscordAuthorLinkRepository,
   type LinkedDiscordAuthor,
 } from '#domain/repositories/discord-author-link.repository.interface';
-import type { DiscordAuthorLink } from '#domain/entities/discord-connection.entity';
+import type { DiscordAuthorLink } from '#domain/entities/discord-author-link.entity';
 import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
 import { SupabaseQueryError } from '../supabase-query-error';
 

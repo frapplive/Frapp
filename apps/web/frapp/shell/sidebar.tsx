@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { ComponentProps, ReactNode } from "react";
+import { memo, type ComponentProps, type ReactNode } from "react";
 import { useNowOrNext } from "@repo/hooks/now-or-next";
 import { useShellLook } from "@repo/hooks/shell-look";
 import { useChatTabCounts, useDueTaskCount } from "@repo/hooks/tab-counts";
@@ -25,6 +25,7 @@ import { pressAttributes } from "../ui/press-name";
 import { S } from "../ui/symbol";
 import { AccountMenu } from "./account-menu";
 import { ChannelList } from "./channel-list";
+import { useOpenChannel } from "./open-channel";
 import { ChapterButton } from "./chapter-button";
 import { ConnectionMark } from "./connection-mark";
 import { Count } from "./count";
@@ -43,6 +44,7 @@ import {
 } from "./sidebar-look";
 import { PLACE_PATHS, type ShellRowId } from "./pages";
 import { useGoToPlace, usePlaceLink } from "./place-address";
+import { usePrefetchPages } from "./use-prefetch-pages";
 
 /**
  * A row's link to its place, as the member left it (`usePlaceLink`). A
@@ -82,12 +84,11 @@ function PlaceLink({
  * (`form="rail"`): the same controls in the same order, each named on
  * hover, and the channel list one press away under Messages.
  */
-export function Sidebar({
+export const Sidebar = memo(function Sidebar({
   form,
   currentRow,
   newOpen,
   onNew,
-  openChannelId,
   onOpenChannel,
   onNavigate,
   onSearch,
@@ -100,7 +101,6 @@ export function Sidebar({
   newOpen: boolean;
   /** New: Frapp Intelligence beside the page, or New's own page. */
   onNew: () => void;
-  openChannelId: string | null;
   onOpenChannel: (channelId: string) => void;
   /** Opens a page by its address. */
   onNavigate: (path: string) => void;
@@ -125,11 +125,13 @@ export function Sidebar({
   const moreState = currentRow === "more" ? "current" : "rest";
 
   const goToPlace = useGoToPlace();
+  const prefetch = usePrefetchPages();
   const moreEntries = more.map((place) => {
     const Icon = PLACES[place].icon;
     return {
       label: SHELL_PLACE_NAMES[place],
       icon: <Icon aria-hidden="true" />,
+      opens: PLACES[place].href,
       onSelect: () => onNavigate(goToPlace(PLACES[place].href)),
     };
   });
@@ -261,6 +263,11 @@ export function Sidebar({
           label={SHELL_WORDS.more}
           align="start"
           entries={moreEntries}
+          // Its pages are menu rows, not links, so the menu opening fetches
+          // them: a press doesn't wait on the web server (#7607).
+          onOpenChange={(opened) => {
+            if (opened) prefetch(more.map((place) => PLACES[place].href));
+          }}
           trigger={
             rail ? (
               <button
@@ -331,17 +338,14 @@ export function Sidebar({
             }
           >
             <div className="fr:flex fr:max-h-notifications-tall fr:min-h-0 fr:flex-col fr:p-2">
-              <ChannelList
-                openChannelId={openChannelId}
-                onOpen={onOpenChannel}
-              />
+              <OpenChannelList onOpen={onOpenChannel} />
             </div>
           </Popover>
           <span className="fr:flex-1" />
         </>
       ) : (
         <div className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:pt-1">
-          <ChannelList openChannelId={openChannelId} onOpen={onOpenChannel} />
+          <OpenChannelList onOpen={onOpenChannel} />
         </div>
       )}
 
@@ -351,4 +355,10 @@ export function Sidebar({
       </div>
     </Glass>
   );
+});
+
+/** The channel list, lit where the chat page says: it alone draws again when that changes. */
+function OpenChannelList({ onOpen }: { onOpen: (channelId: string) => void }) {
+  const { channelId } = useOpenChannel();
+  return <ChannelList openChannelId={channelId} onOpen={onOpen} />;
 }

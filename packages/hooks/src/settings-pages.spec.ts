@@ -150,7 +150,7 @@ describe("the new Settings' pages", () => {
       ids({
         permissions: ["members:view", "geofences:manage"],
         aiAvailable: true,
-        isModuleEnabled: (key) => key !== "geofences",
+        isModuleEnabled: (key) => key !== "hours",
         newSettings: true,
       }),
     ).toEqual(USER);
@@ -171,15 +171,16 @@ describe("the new Settings' pages", () => {
 
   it("lists a page's settings the viewer can change", () => {
     const chat = settingsOnPage("chapter-chat", as(["channels:manage"]));
-    expect(chat.map((entry) => entry.id)).toEqual([
-      "channels",
-      "discord-import",
-    ]);
+    expect(chat.map((entry) => entry.id)).toEqual(["channels"]);
   });
 
   it("names where a setting lives by its page and tab", () => {
+    expect(settingHomeHint(settingEntryById("event-types")!)).toBe(
+      "Calendar · Events",
+    );
+    // Its tab, Hours, is already in the page's name.
     expect(settingHomeHint(settingEntryById("service-rules")!)).toBe(
-      "Points and hours · Service hours",
+      "Points and hours",
     );
     expect(settingHomeHint(settingEntryById("quiet-hours")!)).toBe(
       "Notifications",
@@ -299,10 +300,22 @@ describe("addresses of a page's own views (3F4–3F6)", () => {
   it("drops a view that isn't one, and reads ?item= as given", () => {
     expect(settingsPageView("nope")).toBeUndefined();
     expect(settingsPageView(["mark"])).toBeUndefined();
-    expect(settingsPageItem("tier-1")).toBe("tier-1");
-    expect(settingsPageItem(" ")).toBeUndefined();
-    expect(settingsPageItem(["a", "b"])).toBeUndefined();
+    expect(settingsPageItem("tier-1", "tier")).toBe("tier-1");
+    expect(settingsPageItem(" ", "tier")).toBeUndefined();
+    expect(settingsPageItem(["a", "b"], "tier")).toBeUndefined();
   });
+
+  it.each(["study-zones", "goal-study"])(
+    "opens Study hours from a kept ?view=%s, without what that view named",
+    (gone) => {
+      expect(
+        settingsAddress(
+          "/settings/chapter/points",
+          `tab=study&view=${gone}&item=zone-1`,
+        ),
+      ).toMatchObject({ view: "study-hours", item: undefined });
+    },
+  );
 
   it.each(
     SETTINGS_INDEX.filter((entry) => entry.home.view).map(
@@ -329,11 +342,23 @@ describe("a setting on a feature page's tab (3F7–3F9)", () => {
 
   it("opens a later tab's rules and goal on that tab", () => {
     expect(settingNewWebPath(settingEntryById("service-rules")!)).toBe(
-      "/settings/chapter/points?tab=service",
+      "/settings/chapter/points?tab=hours",
     );
-    expect(settingNewWebPath(settingEntryById("study-goals")!)).toBe(
-      "/settings/chapter/points?tab=study&view=goal-study",
+    expect(settingNewWebPath(settingEntryById("service-goals")!)).toBe(
+      "/settings/chapter/points?tab=hours&view=goal-service",
     );
+  });
+
+  it("opens who owes study hours for whoever manages them, and nobody else (#8758)", () => {
+    const entry = settingEntryById("study-hours")!;
+    expect(settingNewWebPath(entry)).toBe(
+      "/settings/chapter/points?tab=hours&view=study-hours",
+    );
+    const listed = (permission: string) =>
+      settingsOnPage("points-and-hours", as([permission])).map(({ id }) => id);
+    expect(listed("geofences:manage")).toContain("study-hours");
+    // What the page's other settings ask for doesn't open it.
+    expect(listed("chapter-config:manage")).not.toContain("study-hours");
   });
 });
 
@@ -433,9 +458,9 @@ describe("settingsAddress", () => {
 });
 
 describe("serviceReviewWebPath (#7897)", () => {
-  it("opens Points and hours on Service hours' Waiting for review", () => {
+  it("opens Points and hours on Hours' Waiting for review", () => {
     expect(serviceReviewWebPath()).toMatch(
-      /^\/settings\/chapter\/[a-z-]+\?tab=service&view=service-review$/,
+      /^\/settings\/chapter\/[a-z-]+\?tab=hours&view=service-review$/,
     );
   });
 });

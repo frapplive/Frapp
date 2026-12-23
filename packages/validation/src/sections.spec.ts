@@ -80,6 +80,19 @@ describe("the app's section names and New actions", () => {
         enabledModules: { events: false },
       }),
     ).not.toContain("newEvent");
+    // Study needs Hours alone: there are no study zones to turn on (#8758).
+    expect(
+      availableNewActions({
+        permissions: ["members:view"],
+        enabledModules: { geofences: false },
+      }),
+    ).toContain("study");
+    expect(
+      availableNewActions({
+        permissions: ["*"],
+        enabledModules: { hours: false },
+      }),
+    ).not.toContain("study");
     // Unknown permissions offer nothing.
     expect(
       availableNewActions({

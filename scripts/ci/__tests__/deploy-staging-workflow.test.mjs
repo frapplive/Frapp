@@ -20,12 +20,13 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { ALERT_CONFIGS } from "../deploy-alert.mjs";
-import { workflowFiles, workflowJobs, workflowKeys, workflowSteps } from "./helpers/workflow-yaml.mjs";
+import { stepRunScript, workflowFiles, workflowJobs, workflowKeys, workflowSteps } from "./helpers/workflow-yaml.mjs";
 
 const WORKFLOW_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", ".github", "workflows");
 const WORKFLOW = join(WORKFLOW_DIR, "deploy-staging.yml");
@@ -629,6 +630,30 @@ describe("deploy-staging.yml: the rest of the repo keys on it", () => {
     assert.ok(list, "migration-snapshot.yml has no workflow_run list");
     const names = list[1].split(",").map((n) => n.trim().replace(/^"|"$/g, ""));
     assert.ok(names.includes(workflowKeys(WORKFLOW).get("name")), `migration-snapshot.yml triggers on ${list[1]}`);
+  });
+
+  it("titles its run so that desktop-release.yml can read the commit back out", () => {
+    // A `workflow_run` event says which run finished, not which commit that run
+    // deployed, so the desktop release takes the commit from this title. A
+    // reworded title fails every desktop release after the merge.
+    const title = String(workflowKeys(WORKFLOW).get("run-name")).replace(/^"|"$/g, "");
+    assert.equal(title, `staging ${HEAD_SHA}`);
+
+    const sha = "0ca478e9105105ff7013834615eee81499813d0e";
+    const name = workflowSteps(join(WORKFLOW_DIR, "desktop-release.yml")).find((s) => s.name === "Name the commit");
+    assert.ok(name, "desktop-release.yml has no step named Name the commit");
+    const dir = mkdtempSync(join(tmpdir(), "name-the-commit-"));
+    try {
+      const output = join(dir, "output");
+      const run = spawnSync("bash", ["-c", stepRunScript(name)], {
+        encoding: "utf8",
+        env: { PATH: process.env.PATH, EVENT: "workflow_run", DEPLOY_TITLE: title.replace(HEAD_SHA, sha), GITHUB_OUTPUT: output },
+      });
+      assert.equal(run.status, 0, run.stdout + run.stderr);
+      assert.equal(readFileSync(output, "utf8").trim(), `sha=${sha}`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("is the only workflow that calls the shared job for staging; production's caller is the other", () => {

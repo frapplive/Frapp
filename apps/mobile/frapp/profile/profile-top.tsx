@@ -29,7 +29,7 @@ const POSTER_RATIO = 1.1;
 
 /**
  * The top of your Profile (Paul, 2026-12-14, "Photo poster"): your photo,
- * your name, your status, and your two numbers.
+ * your name, your status, and your three numbers.
  *
  * With a photo, the photo is a poster: it fills the screen's width from its
  * very top, under the status bar and the gear, and fades into the ground
@@ -52,8 +52,10 @@ export function ProfileTop({
   photoEntries,
   points,
   hours,
+  study,
   onPoints,
   onHours,
+  onStudy,
 }: {
   name: string;
   /** Your photo, or `null` for the portrait. */
@@ -65,8 +67,10 @@ export function ProfileTop({
   photoEntries: readonly MenuEntry[];
   points: ProfileFigure | null;
   hours: ProfileFigure | null;
+  study: ProfileFigure | null;
   onPoints: () => void;
   onHours: () => void;
+  onStudy: () => void;
 }) {
   const window = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -87,10 +91,11 @@ export function ProfileTop({
     </View>
   );
   const figures =
-    points || hours ? (
+    points || hours || study ? (
       <View style={[styles.figures, !poster && styles.figuresCentred]}>
         {points ? <Figure figure={points} onPress={onPoints} /> : null}
         {hours ? <Figure figure={hours} onPress={onHours} /> : null}
+        {study ? <Figure figure={study} onPress={onStudy} /> : null}
       </View>
     ) : null;
   const photoMenu = (
@@ -262,7 +267,10 @@ const styles = StyleSheet.create({
   statusLine: { ...text("label"), color: color.textMuted, flexShrink: 1 },
   figures: {
     flexDirection: "row",
-    gap: space[8],
+    // Three across at the largest text take a second line.
+    flexWrap: "wrap",
+    columnGap: space[8],
+    rowGap: space[3],
     paddingHorizontal: size.screenInset,
     paddingTop: space[4],
   },

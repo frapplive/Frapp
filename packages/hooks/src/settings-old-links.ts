@@ -31,10 +31,10 @@ import {
  * sign-in's return): the new page would land without it. One channel's
  * settings is no page of Settings: web's flip map sends it to the channel
  * with its details (`apps/web/frapp/flip-map.js`) before the window reads
- * it, and the phone's to the channel's details (#6450). Discord import (`tool=discord-import`) opens Chat's view, carrying
- * its page and Discord's return with it (3H step 5, #7697). A study zone's
- * map editor (`page=study-zones&zone=<id|new>`, and `/geofences?zone=`,
- * which redirects there) opens the new one (#7713).
+ * it, and the phone's to the channel's details (#6450). The old Discord
+ * import (`tool=discord-import`, gone in #8715) opens Chat. The study zones
+ * and their map editor (`tab=geofences`, `&zone=`) are gone (#8758): both
+ * open Study hours.
  */
 
 /** Where an old link opens: a page of the new Settings, a group, or today's page. */
@@ -50,6 +50,13 @@ export type OldSettingsLink =
   | { to: "today" };
 
 type Query = Readonly<Record<string, string | undefined>>;
+
+/** Who owes study hours (#8758). */
+const STUDY_HOURS_HOME: SettingHome = {
+  page: "points-and-hours",
+  tab: "hours",
+  view: "study-hours",
+};
 
 /**
  * Today's tools and pages a Chapter settings `?page=` opens that are a view
@@ -72,24 +79,18 @@ const TOOL_VIEWS: Readonly<Record<string, SettingHome>> = {
   },
   "hours:service-history": {
     page: "points-and-hours",
-    tab: "service",
+    tab: "hours",
     view: "service-history",
   },
   "hours:goal-service": {
     page: "points-and-hours",
-    tab: "service",
+    tab: "hours",
     view: "goal-service",
   },
-  "hours:goal-study": {
-    page: "points-and-hours",
-    tab: "study",
-    view: "goal-study",
-  },
-  "geofences:study-zones": {
-    page: "points-and-hours",
-    tab: "study",
-    view: "study-zones",
-  },
+  // The weekly study goal and the study zones are gone (#8758): both open
+  // the page that took their place.
+  "hours:goal-study": STUDY_HOURS_HOME,
+  "geofences:study-zones": STUDY_HOURS_HOME,
   "rush:interest-form": { page: "recruitment", view: "interest-form" },
 };
 
@@ -101,6 +102,8 @@ const TOOL_VIEWS: Readonly<Record<string, SettingHome>> = {
  */
 const TAB_HOMES: Readonly<Record<string, SettingHome>> = {
   semester: { page: "semester" },
+  // Study zones (#8758).
+  geofences: STUDY_HOURS_HOME,
 };
 const PHONE_ROUTE_HOMES: Readonly<Record<string, SettingHome>> = {
   "/chapter-type": { page: "chapter-profile", view: "type" },
@@ -114,8 +117,8 @@ export const CHAT_REPORTS_HOME: SettingHome = TOOL_VIEWS["chat:reports"]!;
  * links (`?from=app`) and means nothing now. `checkout` is Stripe's return
  * (`billingReturnUrl`), which Plan and billing reads to wait out the
  * webhook (#860, #7713): it is carried there and to no other page. `zone`
- * is read on the Study zones page only (`studyZoneLink`, #7713), and New's
- * mark (`new`) is read and ignored (#7713). Any other parameter (a channel,
+ * named a study zone, gone since #8758, and New's mark (`new`) is read and
+ * ignored (#7713). Any other parameter (a channel,
  * a tool, a ledger's member, Discord's return) names something only today's
  * page acts on.
  */
@@ -152,42 +155,6 @@ function withCheckout(
     return { to: "today" };
   }
   return { ...link, carry: { ...link.carry, checkout } };
-}
-
-/**
- * Discord import (3H step 5, #7697): today's `tool=discord-import` opens
- * Chat's Discord import view. It reads its own page (`page=issues`, what
- * didn't come over) and Discord's return: `discord`, the outcome's code,
- * and `handshake`, the one-time token the view spends and strips. `wizard`
- * rode on an older return and still marks one.
- */
-const DISCORD_IMPORT_TOOL = "discord-import";
-const DISCORD_IMPORT_HOME: SettingHome = {
-  page: "chapter-chat",
-  tab: "chat",
-  view: "discord-import",
-};
-const DISCORD_IMPORT_CARRIES = ["page", "discord", "handshake", "wizard"];
-const READ_ON_DISCORD_IMPORT = [
-  "tab",
-  "tool",
-  "from",
-  "setting",
-  ...DISCORD_IMPORT_CARRIES,
-];
-
-function discordImportLink(query: Query): OldSettingsLink {
-  if (!readsAll(query, READ_ON_DISCORD_IMPORT)) return { to: "today" };
-  const carry = Object.fromEntries(
-    DISCORD_IMPORT_CARRIES.flatMap((key) => {
-      const value = query[key];
-      return value === undefined ? [] : [[key, value]];
-    }),
-  );
-  const link = onPage(DISCORD_IMPORT_HOME);
-  return link.to === "page" && Object.keys(carry).length > 0
-    ? { ...link, carry }
-    : link;
 }
 
 /** Your own settings' parameters the new Settings reads. */
@@ -269,23 +236,12 @@ function itemView(query: Query): OldSettingsLink | undefined {
   return undefined;
 }
 
-/**
- * Today's study zone editor (`page=study-zones&zone=<id>`, `zone=new` for
- * a new one, #6049): the new Study zones view's map editor on that zone
- * (`item`, #7713). A `zone` on any other page names nothing it opens.
- */
-function studyZoneLink(query: Query): OldSettingsLink {
-  const home =
-    namedSetting(query.setting, "chapter") ??
-    (query.page ? TOOL_VIEWS[`${query.tab}:${query.page}`] : undefined);
-  return home?.view === "study-zones" && query.zone
-    ? onPage(home, query.zone)
-    : { to: "today" };
-}
+/** The page a module or a tab named alone opens. */
+const homeOf = (key: string): SettingHome | undefined =>
+  TAB_HOMES[key] ?? MODULE_HOMES[key];
 
 /** Today's Chapter settings (`/settings?tab=…`) in the new Settings. */
 function chapterLink(query: Query): OldSettingsLink {
-  if (query.zone !== undefined) return studyZoneLink(query);
   const named = namedSetting(query.setting, "chapter");
   if (named) return onPage(named);
   const items = itemView(query);
@@ -293,9 +249,8 @@ function chapterLink(query: Query): OldSettingsLink {
   const tab = query.tab;
   const moduleKey = query.module;
   if (!tab) {
-    return moduleKey && MODULE_HOMES[moduleKey]
-      ? onPage(MODULE_HOMES[moduleKey])
-      : { to: "group", area: "chapter" };
+    const home = moduleKey ? homeOf(moduleKey) : undefined;
+    return home ? onPage(home) : { to: "group", area: "chapter" };
   }
   const tool = query.page ? TOOL_VIEWS[`${tab}:${query.page}`] : TAB_HOMES[tab];
   if (tool) return onPage(tool);
@@ -350,7 +305,9 @@ export function oldSettingsWebLink(query: Query): OldSettingsLink | null {
       : { to: "today" };
   }
   if (!keys.some((key) => key !== "from")) return null;
-  if (query.tool === DISCORD_IMPORT_TOOL) return discordImportLink(query);
+  if (query.tool === "discord-import") {
+    return onPage({ page: "chapter-chat", tab: "chat" });
+  }
   return readsAll(query, READ_ON_SETTINGS)
     ? withCheckout(chapterLink(query), query.checkout)
     : { to: "today" };
@@ -491,7 +448,7 @@ export function oldPhoneSettingsLink(
             ),
           ),
         query,
-      ) ?? MODULE_HOMES[moduleKey];
+      ) ?? homeOf(moduleKey);
     return home ? onPage(home) : { to: "group", area: "chapter" };
   }
   const home =

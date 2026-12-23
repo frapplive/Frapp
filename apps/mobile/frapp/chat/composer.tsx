@@ -61,16 +61,15 @@ import { useFieldChips } from "./field-chips";
 import { useFootFloat } from "./screen-channel";
 import { ComposerUploads } from "./composer-uploads";
 import { WaitingCard } from "./composer-card";
+import { ComposerQuote } from "./composer-quote";
+import { composerQuote } from "@repo/chat-core/composer-quote";
 import { WaitingGif } from "./composer-gif";
 import {
   composerSendFailure,
   failedSendNotice,
   type FailedSendNotice,
 } from "@repo/chat-core/failed-send-notice";
-import {
-  failedUploadsNotice,
-  type FailedUploadsNotice,
-} from "@repo/chat-core/failed-uploads-notice";
+import type { StagedPhoto } from "@/lib/chat/staged-photos";
 import type { WaitingCardWarn } from "@repo/hooks/use-event-reach";
 import {
   composerCardKey,
@@ -165,21 +164,21 @@ export type ComposerCardControls = {
  * (#6996, step 4h), in a list floating over the bar (`MentionList`); the
  * picks live in the channel's draft with its words (#6844).
  *
- * A message picked to forward here (#7028, web's #6524) waits in a strip
- * above the field, with its own remove. The note is written in the field
+ * A message picked to forward here (#7028, web's #6524) waits inside
+ * the box over the field, with its own remove (`ComposerQuote`, #8755). The note is written in the field
  * with everything it has (`@`, `+`), a draft already there becomes it, and
  * Send forwards the two together; it can go with no note at all. A forward
  * carries no photos or GIF, so the plus steps aside while one waits, and
  * photos already waiting are kept and drawn again after. While it is on
  * its way the field and the remove wait for the answer; one that fails
- * stays, with why under the strip.
+ * stays, with why over the box.
  *
  * A reply or an edit picked from a message's sheet (#6990) waits in the
- * same strip, in web's words. A reply's Send carries it. An edit fills the
+ * same place, in web's words. A reply's Send carries it. An edit fills the
  * field with the message's words, each `+` link shown as its label, while
  * the draft waits underneath and comes back after; Send becomes Save. An
  * unchanged Save just closes, an emptied one stays grey and says why, and
- * one the server refuses stays open with why under the strip. The plus
+ * one the server refuses stays open with why over the box. The plus
  * steps aside while editing, as it does for a forward.
  *
  * What shows, in what order, and what Send does is the shared composer
@@ -195,8 +194,8 @@ export type ComposerCardControls = {
  * One row at rest, two while writing (#7627, Paul's shape C of
  * 2026-12-10, after Slack's phone composer): the field on top and, under
  * it, the plus at the start and the camera, the mic and Send at the end.
- * The model decides the shape (focus, more than one line, a reply, edit or
- * forward over the field, or photos or a card waiting in the box). The
+ * The model decides the shape (focus, more than one line, or a reply,
+ * edit, forward, photos or a card waiting in the box). The
  * change is not animated, so the box never leaves its place over the
  * keyboard (#8369); the timeline is inverted, so a taller box lifts it from
  * the foot and the newest message stays where it was.
@@ -221,8 +220,8 @@ export type ComposerCardControls = {
  * and their picks clear as the request goes and Send waits for the answer;
  * they come back if it fails while the box is still empty, and a failure
  * after the composer has gone is a toast with the words
- * (`scheduleFromComposer`). The photos leave the box and a reply strip
- * goes once it is scheduled.
+ * (`scheduleFromComposer`). The photos and a reply leave the box
+ * once it is scheduled.
  *
  * A role picked from the `@` list is held by its saved id (#7614) and goes
  * with the send, the edit and a scheduled message as a role pick.
@@ -310,7 +309,7 @@ export function Composer({
   dictation?: ComposerDictation | null;
   /** `@Frapp` here (#7370); without it, `@Frapp` is ordinary words. */
   ask?: ComposerAsk | null;
-  /** The answer waiting in the strip, with `target` "ask". */
+  /** The answer waiting in the box, with `target` "ask". */
   askPost?: AskPostInComposer | null;
   /** Send later, where the member may schedule here. */
   sendLater?: ComposerSendLater | null;
@@ -362,7 +361,7 @@ export function Composer({
   // Why a forward didn't go or an edit didn't save, said until the words
   // change or it is given up; kept with the message it is about, so the
   // next one starts clean.
-  // Keyed by kind and message, as web keys its strip: a reply staged on the
+  // Keyed by kind and message, as web keys its own: a reply staged on the
   // message a forward failed for doesn't inherit the forward's line.
   const targetKey = target ? composerTargetKey(target) : null;
   const [held, setHeld] = useState<{ of: string; line: string } | null>(null);
@@ -384,7 +383,7 @@ export function Composer({
   // its remove wait for the answer, so a remove pressed then never looks
   // like a cancel the request didn't hear, and words written meanwhile
   // aren't emptied with the note. The field waits even if a reply or an
-  // edit takes the strip meanwhile: the words in it are the note.
+  // edit takes its place meanwhile: the words in it are the note.
   const [sending, setSending] = useState<"forward" | "edit" | null>(null);
   const forwardOut =
     sending === "forward" || Boolean(answer && askPost?.posting);
@@ -527,56 +526,8 @@ export function Composer({
   // Photos wait in the box, kept while editing or forwarding and drawn
   // again after; the model leaves them out of an edit or a forward.
   const staged = attach?.photos ?? [];
-  // Photos that didn't upload are said once, in an error toast (#8544). One
-  // that can be tried again keeps its retry mark in the box; one that was
-  // refused leaves it, with why, since it would be refused the same way.
+  // Said in an error toast by `usePhotoNotices`, whichever screen is open.
   const failedPhotos = staged.filter((photo) => photo.status === "failed");
-  const photosNow = useRef(attach);
-  useEffect(() => {
-    photosNow.current = attach;
-  });
-  const failedNotice = useRef<FailedUploadsNotice | null>(null);
-  useEffect(() => {
-    const notice = failedUploadsNotice(
-      {
-        show: (line, retryAll) =>
-          errorToast({
-            line,
-            track: "composer: photos failed",
-            retry: retryAll,
-          }),
-        dismiss: dismissToast,
-      },
-      (key) => photosNow.current?.retryPhoto(key),
-    );
-    failedNotice.current = notice;
-    return () => {
-      notice.close();
-      failedNotice.current = null;
-    };
-  }, []);
-  const failedSignature = JSON.stringify(
-    failedPhotos.map(({ key, retryable, reason }) => ({
-      key,
-      why: retryable ? null : (reason ?? ""),
-    })),
-  );
-  useEffect(() => {
-    const failed = JSON.parse(failedSignature) as {
-      key: string;
-      why: string | null;
-    }[];
-    failedNotice.current?.update(
-      failed
-        .filter(({ why }) => why === null)
-        .map(({ key }) => ({ key, photo: true })),
-    );
-    for (const { key, why } of failed) {
-      if (why === null) continue;
-      failedNotice.current?.refused({ photo: true, why });
-      photosNow.current?.removePhoto(key);
-    }
-  }, [failedSignature]);
   // The library or camera is open, or its photos are still coming: one
   // tile holds their place, and Send waits for them as for one going up.
   const picking = attach?.picking === true;
@@ -650,6 +601,13 @@ export function Composer({
     field,
     !model.fieldLocked && !dictating,
   );
+  // Reply or Edit brings it up too, as on web (#8755). Each pick is a target
+  // of its own, so one picked again on the message already waiting counts.
+  const started =
+    target?.kind === "reply" || target?.kind === "edit" ? target : null;
+  useEffect(() => {
+    if (started) field.current?.focus();
+  }, [started]);
   const plus = useComposerPlus({
     model,
     attach,
@@ -848,7 +806,7 @@ export function Composer({
       void onForward(id, note, list.picksFor(shown))
         .then(() => {
           refreshTaskMentions(note);
-          // The note went with it. The strip goes only if it still holds
+          // The note went with it. The quote goes only if it still holds
           // the message sent, never one picked while this was on its way.
           onDraft("");
           list.clearPicks();
@@ -899,6 +857,7 @@ export function Composer({
     const of = targetKey ?? "";
     const shown = text.trim();
     const photosSent = staged;
+    let taken: StagedPhoto[] = [];
     const replyToId = target?.kind === "reply" ? target.messageId : null;
     // The picks in the words, put back with them if it fails (#6844).
     const picks = list.heldPicks();
@@ -935,10 +894,11 @@ export function Composer({
       },
       at,
       words: shown,
-      // The words and their picks clear on the press; the photos leave the
-      // box only once it is scheduled, as today's phone does, and Send
-      // waits meanwhile so they can't go twice.
+      // All of it leaves the box on the press, photos too, as web's: they
+      // outlive this screen, and Send's hold here doesn't, so left in the box
+      // they could go twice after a look elsewhere.
       clear: () => {
+        taken = attach?.tray.take() ?? [];
         setHeld(null);
         setSaid(null);
         voice.sent();
@@ -947,8 +907,10 @@ export function Composer({
         // Read as empty at once: an answer may come before the box draws.
         draftNow.current = "";
       },
-      untouched: () => draftNow.current === "",
+      untouched: () =>
+        draftNow.current === "" && (attach?.tray.waitingNow() ?? 0) === 0,
       restore: () => {
+        attach?.tray.putBack(taken);
         onDraft(text);
         list.restorePicks(picks);
       },
@@ -956,7 +918,6 @@ export function Composer({
       report: (line, { lasting }) =>
         errorToast({ line, track: "composer: schedule failed", lasting }),
       scheduled: () => {
-        for (const photo of photosSent) attach?.removePhoto(photo.key);
         refreshTaskMentions(sentText);
       },
       replyStaged: () => waitingId.current === of,
@@ -1068,31 +1029,36 @@ export function Composer({
         />
       )
     ) : null;
+  const quote =
+    model.quote && target && target.kind !== "card" ? (
+      <ComposerQuote
+        key="quote"
+        quote={composerQuote(target)}
+        notes={target.kind === "ask" ? (askPost?.lines ?? []) : []}
+        // Its remove waits while its own forward or post is out.
+        waits={forwardOut && (passing !== null || answer !== null)}
+        onRemove={() => {
+          setHeld(null);
+          onCancelTarget?.();
+        }}
+      />
+    ) : null;
   const uploads =
     model.uploads && attach ? (
       <ComposerUploads
         key="uploads"
         photos={photos}
         pending={picking && !model.wordsOnly}
-        edge={waitingCard ? "box" : "box-top"}
+        edge={waitingCard || quote ? "box" : "box-top"}
         onRemove={attach.removePhoto}
         onRetry={attach.retryPhoto}
       />
     ) : null;
-  // The strip's remove waits while its own forward is out.
-  const targetWaits = forwardOut && (passing !== null || answer !== null);
   return (
     <ComposerFoot testID="composer">
       <View pointerEvents="box-none" style={styles.stack}>
         <ComposerOver
           model={model}
-          target={target}
-          askLines={askPost?.lines ?? []}
-          targetWaits={targetWaits}
-          onRemoveTarget={() => {
-            setHeld(null);
-            onCancelTarget?.();
-          }}
           dictated={{
             notice: dictating ? null : voice.dictation.notice,
             fullText:
@@ -1129,6 +1095,7 @@ export function Composer({
         <ComposerBox
           model={model}
           parts={boxParts}
+          quote={quote}
           card={waitingCard}
           uploads={uploads}
         />

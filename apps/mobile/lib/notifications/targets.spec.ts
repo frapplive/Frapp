@@ -36,6 +36,10 @@ describe("resolveNotificationTarget", () => {
     expect(resolveNotificationTarget(payload({ screen: "service" }))).toEqual({
       pathname: "/service-hours",
     });
+    // What study hours you owe (#8758).
+    expect(
+      resolveNotificationTarget(payload({ screen: "service", view: "study" })),
+    ).toEqual({ pathname: "/study" });
     expect(resolveNotificationTarget(payload({ screen: "members" }))).toEqual({
       pathname: "/directory",
     });
@@ -140,7 +144,7 @@ describe("resolveNotificationTarget", () => {
     expect(CHAT_REPORTS_SCREEN).toBe(CHAT_REPORTS_NOTIFICATION_SCREEN);
   });
 
-  it("sends the Discord import notice to the list, since its page is web-only", () => {
+  it("sends an old Discord import notice to the list (#8715)", () => {
     expect(
       resolveNotificationTarget(payload({ screen: "discord_import" })),
     ).toEqual({ pathname: "/notifications" });

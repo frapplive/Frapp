@@ -358,7 +358,7 @@ export function shownPermissionCount(
 
 /**
  * Every permission in the registry, plus any other string the holder carries
- * (a Discord import's per-channel read gate, say), so a page never hides
+ * (an imported role's per-channel read gate, say), so a page never hides
  * something a role actually holds. The wildcard is never a row: nobody
  * switches it, it moves only through Transfer presidency.
  */

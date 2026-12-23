@@ -227,20 +227,12 @@ export const SERVER_MESSAGE_COPY: Readonly<Record<string, string>> = {
     "A time was already scheduled for this. Open the event from the card.",
   "Link an event you made for this Find a time":
     "Only the event you just made can be linked to this Find a time.",
-  // Check-in and study
+  // Check-in
   "Already checked in for this event": "You're already checked in.",
   "This event has an invalid check-in area; an officer needs to redraw it":
     "This event's check-in zone needs fixing. Ask an officer to redraw it.",
   "You need to be at the event to check in":
     "You need to be at the event to check in.",
-  "Location is outside the geofence":
-    "You're outside the zone. Move inside it and try again.",
-  "Geofence is not active":
-    "This zone is turned off. An officer can turn it back on.",
-  "You already have an active study session. Stop it before starting a new one.":
-    "You already have a study session running. Stop it before starting a new one.",
-  "Alumni members cannot record study hours in this chapter":
-    "Alumni can't record study hours.",
   "Alumni members cannot check in to chapter events":
     "Alumni can't check in to chapter events.",
   "That check-in code is not valid for this event, or it has expired":

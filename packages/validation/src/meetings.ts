@@ -33,6 +33,12 @@ export const STANDARDS_MEETING_NOTE =
 export const STANDARDS_MEETING_REFUSAL =
   "Standards minutes can't be kept in Frapp. Write them by hand, outside the app.";
 
+/**
+ * The most minutes the list reads, newest first; a chapter meets about
+ * weekly. A list this long may leave older minutes out.
+ */
+export const MEETING_LIST_LIMIT = 500;
+
 export function isMeetingType(value: unknown): value is MeetingType {
   return (
     typeof value === "string" &&

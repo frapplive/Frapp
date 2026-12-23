@@ -25,9 +25,23 @@ vi.mock("./points-tools", () => ({
   ServiceHistoryView: () => <p>service history view</p>,
   ServiceReviewRow: () => <p>service review row</p>,
   ServiceReviewView: () => <p>service review view</p>,
-  StudyZonesRow: () => <p>study zones row</p>,
-  StudyZonesView: () => <p>study zones view</p>,
 }));
+// Study hours' too (`study-hours.spec.tsx`); its view draws its own way back.
+vi.mock("./study-hours", async () => {
+  const { useFeatureViewBack } = await import("./feature-page");
+  function StudyHoursView({ item }: { item?: string }) {
+    const back = useFeatureViewBack();
+    return (
+      <button type="button" onClick={back.onBack}>
+        {`study hours of ${item ?? "everyone"}, back to ${back.to}`}
+      </button>
+    );
+  }
+  return {
+    StudyHoursRow: () => <p>study hours row</p>,
+    StudyHoursView,
+  };
+});
 vi.mock("../ui/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
@@ -118,7 +132,6 @@ const CONFIG = {
 const GOALS = {
   points: { everyone: 120, roles: [] },
   service: { everyone: 1200, roles: [{ role_id: "r2", target: null }] },
-  study: { everyone: null, roles: [] },
 };
 
 describe("Settings › Chapter › Points and hours", () => {
@@ -174,8 +187,18 @@ describe("Settings › Chapter › Points and hours", () => {
     expect(state.patch).not.toHaveBeenCalled();
   });
 
-  it("shows Service hours' rate, its example and the proof switch", async () => {
-    state.tab = "service";
+  it("has two tabs, Points and Hours", () => {
+    render(<PointsPage />);
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "Points",
+      "Hours",
+    ]);
+    expect(screen.getByText("ledger row")).toBeInTheDocument();
+    expect(screen.queryByText("service review row")).toBeNull();
+  });
+
+  it("shows Service hours' rate, its example and the proof switch under Hours", async () => {
+    state.tab = "hours";
     render(<PointsPage />);
     expect(screen.getByLabelText("Minutes of service per point")).toHaveValue(
       "30",
@@ -193,7 +216,7 @@ describe("Settings › Chapter › Points and hours", () => {
   });
 
   it("says a failed proof switch", async () => {
-    state.tab = "service";
+    state.tab = "hours";
     state.patch.mockRejectedValue(new Error("boom"));
     render(<PointsPage />);
     await userEvent.click(
@@ -206,12 +229,47 @@ describe("Settings › Chapter › Points and hours", () => {
     );
   });
 
-  it("shows only Study hours' goal", () => {
-    state.tab = "study";
+  it("keeps Study hours, then service hours to review and reviewed, under Hours' Tools", () => {
+    state.tab = "hours";
     render(<PointsPage />);
-    expect(screen.queryByRole("heading", { name: "Rules" })).toBeNull();
-    expect(screen.getByText("Study hours goal")).toBeInTheDocument();
-    expect(screen.getByText("No goal")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Tools" })).toBeInTheDocument();
+    expect(screen.getAllByText(/ row$/).map((row) => row.textContent)).toEqual([
+      "study hours row",
+      "service review row",
+      "service history row",
+    ]);
+  });
+
+  it("gives each Hours tool only to the role that has it", () => {
+    state.tab = "hours";
+    state.permissions = ["geofences:manage"];
+    const { unmount } = render(<PointsPage />);
+    expect(screen.getByText("study hours row")).toBeInTheDocument();
+    expect(screen.queryByText("service review row")).toBeNull();
+    unmount();
+    state.permissions = ["members:view"];
+    render(<PointsPage />);
+    expect(screen.queryByRole("heading", { name: "Tools" })).toBeNull();
+  });
+
+  it("opens Study hours whole, with its own way back to Hours", async () => {
+    state.tab = "hours";
+    render(<PointsPage view="study-hours" />);
+    expect(screen.queryByRole("tab")).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: "study hours of everyone, back to Hours",
+      }),
+    );
+    expect(screen.getByRole("tab", { name: "Hours" })).toBeInTheDocument();
+  });
+
+  it("opens straight to one person's study hours from the address", () => {
+    state.tab = "hours";
+    render(<PointsPage view="study-hours" item="u1" />);
+    expect(
+      screen.getByText("study hours of u1, back to Hours"),
+    ).toBeInTheDocument();
   });
 
   it("shows only the switch while the module is off", () => {
@@ -298,7 +356,7 @@ describe("Settings › Chapter › Points and hours", () => {
     it("says a failed read with a retry", () => {
       state.goals = null;
       state.goalsFailed = true;
-      render(<PointsPage view="goal-study" />);
+      render(<PointsPage view="goal-service" />);
       expect(screen.getByText("Couldn't load the goals.")).toBeInTheDocument();
     });
 

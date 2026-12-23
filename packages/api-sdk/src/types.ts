@@ -304,46 +304,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/councils": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Start a council
-         * @description Creates a council of the chosen type at a school where the caller holds a verified school email, seeded with its type's role pack. The caller holds Council admin and the title they picked. 403 `council.school_unverified` without a verified school email there; 409 `council.type_taken` when the school already has a council of that type (`other` aside); 429 `chapter.start_daily_limit` past the daily ceiling chapters share.
-         */
-        post: operations["CouncilsController_create_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/council": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The active council
-         * @description Its type, recruitment model, whether staff verified it, and its school. Serves the council tenant kind only.
-         */
-        get: operations["CouncilController_get_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/chapters/{id}/config": {
         parameters: {
             query?: never;
@@ -3048,14 +3008,14 @@ export interface paths {
         post?: never;
         /**
          * Delete an event, or cancel a recurring series from now forward
-         * @description An `events:delete` holder deletes any event, and whoever made the event deletes it while they are still a member who can see it, unless an officer gave it (or, for `scope` series, any meeting the delete removes) points or made people required (403 `event.delete_officers_only`). Anyone else gets 403 `event.delete_not_yours`, the same for an event that isn't there or that they can't see.
+         * @description An `events:delete` holder deletes any event, and whoever made the event deletes it while they are still a member who can see it, unless an officer gave it (or, for `scope` series, any meeting the delete removes) points or made people required (403 `event.delete_officers_only`), or attendance there gave study hours and they don't hold `geofences:manage` (403 `event.delete_study_hours_locked`). Anyone else gets 403 `event.delete_not_yours`, the same for an event that isn't there or that they can't see.
          */
         delete: operations["EventController_delete_v1"];
         options?: never;
         head?: never;
         /**
          * Update an event
-         * @description An `events:update` holder edits any event. Whoever made the event edits it too while they are still a member who can see it, but without `events:update` they can't change its points, whether everyone must come, the roles or people it requires, or turn on On the calendar only for an event with points or required for everyone (403 `event.requirements_officers_only`), or change or clear the channel it shows in (403 `event.shows_in_officers_only`). Once an officer has given the event (or, for `scope` series, the head or any meeting not yet begun) points or made people required, they also can't change who else is invited, On the calendar only, or a series' times (403 `event.officer_settings_locked`). Anyone else gets 403 `event.edit_not_yours`, the same for an event that isn't there or that they can't see.
+         * @description An `events:update` holder edits any event. Whoever made the event edits it too while they are still a member who can see it, but without `events:update` they can't change its points, whether everyone must come, the roles or people it requires, or turn on On the calendar only for an event with points or required for everyone (403 `event.requirements_officers_only`), or change or clear the channel it shows in (403 `event.shows_in_officers_only`). Once an officer has given the event (or, for `scope` series, the head or any meeting not yet begun) points or made people required, they also can't change who else is invited, On the calendar only, or a series' times (403 `event.officer_settings_locked`). Once attendance there has given study hours, a creator who doesn't hold `geofences:manage` can't change when it starts, its type, or turn on On the calendar only (403 `event.study_hours_locked`). Anyone else gets 403 `event.edit_not_yours`, the same for an event that isn't there or that they can't see.
          */
         patch: operations["EventController_update_v1"];
         trace?: never;
@@ -3441,7 +3401,7 @@ export interface paths {
         };
         /**
          * Take attendance: the organizer's list
-         * @description Everyone the event invites, each with the mark that stands (Here is PRESENT, Late, Excused), who set it and when, and their excuse. Once check-in has closed, anyone left unmarked reads ABSENT. For an `events:update` holder, or whoever made the event while it carries no points (or while nobody in the chapter holds `events:update`); 403 `attendance.organizer_only` otherwise.
+         * @description Everyone the event invites, each with the mark that stands (Here is PRESENT, Late, Excused), who set it and when, and their excuse. Once check-in has closed, anyone left unmarked reads ABSENT. For an `events:update` holder, or whoever made the event while it carries no points and gives no study hours (or while nobody in the chapter holds `events:update`); an event that gives study hours and carries no points is also for a `geofences:manage` holder, who reads every `excuse` as null unless they organize it too. 403 `attendance.organizer_only` otherwise.
          */
         get: operations["AttendanceController_roster_v1"];
         put?: never;
@@ -3462,7 +3422,7 @@ export interface paths {
         get?: never;
         /**
          * Take attendance: set or clear one person's mark
-         * @description Marks the member Here (PRESENT), Late or Excused, or clears the mark that stands (`status: null`), and answers their row as the list now shows it. Here and Late earn the event's points once; Excused and a cleared mark take them back. Excused approves the member's waiting excuse. A mark waits for check-in to open (400 `attendance.mark.not_open`). The organizer may mark themselves. 403 `attendance.organizer_only` for anyone who neither holds `events:update` nor made the event, and for a creator without the permission once the event carries points, unless nobody in the chapter holds it; 403 `attendance.mark.not_invited` for a member the event doesn't invite; 409 `attendance.mark.absent_by_officer` when a creator without the permission would change an ABSENT someone else set.
+         * @description Marks the member Here (PRESENT), Late or Excused, or clears the mark that stands (`status: null`), and answers their row as the list now shows it. Here and Late earn the event's points once; Excused and a cleared mark take them back. Excused approves the member's waiting excuse. A mark waits for check-in to open (400 `attendance.mark.not_open`). The organizer may mark themselves. 403 `attendance.organizer_only` for anyone who neither holds `events:update` nor made the event, and for a creator without the permission once the event carries points or gives study hours, unless nobody in the chapter holds it; a `geofences:manage` holder marks an event that gives study hours and carries no points, but excuses nobody there unless they organize it (403 `attendance.mark.excused_not_yours`); 403 `attendance.mark.not_invited` for a member the event doesn't invite; 409 `attendance.mark.absent_by_officer` when a creator without the permission would change an ABSENT someone else set.
          */
         put: operations["AttendanceController_setMark_v1"];
         post?: never;
@@ -6236,25 +6196,101 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/geofences": {
+    "/v1/study-hours/mine": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** List chapter geofences */
-        get: operations["StudyGeofenceController_list_v1"];
+        /**
+         * Get the caller’s study hours
+         * @description What the caller owes, their minutes this week and this semester, their timer if it is running, and this semester’s sessions. A week is Sunday to Saturday where they are (`X-Time-Zone`).
+         */
+        get: operations["StudyHoursController_mine_v1"];
         put?: never;
-        /** Create geofence (admin) */
-        post: operations["StudyGeofenceController_create_v1"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/geofences/{id}": {
+    "/v1/study-hours/week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List who owes study hours in a week */
+        get: operations["StudyHoursController_week_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/study-hours/semester": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get everyone’s study hours in a semester */
+        get: operations["StudyHoursController_semester_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/study-hours/members/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get one person’s study hours in a semester, week by week
+         * @description Anyone the semester’s own list names, so someone who has left the chapter is found while that semester holds study of theirs.
+         */
+        get: operations["StudyHoursController_person_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/study-hours/requirements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the study hours members owe
+         * @description The same amount for each member named, every week from this one or once by a date. It replaces what each owed; earlier weeks keep what was owed then. Members whose hours change get a push.
+         */
+        put: operations["StudyHoursController_setRequirements_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/study-hours/requirements/{userId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -6264,12 +6300,14 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete geofence (admin) */
-        delete: operations["StudyGeofenceController_delete_v1"];
+        /**
+         * Take a member off the study hours list
+         * @description From this week on. What they owed in earlier weeks, and every hour they did, stays.
+         */
+        delete: operations["StudyHoursController_endRequirement_v1"];
         options?: never;
         head?: never;
-        /** Update geofence (admin) */
-        patch: operations["StudyGeofenceController_update_v1"];
+        patch?: never;
         trace?: never;
     };
     "/v1/study-sessions/start": {
@@ -6281,8 +6319,69 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start study session (with lat/lng) */
+        /**
+         * Start the caller’s study timer
+         * @description Answers the one already running when there is one. The server keeps the time, and it stops itself at three hours.
+         */
         post: operations["StudySessionController_start_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/study-sessions/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop the caller’s study timer */
+        post: operations["StudySessionController_stop_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/study-sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take a session off its member’s study hours
+         * @description The caller’s own, or anyone’s for whoever manages study hours. The record stays and counts for nothing.
+         */
+        delete: operations["StudySessionController_remove_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/study-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Deprecated: list the caller’s timer sessions
+         * @deprecated
+         * @description Use `GET /v1/study-hours/mine`.
+         */
+        get: operations["StudySessionController_list_v1"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6298,7 +6397,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Send heartbeat (with lat/lng) */
+        /**
+         * Deprecated: answers the running session and changes nothing
+         * @deprecated
+         */
         post: operations["StudySessionController_heartbeat_v1"];
         delete?: never;
         options?: never;
@@ -6316,8 +6418,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Pause the active session (app backgrounded / tab hidden)
-         * @description Credits foreground time up to now and starts the grace clock. The session stays ACTIVE until the geofence pause_grace_minutes window elapses, then auto-expires as PAUSED_EXPIRED.
+         * Deprecated: answers the running session and changes nothing
+         * @deprecated
          */
         post: operations["StudySessionController_pause_v1"];
         delete?: never;
@@ -6336,8 +6438,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Resume a paused session (with lat/lng)
-         * @description Resumes without resetting accumulated foreground minutes. If the grace window already elapsed, returns the session as PAUSED_EXPIRED.
+         * Deprecated: answers the running session and changes nothing
+         * @deprecated
          */
         post: operations["StudySessionController_resume_v1"];
         delete?: never;
@@ -6346,32 +6448,18 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/study-sessions/stop": {
+    "/v1/geofences": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
-        /** Stop session and calculate points */
-        post: operations["StudySessionController_stop_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/study-sessions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List own study sessions */
-        get: operations["StudySessionController_list_v1"];
+        /**
+         * Deprecated: always empty (study zones were taken out)
+         * @deprecated
+         */
+        get: operations["StudyZoneController_list_v1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7246,7 +7334,7 @@ export interface paths {
         };
         /**
          * Get how the caller is doing this semester
-         * @description The standing at the top of the Activity page (`spec/behavior/activity.md` § Standing): the caller’s points this semester and their place on the board, the required events they attended, their approved and pending service hours this semester, and their study time this week. Each part is the caller’s own, read through the module that owns it; a module the chapter has off is served null, and a part that fails is served null and named in `unavailable`.
+         * @description The standing at the top of the Activity page (`spec/behavior/activity.md` § Standing): the caller’s points this semester and their place on the board, the required events they attended, their approved and pending service hours this semester, and their study hours this week, this semester and against what they owe (a week is Sunday to Saturday where they are, `X-Time-Zone`). Each part is the caller’s own, read through the module that owns it; a module the chapter has off is served null, and a part that fails is served null and named in `unavailable`.
          */
         get: operations["ActivityController_getStanding_v1"];
         put?: never;
@@ -7653,7 +7741,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The chapter's goals for points, service hours and study hours */
+        /** The chapter's goals for points and service hours */
         get: operations["GoalsController_getGoals_v1"];
         put?: never;
         post?: never;
@@ -7670,7 +7758,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The caller's own goal on each measure (points, service and study minutes), null where none */
+        /** The caller's own goal on each measure (points and service minutes), null where none */
         get: operations["GoalsController_getMyGoals_v1"];
         put?: never;
         post?: never;
@@ -7708,347 +7796,6 @@ export interface paths {
         get: operations["ChapterDirectoryController_search_v1"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/discord-imports": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List this chapter’s Discord imports */
-        get: operations["DiscordImportController_list_v1"];
-        put?: never;
-        /**
-         * Start a Discord archive import
-         * @description Requires the consent acknowledgement. Returns the import to upload an export against. 409 while another of the chapter's imports still holds what it brought in (queued, running, completed, failed, cancelled or deleting): a chapter has one import at a time, so delete it first.
-         */
-        post: operations["DiscordImportController_create_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/discord-imports/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Import detail and progress
-         * @description Poll this while an import is running. An upload's progress is `imported_messages` / `total_messages`; its total grows a part at a time, as each export part is opened. A bot import's total grows with every page it reads from Discord, so its progress is `channels_done` / `channels_total`: the channel and thread rows being imported, and how many of those are finished (imported, or skipped because Discord no longer showed them to the bot). Both are null for an upload, and for a bot import that is not queued, running, completed, failed or cancelled. While an import is being deleted (`purging`), `purged_messages` counts the messages deleted so far, out of `imported_messages`; the count can stop short of that total, so `purged` is what says the deletion finished.
-         */
-        get: operations["DiscordImportController_get_v1"];
-        put?: never;
-        post?: never;
-        /**
-         * Delete an import and everything it brought in
-         * @description Removes the imported messages, their attachments, the channels the import created once they hold nothing else, and the uploaded archive objects. The roles it created stay, and the job row survives as the record that it happened.
-         */
-        delete: operations["DiscordImportController_purge_v1"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/discord-imports/{id}/channels": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Channel mapping and per-channel progress */
-        get: operations["DiscordImportController_getChannels_v1"];
-        /**
-         * Map each Discord channel onto a Frapp channel
-         * @description Every channel needs an explicit choice — create new, merge into an existing one, or skip. A new channel also needs `new_channel_visibility`: an export does not say which channels were private in Discord.
-         */
-        put: operations["DiscordImportController_setChannelMapping_v1"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/discord-imports/{id}/progress": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Channel-by-channel progress, for watching an import
-         * @description What the Watch view polls while a bot import runs (#2857): the channel and thread rows by status and per Discord category, the ones running now, the last ones finished, and the failures with their reasons, each with the Frapp channel it lands in once known. A few KB whatever the server holds; `GET :id/channels` is the full list, which is too large to poll. The rows follow a bot import's walk, one channel at a time in `position` order; an upload works through export parts, which leave its rows' order and a skipped part's row unrecorded, so the web shows this for bot imports only.
-         */
-        get: operations["DiscordImportController_getProgress_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/discord-imports/{id}/files": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Uploaded file manifest
-         * @description Rows with a null `uploaded_at` are what an interrupted upload still needs to send.
-         */
-        get: operations["DiscordImportController_getFiles_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/discord-imports/{id}/upload-urls": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Mint signed upload URLs for a batch of export files
-         * @description The browser PUTs directly to storage, so no export byte passes through the API.
-         */
-        post: operations["DiscordImportController_requestUploadUrls_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/discord-imports/{id}/uploads/confirm": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Mark uploaded files as landed */
-        post: operations["DiscordImportController_confirmUploads_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/discord-imports/{id}/roles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Map each Discord role to a Frapp role
-         * @description Each Discord role becomes an existing Frapp role, a new role, or nothing (#2818). The mapping decides who reads the channels imported "Same as Discord"; starting the import creates the new roles and grants each role the read permission of the channels gated on it. It never assigns anyone to a role. Mapping anything other than `ignore` also needs `roles:manage`, since it creates roles and grants permissions.
-         */
-        put: operations["DiscordImportController_setRoleMapping_v1"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/discord-imports/{id}/discover": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Scan the connected Discord server (bot imports only)
-         * @description Lists every channel in the server, and the threads of each channel the bot can read, and records them against this import, all set to `skip` until mapped. Each channel carries whether the bot can read it and whether it was private in Discord. Also returns the guild’s roles for the role step (every role but `@everyone` and the managed bot and booster roles) and, on each private channel, which of them could read it; and any warnings about what could not be read.
-         */
-        post: operations["DiscordImportController_discover_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/discord-imports/{id}/discovered-channels": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Map the scanned Discord channels (bot imports only)
-         * @description Send a decision for each top-level channel the scan found. Threads are not addressable — each one follows its parent’s decision, because the admin was asked about the parent and a thread is part of that conversation. A channel the scan did not return is rejected rather than added. A channel the bot cannot read can only be skipped, and a new channel needs `new_channel_visibility` unless the scan saw it was public in Discord and holding no private thread.
-         */
-        put: operations["DiscordImportController_setDiscoveredChannelMapping_v1"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/discord-imports/{id}/start": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Queue the import
-         * @description The background worker picks it up within a minute and reports progress on the detail route. When the role mapping creates roles or lets roles read the imported channels, starting also needs `roles:manage` (#2818). A bot import may carry a date cutoff, `messages_after` (#2858); the body is optional. 409 while another of the chapter's imports still holds what it brought in, as on create.
-         */
-        post: operations["DiscordImportController_start_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/discord-imports/{id}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Stop a queued or running import */
-        post: operations["DiscordImportController_cancel_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/discord-imports/{id}/clear": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Take a deleted import off the list
-         * @description Hides a purged (deleted) import’s record from the list. 409 for an import in any other status: the list is where an import is deleted from, so one that still holds what it brought in stays listed until it is deleted.
-         */
-        post: operations["DiscordImportController_clear_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/discord/availability": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Whether the bot path works in this environment
-         * @description True when the Discord settings are present and Discord has not reported the application misconfigured (an unregistered redirect URI, a bot token from another application, or a rejected token). The wizard offers "Connect Discord" only when this is true, and always offers the export-upload path regardless.
-         */
-        get: operations["DiscordConnectionController_availability_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/discord/connection": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** This chapter’s linked Discord server, if any */
-        get: operations["DiscordConnectionController_getConnection_v1"];
-        put?: never;
-        post?: never;
-        /**
-         * Unlink this chapter’s Discord server
-         * @description Forgets the guild id, so no further import can read that server. Already-imported history is untouched — deleting that is what the per-import purge is for. Remove the bot from the Discord server separately if you want its access gone as well.
-         */
-        delete: operations["DiscordConnectionController_disconnect_v1"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/discord/connect": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Start the "Add to Server" handshake
-         * @description Mints a single-use state bound to this chapter and returns the Discord authorize URL to send the admin to. No credential is returned and none is ever asked for: the only thing this flow stores per chapter is a guild id.
-         */
-        post: operations["DiscordConnectionController_beginConnect_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/discord/connect/confirm": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Activate the Discord server the callback parked
-         * @description The OAuth callback does not link anything by itself: it parks what Discord told it and hands the browser a one-time token. This route is what binds the server, and it binds it only to the chapter this request is scoped to — so an authorization completed by somebody else, for a chapter they are not in, activates nothing.
-         */
-        post: operations["DiscordConnectionController_confirmConnect_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9538,6 +9285,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/councils": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a council
+         * @description Creates a council of the chosen type at a school where the caller holds a verified school email, seeded with its type's role pack. The caller holds Council admin and the title they picked. The Frapp team is emailed to check it, and it stays pending until they approve it. 403 `council.school_unverified` without a verified school email there; 409 `council.type_taken` when the school already has a council of that type (`other` aside); 429 `chapter.start_daily_limit` past the daily ceiling chapters share.
+         */
+        post: operations["CouncilsController_create_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The active council
+         * @description Its type, recruitment model, where the Frapp team’s check of it stands, and its school. Serves the council tenant kind only.
+         */
+        get: operations["CouncilController_get_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the Frapp team more to check the council by
+         * @description After the team asked for more. Puts the council back in front of the team, who are emailed. 409 `council_review.decided` when it was not asked.
+         */
+        post: operations["CouncilController_answerReview_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council-reviews/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What there is to check a council by
+         * @description 404 `council_review.link_gone` once a newer email replaced the link, or after 30 days. 403 `council_review.own_council` for someone in the council.
+         */
+        post: operations["CouncilReviewsController_open_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council-reviews/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a council, or ask it for more
+         * @description Emails the person who started it. Approving releases its chapter invites and adds its accepted chapters’ form candidates to its list. 403 `council_review.own_council` for someone in the council; 409 `council_review.decided` when it is already approved or already asked.
+         */
+        post: operations["CouncilReviewsController_decide_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/chapters/current/setup": {
         parameters: {
             query?: never;
@@ -9966,59 +9813,6 @@ export interface components {
             /** @description Storage path returned from logo-url */
             storage_path: string;
         };
-        CreateCouncilDto: {
-            /**
-             * Format: uuid
-             * @description The school the council is at. The caller must hold a verified school email there.
-             */
-            school_id: string;
-            /** @enum {string} */
-            council_type: "ifc" | "panhellenic" | "nphc" | "mgc" | "other";
-            /** @example RPI IFC */
-            name: string;
-            /**
-             * @description The founder's title: a seeded title's key from the type's role pack (`pickableCouncilTitles` in `@repo/validation`), or `custom` with `custom_title`.
-             * @example vp_recruitment
-             */
-            title_key: string;
-            /**
-             * @description With `title_key: 'custom'`: the founder's own title, a new role in the Executive board.
-             * @example Recruitment Chair
-             */
-            custom_title?: string;
-            /** @description The founder accepted the Terms of Service and Privacy Policy, for the council and for themselves. Must be true, as chapter onboarding requires (spec/behavior/legal.md). */
-            accept_terms_privacy: boolean;
-        };
-        CreatedCouncilDto: {
-            /** Format: uuid */
-            id: string;
-            name: string;
-            /**
-             * @example council
-             * @enum {string}
-             */
-            kind: "chapter" | "council";
-        };
-        CouncilSchoolDto: {
-            /** Format: uuid */
-            id: string;
-            /** @example Rensselaer Polytechnic Institute */
-            name: string;
-            /** @example RPI */
-            short_name: string;
-        };
-        CouncilProfileDto: {
-            /** Format: uuid */
-            id: string;
-            name: string;
-            /** @enum {string} */
-            council_type: "ifc" | "panhellenic" | "nphc" | "mgc" | "other";
-            /** @enum {string} */
-            recruitment_model: "open_bidding" | "formal" | "none";
-            /** @description Whether Frapp staff verified the council (`council_verified_at`). Every council starts unverified. */
-            verified: boolean;
-            school: components["schemas"]["CouncilSchoolDto"] | null;
-        };
         BetaConfigDto: {
             enabled?: boolean;
             /** @enum {string} */
@@ -10275,7 +10069,7 @@ export interface components {
              * @description The module the permission belongs to: a module catalog key, or `chapter` for a chapter-level permission.
              * @enum {string}
              */
-            module: "chapter" | "members" | "chat" | "announcements" | "events" | "tasks" | "meetings" | "points" | "hours" | "polls" | "rush" | "backwork" | "documents" | "geofences" | "reports" | "billing" | "council" | "council-recruitment";
+            module: "chapter" | "members" | "chat" | "announcements" | "events" | "tasks" | "meetings" | "points" | "hours" | "polls" | "rush" | "backwork" | "documents" | "reports" | "billing" | "council" | "council-recruitment";
             /** @description The module's display name. */
             module_label: string;
             /** @description What the permission lets a role do. */
@@ -11246,7 +11040,7 @@ export interface components {
             chapter_id: string;
             /**
              * Format: uuid
-             * @description Null once the reported message was hard-deleted (a channel delete, or the Discord import purge). The report outlives it; the reported_* fields are the evidence.
+             * @description Null once the reported message was hard-deleted (a channel delete). The report outlives it; the reported_* fields are the evidence.
              */
             message_id: string | null;
             /**
@@ -11295,7 +11089,7 @@ export interface components {
             chapter_id: string;
             /**
              * Format: uuid
-             * @description Null once the reported message was hard-deleted (a channel delete, or the Discord import purge). The report outlives it; the reported_* fields are the evidence.
+             * @description Null once the reported message was hard-deleted (a channel delete). The report outlives it; the reported_* fields are the evidence.
              */
             message_id: string | null;
             /**
@@ -12991,6 +12785,8 @@ export interface components {
              * @enum {string}
              */
             color_key: "amber" | "coral" | "sky" | "pink" | "sand" | "lime" | "teal" | "green";
+            /** @description Whether being marked Here or Late at an event of this type earns study hours. */
+            counts_study_hours: boolean;
             /** @description The type's place in the chapter's list, lowest first. */
             position: number;
             /** Format: date-time */
@@ -13015,6 +12811,8 @@ export interface components {
              * @enum {string}
              */
             color_key?: "amber" | "coral" | "sky" | "pink" | "sand" | "lime" | "teal" | "green";
+            /** @description Whether being marked Here or Late at an event of this type earns study hours. */
+            counts_study_hours?: boolean;
         };
         UpdateEventTypeDto: {
             name?: string;
@@ -13030,6 +12828,8 @@ export interface components {
              * @enum {string}
              */
             color_key?: "amber" | "coral" | "sky" | "pink" | "sand" | "lime" | "teal" | "green";
+            /** @description Whether being marked Here or Late at an event of this type earns study hours. */
+            counts_study_hours?: boolean;
         };
         MeetingListItemDto: {
             /** Format: uuid */
@@ -13481,6 +13281,8 @@ export interface components {
              * @description The officer whose roll-call tick made this row, or null for a member's own check-in and every other mark. Only such a row can be unticked.
              */
             checked_in_by: string | null;
+            /** @description The study time a host's Here or Late gave, in minutes. Null when the event's type counts no study hours, and on a member's own check-in. */
+            study_minutes?: number | null;
             /** Format: date-time */
             created_at: string;
         };
@@ -13543,6 +13345,8 @@ export interface components {
              * @description When the member checked themselves in, or was marked Here while check-in was open.
              */
             check_in_time: string | null;
+            /** @description The study time the mark gave, in minutes. Null when it gave none, a member's own check-in included. */
+            study_minutes: number | null;
             /** @description Their excuse for the event, if they sent one. A waiting one beside a Here or Late mark asks nothing until the mark is cleared. */
             excuse: components["schemas"]["AttendanceRosterExcuseDto"] | null;
         };
@@ -13552,6 +13356,8 @@ export interface components {
             /** @description Check-in has closed, so anyone left unmarked now counts as absent. */
             closed: boolean;
             counts: components["schemas"]["AttendanceRosterCountsDto"];
+            /** @description What Here gives at this event unless the host changes it, in minutes: the whole session. Null when the event's type counts no study hours. */
+            study_minutes: number | null;
             /** @description Everyone the event invites, and anyone else with a row, by name. */
             rows: components["schemas"]["AttendanceRosterRowDto"][];
         };
@@ -13561,6 +13367,8 @@ export interface components {
              * @enum {string|null}
              */
             status: "PRESENT" | "LATE" | "EXCUSED" | null;
+            /** @description At an event whose type counts study hours, the study time this Here or Late gives, in minutes. Left out, it gives the whole session. Ignored for any other event and any other mark. */
+            study_minutes?: number;
         };
         MarkAttendanceHereDto: {
             user_ids: string[];
@@ -16611,60 +16419,183 @@ export interface components {
             /** @description The chapter or organization. Left out, it stays as it is; blank or null clears it. A token from joining with an address already on the list only fills it while it is empty. */
             organization?: Record<string, never> | null;
         };
-        GeofenceCircleDto: {
-            lat: number;
-            lng: number;
-            /** @description Radius in meters. */
-            radius_m: number;
-        };
-        CreateGeofenceDto: {
-            name: string;
-            /** @description An outline's corners. Send exactly one of `circle` or `coordinates`. A circle is stored with the polygon the API derives from it; an outline clears any circle. */
-            coordinates?: components["schemas"]["GeofenceCoordinateDto"][];
-            /** @description A circle zone. Send exactly one of `circle` or `coordinates`. A circle is stored with the polygon the API derives from it; an outline clears any circle. */
-            circle?: components["schemas"]["GeofenceCircleDto"];
-            /** @default true */
-            is_active: boolean;
-            /** @default 30 */
-            minutes_per_point: number;
-            /** @default 1 */
-            points_per_interval: number;
-            /** @default 15 */
-            min_session_minutes: number;
+        StudyOwedDto: {
+            /** @enum {string} */
+            kind: "weekly" | "once";
+            /** @description How much is owed, in minutes. */
+            minutes: number;
             /**
-             * @description Minutes a backgrounded session may stay paused before it auto-expires as PAUSED_EXPIRED.
-             * @default 5
+             * Format: date
+             * @description `once`: the last day to get them done.
              */
-            pause_grace_minutes: number;
+            due_on: string | null;
+            /** @description Minutes that count toward it: that week’s for `weekly`, or everything from the week it was set for `once`. */
+            done_minutes: number;
         };
-        UpdateGeofenceDto: {
-            name?: string;
-            /** @description An outline's corners. Send exactly one of `circle` or `coordinates`. A circle is stored with the polygon the API derives from it; an outline clears any circle. */
-            coordinates?: components["schemas"]["GeofenceCoordinateDto"][];
-            /** @description A circle zone. Send exactly one of `circle` or `coordinates`. A circle is stored with the polygon the API derives from it; an outline clears any circle. */
-            circle?: components["schemas"]["GeofenceCircleDto"];
-            is_active?: boolean;
-            minutes_per_point?: number;
-            points_per_interval?: number;
-            min_session_minutes?: number;
-            /** @description Minutes a backgrounded session may stay paused before it auto-expires as PAUSED_EXPIRED. */
-            pause_grace_minutes?: number;
+        RunningStudyTimerDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            started_at: string;
+        };
+        StudySessionLineDto: {
+            /**
+             * @description `hosted`: a host marked them at an event. `alone`: they ran the timer.
+             * @enum {string}
+             */
+            kind: "hosted" | "alone";
+            /**
+             * Format: uuid
+             * @description The study session’s id when `alone`, for `DELETE /v1/study-sessions/{id}`; the attendance mark’s when `hosted`.
+             */
+            id: string;
+            /** Format: uuid */
+            event_id: string | null;
+            /** @description The event’s name; null when `alone`. */
+            name: string | null;
+            location: string | null;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string | null;
+            minutes: number;
+            /** @description Who marked them; null when `alone`. */
+            marked_by_name: string | null;
+            /** @description Whether `DELETE /v1/study-sessions/{id}` takes it off: an `alone` one, unless the timer before 2026-12-22 paid points for it. */
+            removable: boolean;
+        };
+        MyStudyHoursDto: {
+            /**
+             * Format: date
+             * @description The Sunday this week started on where the caller is.
+             */
+            week_start: string;
+            week_minutes: number;
+            semester_minutes: number;
+            /** @description What the caller owes now, or null for nothing. */
+            owed: components["schemas"]["StudyOwedDto"] | null;
+            /** @description Whether the caller can start the timer. Alumni keep no study hours. */
+            can_start: boolean;
+            /** @description The caller’s timer while it runs, or null. */
+            running: components["schemas"]["RunningStudyTimerDto"] | null;
+            /** @description This semester’s, newest first. */
+            sessions: components["schemas"]["StudySessionLineDto"][];
+        };
+        StudyWeekMemberDto: {
+            /** Format: uuid */
+            user_id: string;
+            display_name: string;
+            avatar_url: string | null;
+            owed: components["schemas"]["StudyOwedDto"];
+            /** @description What counted toward it, newest first. */
+            sessions: components["schemas"]["StudySessionLineDto"][];
+        };
+        StudyWeekDto: {
+            /** Format: date */
+            week_start: string;
+            /** @description Everyone who owes hours in that week, by name. */
+            members: components["schemas"]["StudyWeekMemberDto"][];
+        };
+        StudySemesterMemberDto: {
+            /** Format: uuid */
+            user_id: string;
+            display_name: string;
+            avatar_url: string | null;
+            sessions: number;
+            minutes: number;
+        };
+        PastStudySemesterDto: {
+            /** Format: uuid */
+            id: string;
+            label: string;
+        };
+        StudySemesterDto: {
+            /**
+             * Format: uuid
+             * @description Null for the semester running now.
+             */
+            id: string | null;
+            /** @description The past semester’s name; null for the one running now. */
+            label: string | null;
+            /** @description Events at which someone earned hours. */
+            hosted_sessions: number;
+            /** @description Members with any study time. */
+            people: number;
+            minutes: number;
+            /** @description Everyone in the chapter but alumni, and any alumni or people who have left who studied, most time first, then by name. */
+            members: components["schemas"]["StudySemesterMemberDto"][];
+            /** @description Past semesters, newest first. */
+            past: components["schemas"]["PastStudySemesterDto"][];
+        };
+        StudyPersonWeekDto: {
+            /** Format: date */
+            week_start: string;
+            minutes: number;
+            /** @description What they owed in that week, or null for nothing. */
+            owed: components["schemas"]["StudyOwedDto"] | null;
+            sessions: components["schemas"]["StudySessionLineDto"][];
+        };
+        StudyPersonDto: {
+            /** Format: uuid */
+            user_id: string;
+            display_name: string;
+            avatar_url: string | null;
+            /** @description Whether hours can be set for them. False for alumni and for someone who has left. */
+            can_owe: boolean;
+            /** @description What they owe now, or null for nothing. */
+            owed: components["schemas"]["StudyOwedDto"] | null;
+            /** @description The semester’s weeks with study in them, or owed, newest first. */
+            weeks: components["schemas"]["StudyPersonWeekDto"][];
+        };
+        SetStudyRequirementsDto: {
+            /** @description The members to set the same hours for. */
+            user_ids: string[];
+            /** @description How much study each owes, in minutes. */
+            minutes: number;
+            /**
+             * @description `weekly`: every week from this one. `once`: by `due_on`.
+             * @enum {string}
+             */
+            kind: "weekly" | "once";
+            /**
+             * Format: date
+             * @description `once` only, and needed then: the last day to get them done, `YYYY-MM-DD`.
+             */
+            due_on?: string | null;
+        };
+        SetStudyRequirementsResultDto: {
+            /** @description How many members’ hours changed. Each of them but the caller is told. */
+            changed: number;
         };
         StartStudySessionDto: {
+            /**
+             * Format: uuid
+             * @deprecated
+             */
+            geofence_id?: string;
+            /** @deprecated */
+            lat?: number;
+            /** @deprecated */
+            lng?: number;
+        };
+        StudySessionDto: {
             /** Format: uuid */
-            geofence_id: string;
-            lat: number;
-            lng: number;
-        };
-        StudySessionHeartbeatDto: {
-            lat: number;
-            lng: number;
-            /** @description GPS accuracy in meters for this fix, per the device location API. Optional so older clients that never send it keep working; omitting it skips the accuracy check entirely rather than rejecting the heartbeat. */
-            accuracy_meters?: number;
-        };
-        ResumeStudySessionDto: {
-            lat: number;
-            lng: number;
+            id: string;
+            /** Format: uuid */
+            chapter_id: string;
+            /** Format: uuid */
+            user_id: string;
+            /**
+             * @description `ACTIVE` while it runs, then `COMPLETED`. The others are only on sessions from before 2026-12-22.
+             * @enum {string}
+             */
+            status: "ACTIVE" | "COMPLETED" | "EXPIRED" | "PAUSED_EXPIRED" | "LOCATION_INVALID";
+            /** Format: date-time */
+            start_time: string;
+            /** Format: date-time */
+            end_time: string | null;
+            /** @description The minutes it counts for once stopped. */
+            total_foreground_minutes: number;
         };
         RequestDocumentUploadUrlDto: {
             /** @description Original filename */
@@ -17969,12 +17900,16 @@ export interface components {
             goal_minutes: number | null;
         };
         StandingStudyDto: {
-            /** @description Minutes from study sessions that started this week and have ended. */
+            /** @description Study minutes that count this week, Sunday to Saturday where the caller is. */
             minutes: number;
             /** Format: date-time */
             week_start: string;
-            /** @description The caller’s study goal for the week in minutes (#1062), or null for none. */
+            /** @description What the caller owes every week in minutes, or null. `owed` also says what is owed once. */
             goal_minutes: number | null;
+            /** @description Study minutes that count this semester. */
+            semester_minutes: number;
+            /** @description What the caller owes now (#8758), or null for nothing. */
+            owed: components["schemas"]["StudyOwedDto"] | null;
         };
         ActivityStandingDto: {
             /** @description Null when Points is off or couldn’t be read. */
@@ -18294,7 +18229,7 @@ export interface components {
         RoleGoalDto: {
             /** Format: uuid */
             role_id: string;
-            /** @description Points for a points goal; minutes for a service or study goal. Null holds the role to no goal. */
+            /** @description Points for a points goal; minutes for a service goal. Null holds the role to no goal. */
             target: number | null;
         };
         GoalSetDto: {
@@ -18308,7 +18243,10 @@ export interface components {
             points: components["schemas"]["GoalSetDto"];
             /** @description Approved service minutes this semester. */
             service: components["schemas"]["GoalSetDto"];
-            /** @description Study minutes this week (Sunday to Saturday). */
+            /**
+             * @deprecated
+             * @description Always none: see `GET /v1/study-hours/week`.
+             */
             study: components["schemas"]["GoalSetDto"];
         };
         MyGoalsDto: {
@@ -18316,271 +18254,11 @@ export interface components {
             points: number | null;
             /** @description The caller's approved service minutes goal this semester, or null. */
             service: number | null;
-            /** @description The caller's study minutes goal this week, or null. */
+            /**
+             * @deprecated
+             * @description Always null: see `owed` in `GET /v1/study-hours/mine`.
+             */
             study: number | null;
-        };
-        CreateDiscordImportDto: {
-            /** @description The admin confirms they have posted an in-channel notice in their Discord server telling members the history is being archived into Frapp. Required — the API refuses without it, and the column is NOT NULL, so no import can exist that was not preceded by this. */
-            consent_acknowledged: boolean;
-            /** @description Discord server name, for display only. */
-            guild_name?: string;
-            /**
-             * @description `upload` (the default) imports a DiscordChatExporter export the admin uploads. `bot` reads the chapter's connected Discord server directly and requires a connection to exist first. Both run the same consent gate, the same channel mapping, and the same purge.
-             * @default upload
-             * @enum {string}
-             */
-            source: "upload" | "bot";
-        };
-        DiscordImportResponseDto: {
-            /** Format: uuid */
-            id: string;
-            /**
-             * @description `running` and `purging` are the two states the background worker advances; every other change is an admin action.
-             * @enum {string}
-             */
-            status: "draft" | "ready" | "running" | "completed" | "failed" | "cancelled" | "purging" | "purged";
-            /**
-             * @description `upload`: a DiscordChatExporter export the admin uploaded. `bot`: read from the connected Discord server.
-             * @enum {string}
-             */
-            source: "upload" | "bot";
-            /** @description Discord server name, for display only. */
-            guild_name: string | null;
-            /** @description Messages found so far. An upload's grows a part at a time, a bot import's with every page it reads. */
-            total_messages: number;
-            imported_messages: number;
-            messages_skipped: number;
-            attachments_imported: number;
-            /** @description The most recent warnings for the admin, at most 50. */
-            warnings: string[];
-            /** @description Why a failed import stopped. */
-            error: string | null;
-            /** Format: date-time */
-            created_at: string;
-            /**
-             * Format: date-time
-             * @description When the import finished. Null until then, and for one that failed or was stopped.
-             */
-            completed_at: string | null;
-            /**
-             * Format: date-time
-             * @description A bot import's date cutoff (#2858): only messages sent at or after it. Null imports all history.
-             */
-            messages_after: string | null;
-            /** @description Imported messages the deletion has removed so far (#2944), out of `imported_messages`. It can stop short of that total, so `purged` is what says the deletion finished. */
-            purged_messages: number;
-        };
-        DiscordImportWithProgressResponseDto: {
-            /** Format: uuid */
-            id: string;
-            /**
-             * @description `running` and `purging` are the two states the background worker advances; every other change is an admin action.
-             * @enum {string}
-             */
-            status: "draft" | "ready" | "running" | "completed" | "failed" | "cancelled" | "purging" | "purged";
-            /**
-             * @description `upload`: a DiscordChatExporter export the admin uploaded. `bot`: read from the connected Discord server.
-             * @enum {string}
-             */
-            source: "upload" | "bot";
-            /** @description Discord server name, for display only. */
-            guild_name: string | null;
-            /** @description Messages found so far. An upload's grows a part at a time, a bot import's with every page it reads. */
-            total_messages: number;
-            imported_messages: number;
-            messages_skipped: number;
-            attachments_imported: number;
-            /** @description The most recent warnings for the admin, at most 50. */
-            warnings: string[];
-            /** @description Why a failed import stopped. */
-            error: string | null;
-            /** Format: date-time */
-            created_at: string;
-            /**
-             * Format: date-time
-             * @description When the import finished. Null until then, and for one that failed or was stopped.
-             */
-            completed_at: string | null;
-            /**
-             * Format: date-time
-             * @description A bot import's date cutoff (#2858): only messages sent at or after it. Null imports all history.
-             */
-            messages_after: string | null;
-            /** @description Imported messages the deletion has removed so far (#2944), out of `imported_messages`. It can stop short of that total, so `purged` is what says the deletion finished. */
-            purged_messages: number;
-            /** @description Channel and thread rows being imported. Null for an upload, and for a bot import that is not queued, running, completed, failed or cancelled. */
-            channels_total: number | null;
-            /** @description Of those, how many are finished (imported, or skipped because Discord no longer showed them to the bot). Null when `channels_total` is. */
-            channels_done: number | null;
-        };
-        DiscordImportProgressCountsDto: {
-            pending: number;
-            running: number;
-            completed: number;
-            failed: number;
-            /** @description Skipped by the worker: Discord no longer showed the channel to the bot when it got there. */
-            skipped: number;
-        };
-        DiscordImportCategoryProgressDto: {
-            /** @description The Discord category; null for the channels in none. */
-            category: string | null;
-            /** @description Channels being imported: rows with no parent. */
-            channels: number;
-            /** @description Threads being imported, each counted under its parent channel's category. */
-            threads: number;
-            /** @description Channels and threads finished: imported, or skipped because Discord no longer showed them to the bot. */
-            done: number;
-            /** @description Channels and threads that failed. */
-            failed: number;
-        };
-        DiscordImportChannelProgressRowDto: {
-            discord_channel_id: string;
-            /** @description As the scan recorded it; a thread reads `parent › thread`. */
-            discord_channel_name: string;
-            discord_category: string | null;
-            /** @description Set on a thread: the channel it lives in. */
-            parent_discord_channel_id: string | null;
-            /** @enum {string} */
-            status: "pending" | "running" | "completed" | "failed" | "skipped";
-            /** @description Messages written so far. */
-            imported_count: number;
-            error: string | null;
-            /** @description The Frapp channel it lands in, once known: from mapping time for a merge, and once the worker reaches it for a new channel. Open it at `/chat?channel=<id>`. */
-            target_channel_id: string | null;
-        };
-        DiscordImportProgressDto: {
-            /** @description Channel and thread rows being imported, by status. Rows mapped to skip are in no count. */
-            counts: components["schemas"]["DiscordImportProgressCountsDto"];
-            /** @description The same rows added up per Discord category, by name (two categories of one name are one line, as they become one group): the channels in no category first, then the categories in Discord's order on a bot import, and on an upload, whose export records no order, in the order the import reaches them. A thread counts under its channel's category. `channels + threads` is the category's total; `done` of that total is finished. Rows mapped to skip are in no count. Empty when the sums could not be read; the rest of the progress still answers. */
-            categories: components["schemas"]["DiscordImportCategoryProgressDto"][];
-            /** @description The rows running now, at most 5. On an import that is no longer moving, where it stopped. */
-            running: components["schemas"]["DiscordImportChannelProgressRowDto"][];
-            /** @description The rows finished last, most recent first, at most 5. */
-            recent: components["schemas"]["DiscordImportChannelProgressRowDto"][];
-            /** @description Failed rows with the reason, in import order, at most 20. A restart resumes them. */
-            failed: components["schemas"]["DiscordImportChannelProgressRowDto"][];
-        };
-        DiscordImportUploadFileDto: {
-            /**
-             * @description `export` is a DiscordChatExporter JSON partition; `media` is a file from its `_Files` folder.
-             * @enum {string}
-             */
-            kind: "export" | "media";
-            /** @description The path as the export names it, relative to the export folder. This is the join key: the importer resolves an attachment by looking this string up, never by rebuilding a storage key. */
-            relative_path: string;
-            content_type: string;
-            byte_size: number;
-            /** @description Order of this JSON partition. Ignored for media. */
-            part_index?: number;
-        };
-        RequestDiscordUploadUrlsDto: {
-            files: components["schemas"]["DiscordImportUploadFileDto"][];
-        };
-        DiscordUploadTicketDto: {
-            relative_path: string;
-            storage_path: string;
-            /** @description Short-lived signed URL; PUT the bytes to it. */
-            upload_url: string;
-            /** @description The content type the API validated. Send exactly this on the PUT — the bucket allowlist judges what the uploader sends, and a browser reports an empty type for several formats a Discord archive carries. */
-            content_type: string;
-        };
-        ConfirmDiscordUploadsDto: {
-            /** @description Storage paths whose PUT completed. */
-            storage_paths: string[];
-        };
-        DiscordChannelMappingDto: {
-            /** @description Discord channel snowflake. */
-            discord_channel_id: string;
-            discord_channel_name: string;
-            discord_category?: string;
-            /**
-             * @description What to do with this Discord channel. Always explicit — `chat_channels` has no unique constraint on (chapter_id, name), so a same-name match with an existing channel is never treated as an answer. Rows of one import that `create_new` with the same `new_channel_name` (compared trimmed, without a leading `#`, in any case) and the same readers (type, gate and read-only) land in ONE new channel, the one the first of them creates (#2856); rows of the same name with different readers get a channel each.
-             * @enum {string}
-             */
-            mapping_action: "create_new" | "use_existing" | "skip";
-            /** Format: uuid */
-            target_channel_id?: string;
-            new_channel_name?: string;
-            /** @description Whether the channel `create_new` makes is read-only (only `announcements:post` holders post). Omitted means as in Discord: read-only only when the scan saw Discord make it read-only (`read_only_in_discord`), otherwise postable by whoever can read it. On an uploaded export, which carries no permissions, omitted means postable. */
-            new_channel_is_read_only?: boolean;
-            /**
-             * @description Who can read the channel `create_new` makes: the whole chapter, only members holding one of `new_channel_required_permissions` (a ROLE_GATED channel), or `discord` ("Same as Discord"): ROLE_GATED on the read permissions of the Frapp roles mapped (on the roles route) from the Discord roles that could read it. `discord` is for a bot channel the scan saw was private, with at least one of its reader roles mapped; the API works out its permissions and ignores any sent. Omitted or null means not chosen, which is refused unless this is a bot import whose scan saw the channel was public in Discord and holding no private thread. An uploaded export always needs it, and cannot use `discord`.
-             * @enum {string}
-             */
-            new_channel_visibility?: "chapter" | "restricted" | "discord";
-            /** @description Permission strings that can read a `restricted` new channel; a member needs any one. Required and non-empty when `new_channel_visibility` is `restricted`. */
-            new_channel_required_permissions?: string[];
-            /** @description The Frapp channel group the channel `create_new` makes goes into, by name: usually its Discord category, when the admin keeps categories as groups. Starting the import puts it in the chapter's group of that name (compared trimmed, in any case), or creates one, after the chapter's own groups and, on a bot import, in Discord's category order. Omitted, null or blank means no group. Ignored unless `mapping_action` is `create_new`: a merge leaves its channel where it is. */
-            new_channel_group?: string | null;
-            message_count?: number;
-        };
-        SetDiscordChannelMappingDto: {
-            channels: components["schemas"]["DiscordChannelMappingDto"][];
-        };
-        DiscordRoleMappingDto: {
-            discord_role_id: string;
-            discord_role_name: string;
-            /**
-             * @description What this Discord role becomes in Frapp: one of the chapter's roles (`frapp_role_id`), a new role created when the import starts (`new_role_name`), or nothing. It decides who reads the channels imported "Same as Discord"; it never assigns anyone to a role.
-             * @enum {string}
-             */
-            action: "existing" | "new" | "ignore";
-            /** @description Required for `existing`: one of this chapter's roles. */
-            frapp_role_id?: string;
-            /** @description Required for `new`: the name to create the role with. It must not match an existing role, ignoring case. */
-            new_role_name?: string;
-        };
-        SetDiscordRoleMappingDto: {
-            roles: components["schemas"]["DiscordRoleMappingDto"][];
-        };
-        DiscordDiscoveredRoleDto: {
-            discord_role_id: string;
-            discord_role_name: string;
-        };
-        DiscordDiscoveryResponseDto: {
-            /** @description Every channel in the server, and the threads of each channel the bot can read, all recorded as `skip` until the admin says otherwise. Threads carry `parent_discord_channel_id` and are not mapped separately — they follow their parent. Each row carries `readable` (whether the bot can read its history; false rows can only be skipped, null means the scan could not tell) and `private_in_discord` (some member could not read its history in Discord; a thread is true when it is a private thread or its channel is private; null means the scan could not tell). A channel that is private, holds a private thread, or whose privacy is null needs an explicit `new_channel_visibility` to be created. A top-level channel also carries `read_only_in_discord`: true when Discord made it read-only, none of its ordinary readers able to talk there (an announcements-style channel; in a forum, able to reply), which is the default for `new_channel_is_read_only`; null when unknown. A top-level channel that was private also carries `discord_reader_role_ids`: the Discord roles (from `roles`) that could read it, each on its own, which is what `new_channel_visibility: discord` copies. Empty when `@everyone` alone could read it (a deny hid it from someone); null when unknown. A top-level channel in a Discord category carries `discord_category` (its name) and `discord_category_position` (its place in the server), which is how the admin keeps categories as channel groups (`new_channel_group`). */
-            channels: {
-                [key: string]: unknown;
-            }[];
-            /** @description The roles the chapter can map, highest first as Discord lists them: every role except `@everyone` and the managed roles Discord gives bots and boosters. Empty when they could not be read, which `warnings` says. */
-            roles: components["schemas"]["DiscordDiscoveredRoleDto"][];
-            /** @description What could not be enumerated, in the admin’s words — most often private archived threads, which Discord gates behind a Manage Threads permission this read-only bot deliberately does not request. */
-            warnings: string[];
-        };
-        StartDiscordImportDto: {
-            /**
-             * Format: date-time
-             * @description Bot imports only (#2858): import only messages sent at or after this instant. Omit it, or send null, for all history. It is set when the import is first started and fixed from then on: a later start (a restart) may repeat it or leave it out, not change it. An upload's range is set when exporting, with DiscordChatExporter's `--after`, so an upload refuses it.
-             */
-            messages_after?: string | null;
-        };
-        DiscordAvailabilityDto: {
-            /** @description False when this environment has no Discord application configured, or when Discord reports that application set up so the connect flow cannot work (checked against Discord, not assumed). The DiscordChatExporter upload flow is unaffected either way — it is a separate path, not a fallback that switches on. */
-            available: boolean;
-        };
-        DiscordConnectionDto: {
-            /** @description Whether this chapter has a Discord server linked. */
-            connected: boolean;
-            /** @description The linked Discord server id. Always a string — a snowflake exceeds 2^53 and a JSON round trip through a number would name a different server. */
-            guild_id: string | null;
-            guild_name: string | null;
-            connected_at: string | null;
-            /** @description The Discord account that authorized the install. */
-            connected_discord_username: string | null;
-        };
-        BeginDiscordConnectDto: {
-            /** @description Dashboard path to return the browser to once Discord is done, e.g. `/discord-import`. Must be a site-relative path; anything else is replaced with the default. It is stored with the handshake rather than read off the callback, because the callback carries no session to re-authorise against. */
-            return_path?: string;
-        };
-        BeginDiscordConnectResponseDto: {
-            /** @description Send the admin here. Includes the fixed permission bitfield (View Channels + Read Message History) and a single-use state. */
-            authorize_url: string;
-            /** @description When the handshake stops being redeemable. */
-            expires_at: string;
-        };
-        ConfirmDiscordConnectDto: {
-            /** @description The one-time confirmation token the OAuth callback put on the redirect. It is delivered to exactly one place — the browser that completed the authorization — and activates only against a session whose active chapter matches the one that started the handshake. */
-            handshake: string;
         };
         DiscordAuthorLinkDto: {
             /** @description Whether linking can be started in this environment: a Discord application is configured and Discord has not reported it misconfigured. The same answer as `GET /v1/discord/availability`, without its officer gate. */
@@ -19981,7 +19659,7 @@ export interface components {
             events?: {
                 [key: string]: unknown;
             }[] | null;
-            /** @description As `GET /v1/geofences`. */
+            /** @description Always empty: study zones were taken out. */
             geofences?: {
                 [key: string]: unknown;
             }[] | null;
@@ -20269,8 +19947,122 @@ export interface components {
             /** @description Only when the PNM chose to share it. */
             phone: string | null;
         };
+        CreateCouncilDto: {
+            /**
+             * Format: uuid
+             * @description The school the council is at. The caller must hold a verified school email there.
+             */
+            school_id: string;
+            /** @enum {string} */
+            council_type: "ifc" | "panhellenic" | "nphc" | "mgc" | "other";
+            /** @example RPI IFC */
+            name: string;
+            /**
+             * @description The founder's title: a seeded title's key from the type's role pack (`pickableCouncilTitles` in `@repo/validation`), or `custom` with `custom_title`.
+             * @example vp_recruitment
+             */
+            title_key: string;
+            /**
+             * @description With `title_key: 'custom'`: the founder's own title, a new role in the Executive board.
+             * @example Recruitment Chair
+             */
+            custom_title?: string;
+            /**
+             * @description The council's website or Instagram, which the Frapp team checks it by.
+             * @example @northfieldifc
+             */
+            reference?: string;
+            /** @description The founder accepted the Terms of Service and Privacy Policy, for the council and for themselves. Must be true, as chapter onboarding requires (spec/behavior/legal.md). */
+            accept_terms_privacy: boolean;
+        };
+        CreatedCouncilDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /**
+             * @example council
+             * @enum {string}
+             */
+            kind: "chapter" | "council";
+        };
+        CouncilReviewStateDto: {
+            /**
+             * @description `waiting` on the Frapp team, `asked` while the team waits on the council, or `approved`.
+             * @enum {string}
+             */
+            status: "waiting" | "asked" | "approved";
+            /** Format: date-time */
+            decided_at: string | null;
+            /** @description Where the caller hears the answer: their school address, only for the person who started the council and only until it is approved. */
+            notify_email: string | null;
+        };
+        CouncilSchoolDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example Rensselaer Polytechnic Institute */
+            name: string;
+            /** @example RPI */
+            short_name: string;
+        };
+        CouncilProfileDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            council_type: "ifc" | "panhellenic" | "nphc" | "mgc" | "other";
+            /** @enum {string} */
+            recruitment_model: "open_bidding" | "formal" | "none";
+            /** @description Whether Frapp staff verified the council (`council_verified_at`). Every council starts unverified. */
+            verified: boolean;
+            review: components["schemas"]["CouncilReviewStateDto"] | null;
+            school: components["schemas"]["CouncilSchoolDto"] | null;
+        };
+        AnswerCouncilReviewDto: {
+            /** @description The council's page on the school's site, or its advisor's email. */
+            proof: string;
+        };
+        OpenCouncilReviewDto: {
+            /** @description The token from the review link’s fragment (`/council-review#<token>`). In the body, never a URL. */
+            token: string;
+        };
+        ReviewedCouncilDto: {
+            name: string;
+            approved: boolean;
+        };
+        CouncilReviewDto: {
+            council_name: string;
+            /** @enum {string} */
+            council_type: "ifc" | "panhellenic" | "nphc" | "mgc" | "other";
+            school_name: string;
+            /** @enum {string} */
+            status: "waiting" | "asked" | "approved";
+            /** Format: date-time */
+            started_at: string;
+            started_by_name: string | null;
+            /** @description The school address they proved with a code. */
+            started_by_email: string | null;
+            started_title: string | null;
+            /** @description The council's website or Instagram, as typed. */
+            reference: string | null;
+            /** @description What the council sent after Ask for more, as typed. */
+            proof: string | null;
+            /** Format: date-time */
+            decided_at: string | null;
+            decided_by_name: string | null;
+            chapters_on_frapp: number;
+            /** @description Chapters the council invited, which hear of it once it is approved. */
+            invites_waiting: number;
+            /** @description The school's other councils on Frapp. */
+            other_councils: components["schemas"]["ReviewedCouncilDto"][];
+        };
+        DecideCouncilReviewDto: {
+            /** @description The token from the review link’s fragment (`/council-review#<token>`). In the body, never a URL. */
+            token: string;
+            /** @enum {string} */
+            decision: "approve" | "ask";
+        };
         /** @enum {string} */
-        SetupLineKey: "members" | "roles" | "event" | "document" | "study-zone";
+        SetupLineKey: "members" | "roles" | "event" | "document";
         ChapterSetupLineDto: {
             key: components["schemas"]["SetupLineKey"];
             done: boolean;
@@ -20280,7 +20072,7 @@ export interface components {
             waiting: number | null;
             /** @description `roles`: the caller is the only one who holds an office. */
             only_you: boolean;
-            /** @description The name of the event, document or study zone that finished the line. */
+            /** @description The name of the event or document that finished the line. */
             name: string | null;
             /** @description `event`: when the named event starts, as an instant, or as a plain `YYYY-MM-DD` for one with no time. */
             starts_at: string | null;
@@ -20969,66 +20761,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    CouncilsController_create_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateCouncilDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CreatedCouncilDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    CouncilController_get_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CouncilProfileDto"];
-                };
             };
             /** @description Error */
             default: {
@@ -33874,7 +33606,7 @@ export interface operations {
             };
         };
     };
-    StudyGeofenceController_list_v1: {
+    StudyHoursController_mine_v1: {
         parameters: {
             query?: never;
             header?: never;
@@ -33887,7 +33619,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["MyStudyHoursDto"];
+                };
             };
             /** @description Error */
             default: {
@@ -33900,20 +33634,28 @@ export interface operations {
             };
         };
     };
-    StudyGeofenceController_create_v1: {
+    StudyHoursController_week_v1: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The Sunday the week starts on, `YYYY-MM-DD`. Omitted: this week where the caller is (`X-Time-Zone`). */
+                week?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateGeofenceDto"];
-            };
-        };
+        requestBody?: never;
         responses: {
-            201: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyWeekDto"];
+                };
+            };
+            /** @description `week` is not a Sunday. */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -33930,12 +33672,53 @@ export interface operations {
             };
         };
     };
-    StudyGeofenceController_delete_v1: {
+    StudyHoursController_semester_v1: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description A past semester, from `past`. Omitted: the semester running now. */
+                semester?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudySemesterDto"];
+                };
+            };
+            /** @description No such semester in this chapter. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StudyHoursController_person_v1: {
+        parameters: {
+            query?: {
+                /** @description A past semester, from `past`. Omitted: the semester running now. */
+                semester?: string;
+            };
             header?: never;
             path: {
-                id: string;
+                userId: string;
             };
             cookie?: never;
         };
@@ -33945,6 +33728,15 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
+                content: {
+                    "application/json": components["schemas"]["StudyPersonDto"];
+                };
+            };
+            /** @description No such semester in this chapter, or not a member and no study in it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
                 content?: never;
             };
             /** @description Error */
@@ -33958,22 +33750,64 @@ export interface operations {
             };
         };
     };
-    StudyGeofenceController_update_v1: {
+    StudyHoursController_setRequirements_v1: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                id: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpdateGeofenceDto"];
+                "application/json": components["schemas"]["SetStudyRequirementsDto"];
             };
         };
         responses: {
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetStudyRequirementsResultDto"];
+                };
+            };
+            /** @description The amount is out of range, `once` has no day or one out of range, or someone named is not in the chapter or is an alumnus. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StudyHoursController_endRequirement_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description They owe no study hours. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -34007,89 +33841,12 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
                 content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                    "application/json": components["schemas"]["StudySessionDto"];
                 };
             };
-        };
-    };
-    StudySessionController_heartbeat_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StudySessionHeartbeatDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    StudySessionController_pause_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    StudySessionController_resume_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ResumeStudySessionDto"];
-            };
-        };
-        responses: {
-            201: {
+            /** @description Alumni keep no study hours. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -34119,6 +33876,57 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
+                content: {
+                    "application/json": components["schemas"]["StudySessionDto"];
+                };
+            };
+            /** @description The timer is not running. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StudySessionController_remove_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such session, or not one the caller may take off. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The timer is still running, or the session earned points before 2026-12-22. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
                 content?: never;
             };
             /** @description Error */
@@ -34145,7 +33953,121 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["StudySessionDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StudySessionController_heartbeat_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudySessionDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StudySessionController_pause_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudySessionDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StudySessionController_resume_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudySessionDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StudyZoneController_list_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>[];
+                };
             };
             /** @description Error */
             default: {
@@ -35972,7 +35894,7 @@ export interface operations {
     ActivityController_getActivity_v1: {
         parameters: {
             query?: {
-                /** @description Where the caller’s week begins, in their own time zone (the Study screen’s week: Sunday at midnight). Between eight days ago and a day from now: outside that, the standing answers 400 and `GET /v1/activity` counts the default week. Omitted: last Sunday at midnight UTC. */
+                /** @description Where the caller’s week begins, in their own time zone (Sunday at midnight). Between eight days ago and a day from now: outside that, the recap answers 400 and `GET /v1/activity` counts the default week. Omitted: last Sunday at midnight UTC. */
                 week_start?: string;
                 /** @description `true` asks for the Minutes run (`minutes`) and counts it in `needs_you_count`. Omitted, `minutes` is served empty and not counted, for builds from before it (#5949). */
                 minutes?: "true";
@@ -36098,7 +36020,10 @@ export interface operations {
     ActivityController_getStanding_v1: {
         parameters: {
             query?: {
-                /** @description Where the caller’s week begins, in their own time zone (the Study screen’s week: Sunday at midnight). Between eight days ago and a day from now: outside that, the standing answers 400 and `GET /v1/activity` counts the default week. Omitted: last Sunday at midnight UTC. */
+                /**
+                 * @deprecated
+                 * @description Ignored: the week is worked out from `X-Time-Zone`. Still accepted from builds that send it.
+                 */
                 week_start?: string;
             };
             header?: never;
@@ -36114,13 +36039,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ActivityStandingDto"];
                 };
-            };
-            /** @description `week_start` is more than eight days back or a day ahead. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Error */
             default: {
@@ -36164,7 +36082,7 @@ export interface operations {
     ActivityController_getRecap_v1: {
         parameters: {
             query?: {
-                /** @description Where the caller’s week begins, in their own time zone (the Study screen’s week: Sunday at midnight). Between eight days ago and a day from now: outside that, the standing answers 400 and `GET /v1/activity` counts the default week. Omitted: last Sunday at midnight UTC. */
+                /** @description Where the caller’s week begins, in their own time zone (Sunday at midnight). Between eight days ago and a day from now: outside that, the recap answers 400 and `GET /v1/activity` counts the default week. Omitted: last Sunday at midnight UTC. */
                 week_start?: string;
                 /** @description Where the caller’s last week began, in their own time zone (the Sunday before `week_start`, at midnight). Used when it is within three hours of seven days before `week_start` (a clock change moves it by an hour); otherwise, or omitted, seven days before `week_start`. */
                 last_week_start?: string;
@@ -36985,6 +36903,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description `study` answers 410: what a member owes is set at `PUT /v1/study-hours/requirements`. */
                 metric: "points" | "service" | "study";
             };
             cookie?: never;
@@ -37005,6 +36924,13 @@ export interface operations {
             };
             /** @description A target out of range, a role named twice, or a role not in this chapter. */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Study hours are set for each member now, on the web in Settings. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -37040,646 +36966,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    DiscordImportController_list_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DiscordImportWithProgressResponseDto"][];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    DiscordImportController_create_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateDiscordImportDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DiscordImportResponseDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    DiscordImportController_get_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DiscordImportWithProgressResponseDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    DiscordImportController_purge_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DiscordImportResponseDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    DiscordImportController_getChannels_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    DiscordImportController_setChannelMapping_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SetDiscordChannelMappingDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    DiscordImportController_getProgress_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DiscordImportProgressDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    DiscordImportController_getFiles_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    DiscordImportController_requestUploadUrls_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RequestDiscordUploadUrlsDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DiscordUploadTicketDto"][];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    DiscordImportController_confirmUploads_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ConfirmDiscordUploadsDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    DiscordImportController_setRoleMapping_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SetDiscordRoleMappingDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DiscordImportResponseDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    DiscordImportController_discover_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DiscordDiscoveryResponseDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    DiscordImportController_setDiscoveredChannelMapping_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SetDiscordChannelMappingDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    DiscordImportController_start_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["StartDiscordImportDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DiscordImportResponseDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    DiscordImportController_cancel_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DiscordImportResponseDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    DiscordImportController_clear_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DiscordImportResponseDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    DiscordConnectionController_availability_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DiscordAvailabilityDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    DiscordConnectionController_getConnection_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DiscordConnectionDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    DiscordConnectionController_disconnect_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    DiscordConnectionController_beginConnect_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BeginDiscordConnectDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BeginDiscordConnectResponseDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    DiscordConnectionController_confirmConnect_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ConfirmDiscordConnectDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DiscordConnectionDto"];
-                };
             };
             /** @description Error */
             default: {
@@ -41033,6 +40319,160 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChapterPnmDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilsController_create_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCouncilDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedCouncilDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilController_get_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilProfileDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilController_answerReview_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerCouncilReviewDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilReviewsController_open_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenCouncilReviewDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilReviewDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilReviewsController_decide_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideCouncilReviewDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilReviewDto"];
                 };
             };
             /** @description Error */

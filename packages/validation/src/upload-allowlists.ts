@@ -179,8 +179,10 @@ export const MAX_BACKWORK_DRAFT_BATCH = 50;
 /**
  * The `archive` kind is NOT a member-upload surface.
  *
- * It exists for one flow: a chapter admin uploading a DiscordChatExporter
- * export into the private `chat-archive` bucket, whose own limits
+ * It lists what the private `chat-archive` bucket holds: the files that came
+ * over with a chapter's Discord history. Nothing uploads there since the
+ * import went (#8715); `document-file-kind.ts` reads the table, the widest
+ * here, to name a stored file's type. The bucket's own limits
  * (`supabase/migrations/20260823124000_chat_archive_bucket.sql`) are wider than
  * every other bucket here — 100 MB and 33 types including video and audio,
  * because a Discord archive carries both and the live-chat 25 MB cap would drop
@@ -190,9 +192,7 @@ export const MAX_BACKWORK_DRAFT_BATCH = 50;
  * widening those to cover a one-off import would raise the ceiling on every
  * member upload in the product, which is exactly the trade that migration
  * rejected. SVG stays absent here too — an archive is not a reason to make an
- * exception for script-bearing markup. Its size ceilings are the API's alone
- * (`apps/api/src/domain/constants/discord-archive-limits.ts`, #3268): no
- * client checks an archive's size.
+ * exception for script-bearing markup.
  */
 
 export type UploadKind =

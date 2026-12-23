@@ -16,9 +16,8 @@
  *   service hours, invoices, task due dates, and {@link formatBareDateMedium} /
  *   {@link formatBareDateShort}.
  * - {@link parseBareDateLocalMidnight} — `T00:00:00` (no Z). Local midnight,
- *   for when the *instant* matters, not only the day: the Discord import sends
- *   it as "from this date" (`import-wizard.tsx`), where noon would drop the
- *   morning's messages. Web only (that, and the chat task card).
+ *   for when the *instant* matters, not only the day: a search "from this
+ *   date", where noon would drop the morning's messages.
  *
  * Both now read the same local day, so neither can stand in for the other by
  * that test alone: noon is the one for display, midnight the one for a cutoff.

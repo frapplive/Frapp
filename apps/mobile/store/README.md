@@ -311,7 +311,7 @@ Announcements, channels, direct messages, the calendar, minutes, documents, stud
 For members:
 - Chat in chapter channels and direct messages
 - See what's coming up on the chapter calendar
-- Log study hours inside your chapter's study zones
+- Log study hours at chapter study sessions or on your own timer
 - Log service hours and track your points
 - Look up anyone in the member directory
 - Find chapter documents, meeting minutes and photo albums
@@ -336,14 +336,19 @@ Notifications are yours to control, with quiet hours built in.
 > attendance on the event's People tab, `frapp/events/take-attendance.tsx`), and "roles,
 > service hour approvals, channels and points are handled on the web dashboard" (all are on
 > the phone now: `frapp/directory/member-roles-sheet.tsx`, Settings' Points and hours with
-> its Waiting for review, `app/(app)/channel-create.tsx`; drawing a new study zone is still
-> web-only, and the listing doesn't claim it). New claims, each
+> its Waiting for review, `app/(app)/channel-create.tsx`). New claims, each
 > with its home: the calendar (Calendar tab), minutes (Resources' Minutes folder and an
 > event's Minutes; New minutes, `frapp/minutes/new-minutes-screen.tsx`), documents
 > (Resources), photo albums (Photos, on the chapter's page), inviting (the Directory's
 > Invite, `frapp/directory/invite-sheet.tsx`) and giving out roles. **Recording** a meeting is
 > deliberately not claimed: whether it shows depends on the server's AI setting. The audio
 > it uploads is declared (§ Privacy questionnaire answers, owner's answer 2026-12-18).
+>
+> *2026-12-22 ([#8758](https://github.com/frapplive/Frapp/issues/8758)), wording pending Paul:*
+> study zones are gone, so the bullet "Log study hours inside your chapter's study zones" now
+> names the two ways an hour is earned. The timer is only in a build from `main` after #8758.
+> Don't enter this text with an older build: once the new API is live, an older build has no way
+> to start studying.
 >
 > **From 2026-11-05 to 2026-12-18 the listing read** (entered by the owner in both consoles on
 > 2026-11-05; the dues lines came out 2026-12-14):
@@ -502,7 +507,7 @@ states what a reviewer will actually be shown.
 | The notes say | Do before submitting |
 | --- | --- |
 | A reviewer account that can sign in | The App Review login already exists in `frapp-prod`, carries the seed's namespace marker, and has the password entered in App Store Connect (#2309, done 2026-09-24). The **App Review seed** workflow, and Deploy production on an iPhone store build, set its password to the `production` environment's `APP_REVIEW_PASSWORD` on every run, so that secret must match App Store Connect ([`demo-data.md` § Production (App Review)](../../../docs/guides/demo-data.md#production-app-review), #8243). On the day of submission, seed: the seed makes that login, and only a login `auth` created or marked, the president of the demo chapter (namespace `a9900000`), and `verify` proves the sign-in lands there. Give App Review its email and password. Do not plan on an invite: 24h hardcoded, single-use, no override. The seed sets `subscription_status` `active`, without which paid-ops **writes** are refused (#2297) — reads are exempt (`chapter.guard.ts` returns early for `GET`/`HEAD`/`OPTIONS`), so every screen still loads |
-| Location confirms "inside a chapter study zone" | Seeded: the chapter carries study zones at fixed coordinates on its campus in Akron, Ohio, and the reviewer has past sessions in them (the required `pglite-migrations` CI check asserts both). A reviewer anywhere else is told the device is outside a zone when starting one, which is the check working; § Review notes says so, so it does not read as broken. Zones are drawn on the web dashboard only (the phone's Settings › Points and hours lists and edits them but has no map, 2026-12-18), so one cannot be made from the app being reviewed |
+| *(nothing since 2026-12-22, #8758: study hours need no location)* | Seeded: the reviewer owes study hours and has some of their own, hosted and on their own timer (the required `pglite-migrations` CI check asserts it), so the Hours page isn't empty |
 | "direct messages" (was "direct messages your chapter has started" until 2026-11-05) | Seeded by `--reviewer`: one DM from the chapter's treasurer into the reviewer's account, which the new look lists in its own **Messages** tab (2026-12-18; before the flip it was the Chat list's DIRECT section, hidden when empty). Starting a new DM from the directory's Message action needs another real member in the roster, which the seeded chapter has |
 | "Long-press any message from another member to report it or block them" | Seeded: #general and the chapter's other public channels carry ordinary text messages from other members, and `--reviewer` adds the treasurer's in the reviewer's DM, so a press and hold in #general offers **Report** and **Block <name>** (the new look's message sheet, `frapp/chat/message-sheet.tsx`, 2026-12-18). The required `pglite-migrations` CI check goes red, blocking the merge, if #general has no such message left. A reseed or a hand edit must keep at least one such message, **from another real member of the seeded chapter**, in a channel the reviewer can read. The system actor's posts — the welcome post, the audit bridge — offer Report only, never Block (it is unblockable by design), and the reviewer's own messages offer nothing, so a chapter whose only chat is system posts cannot show Guideline 1.2's block control at all. Any real member's message offers Block, including one from a member who joined after the app loaded its roster; the only other member it is withheld for is one a block attempt already proved has left the chapter. It inverts the `chat_messages` count in § Identity |
 | *(nothing — dues are not in the app)* | **Leave the reviewer with no invoices**, which `--reviewer` does and `verify` checks. A build from `main` after [#7928](https://github.com/frapplive/Frapp/issues/7928) (2026-12-14) has no dues, invoice or payment screen, but the API still sends a "New Invoice" notification when an invoice opens, and the phone lists it (tapping it opens You). An invoice-free reviewer never sees one. **Do not void or delete the 2 OPEN invoices in § Identity's production reading** — they belong to the two pre-existing auth users and are live beta-chapter billing |
@@ -518,7 +523,7 @@ the reasons behind each sentence and the checks to make before submitting.
 ```text
 Sign in with the account above. Tap "Continue with email", then "Have a password?". Don't use Apple or Google sign-in, a new account isn't in a chapter.
 
-Demo account is the chapter president. Study session will say you're outside the zone since the demo zone is in Ohio.
+Demo account is the chapter president.
 
 Report or block: press and hold a message. Blocked members are in Settings > Chat. Terms have zero tolerance for objectionable content, and officers can remove reported messages.
 
@@ -527,8 +532,8 @@ No in-app purchases.
 
 > **Trimmed 2026-12-18 by the owner** ("Why tell them more than needed?", then "rewrite the whole thing in my wording"): the owner's own short style. What stays is what
 > heads off a known rejection: the sign-in route (reviewers failed to sign in on every visit
-> from 2026-11-06 to 2026-12-10), the study-zone line (otherwise "outside a zone" reads as
-> broken), and Guideline 1.2's report and block. The feature tour and the permissions
+> from 2026-11-06 to 2026-12-10) and Guideline 1.2's report and block. (A third line, saying the
+> demo study zone is in Ohio, came out on 2026-12-22 with the zones, #8758.) The feature tour and the permissions
 > paragraph are gone: the purpose strings in `app.json` carry the permissions. The longer
 > paste that preceded it is in this file's history.
 
@@ -584,7 +589,7 @@ disagrees with the paste above, the paste wins.
   - Block needs the message § Seed the reviewer's chapter asks for, because a system post offers Report only.
   - **Run Deploy production (landing, API and web) before submitting; there is no version of this answer to paste without it.** Two of its three sentences describe code that production didn't carry when this was written (2026-09-28: the API and landing both ran `7e47ec55`, built 2026-09-17). The zero-tolerance clause and the acceptance prompt are #2302 (§ Open before submitting, #2261). The officer queue is Chat Admin's Reported messages section and its remove route (#2311, #2492). After the deploy, check that https://frapp.live/terms carries the zero-tolerance clause and that the section renders on `app.frapp.live`. The same applies to the reviewer-account bullet above, whose Terms sentence describes the same clause.
   - The reviewer's account is the demo chapter's president, so it can open that queue, but only on web; the app itself has no report-review screen, so do not describe one.
-- Camera is used only to take a photo the member chooses to send in chapter chat, add to an album, or use as their profile photo, after they tap the camera in chat's message field or Take photo (#6464, 2026-12-01). Location is used only while the member tracks study hours, to confirm they are inside one of the chapter's study zones; there is no background location. These match the permission texts from 0.20.0 (`app.json`, #8227). *2026-12-18:* this bullet used to describe a Scan code check-in scanner, which the new look has no route to.
+- Camera is used only to take a photo the member chooses to send in chapter chat, add to an album, or use as their profile photo, after they tap the camera in chat's message field or Take photo (#6464, 2026-12-01). Location is used only while the member tracks study hours, to confirm they are inside one of the chapter's study zones; there is no background location. These match the permission texts from 0.20.0 (`app.json`, #8227). *2026-12-22 (#8758):* the location sentence is true of builds up to 0.20.0 only. Study hours no longer use location, and nothing else in the new look reads it. *2026-12-18:* this bullet used to describe a Scan code check-in scanner, which the new look has no route to.
 - Sign in with Apple and Sign in with Google are offered on the sign-in screen (Guideline 4.8: Apple is required once Google is offered). Password and an emailed 6-digit code remain (the code since #6134; an emailed link before). **Tell App Review to sign in with the email and password supplied above (on the sign-in screen, tap Continue with email, then Have a password?) — and smoke-test that exact route on the TestFlight build first.** No sign-in from a store build has been exercised against `frapp-prod` yet, and its demo chapter is seeded only on the day of submission (#2309 readied the login on 2026-09-24), and [#2334](https://github.com/pdcarlson/Frapp/issues/2334) records that the Apple button can abort the app outright on the sign-in screen. An OAuth identity joins the seeded account **only when its email matches the seeded address** (GoTrue Automatic linking, [`deployment/supabase.md`](../../../docs/ops/deployment/supabase.md)); a reviewer who signs in with their own Apple or Google account — or with Hide My Email, whose relay address can never match — becomes a *new* user in no chapter. That is not a blank app: `resolveAuthGate` routes a member-less account to the **join** screen, which offers Paste for an invite (they were never given one) and a Create a chapter line, and a chapter founded there is `incomplete`, which refuses paid-ops **writes** (#2297) while every screen still loads. (While chapter billing is off for the beta, `CHAPTER_BILLING_BETA_OFF`, 2026-11-15, it starts `active` and can write everything instead.) Do not plan to rescue that with an invite — the first bullet's arithmetic holds here too: a token minted mid-review is usually dead before the reply lands. (Corrected 2026-09-22; this clause used to end "a reviewer still joins with the invite token after signing in". That is a real member's route — `redeem` binds whoever is signed in rather than matching the invite email, which is why the sign-in screen's Hide My Email promise is correct — and it is simply not the reviewer's, who is handed credentials rather than an invite. This note never asked for the hint to go; Paul took it off the sign-in screen on 2026-12-18 for the first impression, and the reviewer's route above doesn't use it.)
 - No in-app purchases and no digital goods. **The app takes no payment of any kind.** It has no dues, invoice or payment screen: dues and invoices were removed from both apps on 2026-12-14 ([#7928](https://github.com/frapplive/Frapp/issues/7928)), so nothing in a build from `main` after that opens a payment flow. Do not tell App Review the app takes dues, and do not argue guideline 3.1.5 from it. If a later build adds a payment screen back, this bullet and § Identity's Price row become false statements to App Review: change both in the same sitting as the privacy rows below. Chapter *subscriptions* to Frapp itself are bought on the web dashboard and are not offered, linked or mentioned in the app.
   > *Removed 2026-12-14 (#7936):* a long submitter note here explained the disabled "Pay now"
@@ -624,6 +629,12 @@ what still has to change where.
 Declared **not** collected: all Financial Info (including Payment Info),
 Purchases, Sensitive Info, Contacts, Health & Fitness, Emails or Text Messages,
 Advertising Data, Browsing History, Search History.
+
+> **Precise Location: to review with the first build after 0.20.0 (pending Paul,
+> [#8758](https://github.com/frapplive/Frapp/issues/8758), 2026-12-22).** Study hours no longer
+> use location, and nothing in the new look reads it. Installed builds up to 0.20.0 still send it
+> with a check-in and with a study session. When to take the row off here, in Play's table below
+> and on https://frapp.live/privacy is his call.
 
 > § **Audio Data: to add in App Store Connect before 0.20.0 is submitted (owner's answer,
 > 2026-12-18, [#8191](https://github.com/frapplive/Frapp/issues/8191)).** Not part of the
@@ -862,7 +873,7 @@ Two of Play's definitions differ from Apple's, and they change answers:
 
 | Play category → type | Collected | Ephemeral | Required or optional | Purposes | On account deletion | Basis |
 | --- | --- | --- | --- | --- | --- | --- |
-| Location → Precise location | Yes | **Yes** | Optional | App functionality | Nothing stored to delete | `lib/location.ts` sends lat/lng with each check-in and study heartbeat (`attendance.controller.ts`, `study.controller.ts`). The API tests it against the zone and stores no coordinates: `event_attendance` and `study_sessions` have no location columns. Optional because it sits behind the location permission, and the rest of the app works without it. No member ever sees another member's location |
+| Location → Precise location | Yes | **Yes** | Optional | App functionality | Nothing stored to delete | Builds up to 0.20.0 send lat/lng with each check-in and each call of a study session. The API tests a check-in's against the event's zone, reads none of a study session's since #8758 (2026-12-22), and stores no coordinates: `event_attendance` and `study_sessions` have no location columns. A later build reads no location: see the note on Precise Location above. Optional because it sits behind the location permission, and the rest of the app works without it. No member ever sees another member's location |
 | Personal info → Name | Yes | No | Required | App functionality, Account management | Scrubbed | The member profile |
 | Personal info → Email address | Yes | No | Required | App functionality, Account management | Scrubbed | Sign-in |
 | Personal info → Phone number | Yes | No | Optional | App functionality | Deleted | A chapter's `phone` member field, as in the App Store row |

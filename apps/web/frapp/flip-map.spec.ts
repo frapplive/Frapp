@@ -7,15 +7,8 @@ import {
   prepareDestination,
 } from "next/dist/shared/lib/router/utils/prepare-destination";
 import { GOOGLE_CALENDAR_RETURN_PARAMS } from "@repo/hooks";
-import {
-  studyZoneOutlineAddress,
-  studyZonesAddress,
-} from "@repo/hooks/points-tools";
-import {
-  oldSettingsAddressTarget,
-  oldSettingsWebLink,
-  oldSettingsWebPath,
-} from "@repo/hooks/settings-old-links";
+import { studyHoursAddress } from "@repo/hooks/points-tools";
+import { oldSettingsAddressTarget } from "@repo/hooks/settings-old-links";
 import {
   BUILT_SETTINGS_PAGES,
   settingsPageById,
@@ -27,7 +20,6 @@ import { answeredHere } from "@/lib/release-ring.js";
 import {
   CHAT_SETTINGS_PATH,
   REPORTS_SETTINGS_PATH,
-  STUDY_ZONES_SETTINGS_PATH,
 } from "@/lib/settings/settings-paths";
 import { STANDING_DOORS, standingHref } from "@/lib/standing/standing-doors";
 import {
@@ -91,8 +83,8 @@ const WINDOW_PATHS = [
 
 /**
  * What a page of the window reads from its address (`oldSettingsWebPath`):
- * its tab, view and item, and what Discord import's view reads itself (its
- * page, and Discord's return; #7697), Plan and billing (a Stripe return's
+ * its tab, view and item, and what a view reads itself: Linked apps
+ * (Discord's return), Plan and billing (a Stripe return's
  * `checkout`) and Linked apps (Google Calendar's return) (#7713).
  */
 const WINDOW_PARAMS = [
@@ -119,7 +111,15 @@ const OPENS: Readonly<Record<string, readonly string[]>> = {
     ...["task", "view", "whose", "new", "edit", "posting", "duplicate"],
     ...["who", "full", "meeting", "suggestion"],
   ],
-  "/documents": ["folder", "document", "panel", "access", "view", "type", "new"],
+  "/documents": [
+    "folder",
+    "document",
+    "panel",
+    "access",
+    "view",
+    "type",
+    "new",
+  ],
   "/rush": ["prospect", "view", "new"],
   "/members": ["tab", "member", "sort", "new"],
   "/profile": ["open", "new"],
@@ -229,15 +229,49 @@ describe("every old web address lands on a page of the new tree", () => {
   // tree at the same address, so dropping an entry from either map fails
   // rather than sending its bookmarks to the not-found page.
   const OLD_APP_PAGES = [
-    "/", "/activity", "/affiliations", "/alumni", "/ask", "/backwork",
-    "/backwork/upload", "/billing", "/chapters", "/chat", "/chat-admin",
-    "/check-in", "/desktop-sign-in", "/discord-import", "/documents",
-    "/events", "/f/[slug]", "/geofences", "/join", "/meetings",
-    "/meetings/[id]", "/meetings/[id]/notes", "/meetings/[id]/transcript",
-    "/members", "/messages", "/no-access", "/photos", "/points",
-    "/preferences", "/profile", "/recruitment/confirm", "/reports", "/roles",
-    "/rush", "/service", "/settings", "/sign-in", "/sign-up",
-    "/start-council", "/study", "/tasks", "/welcome", "/whats-new",
+    "/",
+    "/activity",
+    "/affiliations",
+    "/alumni",
+    "/ask",
+    "/backwork",
+    "/backwork/upload",
+    "/billing",
+    "/chapters",
+    "/chat",
+    "/chat-admin",
+    "/check-in",
+    "/desktop-sign-in",
+    "/discord-import",
+    "/documents",
+    "/events",
+    "/f/[slug]",
+    "/geofences",
+    "/join",
+    "/meetings",
+    "/meetings/[id]",
+    "/meetings/[id]/notes",
+    "/meetings/[id]/transcript",
+    "/members",
+    "/messages",
+    "/no-access",
+    "/photos",
+    "/points",
+    "/preferences",
+    "/profile",
+    "/recruitment/confirm",
+    "/reports",
+    "/roles",
+    "/rush",
+    "/service",
+    "/settings",
+    "/sign-in",
+    "/sign-up",
+    "/start-council",
+    "/study",
+    "/tasks",
+    "/welcome",
+    "/whats-new",
     "/withdraw",
   ];
   it("keeps every page the old app had (frozen at the flip)", () => {
@@ -354,7 +388,7 @@ describe("every old web address lands on a page of the new tree", () => {
     ["/service?new=1", "/profile?open=service&new=1"],
     [
       "/discord-import?discord=pending&handshake=h",
-      "/settings/chapter/chat?tab=chat&view=discord-import&discord=pending&handshake=h&wizard=bot",
+      "/settings/chapter/chat?tab=chat&discord=pending&handshake=h",
     ],
   ])("%s goes to %s", (address, location) => {
     const landed = redirectedTo(address)!;
@@ -404,24 +438,15 @@ describe("the map's addresses match the modules that spell them", () => {
     ["/affiliations", "/settings?tab=org&page=type"],
     ["/chat-admin", CHAT_SETTINGS_PATH],
     ["/discord-import", "/settings?tab=chat&tool=discord-import"],
-    ["/geofences", STUDY_ZONES_SETTINGS_PATH],
+    ["/geofences", "/settings?tab=geofences&page=study-zones"],
     ["/reports", REPORTS_SETTINGS_PATH],
     ["/roles", "/settings?tab=roles"],
   ])("%s goes where the window opens %s", (route, address) => {
     expect(to(route)).toBe(oldSettingsAddressTarget(address));
   });
 
-  it("opens a study zone's editor as the window opens the old link", () => {
-    expect(to("/geofences")).toBe(studyZonesAddress());
-    expect(by("/geofences").zone).toBe(`${studyZonesAddress()}&item=:zone`);
-    const link = oldSettingsWebLink({
-      tab: "geofences",
-      page: "study-zones",
-      zone: "z1",
-    });
-    expect(link && link.to !== "today" ? oldSettingsWebPath(link) : null).toBe(
-      studyZoneOutlineAddress("z1"),
-    );
+  it("opens Study hours where the study zones were", () => {
+    expect(to("/geofences")).toBe(studyHoursAddress());
   });
 
   // The old `/points`, `/service` and `/study` opened the same `?open=`.
@@ -433,9 +458,9 @@ describe("the map's addresses match the modules that spell them", () => {
   it("writes Calendar's, Backwork's and Resources' addresses as they do", () => {
     expect(by("/activity").new).toBe(`/events?new=${NEW_TASK_INTENT}`);
     expect(by("/tasks")).toEqual(by("/activity"));
-    expect(
-      by("/activity").posting!.replace(":posting", "p1"),
-    ).toBe(calendarPostingPath("p1"));
+    expect(by("/activity").posting!.replace(":posting", "p1")).toBe(
+      calendarPostingPath("p1"),
+    );
     expect(to("/backwork")).toBe(BACKWORK_VIEW_PATH);
     expect(by("/backwork")).toEqual({
       "panel=upload": BACKWORK_UPLOAD_PATH,
@@ -451,5 +476,4 @@ describe("the map's addresses match the modules that spell them", () => {
       account: settingsPagePath(settingsPageById("account")),
     });
   });
-
 });

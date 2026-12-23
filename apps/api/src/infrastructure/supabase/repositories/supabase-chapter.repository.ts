@@ -16,6 +16,7 @@ import {
 import { Chapter } from '#domain/entities/chapter.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
 import { readOnceShared } from '../request-reads';
+import { sharedReadKeys } from '../shared-read-keys';
 import { fetchAllPages } from '../supabase.utils';
 import { forgetRequestContext } from '../request-context-cache';
 
@@ -34,7 +35,9 @@ export class SupabaseChapterRepository implements IChapterRepository {
 
   /** Shared inside a bootstrap's sections (`readOnceShared`, #5755). */
   findById(id: string): Promise<Chapter | null> {
-    return readOnceShared(`chapters:id:${id}`, () => this.findByIdQuery(id));
+    return readOnceShared(sharedReadKeys.chapter(id), () =>
+      this.findByIdQuery(id),
+    );
   }
 
   private async findByIdQuery(id: string): Promise<Chapter | null> {
@@ -84,12 +87,14 @@ export class SupabaseChapterRepository implements IChapterRepository {
       const chapter = await this.findById(ids[0]);
       return chapter ? [chapter] : [];
     }
-    const { data, error } = await this.supabase
-      .from('chapters')
-      .select('*')
-      .in('id', ids);
-    if (error) throw new SupabaseQueryError(error);
-    return data ?? [];
+    return readOnceShared(sharedReadKeys.chapters(ids), async () => {
+      const { data, error } = await this.supabase
+        .from('chapters')
+        .select('*')
+        .in('id', ids);
+      if (error) throw new SupabaseQueryError(error);
+      return data ?? [];
+    });
   }
 
   async findStartedAtByUserSince(

@@ -78,19 +78,17 @@ import type {
   ChatSidebarPin,
   ChatSidebarPreferences,
   ChatThreadFollow,
+  ClaimedCouncilReviewMail,
   ClassMemberOrder,
   CorpusCandidate,
   CorpusSource,
   CouncilChapter,
   CouncilPnmAccessLogRow,
   CouncilRecruitmentSeason,
+  CouncilReview,
+  CouncilReviewFacts,
+  DecideCouncilReviewResult,
   DiscordAuthorLink,
-  DiscordConnection,
-  DiscordImport,
-  DiscordImportChannel,
-  DiscordImportCreatedCategory,
-  DiscordImportCreatedChannel,
-  DiscordImportFile,
   DiscordOAuthState,
   Event,
   EventAgendaSuggestion,
@@ -132,6 +130,7 @@ import type {
   NewFrappPreview,
   Notification,
   NotificationPreference,
+  OpenCouncilReviewResult,
   OpenTask,
   PhotoAlbum,
   PhotoAlbumPhoto,
@@ -170,7 +169,10 @@ import type {
   StagingAppBuild,
   StagingAppRuntime,
   StripeWebhookEvent,
-  StudyGeofence,
+  StudyHourRequirement,
+  StudyHoursEntry,
+  StudyHoursTotals,
+  StudyRequirementKind,
   StudySession,
   Task,
   TaskExtensionRequest,
@@ -183,6 +185,7 @@ import type {
   TenantSlug,
   User,
   UserAiConsent,
+  UserDisplayIdentity,
   UserReleaseRing,
   UserSettings,
   VisibleAlbumPhoto,
@@ -319,13 +322,8 @@ export interface Database {
       council_chapters: TableDefinition<CouncilChapter>;
       council_pnm_access_log: TableDefinition<CouncilPnmAccessLogRow>;
       council_recruitment_seasons: TableDefinition<CouncilRecruitmentSeason>;
+      council_reviews: TableDefinition<CouncilReview>;
       discord_author_links: TableDefinition<DiscordAuthorLink>;
-      discord_connections: TableDefinition<DiscordConnection>;
-      discord_import_channels: TableDefinition<DiscordImportChannel>;
-      discord_import_created_categories: TableDefinition<DiscordImportCreatedCategory>;
-      discord_import_created_channels: TableDefinition<DiscordImportCreatedChannel>;
-      discord_import_files: TableDefinition<DiscordImportFile>;
-      discord_imports: TableDefinition<DiscordImport>;
       discord_oauth_states: TableDefinition<DiscordOAuthState>;
       event_agenda_suggestion_runs: TableDefinition<EventAgendaSuggestionRun>;
       event_agenda_suggestions: TableDefinition<EventAgendaSuggestion>;
@@ -408,7 +406,7 @@ export interface Database {
       /** `20261202205044` (#6487): the runtime staging last published an update for. */
       staging_app_runtime: TableDefinition<StagingAppRuntime>;
       stripe_webhook_events: TableDefinition<StripeWebhookEvent>;
-      study_geofences: TableDefinition<StudyGeofence>;
+      study_hour_requirements: TableDefinition<StudyHourRequirement>;
       study_sessions: TableDefinition<StudySession>;
       task_extension_requests: TableDefinition<TaskExtensionRequest>;
       task_groups: TableDefinition<TaskGroup>;
@@ -800,6 +798,14 @@ export interface Database {
         Returns: CorpusSource[];
       };
       /**
+       * `20261222210842` (#8756). Council review emails that are due, each
+       * claimed for one try.
+       */
+      claim_council_review_mail: {
+        Args: { p_limit: number; p_council_id?: string };
+        Returns: ClaimedCouncilReviewMail[];
+      };
+      /**
        * `20261113040008` (#3322) — Google Calendar connections to sync or
        * clean up next, each leased; `returns setof google_calendar_connections`.
        */
@@ -934,6 +940,10 @@ export interface Database {
         };
         Returns: 'written' | 'other_chapter' | 'not_member' | 'missing';
       };
+      council_review_facts: {
+        Args: { p_council_id: string };
+        Returns: CouncilReviewFacts | null;
+      };
       /**
        * `20261202161540` (#6449) — `returns jsonb`. Makes a folder inside
        * another, named under it and starting with its three lists, under the
@@ -1027,6 +1037,10 @@ export interface Database {
         };
         Returns: Task[];
       };
+      decide_council_review: {
+        Args: { p_link_hash: string; p_actor: string; p_decision: string };
+        Returns: DecideCouncilReviewResult;
+      };
       /**
        * `20261113040003` (#3735) — move a PENDING excuse to a decision and
        * write the attendance it implies in the same transaction. Empty when
@@ -1059,24 +1073,6 @@ export interface Database {
       delete_document_folder: {
         Args: { p_chapter_id: string; p_folder_id: string };
         Returns: boolean;
-      };
-      /**
-       * `20261105220000`. Deletes the channel groups a `purging` import
-       * created that now hold no channel, and returns their ids. A no-op for
-       * any other status.
-       */
-      delete_empty_discord_import_categories: {
-        Args: { p_import_id: string; p_chapter_id: string };
-        Returns: string[];
-      };
-      /**
-       * `20260930030000` (#2905). Deletes the channels a `purging` import
-       * created that now hold nothing, and returns their ids. A no-op for any
-       * other status.
-       */
-      delete_empty_discord_import_channels: {
-        Args: { p_import_id: string; p_chapter_id: string };
-        Returns: string[];
       };
       /** `20261124223705` (#5974) — deletes a PNM and its cascade; returns the count. */
       delete_pnm: {
@@ -1121,50 +1117,6 @@ export interface Database {
         Returns: undefined;
       };
       /**
-       * `20261106170000`. An import's rows being imported, added up per
-       * Discord category, a thread under its parent's category.
-       */
-      discord_import_category_progress: {
-        Args: { p_import_id: string; p_chapter_id: string };
-        Returns: {
-          category: string | null;
-          channels: number;
-          threads: number;
-          done: number;
-          failed: number;
-        }[];
-      };
-      /**
-       * `20260905010000` (#1243). Registers Discord-import manifest rows and
-       * enforces the two `chat-archive` byte ceilings in one transaction,
-       * returning the rows it wrote.
-       *
-       * Raises `check_violation` with a `discord_import_archive_quota:`-prefixed
-       * message when a ceiling is crossed, in which case the whole batch is
-       * rolled back. `p_rows` carries the same shape as a
-       * `discord_import_files` insert, minus the columns the function supplies
-       * itself (`import_id`, `chapter_id`).
-       */
-      discord_import_register_files: {
-        Args: {
-          p_chapter_id: string;
-          p_import_id: string;
-          p_rows: {
-            relative_path: string;
-            kind: string;
-            part_index: number | null;
-            bucket: string;
-            storage_path: string;
-            content_type: string | null;
-            byte_size: number | null;
-          }[];
-          /** `bigint` in SQL; sent and returned as a JSON number. */
-          p_import_cap: number;
-          p_chapter_cap: number;
-        };
-        Returns: DiscordImportFile[];
-      };
-      /**
        * `20261211033614` (#7606, PROOF ONLY) — the folders a member sees,
        * each with their level, as `{row, my_level, my_can_add}[]` JSON
        * (`readFoldersAnswer`).
@@ -1187,6 +1139,11 @@ export interface Database {
           p_with_minutes: boolean;
         };
         Returns: unknown;
+      };
+      /** `20261222211308` (#8758). Takes a member off the study list; false when they weren't on it. */
+      end_study_hour_requirement: {
+        Args: { p_chapter_id: string; p_user_id: string; p_week: string };
+        Returns: boolean;
       };
       /**
        * `20261112165000` (#4310) — the run for (chapter, kind, dedupe key),
@@ -1247,26 +1204,6 @@ export interface Database {
           p_left_out_author_ids?: string[] | null;
         };
         Returns: boolean;
-      };
-      /**
-       * `20261113040001` — finish a study session behind a compare-and-set on
-       * status, watermark and pause, and write its STUDY award in the same
-       * transaction. Empty when the compare-and-set lost.
-       */
-      finish_study_session: {
-        Args: {
-          p_session_id: string;
-          p_chapter_id: string;
-          p_expected_last_heartbeat_at: string;
-          p_expected_paused_at: string | null;
-          p_status: 'COMPLETED' | 'PAUSED_EXPIRED';
-          p_end_time: string;
-          p_last_heartbeat_at: string;
-          p_total_foreground_minutes: number;
-          p_points: number;
-          p_description: string;
-        };
-        Returns: StudySession[];
       };
       /**
        * `20261106210000`. Each channel's latest message that is not deleted
@@ -1550,6 +1487,8 @@ export interface Database {
           p_point_value: number;
           p_event_name: string;
           p_check_in_time: string | null;
+          /** `20261222211308`: the study time each mark gives, or null. */
+          p_study_minutes: number | null;
         };
         Returns: string[];
       };
@@ -1605,6 +1544,14 @@ export interface Database {
           p_actor: string;
         };
         Returns: Json;
+      };
+      /**
+       * `20261222210842` (#8756) — `returns jsonb`. What a council review
+       * link is about, refused to someone in the council.
+       */
+      open_council_review_link: {
+        Args: { p_link_hash: string; p_actor: string };
+        Returns: OpenCouncilReviewResult;
       };
       /** `20261116135639` (#5133) — pays a settled market, or re-pays a paid one whose winner changed. */
       pay_prediction_market: {
@@ -1664,6 +1611,57 @@ export interface Database {
         Returns: Json;
       };
       /**
+       * `20261222165646`. What `read_chapter_people` answers, plus the channel,
+       * its newest `p_limit` messages, the reactions, files and link images on
+       * them, and the messages its photo background rests on. Null for a caller who is no member of the chapter; only
+       * `user_id` and a null `channel` for a channel that isn't the chapter's.
+       * Rows only: the service decides who may see the channel.
+       */
+      read_channel_open: {
+        Args: {
+          p_auth_id: string;
+          p_chapter_id: string;
+          p_channel_id: string;
+          p_limit: number;
+        };
+        Returns:
+          | ({
+              user_id: string;
+              channel: ChatChannel;
+              messages: ChatMessage[];
+              background_lines: ChatMessage[];
+              blocked_user_ids: string[];
+              actions: ChatMessageAction[];
+              attachments: (ChatMessageAttachment & {
+                sender_id: string | null;
+              })[];
+              link_images: {
+                message_id: string;
+                image_path: string;
+                sender_id: string | null;
+              }[];
+            } & Database['public']['Functions']['read_chapter_people']['Returns'])
+          | { user_id: string; channel: null }
+          | null;
+      };
+      /**
+       * `20261222165646`. The chapter, its members with the names and pictures
+       * they show, and the roles, tiers and groups that decide what each may
+       * see.
+       */
+      read_chapter_people: {
+        Args: { p_chapter_id: string };
+        Returns: {
+          chapter: Chapter;
+          members: Member[];
+          identities: UserDisplayIdentity[];
+          roles: Role[];
+          tiers: RoleTier[];
+          groups: ChapterGroup[];
+          memberships: ChapterGroupMembership[];
+        };
+      };
+      /**
        * `20261112170000` (#4314), `kind` since `20261116171551` — a chat window's readable messages, oldest
        * conversation first; one row with a null `message_id` when it holds
        * none, no row when it is gone or its channel is a DM.
@@ -1709,6 +1707,47 @@ export interface Database {
           source_at: string | null;
           chunk_count: number;
         }[];
+      };
+      /**
+       * `20261222173333` (#8721). The rows behind the first-screen sections
+       * named by `p_parts`, each part's keys present only when asked for. Null
+       * for a caller who is no member of the chapter. Rows only: the services
+       * decide who may see what.
+       */
+      read_first_screen: {
+        Args: {
+          p_auth_id: string;
+          p_chapter_id: string;
+          p_parts: string[];
+          p_files: number;
+          p_notices: number;
+        };
+        Returns:
+          | ({ user_id: string } & Partial<
+              Database['public']['Functions']['read_chapter_people']['Returns']
+            > & {
+                user?: User;
+                settings?: UserSettings | null;
+                new_frapp_preview?: NewFrappPreview | null;
+                release_ring?: ReleaseRingParts | null;
+                own_memberships?: Member[];
+                own_chapters?: Chapter[];
+                slugs?: TenantSlug[];
+                channels?: ChatChannel[];
+                hidden_channel_ids?: string[];
+                categories?: ChatChannelCategory[];
+                levels?: ChatNotificationPreference[];
+                sidebar?: ChatSidebarPreferences | null;
+                pins?: string[];
+                unread?: Database['public']['Functions']['get_channel_unread_counts']['Returns'];
+                blocked_user_ids?: string[];
+                events?: Event[];
+                files?: Partial<ChapterDocument>[];
+                restricted_folders?: Partial<ChapterDocumentFolder>[];
+                notices?: Notification[];
+                chat_notices?: Notification[];
+              })
+          | null;
       };
       /**
        * `20261205014255` (#6611). Records a member's use of an app today, or
@@ -2231,6 +2270,8 @@ export interface Database {
           p_only_unmarked: boolean;
           p_absent_when_cleared: boolean;
           p_keep_others_absent: boolean;
+          /** `20261222211308`: the study time a Here gives, or null. */
+          p_study_minutes: number | null;
         };
         Returns: AttendanceMarkWrite;
       };
@@ -2265,6 +2306,23 @@ export interface Database {
           p_actor: string;
         };
         Returns: Json;
+      };
+      /**
+       * `20261222211308` (#8758). Sets the same study hours for each member
+       * named; returns the ids whose hours changed.
+       */
+      set_study_hour_requirements: {
+        Args: {
+          p_chapter_id: string;
+          p_user_ids: string[];
+          p_minutes: number;
+          p_kind: StudyRequirementKind;
+          p_due_on: string | null;
+          p_week: string;
+          p_today: string;
+          p_set_by: string;
+        };
+        Returns: string[];
       };
       /**
        * `20261112165020` (#714) — settles a hold with the call's real counts
@@ -2343,6 +2401,29 @@ export interface Database {
           p_cooldown_seconds: number;
         };
         Returns: Json;
+      };
+      /** `20261222211308` (#8758). Every study session that counts, newest first, as one value. */
+      study_hours_entries: {
+        Args: {
+          p_chapter_id: string;
+          p_from: string | null;
+          p_to: string | null;
+          p_user_ids: string[] | null;
+          p_timer_cap: number;
+          p_time_zone: string;
+        };
+        Returns: StudyHoursEntry[];
+      };
+      /** `20261222211308` (#8758). Each member's sessions and minutes, and how many were hosted. */
+      study_hours_totals: {
+        Args: {
+          p_chapter_id: string;
+          p_from: string | null;
+          p_to: string | null;
+          p_timer_cap: number;
+          p_time_zone: string;
+        };
+        Returns: StudyHoursTotals;
       };
       /** `20261125005308` (#5977). The whole interest-form submission, in one transaction. */
       submit_interest_form: {

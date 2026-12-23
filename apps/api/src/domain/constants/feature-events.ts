@@ -54,9 +54,10 @@ export const FEATURE_EVENTS = {
     properties: ['ticked'],
   },
   // Take attendance (#6449): one mark set or cleared, and "Mark all here".
+  // `study_minutes_set`: the host picked the study time by hand (#8758).
   'attendance-mark-set': {
     feature: 'events',
-    properties: ['status'],
+    properties: ['status', 'study_minutes_set'],
   },
   'attendance-marked-all-here': {
     feature: 'events',
@@ -190,7 +191,7 @@ export const FEATURE_EVENTS = {
     properties: ['category', 'direction', 'posted_to_chat'],
   },
 
-  // Service hours and study sessions
+  // Service hours
   'service-hours-logged': {
     feature: 'hours',
     properties: ['duration_minutes', 'has_proof', 'posted_to_chat'],
@@ -199,14 +200,20 @@ export const FEATURE_EVENTS = {
     feature: 'hours',
     properties: ['status', 'has_comment'],
   },
+
+  // Study hours (#8758). The timer a member runs alone, and what a member
+  // owes: `minutes` is the amount set, `count` how many members it changed.
   'study-session-started': { feature: 'hours', properties: [] },
   'study-session-stopped': {
     feature: 'hours',
     properties: ['outcome', 'duration_minutes'],
   },
-
-  // Geofences
-  'geofence-created': { feature: 'geofences', properties: [] },
+  'study-session-removed': { feature: 'hours', properties: [] },
+  'study-hours-set': {
+    feature: 'hours',
+    properties: ['kind', 'minutes', 'count'],
+  },
+  'study-hours-cleared': { feature: 'hours', properties: [] },
 
   // Chat
   'message-sent': {
@@ -292,8 +299,6 @@ export const FEATURE_EVENTS = {
     properties: ['section'],
   },
   'checkout-started': { feature: 'billing', properties: [] },
-  'discord-import-created': { feature: 'chat', properties: ['source'] },
-  'discord-import-started': { feature: 'chat', properties: ['has_cutoff'] },
 } as const satisfies Record<string, FeatureEventDefinition>;
 
 export interface FeatureEventDefinition {

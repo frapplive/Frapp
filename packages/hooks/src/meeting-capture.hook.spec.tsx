@@ -30,6 +30,7 @@ const state = vi.hoisted(() => ({
   meetingsOn: true,
   permissions: ["meetings:record"] as string[],
   meetings: [] as unknown[],
+  meetingsReading: false,
   // `undefined` is the read still loading; `null`, a member who can't take notes.
   notes: "" as string | null | undefined,
   readAt: 1,
@@ -62,7 +63,10 @@ vi.mock("./use-members", () => ({
 vi.mock("./use-events", () => ({ useEvent: () => ({ data: undefined }) }));
 vi.mock("./use-event-invitees", () => ({ useEventInvitees: () => null }));
 vi.mock("./use-meetings", () => ({
-  useMeetings: () => ({ data: state.meetings }),
+  useMeetings: () => ({
+    data: state.meetingsReading ? undefined : state.meetings,
+    isLoading: state.meetingsReading,
+  }),
   // The server's own answer, typed from the SDK, so a read of a field it
   // doesn't have fails to compile instead of passing against a fake shaped
   // like the mistake (#8045).
@@ -148,6 +152,7 @@ beforeEach(() => {
   state.meetingsOn = true;
   state.permissions = ["meetings:record"];
   state.meetings = [];
+  state.meetingsReading = false;
   state.notes = "";
   state.readAt = 1;
   state.rereads = 0;
@@ -165,6 +170,7 @@ describe("the Minutes bar", () => {
     expect(renderHook(() => useMinutesBar(page("live"))).result.current).toEqual({
       line: null,
       draftId: null,
+      reading: false,
     });
     expect(renderHook(() => useMinutesBar(page("upcoming"))).result.current).toBeNull();
     expect(renderHook(() => useMinutesBar(null)).result.current).toBeNull();
@@ -175,19 +181,43 @@ describe("the Minutes bar", () => {
     expect(renderHook(() => useMinutesBar(page("live"))).result.current).toBeNull();
   });
 
+  it("waits for whose minutes these are before offering to start any", () => {
+    state.meetings = [draft("u-me")];
+    state.meetingsReading = true;
+    const bar = renderHook(() => useMinutesBar(page("live")));
+    expect(bar.result.current?.reading).toBe(true);
+    state.meetingsReading = false;
+    bar.rerender();
+    expect(bar.result.current).toMatchObject({
+      draftId: "m-u-me",
+      reading: false,
+    });
+  });
+
   it("opens the viewer's own draft, names another's writer, and goes once they're posted", () => {
     state.meetings = [draft("u-me")];
     expect(renderHook(() => useMinutesBar(page("live"))).result.current).toEqual({
       line: "You're writing them",
       draftId: "m-u-me",
+      reading: false,
     });
     state.meetings = [draft("u-tess")];
     expect(renderHook(() => useMinutesBar(page("live"))).result.current).toEqual({
       line: "Tess Vaughn is writing them",
       draftId: null,
+      reading: false,
     });
     state.meetings = [draft("u-tess", "posted")];
     expect(renderHook(() => useMinutesBar(page("live"))).result.current).toBeNull();
+  });
+
+  it("offers none at a study session, but still opens ones already started (#8758)", () => {
+    const session = { ...page("live"), studySession: true } as Ready;
+    expect(renderHook(() => useMinutesBar(session)).result.current).toBeNull();
+    state.meetings = [draft("u-me")];
+    expect(
+      renderHook(() => useMinutesBar(session)).result.current?.draftId,
+    ).toBe("m-u-me");
   });
 });
 

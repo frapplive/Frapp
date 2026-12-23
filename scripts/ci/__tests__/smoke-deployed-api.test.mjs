@@ -1,15 +1,12 @@
-// Pins `smoke-deployed-api.mjs` (#3113, #2990): the client checks
-// `_deploy.yml` runs against the live API and the attachment-copy function
-// after the served-commit check. Every test here is offline. The API is a fake
-// that answers the way the `cors` package and `ClientPolicyController` do. The
-// copy function is the REAL handler (`handler.ts`, loaded through Node's type
-// stripping), with a `fetch` that throws, so "the probe is refused before any
-// fetch or Storage write" is proven against the function's own code.
+// Pins `smoke-deployed-api.mjs` (#3113): the client checks `_deploy.yml`
+// runs against the live API after the served-commit check. Every test here is
+// offline. The API is a fake that answers the way the `cors` package and
+// `ClientPolicyController` do.
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -17,13 +14,9 @@ import {
   apiBaseFrom,
   APP_JSON,
   appVersionFrom,
-  checkAttachmentCopy,
   clientProbes,
-  COPY_FUNCTION,
-  COPY_PROBE_ITEM,
   DASHBOARD_ORIGIN_SOURCES,
   dashboardOrigins,
-  functionAuthHeaders,
   gitFileReader,
   MINIMUM_VERSION_VARIABLES,
   newestShippedBuilds,
@@ -32,23 +25,15 @@ import {
   runSmokeChecks,
   SHIPPED_BUILDS,
   smokeFetch,
-  withoutSecret,
 } from "../smoke-deployed-api.mjs";
 import { parseRegistry } from "../lib/shipped-builds-registry.mjs";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const SCRIPT = join(REPO_ROOT, "scripts", "ci", "smoke-deployed-api.mjs");
-const { handleCopyRequest } = await import(
-  join(REPO_ROOT, "supabase", "functions", "discord-attachment-copy", "handler.ts")
-);
 
 const API = "https://api.example.test";
-const SUPABASE = "https://abcdefghijklmnopqrst.supabase.co";
-const FUNCTION_URL = `${SUPABASE}/functions/v1/${COPY_FUNCTION}`;
 const PROD_ORIGIN = "https://app.example.test";
 const STAGING_ORIGIN = "https://app.staging.example.test";
-// Shaped like the legacy service-role JWT, which goes on both headers.
-const KEY = "eyJhbGciOiJIUzI1NiJ9.service-role.signature";
 const TRUSTED_SHA = "0123456789abcdef0123456789abcdef01234567";
 
 const appJson = (version) => JSON.stringify({ expo: { name: "Frapp", version } });
@@ -75,8 +60,6 @@ const env = (overrides = {}) => ({
   TARGET_ENVIRONMENT: "production",
   API_HEALTHCHECK_URL: `${API}/health`,
   TRUSTED_SHA,
-  SUPABASE_URL: SUPABASE,
-  SUPABASE_SERVICE_ROLE_KEY: KEY,
   ...overrides,
 });
 
@@ -94,29 +77,11 @@ const preflight = (admitted) => ({ headers }) => {
 const clientPolicy = (blocked = []) => ({ headers }) =>
   json(200, { update_required: blocked.includes(headers.get("x-client-version")), update_url: "https://apps.apple.com/app/id1" });
 
-/**
- * The deployed function: the real handler, holding `functionKey`. A key it
- * doesn't hold goes to Auth, which `authStatus` answers. Any other fetch (a CDN
- * download, a Storage upload) fails the test.
- */
-const copyFunction = ({ functionKey = KEY, authStatus = 401 } = {}) => async ({ headers, body }) => {
-  const request = new Request(FUNCTION_URL, { method: "POST", headers, body });
-  return handleCopyRequest(request, {
-    fetch: async (url) => {
-      if (String(url).startsWith(`${SUPABASE}/auth/v1/admin/users`)) return new Response("{}", { status: authStatus });
-      throw new Error(`the probe made the function fetch ${url}`);
-    },
-    now: () => 0,
-    env: (name) => ({ SUPABASE_URL: SUPABASE, SUPABASE_SERVICE_ROLE_KEY: functionKey })[name],
-  });
-};
-
 /** A production API that answers every check as it should, unless overridden. */
 function routes(overrides = {}) {
   return {
     [`OPTIONS ${API}/v1/client-policy`]: preflight([PROD_ORIGIN]),
     [`GET ${API}/v1/client-policy`]: clientPolicy(),
-    [`POST ${FUNCTION_URL}`]: copyFunction(),
     ...overrides,
   };
 }
@@ -126,7 +91,7 @@ function makeFetch(table) {
   const fetchImpl = async (url, init = {}) => {
     const method = (init.method ?? "GET").toUpperCase();
     const headers = new Headers(init.headers);
-    calls.push({ method, url, headers, body: init.body, redirect: init.redirect });
+    calls.push({ method, url, headers, body: init.body });
     const handler = table[`${method} ${url}`];
     if (!handler) throw new Error(`unexpected ${method} ${url}`);
     if (handler instanceof Error) throw handler;
@@ -144,14 +109,13 @@ async function run({ table = routes(), envOverrides = {}, readTrustedFile = trus
 const verdicts = (results) => results.map((r) => `${r.verdict} ${r.check}`);
 
 describe("runSmokeChecks: a healthy deploy", () => {
-  it("passes all five checks in production", async () => {
+  it("passes all four checks in production", async () => {
     const { results } = await run();
     assert.deepEqual(verdicts(results), [
       `pass CORS admits ${PROD_ORIGIN}`,
       `pass CORS refuses ${STAGING_ORIGIN}`,
       "pass client policy serves ios/0.9.0",
       "pass client policy serves android/0.9.0",
-      `pass ${COPY_FUNCTION} accepts the API's key`,
     ]);
     assert.equal(report(results).failed, 0);
   });
@@ -179,41 +143,6 @@ describe("runSmokeChecks: a healthy deploy", () => {
     const { calls } = await run();
     const asked = calls.filter((c) => c.method === "GET").map((c) => c.headers.get("x-client-version"));
     assert.deepEqual(asked, ["ios/0.9.0", "android/0.9.0"]);
-  });
-
-  it("posts one probe item, the way supabase-js invokes the function", async () => {
-    const { calls } = await run();
-    const [post] = calls.filter((c) => c.method === "POST");
-    assert.equal(post.url, FUNCTION_URL);
-    assert.equal(post.headers.get("apikey"), KEY);
-    assert.equal(post.headers.get("authorization"), `Bearer ${KEY}`);
-    assert.equal(post.headers.get("content-type"), "application/json");
-    assert.deepEqual(JSON.parse(post.body), { items: [COPY_PROBE_ITEM] });
-  });
-});
-
-// The deploy's rehearsal boot (#7639) asks an API on the disposable stack,
-// which has no edge runtime: the copy check is named as not run, never passed.
-describe("runSmokeChecks: the rehearsal boot", () => {
-  it("runs the API checks and reports the copy check not run, with no POST and no key needed", async () => {
-    const { fetchImpl, calls } = makeFetch(routes());
-    const results = await runSmokeChecks({
-      env: env({ SUPABASE_URL: "", SUPABASE_SERVICE_ROLE_KEY: "" }),
-      fetchImpl,
-      readTrustedFile: trusted(),
-      copyFunction: false,
-    });
-    assert.deepEqual(verdicts(results), [
-      `pass CORS admits ${PROD_ORIGIN}`,
-      `pass CORS refuses ${STAGING_ORIGIN}`,
-      "pass client policy serves ios/0.9.0",
-      "pass client policy serves android/0.9.0",
-      `not-run ${COPY_FUNCTION}`,
-    ]);
-    assert.equal(calls.filter((c) => c.method === "POST").length, 0);
-    const { lines, failed } = report(results, "new build on the rehearsal");
-    assert.equal(failed, 0);
-    assert.match(lines.at(-1), /^::notice::\[new build on the rehearsal\] discord-attachment-copy: Not run: /);
   });
 });
 
@@ -271,7 +200,6 @@ describe("runSmokeChecks: CORS", () => {
       "fail CORS",
       "pass client policy serves ios/0.9.0",
       "pass client policy serves android/0.9.0",
-      `pass ${COPY_FUNCTION} accepts the API's key`,
     ]);
     assert.match(results[0].message, /no longer exports STAGING_APP_ORIGIN/);
   });
@@ -324,7 +252,7 @@ describe("runSmokeChecks: the minimum app version", () => {
     const { results } = await run({ readTrustedFile: trusted({ [APP_JSON]: appJson("0.9.0-beta.1") }) });
     assert.deepEqual(verdicts(results).filter((v) => v.startsWith("fail")), ["fail client policy (ios)", "fail client policy (android)"]);
     assert.match(results.find((r) => r.verdict === "fail").message, /not a version like 0\.9\.0/);
-    assert.equal(results.length, 5);
+    assert.equal(results.length, 4);
   });
 
   it("still probes a platform with a recorded build when app.json is unreadable", async () => {
@@ -390,99 +318,6 @@ describe("runSmokeChecks: the minimum app version", () => {
   });
 });
 
-describe("runSmokeChecks: the attachment-copy function", () => {
-  it("passes against the real handler, which refuses the probe before any fetch", async () => {
-    const [copy] = (await run()).byCheck(/accepts/);
-    assert.equal(copy.verdict, "pass");
-    assert.match(copy.message, /Not a Discord CDN host/);
-  });
-
-  it("fails naming the 401 when the function refuses the API's key (#2981)", async () => {
-    const table = routes({ [`POST ${FUNCTION_URL}`]: copyFunction({ functionKey: "a-different-key", authStatus: 401 }) });
-    const { results, byCheck } = await run({ table });
-    const [copy] = byCheck(/accepts/);
-    assert.equal(copy.verdict, "fail");
-    assert.match(copy.message, /answered HTTP 401 \(Not authorized\.\)/);
-    assert.match(copy.message, /#2981/);
-    // The key is on two headers and nowhere in the output.
-    for (const line of report(results).lines) assert.doesNotMatch(line, new RegExp(KEY.replace(/\./g, "\\.")));
-  });
-
-  it("passes when the function holds a different key but Auth vouches for the API's", async () => {
-    // The #2991 fix: the byte match isn't the whole check.
-    const table = routes({ [`POST ${FUNCTION_URL}`]: copyFunction({ functionKey: "a-different-key", authStatus: 200 }) });
-    assert.equal((await run({ table })).byCheck(/accepts/)[0].verdict, "pass");
-  });
-
-  it("fails on a 404, naming a function that isn't deployed", async () => {
-    const table = routes({ [`POST ${FUNCTION_URL}`]: () => json(404, { code: "NOT_FOUND", message: "Requested function was not found" }) });
-    const [copy] = (await run({ table })).byCheck(/accepts/);
-    assert.equal(copy.verdict, "fail");
-    assert.match(copy.message, /HTTP 404\. The function is not deployed/);
-  });
-
-  it("fails on a 200 that refuses some other item, not the probe", async () => {
-    const table = routes({
-      [`POST ${FUNCTION_URL}`]: () => json(200, { results: [{ path: "chapters/x/other", status: "rejected" }] }),
-    });
-    const [copy] = (await run({ table })).byCheck(/accepts/);
-    assert.equal(copy.verdict, "fail");
-    assert.match(copy.message, /without refusing the probe/);
-  });
-
-  it("fails on a 200 that doesn't refuse the probe", async () => {
-    const table = routes({
-      [`POST ${FUNCTION_URL}`]: () => json(200, { results: [{ path: COPY_PROBE_ITEM.path, status: "stored" }] }),
-    });
-    const [copy] = (await run({ table })).byCheck(/accepts/);
-    assert.equal(copy.verdict, "fail");
-    assert.match(copy.message, /without refusing the probe/);
-    assert.match(copy.message, /"stored"/);
-  });
-
-  it("sends a new-format secret key on apikey alone, as supabase-js does", async () => {
-    const secret = "sb_secret_abc123";
-    assert.deepEqual(functionAuthHeaders(secret), { apikey: secret });
-    assert.deepEqual(functionAuthHeaders(KEY), { apikey: KEY, Authorization: `Bearer ${KEY}` });
-    const table = routes({ [`POST ${FUNCTION_URL}`]: copyFunction({ functionKey: secret }) });
-    const { calls, byCheck } = await run({ table, envOverrides: { SUPABASE_SERVICE_ROLE_KEY: secret } });
-    assert.equal(byCheck(/accepts/)[0].verdict, "pass");
-    assert.equal(calls.find((c) => c.method === "POST").headers.has("authorization"), false);
-  });
-
-  it("never prints the key, even when a fetch error echoes it across lines", async () => {
-    // undici quotes a header value it refuses whole, line breaks included, and
-    // the runner's mask can't match a secret split over two log lines.
-    const key = "eyJhbGciOiJIUzI1NiJ9.first-half\nsecond-half-of-the-key";
-    const result = await checkAttachmentCopy({
-      supabaseUrl: SUPABASE,
-      serviceKey: key,
-      fetchImpl: async (url, init) => fetch("http://127.0.0.1:9/", init),
-    });
-    assert.equal(result.verdict, "fail");
-    assert.match(result.message, /Headers\.append: "\*\*\*" is an invalid header value/);
-    for (const piece of key.split("\n")) assert.ok(!result.message.includes(piece), result.message);
-    assert.equal(withoutSecret(`a ${KEY} b`, KEY), "a *** b");
-  });
-
-  it("refuses a redirect, which would carry the apikey header to another origin", async () => {
-    const { calls } = await run();
-    assert.equal(calls.find((c) => c.method === "POST").redirect, "error");
-  });
-
-  it("names the error when the call gets no answer", async () => {
-    const result = await checkAttachmentCopy({
-      supabaseUrl: `${SUPABASE}/`,
-      serviceKey: KEY,
-      fetchImpl: async () => {
-        throw Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" });
-      },
-    });
-    assert.equal(result.verdict, "fail");
-    assert.match(result.message, new RegExp(`POST ${FUNCTION_URL} got no answer: timed out`));
-  });
-});
-
 describe("runSmokeChecks: inputs", () => {
   it("refuses an unknown environment and asks nothing", async () => {
     const { results, calls } = await run({ envOverrides: { TARGET_ENVIRONMENT: "prod" } });
@@ -490,17 +325,11 @@ describe("runSmokeChecks: inputs", () => {
     assert.equal(calls.length, 0);
   });
 
-  it("still checks the function when the API's URL is missing", async () => {
-    const { results } = await run({ envOverrides: { API_HEALTHCHECK_URL: "" } });
-    assert.deepEqual(verdicts(results), ["fail API checks", `pass ${COPY_FUNCTION} accepts the API's key`]);
+  it("asks nothing when the API's URL is missing", async () => {
+    const { results, calls } = await run({ envOverrides: { API_HEALTHCHECK_URL: "" } });
+    assert.deepEqual(verdicts(results), ["fail API checks"]);
+    assert.equal(calls.length, 0);
     assert.match(results[0].message, /API_HEALTHCHECK_URL is not set/);
-  });
-
-  it("still checks the API when the function's inputs are missing", async () => {
-    const { results } = await run({ envOverrides: { SUPABASE_SERVICE_ROLE_KEY: "" } });
-    assert.equal(report(results).failed, 1);
-    assert.match(results.at(-1).message, /SUPABASE_SERVICE_ROLE_KEY not set/);
-    assert.equal(results.length, 5);
   });
 
   it("refuses a health URL that isn't /health", () => {
@@ -557,9 +386,9 @@ describe("runSmokeChecks: inputs", () => {
 });
 
 describe("smokeFetch", () => {
-  it("re-sends the probe POST on a 503, which writes nothing", async () => {
+  it("re-sends a preflight on a 503", async () => {
     let attempts = 0;
-    const response = await smokeFetch(FUNCTION_URL, { method: "POST" }, {
+    const response = await smokeFetch(`${API}/v1/client-policy`, { method: "OPTIONS" }, {
       fetchImpl: async () => new Response(null, { status: (attempts += 1) === 1 ? 503 : 200 }),
       sleep: async () => {},
     });
@@ -605,12 +434,6 @@ describe("the repo agrees with the probe", () => {
     for (const probe of clientProbes(readRepoFile)) assert.match(probe.header, /^(ios|android)\/\d+\.\d+\.\d+(\+\d+)?$/);
   });
 
-  it("names the function the API calls, and that directory deploys", () => {
-    const copier = readRepoFile("apps/api/src/infrastructure/storage/supabase-archive-media-copier.service.ts");
-    assert.match(copier, new RegExp(`export const ARCHIVE_MEDIA_COPY_FUNCTION = '${COPY_FUNCTION}';`));
-    assert.ok(existsSync(join(REPO_ROOT, "supabase", "functions", COPY_FUNCTION, "index.ts")));
-  });
-
   it("names the variables the client-policy minimum is read from", () => {
     const service = readRepoFile("apps/api/src/application/services/client-policy.service.ts");
     for (const [platform, variable] of Object.entries(MINIMUM_VERSION_VARIABLES)) {
@@ -627,7 +450,6 @@ describe("runSmokeChecks: reads the trusted ref by default", () => {
     const { fetchImpl } = makeFetch({
       [`OPTIONS ${API}/v1/client-policy`]: preflight([]),
       [`GET ${API}/v1/client-policy`]: clientPolicy(),
-      [`POST ${FUNCTION_URL}`]: copyFunction(),
     });
     return runSmokeChecks({ env: env({ TRUSTED_SHA: sha }), fetchImpl });
   };

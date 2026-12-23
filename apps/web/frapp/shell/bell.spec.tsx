@@ -580,6 +580,6 @@ describe("an approver's logged-hours notice (#7897)", () => {
         profileDoor: null,
         reviewQueue: true,
       }),
-    ).toMatch(/\?tab=service&view=service-review$/);
+    ).toMatch(/\?tab=hours&view=service-review$/);
   });
 });

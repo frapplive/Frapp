@@ -27,6 +27,10 @@ const h = vi.hoisted(() => ({
 }));
 
 const said = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("@repo/hooks/place-reads", () => ({
+  useWarmPlace: () => () => {},
+  useWarmRecord: () => () => {},
+}));
 vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),

@@ -676,7 +676,7 @@ describe("clearReadNonChatNotifications", () => {
         target: { screen: "chat", channelId: "busy" },
         notificationId: "n-chat",
       }),
-      // A local notification (study pause) has no row.
+      // A local notification (a paused recording) has no row.
       presented("local", null),
     ]);
 

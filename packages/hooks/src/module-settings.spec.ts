@@ -115,7 +115,9 @@ describe("modulePermissions", () => {
 describe("goal pages (#6030)", () => {
   it("names a measure's page and reads it back", () => {
     expect(goalPageId("service")).toBe("goal-service");
-    expect(goalMetricOfPage("goal-study")).toBe("study");
+    expect(goalMetricOfPage("goal-service")).toBe("service");
+    // The weekly study goal is gone (#8758), so its old page is none.
+    expect(goalMetricOfPage("goal-study")).toBeNull();
     expect(goalMetricOfPage("goal-nope")).toBeNull();
     expect(goalMetricOfPage("can-points:adjust")).toBeNull();
   });
@@ -136,7 +138,7 @@ describe("goal arithmetic and module screen titles (#6030)", () => {
     expect(goalToTyped("service", 1230)).toBe(21);
     expect(goalToStored("service", 21)).toBe(1260);
     expect(goalToTyped("points", null)).toBeNull();
-    expect(goalTypedMax("points")).toBeGreaterThan(goalTypedMax("study"));
+    expect(goalTypedMax("points")).toBeGreaterThan(goalTypedMax("service"));
   });
 
   it("titles a module's screen and each of its own screens", () => {

@@ -58,22 +58,20 @@ import {
  *   #1323. (Earlier versions of this docblock named `chat.service.ts` as an
  *   emitter and a `kind` arm in the predicate; neither exists any more.)
  * - **`admin`** — "message reported" to the officers who can open the chat
- *   report queue (`ChatReportService`, via `notifyUser`), "Discord import
- *   finished" to the admin who started it, and "Minutes drafted" / "Minutes
- *   not drafted" to the officer who asked for a draft (`MeetingDraftService`).
+ *   report queue (`ChatReportService`, via `notifyUser`), and "Minutes
+ *   drafted" / "Minutes not drafted" to the officer who asked for a draft (`MeetingDraftService`).
  *   A report-queue officer must not be able to silence reports by flipping a
- *   switch, and the import and draft notices answer a job the member started
- *   themselves, so none gets one. The
+ *   switch, and the draft notices answer a job the member started themselves,
+ *   so neither gets one. The
  *   report alert uses it rather than `chat` because it is moderation work, not
  *   a message. "New member joined" was here too until #4008 moved it to its
  *   own `members` switch, with the inviter's "invite accepted" and "asked for
  *   a new invite" (#5625); "role change" sends nothing yet.
  *
  * `default` is the fallback the service substitutes when a payload omits a
- * category — never a member preference. There is no `study` category at all
- * despite `spec/behavior/notifications.md` listing three Study triggers; those
- * are local notifications fired on-device, and `StudyService` calls neither
- * `notifyUser` nor `notifyChapter`.
+ * category — never a member preference. There is no `study` category: "Your
+ * study hours were set" (`StudyHoursService`) goes under `service`, the hours
+ * switch a member already has.
  *
  * ## `defaultEnabled` is not read off the trigger table
  *
@@ -165,8 +163,8 @@ export const NOTIFICATION_CATEGORIES = [
     // "<Name> joined" (#4008), and the inviter's own "accepted your invite"
     // and "asked for a new invite" (#5625). Only the members who are sent it see the
     // switch: `MEMBER_JOINED_AUDIENCE` is both who `InviteService` pushes and
-    // who `shownNotificationCategories` draws this row for. Chat reports and
-    // the Discord import notice stay on `admin`, unswitchable (docblock above).
+    // who `shownNotificationCategories` draws this row for. Chat reports
+    // stay on `admin`, unswitchable (docblock above).
     key: "members",
     // Named for what sets it off rather than a noun like the rows above:
     // Shawn found "New members" didn't say what the switch does (#4008).

@@ -1,15 +1,11 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { isModuleEnabled } from '@repo/validation';
+import { FALLBACK_TIME_ZONE, isModuleEnabled } from '@repo/validation';
 import { ATTENDANCE_REPOSITORY } from '#domain/repositories/attendance.repository.interface';
 import type { IAttendanceRepository } from '#domain/repositories/attendance.repository.interface';
 import { EVENT_EXCUSE_REPOSITORY } from '#domain/repositories/event-excuse.repository.interface';
 import type { IEventExcuseRepository } from '#domain/repositories/event-excuse.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
-import type {
-  StudySession,
-  StudySessionStatus,
-} from '#domain/entities/study.entity';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { ChapterGoalService } from './chapter-goal.service';
 import type { GoalMetric } from '#domain/entities/chapter-goal.entity';
@@ -23,8 +19,13 @@ import {
 } from './required-events';
 import { RbacService } from './rbac.service';
 import { ServiceEntryService } from './service-entry.service';
-import { StudyService } from './study.service';
+import {
+  StudyHoursService,
+  type StudyOwed,
+  type StudyReader,
+} from './study-hours.service';
 import { ServerError } from '#domain/errors/domain-error';
+import { dayStartIn } from '#domain/utils/study-week';
 
 /** The parts of the standing, as `unavailable` names them. */
 export const STANDING_SECTIONS = [
@@ -78,13 +79,17 @@ export interface StandingService {
   goal_minutes: number | null;
 }
 
-/** Study time this week, counted as the Study screen counts it. */
+/** The member's own study hours (`StudyHoursService.summary`). */
 export interface StandingStudy {
+  /** This week's, Sunday to Saturday where the member is. */
   minutes: number;
-  /** The start of the week the minutes are counted from. */
+  /** The instant that week began. */
   week_start: string;
-  /** The member's study goal for the week, in minutes, or `null`. */
+  /** What they owe every week, in minutes, or `null`. */
   goal_minutes: number | null;
+  semester_minutes: number;
+  /** What they owe now, weekly or once, or `null` for nothing. */
+  owed: StudyOwed | null;
 }
 
 export interface ActivityStanding {
@@ -98,33 +103,6 @@ export interface ActivityStanding {
   study: StandingStudy | null;
   /** Parts that could not be read this time; each is served `null`. */
   unavailable: StandingSection[];
-}
-
-/** Study statuses a session cannot leave: its minutes are final. */
-const ENDED_STUDY: ReadonlySet<StudySessionStatus> = new Set([
-  'COMPLETED',
-  'EXPIRED',
-  'PAUSED_EXPIRED',
-  'LOCATION_INVALID',
-]);
-
-/**
- * Study minutes as the Study screen counts them: sessions that have ended,
- * by their foreground minutes, started before `before` when given. The one
- * rule for the standing's week and the recap's (#4983).
- */
-export function endedStudyMinutes(
-  sessions: readonly StudySession[],
-  before?: Date,
-): number {
-  return sessions
-    .filter(
-      (session) =>
-        ENDED_STUDY.has(session.status) &&
-        (before === undefined ||
-          new Date(session.start_time).getTime() < before.getTime()),
-    )
-    .reduce((sum, session) => sum + session.total_foreground_minutes, 0);
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -161,8 +139,8 @@ export function acceptableWeekStart(weekStart: Date, now: Date): boolean {
  *
  * Every number is the member's own and comes through the owning service: the
  * points ledger and its semester board (`PointsService`), their service
- * entries (`ServiceEntryService`, pinned to them), their study sessions
- * (`StudyService`), and the events that require them, under the rule the
+ * entries (`ServiceEntryService`, pinned to them), their study hours
+ * (`StudyHoursService`), and the events that require them, under the rule the
  * absence sweep applies (`memberAttendance`). A module the chapter has off
  * contributes `null`, and so does one whose read fails, which is also named
  * in `unavailable`, so a client says "couldn't load" rather than drawing 0.
@@ -174,7 +152,7 @@ export class ActivityStandingService {
   constructor(
     private readonly pointsService: PointsService,
     private readonly serviceEntryService: ServiceEntryService,
-    private readonly studyService: StudyService,
+    private readonly studyHours: StudyHoursService,
     private readonly eventService: EventService,
     private readonly rbacService: RbacService,
     private readonly goalService: ChapterGoalService,
@@ -190,10 +168,10 @@ export class ActivityStandingService {
     chapterId: string,
     userId: string,
     enabledModules: EnabledModules,
-    options: { weekStart?: Date; now?: Date } = {},
+    options: { now?: Date; timeZone?: string } = {},
   ): Promise<ActivityStanding> {
     const now = options.now ?? new Date();
-    const weekStart = options.weekStart ?? defaultWeekStart(now);
+    const timeZone = options.timeZone ?? FALLBACK_TIME_ZONE;
     const on = (moduleKey: string) =>
       isModuleEnabled(enabledModules, moduleKey);
 
@@ -262,10 +240,9 @@ export class ActivityStandingService {
           }))
         : OFF,
       on('hours')
-        ? this.settle('study', chapterId, async () => ({
-            ...(await this.readStudy(chapterId, userId, weekStart)),
-            goal_minutes: (await goals).study,
-          }))
+        ? this.settle('study', chapterId, () =>
+            this.readStudy(chapterId, userId, { now, timeZone }),
+          )
         : OFF,
     ]);
 
@@ -434,15 +411,16 @@ export class ActivityStandingService {
   private async readStudy(
     chapterId: string,
     userId: string,
-    weekStart: Date,
-  ): Promise<Omit<StandingStudy, 'goal_minutes'>> {
-    const sessions = await this.studyService.listSessionsStartedSince(
-      userId,
-      chapterId,
-      weekStart,
-    );
-    const minutes = endedStudyMinutes(sessions);
-    return { minutes, week_start: weekStart.toISOString() };
+    reader: StudyReader,
+  ): Promise<StandingStudy> {
+    const study = await this.studyHours.summary(chapterId, userId, reader);
+    return {
+      minutes: study.week_minutes,
+      week_start: dayStartIn(study.week_start, reader.timeZone).toISOString(),
+      goal_minutes: study.owed?.kind === 'weekly' ? study.owed.minutes : null,
+      semester_minutes: study.semester_minutes,
+      owed: study.owed,
+    };
   }
 
   /** Run one part; a failure is logged and reported, never thrown. */
@@ -472,7 +450,6 @@ type Settled<T> = { ok: true; value: T } | { ok: false };
 const NO_GOALS: Readonly<Record<GoalMetric, number | null>> = {
   points: null,
   service: null,
-  study: null,
 };
 
 const OFF_RESULT = Symbol('off');

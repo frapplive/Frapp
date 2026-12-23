@@ -152,10 +152,17 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Minutes you start without a meeting can be linked to one later, then posted.",
       "When a message, a photo or any other change doesn't go through, one notice says what failed and why.",
       "Settings shows which version of Frapp you have.",
+      "Chat and the Calendar open right away with what you saw last time, then catch up.",
+      "Minutes notes keep an uploaded transcript when you type more after it.",
+      "Messages sit right above the message box, so more of a chat fits on screen.",
+      "Chat no longer imports a Discord server. Messages your chapter already imported stay.",
+      "Events and tasks open right away when you tap them, on the web and your phone.",
+      "A chat you read earlier opens on its messages right away on the web, even hours later.",
     ],
     web: [
       "Closing an event, task or file you opened from a chat takes you back to that chat.",
       "Chat, Calendar and every other page show their layout right away instead of a blank window while they load.",
+      "Chat messages have room as you write in a narrow window or a thread, and no line is cut off when you resize.",
     ],
     phone: [
       "Photos waiting to send stay inside the chat message box as you scroll them.",
@@ -165,6 +172,9 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Tap an open file's name to see where it is and who can see it.",
       "Search lists the channels you opened recently again.",
       "Photos you pick in a chat message send again.",
+      "Photos waiting in a chat message stay there, still uploading, when you look at another chat and come back.",
+      "The blur at the top of a chat now fades out gradually.",
+      "A thread with a long title no longer covers the back button.",
     ],
   },
   {

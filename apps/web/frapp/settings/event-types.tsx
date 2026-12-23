@@ -10,7 +10,9 @@ import { usePointWords } from "@repo/hooks/use-point-words";
 import { EventDot, eventColorOf } from "../ui/chip";
 import { Field } from "../ui/field";
 import { NumberField } from "../ui/number-field";
+import { Group, Row } from "../ui/row";
 import { Choice } from "../ui/segments";
+import { Switch } from "../ui/switch";
 import {
   TypesListView,
   TypesRow,
@@ -21,7 +23,7 @@ import {
 /**
  * Settings › Chapter › Calendar › Events › Event types (3F8, #7450): the
  * chapter's kinds of event, each with the points and attendance an event
- * picking it starts with. Drawn by the shared types list (`types-list.tsx`,
+ * picking it starts with, and whether going counts as study hours. Drawn by the shared types list (`types-list.tsx`,
  * #7922), which this kind feeds its colour dot, its describe line and its
  * Points and Attendance fields. Its colour is drawn, not picked: the server
  * gives each type its own (`color_key`).
@@ -102,6 +104,20 @@ const useEventTypeFormView: UseTypeForm<EventType> = (args) => {
             options={ATTENDANCE}
           />
         </div>
+        {form.hoursOn ? (
+          <Group>
+            <Row
+              title={WORDS.study}
+              trailing={
+                <Switch
+                  label={WORDS.study}
+                  checked={form.draft.study}
+                  onCheckedChange={(study) => form.set({ study })}
+                />
+              }
+            />
+          </Group>
+        ) : null}
       </>
     ),
   } satisfies TypeFormView;

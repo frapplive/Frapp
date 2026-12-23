@@ -2,7 +2,6 @@ import { ASSIGN_OWN_LEVEL_PERMISSION } from '@repo/validation';
 import { SystemPermissions } from '#domain/constants/permissions';
 import {
   addedPermissions,
-  canAssignAt,
   canAssignRoleOnMemberAt,
   canCorrectProfileAt,
   canReach,
@@ -90,27 +89,8 @@ describe('canReach', () => {
   });
 });
 
-describe('canAssignAt', () => {
-  it('reaches only below without roles:assign_own_level', () => {
-    expect(canAssignAt(actor(2), 3)).toBe(true);
-    expect(canAssignAt(actor(2), 2)).toBe(false);
-  });
-
-  it("reaches the actor's own rank too with it, never above (#5725)", () => {
-    const cabinet = actor(1, ['roles:assign_own_level']);
-    expect(canAssignAt(cabinet, 2)).toBe(true);
-    expect(canAssignAt(cabinet, 1)).toBe(true);
-    expect(canAssignAt(cabinet, WILDCARD_RANK)).toBe(false);
-  });
-
-  it('still reaches nothing from outside the tiers', () => {
-    const outside = actor(OUTSIDE_TIERS_RANK, ['roles:assign_own_level']);
-    expect(canAssignAt(outside, OUTSIDE_TIERS_RANK)).toBe(false);
-  });
-});
-
 describe('canAssignRoleOnMemberAt (#5843, #5903)', () => {
-  it('on a member below or level, follows canAssignAt', () => {
+  it('on a member below or level, reaches below their rank, or at it with the permission', () => {
     expect(canAssignRoleOnMemberAt(actor(2), 3, 3)).toBe(true);
     expect(canAssignRoleOnMemberAt(actor(2), 3, 2)).toBe(true);
     expect(canAssignRoleOnMemberAt(actor(2), 2, 2)).toBe(false);

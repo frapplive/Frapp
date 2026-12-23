@@ -45,6 +45,11 @@ function createWrapper(queryClient: QueryClient, mockClient: unknown) {
   });
 }
 
+/** The newest write: a read or unread mark has no state of its own to read. */
+function lastWrite(queryClient: QueryClient) {
+  return queryClient.getMutationCache().getAll().at(-1)?.state;
+}
+
 describe("useChannelUnreadCounts", () => {
   let queryClient: QueryClient;
 
@@ -127,7 +132,7 @@ describe("useMarkMessageUnread (#3723)", () => {
     expect(order).toEqual(["/v1/channels/{id}/read"]);
 
     finishRead();
-    await waitFor(() => expect(unread.result.current.isSuccess).toBe(true));
+    await waitFor(() => expect(lastWrite(queryClient)?.status).toBe("success"));
     expect(mockPost).toHaveBeenLastCalledWith(
       "/v1/channels/messages/{messageId}/unread",
       { params: { path: { messageId: "msg-1" } } },
@@ -176,7 +181,7 @@ describe("useMarkChannelRead", () => {
 
     result.current.mutate("chan-1");
 
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    await waitFor(() => expect(lastWrite(queryClient)?.status).toBe("success"));
 
     expect(mockPost).toHaveBeenCalledWith("/v1/channels/{id}/read", {
       params: { path: { id: "chan-1" } },
@@ -234,7 +239,7 @@ describe("useMarkChannelRead", () => {
     });
 
     result.current.mutate("chan-1");
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    await waitFor(() => expect(lastWrite(queryClient)?.status).toBe("success"));
 
     expect(queryClient.getQueryData(CHANNEL_UNREAD_COUNTS_KEY)).toEqual([
       {
@@ -373,9 +378,9 @@ describe("useMarkChannelRead", () => {
 
     result.current.mutate("chan-1");
 
-    await waitFor(() => expect(result.current.isError).toBe(true));
+    await waitFor(() => expect(lastWrite(queryClient)?.status).toBe("error"));
 
-    expect(result.current.error).toEqual(body);
+    expect(lastWrite(queryClient)?.error).toEqual(body);
     expect(invalidateSpy).not.toHaveBeenCalled();
   });
 
@@ -406,7 +411,7 @@ describe("useMarkChannelRead", () => {
     });
 
     result.current.mutate("chan-1");
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    await waitFor(() => expect(lastWrite(queryClient)?.status).toBe("success"));
 
     expect(
       (queryClient.getQueryData(listKey) as { read_at: string | null }[])[0]
@@ -439,8 +444,8 @@ describe("useMarkChannelRead", () => {
 
     result.current.mutate("chan-1");
 
-    await waitFor(() => expect(result.current.isError).toBe(true));
-    expect(result.current.error).toMatchObject({ statusCode: 503 });
+    await waitFor(() => expect(lastWrite(queryClient)?.status).toBe("error"));
+    expect(lastWrite(queryClient)?.error).toMatchObject({ statusCode: 503 });
   });
 
   // Mobile's retry default is registered by this key; without it the hook
@@ -457,7 +462,7 @@ describe("useMarkChannelRead", () => {
 
     result.current.mutate("chan-1");
 
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    await waitFor(() => expect(lastWrite(queryClient)?.status).toBe("success"));
     const [mutation] = queryClient.getMutationCache().getAll();
     expect(mutation?.options.mutationKey).toEqual(markChannelReadMutationKey);
   });

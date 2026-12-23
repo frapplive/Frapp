@@ -89,13 +89,24 @@ export function featureTabs(page: SettingsPage): FeatureTab[] {
   }));
 }
 
+/**
+ * Points and hours' tabs before study and service hours shared one (#8758),
+ * which a kept link still names.
+ */
+const MOVED_TABS: ReadonlyMap<string, SettingsTabId> = new Map([
+  ["service", "hours"],
+  ["study", "hours"],
+]);
+
 /** The tab a `?tab=` value names on this page, else its first. */
 export function featureTabFrom(
   page: SettingsPage,
   value: string | string[] | null | undefined,
 ): FeatureTab {
   const tabs = featureTabs(page);
-  return tabs.find((tab) => tab.id === value) ?? tabs[0]!;
+  const named =
+    (typeof value === "string" ? MOVED_TABS.get(value) : undefined) ?? value;
+  return tabs.find((tab) => tab.id === named) ?? tabs[0]!;
 }
 
 /** A feature page by id: the window and the screen open it by this. */
@@ -127,8 +138,8 @@ export function featureTabOpen(tab: FeatureTab, on: boolean): boolean {
 
 /**
  * Settings › Chapter › Chat's own words (3F7, #7449), on web and the phone:
- * chat admin moved here (channels, the report queue), with Birthday posts and
- * Discord import beside them.
+ * chat admin moved here (channels, the report queue), with Birthday posts
+ * beside them.
  */
 export const CHAPTER_CHAT_WORDS = {
   channels: "Channels",
@@ -146,10 +157,5 @@ export const CHAPTER_CHAT_WORDS = {
   dismiss: "Dismiss",
   markActioned: "Mark actioned",
   remove: "Remove",
-  discordImport: "Discord import",
-  /** The import's view, opened from its row (P3HDiscord, #7697). */
-  discordImportTitle: "Import from Discord",
-  /** The phone's Discord import row: the import runs on the web. */
-  onWeb: "On the web",
   birthdayFailed: "Couldn't load the channels.",
 } as const;

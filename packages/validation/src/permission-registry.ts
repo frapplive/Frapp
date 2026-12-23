@@ -24,9 +24,7 @@
 export type PermissionScope = "chapter" | "council";
 
 /**
- * The groups permissions are shown under, in display order. `label` is the
- * product's name for the group, which is not always the module's own
- * (`geofences` is "Study zones" wherever a member reads it).
+ * The groups permissions are shown under, in display order.
  */
 export const PERMISSION_MODULES = [
   { key: "chapter", label: "Chapter" },
@@ -37,12 +35,11 @@ export const PERMISSION_MODULES = [
   { key: "tasks", label: "Tasks" },
   { key: "meetings", label: "Meetings" },
   { key: "points", label: "Points" },
-  { key: "hours", label: "Service hours" },
+  { key: "hours", label: "Hours" },
   { key: "polls", label: "Polls" },
   { key: "rush", label: "Recruitment" },
   { key: "backwork", label: "Backwork" },
   { key: "documents", label: "Documents" },
-  { key: "geofences", label: "Study zones" },
   { key: "reports", label: "Reports" },
   { key: "billing", label: "Billing" },
   // Council keys (#5933). Not module-catalog keys: a council's modules are
@@ -308,6 +305,13 @@ export const PERMISSION_REGISTRY: readonly PermissionDefinition[] = [
     "Approve service hours",
     "Approve or reject the service hours members submit.",
   ),
+  // The stored string is from when this managed study zones (#8758).
+  chapterPermission(
+    "geofences:manage",
+    "hours",
+    "Manage study hours",
+    "Set the study hours each member owes, see everyone's, and take off time that shouldn't count.",
+  ),
 
   chapterPermission(
     "polls:create",
@@ -395,13 +399,6 @@ export const PERMISSION_REGISTRY: readonly PermissionDefinition[] = [
     "documents",
     "Manage documents",
     "Organize and delete the chapter's documents.",
-  ),
-
-  chapterPermission(
-    "geofences:manage",
-    "geofences",
-    "Manage study zones",
-    "Create, edit and delete the places study hours count.",
   ),
 
   chapterPermission(
@@ -550,13 +547,10 @@ export const COUNCIL_RECRUITMENT_PERMISSIONS: ReadonlySet<string> = new Set(
  * Permissions left off the role and tier pages, web and phone (through
  * `isPermissionHidden` in `@repo/hooks`), and off a module page's "Who can"
  * (`modulePermissions`), where both showed as switches captioned "No longer
- * used" (#5728). They decide no channel's posters since #3722. The Discord
- * import's read-gate picker, fed by the API catalog, still lists them.
+ * used" (#5728). They decide no channel's posters since #3722.
  *
  * They stay in the registry, the API catalog and stored role data until
- * #4286 retires them, because two readers remain: the Discord importer starts
- * a read-only channel's posters from `announcements:post` holders, and the
- * phone's Support the Chapter button shows to `alumni:post` holders. The
+ * #4286 retires them, because one reader remains: the phone's Support the Chapter button shows to `alumni:post` holders. The
  * seeded roles carry what those read. `alumni:post` also decides who may give
  * the Alumni role, as any role's permissions do (#5729).
  */

@@ -14,6 +14,8 @@ const data = vi.hoisted(() => ({
   eventOn: false,
 }));
 
+const prefetch = vi.hoisted(() => vi.fn());
+vi.mock("./use-prefetch-pages", () => ({ usePrefetchPages: () => prefetch }));
 vi.mock("next/link", () => ({
   default: ({
     href,
@@ -79,7 +81,6 @@ function draw(
       currentRow={currentRow}
       newOpen={false}
       onNew={vi.fn()}
-      openChannelId={null}
       onOpenChannel={vi.fn()}
       onNavigate={vi.fn()}
       onSearch={vi.fn()}
@@ -243,7 +244,6 @@ describe("the sidebar's New", () => {
           currentRow={null}
           newOpen={false}
           onNew={onNew}
-          openChannelId={null}
           onOpenChannel={vi.fn()}
           onNavigate={vi.fn()}
           onSearch={vi.fn()}

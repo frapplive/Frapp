@@ -986,6 +986,17 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
     calls: 4,
     entries: [MEMBER_TEXT],
   },
+  // Study hours set or changed (#8758), to each member who owes them: "3 hours
+  // every week". The amount and the day, and nothing anyone wrote.
+  'application/services/study-hours.service.ts': {
+    calls: 1,
+    entries: [
+      {
+        status: 'no-foreign-content',
+        why: 'Says the amount and the day it is due. It quotes nobody and does not name who set it.',
+      },
+    ],
+  },
   // Asking for more time (#6096): "<name> asks for more time" to the
   // officers who can decide, and the answer to the member. Each names the
   // task as an officer titled it and quotes the member's reason or the
@@ -1042,15 +1053,6 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
     // dues.
     calls: 18,
     entries: [MEMBER_TEXT],
-  },
-  'application/workers/discord-import-worker.service.ts': {
-    calls: 1,
-    entries: [
-      {
-        status: 'no-foreign-content',
-        why: "A Discord import ended (`importFinishedNotification`), to the admin who set it up: a message count and the Discord server's name. No chapter member's text.",
-      },
-    ],
   },
 };
 

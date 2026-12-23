@@ -237,63 +237,6 @@ describe('RbacService', () => {
     expect(mockRoleRepo.create).toHaveBeenCalledTimes(1);
   });
 
-  // A Discord import records the new role's id in `onCreated`, so the id is
-  // kept even when the audit write that follows fails.
-  it('runs onCreated after the insert and before the audit write', async () => {
-    const role: Role = roleFixture({
-      display_order: 10,
-    });
-    const order: string[] = [];
-    mockRoleRepo.findByChapterAndName.mockResolvedValue(null);
-    mockRoleRepo.create.mockImplementation(async () => {
-      order.push('insert');
-      return role;
-    });
-    mockChapterAuditLogService.record.mockImplementation(async () => {
-      order.push('audit');
-      throw new Error('audit insert failed');
-    });
-    // Settles before it records, so a `create` that stopped awaiting it
-    // would log the audit write first.
-    const onCreated = jest.fn(async () => {
-      await Promise.resolve();
-      order.push('onCreated');
-    });
-
-    await expect(
-      service.create(
-        'ch-1',
-        ACTOR,
-        { name: 'Custom', permissions: [] },
-        onCreated,
-      ),
-    ).rejects.toThrow('audit insert failed');
-    expect(onCreated).toHaveBeenCalledWith(role);
-    expect(order).toEqual(['insert', 'onCreated', 'audit']);
-  });
-
-  it('still writes role_created when onCreated fails, and surfaces its error', async () => {
-    const role: Role = roleFixture({
-      display_order: 10,
-    });
-    mockRoleRepo.findByChapterAndName.mockResolvedValue(null);
-    mockRoleRepo.create.mockResolvedValue(role);
-
-    await expect(
-      service.create(
-        'ch-1',
-        ACTOR,
-        { name: 'Custom', permissions: [] },
-        async () => {
-          throw new Error('mapping write failed');
-        },
-      ),
-    ).rejects.toThrow('mapping write failed');
-    expect(mockChapterAuditLogService.record).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'role_created', targetId: 'role-1' }),
-    );
-  });
-
   it('surfaces a failed audit write after the role is updated or deleted (#1599)', async () => {
     const role: Role = roleFixture({
       permissions: ['members:view'],

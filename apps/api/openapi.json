@@ -890,92 +890,6 @@
         ]
       }
     },
-    "/v1/councils": {
-      "post": {
-        "description": "Creates a council of the chosen type at a school where the caller holds a verified school email, seeded with its type's role pack. The caller holds Council admin and the title they picked. 403 `council.school_unverified` without a verified school email there; 409 `council.type_taken` when the school already has a council of that type (`other` aside); 429 `chapter.start_daily_limit` past the daily ceiling chapters share.",
-        "operationId": "CouncilsController_create_v1",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateCouncilDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CreatedCouncilDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Start a council",
-        "tags": [
-          "Councils"
-        ]
-      }
-    },
-    "/v1/council": {
-      "get": {
-        "description": "Its type, recruitment model, whether staff verified it, and its school. Serves the council tenant kind only.",
-        "operationId": "CouncilController_get_v1",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CouncilProfileDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "The active council",
-        "tags": [
-          "Councils"
-        ]
-      }
-    },
     "/v1/chapters/{id}/config": {
       "get": {
         "operationId": "ChapterConfigController_getConfig_v1",
@@ -9510,7 +9424,7 @@
         ]
       },
       "patch": {
-        "description": "An `events:update` holder edits any event. Whoever made the event edits it too while they are still a member who can see it, but without `events:update` they can't change its points, whether everyone must come, the roles or people it requires, or turn on On the calendar only for an event with points or required for everyone (403 `event.requirements_officers_only`), or change or clear the channel it shows in (403 `event.shows_in_officers_only`). Once an officer has given the event (or, for `scope` series, the head or any meeting not yet begun) points or made people required, they also can't change who else is invited, On the calendar only, or a series' times (403 `event.officer_settings_locked`). Anyone else gets 403 `event.edit_not_yours`, the same for an event that isn't there or that they can't see.",
+        "description": "An `events:update` holder edits any event. Whoever made the event edits it too while they are still a member who can see it, but without `events:update` they can't change its points, whether everyone must come, the roles or people it requires, or turn on On the calendar only for an event with points or required for everyone (403 `event.requirements_officers_only`), or change or clear the channel it shows in (403 `event.shows_in_officers_only`). Once an officer has given the event (or, for `scope` series, the head or any meeting not yet begun) points or made people required, they also can't change who else is invited, On the calendar only, or a series' times (403 `event.officer_settings_locked`). Once attendance there has given study hours, a creator who doesn't hold `geofences:manage` can't change when it starts, its type, or turn on On the calendar only (403 `event.study_hours_locked`). Anyone else gets 403 `event.edit_not_yours`, the same for an event that isn't there or that they can't see.",
         "operationId": "EventController_update_v1",
         "parameters": [
           {
@@ -9558,7 +9472,7 @@
         ]
       },
       "delete": {
-        "description": "An `events:delete` holder deletes any event, and whoever made the event deletes it while they are still a member who can see it, unless an officer gave it (or, for `scope` series, any meeting the delete removes) points or made people required (403 `event.delete_officers_only`). Anyone else gets 403 `event.delete_not_yours`, the same for an event that isn't there or that they can't see.",
+        "description": "An `events:delete` holder deletes any event, and whoever made the event deletes it while they are still a member who can see it, unless an officer gave it (or, for `scope` series, any meeting the delete removes) points or made people required (403 `event.delete_officers_only`), or attendance there gave study hours and they don't hold `geofences:manage` (403 `event.delete_study_hours_locked`). Anyone else gets 403 `event.delete_not_yours`, the same for an event that isn't there or that they can't see.",
         "operationId": "EventController_delete_v1",
         "parameters": [
           {
@@ -10971,7 +10885,7 @@
     },
     "/v1/events/{eventId}/attendance/roster": {
       "get": {
-        "description": "Everyone the event invites, each with the mark that stands (Here is PRESENT, Late, Excused), who set it and when, and their excuse. Once check-in has closed, anyone left unmarked reads ABSENT. For an `events:update` holder, or whoever made the event while it carries no points (or while nobody in the chapter holds `events:update`); 403 `attendance.organizer_only` otherwise.",
+        "description": "Everyone the event invites, each with the mark that stands (Here is PRESENT, Late, Excused), who set it and when, and their excuse. Once check-in has closed, anyone left unmarked reads ABSENT. For an `events:update` holder, or whoever made the event while it carries no points and gives no study hours (or while nobody in the chapter holds `events:update`); an event that gives study hours and carries no points is also for a `geofences:manage` holder, who reads every `excuse` as null unless they organize it too. 403 `attendance.organizer_only` otherwise.",
         "operationId": "AttendanceController_roster_v1",
         "parameters": [
           {
@@ -11018,7 +10932,7 @@
     },
     "/v1/events/{eventId}/attendance/marks/{userId}": {
       "put": {
-        "description": "Marks the member Here (PRESENT), Late or Excused, or clears the mark that stands (`status: null`), and answers their row as the list now shows it. Here and Late earn the event's points once; Excused and a cleared mark take them back. Excused approves the member's waiting excuse. A mark waits for check-in to open (400 `attendance.mark.not_open`). The organizer may mark themselves. 403 `attendance.organizer_only` for anyone who neither holds `events:update` nor made the event, and for a creator without the permission once the event carries points, unless nobody in the chapter holds it; 403 `attendance.mark.not_invited` for a member the event doesn't invite; 409 `attendance.mark.absent_by_officer` when a creator without the permission would change an ABSENT someone else set.",
+        "description": "Marks the member Here (PRESENT), Late or Excused, or clears the mark that stands (`status: null`), and answers their row as the list now shows it. Here and Late earn the event's points once; Excused and a cleared mark take them back. Excused approves the member's waiting excuse. A mark waits for check-in to open (400 `attendance.mark.not_open`). The organizer may mark themselves. 403 `attendance.organizer_only` for anyone who neither holds `events:update` nor made the event, and for a creator without the permission once the event carries points or gives study hours, unless nobody in the chapter holds it; a `geofences:manage` holder marks an event that gives study hours and carries no points, but excuses nobody there unless they organize it (403 `attendance.mark.excused_not_yours`); 403 `attendance.mark.not_invited` for a member the event doesn't invite; 409 `attendance.mark.absent_by_officer` when a creator without the permission would change an ABSENT someone else set.",
         "operationId": "AttendanceController_setMark_v1",
         "parameters": [
           {
@@ -20330,13 +20244,21 @@
         ]
       }
     },
-    "/v1/geofences": {
+    "/v1/study-hours/mine": {
       "get": {
-        "operationId": "StudyGeofenceController_list_v1",
+        "description": "What the caller owes, their minutes this week and this semester, their timer if it is running, and this semester’s sessions. A week is Sunday to Saturday where they are (`X-Time-Zone`).",
+        "operationId": "StudyHoursController_mine_v1",
         "parameters": [],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyStudyHoursDto"
+                }
+              }
+            }
           },
           "default": {
             "description": "Error",
@@ -20354,76 +20276,202 @@
             "bearer": []
           }
         ],
-        "summary": "List chapter geofences",
-        "tags": [
-          "Study Hours"
-        ]
-      },
-      "post": {
-        "operationId": "StudyGeofenceController_create_v1",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateGeofenceDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Create geofence (admin)",
+        "summary": "Get the caller’s study hours",
         "tags": [
           "Study Hours"
         ]
       }
     },
-    "/v1/geofences/{id}": {
-      "patch": {
-        "operationId": "StudyGeofenceController_update_v1",
+    "/v1/study-hours/week": {
+      "get": {
+        "operationId": "StudyHoursController_week_v1",
         "parameters": [
           {
-            "name": "id",
+            "name": "week",
+            "required": false,
+            "in": "query",
+            "description": "The Sunday the week starts on, `YYYY-MM-DD`. Omitted: this week where the caller is (`X-Time-Zone`).",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudyWeekDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`week` is not a Sunday."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List who owes study hours in a week",
+        "tags": [
+          "Study Hours"
+        ]
+      }
+    },
+    "/v1/study-hours/semester": {
+      "get": {
+        "operationId": "StudyHoursController_semester_v1",
+        "parameters": [
+          {
+            "name": "semester",
+            "required": false,
+            "in": "query",
+            "description": "A past semester, from `past`. Omitted: the semester running now.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudySemesterDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such semester in this chapter."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get everyone’s study hours in a semester",
+        "tags": [
+          "Study Hours"
+        ]
+      }
+    },
+    "/v1/study-hours/members/{userId}": {
+      "get": {
+        "description": "Anyone the semester’s own list names, so someone who has left the chapter is found while that semester holds study of theirs.",
+        "operationId": "StudyHoursController_person_v1",
+        "parameters": [
+          {
+            "name": "userId",
             "required": true,
             "in": "path",
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "semester",
+            "required": false,
+            "in": "query",
+            "description": "A past semester, from `past`. Omitted: the semester running now.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudyPersonDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such semester in this chapter, or not a member and no study in it."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get one person’s study hours in a semester, week by week",
+        "tags": [
+          "Study Hours"
+        ]
+      }
+    },
+    "/v1/study-hours/requirements": {
+      "put": {
+        "description": "The same amount for each member named, every week from this one or once by a date. It replaces what each owed; earlier weeks keep what was owed then. Members whose hours change get a push.",
+        "operationId": "StudyHoursController_setRequirements_v1",
+        "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateGeofenceDto"
+                "$ref": "#/components/schemas/SetStudyRequirementsDto"
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetStudyRequirementsResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The amount is out of range, `once` has no day or one out of range, or someone named is not in the chapter or is an alumnus."
           },
           "default": {
             "description": "Error",
@@ -20441,16 +20489,19 @@
             "bearer": []
           }
         ],
-        "summary": "Update geofence (admin)",
+        "summary": "Set the study hours members owe",
         "tags": [
           "Study Hours"
         ]
-      },
+      }
+    },
+    "/v1/study-hours/requirements/{userId}": {
       "delete": {
-        "operationId": "StudyGeofenceController_delete_v1",
+        "description": "From this week on. What they owed in earlier weeks, and every hour they did, stays.",
+        "operationId": "StudyHoursController_endRequirement_v1",
         "parameters": [
           {
-            "name": "id",
+            "name": "userId",
             "required": true,
             "in": "path",
             "schema": {
@@ -20459,8 +20510,11 @@
           }
         ],
         "responses": {
-          "200": {
+          "204": {
             "description": ""
+          },
+          "404": {
+            "description": "They owe no study hours."
           },
           "default": {
             "description": "Error",
@@ -20478,7 +20532,7 @@
             "bearer": []
           }
         ],
-        "summary": "Delete geofence (admin)",
+        "summary": "Take a member off the study hours list",
         "tags": [
           "Study Hours"
         ]
@@ -20486,6 +20540,7 @@
     },
     "/v1/study-sessions/start": {
       "post": {
+        "description": "Answers the one already running when there is one. The server keeps the time, and it stops itself at three hours.",
         "operationId": "StudySessionController_start_v1",
         "parameters": [],
         "requestBody": {
@@ -20500,7 +20555,17 @@
         },
         "responses": {
           "201": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudySessionDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Alumni keep no study hours."
           },
           "default": {
             "description": "Error",
@@ -20518,119 +20583,7 @@
             "bearer": []
           }
         ],
-        "summary": "Start study session (with lat/lng)",
-        "tags": [
-          "Study Hours"
-        ]
-      }
-    },
-    "/v1/study-sessions/heartbeat": {
-      "post": {
-        "operationId": "StudySessionController_heartbeat_v1",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StudySessionHeartbeatDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Send heartbeat (with lat/lng)",
-        "tags": [
-          "Study Hours"
-        ]
-      }
-    },
-    "/v1/study-sessions/pause": {
-      "post": {
-        "description": "Credits foreground time up to now and starts the grace clock. The session stays ACTIVE until the geofence pause_grace_minutes window elapses, then auto-expires as PAUSED_EXPIRED.",
-        "operationId": "StudySessionController_pause_v1",
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": ""
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Pause the active session (app backgrounded / tab hidden)",
-        "tags": [
-          "Study Hours"
-        ]
-      }
-    },
-    "/v1/study-sessions/resume": {
-      "post": {
-        "description": "Resumes without resetting accumulated foreground minutes. If the grace window already elapsed, returns the session as PAUSED_EXPIRED.",
-        "operationId": "StudySessionController_resume_v1",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ResumeStudySessionDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Resume a paused session (with lat/lng)",
+        "summary": "Start the caller’s study timer",
         "tags": [
           "Study Hours"
         ]
@@ -20642,7 +20595,17 @@
         "parameters": [],
         "responses": {
           "201": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudySessionDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The timer is not running."
           },
           "default": {
             "description": "Error",
@@ -20660,7 +20623,53 @@
             "bearer": []
           }
         ],
-        "summary": "Stop session and calculate points",
+        "summary": "Stop the caller’s study timer",
+        "tags": [
+          "Study Hours"
+        ]
+      }
+    },
+    "/v1/study-sessions/{id}": {
+      "delete": {
+        "description": "The caller’s own, or anyone’s for whoever manages study hours. The record stays and counts for nothing.",
+        "operationId": "StudySessionController_remove_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "404": {
+            "description": "No such session, or not one the caller may take off."
+          },
+          "409": {
+            "description": "The timer is still running, or the session earned points before 2026-12-22."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Take a session off its member’s study hours",
         "tags": [
           "Study Hours"
         ]
@@ -20668,11 +20677,23 @@
     },
     "/v1/study-sessions": {
       "get": {
+        "deprecated": true,
+        "description": "Use `GET /v1/study-hours/mine`.",
         "operationId": "StudySessionController_list_v1",
         "parameters": [],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StudySessionDto"
+                  }
+                }
+              }
+            }
           },
           "default": {
             "description": "Error",
@@ -20690,7 +20711,162 @@
             "bearer": []
           }
         ],
-        "summary": "List own study sessions",
+        "summary": "Deprecated: list the caller’s timer sessions",
+        "tags": [
+          "Study Hours"
+        ]
+      }
+    },
+    "/v1/study-sessions/heartbeat": {
+      "post": {
+        "deprecated": true,
+        "operationId": "StudySessionController_heartbeat_v1",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudySessionDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Deprecated: answers the running session and changes nothing",
+        "tags": [
+          "Study Hours"
+        ]
+      }
+    },
+    "/v1/study-sessions/pause": {
+      "post": {
+        "deprecated": true,
+        "operationId": "StudySessionController_pause_v1",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudySessionDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Deprecated: answers the running session and changes nothing",
+        "tags": [
+          "Study Hours"
+        ]
+      }
+    },
+    "/v1/study-sessions/resume": {
+      "post": {
+        "deprecated": true,
+        "operationId": "StudySessionController_resume_v1",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudySessionDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Deprecated: answers the running session and changes nothing",
+        "tags": [
+          "Study Hours"
+        ]
+      }
+    },
+    "/v1/geofences": {
+      "get": {
+        "deprecated": true,
+        "operationId": "StudyZoneController_list_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Deprecated: always empty (study zones were taken out)",
         "tags": [
           "Study Hours"
         ]
@@ -23493,7 +23669,7 @@
             "name": "week_start",
             "required": false,
             "in": "query",
-            "description": "Where the caller’s week begins, in their own time zone (the Study screen’s week: Sunday at midnight). Between eight days ago and a day from now: outside that, the standing answers 400 and `GET /v1/activity` counts the default week. Omitted: last Sunday at midnight UTC.",
+            "description": "Where the caller’s week begins, in their own time zone (Sunday at midnight). Between eight days ago and a day from now: outside that, the recap answers 400 and `GET /v1/activity` counts the default week. Omitted: last Sunday at midnight UTC.",
             "schema": {
               "format": "date-time",
               "type": "string"
@@ -23676,14 +23852,15 @@
     },
     "/v1/activity/standing": {
       "get": {
-        "description": "The standing at the top of the Activity page (`spec/behavior/activity.md` § Standing): the caller’s points this semester and their place on the board, the required events they attended, their approved and pending service hours this semester, and their study time this week. Each part is the caller’s own, read through the module that owns it; a module the chapter has off is served null, and a part that fails is served null and named in `unavailable`.",
+        "description": "The standing at the top of the Activity page (`spec/behavior/activity.md` § Standing): the caller’s points this semester and their place on the board, the required events they attended, their approved and pending service hours this semester, and their study hours this week, this semester and against what they owe (a week is Sunday to Saturday where they are, `X-Time-Zone`). Each part is the caller’s own, read through the module that owns it; a module the chapter has off is served null, and a part that fails is served null and named in `unavailable`.",
         "operationId": "ActivityController_getStanding_v1",
         "parameters": [
           {
             "name": "week_start",
             "required": false,
             "in": "query",
-            "description": "Where the caller’s week begins, in their own time zone (the Study screen’s week: Sunday at midnight). Between eight days ago and a day from now: outside that, the standing answers 400 and `GET /v1/activity` counts the default week. Omitted: last Sunday at midnight UTC.",
+            "deprecated": true,
+            "description": "Ignored: the week is worked out from `X-Time-Zone`. Still accepted from builds that send it.",
             "schema": {
               "format": "date-time",
               "type": "string"
@@ -23700,9 +23877,6 @@
                 }
               }
             }
-          },
-          "400": {
-            "description": "`week_start` is more than eight days back or a day ahead."
           },
           "default": {
             "description": "Error",
@@ -23776,7 +23950,7 @@
             "name": "week_start",
             "required": false,
             "in": "query",
-            "description": "Where the caller’s week begins, in their own time zone (the Study screen’s week: Sunday at midnight). Between eight days ago and a day from now: outside that, the standing answers 400 and `GET /v1/activity` counts the default week. Omitted: last Sunday at midnight UTC.",
+            "description": "Where the caller’s week begins, in their own time zone (Sunday at midnight). Between eight days ago and a day from now: outside that, the recap answers 400 and `GET /v1/activity` counts the default week. Omitted: last Sunday at midnight UTC.",
             "schema": {
               "format": "date-time",
               "type": "string"
@@ -24887,7 +25061,7 @@
             "bearer": []
           }
         ],
-        "summary": "The chapter's goals for points, service hours and study hours",
+        "summary": "The chapter's goals for points and service hours",
         "tags": [
           "Goals"
         ]
@@ -24924,7 +25098,7 @@
             "bearer": []
           }
         ],
-        "summary": "The caller's own goal on each measure (points, service and study minutes), null where none",
+        "summary": "The caller's own goal on each measure (points and service minutes), null where none",
         "tags": [
           "Goals"
         ]
@@ -24938,6 +25112,7 @@
             "name": "metric",
             "required": true,
             "in": "path",
+            "description": "`study` answers 410: what a member owes is set at `PUT /v1/study-hours/requirements`.",
             "schema": {
               "type": "string",
               "enum": [
@@ -24971,6 +25146,9 @@
           },
           "400": {
             "description": "A target out of range, a role named twice, or a role not in this chapter."
+          },
+          "410": {
+            "description": "Study hours are set for each member now, on the web in Settings."
           },
           "default": {
             "description": "Error",
@@ -25040,971 +25218,6 @@
         "summary": "Search the chapter directory (autocomplete for onboarding)",
         "tags": [
           "Chapter Directory"
-        ]
-      }
-    },
-    "/v1/discord-imports": {
-      "post": {
-        "description": "Requires the consent acknowledgement. Returns the import to upload an export against. 409 while another of the chapter's imports still holds what it brought in (queued, running, completed, failed, cancelled or deleting): a chapter has one import at a time, so delete it first.",
-        "operationId": "DiscordImportController_create_v1",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateDiscordImportDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DiscordImportResponseDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Start a Discord archive import",
-        "tags": [
-          "Discord Import"
-        ]
-      },
-      "get": {
-        "operationId": "DiscordImportController_list_v1",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/DiscordImportWithProgressResponseDto"
-                  }
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "List this chapter’s Discord imports",
-        "tags": [
-          "Discord Import"
-        ]
-      }
-    },
-    "/v1/discord-imports/{id}": {
-      "get": {
-        "description": "Poll this while an import is running. An upload's progress is `imported_messages` / `total_messages`; its total grows a part at a time, as each export part is opened. A bot import's total grows with every page it reads from Discord, so its progress is `channels_done` / `channels_total`: the channel and thread rows being imported, and how many of those are finished (imported, or skipped because Discord no longer showed them to the bot). Both are null for an upload, and for a bot import that is not queued, running, completed, failed or cancelled. While an import is being deleted (`purging`), `purged_messages` counts the messages deleted so far, out of `imported_messages`; the count can stop short of that total, so `purged` is what says the deletion finished.",
-        "operationId": "DiscordImportController_get_v1",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DiscordImportWithProgressResponseDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Import detail and progress",
-        "tags": [
-          "Discord Import"
-        ]
-      },
-      "delete": {
-        "description": "Removes the imported messages, their attachments, the channels the import created once they hold nothing else, and the uploaded archive objects. The roles it created stay, and the job row survives as the record that it happened.",
-        "operationId": "DiscordImportController_purge_v1",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DiscordImportResponseDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Delete an import and everything it brought in",
-        "tags": [
-          "Discord Import"
-        ]
-      }
-    },
-    "/v1/discord-imports/{id}/channels": {
-      "get": {
-        "operationId": "DiscordImportController_getChannels_v1",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Channel mapping and per-channel progress",
-        "tags": [
-          "Discord Import"
-        ]
-      },
-      "put": {
-        "description": "Every channel needs an explicit choice — create new, merge into an existing one, or skip. A new channel also needs `new_channel_visibility`: an export does not say which channels were private in Discord.",
-        "operationId": "DiscordImportController_setChannelMapping_v1",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SetDiscordChannelMappingDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Map each Discord channel onto a Frapp channel",
-        "tags": [
-          "Discord Import"
-        ]
-      }
-    },
-    "/v1/discord-imports/{id}/progress": {
-      "get": {
-        "description": "What the Watch view polls while a bot import runs (#2857): the channel and thread rows by status and per Discord category, the ones running now, the last ones finished, and the failures with their reasons, each with the Frapp channel it lands in once known. A few KB whatever the server holds; `GET :id/channels` is the full list, which is too large to poll. The rows follow a bot import's walk, one channel at a time in `position` order; an upload works through export parts, which leave its rows' order and a skipped part's row unrecorded, so the web shows this for bot imports only.",
-        "operationId": "DiscordImportController_getProgress_v1",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DiscordImportProgressDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Channel-by-channel progress, for watching an import",
-        "tags": [
-          "Discord Import"
-        ]
-      }
-    },
-    "/v1/discord-imports/{id}/files": {
-      "get": {
-        "description": "Rows with a null `uploaded_at` are what an interrupted upload still needs to send.",
-        "operationId": "DiscordImportController_getFiles_v1",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Uploaded file manifest",
-        "tags": [
-          "Discord Import"
-        ]
-      }
-    },
-    "/v1/discord-imports/{id}/upload-urls": {
-      "post": {
-        "description": "The browser PUTs directly to storage, so no export byte passes through the API.",
-        "operationId": "DiscordImportController_requestUploadUrls_v1",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RequestDiscordUploadUrlsDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/DiscordUploadTicketDto"
-                  }
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Mint signed upload URLs for a batch of export files",
-        "tags": [
-          "Discord Import"
-        ]
-      }
-    },
-    "/v1/discord-imports/{id}/uploads/confirm": {
-      "post": {
-        "operationId": "DiscordImportController_confirmUploads_v1",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ConfirmDiscordUploadsDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Mark uploaded files as landed",
-        "tags": [
-          "Discord Import"
-        ]
-      }
-    },
-    "/v1/discord-imports/{id}/roles": {
-      "put": {
-        "description": "Each Discord role becomes an existing Frapp role, a new role, or nothing (#2818). The mapping decides who reads the channels imported \"Same as Discord\"; starting the import creates the new roles and grants each role the read permission of the channels gated on it. It never assigns anyone to a role. Mapping anything other than `ignore` also needs `roles:manage`, since it creates roles and grants permissions.",
-        "operationId": "DiscordImportController_setRoleMapping_v1",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SetDiscordRoleMappingDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DiscordImportResponseDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Map each Discord role to a Frapp role",
-        "tags": [
-          "Discord Import"
-        ]
-      }
-    },
-    "/v1/discord-imports/{id}/discover": {
-      "post": {
-        "description": "Lists every channel in the server, and the threads of each channel the bot can read, and records them against this import, all set to `skip` until mapped. Each channel carries whether the bot can read it and whether it was private in Discord. Also returns the guild’s roles for the role step (every role but `@everyone` and the managed bot and booster roles) and, on each private channel, which of them could read it; and any warnings about what could not be read.",
-        "operationId": "DiscordImportController_discover_v1",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DiscordDiscoveryResponseDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Scan the connected Discord server (bot imports only)",
-        "tags": [
-          "Discord Import"
-        ]
-      }
-    },
-    "/v1/discord-imports/{id}/discovered-channels": {
-      "put": {
-        "description": "Send a decision for each top-level channel the scan found. Threads are not addressable — each one follows its parent’s decision, because the admin was asked about the parent and a thread is part of that conversation. A channel the scan did not return is rejected rather than added. A channel the bot cannot read can only be skipped, and a new channel needs `new_channel_visibility` unless the scan saw it was public in Discord and holding no private thread.",
-        "operationId": "DiscordImportController_setDiscoveredChannelMapping_v1",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SetDiscordChannelMappingDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Map the scanned Discord channels (bot imports only)",
-        "tags": [
-          "Discord Import"
-        ]
-      }
-    },
-    "/v1/discord-imports/{id}/start": {
-      "post": {
-        "description": "The background worker picks it up within a minute and reports progress on the detail route. When the role mapping creates roles or lets roles read the imported channels, starting also needs `roles:manage` (#2818). A bot import may carry a date cutoff, `messages_after` (#2858); the body is optional. 409 while another of the chapter's imports still holds what it brought in, as on create.",
-        "operationId": "DiscordImportController_start_v1",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": false,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StartDiscordImportDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DiscordImportResponseDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Queue the import",
-        "tags": [
-          "Discord Import"
-        ]
-      }
-    },
-    "/v1/discord-imports/{id}/cancel": {
-      "post": {
-        "operationId": "DiscordImportController_cancel_v1",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DiscordImportResponseDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Stop a queued or running import",
-        "tags": [
-          "Discord Import"
-        ]
-      }
-    },
-    "/v1/discord-imports/{id}/clear": {
-      "post": {
-        "description": "Hides a purged (deleted) import’s record from the list. 409 for an import in any other status: the list is where an import is deleted from, so one that still holds what it brought in stays listed until it is deleted.",
-        "operationId": "DiscordImportController_clear_v1",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DiscordImportResponseDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Take a deleted import off the list",
-        "tags": [
-          "Discord Import"
-        ]
-      }
-    },
-    "/v1/discord/availability": {
-      "get": {
-        "description": "True when the Discord settings are present and Discord has not reported the application misconfigured (an unregistered redirect URI, a bot token from another application, or a rejected token). The wizard offers \"Connect Discord\" only when this is true, and always offers the export-upload path regardless.",
-        "operationId": "DiscordConnectionController_availability_v1",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DiscordAvailabilityDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Whether the bot path works in this environment",
-        "tags": [
-          "Discord Connection"
-        ]
-      }
-    },
-    "/v1/discord/connection": {
-      "get": {
-        "operationId": "DiscordConnectionController_getConnection_v1",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DiscordConnectionDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "This chapter’s linked Discord server, if any",
-        "tags": [
-          "Discord Connection"
-        ]
-      },
-      "delete": {
-        "description": "Forgets the guild id, so no further import can read that server. Already-imported history is untouched — deleting that is what the per-import purge is for. Remove the bot from the Discord server separately if you want its access gone as well.",
-        "operationId": "DiscordConnectionController_disconnect_v1",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Unlink this chapter’s Discord server",
-        "tags": [
-          "Discord Connection"
-        ]
-      }
-    },
-    "/v1/discord/connect": {
-      "post": {
-        "description": "Mints a single-use state bound to this chapter and returns the Discord authorize URL to send the admin to. No credential is returned and none is ever asked for: the only thing this flow stores per chapter is a guild id.",
-        "operationId": "DiscordConnectionController_beginConnect_v1",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BeginDiscordConnectDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BeginDiscordConnectResponseDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Start the \"Add to Server\" handshake",
-        "tags": [
-          "Discord Connection"
-        ]
-      }
-    },
-    "/v1/discord/connect/confirm": {
-      "post": {
-        "description": "The OAuth callback does not link anything by itself: it parks what Discord told it and hands the browser a one-time token. This route is what binds the server, and it binds it only to the chapter this request is scoped to — so an authorization completed by somebody else, for a chapter they are not in, activates nothing.",
-        "operationId": "DiscordConnectionController_confirmConnect_v1",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ConfirmDiscordConnectDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DiscordConnectionDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Activate the Discord server the callback parked",
-        "tags": [
-          "Discord Connection"
         ]
       }
     },
@@ -30717,6 +29930,229 @@
         ]
       }
     },
+    "/v1/councils": {
+      "post": {
+        "description": "Creates a council of the chosen type at a school where the caller holds a verified school email, seeded with its type's role pack. The caller holds Council admin and the title they picked. The Frapp team is emailed to check it, and it stays pending until they approve it. 403 `council.school_unverified` without a verified school email there; 409 `council.type_taken` when the school already has a council of that type (`other` aside); 429 `chapter.start_daily_limit` past the daily ceiling chapters share.",
+        "operationId": "CouncilsController_create_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCouncilDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedCouncilDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Start a council",
+        "tags": [
+          "Councils"
+        ]
+      }
+    },
+    "/v1/council": {
+      "get": {
+        "description": "Its type, recruitment model, where the Frapp team’s check of it stands, and its school. Serves the council tenant kind only.",
+        "operationId": "CouncilController_get_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouncilProfileDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The active council",
+        "tags": [
+          "Councils"
+        ]
+      }
+    },
+    "/v1/council/review": {
+      "post": {
+        "description": "After the team asked for more. Puts the council back in front of the team, who are emailed. 409 `council_review.decided` when it was not asked.",
+        "operationId": "CouncilController_answerReview_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerCouncilReviewDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Send the Frapp team more to check the council by",
+        "tags": [
+          "Councils"
+        ]
+      }
+    },
+    "/v1/council-reviews/open": {
+      "post": {
+        "description": "404 `council_review.link_gone` once a newer email replaced the link, or after 30 days. 403 `council_review.own_council` for someone in the council.",
+        "operationId": "CouncilReviewsController_open_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenCouncilReviewDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouncilReviewDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "What there is to check a council by",
+        "tags": [
+          "Councils"
+        ]
+      }
+    },
+    "/v1/council-reviews/decide": {
+      "post": {
+        "description": "Emails the person who started it. Approving releases its chapter invites and adds its accepted chapters’ form candidates to its list. 403 `council_review.own_council` for someone in the council; 409 `council_review.decided` when it is already approved or already asked.",
+        "operationId": "CouncilReviewsController_decide_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideCouncilReviewDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouncilReviewDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Approve a council, or ask it for more",
+        "tags": [
+          "Councils"
+        ]
+      }
+    },
     "/v1/chapters/current/setup": {
       "get": {
         "operationId": "ChapterSetupController_read_v1",
@@ -31780,152 +31216,6 @@
           "storage_path"
         ]
       },
-      "CreateCouncilDto": {
-        "type": "object",
-        "properties": {
-          "school_id": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The school the council is at. The caller must hold a verified school email there."
-          },
-          "council_type": {
-            "type": "string",
-            "enum": [
-              "ifc",
-              "panhellenic",
-              "nphc",
-              "mgc",
-              "other"
-            ]
-          },
-          "name": {
-            "type": "string",
-            "example": "RPI IFC",
-            "maxLength": 80
-          },
-          "title_key": {
-            "type": "string",
-            "description": "The founder's title: a seeded title's key from the type's role pack (`pickableCouncilTitles` in `@repo/validation`), or `custom` with `custom_title`.",
-            "example": "vp_recruitment",
-            "maxLength": 40
-          },
-          "custom_title": {
-            "type": "string",
-            "description": "With `title_key: 'custom'`: the founder's own title, a new role in the Executive board.",
-            "example": "Recruitment Chair",
-            "maxLength": 40
-          },
-          "accept_terms_privacy": {
-            "type": "boolean",
-            "description": "The founder accepted the Terms of Service and Privacy Policy, for the council and for themselves. Must be true, as chapter onboarding requires (spec/behavior/legal.md)."
-          }
-        },
-        "required": [
-          "school_id",
-          "council_type",
-          "name",
-          "title_key",
-          "accept_terms_privacy"
-        ]
-      },
-      "CreatedCouncilDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string"
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "chapter",
-              "council"
-            ],
-            "example": "council"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "kind"
-        ]
-      },
-      "CouncilSchoolDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string",
-            "example": "Rensselaer Polytechnic Institute"
-          },
-          "short_name": {
-            "type": "string",
-            "example": "RPI"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "short_name"
-        ]
-      },
-      "CouncilProfileDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string"
-          },
-          "council_type": {
-            "type": "string",
-            "enum": [
-              "ifc",
-              "panhellenic",
-              "nphc",
-              "mgc",
-              "other"
-            ]
-          },
-          "recruitment_model": {
-            "type": "string",
-            "enum": [
-              "open_bidding",
-              "formal",
-              "none"
-            ]
-          },
-          "verified": {
-            "type": "boolean",
-            "description": "Whether Frapp staff verified the council (`council_verified_at`). Every council starts unverified."
-          },
-          "school": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CouncilSchoolDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "council_type",
-          "recruitment_model",
-          "verified",
-          "school"
-        ]
-      },
       "BetaConfigDto": {
         "type": "object",
         "properties": {
@@ -32605,7 +31895,6 @@
               "rush",
               "backwork",
               "documents",
-              "geofences",
               "reports",
               "billing",
               "council",
@@ -35385,7 +34674,7 @@
             "type": "string",
             "format": "uuid",
             "nullable": true,
-            "description": "Null once the reported message was hard-deleted (a channel delete, or the Discord import purge). The report outlives it; the reported_* fields are the evidence."
+            "description": "Null once the reported message was hard-deleted (a channel delete). The report outlives it; the reported_* fields are the evidence."
           },
           "channel_id": {
             "type": "string",
@@ -35528,7 +34817,7 @@
             "type": "string",
             "format": "uuid",
             "nullable": true,
-            "description": "Null once the reported message was hard-deleted (a channel delete, or the Discord import purge). The report outlives it; the reported_* fields are the evidence."
+            "description": "Null once the reported message was hard-deleted (a channel delete). The report outlives it; the reported_* fields are the evidence."
           },
           "channel_id": {
             "type": "string",
@@ -40057,6 +39346,10 @@
             ],
             "description": "The type’s colour in the new look: one of eight keys (`EVENT_TYPE_COLOR_KEYS`), each a token in `@repo/theme/tokens` (`eventTypeColor`). Every type carries one. Separate from `color`, which only the screens before the new look read."
           },
+          "counts_study_hours": {
+            "type": "boolean",
+            "description": "Whether being marked Here or Late at an event of this type earns study hours."
+          },
           "position": {
             "type": "number",
             "description": "The type's place in the chapter's list, lowest first."
@@ -40078,6 +39371,7 @@
           "is_mandatory",
           "color",
           "color_key",
+          "counts_study_hours",
           "position",
           "created_at",
           "updated_at"
@@ -40127,6 +39421,10 @@
               "green"
             ],
             "description": "The type’s colour in the new look: one of eight keys (`EVENT_TYPE_COLOR_KEYS`), each a token in `@repo/theme/tokens` (`eventTypeColor`). Every type carries one. Separate from `color`, which only the screens before the new look read. Left out, the type takes the key the chapter’s types wear least, the first of the eight among equals."
+          },
+          "counts_study_hours": {
+            "type": "boolean",
+            "description": "Whether being marked Here or Late at an event of this type earns study hours."
           }
         },
         "required": [
@@ -40174,6 +39472,10 @@
               "green"
             ],
             "description": "The type’s colour in the new look: one of eight keys (`EVENT_TYPE_COLOR_KEYS`), each a token in `@repo/theme/tokens` (`eventTypeColor`). Every type carries one. Separate from `color`, which only the screens before the new look read."
+          },
+          "counts_study_hours": {
+            "type": "boolean",
+            "description": "Whether being marked Here or Late at an event of this type earns study hours."
           }
         }
       },
@@ -41492,6 +40794,11 @@
             "nullable": true,
             "description": "The officer whose roll-call tick made this row, or null for a member's own check-in and every other mark. Only such a row can be unticked."
           },
+          "study_minutes": {
+            "type": "number",
+            "nullable": true,
+            "description": "The study time a host's Here or Late gave, in minutes. Null when the event's type counts no study hours, and on a member's own check-in."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -41655,6 +40962,11 @@
             "nullable": true,
             "description": "When the member checked themselves in, or was marked Here while check-in was open."
           },
+          "study_minutes": {
+            "type": "number",
+            "nullable": true,
+            "description": "The study time the mark gave, in minutes. Null when it gave none, a member's own check-in included."
+          },
           "excuse": {
             "nullable": true,
             "description": "Their excuse for the event, if they sent one. A waiting one beside a Here or Late mark asks nothing until the mark is cleared.",
@@ -41677,6 +40989,7 @@
           "marked_by_name",
           "marked_at",
           "check_in_time",
+          "study_minutes",
           "excuse"
         ]
       },
@@ -41694,6 +41007,11 @@
           "counts": {
             "$ref": "#/components/schemas/AttendanceRosterCountsDto"
           },
+          "study_minutes": {
+            "type": "number",
+            "nullable": true,
+            "description": "What Here gives at this event unless the host changes it, in minutes: the whole session. Null when the event's type counts no study hours."
+          },
           "rows": {
             "description": "Everyone the event invites, and anyone else with a row, by name.",
             "type": "array",
@@ -41706,6 +41024,7 @@
           "event_id",
           "closed",
           "counts",
+          "study_minutes",
           "rows"
         ]
       },
@@ -41721,6 +41040,12 @@
             ],
             "nullable": true,
             "description": "PRESENT (Here), LATE or EXCUSED, or null to clear the mark that stands."
+          },
+          "study_minutes": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 720,
+            "description": "At an event whose type counts study hours, the study time this Here or Late gives, in minutes. Left out, it gives the whole session. Ignored for any other event and any other mark."
           }
         },
         "required": [
@@ -50113,176 +49438,521 @@
           "token"
         ]
       },
-      "GeofenceCircleDto": {
+      "StudyOwedDto": {
         "type": "object",
         "properties": {
-          "lat": {
-            "type": "number",
-            "minimum": -90,
-            "maximum": 90
+          "kind": {
+            "type": "string",
+            "enum": [
+              "weekly",
+              "once"
+            ]
           },
-          "lng": {
+          "minutes": {
             "type": "number",
-            "minimum": -180,
-            "maximum": 180
+            "description": "How much is owed, in minutes."
           },
-          "radius_m": {
+          "due_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "`once`: the last day to get them done."
+          },
+          "done_minutes": {
             "type": "number",
-            "minimum": 25,
-            "maximum": 5000,
-            "description": "Radius in meters."
+            "description": "Minutes that count toward it: that week’s for `weekly`, or everything from the week it was set for `once`."
           }
         },
         "required": [
-          "lat",
-          "lng",
-          "radius_m"
+          "kind",
+          "minutes",
+          "due_on",
+          "done_minutes"
         ]
       },
-      "CreateGeofenceDto": {
+      "RunningStudyTimerDto": {
         "type": "object",
         "properties": {
-          "name": {
-            "type": "string"
+          "id": {
+            "type": "string",
+            "format": "uuid"
           },
-          "coordinates": {
-            "description": "An outline's corners. Send exactly one of `circle` or `coordinates`. A circle is stored with the polygon the API derives from it; an outline clears any circle.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/GeofenceCoordinateDto"
-            }
-          },
-          "circle": {
-            "description": "A circle zone. Send exactly one of `circle` or `coordinates`. A circle is stored with the polygon the API derives from it; an outline clears any circle.",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/GeofenceCircleDto"
-              }
-            ]
-          },
-          "is_active": {
-            "type": "boolean",
-            "default": true
-          },
-          "minutes_per_point": {
-            "type": "number",
-            "default": 30,
-            "maximum": 2147483647
-          },
-          "points_per_interval": {
-            "type": "number",
-            "default": 1
-          },
-          "min_session_minutes": {
-            "type": "number",
-            "default": 15,
-            "maximum": 2147483647
-          },
-          "pause_grace_minutes": {
-            "type": "number",
-            "default": 5,
-            "description": "Minutes a backgrounded session may stay paused before it auto-expires as PAUSED_EXPIRED.",
-            "maximum": 2147483647
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
-          "name"
+          "id",
+          "started_at"
         ]
       },
-      "UpdateGeofenceDto": {
+      "StudySessionLineDto": {
         "type": "object",
         "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "hosted",
+              "alone"
+            ],
+            "description": "`hosted`: a host marked them at an event. `alone`: they ran the timer."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The study session’s id when `alone`, for `DELETE /v1/study-sessions/{id}`; the attendance mark’s when `hosted`."
+          },
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
           "name": {
-            "type": "string"
+            "type": "string",
+            "nullable": true,
+            "description": "The event’s name; null when `alone`."
           },
-          "coordinates": {
-            "description": "An outline's corners. Send exactly one of `circle` or `coordinates`. A circle is stored with the polygon the API derives from it; an outline clears any circle.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/GeofenceCoordinateDto"
-            }
+          "location": {
+            "type": "string",
+            "nullable": true
           },
-          "circle": {
-            "description": "A circle zone. Send exactly one of `circle` or `coordinates`. A circle is stored with the polygon the API derives from it; an outline clears any circle.",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/GeofenceCircleDto"
-              }
-            ]
+          "starts_at": {
+            "type": "string",
+            "format": "date-time"
           },
-          "is_active": {
-            "type": "boolean"
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
           },
-          "minutes_per_point": {
-            "type": "number",
-            "maximum": 2147483647
-          },
-          "points_per_interval": {
+          "minutes": {
             "type": "number"
           },
-          "min_session_minutes": {
-            "type": "number",
-            "maximum": 2147483647
+          "marked_by_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Who marked them; null when `alone`."
           },
-          "pause_grace_minutes": {
-            "type": "number",
-            "description": "Minutes a backgrounded session may stay paused before it auto-expires as PAUSED_EXPIRED.",
-            "maximum": 2147483647
+          "removable": {
+            "type": "boolean",
+            "description": "Whether `DELETE /v1/study-sessions/{id}` takes it off: an `alone` one, unless the timer before 2026-12-22 paid points for it."
           }
-        }
+        },
+        "required": [
+          "kind",
+          "id",
+          "event_id",
+          "name",
+          "location",
+          "starts_at",
+          "ends_at",
+          "minutes",
+          "marked_by_name",
+          "removable"
+        ]
+      },
+      "MyStudyHoursDto": {
+        "type": "object",
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date",
+            "description": "The Sunday this week started on where the caller is."
+          },
+          "week_minutes": {
+            "type": "number"
+          },
+          "semester_minutes": {
+            "type": "number"
+          },
+          "owed": {
+            "nullable": true,
+            "description": "What the caller owes now, or null for nothing.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StudyOwedDto"
+              }
+            ]
+          },
+          "can_start": {
+            "type": "boolean",
+            "description": "Whether the caller can start the timer. Alumni keep no study hours."
+          },
+          "running": {
+            "nullable": true,
+            "description": "The caller’s timer while it runs, or null.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RunningStudyTimerDto"
+              }
+            ]
+          },
+          "sessions": {
+            "description": "This semester’s, newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudySessionLineDto"
+            }
+          }
+        },
+        "required": [
+          "week_start",
+          "week_minutes",
+          "semester_minutes",
+          "owed",
+          "can_start",
+          "running",
+          "sessions"
+        ]
+      },
+      "StudyWeekMemberDto": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "avatar_url": {
+            "type": "string",
+            "nullable": true
+          },
+          "owed": {
+            "$ref": "#/components/schemas/StudyOwedDto"
+          },
+          "sessions": {
+            "description": "What counted toward it, newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudySessionLineDto"
+            }
+          }
+        },
+        "required": [
+          "user_id",
+          "display_name",
+          "avatar_url",
+          "owed",
+          "sessions"
+        ]
+      },
+      "StudyWeekDto": {
+        "type": "object",
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date"
+          },
+          "members": {
+            "description": "Everyone who owes hours in that week, by name.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudyWeekMemberDto"
+            }
+          }
+        },
+        "required": [
+          "week_start",
+          "members"
+        ]
+      },
+      "StudySemesterMemberDto": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "avatar_url": {
+            "type": "string",
+            "nullable": true
+          },
+          "sessions": {
+            "type": "number"
+          },
+          "minutes": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "user_id",
+          "display_name",
+          "avatar_url",
+          "sessions",
+          "minutes"
+        ]
+      },
+      "PastStudySemesterDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ]
+      },
+      "StudySemesterDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Null for the semester running now."
+          },
+          "label": {
+            "type": "string",
+            "nullable": true,
+            "description": "The past semester’s name; null for the one running now."
+          },
+          "hosted_sessions": {
+            "type": "number",
+            "description": "Events at which someone earned hours."
+          },
+          "people": {
+            "type": "number",
+            "description": "Members with any study time."
+          },
+          "minutes": {
+            "type": "number"
+          },
+          "members": {
+            "description": "Everyone in the chapter but alumni, and any alumni or people who have left who studied, most time first, then by name.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudySemesterMemberDto"
+            }
+          },
+          "past": {
+            "description": "Past semesters, newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PastStudySemesterDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "hosted_sessions",
+          "people",
+          "minutes",
+          "members",
+          "past"
+        ]
+      },
+      "StudyPersonWeekDto": {
+        "type": "object",
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date"
+          },
+          "minutes": {
+            "type": "number"
+          },
+          "owed": {
+            "nullable": true,
+            "description": "What they owed in that week, or null for nothing.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StudyOwedDto"
+              }
+            ]
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudySessionLineDto"
+            }
+          }
+        },
+        "required": [
+          "week_start",
+          "minutes",
+          "owed",
+          "sessions"
+        ]
+      },
+      "StudyPersonDto": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "avatar_url": {
+            "type": "string",
+            "nullable": true
+          },
+          "can_owe": {
+            "type": "boolean",
+            "description": "Whether hours can be set for them. False for alumni and for someone who has left."
+          },
+          "owed": {
+            "nullable": true,
+            "description": "What they owe now, or null for nothing.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StudyOwedDto"
+              }
+            ]
+          },
+          "weeks": {
+            "description": "The semester’s weeks with study in them, or owed, newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudyPersonWeekDto"
+            }
+          }
+        },
+        "required": [
+          "user_id",
+          "display_name",
+          "avatar_url",
+          "can_owe",
+          "owed",
+          "weeks"
+        ]
+      },
+      "SetStudyRequirementsDto": {
+        "type": "object",
+        "properties": {
+          "user_ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "description": "The members to set the same hours for.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "minutes": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 30000,
+            "description": "How much study each owes, in minutes."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "weekly",
+              "once"
+            ],
+            "description": "`weekly`: every week from this one. `once`: by `due_on`."
+          },
+          "due_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "`once` only, and needed then: the last day to get them done, `YYYY-MM-DD`."
+          }
+        },
+        "required": [
+          "user_ids",
+          "minutes",
+          "kind"
+        ]
+      },
+      "SetStudyRequirementsResultDto": {
+        "type": "object",
+        "properties": {
+          "changed": {
+            "type": "number",
+            "description": "How many members’ hours changed. Each of them but the caller is told."
+          }
+        },
+        "required": [
+          "changed"
+        ]
       },
       "StartStudySessionDto": {
         "type": "object",
         "properties": {
           "geofence_id": {
             "type": "string",
+            "format": "uuid",
+            "deprecated": true
+          },
+          "lat": {
+            "type": "number",
+            "deprecated": true
+          },
+          "lng": {
+            "type": "number",
+            "deprecated": true
+          }
+        }
+      },
+      "StudySessionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
             "format": "uuid"
           },
-          "lat": {
-            "type": "number"
+          "chapter_id": {
+            "type": "string",
+            "format": "uuid"
           },
-          "lng": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "geofence_id",
-          "lat",
-          "lng"
-        ]
-      },
-      "StudySessionHeartbeatDto": {
-        "type": "object",
-        "properties": {
-          "lat": {
-            "type": "number"
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
           },
-          "lng": {
-            "type": "number"
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "COMPLETED",
+              "EXPIRED",
+              "PAUSED_EXPIRED",
+              "LOCATION_INVALID"
+            ],
+            "description": "`ACTIVE` while it runs, then `COMPLETED`. The others are only on sessions from before 2026-12-22."
           },
-          "accuracy_meters": {
+          "start_time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end_time": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "total_foreground_minutes": {
             "type": "number",
-            "description": "GPS accuracy in meters for this fix, per the device location API. Optional so older clients that never send it keep working; omitting it skips the accuracy check entirely rather than rejecting the heartbeat."
+            "description": "The minutes it counts for once stopped."
           }
         },
         "required": [
-          "lat",
-          "lng"
-        ]
-      },
-      "ResumeStudySessionDto": {
-        "type": "object",
-        "properties": {
-          "lat": {
-            "type": "number"
-          },
-          "lng": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "lat",
-          "lng"
+          "id",
+          "chapter_id",
+          "user_id",
+          "status",
+          "start_time",
+          "end_time",
+          "total_foreground_minutes"
         ]
       },
       "RequestDocumentUploadUrlDto": {
@@ -53767,7 +53437,7 @@
         "properties": {
           "minutes": {
             "type": "number",
-            "description": "Minutes from study sessions that started this week and have ended."
+            "description": "Study minutes that count this week, Sunday to Saturday where the caller is."
           },
           "week_start": {
             "type": "string",
@@ -53776,13 +53446,29 @@
           "goal_minutes": {
             "type": "number",
             "nullable": true,
-            "description": "The caller’s study goal for the week in minutes (#1062), or null for none."
+            "description": "What the caller owes every week in minutes, or null. `owed` also says what is owed once."
+          },
+          "semester_minutes": {
+            "type": "number",
+            "description": "Study minutes that count this semester."
+          },
+          "owed": {
+            "nullable": true,
+            "description": "What the caller owes now (#8758), or null for nothing.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StudyOwedDto"
+              }
+            ]
           }
         },
         "required": [
           "minutes",
           "week_start",
-          "goal_minutes"
+          "goal_minutes",
+          "semester_minutes",
+          "owed"
         ]
       },
       "ActivityStandingDto": {
@@ -54549,7 +54235,7 @@
           "target": {
             "type": "number",
             "nullable": true,
-            "description": "Points for a points goal; minutes for a service or study goal. Null holds the role to no goal."
+            "description": "Points for a points goal; minutes for a service goal. Null holds the role to no goal."
           }
         },
         "required": [
@@ -54598,7 +54284,8 @@
             ]
           },
           "study": {
-            "description": "Study minutes this week (Sunday to Saturday).",
+            "deprecated": true,
+            "description": "Always none: see `GET /v1/study-hours/week`.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/GoalSetDto"
@@ -54628,765 +54315,14 @@
           "study": {
             "type": "number",
             "nullable": true,
-            "description": "The caller's study minutes goal this week, or null."
+            "deprecated": true,
+            "description": "Always null: see `owed` in `GET /v1/study-hours/mine`."
           }
         },
         "required": [
           "points",
           "service",
           "study"
-        ]
-      },
-      "CreateDiscordImportDto": {
-        "type": "object",
-        "properties": {
-          "consent_acknowledged": {
-            "type": "boolean",
-            "description": "The admin confirms they have posted an in-channel notice in their Discord server telling members the history is being archived into Frapp. Required — the API refuses without it, and the column is NOT NULL, so no import can exist that was not preceded by this."
-          },
-          "guild_name": {
-            "type": "string",
-            "description": "Discord server name, for display only."
-          },
-          "source": {
-            "type": "string",
-            "enum": [
-              "upload",
-              "bot"
-            ],
-            "default": "upload",
-            "description": "`upload` (the default) imports a DiscordChatExporter export the admin uploads. `bot` reads the chapter's connected Discord server directly and requires a connection to exist first. Both run the same consent gate, the same channel mapping, and the same purge."
-          }
-        },
-        "required": [
-          "consent_acknowledged"
-        ]
-      },
-      "DiscordImportResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "draft",
-              "ready",
-              "running",
-              "completed",
-              "failed",
-              "cancelled",
-              "purging",
-              "purged"
-            ],
-            "description": "`running` and `purging` are the two states the background worker advances; every other change is an admin action."
-          },
-          "source": {
-            "type": "string",
-            "enum": [
-              "upload",
-              "bot"
-            ],
-            "description": "`upload`: a DiscordChatExporter export the admin uploaded. `bot`: read from the connected Discord server."
-          },
-          "guild_name": {
-            "type": "string",
-            "nullable": true,
-            "description": "Discord server name, for display only."
-          },
-          "total_messages": {
-            "type": "number",
-            "description": "Messages found so far. An upload's grows a part at a time, a bot import's with every page it reads."
-          },
-          "imported_messages": {
-            "type": "number"
-          },
-          "messages_skipped": {
-            "type": "number"
-          },
-          "attachments_imported": {
-            "type": "number"
-          },
-          "warnings": {
-            "description": "The most recent warnings for the admin, at most 50.",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "error": {
-            "type": "string",
-            "nullable": true,
-            "description": "Why a failed import stopped."
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "completed_at": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true,
-            "description": "When the import finished. Null until then, and for one that failed or was stopped."
-          },
-          "messages_after": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true,
-            "description": "A bot import's date cutoff (#2858): only messages sent at or after it. Null imports all history."
-          },
-          "purged_messages": {
-            "type": "number",
-            "description": "Imported messages the deletion has removed so far (#2944), out of `imported_messages`. It can stop short of that total, so `purged` is what says the deletion finished."
-          }
-        },
-        "required": [
-          "id",
-          "status",
-          "source",
-          "guild_name",
-          "total_messages",
-          "imported_messages",
-          "messages_skipped",
-          "attachments_imported",
-          "warnings",
-          "error",
-          "created_at",
-          "completed_at",
-          "messages_after",
-          "purged_messages"
-        ]
-      },
-      "DiscordImportWithProgressResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "draft",
-              "ready",
-              "running",
-              "completed",
-              "failed",
-              "cancelled",
-              "purging",
-              "purged"
-            ],
-            "description": "`running` and `purging` are the two states the background worker advances; every other change is an admin action."
-          },
-          "source": {
-            "type": "string",
-            "enum": [
-              "upload",
-              "bot"
-            ],
-            "description": "`upload`: a DiscordChatExporter export the admin uploaded. `bot`: read from the connected Discord server."
-          },
-          "guild_name": {
-            "type": "string",
-            "nullable": true,
-            "description": "Discord server name, for display only."
-          },
-          "total_messages": {
-            "type": "number",
-            "description": "Messages found so far. An upload's grows a part at a time, a bot import's with every page it reads."
-          },
-          "imported_messages": {
-            "type": "number"
-          },
-          "messages_skipped": {
-            "type": "number"
-          },
-          "attachments_imported": {
-            "type": "number"
-          },
-          "warnings": {
-            "description": "The most recent warnings for the admin, at most 50.",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "error": {
-            "type": "string",
-            "nullable": true,
-            "description": "Why a failed import stopped."
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "completed_at": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true,
-            "description": "When the import finished. Null until then, and for one that failed or was stopped."
-          },
-          "messages_after": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true,
-            "description": "A bot import's date cutoff (#2858): only messages sent at or after it. Null imports all history."
-          },
-          "purged_messages": {
-            "type": "number",
-            "description": "Imported messages the deletion has removed so far (#2944), out of `imported_messages`. It can stop short of that total, so `purged` is what says the deletion finished."
-          },
-          "channels_total": {
-            "type": "number",
-            "nullable": true,
-            "description": "Channel and thread rows being imported. Null for an upload, and for a bot import that is not queued, running, completed, failed or cancelled."
-          },
-          "channels_done": {
-            "type": "number",
-            "nullable": true,
-            "description": "Of those, how many are finished (imported, or skipped because Discord no longer showed them to the bot). Null when `channels_total` is."
-          }
-        },
-        "required": [
-          "id",
-          "status",
-          "source",
-          "guild_name",
-          "total_messages",
-          "imported_messages",
-          "messages_skipped",
-          "attachments_imported",
-          "warnings",
-          "error",
-          "created_at",
-          "completed_at",
-          "messages_after",
-          "purged_messages",
-          "channels_total",
-          "channels_done"
-        ]
-      },
-      "DiscordImportProgressCountsDto": {
-        "type": "object",
-        "properties": {
-          "pending": {
-            "type": "number"
-          },
-          "running": {
-            "type": "number"
-          },
-          "completed": {
-            "type": "number"
-          },
-          "failed": {
-            "type": "number"
-          },
-          "skipped": {
-            "type": "number",
-            "description": "Skipped by the worker: Discord no longer showed the channel to the bot when it got there."
-          }
-        },
-        "required": [
-          "pending",
-          "running",
-          "completed",
-          "failed",
-          "skipped"
-        ]
-      },
-      "DiscordImportCategoryProgressDto": {
-        "type": "object",
-        "properties": {
-          "category": {
-            "type": "string",
-            "nullable": true,
-            "description": "The Discord category; null for the channels in none."
-          },
-          "channels": {
-            "type": "number",
-            "description": "Channels being imported: rows with no parent."
-          },
-          "threads": {
-            "type": "number",
-            "description": "Threads being imported, each counted under its parent channel's category."
-          },
-          "done": {
-            "type": "number",
-            "description": "Channels and threads finished: imported, or skipped because Discord no longer showed them to the bot."
-          },
-          "failed": {
-            "type": "number",
-            "description": "Channels and threads that failed."
-          }
-        },
-        "required": [
-          "category",
-          "channels",
-          "threads",
-          "done",
-          "failed"
-        ]
-      },
-      "DiscordImportChannelProgressRowDto": {
-        "type": "object",
-        "properties": {
-          "discord_channel_id": {
-            "type": "string"
-          },
-          "discord_channel_name": {
-            "type": "string",
-            "description": "As the scan recorded it; a thread reads `parent › thread`."
-          },
-          "discord_category": {
-            "type": "string",
-            "nullable": true
-          },
-          "parent_discord_channel_id": {
-            "type": "string",
-            "nullable": true,
-            "description": "Set on a thread: the channel it lives in."
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "pending",
-              "running",
-              "completed",
-              "failed",
-              "skipped"
-            ]
-          },
-          "imported_count": {
-            "type": "number",
-            "description": "Messages written so far."
-          },
-          "error": {
-            "type": "string",
-            "nullable": true
-          },
-          "target_channel_id": {
-            "type": "string",
-            "nullable": true,
-            "description": "The Frapp channel it lands in, once known: from mapping time for a merge, and once the worker reaches it for a new channel. Open it at `/chat?channel=<id>`."
-          }
-        },
-        "required": [
-          "discord_channel_id",
-          "discord_channel_name",
-          "discord_category",
-          "parent_discord_channel_id",
-          "status",
-          "imported_count",
-          "error",
-          "target_channel_id"
-        ]
-      },
-      "DiscordImportProgressDto": {
-        "type": "object",
-        "properties": {
-          "counts": {
-            "description": "Channel and thread rows being imported, by status. Rows mapped to skip are in no count.",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DiscordImportProgressCountsDto"
-              }
-            ]
-          },
-          "categories": {
-            "description": "The same rows added up per Discord category, by name (two categories of one name are one line, as they become one group): the channels in no category first, then the categories in Discord's order on a bot import, and on an upload, whose export records no order, in the order the import reaches them. A thread counts under its channel's category. `channels + threads` is the category's total; `done` of that total is finished. Rows mapped to skip are in no count. Empty when the sums could not be read; the rest of the progress still answers.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DiscordImportCategoryProgressDto"
-            }
-          },
-          "running": {
-            "description": "The rows running now, at most 5. On an import that is no longer moving, where it stopped.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DiscordImportChannelProgressRowDto"
-            }
-          },
-          "recent": {
-            "description": "The rows finished last, most recent first, at most 5.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DiscordImportChannelProgressRowDto"
-            }
-          },
-          "failed": {
-            "description": "Failed rows with the reason, in import order, at most 20. A restart resumes them.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DiscordImportChannelProgressRowDto"
-            }
-          }
-        },
-        "required": [
-          "counts",
-          "categories",
-          "running",
-          "recent",
-          "failed"
-        ]
-      },
-      "DiscordImportUploadFileDto": {
-        "type": "object",
-        "properties": {
-          "kind": {
-            "type": "string",
-            "enum": [
-              "export",
-              "media"
-            ],
-            "description": "`export` is a DiscordChatExporter JSON partition; `media` is a file from its `_Files` folder."
-          },
-          "relative_path": {
-            "type": "string",
-            "description": "The path as the export names it, relative to the export folder. This is the join key: the importer resolves an attachment by looking this string up, never by rebuilding a storage key."
-          },
-          "content_type": {
-            "type": "string"
-          },
-          "byte_size": {
-            "type": "number"
-          },
-          "part_index": {
-            "type": "number",
-            "description": "Order of this JSON partition. Ignored for media.",
-            "maximum": 2147483647
-          }
-        },
-        "required": [
-          "kind",
-          "relative_path",
-          "content_type",
-          "byte_size"
-        ]
-      },
-      "RequestDiscordUploadUrlsDto": {
-        "type": "object",
-        "properties": {
-          "files": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DiscordImportUploadFileDto"
-            }
-          }
-        },
-        "required": [
-          "files"
-        ]
-      },
-      "DiscordUploadTicketDto": {
-        "type": "object",
-        "properties": {
-          "relative_path": {
-            "type": "string"
-          },
-          "storage_path": {
-            "type": "string"
-          },
-          "upload_url": {
-            "type": "string",
-            "description": "Short-lived signed URL; PUT the bytes to it."
-          },
-          "content_type": {
-            "type": "string",
-            "description": "The content type the API validated. Send exactly this on the PUT — the bucket allowlist judges what the uploader sends, and a browser reports an empty type for several formats a Discord archive carries."
-          }
-        },
-        "required": [
-          "relative_path",
-          "storage_path",
-          "upload_url",
-          "content_type"
-        ]
-      },
-      "ConfirmDiscordUploadsDto": {
-        "type": "object",
-        "properties": {
-          "storage_paths": {
-            "description": "Storage paths whose PUT completed.",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "storage_paths"
-        ]
-      },
-      "DiscordChannelMappingDto": {
-        "type": "object",
-        "properties": {
-          "discord_channel_id": {
-            "type": "string",
-            "description": "Discord channel snowflake."
-          },
-          "discord_channel_name": {
-            "type": "string"
-          },
-          "discord_category": {
-            "type": "string"
-          },
-          "mapping_action": {
-            "type": "string",
-            "enum": [
-              "create_new",
-              "use_existing",
-              "skip"
-            ],
-            "description": "What to do with this Discord channel. Always explicit — `chat_channels` has no unique constraint on (chapter_id, name), so a same-name match with an existing channel is never treated as an answer. Rows of one import that `create_new` with the same `new_channel_name` (compared trimmed, without a leading `#`, in any case) and the same readers (type, gate and read-only) land in ONE new channel, the one the first of them creates (#2856); rows of the same name with different readers get a channel each."
-          },
-          "target_channel_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "new_channel_name": {
-            "type": "string"
-          },
-          "new_channel_is_read_only": {
-            "type": "boolean",
-            "description": "Whether the channel `create_new` makes is read-only (only `announcements:post` holders post). Omitted means as in Discord: read-only only when the scan saw Discord make it read-only (`read_only_in_discord`), otherwise postable by whoever can read it. On an uploaded export, which carries no permissions, omitted means postable."
-          },
-          "new_channel_visibility": {
-            "type": "string",
-            "enum": [
-              "chapter",
-              "restricted",
-              "discord"
-            ],
-            "description": "Who can read the channel `create_new` makes: the whole chapter, only members holding one of `new_channel_required_permissions` (a ROLE_GATED channel), or `discord` (\"Same as Discord\"): ROLE_GATED on the read permissions of the Frapp roles mapped (on the roles route) from the Discord roles that could read it. `discord` is for a bot channel the scan saw was private, with at least one of its reader roles mapped; the API works out its permissions and ignores any sent. Omitted or null means not chosen, which is refused unless this is a bot import whose scan saw the channel was public in Discord and holding no private thread. An uploaded export always needs it, and cannot use `discord`."
-          },
-          "new_channel_required_permissions": {
-            "description": "Permission strings that can read a `restricted` new channel; a member needs any one. Required and non-empty when `new_channel_visibility` is `restricted`.",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "new_channel_group": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 100,
-            "description": "The Frapp channel group the channel `create_new` makes goes into, by name: usually its Discord category, when the admin keeps categories as groups. Starting the import puts it in the chapter's group of that name (compared trimmed, in any case), or creates one, after the chapter's own groups and, on a bot import, in Discord's category order. Omitted, null or blank means no group. Ignored unless `mapping_action` is `create_new`: a merge leaves its channel where it is."
-          },
-          "message_count": {
-            "type": "number",
-            "maximum": 2147483647
-          }
-        },
-        "required": [
-          "discord_channel_id",
-          "discord_channel_name",
-          "mapping_action"
-        ]
-      },
-      "SetDiscordChannelMappingDto": {
-        "type": "object",
-        "properties": {
-          "channels": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DiscordChannelMappingDto"
-            }
-          }
-        },
-        "required": [
-          "channels"
-        ]
-      },
-      "DiscordRoleMappingDto": {
-        "type": "object",
-        "properties": {
-          "discord_role_id": {
-            "type": "string"
-          },
-          "discord_role_name": {
-            "type": "string"
-          },
-          "action": {
-            "type": "string",
-            "enum": [
-              "existing",
-              "new",
-              "ignore"
-            ],
-            "description": "What this Discord role becomes in Frapp: one of the chapter's roles (`frapp_role_id`), a new role created when the import starts (`new_role_name`), or nothing. It decides who reads the channels imported \"Same as Discord\"; it never assigns anyone to a role."
-          },
-          "frapp_role_id": {
-            "type": "string",
-            "description": "Required for `existing`: one of this chapter's roles."
-          },
-          "new_role_name": {
-            "type": "string",
-            "maxLength": 100,
-            "description": "Required for `new`: the name to create the role with. It must not match an existing role, ignoring case."
-          }
-        },
-        "required": [
-          "discord_role_id",
-          "discord_role_name",
-          "action"
-        ]
-      },
-      "SetDiscordRoleMappingDto": {
-        "type": "object",
-        "properties": {
-          "roles": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DiscordRoleMappingDto"
-            }
-          }
-        },
-        "required": [
-          "roles"
-        ]
-      },
-      "DiscordDiscoveredRoleDto": {
-        "type": "object",
-        "properties": {
-          "discord_role_id": {
-            "type": "string"
-          },
-          "discord_role_name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "discord_role_id",
-          "discord_role_name"
-        ]
-      },
-      "DiscordDiscoveryResponseDto": {
-        "type": "object",
-        "properties": {
-          "channels": {
-            "type": "array",
-            "description": "Every channel in the server, and the threads of each channel the bot can read, all recorded as `skip` until the admin says otherwise. Threads carry `parent_discord_channel_id` and are not mapped separately — they follow their parent. Each row carries `readable` (whether the bot can read its history; false rows can only be skipped, null means the scan could not tell) and `private_in_discord` (some member could not read its history in Discord; a thread is true when it is a private thread or its channel is private; null means the scan could not tell). A channel that is private, holds a private thread, or whose privacy is null needs an explicit `new_channel_visibility` to be created. A top-level channel also carries `read_only_in_discord`: true when Discord made it read-only, none of its ordinary readers able to talk there (an announcements-style channel; in a forum, able to reply), which is the default for `new_channel_is_read_only`; null when unknown. A top-level channel that was private also carries `discord_reader_role_ids`: the Discord roles (from `roles`) that could read it, each on its own, which is what `new_channel_visibility: discord` copies. Empty when `@everyone` alone could read it (a deny hid it from someone); null when unknown. A top-level channel in a Discord category carries `discord_category` (its name) and `discord_category_position` (its place in the server), which is how the admin keeps categories as channel groups (`new_channel_group`).",
-            "items": {
-              "type": "object",
-              "additionalProperties": true
-            }
-          },
-          "roles": {
-            "description": "The roles the chapter can map, highest first as Discord lists them: every role except `@everyone` and the managed roles Discord gives bots and boosters. Empty when they could not be read, which `warnings` says.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DiscordDiscoveredRoleDto"
-            }
-          },
-          "warnings": {
-            "description": "What could not be enumerated, in the admin’s words — most often private archived threads, which Discord gates behind a Manage Threads permission this read-only bot deliberately does not request.",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "channels",
-          "roles",
-          "warnings"
-        ]
-      },
-      "StartDiscordImportDto": {
-        "type": "object",
-        "properties": {
-          "messages_after": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true,
-            "description": "Bot imports only (#2858): import only messages sent at or after this instant. Omit it, or send null, for all history. It is set when the import is first started and fixed from then on: a later start (a restart) may repeat it or leave it out, not change it. An upload's range is set when exporting, with DiscordChatExporter's `--after`, so an upload refuses it."
-          }
-        }
-      },
-      "DiscordAvailabilityDto": {
-        "type": "object",
-        "properties": {
-          "available": {
-            "type": "boolean",
-            "description": "False when this environment has no Discord application configured, or when Discord reports that application set up so the connect flow cannot work (checked against Discord, not assumed). The DiscordChatExporter upload flow is unaffected either way — it is a separate path, not a fallback that switches on."
-          }
-        },
-        "required": [
-          "available"
-        ]
-      },
-      "DiscordConnectionDto": {
-        "type": "object",
-        "properties": {
-          "connected": {
-            "type": "boolean",
-            "description": "Whether this chapter has a Discord server linked."
-          },
-          "guild_id": {
-            "type": "string",
-            "nullable": true,
-            "description": "The linked Discord server id. Always a string — a snowflake exceeds 2^53 and a JSON round trip through a number would name a different server."
-          },
-          "guild_name": {
-            "type": "string",
-            "nullable": true
-          },
-          "connected_at": {
-            "type": "string",
-            "nullable": true
-          },
-          "connected_discord_username": {
-            "type": "string",
-            "nullable": true,
-            "description": "The Discord account that authorized the install."
-          }
-        },
-        "required": [
-          "connected",
-          "guild_id",
-          "guild_name",
-          "connected_at",
-          "connected_discord_username"
-        ]
-      },
-      "BeginDiscordConnectDto": {
-        "type": "object",
-        "properties": {
-          "return_path": {
-            "type": "string",
-            "description": "Dashboard path to return the browser to once Discord is done, e.g. `/discord-import`. Must be a site-relative path; anything else is replaced with the default. It is stored with the handshake rather than read off the callback, because the callback carries no session to re-authorise against."
-          }
-        }
-      },
-      "BeginDiscordConnectResponseDto": {
-        "type": "object",
-        "properties": {
-          "authorize_url": {
-            "type": "string",
-            "description": "Send the admin here. Includes the fixed permission bitfield (View Channels + Read Message History) and a single-use state."
-          },
-          "expires_at": {
-            "type": "string",
-            "description": "When the handshake stops being redeemable."
-          }
-        },
-        "required": [
-          "authorize_url",
-          "expires_at"
-        ]
-      },
-      "ConfirmDiscordConnectDto": {
-        "type": "object",
-        "properties": {
-          "handshake": {
-            "type": "string",
-            "description": "The one-time confirmation token the OAuth callback put on the redirect. It is delivered to exactly one place — the browser that completed the authorization — and activates only against a session whose active chapter matches the one that started the handshake."
-          }
-        },
-        "required": [
-          "handshake"
         ]
       },
       "DiscordAuthorLinkDto": {
@@ -59066,7 +58002,7 @@
               "additionalProperties": true
             },
             "nullable": true,
-            "description": "As `GET /v1/geofences`."
+            "description": "Always empty: study zones were taken out."
           },
           "documents": {
             "nullable": true,
@@ -59911,14 +58847,360 @@
           "phone"
         ]
       },
+      "CreateCouncilDto": {
+        "type": "object",
+        "properties": {
+          "school_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The school the council is at. The caller must hold a verified school email there."
+          },
+          "council_type": {
+            "type": "string",
+            "enum": [
+              "ifc",
+              "panhellenic",
+              "nphc",
+              "mgc",
+              "other"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "example": "RPI IFC",
+            "maxLength": 80
+          },
+          "title_key": {
+            "type": "string",
+            "description": "The founder's title: a seeded title's key from the type's role pack (`pickableCouncilTitles` in `@repo/validation`), or `custom` with `custom_title`.",
+            "example": "vp_recruitment",
+            "maxLength": 40
+          },
+          "custom_title": {
+            "type": "string",
+            "description": "With `title_key: 'custom'`: the founder's own title, a new role in the Executive board.",
+            "example": "Recruitment Chair",
+            "maxLength": 40
+          },
+          "reference": {
+            "type": "string",
+            "description": "The council's website or Instagram, which the Frapp team checks it by.",
+            "example": "@northfieldifc",
+            "maxLength": 300
+          },
+          "accept_terms_privacy": {
+            "type": "boolean",
+            "description": "The founder accepted the Terms of Service and Privacy Policy, for the council and for themselves. Must be true, as chapter onboarding requires (spec/behavior/legal.md)."
+          }
+        },
+        "required": [
+          "school_id",
+          "council_type",
+          "name",
+          "title_key",
+          "accept_terms_privacy"
+        ]
+      },
+      "CreatedCouncilDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "chapter",
+              "council"
+            ],
+            "example": "council"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind"
+        ]
+      },
+      "CouncilReviewStateDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "asked",
+              "approved"
+            ],
+            "description": "`waiting` on the Frapp team, `asked` while the team waits on the council, or `approved`."
+          },
+          "decided_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "notify_email": {
+            "type": "string",
+            "nullable": true,
+            "description": "Where the caller hears the answer: their school address, only for the person who started the council and only until it is approved."
+          }
+        },
+        "required": [
+          "status",
+          "decided_at",
+          "notify_email"
+        ]
+      },
+      "CouncilSchoolDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Rensselaer Polytechnic Institute"
+          },
+          "short_name": {
+            "type": "string",
+            "example": "RPI"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "short_name"
+        ]
+      },
+      "CouncilProfileDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "council_type": {
+            "type": "string",
+            "enum": [
+              "ifc",
+              "panhellenic",
+              "nphc",
+              "mgc",
+              "other"
+            ]
+          },
+          "recruitment_model": {
+            "type": "string",
+            "enum": [
+              "open_bidding",
+              "formal",
+              "none"
+            ]
+          },
+          "verified": {
+            "type": "boolean",
+            "description": "Whether Frapp staff verified the council (`council_verified_at`). Every council starts unverified."
+          },
+          "review": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CouncilReviewStateDto"
+              }
+            ]
+          },
+          "school": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CouncilSchoolDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "council_type",
+          "recruitment_model",
+          "verified",
+          "review",
+          "school"
+        ]
+      },
+      "AnswerCouncilReviewDto": {
+        "type": "object",
+        "properties": {
+          "proof": {
+            "type": "string",
+            "description": "The council's page on the school's site, or its advisor's email.",
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "proof"
+        ]
+      },
+      "OpenCouncilReviewDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "The token from the review link’s fragment (`/council-review#<token>`). In the body, never a URL."
+          }
+        },
+        "required": [
+          "token"
+        ]
+      },
+      "ReviewedCouncilDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "approved": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "approved"
+        ]
+      },
+      "CouncilReviewDto": {
+        "type": "object",
+        "properties": {
+          "council_name": {
+            "type": "string"
+          },
+          "council_type": {
+            "type": "string",
+            "enum": [
+              "ifc",
+              "panhellenic",
+              "nphc",
+              "mgc",
+              "other"
+            ]
+          },
+          "school_name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "asked",
+              "approved"
+            ]
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "started_by_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "started_by_email": {
+            "type": "string",
+            "nullable": true,
+            "description": "The school address they proved with a code."
+          },
+          "started_title": {
+            "type": "string",
+            "nullable": true
+          },
+          "reference": {
+            "type": "string",
+            "nullable": true,
+            "description": "The council's website or Instagram, as typed."
+          },
+          "proof": {
+            "type": "string",
+            "nullable": true,
+            "description": "What the council sent after Ask for more, as typed."
+          },
+          "decided_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "decided_by_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "chapters_on_frapp": {
+            "type": "number"
+          },
+          "invites_waiting": {
+            "type": "number",
+            "description": "Chapters the council invited, which hear of it once it is approved."
+          },
+          "other_councils": {
+            "description": "The school's other councils on Frapp.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewedCouncilDto"
+            }
+          }
+        },
+        "required": [
+          "council_name",
+          "council_type",
+          "school_name",
+          "status",
+          "started_at",
+          "started_by_name",
+          "started_by_email",
+          "started_title",
+          "reference",
+          "proof",
+          "decided_at",
+          "decided_by_name",
+          "chapters_on_frapp",
+          "invites_waiting",
+          "other_councils"
+        ]
+      },
+      "DecideCouncilReviewDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "The token from the review link’s fragment (`/council-review#<token>`). In the body, never a URL."
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "approve",
+              "ask"
+            ]
+          }
+        },
+        "required": [
+          "token",
+          "decision"
+        ]
+      },
       "SetupLineKey": {
         "type": "string",
         "enum": [
           "members",
           "roles",
           "event",
-          "document",
-          "study-zone"
+          "document"
         ]
       },
       "ChapterSetupLineDto": {
@@ -59951,7 +59233,7 @@
           "name": {
             "type": "string",
             "nullable": true,
-            "description": "The name of the event, document or study zone that finished the line."
+            "description": "The name of the event or document that finished the line."
           },
           "starts_at": {
             "type": "string",

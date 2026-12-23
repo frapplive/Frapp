@@ -140,6 +140,7 @@ type DialogFrameProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
+  mark?: ReactNode;
   line?: ReactNode;
   size?: keyof typeof DIALOG_SIZE_CLASSES;
   actions?: ReactNode;
@@ -156,6 +157,7 @@ function DialogFrame({
   open,
   onOpenChange,
   title,
+  mark,
   line,
   size = "base",
   actions,
@@ -171,6 +173,12 @@ function DialogFrame({
   // Opened by state, not by a Radix trigger, so Radix has nothing to give
   // the focus back to: remember what had it, and return it on close.
   const opener = useRef<HTMLElement | null>(null);
+  // Nothing is drawn until it is first opened: a conversation holds about
+  // twenty dialogs, and drawing them shut was a third of drawing it (#7607).
+  // Once opened it stays, so closing is still Radix's to carry out.
+  const [opened, setOpened] = useState(open);
+  if (open && !opened) setOpened(true);
+  if (!opened) return null;
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal container={host}>
@@ -197,9 +205,12 @@ function DialogFrame({
         >
           <SheetRecord name={track ?? title} closeHowRef={closeHowRef} />
           <FloatsOverDialog>
-            <RadixDialog.Title className="fr:m-0 fr:text-heading">
-              {title}
-            </RadixDialog.Title>
+            <div className="fr:flex fr:items-center fr:gap-1">
+              <RadixDialog.Title className="fr:m-0 fr:text-heading">
+                {title}
+              </RadixDialog.Title>
+              {mark}
+            </div>
             {line ? (
               <p className="fr:mx-0 fr:mt-1.5 fr:mb-0 fr:text-label fr:text-text-muted">
                 {line}
@@ -264,6 +275,7 @@ export function Dialog({
   open,
   onOpenChange,
   title,
+  mark,
   line,
   size = "base",
   changed,
@@ -279,6 +291,8 @@ export function Dialog({
   onOpenChange: (open: boolean) => void;
   /** The question, or the thing being done: "Discard your changes?". */
   title: string;
+  /** A fact about it as a small symbol after the title (`AboutMark`). */
+  mark?: ReactNode;
   /** One muted line under it that says something new. */
   line?: ReactNode;
   size?: keyof typeof DIALOG_SIZE_CLASSES;
@@ -359,6 +373,7 @@ export function Dialog({
         open={open}
         onOpenChange={onOpenChange}
         title={title}
+        mark={mark}
         line={line}
         size={size}
         onCloseAutoFocus={onCloseAutoFocus}

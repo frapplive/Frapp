@@ -36,6 +36,8 @@ const state = vi.hoisted(() => ({
   headSave: vi.fn(),
   headProblem: null as null | { field: string; text: string },
   headFailure: null as string | null,
+  headReady: true,
+  minutesStart: { shown: false, reading: false, node: null },
   toast: vi.fn(),
   headDraft: null as unknown,
   /** The chapter's paid-write hold, or `null`. */
@@ -44,7 +46,7 @@ const state = vi.hoisted(() => ({
 
 // Start minutes is `minutes-start.spec.tsx`'s; it doesn't show here.
 vi.mock("./minutes-start", () => ({
-  useMinutesStartButton: () => ({ shown: false, node: null }),
+  useMinutesStartButton: () => state.minutesStart,
 }));
 // Attachments are `event-attachments.spec.tsx`'s.
 vi.mock("./event-attachments", () => ({ EventAttachments: () => null }));
@@ -126,7 +128,7 @@ vi.mock("@repo/hooks/event-agenda", async (importOriginal) => ({
 vi.mock("@repo/hooks/event-head-edit", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-head-edit")>()),
   useEventHeadEdit: () => ({
-    ready: true,
+    ready: state.headReady,
     draft: state.headDraft,
     problem: state.headProblem,
     failure: state.headFailure,
@@ -194,6 +196,8 @@ const person = (userId: string, came: boolean, excused = false) => ({
 function ready(overrides: Partial<Ready> = {}): Ready {
   return {
     status: "ready",
+    answered: true,
+    unread: null,
     event: {
       id: "e1",
       name: "Chapter",
@@ -201,6 +205,7 @@ function ready(overrides: Partial<Ready> = {}): Ready {
     } as Ready["event"],
     phase: "upcoming",
     type: { name: "Chapter meeting", color: null },
+    studySession: false,
     required: true,
     when: "Sunday, December 6 · 6:48 – 7:48 PM",
     meta: "Third Floor Lounge",
@@ -218,8 +223,10 @@ function ready(overrides: Partial<Ready> = {}): Ready {
     attendanceAction: null,
     attendanceComplete: false,
     cameLine: null,
+    ownStudy: null,
     startNow: null,
     live: null,
+    liveReading: false,
     excuses: null,
     myExcuse: { kind: "offer" },
     peopleFailed: null,
@@ -241,6 +248,8 @@ beforeEach(() => {
   state.minutes = { status: "none" };
   state.headProblem = null;
   state.headFailure = null;
+  state.headReady = true;
+  state.minutesStart = { shown: false, reading: false, node: null };
   state.toast.mockReset();
   state.headDraft = null;
   state.headSave.mockReset();
@@ -285,6 +294,68 @@ describe("the event page", () => {
     // No Edit for a member, and no attendance yet.
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
     expect(screen.queryByText("Happening now")).toBeNull();
+  });
+
+  it("holds who is here and its buttons in one place until both are read", () => {
+    const live = {
+      phase: "live",
+      canTakeAttendance: true,
+      attendanceAction: "Take attendance",
+    } as const;
+    state.page = ready({ ...live, liveReading: true });
+    const { rerender } = render(<EventPage eventId="e1" />);
+    const waits = () =>
+      screen.queryByRole("status", { name: "Loading the event" });
+    expect(waits()).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Take attendance" })).toBeNull();
+    // Whose minutes these are is still out: Take attendance waits beside it.
+    state.page = ready({
+      ...live,
+      live: { title: "2 of 4 here", detail: "Until 7:48 PM" },
+    });
+    state.minutesStart = { shown: true, reading: true, node: null };
+    rerender(<EventPage eventId="e1" />);
+    expect(waits()).not.toBeNull();
+    state.minutesStart = { shown: true, reading: false, node: null };
+    rerender(<EventPage eventId="e1" />);
+    expect(waits()).toBeNull();
+    expect(screen.getByRole("button", { name: "Take attendance" })).toBeTruthy();
+  });
+
+  it("holds Add where and Add details for an officer until they can be changed", () => {
+    state.page = ready({
+      canEdit: true,
+      event: { id: "e1", name: "Chapter" } as Ready["event"],
+    });
+    state.headReady = false;
+    const { rerender } = render(<EventPage eventId="e1" />);
+    expect(screen.getByText("Add where")).toBeTruthy();
+    expect(screen.getByText("Add details")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Add where" })).toBeNull();
+    state.headReady = true;
+    rerender(<EventPage eventId="e1" />);
+    expect(screen.getByRole("button", { name: "Add where" })).toBeTruthy();
+    // A member is never shown either.
+    state.page = ready({ event: { id: "e1", name: "Chapter" } as Ready["event"] });
+    rerender(<EventPage eventId="e1" />);
+    expect(screen.queryByText("Add where")).toBeNull();
+  });
+
+  it("stays up when its own read fails, and says so with Try again", () => {
+    const retry = vi.fn();
+    state.page = ready({
+      answered: false,
+      unread: { error: new TypeError("Failed to fetch"), retrying: false, retry },
+    });
+    render(<EventPage eventId="e1" />);
+    expect(screen.getByText("Third Floor Lounge")).toBeTruthy();
+    const said = state.toast.mock.calls.at(-1)![0] as {
+      line: string;
+      retry?: () => void;
+    };
+    expect(said.line).toBe("Couldn't load this event");
+    said.retry!();
+    expect(retry).toHaveBeenCalled();
   });
 
   it("asks to be excused, Send grey until there is a reason", async () => {

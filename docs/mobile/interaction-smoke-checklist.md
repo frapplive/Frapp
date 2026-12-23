@@ -68,14 +68,14 @@ in the S2 nav restructure (#957) — see
 | Any tab | The + beside the tab bar | Opens the quick-actions panel; New task (shown only with `tasks:manage` and `members:view`) and New event (shown only with `events:create` and `members:view`) open their sheets over the current tab, and a create confirms above the bar. The Calendar also draws its own New event as the floating + at the bottom right, for the same viewers (#5570; a header + after Subscribe from #5113). Press and hold the panel to edit it |
 | You (`/(app)/(tabs)/you`) | Your name, a Details row that is yours to set, and Status | The name and the row open the edit sheet; Status opens the status sheet |
 | You (`/(app)/(tabs)/you`) | Each row | Opens selected route. The exception is Host check-in (shown with `events:update`): with no upcoming event it reads "No upcoming event" and is disabled |
-| You (`/(app)/(tabs)/you`) | The points figure beside the title, and each This semester gauge | The figure and the Points gauge open Points; Required events opens the Calendar, Service hours its screen and Study hours Study (#5950) |
+| You (`/(app)/(tabs)/you`) | The points figure beside the title, and each This semester gauge | The figure and the Points gauge open Points; Required events opens the Calendar, Service hours its screen (#5950) |
 
 ## 3) Detail routes with action controls
 
 | Screen | Control | Expected outcome |
 |---|---|---|
 | Event details | `‹ Calendar` above the title, opened from Calendar | Slides back to the Calendar. Opened from Chat home's Up next the row reads `‹ Chat` and lands there; opened cold from a notification or a `frapp://` link it reads `‹ Chat` and lands on Chat home |
-| Study hours, Service hours, Points, Documents, Directory, Settings | `‹ You` above the title | Slides back to the You tab |
+| Service hours, Points, Documents, Directory, Settings | `‹ You` above the title | Slides back to the You tab |
 | Every screen past the four tabs (a channel, event details, each You page, Notifications, Check in, Host check-in) | iOS: swipe right from the left edge. Android: back button, or the back gesture | Goes back to the screen that opened it (a channel to the channel list), the same place its drawn `‹`, back capsule or ✕ goes. No screen ignores the swipe |
 | Chat thread | Open a photo, zoom in, drag it from near the left edge; then close the viewer and swipe from the edge | The drag pans the photo and the thread stays; once the viewer is closed the swipe goes back to the channel list. Android back with the viewer open closes the viewer only |
 | Notifications | Tap a task notification | Opens the task's own screen over the screen you were on (the task board until #5948), and back returns to that screen |
@@ -91,12 +91,9 @@ in the S2 nav restructure (#957) — see
 | Chat thread | Queue message | Queues message + feedback |
 | Chapter picker | Chapter row, the one marked Current included (multi-chapter account only) | Activates, refreshes the session, lands in the tabs. When it fails, whether it stays with the error or still lands in the tabs is the rule in [`screens.md`'s supporting-routes paragraph](../../spec/ui/mobile/screens.md) |
 | Chapter picker (Chat home's chapter name → Switch chapter) | `‹ Chat` above the title, and again while a switch is running | Lands on Chat; while a switch runs it is dimmed and does nothing. Opened from a `frapp://chapter-picker` link, the picker draws no row |
-| Study hours | Study zone row (2+ zones) | Opens the zone picker sheet; picking one closes it and updates the card |
-| Study hours | Start session (location not yet granted) | Opens the **primer sheet first**, never the OS prompt — "Not now" dismisses quietly |
-| Study hours | Start session (location granted) | Session card replaces the start card; the timer ticks |
-| Study hours | Background the app for under the grace window, then return | Card shows paused on leave, resumes on return, and credited time does not jump |
-| Study hours | Background the app for longer than the grace window | Returning surfaces the closed-session notice; the row lands in Recent sessions |
-| Study hours | End session | Native destructive `Alert` confirm; cancelling leaves the session running |
+| Profile › Hours › Study | **Start**, beside Study on your own | The timer starts at once with no location prompt and shows since when. Closing the app and coming back shows the right time |
+| Profile › Hours › Study | **Stop** | The timer goes, a line says how long was added, and the session is first under This semester. Under a minute, it says nothing was added |
+| Profile › Hours › Study | **Take off** on a row of your own time | Asks first; the row goes and the hours at the top drop. A session a host marked has no Take off |
 | Any tab | On a server with no AI provider configured or for a member without Ask | No bar above the tab bar, and the + panel shows the member's actions with no Frapp Intelligence field; the +'s screen-reader hint doesn't name it. Chat home's header holds Search and the bell, as for every member, and Search lists no "Frapp Intelligence: …" row. No ✦ pill anywhere (removed 2026-11-12) |
 | Chat home (`/`) | Notifications bell, with unread notifications | Shows a house-gold badge counting unread notifications that are not chat messages (those are badged on the channel rows); tapping opens Notifications. With none unread, the bell shows no badge |
 | Chat home (`/`) | Tap the **Search** round (first in the title row) | The Search screen opens with the field focused and the keyboard up, listing recent searches (none on a fresh phone). Typing two characters asks for three; from three it lists channels, settings, members, messages and events with chips to narrow; tapping a message opens it in its channel, and the words then appear under recent searches |
@@ -155,8 +152,6 @@ Availability and local-notification checks:
 |---|---|---|
 | Settings → Notifications (`/(app)/preferences?page=notifications`) | Push notifications row, Expo Go | Reads "Unavailable" with the Expo Go sentence, draws no switch, and does nothing on a tap |
 | First-run (`/(auth)/welcome`, s03) | Notifications step, Expo Go | Skipped: the screen shows "How the chapter sees you" (name and photo), then About you when a profile field or a required chapter field is empty, then "Go to chat", with no notifications step, no disabled "Turn on" and no apology ([#2299](https://github.com/pdcarlson/Frapp/issues/2299)) |
-| Study hours | Background the app mid-session (installed build) | A local "Study session paused" notification appears; returning clears it. **Local** notifications need the native module but no project id and can be tested independently of remote-push setup — this does nothing in Expo Go |
-| Study hours | End a session while paused | The paused notification is cleared rather than left inviting the member back to a session that no longer exists |
 
 On an installed build meeting those prerequisites, verify: s03's `Turn on notifications` step after
 `Continue` (`(auth)/welcome.tsx`) and chapter setup's (`(auth)/create-chapter.tsx`), the OS

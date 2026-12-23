@@ -2,7 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { INBOX_FIRST_PAGE_SIZE } from '@repo/validation';
 import { NotAllowedError } from '#domain/errors/domain-error';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
-import { runWithSharedReads } from '../../infrastructure/supabase/request-reads';
+import type { FirstScreenPart } from '../../infrastructure/supabase/first-screen-early-read';
+import { runWithEarlyReads } from '../../infrastructure/supabase/request-reads';
 import { ChapterDocumentService } from './chapter-document.service';
 import { ChapterService } from './chapter.service';
 import { ChatBackgroundService } from './chat-background.service';
@@ -21,15 +22,12 @@ import { NotificationService } from './notification.service';
 import { NotificationActionService } from './notification-action.service';
 import { RbacService } from './rbac.service';
 import { ReleaseRingService } from './release-ring.service';
-import { StudyService } from './study.service';
 import { UserService } from './user.service';
 
 /** Who the sections are read for: the guarded caller and chapter. */
 interface Caller {
   userId: string;
   chapterId: string;
-  /** True when `member_roster` is in the same `load()` fan-out. */
-  shareRoster: boolean;
 }
 
 /**
@@ -65,7 +63,6 @@ function sectionReaders(s: {
   backgrounds: ChatBackgroundService;
   blocks: ChatBlockService;
   events: EventService;
-  geofences: StudyService;
   documents: ChapterDocumentService;
 }) {
   return {
@@ -105,12 +102,13 @@ function sectionReaders(s: {
     channel_notification_preferences: ({ userId, chapterId }: Caller) =>
       s.chatPreferences.getChannelNotificationPreferences(chapterId, userId),
     /** `GET /v1/channels/mention-roles` */
-    mention_roles: async ({ userId, chapterId, shareRoster }: Caller) => {
-      const roles = shareRoster
-        ? await s.mentions.listMentionRoles(chapterId, userId, undefined, {
-            useSharedRoster: true,
-          })
-        : await s.mentions.listMentionRoles(chapterId, userId);
+    mention_roles: async ({ userId, chapterId }: Caller) => {
+      const roles = await s.mentions.listMentionRoles(
+        chapterId,
+        userId,
+        undefined,
+        { useSharedRoster: true },
+      );
       return roles.map(toMentionRoleEntry);
     },
     /** `GET /v1/chat-sidebar` */
@@ -135,8 +133,11 @@ function sectionReaders(s: {
     /** `GET /v1/events` */
     events: ({ userId, chapterId }: Caller) =>
       s.events.findByChapter(chapterId, userId),
-    /** `GET /v1/geofences` */
-    geofences: ({ chapterId }: Caller) => s.geofences.listGeofences(chapterId),
+    /**
+     * Retired with study zones (#8758): always empty, for the mobile builds
+     * in the stores that still ask (`StudyZoneController`).
+     */
+    geofences: () => Promise.resolve([]),
     /** `GET /v1/documents` with no folder or search */
     documents: ({ userId, chapterId }: Caller) =>
       s.documents.findByChapter(chapterId, userId, undefined),
@@ -199,6 +200,46 @@ const everyReaderIsListed: Record<
   never
 > = {};
 void everyReaderIsListed;
+
+/**
+ * The rows each section reads, for the one call that fetches them all beside
+ * the session check (`readFirstScreenEarly`). A row left out costs its section
+ * a read of its own, never a wrong answer; `first-screen-early` holds each
+ * section to the rows named here.
+ */
+export const BOOTSTRAP_SECTION_PARTS: Record<
+  BootstrapSectionName,
+  readonly FirstScreenPart[]
+> = {
+  user: ['account'],
+  // Answered from the roles `ChapterGuard` read.
+  permissions: [],
+  legal_acceptance: ['account'],
+  whats_new: ['account'],
+  new_frapp_preview: ['account'],
+  release_ring: ['account'],
+  chapters: ['chapters'],
+  current_chapter: ['people'],
+  settings: ['account'],
+  channels: ['chat', 'people'],
+  channel_unread: ['chat', 'people', 'unread'],
+  channel_categories: ['chat'],
+  channel_notification_preferences: ['chat', 'people'],
+  mention_roles: ['people'],
+  chat_sidebar: ['chat', 'people'],
+  chat_blocks: ['blocks'],
+  chat_background_default: ['people'],
+  gif_availability: [],
+  bookmarks: [],
+  roles: ['people'],
+  events: ['events', 'people'],
+  geofences: [],
+  // Its own function reads the list (#7606).
+  documents: [],
+  documents_any: ['files', 'people'],
+  member_roster: ['people'],
+  notifications: ['notices', 'blocks'],
+};
 
 /**
  * Bootstrap sections approved for local JWT session verification (skipping
@@ -272,8 +313,9 @@ export type BootstrapSections = {
  * They also share the rows several of them read (#5755): the caller's `users`
  * and `members` rows, the chapter, the role and tier lists, the channel list,
  * the block list, the hidden channels and the caller's channel groups are
- * each read once for the whole load (`runWithSharedReads`), where each section
- * used to read them for itself. Every section is a read, which is what makes
+ * each read once for the whole load, where each section used to read them for
+ * itself. Most arrive before the load starts, in the one call `getBootstrap`
+ * makes beside the session check (`runWithEarlyReads`, #8721). Every section is a read, which is what makes
  * that safe; a section that writes must not join the scope. A shared read
  * that fails fails each section waiting on it, and only those.
  */
@@ -301,7 +343,6 @@ export class BootstrapService {
     backgrounds: ChatBackgroundService,
     blocks: ChatBlockService,
     events: EventService,
-    geofences: StudyService,
     documents: ChapterDocumentService,
   ) {
     this.readers = sectionReaders({
@@ -323,7 +364,6 @@ export class BootstrapService {
       backgrounds,
       blocks,
       events,
-      geofences,
       documents,
     });
   }
@@ -360,12 +400,8 @@ export class BootstrapService {
       include === undefined
         ? [...BOOTSTRAP_SECTION_NAMES]
         : [...new Set(include)];
-    const caller: Caller = {
-      userId,
-      chapterId,
-      shareRoster: names.includes('member_roster'),
-    };
-    const values = await runWithSharedReads(() =>
+    const caller: Caller = { userId, chapterId };
+    const values = await runWithEarlyReads(() =>
       Promise.all(
         names.map((name) =>
           this.settle(name, () =>

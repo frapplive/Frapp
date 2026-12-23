@@ -8,7 +8,6 @@ import {
   useSetupChecklist,
   type SetupRow,
 } from "@repo/hooks";
-import { studyZonesAddress } from "@repo/hooks/points-tools";
 import { SETUP_CHECKLIST_WORDS, type SetupLineKey } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
@@ -27,7 +26,6 @@ const OPENS: Readonly<Record<SetupLineKey, string>> = {
   roles: settingsPagePath(settingsPageById("roles")),
   event: newIntentPath(PLACE_PATHS.calendar),
   document: newIntentPath(PLACE_PATHS.resources),
-  "study-zone": studyZonesAddress(),
 };
 
 /**

@@ -1,7 +1,7 @@
 // Pins #3112: `_deploy.yml` refuses a config it would fail on later, before
 // anything is written. `check-deploy-config.mjs` runs the deployed commit's
 // built boot check (`validateEnv`) on what Infisical injected, and requires the
-// two secrets later steps read, by name and never by value.
+// settings later steps read, by name and never by value.
 //
 // Every value below is fake and distinctive (`leak-canary`), so a test can look
 // for it in everything the script printed. The boot checks are stand-in
@@ -12,7 +12,7 @@
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -39,17 +39,13 @@ const DEPLOY = join(REPO, ".github", "workflows", "_deploy.yml");
 const HEAD = execFileSync("git", ["rev-parse", "HEAD"], { cwd: REPO, encoding: "utf8" }).trim();
 
 const CANARY = "leak-canary";
-// Staging's real ref (`.github/environments.json`, copied into each tree):
-// `validateInputs` fences the functions deploy to it. A ref is not a secret.
-const STAGING_REF = "hnoyzpidbmizhbqaiity";
 const STORE = Object.freeze({
-  SUPABASE_PROJECT_REF: STAGING_REF,
+  SUPABASE_PROJECT_REF: `ref-${CANARY}-0006`,
   SUPABASE_URL: `https://${CANARY}-0001.supabase.co`,
   SUPABASE_SERVICE_ROLE_KEY: `sb_publishable_${CANARY}-0002`,
   STRIPE_SECRET_KEY: `sk_test_${CANARY}-0003`,
   STRIPE_WEBHOOK_SECRET: `whsec_${CANARY}-0004`,
   STRIPE_PRICE_ID: `price_${CANARY}-0005`,
-  SUPABASE_FUNCTIONS_DEPLOY_TOKEN: `sbp_${CANARY}-0006`,
   API_HEALTHCHECK_URL: `https://${CANARY}-0007.example/health`,
 });
 
@@ -114,11 +110,10 @@ before(() => {
 after(() => rmSync(scratch, { recursive: true, force: true }));
 
 let trees = 0;
-/** A deployed tree: environments.json, the boot check's source marker, its build (if given), and functions. */
-function tree({ boot, source = true, functions = [] } = {}) {
+/** A deployed tree: the boot check's source marker, and its build (if given). */
+function tree({ boot, source = true } = {}) {
   const root = join(scratch, `tree-${(trees += 1)}`);
-  mkdirSync(join(root, ".github"), { recursive: true });
-  copyFileSync(join(REPO, ".github", "environments.json"), join(root, ".github", "environments.json"));
+  mkdirSync(root, { recursive: true });
   if (source) {
     mkdirSync(dirname(join(root, BOOT_CHECK_SOURCE)), { recursive: true });
     writeFileSync(join(root, BOOT_CHECK_SOURCE), "// stand-in\n");
@@ -126,10 +121,6 @@ function tree({ boot, source = true, functions = [] } = {}) {
   if (boot !== undefined) {
     mkdirSync(dirname(join(root, BOOT_CHECK_BUILD)), { recursive: true });
     writeFileSync(join(root, BOOT_CHECK_BUILD), `${boot}\n`);
-  }
-  for (const name of functions) {
-    mkdirSync(join(root, "supabase", "functions", name), { recursive: true });
-    writeFileSync(join(root, "supabase", "functions", name, "index.ts"), "// stand-in\n");
   }
   return root;
 }
@@ -140,7 +131,7 @@ describe("check-deploy-config: the boot check, in a child", () => {
   it("passes a config the deployed commit's validateEnv accepts", () => {
     const result = boot("accepts");
     assert.equal(result.status, "ok");
-    assert.match(result.message, /accepts the 8 names Infisical injected/);
+    assert.match(result.message, /accepts the 7 names Infisical injected/);
   });
 
   it("fails on a refusal, naming the variable and the rule", () => {
@@ -221,7 +212,7 @@ describe("check-deploy-config: what counts as injected, and redaction", () => {
     const onCloudRun = runBootCheck({ root: tree({ boot: cloudRunOnly }), config, childEnv: CHILD_ENV });
     assert.equal(onCloudRun.status, "ok", onCloudRun.message);
     // Counted and redacted as Infisical's names only: the platform's are not a secret.
-    assert.match(onCloudRun.message, /accepts the 9 names Infisical injected/);
+    assert.match(onCloudRun.message, /accepts the 8 names Infisical injected/);
     const elsewhere = runBootCheck({ root: tree({ boot: cloudRunOnly }), config, childEnv: CHILD_ENV, platform: {} });
     assert.equal(elsewhere.status, "failed");
     assert.equal(CLOUD_RUN_PLATFORM.K_SERVICE.length > 0, true);
@@ -242,96 +233,60 @@ describe("check-deploy-config: what counts as injected, and redaction", () => {
 });
 
 describe("check-deploy-config: the secrets later steps read", () => {
-  const flags = (apiBoot, functions, verify, backsUp = false) => ({
+  const flags = (apiBoot, verify, backsUp = false) => ({
     TARGET_ENVIRONMENT: "staging",
     CHECK_API_BOOT: String(apiBoot),
-    DEPLOYS_FUNCTIONS: String(functions),
     VERIFIES_API: String(verify),
     BACKS_UP: String(backsUp),
   });
-  const check = (env, { functions = ["attachment-copy"] } = {}) =>
+  const check = (env) =>
     checkDeployConfig({
       env,
       root: tree({ source: false }),
       baselineNames: new Set(["PATH"]),
-      functions,
       runBoot: () => assert.fail("no boot check"),
     });
 
   it("passes when every secret this run reads is set", () => {
-    const { problems, passed } = check({ ...STORE, ...flags(false, true, true) });
+    const { problems, passed } = check({ ...STORE, ...flags(false, true) });
     assert.deepEqual(problems, []);
-    assert.equal(passed.length, 3);
-  });
-
-  it("refuses a missing SUPABASE_FUNCTIONS_DEPLOY_TOKEN by the Edge Functions deploy's own rule", () => {
-    for (const token of [undefined, ""]) {
-      const { problems } = check({ ...STORE, SUPABASE_FUNCTIONS_DEPLOY_TOKEN: token, ...flags(false, true, false) });
-      assert.equal(problems.length, 1);
-      // validateInputs' message, on one line, naming the project from environments.json.
-      assert.match(problems[0], /^SUPABASE_FUNCTIONS_DEPLOY_TOKEN is not set in this Infisical environment\. It is a Supabase access token scoped to frapp-staging alone/);
-      assert.match(problems[0], /This run deploys attachment-copy after the migrations\.$/);
-      assert.doesNotMatch(problems[0], /\n/);
-    }
-  });
-
-  it("refuses, before anything is written, a project ref the functions deploy would refuse", () => {
-    const { problems } = check({ ...STORE, SUPABASE_PROJECT_REF: "unttyvyfezddlyafcydh", ...flags(false, true, false) });
-    assert.equal(problems.length, 1);
-    assert.match(problems[0], /^SUPABASE_PROJECT_REF does not match the 'staging' environment\./);
-    const unnamed = check({ ...STORE, ...flags(false, true, false), TARGET_ENVIRONMENT: undefined });
-    assert.match(unnamed.problems[0], /^TARGET_ENVIRONMENT must be 'staging' or 'production'/);
-  });
-
-  it("doesn't ask for the token when this run deploys no function, or the tree has none", () => {
-    const env = { ...STORE, SUPABASE_FUNCTIONS_DEPLOY_TOKEN: "" };
-    assert.deepEqual(check({ ...env, ...flags(false, false, false) }).problems, []);
-    assert.deepEqual(check({ ...env, ...flags(false, true, false) }, { functions: [] }).problems, []);
+    assert.equal(passed.length, 1);
   });
 
   it("refuses a missing or blank API_HEALTHCHECK_URL only when this run checks the served commit", () => {
     for (const url of [undefined, "", "  "]) {
-      const { problems } = check({ ...STORE, API_HEALTHCHECK_URL: url, ...flags(false, false, true) });
+      const { problems } = check({ ...STORE, API_HEALTHCHECK_URL: url, ...flags(false, true) });
       assert.equal(problems.length, 1);
       assert.match(problems[0], /^API_HEALTHCHECK_URL is not set .*verify-served-commit\.mjs/);
     }
-    assert.deepEqual(check({ ...STORE, API_HEALTHCHECK_URL: "", ...flags(false, false, false) }).problems, []);
+    assert.deepEqual(check({ ...STORE, API_HEALTHCHECK_URL: "", ...flags(false, false) }).problems, []);
   });
 
   it("refuses, when this run verifies the API, what its client checks would fail on after the apply (#3113)", () => {
-    const verify = flags(false, false, true);
-    const notHealth = check({ ...STORE, API_HEALTHCHECK_URL: `https://${CANARY}-0007.example/health/ready`, ...verify });
+    const notHealth = check({ ...STORE, API_HEALTHCHECK_URL: `https://${CANARY}-0007.example/health/ready`, ...flags(false, true) });
     assert.equal(notHealth.problems.length, 1);
     assert.match(notHealth.problems[0], /^API_HEALTHCHECK_URL is set but is not the API's \/health URL.*smoke-deployed-api\.mjs/);
-    for (const name of ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]) {
-      const { problems } = check({ ...STORE, [name]: "", ...verify });
-      assert.equal(problems.length, 1);
-      assert.match(problems[0], new RegExp(`^${name} is not set .*client checks`));
-    }
-    const both = check({ ...STORE, SUPABASE_URL: undefined, SUPABASE_SERVICE_ROLE_KEY: " ", ...verify });
-    assert.match(both.problems[0], /^SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are not set/);
+    assert.doesNotMatch(notHealth.problems.join("\n"), new RegExp(CANARY));
     // A run that verifies nothing runs no client check either.
-    assert.deepEqual(check({ ...STORE, SUPABASE_URL: "", API_HEALTHCHECK_URL: "x", ...flags(false, false, false) }).problems, []);
-    for (const { problems } of [notHealth, both]) assert.doesNotMatch(problems.join("\n"), new RegExp(CANARY));
+    assert.deepEqual(check({ ...STORE, API_HEALTHCHECK_URL: "x", ...flags(false, false) }).problems, []);
   });
 
   it("fails closed on a flag that is neither true nor false, so a typo can't switch a check off", () => {
-    const { problems } = check({ ...STORE, CHECK_API_BOOT: "ture", DEPLOYS_FUNCTIONS: "", VERIFIES_API: "true", BACKS_UP: "false" });
+    const { problems } = check({ ...STORE, CHECK_API_BOOT: "ture", VERIFIES_API: "", BACKS_UP: "false" });
     assert.equal(problems.length, 2);
     assert.match(problems[0], /^CHECK_API_BOOT must be true or false \(got "ture"\)/);
-    assert.match(problems[1], /^DEPLOYS_FUNCTIONS must be true or false \(got ""\)/);
+    assert.match(problems[1], /^VERIFIES_API must be true or false \(got ""\)/);
   });
 
   it("names every problem at once, never a value", () => {
-    const env = { ...STORE, SUPABASE_FUNCTIONS_DEPLOY_TOKEN: "", API_HEALTHCHECK_URL: "", ...flags(true, true, true) };
+    const env = { ...STORE, API_HEALTHCHECK_URL: "", ...flags(true, true) };
     const { problems } = checkDeployConfig({
       env,
       root: tree({ boot: BOOT.echoesValue }),
       baselineNames: new Set(["PATH"]),
-      functions: ["attachment-copy"],
       readTrustedFile: NO_MINIMUM_FILES,
     });
-    assert.equal(problems.length, 3);
+    assert.equal(problems.length, 2);
     assert.doesNotMatch(problems.join("\n"), new RegExp(CANARY));
   });
 
@@ -346,7 +301,7 @@ describe("check-deploy-config: the destination of the backup before a migration 
   const DESTINATION = { BACKUP_S3_ENDPOINT: "e", BACKUP_S3_BUCKET: "b", BACKUP_S3_ACCESS_KEY_ID: "k", BACKUP_S3_SECRET_ACCESS_KEY: "s" };
   const check = (destination, backsUp) =>
     checkDeployConfig({
-      env: { CHECK_API_BOOT: "false", DEPLOYS_FUNCTIONS: "false", VERIFIES_API: "false", BACKS_UP: String(backsUp), ...destination },
+      env: { CHECK_API_BOOT: "false", VERIFIES_API: "false", BACKS_UP: String(backsUp), ...destination },
       root: tree({ source: false }),
       baselineNames: new Set(["PATH"]),
       functions: [],
@@ -434,7 +389,7 @@ describe("check-deploy-config: the minimum app version, before the API deploys (
   });
 
   it("runs only when this run deploys the API, and reads the probes from TRUSTED_SHA", () => {
-    const env = { ...STORE, TARGET_ENVIRONMENT: "production", [MIN.ios]: "9.9.9", CHECK_API_BOOT: "false", DEPLOYS_FUNCTIONS: "false", VERIFIES_API: "false", BACKS_UP: "false" };
+    const env = { ...STORE, TARGET_ENVIRONMENT: "production", [MIN.ios]: "9.9.9", CHECK_API_BOOT: "false", VERIFIES_API: "false", BACKS_UP: "false" };
     const base = { root: tree({ source: false }), baselineNames: new Set(["PATH"]), functions: [] };
     const skipped = checkDeployConfig({ ...base, env, readTrustedFile: () => assert.fail("read the probes without deploying the API") });
     assert.deepEqual(skipped.problems, []);
@@ -477,51 +432,33 @@ describe("check-deploy-config: as the job runs it", () => {
   }
 
   it("exits 1 with one annotation per problem, and no value anywhere in its output", () => {
-    const root = tree({ boot: BOOT.dumpsEverything.replace("exports.validateEnv = (c) => {", "exports.validateEnv = (c) => { throw new Error('APP_URL is ' + c.SUPABASE_URL);") , functions: ["attachment-copy"] });
+    const root = tree({ boot: BOOT.dumpsEverything.replace("exports.validateEnv = (c) => {", "exports.validateEnv = (c) => { throw new Error('APP_URL is ' + c.SUPABASE_URL);") });
     const { status, output, summary } = run(root, {
       ...STORE,
-      SUPABASE_FUNCTIONS_DEPLOY_TOKEN: "",
       API_HEALTHCHECK_URL: "",
       CHECK_API_BOOT: "true",
-      DEPLOYS_FUNCTIONS: "true",
       VERIFIES_API: "true", BACKS_UP: "false",
     });
     assert.equal(status, 1, output);
-    assert.equal(output.match(/^::error::/gm)?.length, 3, output);
+    assert.equal(output.match(/^::error::/gm)?.length, 2, output);
     assert.match(output, /::error::The API would refuse to boot.*APP_URL is \*\*\*/);
     assert.match(output, /Nothing has been applied or deployed/);
     assert.doesNotMatch(output, new RegExp(CANARY), output);
-    assert.equal(summary.match(/^- ❌ /gm)?.length, 3, summary);
+    assert.equal(summary.match(/^- ❌ /gm)?.length, 2, summary);
     assert.doesNotMatch(summary, new RegExp(CANARY), summary);
   });
 
-  it("redacts every injected value from every line it prints, the project ref included", () => {
-    const root = tree({ functions: ["attachment-copy"] });
-    const { status, output } = run(root, {
-      ...STORE,
-      TARGET_ENVIRONMENT: "production",
-      CHECK_API_BOOT: "false",
-      DEPLOYS_FUNCTIONS: "true",
-      VERIFIES_API: "false", BACKS_UP: "false",
-    });
-    assert.equal(status, 1, output);
-    assert.match(output, /SUPABASE_PROJECT_REF does not match the 'production' environment\..*Injected \(SUPABASE_PROJECT_REF\): \*\*\*/);
-    assert.doesNotMatch(output, new RegExp(STAGING_REF), output);
-  });
-
   it("exits 0 and says what it checked when everything holds", () => {
-    const root = tree({ boot: BOOT.dumpsEverything, functions: ["attachment-copy"] });
-    const { status, output } = run(root, { ...STORE, CHECK_API_BOOT: "true", DEPLOYS_FUNCTIONS: "true", VERIFIES_API: "true", BACKS_UP: "false" });
+    const root = tree({ boot: BOOT.dumpsEverything });
+    const { status, output } = run(root, { ...STORE, CHECK_API_BOOT: "true", VERIFIES_API: "true", BACKS_UP: "false" });
     assert.equal(status, 0, output);
-    assert.match(output, /✓ The API's boot check .* accepts the 8 names Infisical injected/);
-    assert.match(output, /✓ SUPABASE_FUNCTIONS_DEPLOY_TOKEN is set, for attachment-copy\./);
+    assert.match(output, /✓ The API's boot check .* accepts the 7 names Infisical injected/);
     assert.match(output, /✓ API_HEALTHCHECK_URL is set, as the API's \/health URL\./);
-    assert.match(output, /✓ SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are set, for the client checks\./);
     assert.doesNotMatch(output, new RegExp(CANARY), output);
   });
 
   it("warns and passes on a rollback to a commit with no boot check, and says so in the summary", () => {
-    const { status, output, summary } = run(tree({ source: false }), { ...STORE, CHECK_API_BOOT: "true", DEPLOYS_FUNCTIONS: "false", VERIFIES_API: "true", BACKS_UP: "false" });
+    const { status, output, summary } = run(tree({ source: false }), { ...STORE, CHECK_API_BOOT: "true", VERIFIES_API: "true", BACKS_UP: "false" });
     assert.equal(status, 0, output);
     assert.match(output, /^::warning::Not checked: This commit has no apps\/api\/src\/config\/env\.validation\.ts/m);
     assert.match(summary, /^- ⚠️ Not checked: This commit has no apps\/api\/src\/config\/env\.validation\.ts/m);
@@ -536,7 +473,6 @@ describe("check-deploy-config: as the job runs it", () => {
       MOBILE_MIN_VERSION_IOS: "999.0.0",
       MOBILE_MIN_VERSION_ANDROID: "0.0",
       CHECK_API_BOOT: "true",
-      DEPLOYS_FUNCTIONS: "false",
       VERIFIES_API: "false", BACKS_UP: "false",
     });
     assert.equal(status, 0, output);
@@ -550,7 +486,7 @@ describe("check-deploy-config: as the job runs it", () => {
   it("refuses to check anything without the env baseline", () => {
     const result = spawnSync(process.execPath, [SCRIPT], {
       cwd: tree(),
-      env: { PATH: process.env.PATH, ENV_BASELINE: join(scratch, "nope.json"), CHECK_API_BOOT: "false", DEPLOYS_FUNCTIONS: "false", VERIFIES_API: "false", BACKS_UP: "false" },
+      env: { PATH: process.env.PATH, ENV_BASELINE: join(scratch, "nope.json"), CHECK_API_BOOT: "false", VERIFIES_API: "false", BACKS_UP: "false" },
       encoding: "utf8",
     });
     assert.equal(result.status, 1);
@@ -587,7 +523,6 @@ describe("_deploy.yml: the config check's place and wiring (#3112)", () => {
       at("Start disposable Supabase stack"),
       at("Run migrations (dry-run)"),
       at("Run migrations (apply)"),
-      at("Deploy the Edge Functions (staging)"),
       at("Build the API image"),
       at("Deploy the API to Cloud Run"),
     );
@@ -611,16 +546,6 @@ describe("_deploy.yml: the config check's place and wiring (#3112)", () => {
     }
   });
 
-  it("names each environment as its Edge Functions step does, for the deploy's own token rule", () => {
-    for (const [check, deploy] of [
-      [CHECKS[0], "Deploy the Edge Functions (staging)"],
-      [CHECKS[1], "Deploy the Edge Functions (production)"],
-    ]) {
-      assert.ok(step(deploy).env.get("TARGET_ENVIRONMENT"), deploy);
-      assert.equal(step(check).env.get("TARGET_ENVIRONMENT"), step(deploy).env.get("TARGET_ENVIRONMENT"), check);
-    }
-  });
-
   it("leaves a dry run's summary to the check's own section rather than restating it", () => {
     const stop = step("Stop here (dry run only)");
     assert.match(stop.body, /The config check passed\. Its section of this summary lists what it checked/);
@@ -631,11 +556,9 @@ describe("_deploy.yml: the config check's place and wiring (#3112)", () => {
     const production = step(CHECKS[1]);
     assert.equal(production.if, "inputs.environment == 'production'");
     assert.equal(production.env.get("CHECK_API_BOOT"), "${{ inputs.scope != 'migrations-only' }}");
-    assert.equal(production.env.get("DEPLOYS_FUNCTIONS"), "${{ inputs.scope != 'migrations-only' }}");
     assert.equal(production.env.get("VERIFIES_API"), "true");
     // The steps those flags stand in for: the same scope gate, and a verify on every real run.
     assert.match(step("Deploy the API to Cloud Run").if, /inputs\.environment == 'production' && !inputs\.dry_run && inputs\.scope != 'migrations-only'/);
-    assert.match(step("Deploy the Edge Functions (production)").if, /inputs\.scope != 'migrations-only'/);
     assert.equal(step("Verify production serves the commit").if, "${{ inputs.environment == 'production' && !inputs.dry_run }}");
   });
 
@@ -644,8 +567,6 @@ describe("_deploy.yml: the config check's place and wiring (#3112)", () => {
     assert.equal(staging.if, "inputs.environment == 'staging'");
     assert.equal(staging.env.get("CHECK_API_BOOT"), "${{ steps.plan.outputs.deploy }}");
     assert.match(step("Deploy the API to Cloud Run").if, /inputs\.environment == 'staging' && steps\.plan\.outputs\.deploy == 'true'/);
-    assert.equal(staging.env.get("DEPLOYS_FUNCTIONS"), "${{ steps.plan.outputs.plan != 'stale' }}");
-    assert.match(step("Deploy the Edge Functions (staging)").if, /steps\.plan\.outputs\.plan != 'stale'/);
     assert.equal(staging.env.get("VERIFIES_API"), "${{ steps.plan.outputs.verify_sha != '' }}");
     assert.equal(step("Verify staging serves the commit").if, "steps.plan.outputs.verify_sha != ''");
   });

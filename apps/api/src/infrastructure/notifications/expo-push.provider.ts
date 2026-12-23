@@ -651,10 +651,13 @@ export class ExpoPushProvider implements INotificationProvider {
     // message (and any token in it), and during an outage every chunk fails at
     // once — exactly when log volume must stay bounded. The `provider:<name>`
     // code plus this line identify the failure class.
+    // At `error`, which emails the owner: nothing sends a lost chunk again.
+    // The site id is new with the level (#8725), so an issue opened at
+    // `warning` can't keep the first email from going out.
     const message = toReportableError(error).message;
     reportCaughtFailure(this.logger, {
-      level: 'warning',
-      site: 'expo-push-provider-error',
+      level: 'error',
+      site: 'expo-push-batch-lost',
       message: `push_delivery provider error (${name}): ${redactPushTokens(
         message,
         tokens,

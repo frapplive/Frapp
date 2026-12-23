@@ -260,7 +260,7 @@ export class BootstrapDto {
     type: 'array',
     items: object,
     nullable: true,
-    description: 'As `GET /v1/geofences`.',
+    description: 'Always empty: study zones were taken out.',
   })
   geofences?: Record<string, unknown>[] | null;
 

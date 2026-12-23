@@ -3,10 +3,9 @@ import { ONE_SHOT_ADDRESS_PARAMS } from "@repo/validation";
  * Where the officer tools live on web: inside Chapter settings, on the page
  * of the module each belongs to (#3837).
  *
- * Chat admin, Discord import, Study zones and Reports each had a full-width
- * route of their own, and opening one from Chapter settings dropped the rail
- * and brought chat back beside it (Paul, 2026-11-12: "I DO NOT WANT" that,
- * "phase those out"). Their old routes only redirect here now, so anything
+ * Chat admin and Reports each had a full-width route of their own, and
+ * opening one from Chapter settings dropped the rail and brought chat back
+ * beside it (Paul, 2026-11-12: "I DO NOT WANT" that, "phase those out"). Their old routes only redirect here now, so anything
  * that links to a tool links to one of these instead of bouncing through the
  * redirect.
  */
@@ -82,12 +81,6 @@ export function chatSettingsPagePath(page: ChatSettingsPage): string {
 /** The report queue, where a new-report notification lands. */
 export const CHAT_REPORTS_SETTINGS_PATH = chatSettingsPagePath("reports");
 
-/** `?tool=` value that opens Discord import in place of the Chat page. */
-const DISCORD_IMPORT_TOOL = "discord-import";
-
-/** Discord import, opened in place of the Chat page. */
-export const DISCORD_IMPORT_SETTINGS_PATH = `${CHAT_MODULE_SETTINGS_PATH}&tool=${DISCORD_IMPORT_TOOL}`;
-
 /** The export form, opened from the Reports page's row. */
 export const REPORTS_SETTINGS_PATH = moduleSettingsHref("reports", "reports");
 
@@ -95,10 +88,4 @@ export const REPORTS_SETTINGS_PATH = moduleSettingsHref("reports", "reports");
 export const POINTS_SETTINGS_PATH = moduleSettingsHref(
   "points",
   "points-ledger",
-);
-
-/** The zone list, opened from the Study zones page's row. */
-export const STUDY_ZONES_SETTINGS_PATH = moduleSettingsHref(
-  "geofences",
-  "study-zones",
 );

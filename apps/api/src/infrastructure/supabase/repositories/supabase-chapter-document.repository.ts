@@ -17,6 +17,8 @@ import type {
 import { chunkIds } from '#domain/utils/chunk-ids';
 import { escapeLikePattern, fetchAllById, inTextList } from '../supabase.utils';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { readOnceShared } from '../request-reads';
+import { sharedReadKeys } from '../shared-read-keys';
 import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
 
 /** Rows per page for the paged reads; a request size, not the server's cap. */
@@ -106,7 +108,18 @@ export class SupabaseChapterDocumentRepository implements IChapterDocumentReposi
     return rows.sort(newestFirst);
   }
 
-  async findFilePage(
+  findFilePage(
+    chapterId: string,
+    after: string | null,
+    limit: number,
+  ): Promise<ChapterDocumentAccessFacts[]> {
+    if (after !== null) return this.findFilePageQuery(chapterId, after, limit);
+    return readOnceShared(sharedReadKeys.firstFiles(chapterId, limit), () =>
+      this.findFilePageQuery(chapterId, null, limit),
+    );
+  }
+
+  private async findFilePageQuery(
     chapterId: string,
     after: string | null,
     limit: number,

@@ -15,15 +15,14 @@ name: Mobile build
 # 2026-11-14 until 2026-12-01: the 11-14 and 11-16 ships each went live and
 # then failed here, at the build start ("You've reached your included build
 # credits"). So each platform builds on its own GitHub runner with
-# `eas build --local`, as `staging-app.yml` has since 2026-11-13: iOS on
-# `macos-latest`, Android on `ubuntu-latest`, both free for a public
+# `eas build --local`: iOS on `macos-latest`, Android on `ubuntu-latest`, both free for a public
 # repository and metered by nothing. A local build still takes its signing
 # credentials, its `production` EAS environment variables and its next build
 # number from EAS with `EXPO_TOKEN`, so no certificate or keystore is a GitHub
 # secret and the build numbers stay EAS's one sequence. Three things a local
 # build doesn't get, and how each job makes up for them:
 #   * eas.json's `image`. The iOS job picks the runner's newest stable
-#     Xcode 26 itself, with `staging-app.yml`'s step (#2477).
+#     Xcode 26 itself (#2477).
 #   * File EAS variables. `GOOGLE_SERVICES_JSON`, which `app.config.js`
 #     requires of a production Android build (#1826), is a File variable, and
 #     `eas build --local` reads the variables without File contents. The
@@ -55,8 +54,7 @@ name: Mobile build
 # on what it built (`build`: the version and build number the binary sends in
 # `X-Client-Version`, and its commit), its upload's outcome and submission id,
 # and its two tag checks. The steps that do the same thing in both jobs run
-# the same script (`deploy-production-mobile.test.mjs` pins each pair), and
-# the setup steps match `staging-app.yml`'s.
+# the same script (`deploy-production-mobile.test.mjs` pins each pair).
 #
 # ── Submit, record, then confirm (#3483) ────────────────────────────────────
 # Expo's free plan queues each submission for about 47 minutes before it
@@ -103,7 +101,7 @@ name: Mobile build
 # ci` and the eas-cli install run before any step that names a token, and only
 # the steps that call `eas` name one, so no install script of the job's own
 # runs with it; the eas-cli install runs no install scripts at all. Honest
-# limits, the ones `staging-app.yml` states: `eas build --local` copies the
+# limits: `eas build --local` copies the
 # project and installs its dependencies again, install scripts included,
 # inside the step that holds `EXPO_TOKEN` and `SENTRY_AUTH_TOKEN`; the JS
 # bundle and the native build run the tree's lockfile-pinned dependencies in
@@ -243,7 +241,6 @@ jobs:
       # A local build ignores eas.json's `image`, so the runner's own Xcode is
       # what counts. A beta is skipped, and with no stable Xcode 26 the job
       # stops: a build on an older Xcode would not be the app's build (#2477).
-      # `staging-app.yml`'s step, word for word.
       - name: Pick the newest stable Xcode 26 on the runner
         run: |
           set -euo pipefail
@@ -431,8 +428,8 @@ jobs:
       # EAS (`appVersionSource: remote`, `autoIncrement`) and prints it as
       # "Incremented buildNumber/versionCode from N to M"; that line is the
       # only place a local build reports it, so the step reads it from the
-      # log with the trusted ref's `scripts/ci/eas-build-number.mjs`, which
-      # staging-app.yml's builds share, and refuses unless exactly one is there.
+      # log with the trusted ref's `scripts/ci/eas-build-number.mjs`, and
+      # refuses unless exactly one is there.
       # The version is `expo.version` in `app.json`, which no profile
       # overrides. The step hands on what the record job writes, in the shape
       # `record-shipped-builds.mjs` reads.
@@ -670,8 +667,7 @@ jobs:
       # The template's default JVM settings ran out of Metaspace in the
       # release lint tasks on this runner (spike run 43494274899). The user
       # properties file wins over the project's, which a local build
-      # generates and this job can't edit. `staging-app.yml`'s step, word for
-      # word.
+      # generates and this job can't edit.
       - name: Use Java 17 and give Gradle the memory the runner has
         run: |
           set -euo pipefail
@@ -893,8 +889,8 @@ jobs:
       # EAS (`appVersionSource: remote`, `autoIncrement`) and prints it as
       # "Incremented buildNumber/versionCode from N to M"; that line is the
       # only place a local build reports it, so the step reads it from the
-      # log with the trusted ref's `scripts/ci/eas-build-number.mjs`, which
-      # staging-app.yml's builds share, and refuses unless exactly one is there.
+      # log with the trusted ref's `scripts/ci/eas-build-number.mjs`, and
+      # refuses unless exactly one is there.
       # The version is `expo.version` in `app.json`, which no profile
       # overrides. The step hands on what the record job writes, in the shape
       # `record-shipped-builds.mjs` reads.

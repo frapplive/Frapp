@@ -2,17 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import {
-  taskProofRefusal,
-  useApproveTaskExtension,
-  useConfirmTask,
-  useMemberDisplayNames,
-  useNow,
-  useRemoveFromTaskGroup,
-  useAddSubtask,
-  useRemoveStepWithUndo,
-  useSetSubtaskDone,
-} from "@repo/hooks";
+import { taskProofRefusal, useMemberDisplayNames, useNow } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
 import { loneMenuRow } from "@repo/hooks/event-menu";
 import {
@@ -21,31 +11,33 @@ import {
 } from "@repo/hooks/task-add-people";
 import { useUploadTaskPhotos } from "@repo/hooks/task-photo-upload";
 import {
-  markDoneProblem,
   TASK_PAGE_WORDS,
   useTaskPage,
-  useTaskStatusMoves,
   type TaskPage as TaskPageData,
   type TaskPageFact,
   type TaskPagePerson,
   type TaskPageSteps,
 } from "@repo/hooks/use-task-page";
 import {
+  EMPTY_TASK_PROOF,
+  taskPersonMenuEntries,
+  useMarkDoneWithProof,
+  useTakeOffTask,
+  useTaskNudge,
+  useTaskPeopleAnswers,
+  useTaskStepMoves,
+  type TaskPageOpen,
+  type TaskProofDraft,
+} from "@repo/hooks/use-task-page-moves";
+import {
   taskPageMenuEntries,
   taskPageMenuKeys,
-  taskPersonMenuKeys,
   type TaskPersonMenuKey,
   type TaskRowModel,
 } from "@repo/hooks/task-page";
+import { taskNudgeWaits } from "@repo/hooks/use-task-nudges";
 import {
-  taskNudgeWaits,
-  useNudgePress,
-  useNudgeTask,
-} from "@repo/hooks/use-task-nudges";
-import {
-  memberLabel,
   moreLabel,
-  taskMarkDoneCheck,
   TASK_NUDGE_WORDS,
   TASK_SUBTASK_TITLE_MAX_LENGTH,
 } from "@repo/validation";
@@ -73,7 +65,7 @@ import {
 } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
-import { useFailureToast } from "../ui/failure-toast";
+import { actionFailure, useFailureToast } from "../ui/failure-toast";
 import { errorToast, toast } from "../ui/toast";
 import {
   AskMoreTimeDialog,
@@ -82,13 +74,7 @@ import {
   SendBackDialog,
 } from "./task-dialogs";
 import { useTaskMenu } from "./task-menu";
-import {
-  EMPTY_PROOF,
-  HandedIn,
-  OpenableTaskPhoto,
-  ProofFields,
-  type ProofDraft,
-} from "./task-proof";
+import { HandedIn, OpenableTaskPhoto, ProofFields } from "./task-proof";
 import {
   CALENDAR_TASKS_PATH,
   taskEditPath,
@@ -104,13 +90,8 @@ import {
 
 type Ready = Extract<TaskPageData, { status: "ready" }>;
 
-/** What a dialog on the page is open for. */
-type Open =
-  | { kind: "sendBack"; taskId: string; name: string }
-  | { kind: "decline"; taskId: string; requestId: string; name: string }
-  | { kind: "takeOff"; taskId: string; userId: string; name: string }
-  | { kind: "askMore" }
-  | null;
+const failed = (error: unknown) =>
+  errorToast({ line: failureLine(error, TASK_PAGE_WORDS.failed) });
 
 /**
  * A task's page in the new look (cutover 3A8, #7007; R3Task, R3Phones,
@@ -140,11 +121,17 @@ export function TaskPage({
   narrow?: boolean;
 }) {
   const router = useRouter();
-  const page = useTaskPage(taskId);
+  const page = useTaskPage(taskId, { fromList: true });
+  // Drawn from the list's row and its own read failed: the page stays, and
+  // the toast says it isn't up to date.
+  const unread = page.status === "ready" ? page.unread : null;
+  useFailureToast(
+    unread ? actionFailure(unread.error, TASK_PAGE_WORDS.cantLoad) : null,
+    { track: "task-page: read failed", retry: unread?.retry },
+  );
   const nowMs = useNow();
   const calendar = shellPage(PLACE_PATHS.calendar);
-  const [open, setOpen] = useState<Open>(null);
-  const remove = useRemoveFromTaskGroup();
+  const [open, setOpen] = useState<TaskPageOpen>(null);
   const docked = side && !narrow;
   // Beside the list, leaving closes the panel over the list as it was;
   // the task's own page goes back to Calendar as it was left, or its Tasks.
@@ -158,6 +145,16 @@ export function TaskPage({
   const pathOf = side ? taskPagePath : taskFullPagePath;
   const editOf = side ? taskEditPath : taskFullEditPath;
   const hold = usePaidWriteHold();
+  const takeOff = useTakeOffTask({
+    taskId,
+    open,
+    say: (line) => toast({ line, track: "task-page: taken off" }),
+    failed,
+    onOff: (wasThisPart) => {
+      setOpen(null);
+      if (wasThisPart) back();
+    },
+  });
 
   const ready = page.status === "ready" ? page : null;
   // The ⋯ (#7897): `taskPageMenuKeys`' rows, in its order and words, which
@@ -270,36 +267,8 @@ export function TaskPage({
             />
           ) : null}
           <ConfirmDialog
-            open={open?.kind === "takeOff"}
+            {...takeOff}
             onOpenChange={(next) => (next ? null : setOpen(null))}
-            title={TASK_PAGE_WORDS.takeOffTitle(
-              open?.kind === "takeOff" ? open.name : "",
-            )}
-            line={TASK_PAGE_WORDS.takeOffBody}
-            commit={TASK_PAGE_WORDS.takeOff}
-            pending={remove.isPending}
-            onConfirm={() => {
-              if (open?.kind !== "takeOff") return;
-              const { taskId: copyId, userId, name } = open;
-              remove.mutate(
-                { id: copyId, assigneeIds: [userId] },
-                {
-                  onSuccess: () => {
-                    setOpen(null);
-                    toast({
-                      line: TASK_PAGE_WORDS.takenOff(name),
-                      track: "task-page: taken off",
-                    });
-                    // The copy on the page was theirs: nothing is left here.
-                    if (copyId === taskId) back();
-                  },
-                  onError: (error) =>
-                    errorToast({
-                      line: failureLine(error, TASK_PAGE_WORDS.failed),
-                    }),
-                },
-              );
-            }}
           />
         </>
       ) : null}
@@ -313,7 +282,7 @@ function TaskPageBody({
   onPerson,
 }: {
   page: TaskPageData;
-  onOpen: (open: Open) => void;
+  onOpen: (open: TaskPageOpen) => void;
   onPerson: (person: TaskPagePerson) => void;
 }) {
   switch (page.status) {
@@ -415,13 +384,12 @@ function TaskSteps({
   taskId: string;
   steps: TaskPageSteps;
 }) {
-  const tick = useSetSubtaskDone();
-  const add = useAddSubtask();
-  const remove = useRemoveStepWithUndo();
-  const hold = usePaidWriteHold();
-  const writable = !hold.hold;
-  const failed = (error: unknown) =>
-    errorToast({ line: failureLine(error, TASK_PAGE_WORDS.stepFailed) });
+  const moves = useTaskStepMoves(taskId, steps, {
+    hold: usePaidWriteHold().hold,
+    failed: (error) =>
+      errorToast({ line: failureLine(error, TASK_PAGE_WORDS.stepFailed) }),
+    notify: toast,
+  });
   const rows: SortableRow[] = steps.rows.map((step) => ({
     key: step.id,
     label: step.title,
@@ -431,34 +399,22 @@ function TaskSteps({
       <Checkbox
         track="task-page: step title"
         checked={step.done}
-        disabled={!steps.canTick || !writable}
-        onCheckedChange={(done) =>
-          tick.mutate({ taskId, subtaskId: step.id, done }, { onError: failed })
-        }
+        disabled={!moves.canTick}
+        onCheckedChange={(done) => moves.tick(step.id, done)}
       >
         {step.title}
       </Checkbox>
     ),
-    trailing:
-      steps.canEdit && writable ? (
-        <IconButton
-          size="small"
-          label={TASK_PAGE_WORDS.removeStep(step.title)}
-          word={TASK_PAGE_WORDS.removeStepWord}
-          onClick={() =>
-            remove.remove(taskId, step, {
-              failed,
-              removed: (undo) =>
-                toast({
-                  line: TASK_PAGE_WORDS.stepRemoved,
-                  action: { label: TASK_PAGE_WORDS.undo, onAction: undo },
-                }),
-            })
-          }
-        >
-          <S.close aria-hidden="true" />
-        </IconButton>
-      ) : undefined,
+    trailing: moves.canEdit ? (
+      <IconButton
+        size="small"
+        label={TASK_PAGE_WORDS.removeStep(step.title)}
+        word={TASK_PAGE_WORDS.removeStepWord}
+        onClick={() => moves.remove(step)}
+      >
+        <S.close aria-hidden="true" />
+      </IconButton>
+    ) : undefined,
   }));
   return (
     <section
@@ -476,21 +432,12 @@ function TaskSteps({
         gripSpace={false}
         onMove={() => {}}
       >
-        {steps.canEdit && writable && !steps.full ? (
+        {moves.canAdd ? (
           <AddLine
             label={TASK_PAGE_WORDS.addStep}
-            placeholder={
-              steps.rows.length > 0
-                ? TASK_PAGE_WORDS.stepPlaceholder
-                : TASK_PAGE_WORDS.addStep
-            }
+            placeholder={moves.placeholder}
             maxLength={TASK_SUBTASK_TITLE_MAX_LENGTH}
-            onAdd={(text) => {
-              const title = text.trim();
-              if (!title) return false;
-              add.mutate({ taskId, title }, { onError: failed });
-              return true;
-            }}
+            onAdd={moves.add}
           />
         ) : null}
       </Sortable>
@@ -611,48 +558,19 @@ const FACT_ICONS: Record<TaskPageFact["kind"], ReactNode> = {
  */
 function MyMoves({ page, onAskMore }: { page: Ready; onAskMore: () => void }) {
   const { task, controls } = page;
-  const moves = useTaskStatusMoves();
   const upload = useUploadTaskPhotos();
   const hold = usePaidWriteHold();
-  const [draft, setDraft] = useState<ProofDraft>(EMPTY_PROOF);
-  const [sending, setSending] = useState(false);
-  const sentBack = page.sentBack !== null;
-  const proofDraft = {
-    link: draft.link,
-    note: draft.note,
-    photoCount: draft.photos.length,
-  };
-  const missing = markDoneProblem(
-    { proofKind: task.proofKind, sentBack },
-    proofDraft,
-  );
-
-  async function markDone() {
-    const check = taskMarkDoneCheck(
-      { proofKind: task.proofKind, sentBack },
-      proofDraft,
-    );
-    if (!check.ok || sending) return;
-    setSending(true);
-    try {
-      const photoPaths =
-        draft.photos.length > 0 ? await upload(draft.photos) : [];
-      await moves.markDone(task, {
-        photoPaths,
-        link: check.proof.proofLink,
-        note: check.proof.completionNote,
-      });
-      setDraft(EMPTY_PROOF);
-    } catch (error) {
+  const [draft, setDraft] = useState<TaskProofDraft<File>>(EMPTY_TASK_PROOF);
+  const proof = useMarkDoneWithProof(page, draft, {
+    upload,
+    onDone: () => setDraft(EMPTY_TASK_PROOF),
+    failed: (error) =>
       errorToast({
         line:
           taskProofRefusal(error) ?? failureLine(error, TASK_PAGE_WORDS.failed),
         track: "task-page: task proof refusal",
-      });
-    } finally {
-      setSending(false);
-    }
-  }
+      }),
+  });
 
   // Mark done is the assignee's: an officer looking in has Mark done for
   // them in the ⋯ instead (`markDoneForThem`).
@@ -664,7 +582,7 @@ function MyMoves({ page, onAskMore }: { page: Ready; onAskMore: () => void }) {
       {controls.markDoneHere ? (
         <ProofFields
           proofKind={task.proofKind}
-          sentBack={sentBack}
+          sentBack={page.sentBack !== null}
           draft={draft}
           onChange={setDraft}
         />
@@ -678,24 +596,18 @@ function MyMoves({ page, onAskMore }: { page: Ready; onAskMore: () => void }) {
         {controls.markDoneHere ? (
           <Button
             variant="main"
-            pending={sending}
-            unmet={hold.hold ?? missing}
-            onClick={() => void markDone()}
+            pending={proof.sending}
+            unmet={hold.hold ?? proof.missing}
+            onClick={() => void proof.markDone()}
           >
             {TASK_PAGE_WORDS.markDone}
           </Button>
         ) : null}
         {controls.reopen ? (
           <Button
-            pending={moves.pending}
+            pending={proof.moving}
             unmet={hold.hold}
-            onClick={() =>
-              void moves.reopen(task).catch((error: unknown) =>
-                errorToast({
-                  line: failureLine(error, TASK_PAGE_WORDS.failed),
-                }),
-              )
-            }
+            onClick={() => void proof.reopen().catch(failed)}
           >
             <S.retry aria-hidden="true" />
             {TASK_PAGE_WORDS.reopen}
@@ -714,18 +626,14 @@ function MyMoves({ page, onAskMore }: { page: Ready; onAskMore: () => void }) {
  */
 function NudgeMove({ task }: { task: TaskRowModel }) {
   const nowMs = useNow();
-  const send = useNudgeTask();
-  const { nameFor } = useMemberDisplayNames();
-  const nudge = useNudgePress(send, toast, (userId) =>
-    memberLabel(nameFor(userId) ?? null, userId),
-  );
+  const { nudge, pending } = useTaskNudge(toast);
   const hold = usePaidWriteHold();
   const waits = taskNudgeWaits(task, nowMs);
   return (
     <div className="fr:flex fr:flex-wrap fr:gap-2">
       <Button
         variant="main"
-        pending={send.isPending}
+        pending={pending}
         unmet={hold.hold ?? (waits ? TASK_NUDGE_WORDS.already : null)}
         onClick={() => nudge(task)}
       >
@@ -750,25 +658,20 @@ function People({
   onPerson,
 }: {
   page: Ready;
-  onOpen: (open: Open) => void;
+  onOpen: (open: TaskPageOpen) => void;
   onPerson: (person: TaskPagePerson) => void;
 }) {
   const people = page.people!;
-  const { avatarFor, avatarTintFor, nameFor } = useMemberDisplayNames();
-  const confirm = useConfirmTask();
-  const approve = useApproveTaskExtension();
+  const { avatarFor, avatarTintFor } = useMemberDisplayNames();
+  const answers = useTaskPeopleAnswers(failed);
+  const { acting } = answers;
   const hold = usePaidWriteHold();
-  const [acting, setActing] = useState<string | null>(null);
-  const failed = (error: unknown) =>
-    errorToast({ line: failureLine(error, TASK_PAGE_WORDS.failed) });
   // Beside Calendar's list (#8003) a row keeps its name readable: the one
   // button waiting on the officer stands for the status, and the proof's
   // thumbnail is a tap away on that person's own part.
   const tight = usePaneWidth() === "side";
   // Nudge a person about their part (#8003), from their row's ⋯.
-  const nudge = useNudgePress(useNudgeTask(), toast, (userId) =>
-    memberLabel(nameFor(userId) ?? null, userId),
-  );
+  const { nudge } = useTaskNudge(toast);
   const add = useTaskAddPeople(page, {
     hold: hold.hold,
     say: (line) => toast({ line, track: "task-page: add people" }),
@@ -843,13 +746,7 @@ function People({
                     unmet={hold.hold}
                     pending={acting === `confirm:${person.taskId}`}
                     disabled={acting !== null}
-                    onClick={() => {
-                      setActing(`confirm:${person.taskId}`);
-                      confirm.mutate(person.taskId, {
-                        onError: failed,
-                        onSettled: () => setActing(null),
-                      });
-                    }}
+                    onClick={() => answers.confirm(person)}
                   >
                     {TASK_PAGE_WORDS.confirm}
                   </Button>
@@ -859,28 +756,20 @@ function People({
                     size="small"
                     pending={acting === `approve:${person.taskId}`}
                     disabled={acting !== null}
-                    onClick={() => {
-                      setActing(`approve:${person.taskId}`);
-                      approve.mutate(
-                        {
-                          taskId: person.taskId,
-                          requestId: person.extensionId!,
-                        },
-                        { onError: failed, onSettled: () => setActing(null) },
-                      );
-                    }}
+                    onClick={() => answers.approve(person)}
                   >
                     {TASK_PAGE_WORDS.approve}
                   </Button>
                 ) : null}
                 <PersonMenu
-                  person={person}
-                  disabled={acting !== null}
-                  hold={hold.hold}
-                  onOpen={onOpen}
-                  onNudge={(them) =>
-                    nudge({ id: them.taskId, assigneeId: them.userId })
-                  }
+                  name={person.name}
+                  entries={taskPersonMenuEntries(person, {
+                    icons: PERSON_ICONS,
+                    hold: hold.hold,
+                    disabled: acting !== null,
+                    onOpen,
+                    onNudge: nudge,
+                  })}
                 />
               </>
             }
@@ -898,71 +787,8 @@ const PERSON_ICONS: Record<TaskPersonMenuKey, ReactNode> = {
   takeOff: <S.removeMember />,
 };
 
-/**
- * A person row's ⋯ (#7897): the rare answers (`taskPersonMenuKeys`), Send
- * back beside a Confirm, Decline beside an Approve, then after a line Take
- * off this task, in red. The main answer is the row's own button.
- */
-function PersonMenu({
-  person,
-  disabled,
-  hold,
-  onOpen,
-  onNudge,
-}: {
-  person: TaskPagePerson;
-  disabled: boolean;
-  hold: string | null;
-  onOpen: (open: Open) => void;
-  onNudge: (person: TaskPagePerson) => void;
-}) {
-  const keys = taskPersonMenuKeys(person);
-  if (keys.length === 0) return null;
-  const entries: MenuEntry[] = [];
-  for (const key of keys) {
-    if (key === "takeOff" && entries.length > 0) entries.push("separator");
-    if (key === "nudge") {
-      entries.push({
-        label: person.nudgeWaits
-          ? TASK_NUDGE_WORDS.nudged
-          : TASK_NUDGE_WORDS.nudge,
-        icon: PERSON_ICONS.nudge,
-        disabled: disabled || person.nudgeWaits || hold !== null,
-        onSelect: () => onNudge(person),
-      });
-      continue;
-    }
-    entries.push({
-      label:
-        key === "sendBack"
-          ? TASK_PAGE_WORDS.sendBack
-          : key === "decline"
-            ? TASK_PAGE_WORDS.decline
-            : TASK_PAGE_WORDS.takeOff,
-      icon: PERSON_ICONS[key],
-      danger: key === "takeOff",
-      disabled: disabled || (key === "sendBack" && hold !== null),
-      onSelect: () =>
-        onOpen(
-          key === "sendBack"
-            ? { kind: "sendBack", taskId: person.taskId, name: person.name }
-            : key === "decline"
-              ? {
-                  kind: "decline",
-                  taskId: person.taskId,
-                  requestId: person.extensionId!,
-                  name: person.name,
-                }
-              : {
-                  kind: "takeOff",
-                  taskId: person.taskId,
-                  userId: person.userId,
-                  name: person.name,
-                },
-        ),
-    });
-  }
-  return (
-    <MoreMenu size="small" label={moreLabel(person.name)} entries={entries} />
-  );
+/** A person row's ⋯, by `taskPersonMenuEntries`; nothing when it is empty. */
+function PersonMenu({ name, entries }: { name: string; entries: MenuEntry[] }) {
+  if (entries.length === 0) return null;
+  return <MoreMenu size="small" label={moreLabel(name)} entries={entries} />;
 }

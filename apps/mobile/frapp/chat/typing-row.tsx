@@ -28,8 +28,11 @@ import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
  * conversation the header already names them, so `named={false}` leaves the
  * words out; a screen reader still hears them.
  *
- * Its room is kept while nobody types, so the messages never move as
- * someone starts and stops. It takes no touches: they reach the messages.
+ * It takes room only while someone types, so the last message otherwise
+ * rests just over the composer (Paul, 2026-12-22); the messages move up one
+ * line for it as they do for a message, whose place it is holding. The view
+ * itself stays, empty, so a screen reader hears the words change in it. It
+ * takes no touches: they reach the messages.
  */
 export function TypingRow({
   typingUsers,
@@ -50,7 +53,7 @@ export function TypingRow({
   return (
     <View
       pointerEvents="none"
-      style={styles.row}
+      style={[styles.row, line !== null && styles.someone]}
       accessible={line !== null}
       accessibilityLabel={line?.spoken}
       accessibilityLiveRegion="polite"
@@ -152,9 +155,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: space[2.5],
-    minHeight: size.faceMedium,
     paddingHorizontal: size.screenInset,
   },
+  someone: { minHeight: size.faceMedium },
   lead: { width: size.face, alignItems: "center" },
   // Two faces stacked in the face's column, the second over the first,
   // ringed in the ground so they read apart; it leans a little past the

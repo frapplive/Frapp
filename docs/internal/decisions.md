@@ -7,6 +7,7 @@
 - **Rulings that live in their owning doc.** Where a subject has a doc of its own, its rulings live there instead of here:
   - Queueing your own pull request, the pull request lifecycle (two tries then eyes, merge conflicts, PR size) and stacked pull requests: [`pr-babysitting.md` § Queueing your own pull request](../ci-cd/pr-babysitting.md#queueing-your-own-pull-request), [§ The pull request lifecycle](../ci-cd/pr-babysitting.md#the-pull-request-lifecycle) and [§ Stacked pull requests](../ci-cd/pr-babysitting.md#stacked-pull-requests). That page keeps each rule with its date and issue; his exact words are in Git history at `89bcc2a`.
   - Each ADR keeps its own decision and history in [`spec/architecture/adr/`](../../spec/architecture/adr/README.md).
+  - Study hours, rebuilt from the ground up (Paul, 2026-12-22, [#8758](https://github.com/frapplive/Frapp/issues/8758)): [`study-hours.md`](../../spec/behavior/study-hours.md). His words are in the issue.
 - **Adding a ruling.** When Paul decides something that changes a rule in `AGENTS.md`, the short line changes there and his words, dated and with their issue, go here under their subject (or in the owning doc above). A rule enters `AGENTS.md` only by the test in [§ What belongs in AGENTS.md](#what-belongs-in-agentsmd).
 
 ## What belongs in AGENTS.md

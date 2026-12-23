@@ -112,35 +112,28 @@ export function useMarkDoneWithUndo(
  * Due date's quick days (#8003), on web's submenu and the phone's sheet:
  * the task form's own save (`taskQuickDueSave`), sent at once and said with
  * one Undo that puts the old due back, so a stray Today is one press to
- * take back. Returns `"ask"` when a repeating copy needs This task or All
- * upcoming first; call again with the picked `scope`. A task given to
- * several people moves on everyone's copy, as Edit does. Undo is offered
- * where one due puts everything back: not on a series, nor on a group whose
- * copies were due at different times (someone was given more time).
+ * take back. On a repeating task it moves this copy alone, since a moved day
+ * is never the series' (`taskSaveScope`). A task given to several people
+ * moves on everyone's copy, as Edit does. Undo is offered where one due puts
+ * everything back: not on a group whose copies were due at different times
+ * (someone was given more time).
  * `update` is the app's `useUpdateTask()`, `tasksQuery` its `useTasks()`.
  */
 export function useQuickDueMove(
   notify: (notice: Notice) => void,
   update: ReturnType<typeof useUpdateTask>,
   tasksQuery: Pick<ReturnType<typeof useTasks>, "data">,
-): (
-  task: TaskRowModel,
-  day: string,
-  now: Date,
-  scope?: "instance" | "series",
-) => "ask" | undefined {
+): (task: TaskRowModel, day: string, now: Date) => void {
   const { mutate } = update;
   const { data: tasks } = tasksQuery;
   return useCallback(
-    (task, day, now, scope) => {
+    (task, day, now) => {
       const saved = taskQuickDueSave(task, day, now);
-      if (saved.kind === "unchanged") return undefined;
+      if (saved.kind === "unchanged") return;
       if (saved.kind === "refused") {
         notify({ failed: true, line: saved.problem });
-        return undefined;
+        return;
       }
-      const chosen = scope ?? saved.scope;
-      if (chosen === "ask") return "ask";
       const failed = (error: unknown) =>
         notify({
           failed: true,
@@ -148,7 +141,7 @@ export function useQuickDueMove(
         });
       // A due move never hands the task over, so it is always one write.
       const send = (due: TaskFormEdit, after: () => void) => {
-        for (const body of taskEditWrites(task, due, chosen)) {
+        for (const body of taskEditWrites(task, due, "instance")) {
           mutate({ id: task.id, body }, { onSuccess: after, onError: failed });
         }
       };
@@ -159,22 +152,20 @@ export function useQuickDueMove(
       send(saved.body, () =>
         notify({
           line: TASK_MENU_WORDS.dueMoved,
-          action:
-            chosen === "instance" && oneDue
-              ? {
-                  label: TOAST_UNDO_WORD,
-                  onAction: () => {
-                    if (undone) return;
-                    undone = true;
-                    send({ due_date: task.dueDay, due_at: task.dueAt }, () =>
-                      notify({ line: TASK_MENU_WORDS.dueMoved }),
-                    );
-                  },
-                }
-              : undefined,
+          action: oneDue
+            ? {
+                label: TOAST_UNDO_WORD,
+                onAction: () => {
+                  if (undone) return;
+                  undone = true;
+                  send({ due_date: task.dueDay, due_at: task.dueAt }, () =>
+                    notify({ line: TASK_MENU_WORDS.dueMoved }),
+                  );
+                },
+              }
+            : undefined,
         }),
       );
-      return undefined;
     },
     [mutate, notify, tasks],
   );

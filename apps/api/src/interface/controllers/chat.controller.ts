@@ -40,6 +40,9 @@ import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
+import { ReadsEarly } from '../decorators/reads-early.decorator';
+import { readChannelEarly } from '../../infrastructure/supabase/channel-early-read';
+import { readChannelOpenEarly } from '../../infrastructure/supabase/channel-open-early-read';
 import {
   FreeTier,
   SubscriptionExempt,
@@ -695,6 +698,7 @@ export class ChatController {
    * read. No `@VerifySessionLocally`: it returns signed URLs to files.
    */
   @Get(':id/open')
+  @ReadsEarly(readChannelOpenEarly)
   @ApiOperation({
     summary:
       'What a channel screen reads when it opens: the channel, its newest messages with their reactions, files and link images, members, mention roles and background',
@@ -710,6 +714,7 @@ export class ChatController {
 
   @Post(':id/messages')
   @KeepsGuardReads()
+  @ReadsEarly(readChannelEarly)
   @ApiOperation({
     summary: 'Send a message (hot path; idempotent on client_message_id)',
   })
@@ -1343,6 +1348,7 @@ export class ChatController {
 
   @Post(':id/read')
   @KeepsGuardReads()
+  @ReadsEarly(readChannelEarly)
   @ApiOperation({ summary: 'Mark channel as read' })
   @ApiCreatedResponse({ type: ChannelReadStampDto })
   async markRead(

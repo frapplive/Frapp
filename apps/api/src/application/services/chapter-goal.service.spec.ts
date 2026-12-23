@@ -78,7 +78,7 @@ describe('ChapterGoalService', () => {
             { role_id: PRESIDENT, target: 20 },
           ],
         }),
-        row('study', {
+        row('service', {
           everyone: null,
           roles: [{ role_id: PLEDGE, target: 480 }],
         }),
@@ -87,17 +87,15 @@ describe('ChapterGoalService', () => {
       // A pledge who is also president answers to the president's goal.
       expect(
         await service.goalsForMember(CHAPTER, [PLEDGE, PRESIDENT]),
-      ).toEqual({ points: 20, service: null, study: 480 });
+      ).toEqual({ points: 20, service: 480 });
       expect(await service.goalsForMember(CHAPTER, [PLEDGE])).toEqual({
         points: 60,
-        service: null,
-        study: 480,
+        service: 480,
       });
       // No role set apart: everyone's goal, and none where there is none.
       expect(await service.goalsForMember(CHAPTER, [BROTHER])).toEqual({
         points: 40,
         service: null,
-        study: null,
       });
     });
 
@@ -125,28 +123,45 @@ describe('ChapterGoalService', () => {
 
     it("holds a role set apart with no goal to none, over everyone's", async () => {
       const { service } = build([
-        row('study', {
+        row('service', {
           everyone: 360,
           roles: [{ role_id: PLEDGE, target: null }],
         }),
       ]);
-      expect((await service.goalsForMember(CHAPTER, [PLEDGE])).study).toBe(
+      expect((await service.goalsForMember(CHAPTER, [PLEDGE])).service).toBe(
         null,
       );
-      expect((await service.goalsForMember(CHAPTER, [BROTHER])).study).toBe(
+      expect((await service.goalsForMember(CHAPTER, [BROTHER])).service).toBe(
         360,
       );
     });
 
     it("drops a stored role target past the measure's ceiling", async () => {
       const { service } = build([
-        row('study', {
+        row('service', {
           everyone: 360,
           roles: [{ role_id: PLEDGE, target: 90_000 }],
         }),
       ]);
-      expect((await service.getGoals(CHAPTER)).study.roles).toEqual([]);
-      expect((await service.goalsForMember(CHAPTER, [PLEDGE])).study).toBe(360);
+      expect((await service.getGoals(CHAPTER)).service.roles).toEqual([]);
+      expect((await service.goalsForMember(CHAPTER, [PLEDGE])).service).toBe(
+        360,
+      );
+    });
+
+    it('leaves out a study goal saved before study hours were rebuilt', async () => {
+      const { service } = build([
+        row('service', { everyone: 600, roles: [] }),
+        row('study' as never, { everyone: 360, roles: [] }),
+      ]);
+      expect(await service.goalsForMember(CHAPTER, [PLEDGE])).toEqual({
+        points: null,
+        service: 600,
+      });
+      expect(Object.keys(await service.getGoals(CHAPTER))).toEqual([
+        'points',
+        'service',
+      ]);
     });
 
     it('ignores a role that was deleted after its goal was set', async () => {
@@ -176,7 +191,6 @@ describe('ChapterGoalService', () => {
       expect(await service.goalsForUser(CHAPTER, 'user-1')).toEqual({
         points: 60,
         service: null,
-        study: null,
       });
       expect(memberRepo.findByUserAndChapter).toHaveBeenCalledWith(
         'user-1',
@@ -226,10 +240,10 @@ describe('ChapterGoalService', () => {
         everyone: 360,
         roles: [{ role_id: PLEDGE, target: null }],
       };
-      await service.setGoals(CHAPTER, 'study', goals, 'officer-1');
+      await service.setGoals(CHAPTER, 'service', goals, 'officer-1');
       expect(goalRepo.upsert).toHaveBeenCalledWith(
         CHAPTER,
-        'study',
+        'service',
         goals,
         'officer-1',
       );
@@ -255,12 +269,12 @@ describe('ChapterGoalService', () => {
     it.each([
       [
         "a target past the measure's ceiling",
-        'study',
-        { everyone: 81 * 60, roles: [] },
+        'service',
+        { everyone: 501 * 60, roles: [] },
       ],
       [
         "a role's target past the measure's ceiling",
-        'study',
+        'service',
         { everyone: null, roles: [{ role_id: PLEDGE, target: 90_000 }] },
       ],
       [

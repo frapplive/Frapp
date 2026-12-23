@@ -138,14 +138,14 @@ What the schema doesn't tell you:
 
 ### Points & Events
 
-- A transaction's category is one of `ATTENDANCE`, `ACADEMIC`, `SERVICE`, `FINE`, `MANUAL`, `STUDY` or `PREDICTION`.
+- A transaction's category is one of `ATTENDANCE`, `ACADEMIC`, `SERVICE`, `FINE`, `MANUAL`, `STUDY` or `PREDICTION`. Nothing writes `STUDY` since 2026-12-22 (#8758); old rows keep it.
 - The points ledger is only ever added to. A correction is a new row, and a balance is the sum of the rows: [`points.md`](../behavior/points.md).
 
 ### Communications
 
 - There are two poll systems. `poll_votes` belongs to the old one, and a poll card's votes are rows in `chat_message_actions`: [`polls.md`](../behavior/polls.md). Reactions are split the same way, between `message_reactions` (old) and `chat_message_actions`.
 - `chat_messages.kind` has no database check. The allowed kinds are `CHAT_MESSAGE_KINDS`, kept in three places: `@repo/validation`, `chat.entity.ts` and `@repo/chat-core`. Change all three.
-- `chat_message_attachments.external_url` is always null for messages imported from Discord. Discord's links are signed and expire, and serving one would go around our private bucket. To find a file that failed to copy, use `discord_import_files`.
+- `chat_message_attachments.external_url` is always null for messages imported from Discord. Discord's links are signed and expire, and serving one would go around our private bucket. `discord_import_files` lists the files that failed to copy.
 - `client_message_id` and `external_message_id` stay separate columns. The first stops a retry from posting twice, and the second stops an import from doing so.
 
 ## 5.1 Repository Conventions
@@ -234,7 +234,7 @@ The standards are [`engineering.md`](../engineering.md). Which checks block a me
 - After every reconnect the worker looks back 15 minutes for messages nobody claimed.
 - The presence topic and payload are a contract between the clients and the worker, held by `packages/chat-core/src/presence-contract.spec.ts`. When they drift, members get pushes for the channel they are looking at.
 - Imported messages send no push and never count as unread.
-- `supabase/functions/discord-attachment-copy` is the only Edge Function. It copies Discord files so the bytes never pass through the API (ADR-26). Sending went through one once and doesn't any more (ADR-11).
+- There is no Edge Function. Sending went through one once (ADR-11), and the Discord import's file copy did until the import was removed (ADR-26).
 
 What a member is owed when sending fails: [`message-delivery.md`](../ui/resilience/message-delivery.md). Chat's rules: [`chat/`](../behavior/chat/README.md). Who gets a push: [`notifications.md`](../behavior/notifications.md#chat-notification-preferences).
 

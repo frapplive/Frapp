@@ -234,6 +234,7 @@ const SCREEN_TILES: Record<string, NotificationTileKind> = {
   // Suggested tasks to review (#4313) are task business.
   ai_suggestions: "tasks",
   chat_reports: "reports",
+  // Sent until the import went (#8715); the rows stay in the list.
   discord_import: "import",
   // The weekly recap push (#4985).
   activity: "recap",
@@ -667,7 +668,7 @@ export const NOTIFICATION_PLACE: Record<
  * with your invite" and "asked for a new invite" name the person asking),
  * or the roster isn't known (`isMember` left out). A points notice opens
  * your Profile's Points tab, and your own service hours' notice its Hours
- * tab; an approver's "<Name> logged hours" opens Waiting for review.
+ * tab, on Study when it says what study hours you owe (#8758); an approver's "<Name> logged hours" opens Waiting for review.
  * `null` when the kind has nowhere to go (`NOTIFICATION_PLACE`).
  */
 export interface NotificationTarget {
@@ -696,7 +697,7 @@ export function notificationTarget(
     place,
     memberUserId: person && isMember?.(person) ? person : null,
     profileDoor:
-      look.kind === "points" ? "points" : ownHours ? "service" : null,
+      look.kind === "points" ? "points" : ownHours ? ownHoursDoor(row) : null,
     // "<Name> logged 2 service hours" is an approver's notice about someone
     // else's entry: their own Hours tab doesn't hold it, so it opens the
     // review queue.
@@ -724,6 +725,12 @@ export function suggestionsNoticeSource(
         ? stringAt(target, "sourceId")
         : null,
   };
+}
+
+function ownHoursDoor(row: NotificationRowInput): ProfileDoor {
+  const data = isRecord(row.data) ? row.data : {};
+  const target = isRecord(data.target) ? data.target : {};
+  return stringAt(target, "view") === "study" ? "study" : "service";
 }
 
 function targetScreen(row: NotificationRowInput): string | null {

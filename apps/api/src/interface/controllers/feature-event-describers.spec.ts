@@ -132,8 +132,21 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
   },
   'AttendanceController.setMark': {
     'attendance-mark-set': [
-      ['a Late', { body: { status: 'LATE' } }, { status: 'LATE' }],
-      ['a clear', { body: { status: null } }, { status: 'CLEARED' }],
+      [
+        'a Late',
+        { body: { status: 'LATE' } },
+        { status: 'LATE', study_minutes_set: false },
+      ],
+      [
+        'a Here with the study time picked by hand',
+        { body: { status: 'PRESENT', study_minutes: 90 } },
+        { status: 'PRESENT', study_minutes_set: true },
+      ],
+      [
+        'a clear',
+        { body: { status: null } },
+        { status: 'CLEARED', study_minutes_set: false },
+      ],
     ],
   },
   'AttendanceController.markAllHere': {
@@ -499,25 +512,6 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
       ],
     ],
   },
-  'DiscordImportController.create': {
-    'discord-import-created': [
-      ['an import', { result: { source: 'export' } }, { source: 'export' }],
-    ],
-  },
-  'DiscordImportController.start': {
-    'discord-import-started': [
-      [
-        'with a cutoff',
-        { result: { messages_after: '2026-01-01T00:00:00Z' } },
-        { has_cutoff: true },
-      ],
-      [
-        'without one',
-        { result: { messages_after: null } },
-        { has_cutoff: false },
-      ],
-    ],
-  },
   'EventController.addAgendaItem': {
     'event-agenda-item-added': [
       [
@@ -739,9 +733,26 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
   'StudySessionController.stop': {
     'study-session-stopped': [
       [
-        'a lapsed pause',
-        { result: { status: 'PAUSED_EXPIRED', total_foreground_minutes: 42 } },
-        { outcome: 'paused_expired', duration_minutes: 42 },
+        'a stopped timer',
+        { result: { status: 'COMPLETED', total_foreground_minutes: 42 } },
+        { outcome: 'completed', duration_minutes: 42 },
+      ],
+    ],
+  },
+  'StudyHoursController.setRequirements': {
+    'study-hours-set': [
+      [
+        'three hours a week for five members, one of whom had it already',
+        {
+          body: {
+            user_ids: ['a', 'b', 'c', 'd', 'e'],
+            minutes: 180,
+            kind: 'weekly',
+          },
+          result: { changed: 4 },
+        },
+        // Counts, never who.
+        { kind: 'weekly', minutes: 180, count: 4 },
       ],
     ],
   },

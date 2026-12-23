@@ -137,7 +137,7 @@ export const ARCHETYPES = Object.freeze({
       "chapter-settings": true,
       events: true, tasks: true, points: true, hours: true, dues: true,
       polls: true, rush: true, backwork: true, documents: true, reports: true,
-      onboarding: true, geofences: false,
+      onboarding: true,
       // prototype extras
       academics: true, philanthropy: true, risk: true,
       billing: true, lines: false, networking: false, standards: false,
@@ -161,7 +161,7 @@ export const ARCHETYPES = Object.freeze({
       "chapter-settings": true,
       events: true, tasks: true, points: true, hours: true, dues: true,
       polls: true, rush: true, backwork: true, documents: true, reports: true,
-      onboarding: true, geofences: false,
+      onboarding: true,
       academics: true, philanthropy: true, risk: true,
       billing: true, lines: false, networking: false, standards: true,
       serviceFirst: false,
@@ -184,7 +184,7 @@ export const ARCHETYPES = Object.freeze({
       "chapter-settings": true,
       events: true, tasks: true, points: false, hours: true, dues: true,
       polls: false, rush: false, backwork: true, documents: true, reports: true,
-      onboarding: true, geofences: false,
+      onboarding: true,
       academics: false, philanthropy: true, risk: false,
       billing: true, lines: true, networking: false, standards: false,
       serviceFirst: false,
@@ -207,7 +207,7 @@ export const ARCHETYPES = Object.freeze({
       "chapter-settings": true,
       events: true, tasks: true, points: true, hours: true, dues: true,
       polls: true, rush: false, backwork: true, documents: true, reports: true,
-      onboarding: true, geofences: false,
+      onboarding: true,
       academics: true, philanthropy: true, risk: true,
       billing: true, lines: true, networking: false, standards: false,
       serviceFirst: false,
@@ -230,7 +230,7 @@ export const ARCHETYPES = Object.freeze({
       "chapter-settings": true,
       events: true, tasks: true, points: true, hours: false, dues: true,
       polls: true, rush: true, backwork: true, documents: true, reports: true,
-      onboarding: true, geofences: false,
+      onboarding: true,
       academics: true, philanthropy: false, risk: false,
       billing: true, lines: false, networking: true, standards: false,
       serviceFirst: false,
@@ -253,7 +253,7 @@ export const ARCHETYPES = Object.freeze({
       "chapter-settings": true,
       events: true, tasks: true, points: false, hours: true, dues: true,
       polls: true, rush: true, backwork: true, documents: true, reports: true,
-      onboarding: true, geofences: false,
+      onboarding: true,
       academics: false, philanthropy: true, risk: false,
       billing: true, lines: false, networking: false, standards: false,
       serviceFirst: true,
@@ -276,7 +276,7 @@ export const ARCHETYPES = Object.freeze({
       "chapter-settings": true,
       events: true, tasks: false, points: false, hours: false, dues: true,
       polls: false, rush: false, backwork: true, documents: true, reports: false,
-      onboarding: false, geofences: false,
+      onboarding: false,
       academics: true, philanthropy: false, risk: false,
       billing: true, lines: false, networking: false, standards: false,
       serviceFirst: false,
@@ -299,7 +299,7 @@ export const ARCHETYPES = Object.freeze({
       "chapter-settings": true,
       events: true, tasks: true, points: false, hours: false, dues: false,
       polls: false, rush: true, backwork: false, documents: false, reports: false,
-      onboarding: false, geofences: false,
+      onboarding: false,
       academics: false, philanthropy: false, risk: false,
       billing: false, lines: false, networking: false, standards: false,
       serviceFirst: false,
@@ -402,7 +402,7 @@ export const MODULE_CATALOG: readonly ModuleCatalogEntry[] = Object.freeze([
     ]),
   },
   {
-    key: "hours", label: "Service hours", icon: "clock", tier: "paid", alwaysOn: false,
+    key: "hours", label: "Service and study hours", icon: "clock", tier: "paid", alwaysOn: false,
     description: "Service/philanthropy time tracking with approval queue.",
     subFeatures: Object.freeze([
       { key: "hours.selfReport", label: "Self-reported submissions",        defaultOn: true },
@@ -478,11 +478,6 @@ export const MODULE_CATALOG: readonly ModuleCatalogEntry[] = Object.freeze([
       { key: "onboarding.bigLittle",label: "Big/Little pairing",       defaultOn: true },
       { key: "onboarding.quiz",     label: "History/values quiz",      defaultOn: true },
     ]),
-  },
-  {
-    key: "geofences", label: "Study zones", icon: "map-pin", tier: "paid", alwaysOn: false,
-    description: "Geo-fenced check-in zones for events and chapter house.",
-    subFeatures: Object.freeze([]),
   },
 
   // ── Prototype extras (archetype-specific paid features) ──────────────────
@@ -671,8 +666,7 @@ export function vocab(key: VocabKey, chapterConfig?: VocabConfig): string {
  * than inline sentence-case prose. `vocab()`'s own multi-word defaults are
  * sentence case — only the first word capitalized ("New member", "Pledge
  * class") — but the seeded role these terms describe is always displayed
- * fully capitalized elsewhere (e.g. the Discord-import role mapping step's
- * "New Member"), so a caller quoting the term as a proper noun should apply
+ * fully capitalized elsewhere ("New Member"), so a caller quoting the term as a proper noun should apply
  * this rather than assume `vocab()`'s casing.
  */
 export function titleCase(term: string): string {

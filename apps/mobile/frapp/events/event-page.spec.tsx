@@ -57,6 +57,8 @@ const state = vi.hoisted(() => ({
   page: { status: "loading" } as EventPage,
   minutes: { status: "none" } as EventMinutes,
   people: null as MinutesPeople | null,
+  /** The slot for minutes not posted yet (`useMinutesNotYet`). */
+  notYet: { status: "hidden" } as { status: "hidden" | "loading" },
   push: vi.fn(),
   send: vi.fn(),
   edit: vi.fn(),
@@ -238,7 +240,7 @@ vi.mock("@repo/hooks/minutes-tell", () => ({
 }));
 // The slot for minutes not posted yet is `minutes-not-yet.spec.tsx`'s.
 vi.mock("@repo/hooks/minutes-not-yet", () => ({
-  useMinutesNotYet: () => ({ status: "hidden" }),
+  useMinutesNotYet: () => state.notYet,
   useMinutesStartCard: () => null,
 }));
 // Send in chat's and To tell's picker read their list in the shared
@@ -330,6 +332,7 @@ import {
   MEETING_TRANSCRIPT_COPY,
   COMPOSER_CARD_WORDS,
   MINUTES_DRAFT_COPY,
+  MINUTES_NOT_YET_COPY,
   MINUTES_PAGE_COPY,
   SIMILAR_TASK_COPY,
   SUGGESTION_KIND_COPY,
@@ -350,6 +353,8 @@ const EVENT = { id: "e1", name: "Chapter" } as Ready["event"];
 function ready(overrides: Partial<Ready>): Ready {
   return {
     status: "ready",
+    answered: true,
+    unread: null,
     event: EVENT,
     phase: "upcoming",
     type: { name: "Chapter meeting", color: null },
@@ -370,8 +375,11 @@ function ready(overrides: Partial<Ready>): Ready {
     attendanceAction: null,
     attendanceComplete: false,
     cameLine: null,
+    ownStudy: null,
+    studySession: false,
     startNow: null,
     live: null,
+    liveReading: false,
     excuses: null,
     myExcuse: { kind: "none" },
     people: { kind: "invitees", rows: [], count: "0 people" },
@@ -684,6 +692,7 @@ describe("an event's screen on the phone", () => {
     state.liveRecordings = [];
     state.liveRecordingsRead = [];
     state.minutesBar = null;
+    state.notYet = { status: "hidden" };
     state.hold = null;
     state.card = null;
     state.readers = null;
@@ -1208,6 +1217,47 @@ describe("an event's screen on the phone", () => {
     expect(labelled(EVENT_PAGE_WORDS.takeAttendance)).toHaveLength(0);
   });
 
+  it("says the hours a study session gave you, after how many came (#8758)", async () => {
+    state.page = ready({
+      phase: "past",
+      cameLine: "9 of 11 came",
+      ownStudy: "Here · 1 hour",
+    });
+    await draw();
+    expect(screenText(tree!)).toContain("9 of 11 came · Here · 1 hour");
+    act(() => tree!.unmount());
+    // Someone who can't see how many came still sees their own.
+    state.page = ready({ phase: "past", ownStudy: "Here · 1 hour" });
+    await draw();
+    expect(screenText(tree!).split("\n")).toContain("Here · 1 hour");
+  });
+
+  it("is only its people at a study session: no Minutes card and no tabs (#8758)", async () => {
+    state.notYet = { status: "loading" };
+    const minutes = () =>
+      tree!.root.findAll(
+        (node) =>
+          node.props.accessibilityLabel === MINUTES_NOT_YET_COPY.loading,
+      );
+    const event = {
+      phase: "past" as const,
+      canTakeAttendance: true,
+      attendanceAction: EVENT_PAGE_WORDS.editAttendance,
+    };
+    state.page = ready(event);
+    await draw();
+    expect(minutes()).not.toHaveLength(0);
+    act(() => tree!.unmount());
+
+    state.page = ready({ ...event, studySession: true });
+    await draw();
+    expect(minutes()).toHaveLength(0);
+    expect(
+      tree!.root.findAll((node) => node.props.accessibilityRole === "tab"),
+    ).toHaveLength(0);
+    expect(screenText(tree!)).toContain("Marking attendance");
+  });
+
   it("marks attendance in People once the meeting is over, with no main button (#7976)", async () => {
     state.page = ready({
       phase: "past",
@@ -1241,6 +1291,44 @@ describe("an event's screen on the phone", () => {
         (node) => node.props.main?.label === EVENT_PAGE_WORDS.takeAttendance,
       ),
     ).not.toHaveLength(0);
+  });
+
+  it("brings the foot's bar once, when who is here and whose minutes are both read", async () => {
+    const live = {
+      phase: "live",
+      canTakeAttendance: true,
+      attendanceAction: EVENT_PAGE_WORDS.takeAttendance,
+    } as const;
+    const bars = () =>
+      tree!.root.findAll((node) => node.props.main !== undefined).length;
+    state.page = ready({ ...live, liveReading: true });
+    await draw();
+    expect(bars()).toBe(0);
+    state.page = ready(live);
+    state.minutesBar = { line: null, draftId: null, reading: true };
+    await draw();
+    expect(bars()).toBe(0);
+    state.minutesBar = { line: null, draftId: null, reading: false };
+    await draw();
+    expect(bars()).toBeGreaterThan(0);
+    state.minutesBar = null;
+  });
+
+  it("stays up when its own read fails, and says so with Try again", async () => {
+    const retry = vi.fn();
+    state.page = ready({
+      answered: false,
+      unread: { error: { statusCode: 500 }, retrying: false, retry },
+    });
+    await draw();
+    expect(screenText(tree!)).toContain("Sunday, December 6");
+    const said = state.toast.mock.calls.at(-1)![0] as {
+      line: string;
+      retry?: () => void;
+    };
+    expect(said.line).toBe(EVENT_PAGE_WORDS.cantLoad);
+    said.retry!();
+    expect(retry).toHaveBeenCalled();
   });
 
   it("keeps Take attendance beside Post while a draft holds the foot and the meeting is on", async () => {

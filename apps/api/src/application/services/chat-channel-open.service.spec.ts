@@ -1,7 +1,7 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import type { ChatMessageAction } from '#domain/entities/chat.entity';
+import { CHANNEL_OPEN_PAGE_LIMIT } from '../../infrastructure/supabase/channel-open-early-read';
 import {
-  CHANNEL_OPEN_PAGE_LIMIT,
   ChatChannelOpenService,
   visibleActions,
 } from './chat-channel-open.service';

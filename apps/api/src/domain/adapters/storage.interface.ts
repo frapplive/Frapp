@@ -19,21 +19,6 @@ export interface StorageObject {
   sizeBytes?: number;
 }
 
-/** Options for {@link IStorageProvider.getSignedUploadUrl}. */
-export interface SignedUploadOptions {
-  /**
-   * Allow the signed URL to overwrite an object that already exists.
-   *
-   * Off by default, which is the right default for a member upload: a
-   * server-minted key is unique per upload, so a collision means something is
-   * wrong. On for the Discord archive importer, where a re-signed key is a
-   * resumed upload — verified against the local stack, re-signing an existing
-   * key without this answers 409 Duplicate, which would strand an admin whose
-   * upload dropped halfway through a several-thousand-file archive.
-   */
-  upsert?: boolean;
-}
-
 export interface IStorageProvider {
   getSignedUploadUrl(
     bucket: string,
@@ -54,7 +39,6 @@ export interface IStorageProvider {
      * that package's `upload-allowlists.ts` and #1230.
      */
     contentType: string,
-    options?: SignedUploadOptions,
   ): Promise<string>;
   getSignedDownloadUrl(
     bucket: string,
@@ -115,8 +99,7 @@ export interface IStorageProvider {
    *
    * Not for bytes that come from somewhere else. Everything this process sends
    * to Storage is outbound bandwidth Render bills, so a file fetched from a
-   * third party is copied inside Supabase instead: the Discord bot importer's
-   * attachments go through `IArchiveMediaCopier` (ADR-26).
+   * third party should be copied inside Supabase instead (ADR-26).
    *
    * Two existing callers send bytes from elsewhere: Google Drive copies, and a
    * member's photo rewritten without its location metadata, written back over

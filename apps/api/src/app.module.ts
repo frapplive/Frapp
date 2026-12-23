@@ -39,6 +39,7 @@ import { FinancialInvoiceModule } from './modules/financial-invoice/financial-in
 import { BackworkModule } from './modules/backwork/backwork.module';
 import { ChatModule } from './modules/chat/chat.module';
 import { SchoolModule } from './modules/school/school.module';
+import { CouncilModule } from './modules/council/council.module';
 import { AffiliationModule } from './modules/affiliation/affiliation.module';
 import { ServiceEntryModule } from './modules/service-entry/service-entry.module';
 import { TaskModule } from './modules/task/task.module';
@@ -71,7 +72,7 @@ import { ChapterDirectoryModule } from './modules/chapter-directory/chapter-dire
 import { ChatPushWorkerModule } from './modules/chat-push-worker/chat-push-worker.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { ScheduledJobsModule } from './modules/scheduled-jobs/scheduled-jobs.module';
-import { DiscordImportModule } from './modules/discord-import/discord-import.module';
+import { DiscordLinkModule } from './modules/discord-link/discord-link.module';
 import { ClientPolicyModule } from './modules/client-policy/client-policy.module';
 import { DevLogModule } from './modules/dev-log/dev-log.module';
 import { AiModule } from './modules/ai/ai.module';
@@ -174,7 +175,7 @@ import { validateEnv } from './config/env.validation';
     ChatPushWorkerModule,
     AnalyticsModule,
     ScheduledJobsModule,
-    DiscordImportModule,
+    DiscordLinkModule,
     ClientPolicyModule,
     DevLogModule,
     AiModule,
@@ -203,6 +204,7 @@ import { validateEnv } from './config/env.validation';
     BootstrapModule,
     // Last, so its routes append to the exported contract (#5974).
     AffiliationModule,
+    CouncilModule,
     // The setup checklist's read (#6563).
     ChapterSetupModule,
   ],

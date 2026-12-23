@@ -10,8 +10,8 @@ import type { RecordingSubject } from "./machine";
  * microphone is taken and Resume asks for it back.
  *
  * One at a time, best effort, and a clear that arrives while a post is
- * still in flight wins (`singleLocalNotice`, which the study pause's notice
- * uses too), so a notice never outlives the recording coming back.
+ * still in flight wins (`singleLocalNotice`), so a notice never outlives the
+ * recording coming back.
  *
  * Unproven on a device: whether JavaScript runs at all once iOS has paused
  * the recorder in the background. Where it doesn't, the server's push

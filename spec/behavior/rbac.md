@@ -10,7 +10,7 @@ A line marked *(untested)* is built but no test pins it.
 - `council:` strings belong to councils. A chapter's role or tier can't hold one.
 - Chapter config, profile, goals and custom field writes ask for `chapter-config:manage` together with `chapter-config:view`, because the Settings pages need `view` to show. The minutes template and the school and council links ask for `manage` alone.
 - `ai:act` adds no authority. Each action still needs its own permission, checked when it is proposed and again when it is confirmed.
-- `announcements:post` and `alumni:post` no longer decide who posts; a channel's lists do. Both stay until #4286, because the Discord importer still reads `announcements:post`.
+- `announcements:post` and `alumni:post` no longer decide who posts; a channel's lists do. Both stay until #4286.
 - Nobody can give the Alumni role without holding `alumni:post`, because every role needs its permissions held. No starting tier has it, so until a chapter grants it only the President can (#5729).
 - `route-access-ledger.spec.ts` proves that a route behind the permissions guard asks for some permission, not that it asks for the right one. These pairs are in the route decorators and no test names them *(untested)*. Check them by eye when you edit a decorator:
   - Billing status needs `billing:view`. Checkout and the billing portal need `billing:manage`.
@@ -27,7 +27,7 @@ A line marked *(untested)* is built but no test pins it.
   - Creating a channel needs `channels:create`. Editing or deleting one, and pinning, need `channels:manage`.
   - Creating an event needs `events:create`. Creating a poll needs `polls:create`.
   - Asking a prediction needs `predictions:create`. Confirming one needs `predictions:manage`.
-  - Study geofences need `geofences:manage`.
+  - Setting what a member owes in study hours, and reading anyone else's, needs `geofences:manage` ([`study-hours.md`](study-hours.md#who-owes-hours)).
   - Starting minutes needs `meetings:record`. Deleting them needs `meetings:delete`, checked in the service and not on the route, because an author may delete their own unposted draft.
   - Uploading to Backwork needs `backwork:upload`. Deleting a department, professor or resource needs `backwork:admin`.
 
@@ -96,7 +96,6 @@ A line marked *(untested)* is built but no test pins it.
 - An invite that names a role the chapter doesn't have is refused, because a role created later under that name would take the invite over. An invite whose role is deleted later gives Everyone, but a new role with the old name still takes it over (#7621). Redeeming checks that role against the sender's rank.
 - An officer lists and revokes only invites they could send themselves (Paul, 2026-11-13, #4546), because a listed link can be copied and used. An old invite to a role carrying `*` is listed for everyone who invites, because redeeming it is always refused.
 - A member's copy of a chapter link is judged by the officer who made the link, not by the member who shared it.
-- The Discord import is not checked by rank. It can add `channels:read:` strings to roles at or above the person who starts it, and those open nothing (#4321).
 
 ## Self-assignable roles
 

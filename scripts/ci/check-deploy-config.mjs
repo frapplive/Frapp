@@ -6,21 +6,16 @@
 // both environments and on production dry runs too.
 //
 // ── Why here ────────────────────────────────────────────────────────────────
-// The job's first write is **Run migrations (apply)**. Three things the run
+// The job's first write is **Run migrations (apply)**. Two things the run
 // depends on used to be checked only after it:
 //   * the API's own boot check, `validateEnv`
 //     (`apps/api/src/config/env.validation.ts`), which first ran when the new
-//     API instance booted: after the migrations and the Edge Functions;
-//   * `SUPABASE_FUNCTIONS_DEPLOY_TOKEN`, read by `deploy-edge-functions.mjs`
-//     after the apply;
+//     API instance booted: after the migrations;
 //   * `API_HEALTHCHECK_URL`, read by the served-commit check after the API
 //     deploy. (Staging's plan already requires it; production has no plan.)
 // A bad value then failed with the schema already moved. The client checks
 // after the served-commit check (`smoke-deployed-api.mjs`, #3113) read the same
-// URL, which they need in its `/health` form, and `SUPABASE_URL` and
-// `SUPABASE_SERVICE_ROLE_KEY`, on every run that verifies the API; on a run
-// that doesn't deploy the API, nothing else checks those two before the
-// apply. Before the v0.7.0 ship the first two were checked by hand (#2558).
+// URL, which they need in its `/health` form.
 //
 // ── What it runs ────────────────────────────────────────────────────────────
 // The rules are the DEPLOYED commit's, on purpose: its `validateEnv` is what
@@ -61,11 +56,6 @@
 // text never leaves the child: such text can quote a fragment of a value
 // (`JSON.parse` does), which no exact-match mask catches.
 //
-// The functions token goes through `deploy-edge-functions.mjs`'s own
-// `validateInputs`, so the rule (and its project-ref fence) has one home. That
-// is the trusted copy's; the real step runs the deployed commit's, so a commit
-// that changed the rule is checked by today's.
-//
 // ── The minimum app version (#3123) ──────────────────────────────────────────
 // `validateEnv` checks only that `MOBILE_MIN_VERSION_*` is shaped like a
 // version, so `0.9.1` passed while every recorded build was `0.9.0`, and the
@@ -89,9 +79,8 @@
 // dry run's summary can point at it rather than restate it.
 //
 // Env inputs:
-//   TARGET_ENVIRONMENT — staging or production, as the Edge Functions step names it
+//   TARGET_ENVIRONMENT — staging or production
 //   CHECK_API_BOOT     — `true` when this run deploys the API, else `false`
-//   DEPLOYS_FUNCTIONS  — `true` when this run deploys the Edge Functions
 //   VERIFIES_API       — `true` when this run checks the commit the API serves
 //   BACKS_UP           — `true` when a migration is pending, so this run backs up before the apply
 //   ENV_BASELINE       — the file `record-env-baseline.mjs` wrote
@@ -108,7 +97,6 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { listFunctions, validateInputs } from "./deploy-edge-functions.mjs";
 import { wouldRequireUpdate } from "./lib/client-version.mjs";
 import {
   MINIMUM_VERSION_VARIABLES,
@@ -117,7 +105,6 @@ import {
   clientProbes,
   gitFileReader,
 } from "./smoke-deployed-api.mjs";
-import { getEnvironment } from "./lib/environments.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 import { parseEnvBaseline } from "./lib/vercel-build-env.mjs";
 
@@ -136,7 +123,7 @@ export const BOOT_CHECK_BUILD = join("apps", "api", "dist", "config", "env.valid
  */
 export const CLOUD_RUN_PLATFORM = Object.freeze({ K_SERVICE: "deploy-config-check" });
 
-const FLAGS = ["CHECK_API_BOOT", "DEPLOYS_FUNCTIONS", "VERIFIES_API", "BACKS_UP"];
+const FLAGS = ["CHECK_API_BOOT", "VERIFIES_API", "BACKS_UP"];
 
 /** Where the backup before a migration goes; `db-offsite-backup.sh` refuses to start without all four. */
 const BACKUP_DESTINATION = ["BACKUP_S3_ENDPOINT", "BACKUP_S3_BUCKET", "BACKUP_S3_ACCESS_KEY_ID", "BACKUP_S3_SECRET_ACCESS_KEY"];
@@ -349,7 +336,6 @@ export function checkDeployConfig({
   env,
   root,
   baselineNames,
-  functions,
   runBoot = runBootCheck,
   readTrustedFile = gitFileReader(env.TRUSTED_SHA),
 }) {
@@ -376,17 +362,6 @@ export function checkDeployConfig({
     passed.push(...minimums.passed);
   }
 
-  if (flags.DEPLOYS_FUNCTIONS && functions.length > 0) {
-    // The deployed tree's environments.json, which the real step's copy reads.
-    const checked = validateInputs({
-      env,
-      hasFunctions: true,
-      lookupEnvironment: (name) => getEnvironment(name, { path: join(root, ".github", "environments.json") }),
-    });
-    if (checked.ok) passed.push(`SUPABASE_FUNCTIONS_DEPLOY_TOKEN is set, for ${functions.join(", ")}.`);
-    else problems.push(`${checked.message.replaceAll(/\s*\n\s*/g, " ")} This run deploys ${functions.join(", ")} after the migrations.`);
-  }
-
   if (flags.VERIFIES_API) {
     if (isBlank(env.API_HEALTHCHECK_URL)) {
       problems.push(
@@ -401,15 +376,6 @@ export function checkDeployConfig({
       );
     } else {
       passed.push("API_HEALTHCHECK_URL is set, as the API's /health URL.");
-    }
-    const missing = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"].filter((name) => isBlank(env[name]));
-    if (missing.length > 0) {
-      problems.push(
-        `${missing.join(" and ")} ${missing.length > 1 ? "are" : "is"} not set in this Infisical environment, and this ` +
-          `run's client checks call the attachment-copy function with them after the deploy (smoke-deployed-api.mjs).`,
-      );
-    } else {
-      passed.push("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are set, for the client checks.");
     }
   }
 
@@ -433,7 +399,7 @@ export function checkDeployConfig({
 const annotation = (level, message) =>
   `::${level}::${message.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A")}`;
 
-const NOTHING_TO_CHECK = "Nothing to check: this run deploys no API or function, verifies no API and carries no migration.";
+const NOTHING_TO_CHECK = "Nothing to check: this run deploys no API, verifies no API and carries no migration.";
 
 /** The step summary's section: what passed, what it warns about or skipped, what failed. Names only. */
 export function formatSummary({ problems, warnings, passed }) {
@@ -465,9 +431,8 @@ function main() {
     env: process.env,
     root: process.cwd(),
     baselineNames,
-    functions: listFunctions(),
   });
-  // Every line, not only the boot check's: `validateInputs` quotes the project ref.
+  // Every line, not only the boot check's, so no check added here can leak a value.
   const secretValues = Object.entries(splitByBaseline(process.env, baselineNames).injected)
     .filter(([name]) => !NOT_REDACTED.includes(name))
     .map(([, value]) => value);

@@ -53,11 +53,23 @@ const state = vi.hoisted(() => ({
 const pointWords = vi.hoisted(() => ({
   current: { point: "point", points: "points" },
 }));
+const held = vi.hoisted(() => ({
+  row: undefined as undefined | Record<string, unknown>,
+}));
 const said = vi.hoisted(() => ({ toast: vi.fn() }));
 vi.mock("../ui/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
 }));
+// The task list's row the page started from, where a test has one.
+vi.mock("@repo/hooks/held-row", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@repo/hooks/held-row")>();
+  return {
+    ...real,
+    useOverHeldRow: (read: Parameters<typeof real.useOverHeldRow>[0]) =>
+      real.overHeldRow(read, () => held.row),
+  };
+});
 vi.mock("@repo/hooks/use-task-nudges", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-task-nudges")>()),
   useNudgeTask: () => ({ mutate: state.nudge, isPending: false }),
@@ -88,6 +100,25 @@ vi.mock("@repo/hooks/use-tasks", async (importOriginal) => ({
   useTasks: () => ({ data: state.tasks }),
   useUpdateTaskStatus: () => ({ mutateAsync: state.update, isPending: false }),
   useAddToTaskGroup: () => ({ mutateAsync: state.addPeople, isPending: false }),
+
+  useTaskPhotoUrl: (_taskId: string, photo: { id: string } | null) => ({
+    data:
+      photo && state.photoLinks ? `https://signed.test/${photo.id}` : undefined,
+    isError: false,
+  }),
+  useConfirmTask: () => ({ mutate: state.confirm, isPending: false }),
+  useRejectTask: () => ({ mutateAsync: state.reject, isPending: false }),
+  useRemoveFromTaskGroup: () => ({ mutate: state.remove, isPending: false }),
+  useDeleteTask: () => ({ mutate: state.del, isPending: false }),
+  useUpdateTask: () => ({
+    mutate: vi.fn(),
+    mutateAsync: vi.fn(),
+    isPending: false,
+  }),
+  useSetSubtaskDone: () => ({ mutate: state.tick, isPending: false }),
+  useAddSubtask: () => ({ mutate: state.addStep, isPending: false }),
+  // The × removes at once and offers Undo (`useRemoveStepWithUndo`).
+  useRemoveStepWithUndo: () => ({ remove: state.removeStep, pending: false }),
 }));
 vi.mock("@repo/hooks/task-who-finder", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/task-who-finder")>()),
@@ -124,38 +155,18 @@ vi.mock("@repo/hooks/task-photo-upload", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/task-photo-upload")>()),
   useUploadTaskPhotos: () => state.upload,
 }));
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
-  useMemberDisplayNames: () => ({
-    nameFor: () => null,
-    avatarFor: () => null,
-    avatarTintFor: () => null,
-  }),
-  useTaskPhotoUrl: (_taskId: string, photo: { id: string } | null) => ({
-    data:
-      photo && state.photoLinks ? `https://signed.test/${photo.id}` : undefined,
-    isError: false,
-  }),
-  useConfirmTask: () => ({ mutate: state.confirm, isPending: false }),
-  useRejectTask: () => ({ mutateAsync: state.reject, isPending: false }),
+vi.mock("@repo/hooks/use-task-extensions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-task-extensions")>()),
   useApproveTaskExtension: () => ({ mutate: state.approve, isPending: false }),
   useDeclineTaskExtension: () => ({
     mutateAsync: state.decline,
     isPending: false,
   }),
   useRequestTaskExtension: () => ({ mutateAsync: state.ask, isPending: false }),
-  useRemoveFromTaskGroup: () => ({ mutate: state.remove, isPending: false }),
-  useDeleteTask: () => ({ mutate: state.del, isPending: false }),
+}));
+vi.mock("@repo/hooks/use-open-tasks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-open-tasks")>()),
   useReleaseTask: () => ({ mutate: state.release, isPending: false }),
-  useUpdateTask: () => ({
-    mutate: vi.fn(),
-    mutateAsync: vi.fn(),
-    isPending: false,
-  }),
-  useSetSubtaskDone: () => ({ mutate: state.tick, isPending: false }),
-  useAddSubtask: () => ({ mutate: state.addStep, isPending: false }),
-  // The × removes at once and offers Undo (`useRemoveStepWithUndo`).
-  useRemoveStepWithUndo: () => ({ remove: state.removeStep, pending: false }),
 }));
 
 function taskRead(extra: Record<string, unknown> = {}) {
@@ -176,6 +187,7 @@ function taskRead(extra: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
+  held.row = undefined;
   state.task = taskRead();
   state.taskError = null;
   state.tasks = [];
@@ -393,6 +405,22 @@ describe("a member's task", () => {
       ).toBeNull();
     },
   );
+
+  it("keeps the task up when its read fails after it opened from the list", () => {
+    held.row = state.task as Record<string, unknown>;
+    state.task = undefined;
+    state.taskError = { status: 500 };
+    draw();
+    expect(
+      screen.getByRole("heading", { name: held.row!.title as string }),
+    ).toBeTruthy();
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: TASK_PAGE_WORDS.cantLoad,
+        retry: expect.any(Function),
+      }),
+    );
+  });
 
   it("asks for more time with a new due and why", async () => {
     draw();

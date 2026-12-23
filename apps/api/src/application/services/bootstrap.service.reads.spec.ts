@@ -239,7 +239,6 @@ const READS = {
   'rpc/get_channel_unread_counts': 1,
   'rpc/get_hidden_channel_ids': 1,
   'rpc/release_ring_of': 1,
-  study_geofences: 1,
   tenant_slugs: 1,
   user_settings: 1,
 };
@@ -345,13 +344,6 @@ describe('BootstrapService reads (#5755)', () => {
     expect(read.filters.some((f) => f.op === 'in' && f.column === 'id')).toBe(
       true,
     );
-  });
-
-  it('keeps the single joined members read for mention_roles when member_roster is not in scope', async () => {
-    await load(['mention_roles']);
-    const counts = readsByTable();
-    expect(counts.members).toBe(1);
-    expect(counts.users).toBeUndefined();
   });
 
   it('shares the chapter roster and display-name reads when mention_roles and member_roster load together', async () => {

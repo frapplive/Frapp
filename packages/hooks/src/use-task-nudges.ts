@@ -1,20 +1,12 @@
 "use client";
 
-import { useCallback } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { codeOf } from "@repo/api-sdk";
-import {
-  nudgedRecently,
-  TASK_NUDGE_MAX_TASKS,
-  TASK_NUDGE_WORDS,
-} from "@repo/validation";
+import { nudgedRecently, TASK_NUDGE_MAX_TASKS } from "@repo/validation";
 import { taskNudgeBatches } from "./calendar-task-view";
-import { failureLine } from "./error-copy";
 import type { TaskRowModel } from "./task-page";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { activityKeys } from "./use-activity";
 import { invalidateTask, taskKeys } from "./use-tasks";
-import type { Notice } from "./use-failure-line";
 
 /**
  * Nudge one task's assignee (#8003, `POST /v1/tasks/:id/nudge`): one push,
@@ -87,39 +79,4 @@ export function useNudgeTasks() {
 /** Whether a task's Nudge shows as Nudged and waits, read now. */
 export function taskNudgeWaits(task: TaskRowModel, nowMs: number): boolean {
   return nudgedRecently(task.lastNudgedAt, nowMs);
-}
-
-/**
- * A press of Nudge, on a row's menu, the task's page or its bar: sent once,
- * said in a toast ("Nudged {name}"), and "Already nudged today" when
- * someone else got there first. `nudge` is the app's `useNudgeTask()`,
- * `notify` its `toast`, `nameOf` the assignee's name.
- */
-export function useNudgePress(
-  nudge: ReturnType<typeof useNudgeTask>,
-  notify: (notice: Notice) => void,
-  nameOf: (userId: string) => string,
-): (task: Pick<TaskRowModel, "id" | "assigneeId">) => void {
-  return useCallback(
-    (task) => {
-      nudge.mutate(task.id, {
-        onSuccess: () =>
-          notify({
-            line: task.assigneeId
-              ? TASK_NUDGE_WORDS.sent(nameOf(task.assigneeId))
-              : TASK_NUDGE_WORDS.nudged,
-          }),
-        onError: (error) =>
-          notify(
-            codeOf(error) === "task.already_nudged"
-              ? { line: TASK_NUDGE_WORDS.already }
-              : {
-                  failed: true,
-                  line: failureLine(error, TASK_NUDGE_WORDS.failed),
-                },
-          ),
-      });
-    },
-    [nudge, notify, nameOf],
-  );
 }

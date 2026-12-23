@@ -71,8 +71,8 @@ const PUBLIC_ROUTES: Record<string, string> = {
     'Minimum app version, read before sign-in so an outdated build can be told to update.',
   'WebhookController.handleStripeWebhook':
     'Stripe calls it; the Stripe signature is verified in the handler.',
-  'DiscordConnectionController.callback':
-    "Discord's OAuth redirect; the signed state parameter binds it to the officer who started it.",
+  'DiscordCallbackController.callback':
+    "Discord's OAuth redirect; the single-use state row binds it to the member who started it.",
   'CalendarFeedFetchController.fetch':
     "A calendar app fetches a member's .ics feed; the 256-bit token in the query is the credential, checked in the service.",
   'DesktopDownloadController.download':
@@ -135,6 +135,10 @@ const USER_ROUTES: Record<string, string> = {
   'ChapterController.onboard': 'Creates a chapter; the caller is in none yet.',
   'CouncilsController.create':
     "Starts a council (#5933); the caller is in none yet, and the service checks they're verified at its school.",
+  'CouncilReviewsController.open':
+    "The Frapp team's check of a council (#8756), before the caller is anything to it; the 256-bit token in the body, from the team inbox's email, is the credential (only its hash is stored).",
+  'CouncilReviewsController.decide':
+    'Approves a council or asks it for more (#8756); the same token is the credential, and decide_council_review refuses someone in the council and records who answered.',
   'ChapterController.listForCurrentUser': "The caller's own chapters.",
   'ChapterController.activate':
     'Activates a chapter the caller is creating; the service checks ownership.',

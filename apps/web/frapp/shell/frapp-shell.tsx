@@ -3,7 +3,9 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Suspense,
+  useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -26,7 +28,7 @@ import {
   useGoToConversation,
   useOpenChannel,
 } from "./open-channel";
-import { CHAT_PATH, drawsBeforeCheck, PAGE_PATHS, shellPageFor } from "./pages";
+import { drawsBeforeCheck, PAGE_PATHS, shellPageFor } from "./pages";
 import { RememberAddress } from "./place-address";
 import { AwayHostProvider } from "./away-host";
 import { ShellLive } from "./shell-live";
@@ -36,6 +38,7 @@ import { ShellWideProvider, useShellWideState } from "./shell-wide";
 import { Sidebar } from "./sidebar";
 import { PanelBesideContext, useWindowForm } from "./use-window-form";
 import { KeepFrame } from "./keep-frame";
+import { WarmAhead } from "./warm-ahead";
 import { WhatsNewHost } from "./whats-new-host";
 
 /**
@@ -99,9 +102,7 @@ function ShellBody({ children }: { children: ReactNode }) {
   const wide = useShellWideState();
   const page = shellPageFor(pathname);
   const checked = useGateOpen();
-  const openChannel = useOpenChannel();
   const [finding, setFinding] = useState(false);
-  const onChat = page?.path === CHAT_PATH;
   // Frapp Intelligence beside the page (#7997): New opens and closes it for
   // a member who has it; anyone else, and `/ask` itself, keep New's page.
   const ask = useAskHost();
@@ -111,10 +112,20 @@ function ShellBody({ children }: { children: ReactNode }) {
   // Too narrow for both, the panel takes the page's room; the page stays
   // mounted under it, as a conversation does under its thread.
   const panelOver = panel && form !== "wide";
-  const openNew = () => {
-    if (hasAsk && !onAsk) ask?.setPanel(!panel);
+  const setPanel = ask?.setPanel;
+  // The sidebar's own, each kept the same from one move to the next: it is
+  // drawn again only when something in it changes (#7607).
+  const openNew = useCallback(() => {
+    if (hasAsk && !onAsk) setPanel?.(!panel);
     else router.push(PAGE_PATHS.ask);
-  };
+  }, [hasAsk, onAsk, setPanel, panel, router]);
+  const openPage = useCallback((path: string) => router.push(path), [router]);
+  const openChat = useCallback(
+    (channelId: string) => go(chatAddress(channelId)),
+    [go],
+  );
+  const openSearch = useCallback(() => setFinding(true), [setFinding]);
+  const bell = useMemo(() => <Bell onNavigate={openPage} />, [openPage]);
 
   // Control or Command and K opens search from anywhere, as today.
   useEffect(() => {
@@ -140,11 +151,10 @@ function ShellBody({ children }: { children: ReactNode }) {
         currentRow={page?.row ?? null}
         newOpen={onAsk || panel}
         onNew={openNew}
-        openChannelId={onChat ? openChannel.channelId : null}
-        onOpenChannel={(channelId) => go(chatAddress(channelId))}
-        onNavigate={(path) => router.push(path)}
-        onSearch={() => setFinding(true)}
-        bell={<Bell onNavigate={(path) => router.push(path)} />}
+        onOpenChannel={openChat}
+        onNavigate={openPage}
+        onSearch={openSearch}
+        bell={bell}
       />
       {/* The shell's notices (Get the desktop app, Role preview, Get the
           app) sit over the page, beside the sidebar (3H, #7693). */}
@@ -162,10 +172,7 @@ function ShellBody({ children }: { children: ReactNode }) {
             // row, a source in an answer, New event) shows it: the panel
             // closes rather than leave the move behind it.
             <Suspense fallback={null}>
-              <OnMove
-                onMove={() => ask?.setPanel(false)}
-                channelId={openChannel.channelId}
-              />
+              <OnMove onMove={() => ask?.setPanel(false)} />
             </Suspense>
           ) : null}
           {panel ? <AskPanel over={panelOver} /> : null}
@@ -175,25 +182,21 @@ function ShellBody({ children }: { children: ReactNode }) {
         <FindDialog
           open
           onOpenChange={setFinding}
-          onNavigate={(path) => router.push(path)}
+          onNavigate={openPage}
           onOpenChannel={(channelId, messageId) =>
             go(chatDeepLink({ channelId, messageId }))
           }
         />
       ) : null}
       {checked ? <WhatsNewHost /> : null}
+      {checked ? <WarmAhead /> : null}
     </>
   );
 }
 
 /** Calls `onMove` when the address, or the open conversation, changes. */
-function OnMove({
-  onMove,
-  channelId,
-}: {
-  onMove: () => void;
-  channelId: string | null;
-}) {
+function OnMove({ onMove }: { onMove: () => void }) {
+  const { channelId } = useOpenChannel();
   const where = `${usePathname()}?${useSearchParams().toString()}#${channelId ?? ""}`;
   const first = useRef(where);
   const move = useRef(onMove);

@@ -24,7 +24,6 @@ import type { ReleaseRingService } from './release-ring.service';
 import type { NotificationService } from './notification.service';
 import type { NotificationActionService } from './notification-action.service';
 import type { RbacService } from './rbac.service';
-import type { StudyService } from './study.service';
 import type { UserService } from './user.service';
 
 const USER = 'user-1';
@@ -116,9 +115,6 @@ function build() {
   const events = {
     findByChapter: jest.fn().mockResolvedValue([{ id: 'e-1' }]),
   };
-  const geofences = {
-    listGeofences: jest.fn().mockResolvedValue([{ id: 'g-1' }]),
-  };
   const documents = {
     findByChapter: jest.fn().mockResolvedValue([{ id: 'd-1' }]),
     hasVisible: jest.fn().mockResolvedValue(true),
@@ -142,7 +138,6 @@ function build() {
     backgrounds as unknown as ChatBackgroundService,
     blocks as unknown as ChatBlockService,
     events as unknown as EventService,
-    geofences as unknown as StudyService,
     documents as unknown as ChapterDocumentService,
   );
   return {
@@ -164,7 +159,6 @@ function build() {
     backgrounds,
     blocks,
     events,
-    geofences,
     documents,
   };
 }
@@ -218,7 +212,8 @@ describe('BootstrapService', () => {
       bookmarks: [],
       roles: [{ id: 'role-1' }],
       events: [{ id: 'e-1' }],
-      geofences: [{ id: 'g-1' }],
+      // Retired with study zones (#8758): empty, for builds that still ask.
+      geofences: [],
       documents: [{ id: 'd-1' }],
       documents_any: { any: true },
       member_roster: [{ user_id: USER }],
@@ -262,7 +257,6 @@ describe('BootstrapService', () => {
     expect(m.members.findRosterByChapter).toHaveBeenCalledWith(CHAPTER);
     expect(m.rbac.findByChapter).toHaveBeenCalledWith(CHAPTER);
     expect(m.events.findByChapter).toHaveBeenCalledWith(CHAPTER, USER);
-    expect(m.geofences.listGeofences).toHaveBeenCalledWith(CHAPTER);
     // The route's no-filter read: no folder, no search.
     expect(m.documents.findByChapter).toHaveBeenCalledWith(
       CHAPTER,
@@ -289,13 +283,6 @@ describe('BootstrapService', () => {
     });
     expect(m.chat.getChannelList).not.toHaveBeenCalled();
     expect(m.notificationActions.list).not.toHaveBeenCalled();
-  });
-
-  it('opts mention_roles into the shared roster only when member_roster is included', async () => {
-    const m = build();
-
-    await m.service.load(USER, CHAPTER, ['mention_roles']);
-    expect(m.mentions.listMentionRoles).toHaveBeenCalledWith(CHAPTER, USER);
   });
 
   it('reads nothing for an include that named no known section', async () => {

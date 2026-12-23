@@ -103,6 +103,8 @@ export interface OwnAttendanceRow {
   status: AttendanceRowStatus;
   /** The raw `check_in_time`, or `null` when the row has none. */
   checkInTime: string | null;
+  /** The study hours the host gave, in minutes, or `null` (#8758). */
+  studyMinutes: number | null;
 }
 
 /**
@@ -116,7 +118,10 @@ export function selectOwnAttendance(data: unknown): OwnAttendanceRow | null {
   if (!data || typeof data !== "object") return null;
   const row = (data as { attendance?: unknown }).attendance;
   if (!row || typeof row !== "object") return null;
-  const { status, check_in_time } = row as Record<string, unknown>;
+  const { status, check_in_time, study_minutes } = row as Record<
+    string,
+    unknown
+  >;
   if (
     typeof status !== "string" ||
     !(ATTENDANCE_ROW_STATUSES as readonly string[]).includes(status)
@@ -126,6 +131,7 @@ export function selectOwnAttendance(data: unknown): OwnAttendanceRow | null {
   return {
     status: status as AttendanceRowStatus,
     checkInTime: typeof check_in_time === "string" ? check_in_time : null,
+    studyMinutes: typeof study_minutes === "number" ? study_minutes : null,
   };
 }
 
