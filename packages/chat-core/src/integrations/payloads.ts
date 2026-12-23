@@ -86,7 +86,7 @@ export interface PointsPayload {
 }
 
 /**
- * Payload for a `kind:"task"` card. Built server-side after `TaskService.create`
+ * Payload for a `kind:"task"` card. Built server-side after `TaskCreateService.create`
  * commits the row (the `/task` slash command), so the card can never assert a
  * task that does not exist. Names are embedded at write time, keeping the
  * assignment snapshot correct even if a member later leaves the chapter.
