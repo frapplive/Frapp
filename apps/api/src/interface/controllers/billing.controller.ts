@@ -1,5 +1,10 @@
 import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 import { BillingService } from '../../application/services/billing.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
@@ -8,7 +13,11 @@ import { RequirePermissions } from '../decorators/permissions.decorator';
 import { SubscriptionExempt } from '../decorators/subscription.decorator';
 import { CurrentChapterId } from '../decorators/current-user.decorator';
 import { SystemPermissions } from '#domain/constants/permissions';
-import { CreateCheckoutDto, CreatePortalDto } from '../dtos/billing.dto';
+import {
+  ChapterBillingStatusDto,
+  CreateCheckoutDto,
+  CreatePortalDto,
+} from '../dtos/billing.dto';
 import { FeatureEvent } from '../decorators/feature-event.decorator';
 import { assertDashboardReturnUrl } from '../http/dashboard-return-url';
 
@@ -23,7 +32,10 @@ export class BillingController {
 
   @Get('status')
   @ApiOperation({ summary: 'Get chapter billing status' })
-  async getStatus(@CurrentChapterId() chapterId: string) {
+  @ApiOkResponse({ type: ChapterBillingStatusDto })
+  async getStatus(
+    @CurrentChapterId() chapterId: string,
+  ): Promise<ChapterBillingStatusDto> {
     return this.billingService.getChapterBillingStatus(chapterId);
   }
 

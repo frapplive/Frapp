@@ -20,9 +20,6 @@ export const WAITLIST_SITE_VERSION_MAX_LENGTH = 40;
 /** What a site version stamp may contain: letters, digits, dot, dash, underscore. */
 export const WAITLIST_SITE_VERSION_PATTERN = /^[A-Za-z0-9._-]+$/;
 
-/** How many chapters on the list are founding chapters. */
-export const FOUNDING_CHAPTER_COUNT = 25;
-
 /**
  * `POST /v1/waitlist/details` with a token no sign-up holds (joining again
  * with the same address replaces the token). The page asks the visitor to

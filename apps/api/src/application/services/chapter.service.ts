@@ -1,7 +1,6 @@
 import * as path from 'path';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
-  CHAPTER_BILLING_BETA_OFF,
   fileExtension,
   isAllowedUploadExtension,
   isAllowedUploadMime,
@@ -397,15 +396,12 @@ export class ChapterService {
       name,
       university,
       ...config,
-      // Chapter billing is off for the beta, so the chapter starts usable
-      // rather than at the schema default `incomplete`, which refuses every
-      // paid-ops write until a checkout nobody is asked to do. Last, so no
-      // config key can override it. `CHAPTER_BILLING_BETA_OFF` owns the why.
-      // A council is free for the pilot (Paul, 2026-11-11, `school-layer.md`
-      // § 8 Q3), which this covers too while it holds.
-      ...(CHAPTER_BILLING_BETA_OFF
-        ? { subscription_status: 'active' as const }
-        : {}),
+      // A chapter starts in its free period, with everything working, rather
+      // than at the schema default `incomplete`, which refuses every paid-ops
+      // write. The database gives it that period's end as it is inserted
+      // (`chapters_start_billing`, #8877). Last, so no config key can
+      // override it.
+      subscription_status: 'active',
     });
 
     try {

@@ -65,8 +65,9 @@ type Channel = {
  * house opening, Bring them in, and their rooms lighting as they join.
  * Served at `/found`, which `/join`'s Start a chapter opens. One page with
  * the steps as state (`FOUND_STEPS`), as today's wizard is, because opening
- * the chapter switches the account into it halfway through. Billing is off
- * for the beta, so the flow ends at the chapter, in its Announcements.
+ * the chapter switches the account into it halfway through. A new
+ * chapter starts free with no card (#8877), so the flow ends at the chapter,
+ * in its Announcements.
  *
  * It records the start funnel's steps from finding the chapter to opening
  * it (#8874).
