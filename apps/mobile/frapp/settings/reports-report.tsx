@@ -81,11 +81,11 @@ function Filters({ report }: { report: ReportRun }) {
       meta={row.meta}
       trailing={
         row.kind === "retry" ? (
-          <Button size="base" label={WORDS.retry} onPress={row.retry} />
+          <Button size="small" label={WORDS.retry} onPress={row.retry} />
         ) : row.kind === "date" ? (
-          <DateField size="chip" {...row.field} />
+          <DateField size="small" {...row.field} />
         ) : (
-          <Picker<string> size="chip" {...row.picker} />
+          <Picker<string> size="small" {...row.picker} />
         )
       }
     />
@@ -201,7 +201,7 @@ function Preview({ report, hold }: { report: ReportRun; hold: string | null }) {
         title={reportPreviewHeading(report.total)}
         action={
           <Button
-            size="base"
+            size="small"
             label={WORDS.export}
             symbol="share"
             onPress={() => setExporting(true)}

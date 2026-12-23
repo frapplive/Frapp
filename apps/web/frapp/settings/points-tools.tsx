@@ -119,21 +119,21 @@ export function PointsLedgerView() {
       {ledger.policyLine ? <Line>{ledger.policyLine}</Line> : null}
       <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
         <Picker<PointCategory | "ALL">
-          size="chip"
+          size="base"
           label={POINTS_LEDGER_WORDS.category}
           value={ledger.filters.category}
           options={ledger.categoryOptions}
           onChange={(category) => ledger.set({ category })}
         />
         <Picker<string>
-          size="chip"
+          size="base"
           label={POINTS_LEDGER_WORDS.member}
           value={ledger.filters.member}
           options={ledger.memberOptions}
           onChange={(member) => ledger.set({ member })}
         />
         <Picker<LedgerShow>
-          size="chip"
+          size="base"
           label={POINTS_LEDGER_WORDS.show}
           value={ledger.filters.show}
           options={LEDGER_SHOW_OPTIONS}

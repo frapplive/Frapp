@@ -19,7 +19,7 @@ export function CopyButton({
   track,
   failed,
   symbol = "copy",
-  size = "base",
+  size = "small",
   surface,
 }: {
   value: string;
@@ -90,7 +90,7 @@ export function CopyWordsButton({
   }, [shown]);
   return (
     <Button
-      size="base"
+      size="small"
       variant={shown === "failed" ? "quietDanger" : "quiet"}
       symbol={shown === "copied" ? "check" : undefined}
       label={shown ? COPY_STATE_WORDS[shown] : label}

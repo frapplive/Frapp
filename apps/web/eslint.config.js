@@ -10,6 +10,7 @@ import {
   TEST_FILES,
   webUiSyntax,
   webUiSyntaxExcept,
+  webControlsShareASizeConfig,
 } from "@repo/eslint-config/ui-rules";
 import { pairedConfigs } from "@repo/eslint-config/ui-pairs";
 import betterTailwind from "eslint-plugin-better-tailwindcss";
@@ -113,6 +114,8 @@ export default [
       ],
     },
   },
+  // Controls side by side share one height (#8315).
+  webControlsShareASizeConfig,
   // A registered web and phone pair's shells (#7629, ui-pairs.js) read each
   // glyph their anatomy names from it; every new-tree rule still holds.
   // `scripts/ui-pairs.test.mjs` proves this reaches every registered shell.

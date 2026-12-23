@@ -49,13 +49,11 @@ export function CategoryDialogs({
           <>
             <Button
               variant="quiet"
-              size="base"
               label={CONTROL_WORDS.cancel}
               onPress={onCloseDelete}
             />
             <Button
               variant="danger"
-              size="base"
               label={WORDS.deleteConfirm}
               onPress={onConfirmDelete}
             />
@@ -90,13 +88,11 @@ function RenameDialog({
         <>
           <Button
             variant="quiet"
-            size="base"
             label={CONTROL_WORDS.cancel}
             onPress={onClose}
           />
           <Button
             variant="main"
-            size="base"
             label={WORDS.save}
             pending={sending}
             unmet={unmet}
@@ -107,7 +103,6 @@ function RenameDialog({
     >
       <Field label={WORDS.nameField} error={problem}>
         <TextField
-          size="base"
           autoFocus
           selectTextOnFocus
           value={draft}

@@ -41,7 +41,7 @@ export function MinutesCard({ payload }: { payload: MinutesCardPayload }) {
         <CardLine style={styles.line}>{minutesCardLine(payload)}</CardLine>
         {eventId ? (
           <Button
-            size="base"
+            size="small"
             label={MINUTES_CARD_WORDS.open}
             onPress={() => openBodyLink(recordMentionToken("event", eventId))}
           />

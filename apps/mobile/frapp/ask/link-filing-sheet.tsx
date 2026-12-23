@@ -99,7 +99,6 @@ function Folders({ picker, onWho }: { picker: Picker; onWho: () => void }) {
   return (
     <View style={styles.fill}>
       <SearchField
-        size="base"
         value={picker.query}
         onChange={picker.setQuery}
         placeholder={RESOURCES_WORDS.searchFolders}
@@ -158,7 +157,6 @@ function Folders({ picker, onWho }: { picker: Picker; onWho: () => void }) {
         <View style={styles.add}>
           <Button
             variant="main"
-            size="base"
             track="link-filing: add"
             label={LINK_FILING_WORDS.add}
             unmet={picker.unmet}

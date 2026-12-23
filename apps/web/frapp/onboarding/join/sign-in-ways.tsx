@@ -429,9 +429,9 @@ function EmailWays({
         </Field>
       ) : returning ? (
         <Button
-          variant="quiet"
+          variant="plain"
           size="small"
-          className="fr:self-start fr:border-transparent fr:bg-transparent fr:text-text-muted"
+          className="fr:self-start"
           disabled={busy}
           onClick={() => {
             refused.clear();
@@ -655,9 +655,9 @@ function CodeStep({
         </p>
       ) : (
         <Button
-          variant="quiet"
+          variant="plain"
           size="small"
-          className={cn(selfClass, "fr:border-transparent fr:bg-transparent")}
+          className={selfClass}
           pending={busy}
           onClick={() => void sendAgain()}
         >

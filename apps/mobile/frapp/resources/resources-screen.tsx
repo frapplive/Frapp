@@ -292,7 +292,6 @@ export function ResourcesScreen({
             mayUpload && view === "documents" ? (
               <Button
                 variant="main"
-                size="base"
                 label={RESOURCES_WORDS.upload}
                 onPress={() =>
                   router.push(

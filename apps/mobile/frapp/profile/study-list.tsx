@@ -161,7 +161,7 @@ function StartTimer({ page }: { page: MyStudyPage }) {
         trailing={
           <Button
             variant="main"
-            size="base"
+            size="small"
             label={WORDS.start}
             track="Start study timer"
             unmet={hold}

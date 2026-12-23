@@ -426,7 +426,6 @@ export function EventScreen({
                 {lone ? (
                   <IconButton
                     track="event-page: lone label"
-                    size="base"
                     symbol={lone.icon}
                     label={lone.label}
                     onPress={lone.onSelect}
@@ -434,7 +433,6 @@ export function EventScreen({
                 ) : null}
                 {editEvent ? (
                   <Button
-                    size="base"
                     label={EVENT_PAGE_WORDS.edit}
                     unmet={hold.hold}
                     onPress={editEvent}

@@ -735,6 +735,176 @@ export const systemAlert = [
   },
 ];
 
+/**
+ * The phone's sized controls (`apps/mobile/frapp/ui/control-size.ts`): each
+ * is `large` (44) unless its `size` says `small` (32).
+ */
+/** The phone's sized controls, each `large` (44) unless a screen asks for `small`. */
+const PHONE_SIZED_CONTROLS = Object.fromEntries(
+  [
+    "Button",
+    "NewButton",
+    "IconButton",
+    "MoreMenu",
+    "FilterButton",
+    "Picker",
+    "PickerPill",
+    "DateField",
+    "TimeField",
+    "SearchField",
+    "TextField",
+    "Choice",
+  ].map((name) => [name, "large"]),
+);
+
+/**
+ * Web's sized controls and the size each draws with none written, on the
+ * desktop scale (`frapp-ui.md` § Edges and heights).
+ */
+const WEB_SIZED_CONTROLS = {
+  Button: "base",
+  IconButton: "base",
+  MoreMenu: "base",
+  Picker: "small",
+  PickerPill: "small",
+  DateField: "small",
+  TimeField: "small",
+  NumberField: "small",
+  Choice: "small",
+  TextField: "large",
+  SearchField: "large",
+};
+
+export const CONTROLS_SHARE_A_SIZE_MESSAGE =
+  'Controls side by side share one height (Paul, 2026-12-19, #8315: four shapes of button and dropdown on one screen, "none of which match"). Give each control in the row the same `size`.';
+
+/** A control's size: its written `size`, its default when it has none, `null` when it is an expression. */
+function controlSize(element, fallback) {
+  const attribute = element.openingElement.attributes.find(
+    (entry) => entry.type === "JSXAttribute" && entry.name.name === "size",
+  );
+  if (!attribute) return fallback;
+  return attribute.value?.type === "Literal" ? attribute.value.value : null;
+}
+
+/** The words of a web element's `className`: a literal, or the literals handed to `cn(...)`. */
+function classWords(node) {
+  if (node.type !== "JSXElement") return [];
+  const value = node.openingElement.attributes.find(
+    (entry) => entry.type === "JSXAttribute" && entry.name.name === "className",
+  )?.value;
+  if (value?.type === "Literal" && typeof value.value === "string") {
+    return [value.value];
+  }
+  const call = value?.type === "JSXExpressionContainer" ? value.expression : null;
+  if (call?.type !== "CallExpression") return [];
+  return call.arguments
+    .filter((arg) => arg.type === "Literal" && typeof arg.value === "string")
+    .map((arg) => arg.value);
+}
+
+/**
+ * Whether a web parent lays its children in a row: an element of the page
+ * (a `div`, a `span`) whose class is a flex row. A column, a grid, a
+ * component whose own layout isn't in view, and a fragment are left alone.
+ */
+function laysARow(node) {
+  if (node.type !== "JSXElement") return false;
+  const name = node.openingElement.name;
+  if (name.type !== "JSXIdentifier" || !/^[a-z]/.test(name.name)) return false;
+  const words = classWords(node).join(" ");
+  return (
+    /(^|\s)fr:(inline-)?flex(\s|$)/.test(words) &&
+    !/(^|\s)fr:flex-col(\s|$)/.test(words)
+  );
+}
+
+/**
+ * `frapp/controls-share-a-size`: two sized controls under one parent at two
+ * sizes. Its option maps each control's name to the size it draws with none
+ * written. A `size` written as an expression is left to the review
+ * checklist.
+ */
+const controlsShareASizeRule = {
+  meta: {
+    type: "problem",
+    docs: { description: "Controls side by side share one height (#8315)." },
+    schema: [
+      {
+        type: "object",
+        properties: {
+          controls: { type: "object", additionalProperties: { type: "string" } },
+          rowsOnly: { type: "boolean" },
+        },
+        additionalProperties: false,
+      },
+    ],
+  },
+  create(context) {
+    const { controls: defaults = PHONE_SIZED_CONTROLS, rowsOnly = false } =
+      context.options[0] ?? {};
+    const check = (node) => {
+      if (rowsOnly && !laysARow(node)) return;
+      const controls = node.children.filter(
+        (child) =>
+          child.type === "JSXElement" &&
+          child.openingElement.name.type === "JSXIdentifier" &&
+          Object.hasOwn(defaults, child.openingElement.name.name),
+      );
+      const sized = controls
+        .map((element) => ({
+          element,
+          size: controlSize(element, defaults[element.openingElement.name.name]),
+        }))
+        .filter((entry) => entry.size !== null);
+      if (new Set(sized.map((entry) => entry.size)).size < 2) return;
+      const first = sized[0].size;
+      for (const entry of sized) {
+        if (entry.size !== first) {
+          context.report({
+            node: entry.element.openingElement,
+            message: CONTROLS_SHARE_A_SIZE_MESSAGE,
+          });
+        }
+      }
+    };
+    return { JSXElement: check, JSXFragment: check };
+  },
+};
+
+/** Frapp's own lint rules, as an ESLint plugin. */
+export const frappPlugin = {
+  meta: { name: "frapp" },
+  rules: { "controls-share-a-size": controlsShareASizeRule },
+};
+
+/** The phone's new tree: controls side by side share one height (#8315). */
+export const controlsShareASizeConfig = {
+  files: NEW_TREE_FILES,
+  ignores: TEST_FILES,
+  plugins: { frapp: frappPlugin },
+  rules: {
+    "frapp/controls-share-a-size": ["error", { controls: PHONE_SIZED_CONTROLS }],
+  },
+};
+
+/**
+ * Web's new tree: the same rule, by web's own defaults (#8315), read only
+ * where a class says the controls sit in a row. The gallery lays the sizes
+ * side by side on purpose, to show them.
+ */
+export const webControlsShareASizeConfig = {
+  files: NEW_TREE_FILES,
+  ignores: [...TEST_FILES, "frapp/gallery/**"],
+  plugins: { frapp: frappPlugin },
+  rules: {
+    "frapp/controls-share-a-size": [
+      "error",
+      { controls: WEB_SIZED_CONTROLS, rowsOnly: true },
+    ],
+  },
+};
+
 const newTreeMobileRules = {
   systemAlert,
   numberProp,

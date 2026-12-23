@@ -33,7 +33,6 @@ export function NewActions() {
       {actions.map((key) => (
         <Button
           key={key}
-          size="base"
           symbol={NEW_ACTION_SYMBOLS[key]}
           label={NEW_ACTION_LABELS[key]}
           onPress={() => navigate(newActionPath(key))}

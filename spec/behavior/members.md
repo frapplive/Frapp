@@ -8,6 +8,7 @@ What someone changing the directory, pledge classes, profiles, member fields or 
 - Search looks through everyone, whichever list is open, because it is the only name search the directory has.
 - The graduation year filter never uses the chapter's word for a pledge class, because one class can span several graduation years.
 - There is no sort by join date. The only date we have is when the account joined Frapp, not when the person joined the chapter.
+- On the phone the lists are one dropdown with each list's count, first in the row under the search, and Sort is the Filter sheet's first row (Paul, 2026-12-19, #8315), because five lists in a switch were cut off at a phone's width. A sort other than A to Z then shows as a chip whose X puts A to Z back, so the order never changes with nothing on screen saying why.
 - Who has the phone app and allows notifications is shown only to members who can invite or manage roles. Everyone else sees only their own. Only the platform, on or off, and the last-opened date leave the server.
 
 ## Pledge class and order number
@@ -63,3 +64,9 @@ What someone changing the directory, pledge classes, profiles, member fields or 
 - The invite list shows an officer only invites into roles they could invite someone into themselves.
 - Sending an invite again revokes the older ones to that address only after the new email went out, because the old one may be the only one that arrived.
 - Revoking sets `revoked_at` and `used_at` together, so every check for a used invite also refuses a revoked one.
+- <a id="extra-roles"></a>An invite or a chapter link can give other roles beside its own (Paul, 2026-12-19, #8315: "select multiple roles if desired"): up to 20, never Everyone, a base role, a role carrying `*` or its own role, each one the sender could invite into. The redeem checks each again against the sender and drops one that no longer passes rather than refusing the join.
+- With no base role picked, the first other role is the invite's own and Everyone comes at the redeem, as a non-base default always did, so an old link for that role still matches.
+- Lists name only the other roles the redeem would still give, so Send again never asks for one the create refuses.
+- An officer never sees an invite whose other roles are above them, because copying a link hands out everything it gives.
+- A chapter link is one per set of roles, not per role, so making a link never turns off one already posted that gives other roles. The API stores the other roles sorted, so the database's one-live-link index sees one set as one array.
+- A member's own copy of the link is only ever of the default role's link with no other roles, because any member may pass it on.

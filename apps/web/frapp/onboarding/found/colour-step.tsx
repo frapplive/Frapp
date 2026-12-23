@@ -157,9 +157,9 @@ export function ColourStep({
           </Button>
           <TermsLine />
           <Button
-            variant="quiet"
+            variant="plain"
             size="small"
-            className="fr:self-center fr:border-transparent fr:bg-transparent"
+            className="fr:self-center"
             onClick={onBack}
           >
             {FOUND_WORDS.back}

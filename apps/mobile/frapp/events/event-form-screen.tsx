@@ -448,7 +448,6 @@ function EventFormFrame({
             <Button
               track="event-form-screen: action label"
               variant="main"
-              size="base"
               label={actionLabel}
               unmet={unmet}
               pending={pending || grants.loading}

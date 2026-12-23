@@ -39,7 +39,8 @@ export function useInvitedList(say: {
 
   const sendAgain = (row: InvitedRow) =>
     resend.mutate(
-      { role: row.role, emails: [row.email ?? ""] },
+      // Again with the roles it gave (#8315), by their current names.
+      { role: row.role, extraRoles: row.extraRoles, emails: [row.email ?? ""] },
       {
         // The invite is made even when its email didn't go, which the
         // answer lists in `failed` rather than as an error.

@@ -338,6 +338,7 @@ export function EditProfile({
           >
             <div className="fr:flex fr:items-center fr:gap-2">
               <Picker
+                size="base"
                 label={WORDS.birthdayMonth}
                 placeholder={WORDS.birthdayMonth}
                 value={draft.birthdayMonth || null}
@@ -345,6 +346,7 @@ export function EditProfile({
                 onChange={setMonth}
               />
               <TextField
+                size="base"
                 aria-label={WORDS.birthdayDay}
                 placeholder={WORDS.birthdayDay}
                 value={draft.birthdayDay}
@@ -354,6 +356,7 @@ export function EditProfile({
                 onChange={(event) => set("birthdayDay", event.target.value)}
               />
               <TextField
+                size="base"
                 aria-label={`${WORDS.birthdayYear}, optional`}
                 placeholder={WORDS.birthdayYear}
                 value={draft.birthdayYear}

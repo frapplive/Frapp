@@ -61,7 +61,7 @@ export function BlockListLine({
             <Text style={styles.waiting}>{BLOCK_LIST_WAITING_FOR_NETWORK}</Text>
           ) : (
             <Button
-              size="base"
+              size="small"
               label={CONTROL_WORDS.retry}
               pending={isRetrying}
               onPress={onRetry}

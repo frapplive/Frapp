@@ -206,8 +206,10 @@ describe("a quiet button held back", () => {
       .findAllByType(Text)
       .find((node) => [node.props.children].flat().join("") === "Resend")!;
     expect(flat(ink.props.style).color).toBe(color.textFaint);
-    // Its strong edge still sets it apart from a quiet button that is ready.
-    expect(drawnStyle(pressable("Resend")).borderColor).toBe(color.lineStrong);
+    // It keeps the quiet fill (#8315): only its faint words set it apart.
+    expect(drawnStyle(pressable("Resend")).backgroundColor).toBe(
+      color.fillControl,
+    );
   });
 });
 

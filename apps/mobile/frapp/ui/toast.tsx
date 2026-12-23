@@ -288,7 +288,7 @@ export function Toaster() {
           <IconButton
             symbol="close"
             label={CONTROL_WORDS.dismiss}
-            size="base"
+            size="small"
             track={error ? `${shown.track ?? shown.line}: close` : undefined}
             onPress={() => dismissToast()}
           />

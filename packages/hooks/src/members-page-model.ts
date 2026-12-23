@@ -1,5 +1,9 @@
 import { failureLine } from "./error-copy";
-import { inviteRoleLabel, type InviteRoleChoice } from "./invite-role-choices";
+import {
+  grantedRoleNames,
+  inviteRoleLabel,
+  type InviteRoleChoice,
+} from "./invite-role-choices";
 import {
   MEMBERS_PAGE_WORDS as WORDS,
   type useDefaultInviteRole,
@@ -70,7 +74,11 @@ export function joinLinkControls({
     switchMeta: !link.on && !link.canMake ? WORDS.joinLinkNoRole : undefined,
     switchDisabled: link.pending || (!link.on && !link.canMake),
     rowTitle: (entry: JoinLink["links"][number]) =>
-      WORDS.joinLinkRow(inviteRoleLabel(entry.role, choices)),
+      WORDS.joinLinkRow(
+        grantedRoleNames(entry.role, entry.extraRoles)
+          .map((name) => inviteRoleLabel(name, choices))
+          .join(", "),
+      ),
     /** A line of its own, so the date is never cut beside the button. */
     rowMeta: chapterLinkExpiryLabel,
     copyLink: (entry: JoinLink["links"][number]) =>

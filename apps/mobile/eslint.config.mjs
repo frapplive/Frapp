@@ -1,5 +1,6 @@
 import { config as reactInternalConfig } from "@repo/eslint-config/react-internal";
 import {
+  controlsShareASizeConfig,
   mobileUiSyntaxExcept,
   NEW_TREE_FILES,
   MOBILE_SYMBOL_HOME_FILES,
@@ -167,6 +168,9 @@ export default [
       ],
     },
   },
+  // Controls side by side share one height (#8315), a rule of its own so
+  // the `no-restricted-syntax` objects below never replace it.
+  controlsShareASizeConfig,
   // New-tree files excused from one of #6685's rules, each with its reason.
   // Every other rule still applies, and the token rules are never excused.
   ...[

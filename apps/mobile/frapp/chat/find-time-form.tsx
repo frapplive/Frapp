@@ -155,7 +155,6 @@ export function FindTimeScreen({
           action={
             <Button
               variant="main"
-              size="base"
               label={FIND_TIME_FORM_WORDS.send}
               unmet={null}
               pending={kept.posting}
@@ -194,13 +193,13 @@ export function FindTimeScreen({
               <View key={row.key} style={styles.time}>
                 <View style={styles.pills}>
                   <DateField
-                    size="chip"
+                    size="small"
                     label={FIND_TIME_FORM_WORDS.time(index + 1)}
                     value={row.date || null}
                     onChange={(date) => setRow(row.key, { date })}
                   />
                   <TimeField
-                    size="chip"
+                    size="small"
                     label={FIND_TIME_FORM_WORDS.time(index + 1)}
                     value={row.time || null}
                     onChange={(time) => setRow(row.key, { time })}
@@ -210,7 +209,7 @@ export function FindTimeScreen({
                     <IconButton
                       track="find-time-form: remove time"
                       symbol="close"
-                      size="base"
+                      size="small"
                       label={FIND_TIME_FORM_WORDS.removeTime(index + 1)}
                       onPress={() =>
                         update({
@@ -251,7 +250,7 @@ export function FindTimeScreen({
             title={FIND_TIME_FORM_WORDS.length}
             trailing={
               <Picker<string>
-                size="chip"
+                size="small"
                 label={FIND_TIME_FORM_WORDS.length}
                 value={String(draft.durationMinutes)}
                 options={FIND_TIME_DURATION_CHOICES.map((choice) => ({
@@ -269,7 +268,7 @@ export function FindTimeScreen({
             title={FIND_TIME_FORM_WORDS.closes}
             trailing={
               <Picker<FindTimeCloseChoice>
-                size="chip"
+                size="small"
                 label={FIND_TIME_FORM_WORDS.closes}
                 value={draft.closes}
                 options={FIND_TIME_CLOSE_CHOICES.map((choice) => ({

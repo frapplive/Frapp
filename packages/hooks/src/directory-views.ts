@@ -38,7 +38,13 @@ export function directoryViews(
     Directory,
     "status" | "council" | "counts" | "can" | "split" | "labels" | "list"
   >,
-): { value: DirectoryList; label: string; count: number }[] {
+): {
+  value: DirectoryList;
+  label: string;
+  count: number;
+  /** What the list holds, where its name alone doesn't say (All, Invited). */
+  detail?: string;
+}[] {
   if (dir.status !== "ready") return [];
   return [
     {
@@ -65,7 +71,14 @@ export function directoryViews(
           },
         ]),
     ...(dir.split
-      ? [{ value: "all" as const, label: WORDS.all, count: dir.counts.all }]
+      ? [
+          {
+            value: "all" as const,
+            label: WORDS.all,
+            count: dir.counts.all,
+            detail: WORDS.allHolds(dir.labels.actives, dir.labels.newMembers),
+          },
+        ]
       : []),
     ...(dir.can.invite
       ? [
@@ -73,6 +86,7 @@ export function directoryViews(
             value: "invited" as const,
             label: WORDS.invited,
             count: dir.counts.invited,
+            detail: WORDS.invitedHolds,
           },
         ]
       : []),

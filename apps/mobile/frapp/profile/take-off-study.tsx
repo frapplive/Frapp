@@ -21,10 +21,9 @@ export function TakeOffStudyDialog({
       onClose={off.close}
       actions={
         <>
-          <Button size="base" label={WORDS.cancel} onPress={off.close} />
+          <Button label={WORDS.cancel} onPress={off.close} />
           <Button
             variant="danger"
-            size="base"
             label={WORDS.takeOff}
             pending={off.pending}
             onPress={off.confirm}

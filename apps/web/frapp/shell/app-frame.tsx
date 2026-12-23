@@ -136,7 +136,7 @@ function SidebarFrame() {
               <S.plus aria-hidden="true" className="fr:size-icon-small" />
               {SHELL_WORDS.new}
             </Button>
-            <IconButton label={SHELL_WORDS.search} quietLabel edge="outlined">
+            <IconButton label={SHELL_WORDS.search} quietLabel surface="filled">
               <S.search aria-hidden="true" />
             </IconButton>
           </div>

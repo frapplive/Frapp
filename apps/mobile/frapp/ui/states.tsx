@@ -93,7 +93,7 @@ export function ErrorCard({
       </View>
       {retry ? (
         <Button
-          size="base"
+          size="small"
           label={retryLabel}
           track="Retry"
           pending={retrying}
@@ -233,8 +233,12 @@ export function SkeletonHeading({
 export function SkeletonControl({
   size: step = "large",
 }: {
-  /** `picker` is a chip as wide as a picker's usual words. */
-  size?: "large" | "chip" | "picker";
+  /**
+   * `picker` is a small control (32) as wide as a picker's usual words;
+   * `button` is a large one (44), for a picker or button standing alone
+   * (#8315).
+   */
+  size?: "large" | "chip" | "picker" | "button";
 }) {
   return (
     <View
@@ -242,6 +246,7 @@ export function SkeletonControl({
         styles.control,
         step === "chip" && styles.controlChip,
         step === "picker" && styles.controlPicker,
+        step === "button" && styles.controlButton,
       ]}
     />
   );
@@ -361,7 +366,9 @@ const styles = StyleSheet.create({
   },
   controlChip: { width: size.timeColumn, height: size.chip },
   /** A small picker with its usual words in it. */
-  controlPicker: { width: size.dayColumn, height: size.chip },
+  controlPicker: { width: size.dayColumn, height: size.controlSmall },
+  /** A picker or button standing alone, with its usual words in it. */
+  controlButton: { width: size.dayColumn, height: size.controlLarge },
   heading: { height: text("label").lineHeight, justifyContent: "center" },
   headingSection: { height: size.controlSmall },
 });

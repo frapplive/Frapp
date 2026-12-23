@@ -108,7 +108,6 @@ export function RushCard({
         <View style={styles.controls}>
           {controls.includes("vote") ? (
             <Button
-              size="base"
               label={MORE_CARD_WORDS.vote}
               unmet={hold}
               pending={busy}

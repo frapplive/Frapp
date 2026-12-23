@@ -318,7 +318,6 @@ export function SavedNumberRow({
             disabled={disabled}
             invalid={Boolean(saving.problem)}
             error={saving.problem}
-            size={step === "compact" ? "chip" : "small"}
             onChange={saving.change}
             onCommit={saving.commit}
           />

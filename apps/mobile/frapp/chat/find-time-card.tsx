@@ -161,6 +161,7 @@ export function FindTimeCard({
               </CardLine>
               <Choice
                 track="find-time-card: label"
+                size="small"
                 label={label}
                 clearable
                 value={tally.mine[option.id] ?? null}

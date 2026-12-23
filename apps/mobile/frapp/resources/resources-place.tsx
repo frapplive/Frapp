@@ -168,7 +168,6 @@ function SelectedFiles({
         <Button
           track="resources-place: move many"
           variant="main"
-          size="base"
           label={RESOURCES_WORDS.moveMany(chosen.length)}
           unmet={chosen.length > 0 ? null : RESOURCES_WORDS.select}
           onPress={() => menu.moveFiles(chosen, onDone)}

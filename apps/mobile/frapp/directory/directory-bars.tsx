@@ -19,15 +19,15 @@ export function DirectoryBars() {
   );
 }
 
-/** The Directory's screen before its reads can start: its search and its sort over its list. */
+/** The Directory's screen before its reads can start: its search, then its lists and Filter, over its list. */
 export function DirectoryPageBars() {
   return (
     <View style={styles.body}>
       <View style={styles.tools}>
         <SkeletonControl />
         <View style={styles.pills}>
-          <SkeletonControl size="chip" />
-          <SkeletonControl size="chip" />
+          <SkeletonControl size="button" />
+          <SkeletonControl size="button" />
         </View>
       </View>
       <DirectoryBars />
@@ -38,11 +38,11 @@ export function DirectoryPageBars() {
 const styles = StyleSheet.create({
   body: { gap: space[4] },
   tools: { gap: space[2.5], paddingHorizontal: size.screenInset },
-  // The filter button's height, as its row will be.
+  // The lists' picker and Filter, one large control each (#8315).
   pills: {
     flexDirection: "row",
     alignItems: "center",
     gap: space[2],
-    height: size.control,
+    height: size.controlLarge,
   },
 });

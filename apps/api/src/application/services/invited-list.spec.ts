@@ -1,9 +1,9 @@
-import type { Invite } from '#domain/entities/invite.entity';
 import {
   INVITED_RECENT_DAYS,
   buildInvitedList,
   invitedListUserIds,
   nameInvitedList,
+  type ListedInvite,
 } from './invited-list';
 
 const NOW = new Date('2026-12-02T12:00:00.000Z');
@@ -15,12 +15,14 @@ const ME = 'user-me';
 const GRANT = 'user-grant';
 const DYLAN = 'user-dylan';
 
-const invite = (overrides: Partial<Invite> = {}): Invite => ({
+const invite = (overrides: Partial<ListedInvite> = {}): ListedInvite => ({
   id: 'inv-1',
   token: 'token-1',
   chapter_id: 'ch-1',
   role: 'New Member',
   role_id: null,
+  extra_role_ids: [],
+  extra_roles: [],
   expires_at: at(6),
   created_by: ME,
   used_at: null,
@@ -46,8 +48,10 @@ const names = new Map([
   [DYLAN, 'Dylan Frost'],
 ]);
 
-const build = (invites: Invite[], members: ReturnType<typeof member>[] = []) =>
-  nameInvitedList(buildInvitedList({ invites, members, now: NOW }), names);
+const build = (
+  invites: ListedInvite[],
+  members: ReturnType<typeof member>[] = [],
+) => nameInvitedList(buildInvitedList({ invites, members, now: NOW }), names);
 
 describe('buildInvitedList', () => {
   describe('waiting', () => {
@@ -263,6 +267,18 @@ describe('buildInvitedList', () => {
     expect(build([invite()], [member(GRANT, 'someone-elses', at(-1))])).toEqual(
       { waiting: [expect.objectContaining({ use_count: 0 })], recent: [] },
     );
+  });
+});
+
+describe('extra roles (#8315)', () => {
+  it("carries each row's other roles as the lists named them", () => {
+    const { waiting } = build([
+      invite({ extra_role_ids: ['r-1'], extra_roles: ['Photographer'] }),
+    ]);
+    expect(waiting[0]).toMatchObject({
+      role: 'New Member',
+      extra_roles: ['Photographer'],
+    });
   });
 });
 

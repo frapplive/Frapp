@@ -125,7 +125,7 @@ export function RolePills({
               <IconButton
                 track="role-pills: add to"
                 symbol="plus"
-                size="base"
+                size="small"
                 label={label}
                 held={at !== null}
                 onPress={() => {

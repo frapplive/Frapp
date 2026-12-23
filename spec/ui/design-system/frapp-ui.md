@@ -49,6 +49,8 @@ The new tree may not import a legacy component ([`../cutover.md` § The fence](.
 Paul, 2026-12-03, from the phone gallery: buttons, labels and what is typed in fields sat at different left edges and heights, and "the phone should always feel aligned correctly" ([#6706](https://github.com/frapplive/Frapp/issues/6706)).
 The components hold the four rules below, by token, so a screen that is composed from them is aligned without setting anything itself.
 Where a board draws a heading a few points inside its group, this ruling postdates the board and wins.
+Paul, 2026-12-19, from the phone's Directory: an Invite of 36 beside a 44 glass button and a Sort pill of 32 beside a Filter of 36 made "4 types of buttons or dropdown shapes. None of which match", the same everywhere in Frapp ([#8315](https://github.com/frapplive/Frapp/issues/8315)).
+So the phone has two heights, controls side by side share one, and every control takes one of [§ Three looks](#three-looks); this also postdates the boards and wins.
 
 - **One left edge.**
   On the phone it is `screenInset`: the gutter, the `Header`'s title or its back button, a `SectionHeader`, a `Field`'s label and error, a hint line, and the border of every group, field, button, switch and bar.
@@ -57,28 +59,53 @@ Where a board draws a heading a few points inside its group, this ruling postdat
   A side pane's edge is its own `sidePanePad` (16), because at 364 wide its rows need the room; it fills and takes `panePad` again when a narrow window gives it the whole width. A `PaneHeader`, compact or not, starts its title on its pane's edge, and `PaneBody` and every body a pane draws itself start there too (`paneEdgeClass`, `usePaneEdge`, and `usePaneBleed` for a picture that bleeds to the sides, in `ui/pane.tsx`). The one exception is a header folded tight (#7670), whose title starts 16 in to keep its letters ([#6769](https://github.com/frapplive/Frapp/issues/6769), 2026-12-16).
   A dialog's edge is its own padding.
 - **One inset inside a box.**
-  `controlInset` is where the text, or the symbol before it, starts in a `TextField`, a `TextArea`, a `SearchField`, a `Picker`'s pill and a `Row` (and the empty line, the error card and the skeleton that stand in for rows), at every size, on both apps.
-  A chip, and a picker's chip-sized pill, keep the chip's own inset.
+  `controlInset` is where the text, or the symbol before it, starts in a `TextField`, a `TextArea`, a `SearchField` and a `Row` (and the empty line, the error card and the skeleton that stand in for rows), at every size, on both apps.
+  A `Picker`'s pill is a button with a chevron (#8315), so its words start where a `Button`'s do: `space[5]` on the phone, and on web the button's own inset at `base`; web's `small` pill keeps `controlInset`.
+  A chip, and web's chip-sized pill, keep the chip's own inset.
 - **One height per size.**
-  A control in a form, a header, a bar or a row is one of `controlSmall` 32, `control` 36 and `controlLarge` 44 tall, or `chip` 26.
-  The composer (48) and the tab bar's plus (the bar's own 62) are sized by what they sit in, not by this scale.
+  On the phone a control is one of two heights (#8315).
+  `controlLarge` 44 (`large`, every control's default, and the touch size) is for any control that stands on its own: a header's button, search, a list's picker, Filter, a sheet's buttons, a field, the commit.
+  `controlSmall` 32 (`small`) is only for a control inside a row or in a line of chips: a row's Resend, an attendance answer, a filter chip.
+  A chip that toggles, and a picked chip, is a control and is 32; a chip that only states something stays `chip` 26.
+  The phone's 36 and 26 control sizes are gone, since four heights let any row of three components draw three.
+  Web keeps its desktop scale: a control is one of `controlSmall` 32, `control` 36 and `controlLarge` 44 tall, or `chip` 26.
+  The composer (48) and the tab bar's plus (the bar's own 62) are sized by what they sit in, not by either scale.
   A `ViewSwitch`, a `Choice` and `Tabs` take the outer height of the `Button` of the same size on the same app: the track is the control, and its segments fill it.
-  A field and a search box are 44, or 36 in a dialog; a picker's pill is 32, or 26 in a dense row.
+  On web a field and a search box are 44, or 36 in a dialog; a picker's pill is 32, 36 beside a `base` button or field, or 26 in a dense row.
+  **Controls side by side are one height.**
+  `frapp/controls-share-a-size` (`packages/eslint-config/ui-rules.js`, tested in `scripts/ui-rules.test.mjs`) fails two sized controls under one parent at two sizes, reading a control with no `size` at its default.
+  On the phone it reads any parent; on web only an element whose class lays a flex row, and never the gallery, which lays the sizes side by side on purpose.
+  A `size` written as an expression is left to review.
   On the phone a shared component (`apps/mobile/frapp/ui/`) drawn under 44 still answers a touch across `touch` 44: it takes its reach from `touchReach` (`touch.ts` there), not a hand-written `hitSlop`, and `touch.spec.tsx` fails any control in the gallery that answers a touch across less than 44 up and down, or side to side where it is a narrow one. On web a control drawn under 44 takes `REACH_CLASS` (`apps/web/frapp/ui/focus.ts`, beside `FOCUS_CLASS`): under a coarse pointer an invisible `::before` box centred on it answers across `touch` 44, so nothing moves or looks different (GitHub Primer's coarse-pointer target; Apple's 44 and Material's 48 minimums). `Button`, `IconButton`, `Segments`, the picker's pill, a chip (its toggle and a picked chip's X, which also answers across `controlSmall` 32 for a mouse), `Switch`, `Checkbox` and a field's own buttons take it. A row of small controls opens its gaps under a coarse pointer so no reach covers its neighbour: a wrapping row of chips takes `pointer-coarse:gap-x-2` and `pointer-coarse:gap-y-4.5` (the New message "To" line, active filters, invites, a form's Who, the weekday picker), and the quick reactions open to `gap-3`. A control whose words truncate keeps the clip off itself, on a span inside it or beside it, because `overflow: hidden` would cut its reach. `reach.spec.ts` fails any control in `apps/web/frapp/ui/` with neither the reach nor a 44 size, unless its list names it with a reason (a row's full-width target, the month grid's 36 days) (#6940; first on the chip's X, #6674).
   One word names each height: every sized control on both apps takes its `size` from one vocabulary (`ControlSize` in each app's `frapp/ui/control-size.ts`), so the same word is the same height in every component ([#6825](https://github.com/frapplive/Frapp/issues/6825), 2026-12-06).
-  Each component takes only the words it draws, and its default (in bold) is the height it drew before the words were one:
+  Each component takes only the words it draws, and its default is in bold.
+  On the phone the vocabulary is `small` and `large` alone (#8315), every component takes both, and every default is `large`:
 
-  | Word    | Token          | Height | Web                                                                                                                     | Phone                                                                                                                          |
-  | ------- | -------------- | ------ | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-  | `chip`  | `chip`         | 26     | `Picker`, `DateField`, `TimeField`                                                                                      | `Picker`, `DateField`, `TimeField`                                                                                             |
-  | `small` | `controlSmall` | 32     | `Button`, `IconButton`, `MoreMenu`, `ViewSwitch`, **`Choice`**; **`Picker`**, **`DateField`**, **`TimeField`**          | **`Picker`**, **`DateField`**, **`TimeField`**                                                                                 |
-  | `base`  | `control`      | 36     | **`Button`**, **`IconButton`**, **`MoreMenu`**, **`ViewSwitch`**, `Choice`, `Tabs` (always); `TextField`, `SearchField` | `Button`, `IconButton`, `MoreMenu`, **`Choice`**; `TextField`, `SearchField`                                                   |
-  | `large` | `controlLarge` | 44     | **`TextField`**, **`SearchField`**                                                                                      | **`Button`**, **`IconButton`**, **`MoreMenu`**, `Choice`, `ViewSwitch` and `Tabs` (always); **`TextField`**, **`SearchField`** |
+  | Word    | Token          | Height | Web                                                                                                                     | Phone                                                                                                                                                                  |
+  | ------- | -------------- | ------ | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `chip`  | `chip`         | 26     | `Picker`, `DateField`, `TimeField`                                                                                      | none                                                                                                                                                                   |
+  | `small` | `controlSmall` | 32     | `Button`, `IconButton`, `MoreMenu`, `ViewSwitch`, **`Choice`**; **`Picker`**, **`DateField`**, **`TimeField`**          | `Button`, `IconButton`, `MoreMenu`, `Choice`, `Picker`, `DateField`, `TimeField`, `TextField`, `SearchField`                                                           |
+  | `base`  | `control`      | 36     | **`Button`**, **`IconButton`**, **`MoreMenu`**, **`ViewSwitch`**, `Choice`, `Tabs` (always); `Picker`, `DateField`, `TimeField`; `TextField`, `SearchField` | none                                                                                                                                                                   |
+  | `large` | `controlLarge` | 44     | **`TextField`**, **`SearchField`**                                                                                      | **`Button`**, **`IconButton`**, **`MoreMenu`**, **`Choice`**, **`Picker`**, **`DateField`**, **`TimeField`**, **`TextField`**, **`SearchField`**; `ViewSwitch` and `Tabs` (always) |
 
-  A `Chip` has no `size` and is always `chip`. The phone's `IconButton` also takes `bar`, the tab bar's plus, sized by the bar it sits in. Both `alignment.spec.tsx` files pin this table.
+  A `Chip` has no `size`: on web it is always `chip`, and on the phone a chip that only states something is `chip` and one that is a control is `small`. A `NumberField` sits in a row, so on the phone it is always `small`; on web it is `small` or `chip`. The phone's `IconButton` also takes `bar`, the tab bar's plus, sized by the bar it sits in. Both `alignment.spec.tsx` files pin this table.
 
 - **A control in a row is centred on the row,** and the gap on its right is the row's own `controlInset`.
   What scrolls under the phone's floating bar ends with the bar's room (`Screen` adds it; a screen never does).
+
+## Three looks
+
+Every control takes one of three looks, on both apps (Paul, 2026-12-19, [#8315](https://github.com/frapplive/Frapp/issues/8315), with [§ Edges and heights](#edges-and-heights); Revolut Business's Team screen, which draws every control as one grey pill, was the comparable).
+
+- **The white fill** is the screen's one main action (`main-button`, § Button).
+- **The grey fill** is every other control: a quiet button, a picker's pill, the search box, the phone's text fields and number field, a segmented control's track, a chip that toggles and a picked chip. It is `fillControl` (white at 9%), `fillControlPressed` while pressed or open and, on web, `fillControlHover` under the pointer. It has no outline at rest: a focus or an error draws the edge, and the phone keeps the edge `clear` so drawing one moves nothing. A quiet button held back (greyed or pending) keeps the fill with faint words.
+- **Glass** is chrome (§ Glass). Among controls it is only the round buttons of a phone screen's header (its way back, close and "...") and the tab bar.
+
+A control that is on takes the chapter's tint with no edge (`quietOn`); the confirming press of a delete is red (`danger`).
+A dropdown is a button with a chevron: the same height, fill and weight of words as the button beside it (§ Picker). An empty pill is a dashed `controlEdge` with no fill.
+Copy, Share and Close standing alone are a symbol in a grey circle, 44 on the phone: `IconButton`'s `surface="filled"` on both apps (web's was `edge="outlined"` until #8315).
+The quiet way on under a stack of buttons (sign-in's Have a password?) is `Button`'s `plain`: muted words and no fill, on both apps.
+Web draws the same looks at its own heights, except its text fields, which keep their filled look (§ Field).
 
 ## What the browser draws
 
@@ -146,7 +173,8 @@ A section that folds shows a chevron after its name.
 ### Button
 
 - **Main** is the white button, and a surface has one. It names the thing: "Create event", never "Create".
-- **Quiet** is every other action.
+- **Quiet** is every other action, on the grey fill with no outline ([§ Three looks](#three-looks)).
+- **Plain** is muted words with no fill, for the quiet way on under a stack of buttons; it replaces any screen's own transparent override of a quiet button.
 - **Danger** is only the confirming press inside a dialog. A destructive entry anywhere else is a menu row.
 - A button is sized to its words, never stretched across a page.
 - **Pending** dims the button where it is. No spinner, and nothing moves.
@@ -163,6 +191,7 @@ A copy from a menu keeps its toast, since the menu closes on the press. `CopyBut
 
 A button that is only a symbol, for the symbols people already know.
 It always has a label: the name a screen reader says and, on web, the word shown under the pointer.
+It is bare, with a fill only under the pointer or a press, except where it stands alone as Copy, Share or Close, or pairs with a worded quiet button: there it takes `surface="filled"`, a circle on the grey fill (#8315). On the phone `surface="glass"` is a header's round glass ([§ Three looks](#three-looks)).
 On web, `IconLink` is the same control as a link, for a symbol that saves a file: a photo viewer's Download, to the photo's signed URL (#6770). A task photo's Download is an `IconButton` instead, because its signed URL is served inline: it fetches the bytes and saves them (`tasks/task-photo-viewer.tsx`). The phone has no link form; its Save is an `IconButton`.
 
 ### NewButton
@@ -282,6 +311,7 @@ A press and hold on a message opens its sheet (#6978, R6Phones), headed by up to
 
 A small labelled fact.
 A chip that states something is squared; one the person picked and can remove is a pill with an X.
+A chip that toggles, and a picked chip, is a control: it takes the grey fill with no edge ([§ Three looks](#three-looks)), and on the phone it is `controlSmall` 32 tall, where a chip that only states something stays `chip` 26 (#8315).
 The chapter's colour marks a chip that is on.
 `EventDot` is the dot in an event type's colour.
 A row shows the first one or two of a set, such as a member's roles, and then a count.
@@ -316,7 +346,8 @@ Web and the phone draw the same parts, lines and words (`apps/web/frapp/ui/messa
 ### ViewSwitch
 
 A page's views (Schedule, Month, Tasks), in the page's header and nowhere else.
-The current view sits on the held grey, never the chapter's colour.
+The current view sits a step lighter (`fill-thumb`), never the chapter's colour, in a track on the grey fill ([§ Three looks](#three-looks)).
+Where a page's lists are too many for a switch at a phone's width, the phone picks them from one `Picker` at the start of the row under the search instead, its rows carrying each list's count: the Directory's Lists (Paul, 2026-12-19, [#8315](https://github.com/frapplive/Frapp/issues/8315): five lists in a switch were "super cramped"). Web's Directory keeps its switch in the header.
 A page with one view draws none, and nothing sits over a list to change what it lists (Paul, 2026-12-01, [#6445](https://github.com/frapplive/Frapp/issues/6445#issuecomment-7301924377)).
 
 ### Tabs
@@ -356,6 +387,8 @@ Picks one value.
 It shows the current value, opens a list with a check on it, and adds a search line once the list is long.
 No Save and no title: the pick is the commit.
 A filter names itself on its pill while its list reads the plain choices (`says`): "From" over "Anyone", "From Ravi Shah" over "Ravi Shah" (R15Messages).
+Its pill is a button with a chevron (#8315): the height, grey fill and weight of words of the button beside it, its words at the button's inset ([§ Edges and heights](#edges-and-heights)); empty, it is a dashed edge with no fill.
+On the phone an option can carry a count and a line under its name, which a search matches too: the Directory's Lists picker shows each list's count.
 ### Popover
 
 A solid panel under the button that opened it, for a quick list or a filter.
@@ -417,12 +450,12 @@ An event's name, when, where and details change on its page, where they are read
 - A screen reader hears an error once, when it appears, on web and on both phones, and again with the control when it lands there ([#6682](https://github.com/frapplive/Frapp/issues/6682)). A date and a time take their `Field`'s label and error the same way, on both apps, and their pill wears the error's edge ([#6906](https://github.com/frapplive/Frapp/issues/6906)); on the phone the search field doesn't read its `Field` yet.
 - No helper line under a control whose label already says it.
 - What is typed sits in the middle of its box, as a label beside it does. An iPhone sets a text field's words at the foot of a line taller than the face's own, where it centres a `Text`'s, so on the phone a field of one line takes its type from `entryText` (no line height there; the field centres its words in its own height) and a field of several lines keeps its line height and takes the room above and below its words from `useEntryPad`, which follows the phone's text size (`apps/mobile/frapp/theme.ts`). This holds for every `TextInput` in the new tree, the kit's and a screen's own: `theme-entry.spec.ts` reads each one's styles and fails on a one-line field that takes `text`, and on a file with a `multiline` field that never takes `useEntryPad`. Web centres a line's words itself. Paul, 2026-12-19: "Text is NOT ALIGNED in any of the text boxes across the entire app" ([#8297](https://github.com/frapplive/Frapp/issues/8297)).
-- A text field, a text area, the search field, a number field, a code's boxes, a bullet box and a box of chips (New message's To, an invite's addresses) are filled, as Material 3's filled text field is drawn: a faint tint with rounded top corners and a line under it, never an outline or a glow (`apps/web/frapp/ui/filled-field.ts`). At rest the line is `field-edge`, so it still clears 3:1; under the pointer the tint deepens and the line is `control-mark`; while it is typed in the tint is `fill-active` and the line is the chapter's `accent-primary`; with an error the line is `bad-edge`. The event page's in-place lines take the same shape and rest untinted ([`../../behavior/events.md`](../../behavior/events.md)). The composers (chat, Frapp Intelligence, a prospect's notes) keep their own box. Web only for now; the phone's fields are still outlined pills ([#8144](https://github.com/frapplive/Frapp/issues/8144)). Changed 2026-12-16 by Paul (#8139): a field was an outlined pill, or a rounded box for several lines, whose edge turned the chapter's colour with a glow while typed in.
+- A text field, a text area, the search field, a number field, a code's boxes, a bullet box and a box of chips (New message's To, an invite's addresses) are filled. On web they are drawn as Material 3's filled text field is: a faint tint with rounded top corners and a line under it, never an outline or a glow. On the phone they take the controls' grey fill with no outline at rest, and focus or an error draws the edge (#8315) (`apps/web/frapp/ui/filled-field.ts`). At rest the line is `field-edge`, so it still clears 3:1; under the pointer the tint deepens and the line is `control-mark`; while it is typed in the tint is `fill-active` and the line is the chapter's `accent-primary`; with an error the line is `bad-edge`. The event page's in-place lines take the same shape and rest untinted ([`../../behavior/events.md`](../../behavior/events.md)). The composers (chat, Frapp Intelligence, a prospect's notes) keep their own box. Web only for now; the phone's fields are still outlined pills ([#8144](https://github.com/frapplive/Frapp/issues/8144)). Changed 2026-12-16 by Paul (#8139): a field was an outlined pill, or a rounded box for several lines, whose edge turned the chapter's colour with a glow while typed in.
 - A date or a time is picked, never typed into a native input, and reads in full words.
 
 ### NumberField
 
-A whole number typed in place, at the end of its row (`apps/web/frapp/ui/number-field.tsx`, `apps/mobile/frapp/ui/number-field.tsx`; [#7573](https://github.com/frapplive/Frapp/issues/7573)): a small right-aligned box at a picker pill's height, `small` (32) or `chip` (26) in a dense row, with its unit after it in muted words. It replaced the full-width text field stacked under a label that every number in Settings was.
+A whole number typed in place, at the end of its row (`apps/web/frapp/ui/number-field.tsx`, `apps/mobile/frapp/ui/number-field.tsx`; [#7573](https://github.com/frapplive/Frapp/issues/7573)): a small right-aligned box at a picker pill's height, `small` (32) on the phone (no 26 control since #8315), with its unit after it in muted words. It replaced the full-width text field stacked under a label that every number in Settings was.
 
 - Digits only, up to `max`'s length, on the number pad on the phone. On web ↑ and ↓ step it within `min` and `max` (from empty, either lands on `min`); there is no native spinner.
 - Its name carries its unit ("Needs follow-up after (days)"), since the unit beside it is hidden from a screen reader. Inside a `Field` it takes the field's label and error, as the other controls do.
