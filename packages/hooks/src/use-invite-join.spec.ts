@@ -103,7 +103,6 @@ beforeEach(() => {
     goHome: notes("home"),
     goToRoom: notes("room"),
     arrivedBeat: 1800,
-    joinsAfterSignOut: true,
   };
 });
 afterEach(() => {
@@ -400,10 +399,9 @@ describe("someone who may be a member under another account", () => {
     expect(result.current.step).toBe("arrived");
   });
 
-  /** Joined by a returning sign-in, asked, then out to another account. */
-  async function signInAnotherWay(joinsAfterSignOut: boolean) {
+  it("joins with the next account after Sign in another way (#8793)", async () => {
     refuse(EXISTING);
-    const view = open({ arrivedThen: () => "join", joinsAfterSignOut });
+    const view = open({ arrivedThen: () => "join" });
     await settle();
     expect(view.result.current.existingLine).not.toBeNull();
     let signedOut: () => void = () => undefined;
@@ -420,37 +418,30 @@ describe("someone who may be a member under another account", () => {
       signedOut();
       await leaving;
     });
-    expect(view.result.current.existingLine).toBeNull();
-    expect(view.result.current.busy).toBe(false);
+    // Web offers its app only to someone who took no way in yet.
+    expect(view.result.current).toMatchObject({
+      existingLine: null,
+      busy: false,
+      then: "join",
+    });
     view.rerender({ ...app, signedIn: false });
     act(() => view.result.current.carryOn("join"));
     view.rerender({ ...app, signedIn: true });
     await settle();
-    return view;
-  }
-
-  it("joins by itself after Sign in another way, on the phone", async () => {
-    await signInAnotherWay(true);
     expect(hooks.redeem).toHaveBeenCalledTimes(2);
+    expect(view.result.current.step).toBe("arrived");
   });
 
-  it("does not on web, whose button spins instead (#8793)", async () => {
-    const { result } = await signInAnotherWay(false);
-    expect(hooks.redeem).toHaveBeenCalledTimes(1);
-    expect(result.current.busy).toBe(true);
-  });
-
-  it("forgets, on the phone, the way in they came by", async () => {
+  it("waits for Join after a sign-in made somewhere else", async () => {
     refuse(EXISTING);
-    const view = open({ signedIn: false });
-    act(() => view.result.current.carryOn("join"));
-    view.rerender({ ...app, signedIn: true });
+    const view = open({ arrivedThen: () => "join" });
     await settle();
     await act(() => view.result.current.signInAnotherWay(async () => {}));
-    expect(view.result.current).toMatchObject({
-      startedHere: false,
-      then: null,
-    });
+    view.rerender({ ...app, signedIn: false });
+    view.rerender({ ...app, signedIn: true });
+    await settle();
+    expect(hooks.redeem).toHaveBeenCalledTimes(1);
+    expect(view.result.current).toMatchObject({ step: "join", busy: false });
   });
 
   it("lets go when signing out fails", async () => {
@@ -499,7 +490,7 @@ describe("what a sign-in started here came back to do", () => {
     const { result } = open({ arrivedThen: () => "join", signedIn: false });
     await settle();
     expect(did).toEqual([]);
-    expect(result.current).toMatchObject({ busy: true, startedHere: false });
+    expect(result.current).toMatchObject({ busy: true, then: "join" });
   });
 
   it("does what the latest way in was for, and only a join holds", () => {
@@ -542,16 +533,30 @@ describe("what a sign-in started here came back to do", () => {
 
   it("joins after a way in taken on this screen", async () => {
     const view = open({ signedIn: false });
-    expect(view.result.current.startedHere).toBe(false);
+    expect(view.result.current.then).toBeNull();
     act(() => view.result.current.carryOn("join"));
     expect(view.result.current).toMatchObject({
-      startedHere: true,
       then: "join",
       busy: true,
     });
     view.rerender({ ...app, signedIn: true });
     await settle();
     expect(hooks.redeem).toHaveBeenCalledTimes(1);
+  });
+
+  it("joins with a sign-in that follows an invite that couldn't be read", async () => {
+    details.data = undefined;
+    details.isError = true;
+    const view = open({ arrivedThen: () => "join", signedIn: false });
+    await settle();
+    details.data = card();
+    details.isError = false;
+    view.rerender({ ...app });
+    act(() => view.result.current.carryOn("join"));
+    view.rerender({ ...app, signedIn: true });
+    await settle();
+    expect(hooks.redeem).toHaveBeenCalledTimes(1);
+    expect(view.result.current.step).toBe("arrived");
   });
 
   it("lets go when that sign-in was given up", () => {

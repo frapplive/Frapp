@@ -70,11 +70,6 @@ export type InviteJoinApp = {
   /** Your room, `arrivedBeat` ms after its window lights. */
   goToRoom: () => void;
   arrivedBeat: number;
-  /**
-   * After "Sign in another way", the next sign-in from here joins by itself.
-   * The phone's; web's button waits instead, and spins (#8793).
-   */
-  joinsAfterSignOut: boolean;
 };
 
 /**
@@ -251,6 +246,8 @@ export function useInviteJoin(input: InviteJoinApp) {
 
   /** A way in was taken here: its return carries on with `next`. */
   const carryOn = useCallback((next: JoinThen) => {
+    // Each way in taken carries on, even after an earlier one did (#8793).
+    acted.current = false;
     setLocalThen(next);
     if (next === "join") setBusy(true);
   }, []);
@@ -265,10 +262,6 @@ export function useInviteJoin(input: InviteJoinApp) {
       try {
         await signOut();
       } finally {
-        if (app.current.joinsAfterSignOut) {
-          acted.current = false;
-          setLocalThen(null);
-        }
         setExistingLine(null);
         setBusy(false);
       }
@@ -293,8 +286,6 @@ export function useInviteJoin(input: InviteJoinApp) {
     /** The house as it stands: your window lit once you're in. */
     house: joinInvite ? arrivedHouse(joinInvite, arrived) : null,
     then,
-    /** A way in was taken on this screen, not before it opened. */
-    startedHere: localThen !== null,
     busy,
     /** "Kamryn Gavin is already a member of …", when the join asked. */
     existingLine,

@@ -173,7 +173,6 @@ export function InviteFlow({ token }: { token: string }) {
     goHome: () => goOn(HOME_PATH),
     goToRoom: () => goOn(WELCOME_PATH),
     arrivedBeat: timing.arrivedBeat,
-    joinsAfterSignOut: false,
   });
   const { joinInvite, house, step, busy, existingLine } = flow;
 

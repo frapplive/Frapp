@@ -76,7 +76,7 @@ import { SignInWays, TermsLine } from "./sign-in-ways";
  */
 export function InviteFlow({ token }: { token: string }) {
   const router = useRouter();
-  const { status, signOut } = useAuthSession();
+  const { status, signOut, callbackError } = useAuthSession();
   const { isOffline } = useConnection();
   const selectChapter = useSelectChapter();
   const details = useInviteDetails(token);
@@ -115,10 +115,9 @@ export function InviteFlow({ token }: { token: string }) {
     goHome: () => router.replace(HOME_PATH),
     goToRoom: () => router.replace(WELCOME_FLOW_PATH),
     arrivedBeat: timing.arrivedBeat,
-    joinsAfterSignOut: true,
   });
   const { joinInvite, house, step, busy, existingLine } = flow;
-  const { startedHere, release } = flow;
+  const { release } = flow;
 
   // The link that opened the app, once it has landed here: marked handled,
   // as today's join screen marks it, so `useURL` (which keeps answering
@@ -156,6 +155,8 @@ export function InviteFlow({ token }: { token: string }) {
       : null,
   );
 
+  // A Google or Apple return that couldn't become a session, as sign-in says it.
+  useFailureToast(callbackError, { track: "invite-flow: return failed" });
   useFailureToast(flow.failure, {
     track: "invite-flow: join failed",
     retry: flow.retry,
@@ -166,11 +167,11 @@ export function InviteFlow({ token }: { token: string }) {
     flow.carryOn(next);
   };
 
-  // A sign-in from here that was abandoned leaves the visitor signed out:
-  // nothing is held for it.
+  // A sign-in that was abandoned leaves the visitor signed out: nothing is
+  // held for it, whether it began here or before the app was closed (#8794).
   useEffect(() => {
-    if (status === "unauthenticated" && startedHere && busy) release();
-  }, [busy, release, startedHere, status]);
+    if (status === "unauthenticated" && busy) release();
+  }, [busy, release, status]);
 
   const signInAnotherWay = () =>
     flow.signInAnotherWay(() => {
