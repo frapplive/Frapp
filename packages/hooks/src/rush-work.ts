@@ -1,24 +1,29 @@
 import { statusOf } from "@repo/api-sdk";
-import { localIsoDate } from "@repo/formatting";
-import { rushBidWaiting, rushDayInSentence } from "./rush-bids";
-import { rushAddedByLine } from "./rush-pipeline";
+import {
+  rushDayInSentence,
+  rushInstantInSentence,
+  rushPastDayInSentence,
+} from "./rush-dates";
+import {
+  RUSH_BID_STATE_WORDS,
+  rushAddedByLine,
+  rushClosedReasonLabel,
+} from "./rush-pipeline";
 import type { RushPipelineCandidate } from "./use-rush-pipeline";
 import {
-  RUSH_BID_WAITING_TO_CONFIRM,
   STATUS_WORDS,
   isRushCandidateStale,
   isRushFollowUpDue,
   isRushWorkOpen,
-  isRushFollowUpForViewer,
   rushStaleOn,
 } from "@repo/validation";
 
 /**
  * The words and orders for a prospect's work (#5934, `rush.md` § Contacts,
  * owner and follow-ups), shared by web's page and panel and the phone's list
- * and prospect screen so both say the same thing: the header count, the
- * Follow up list's order, a row's follow-up mark, the last-contact, owner and
- * follow-up lines, the contact history's lines, and the plain-word refusals.
+ * and prospect screen so both say the same thing: the header counts, a row's
+ * follow-up mark, the last-contact, owner and follow-up lines, the contact
+ * history's lines, and the plain-word refusals.
  * The rules themselves (what is due, what is stale) are `@repo/validation`'s,
  * which the API reads too; this only words them.
  */
@@ -29,7 +34,6 @@ type WorkCandidate = Pick<
   | "bid_state"
   | "created_at"
   | "last_contact_on"
-  | "last_contact_by_name"
   | "follow_up_on"
   | "follow_up_note"
   | "follow_up_user_id"
@@ -37,30 +41,6 @@ type WorkCandidate = Pick<
   | "owner_id"
   | "owner_name"
 >;
-
-/**
- * Who is under the Follow up chip, in the order to work them: the viewer's
- * due follow-ups, oldest day first, then the stale prospects they own, the
- * longest without a contact first.
- */
-export function rushFollowUpList<C extends RushPipelineCandidate>(
-  candidates: readonly C[],
-  viewerId: string | null,
-  staleDays: number,
-  today: string,
-): C[] {
-  if (viewerId === null) return [];
-  const mine = candidates.filter((c) =>
-    isRushFollowUpForViewer(c, viewerId, staleDays, today),
-  );
-  const due = (c: C) =>
-    c.follow_up_user_id === viewerId &&
-    c.follow_up_on !== null &&
-    c.follow_up_on <= today;
-  const keyOf = (c: C) =>
-    due(c) ? `0${c.follow_up_on}` : `1${rushStaleOn(c, staleDays) ?? ""}`;
-  return [...mine].sort((a, b) => keyOf(a).localeCompare(keyOf(b)));
-}
 
 /**
  * How a screen says a refused recruitment write: called with what didn't
@@ -88,8 +68,8 @@ export type RushWorkSection<C> = {
  * **Due**, a follow-up today or past, oldest day first; **Going quiet**, an
  * open prospect the chapter's stale days have passed without a contact (the
  * Summary's "Need a follow-up" rule), longest quiet first; **On track**,
- * everyone else who isn't closed, newest first. A closed or accepted prospect
- * is in none: the chair's board folds them into its Closed chip. Every section is
+ * everyone else still in play, newest first. Someone closed or joined is in
+ * none: the chair's stage board has a chip for each. Every section is
  * returned, empty or not, so each can say it is empty in its own line.
  */
 export function rushWorkSections<C extends RushPipelineCandidate>(
@@ -101,8 +81,7 @@ export function rushWorkSections<C extends RushPipelineCandidate>(
   const quiet: C[] = [];
   const onTrack: C[] = [];
   for (const c of candidates) {
-    // Closed or accepted is done work: the board folds both into Closed,
-    // and `rushOpenProspectCount` leaves both out of the header's count.
+    // Closed and joined are done work, and out of the header's open count.
     if (!isRushWorkOpen(c)) continue;
     if (isRushFollowUpDue(c, today)) due.push(c);
     else if (isRushCandidateStale(c, staleDays, today)) quiet.push(c);
@@ -169,16 +148,34 @@ export function rushRowMark(
 
 export const RUSH_NEEDS_FOLLOW_UP = "Needs follow-up";
 
-/** "Last contacted November 18 · by Chris", or "No contact logged yet". */
+/** "Contacted Monday", or "No contact logged yet". */
 export function rushLastContactLine(
-  candidate: Pick<WorkCandidate, "last_contact_on" | "last_contact_by_name">,
+  candidate: Pick<WorkCandidate, "last_contact_on">,
   today: string,
 ): string {
-  if (!candidate.last_contact_on) return RUSH_NO_CONTACT_YET;
-  const when = rushDayInSentence(candidate.last_contact_on, today);
-  return candidate.last_contact_by_name
-    ? `Last contacted ${when} · by ${candidate.last_contact_by_name}`
-    : `Last contacted ${when}`;
+  return candidate.last_contact_on
+    ? `Contacted ${rushPastDayInSentence(candidate.last_contact_on, today)}`
+    : RUSH_NO_CONTACT_YET;
+}
+
+/** "Bid given Monday", or "Bid given" when nobody recorded the day. */
+export function rushBidGivenLine(
+  candidate: Pick<RushPipelineCandidate, "bid_extended_at">,
+  today: string,
+): string {
+  return dated(RUSH_BID_STATE_WORDS.extended, candidate.bid_extended_at, today);
+}
+
+/** "Joined today", or "Joined" when nobody recorded the day. */
+export function rushJoinedLine(
+  candidate: Pick<RushPipelineCandidate, "bid_answered_at">,
+  today: string,
+): string {
+  return dated(RUSH_BID_STATE_WORDS.accepted, candidate.bid_answered_at, today);
+}
+
+function dated(word: string, at: string | null, today: string): string {
+  return at ? `${word} ${rushInstantInSentence(at, today)}` : word;
 }
 
 export const RUSH_NO_CONTACT_YET = "No contact logged yet";
@@ -275,11 +272,11 @@ export function rushMayBeDuplicate(
  * A prospect's one status symbol, on the board's card and the phone's row
  * (R14Board, #7360), the most pressing of what is true: a follow-up due,
  * then someone else who may be them, then gone quiet past the chapter's
- * stale days, then an acceptance waiting to be confirmed. `null` with none,
- * and on a closed prospect. One symbol, so a card never stacks badges.
+ * stale days. `null` with none, and once they joined or were closed. One
+ * symbol, so a card never stacks badges.
  */
 export type RushCardMark = {
-  kind: "due" | "duplicate" | "stale" | "waiting";
+  kind: "due" | "duplicate" | "stale";
   /** The symbol it draws. */
   status: "waiting" | "duplicate";
   /** Its word, on hover and for a screen reader. */
@@ -294,7 +291,6 @@ export function rushCardMark(
     | "created_at"
     | "last_contact_on"
     | "follow_up_on"
-    | "bid_acceptance_recorded_at"
     | "possible_duplicate_id"
   >,
   staleDays: number,
@@ -317,45 +313,38 @@ export function rushCardMark(
   if (row?.tone === "stale") {
     return { kind: "stale", status: "waiting", word: row.label };
   }
-  if (rushBidWaiting(candidate)) {
-    return {
-      kind: "waiting",
-      status: "waiting",
-      word: RUSH_BID_WAITING_TO_CONFIRM,
-    };
-  }
   return null;
 }
 
 /**
- * A board card's quiet line, under the name (R14Board): an open bid's last
- * day ("Open until Friday"), else the last logged contact ("Contacted
+ * A card's or a row's quiet line, under the name (R14Board): when they joined
+ * ("Joined today"), why they were closed ("Said no to a bid"), when they were
+ * given a bid ("Bid given Monday"), else the last logged contact ("Contacted
  * yesterday"), else who added them ("Added by Finn Gallagher").
  */
 export function rushCardLine(
   candidate: Pick<
     RushPipelineCandidate,
     | "bid_state"
-    | "bid_expires_at"
-    | "bid_acceptance_recorded_at"
+    | "bid_extended_at"
+    | "bid_answered_at"
+    | "closed_reason"
     | "last_contact_on"
     | "created_by_name"
     | "origin"
   >,
   today: string,
 ): string {
+  if (candidate.bid_state === "accepted") {
+    return rushJoinedLine(candidate, today);
+  }
+  const closed =
+    candidate.closed_reason == null ? null : rushClosedReasonLabel(candidate);
+  if (closed) return closed;
   if (candidate.bid_state === "extended") {
-    if (rushBidWaiting(candidate)) return RUSH_BID_WAITING_TO_CONFIRM;
-    return candidate.bid_expires_at
-      ? `Open until ${rushDayInSentence(
-          localIsoDate(new Date(candidate.bid_expires_at)),
-          today,
-        )}`
-      : "Bid extended";
+    return rushBidGivenLine(candidate, today);
   }
-  if (candidate.last_contact_on) {
-    return `Contacted ${rushDayInSentence(candidate.last_contact_on, today)}`;
-  }
+  if (candidate.last_contact_on) return rushLastContactLine(candidate, today);
   return rushAddedByLine(candidate);
 }
 
@@ -393,13 +382,14 @@ export const RUSH_BOARD_WORDS = {
   more: "More for",
   prospect: "prospect",
   rating: (average: string) => `Rated ${average} of 5`,
-  /** The header's count: "64 open", then a link to the rest, "23 closed". */
+  /** The header's counts: "62 open", then links to "2 joined", "23 closed". */
   openCount: (open: number) => `${open} open`,
+  joinedCount: (joined: number) => `${joined} joined`,
   closedCount: (closed: number) => `${closed} closed`,
   none: "No prospects yet.",
   addOne: "Add a prospect",
   noMatch: "No prospects match.",
-  /** The list, when every prospect is closed. */
+  /** The list, when nobody is still in play. */
   noneOpen: "No open prospects.",
   seeClosed: (closed: number) => `See the ${closed} closed`,
   off: (term: string) => `${term} is off for this chapter.`,

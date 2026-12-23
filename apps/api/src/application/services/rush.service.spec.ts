@@ -7,7 +7,7 @@ import type { IUserRepository } from '#domain/repositories/user.repository.inter
 import type { RushCandidate } from '#domain/entities/rush-candidate.entity';
 import type { RushStage } from '#domain/entities/rush-pipeline.entity';
 import { ChatSendService } from './chat-send.service';
-import { RushBidService } from './rush-bid.service';
+import { RushMarkService } from './rush-mark.service';
 import { RushPipelineService } from './rush-pipeline.service';
 import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
 import {
@@ -27,7 +27,7 @@ describe('RushService', () => {
   let mockRushRepo: jest.Mocked<IRushCandidateRepository>;
   let mockUserRepo: jest.Mocked<Pick<IUserRepository, 'findByIds'>>;
   let mockChatService: jest.Mocked<Pick<ChatSendService, 'sendMessage'>>;
-  let mockBids: { extend: jest.Mock };
+  let mockMarks: { giveBid: jest.Mock };
   let mockPipeline: jest.Mocked<
     Pick<RushPipelineService, 'stageForNewCandidate' | 'listStages'>
   >;
@@ -64,7 +64,7 @@ describe('RushService', () => {
       sendMessage: jest.fn().mockResolvedValue({}),
     };
 
-    mockBids = { extend: jest.fn().mockResolvedValue({}) };
+    mockMarks = { giveBid: jest.fn().mockResolvedValue(undefined) };
     mockPipeline = {
       stageForNewCandidate: jest.fn().mockResolvedValue('new'),
       listStages: jest
@@ -82,7 +82,7 @@ describe('RushService', () => {
         { provide: USER_REPOSITORY, useValue: mockUserRepo },
         { provide: ChatSendService, useValue: mockChatService },
         { provide: RushPipelineService, useValue: mockPipeline },
-        { provide: RushBidService, useValue: mockBids },
+        { provide: RushMarkService, useValue: mockMarks },
       ],
     }).compile();
 
@@ -233,7 +233,7 @@ describe('RushService', () => {
   });
 
   describe('bid', () => {
-    it('extends through the bid rules, then answers the card view', async () => {
+    it('marks the bid given, then answers the card view', async () => {
       mockRushRepo.findById.mockResolvedValue({
         ...baseCandidate,
         bid_status: 'extended',
@@ -242,14 +242,18 @@ describe('RushService', () => {
 
       const result = await service.bid('cand-1', 'ch-1', sees('user-1'));
 
-      expect(mockBids.extend).toHaveBeenCalledWith('cand-1', 'ch-1', 'user-1');
+      expect(mockMarks.giveBid).toHaveBeenCalledWith(
+        'cand-1',
+        'ch-1',
+        'user-1',
+      );
       expect(result.bid_status).toBe('extended');
       expect(result.bid_state).toBe('extended');
     });
 
-    it('passes on a refusal, writing nothing (an answered bid is 409)', async () => {
-      mockBids.extend.mockRejectedValue(
-        new ConflictError('This prospect already accepted'),
+    it('passes on a refusal', async () => {
+      mockMarks.giveBid.mockRejectedValue(
+        new ConflictError('They already joined.'),
       );
       await expect(
         service.bid('cand-1', 'ch-1', sees('user-1')),

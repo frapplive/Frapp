@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
   resend: vi.fn(),
   links: [] as Record<string, unknown>[],
   makeLink: vi.fn(),
+  makeOwnLink: vi.fn(),
 }));
 
 vi.mock("react-native", async () => {
@@ -34,11 +35,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     ],
     defaultRole: "New Member",
   }),
-  useChapterLinks: () => ({ data: { links: state.links } }),
-  useCreateChapterLink: () => ({
-    mutateAsync: state.makeLink,
-    isPending: false,
-  }),
 }));
 // The invite writes are mocked where they live, so the Invited list's shared
 // hook (`@repo/hooks/invited-list`) gets them too.
@@ -52,11 +48,26 @@ vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
     isPending: false,
   }),
   useRevokeInvite: () => ({ mutate: state.revoke, isPending: false }),
+  useChapterLinks: () => ({ data: { links: state.links } }),
+  useCreateChapterLink: () => ({
+    mutateAsync: state.makeLink,
+    isPending: false,
+  }),
+  useCreateProspectLink: () => ({
+    mutateAsync: state.makeOwnLink,
+    isPending: false,
+  }),
 }));
 
 import { Share } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { DIRECTORY_WORDS as WORDS, type Directory } from "@repo/hooks";
+import {
+  RUSH_INVITE_ADDRESS_HINT,
+  RUSH_INVITE_LINK_TITLE,
+  RUSH_INVITE_ONE_ADDRESS,
+  type RushInviteProspect,
+} from "@repo/hooks/rush-invite";
 import { COPY_STATE_WORDS } from "@repo/hooks/use-copy-state";
 import { InviteSheet } from "@/frapp/directory/invite-sheet";
 import { InvitedList } from "@/frapp/directory/invited-list";
@@ -86,12 +97,13 @@ const press = async (label: string | RegExp) => {
     node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
   );
 };
-const field = () =>
-  tree!.root.find(
+const fields = () =>
+  tree!.root.findAll(
     (each) =>
       typeof each.props.onChangeText === "function" &&
       each.props.accessibilityLabel === WORDS.inviteAddresses,
   );
+const field = () => fields()[0]!;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -208,6 +220,111 @@ describe("inviting on the phone", () => {
     expect(Share.share).toHaveBeenCalledWith({
       message: expect.stringMatching(/\/join\?token=secret-token$/),
     });
+  });
+});
+
+describe("inviting from a prospect's page", () => {
+  const drawFor = (over: Partial<RushInviteProspect> = {}) =>
+    draw(
+      <InviteSheet
+        open
+        onClose={vi.fn()}
+        chapterName="Northfield"
+        prospect={{
+          candidateId: "p1",
+          email: "oscar@example.edu",
+          role: "Alumni",
+          ...over,
+        }}
+      />,
+    );
+
+  it("opens with their address and the role, and sends their id with it", async () => {
+    await drawFor();
+    expect(text()).toContain("oscar@example.edu");
+    expect(text()).toContain(WORDS.asRole("Alumni"));
+    // What it opened with isn't the member's own work: a close asks nothing.
+    expect(tree!.root.findByType(Sheet).props.changed).toBe(false);
+    await press(WORDS.send(1));
+    expect(state.send).toHaveBeenCalledWith(
+      {
+        role: "Alumni",
+        emails: ["oscar@example.edu"],
+        rush_candidate_id: "p1",
+      },
+      expect.anything(),
+    );
+  });
+
+  it("goes to one address, and says so", async () => {
+    // The line under the field; a press on Send says the same above it.
+    const line = () =>
+      tree!.root.findAll(
+        (node) =>
+          node.props.accessibilityRole === "alert" &&
+          node.props.children === RUSH_INVITE_ONE_ADDRESS,
+      );
+    await drawFor();
+    // It has its one address, so there is no field for a second.
+    expect(fields()).toHaveLength(0);
+    // The address can be swapped for another one, and a Cancel in between
+    // has nothing to lose.
+    await press(WORDS.removeAddress("oscar@example.edu"));
+    expect(tree!.root.findByType(Sheet).props.changed).toBe(false);
+    await act(async () =>
+      field().props.onChangeText("owen@example.edu, oscar@example.edu "),
+    );
+    expect(line()).not.toHaveLength(0);
+    await press(WORDS.send(2));
+    expect(state.send).not.toHaveBeenCalled();
+    await press(WORDS.removeAddress("oscar@example.edu"));
+    expect(line()).toHaveLength(0);
+    expect(tree!.root.findByType(Sheet).props.changed).toBe(true);
+    await press(WORDS.send(1));
+    expect(state.send).toHaveBeenCalledWith(
+      expect.objectContaining({ emails: ["owen@example.edu"] }),
+      expect.anything(),
+    );
+  });
+
+  it("makes a link of theirs, never the chapter's shared one", async () => {
+    state.links = [
+      {
+        id: "l1",
+        role: "Alumni",
+        status: "pending",
+        token: "shared-token",
+        expires_at: "2026-12-14T00:00:00Z",
+      },
+    ];
+    state.makeOwnLink.mockResolvedValue({
+      id: "l2",
+      role: "Alumni",
+      status: "pending",
+      token: "own-token",
+      expires_at: "2026-12-14T00:00:00Z",
+    });
+    await drawFor();
+    // It works once, so it isn't the link anyone can join with.
+    expect(text()).toContain(RUSH_INVITE_LINK_TITLE);
+    expect(text()).not.toContain(WORDS.linkTitle);
+    await press(WORDS.makeLink);
+    expect(state.makeOwnLink).toHaveBeenCalledWith({
+      role: "Alumni",
+      rush_candidate_id: "p1",
+    });
+    expect(state.makeLink).not.toHaveBeenCalled();
+    expect(Clipboard.setStringAsync).toHaveBeenCalledWith(
+      expect.stringMatching(/\/join\?token=own-token$/),
+    );
+  });
+
+  it("starts empty at the usual role for someone a member added", async () => {
+    await drawFor({ email: null, role: null });
+    expect(field().props.placeholder).toBe(RUSH_INVITE_ADDRESS_HINT);
+    expect(text()).toContain(WORDS.asRole("New Member"));
+    await press(WORDS.send(0));
+    expect(state.send).not.toHaveBeenCalled();
   });
 });
 

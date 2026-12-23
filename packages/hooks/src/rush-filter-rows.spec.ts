@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { ANY_FILTER, filtersOn } from "./filter-rows";
 import {
+  RUSH_BID_GIVEN,
   RUSH_CLOSED_STAGES,
+  RUSH_JOINED,
   RUSH_NO_FILTERS,
   RUSH_NO_OWNER,
   rushFilter,
@@ -79,7 +81,8 @@ const di = candidate({
   follow_up_user_id: "me",
 });
 const ed = candidate({ id: "ed", stage: "met", bid_state: "accepted" });
-const all = [ann, bo, cy, di, ed];
+const fi = candidate({ id: "fi", stage: "met", bid_state: "extended" });
+const all = [ann, bo, cy, di, ed, fi];
 
 const ctx = (byStage: boolean) => ({
   stages: stages as never,
@@ -95,30 +98,26 @@ describe("rushFilter", () => {
     expect(ids(rushFilter(all, RUSH_NO_FILTERS, ctx(false)))).toEqual(ids(all));
   });
 
-  it("lists only open prospects on the list until Closed is picked", () => {
+  it("lists prospects still in play until Joined or Closed is picked", () => {
     expect(ids(rushFilter(all, RUSH_NO_FILTERS, ctx(true)))).toEqual([
       "ann",
       "bo",
       "di",
+      "fi",
     ]);
-    expect(
-      ids(
-        rushFilter(
-          all,
-          { ...RUSH_NO_FILTERS, stage: RUSH_CLOSED_STAGES },
-          ctx(true),
-        ),
-      ),
-    ).toEqual(["cy", "ed"]);
-    expect(
-      ids(rushFilter(all, { ...RUSH_NO_FILTERS, stage: "met" }, ctx(true))),
-    ).toEqual(["bo"]);
+    const inStage = (stage: string) =>
+      ids(rushFilter(all, { ...RUSH_NO_FILTERS, stage }, ctx(true)));
+    expect(inStage(RUSH_CLOSED_STAGES)).toEqual(["cy"]);
+    expect(inStage(RUSH_JOINED)).toEqual(["ed"]);
+    expect(inStage(RUSH_BID_GIVEN)).toEqual(["fi"]);
+    // Their column holds them, not the stage a mark took them from.
+    expect(inStage("met")).toEqual(["bo"]);
   });
 
   it("ignores the stage on the board", () => {
     expect(
       rushFilter(all, { ...RUSH_NO_FILTERS, stage: "met" }, ctx(false)),
-    ).toHaveLength(5);
+    ).toHaveLength(6);
   });
 
   it("filters by owner, nobody, tag and the viewer's due follow-ups", () => {
@@ -133,7 +132,7 @@ describe("rushFilter", () => {
           ctx(false),
         ),
       ),
-    ).toEqual(["cy", "ed"]);
+    ).toEqual(["cy", "ed", "fi"]);
     expect(
       ids(rushFilter(all, { ...RUSH_NO_FILTERS, tag: "t1" }, ctx(false))),
     ).toEqual(["ann"]);
@@ -207,17 +206,34 @@ describe("rushFilterRows", () => {
     ]);
   });
 
-  it("counts each open stage and Closed, leaving out an empty hidden stage", () => {
+  it("counts each open stage and each group, leaving out an empty hidden stage", () => {
     const stage = rows()[3]!;
     expect(stage.options.map((o) => o.label)).toEqual([
-      "All open · 3",
+      "All open · 4",
       "New · 2",
       "Met · 1",
-      "Closed · 2",
+      "Bid given · 1",
+      "Joined · 1",
+      "Closed · 1",
     ]);
     expect(
       stage.options.find((o) => o.value === RUSH_CLOSED_STAGES)?.short,
     ).toBe("Closed");
+  });
+
+  it("offers Bid given and Joined only while they hold anyone, or are picked", () => {
+    const labels = (stage: string | null) =>
+      rows({
+        candidates: [ann],
+        picks: { ...RUSH_NO_FILTERS, stage },
+      })[3]!.options.map((o) => o.label);
+    expect(labels(null)).toEqual([
+      "All open · 1",
+      "New · 1",
+      "Met · 0",
+      "Closed · 0",
+    ]);
+    expect(labels(RUSH_JOINED)).toContain("Joined · 0");
   });
 
   it("writes each row back into the picks", () => {

@@ -105,7 +105,6 @@ import Merge from "lucide-react-native/icons/merge";
 import MessageCircle from "lucide-react-native/icons/message-circle";
 import MessageSquare from "lucide-react-native/icons/message-square";
 import MessageSquareOff from "lucide-react-native/icons/message-square-off";
-import MessageSquareReply from "lucide-react-native/icons/message-square-reply";
 import MessagesSquare from "lucide-react-native/icons/messages-square";
 import Mic from "lucide-react-native/icons/mic";
 import Minimize2 from "lucide-react-native/icons/minimize-2";
@@ -258,7 +257,6 @@ const ICON: Record<IconName, LucideIcon> = {
   send: ArrowUp,
   reply: Reply,
   thread: MessageSquare,
-  threadReply: MessageSquareReply,
   forward: Forward,
   copy: Copy,
   duplicate: CopyPlus,

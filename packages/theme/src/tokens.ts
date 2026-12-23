@@ -168,24 +168,19 @@ export const color = {
   houseGoldPrivate: "rgba(231, 200, 107, 0.05)",
 
   /**
-   * A room of the chapter's house, up close: your room, the moved-in tile,
-   * the bid's card and the front door. A lit room is warm light: its core,
-   * the glass round it, its edge and the glow it throws; a dark one is a
-   * member still to come. The house itself (`drawHouse` in
-   * `@repo/validation`, #8609) carries its own colours, since the server
-   * draws it too.
+   * A room of the chapter's house, up close: your room, the moved-in tile
+   * and the front door. A lit room is warm light: its core, the glass round
+   * it, its edge and the glow it throws. The house itself (`drawHouse` in
+   * `@repo/validation`, #8609) carries its own colours, since a join link's
+   * picture draws it too.
    */
   houseLitCore: "#5a4a36",
   houseLit: "#2a241d",
   houseLitEdge: "rgba(255, 226, 180, 0.28)",
   houseGlow: "rgba(255, 196, 120, 0.16)",
-  houseDark: "#0c0b10",
-  houseDarkEdge: "rgba(255, 255, 255, 0.05)",
-  houseEdge: "rgba(255, 255, 255, 0.12)",
   houseDoorTop: "#4a3d2c",
   houseDoorBottom: "#2c241b",
   houseDoorEdge: "rgba(255, 226, 180, 0.22)",
-  houseBlueprint: "rgba(255, 255, 255, 0.3)",
 
   /** The keyboard focus ring. */
   focus: "rgba(255, 255, 255, 0.7)",
@@ -1281,7 +1276,7 @@ export type OpacityToken = keyof typeof opacity;
  * - `micro`: a press, a hover, a tick.
  * - `standard`: something opening, closing or moving in place.
  * - `context`: the screen changing under you: a pane, a sheet, a page.
- * - `signature`: the few moments that are meant to be felt (joining, a bid).
+ * - `signature`: the few moments that are meant to be felt (joining).
  *   Once per flow, and never on something done every day.
  *
  * Someone who asks their device for less motion gets a cut or a fade instead;
@@ -1353,12 +1348,6 @@ export const timing = {
    * itself. Go inside skips it.
    */
   frontDoorBeat: 1600,
-  /**
-   * A yes to a bid (#6561; `M-Bid` 2): how long Hold to accept is held
-   * before it accepts, the button filling in the chapter colour over it.
-   * Letting go early empties it.
-   */
-  holdToAccept: 1300,
   /**
    * Joining on the phone (#6560): how long Notifications waits for the
    * phone to say whether it can ask, before it asks anyway, so a slow read

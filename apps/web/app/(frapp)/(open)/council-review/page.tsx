@@ -6,8 +6,8 @@ export const metadata: Metadata = { title: COUNCIL_REVIEW_WORDS.title };
 
 /**
  * Where the Frapp team checks a new council (#8756), from the email it gets
- * about each one. Open to a signed-out browser, as `/bid` is, because the
- * link's token rides the fragment and the page asks for the sign-in itself.
+ * about each one. Open to a signed-out browser, because the link's token rides
+ * the fragment and the page asks for the sign-in itself.
  */
 export default function NewFrappCouncilReviewPage() {
   return <CouncilReviewPage />;

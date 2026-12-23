@@ -8,7 +8,6 @@ import type { RushSettingsRow } from '#domain/entities/rush-pipeline.entity';
 import type { ChannelAccessService } from './channel-access.service';
 import type { RbacService } from './rbac.service';
 import type { InviteService } from './invite.service';
-import type { IPledgeClassRepository } from '#domain/repositories/pledge-class.repository.interface';
 import {
   GoneError,
   InvalidInputError,
@@ -47,13 +46,7 @@ describe('RushSettingsService', () => {
   let channelAccess: { channelReaders: jest.Mock };
   let rbac: { getChapterMemberAccess: jest.Mock };
   let inviteService: { findInvitableRoleIds: jest.Mock };
-  let pledgeClassRepo: { findByChapter: jest.Mock; findById: jest.Mock };
   let service: RushSettingsService;
-
-  const classes = [
-    { id: 'class-fall', name: 'Fall 2026', position: 1 },
-    { id: 'class-spring', name: 'Spring 2027', position: 2 },
-  ];
 
   const roles = [
     role('president', 'tier-exec', 0, ['*']),
@@ -153,12 +146,6 @@ describe('RushSettingsService', () => {
         },
       ]),
     };
-    pledgeClassRepo = {
-      findByChapter: jest.fn().mockResolvedValue(classes),
-      findById: jest.fn((id: string) =>
-        Promise.resolve(classes.find((klass) => klass.id === id) ?? null),
-      ),
-    };
     inviteService = {
       findInvitableRoleIds: jest
         .fn()
@@ -170,7 +157,6 @@ describe('RushSettingsService', () => {
       tierRepo as unknown as IRoleTierRepository,
       channelRepo as unknown as IChatChannelRepository,
       userRepo as unknown as IUserRepository,
-      pledgeClassRepo as unknown as IPledgeClassRepository,
       channelAccess as unknown as ChannelAccessService,
       rbac as unknown as RbacService,
       inviteService as unknown as InviteService,
@@ -188,17 +174,16 @@ describe('RushSettingsService', () => {
       contacts_role_id: null,
       contacts_role_skipped: [],
       card_channel_id: null,
-      new_member_class_id: null,
-      bid_night_screen: true,
     });
-    await expect(service.newMemberRoleId(CHAPTER)).resolves.toBe('pledge-a');
   });
 
   it('has no default role when the New members tier was renamed away', async () => {
     tierRepo.findByChapter.mockResolvedValue([
       { id: 'tier-new', name: 'Pledges', position: 4 } as never,
     ]);
-    await expect(service.newMemberRoleId(CHAPTER)).resolves.toBeNull();
+    await expect(service.get(CHAPTER)).resolves.toMatchObject({
+      default_new_member_role_id: null,
+    });
   });
 
   it('saves only the fields it is sent and keeps the rest', async () => {
@@ -217,7 +202,6 @@ describe('RushSettingsService', () => {
     expect(pipelineRepo.saveSettings).toHaveBeenLastCalledWith(CHAPTER, {
       new_member_role_id: 'brother',
     });
-    await expect(service.newMemberRoleId(CHAPTER)).resolves.toBe('brother');
   });
 
   it('refuses stale days out of range', async () => {
@@ -240,16 +224,15 @@ describe('RushSettingsService', () => {
     );
   });
 
-  it('saves bid days from 1 to 30', async () => {
+  it('takes the retired bid days from an older app, and changes nothing', async () => {
     await expect(
       service.save(CHAPTER, { bid_expiry_days: 3 }, ACTOR),
-    ).resolves.toMatchObject({ bid_expiry_days: 3 });
-    await expect(
-      service.save(CHAPTER, { bid_expiry_days: 31 }, ACTOR),
-    ).rejects.toThrow(InvalidInputError);
-    await expect(
-      service.save(CHAPTER, { bid_expiry_days: 0 }, ACTOR),
-    ).rejects.toThrow(InvalidInputError);
+    ).resolves.toMatchObject({ bid_expiry_days: 7 });
+    expect(pipelineRepo.saveSettings).not.toHaveBeenCalled();
+    await service.save(CHAPTER, { bid_expiry_days: 3, stale_days: 9 }, ACTOR);
+    expect(pipelineRepo.saveSettings).toHaveBeenCalledWith(CHAPTER, {
+      stale_days: 9,
+    });
   });
 
   it("refuses another chapter's role and a role that can do everything", async () => {
@@ -326,63 +309,8 @@ describe('RushSettingsService', () => {
     ).resolves.toMatchObject({ card_channel_id: null });
   });
 
-  // #6561: the class a bid saves a room in, the bid-night switch, and the
-  // card channel's rule checked again at every post.
-  describe('bids into a class (#6561)', () => {
-    it('extends into the newest class until one is picked, then the picked one', async () => {
-      await expect(service.bidClass(CHAPTER)).resolves.toMatchObject({
-        id: 'class-spring',
-      });
-      await expect(
-        service.save(CHAPTER, { new_member_class_id: 'class-fall' }, ACTOR),
-      ).resolves.toMatchObject({ new_member_class_id: 'class-fall' });
-      await expect(service.bidClass(CHAPTER)).resolves.toMatchObject({
-        id: 'class-fall',
-      });
-    });
-
-    it('extends into no class when the chapter keeps none', async () => {
-      pledgeClassRepo.findByChapter.mockResolvedValue([]);
-      await expect(service.bidClass(CHAPTER)).resolves.toBeNull();
-    });
-
-    it("refuses a class that isn't this chapter's", async () => {
-      await expect(
-        service.save(CHAPTER, { new_member_class_id: 'class-other' }, ACTOR),
-      ).rejects.toThrow(NotFoundError);
-    });
-
-    it('keeps bid night on until it is turned off', async () => {
-      await expect(service.bidNightScreen(CHAPTER)).resolves.toBe(true);
-      await expect(
-        service.save(CHAPTER, { bid_night_screen: false }, ACTOR),
-      ).resolves.toMatchObject({ bid_night_screen: false });
-      await expect(service.bidNightScreen(CHAPTER)).resolves.toBe(false);
-    });
-
-    it('posts to the card channel only while everyone who reads it holds rush:view', async () => {
-      row = {
-        chapter_id: CHAPTER,
-        stale_days: 7,
-        bid_expiry_days: 7,
-        new_member_role_id: null,
-        contacts_role_id: null,
-        card_channel_id: 'recruitment',
-        card_channel_warned_at: null,
-        new_member_class_id: null,
-        bid_night_screen: true,
-        updated_at: 'now',
-      };
-      await expect(service.postableCardChannel(CHAPTER)).resolves.toMatchObject(
-        { channel: { id: 'recruitment' } },
-      );
-      // The channel opened up after it was picked: nothing is posted.
-      row = { ...row, card_channel_id: 'open' };
-      await expect(service.postableCardChannel(CHAPTER)).resolves.toBeNull();
-      row = { ...row, card_channel_id: null };
-      await expect(service.postableCardChannel(CHAPTER)).resolves.toBeNull();
-    });
-
+  // The rule a pick passes, checked again at every post.
+  describe('cardChannelCheck', () => {
     it('tells a channel that opened up apart from none (#5985)', async () => {
       await expect(service.cardChannelCheck(CHAPTER)).resolves.toEqual({
         status: 'none',

@@ -47,6 +47,7 @@ function invite(id: string, extra: Partial<Invite> = {}): Invite {
     revoked_at: null,
     email_failed_at: null,
     reusable: false,
+    rush_candidate_id: null,
     ...extra,
   };
 }

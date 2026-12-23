@@ -35,8 +35,8 @@ export const CHAT_MESSAGE_KINDS = [
   // name and day, never the minutes' words. Written only by
   // `POST /v1/meetings/{id}/send` (`ChatCardService.sendMinutesCard`).
   'minutes',
-  // A prospect's yes to a bid in the # Rush channel (#6561). Written only by
-  // `BidWelcomeService`; a build that doesn't know it shows `content`.
+  // A prospect's yes to a bid, on old messages (#6561), which read as their
+  // `content`. Nothing writes it.
   'bid_accepted',
   // The day's sign-ups in the recruitment card channel (#5985): the day, and
   // nobody's name. Written only by `RushSignupsCardService`,

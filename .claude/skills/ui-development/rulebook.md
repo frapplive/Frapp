@@ -63,7 +63,7 @@ When two lines below pull against each other, that sentence decides.
 | **The chapter's colour marks what is selected, on or a link.** The main button is white. Gold is Frapp speaking. | Colour that means one thing can be read at a glance. | |
 | **Glass for the frame, solid for what you read,** with space between floating panes. | It is the look Paul picked. | |
 | **Buttons are as wide as their words.** | Full-width buttons shout. | Sign-in and setup, which have one column. |
-| **Plain most of the time, special when it matters.** Joining, a bid and the first day get real art and motion. | Paul: "special, not boilerplate everywhere". | |
+| **Plain most of the time, special when it matters.** Joining and the first day get real art and motion. | Paul: "special, not boilerplate everywhere". | |
 | **Every size, colour and symbol comes from the shared set.** **check** | One change should reach every screen. | |
 
 ## How a UI change gets made

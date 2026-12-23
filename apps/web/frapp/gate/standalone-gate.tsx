@@ -7,8 +7,8 @@ import { FrappRoot } from "../root/frapp-root";
 /**
  * The root and gate of the new Frapp's pages outside the shell
  * (`app/(frapp)/(standalone)/`): Start a council, and joining (`/join`,
- * `/welcome`; Cutover 4.2, #6560), and the bid page (`app/(frapp)/(open)/`,
- * #6561).
+ * `/welcome`; Cutover 4.2, #6560), and the council review
+ * (`app/(frapp)/(open)/`, #8756).
  *
  * Signed in, it is the new tree's root, as every other page has. Signed
  * out, the page draws with nothing of an account read: the one signed-out visit that reaches a page here is an

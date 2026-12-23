@@ -5445,9 +5445,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Extend a bid (idempotent; a repeat bid returns 201 again, not a conflict) */
+        /** Mark a bid given (idempotent; a repeat returns 201 again, not a conflict; 409 once they joined). A closed prospect goes back to a working stage */
         post: operations["RushController_bid_v1"];
-        delete?: never;
+        /** Mark a bid not given, undoing the mark (idempotent; 409 once they joined or said no) */
+        delete: operations["RushMarkController_undoBid_v1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5690,9 +5691,28 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Record a decline the PNM gave on paper or aloud */
-        post: operations["RushBidController_decline_v1"];
-        delete?: never;
+        /** Mark that they said no to the bid, which closes the prospect (idempotent; 409 with no bid given, or once they joined) */
+        post: operations["RushMarkController_saidNo_v1"];
+        /** Mark that they didn’t say no: back to the bid as it was given, and reopened (idempotent; 409 with no bid given, or once they joined) */
+        delete: operations["RushMarkController_undoSaidNo_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rush/candidates/{id}/joined": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark them joined, with or without a bid given (idempotent) */
+        post: operations["RushMarkController_joined_v1"];
+        /** Mark them not joined: back to the bid when one was given, else to none (idempotent) */
+        delete: operations["RushMarkController_undoJoined_v1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5707,8 +5727,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Record an acceptance the PNM gave on paper or aloud; it waits for the PNM or `rush:manage` to confirm */
-        post: operations["RushBidController_accept_v1"];
+        /**
+         * Gone: mark them joined instead
+         * @deprecated
+         */
+        post: operations["RetiredRushBidController_accept_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5724,8 +5747,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Confirm a recorded acceptance; the PNM is invited with the chapter's new-member role */
-        post: operations["RushBidController_confirm_v1"];
+        /**
+         * Gone: mark them joined instead
+         * @deprecated
+         */
+        post: operations["RetiredRushBidController_confirm_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5741,161 +5767,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Take back an open bid, with a reason */
-        post: operations["RushBidController_rescind_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/rush/bid-confirmations/preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** A recorded bid acceptance's chapter, who recorded it and whether it waits, with no account needed */
-        post: operations["RushBidConfirmationController_preview_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/rush/bid-confirmations/confirm": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** The PNM confirms the acceptance a member recorded, with one tap from the emailed link */
-        post: operations["RushBidConfirmationController_confirm_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/rush/bid-confirmations/disown": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** "That wasn't me": the PNM says the acceptance a member recorded isn't theirs. The recording is cleared, the bid stays open, and the chair sees the flag */
-        post: operations["RushBidConfirmationController_disown_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/bids/preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** A bid as its link opens it, with no account: the chapter, the prospect's first name, the class, the house without names and who extended it */
-        post: operations["BidController_preview_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/bids/decline": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Say no to a bid from its link, with an optional note only the chair reads */
-        post: operations["BidController_decline_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/bids/accept": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Say yes to a bid and walk into the house. Signed in as the bid's rush email; anyone else hears `wrong_account`. A retry answers `joined` again */
-        post: operations["BidController_accept_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/bids/mine": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Open bids waiting for the caller's verified address: the link with no token */
-        get: operations["BidController_mine_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/bids/mine/decline": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Say no to one of the caller's own bids by its id, with an optional note */
-        post: operations["BidController_declineMine_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/rush/bid-night": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Bid night: the current class's yeses, bids out and expired, the house without names, and the link to project */
-        get: operations["RushBidNightController_bidNight_v1"];
-        put?: never;
-        post?: never;
+        /**
+         * Gone: mark the bid not given instead
+         * @deprecated
+         */
+        post: operations["RetiredRushBidController_rescind_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6002,7 +5878,7 @@ export interface paths {
         put?: never;
         /**
          * Same person: fold this form prospect into the hand-added one of the same name
-         * @description The hand-added prospect gains the PNM, the submissions, tags, notes, ratings, votes and contacts; this one is deleted. 409 `interest_form.namesake.gone` when no link is offered any more, `interest_form.namesake.has_bid` while this prospect's bid is open or accepted.
+         * @description The hand-added prospect gains the PNM, the submissions, tags, notes, ratings, votes and contacts; this one is deleted. 409 `interest_form.namesake.gone` when no link is offered any more, `interest_form.namesake.has_bid` while this prospect is marked as given a bid or joined.
          */
         post: operations["InterestFormController_linkNamesake_v1"];
         /**
@@ -12066,6 +11942,11 @@ export interface components {
         CreateInviteDto: {
             /** @description Role name to assign: one of the chapter's roles (400 otherwise), ranked below the caller and never one carrying `*` (403 otherwise; #1830). Omit to use the chapter's configured default invite role. */
             role?: string;
+            /**
+             * Format: uuid
+             * @description The prospect this invite is sent from, whom redeeming it marks joined. Needs `rush:bid` too (403 otherwise), with Recruitment on. 404 when they aren’t this chapter’s, 409 when they withdrew.
+             */
+            rush_candidate_id?: string;
         };
         /**
          * @description pending: still joinable. joined: someone joined with it. expired: unused past expires_at. revoked: an officer revoked it.
@@ -12122,6 +12003,11 @@ export interface components {
             role?: string;
             /** @description Email addresses to invite, one invite token per address */
             emails: string[];
+            /**
+             * Format: uuid
+             * @description The prospect this invite is sent from, whom redeeming it marks joined. Needs `rush:bid` too (403 otherwise), with Recruitment on. 404 when they aren’t this chapter’s, 409 when they withdrew. Only with one address (400 otherwise).
+             */
+            rush_candidate_id?: string;
         };
         BulkEmailInviteResponseDto: {
             invites: components["schemas"]["InviteListItemDto"][];
@@ -12164,7 +12050,7 @@ export interface components {
             expires_at: string;
             /**
              * Format: uuid
-             * @description The invite’s chapter (#6561): the paper bid confirm checks that the seat it saved is among these.
+             * @description The invite’s chapter.
              */
             chapter_id: string;
             /** @description The single-use token, for redeem. Returned only because the invite was emailed to the address Auth verified for the caller. */
@@ -15663,15 +15549,15 @@ export interface components {
              */
             closed_reason: "not_interested" | "not_eligible" | "chapter_passed" | "no_response" | "accepted_elsewhere" | "withdrew" | "deleted_info" | null;
             /**
-             * @description The two values shipped clients read: `extended` for a bid out or accepted, `none` otherwise. `bid_state` is the whole.
+             * @description The two values shipped clients read: `extended` for a bid given or someone who joined, `none` otherwise. `bid_state` is the whole.
              * @enum {string}
              */
             bid_status: "none" | "extended";
             /**
-             * @description The bid’s full state (#5973).
+             * @description `extended`: a bid was given. `accepted`: they joined. `declined`: they said no.
              * @enum {string}
              */
-            bid_state: "none" | "extended" | "accepted" | "declined" | "expired" | "rescinded";
+            bid_state: "none" | "extended" | "accepted" | "declined";
             /**
              * Format: uuid
              * @description Who added the candidate; null for one the PNM's own interest form created (#5977).
@@ -15720,15 +15606,15 @@ export interface components {
              */
             closed_reason: "not_interested" | "not_eligible" | "chapter_passed" | "no_response" | "accepted_elsewhere" | "withdrew" | "deleted_info" | null;
             /**
-             * @description The two values shipped clients read: `extended` for a bid out or accepted, `none` otherwise. `bid_state` is the whole.
+             * @description The two values shipped clients read: `extended` for a bid given or someone who joined, `none` otherwise. `bid_state` is the whole.
              * @enum {string}
              */
             bid_status: "none" | "extended";
             /**
-             * @description The bid’s full state (#5973).
+             * @description `extended`: a bid was given. `accepted`: they joined. `declined`: they said no.
              * @enum {string}
              */
-            bid_state: "none" | "extended" | "accepted" | "declined" | "expired" | "rescinded";
+            bid_state: "none" | "extended" | "accepted" | "declined";
             /**
              * Format: uuid
              * @description Who added the candidate; null for one the PNM's own interest form created (#5977).
@@ -15777,9 +15663,71 @@ export interface components {
             /** @description Who referred them: the member the form matched, else the name as they typed it. */
             referrer_name: string | null;
         };
+        RushProspectInviteDto: {
+            /** Format: date-time */
+            sent_at: string;
+            sent_by_name: string;
+            /** @description Not used yet, and still in date. */
+            pending: boolean;
+        };
         RushPipelineCandidateDto: {
             /** Format: uuid */
             id: string;
+            /**
+             * @description `extended`: a bid was given. `accepted`: they joined. `declined`: they said no. `bid_status` is the two-value form for shipped clients.
+             * @enum {string}
+             */
+            bid_state: "none" | "extended" | "accepted" | "declined";
+            /**
+             * Format: date-time
+             * @description When the bid was marked given. It stays once they join or say no; null in `none`, and for someone marked joined with no bid given.
+             */
+            bid_extended_at: string | null;
+            bid_extended_by_name: string | null;
+            /**
+             * Format: date-time
+             * @description When they joined or said no; null in the other two states.
+             */
+            bid_answered_at: string | null;
+            /** @description Who marked them joined or said no; null when joining Frapp marked them. */
+            bid_answered_by_name: string | null;
+            /**
+             * @description `member`: someone marked it. `pnm`: joining Frapp with an invite sent from their prospect marked it. `system` is only on old rows.
+             * @enum {string|null}
+             */
+            bid_answered_via: "member" | "pnm" | "system" | null;
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Always null: phones on 0.15 to 0.20 require the field.
+             */
+            bid_expires_at: string | null;
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Always null: phones on 0.15 to 0.20 require the field.
+             */
+            bid_acceptance_recorded_at: string | null;
+            /**
+             * @deprecated
+             * @description Always null: phones on 0.15 to 0.20 require the field.
+             */
+            bid_acceptance_recorded_by_name: string | null;
+            /**
+             * @deprecated
+             * @description Always false: phones on 0.15 to 0.20 require the field.
+             */
+            bid_confirm_emailed: boolean;
+            /**
+             * @deprecated
+             * @description Always null: phones on 0.15 to 0.20 require the field.
+             */
+            bid_rescind_reason: string | null;
+            /**
+             * @deprecated
+             * @description Always null: phones on 0.15 to 0.20 require the field.
+             */
+            bid_invite_sent: boolean | null;
             display_name: string;
             /** Format: uuid */
             user_id: string | null;
@@ -15847,36 +15795,10 @@ export interface components {
             possible_duplicate_id: string | null;
             /** @description Their sign-up on the interest form, one merged into a prospect added by hand too. Null for one who never signed up, or deleted their information. */
             sign_up: components["schemas"]["RushSignUpDto"] | null;
-            /**
-             * @description The bid’s full state; `bid_status` is its two-value form for shipped clients. A recorded acceptance stays `extended`, with `bid_acceptance_recorded_at` set, until it is confirmed.
-             * @enum {string}
-             */
-            bid_state: "none" | "extended" | "accepted" | "declined" | "expired" | "rescinded";
-            /** Format: date-time */
-            bid_extended_at: string | null;
-            bid_extended_by_name: string | null;
-            /** Format: date-time */
-            bid_expires_at: string | null;
-            /** Format: date-time */
-            bid_acceptance_recorded_at: string | null;
-            bid_acceptance_recorded_by_name: string | null;
-            /** @description Whether the PNM was emailed the one-tap confirmation. The address is never returned. */
-            bid_confirm_emailed: boolean;
-            /** Format: date-time */
-            bid_answered_at: string | null;
-            bid_answered_by_name: string | null;
-            /** @enum {string|null} */
-            bid_answered_via: "member" | "pnm" | "system" | null;
-            bid_rescind_reason: string | null;
-            /** @description On an accepted bid: whether the seat was saved (#6561), the invite bound to the PNM’s rush email that the new member walks in with. No invite email goes out. Null on any other. */
-            bid_invite_sent: boolean | null;
-            /**
-             * Format: date-time
-             * @description When the PNM said “That wasn’t me” to a recorded acceptance (#6561); the bid stays extended. Always sent; optional in the contract so older builds’ fixtures still type.
-             */
-            bid_disowned_at?: string | null;
-            /** @description The PNM’s note with their decline (#6561). Only for a viewer holding `rush:manage`; absent for anyone else. */
-            bid_decline_note?: string | null;
+            /** @description They withdrew or had their information deleted, and haven’t signed up again, even if a member reopened them since. An invite sent from them is refused (409). */
+            withdrew: boolean;
+            /** @description The newest invite to Frapp sent from this prospect and not turned off; null when there is none. */
+            invite: components["schemas"]["RushProspectInviteDto"] | null;
         };
         RushPipelineDto: {
             /** @description In board order: by category, then position. */
@@ -15959,11 +15881,14 @@ export interface components {
         RushSettingsDto: {
             /** @description Days without a logged contact before an open prospect needs a follow-up. */
             stale_days: number;
-            /** @description Days a bid stays open before it expires. */
+            /**
+             * @deprecated
+             * @description Always 7: phones on 0.15 to 0.20 require the field. Bids don’t expire.
+             */
             bid_expiry_days: number;
             /**
              * Format: uuid
-             * @description The role an accepted PNM’s invite carries, as picked. Null means the default.
+             * @description The role picked for someone invited from their prospect. Null means the default.
              */
             new_member_role_id: string | null;
             /**
@@ -15991,19 +15916,16 @@ export interface components {
             contacts_role_skipped: components["schemas"]["RushSettingsSkippedMemberDto"][];
             /**
              * Format: uuid
-             * @description Where the day’s sign-ups card is posted (#5985), and a bid’s yes (#6561). Null posts neither.
+             * @description Where the day’s sign-ups card is posted (#5985). Null posts none.
              */
             card_channel_id: string | null;
-            /**
-             * Format: uuid
-             * @description The class a bid is extended into (#6561). Null means the chapter’s newest class, or none when it keeps no classes. Always sent; optional in the contract for older builds.
-             */
-            new_member_class_id?: string | null;
-            /** @description Whether the bid-night screen is on (#6561): counts only, never names. On by default. Always sent; optional in the contract for older builds. */
-            bid_night_screen?: boolean;
         };
         SaveRushSettingsDto: {
             stale_days?: number;
+            /**
+             * @deprecated
+             * @description Accepted and changes nothing: phones on 0.15 to 0.20 send it.
+             */
             bid_expiry_days?: number;
             /**
              * Format: uuid
@@ -16026,13 +15948,6 @@ export interface components {
              * @description A channel everyone who can read holds `rush:view`; null posts no card.
              */
             card_channel_id?: string | null;
-            /**
-             * Format: uuid
-             * @description The class a bid is extended into; one of this chapter’s classes. Null means the newest.
-             */
-            new_member_class_id?: string | null;
-            /** @description Turn the bid-night screen on or off. */
-            bid_night_screen?: boolean;
         };
         RushContactDto: {
             /** Format: uuid */
@@ -16106,235 +16021,60 @@ export interface components {
             /** Format: uuid */
             id: string;
             /**
-             * @description The bid’s full state. A recorded acceptance stays `extended`, with `bid_acceptance_recorded_at` set, until it is confirmed.
+             * @description `extended`: a bid was given. `accepted`: they joined. `declined`: they said no. `bid_status` is the two-value form for shipped clients.
              * @enum {string}
              */
-            bid_state: "none" | "extended" | "accepted" | "declined" | "expired" | "rescinded";
-            /** Format: date-time */
-            bid_extended_at: string | null;
-            bid_extended_by_name: string | null;
-            /** Format: date-time */
-            bid_expires_at: string | null;
+            bid_state: "none" | "extended" | "accepted" | "declined";
             /**
              * Format: date-time
-             * @description Set while a recorded acceptance waits for confirmation.
+             * @description When the bid was marked given. It stays once they join or say no; null in `none`, and for someone marked joined with no bid given.
              */
-            bid_acceptance_recorded_at: string | null;
-            bid_acceptance_recorded_by_name: string | null;
-            /** @description Whether the PNM was emailed the one-tap confirmation. The address is never returned. */
-            bid_confirm_emailed: boolean;
-            /** Format: date-time */
+            bid_extended_at: string | null;
+            bid_extended_by_name: string | null;
+            /**
+             * Format: date-time
+             * @description When they joined or said no; null in the other two states.
+             */
             bid_answered_at: string | null;
-            /** @description Who recorded the decline, confirmed or rescinded; null for the PNM and for an expiry. */
+            /** @description Who marked them joined or said no; null when joining Frapp marked them. */
             bid_answered_by_name: string | null;
             /**
-             * @description `member` by a member, `pnm` by the PNM’s own tap, `system` by expiry.
+             * @description `member`: someone marked it. `pnm`: joining Frapp with an invite sent from their prospect marked it. `system` is only on old rows.
              * @enum {string|null}
              */
             bid_answered_via: "member" | "pnm" | "system" | null;
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Always null: phones on 0.15 to 0.20 require the field.
+             */
+            bid_expires_at: string | null;
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Always null: phones on 0.15 to 0.20 require the field.
+             */
+            bid_acceptance_recorded_at: string | null;
+            /**
+             * @deprecated
+             * @description Always null: phones on 0.15 to 0.20 require the field.
+             */
+            bid_acceptance_recorded_by_name: string | null;
+            /**
+             * @deprecated
+             * @description Always false: phones on 0.15 to 0.20 require the field.
+             */
+            bid_confirm_emailed: boolean;
+            /**
+             * @deprecated
+             * @description Always null: phones on 0.15 to 0.20 require the field.
+             */
             bid_rescind_reason: string | null;
-            /** @description On an accepted bid: whether the seat was saved (#6561), the invite bound to the PNM’s rush email that the new member walks in with. No invite email goes out. Null on any other. */
+            /**
+             * @deprecated
+             * @description Always null: phones on 0.15 to 0.20 require the field.
+             */
             bid_invite_sent: boolean | null;
-            /**
-             * Format: date-time
-             * @description When the PNM said “That wasn’t me” to a recorded acceptance (#6561); the bid stays extended. Always sent; optional in the contract so older builds’ fixtures still type.
-             */
-            bid_disowned_at?: string | null;
-            /** @description The PNM’s note with their decline (#6561). Only for a viewer holding `rush:manage`; absent for anyone else. */
-            bid_decline_note?: string | null;
-            /** @description On a confirmation: whether the accepted PNM’s seat was saved (#6561). No invite email goes out. */
-            invite_sent?: boolean;
-        };
-        RecordRushAcceptanceDto: {
-            /** @description The PNM’s email for the one-tap confirmation and the invite. Omit to use a linked member’s account email; with neither, only `rush:manage` can confirm. Never shown to members. */
-            email?: string | null;
-        };
-        RescindRushBidDto: {
-            reason: string;
-        };
-        RushBidConfirmTokenDto: {
-            /** @description The token from the emailed link’s fragment. */
-            token: string;
-        };
-        RushBidConfirmationPreviewDto: {
-            chapter_name: string;
-            /**
-             * Format: uuid
-             * @description The bid’s chapter (#6561): after Yes and sign-in, the page looks for a waiting invite (`GET /v1/invites/mine`) in it, else says Wrong account.
-             */
-            chapter_id?: string;
-            /** @description The address the seat is saved for (the email the member typed), masked ("l•••@state.edu"), for the Wrong account line. */
-            masked_email?: string | null;
-            recorded_by_name: string | null;
-            /** Format: date-time */
-            expires_at: string | null;
-            /**
-             * @description `waiting`: confirming will accept. `confirmed`: this request confirmed it. `closed`: nothing to confirm.
-             * @enum {string}
-             */
-            status: "waiting" | "confirmed" | "closed";
-            /** @description On the tap that confirmed it: whether the seat was saved (#6561). No invite email goes out. */
-            invite_sent?: boolean;
-            /**
-             * Format: date-time
-             * @description The page’s read only (#6561): when the member recorded the yes ("Dev Patel marked your paper bid · February 10, 9:14 PM").
-             */
-            recorded_at?: string | null;
-            /** @description The page’s read only (#6561): the bid’s class. */
-            class?: components["schemas"]["HouseClassDto"] | null;
-            /** @description The page’s read only (#6561): the class’s bids accepted ("3 of 5 in Spring 2027 have said yes"), only while the confirm is waiting; 0 otherwise. */
-            class_yes?: number;
-            /** @description The page’s read only (#6561): the class’s bids in play, accepted and still out, only while the confirm is waiting; 0 otherwise. */
-            class_size?: number;
-            /** @description The page’s read only (#6561): the chapter’s house with no names, sent only while the confirm is waiting. */
-            house?: components["schemas"]["InviteHouseDto"] | null;
-        };
-        RushBidDisownResultDto: {
-            /** @enum {string} */
-            status: "disowned";
-            chapter_name: string;
-        };
-        BidTokenDto: {
-            /** @description The token from the bid link’s fragment (`/bid#<token>`). In the body, never a URL. */
-            token: string;
-        };
-        BidChapterDto: {
-            /** Format: uuid */
-            id: string;
-            name: string;
-            accent_color: string | null;
-        };
-        BidClassDto: {
-            /** Format: uuid */
-            id: string;
-            /** @description The class's name as the chapter writes it. */
-            name: string;
-        };
-        BidPreviewDto: {
-            /**
-             * @description `open`: it takes an answer. An extended bid past its day reads `expired`.
-             * @enum {string}
-             */
-            status: "open" | "accepted" | "declined" | "expired" | "rescinded";
-            chapter: components["schemas"]["BidChapterDto"];
-            /** @description The prospect’s preferred, else first, name. Nothing more. */
-            first_name: string | null;
-            /** @description The class the bid saves a room in. */
-            class: components["schemas"]["BidClassDto"] | null;
-            /** @description The class’s bids accepted, only while the bid is `open`; 0 once it is accepted or closed. */
-            class_yes: number;
-            /** @description The class’s bids still out and open, only while the bid is `open`; 0 otherwise. */
-            class_out: number;
-            /** @description The house with no names (the invite card’s), only while the bid is `open`; null otherwise or when it could not be read. An accepted bid’s page draws the house from `GET /v1/house` once its member is signed in. */
-            house: components["schemas"]["InviteHouseDto"] | null;
-            /** @description Who extended it: first name, last initial, office; their face only while the bid is `open`. */
-            extended_by: components["schemas"]["InviteSharerDto"] | null;
-            /** @description The rush email to sign in with, masked ("l•••@state.edu"); null when the bid has none. */
-            masked_email: string | null;
-            /** Format: date-time */
-            expires_at: string | null;
-        };
-        DeclineBidDto: {
-            /** @description The token from the bid link’s fragment (`/bid#<token>`). In the body, never a URL. */
-            token: string;
-            /** @description A note for the chapter, read only by whoever manages recruitment. */
-            note?: string | null;
-        };
-        BidDeclineResultDto: {
-            /** @enum {string} */
-            status: "declined" | "wrong_account" | "closed";
-            masked_email?: string | null;
-            /** @enum {string} */
-            reason?: "expired" | "declined" | "rescinded";
-        };
-        AcceptBidDto: {
-            /** @description The token from the bid link’s fragment (`/bid#<token>`). In the body, never a URL. */
-            token?: string;
-            /**
-             * Format: uuid
-             * @description The bid’s id from `GET /v1/bids/mine`, in place of a token. Answered only for the caller’s own bids.
-             */
-            bid_id?: string;
-            /** @description True when the prospect agreed to the current Terms of Service and Privacy Policy (the bid page’s Terms line). Needed only if they have not accepted the current version; without it the yes stands and joining answers `legal.acceptance_required`. */
-            accept_terms?: boolean;
-        };
-        BidPrefillDto: {
-            first_name: string | null;
-            last_name: string | null;
-        };
-        BidAcceptResultDto: {
-            /** @enum {string} */
-            status: "joined" | "wrong_account" | "closed";
-            /** Format: uuid */
-            chapter_id?: string;
-            /** Format: uuid */
-            member_id?: string;
-            class?: components["schemas"]["BidClassDto"] | null;
-            /** @description The class’s bids accepted. */
-            class_yes?: number;
-            /** @description The class’s bids in play: accepted, and still out. */
-            class_size?: number;
-            /**
-             * Format: uuid
-             * @description On `joined`: the class’s own channel, where the welcome ends; null when none was made.
-             */
-            class_channel_id?: string | null;
-            /** @description For the name step, from the prospect’s interest form. */
-            prefill?: components["schemas"]["BidPrefillDto"];
-            /** @description On `wrong_account`: the rush email to sign in with, masked. */
-            masked_email?: string | null;
-            /** @enum {string} */
-            reason?: "expired" | "declined" | "rescinded";
-        };
-        MyBidDto: {
-            /**
-             * @description `open`: it takes an answer. An extended bid past its day reads `expired`.
-             * @enum {string}
-             */
-            status: "open" | "accepted" | "declined" | "expired" | "rescinded";
-            chapter: components["schemas"]["BidChapterDto"];
-            /** @description The prospect’s preferred, else first, name. Nothing more. */
-            first_name: string | null;
-            /** @description The class the bid saves a room in. */
-            class: components["schemas"]["BidClassDto"] | null;
-            /** @description The class’s bids accepted, only while the bid is `open`; 0 once it is accepted or closed. */
-            class_yes: number;
-            /** @description The class’s bids still out and open, only while the bid is `open`; 0 otherwise. */
-            class_out: number;
-            /** @description The house with no names (the invite card’s), only while the bid is `open`; null otherwise or when it could not be read. An accepted bid’s page draws the house from `GET /v1/house` once its member is signed in. */
-            house: components["schemas"]["InviteHouseDto"] | null;
-            /** @description Who extended it: first name, last initial, office; their face only while the bid is `open`. */
-            extended_by: components["schemas"]["InviteSharerDto"] | null;
-            /** @description The rush email to sign in with, masked ("l•••@state.edu"); null when the bid has none. */
-            masked_email: string | null;
-            /** Format: date-time */
-            expires_at: string | null;
-            /**
-             * Format: uuid
-             * @description Send as `bid_id` to accept or decline.
-             */
-            bid_id: string;
-        };
-        DeclineMyBidDto: {
-            /**
-             * Format: uuid
-             * @description From `GET /v1/bids/mine`.
-             */
-            bid_id: string;
-            /** @description A note for the chapter, read only by whoever manages recruitment. */
-            note?: string | null;
-        };
-        BidNightDto: {
-            class: components["schemas"]["BidClassDto"] | null;
-            /** @description The class’s bids accepted. */
-            yes: number;
-            /** @description The class’s bids still out and open. */
-            out: number;
-            /** @description The class’s bids that expired. */
-            expired: number;
-            house: components["schemas"]["InviteHouseDto"] | null;
-            /** @description `<app origin>/bid`: the link with no token to project. A prospect who opens it signed in sees their own open bids (`GET /v1/bids/mine`). */
-            bid_url: string;
         };
         InterestFormOptionDto: {
             id: string;
@@ -32273,6 +32013,36 @@ export interface operations {
             };
         };
     };
+    RushMarkController_undoBid_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RushBidDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     RushPipelineController_pipeline_v1: {
         parameters: {
             query?: never;
@@ -32905,7 +32675,7 @@ export interface operations {
             };
         };
     };
-    RushBidController_decline_v1: {
+    RushMarkController_saidNo_v1: {
         parameters: {
             query?: never;
             header?: never;
@@ -32924,13 +32694,6 @@ export interface operations {
                     "application/json": components["schemas"]["RushBidDto"];
                 };
             };
-            /** @description No open bid to decline */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
             /** @description Error */
             default: {
                 headers: {
@@ -32942,48 +32705,7 @@ export interface operations {
             };
         };
     };
-    RushBidController_accept_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RecordRushAcceptanceDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RushBidDto"];
-                };
-            };
-            /** @description No open bid, or an acceptance is already recorded */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    RushBidController_confirm_v1: {
+    RushMarkController_undoSaidNo_v1: {
         parameters: {
             query?: never;
             header?: never;
@@ -33002,13 +32724,6 @@ export interface operations {
                     "application/json": components["schemas"]["RushBidDto"];
                 };
             };
-            /** @description No recorded acceptance to confirm */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
             /** @description Error */
             default: {
                 headers: {
@@ -33020,7 +32735,7 @@ export interface operations {
             };
         };
     };
-    RushBidController_rescind_v1: {
+    RushMarkController_joined_v1: {
         parameters: {
             query?: never;
             header?: never;
@@ -33029,11 +32744,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RescindRushBidDto"];
-            };
-        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {
@@ -33043,13 +32754,6 @@ export interface operations {
                     "application/json": components["schemas"]["RushBidDto"];
                 };
             };
-            /** @description No open bid to rescind */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
             /** @description Error */
             default: {
                 headers: {
@@ -33061,245 +32765,13 @@ export interface operations {
             };
         };
     };
-    RushBidConfirmationController_preview_v1: {
+    RushMarkController_undoJoined_v1: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RushBidConfirmTokenDto"];
+            path: {
+                id: string;
             };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RushBidConfirmationPreviewDto"];
-                };
-            };
-            /** @description No waiting confirmation for that link */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    RushBidConfirmationController_confirm_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RushBidConfirmTokenDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RushBidConfirmationPreviewDto"];
-                };
-            };
-            /** @description No waiting confirmation for that link */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    RushBidConfirmationController_disown_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RushBidConfirmTokenDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RushBidDisownResultDto"];
-                };
-            };
-            /** @description No confirmation for that link */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    BidController_preview_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BidTokenDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BidPreviewDto"];
-                };
-            };
-            /** @description No bid for that link */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    BidController_decline_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DeclineBidDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BidDeclineResultDto"];
-                };
-            };
-            /** @description No bid for that link */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    BidController_accept_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AcceptBidDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BidAcceptResultDto"];
-                };
-            };
-            /** @description No bid for that link or id */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    BidController_mine_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -33309,7 +32781,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MyBidDto"][];
+                    "application/json": components["schemas"]["RushBidDto"];
                 };
             };
             /** @description Error */
@@ -33323,29 +32795,27 @@ export interface operations {
             };
         };
     };
-    BidController_declineMine_v1: {
+    RetiredRushBidController_accept_v1: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DeclineMyBidDto"];
-            };
-        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BidDeclineResultDto"];
+                    "application/json": components["schemas"]["RushBidDto"];
                 };
             };
-            /** @description Not one of the caller’s bids */
-            404: {
+            /** @description This is no longer available. Update the app to mark who joined or said no. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -33362,11 +32832,13 @@ export interface operations {
             };
         };
     };
-    RushBidNightController_bidNight_v1: {
+    RetiredRushBidController_confirm_v1: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -33376,11 +32848,48 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BidNightDto"];
+                    "application/json": components["schemas"]["RushBidDto"];
                 };
             };
-            /** @description The bid-night screen is off */
-            403: {
+            /** @description This is no longer available. Update the app to mark who joined or said no. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    RetiredRushBidController_rescind_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RushBidDto"];
+                };
+            };
+            /** @description This is no longer available. Update the app to mark who joined or said no. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };

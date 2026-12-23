@@ -1,5 +1,4 @@
 import type { CouncilReviewDecision, SchoolPiece } from '@repo/validation';
-import type { HouseCounts } from '@repo/validation/house';
 import type { CouncilReviewFacts } from '../entities/council-review.entity';
 
 export const EMAIL_PROVIDER = 'EMAIL_PROVIDER';
@@ -107,58 +106,6 @@ export interface SendWaitlistJoinedEmailParams {
   foundingCount: number;
 }
 
-export interface SendBidConfirmEmailParams {
-  /** The PNM's address, as the member who recorded the acceptance gave it. */
-  to: string;
-  /** The one-tap page, its token in the fragment so no server logs it. */
-  confirmUrl: string;
-  /** The chapter's name, for the subject and body. */
-  chapterName: string;
-  /** Who recorded the acceptance, by display name. Null drops it. */
-  recorderName: string | null;
-  /**
-   * Whole days until the bid expires if nobody confirms it ("in 7 days"),
-   * not a date, which would need the PNM's time zone; null for a bid with no
-   * expiry, which drops the line.
-   */
-  expiresInDays: number | null;
-}
-
-/** A bid's link to the prospect (#6561, `ifc-recruitment.md` § Bids). */
-export interface SendBidEmailParams {
-  /** The rush email: a verified PNM's school address, else a linked account's. */
-  to: string;
-  /** `<origin>/bid#<token>`, the token in the fragment so no server logs it. */
-  bidUrl: string;
-  chapterName: string;
-  /** The prospect's first (or preferred) name; null drops it. */
-  firstName: string | null;
-  /** The class the bid saves a room in; null drops it. */
-  className: string | null;
-  /** When the bid closes, ISO; null drops the date. */
-  expiresAt: string | null;
-  /** Who extended it, by first name; null drops it. */
-  extenderFirstName: string | null;
-  /**
-   * The chapter's house as the bid page draws it, read as the bid goes out,
-   * for the email's picture (#6566). Null or absent sends no picture.
-   */
-  house?: BidEmailHouse | null;
-}
-
-/** What the bid email's picture of the house is drawn from (#6566). */
-export interface BidEmailHouse {
-  /** Who is home (`bidHouseCounts`), your window kept for you. */
-  counts: HouseCounts;
-  /**
-   * The chapter's mark, best first: its short name, then its
-   * initials. The picture draws the first its font can.
-   */
-  marks: string[];
-  /** The chapter's colour, solid, and the colour on it; null for Frapp's gold. */
-  accent: { primary: string; onPrimary: string } | null;
-}
-
 /**
  * Transport for transactional invite email. Delivery is best-effort per
  * address: implementations must never throw, and report success/failure via
@@ -192,16 +139,6 @@ export interface IEmailProvider {
   sendInterestFormPushedUpEmail(
     params: SendInterestFormPushedUpEmailParams,
   ): Promise<boolean>;
-  /**
-   * A recorded bid acceptance's one-tap confirmation (#5973). Same contract:
-   * never throws, `false` when it didn't go out.
-   */
-  sendBidConfirmEmail(params: SendBidConfirmEmailParams): Promise<boolean>;
-  /**
-   * A bid's link, "Open your bid" (#6561). Same contract: never throws,
-   * `false` when it didn't go out.
-   */
-  sendBidEmail(params: SendBidEmailParams): Promise<boolean>;
   /**
    * A council to check, to the Frapp team (#8756). Same contract: never
    * throws, `false` when it didn't go out.

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   RECRUITMENT_NONE,
   RECRUITMENT_WORDS,
-  daysProblem,
   interestFormStatus,
   interestFormUrl,
   pickedId,
@@ -15,13 +14,14 @@ import {
   shownFormUrl,
   shownStageCount,
   sortedTags,
+  staleDaysProblem,
 } from "./recruitment-settings";
 import type { InterestFormQuestion } from "./use-interest-form";
 import type { RushSettings, RushStage, RushTag } from "./use-rush-pipeline";
 
 const settings = (patch: Partial<RushSettings> = {}): RushSettings => ({
   stale_days: 7,
-  bid_expiry_days: 3,
+  bid_expiry_days: 7,
   new_member_role_id: null,
   default_new_member_role_id: "pledge",
   contacts_group_id: null,
@@ -66,12 +66,13 @@ describe("recruitmentAccess", () => {
   });
 });
 
-describe("days", () => {
+describe("staleDaysProblem", () => {
   it("says a number out of range", () => {
-    expect(daysProblem("stale", "7")).toBeNull();
-    expect(daysProblem("stale", "0")).toBe("Pick from 1 to 60 days.");
-    expect(daysProblem("bid", "31")).toBe("Pick from 1 to 30 days.");
-    expect(daysProblem("bid", "")).toBe("Pick from 1 to 30 days.");
+    expect(staleDaysProblem("7")).toBeNull();
+    expect(staleDaysProblem(" 60 ")).toBeNull();
+    for (const typed of ["0", "61", "", "2.5"]) {
+      expect(staleDaysProblem(typed), typed).toBe("Pick from 1 to 60 days.");
+    }
   });
 });
 

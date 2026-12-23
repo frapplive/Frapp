@@ -90,17 +90,14 @@ const WORKBENCH: Readonly<Record<string, string>> = {
 const PUBLIC: Readonly<Record<string, string>> = {
   "/f/[slug]": "A chapter's interest form.",
   "/withdraw": "The withdraw link's page.",
-  "/recruitment/confirm":
-    "The paper bid's confirm (#6561), opened from the confirm email.",
+  "/bid": "Where an old bid link lands.",
+  "/recruitment/confirm": "Where an old bid confirmation link lands.",
   "/council-review":
     "The Frapp team's check of a council (#8756), opened from its email, its " +
     "token in the fragment.",
   "/school":
     "What councils share with someone at the school (#8827), opened from its " +
     "email; the page asks for the sign-in.",
-  "/bid":
-    "A bid (Cutover 4.3, #6561): opened from the bid email or bid night's " +
-    "code, signed in or not, its token in the fragment.",
 };
 
 /**
@@ -146,9 +143,6 @@ const OWED_A_ROW: Readonly<Record<string, string>> = {
   "/settings/chapter/[page]":
     "One of Chapter's pages in the Settings window (3F, #6456). The old " +
     "app's were tabs of /settings.",
-  "/bid-night":
-    "Bid night (Cutover 4.3, #6561): the projector page a recruitment " +
-    "chair puts up, counts only.",
 };
 
 const NAMED = { ...WORKBENCH, ...PUBLIC, ...OUTSIDE_THE_APP, ...SYSTEM };

@@ -205,7 +205,6 @@ import type { RushCandidateTableRow } from '#domain/entities/rush-candidate.enti
 import type { ActivityMemberReads } from '#domain/repositories/activity-item-read.repository.interface';
 import type { ActivityEventReads } from '#domain/repositories/event.repository.interface';
 import type { ActivityMinutesReadRows } from '#domain/repositories/meeting.repository.interface';
-import type { RushBidConfirmation } from '#domain/repositories/rush-bid.repository.interface';
 import type { StripeWebhookClaimOutcome } from '#domain/repositories/stripe-webhook-event.repository.interface';
 
 /**
@@ -384,7 +383,6 @@ export interface Database {
       push_tokens: TableDefinition<PushToken>;
       role_tiers: TableDefinition<RoleTier>;
       roles: TableDefinition<Role>;
-      rush_bid_confirmations: TableDefinition<RushBidConfirmation>;
       rush_candidate_contacts: TableDefinition<RushCandidateContact>;
       rush_candidate_notes: TableDefinition<RushCandidateNote>;
       rush_candidate_ratings: TableDefinition<RushCandidateRating>;
@@ -1003,6 +1001,8 @@ export interface Database {
             role_id: string | null;
             expires_at: string;
             email: string;
+            /** Since `20261223054924`. */
+            rush_candidate_id: string | null;
           }[];
           p_since: string;
           p_chapter_limit: number;
@@ -1172,11 +1172,6 @@ export interface Database {
       /** `20261112165020` (#714) — expires unsettled holds; returns the count. */
       expire_ai_spend_holds: {
         Args: { p_older_than: string };
-        Returns: number;
-      };
-      /** `20261124214736` (#5973) — expires open bids past their day; returns the count. */
-      expire_rush_bids: {
-        Args: { p_now: string };
         Returns: number;
       };
       /**

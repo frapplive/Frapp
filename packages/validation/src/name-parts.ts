@@ -41,11 +41,7 @@ export function firstNameOf(name: string | null | undefined): string | null {
   return first ? first : null;
 }
 
-/**
- * What a prospect goes by (#6561): their preferred name, else their first
- * name, else null. The one copy: the bid page, its email and the walk-in's
- * name step all read it.
- */
+/** What a person goes by: their preferred name, else their first name, else null. */
 export function preferredFirstName(
   person:
     | { preferred_name?: string | null; first_name?: string | null }

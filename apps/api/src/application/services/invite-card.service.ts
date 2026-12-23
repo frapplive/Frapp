@@ -42,9 +42,7 @@ export interface InviteSharer {
  * The house on a live invite's card (#6560): `GET /v1/house`'s shape with
  * every name taken off, each room initials and a face only. Members come in
  * the Directory's fraternal order, since the client has no last names to sort
- * by. The shape is `@repo/validation`'s, which the bid page and the bid
- * email's picture count from (`bidHouseCounts`, #6566), so one declaration
- * holds for all of them.
+ * by. The shape is `@repo/validation`'s.
  */
 export type InviteHouseRoom = AnonymousHouseRoom;
 export type InviteHouse = AnonymousHouse;
@@ -131,9 +129,12 @@ export class InviteCardService {
 
   /**
    * The house with every name taken off: rooms as initials and faces, in
-   * fraternal order. The invite card's, and the bid page's (#6561).
+   * fraternal order.
    */
-  async anonymousHouse(chapterId: string, now: Date): Promise<InviteHouse> {
+  private async anonymousHouse(
+    chapterId: string,
+    now: Date,
+  ): Promise<InviteHouse> {
     const house = await this.houseService.read(chapterId, null, now);
     return {
       classes: house.classes,
@@ -155,10 +156,9 @@ export class InviteCardService {
 
   /**
    * A member as a visitor may see them before signing in: first name, last
-   * initial, office, and their face only when `live`. The invite card's
-   * sharer, and the bid page's extender (#6561).
+   * initial, office, and their face only when `live`.
    */
-  async sharerOf(
+  private async sharerOf(
     chapterId: string,
     userId: string,
     live: boolean,

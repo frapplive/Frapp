@@ -1,11 +1,12 @@
-"use client";
+import type { Metadata } from "next";
+import {
+  BID_LINK_WORDS,
+  BidLinkPage,
+} from "@/frapp/recruitment/public/bid-link-page";
 
-import { BidConfirmPage } from "@/frapp/recruitment/public/bid-confirm-page";
+export const metadata: Metadata = { title: BID_LINK_WORDS.title };
 
-/**
- * The PNM's one-tap confirmation of a recorded bid acceptance, in the new
- * look (3G9, #7422). No account; the token rides the fragment.
- */
+/** Where the link in an old bid confirmation email lands. */
 export default function Page() {
-  return <BidConfirmPage />;
+  return <BidLinkPage />;
 }

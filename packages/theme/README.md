@@ -84,13 +84,9 @@ so a card set in the house typeface needs static instances or it is not set in
 the house typeface. They have a second consumer: the Google Play feature graphic
 (`scripts/lib/store-graphics.mjs`), whose renderer registers them by path and
 whose gate, `check:brand-assets`, fails if either file is missing or is not the
-Figtree 400 or 700 face it is named for. A third reads the Bold one: the bid
-email's picture of the house (`apps/api/src/infrastructure/email/house/house-picture.ts`,
-#6566) draws the chapter's mark as outlines from it, and `apps/api/Dockerfile` copies it
-into the API image (with a matching exception in `.dockerignore`). Only 400 and
-700 are vendored, because only those are used; add a weight when something uses
-it, not before, and don't move or rename these two without updating every
-consumer.
+Figtree 400 or 700 face it is named for. Only 400 and 700 are vendored, because
+only those are used; add a weight when something uses it, not before, and don't
+move or rename these two without updating every consumer.
 
 **So: one typeface, three containers, each for a renderer that needs it.** The
 browser gets the variable `.woff2` through `next/font/local`, React Native gets

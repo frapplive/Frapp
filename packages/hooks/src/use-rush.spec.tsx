@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { QueryClient } from "@tanstack/react-query";
 import {
   rushKeys,
-  useBidRushCandidate,
   useRushCandidate,
   useVoteRushCandidate,
 } from "./use-rush";
@@ -119,10 +118,7 @@ describe("useRushCandidate", () => {
   });
 });
 
-describe.each([
-  ["useVoteRushCandidate", useVoteRushCandidate, "/v1/rush/candidates/{id}/vote"],
-  ["useBidRushCandidate", useBidRushCandidate, "/v1/rush/candidates/{id}/bid"],
-] as const)("%s", (_name, useWrite, route) => {
+describe("useVoteRushCandidate", () => {
   let queryClient: QueryClient;
 
   beforeEach(() => {
@@ -132,13 +128,13 @@ describe.each([
   it("posts to the candidate's route and replaces the card's read with the answer", async () => {
     const answered = { ...VIEW, vote_count: 4, viewer_has_voted: true };
     const POST = vi.fn().mockResolvedValue({ data: answered, error: null });
-    const { result } = renderHook(() => useWrite(), {
+    const { result } = renderHook(() => useVoteRushCandidate(), {
       wrapper: createWrapper(queryClient, { POST }),
     });
     await act(async () => {
       await result.current.mutateAsync("cand-1");
     });
-    expect(POST).toHaveBeenCalledWith(route, {
+    expect(POST).toHaveBeenCalledWith("/v1/rush/candidates/{id}/vote", {
       params: { path: { id: "cand-1" } },
     });
     expect(
@@ -150,7 +146,7 @@ describe.each([
     queryClient.setQueryData(rushKeys.detail("chapter-1", "cand-1"), VIEW);
     const error = { statusCode: 403, message: "No roles assigned" };
     const POST = vi.fn().mockResolvedValue({ data: undefined, error });
-    const { result } = renderHook(() => useWrite(), {
+    const { result } = renderHook(() => useVoteRushCandidate(), {
       wrapper: createWrapper(queryClient, { POST }),
     });
     await act(async () => {

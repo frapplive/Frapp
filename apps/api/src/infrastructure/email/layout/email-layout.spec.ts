@@ -7,22 +7,15 @@ import {
 } from './email-layout';
 
 const content: EmailContent = {
-  subject: 'Northfield is offering you a bid',
+  subject: 'Join Northfield on Frapp',
   heading: 'Northfield <3',
   blocks: [
-    {
-      kind: 'image',
-      contentId: 'house',
-      width: 400,
-      height: 300,
-      alt: "Northfield's house",
-    },
     { kind: 'line', text: 'A line & more' },
     { kind: 'code', lead: 'Your code:', code: '123456' },
     {
       kind: 'button',
-      label: 'Open your bid',
-      url: 'https://app.frapp.live/bid#a&b',
+      label: 'Open the invite',
+      url: 'https://app.frapp.live/join#a&b',
     },
     { kind: 'link', label: 'Withdraw', url: 'https://frapp.live/w' },
     { kind: 'note', text: 'A note' },
@@ -50,10 +43,9 @@ describe('renderEmail (#6566)', () => {
     expect(text).toBe(
       [
         'Northfield <3',
-        "Northfield's house",
         'A line & more',
         'Your code: 123456',
-        'Open your bid: https://app.frapp.live/bid#a&b',
+        'Open the invite: https://app.frapp.live/join#a&b',
         'Withdraw: https://frapp.live/w',
         'A note',
         'The form: https://frapp.live/i/x',
@@ -66,7 +58,7 @@ describe('renderEmail (#6566)', () => {
       'A line & more',
       'Your code:',
       '123456',
-      'Open your bid',
+      'Open the invite',
       'Withdraw',
       'A note',
       'The form:',
@@ -74,14 +66,13 @@ describe('renderEmail (#6566)', () => {
     ]) {
       expect(read).toContain(part);
     }
-    expect(html).toContain(`alt="Northfield's house"`);
   });
 
   it('escapes every word and address it is given', () => {
     const { html } = renderEmail(content);
     expect(html).toContain('Northfield &lt;3');
     expect(html).not.toContain('Northfield <3');
-    expect(html).toContain('href="https://app.frapp.live/bid#a&amp;b"');
+    expect(html).toContain('href="https://app.frapp.live/join#a&amp;b"');
   });
 
   it('draws in daylight inline and in the dark look for mail apps that ask', () => {
@@ -99,13 +90,8 @@ describe('renderEmail (#6566)', () => {
     const { html } = renderEmail(content);
     const outlook = /<!--\[if mso\]>([\s\S]*?)<!\[endif\]-->/.exec(html)?.[1];
     expect(outlook).toContain('<v:roundrect');
-    expect(outlook).toContain('href="https://app.frapp.live/bid#a&amp;b"');
-    expect(outlook).toContain('Open your bid');
-  });
-
-  it('shows the picture inline by its content id, at its size', () => {
-    const { html } = renderEmail(content);
-    expect(html).toContain('src="cid:house" width="400" height="300"');
+    expect(outlook).toContain('href="https://app.frapp.live/join#a&amp;b"');
+    expect(outlook).toContain('Open the invite');
   });
 });
 

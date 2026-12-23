@@ -43,13 +43,12 @@ import type {
   RushNoteView,
   RushPipeline,
   RushPipelineCandidate,
+  RushProspectInviteRow,
   RushStage,
   RushTag,
 } from '#domain/entities/rush-pipeline.entity';
 import { RbacService } from './rbac.service';
-import { rushBidPeople, rushBidView } from './rush-bid.service';
-import { RUSH_BID_REPOSITORY } from '#domain/repositories/rush-bid.repository.interface';
-import type { IRushBidRepository } from '#domain/repositories/rush-bid.repository.interface';
+import { rushBidPeople, rushBidView } from './rush-bid-view';
 import {
   ConflictError,
   InvalidInputError,
@@ -58,18 +57,13 @@ import {
 } from '#domain/errors/domain-error';
 
 /**
- * Who is reading the pipeline. The two permission reads are promises so the
- * controller can start them alongside the service's own reads (as
- * `RushViewer` does for the card).
+ * Who is reading the pipeline. The permission read is a promise so the
+ * controller can start it alongside the service's own reads (as `RushViewer`
+ * does for the card).
  */
 export interface RushPipelineViewer {
   id: string;
   canViewResults: Promise<boolean>;
-  /**
-   * Holds `rush:manage` (#6561): the prospects' decline notes are theirs to
-   * read. Left out, nobody's are shown.
-   */
-  canManage?: Promise<boolean>;
 }
 
 export interface RushStageInput {
@@ -93,7 +87,6 @@ export class RushPipelineService {
     private readonly candidateRepo: IRushCandidateRepository,
     @Inject(USER_REPOSITORY) private readonly userRepo: IUserRepository,
     private readonly rbac: RbacService,
-    @Inject(RUSH_BID_REPOSITORY) private readonly bidRepo: IRushBidRepository,
   ) {}
 
   /**
@@ -194,9 +187,8 @@ export class RushPipelineService {
       votes,
       results,
       staleDays,
-      emailed,
-      manager,
       submissions,
+      sentInvites,
     ] = await Promise.all([
       this.listStages(chapterId),
       this.pipelineRepo.listTags(chapterId),
@@ -206,12 +198,12 @@ export class RushPipelineService {
       this.pipelineRepo.listVotes(chapterId),
       viewer.canViewResults,
       this.staleDays(chapterId),
-      this.bidRepo.candidatesWithConfirmationEmail(chapterId),
-      viewer.canManage ?? Promise.resolve(false),
       this.pipelineRepo.listFormSubmissions(chapterId),
+      this.pipelineRepo.listProspectInvites(chapterId),
     ]);
 
     const signUps = signUpsByCandidate(submissions);
+    const invites = newestInvites(sentInvites);
     const names = await this.userNames([
       ...candidates.flatMap((candidate) => [
         candidate.created_by,
@@ -221,6 +213,7 @@ export class RushPipelineService {
         ...rushBidPeople(candidate),
       ]),
       ...[...signUps.values()].map(({ newest }) => newest.referrer_user_id),
+      ...[...invites.values()].map((invite) => invite.created_by),
     ]);
     const nameOf = (id: string | null) =>
       id === null ? null : memberLabel(names.get(id), id);
@@ -229,6 +222,7 @@ export class RushPipelineService {
     const ratingsBy = groupBy(ratings, (row) => row.candidate_id);
     const votesBy = groupBy(votes, (row) => row.candidate_id);
     const duplicates = possibleDuplicates(candidates, submissions);
+    const now = Date.now();
 
     return {
       stages,
@@ -238,13 +232,13 @@ export class RushPipelineService {
         const own = ratingsBy.get(candidate.id) ?? [];
         const ballots = votesBy.get(candidate.id) ?? [];
         const signUp = signUps.get(candidate.id);
+        const invite = invites.get(candidate.id);
         const average =
           own.length === 0
             ? null
             : own.reduce((sum, row) => sum + row.rating, 0) / own.length;
         return {
-          ...rushBidView(candidate, names, emailed.has(candidate.id), manager),
-          id: candidate.id,
+          ...rushBidView(candidate, names),
           display_name: candidate.display_name,
           user_id: candidate.user_id,
           stage: candidate.stage,
@@ -285,6 +279,19 @@ export class RushPipelineService {
                 referrer_name:
                   nameOf(signUp.newest.referrer_user_id) ??
                   signUp.newest.referrer_text,
+              }
+            : null,
+          withdrew: candidate.withdrew_at !== null,
+          invite: invite
+            ? {
+                sent_at: invite.created_at,
+                sent_by_name: memberLabel(
+                  names.get(invite.created_by),
+                  invite.created_by,
+                ),
+                pending:
+                  invite.used_at === null &&
+                  new Date(invite.expires_at).getTime() > now,
               }
             : null,
         };
@@ -1000,6 +1007,19 @@ function signUpsByCandidate(
   for (const row of submissions) {
     const newest = out.get(row.candidate_id)?.newest ?? row;
     out.set(row.candidate_id, { newest, at: row.created_at });
+  }
+  return out;
+}
+
+/** The newest invite sent from each prospect, by their id. */
+function newestInvites(
+  sent: readonly RushProspectInviteRow[],
+): Map<string, RushProspectInviteRow> {
+  const out = new Map<string, RushProspectInviteRow>();
+  for (const invite of sent) {
+    if (!out.has(invite.rush_candidate_id)) {
+      out.set(invite.rush_candidate_id, invite);
+    }
   }
   return out;
 }

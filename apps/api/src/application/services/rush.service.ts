@@ -11,7 +11,7 @@ import type {
 } from '#domain/entities/rush-candidate.entity';
 import { ChatSendService } from './chat-send.service';
 import { RushPipelineService } from './rush-pipeline.service';
-import { RushBidService } from './rush-bid.service';
+import { RushMarkService } from './rush-mark.service';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import {
   ConflictError,
@@ -69,7 +69,7 @@ export class RushService {
     @Inject(USER_REPOSITORY) private readonly userRepo: IUserRepository,
     private readonly chatSends: ChatSendService,
     private readonly pipelineService: RushPipelineService,
-    private readonly bidService: RushBidService,
+    private readonly marks: RushMarkService,
   ) {}
 
   async findView(
@@ -196,9 +196,7 @@ export class RushService {
     chapterId: string,
     viewer: RushViewer,
   ): Promise<RushCandidateView> {
-    // Extend only from `none` or `expired`; anything else is 409, so an old
-    // card's Extend can't undo an answer (`ifc-recruitment.md` § Bids).
-    await this.bidService.extend(id, chapterId, viewer.id);
+    await this.marks.giveBid(id, chapterId, viewer.id);
     const candidate = await this.rushRepo.findById(id, chapterId);
     if (!candidate) {
       throw new NotFoundError('Candidate not found');

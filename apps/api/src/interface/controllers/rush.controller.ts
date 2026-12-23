@@ -184,7 +184,7 @@ export class RushController {
   @RequirePermissions(SystemPermissions.RUSH_BID)
   @ApiOperation({
     summary:
-      'Extend a bid (idempotent; a repeat bid returns 201 again, not a conflict)',
+      'Mark a bid given (idempotent; a repeat returns 201 again, not a conflict; 409 once they joined). A closed prospect goes back to a working stage',
   })
   @ApiCreatedResponse({ type: RushCandidateViewDto })
   @FeatureEvent('rush-candidate-bid')

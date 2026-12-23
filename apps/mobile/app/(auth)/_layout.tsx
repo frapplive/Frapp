@@ -8,7 +8,6 @@ import {
   SIGN_IN_FLOW_PATH,
   TERMS_FLOW_PATH,
   WELCOME_FLOW_PATH,
-  isBidFlowPath,
   isJoinFlowPath,
 } from "@/frapp/onboarding/join/join-paths";
 import { JoinLayout } from "@/frapp/onboarding/join/join-layout";
@@ -29,9 +28,9 @@ export const unstable_settings = {
 
 /**
  * The `(auth)` group is the screens before the app, not merely the
- * signed-out ones: sign-in, the Terms prompt, joining and its welcome, a
- * bid, founding a chapter, the chapter list and Welcome back, all in the
- * new look's frame (`JoinLayout`), outside the shell and its gate.
+ * signed-out ones: sign-in, the Terms prompt, joining and its welcome,
+ * founding a chapter, the chapter list and Welcome back, all in the new
+ * look's frame (`JoinLayout`), outside the shell and its gate.
  *
  * Join and the welcome are *routed to* from `resolveAuthGate` once
  * `GET /v1/chapters` is in, not merely reachable. Founding, the chapter list
@@ -40,12 +39,11 @@ export const unstable_settings = {
  * the founder, and the others are reached on purpose. Join and welcome are
  * *not* on that list: once onboarding is marked complete, staying on the
  * welcome would strand them (the #957 finding). Joining handles a member's
- * invite itself ("Open <chapter>"), and a bid's yes plays its welcome on the
- * bid's own route.
+ * invite itself ("Open <chapter>").
  *
  * While the gate is still reading (`hold`), whatever is open stays mounted
- * under a cover. Unmounting it would drop the route and its params: signing
- * in on a bid's link came back without the bid (#8621).
+ * under a cover. Unmounting it would drop the route and its params, such as
+ * the invite someone signs in on (#8621).
  */
 export default function AuthLayout() {
   const pathname = usePathname();
@@ -61,9 +59,7 @@ export default function AuthLayout() {
   }
 
   if (destination === "join") {
-    // A bid's page (Cutover 4.3, #6561): a prospect signs in on it with no
-    // chapter yet, and holds to accept right there.
-    if (pathname === JOIN_FLOW_PATH || isBidFlowPath(pathname) || deliberate) {
+    if (pathname === JOIN_FLOW_PATH || deliberate) {
       return <JoinLayout />;
     }
     return <Redirect href={JOIN_FLOW_PATH} />;

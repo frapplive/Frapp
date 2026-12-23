@@ -40,8 +40,7 @@ export function PublicHeader({
 
 /**
  * A page's whole answer in one title and one line: the form isn't here, the
- * link doesn't work, the bid is closed. `children` takes what follows it (a
- * button).
+ * link doesn't work. `children` takes what follows it (a button).
  */
 export function PublicNotice({
   title,

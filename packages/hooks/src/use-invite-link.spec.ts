@@ -1,8 +1,9 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { DIRECTORY_WORDS as WORDS } from "./directory-page";
+import { createHookWrapper } from "./test-utils";
 import { type CopySource, useCopyState } from "./use-copy-state";
-import { useInviteLink } from "./use-invite-link";
+import { useInviteLink, useInviteLinks } from "./use-invite-link";
 
 /** The invite's link row, both apps alike (#8554). */
 
@@ -112,5 +113,49 @@ describe("useInviteLink", () => {
     await row.settle((a) => a.no(why));
     expect(row.onMakeFailed).toHaveBeenCalledWith(why);
     expect(row.button().shown).toBeNull();
+  });
+});
+
+describe("useInviteLinks", () => {
+  function links(prospect: { candidateId: string } | undefined) {
+    const GET = vi.fn(async () => ({
+      data: { links: [made], default_role: null },
+    }));
+    const POST = vi.fn(async () => ({ data: { ...made, id: "l10" } }));
+    const hook = renderHook(
+      (at: { prospect: typeof prospect }) =>
+        useInviteLinks({ open: true, prospect: at.prospect }),
+      {
+        initialProps: { prospect },
+        wrapper: createHookWrapper({
+          client: { GET, POST },
+          chapterId: "c1",
+        }),
+      },
+    );
+    return { ...hook, GET, POST };
+  }
+
+  it("shares the chapter's link for each role in the app's own invite", async () => {
+    const { result, GET } = links(undefined);
+    await waitFor(() => expect(result.current.read.data).toBeDefined());
+    expect(GET).toHaveBeenCalled();
+  });
+
+  it("makes a prospect a link of their own, and never hands it to another", async () => {
+    const { result, rerender, GET, POST } = links({ candidateId: "p1" });
+    expect(result.current.read.data?.links).toEqual([]);
+    await act(async () => {
+      await result.current.create.mutateAsync({ role: "Pledge" });
+    });
+    expect(POST).toHaveBeenCalledWith("/v1/invites", {
+      body: { role: "Pledge", rush_candidate_id: "p1" },
+    });
+    expect(result.current.read.data?.links.map((link) => link.id)).toEqual([
+      "l10",
+    ]);
+    expect(GET).not.toHaveBeenCalled();
+    rerender({ prospect: { candidateId: "p2" } });
+    expect(result.current.read.data?.links).toEqual([]);
   });
 });
