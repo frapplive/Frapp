@@ -116,7 +116,7 @@ export function useDesktopRuntime(
         .takeUpdateProblem!()
         .then((value) => {
           const problem = parseDesktopUpdateProblem(value);
-          if (problem) reportDesktopUpdateProblem(problem, Sentry);
+          if (problem) reportDesktopUpdateProblem(problem, Sentry.captureMessage);
         })
         .catch(() => {
           // The shell is quitting; nothing to report from here.

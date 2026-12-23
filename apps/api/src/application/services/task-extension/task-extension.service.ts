@@ -49,7 +49,8 @@ import { RbacService } from '../rbac.service';
 import { checkedDueAt, checkedDueDate } from '../task-input-checks';
 import { TaskAudienceService } from '../task-audience.service';
 import { displayNameFor, notifyQuietly } from '../task-push';
-import { TaskService } from '../task.service';
+import { TaskNoticeService } from '../task-notice.service';
+import { TaskEditService } from '../task-edit.service';
 import { TaskExtensionReasonService } from './task-extension-reason.service';
 
 /** The refusal codes the apps read (`spec/behavior/tasks.md` § Asking for more time). */
@@ -85,7 +86,7 @@ export interface RequestExtensionInput {
  *   and so does a reason AI calls invalid or can't judge (AI off for the
  *   chapter or the member, or the call failing). Nobody is refused by AI.
  * - Approving moves the due through the officer's edit
- *   (`TaskService.update`), so the reminders re-arm; a group task's copy
+ *   (`TaskEditService.update`), so the reminders re-arm; a group task's copy
  *   moves alone.
  * - A member granted 3 extensions in 30 days can't ask again until an
  *   officer restores it (Winston's default, 2026-11-26).
@@ -99,7 +100,8 @@ export class TaskExtensionService {
     @Inject(TASK_EXTENSION_REQUEST_REPOSITORY)
     private readonly requests: ITaskExtensionRequestRepository,
     @Inject(USER_REPOSITORY) private readonly userRepo: IUserRepository,
-    private readonly taskService: TaskService,
+    private readonly taskNotices: TaskNoticeService,
+    private readonly taskEdits: TaskEditService,
     private readonly audiences: TaskAudienceService,
     private readonly rbac: RbacService,
     private readonly notificationService: NotificationService,
@@ -460,7 +462,7 @@ export class TaskExtensionService {
     actorId: string,
   ): Promise<void> {
     try {
-      await this.taskService.update(task.id, task.chapter_id, actorId, {
+      await this.taskEdits.update(task.id, task.chapter_id, actorId, {
         due_date: request.to_due_date,
         due_at: request.to_due_at,
       });
@@ -522,7 +524,7 @@ export class TaskExtensionService {
     task: Task,
     requesterId: string,
   ): Promise<string[]> {
-    const followers = await this.taskService.followerRecipients(
+    const followers = await this.taskNotices.followerRecipients(
       task,
       task.chapter_id,
       [requesterId],

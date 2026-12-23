@@ -46,9 +46,13 @@ import {
   useSidebarThreads,
   filtersWait,
 } from "@repo/hooks";
+import {
+  HomePlacesProvider,
+  useChannelsLand,
+  useKeptHomePlaces,
+} from "@repo/hooks/home-places";
 import { useKeptShell, useWhileOut } from "@repo/hooks/kept-shell";
 import { onFirstTry } from "@repo/hooks/first-try";
-import { HomePlacesProvider, useKeptHomePlaces } from "@repo/hooks/home-places";
 import {
   CHANNEL_LIST_WORDS,
   can,
@@ -173,7 +177,6 @@ export function ChannelList({
   openChannelId: string | null;
   onOpen: (channelId: string) => void;
 }) {
-  const places = useKeptHomePlaces(useKeepHomeHeights());
   const channelsQuery = useChannels();
   const categoriesQuery = useCategories();
   // The kept headings while the live ones are out (#8691), so the sections
@@ -186,6 +189,7 @@ export function ChannelList({
   // With none kept, the channels wait for their headings: drawn without them,
   // every row would move as they came.
   const headsComing = sectionHeads === undefined && onFirstTry(categoriesQuery);
+  const places = useKeptHomePlaces(useKeepHomeHeights());
   // The chapter's chat background, read with the list (in the app's first
   // batch where the list opens first), so a channel that follows it opens
   // on it rather than plain while its messages load (#8028).
@@ -203,6 +207,11 @@ export function ChannelList({
     return (channelId: string) => quietsPlainUnread(stylingMuted, channelId);
   }, [levels.data]);
   const preferences = useSidebarPreferences();
+  const filtersComing = filtersWait(preferences.filters, {
+    counts: unreadCounts,
+    levels,
+  });
+  useChannelsLand(places.landed, channelsQuery, headsComing || filtersComing);
   const setFilter = useSetSidebarFilter(SAVE_FAILED);
   const setCollapsed = useSetSidebarSectionCollapsed(SAVE_FAILED);
 
@@ -339,29 +348,41 @@ export function ChannelList({
     </div>
   );
 
+  // One place for the sections, loading or not: mounted anew, they would drop
+  // the reads they have out and start them again.
+  const listOver = (body: ReactNode) => (
+    <>
+      {menus.dialogs}
+      <ChannelScroller menu={listMenu} label={CHANNEL_LIST_WORDS.list}>
+        <HomeSections places={places} />
+        {/* The line under the sections would move as they land. */}
+        {places.waiting ? null : head}
+        <HomePlacesProvider value={places}>
+          <AskChatRows />
+        </HomePlacesProvider>
+        {body}
+      </ChannelScroller>
+    </>
+  );
+
   if (
     channelsQuery.data === undefined ||
     headsComing ||
-    filtersWait(preferences.filters, { counts: unreadCounts, levels })
+    filtersComing ||
+    places.waiting
   ) {
-    const body = channelsQuery.isError ? (
-      <ErrorCard
-        title={CHANNEL_LIST_WORDS.failed}
-        error={channelsQuery.error}
-        retrying={channelsQuery.isFetching}
-        onRetry={() => void channelsQuery.refetch()}
-        className="fr:mx-1 fr:mt-2"
-      />
-    ) : (
-      <ChannelListSkeleton />
-    );
-    return (
-      <HomePlacesProvider value={places}>
-        {head}
-        {menus.dialogs}
-        <AskChatRows />
-        {body}
-      </HomePlacesProvider>
+    return listOver(
+      channelsQuery.isError ? (
+        <ErrorCard
+          title={CHANNEL_LIST_WORDS.failed}
+          error={channelsQuery.error}
+          retrying={channelsQuery.isFetching}
+          onRetry={() => void channelsQuery.refetch()}
+          className="fr:mx-1 fr:mt-2"
+        />
+      ) : (
+        <ChannelListSkeleton />
+      ),
     );
   }
 
@@ -487,22 +508,16 @@ export function ChannelList({
     }
   }
 
-  return (
-    <HomePlacesProvider value={places}>
-      {menus.dialogs}
-      <ChannelScroller menu={listMenu} label={CHANNEL_LIST_WORDS.list}>
-        <HomeSections />
-        {head}
-        <AskChatRows />
-        {rows}
-        {drag.live}
-        {listed.length === 0 ? (
-          <EmptyLine>{CHANNEL_LIST_WORDS.none}</EmptyLine>
-        ) : arranged.emptiedByFilters ? (
-          <EmptyLine>{NO_MATCHING_CHANNELS}</EmptyLine>
-        ) : null}
-      </ChannelScroller>
-    </HomePlacesProvider>
+  return listOver(
+    <>
+      {rows}
+      {drag.live}
+      {listed.length === 0 ? (
+        <EmptyLine>{CHANNEL_LIST_WORDS.none}</EmptyLine>
+      ) : arranged.emptiedByFilters ? (
+        <EmptyLine>{NO_MATCHING_CHANNELS}</EmptyLine>
+      ) : null}
+    </>,
   );
 }
 

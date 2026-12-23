@@ -19,6 +19,10 @@ The old text, with its measurements, is in Git history at `d12b766`.
 
 ## Bundle size
 
-- `node scripts/measure-web-route-bundles.mjs`, after `npm run build -w apps/web`, prints each route's JavaScript. It is a measurement, not a gate, because nobody has decided which routes to hold at what size.
-- Run it before and after a change to an import that every page loads, or that chat loads. Compare two builds of one tree, because the bundler moves modules between files from one build to the next.
+- `node scripts/measure-web-route-bundles.mjs`, after `npm run build -w apps/web`, prints each page's JavaScript. It is a measurement, not a gate, because nobody has decided which pages to hold at what size.
+- Run it before and after a change to an import that every page loads, or that chat loads. Compare two builds of one tree, because the bundler moves modules between files from one build to the next. `npx next experimental-analyze`, run in `apps/web`, shows what fills a page.
 - It doesn't count `instrumentation-client.ts`, which every page loads before it is usable. Measure that chunk by hand.
+- Every shared package says in its `package.json` that importing it does nothing by itself (`sideEffects`), so a page leaves out what it doesn't use. A module there that must run just by being imported would be dropped: export something the caller uses instead.
+- `Sentry` is never handed whole to a function, because the bundler then keeps all of it. `apps/web/lib/sentry/whole-sdk.spec.ts` holds that.
+
+On 2026-12-22 (#8692), uncompressed: chat 3,847 KB, sign-in 1,818 KB, and 3,433 KB of every page inside the app is the same.

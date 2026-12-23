@@ -43,7 +43,7 @@ export type HomePart = "setup" | "now" | "needs-you" | "ask";
 /** Each section's height, 0 for one that had nothing to show. */
 export type HomeHeights = Partial<Record<HomePart, number>>;
 
-const HOME_PARTS: readonly HomePart[] = [
+export const HOME_PARTS: readonly HomePart[] = [
   "setup",
   "now",
   "needs-you",

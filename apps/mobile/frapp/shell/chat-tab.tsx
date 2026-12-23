@@ -66,7 +66,9 @@ export function ChatTab() {
   const holding = useLaunchChannel((channelId) =>
     open(channelPath(channelId, undefined, { landing: true })),
   );
-  const homePlaces = useKeptHomePlaces(useKeepHomeHeights());
+  const homePlaces = useKeptHomePlaces(useKeepHomeHeights(), {
+    mounted: !holding,
+  });
   const { reduceMotion } = useUi();
   const swipe = useSwipeToLast(
     useCallback(
@@ -139,9 +141,9 @@ export function ChatTab() {
         />
       }
     >
+      {/* Not while the launch may still open the last channel over the
+          list: the list holds back for it, so the cards do too. */}
       <HomePlacesProvider value={homePlaces}>
-        {/* Not while the launch may still open the last channel over the
-            list: the list holds back for it, so the cards do too. */}
         {holding ? null : (
           <>
             <CouncilNotice />

@@ -15,6 +15,7 @@ import {
   useSidebarPreferences,
   type NeedsYouRow,
 } from "@repo/hooks";
+import { HomePlacesProvider, type HomePlaces } from "@repo/hooks/home-places";
 import { useShellLook } from "@repo/hooks/shell-look";
 import {
   CHANNELS_HOME_WORDS,
@@ -74,10 +75,9 @@ const TICK_CLASS =
  * setup (#6563), then While you were away (#8298), then Now, or Up next, then
  * Needs you, the same rows and rules as the phone's Channels tab. They scroll
  * with the list, and each is not there at all while it has nothing. While its
- * reads are out it holds the room it took last time (`HomePlace`), which the
- * channel list keeps.
+ * reads are out it holds the room it took last time (`HomePlace`).
  */
-export function HomeSections() {
+export function HomeSections({ places }: { places: HomePlaces }) {
   return (
     // Their rows' menus are their own: a right click here isn't the
     // list's, which opens its filters.
@@ -85,10 +85,12 @@ export function HomeSections() {
       className="fr:flex fr:shrink-0 fr:flex-col fr:has-[>*:not(:empty)]:pb-1"
       onContextMenu={(event) => event.stopPropagation()}
     >
-      <SetupRow />
-      <AwayCard />
-      <NowOrNext />
-      <NeedsYou />
+      <HomePlacesProvider value={places}>
+        <SetupRow />
+        {places.waiting ? null : <AwayCard />}
+        <NowOrNext />
+        <NeedsYou />
+      </HomePlacesProvider>
     </div>
   );
 }

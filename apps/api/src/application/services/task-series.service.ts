@@ -22,7 +22,10 @@ import {
   readFrappLinks,
   sameFrappLinks,
 } from '@repo/validation';
-import { TaskService, type UpdateTaskInput } from './task.service';
+import { TaskReadService } from './task-read.service';
+import { TaskViewService } from './task-view.service';
+import { TaskEditService } from './task-edit.service';
+import { type UpdateTaskInput } from './task-inputs';
 import {
   copyDueInstant,
   readTaskRule,
@@ -44,7 +47,7 @@ export interface DeleteTaskSeriesResult {
 /**
  * The "All upcoming tasks" scope of a repeating task's edit and delete
  * (#5119; spec/behavior/tasks.md § Repeating tasks). "This task only" is an
- * ordinary task edit or delete, through `TaskService`.
+ * ordinary task edit or delete, through `TaskEditService`.
  *
  * A series' **open copy** is its latest one: the copy still to come, which
  * the sweep made when the copy before it fell due. "All upcoming tasks"
@@ -57,7 +60,9 @@ export class TaskSeriesService {
   constructor(
     @Inject(TASK_REPOSITORY) private readonly taskRepo: ITaskRepository,
     @Inject(MEMBER_REPOSITORY) private readonly memberRepo: IMemberRepository,
-    private readonly taskService: TaskService,
+    private readonly taskReads: TaskReadService,
+    private readonly taskViews: TaskViewService,
+    private readonly taskEdits: TaskEditService,
   ) {}
 
   /**
@@ -131,7 +136,7 @@ export class TaskSeriesService {
     }
     // Checked against the template's own list; the open copy then takes the
     // same list as a task edit.
-    const attachments = await this.taskService.checkedAttachments(
+    const attachments = await this.taskEdits.checkedAttachments(
       chapterId,
       input.attachments,
       series.attachments ?? [],
@@ -253,7 +258,7 @@ export class TaskSeriesService {
       try {
         // The list checked once above, so the copy neither reads it again
         // nor refuses what the series just took.
-        const updated = await this.taskService.update(
+        const updated = await this.taskEdits.update(
           open.id,
           chapterId,
           actorId,
@@ -268,7 +273,7 @@ export class TaskSeriesService {
         if (!(error instanceof BadRequestException)) throw error;
       }
     }
-    return this.taskService.findById(task.id, chapterId);
+    return this.taskReads.findById(task.id, chapterId);
   }
 
   /**
@@ -320,7 +325,7 @@ export class TaskSeriesService {
     ) {
       return { deleted_task_id: null };
     }
-    await this.taskService.delete(open.id, chapterId);
+    await this.taskEdits.delete(open.id, chapterId);
     return { deleted_task_id: open.id };
   }
 
@@ -363,7 +368,7 @@ export class TaskSeriesService {
     return (
       copy.status !== TaskStatus.COMPLETED &&
       !copy.points_awarded &&
-      !(await this.taskService.isPastDue(copy))
+      !(await this.taskViews.isPastDue(copy))
     );
   }
 

@@ -130,7 +130,14 @@ describe("AskChatRows atop web chat list (#8548)", () => {
   it("holds the room it took last time until it is known who has it", () => {
     state.access = "unknown";
     const { container } = render(
-      <HomePlacesProvider value={{ held: { ask: 112 }, settled: vi.fn() }}>
+      <HomePlacesProvider
+        value={{
+          held: { ask: 112 },
+          settled: vi.fn(),
+          waiting: false,
+          landed: vi.fn(),
+        }}
+      >
         <AskChatRows />
       </HomePlacesProvider>,
     );

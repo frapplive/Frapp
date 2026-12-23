@@ -18,19 +18,22 @@ afterEach(() => {
 });
 
 const settled = vi.fn();
+const landed = vi.fn();
 const at = (
   state: ReadsState,
   {
     held = {},
+    waiting = false,
     asLoaded,
     section,
   }: {
     held?: HomeHeights;
+    waiting?: boolean;
     asLoaded?: boolean;
     section?: string;
   } = {},
 ) => (
-  <HomePlacesProvider value={{ held, settled }}>
+  <HomePlacesProvider value={{ held, settled, waiting, landed }}>
     <HomePlace part="now" state={state} asLoaded={asLoaded}>
       {section ?? null}
     </HomePlace>
@@ -75,5 +78,19 @@ describe("HomePlace on the phone (#7607)", () => {
     expect(settled).not.toHaveBeenCalled();
     layout(draw(at("in", { section: "Chapter meeting" })), 64);
     expect(settled).toHaveBeenLastCalledWith("now", 64);
+  });
+
+  it("draws nothing and says no height on a first visit until every section is in", () => {
+    settled.mockClear();
+    landed.mockClear();
+    const section = "Chapter meeting";
+    draw(at("coming", { waiting: true }));
+    expect(landed).not.toHaveBeenCalled();
+    const place = draw(at("in", { waiting: true, section }));
+    expect(landed).toHaveBeenCalledExactlyOnceWith("now");
+    layout(place, 0);
+    expect(place.children).toHaveLength(0);
+    expect(settled).not.toHaveBeenCalled();
+    expect(draw(at("in", { section })).children).toHaveLength(1);
   });
 });
