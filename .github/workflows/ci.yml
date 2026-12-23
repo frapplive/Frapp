@@ -1249,21 +1249,24 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # The stack's two slow parts start here and run beside the setup and the
-      # signed-out checks below. `Bring up the stack` waits for each, prints
-      # what it wrote and fails if it failed (scripts/ci/background.sh).
+      - name: Setup Node and install dependencies
+        uses: ./.github/actions/node-setup
+        with:
+          install: ci
+
+      # The stack's two slow parts start as soon as they can and run beside the
+      # setup and the signed-out checks below. `Bring up the stack` waits for
+      # each, prints what it wrote and fails if it failed
+      # (scripts/ci/background.sh). A CLI that didn't install fails there too,
+      # so the signed-out checks still report.
       - name: Setup Supabase CLI
+        continue-on-error: true
         if: ${{ github.event_name == 'push' || needs.changes.outputs.web == 'true' || needs.changes.outputs.api == 'true' }}
         uses: ./.github/actions/supabase-cli
 
       - name: Start Supabase beside the next steps
         if: ${{ github.event_name == 'push' || needs.changes.outputs.web == 'true' || needs.changes.outputs.api == 'true' }}
         run: bash scripts/ci/background.sh start supabase bash scripts/ci/supabase-start-disposable.sh
-
-      - name: Setup Node and install dependencies
-        uses: ./.github/actions/node-setup
-        with:
-          install: ci
 
       - name: Build shared packages
         uses: ./.github/actions/turbo-packages-build

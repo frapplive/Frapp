@@ -85,6 +85,13 @@ describe("what ci.yml starts in the background", () => {
     }
   });
 
+  it("starts after node-setup, which gives a queue job nobody is waiting for its machine back", () => {
+    const steps = workflowSteps(join(WORKFLOW_DIR, "ci.yml")).filter((step) => step.jobId === "web-app-walk");
+    const setup = steps.findIndex((step) => /uses: \.\/\.github\/actions\/node-setup$/m.test(step.body));
+    const start = steps.findIndex((step) => /background\.sh start /.test(step.body));
+    assert.ok(setup !== -1 && setup < start, `node-setup is step ${setup}, the first start is step ${start}`);
+  });
+
   it("is waited for by the stack's scripts, under the same name and with the same command", () => {
     const scripts = ["demo-stack.sh", "disposable-stack-env.sh"]
       .map((file) => readFileSync(join(WORKFLOW_DIR, "..", "..", "scripts", "ci", file), "utf8"))

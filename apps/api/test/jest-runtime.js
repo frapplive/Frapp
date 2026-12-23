@@ -46,10 +46,13 @@ vm.compileFunction = (source, parameters, options) => {
   });
 };
 
-vm.SourceTextModule = new Proxy(SourceTextModule, {
-  construct: (target, args, newTarget) =>
-    unremembered(() => Reflect.construct(target, args, newTarget)),
-});
+// Absent without the flag, as when someone runs `npx jest` on one spec by hand.
+if (SourceTextModule) {
+  vm.SourceTextModule = new Proxy(SourceTextModule, {
+    construct: (target, args, newTarget) =>
+      unremembered(() => Reflect.construct(target, args, newTarget)),
+  });
+}
 
 // Jest's own copy, so this can never be a different version from the Jest that
 // loads it.

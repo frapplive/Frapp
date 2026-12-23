@@ -29,6 +29,9 @@ interface Fixture {
 /** The `frapp/*` rules reported for one fixture, by line. */
 type Reports = Map<number, string[]>;
 
+/** The `frapp/*` rules the config turns on for one file, at `error` or below it. */
+type Scope = { errors: string[]; weaker: string[] };
+
 interface LintMessage {
   ruleId: string | null;
   line: number;
@@ -37,14 +40,17 @@ interface LintMessage {
 }
 
 /**
- * Lints every fixture through the real config, in one ESLint process. Throws
- * on a parse failure.
+ * Lints every fixture through the real config, and reads what it turns on for
+ * each of `paths`, in one ESLint process. Throws on a parse failure.
  *
  * The bans are selectors over syntax, so the run leaves out the rules that
  * need types and the type information itself. With them this file built the
  * whole API's types four times over, and took 87 seconds.
  */
-function lintFixtures(fixtures: Fixture[]): Reports[] {
+function lintFixtures(
+  fixtures: Fixture[],
+  paths: string[],
+): { reports: Reports[]; scopes: Scope[] } {
   const script = `
     const { ESLint } = require(${JSON.stringify(require.resolve('eslint'))});
     let input = '';
@@ -57,21 +63,30 @@ function lintFixtures(fixtures: Fixture[]): Reports[] {
           languageOptions: { parserOptions: { projectService: false } },
         },
       });
-      const out = [];
-      for (const { asPath, text } of JSON.parse(input)) {
+      const { fixtures, paths } = JSON.parse(input);
+      const linted = [];
+      for (const { asPath, text } of fixtures) {
         const [result] = await eslint.lintText(text, { filePath: asPath });
-        out.push(result.messages);
+        linted.push(result.messages);
       }
-      process.stdout.write(JSON.stringify(out));
+      const rules = [];
+      for (const path of paths) {
+        rules.push((await eslint.calculateConfigForFile(path)).rules);
+      }
+      process.stdout.write(JSON.stringify({ linted, rules }));
     });`;
   const run = spawnSync(process.execPath, ['-e', script], {
     cwd: API_ROOT,
-    input: JSON.stringify(fixtures),
+    input: JSON.stringify({ fixtures, paths }),
     encoding: 'utf8',
     maxBuffer: 1 << 26,
   });
   if (!run.stdout) throw new Error(`eslint produced no output: ${run.stderr}`);
-  return (JSON.parse(run.stdout) as LintMessage[][]).map((messages) => {
+  const { linted, rules } = JSON.parse(run.stdout) as {
+    linted: LintMessage[][];
+    rules: Array<Record<string, [severity: number]>>;
+  };
+  const reports = linted.map((messages) => {
     const fatal = messages.find((m) => m.fatal);
     if (fatal) throw new Error(`fixture did not parse: ${fatal.message}`);
     const byLine: Reports = new Map();
@@ -81,6 +96,16 @@ function lintFixtures(fixtures: Fixture[]): Reports[] {
     }
     return byLine;
   });
+  const scopes = rules.map((on) => {
+    const bans = Object.entries(on).filter(([id]) => id.startsWith('frapp/'));
+    const at = (wanted: (severity: number) => boolean) =>
+      bans.filter(([, [severity]]) => wanted(severity)).map(([id]) => id);
+    return {
+      errors: at((severity) => severity === 2).sort(),
+      weaker: at((severity) => severity !== 2),
+    };
+  });
+  return { reports, scopes };
 }
 
 const LOGGER_EXTRA = 'frapp/no-throwable-logger-extra';
@@ -205,6 +230,8 @@ const AS_DOMAIN = 'src/domain/utils/csv.ts';
 const AS_INFRASTRUCTURE =
   'src/infrastructure/discord/discord-oauth-client.service.ts';
 const AS_GUARD = 'src/interface/guards/ai-enabled.guard.ts';
+const AUDIT_REPOSITORY =
+  'src/infrastructure/supabase/repositories/supabase-chapter-audit-log.repository.ts';
 
 const NEST_NOT_FOUND =
   "import { NotFoundException } from '@nestjs/common';\nvoid NotFoundException;\n";
@@ -254,16 +281,43 @@ const ERRORS_MUST_PASS: Array<[asPath: string, text: string]> = [
   [AS_DOMAIN, "throw new Error('x');\n"],
 ];
 
+/**
+ * Which bans hold each kind of file, all as errors: `npm run lint` lets a
+ * warning through. A ban's scope that grows or shrinks shows up here, where
+ * the fixtures above are linted as one or two of the files it covers.
+ */
+const LOGGING = [LOGGER_EXTRA, WARN_STACK];
+const SCOPES: Array<[path: string, bans: string[]]> = [
+  [AS_PATH, [AUDIT_WRITER, ...LOGGING, COERCION]],
+  [
+    AS_SERVICE,
+    [AUDIT_WRITER, ...LOGGING, COERCION, BARE_ERROR, NEST_EXCEPTION],
+  ],
+  [
+    AS_CONTROLLER,
+    [AUDIT_WRITER, ...LOGGING, COERCION, BARE_ERROR, NEST_EXCEPTION],
+  ],
+  [AS_GUARD, [AUDIT_WRITER, ...LOGGING, COERCION, BARE_ERROR]],
+  [AS_INFRASTRUCTURE, [AUDIT_WRITER, ...LOGGING, COERCION, NEST_EXCEPTION]],
+  // It may not import observability, and its own helpers may throw an Error.
+  [AS_DOMAIN, [AUDIT_WRITER, ...LOGGING, NEST_EXCEPTION]],
+  // The audit log's one writer, and the check of its insert type.
+  [AUDIT_REPOSITORY, [...LOGGING, COERCION, NEST_EXCEPTION]],
+  [
+    'src/infrastructure/supabase/database.types.insert-check.ts',
+    [...LOGGING, COERCION, NEST_EXCEPTION],
+  ],
+  ['src/domain/utils/csv.spec.ts', []],
+  ['src/application/services/ai-run-registry.spec.ts', []],
+];
+
 describe('frapp/* lint bans still fire (#3269)', () => {
   const banned = fixture(MUST_FIRE.map(([, statement]) => statement));
   const legitimate = fixture(MUST_PASS);
   // The equality the deleted spec asserted: the one real writer must still
   // match, or a renamed table or a reworded selector leaves the ban inert.
   const auditLogRepository = readFileSync(
-    join(
-      API_ROOT,
-      'src/infrastructure/supabase/repositories/supabase-chapter-audit-log.repository.ts',
-    ),
+    join(API_ROOT, AUDIT_REPOSITORY),
     'utf8',
   );
 
@@ -272,14 +326,20 @@ describe('frapp/* lint bans still fire (#3269)', () => {
   let repositoryReports: Reports;
   let errorsFired: Reports[];
   let errorsPassed: Reports[];
+  let scopes: Scope[];
   beforeAll(() => {
-    const [first, second, third, ...errors] = lintFixtures([
-      { asPath: AS_PATH, text: banned.text },
-      { asPath: AS_PATH, text: legitimate.text },
-      { asPath: AS_PATH, text: auditLogRepository },
-      ...ERRORS_MUST_FIRE.map(([, asPath, text]) => ({ asPath, text })),
-      ...ERRORS_MUST_PASS.map(([asPath, text]) => ({ asPath, text })),
-    ]);
+    const linted = lintFixtures(
+      [
+        { asPath: AS_PATH, text: banned.text },
+        { asPath: AS_PATH, text: legitimate.text },
+        { asPath: AS_PATH, text: auditLogRepository },
+        ...ERRORS_MUST_FIRE.map(([, asPath, text]) => ({ asPath, text })),
+        ...ERRORS_MUST_PASS.map(([asPath, text]) => ({ asPath, text })),
+      ],
+      SCOPES.map(([path]) => path),
+    );
+    scopes = linted.scopes;
+    const [first, second, third, ...errors] = linted.reports;
     bannedReports = first;
     legitimateReports = second;
     repositoryReports = third;
@@ -301,6 +361,11 @@ describe('frapp/* lint bans still fire (#3269)', () => {
       return rules ? [`${statement} (${rules.join(', ')})`] : [];
     });
     expect(flagged).toEqual([]);
+  });
+
+  it.each(SCOPES)('holds %s to its own bans, as errors', (path, bans) => {
+    const at = SCOPES.findIndex(([one]) => one === path);
+    expect(scopes[at]).toEqual({ errors: [...bans].sort(), weaker: [] });
   });
 
   it("matches the audit-log repository's own writes once its exemption is lifted", () => {

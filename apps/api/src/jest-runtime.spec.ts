@@ -1,14 +1,16 @@
-import * as vm from 'node:vm';
+import type * as v8 from 'node:v8';
+import type * as vm from 'node:vm';
 
 /**
  * `test/jest-runtime.js` does nothing if Jest stops compiling through
- * `vm.compileFunction`, and the only sign would be a slow suite. These hold the
- * two halves of it: Jest still goes through it, and it still leaves the import
- * callback off a file that can't use one.
+ * `vm.compileFunction`, and the only sign would be a slow suite or one that
+ * runs out of memory. These hold its parts: Jest still goes through it, a file
+ * that can't import loses the callback, and V8 forgets only what keeps one.
  */
 describe('test/jest-runtime.js', () => {
-  // `import * as` copies the exports under ts-jest, so take the live module.
+  // `import * as` copies the exports under ts-jest, so take the live modules.
   const live = jest.requireActual<typeof vm>('node:vm');
+  const { setFlagsFromString } = jest.requireActual<typeof v8>('node:v8');
 
   it('is what Jest compiles a module through', () => {
     const compile = jest.spyOn(live, 'compileFunction');
@@ -40,5 +42,52 @@ describe('test/jest-runtime.js', () => {
       },
     }) as () => Promise<unknown>;
     await expect(run()).rejects.toThrow('asked Jest');
+  });
+
+  describe("V8's memory of what it compiled", () => {
+    const importModuleDynamically = jest.fn();
+    const flagsSetBy = (compile: () => unknown) => {
+      const engine = jest.requireActual<typeof v8>('node:v8');
+      const set = jest
+        .spyOn(engine, 'setFlagsFromString')
+        .mockImplementation(setFlagsFromString);
+      try {
+        compile();
+      } catch {
+        // One case compiles a file with a syntax error.
+      }
+      const flags = set.mock.calls.map(([flag]) => flag);
+      set.mockRestore();
+      return flags;
+    };
+    const OFF_THEN_ON = ['--no-compilation-cache', '--compilation-cache'];
+
+    it('is kept for a file with no import()', () => {
+      expect(
+        flagsSetBy(() =>
+          live.compileFunction('return 1', [], { importModuleDynamically }),
+        ),
+      ).toEqual([]);
+    });
+
+    it.each<[string, () => unknown]>([
+      [
+        'a file that has one',
+        () =>
+          live.compileFunction("return import('node:fs')", [], {
+            importModuleDynamically,
+          }),
+      ],
+      [
+        'such a file that does not parse',
+        () =>
+          live.compileFunction("return import('node:fs'", [], {
+            importModuleDynamically,
+          }),
+      ],
+      ['an ES module', () => new live.SourceTextModule('export {}')],
+    ])('is off while it compiles %s, and on again after', (_, compile) => {
+      expect(flagsSetBy(compile)).toEqual(OFF_THEN_ON);
+    });
   });
 });
