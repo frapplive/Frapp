@@ -359,10 +359,7 @@ export class StripeBillingService implements IBillingProvider {
         object: event.data.object as unknown as Record<string, unknown>,
         ...(event.data.previous_attributes
           ? {
-              previous_attributes: event.data.previous_attributes as Record<
-                string,
-                unknown
-              >,
+              previous_attributes: event.data.previous_attributes,
             }
           : {}),
       },
