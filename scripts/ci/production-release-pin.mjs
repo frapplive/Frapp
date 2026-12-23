@@ -1,21 +1,23 @@
 #!/usr/bin/env node
 
-// Scheduled pin: the three production hosts serve the same tagged commit.
+// Scheduled pin: everything production serves is a release.
 //
-// Launch criterion 1 is "frapp.live, app.frapp.live and api.frapp.live serve
-// the same tagged commit, and a vX.Y.Z tag records what is live." Guardrails
-// watch dashboard fail-open settings. Uptime watches /health/ready. Neither
-// notices a split-brain deploy or a named-SHA ship that skipped Release.
+// The API and the beta ring's web app move at every merge, and stable's web app
+// and the landing site at Promote (#7341), so the four are usually on different
+// commits. Two things still have to hold, and neither the guardrails nor the
+// uptime check would notice either breaking:
+//   * each serves the commit of a vX.Y.Z tag, the record of what shipped;
+//   * stable's web app and the landing site serve the same one, because
+//     Promote and Roll back move them together.
 //
 // This script reads:
 //   * the API's commit: the `commit` that api.frapp.live's /health reports.
 //     The API runs on Cloud Run (#5228), which has no deploy list to read a
 //     commit from, so /health is the source and an absent field is a failure.
-//   * Vercel frapp-web and frapp-landing READY production githubCommitSha
+//   * the commit of the Vercel deployment each web address answers from. By
+//     address, because the newest production build is one nobody was given yet.
 //   * GitHub refs/tags/vX.Y.Z peeled to a commit
-// and requires the three SHAs to be identical and to match at least one
-// such tag. Matching origin/main is NOT required: live is allowed to lag
-// main until the next Deploy production.
+// Matching origin/main is NOT required.
 //
 // The /health GET is timed out so a stall cannot hold the job until the
 // runner kills it.
@@ -38,8 +40,8 @@ import {
 import { requireEnv } from "./lib/env.mjs";
 import { ghRequest } from "./lib/github.mjs";
 import { fetchWithRetry } from "./lib/http.mjs";
-import { fetchJson, vercelDeploymentState } from "./lib/providers.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
+import { HOSTS, servedCommit } from "./lib/release-rings.mjs";
 
 export const SHA_PATTERN = /^[0-9a-f]{40}$/;
 export const V_TAG_REF = /^refs\/tags\/v\d+\.\d+\.\d+$/;
@@ -48,7 +50,7 @@ export const DEFAULT_HEALTH_URL = "https://api.frapp.live/health";
 export const HEALTH_FETCH_TIMEOUT_MS = 10_000;
 
 export const ALERT = defineAlert({
-  title: "Production hosts are not on the same tagged commit",
+  title: "Production serves a commit that is not a release",
   labels: ["area:ci", "P1"],
 });
 
@@ -58,30 +60,6 @@ export function isFullSha(value) {
 
 export function tagNameFromRef(ref) {
   return typeof ref === "string" && ref.startsWith("refs/tags/") ? ref.slice("refs/tags/".length) : "";
-}
-
-/**
- * Vercel v6 list body → the current production commit for one project.
- * Preview rows (`target` absent/null) are not production, even if READY.
- */
-export function readProductionVercelCommit(body, label) {
-  if (!Array.isArray(body?.deployments)) {
-    return { ok: false, reason: `Vercel ${label} deployments list unreadable` };
-  }
-  const ready = body.deployments.find(
-    (deployment) => deployment?.target === "production" && vercelDeploymentState(deployment) === "READY",
-  );
-  if (!ready) {
-    return { ok: false, reason: `no READY production deployment for ${label}` };
-  }
-  const sha = ready.meta?.githubCommitSha;
-  if (!isFullSha(sha)) {
-    return {
-      ok: false,
-      reason: `Vercel ${label} githubCommitSha '${sha ?? "unreadable"}' is not a 40-hex SHA`,
-    };
-  }
-  return { ok: true, sha };
 }
 
 /**
@@ -112,19 +90,6 @@ export function readHealthCommitField(bodyText) {
   return { present: true, ok: true, sha: commit };
 }
 
-export function compareHostShas({ api, web, landing }) {
-  if (!api?.ok) return { ok: false, reason: api?.reason ?? "api SHA unreadable" };
-  if (!web?.ok) return { ok: false, reason: web?.reason ?? "web SHA unreadable" };
-  if (!landing?.ok) return { ok: false, reason: landing?.reason ?? "landing SHA unreadable" };
-  if (api.sha !== web.sha || api.sha !== landing.sha) {
-    return {
-      ok: false,
-      reason: `host SHAs disagree: api=${api.sha} web=${web.sha} landing=${landing.sha}`,
-    };
-  }
-  return { ok: true, sha: api.sha };
-}
-
 export function tagsMatchingSha(tags, sha) {
   return (Array.isArray(tags) ? tags : [])
     .filter((tag) => tag?.sha === sha && typeof tag.name === "string")
@@ -132,38 +97,23 @@ export function tagsMatchingSha(tags, sha) {
     .sort();
 }
 
-/** Combine the host SHAs with the peeled v* tags. */
+/** `hosts` is `{ api, beta, stable, landing }`, each `{ ok, sha }` or `{ ok: false, reason }`. */
 export function evaluatePin({ hosts, tagsResult }) {
-  const compared = compareHostShas(hosts);
-  if (!compared.ok) return compared;
-
+  const unread = Object.values(hosts).find((host) => !host.ok);
+  if (unread) return { ok: false, reason: unread.reason };
+  if (hosts.stable.sha !== hosts.landing.sha) {
+    return { ok: false, reason: `${HOSTS.stable} serves ${hosts.stable.sha} and ${HOSTS.landing} serves ${hosts.landing.sha}; they move together` };
+  }
   if (!tagsResult?.ok) {
     return { ok: false, reason: tagsResult?.reason ?? "GitHub tags unreadable" };
   }
-  const names = tagsMatchingSha(tagsResult.tags, compared.sha);
-  if (names.length === 0) {
-    return {
-      ok: false,
-      reason: `live SHA ${compared.sha} has no vX.Y.Z tag`,
-    };
+  const named = [];
+  for (const [name, { sha }] of Object.entries(hosts)) {
+    const tags = tagsMatchingSha(tagsResult.tags, sha);
+    if (tags.length === 0) return { ok: false, reason: `${name} serves ${sha}, which has no vX.Y.Z tag` };
+    named.push(`${name} ${tags.join(", ")}`);
   }
-
-  return {
-    ok: true,
-    sha: compared.sha,
-    tags: names,
-    reason: `api=web=landing=${compared.sha} tagged ${names.join(", ")}`,
-  };
-}
-
-function vercelProductionUrl(projectId, teamId) {
-  const params = new URLSearchParams({
-    projectId,
-    target: "production",
-    limit: "20",
-  });
-  if (teamId) params.set("teamId", teamId);
-  return `https://api.vercel.com/v6/deployments?${params}`;
+  return { ok: true, reason: named.join("; ") };
 }
 
 export async function peelVTags({ token, repo, fetchImpl }) {
@@ -224,33 +174,15 @@ export function apiShaFromHealth(health) {
   return { ok: true, sha: health.sha };
 }
 
-export async function collectLiveShas({
-  vercelApiKey,
-  teamId,
-  webProjectId,
-  landingProjectId,
-  healthUrl,
-  fetchImpl = fetch,
-}) {
-  async function vercelProject(projectId, label) {
+export async function collectLiveShas({ vercelApiKey, teamId, healthUrl, fetchImpl = fetch }) {
+  const web = async (host) => {
     try {
-      const body = await fetchJson({
-        url: vercelProductionUrl(projectId, teamId),
-        headers: { Authorization: `Bearer ${vercelApiKey}` },
-        what: `Vercel production deployments for ${label}`,
-        fetchImpl,
-      });
-      return readProductionVercelCommit(body, label);
+      return { ok: true, sha: await servedCommit({ host, apiKey: vercelApiKey, teamId, fetchImpl }) };
     } catch (error) {
-      return {
-        ok: false,
-        reason: `Could not read Vercel ${label}: ${error instanceof Error ? error.message : String(error)}`,
-      };
+      return { ok: false, reason: error instanceof Error ? error.message : String(error) };
     }
-  }
-
-  const web = await vercelProject(webProjectId, "frapp-web");
-  const landing = await vercelProject(landingProjectId, "frapp-landing");
+  };
+  const [beta, stable, landing] = await Promise.all([web(HOSTS.beta), web(HOSTS.stable), web(HOSTS.landing)]);
 
   let health = { present: false };
   if (healthUrl) {
@@ -273,18 +205,18 @@ export async function collectLiveShas({
     }
   }
 
-  return { api: apiShaFromHealth(health), web, landing };
+  return { api: apiShaFromHealth(health), beta, stable, landing };
 }
 
 function buildAlertIssueBody({ verdict, runUrl }) {
   return [
-    "Production hosts are not on one tagged commit.",
+    "Production serves something that is not a release.",
     "",
     `**${verdict.reason}**`,
     "",
-    "`frapp.live`, `app.frapp.live`, and `api.frapp.live` must serve the same SHA, and that SHA must be the peeled target of a `vX.Y.Z` tag. Matching `main` is not required.",
+    "The API, beta's web app, stable's web app and the landing site each have to serve the commit of a `vX.Y.Z` tag, and the last two the same one.",
     "",
-    "Do not dispatch Deploy production from an agent session to clear this. If a host drifted, the next named-SHA Deploy of a tagged commit is the ship path.",
+    "The web app and landing site disagreeing means a Promote or Roll back moved only one: run it again with, in `to`, the release `app.frapp.live` serves, because the web app moves first. A commit with no tag means a deploy whose tag step failed, or a build put there by hand. An agent session doesn't dispatch any of the three.",
     "",
     runUrl ? `Run: ${runUrl}` : "",
   ]
@@ -307,7 +239,7 @@ export async function runWatchdog({
       alert: ALERT,
       buildIssueBody: () => buildAlertIssueBody({ verdict, runUrl }),
       buildCommentBody: ({ reopened }) =>
-        `${reopened ? "Reopened — " : ""}still drifted: ${verdict.reason}${runUrl ? `\n\nRun: ${runUrl}` : ""}`,
+        `${reopened ? "Reopened — " : ""}still so: ${verdict.reason}${runUrl ? `\n\nRun: ${runUrl}` : ""}`,
       refreshBodyOnRaise: true,
     });
     return { outcome: "fail", alert: raised };
@@ -319,7 +251,7 @@ export async function runWatchdog({
     fetchImpl,
     alert: ALERT,
     buildRecoveryBody: () =>
-      `Production hosts share a tagged commit again: ${verdict.reason}${runUrl ? `\n\nRun: ${runUrl}` : ""}`,
+      `Everything production serves is a release again: ${verdict.reason}${runUrl ? `\n\nRun: ${runUrl}` : ""}`,
   });
   // A clean run that cannot read or close its alert is red. One failed read is
   // usually transient, but a lasting one means the job's token lost issues
@@ -337,59 +269,31 @@ export async function runWatchdog({
 }
 
 async function main() {
-  const probeOnly = process.argv.includes("--probe-only");
-
   const vercelApiKey = requireEnv("VERCEL_API_KEY");
-  const webProjectId = requireEnv("VERCEL_WEB_PROJECT_ID");
-  const landingProjectId = requireEnv("VERCEL_LANDING_PROJECT_ID");
-  const teamId = process.env.VERCEL_TEAM_ID;
-  const healthUrl = process.env.API_HEALTH_URL ?? DEFAULT_HEALTH_URL;
-
-  let token;
-  let repo;
-  if (!probeOnly) {
-    token = requireEnv("GITHUB_TOKEN");
-    repo = requireEnv("GITHUB_REPOSITORY");
-  }
+  const token = requireEnv("GITHUB_TOKEN");
+  const repo = requireEnv("GITHUB_REPOSITORY");
 
   const hosts = await collectLiveShas({
     vercelApiKey,
-    teamId,
-    webProjectId,
-    landingProjectId,
-    healthUrl,
+    teamId: process.env.VERCEL_TEAM_ID,
+    healthUrl: process.env.API_HEALTH_URL ?? DEFAULT_HEALTH_URL,
   });
-
-  let tagsResult = { ok: true, tags: [] };
-  if (!probeOnly) {
-    tagsResult = await peelVTags({ token, repo });
-  } else if (process.env.PROBE_TAG_SHA && process.env.PROBE_TAG_NAME) {
-    tagsResult = {
-      ok: true,
-      tags: [{ name: process.env.PROBE_TAG_NAME, sha: process.env.PROBE_TAG_SHA }],
-    };
-  }
-
-  const verdict = evaluatePin({ hosts, tagsResult });
+  const verdict = evaluatePin({ hosts, tagsResult: await peelVTags({ token, repo }) });
   if (verdict.ok) {
     console.log(`✅ ${verdict.reason}`);
   } else {
     console.error(`::error::${verdict.reason}`);
   }
 
-  if (probeOnly) {
-    process.exit(verdict.ok ? 0 : 1);
-  }
-
   const runUrl = process.env.RUN_URL ?? "";
   const watchdog = await runWatchdog({ verdict, token, repo, runUrl });
   if (!verdict.ok && watchdog.alert?.action === "failed") {
-    console.error("::error::hosts are unpinned and the alert issue could not be written");
+    console.error("::error::a host is not on a release and the alert issue could not be written");
   }
   if (verdict.ok && watchdog.lookupOk === false) {
     console.error("::error::Could not read the alert issues, so no alert was closed this run");
   } else if (verdict.ok && watchdog.outcome === "fail") {
-    console.error("::error::hosts are pinned but the alert issue could not be closed");
+    console.error("::error::every host is on a release but the alert issue could not be closed");
   }
   process.exit(watchdog.outcome === "pass" ? 0 : 1);
 }

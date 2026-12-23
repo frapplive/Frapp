@@ -1,0 +1,79 @@
+name: Plan a release move
+
+# What Promote or Roll back would move, before anything does (#7341): its summary is what the owner
+# reads before approving. `plan-release-move.mjs` has the rules. Called by both.
+
+on:
+  workflow_call:
+    inputs:
+      move:
+        description: "promote, api, beta or stable"
+        required: true
+        type: string
+      to:
+        description: "A release, or empty for the default"
+        required: false
+        default: ""
+        type: string
+    outputs:
+      sha:
+        value: ${{ jobs.plan.outputs.sha }}
+      tag:
+        value: ${{ jobs.plan.outputs.tag }}
+      newest:
+        description: "Whether beta runs that release"
+        value: ${{ jobs.plan.outputs.newest }}
+      rings:
+        description: "JSON list of the rings whose apps move"
+        value: ${{ jobs.plan.outputs.rings }}
+      taken:
+        description: "JSON list of the releases a rollback takes back"
+        value: ${{ jobs.plan.outputs.taken }}
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Say what moves
+    runs-on: ubuntu-latest
+    environment:
+      name: automation
+      deployment: false
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      sha: ${{ steps.plan.outputs.sha }}
+      tag: ${{ steps.plan.outputs.tag }}
+      newest: ${{ steps.plan.outputs.newest }}
+      rings: ${{ steps.plan.outputs.rings }}
+      taken: ${{ steps.plan.outputs.taken }}
+    steps:
+      - name: Checkout, with every release tag
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: ./.github/actions/node-setup
+        with:
+          install: none
+
+      - name: Read production's provider ids
+        id: ids
+        env:
+          TARGET_ENVIRONMENT: production
+        run: node scripts/ci/provider-ids.mjs
+
+      - name: Plan
+        id: plan
+        env:
+          MOVE: ${{ inputs.move }}
+          TO: ${{ inputs.to }}
+          GITHUB_TOKEN: ${{ github.token }}
+          VERCEL_API_KEY: ${{ secrets.VERCEL_API_KEY }}
+          VERCEL_TEAM_ID: ${{ steps.ids.outputs.vercel_team_id }}
+        run: node scripts/ci/plan-release-move.mjs

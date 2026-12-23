@@ -1,0 +1,133 @@
+name: Promote
+run-name: "Promote ${{ inputs.to || 'what beta runs' }} to everyone"
+
+# Give everyone on stable what beta has been running (#7341, spec/behavior/release-rings.md
+# § Releasing). Every merge reaches the API and beta by itself; this is the owner's click for the
+# rest. Nothing is built: the web app, the landing site, the phones' update and the desktop app are
+# the ones beta has had.
+#
+# The plan runs first, so its summary (what stable gets, and beta's new errors) is there to read
+# before the approval.
+
+on:
+  workflow_dispatch:
+    inputs:
+      to:
+        description: "Leave empty for what beta runs now, or name an earlier release beta has had, like v0.51.0"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Say what stable gets
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/_plan-move.yml
+    permissions:
+      contents: read
+      actions: read
+    secrets: inherit
+    with:
+      move: promote
+      to: ${{ inputs.to }}
+
+  approve:
+    name: Wait for the owner
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: promote
+      deployment: false
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      attempt: ${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/node-setup
+        with:
+          install: none
+      - name: Check that somebody was asked
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/ci/owner-click.mjs check
+
+  # The approval may come hours after the plan, and beta may have been rolled back since.
+  confirm:
+    name: Check beta still has it
+    needs: [plan, approve]
+    uses: ./.github/workflows/_plan-move.yml
+    permissions:
+      contents: read
+      actions: read
+    secrets: inherit
+    with:
+      move: promote
+      to: ${{ needs.plan.outputs.sha }}
+
+  move:
+    name: Stable
+    needs: confirm
+    uses: ./.github/workflows/_move-ring.yml
+    concurrency:
+      group: move-stable
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    secrets: inherit
+    with:
+      ring: stable
+      sha: ${{ needs.confirm.outputs.sha }}
+      tag: ${{ needs.confirm.outputs.tag }}
+      promote: true
+
+  desktop:
+    name: Desktop app
+    needs: [approve, confirm]
+    # Beta keeps one desktop version, the newest. When beta has moved past the approved release,
+    # that version isn't the one the owner approved, and the next Promote gives it out.
+    if: needs.confirm.outputs.newest == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      deployment: false
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Refuse a re-run the owner didn't approve
+        if: needs.approve.outputs.attempt != github.run_attempt
+        run: |
+          echo "::error::This job can't be re-run: nobody would be asked. Run Promote again; what already moved stays."
+          exit 1
+
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: ./.github/actions/node-setup
+        with:
+          install: none
+
+      - name: Read the provider ids
+        id: ids
+        env:
+          TARGET_ENVIRONMENT: production
+        run: node scripts/ci/provider-ids.mjs
+
+      - name: Give everyone the desktop app beta has
+        env:
+          DESKTOP_BUCKET: frapp-live-downloads
+          CLOUD_RUN_PROVIDER: ${{ steps.ids.outputs.cloud_run_provider }}
+          CLOUD_RUN_DEPLOYER: ${{ steps.ids.outputs.cloud_run_deployer }}
+        run: node scripts/ci/desktop-publish.mjs promote

@@ -11,12 +11,10 @@ import {
   SHA_PATTERN,
   V_TAG_REF,
   collectLiveShas,
-  compareHostShas,
   evaluatePin,
   isFullSha,
   peelVTags,
   readHealthCommitField,
-  readProductionVercelCommit,
   runWatchdog,
   tagNameFromRef,
   tagsMatchingSha,
@@ -36,32 +34,24 @@ const OTHER_SHA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const TAG_OBJECT_SHA = "bca315f9aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const DECOY_SHA = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 
+/** A usual day: the API and beta on the newest merge, stable and landing on what was last promoted. */
 const HEALTHY_HOSTS = {
   api: { ok: true, sha: LIVE_SHA },
-  web: { ok: true, sha: LIVE_SHA },
-  landing: { ok: true, sha: LIVE_SHA },
+  beta: { ok: true, sha: LIVE_SHA },
+  stable: { ok: true, sha: OTHER_SHA },
+  landing: { ok: true, sha: OTHER_SHA },
 };
+const TAGS = { ok: true, tags: [{ name: "v1.0.0", sha: OTHER_SHA }, { name: "v1.1.0", sha: LIVE_SHA }] };
 
-function vercelProductionBody({ sha = LIVE_SHA, extra = [] } = {}) {
-  return {
-    deployments: [
-      {
-        target: null,
-        readyState: "READY",
-        meta: { githubCommitSha: DECOY_SHA },
-      },
-      {
-        target: "production",
-        readyState: "READY",
-        meta: { githubCommitSha: sha },
-      },
-      ...extra,
-    ],
-  };
-}
+const deployment = (sha) => ({ id: "dpl_1", target: "production", meta: { githubCommitSha: sha } });
+const VERCEL_ROUTES = [
+  { method: "GET", path: "/v13/deployments/beta.app.frapp.live", body: deployment(LIVE_SHA) },
+  { method: "GET", path: "/v13/deployments/app.frapp.live", body: deployment(OTHER_SHA) },
+  { method: "GET", path: "/v13/deployments/www.frapp.live", body: deployment(OTHER_SHA) },
+];
 
 /**
- * Provider `fetchJson` reads `.json()`. `ghRequest` reads `.text()`. The
+ * The Vercel read uses `.json()`. `ghRequest` reads `.text()`. The
  * /health read also uses `.text()`. One helper so a mock cannot satisfy one
  * caller and silently 500 the other.
  */
@@ -110,53 +100,6 @@ describe("isFullSha / V_TAG_REF", () => {
   });
 });
 
-describe("readProductionVercelCommit", () => {
-  it("reads the READY production row, not a READY preview", () => {
-    assert.deepEqual(readProductionVercelCommit(vercelProductionBody(), "frapp-web"), {
-      ok: true,
-      sha: LIVE_SHA,
-    });
-  });
-
-  it("fails when only a preview (target absent) is READY", () => {
-    const verdict = readProductionVercelCommit(
-      {
-        deployments: [
-          { target: null, readyState: "READY", meta: { githubCommitSha: LIVE_SHA } },
-        ],
-      },
-      "frapp-web",
-    );
-    assert.equal(verdict.ok, false);
-    assert.match(verdict.reason, /no READY production/);
-  });
-
-  it("fails an abbreviated githubCommitSha", () => {
-    const verdict = readProductionVercelCommit(
-      vercelProductionBody({ sha: "0ca478e9" }),
-      "frapp-landing",
-    );
-    assert.equal(verdict.ok, false);
-    assert.match(verdict.reason, /not a 40-hex SHA/);
-  });
-
-  it("accepts `state: READY` when readyState is absent", () => {
-    const verdict = readProductionVercelCommit(
-      {
-        deployments: [
-          {
-            target: "production",
-            state: "READY",
-            meta: { githubCommitSha: LIVE_SHA },
-          },
-        ],
-      },
-      "frapp-web",
-    );
-    assert.deepEqual(verdict, { ok: true, sha: LIVE_SHA });
-  });
-});
-
 describe("readHealthCommitField", () => {
   it("reads a missing commit as absent", () => {
     assert.deepEqual(
@@ -182,51 +125,37 @@ describe("readHealthCommitField", () => {
   });
 });
 
-describe("compareHostShas / evaluatePin", () => {
-  it("fails a three-way mismatch", () => {
-    const verdict = compareHostShas({
-      api: { ok: true, sha: LIVE_SHA },
-      web: { ok: true, sha: OTHER_SHA },
-      landing: { ok: true, sha: LIVE_SHA },
-    });
-    assert.equal(verdict.ok, false);
-    assert.match(verdict.reason, /disagree/);
+describe("evaluatePin", () => {
+  it("passes with the rings on two releases", () => {
+    const verdict = evaluatePin({ hosts: HEALTHY_HOSTS, tagsResult: TAGS });
+    assert.deepEqual(verdict, { ok: true, reason: "api v1.1.0; beta v1.1.0; stable v1.0.0; landing v1.0.0" });
   });
 
-  it("fails when any host is unreadable", () => {
-    const verdict = compareHostShas({
-      ...HEALTHY_HOSTS,
-      web: { ok: false, reason: "Vercel frapp-web deployments list unreadable" },
-    });
+  it("fails when stable's web app and the landing site disagree, both being releases", () => {
+    const verdict = evaluatePin({ hosts: { ...HEALTHY_HOSTS, landing: { ok: true, sha: LIVE_SHA } }, tagsResult: TAGS });
     assert.equal(verdict.ok, false);
-    assert.match(verdict.reason, /unreadable/);
+    assert.match(verdict.reason, /move together/);
   });
 
-  it("fails when the live SHA has no vX.Y.Z tag", () => {
-    const verdict = evaluatePin({
-      hosts: HEALTHY_HOSTS,
-      tagsResult: { ok: true, tags: [{ name: "v0.1.0", sha: OTHER_SHA }] },
+  for (const host of ["api", "beta", "stable", "landing"]) {
+    it(`fails when ${host} is unreadable`, () => {
+      const verdict = evaluatePin({ hosts: { ...HEALTHY_HOSTS, [host]: { ok: false, reason: "unreadable" } }, tagsResult: TAGS });
+      assert.deepEqual(verdict, { ok: false, reason: "unreadable" });
     });
-    assert.equal(verdict.ok, false);
-    assert.match(verdict.reason, /no vX\.Y\.Z tag/);
-  });
+  }
+
+  for (const host of ["api", "beta"]) {
+    it(`fails when what ${host} serves has no vX.Y.Z tag`, () => {
+      const verdict = evaluatePin({ hosts: { ...HEALTHY_HOSTS, [host]: { ok: true, sha: DECOY_SHA } }, tagsResult: TAGS });
+      assert.equal(verdict.ok, false);
+      assert.match(verdict.reason, new RegExp(`^${host} serves .* no vX\\.Y\\.Z tag`));
+    });
+  }
 
   it("fails when GitHub tags are unreadable — that is not a pass", () => {
-    const verdict = evaluatePin({
-      hosts: HEALTHY_HOSTS,
-      tagsResult: { ok: false, reason: "GitHub tags unreadable (HTTP 500)" },
-    });
+    const verdict = evaluatePin({ hosts: HEALTHY_HOSTS, tagsResult: { ok: false, reason: "GitHub tags unreadable (HTTP 500)" } });
     assert.equal(verdict.ok, false);
     assert.match(verdict.reason, /unreadable/);
-  });
-
-  it("passes when the hosts agree and the SHA carries a tag", () => {
-    const verdict = evaluatePin({
-      hosts: HEALTHY_HOSTS,
-      tagsResult: { ok: true, tags: [{ name: "v1.0.0", sha: LIVE_SHA }] },
-    });
-    assert.equal(verdict.ok, true);
-    assert.equal(verdict.reason, `api=web=landing=${LIVE_SHA} tagged v1.0.0`);
   });
 
   it("sorts matching tag names", () => {
@@ -330,86 +259,48 @@ describe("peelVTags", () => {
 });
 
 describe("collectLiveShas", () => {
-  it("takes the API's commit from /health and the others from Vercel production", async () => {
+  const collect = (fetchImpl) => collectLiveShas({ vercelApiKey: "v", teamId: "team_test", healthUrl: DEFAULT_HEALTH_URL, fetchImpl });
+
+  it("takes the API's commit from /health and each web address's from the build it answers from", async () => {
     const { fetchImpl, calls } = dualFetch([
-      { method: "GET", path: "projectId=prj_web", body: vercelProductionBody() },
-      { method: "GET", path: "projectId=prj_landing", body: vercelProductionBody() },
+      ...VERCEL_ROUTES,
       { method: "GET", path: "/health", body: { status: "ok", commit: LIVE_SHA } },
     ]);
-    const hosts = await collectLiveShas({
-      vercelApiKey: "v",
-      teamId: "team_test",
-      webProjectId: "prj_web",
-      landingProjectId: "prj_landing",
-      healthUrl: DEFAULT_HEALTH_URL,
-      fetchImpl,
-    });
-    assert.deepEqual(hosts.api, { ok: true, sha: LIVE_SHA });
-    assert.deepEqual(hosts.web, { ok: true, sha: LIVE_SHA });
-    assert.deepEqual(hosts.landing, { ok: true, sha: LIVE_SHA });
-    assert.ok(calls.some((c) => c.url.includes("target=production")));
+    assert.deepEqual(await collect(fetchImpl), HEALTHY_HOSTS);
     assert.ok(calls.some((c) => c.url.includes("teamId=team_test")));
     const healthCall = calls.find((c) => String(c.url).includes("/health"));
     assert.ok(healthCall?.signal, "a stalled /health must not hold the 10-minute job");
     assert.equal(HEALTH_FETCH_TIMEOUT_MS, 10_000);
   });
 
-  it("a /health with no commit is a failed api SHA, not a pass", async () => {
+  it("an address Vercel can't answer for, or a build with no commit, is a failed host", async () => {
     const { fetchImpl } = dualFetch([
-      { method: "GET", path: "projectId=prj_web", body: vercelProductionBody() },
-      { method: "GET", path: "projectId=prj_landing", body: vercelProductionBody() },
-      { method: "GET", path: "/health", body: { status: "ok" } },
+      { method: "GET", path: "/v13/deployments/beta.app.frapp.live", status: 404, body: "not found" },
+      { method: "GET", path: "/v13/deployments/app.frapp.live", body: { id: "dpl_1", meta: {} } },
+      ...VERCEL_ROUTES,
+      { method: "GET", path: "/health", body: { status: "ok", commit: LIVE_SHA } },
     ]);
-    const hosts = await collectLiveShas({
-      vercelApiKey: "v",
-      webProjectId: "prj_web",
-      landingProjectId: "prj_landing",
-      healthUrl: DEFAULT_HEALTH_URL,
-      fetchImpl,
-    });
-    assert.equal(hosts.api.ok, false);
-    assert.match(hosts.api.reason, /no commit/);
+    const hosts = await collect(fetchImpl);
+    assert.match(hosts.beta.reason, /HTTP 404/);
+    assert.match(hosts.stable.reason, /names no commit/);
+    assert.equal(hosts.landing.ok, true);
   });
 
-  it("a non-200 /health is a failed api SHA", async () => {
-    const { fetchImpl } = dualFetch([
-      { method: "GET", path: "projectId=prj_web", body: vercelProductionBody() },
-      { method: "GET", path: "projectId=prj_landing", body: vercelProductionBody() },
-      { method: "GET", path: "/health", status: 503, body: { status: "error", commit: LIVE_SHA } },
-    ]);
-    const hosts = await collectLiveShas({
-      vercelApiKey: "v",
-      webProjectId: "prj_web",
-      landingProjectId: "prj_landing",
-      healthUrl: DEFAULT_HEALTH_URL,
-      fetchImpl,
-    });
-    assert.equal(hosts.api.ok, false);
-    assert.match(hosts.api.reason, /HTTP 503/);
+  it("a /health with no commit, or that isn't 200, is a failed api SHA, not a pass", async () => {
+    const health = async (route) => (await collect(dualFetch([...VERCEL_ROUTES, { method: "GET", path: "/health", ...route }]).fetchImpl)).api;
+    assert.match((await health({ body: { status: "ok" } })).reason, /no commit/);
+    assert.match((await health({ status: 503, body: { status: "error", commit: LIVE_SHA } })).reason, /HTTP 503/);
   });
 
   it("a thrown /health fetch is a failed api SHA, not a throw", async () => {
-    const fetchImpl = async (url) => {
-      if (String(url).includes("api.vercel.com")) {
-        return {
-          ok: true,
-          status: 200,
-          json: async () => vercelProductionBody(),
-          text: async () => JSON.stringify(vercelProductionBody()),
-        };
-      }
+    const { fetchImpl: vercel } = dualFetch(VERCEL_ROUTES);
+    const hosts = await collect(async (url, init) => {
+      if (String(url).includes("api.vercel.com")) return vercel(url, init);
       throw new Error("ECONNRESET");
-    };
-    const hosts = await collectLiveShas({
-      vercelApiKey: "v",
-      webProjectId: "prj_web",
-      landingProjectId: "prj_landing",
-      healthUrl: DEFAULT_HEALTH_URL,
-      fetchImpl,
     });
     assert.equal(hosts.api.ok, false);
     assert.match(hosts.api.reason, /ECONNRESET/);
-    assert.equal(hosts.web.ok, true);
+    assert.equal(hosts.stable.ok, true);
   });
 });
 
@@ -546,15 +437,6 @@ describe("workflow wiring", () => {
     assert.doesNotMatch(roster, /production-release-pin/);
   });
 
-  // Both watchdogs read production's ids from `.github/environments.json`
-  // (#2806), so they can't drift apart. `provider-ids.test.mjs` pins every
-  // consumer's read, this one's included.
-
-  it("does not bake those ids into the script as defaults", () => {
-    assert.doesNotMatch(script, /prj_xkn32taKrJCgYRZoN6pZRfGfPT9T/);
-    assert.doesNotMatch(script, /prj_aAkER9EZJcxR51vUY0mwNDnCf8vy/);
-  });
-
   it("reads /health, never /health/ready", () => {
     assert.match(workflow, /API_HEALTH_URL: https:\/\/api\.frapp\.live\/health$/m);
     assert.doesNotMatch(liveYaml, /health\/ready/);
@@ -565,18 +447,10 @@ describe("workflow wiring", () => {
     assert.doesNotMatch(script, /\b(fixes|closes|close|fix|fixed|resolve|resolves|resolved)\s+#/i);
   });
 
-  it("requires GitHub credentials before collect when not --probe-only", () => {
+  it("requires GitHub credentials before collect", () => {
     const main = script.slice(script.indexOf("async function main()"));
     const tokenIdx = main.indexOf('requireEnv("GITHUB_TOKEN")');
-    const collectIdx = main.indexOf("await collectLiveShas");
-    const probeOnlyIdx = main.indexOf("probeOnly");
-    assert.ok(tokenIdx !== -1, "main() must require GITHUB_TOKEN");
-    assert.ok(collectIdx !== -1, "main() must collect live SHAs");
-    assert.ok(probeOnlyIdx !== -1 && probeOnlyIdx < tokenIdx, "--probe-only must skip GitHub");
-    assert.ok(
-      tokenIdx < collectIdx,
-      "a missing token must not look like a successful watch of production",
-    );
+    assert.ok(tokenIdx !== -1 && tokenIdx < main.indexOf("await collectLiveShas"), "a missing token must not look like a successful watch of production");
   });
 
   it("runs the pin script with no npm ci", () => {
