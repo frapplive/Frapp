@@ -3,7 +3,14 @@ import { TaskStatus } from '#domain/entities/task.entity';
 import { TestingModule } from '@nestjs/testing';
 import { createUnguardedTestingModule } from '#test/helpers/guard-stubs.factory';
 import { TaskController } from './task.controller';
-import { TaskService } from '../../application/services/task.service';
+import { TaskReadService } from '../../application/services/task-read.service';
+import { TaskPhotoService } from '../../application/services/task-photo.service';
+import { TaskCardService } from '../../application/services/task-card.service';
+import { TaskCompletionService } from '../../application/services/task-completion.service';
+import { TaskEditService } from '../../application/services/task-edit.service';
+import { TaskGroupService } from '../../application/services/task-group.service';
+import { TaskCreateService } from '../../application/services/task-create.service';
+import { TaskAudienceService } from '../../application/services/task-audience.service';
 import { TaskSeriesService } from '../../application/services/task-series.service';
 import { RbacService } from '../../application/services/rbac.service';
 import { OpenTaskService } from '../../application/services/open-task.service';
@@ -21,9 +28,21 @@ import {
 
 const FOLLOWER = 'role:0f000000-0000-4000-8000-000000000001';
 
+/** A class's public methods alone: two classes with a private field of one name have no intersection. */
+type Methods<T> = Pick<T, keyof T>;
+type TaskParts = Methods<TaskReadService> &
+  Methods<TaskPhotoService> &
+  Methods<TaskCardService> &
+  Methods<TaskCompletionService> &
+  Methods<TaskEditService> &
+  Methods<TaskGroupService> &
+  Methods<TaskCreateService> &
+  Methods<TaskAudienceService>;
+
 describe('TaskController', () => {
   let controller: TaskController;
-  let taskService: jest.Mocked<TaskService>;
+  // The parts of the task service the controller calls, in one mock.
+  let taskService: jest.Mocked<TaskParts>;
   let taskSeriesService: { update: jest.Mock; delete: jest.Mock };
   let rbacService: jest.Mocked<RbacService>;
   let openTaskService: { release: jest.Mock };
@@ -53,7 +72,7 @@ describe('TaskController', () => {
             (userId === 'follower-1' && task.followed_by === FOLLOWER),
         ),
       ),
-      asReadBy: jest.fn(TaskService.prototype.asReadBy),
+      asReadBy: jest.fn(TaskReadService.prototype.asReadBy),
       withViewerStanding: jest.fn((_chapterId, _userId, views) =>
         Promise.resolve(views),
       ),
@@ -77,7 +96,16 @@ describe('TaskController', () => {
     const module: TestingModule = await createUnguardedTestingModule({
       controllers: [TaskController],
       providers: [
-        { provide: TaskService, useValue: taskService },
+        ...[
+          TaskReadService,
+          TaskPhotoService,
+          TaskCardService,
+          TaskCompletionService,
+          TaskEditService,
+          TaskGroupService,
+          TaskCreateService,
+          TaskAudienceService,
+        ].map((provide) => ({ provide, useValue: taskService })),
         { provide: TaskSeriesService, useValue: taskSeriesService },
         { provide: RbacService, useValue: rbacService },
         { provide: OpenTaskService, useValue: openTaskService },

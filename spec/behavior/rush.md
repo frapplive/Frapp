@@ -6,7 +6,7 @@ A larger upgrade (a pipeline, interest forms, eligibility and a council master l
 
 ## Vocabulary
 
-- The module name and all member-facing copy render through the chapter's **vocabulary helper**, never a hardcoded "rush." The substitutable term is configured per chapter (rush / recruitment / intake / induction) in the settings Chapter tab (`?tab=org`), and defaults to the archetype's. The same vocabulary term names the slash command, the dashboard and the chat candidate card's eyebrow. Web and mobile resolve it with the one helper, `vocab()` and `memberViewVocabulary()` in `@repo/org-archetypes`.
+- The module name and all member-facing copy render through the chapter's **vocabulary helper**, never a hardcoded "rush." The substitutable term is configured per chapter (rush / recruitment / intake / induction) in the settings Chapter tab (`?tab=org`), and defaults to the archetype's. Before the chapter is read, and for a type Frapp doesn't know (a council), it is the neutral "Recruitment", never a fraternity's word (`NEUTRAL_VOCABULARY`, #8818). What a prospect reads never says the chapter's word at all: a bid's page says "the email the chapter has for you". The same vocabulary term names the slash command, the dashboard and the chat candidate card's eyebrow. Web and mobile resolve it with the one helper, `vocab()` and `memberViewVocabulary()` in `@repo/org-archetypes`.
 
 ## Candidates
 

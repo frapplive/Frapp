@@ -5,8 +5,8 @@ import { fileURLToPath } from "node:url";
 
 import { EXPECTED_HEADER, parseCsv } from "../../lib/chapter-directory-seed.mjs";
 
-// Direct coverage for the hand-rolled RFC 4180 reader behind the required
-// `chapter-directory-seed` CI job.
+// Direct coverage for the hand-rolled RFC 4180 reader behind the seed check in
+// CI's required `ci-scripts-tests` job.
 //
 // It had none before #1225. The grammar was exercised only incidentally, by the
 // real seed flowing through `npm run check:chapter-directory-seed` in CI —
@@ -103,17 +103,11 @@ test("the seed has the RPI chapter the first seed got wrong, findable by its sch
   assert.ok(!rows.some((r) => r[at("chapter_designation")] === "Pi Tau" && r[at("university")] === "RPI"));
 });
 
-// The job is path-gated on `changes.pglite` (#7326). A skipped required job
-// reports Success, so every file the check reads must be in that filter, and
-// the gate must keep running it on a push.
-test("ci.yml gates chapter-directory-seed on a pglite filter that lists what it reads", async () => {
+// The check is path-gated on `changes.pglite` (#7326), and a gate that skips it
+// reads as green, so every file it reads must be in that filter. That it runs
+// when the filter matches, and on a push: moved-checks.test.mjs.
+test("ci.yml's pglite filter lists what the seed check reads", async () => {
   const { CI, changesStep, filterList } = await import("./helpers/source-reads.mjs");
-  const { workflowJobs } = await import("./helpers/workflow-yaml.mjs");
-  const job = workflowJobs(CI).find((j) => j.jobId === "chapter-directory-seed");
-  assert.equal(
-    job.if,
-    "${{ needs.changes.outputs.skip_suite != 'true' && (github.event_name == 'push' || needs.changes.outputs.pglite == 'true') }}",
-  );
   const listed = filterList(changesStep("filter"), "pglite");
   for (const path of [
     "supabase/seed/**",

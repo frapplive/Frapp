@@ -48,7 +48,7 @@ import { resolveDeploySha } from "./resolve-deploy-sha.mjs";
 export const DEPLOY_WORKFLOW = "deploy-production.yml";
 
 /** The names of Deploy production's jobs ahead of `deploy`, as the jobs API lists them. */
-const EARLY_JOBS = ["Confirm and validate the SHA", "Wait for the owner if a person started this"];
+const EARLY_JOBS = ["Validate the SHA", "Wait for the owner if a person started this"];
 
 /** A run unfinished for this long is waiting for someone (an approval nobody gave), not deploying: one takes about 90 minutes. */
 const STALLED_AFTER_MS = 4 * 60 * 60_000;
@@ -130,7 +130,7 @@ export async function decide({ runs, resolve, diedEarly, ships = shipsSomething,
 export async function dispatch({ gh, repo, sha, mobileBuild, runId, sleep = (ms) => new Promise((done) => setTimeout(done, ms)), attempts = 12 }) {
   await gh("POST", `/repos/${repo}/actions/workflows/${DEPLOY_WORKFLOW}/dispatches`, {
     ref: "main",
-    inputs: { sha, confirm: "DEPLOY TO PRODUCTION", mobile_build: mobileBuild, merge_run: runId },
+    inputs: { sha, mobile_build: mobileBuild, merge_run: runId },
   });
   for (let i = 0; i < attempts; i += 1) {
     await sleep(5_000);

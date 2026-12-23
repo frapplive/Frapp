@@ -205,6 +205,7 @@ export {
   useSidebarPreferencesRefetch,
 } from "./use-chat-sidebar";
 export * from "./use-chat-timeout";
+export * from "./use-class-words";
 export * from "./use-copy-state";
 export * from "./use-council-chapters";
 export * from "./use-councils";
@@ -285,6 +286,7 @@ export * from "./use-welcome-back";
 export * from "./use-who-can";
 export * from "./welcome-back";
 export * from "./whats-new-seen";
+export * from "./whats-new-seen-query";
 export * from "./your-room-name";
 // The chapter house's drawing lives in @repo/validation; exported from here
 // too.

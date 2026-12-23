@@ -6,7 +6,7 @@
 
 **Consequences:**
 
-- A new **required** `secret-scan` check, rollout-gated like the contemporaneous review gate: codified in `scripts/ci/lib/required-checks.mjs` (applied by `configure-branch-protection.mjs`) but enforced only once the job exists on the target branch and has run green (applying branch protection is a manual PAT step). Until applied it still runs and surfaces failures, just non-blocking.
+- A new **required** `secret-scan` check, rollout-gated like the contemporaneous review gate: codified in `scripts/ci/lib/required-checks.mjs` (applied by `configure-branch-protection.mjs`) but enforced only once the job exists on the target branch and has run green (applying branch protection is a manual PAT step). Until applied it still runs and surfaces failures, just non-blocking. *(Corrected 2026-12-23: the scan is a step of the required `ci-scripts-tests` job, [#8810](https://github.com/frapplive/Frapp/issues/8810); `secret-scan` is a name that always skips until the roster drops it.)*
 - Devs get the hook automatically on `npm install` (the `prepare` script sets `core.hooksPath`). The binary lands in a gitignored `.cache/gitleaks/` on first scan, or any `gitleaks` on `PATH` (e.g. Homebrew) is used. Offline, the hook/local-gate degrade to a warning (`--soft-missing`); CI is the hard gate. Emergency bypass: `git commit --no-verify`.
 - False positives are managed via inline `gitleaks:allow`, a tight `/.gitleaks.toml` `[allowlist]`, or `/.gitleaks-baseline.json` (auto-detected) — the baseline is no longer hypothetical: one ships, with five accepted fingerprints, and deleting it turns the audit command red. The pinned version lives once in `scripts/install-gitleaks.sh` (`GITLEAKS_VERSION`); bumping it updates all three layers.
 

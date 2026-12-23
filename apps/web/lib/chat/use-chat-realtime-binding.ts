@@ -4,7 +4,7 @@
  * Binds the chat realtime manager (a module singleton) for the whole
  * dashboard, not just `/chat` (#3745).
  *
- * The manager's inbox (`chat:inbox:global`) reports every new message the
+ * The manager's inbox (the member's own topic) reports every new message the
  * member may read, and `useChatActivityHandler` re-reads the unread counts
  * from it (#3698). The nav's Chat row lights from those counts on every page
  * (`use-chat-has-unread.ts`), so the inbox has to be joined on every page: bound inside
@@ -20,8 +20,8 @@
  * tear a shell-owned manager down (`realtime-resilience` rule 1). Threads
  * still subscribe and release their own channels (`use-chat-channel.ts`), so
  * closing the chat panel releases the open thread's topic. What `configure()`
- * joins stays up on every page: the inbox, and also the global reactions topic
- * and the typing tick, which nothing reads while chat is closed (#3899).
+ * joins stays up on every page: the inbox, and the typing tick, which nothing
+ * reads while chat is closed (#3899).
  */
 
 import { useEffect, useMemo } from "react";

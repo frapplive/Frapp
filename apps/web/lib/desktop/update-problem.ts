@@ -4,7 +4,7 @@
  * this page asks for it (`takeUpdateProblem` on the bridge). The shape is
  * `UpdateProblem` in `apps/desktop/src/shared/update-report.ts`.
  */
-import type * as SentryModule from "@sentry/nextjs";
+import type { captureMessage } from "@sentry/nextjs";
 
 export type DesktopUpdateProblem = {
   kind: "check" | "download" | "install" | "quiet-restart";
@@ -48,9 +48,9 @@ const WHAT_FAILED: Record<DesktopUpdateProblem["kind"], string> = {
  */
 export function reportDesktopUpdateProblem(
   problem: DesktopUpdateProblem,
-  sentry: Pick<typeof SentryModule, "captureMessage">,
+  capture: typeof captureMessage,
 ): void {
-  sentry.captureMessage(`${WHAT_FAILED[problem.kind]}: ${problem.message}`, {
+  capture(`${WHAT_FAILED[problem.kind]}: ${problem.message}`, {
     level: "warning",
     fingerprint: ["desktop-update", problem.kind, problem.offeredVersion ?? "none"],
     tags: {

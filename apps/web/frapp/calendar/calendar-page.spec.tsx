@@ -10,6 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { localIsoDate } from "@repo/formatting";
 import {
+  CALENDAR_WORDS,
   DEFAULT_CALENDAR_PICKS,
   readCalendarEvents,
   type CalendarData,
@@ -497,6 +498,32 @@ describe("Required", () => {
 });
 
 describe("Month", () => {
+  it("says it is loading, with bars on the days, rather than an empty month (#7607)", async () => {
+    state.data = calendar({}, { events: [], loading: true });
+    view = render(
+      <CalendarPanelHost open={null}>
+        <CalendarPage />
+      </CalendarPanelHost>,
+    );
+    await userEvent.click(screen.getByRole("tab", { name: "Month" }));
+    expect(
+      screen.getByRole("status", { name: CALENDAR_WORDS.loading }),
+    ).toBeTruthy();
+    const bars = () =>
+      screen
+        .getByRole("grid", { name: "December" })
+        .querySelectorAll(".fr\\:rounded-bar").length;
+    expect(bars()).toBeGreaterThan(5);
+
+    state.data = calendar({}, { events: [] });
+    view.rerender(
+      <CalendarPanelHost open={null}>
+        <CalendarPage />
+      </CalendarPanelHost>,
+    );
+    expect(bars()).toBe(0);
+  });
+
   it("opens an event beside the month and holds its chip (#8138)", async () => {
     view = render(
       <CalendarPanelHost open={{ kind: "event", id: "power" }}>

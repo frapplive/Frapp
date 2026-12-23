@@ -443,6 +443,20 @@ describe("a reaction chip", () => {
   });
 });
 
+describe("reactions that wait for the block list (#7607)", () => {
+  it("hold their chips' places, naming nothing", () => {
+    draw(message({ reactions: { [`reaction:${THUMBS}`]: ["member-3"] } }), {
+      reactionsOf: () => ({}),
+      reactionsComing: () => 2,
+      canReact: false,
+    });
+    const chips = document.querySelector('[data-slot="reactions"]')!;
+    expect(chips.children).toHaveLength(2);
+    expect(chips).toHaveTextContent("");
+    expect(screen.queryByRole("button", { name: /reacted with/ })).toBeNull();
+  });
+});
+
 describe("a message that didn't send", () => {
   it("offers Retry and Delete, under Not sent", () => {
     draw(message({ sender_id: VIEWER, _status: "failed", _error: "Offline" }));

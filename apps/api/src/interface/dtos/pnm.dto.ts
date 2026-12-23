@@ -1,6 +1,5 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import {
-  IsIn,
   IsInt,
   IsISO8601,
   IsOptional,
@@ -44,8 +43,7 @@ export class RecruitmentSeasonDto {
 
   @ApiProperty({
     enum: SEASON_STATUSES,
-    description:
-      'Until it is `closed`, the council sees interests as counts only.',
+    description: 'Set by its dates: `planned`, then `open`, then `closed`.',
   })
   status: (typeof SEASON_STATUSES)[number];
 
@@ -82,11 +80,6 @@ export class CreateRecruitmentSeasonDto {
   @IsISO8601({ strict: true })
   bid_window_closes_at?: string | null;
 
-  @ApiPropertyOptional({ enum: SEASON_STATUSES })
-  @IsOptional()
-  @IsIn(SEASON_STATUSES)
-  status?: (typeof SEASON_STATUSES)[number];
-
   @ApiPropertyOptional({ minimum: 0, maximum: PNM_RETENTION_DEFAULT_DAYS })
   @IsOptional()
   @IsInt()
@@ -115,11 +108,6 @@ export class UpdateRecruitmentSeasonDto {
   @ValidateIf((_, value) => value !== null && value !== undefined)
   @IsISO8601({ strict: true })
   bid_window_closes_at?: string | null;
-
-  @ApiPropertyOptional({ enum: SEASON_STATUSES })
-  @IsOptional()
-  @IsIn(SEASON_STATUSES)
-  status?: (typeof SEASON_STATUSES)[number];
 
   @ApiPropertyOptional({ minimum: 0, maximum: PNM_RETENTION_DEFAULT_DAYS })
   @IsOptional()
@@ -167,7 +155,41 @@ export class PnmSharedDto {
   source: (typeof PNM_SOURCES)[number];
 }
 
-export class MasterListRowDto extends PnmSharedDto {
+export class MasterListQueryDto {
+  @ApiPropertyOptional({
+    example: 'Spring 2027',
+    maxLength: RECRUITMENT_TERM_MAX,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(RECRUITMENT_TERM_MAX)
+  term?: string;
+}
+
+export class CouncilCandidateFormDto {
+  @ApiProperty({
+    format: 'uuid',
+    nullable: true,
+    type: String,
+    description: "The chapter whose form it was; null for the council's own.",
+  })
+  chapter_id: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    example: 'quad-table',
+    description: "The QR code's label it came from.",
+  })
+  label: string | null;
+
+  @ApiProperty({ format: 'date-time' })
+  filled_at: string;
+}
+
+export class CouncilCandidateDto extends OmitType(PnmSharedDto, [
+  'source',
+] as const) {
   @ApiProperty({ format: 'date-time' })
   registered_at: string;
 
@@ -178,50 +200,76 @@ export class MasterListRowDto extends PnmSharedDto {
   has_phone: boolean;
 
   @ApiProperty({
-    description:
-      "How many of the council's member chapters they showed interest in.",
+    type: [CouncilCandidateFormDto],
+    description: 'Every form they filled out, the first one first.',
   })
-  interest_count: number;
+  forms: CouncilCandidateFormDto[];
 
   @ApiProperty({
     type: [String],
-    nullable: true,
-    description:
-      'Which member chapters, by id: null until the season is closed (counts only in season).',
+    description: 'The member chapters they picked, by id.',
   })
-  interested_chapter_ids: string[] | null;
+  chapter_ids: string[];
+
+  @ApiProperty({
+    type: [String],
+    description: 'The member chapters whose bid they accepted, by id.',
+  })
+  joined_chapter_ids: string[];
 }
 
-export class ChapterTotalDto {
+export class CouncilChapterCountsDto {
   @ApiProperty({ format: 'uuid' })
   chapter_id: string;
 
   @ApiProperty()
   name: string;
 
-  @ApiProperty()
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Its short name, else the letters it shows, else null.',
+  })
+  mark_text: string | null;
+
+  @ApiProperty({ description: 'How many candidates picked it.' })
   interested: number;
+
+  @ApiProperty({ description: 'Every bid it sent, whatever came of it.' })
+  bids: number;
+
+  @ApiProperty({ description: 'Bids waiting for an answer.' })
+  bids_out: number;
+
+  @ApiProperty({ description: 'Bids accepted.' })
+  joined: number;
 }
 
 export class MasterListDto {
-  @ApiProperty({ type: RecruitmentSeasonDto })
-  season: RecruitmentSeasonDto;
+  @ApiProperty({
+    type: RecruitmentSeasonDto,
+    nullable: true,
+    description: "The season shown; null for a council that hasn't made one.",
+  })
+  season: RecruitmentSeasonDto | null;
 
   @ApiProperty({
-    description:
-      "True while the season isn't closed: interests are counts only.",
+    type: [RecruitmentSeasonDto],
+    description: 'Every season the council has, newest first.',
   })
-  counts_only: boolean;
+  seasons: RecruitmentSeasonDto[];
 
   @ApiProperty({
-    type: [ChapterTotalDto],
-    description:
-      "Interest per accepted chapter. Empty until the season is closed: beside each PNM's count, totals could tell where a PNM signed up.",
+    type: [CouncilChapterCountsDto],
+    description: 'The member chapters, by name.',
   })
-  chapter_totals: ChapterTotalDto[];
+  chapters: CouncilChapterCountsDto[];
 
-  @ApiProperty({ type: [MasterListRowDto] })
-  pnms: MasterListRowDto[];
+  @ApiProperty({
+    type: [CouncilCandidateDto],
+    description: 'Newest sign-up first.',
+  })
+  candidates: CouncilCandidateDto[];
 }
 
 export class PnmPhoneDto {

@@ -7805,7 +7805,7 @@ export interface paths {
         };
         /**
          * Get the caller’s release ring
-         * @description The caller's own ring when an officer set one, else beta for an active member of a beta chapter, else stable. The apps read it with their first screen, as `GET /v1/bootstrap`'s `release_ring`.
+         * @description The caller's own ring when an officer set one, else beta for a member of a beta chapter, else stable. The apps read it with their first screen, as `GET /v1/bootstrap`'s `release_ring`.
          */
         get: operations["ReleaseRingController_get_v1"];
         put?: never;
@@ -9003,15 +9003,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * The council's recruitment seasons
-         * @description Newest first. 403 `council.recruitment_off` for a council whose recruitment model is `none`.
-         */
-        get: operations["CouncilRecruitmentController_listSeasons_v1"];
+        get?: never;
         put?: never;
         /**
          * Add a recruitment season
-         * @description 409 `council.season_exists` for a term the council already has; 400 when it closes before it opens. 403 `council.recruitment_off` for a council whose recruitment model is `none`.
+         * @description 409 `council.season_exists` for a term the council already has; 400 when it closes before it opens. It opens and closes on its dates. 403 `council.recruitment_off` for a council whose recruitment model is `none`.
          */
         post: operations["CouncilRecruitmentController_createSeason_v1"];
         delete?: never;
@@ -9034,7 +9030,7 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change a season: its dates, status or retention
+         * Change a season: its dates or retention
          * @description 404 `council.season_not_found`. 403 `council.recruitment_off` for a council whose recruitment model is `none`.
          */
         patch: operations["CouncilRecruitmentController_updateSeason_v1"];
@@ -9048,8 +9044,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The council's master list for a season
-         * @description Shared fields, never a phone number. Counts only until the season is closed. 404 `council.season_not_found`. 403 `council.recruitment_off` for a council whose recruitment model is `none`.
+         * The council's Recruitment page for a season
+         * @description Every candidate with the forms they filled out and the chapters they picked, and each member chapter's counts. Without `term`, the open season, else the next, else the last; `season` is null when there is none. Never a phone number, a chapter's pipeline, or who has a bid. Logged per candidate. 404 `council.season_not_found`. 403 `council.recruitment_off` for a council whose recruitment model is `none`.
          */
         get: operations["CouncilRecruitmentController_masterList_v1"];
         put?: never;
@@ -16114,6 +16110,8 @@ export interface components {
             source_label?: string | null;
             /** @description "I agree, and I'm 18 or older": must be true. */
             agree: boolean;
+            /** @description The form's `consent.version`, as the page showed it: the words this person agreed to. Left out by a page opened before pages sent it, which is recorded under the first version. */
+            consent_version?: string;
         };
         InterestFormSubmittedDto: {
             chapter_name: string;
@@ -19519,6 +19517,19 @@ export interface components {
              */
             chapter_id: string;
         };
+        CreateRecruitmentSeasonDto: {
+            /** @example Spring 2027 */
+            term: string;
+            /** Format: date-time */
+            opens_at: string;
+            /** Format: date-time */
+            closes_at: string;
+            /** Format: date-time */
+            bid_window_opens_at?: string | null;
+            /** Format: date-time */
+            bid_window_closes_at?: string | null;
+            pnm_retention_days?: number;
+        };
         RecruitmentSeasonDto: {
             /** @example Spring 2027 */
             term: string;
@@ -19531,7 +19542,7 @@ export interface components {
             /** Format: date-time */
             bid_window_closes_at: string | null;
             /**
-             * @description Until it is `closed`, the council sees interests as counts only.
+             * @description Set by its dates: `planned`, then `open`, then `closed`.
              * @enum {string}
              */
             status: "planned" | "open" | "closed";
@@ -19540,21 +19551,6 @@ export interface components {
              * @example 180
              */
             pnm_retention_days: number;
-        };
-        CreateRecruitmentSeasonDto: {
-            /** @example Spring 2027 */
-            term: string;
-            /** Format: date-time */
-            opens_at: string;
-            /** Format: date-time */
-            closes_at: string;
-            /** Format: date-time */
-            bid_window_opens_at?: string | null;
-            /** Format: date-time */
-            bid_window_closes_at?: string | null;
-            /** @enum {string} */
-            status?: "planned" | "open" | "closed";
-            pnm_retention_days?: number;
         };
         UpdateRecruitmentSeasonDto: {
             /** Format: date-time */
@@ -19565,17 +19561,38 @@ export interface components {
             bid_window_opens_at?: string | null;
             /** Format: date-time */
             bid_window_closes_at?: string | null;
-            /** @enum {string} */
-            status?: "planned" | "open" | "closed";
             pnm_retention_days?: number;
         };
-        ChapterTotalDto: {
+        CouncilChapterCountsDto: {
             /** Format: uuid */
             chapter_id: string;
             name: string;
+            /** @description Its short name, else the letters it shows, else null. */
+            mark_text: string | null;
+            /** @description How many candidates picked it. */
             interested: number;
+            /** @description Every bid it sent, whatever came of it. */
+            bids: number;
+            /** @description Bids waiting for an answer. */
+            bids_out: number;
+            /** @description Bids accepted. */
+            joined: number;
         };
-        MasterListRowDto: {
+        CouncilCandidateFormDto: {
+            /**
+             * Format: uuid
+             * @description The chapter whose form it was; null for the council's own.
+             */
+            chapter_id: string | null;
+            /**
+             * @description The QR code's label it came from.
+             * @example quad-table
+             */
+            label: string | null;
+            /** Format: date-time */
+            filled_at: string;
+        };
+        CouncilCandidateDto: {
             /** Format: uuid */
             id: string;
             first_name: string;
@@ -19587,24 +19604,26 @@ export interface components {
             class_year: number | null;
             /** @description Whether the person proved the school address. An imported record that hasn't reaches no chapter. */
             email_verified: boolean;
-            /** @enum {string} */
-            source: "interest_form" | "council_registration" | "council_import";
             /** Format: date-time */
             registered_at: string;
             /** @description Whether a phone number is on file. Reading it is `GET …/phone`, logged. */
             has_phone: boolean;
-            /** @description How many of the council's member chapters they showed interest in. */
-            interest_count: number;
-            /** @description Which member chapters, by id: null until the season is closed (counts only in season). */
-            interested_chapter_ids: string[] | null;
+            /** @description Every form they filled out, the first one first. */
+            forms: components["schemas"]["CouncilCandidateFormDto"][];
+            /** @description The member chapters they picked, by id. */
+            chapter_ids: string[];
+            /** @description The member chapters whose bid they accepted, by id. */
+            joined_chapter_ids: string[];
         };
         MasterListDto: {
-            season: components["schemas"]["RecruitmentSeasonDto"];
-            /** @description True while the season isn't closed: interests are counts only. */
-            counts_only: boolean;
-            /** @description Interest per accepted chapter. Empty until the season is closed: beside each PNM's count, totals could tell where a PNM signed up. */
-            chapter_totals: components["schemas"]["ChapterTotalDto"][];
-            pnms: components["schemas"]["MasterListRowDto"][];
+            /** @description The season shown; null for a council that hasn't made one. */
+            season: components["schemas"]["RecruitmentSeasonDto"] | null;
+            /** @description Every season the council has, newest first. */
+            seasons: components["schemas"]["RecruitmentSeasonDto"][];
+            /** @description The member chapters, by name. */
+            chapters: components["schemas"]["CouncilChapterCountsDto"][];
+            /** @description Newest sign-up first. */
+            candidates: components["schemas"]["CouncilCandidateDto"][];
         };
         PnmPhoneDto: {
             phone: string | null;
@@ -30764,7 +30783,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChapterGroupDto"];
                 };
             };
-            /** @description That pledge class, class year or major no longer exists. */
+            /** @description That class, class year or major no longer exists. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -39520,34 +39539,6 @@ export interface operations {
             };
         };
     };
-    CouncilRecruitmentController_listSeasons_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RecruitmentSeasonDto"][];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
     CouncilRecruitmentController_createSeason_v1: {
         parameters: {
             query?: never;
@@ -39616,8 +39607,8 @@ export interface operations {
     };
     CouncilRecruitmentController_masterList_v1: {
         parameters: {
-            query: {
-                term: string;
+            query?: {
+                term?: string;
             };
             header?: never;
             path?: never;

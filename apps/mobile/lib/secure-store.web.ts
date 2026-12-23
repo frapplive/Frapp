@@ -88,3 +88,8 @@ export async function setItemAsync(key: string, value: string): Promise<void> {
 export async function deleteItemAsync(key: string): Promise<void> {
   store()?.removeItem(PREFIX + key);
 }
+
+/** A browser has no lock to save past. */
+export function savesWhileLocked(): boolean {
+  return false;
+}

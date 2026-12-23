@@ -119,6 +119,7 @@ import type {
   MeetingNoMinutes,
   MeetingNote,
   MeetingRecording,
+  MeetingSummary,
   MeetingTemplate,
   Member,
   MemberAppSeen,
@@ -528,6 +529,10 @@ export interface Database {
         };
         Returns: Task[];
       };
+      advance_recruitment_seasons: {
+        Args: { p_now: string };
+        Returns: string[];
+      };
       /**
        * `20261112165020` (#714) — a chapter's AI usage in `[p_from, p_to)`, one
        * row per task, provider and model. Bigint columns may arrive as strings.
@@ -932,6 +937,14 @@ export interface Database {
         };
         Returns: 'written' | 'other_chapter' | 'not_member' | 'missing';
       };
+      council_master_list: {
+        Args: {
+          p_council_id: string;
+          p_term: string | null;
+          p_actor_user_id: string;
+        };
+        Returns: Json;
+      };
       council_review_facts: {
         Args: { p_council_id: string };
         Returns: CouncilReviewFacts | null;
@@ -1109,30 +1122,6 @@ export interface Database {
       discard_school_email_verification: {
         Args: { p_user_id: string; p_verification_id: string };
         Returns: undefined;
-      };
-      /**
-       * `20261211033614` (#7606, PROOF ONLY) — the folders a member sees,
-       * each with their level, as `{row, my_level, my_can_add}[]` JSON
-       * (`readFoldersAnswer`).
-       */
-      document_folders_for: {
-        Args: { p_chapter_id: string; p_user_id: string };
-        Returns: unknown;
-      };
-      /**
-       * `20261211033614` (#7606, PROOF ONLY) — the documents a member sees,
-       * as `{documents, minutes}` JSON (`readDocumentsAnswer`).
-       */
-      documents_list_for: {
-        Args: {
-          p_chapter_id: string;
-          p_user_id: string;
-          p_by_folder: boolean;
-          p_folder: string | null;
-          p_title_pattern: string | null;
-          p_with_minutes: boolean;
-        };
-        Returns: unknown;
       };
       /** `20261222211308` (#8758). Takes a member off the study list; false when they weren't on it. */
       end_study_hour_requirement: {
@@ -1524,6 +1513,15 @@ export interface Database {
         Args: { p_session_id: string };
         Returns: boolean;
       };
+      /**
+       * `20261223034859` (#8788) — `returns jsonb`. A council's Recruitment
+       * page in one trip, each person's read logged first. A null term is
+       * the current season.
+       */
+      /**
+       * `20261223034859` (#8788) — `returns setof uuid`. Seasons open and
+       * close on their dates; the councils whose season just opened.
+       */
       /** `20261124223705` (#5974) — `returns jsonb`: `PnmMergeResult`. */
       merge_pnms: {
         Args: {
@@ -1737,6 +1735,28 @@ export interface Database {
                 chat_notices?: Notification[];
               })
           | null;
+      };
+      /**
+       * `20261223031801` (#7606). The files a Resources list needs, and the
+       * folders, minutes, events and groups that decide who sees each; null
+       * for a caller outside the chapter. Every row, with no access rule
+       * applied.
+       */
+      read_resources: {
+        Args: {
+          p_auth_id: string;
+          p_chapter_id: string;
+          p_every_file: boolean;
+        };
+        Returns: {
+          user_id: string;
+          chapter: Chapter;
+          memberships: ChapterGroupMembership[];
+          folders: ChapterDocumentFolder[];
+          files: ChapterDocument[];
+          minutes: MeetingSummary[];
+          events: Event[];
+        } | null;
       };
       /**
        * `20261205014255` (#6611). Records a member's use of an app today, or

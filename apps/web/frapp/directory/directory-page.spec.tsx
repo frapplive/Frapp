@@ -208,6 +208,12 @@ describe("DirectoryPage", () => {
     },
   );
 
+  it("says nobody is here for an empty list, naming no role (#8818)", () => {
+    state.dir = directory({ rows: [], shown: 0, total: 0 });
+    render(<DirectoryPage />);
+    expect(screen.getByText("Nobody here yet.")).toBeInTheDocument();
+  });
+
   it("draws the lists with their counts, and no Invite or Invited for a member", () => {
     render(<DirectoryPage />);
     expect(
@@ -215,7 +221,7 @@ describe("DirectoryPage", () => {
     ).toBeInTheDocument();
     const lists = screen.getByRole("tablist", { name: "Lists" });
     expect(
-      within(lists).getByRole("tab", { name: /Actives/ }),
+      within(lists).getByRole("tab", { name: /Members/ }),
     ).toHaveTextContent("47");
     expect(
       within(lists).getByRole("tab", { name: /Alumni/ }),
@@ -575,6 +581,15 @@ describe("DirectoryPage", () => {
     expect(state.replace).toHaveBeenCalledWith("/chat?channel=c1");
   });
 
+  it("opens your own Profile beside the list before the list is in (#7607)", () => {
+    state.path = "/profile";
+    state.dir = directory({ status: "loading", viewerId: null });
+    render(<DirectoryPage own />);
+    expect(
+      screen.getByRole("button", { name: "Close Profile" }),
+    ).toBeInTheDocument();
+  });
+
   it("leaves the address alone when the press outside its card is opening another page (#8669)", async () => {
     state.params = new URLSearchParams("member=u1");
     render(<DirectoryPage />);
@@ -723,7 +738,7 @@ describe("DirectoryPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("lists a search's actives and alumni apart", () => {
+  it("lists a search's members and alumni apart", () => {
     state.dir = directory({
       search: {
         ...directory().search,
@@ -735,7 +750,7 @@ describe("DirectoryPage", () => {
       },
     });
     render(<DirectoryPage />);
-    expect(screen.getAllByText("Actives")).toHaveLength(2);
+    expect(screen.getAllByText("Members")).toHaveLength(2);
     expect(screen.getAllByText("Alumni")).toHaveLength(2);
     expect(
       screen.getByRole("button", { name: "Cole Hartman" }),

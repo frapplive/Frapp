@@ -12,7 +12,7 @@ import type { CalendarFeed } from '#domain/entities/calendar-feed.entity';
 import type { Event } from '#domain/entities/event.entity';
 import { TaskStatus, type TaskView } from '#domain/entities/task.entity';
 import type { EventService } from '../event.service';
-import type { TaskService } from '../task.service';
+import type { TaskReadService } from '../task-read.service';
 import type { RbacService } from '../rbac.service';
 
 const CHAPTER = 'chapter-1';
@@ -188,7 +188,7 @@ function setup({
     members as never,
     rbac as unknown as RbacService,
     eventService as unknown as EventService,
-    taskService as unknown as TaskService,
+    taskService as unknown as TaskReadService,
     config,
   );
   return { service, feeds, eventService, taskService, rbac };

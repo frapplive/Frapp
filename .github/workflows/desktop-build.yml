@@ -19,11 +19,6 @@ on:
       - "packages/theme/src/tokens.ts"
       - "packages/typescript-config/base.json"
       - ".github/workflows/desktop-build.yml"
-      # The only macOS and Windows install in CI: a lockfile or toolchain change
-      # that breaks those platforms should fail here, not on the next desktop PR.
-      - "package-lock.json"
-      - "package.json"
-      - ".github/actions/node-setup/**"
   push:
     branches: [main]
     paths:
@@ -33,8 +28,11 @@ on:
       - "packages/theme/src/tokens.ts"
       - "packages/typescript-config/base.json"
       - ".github/workflows/desktop-build.yml"
-      # The only macOS and Windows install in CI: a lockfile or toolchain change
-      # that breaks those platforms should fail here, not on the next desktop PR.
+      # The only macOS and Windows install in CI, so a dependency or toolchain
+      # change is tried on them once it lands. Not on its pull request (#8810):
+      # no red run there was ever a break on those platforms, only a Mac that
+      # GitHub never handed over. A lockfile that lost another platform's
+      # packages is caught there without one (dependency-layout.test.mjs).
       - "package-lock.json"
       - "package.json"
       - ".github/actions/node-setup/**"

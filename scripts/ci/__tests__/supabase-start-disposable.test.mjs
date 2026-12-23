@@ -283,10 +283,11 @@ describe("every CI start of the disposable stack goes through the script", () =>
     }
   });
 
-  it("its callers use it: the migration-replay check, the production rehearsal and the backup restore", () => {
+  it("its callers use it: the migration-replay check, the production rehearsal, the backup restore and the app walk", () => {
     const callers = stepsRunning("scripts/ci/supabase-start-disposable.sh").map((s) => `${s.workflowFile}:${s.jobId}`);
     assert.deepEqual(callers.sort(), [
       "_deploy.yml:deploy",
+      "ci.yml:web-app-walk",
       "db-backup.yml:restore-production",
       "migration-drift-gate.yml:migration-replay",
     ]);

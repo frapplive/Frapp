@@ -4,14 +4,17 @@
  * Realtime can report `SUBSCRIBED` once a channel has joined, before the
  * replication behind its `postgres_changes` is streaming. A row written in
  * between is never delivered, and the manager has already acted on the
- * `SUBSCRIBED`: a thread ran its gap-recovery read, the inbox reported
- * `joined`. The fake server below models exactly that gap, from realtime-js
+ * `SUBSCRIBED`: a thread ran its gap-recovery read. The fake server below models exactly that gap, from realtime-js
  * 2.119's own description of `postgres_changes_options.wait`: without `wait`
  * the join reports `SUBSCRIBED` at once and frames are dropped until
  * `startStreaming`; with it, `SUBSCRIBED` waits for the stream. Each test
  * writes a row inside the gap and expects it to reach the member. Against
  * local Realtime the same gap was real: the first join after a restart
  * missed such a row without `wait` and caught it with it.
+ *
+ * The inbox is a broadcast the database sends (#5754), on a road of its own
+ * and a faster one: it carries signals from its `SUBSCRIBED` on, and one can
+ * arrive before the row it is about.
  */
 
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -19,10 +22,11 @@ import { QueryClient } from "@tanstack/react-query";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   chatRealtime,
-  INBOX_TOPIC,
+  HEAL_GRACE_MS,
   type BackfillFetcher,
   type MessageActivity,
 } from "./realtime-manager";
+import { inboxTopic } from "./change-topics";
 import {
   chatMessagesKey,
   type ChannelCache,
@@ -36,6 +40,11 @@ type ChangeHandler = (payload: {
   new: RawChatMessage;
 }) => void;
 
+type SignalHandler = (msg: { payload: unknown }) => void;
+
+const VIEWER = "11111111-1111-4111-8111-111111111111";
+const INBOX = inboxTopic(VIEWER);
+
 interface ServerChannel {
   topic: string;
   wait: boolean;
@@ -46,6 +55,8 @@ interface ServerChannel {
     filter?: string;
     handler: ChangeHandler;
   }>;
+  /** The inbox's handler for a message signal. */
+  onSignal: SignalHandler | null;
   status: ((status: SubscribeStatus) => void) | null;
 }
 
@@ -71,6 +82,7 @@ function makeServer() {
           streaming: false,
           joinedNotReported: false,
           bindings: [],
+          onSignal: null,
           status: null,
         };
         const fake = {
@@ -79,8 +91,11 @@ function makeServer() {
             (
               type: string,
               filter: { event?: string; table?: string; filter?: string },
-              handler: ChangeHandler,
+              handler: ChangeHandler & SignalHandler,
             ) => {
+              if (type === "broadcast" && filter.event === "message") {
+                server.onSignal = handler;
+              }
               if (
                 type === "postgres_changes" &&
                 filter.table === "chat_messages"
@@ -137,7 +152,11 @@ function makeServer() {
     join(topic: string) {
       const ch = channel(topic);
       if (ch.wait) ch.joinedNotReported = true;
-      else ch.status?.("SUBSCRIBED");
+      else {
+        // A broadcast has no stream behind it to wait for.
+        if (ch.onSignal) ch.streaming = true;
+        ch.status?.("SUBSCRIBED");
+      }
     },
     /** The replication behind the channel is live. With `wait`, `SUBSCRIBED` now. */
     startStreaming(topic: string) {
@@ -148,9 +167,10 @@ function makeServer() {
         ch.status?.("SUBSCRIBED");
       }
     },
-    /** A message is written; each streaming channel whose filter matches gets it. */
+    /** A message is written: the inbox is signalled, and each streaming channel whose filter matches gets it. */
     insert(row: RawChatMessage) {
       rows.push(row);
+      this.signal("INSERT", row);
       for (const ch of byTopic.values()) {
         if (!ch.streaming) continue;
         for (const b of ch.bindings) {
@@ -161,20 +181,33 @@ function makeServer() {
         }
       }
     },
-    /** Delivers a single stream event to one topic only (models cross-topic arrival skew). */
-    deliverToTopic(
-      topic: string,
-      eventType: "INSERT" | "UPDATE",
-      row: RawChatMessage,
-    ) {
-      const ch = channel(topic);
-      if (!ch.streaming) return;
-      for (const b of ch.bindings) {
-        if (b.event && b.event !== "*" && b.event !== eventType) continue;
-        if (b.filter && b.filter !== `channel_id=eq.${row.channel_id}`)
-          continue;
-        b.handler({ eventType, new: row });
-      }
+    /** One statement wrote too many rows to name. */
+    signalBulk(channelId: string) {
+      byTopic.get(INBOX)?.onSignal?.({
+        payload: { op: "INSERT", channel_id: channelId, rows: null },
+      });
+    },
+    /** Only the inbox hears of it, as when it outruns the thread's own row. */
+    signal(op: "INSERT" | "UPDATE", row: RawChatMessage) {
+      const inbox = byTopic.get(INBOX);
+      if (!inbox?.streaming) return;
+      inbox.onSignal?.({
+        payload: {
+          op,
+          channel_id: row.channel_id,
+          rows: [
+            {
+              id: row.id,
+              client_message_id: row.client_message_id,
+              sender_id: row.sender_id,
+              thread_root_id: row.thread_root_id ?? null,
+              is_deleted: row.is_deleted ?? false,
+              deleted_at: row.deleted_at ?? null,
+              edited_at: row.edited_at ?? null,
+            },
+          ],
+        },
+      });
     },
   };
 }
@@ -210,6 +243,7 @@ describe("ChatRealtimeManager — SUBSCRIBED means streaming (#5022)", () => {
     ) as unknown as BackfillFetcher;
     chatRealtime.configure({
       queryClient,
+      viewerId: VIEWER,
       supabase: server.supabase,
       backfill,
       onMessageActivity: activity,
@@ -241,7 +275,7 @@ describe("ChatRealtimeManager — SUBSCRIBED means streaming (#5022)", () => {
     ]);
   });
 
-  test("the inbox reports `joined` only once a message written after its join would be reported", async () => {
+  test("the inbox reports a message written after its `joined`, and `joined` covers one before", async () => {
     const timeline: string[] = [];
     activity.mockImplementation((a) => {
       timeline.push(a.type === "message" ? `reported ${a.channelId}` : a.type);
@@ -252,23 +286,91 @@ describe("ChatRealtimeManager — SUBSCRIBED means streaming (#5022)", () => {
     };
     await flush();
 
-    server.join(INBOX_TOPIC);
-    await flush();
-    write("in-the-gap");
-    server.startStreaming(INBOX_TOPIC);
+    write("before");
+    server.join(INBOX);
     await flush();
     write("after");
     await flush();
 
-    // A message the stream never carried lands before `joined`, so the
-    // re-read `joined` can trigger (#4961) covers it; everything after
-    // `joined` arrives as activity.
+    // `joined` can lead to a re-read (#4961), which covers what came before.
     expect(timeline).toEqual([
-      "wrote in-the-gap",
+      "wrote before",
       "joined",
       "wrote after",
       "reported after",
     ]);
+  });
+
+  test("a bulk write in the open gap is read by the thread that skipped its first read", async () => {
+    const backfill = vi.fn(async (channelId: string) =>
+      server.rows.filter((r) => r.channel_id === channelId),
+    ) as ReturnType<typeof vi.fn> & BackfillFetcher;
+    chatRealtime.destroy();
+    chatRealtime.configure({
+      queryClient,
+      viewerId: VIEWER,
+      supabase: server.supabase,
+      backfill,
+      onMessageActivity: activity,
+    });
+    await flush();
+    server.join(INBOX);
+    chatRealtime.beginNewestRead("c1").complete(null);
+    chatRealtime.subscribe("c1");
+    await flush();
+    server.join("chat:channel:c1");
+    server.startStreaming("chat:channel:c1");
+    await flush();
+    expect(backfill).not.toHaveBeenCalled();
+
+    server.signalBulk("c1");
+    await flush();
+    expect(backfill).toHaveBeenCalledTimes(1);
+  });
+
+  test("a signal that outruns its row costs no read; one whose row never comes does", async () => {
+    vi.useFakeTimers();
+    try {
+      const backfill = vi.fn(async (channelId: string) =>
+        server.rows.filter((r) => r.channel_id === channelId),
+      ) as ReturnType<typeof vi.fn> & BackfillFetcher;
+      chatRealtime.destroy();
+      chatRealtime.configure({
+        queryClient,
+        viewerId: VIEWER,
+        supabase: server.supabase,
+        backfill,
+        onMessageActivity: activity,
+      });
+      await flush();
+      server.join(INBOX);
+      chatRealtime.beginNewestRead("c1").complete(null);
+      chatRealtime.subscribe("c1");
+      await flush();
+      server.join("chat:channel:c1");
+      server.startStreaming("chat:channel:c1");
+      await flush();
+
+      const late = message("late", "c1");
+      server.signal("INSERT", late);
+      await vi.advanceTimersByTimeAsync(HEAL_GRACE_MS / 2);
+      server.insert(late);
+      await vi.advanceTimersByTimeAsync(HEAL_GRACE_MS);
+      expect(backfill).not.toHaveBeenCalled();
+
+      const lost = message("lost", "c1");
+      server.rows.push(lost);
+      server.signal("INSERT", lost);
+      await vi.advanceTimersByTimeAsync(HEAL_GRACE_MS);
+      expect(backfill).toHaveBeenCalledTimes(1);
+      expect(
+        queryClient.getQueryData<ChannelCache>(chatMessagesKey("c1"))?.byId[
+          "lost"
+        ],
+      ).toBeDefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test("cold open skips backfill when inbox is streaming and no message lands before channel starts streaming", async () => {
@@ -278,14 +380,14 @@ describe("ChatRealtimeManager — SUBSCRIBED means streaming (#5022)", () => {
     chatRealtime.destroy();
     chatRealtime.configure({
       queryClient,
+      viewerId: VIEWER,
       supabase: server.supabase,
       backfill,
       onMessageActivity: activity,
     });
     await flush();
 
-    server.join(INBOX_TOPIC);
-    server.startStreaming(INBOX_TOPIC);
+    server.join(INBOX);
     await flush();
 
     const read = chatRealtime.beginNewestRead("c1");
@@ -315,14 +417,14 @@ describe("ChatRealtimeManager — SUBSCRIBED means streaming (#5022)", () => {
     chatRealtime.destroy();
     chatRealtime.configure({
       queryClient,
+      viewerId: VIEWER,
       supabase: server.supabase,
       backfill,
       onMessageActivity: activity,
     });
     await flush();
 
-    server.join(INBOX_TOPIC);
-    server.startStreaming(INBOX_TOPIC);
+    server.join(INBOX);
     await flush();
 
     const read = chatRealtime.beginNewestRead("c1");
@@ -352,14 +454,14 @@ describe("ChatRealtimeManager — SUBSCRIBED means streaming (#5022)", () => {
     chatRealtime.destroy();
     chatRealtime.configure({
       queryClient,
+      viewerId: VIEWER,
       supabase: server.supabase,
       backfill,
       onMessageActivity: activity,
     });
     await flush();
 
-    server.join(INBOX_TOPIC);
-    server.startStreaming(INBOX_TOPIC);
+    server.join(INBOX);
     await flush();
 
     // 1. Newest read completes (empty channel snapshot).
@@ -379,7 +481,10 @@ describe("ChatRealtimeManager — SUBSCRIBED means streaming (#5022)", () => {
     //    inbox stream only (never on readNewest or c1's channel stream).
     const missed = message("late-in-gap", "c1");
     server.rows.push(missed);
-    server.deliverToTopic(INBOX_TOPIC, "INSERT", missed);
+    server.signal("INSERT", missed);
+    await vi.waitFor(() => expect(backfill).toHaveBeenCalled(), {
+      timeout: HEAL_GRACE_MS + 1_000,
+    });
     await flush();
 
     expect(backfill).toHaveBeenCalledTimes(1);
@@ -405,14 +510,14 @@ describe("ChatRealtimeManager — SUBSCRIBED means streaming (#5022)", () => {
     chatRealtime.destroy();
     chatRealtime.configure({
       queryClient,
+      viewerId: VIEWER,
       supabase: server.supabase,
       backfill,
       onMessageActivity: activity,
     });
     await flush();
 
-    server.join(INBOX_TOPIC);
-    server.startStreaming(INBOX_TOPIC);
+    server.join(INBOX);
     await flush();
 
     // Seed the cache with the pre-edit snapshot from readNewest.
@@ -433,7 +538,10 @@ describe("ChatRealtimeManager — SUBSCRIBED means streaming (#5022)", () => {
     expect(backfill).not.toHaveBeenCalled();
 
     // Late inbox UPDATE for the edit committed in the open gap.
-    server.deliverToTopic(INBOX_TOPIC, "UPDATE", edited);
+    server.signal("UPDATE", edited);
+    await vi.waitFor(() => expect(backfill).toHaveBeenCalled(), {
+      timeout: HEAL_GRACE_MS + 1_000,
+    });
     await flush();
 
     expect(backfill).toHaveBeenCalledTimes(1);

@@ -395,11 +395,11 @@ export class ChannelAccessListService {
       who_can_post: input.who_can_post,
     };
     const kindsLabel = allowUsers
-      ? 'tier, role, pledge class or person'
-      : 'tier, role or pledge class';
+      ? 'tier, role, class or person'
+      : 'tier, role or class';
     const kindsPlural = allowUsers
-      ? 'tiers, roles, pledge classes and people'
-      : 'tiers, roles and pledge classes';
+      ? 'tiers, roles, classes and people'
+      : 'tiers, roles and classes';
     const entries: string[] = [];
     for (const [field, list] of Object.entries(lists)) {
       if (list == null) continue;
@@ -477,16 +477,12 @@ export class ChannelAccessListService {
               ? ['A major', 'major']
               : ['A class year', 'graduation year'];
           throw new BadRequestException(
-            `${what} can't decide who sees a channel, because members set their own ${theirs}. Pick ${allowUsers ? 'tiers, roles, pledge classes or people' : 'tiers, roles or pledge classes'} instead.`,
+            `${what} can't decide who sees a channel, because members set their own ${theirs}. Pick ${allowUsers ? 'tiers, roles, classes or people' : 'tiers, roles or classes'} instead.`,
           );
         }
         if (!known.has(channelListEntry(kind, id))) {
           const what =
-            kind === 'group'
-              ? 'pledge class'
-              : kind === 'user'
-                ? 'person'
-                : kind;
+            kind === 'group' ? 'class' : kind === 'user' ? 'person' : kind;
           throw new BadRequestException(
             `That ${what} isn't in this chapter anymore. Reload and pick again.`,
           );

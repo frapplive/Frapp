@@ -126,7 +126,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
   useAddInterestFormLabel: () => ({ mutate: vi.fn(), isPending: false }),
   useCurrentChapter: () => ({
-    data: state.vocabulary ? { vocabulary: state.vocabulary } : {},
+    data: { org_archetype: "ifc", vocabulary: state.vocabulary },
   }),
   useMyPermissions: () => ({
     data: state.permissions ? { permissions: state.permissions } : undefined,

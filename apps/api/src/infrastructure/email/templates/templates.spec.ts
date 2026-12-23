@@ -178,7 +178,7 @@ describe('the onboarding emails in the new look (#6566)', () => {
       [
         'Your details went to State IFC',
         'Northfield has joined State IFC on Frapp. As the form you filled in said, your name, email, class year and phone now also go to State IFC, which keeps one recruitment list for your school.',
-        "The council sees how many chapters you've signed up with, and which one you join. Other chapters don't see that you signed up with Northfield.",
+        "The council sees which chapters you picked, and which one you join. It can share these details with staff at your school. Other chapters don't see that you signed up with Northfield.",
         'To withdraw or delete your recruitment information, use the "Withdraw or delete my info" link in the confirmation email Northfield\'s form sent you.',
         'Sent by Frapp for Northfield',
       ].join('\n\n'),

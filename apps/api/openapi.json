@@ -16509,7 +16509,7 @@
             }
           },
           "404": {
-            "description": "That pledge class, class year or major no longer exists."
+            "description": "That class, class year or major no longer exists."
           },
           "410": {
             "description": "Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app."
@@ -25292,7 +25292,7 @@
     },
     "/v1/users/me/release-ring": {
       "get": {
-        "description": "The caller's own ring when an officer set one, else beta for an active member of a beta chapter, else stable. The apps read it with their first screen, as `GET /v1/bootstrap`'s `release_ring`.",
+        "description": "The caller's own ring when an officer set one, else beta for a member of a beta chapter, else stable. The apps read it with their first screen, as `GET /v1/bootstrap`'s `release_ring`.",
         "operationId": "ReleaseRingController_get_v1",
         "parameters": [],
         "responses": {
@@ -29221,47 +29221,8 @@
       }
     },
     "/v1/council/recruitment/seasons": {
-      "get": {
-        "description": "Newest first. 403 `council.recruitment_off` for a council whose recruitment model is `none`.",
-        "operationId": "CouncilRecruitmentController_listSeasons_v1",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/RecruitmentSeasonDto"
-                  }
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "The council's recruitment seasons",
-        "tags": [
-          "Council recruitment"
-        ]
-      },
       "post": {
-        "description": "409 `council.season_exists` for a term the council already has; 400 when it closes before it opens. 403 `council.recruitment_off` for a council whose recruitment model is `none`.",
+        "description": "409 `council.season_exists` for a term the council already has; 400 when it closes before it opens. It opens and closes on its dates. 403 `council.recruitment_off` for a council whose recruitment model is `none`.",
         "operationId": "CouncilRecruitmentController_createSeason_v1",
         "parameters": [],
         "requestBody": {
@@ -29360,7 +29321,7 @@
             "bearer": []
           }
         ],
-        "summary": "Change a season: its dates, status or retention",
+        "summary": "Change a season: its dates or retention",
         "tags": [
           "Council recruitment"
         ]
@@ -29368,12 +29329,12 @@
     },
     "/v1/council/recruitment/pnms": {
       "get": {
-        "description": "Shared fields, never a phone number. Counts only until the season is closed. 404 `council.season_not_found`. 403 `council.recruitment_off` for a council whose recruitment model is `none`.",
+        "description": "Every candidate with the forms they filled out and the chapters they picked, and each member chapter's counts. Without `term`, the open season, else the next, else the last; `season` is null when there is none. Never a phone number, a chapter's pipeline, or who has a bid. Logged per candidate. 404 `council.season_not_found`. 403 `council.recruitment_off` for a council whose recruitment model is `none`.",
         "operationId": "CouncilRecruitmentController_masterList_v1",
         "parameters": [
           {
             "name": "term",
-            "required": true,
+            "required": false,
             "in": "query",
             "schema": {
               "maxLength": 40,
@@ -29409,7 +29370,7 @@
             "bearer": []
           }
         ],
-        "summary": "The council's master list for a season",
+        "summary": "The council's Recruitment page for a season",
         "tags": [
           "Council recruitment"
         ]
@@ -48473,6 +48434,10 @@
           "agree": {
             "type": "boolean",
             "description": "\"I agree, and I'm 18 or older\": must be true."
+          },
+          "consent_version": {
+            "type": "string",
+            "description": "The form's `consent.version`, as the page showed it: the words this person agreed to. Left out by a page opened before pages sent it, which is recorded under the first version."
           }
         },
         "required": [
@@ -57505,6 +57470,44 @@
           "chapter_id"
         ]
       },
+      "CreateRecruitmentSeasonDto": {
+        "type": "object",
+        "properties": {
+          "term": {
+            "type": "string",
+            "example": "Spring 2027",
+            "maxLength": 40
+          },
+          "opens_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closes_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "bid_window_opens_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "bid_window_closes_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "pnm_retention_days": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 180
+          }
+        },
+        "required": [
+          "term",
+          "opens_at",
+          "closes_at"
+        ]
+      },
       "RecruitmentSeasonDto": {
         "type": "object",
         "properties": {
@@ -57537,7 +57540,7 @@
               "open",
               "closed"
             ],
-            "description": "Until it is `closed`, the council sees interests as counts only."
+            "description": "Set by its dates: `planned`, then `open`, then `closed`."
           },
           "pnm_retention_days": {
             "type": "number",
@@ -57553,52 +57556,6 @@
           "bid_window_closes_at",
           "status",
           "pnm_retention_days"
-        ]
-      },
-      "CreateRecruitmentSeasonDto": {
-        "type": "object",
-        "properties": {
-          "term": {
-            "type": "string",
-            "example": "Spring 2027",
-            "maxLength": 40
-          },
-          "opens_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "closes_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "bid_window_opens_at": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "bid_window_closes_at": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "planned",
-              "open",
-              "closed"
-            ]
-          },
-          "pnm_retention_days": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 180
-          }
-        },
-        "required": [
-          "term",
-          "opens_at",
-          "closes_at"
         ]
       },
       "UpdateRecruitmentSeasonDto": {
@@ -57622,14 +57579,6 @@
             "format": "date-time",
             "nullable": true
           },
-          "status": {
-            "type": "string",
-            "enum": [
-              "planned",
-              "open",
-              "closed"
-            ]
-          },
           "pnm_retention_days": {
             "type": "number",
             "minimum": 0,
@@ -57637,7 +57586,7 @@
           }
         }
       },
-      "ChapterTotalDto": {
+      "CouncilChapterCountsDto": {
         "type": "object",
         "properties": {
           "chapter_id": {
@@ -57647,17 +57596,65 @@
           "name": {
             "type": "string"
           },
+          "mark_text": {
+            "type": "string",
+            "nullable": true,
+            "description": "Its short name, else the letters it shows, else null."
+          },
           "interested": {
-            "type": "number"
+            "type": "number",
+            "description": "How many candidates picked it."
+          },
+          "bids": {
+            "type": "number",
+            "description": "Every bid it sent, whatever came of it."
+          },
+          "bids_out": {
+            "type": "number",
+            "description": "Bids waiting for an answer."
+          },
+          "joined": {
+            "type": "number",
+            "description": "Bids accepted."
           }
         },
         "required": [
           "chapter_id",
           "name",
-          "interested"
+          "mark_text",
+          "interested",
+          "bids",
+          "bids_out",
+          "joined"
         ]
       },
-      "MasterListRowDto": {
+      "CouncilCandidateFormDto": {
+        "type": "object",
+        "properties": {
+          "chapter_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The chapter whose form it was; null for the council's own."
+          },
+          "label": {
+            "type": "string",
+            "nullable": true,
+            "example": "quad-table",
+            "description": "The QR code's label it came from."
+          },
+          "filled_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "chapter_id",
+          "label",
+          "filled_at"
+        ]
+      },
+      "CouncilCandidateDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -57687,14 +57684,6 @@
             "type": "boolean",
             "description": "Whether the person proved the school address. An imported record that hasn't reaches no chapter."
           },
-          "source": {
-            "type": "string",
-            "enum": [
-              "interest_form",
-              "council_registration",
-              "council_import"
-            ]
-          },
           "registered_at": {
             "type": "string",
             "format": "date-time"
@@ -57703,13 +57692,22 @@
             "type": "boolean",
             "description": "Whether a phone number is on file. Reading it is `GET …/phone`, logged."
           },
-          "interest_count": {
-            "type": "number",
-            "description": "How many of the council's member chapters they showed interest in."
+          "forms": {
+            "description": "Every form they filled out, the first one first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CouncilCandidateFormDto"
+            }
           },
-          "interested_chapter_ids": {
-            "nullable": true,
-            "description": "Which member chapters, by id: null until the season is closed (counts only in season).",
+          "chapter_ids": {
+            "description": "The member chapters they picked, by id.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "joined_chapter_ids": {
+            "description": "The member chapters whose bid they accepted, by id.",
             "type": "array",
             "items": {
               "type": "string"
@@ -57724,42 +57722,53 @@
           "school_email",
           "class_year",
           "email_verified",
-          "source",
           "registered_at",
           "has_phone",
-          "interest_count",
-          "interested_chapter_ids"
+          "forms",
+          "chapter_ids",
+          "joined_chapter_ids"
         ]
       },
       "MasterListDto": {
         "type": "object",
         "properties": {
           "season": {
-            "$ref": "#/components/schemas/RecruitmentSeasonDto"
+            "nullable": true,
+            "description": "The season shown; null for a council that hasn't made one.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RecruitmentSeasonDto"
+              }
+            ]
           },
-          "counts_only": {
-            "type": "boolean",
-            "description": "True while the season isn't closed: interests are counts only."
-          },
-          "chapter_totals": {
-            "description": "Interest per accepted chapter. Empty until the season is closed: beside each PNM's count, totals could tell where a PNM signed up.",
+          "seasons": {
+            "description": "Every season the council has, newest first.",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ChapterTotalDto"
+              "$ref": "#/components/schemas/RecruitmentSeasonDto"
             }
           },
-          "pnms": {
+          "chapters": {
+            "description": "The member chapters, by name.",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/MasterListRowDto"
+              "$ref": "#/components/schemas/CouncilChapterCountsDto"
+            }
+          },
+          "candidates": {
+            "description": "Newest sign-up first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CouncilCandidateDto"
             }
           }
         },
         "required": [
           "season",
-          "counts_only",
-          "chapter_totals",
-          "pnms"
+          "seasons",
+          "chapters",
+          "candidates"
         ]
       },
       "PnmPhoneDto": {

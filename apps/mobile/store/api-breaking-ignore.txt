@@ -306,6 +306,23 @@ DELETE /v1/geofences/{id} api path removed without deprecation
 POST /v1/study-sessions/heartbeat removed the request body
 POST /v1/study-sessions/resume removed the request body
 
+# #8788 turns the council's list into one master list, with the season and the chapters in the same
+# answer, and drops the season list beside it. No screen on web or phone ever called either route:
+# at every shipped SHA, `git grep -E 'council/recruitment|CouncilRecruit|PnmList' <sha> -- apps/mobile`
+# finds nothing.
+GET /v1/council/recruitment/seasons api removed without deprecation
+GET /v1/council/recruitment/pnms removed the required property 'chapter_totals' from the response with the '200' status
+GET /v1/council/recruitment/pnms removed the required property 'counts_only' from the response with the '200' status
+GET /v1/council/recruitment/pnms removed the required property 'pnms' from the response with the '200' status
+GET /v1/council/recruitment/pnms removed the required property 'season/bid_window_closes_at' from the response with the '200' status
+GET /v1/council/recruitment/pnms removed the required property 'season/bid_window_opens_at' from the response with the '200' status
+GET /v1/council/recruitment/pnms removed the required property 'season/closes_at' from the response with the '200' status
+GET /v1/council/recruitment/pnms removed the required property 'season/opens_at' from the response with the '200' status
+GET /v1/council/recruitment/pnms removed the required property 'season/pnm_retention_days' from the response with the '200' status
+GET /v1/council/recruitment/pnms removed the required property 'season/status' from the response with the '200' status
+GET /v1/council/recruitment/pnms removed the required property 'season/term' from the response with the '200' status
+GET /v1/council/recruitment/pnms the response property 'season' became nullable for the status '200'
+
 # #8823: a bid is given and answered outside Frapp, so the page a bid link opened, the one-tap confirmation of a
 # recorded acceptance and the bid-night screen are gone. The 26 listed SHAs, checked 2026-12-23 with `git grep`:
 # - /v1/bids/*: only 204eacc9, 2b0cf29e and 1a3082e3 have it. Its callers under apps/mobile are

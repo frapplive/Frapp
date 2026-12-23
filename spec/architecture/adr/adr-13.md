@@ -25,7 +25,7 @@
   secrets) and re-observed 2026-09-05 via the repository API (`"visibility": "public"`). **When the
   flip happened is not recorded anywhere**, and 2026-08-21 is the date someone first looked, not the
   date it changed — do not use it as the start of a public-exposure window. Consequently: GitHub-native secret scanning, push protection and code scanning are
-  **available**, not stopped — the `secret-scan` gate is still required and still runs, but whether
+  **available**, not stopped — the secret-scan gate is still required and still runs, but whether
   to adopt the native features as well, or instead, has not been decided; ADR-17's revisit trigger
   has fired and is unactioned. And Actions minutes are **not** metered. The CodeRabbit consequence is the
   one worth reading twice: its free OSS tier would apply again, and that constraint is exactly what

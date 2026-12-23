@@ -26,7 +26,7 @@
 //   * anything else: nothing.
 //
 // A named platform now waits for this job too, so a malformed registry on the dispatched ref
-// stops it; CI's `api-contract-check` parses that file on every change.
+// stops it; CI's `lint-and-typecheck` parses that file on every change.
 //
 // TRUST. This script is the trusted ref's (the dispatched `main`), and so is the registry it
 // reads. The shipped commit is a separate checkout (`DEPLOYED_DIR`) whose dependencies were

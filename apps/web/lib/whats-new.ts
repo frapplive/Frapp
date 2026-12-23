@@ -3,9 +3,9 @@
  * (#3943; `spec/ui/web-dashboard/README.md` § What's new). The rule is
  * `decideWhatsNew` in `@repo/validation`, shared with the phone
  * (`apps/mobile/lib/whats-new.ts`). This file holds what the browser feeds
- * it, the browser's memory of what it showed, and the unread state the
- * account menu's row and the host read; `components/whats-new/whats-new-host.tsx` shows
- * the dialog.
+ * it and the browser's memory of what it showed; the unread state the account
+ * menu's row reads is `lib/whats-new-unread.ts`, and
+ * `frapp/shell/whats-new-host.tsx` shows the dialog.
  *
  * The marker is per browser ({@link WHATS_NEW_SEEN_STORAGE_KEY} in
  * `localStorage`), as the phone's is per phone, and the account records the
@@ -20,7 +20,6 @@
  * ({@link accountPredatesNote}).
  */
 
-import { useSyncExternalStore } from "react";
 import {
   RELEASE_NOTES,
   isLaterReleaseNoteVersion,
@@ -28,6 +27,7 @@ import {
   releaseNoteVersion,
   type ReleaseNote,
 } from "@repo/validation";
+import { setPending, setQuiet } from "@/lib/whats-new-unread";
 
 /** `releaseNoteVersion` of the newest entry this browser has shown or skipped. */
 export const WHATS_NEW_SEEN_STORAGE_KEY = "frapp.web.whats-new-seen";
@@ -80,44 +80,6 @@ export function accountPredatesNote(
   const time = Date.parse(createdAt);
   if (Number.isNaN(time)) return false;
   return releaseNoteDay(new Date(time)) < note.date;
-}
-
-// ── Unread ──────────────────────────────────────────────────────────────────
-// Two marks light the account menu's row. `pending`: the host has found
-// entries this browser hasn't shown and hasn't opened them yet (something was
-// in the way, or the open delay is running); the host reads it back to know
-// there is something to open. `quiet`: another device already showed them
-// (#4043), so nothing opens and the row stays marked until What's new is
-// opened here, across reloads.
-
-export interface WhatsNewPending {
-  /** What the host fed the rule, kept for its open-time check. */
-  readonly existingInstall: boolean;
-}
-
-let pending: WhatsNewPending | null = null;
-let quiet = false;
-const listeners = new Set<() => void>();
-
-function notify(): void {
-  for (const listener of listeners) listener();
-}
-
-function setPending(next: WhatsNewPending | null): void {
-  if (pending === next) return;
-  pending = next;
-  notify();
-}
-
-function setQuiet(next: boolean): void {
-  if (quiet === next) return;
-  quiet = next;
-  notify();
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
 }
 
 /** There are entries this browser hasn't shown: light the account menu's row. */
@@ -196,26 +158,8 @@ export function skipWhatsNew(version: string): void {
   setPending(null);
 }
 
-export function useWhatsNewPending(): WhatsNewPending | null {
-  return useSyncExternalStore(
-    subscribe,
-    () => pending,
-    () => null,
-  );
-}
-
-export function useWhatsNewUnread(): boolean {
-  const isPending = useWhatsNewPending() !== null;
-  const isQuiet = useSyncExternalStore(
-    subscribe,
-    () => quiet,
-    () => false,
-  );
-  return isPending || isQuiet;
-}
-
 /** Test seam: a fresh page load. */
 export function resetWhatsNewForTests(): void {
-  pending = null;
-  quiet = false;
+  setPending(null);
+  setQuiet(false);
 }

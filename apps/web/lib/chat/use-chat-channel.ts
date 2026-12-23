@@ -138,7 +138,12 @@ import { usePersistedChannelTail } from "./use-first-chunk-cache";
 // A message cache some writer left out of order is drawn sorted and reported
 // to Sentry (#7581). Set where chat code loads, not at Sentry's init, so the
 // web's first client script doesn't carry chat-core; a no-op without a DSN.
-setCacheOrderReporter(sentryCacheOrderReporter(Sentry));
+setCacheOrderReporter(
+  sentryCacheOrderReporter({
+    addBreadcrumb: Sentry.addBreadcrumb,
+    captureMessage: Sentry.captureMessage,
+  }),
+);
 
 export interface UseChatChannelResult {
   messages: ChatMessage[];

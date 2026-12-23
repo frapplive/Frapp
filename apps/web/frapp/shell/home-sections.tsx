@@ -7,12 +7,15 @@ import {
   shownNeedsYou,
   SIDEBAR_SAVE_FAILED_LINE,
   useNeedsYou,
+  useNeedsYouState,
   useNeedsYouWrites,
   useNowOrNext,
+  useNowOrNextState,
   useSetSidebarSectionCollapsed,
   useSidebarPreferences,
   type NeedsYouRow,
 } from "@repo/hooks";
+import { HomePlacesProvider, type HomePlaces } from "@repo/hooks/home-places";
 import { useShellLook } from "@repo/hooks/shell-look";
 import {
   CHANNELS_HOME_WORDS,
@@ -32,6 +35,7 @@ import { pressAttributes } from "../ui/press-name";
 import { S, type SymbolIcon } from "../ui/symbol";
 import { errorToast, tellNoticeAs } from "../ui/toast";
 import { AwayCard } from "./away-card";
+import { HomePlace } from "./home-place";
 import { HOME_ROW_CLASS, HOME_ROW_SYMBOL_CLASS, QuietLine } from "./home-row";
 import { LIST_HEADING_CLASS, ListHeading } from "./list-heading";
 import { useGoToConversation } from "./open-channel";
@@ -69,21 +73,24 @@ const TICK_CLASS =
 /**
  * What the sidebar shows over the channels (#8304, #8301): a new chapter's
  * setup (#6563), then While you were away (#8298), then Now, or Up next, then
- * Needs you, the same rows and rules as the phone's Channels tab. They scroll with the list, and each is
- * not there at all while it has nothing.
+ * Needs you, the same rows and rules as the phone's Channels tab. They scroll
+ * with the list, and each is not there at all while it has nothing. While its
+ * reads are out it holds the room it took last time (`HomePlace`).
  */
-export function HomeSections() {
+export function HomeSections({ places }: { places: HomePlaces }) {
   return (
     // Their rows' menus are their own: a right click here isn't the
     // list's, which opens its filters.
     <div
-      className="fr:flex fr:shrink-0 fr:flex-col fr:pb-1 fr:empty:hidden"
+      className="fr:flex fr:shrink-0 fr:flex-col fr:has-[>*:not(:empty)]:pb-1"
       onContextMenu={(event) => event.stopPropagation()}
     >
-      <SetupRow />
-      <AwayCard />
-      <NowOrNext />
-      <NeedsYou />
+      <HomePlacesProvider value={places}>
+        <SetupRow />
+        {places.waiting ? null : <AwayCard />}
+        <NowOrNext />
+        <NeedsYou />
+      </HomePlacesProvider>
     </div>
   );
 }
@@ -91,60 +98,71 @@ export function HomeSections() {
 /** Now with a row for each event that is on, or Up next with the one ahead. */
 function NowOrNext() {
   const router = useRouter();
-  const { events } = channelsHomeReads(useShellLook().access);
+  const { chapter, access } = useShellLook();
+  const { events } = channelsHomeReads(access);
   const shown = useNowOrNext({ enabled: events });
-  if (!shown) return null;
+  const reads = useNowOrNextState({ enabled: events });
+  const state = chapter ? reads : "coming";
+  if (!shown) {
+    return (
+      <HomePlace part="now" state={state}>
+        {null}
+      </HomePlace>
+    );
+  }
   const on = shown.kind === "now";
   const rows = on
     ? shown.rows
     : [{ ...shown, until: null, narrowRest: shown.meta || null }];
   const title = on ? CHANNELS_HOME_WORDS.now : CHANNELS_HOME_WORDS.upNext;
   return (
-    <section aria-label={title}>
-      <div aria-hidden="true" className={LIST_HEADING_CLASS}>
-        {title}
-      </div>
-      <div className="fr:overflow-hidden fr:rounded-control fr:bg-fill-hover">
-        {rows.map((row) => (
-          <button
-            key={row.eventId}
-            type="button"
-            {...pressAttributes(on ? "Now event" : "Up next event")}
-            {...warmsAddress(eventWebHref(row.eventId))}
-            onClick={() => router.push(eventWebHref(row.eventId))}
-            className={cn(
-              HOME_ROW_CLASS,
-              "fr:px-3 fr:py-1.5 fr:hover:bg-fill-hover",
-              FOCUS_CLASS,
-            )}
-          >
-            <span className="fr:relative fr:shrink-0">
-              <S.event
-                aria-hidden="true"
-                className="fr:size-icon-small fr:text-text-muted"
-              />
-              {on ? (
-                <OnDot className="fr:absolute fr:-top-1 fr:-right-1" />
-              ) : null}
-            </span>
-            <span className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col">
-              <span className="fr:truncate fr:text-label fr:text-text">
-                <EmojiText text={row.title} />
+    <HomePlace part="now" state={state}>
+      <section aria-label={title}>
+        <div aria-hidden="true" className={LIST_HEADING_CLASS}>
+          {title}
+        </div>
+        <div className="fr:overflow-hidden fr:rounded-control fr:bg-fill-hover">
+          {rows.map((row) => (
+            <button
+              key={row.eventId}
+              type="button"
+              {...pressAttributes(on ? "Now event" : "Up next event")}
+              {...warmsAddress(eventWebHref(row.eventId))}
+              onClick={() => router.push(eventWebHref(row.eventId))}
+              className={cn(
+                HOME_ROW_CLASS,
+                "fr:px-3 fr:py-1.5 fr:hover:bg-fill-hover",
+                FOCUS_CLASS,
+              )}
+            >
+              <span className="fr:relative fr:shrink-0">
+                <S.event
+                  aria-hidden="true"
+                  className="fr:size-icon-small fr:text-text-muted"
+                />
+                {on ? (
+                  <OnDot className="fr:absolute fr:-top-1 fr:-right-1" />
+                ) : null}
               </span>
-              {row.until || row.narrowRest ? (
-                <span className="fr:truncate fr:text-meta fr:text-text-muted">
-                  {row.until ? (
-                    <span className="fr:text-ok">{row.until}</span>
-                  ) : null}
-                  {row.until && row.narrowRest ? " · " : null}
-                  {row.narrowRest}
+              <span className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col">
+                <span className="fr:truncate fr:text-label fr:text-text">
+                  <EmojiText text={row.title} />
                 </span>
-              ) : null}
-            </span>
-          </button>
-        ))}
-      </div>
-    </section>
+                {row.until || row.narrowRest ? (
+                  <span className="fr:truncate fr:text-meta fr:text-text-muted">
+                    {row.until ? (
+                      <span className="fr:text-ok">{row.until}</span>
+                    ) : null}
+                    {row.until && row.narrowRest ? " · " : null}
+                    {row.narrowRest}
+                  </span>
+                ) : null}
+              </span>
+            </button>
+          ))}
+        </div>
+      </section>
+    </HomePlace>
   );
 }
 
@@ -170,8 +188,11 @@ export function OnDot({ className }: { className?: string }) {
 function NeedsYou() {
   const router = useRouter();
   const go = useGoToConversation();
-  const { tasks } = channelsHomeReads(useShellLook().access);
+  const { chapter, access } = useShellLook();
+  const { tasks } = channelsHomeReads(access);
   const list = useNeedsYou({ tasks });
+  const reads = useNeedsYouState({ tasks });
+  const state = chapter ? reads : "coming";
   const folded = useSidebarPreferences().collapsed.has("needs-you");
   const fold = useSetSidebarSectionCollapsed(SAVE_FAILED);
   const writes = useNeedsYouWrites(sayWrite);
@@ -189,7 +210,16 @@ function NeedsYou() {
       }}
     />
   );
-  if (!list) return dialog;
+  if (!list) {
+    return (
+      <>
+        <HomePlace part="needs-you" state={state}>
+          {null}
+        </HomePlace>
+        {dialog}
+      </>
+    );
+  }
 
   const addressOf = (row: NeedsYouRow) =>
     row.kind === "task" ? taskPagePath(row.taskId) : chatDeepLink(row);
@@ -254,48 +284,52 @@ function NeedsYou() {
 
   const { rows, more } = shownNeedsYou(list.rows, all);
   return (
-    <section aria-label={CHANNELS_HOME_WORDS.needsYou}>
-      <ListHeading
-        {...pressAttributes("Needs you heading")}
-        title={CHANNELS_HOME_WORDS.needsYou}
-        count={list.rows.length}
-        collapsed={folded}
-        onClick={() =>
-          fold.mutate({ sectionKey: "needs-you", collapsed: !folded })
-        }
-      />
-      {folded ? null : (
-        <>
-          {rows.map((row) => draw(row, true))}
-          {more > 0 ? (
-            <QuietLine
-              track={all ? "Needs you show less" : "Needs you show more"}
-              icon={all ? S.collapse : S.expand}
-              expanded={all}
-              onClick={() => setAll(!all)}
-              className="fr:px-3"
-            >
-              {all
-                ? CHANNELS_HOME_WORDS.showLess
-                : CHANNELS_HOME_WORDS.showMore(more)}
-            </QuietLine>
-          ) : null}
-          {list.reminders.length > 0 ? (
-            <QuietLine
-              track="Needs you reminders set"
-              icon={S.remind}
-              expanded={ahead}
-              onClick={() => setAhead(!ahead)}
-              className="fr:px-3"
-            >
-              {CHANNELS_HOME_WORDS.remindersSet(list.reminders.length)}
-            </QuietLine>
-          ) : null}
-          {ahead ? list.reminders.map((row) => draw(row, false)) : null}
-        </>
-      )}
+    <>
+      <HomePlace part="needs-you" state={state} asLoaded={!all && !ahead}>
+        <section aria-label={CHANNELS_HOME_WORDS.needsYou}>
+          <ListHeading
+            {...pressAttributes("Needs you heading")}
+            title={CHANNELS_HOME_WORDS.needsYou}
+            count={list.rows.length}
+            collapsed={folded}
+            onClick={() =>
+              fold.mutate({ sectionKey: "needs-you", collapsed: !folded })
+            }
+          />
+          {folded ? null : (
+            <>
+              {rows.map((row) => draw(row, true))}
+              {more > 0 ? (
+                <QuietLine
+                  track={all ? "Needs you show less" : "Needs you show more"}
+                  icon={all ? S.collapse : S.expand}
+                  expanded={all}
+                  onClick={() => setAll(!all)}
+                  className="fr:px-3"
+                >
+                  {all
+                    ? CHANNELS_HOME_WORDS.showLess
+                    : CHANNELS_HOME_WORDS.showMore(more)}
+                </QuietLine>
+              ) : null}
+              {list.reminders.length > 0 ? (
+                <QuietLine
+                  track="Needs you reminders set"
+                  icon={S.remind}
+                  expanded={ahead}
+                  onClick={() => setAhead(!ahead)}
+                  className="fr:px-3"
+                >
+                  {CHANNELS_HOME_WORDS.remindersSet(list.reminders.length)}
+                </QuietLine>
+              ) : null}
+              {ahead ? list.reminders.map((row) => draw(row, false)) : null}
+            </>
+          )}
+        </section>
+      </HomePlace>
       {dialog}
-    </section>
+    </>
   );
 }
 

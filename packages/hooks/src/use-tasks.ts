@@ -17,6 +17,7 @@ import {
   type TaskProofKind,
 } from "@repo/validation";
 import { heldRow } from "./held-row";
+import { pickFields } from "./kept-rows";
 import {
   useActiveChapterId,
   useFrappClient,
@@ -69,6 +70,67 @@ export const taskKeys = {
     ["tasks", chapterId, "mention"] as const,
 };
 
+/** What the Calendar reads of a task (`selectCalendarTasks`, `openTasksByMeeting`). */
+const KEPT_TASK_FIELDS = [
+  "id",
+  "title",
+  "due_date",
+  "due_at",
+  "status",
+  "stored_status",
+  "sent_back_at",
+  "confirmed_at",
+  "points_awarded",
+  "point_reward",
+  "proof_kind",
+  "assignee_id",
+  "created_by",
+  "group_id",
+  "meeting_id",
+] as const;
+
+/**
+ * A `GET /v1/tasks` answer cut to what the Calendar draws of it, for the copy
+ * a device keeps (`kept-shell-parts.ts`): the member's own tasks still to do,
+ * and the ones they gave while anyone has theirs left, the finished ones too,
+ * so "2 of 4 done" says the same before the live read lands. Undefined when
+ * it isn't known whose they are.
+ */
+export function keptCalendarTasks(
+  data: unknown,
+  viewerUserId: string | null,
+): unknown[] | undefined {
+  if (!viewerUserId || !Array.isArray(data)) return undefined;
+  const rows = (data as (Record<string, unknown> | null)[]).filter(
+    (row) => row !== null && typeof row === "object",
+  ) as Record<string, unknown>[];
+  const own = (row: Record<string, unknown>) =>
+    row.assignee_id === viewerUserId;
+  const given = rows.filter(
+    (row) => row.created_by === viewerUserId && !own(row),
+  );
+  const left = new Set(
+    given.filter((row) => row.status !== "COMPLETED").map(givenTogether),
+  );
+  return rows
+    .filter((row) =>
+      own(row)
+        ? row.status !== "COMPLETED"
+        : row.created_by === viewerUserId && left.has(givenTogether(row)),
+    )
+    .map((row) => pickFields(row, KEPT_TASK_FIELDS));
+}
+
+/** One task handed to many, as the Calendar groups it (`selectCalendarTasks`): the same title at the same moment. */
+function givenTogether(row: Record<string, unknown>): string {
+  const title = typeof row.title === "string" ? row.title : "";
+  return JSON.stringify([
+    title.trim().toLowerCase(),
+    row.due_date ?? null,
+    row.due_at ?? null,
+  ]);
+}
+
 export type TaskStatus = "TODO" | "IN_PROGRESS" | "COMPLETED" | "OVERDUE";
 
 /** The fields the optimistic writes below touch, as much as we rely on. */
@@ -119,7 +181,7 @@ type TaskPatch = Partial<
  * What the server will *render* a task's status as, given the status it will
  * *store*.
  *
- * `OVERDUE` is never stored. `toDisplayStatus` (`task.service.ts`) synthesizes
+ * `OVERDUE` is never stored. `toDisplayStatus` (`task-view.service.ts`) synthesizes
  * it at read time for any `TODO` or `IN_PROGRESS` task past its due date, and
  * every read path applies it. So an optimistic write of the raw next status is
  * wrong for an overdue task: the cache would hold `IN_PROGRESS`, the next
@@ -412,7 +474,7 @@ export function invalidateTask(
  * The list is read in pages ({@link readAllTaskPages}) but cached whole.
  *
  * Assignee scoping is the server's, and no client argument can reproduce or
- * override it: `TaskService.list` returns the chapter's whole task set to a
+ * override it: `TaskReadService.list` returns the chapter's whole task set to a
  * `tasks:manage` holder and only the caller's own rows to everyone else. A
  * surface drawn as a personal board therefore has to filter by assignee itself,
  * or read {@link useOwnOpenTasks} when it only needs the caller's own open rows.

@@ -45,9 +45,15 @@ export const PROTECTED_ROUTE_PREFIXES = [
   "/found",
 ];
 
-function needsAuth(pathname: string) {
-  return PROTECTED_ROUTE_PREFIXES.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+/** Gated alone: a council's Recruitment, with a public page under it. */
+export const PROTECTED_PAGES = ["/recruitment"];
+
+export function needsAuth(pathname: string) {
+  return (
+    PROTECTED_PAGES.includes(pathname) ||
+    PROTECTED_ROUTE_PREFIXES.some(
+      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+    )
   );
 }
 
@@ -133,7 +139,7 @@ function readSupabaseEnv(): SupabaseEnv | null {
  * `createServerClient` is invoked per request (never at module load) so this
  * module can be imported in environments without production Supabase secrets.
  *
- * The CI Playwright job (`web-responsive-floor`) is not an example of the
+ * The signed-out Playwright run in CI (`npm run test:floor`) is not an example of the
  * missing-vars path, despite being the usual reason this matters:
  * `playwright.config.ts` injects stand-ins for both vars, so it reaches
  * passthrough via the `SUPABASE_AUTH_BYPASS` branch in `readSupabaseEnv()`
@@ -202,7 +208,7 @@ export async function proxy(request: NextRequest) {
   const env = readSupabaseEnv();
 
   // Environments without Supabase credentials, or with SUPABASE_AUTH_BYPASS
-  // set (e.g. the Playwright `web-responsive-floor` job in CI), cannot make auth
+  // set (e.g. the signed-out Playwright run in CI), cannot make auth
   // decisions. All routes proceed without redirects so pages render their
   // actual content. Real deployments always have valid env vars and never
   // set the bypass flag.
@@ -314,6 +320,7 @@ export const config = {
     "/welcome",
     "/start-council",
     "/found",
+    "/recruitment",
     "/dashboard/:path*",
     {
       source:

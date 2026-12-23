@@ -68,6 +68,10 @@ vi.mock("@/lib/chat/use-unread-jump", () => ({
   }),
 }));
 
+vi.mock("@/lib/launch/kept-shell-provider", () => ({
+  useKeepHomeHeights: () => () => {},
+}));
+
 vi.mock("@repo/hooks", async () => {
   const { settingsPagesHooks } = await import("@/test/settings-pages-fake");
   return {
@@ -186,14 +190,14 @@ import {
   CHAPTER_ONLY_PATHS,
   HOME_PATH,
   NEW_ACTION_SYMBOLS,
-  NOTIFICATION_PATHS,
   PLACE_PATHS,
   SHELL_PATHS,
   TAB_KEYS,
   TABS,
   isTabPath,
-  notificationPath,
 } from "@/frapp/shell/places";
+import { notificationPath } from "@/frapp/shell/notification-path";
+import { NOTIFICATION_PLACE } from "@repo/hooks/notification-rows";
 import { ShellTabBar } from "@/frapp/shell/tab-bar";
 import { FrappShell } from "@/frapp/shell/frapp-shell";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -281,22 +285,10 @@ describe("the phone shell's table of where things open", () => {
       ...TAB_KEYS.map((key) => TABS[key].path),
       ...Object.values(PLACE_PATHS),
     ];
-    for (const path of Object.values(NOTIFICATION_PATHS)) {
-      expect(known).toContain(path);
+    for (const place of Object.values(NOTIFICATION_PLACE)) {
+      if (place)
+        expect(known).toContain(notificationPath({ to: "place", place }));
     }
-  });
-
-  it("gives a notification nowhere to go when this member's shell lacks its place", () => {
-    const all = ["messages", "calendar", "directory"] as const;
-    expect(notificationPath("calendar", all)).toBe("/calendar");
-    expect(notificationPath("directory", all)).toBe("/directory");
-    // The chapter turned Calendar off, or the member can't see the roster.
-    expect(notificationPath("calendar", ["messages"])).toBeNull();
-    expect(notificationPath("directory", ["messages"])).toBeNull();
-    // Chat and Profile are every member's; a kind with no place has none.
-    expect(notificationPath("chat", [])).toBe("/chat");
-    expect(notificationPath("profile", [])).toBe("/profile");
-    expect(notificationPath(null, all)).toBeNull();
   });
 
   it("draws a symbol for every action the plus can hold", () => {

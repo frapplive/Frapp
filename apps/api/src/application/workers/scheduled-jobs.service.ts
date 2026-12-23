@@ -12,7 +12,7 @@ import {
 } from '../services/notification.service';
 import { PollService } from '../services/poll.service';
 import { ChatReportService } from '../services/chat-report.service';
-import { TaskService } from '../services/task.service';
+import { TaskNoticeService } from '../services/task-notice.service';
 import { planNextCopy } from '../services/task-series-schedule';
 import { LIVE_RECORDING_STALE_MS, type TaskSeries } from '#domain/entities';
 import {
@@ -298,7 +298,7 @@ export class ScheduledJobsService {
     private readonly memberRepo: IMemberRepository,
     private readonly chatReports: ChatReportService,
     private readonly eventExcuses: EventExcuseService,
-    private readonly taskService: TaskService,
+    private readonly taskNotices: TaskNoticeService,
     private readonly rbac: RbacService,
   ) {}
 
@@ -1271,7 +1271,7 @@ export class ScheduledJobsService {
       end: plan.nextDueDate === null,
     });
     if (!copy) return false;
-    await this.taskService.notifyAssigned(copy, series.created_by);
+    await this.taskNotices.notifyAssigned(copy, series.created_by);
     return true;
   }
 
@@ -1436,7 +1436,7 @@ export class ScheduledJobsService {
         // failed read reaches nobody and is reported.
         const followers = groupFollowed
           ? []
-          : await this.taskService.followerRecipients(task, task.chapter_id);
+          : await this.taskNotices.followerRecipients(task, task.chapter_id);
         if (task.created_by === task.assignee_id) {
           return [task.assignee_id, ...followers];
         }
@@ -1462,7 +1462,7 @@ export class ScheduledJobsService {
         threshold: 'OVERDUE',
         dueDate: task.due_date,
         recipients: () =>
-          this.taskService.followerRecipients(task, task.chapter_id),
+          this.taskNotices.followerRecipients(task, task.chapter_id),
         resolveFailureLevel: 'warning',
         title: task.title,
         body: `Task overdue · was due ${formatDueDate(task.due_date)}`,

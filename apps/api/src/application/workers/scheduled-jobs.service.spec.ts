@@ -9,7 +9,7 @@ import { ChatReportService } from '../services/chat-report.service';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import { ScheduledJobsService } from './scheduled-jobs.service';
 import { EventExcuseService } from '../services/event-excuse.service';
-import { TaskService } from '../services/task.service';
+import { TaskNoticeService } from '../services/task-notice.service';
 import { RbacService } from '../services/rbac.service';
 import { SCHEDULED_JOBS_REPOSITORY } from '#domain/repositories/scheduled-jobs.repository.interface';
 import { CHAPTER_PALETTE_ENGINE_VERSION } from '@repo/chapter-theme';
@@ -217,7 +217,7 @@ describe('ScheduledJobsService', () => {
         },
         { provide: EventExcuseService, useValue: { remindPending } },
         {
-          provide: TaskService,
+          provide: TaskNoticeService,
           useValue: { notifyAssigned, followerRecipients },
         },
         { provide: RbacService, useValue: { memberHasAnyPermission } },

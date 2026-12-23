@@ -33,8 +33,9 @@ import { FilterButton } from "../ui/filter-button";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
 import { Choice, ViewSwitch } from "../ui/segments";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard } from "../ui/states";
 import { Switch } from "../ui/switch";
+import { ScheduleBars } from "./calendar-bars";
 import { MonthView } from "./month-view";
 import { ScheduleView } from "./schedule-view";
 import { TaskMenuHost } from "../tasks/task-menu";
@@ -192,14 +193,8 @@ export function CalendarScreen({
         onRetry={data.retry}
       />
     );
-  } else if (data.loading) {
-    body = (
-      <Skeleton label={CALENDAR_WORDS.loading}>
-        <SkeletonRow lead="none" size="large" />
-        <SkeletonRow lead="none" size="large" />
-        <SkeletonRow lead="none" size="large" />
-      </Skeleton>
-    );
+  } else if (data.loading && view === "schedule") {
+    body = <ScheduleBars />;
   } else if (view === "schedule") {
     body = (
       <ScheduleView

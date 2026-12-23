@@ -43,7 +43,7 @@ describe("apps/web/proxy.ts", () => {
   test("matcher gates every protected and auth route, skipping only dashboard prefetches", async () => {
     // Compiled by Next's own build-time matcher code, so this checks what a
     // deployment actually runs, not a hand-copied regex.
-    const { config, PROTECTED_ROUTE_PREFIXES, AUTH_ROUTES } =
+    const { config, PROTECTED_PAGES, PROTECTED_ROUTE_PREFIXES, AUTH_ROUTES } =
       await import("../proxy");
     // Internal Next module: it exports this at runtime, but its type
     // declarations leave it out.
@@ -73,12 +73,15 @@ describe("apps/web/proxy.ts", () => {
       "/start-council",
       "/found",
       "/dashboard",
+      ...PROTECTED_PAGES,
     ];
     for (const path of staticRoutes) {
       expect(onNavigation(path), path).toBe(true);
       expect(onPrefetch(path), path).toBe(true);
     }
     expect(onNavigation("/index.rsc"), "/index.rsc").toBe(true);
+    // Only the page itself: a public one sits under it.
+    expect(onNavigation("/recruitment/confirm")).toBe(false);
 
     const dynamicPrefixes = PROTECTED_ROUTE_PREFIXES.filter(
       (prefix) => !staticRoutes.includes(prefix),
@@ -127,7 +130,7 @@ describe("apps/web/proxy.ts", () => {
     // new tree's: the shell's, and `(standalone)`'s but sign-in.
     const { readdirSync, statSync } = await import("node:fs");
     const { join } = await import("node:path");
-    const { PROTECTED_ROUTE_PREFIXES, AUTH_ROUTES } = await import("../proxy");
+    const { needsAuth, AUTH_ROUTES } = await import("../proxy");
     const routesIn = (group: string) => {
       const dir = join(__dirname, "../app/(frapp)", group);
       return readdirSync(dir)
@@ -147,7 +150,7 @@ describe("apps/web/proxy.ts", () => {
     );
     expect(standalone).toContain("/join");
     for (const route of [...shell, ...standalone]) {
-      expect(PROTECTED_ROUTE_PREFIXES, route).toContain(route);
+      expect(needsAuth(route), route).toBe(true);
     }
   });
 
@@ -214,7 +217,7 @@ describe("apps/web/proxy.ts", () => {
     // instead of the form. The Frapp team's council review (#8756) opens
     // signed out and asks for the sign-in itself. And the page a desktop
     // app's sign-in ends on (#4841).
-    const { PROTECTED_ROUTE_PREFIXES } = await import("../proxy");
+    const { needsAuth } = await import("../proxy");
     const open = [
       "/f/sigma-spring",
       "/withdraw",
@@ -224,12 +227,7 @@ describe("apps/web/proxy.ts", () => {
       "/desktop-sign-in",
     ];
     for (const route of open) {
-      expect(PROTECTED_ROUTE_PREFIXES, route).not.toContain(route);
-      for (const prefix of PROTECTED_ROUTE_PREFIXES) {
-        expect(route === prefix || route.startsWith(`${prefix}/`), route).toBe(
-          false,
-        );
-      }
+      expect(needsAuth(route), route).toBe(false);
     }
   });
 });

@@ -69,7 +69,7 @@ import {
   useCurrentUser,
   useViewerUserId,
 } from "@repo/hooks";
-import { emptyCache, mergeServerRows } from "@repo/chat-core/cache";
+import { emptyCache, mergeKeptTail } from "@repo/chat-core/cache";
 import { hasServerRows, seedQuery } from "@repo/chat-core/first-chunk";
 import {
   chatMessagesKey,
@@ -267,14 +267,14 @@ export function seedFirstChunk(
       shape this module would then own a second copy of.
 
       `existing` here is the outbox's work — queued and failed rows keyed by
-      `client_message_id`, which `mergeServerRows` preserves because no server
+      `client_message_id`, which the merge preserves because no server
       row shares those keys. Replacing it would drop the member's unsent
       messages off the timeline until the next hydrate.
     */
     seedQuery(
       queryClient,
       key,
-      mergeServerRows(existing ?? emptyCache(), tail.rows),
+      mergeKeptTail(existing ?? emptyCache(), tail),
       tail.cachedAt,
     );
   }

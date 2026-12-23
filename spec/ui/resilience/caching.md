@@ -28,7 +28,7 @@ The old text is in Git history at `d12b766`.
 
 ## Shell cache
 
-- Web and the phone keep a few answers so a return visit can draw before the network answers (Paul, 2026-11-26: "some of this should be cached and queried in layers"). The answers are one list for both apps, `KEPT_SHELL_PARTS` in `@repo/hooks`: the roster, the chapter's name and look, its events, the channel categories, and the member's own permissions, roles and channel-list arrangement.
+- Web and the phone keep a few answers so a return visit can draw before the network answers (Paul, 2026-11-26: "some of this should be cached and queried in layers"). The answers are one list for both apps, `KEPT_SHELL_PARTS` in `@repo/hooks`: the roster, the chapter's name and look, its events, the member's open tasks and the ones they gave that someone still has to do, the channel categories, and the member's own permissions, roles and channel-list arrangement. Beside them each device keeps how tall the sections over the channel list were, so the list holds their place while they load (`home-places.ts`).
 - They are drawn before the access check finishes, for a member the check let in on the last visit to this device (Paul, 2026-12-22, [#8691](https://github.com/frapplive/Frapp/issues/8691)). The member sees only what they already saw there. Someone just removed can see their old copy for a moment.
 - Until the check finishes:
   - nothing new reaches the screen, and no write leaves. The API client holds every request but the check's own and the release ring's (`accessHoldFor`), and drops them if the check refuses or the open chapter changes. A read sent in the instant before the copy was read off the device does leave, and its answer is held;
@@ -44,7 +44,8 @@ The old text is in Git history at `d12b766`.
   - an event's notes, agenda, description, attachments and check-in zone, because no list draws them;
   - who may see or post in a category, because that decides something;
   - money, and anyone else's contact details.
-- A row from another build is dropped unread, so an old shape is never drawn after a deploy.
+- A row from another build is dropped unread, so an old shape is never drawn after a deploy. The heights over the channel list are kept across builds: they are only numbers, and without them the list would move on the first open after every deploy.
+- A device that kept no heights, on a first visit, draws Setup, Now or Up next, Needs you and the channels together, behind the channel list's own bars. The sections wait for the channels, and the channels at most a second for the sections (`FIRST_VISIT_WAIT_MS`), so only a very slow section can still land after them.
 - Sign-out closes web's store before it starts, so an answer that lands during the sign-out isn't written back.
 - Accepted: a session revoked from another device still draws its member's rows on this one until a live read is refused.
 
@@ -60,6 +61,7 @@ The old text is in Git history at `d12b766`.
 ## Per-Domain Cache Configuration
 
 - Chat messages never go stale on their own, because Realtime keeps them fresh. Any path that can miss a live update must read again itself.
+- The messages kept on the device for a channel's next open keep their reactions and votes, so nothing grows when the live ones land. The server's newest page replaces them whole.
 - Realtime's catch-up brings new messages, not the votes, reactions, reply counts or pins changed on kept ones. Both apps keep a channel's messages for hours after the member leaves it, so it opens on them. One left for ten minutes or more is read again behind its rows as it opens.
 - A read that returns a signed link goes stale well before the link expires. A press that opens or downloads a file asks for a new link (`staleTime: 0`, or a mutation).
 

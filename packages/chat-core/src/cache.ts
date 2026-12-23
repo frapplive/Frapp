@@ -123,10 +123,10 @@ function applyServerRowToById(
   // Carry reactions AND hydrated action rows from whichever prior entry
   // exists (server key wins). Server message rows never carry actions —
   // `normalizeRow` always emits `actions: []`; the rows arrive only via the
-  // initial-load hydration and the actions channel — so a re-merge of the
+  // initial-load hydration and the inbox's action signals — so a re-merge of the
   // same message (backfill overlap on a missing last-seen cursor, or a
-  // pin/edit UPDATE echo) must not wipe them: the actions channel only
-  // delivers *new* inserts, so a wiped tally has no self-heal path.
+  // pin/edit UPDATE echo) must not wipe them: the inbox only
+  // delivers *new* ones, so a wiped tally has no self-heal path.
   const overwritten = byId[serverKey];
   const prior = overwritten ?? byId[clientKey];
   const reactions = prior?.reactions ?? {};
@@ -1049,6 +1049,21 @@ export function cacheFromPage(
     actions,
   );
   return { byId: batch.byId, order: batch.order, actionIndex };
+}
+
+/**
+ * Lays a kept tail (`first-chunk.ts`) onto what the cache already holds, which
+ * is only the outbox's rows. `actions` is absent from a tail an older build
+ * wrote.
+ */
+export function mergeKeptTail(
+  cache: ChannelCache,
+  tail: {
+    rows: readonly RawChatMessage[];
+    actions?: readonly RawChatMessageAction[];
+  },
+): ChannelCache {
+  return mergeUnheldRows(cache, tail.rows, tail.actions ?? []).cache;
 }
 
 /**

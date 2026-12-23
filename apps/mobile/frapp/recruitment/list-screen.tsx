@@ -10,6 +10,7 @@ import {
   useViewerUserId,
   type RushPipelineCandidate,
 } from "@repo/hooks";
+import { onFirstTry } from "@repo/hooks/first-try";
 import { useKeptView } from "@repo/hooks/kept-view";
 import { useRushEntry } from "@repo/hooks/rush-entry";
 import {
@@ -31,10 +32,18 @@ import { Button, NewButton } from "../ui/button";
 import { FilterButton } from "../ui/filter-button";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
+import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { ViewSwitch } from "../ui/segments";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import {
+  EmptyLine,
+  ErrorCard,
+  Skeleton,
+  SkeletonControl,
+  SkeletonHeading,
+  SkeletonRow,
+} from "../ui/states";
 import { AddProspectSheet } from "./add-prospect-sheet";
 import { MoveQuestion, useRecruitmentMover } from "./move-sheet";
 import { ProspectRows } from "./prospect-rows";
@@ -183,7 +192,7 @@ export function RecruitmentListScreen() {
 
   let body;
   if (!entry.settled || leave) {
-    body = <ListSkeleton />;
+    body = <ListSkeleton board={view === "board"} />;
   } else if (!data) {
     body = pipeline.isError ? (
       <View style={styles.inset}>
@@ -195,7 +204,7 @@ export function RecruitmentListScreen() {
         />
       </View>
     ) : (
-      <ListSkeleton />
+      <ListSkeleton board={view === "board"} />
     );
   } else if (candidates.length === 0) {
     body = (
@@ -265,7 +274,10 @@ export function RecruitmentListScreen() {
           lead="back"
           title={term}
           views={
-            entry.show ? (
+            // The switch comes with its counts, so its words never move.
+            !entry.settled || (entry.show && onFirstTry(pipeline)) ? (
+              <SkeletonControl />
+            ) : entry.show ? (
               <ViewSwitch
                 label={RUSH_BOARD_WORDS.views}
                 views={views}
@@ -296,7 +308,8 @@ export function RecruitmentListScreen() {
       }
     >
       <View style={styles.body}>
-        {working ? (
+        {/* Its place stands while the list loads, so the rows land on their bars. */}
+        {working || data === undefined ? (
           <View style={styles.inset}>
             <ActiveFilterChips filters={filters} />
           </View>
@@ -311,13 +324,24 @@ export function RecruitmentListScreen() {
   );
 }
 
-function ListSkeleton() {
+/** The list's first section, or the board's stages over the picked one. */
+function ListSkeleton({ board }: { board: boolean }) {
   return (
     <Skeleton label={RUSH_BOARD_WORDS.loading}>
-      <SkeletonRow lead="person" />
-      <SkeletonRow lead="person" />
-      <SkeletonRow lead="person" />
-      <SkeletonRow lead="person" />
+      {board ? (
+        <View style={styles.stages}>
+          <SkeletonControl size="chip" />
+          <SkeletonControl size="chip" />
+          <SkeletonControl size="chip" />
+        </View>
+      ) : null}
+      <SkeletonHeading over="section" />
+      <Group>
+        <SkeletonRow />
+        <SkeletonRow width="short" />
+        <SkeletonRow />
+        <SkeletonRow width="short" />
+      </Group>
     </Skeleton>
   );
 }
@@ -325,4 +349,11 @@ function ListSkeleton() {
 const styles = StyleSheet.create({
   body: { gap: space[4] },
   inset: { paddingHorizontal: size.screenInset },
+  // As `StageBoard` spaces its chips.
+  stages: {
+    flexDirection: "row",
+    gap: space[2],
+    marginBottom: space[2],
+    paddingHorizontal: size.screenInset,
+  },
 });

@@ -24,6 +24,7 @@ import {
   INTEREST_FORM_CODES_PER_ADDRESS,
   INTEREST_FORM_CODES_PER_IP,
   INTEREST_FORM_CONSENT_VERSION,
+  INTEREST_FORM_CONSENT_VERSIONS,
   INTEREST_FORM_LABEL_PATTERN,
   INTEREST_FORM_LABELS_MAX,
   INTEREST_FORM_PHONE_MAX_LENGTH,
@@ -154,6 +155,8 @@ export interface InterestFormSubmitInput {
   referrer?: string | null;
   source_label?: string | null;
   agree: boolean;
+  /** The version of the consent text the page showed. */
+  consent_version?: string;
 }
 
 export interface InterestFormSubmitted {
@@ -906,7 +909,8 @@ export class InterestFormService {
       answers: checked.answers,
       referrerText: form.ask_referrer ? input.referrer?.trim() || null : null,
       sourceLabel: input.source_label?.trim() || null,
-      consentVersion: INTEREST_FORM_CONSENT_VERSION,
+      consentVersion:
+        input.consent_version ?? INTEREST_FORM_CONSENT_VERSIONS[0],
       consentBoxes: [INTEREST_FORM_AGREE_BOX],
       withdrawTokenHash: hashWithdrawToken(withdrawToken),
       withdrawTtlSeconds: INTEREST_FORM_WITHDRAW_TTL_SECONDS,

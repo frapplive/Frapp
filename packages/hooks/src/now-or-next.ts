@@ -12,6 +12,7 @@ import {
   eventOnAt,
   eventTimingFieldsOf,
 } from "@repo/validation";
+import { readsState, type ReadsState } from "./first-try";
 import { records } from "./narrow";
 import { formatEventTime, selectNextEvent } from "./up-next";
 import { useEvents } from "./use-events";
@@ -84,6 +85,15 @@ export function nowOrNext(
     title: next.name,
     meta: [when, next.location].filter(Boolean).join(" · "),
   };
+}
+
+/** Where `useNowOrNext` stands with its reads, for the place it holds. */
+export function useNowOrNextState({
+  enabled = true,
+}: { enabled?: boolean } = {}): ReadsState {
+  const onNow = useEventsNow({ enabled });
+  const events = useEvents({ enabled });
+  return enabled ? readsState([onNow, events]) : "in";
 }
 
 /** Whether one of these events is under way, by its own times. */

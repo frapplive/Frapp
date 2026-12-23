@@ -19,6 +19,7 @@ export type KeptShellPartName =
   | "permissions"
   | "chapter"
   | "events"
+  | "tasks"
   | "roles"
   | "alumni"
   | "categories"
@@ -30,6 +31,44 @@ export type KeptShellPartName =
  */
 export const KEPT_OPEN_PART = "open";
 
+/**
+ * The row that says how tall the sections over the channel list were
+ * (`home-places.ts`). Written by what draws them, never from a read.
+ */
+export const KEPT_HOME_PART = "home";
+
+/** A section over the channel list that holds its place (`home-places.ts`). */
+export type HomePart = "setup" | "now" | "needs-you";
+
+/** Each section's height, 0 for one that had nothing to show. */
+export type HomeHeights = Partial<Record<HomePart, number>>;
+
+export const HOME_PARTS: readonly HomePart[] = ["setup", "now", "needs-you"];
+
+/** The heights that are heights: any build may have written them (`keptRowBuild`). */
+function keptHeights(value: unknown): HomeHeights | null {
+  if (!value || typeof value !== "object") return null;
+  const heights: HomeHeights = {};
+  for (const part of HOME_PARTS) {
+    const height = (value as Record<string, unknown>)[part];
+    if (typeof height === "number" && height >= 0 && height <= 2_000)
+      heights[part] = height;
+  }
+  return heights;
+}
+
+/** The rows that keep something other than a read's answer. */
+export type KeptOwnPart = typeof KEPT_OPEN_PART | typeof KEPT_HOME_PART;
+
+/**
+ * The build a part's row must come from to be drawn, for `usableKeptRow`. An
+ * answer's shape can change with a build; the heights are three numbers, and
+ * dropping them would move the channel list on the first open after a deploy.
+ */
+export function keptRowBuild(part: string, build: string): string | null {
+  return part === KEPT_HOME_PART ? null : build;
+}
+
 /** The chapter as the shell draws it. Nothing about billing. */
 export type KeptChapter = {
   name: string;
@@ -38,6 +77,8 @@ export type KeptChapter = {
   theme_palette?: Record<string, unknown> | null;
   enabled_modules?: Record<string, boolean> | null;
   kind?: unknown;
+  /** A council's recruitment model; `null` for a chapter. */
+  recruitment_model?: unknown;
 };
 
 /** A channel category as the channel list heads its sections. */
@@ -60,10 +101,12 @@ export interface KeptShell {
   permissions: readonly string[] | null;
   chapter: KeptChapter | null;
   events: readonly unknown[] | null;
+  tasks: readonly unknown[] | null;
   roleIds: readonly string[] | null;
   alumniRoleId: string | null;
   categories: readonly KeptCategory[] | null;
   arrangement: KeptArrangement | null;
+  home: HomeHeights | null;
 }
 
 export interface KeptMe {
@@ -74,7 +117,7 @@ export interface KeptMe {
 
 /** The kept rows by part, as each app's storage read them back. */
 export function keptShellFrom(
-  row: (part: KeptShellPartName | typeof KEPT_OPEN_PART) => unknown,
+  row: (part: KeptShellPartName | KeptOwnPart) => unknown,
   me: KeptMe | null,
 ): KeptShell {
   const list = (value: unknown) =>
@@ -85,10 +128,12 @@ export function keptShellFrom(
     permissions: list(row("permissions")) as readonly string[] | null,
     chapter: (row("chapter") as KeptChapter | undefined) ?? null,
     events: list(row("events")),
+    tasks: list(row("tasks")),
     roleIds: list(row("roles")) as readonly string[] | null,
     alumniRoleId: (row("alumni") as string | null | undefined) ?? null,
     categories: list(row("categories")) as readonly KeptCategory[] | null,
     arrangement: (row("arrangement") as KeptArrangement | undefined) ?? null,
+    home: keptHeights(row(KEPT_HOME_PART)),
   };
 }
 

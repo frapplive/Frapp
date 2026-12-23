@@ -98,8 +98,8 @@ export const PERMISSION_REGISTRY: readonly PermissionDefinition[] = [
   chapterPermission(
     "members:order",
     "members",
-    "Manage fraternal order",
-    "Drag members into their place in the fraternal order, and add, rename, order and delete pledge classes.",
+    "Manage member order",
+    "Drag members into their place in the chapter's order, and add, rename, order and delete classes.",
   ),
   // Paul, 2026-11-20 (#5725): a switch a chapter turns on for its top tier,
   // so one cabinet officer can make another Stewardship Chair. Without it,

@@ -103,6 +103,13 @@ export const WEB_ADDRESS_PARAMS = {
   },
   members: { tab: "tab", member: "member", sort: "sort" },
   rush: { view: "view", prospect: "prospect" },
+  // A council's Recruitment (#8788): the candidate or the chapter beside it.
+  // `season` is the season it is read in, once one is picked by name.
+  councilRecruitment: {
+    candidate: "candidate",
+    chapter: "chapter",
+    season: "season",
+  },
   // Photos (#6263): the album open in place of the grid, and its Add photos
   // view in the album's panel (`panel=add`, `DOCKED_PANELS.photos`).
   photos: { album: "album", panel: "panel" },
@@ -252,6 +259,31 @@ const SETTINGS_IDS = [
   P.settings.member,
   P.settings.class,
   P.settings.field,
+];
+
+/**
+ * One candidate and one chapter of a council's Recruitment (#8788), which only
+ * the new look has. A candidate opened from a chapter's list carries both, and
+ * the candidate is on top.
+ */
+const COUNCIL_RECRUITMENT_SCREENS: readonly FrappAddress[] = [
+  {
+    when: [P.councilRecruitment.candidate],
+    pathname: "/council-candidate",
+    params: {
+      [P.councilRecruitment.candidate]: "candidate",
+      [P.councilRecruitment.season]: "season",
+    },
+    implied: [P.councilRecruitment.chapter],
+  },
+  {
+    when: [P.councilRecruitment.chapter],
+    pathname: "/council-recruitment-chapter",
+    params: {
+      [P.councilRecruitment.chapter]: "chapter",
+      [P.councilRecruitment.season]: "season",
+    },
+  },
 ];
 
 /**
@@ -686,6 +718,16 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   { path: "/backwork/upload", params: [], phone: null },
   { path: "/affiliations", params: [], phone: null },
   { path: "/chapters", params: [], phone: null },
+  {
+    path: "/recruitment",
+    params: Object.values(P.councilRecruitment),
+    ids: [P.councilRecruitment.candidate, P.councilRecruitment.chapter],
+    frapp: COUNCIL_RECRUITMENT_SCREENS,
+    phone: [
+      ...COUNCIL_RECRUITMENT_SCREENS,
+      { pathname: "/council-recruitment" },
+    ],
+  },
 ];
 
 function pathMatches(pattern: string, pathname: string): boolean {

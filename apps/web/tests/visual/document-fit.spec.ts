@@ -19,7 +19,7 @@ import { SIGNED_IN, openScreen, useDemoSession } from "./signed-in";
  * A short window is what makes it show: 420px puts more of each page below
  * the fold. Since the flip (#6460) the pages are the new Frapp's, measured
  * signed in on `web-app-walk`'s stack against the demo chapter's populated
- * pages (`signed-in.ts`; it skips in `web-responsive-floor`); the shell
+ * pages (`signed-in.ts`; it skips in `test:floor`); the shell
  * whose scroll is tried is every box that holds the shell's `<main>`.
  *
  * Deliberately NOT a screenshot: it compares integers.

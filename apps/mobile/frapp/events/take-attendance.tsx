@@ -38,8 +38,9 @@ import {
   EmptyLine,
   ErrorCard,
   Skeleton,
-  SkeletonLine,
+  SkeletonControl,
   SkeletonRow,
+  SkeletonWords,
 } from "../ui/states";
 import { tellAs } from "../ui/toast";
 
@@ -74,11 +75,28 @@ function TakeAttendanceBody({ page }: { page: TakeAttendancePage }) {
     case "loading":
       return (
         <Skeleton label={TAKE_ATTENDANCE_WORDS.loading}>
-          <SkeletonLine />
-          <SkeletonLine />
-          <SkeletonRow />
-          <SkeletonRow />
-          <SkeletonRow />
+          <View style={styles.body}>
+            <View style={styles.inset}>
+              <SkeletonWords size="label" />
+            </View>
+            <View style={styles.inset}>
+              <SkeletonControl />
+            </View>
+            <View>
+              <View style={[styles.inset, styles.filters]}>
+                <SkeletonControl size="chip" />
+                <SkeletonControl size="chip" />
+              </View>
+              <Group>
+                <SkeletonRow size="compact" />
+                <SkeletonRow size="compact" width="short" />
+                <SkeletonRow size="compact" />
+                <SkeletonRow size="compact" width="long" />
+                <SkeletonRow size="compact" />
+                <SkeletonRow size="compact" width="short" />
+              </Group>
+            </View>
+          </View>
         </Skeleton>
       );
     case "gone":

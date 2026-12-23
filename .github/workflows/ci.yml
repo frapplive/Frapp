@@ -38,23 +38,28 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 # ---------------------------------------------------------------------------
-# `packages-build` runs first. web-tests, web-responsive-floor, landing-fold,
-# pglite-migrations, api-tests, api-docker-build, api-contract-check,
-# chapter-directory-seed, mobile-validate and mobile-tests-tokyo are
-# path-gated on PRs and in the merge queue by `changes` (#5195, #7326), and run
+# `changes` runs first: it answers what a change touches, then saves the
+# installed and built packages every other job restores. web-tests, web-app-walk,
+# pglite-migrations, api-tests, api-docker-build and mobile-validate are
+# path-gated on PRs and in the merge queue by it (#5195, #7326), and run
 # in full on a push the queue did not already test (below).
 # They are still required checks, because a job skipped by a job-level `if:` reports
 # Success (ADR-15 amendment 2026-08-19). `clean-checkout-typecheck` and
 # `web-production-build` deliberately prebuild nothing.
 #
-# Every job but `changes` and `packages-build` also skips on a push to main whose
+# GitHub runs 20 of our jobs at once, so a job costs a wait for a machine
+# and about 35 seconds of setup before it does anything. A check that takes less
+# than a minute goes into a job that already has what it needs, as steps that run
+# whether or not the ones before them passed (#8810).
+#
+# Every job but `changes` also skips on a push to main whose
 # commit the merge queue already passed (#5084): `changes` sets `queue_tested`
 # when a successful `merge_group` run of this workflow exists for the same SHA,
 # which the queue fast-forwarded main to, so the push run would repeat it. The
 # skips report Success, so the run stays green and Deploy staging still fires on
 # it; validate-deploy-sha.mjs judges a production deploy on the queue run's check
 # runs, which sit on the same commit (a gated job the entry's own files didn't
-# reach is `skipped` there too, #5195). `packages-build` still runs so
+# reach is `skipped` there too, #5195). `changes` still runs in full, so
 # main keeps seeding the node_modules and turbo caches every PR restores, and
 # `main-caches` runs in the suite's place to seed the tool caches the skipped
 # jobs used to write. A commit that reached main without the queue, and any
@@ -62,9 +67,9 @@ concurrency:
 #
 # A PR or merge queue entry that changes only docs/, spec/ and help/ skips the suite
 # too (#5141): `changes` sets `skip_suite`, which every job above reads in place
-# of `queue_tested`, except ci-scripts-tests, secret-scan and migration-safety,
-# which read docs (pinned doc text, secrets, the migration ledgers) and so still
-# run. A doc that a skipped job reads is in `docs_reads` and runs the suite.
+# of `queue_tested`, except ci-scripts-tests, which reads docs (pinned doc text,
+# secrets) and so still runs. A doc that a skipped job reads is in `docs_reads`
+# and runs the suite.
 #
 # Every job sets `timeout-minutes` (#3129, pinned by workflow-timeouts.test.mjs).
 # Nothing cancels on main, so a job hung at the 360-minute default blocks every
@@ -78,11 +83,12 @@ jobs:
   # (required-checks.mjs). It filters on pull_request and merge_group, where the
   # gated jobs read its path outputs; on a push they run in full on their
   # `github.event_name == 'push'` arm, unless `skip_suite` skips them. It answers
-  # `queue_tested` and `skip_suite` (header), which every job but packages-build
-  # reads, so they all need it; `changes` itself must never skip.
+  # `queue_tested` and `skip_suite` (header), which every job
+  # reads, so they all need it; `changes` itself must never skip. Then it installs
+  # and builds the packages, saving both for the jobs that wait on it.
   changes:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: read
       pull-requests: read
@@ -96,7 +102,7 @@ jobs:
       # 'true' when that, or when a PR or merge queue entry changes only docs:
       # every file it touches is under docs/, spec/ or help/ (`apps`, `outside_docs`)
       # and none is a doc a skipped job reads (`filter`, `docs_reads`). Most
-      # jobs skip on it; the three that read docs gate on `queue_tested` alone.
+      # jobs skip on it; `ci-scripts-tests`, whose checks read docs, gates on `queue_tested` alone.
       # A failed or skipped filter step leaves its output empty, never 'false',
       # so it can only ever run the suite.
       skip_suite: ${{ steps.queue.outputs.tested == 'true' || (steps.apps.outputs.outside_docs == 'false' && steps.filter.outputs.docs_reads == 'false' && !(github.event.pull_request.changed_files > 3000)) }}
@@ -116,7 +122,7 @@ jobs:
       # 3000 files GitHub's file list returns, so the filter saw only part of it
       # (a queue entry is diffed with git, which has no such cap).
       web: ${{ steps.apps.outputs.web == 'true' || steps.filter.outputs.web_reads == 'true' || github.event.pull_request.changed_files > 3000 || steps.apps.outcome == 'failure' || steps.filter.outcome == 'failure' }}
-      landing: ${{ steps.apps.outputs.landing == 'true' || github.event.pull_request.changed_files > 3000 || steps.apps.outcome == 'failure' }}
+      landing: ${{ steps.apps.outputs.landing == 'true' || steps.filter.outputs.landing_reads == 'true' || github.event.pull_request.changed_files > 3000 || steps.apps.outcome == 'failure' || steps.filter.outcome == 'failure' }}
       mobile: ${{ steps.apps.outputs.mobile == 'true' || steps.filter.outputs.mobile_reads == 'true' || github.event.pull_request.changed_files > 3000 || steps.apps.outcome == 'failure' || steps.filter.outcome == 'failure' }}
       api: ${{ steps.apps.outputs.api == 'true' || steps.filter.outputs.api_reads == 'true' || github.event.pull_request.changed_files > 3000 || steps.apps.outcome == 'failure' || steps.filter.outcome == 'failure' }}
     steps:
@@ -171,7 +177,7 @@ jobs:
               - 'supabase/seed/**'
               - 'scripts/load-chapter-directory.mjs'
               - 'scripts/lib/chapter-directory-seed.mjs'
-              # chapter-directory-seed gates on this filter too (#7326).
+              # The seed check in ci-scripts-tests gates on this filter too (#7326).
               - 'scripts/check-chapter-directory-seed.mjs'
               # ...and the App Review demo seed (#2308) with the modules it imports.
               - 'scripts/demo/**'
@@ -222,23 +228,56 @@ jobs:
               - 'scripts/npm-audit-allowlist.json'
               - '.github/workflows/ci.yml'
               - '.github/actions/**'
-            # What a mobile spec reads from apps/api, which `mobile` below skips
-            # (pinned by app-filter-coverage.test.mjs).
+            # What the app jobs read from the areas `apps` below skips for them, all
+            # found and pinned by app-filter-coverage.test.mjs. First what they share.
+            job_reads: &job_reads
+              - '.github/workflows/ci.yml'
+              - '.github/actions/**'
+              - 'scripts/ci/queue-group-live.sh'
+              - 'scripts/ci/lib/invoked-directly.mjs'
             mobile_reads:
-              - 'apps/api/src/application/services/attendance.service.ts'
-              - 'apps/api/src/interface/dtos/attendance.dto.ts'
-              - 'apps/api/src/domain/utils/check-in-token.ts'
-            # What an API spec reads from apps/mobile and spec/, which `api` skips,
-            # and the shipped-builds registry api-contract-check holds the API to.
+              - *job_reads
+              - 'scripts/ci/lib/release-tag.mjs'
+              - 'scripts/ci/lib/shipped-builds-registry.mjs'
+              - '.github/dependabot.yml'
+              - '.github/environments.json'
+              - '.github/workflows/_mobile-build.yml'
+            # The shipped-builds registry is what the contract check holds the API to.
             api_reads:
+              - *job_reads
+              # The chat read ledger checks each proof it cites still exists.
+              - 'packages/chat-core/src/realtime-manager.spec.ts'
+              - 'scripts/pglite/**'
+              - 'packages/hooks/src/presence-topics.ts'
+              - 'packages/theme/fonts/**'
+              - 'scripts/ci/api-integration-stack.sh'
+              - 'scripts/ci/disposable-stack-env.sh'
+              - 'scripts/ci/lib/shipped-builds-registry.mjs'
+              - 'scripts/ci/pull-image.sh'
+              - 'scripts/ci/supabase-start-disposable.sh'
+              - 'scripts/ci/background.sh'
               - 'apps/mobile/app.json'
               - 'apps/mobile/store/api-breaking-ignore.txt'
               - 'apps/mobile/store/shipped-builds.json'
               - 'spec/behavior/observability.md'
-            # What a web spec reads from spec/, which `web` skips.
             web_reads:
-              - 'spec/ui/design-system/writing.md'
+              - *job_reads
+              - 'apps/api/openapi.json'
+              - 'scripts/ci/lib/vitest-suite-collection.mjs'
+              - 'scripts/ci/request-budgets.mjs'
+              # The walk's stack; its database scripts are in `api_reads`.
+              - '.github/environments.json'
+              - 'scripts/ci/demo-api.sh'
+              - 'scripts/ci/demo-stack.sh'
+              - 'scripts/ci/lib/env.mjs'
+              - 'scripts/ci/lib/environments.mjs'
+              - 'scripts/ci/lib/http.mjs'
+              - 'scripts/ci/web-walk-stack.sh'
+              - 'scripts/ci/web-walk.sh'
               - 'spec/ui/web-dashboard/README.md'
+            landing_reads:
+              - *job_reads
+              - 'scripts/ci/lib/vitest-suite-collection.mjs'
             # The docs a job that skips on a docs-only change reads (#5141;
             # pinned by docs-only-skip.test.mjs). Changing one runs the suite.
             docs_reads:
@@ -265,62 +304,67 @@ jobs:
         with:
           predicate-quantifier: every
           filters: |
-            mobile:
+            # What no app's suite reads: every list below starts here. What's new
+            # text is on it (#8814): the lines waiting to fold and the list they
+            # fold into, which the notes' own spec in lint-and-typecheck holds.
+            app: &app
               - '**'
-              - '!apps/web/**'
-              - '!apps/landing/**'
-              - '!apps/api/**'
-              - '!apps/desktop/**'
               - '!docs/**'
               - '!help/**'
               - '!spec/**'
+              - '!.claude/**'
+              - '!.github/**'
+              - '!apps/console/**'
+              - '!apps/desktop/**'
+              - '!packages/validation/release-notes/**'
+              - '!packages/validation/src/release-notes.ts'
+              - '!scripts/ci/**'
+              - '!scripts/gcp/**'
+              - '!scripts/pglite/**'
+            mobile:
+              - *app
+              - '!apps/web/**'
+              - '!apps/landing/**'
+              - '!apps/api/**'
               - '!supabase/**'
-            # web-tests and web-responsive-floor. Not `!supabase/**`: a web
+            # web-tests and web-app-walk. Not `!supabase/**`: a web
             # spec reads the migrations directory (change-topics.spec.ts).
             web:
-              - '**'
+              - *app
               - '!apps/landing/**'
               - '!apps/mobile/**'
               - '!apps/api/**'
-              - '!apps/desktop/**'
-              - '!docs/**'
-              - '!help/**'
-              - '!spec/**'
             landing:
-              - '**'
+              - *app
               - '!apps/web/**'
               - '!apps/mobile/**'
               - '!apps/api/**'
-              - '!apps/desktop/**'
-              - '!docs/**'
-              - '!help/**'
-              - '!spec/**'
+              - '!packages/hooks/**'
               - '!supabase/**'
+            # Not `!packages/api-sdk/**`: the contract check compares it.
             api:
-              - '**'
+              - *app
               - '!apps/web/**'
               - '!apps/landing/**'
               - '!apps/mobile/**'
-              - '!apps/desktop/**'
-              - '!docs/**'
-              - '!help/**'
-              - '!spec/**'
+              - '!packages/chat-core/**'
+              - '!packages/hooks/**'
+              - '!packages/theme/**'
             outside_docs:
               - '**'
               - '!docs/**'
               - '!help/**'
               - '!spec/**'
 
-  # ── Shared packages build (dependency for downstream jobs) ──────────────
-  packages-build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      # Also the one job that saves node_modules (node-setup's save-modules).
+      # Every other job restores what these two steps save: node_modules, when
+      # the lockfile or a manifest is new, and the built packages. They only warm
+      # the caches. A failure here must not fail `changes`, or it would skip every
+      # job, the secret scan included; a job that restores nothing installs and
+      # builds for itself, so a broken lockfile or package is red in
+      # `lint-and-typecheck`, which runs on everything that can break one.
       - name: Setup Node and install dependencies
+        continue-on-error: true
+        timeout-minutes: 4
         uses: ./.github/actions/node-setup
         with:
           install: ci
@@ -328,6 +372,8 @@ jobs:
 
       # The one job that writes the cache; every other job restores it.
       - name: Build shared packages
+        continue-on-error: true
+        timeout-minutes: 4
         uses: ./.github/actions/turbo-packages-build
         with:
           save: "true"
@@ -339,12 +385,12 @@ jobs:
   # push whose suite skipped this job writes any whose key is new: oasdiff,
   # gitleaks, the Playwright browser, and Playwright's OS packages, whose key
   # carries the runner image version and so turns over every week or so.
-  # Each step mirrors the job it seeds for (api-contract-check, secret-scan,
-  # web-responsive-floor, landing-fold); `lookup-only` keeps a hit from
+  # Each step mirrors the job it seeds for (lint-and-typecheck, ci-scripts-tests,
+  # web-app-walk); `lookup-only` keeps a hit from
   # downloading what is already there. Not a required check: a failure costs
   # only a cache miss somewhere else, and it never runs when the suite does.
   main-caches:
-    needs: [packages-build, changes]
+    needs: changes
     if: ${{ needs.changes.outputs.queue_tested == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -404,11 +450,11 @@ jobs:
         if: steps.pw-cache.outputs.cache-hit != 'true'
         run: npx playwright install chromium
 
-  # ── API and desktop builds, UI rules, package tests ─────────────────────
+  # ── API and desktop builds, UI rules, package tests, boundaries, contract ─
   # Lint and the type check are `clean-checkout-typecheck`'s, below. The name
   # stays because branch protection requires it by name.
   lint-and-typecheck:
-    needs: [packages-build, changes]
+    needs: changes
     if: ${{ needs.changes.outputs.skip_suite != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -426,6 +472,7 @@ jobs:
           install: ci
 
       - name: Build shared packages
+        id: ready
         uses: ./.github/actions/turbo-packages-build
 
       # No `npm run lint` or `npm run check-types`: running them here as well
@@ -509,13 +556,83 @@ jobs:
       - name: Brand assets (icon sync)
         run: npm run check:brand-assets
 
-      # ── Clean-checkout guard (fresh-install path) ───────────────────────────
+      # The steps from here on are checks of their own, moved in because each
+      # cost a machine more to set up than to run (#8810), so each runs whether or
+      # not a step before it failed.
+
+      # Architectural boundaries, against a shrink-only baseline
+      # (docs/ci-cd/quality-gates.md § dependency-cruiser). Needs built packages:
+      # the cruise resolves workspace imports through node_modules symlinks.
+      - name: Check architectural boundaries
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: npm run check:dep-cruiser
+
+      - name: Prove the modules/ wiring rules still fire
+        # The real tree has nothing for them to catch, so the boundary check
+        # above passes with or without them (#3219).
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: npm run check:dep-cruiser:rules
+
+      # The API contract: openapi.json and the SDK match the code, and no shipped
+      # phone build breaks. Gated on `changes.api` (#7326): it reads apps/api,
+      # packages/api-sdk and apps/mobile/store's registry, which `api_reads` lists.
+      - name: Check API contract freshness (PR or merge queue)
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.changes.outputs.api == 'true' }}
+        run: npm run check:api-contract -- --base "${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}" --head "${{ github.sha }}"
+
+      - name: Check API contract freshness (push)
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && github.event_name == 'push' }}
+        run: npm run check:api-contract
+
+      # Breaking-change detection: blocking against shipped mobile builds, advisory
+      # against the PR base (docs/ci-cd/quality-gates.md § oasdiff). The install is
+      # `continue-on-error`; `--shipped` still fails without oasdiff once a build is listed.
+      - name: Cache oasdiff
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && (github.event_name == 'push' || needs.changes.outputs.api == 'true') }}
+        uses: actions/cache@v6
+        with:
+          path: .cache/oasdiff
+          key: oasdiff-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/install-oasdiff.sh') }}
+
+      - name: Install oasdiff
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && (github.event_name == 'push' || needs.changes.outputs.api == 'true') }}
+        continue-on-error: true
+        run: bash scripts/install-oasdiff.sh
+
+      # Runs on push too, so a break that reached main outside the merge queue
+      # turns main red (a queue-tested push skips it: the queue ran it). On a PR
+      # it also fails when the registry lost or rewrote an entry the base has
+      # (#3783): a bad conflict resolution otherwise passes as "fewer builds".
+      - name: Check API compatibility with shipped mobile builds (blocking)
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && (github.event_name == 'push' || needs.changes.outputs.api == 'true') }}
+        env:
+          REGISTRY_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || '' }}
+        run: npm run check:api-breaking:shipped -- ${REGISTRY_BASE:+--registry-base "$REGISTRY_BASE"}
+
+      # `!cancelled()`: its findings are the only report of breaks to routes no shipped build had.
+      - name: Detect breaking API changes against the PR base (advisory)
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && github.event_name != 'push' && needs.changes.outputs.api == 'true' }}
+        continue-on-error: true
+        run: npm run check:api-breaking -- --base "${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}"
+
+      # Squawk over changed migrations, flagging locks that are instant on staging and
+      # a write outage in production. Advisory until the existing findings get a
+      # baseline (counts in .squawk.toml; `check-migration-lock-safety.mjs --strict` is
+      # the switch), so it reports and never blocks; don't remove `continue-on-error`
+      # without that baseline. Not in the merge queue (#7326): the PR's run already
+      # linted the entry's own migrations.
+      - name: Lint changed migrations for locks (advisory)
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && github.event_name != 'merge_group' }}
+        continue-on-error: true
+        run: npm run check:migration-lock-safety -- --base "${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}" --head "${{ github.sha }}"
+
+  # ── Clean-checkout guard (fresh-install path) ───────────────────────────
   # The one job that type-checks and lints every workspace.
   # `npm ci && check-types && lint` with no prebuilt packages/*/dist, so reverting
   # turbo.json's `^build` dependency fails here while every prebuilding job stays
   # green. Keep it free of build and cache steps, and of any `needs:` but
-  # `changes`, which builds nothing and is read only for `skip_suite`: adding
-  # one disarms it.
+  # `changes`, read only for `skip_suite`: what `changes` builds stays in a
+  # cache this job never restores. Adding one disarms it.
   clean-checkout-typecheck:
     needs: changes
     if: ${{ needs.changes.outputs.skip_suite != 'true' }}
@@ -543,12 +660,11 @@ jobs:
   # Builds web and landing on a devDependency-pruned tree, as Vercel's production
   # install does. #1331 and #1372 broke production through this gap
   # (docs/ci-cd/agent-infra.md, docs/ci-cd/quality-gates.md). No `needs:` but
-  # `changes` (for `skip_suite` only), no prebuilt-package or cache step, and
-  # no path filter (`changes.web` misses apps/landing): adding any of them
-  # disarms it.
+  # `changes`, and no prebuilt-package or cache step: adding either disarms it.
+  # It builds both sites, so it runs when `changes` says either one's can differ.
   web-production-build:
     needs: changes
-    if: ${{ needs.changes.outputs.skip_suite != 'true' }}
+    if: ${{ needs.changes.outputs.skip_suite != 'true' && (github.event_name == 'push' || needs.changes.outputs.web == 'true' || needs.changes.outputs.landing == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -611,7 +727,7 @@ jobs:
 
   # ── API unit + E2E tests ────────────────────────────────────────────────
   api-tests:
-    needs: [packages-build, changes]
+    needs: changes
     if: ${{ needs.changes.outputs.skip_suite != 'true' && (github.event_name == 'push' || needs.changes.outputs.api == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -627,8 +743,9 @@ jobs:
       - name: Build shared packages
         uses: ./.github/actions/turbo-packages-build
 
+      # Every core: Jest keeps one back by default, and nothing else runs here.
       - name: Run API tests
-        run: npm run test -w apps/api
+        run: npm run test -w apps/api -- --maxWorkers=100%
 
       - name: Run API E2E tests
         run: npm run test:e2e -w apps/api
@@ -652,7 +769,7 @@ jobs:
   # `web-app-walk` takes 3.3 to 5.0 minutes, and a rate-limited image pull can
   # add 6 (scripts/ci/supabase-start-disposable.sh).
   api-integration-tests:
-    needs: [packages-build, changes]
+    needs: changes
     continue-on-error: true
     if: ${{ needs.changes.outputs.skip_suite != 'true' && (github.event_name == 'push' || needs.changes.outputs.api == 'true') }}
     permissions:
@@ -679,7 +796,7 @@ jobs:
 
   # ── Web unit tests (Vitest / jsdom) ─────────────────────────────────────
   web-tests:
-    needs: [packages-build, changes]
+    needs: changes
     if: ${{ needs.changes.outputs.skip_suite != 'true' && (github.event_name == 'push' || needs.changes.outputs.web == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -798,188 +915,9 @@ jobs:
         if: always()
         run: docker rm -f frapp-api-ci >/dev/null 2>&1 || true
 
-  # ── API contract freshness check ────────────────────────────────────────
-  api-contract-check:
-    needs: [packages-build, changes]
-    # Gated on `changes.api` (#7326): it reads apps/api, packages/api-sdk and
-    # apps/mobile/store's registry, which `api_reads` lists.
-    if: ${{ needs.changes.outputs.skip_suite != 'true' && (github.event_name == 'push' || needs.changes.outputs.api == 'true') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - name: Setup Node and install dependencies
-        uses: ./.github/actions/node-setup
-        with:
-          install: ci
-
-      - name: Build shared packages
-        uses: ./.github/actions/turbo-packages-build
-
-      - name: Check API contract freshness (PR or merge queue)
-        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
-        run: npm run check:api-contract -- --base "${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}" --head "${{ github.sha }}"
-
-      - name: Check API contract freshness (push)
-        if: github.event_name == 'push'
-        run: npm run check:api-contract
-
-      # Breaking-change detection: blocking against shipped mobile builds, advisory
-      # against the PR base (docs/ci-cd/quality-gates.md § oasdiff). The install is
-      # `continue-on-error`; `--shipped` still fails without oasdiff once a build is listed.
-      - name: Cache oasdiff
-        uses: actions/cache@v6
-        with:
-          path: .cache/oasdiff
-          key: oasdiff-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/install-oasdiff.sh') }}
-
-      - name: Install oasdiff
-        continue-on-error: true
-        run: bash scripts/install-oasdiff.sh
-
-      # Runs on push too, so a break that reached main outside the merge queue
-      # turns main red (a queue-tested push skips it: the queue ran it). On a PR
-      # it also fails when the registry lost or rewrote an entry the base has
-      # (#3783): a bad conflict resolution otherwise passes as "fewer builds".
-      - name: Check API compatibility with shipped mobile builds (blocking)
-        env:
-          REGISTRY_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || '' }}
-        run: npm run check:api-breaking:shipped -- ${REGISTRY_BASE:+--registry-base "$REGISTRY_BASE"}
-
-      # `!cancelled()`: its findings are the only report of breaks to routes no shipped build had.
-      - name: Detect breaking API changes against the PR base (advisory)
-        if: ${{ !cancelled() && github.event_name != 'push' }}
-        continue-on-error: true
-        run: npm run check:api-breaking -- --base "${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}"
-
-  # ── Architectural boundary linting (dependency-cruiser) ─────────────────
-  # Required, against a shrink-only baseline (docs/ci-cd/quality-gates.md
-  # § dependency-cruiser). Needs built packages: the cruise resolves workspace
-  # imports through node_modules symlinks.
-  dependency-cruiser:
-    needs: [packages-build, changes]
-    if: ${{ needs.changes.outputs.skip_suite != 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - name: Setup Node and install dependencies
-        uses: ./.github/actions/node-setup
-        with:
-          install: ci
-
-      - name: Build shared packages
-        uses: ./.github/actions/turbo-packages-build
-
-      - name: Check architectural boundaries
-        run: npm run check:dep-cruiser
-
-      - name: Prove the modules/ wiring rules still fire
-        # The real tree has nothing for them to catch, so the boundary check
-        # above passes with or without them (#3219).
-        run: npm run check:dep-cruiser:rules
-
-  # ── Migration safety ────────────────────────────────────────────────────
-  migration-safety:
-    needs: changes
-    if: ${{ needs.changes.outputs.queue_tested != 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - name: Setup Node and install dependencies
-        uses: ./.github/actions/node-setup
-        with:
-          install: ci
-
-      - name: Check migration safety (PR or merge queue)
-        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
-        run: npm run check:migration-safety -- --base "${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}" --head "${{ github.sha }}"
-
-      # No range on push: the applied-migration edit check (#2751) and the
-      # new-migration comment check are PR-time gates. Filename checks (#980)
-      # still run here.
-      - name: Check migration safety (push)
-        if: github.event_name == 'push'
-        run: npm run check:migration-safety
-
-  # ── Migration lock safety (ADVISORY) ────────────────────────────────────
-  # Squawk over changed migrations, flagging locks that are instant on staging and
-  # a write outage in production. Advisory until the existing findings get a
-  # baseline (counts in .squawk.toml; `check-migration-lock-safety.mjs --strict` is
-  # the switch), so not a required check.
-  migration-lock-safety:
-    needs: changes
-    # Not in the merge queue (#7326): advisory, and it lints only the entry's
-    # own migrations, which the PR's run already linted.
-    if: ${{ needs.changes.outputs.skip_suite != 'true' && (github.event_name != 'merge_group') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    # Reports; never blocks. Don't remove without that baseline.
-    continue-on-error: true
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      # squawk-cli is an exact-pinned devDependency.
-      - name: Setup Node and install dependencies
-        uses: ./.github/actions/node-setup
-        with:
-          install: ci
-
-      - name: Lint changed migrations (PR or merge queue)
-        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
-        run: npm run check:migration-lock-safety -- --base "${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}" --head "${{ github.sha }}"
-
-      - name: Lint changed migrations (push)
-        if: github.event_name == 'push'
-        run: npm run check:migration-lock-safety -- --base "${{ github.event.before }}" --head "${{ github.sha }}"
-
-  # ── Chapter directory seed validation ───────────────────────────────────
-  # supabase/seed/chapter_directory.csv. Blocking because a bad hex renders as a
-  # plausible wrong color (#840). Node builtins only, so no install.
-  chapter-directory-seed:
-    needs: changes
-    # Gated on `changes.pglite` (#7326), whose filter lists supabase/seed/** and
-    # the seed's parser beside ci.yml, the lockfile and package.json.
-    if: ${{ needs.changes.outputs.skip_suite != 'true' && (github.event_name == 'push' || needs.changes.outputs.pglite == 'true') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - name: Setup Node
-        uses: ./.github/actions/node-setup
-        with:
-          install: none
-
-      - name: Validate the chapter directory seed
-        run: npm run check:chapter-directory-seed
-
   # ── Mobile app validation ───────────────────────────────────────────────
   mobile-validate:
-    needs: [packages-build, changes]
+    needs: changes
     if: ${{ needs.changes.outputs.skip_suite != 'true' && (github.event_name == 'push' || needs.changes.outputs.mobile == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -1022,6 +960,7 @@ jobs:
         run: npx expo export --platform ios --output-dir "$RUNNER_TEMP/mobile-bundle"
 
       - name: Build shared packages
+        id: ready
         uses: ./.github/actions/turbo-packages-build
 
       # Ran nowhere until #687, which found a guard that had regressed. The app's
@@ -1058,34 +997,20 @@ jobs:
           EXPO_NO_TELEMETRY: "1"
         run: npx expo prebuild --no-install --clean --platform all
 
-  # ── Mobile unit tests east of Greenwich ─────────────────────────────────
-  # CI is UTC; this runs the mobile suite again in Tokyo to catch UTC/local date
-  # bugs (#1058). Specs asserting calendar days use local-time constructors. Its
-  # own job, beside mobile-validate rather than after its last step, so it adds
-  # no time to a run.
-  mobile-tests-tokyo:
-    needs: [packages-build, changes]
-    if: ${{ needs.changes.outputs.skip_suite != 'true' && (github.event_name == 'push' || needs.changes.outputs.mobile == 'true') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Setup Node and install dependencies
-        uses: ./.github/actions/node-setup
-        with:
-          install: ci
-
-      - name: Build shared packages
-        uses: ./.github/actions/turbo-packages-build
-
+      # CI is UTC; the same suite again in Tokyo catches UTC and local date
+      # bugs (#1058). Specs asserting calendar days use local-time constructors.
+      # Last, so a failure here hides none of the checks above.
       - name: Mobile unit tests (Asia/Tokyo)
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         env:
           TZ: Asia/Tokyo
         run: npm run test -w apps/mobile
 
-  # ── Deploy-gate script unit tests ───────────────────────────────────────
+  # ── The checks that install nothing ─────────────────────────────────────
+  # The hold guard, the secret scan, the migration and seed checks, and the tests
+  # of the scripts CI and deploys run. All of them use Node's own modules, so
+  # this job has no `npm ci`; keep it that way. Each step runs whether or not the
+  # one before it passed, so one red check doesn't hide another.
   ci-scripts-tests:
     needs: changes
     if: ${{ needs.changes.outputs.queue_tested != 'true' }}
@@ -1097,10 +1022,14 @@ jobs:
       pull-requests: read
       issues: read
     steps:
+      # Full history: the secret scan and the migration check read a commit range.
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Setup Node
+        id: ready
         uses: ./.github/actions/node-setup
         with:
           install: none
@@ -1118,8 +1047,49 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/ci/pr-hold-guard.mjs
 
+      # gitleaks over the commit range (ADR-13's push-protection replacement);
+      # the pre-commit hook is the local primary (docs/ci-cd/secret-scanning.md).
+      # The pinned binary is kept between runs so a scan needs no
+      # download from GitHub releases. Four runs failed on 2026-11-09 when that
+      # download returned 504 for half an hour (#3812). Keyed on the
+      # installer, which pins the version, so a bump misses and downloads the
+      # new one; the installer also checks the cached binary's version. A miss
+      # that can't download still fails the job: the scan never skips.
+      - name: Restore the pinned gitleaks binary
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        uses: actions/cache@v6
+        with:
+          path: .cache/gitleaks
+          key: gitleaks-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/install-gitleaks.sh') }}
+
+      # scan-secrets.mjs runs the installer, a no-op on a cache hit (no npm ci needed).
+      - name: Scan PR or merge queue commit range for secrets
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && (github.event_name == 'pull_request' || github.event_name == 'merge_group') }}
+        run: node scripts/scan-secrets.mjs --base "${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}" --head "${{ github.sha }}"
+
+      - name: Scan pushed commit range for secrets
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && github.event_name == 'push' }}
+        run: node scripts/scan-secrets.mjs --base "${{ github.event.before }}" --head "${{ github.sha }}"
+
+      - name: Check migration safety (PR or merge queue)
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && (github.event_name == 'pull_request' || github.event_name == 'merge_group') }}
+        run: npm run check:migration-safety -- --base "${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}" --head "${{ github.sha }}"
+
+      # No range on push: the applied-migration edit check (#2751) and the
+      # new-migration comment check are PR-time gates. Filename checks (#980)
+      # still run here.
+      - name: Check migration safety (push)
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && github.event_name == 'push' }}
+        run: npm run check:migration-safety
+
+      # supabase/seed/chapter_directory.csv. Blocking because a bad hex renders as a
+      # plausible wrong color (#840). The `pglite` filter lists the seed and its parser (#7326).
+      - name: Validate the chapter directory seed
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && needs.changes.outputs.skip_suite != 'true' && (github.event_name == 'push' || needs.changes.outputs.pglite == 'true') }}
+        run: npm run check:chapter-directory-seed
+
       - name: Run deploy-gate script tests
-        # No npm ci needed — these tests have no dependencies beyond node:test.
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: npm run test:ci-scripts
 
   # ── Dependency audit gate (issue #618) ──────────────────────────────────
@@ -1155,48 +1125,6 @@ jobs:
 
       - name: npm audit gate (high/critical block unless allowlisted)
         run: npm run check:npm-audit
-
-  # ── Secret scanning (gitleaks; ADR-13 push-protection replacement) ──────
-  # gitleaks over the commit range; the pre-commit hook is the local primary
-  # (docs/ci-cd/secret-scanning.md).
-  secret-scan:
-    needs: changes
-    if: ${{ needs.changes.outputs.queue_tested != 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - name: Setup Node
-        uses: ./.github/actions/node-setup
-        with:
-          install: none
-
-      # The pinned gitleaks binary, kept between runs so a scan needs no
-      # download from GitHub releases. Four runs failed on 2026-11-09 when that
-      # download returned 504 for half an hour (#3812). Keyed on the
-      # installer, which pins the version, so a bump misses and downloads the
-      # new one; the installer also checks the cached binary's version. A miss
-      # that can't download still fails the job: the scan never skips.
-      - name: Restore the pinned gitleaks binary
-        uses: actions/cache@v6
-        with:
-          path: .cache/gitleaks
-          key: gitleaks-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/install-gitleaks.sh') }}
-
-      # scan-secrets.mjs runs the installer, a no-op on a cache hit (no npm ci needed).
-      - name: Scan PR or merge queue commit range for secrets
-        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
-        run: node scripts/scan-secrets.mjs --base "${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}" --head "${{ github.sha }}"
-
-      - name: Scan pushed commit range for secrets
-        if: github.event_name == 'push'
-        run: node scripts/scan-secrets.mjs --base "${{ github.event.before }}" --head "${{ github.sha }}"
 
   # ── PGlite migration + RLS smoke validator (ADR-11 / ADR-12) ────────────
   # Applies every migration to PGlite and asserts schema landmarks, RLS posture
@@ -1296,59 +1224,6 @@ jobs:
         if: failure()
         run: docker logs postgres 2>&1 | tail -200 || true
 
-  # ── 375px responsive floor (REQUIRED) ───────────────────────────────────
-  # No baseline and no pixels (#1152). No `continue-on-error`. Spec selection and
-  # the guards against a zero-test run: docs/ci-cd/quality-gates.md.
-  web-responsive-floor:
-    needs: [packages-build, changes]
-    if: ${{ needs.changes.outputs.skip_suite != 'true' && (github.event_name == 'push' || needs.changes.outputs.web == 'true') }}
-    permissions:
-      contents: read
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Setup Node and install dependencies
-        uses: ./.github/actions/node-setup
-        with:
-          install: ci
-
-      - name: Build shared packages
-        uses: ./.github/actions/turbo-packages-build
-
-      - name: Resolve Playwright version
-        id: pw
-        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
-
-      # Version-keyed. A concurrent run's "Unable to reserve cache" warning is harmless.
-      - name: Cache Playwright browsers
-        id: pw-cache
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
-
-      # Cached .debs first, apt only when Playwright's own check finds a package
-      # missing: .github/actions/playwright-os-deps. Never skip this on a browser
-      # cache hit or `|| true` it, since OS deps aren't in the browser cache.
-      - name: Install Playwright OS deps
-        # Hung for two hours on 2026-10-01 (#3129); fails a hang before the job timeout.
-        timeout-minutes: 10
-        uses: ./.github/actions/playwright-os-deps
-
-      - name: Install Playwright browser
-        if: steps.pw-cache.outputs.cache-hit != 'true'
-        run: npx playwright install chromium
-
-      # Signed out, so `/` and sign-in; since the flip (#6460) the app's own
-      # pages hold the floor signed in, in `web-app-walk`.
-      - name: Assert the signed-out pages hold the 375px floor
-        run: npm run test:floor -w apps/web
-
-      # No artifact: the failure names the route, the widest element, its width and classes.
-
   # ── The app, walked on a real stack (REQUIRED, #8054) ────────────────────
   # Signs in to the demo chapter on a disposable Supabase, the API and a
   # production build of the web app, opens the sidebar's three pages, three
@@ -1364,8 +1239,8 @@ jobs:
   # the same stack took 3.3 to 5.0, and a rate-limited image pull can add 6
   # (scripts/ci/supabase-start-disposable.sh).
   web-app-walk:
-    needs: [packages-build, changes]
-    if: ${{ needs.changes.outputs.skip_suite != 'true' && (github.event_name == 'push' || needs.changes.outputs.web == 'true' || needs.changes.outputs.api == 'true') }}
+    needs: changes
+    if: ${{ needs.changes.outputs.skip_suite != 'true' && (github.event_name == 'push' || needs.changes.outputs.web == 'true' || needs.changes.outputs.api == 'true' || needs.changes.outputs.landing == 'true') }}
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -1379,11 +1254,26 @@ jobs:
         with:
           install: ci
 
+      # The stack's two slow parts start as soon as they can and run beside the
+      # setup and the signed-out checks below. `Bring up the stack` waits for
+      # each, prints what it wrote and fails if it failed
+      # (scripts/ci/background.sh). A CLI that didn't install fails there too,
+      # so the signed-out checks still report.
+      - name: Setup Supabase CLI
+        continue-on-error: true
+        if: ${{ github.event_name == 'push' || needs.changes.outputs.web == 'true' || needs.changes.outputs.api == 'true' }}
+        uses: ./.github/actions/supabase-cli
+
+      - name: Start Supabase beside the next steps
+        if: ${{ github.event_name == 'push' || needs.changes.outputs.web == 'true' || needs.changes.outputs.api == 'true' }}
+        run: bash scripts/ci/background.sh start supabase bash scripts/ci/supabase-start-disposable.sh
+
       - name: Build shared packages
         uses: ./.github/actions/turbo-packages-build
 
-      - name: Setup Supabase CLI
-        uses: ./.github/actions/supabase-cli
+      - name: Build the API beside the next steps
+        if: ${{ github.event_name == 'push' || needs.changes.outputs.web == 'true' || needs.changes.outputs.api == 'true' }}
+        run: bash scripts/ci/background.sh start api-build npm run build -w apps/api
 
       - name: Resolve Playwright version
         id: pw
@@ -1396,18 +1286,48 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
 
-      - name: Install Playwright OS deps
-        timeout-minutes: 10
-        uses: ./.github/actions/playwright-os-deps
-
       - name: Install Playwright browser
         if: steps.pw-cache.outputs.cache-hit != 'true'
         run: npx playwright install chromium
 
+      # Cached .debs first, apt only when Playwright's own check finds a package
+      # missing: .github/actions/playwright-os-deps. Never skip this on a browser
+      # cache hit or `|| true` it, since OS deps aren't in the browser cache.
+      # Last of the setup: `ready` is what the suites below wait for, each of
+      # which runs whether or not the one before it passed.
+      - name: Install Playwright OS deps
+        id: ready
+        # Hung for two hours on 2026-10-01 (#3129); fails a hang before the job timeout.
+        timeout-minutes: 10
+        uses: ./.github/actions/playwright-os-deps
+
+      # Signed out, so `/` and sign-in at 375px (#1152); since the flip (#6460)
+      # the app's own pages hold the floor signed in, in the walk below. Before
+      # the stack: this one starts `next dev` on the port the stack serves on.
+      # Spec selection and the guards against a zero-test run:
+      # docs/ci-cd/quality-gates.md. The failure names the route, the widest
+      # element, its width and classes.
+      - name: Assert the signed-out pages hold the 375px floor
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && (github.event_name == 'push' || needs.changes.outputs.web == 'true') }}
+        run: npm run test:floor -w apps/web
+
+      # The landing site: no sideways scroll on any route from phone to 1440,
+      # Home's fold, one layout per side of 1024, and the scenes under reduced
+      # motion (#2368, #6138). The config's `webServer` makes the production build
+      # and serves it on a port of its own; why, and why one spec:
+      # apps/landing/playwright.config.ts.
+      - name: Assert the fold holds the boards' geometry
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && (github.event_name == 'push' || needs.changes.outputs.landing == 'true') }}
+        run: npm run test:fold -w apps/landing
+
       - name: Bring up the stack
+        id: stack
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && (github.event_name == 'push' || needs.changes.outputs.web == 'true' || needs.changes.outputs.api == 'true') }}
         run: bash scripts/ci/web-walk-stack.sh
 
       - name: Walk the app on a real stack
+        id: walk
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: bash scripts/ci/web-walk.sh app-walk
 
       # Walks the sidebar and Settings twice and checks what each move asked of
@@ -1419,13 +1339,13 @@ jobs:
       # minutes to bring up this same stack (#8636).
       - name: Walk the moves against the budget file (advisory)
         id: budget
-        if: github.event_name == 'push' || needs.changes.outputs.web == 'true'
+        if: ${{ !cancelled() && steps.walk.outcome == 'success' && (github.event_name == 'push' || needs.changes.outputs.web == 'true') }}
         continue-on-error: true
         timeout-minutes: 5
         run: bash scripts/ci/web-walk.sh request-budget
 
       - name: Say so when a move went over its budget
-        if: steps.budget.outcome == 'failure'
+        if: ${{ !cancelled() && steps.budget.outcome == 'failure' }}
         run: echo "::warning title=Request budgets (advisory)::A move asked more of the network than scripts/request-budgets.json allows, or its walk failed. See the step above; the page is in the request-budget-results artifact."
 
       - name: Show the API and web logs
@@ -1448,7 +1368,7 @@ jobs:
       # The budget walk runs only after the app walk passed, and Playwright
       # clears the folder as it starts, so these are its own.
       - name: Upload the budget walk's screenshots
-        if: steps.budget.outcome == 'failure'
+        if: ${{ !cancelled() && steps.budget.outcome == 'failure' }}
         uses: actions/upload-artifact@v7
         with:
           name: request-budget-results
@@ -1456,56 +1376,83 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # ── The landing fold (REQUIRED) ─────────────────────────────────────────
-  # No sideways scroll on any route from phone to 1440, Home's fold, one layout per
-  # side of 1024, and the scenes under reduced motion (#2368, #6138). Why a
-  # production build and one spec: apps/landing/playwright.config.ts.
-  # No `continue-on-error`.
-  landing-fold:
-    needs: [packages-build, changes]
-    if: ${{ needs.changes.outputs.skip_suite != 'true' && (github.event_name == 'push' || needs.changes.outputs.landing == 'true') }}
-    permissions:
-      contents: read
+  # ── Names branch protection still asks for ──────────────────────────────
+  # Each was a job of its own until #8810, and is now steps of the job named
+  # beside it. A job that skips reports Success and takes no machine, so the
+  # name goes on satisfying branch protection while the other job, required
+  # too, does the checking (`MOVED_CHECKS`, scripts/ci/lib/required-checks.mjs).
+  # They go when Paul applies a roster without them, not before: a required
+  # name that nothing reports holds every pull request.
+
+  # Now the setup of `lint-and-typecheck`, and of every job that needs the
+  # packages; `changes` builds them first, for the cache.
+  packages-build:
+    if: false
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 1
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
+      - run: exit 1
 
-      - name: Setup Node and install dependencies
-        uses: ./.github/actions/node-setup
-        with:
-          install: ci
+  # Now in `ci-scripts-tests`.
+  secret-scan:
+    if: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: exit 1
 
-      - name: Build shared packages
-        uses: ./.github/actions/turbo-packages-build
+  # Now in `ci-scripts-tests`.
+  migration-safety:
+    if: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: exit 1
 
-      - name: Resolve Playwright version
-        id: pw
-        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+  # Now in `ci-scripts-tests`.
+  chapter-directory-seed:
+    if: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: exit 1
 
-      # Same version-keyed entry as web-responsive-floor; the reserve warning is harmless.
-      - name: Cache Playwright browsers
-        id: pw-cache
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+  # Now in `lint-and-typecheck`.
+  dependency-cruiser:
+    if: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: exit 1
 
-      # Cached .debs first, apt only when Playwright's own check finds a package
-      # missing: .github/actions/playwright-os-deps. Never skip this on a browser
-      # cache hit or `|| true` it, since OS deps aren't in the browser cache.
-      - name: Install Playwright OS deps
-        # Hung for two hours on 2026-10-01 (#3129); fails a hang before the job timeout.
-        timeout-minutes: 10
-        uses: ./.github/actions/playwright-os-deps
+  # Now in `lint-and-typecheck`.
+  api-contract-check:
+    if: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: exit 1
 
-      - name: Install Playwright browser
-        if: steps.pw-cache.outputs.cache-hit != 'true'
-        run: npx playwright install chromium
+  # Now in `mobile-validate`.
+  mobile-tests-tokyo:
+    if: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: exit 1
 
-      # The config's `webServer` produces the production build and serves it.
-      - name: Assert the fold holds the boards' geometry
-        run: npm run test:fold -w apps/landing
+  # Now in `web-app-walk`.
+  web-responsive-floor:
+    if: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: exit 1
 
-      # No artifact upload: every assertion fails with the measurement and element.
+  # Now in `web-app-walk`.
+  landing-fold:
+    if: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: exit 1

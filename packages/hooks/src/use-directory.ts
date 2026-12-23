@@ -69,6 +69,7 @@ import {
   usesFraternalOrder,
 } from "./fraternal-order";
 import { filtersOn, type FilterRow } from "./filter-rows";
+import { onFirstTry } from "./first-try";
 import { useKeptView } from "./kept-view";
 import { NO_BASE_ROLE_FILTER, NO_BASE_ROLE_LABEL } from "./member-assignments";
 import {
@@ -694,6 +695,8 @@ export function useDirectory(input: {
         : membersRead.isError
           ? ("error" as const)
           : ("loading" as const),
+    /** The list's reads are out for the first time (`onFirstTry`). */
+    coming: onFirstTry(membersRead) || onFirstTry(rolesRead),
     error: membersRead.error,
     retry: () => void membersRead.refetch(),
     /** The list shown: the one asked for, or Actives for Invited without members:invite. */
@@ -716,9 +719,7 @@ export function useDirectory(input: {
      * role ("Brothers"), New members under its New Member role's.
      */
     labels: {
-      actives: council
-        ? DIRECTORY_WORDS.members
-        : activeRole?.name.trim() || DIRECTORY_WORDS.actives,
+      actives: (!council && activeRole?.name.trim()) || DIRECTORY_WORDS.members,
       newMembers: newRole?.name.trim() || DIRECTORY_WORDS.newMembers,
     },
     counts: {

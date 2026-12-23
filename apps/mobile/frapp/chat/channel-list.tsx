@@ -35,7 +35,9 @@ import {
   type ChapterCategoryRow,
   useSidebarThreads,
 } from "@repo/hooks";
+import { useChannelsLand, useHomePlaces } from "@repo/hooks/home-places";
 import { useKeptShell, useWhileOut } from "@repo/hooks/kept-shell";
+import { onFirstTry } from "@repo/hooks/first-try";
 import {
   unreadJumpRowKey,
   unreadJumpTargets,
@@ -52,7 +54,13 @@ import { IconButton } from "../ui/button";
 import { Menu, type MenuEntry, useMenu, useThingMenu } from "../ui/menu";
 import { Group, Row, type SpokenAction } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import {
+  EmptyLine,
+  ErrorCard,
+  Skeleton,
+  SkeletonHeading,
+  SkeletonRow,
+} from "../ui/states";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
 import { channelPinnedPath } from "../shell/places";
@@ -162,6 +170,11 @@ export function ChannelList({
     useKeptShell()?.categories,
   );
   const sectionHeads = categoriesQuery.data ?? keptCategories;
+  // With none kept, the channels wait for their headings: drawn without them,
+  // every row would move as they came.
+  const headsComing = sectionHeads === undefined && onFirstTry(categoriesQuery);
+  // On a first visit the list lands with the sections over it.
+  const { waiting, landed } = useHomePlaces();
   // The chapter's chat background, read with the list (in the app's first
   // batch where the list opens first), so a channel that follows it opens
   // on it rather than plain while its messages load (#8028).
@@ -191,6 +204,11 @@ export function ChannelList({
     return (channelId: string) => quietsPlainUnread(stylingMuted, channelId);
   }, [levels.data]);
   const preferences = useSidebarPreferences();
+  const filtersComing = filtersWait(preferences.filters, {
+    counts: unreadCounts,
+    levels,
+  });
+  useChannelsLand(landed, channelsQuery, headsComing || filtersComing);
   const setFilter = useSetSidebarFilter(SAVE_FAILED);
   const setCollapsed = useSetSidebarSectionCollapsed(SAVE_FAILED);
   const filterMenu = useMenu();
@@ -351,8 +369,10 @@ export function ChannelList({
 
   if (
     channelsQuery.data === undefined ||
+    headsComing ||
     holding ||
-    filtersWait(preferences.filters, { counts: unreadCounts, levels })
+    waiting ||
+    filtersComing
   ) {
     const body = channelsQuery.isError ? (
       <View style={styles.inset}>
@@ -365,14 +385,23 @@ export function ChannelList({
       </View>
     ) : (
       <Skeleton label={CHANNEL_LIST_WORDS.loading}>
-        <SkeletonRow lead="none" size="compact" width="long" />
-        <SkeletonRow lead="none" size="compact" />
-        <SkeletonRow lead="none" size="compact" width="long" />
+        <SkeletonHeading over="section" />
+        <Group look="bare">
+          <SkeletonRow lead="none" size="compact" />
+          <SkeletonRow lead="none" size="compact" width="short" />
+          <SkeletonRow lead="none" size="compact" />
+        </Group>
+        <SkeletonHeading over="section" />
+        <Group look="bare">
+          <SkeletonRow lead="none" size="compact" />
+          <SkeletonRow lead="none" size="compact" width="long" />
+        </Group>
       </Skeleton>
     );
     return (
       <View style={styles.list}>
-        {head}
+        {/* The line under the sections would move as they land. */}
+        {waiting ? null : head}
         {body}
       </View>
     );

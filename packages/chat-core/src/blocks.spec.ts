@@ -16,6 +16,7 @@ import {
   replaceMaskedCopies,
   rowsToRemember,
   tombstoneCanUnblock,
+  reactionChipsComing,
   visibleReactions,
   visibleTypingUsers,
   type BlockState,
@@ -622,6 +623,29 @@ describe("visibleReactions (finding 2)", () => {
 
   it("shows nothing but the viewer's while the viewer is unknown", () => {
     expect(visibleReactions(reactions, unavailable(), null)).toEqual({});
+  });
+});
+
+describe("reactionChipsComing (#7607)", () => {
+  const thumbs = reactionActionType("👍");
+  const party = reactionActionType("🎉");
+  const reactions = {
+    [thumbs]: [FRIEND, VIEWER],
+    [party]: [FRIEND],
+    "vote:o1": [FRIEND],
+  };
+
+  it("counts the chips a loading list holds back, not the viewer's own or a vote", () => {
+    expect(reactionChipsComing(reactions, loading(), VIEWER)).toBe(1);
+  });
+
+  it("leaves out a chip only blocked members made", () => {
+    expect(reactionChipsComing(reactions, loading([FRIEND]), VIEWER)).toBe(0);
+  });
+
+  it("holds no place once the list is ready or couldn't load", () => {
+    for (const state of [ready(), unavailable()])
+      expect(reactionChipsComing(reactions, state, VIEWER)).toBe(0);
   });
 });
 

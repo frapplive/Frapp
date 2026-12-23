@@ -26,6 +26,12 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
 }));
 
+vi.mock("@repo/hooks/use-class-words", () => ({
+  useClassWords: () => ({
+    classTerm: "Pledge class",
+    orderTerm: "Fraternal order",
+  }),
+}));
 vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-who-choices")>()),
   useWhoChoices: () => ({
@@ -46,6 +52,27 @@ vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
     title: null,
   }),
 }));
+
+describe("while who may see it is read", () => {
+  it("holds a bar for each name and none of the words", () => {
+    render(
+      <RolePills
+        question="see"
+        everyone={false}
+        pills={channelAccessPills(["tier:t1", "role:r1"], [])}
+        options={[]}
+        summary="1 person"
+        coming
+      />,
+    );
+    expect(
+      screen.getByRole("status", {
+        name: CHANNEL_EDIT_WORDS.accessLoading("see"),
+      }).children.length,
+    ).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText("1 person")).toBeNull();
+  });
+});
 
 const OPTIONS: ChannelAccessOption[] = [
   {

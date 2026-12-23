@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ARCHETYPES,
+  NEUTRAL_VOCABULARY,
   VOCABULARY_DEFAULTS,
   memberViewVocabulary,
   titleCase,
@@ -8,9 +9,11 @@ import {
 } from "./index";
 
 describe("vocab", () => {
-  it("falls back to the IFC default when the chapter has no override", () => {
-    expect(vocab("pledge", undefined)).toBe("New member");
+  it("falls back to words true of any organization, never a fraternity's (#8818)", () => {
+    expect(vocab("recruitment", undefined)).toBe("Recruitment");
     expect(vocab("pledge", {})).toBe("New member");
+    expect(vocab("class", undefined)).toBe("Class");
+    expect(vocab("order", undefined)).toBe("Order");
   });
 
   it("returns the chapter's own override when set", () => {
@@ -80,7 +83,7 @@ describe("memberViewVocabulary", () => {
     ).toBe("Intake");
     expect(
       vocab("recruitment", memberViewVocabulary({ org_archetype: null })),
-    ).toBe("Rush");
+    ).toBe("Recruitment");
   });
 
   it("keeps the archetype's word under a blank or non-string stored one", () => {
@@ -121,11 +124,14 @@ describe("the recruitment word per archetype", () => {
     ).toBe(word);
   });
 
-  it("reads an unknown archetype as IFC", () => {
-    expect(
-      vocab("recruitment", memberViewVocabulary({ org_archetype: "guild" })),
-    ).toBe("Rush");
-  });
+  it.each(["council", "guild", "toString"])(
+    "reads a type with no words of its own (%s) neutrally",
+    (org_archetype) => {
+      expect(memberViewVocabulary({ org_archetype })).toEqual({
+        vocabulary: NEUTRAL_VOCABULARY,
+      });
+    },
+  );
 });
 
 // #3939: what a chapter calls a member's order number, by council.

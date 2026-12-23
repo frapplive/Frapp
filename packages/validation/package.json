@@ -2,6 +2,7 @@
   "name": "@repo/validation",
   "version": "0.0.0",
   "private": true,
+  "sideEffects": false,
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -24,6 +25,7 @@
     "./analytics": null,
     "./everyone-role": null,
     "./release-note-areas": null,
+    "./release-note-rules": null,
     "./release-notes": null,
     "./upload-allowlists": null
   },

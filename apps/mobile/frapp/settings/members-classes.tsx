@@ -26,9 +26,6 @@ import { Switch } from "../ui/switch";
 import { tellAs } from "../ui/toast";
 import { membersStyles as styles, opens } from "./members-parts";
 
-/** The row that says where the order and the class tools went (#6529). */
-export const ORDER_MOVED_LINE = "Order and classes are in the Directory";
-
 /**
  * Members and invites › Pledge class on the phone (3F6, #7448; #6529). The
  * fraternal order and the class tools (add, rename, order, delete, and
@@ -88,7 +85,7 @@ function ClassList({
       <Group>
         <Row
           size="compact"
-          title={ORDER_MOVED_LINE}
+          title={PLEDGE_CLASS_SETTINGS_COPY.inTheDirectory(classTerm)}
           trailing={opens}
           onOpen={() => open(directoryOrderPath())}
         />

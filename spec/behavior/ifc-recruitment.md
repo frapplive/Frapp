@@ -2,7 +2,7 @@
 
 > **Status: Approved; being built.** Paul reviewed it on 2026-11-11 and made the calls in [§ Decisions](#decisions-for-paul), and approved the build on 2026-11-23, due 2027-01-11. The plan and record are [#5833](https://github.com/frapplive/Frapp/issues/5833), one sub-issue per slice of [§ Phasing](#phasing).
 >
-> _(Updated 2026-11-24, [#5974](https://github.com/frapplive/Frapp/issues/5974); Winston, `gampheadband`.)_ Paul approved the IFC recruitment work on 2026-11-23, due 2027-01-11 ([#5833](https://github.com/frapplive/Frapp/issues/5833)). **Built so far:** [§ The council master list](#the-council-master-list)'s identity, duplicates and merge queue, the in-season counts and the logged phone reveal (API only, no screens yet), and [§ Retention and deletion](#retention-and-deletion)'s 180-day clock for PNM records. Where they differ from this text is recorded in [`school-layer.md`](../architecture/school-layer.md) § 2.5 and § 3.3, each as "#5974". The rest is still proposed, and the lines below about nothing being scheduled predate the approval.
+> _(Updated 2026-11-24, [#5974](https://github.com/frapplive/Frapp/issues/5974); Winston, `gampheadband`.)_ Paul approved the IFC recruitment work on 2026-11-23, due 2027-01-11 ([#5833](https://github.com/frapplive/Frapp/issues/5833)). **Built so far:** [§ The council master list](#the-council-master-list)'s identity, duplicates and merge queue, the logged phone reveal and [the council's Recruitment page](#the-councils-recruitment-page) (#8788, 2026-12-22), and [§ Retention and deletion](#retention-and-deletion)'s 180-day clock for PNM records. Where they differ from this text is recorded in [`school-layer.md`](../architecture/school-layer.md) § 2.5 and § 3.3, each as "#5974". The rest is still proposed, and the lines below about nothing being scheduled predate the approval.
 >
 > Part of [#4192](https://github.com/pdcarlson/Frapp/issues/4192). Asked by: Winston (`whewitt-frapp`), 2026-11-11.
 > GitHub hides that account's issues and PRs (#4192, epic #4226 and its sub-issues) since 2026-11-11; the visible record is [#5833](https://github.com/frapplive/Frapp/issues/5833) (2026-11-21, Winston as `gampheadband`).
@@ -79,7 +79,7 @@ This is the **behavior** part of the #4192 design. Three sibling designs own the
 
 | Key | Allows |
 | --- | --- |
-| `council:recruitment_view` | Read the master list: PNM fields, interest **counts**, eligibility verdicts, acceptances. Contact details, per-chapter detail and bids follow [§ Officers in a chapter](#council-officers-are-also-chapter-members) |
+| `council:recruitment_view` | Read the master list: PNM fields, the forms they filled out, the chapters they picked, eligibility verdicts, acceptances. Phone numbers and bids follow [§ Officers in a chapter](#council-officers-are-also-chapter-members) |
 | `council:recruitment_manage` | The council's registration form, roster imports, merges, season dates and rules |
 | `council:grades_import` | Upload grade files and see the import summary. Nothing else |
 | `council:eligibility_manage` | Set the eligibility rule, override a verdict, read the reason behind a verdict. **Never reads GPA or credits.** If a later decision stores them, reading them is its own explicit grant ([§ Eligibility](#eligibility)). Includes `council:grades_import` |
@@ -105,7 +105,7 @@ Every rule below is checked against this week, not against one PNM and one chapt
 | Event night | 2 brothers at the door | Mark 20 to 40 PNMs present as they arrive | Phone | Search the PNM roster by first name and tap; works with one hand; repeat taps are harmless |
 | Chapter meeting | Whole chapter | Talks through the `bid_ready` list and votes | Phones in the room | One-tap vote on each candidate; results only to `rush:view_results` |
 | Bid night | President or recruitment chair | Gives 10 to 20 bids outside Frapp and marks each one given | Phone or laptop | One tap on each prospect, with an undo |
-| The whole season | Council VP of Recruitment | Watches registration, verdicts and bid counts | Laptop, web | Counts and totals only while the season is open ([below](#council-officers-are-also-chapter-members)) |
+| The whole season | Council VP of Recruitment | Watches registration, verdicts and bid counts | Laptop, web | Every candidate with the form they filled out, and bids as counts per chapter ([below](#council-officers-are-also-chapter-members)) |
 
 **Phone first.** Logging a contact, marking attendance, voting, moving a stage and reading a candidate's page must all work on mobile in the MVP. Setting up the form, managing stages and tags, merges, imports and reports may be web-only at first. The UI design owns the screens, but it may not move a phone action above to web-only.
 
@@ -185,15 +185,25 @@ The council never reads a chapter's pipeline. It holds only what was sent up.
 
 ### Council officers are also chapter members
 
-An IFC officer is usually a brother in one of the chapters the council covers. If they could see which chapters a PNM is talking to, or who has bid on whom, their own chapter would see what the [chapter rules](#what-chapters-see-on-the-master-list) deny it. So while a season is open:
+An IFC officer is usually a brother in one of the chapters the council covers, so whoever opens the master list learns who is talking to a rival. Paul decided on 2026-12-22 that the council sees it all the same: "The whole point is for IfC in this case to be able to see a list of all candidates and what form they filled out to get into the master list." That replaced counts only until the season closes (Winston, 2026-11-11 and 2026-11-24). So, from the first day of a season:
 
-- **Interests and bids show as counts per PNM.** For example, "interested in 3 chapters" or "2 bids given".
-- **Per-chapter aggregates show as totals.** For example, "Chapter A: 40 interested, 12 bids".
-  - Changed by Winston, 2026-11-24 (#5977): per-chapter interest totals wait for the close too. While a season is open or planned, the master list shows each PNM's count only, because totals beside the counts could tell where a PNM signed up.
-- **Which chapter a PNM chose shows only once they joined it.** Joining is public to the chapters anyway, as "Accepted elsewhere".
-- **Per-PNM, per-chapter detail** (who is interested where, who bid on whom) opens to the council when the season closes, for reports.
+- **Every candidate shows the form or forms they filled out,** a chapter's or the council's, with the code it came from, and every chapter they picked.
+- **Someone who filled out two forms is one row.**
+- **Bids show as counts per chapter,** made and still out, never by name. By name the council sees only who joined.
+- **Only the President and the VP Recruitment open the list** until the council gives `council:recruitment_view` to someone else.
 - **Phone numbers** on the master list need `council:recruitment_manage`, and every view of one is in the read log below (Paul, 2026-11-11, [decision 9](#decisions-for-paul)). An officer with that key is usually a chapter member, so the log is what lets the council president and the school office see who looked.
 - **Every council read of a PNM record is logged.** The log is visible to the council president and to the school office.
+
+### The council's Recruitment page
+
+Built for the web and the phone in #8788 (2026-12-22). It has two views, on one season at a time.
+
+- **Candidates:** everyone on the list, with search, and one Filter for form, chapter, class and who joined. A candidate opens their own page: school email, class, forms, chapters picked and where they joined.
+- **Chapters:** each accepted chapter with how many picked it, its bids and how many joined. A chapter opens its candidates.
+- **The season shown** is the open one, else the next one planned, else the last one that ended. The others are behind the page's menu. In an ended season, Chapters puts the biggest new class first, and a chapter's own page puts who joined first; the web also names them under each chapter.
+- **With `council:recruitment_manage`:** start a season and change its dates, compare two records that may be one person and merge them or say they aren't, and show a phone number.
+- **Download** saves the list as a spreadsheet, on the web only.
+- **A council still waiting for approval** can set its season's dates. Its list stays empty.
 
 ### What chapters see on the master list
 
@@ -226,7 +236,7 @@ Winston deferred this ([answer 5](https://github.com/pdcarlson/Frapp/issues/4192
 ### Before the chapter's council link is accepted
 
 - A form at a chapter whose council link is pending, or whose council is still pending approval, **feeds only the chapter's pipeline.** Nothing is pushed up.
-- **When the link is accepted,** those PNMs join the master list, because the consent text they agreed to already names "the council {Chapter} belongs to on Frapp" ([below](#consent-and-privacy-text)).
+- **When the link is accepted,** those PNMs join the master list, because the consent text they agreed to already names "the council {Chapter} belongs to on Frapp" ([below](#consent-and-privacy-text)). Someone who signed up before 2026-12-22 read words that said the council sees counts only, so they stay the chapter's until they sign up again (#8788).
 - Each PNM is emailed that their details went to the council, with the withdraw link.
 
 ### Chapters with no school
@@ -326,9 +336,9 @@ _(Built 2026-11-24, #5977.)_ What the build does, and where it differs from the 
 
 ### Consent and privacy text
 
-The text sits above the submit button, never behind a link. Legal and privacy copy is Paul's ([AGENTS.md § ADR discipline](../../AGENTS.md#adr-discipline)). _(Approved by Paul on [#5932](https://github.com/frapplive/Frapp/issues/5932), 2026-11-24, as drafted here; a lawyer's review is still to come. The no-school variant below is not yet settled.)_
+The text sits above the submit button, never behind a link. Legal and privacy copy is Paul's ([AGENTS.md § ADR discipline](../../AGENTS.md#adr-discipline)). _(Approved by Paul on [#5932](https://github.com/frapplive/Frapp/issues/5932), 2026-11-24, as drafted here; a lawyer's review is still to come. The no-school variant below is not yet settled. What the council sees and shares was reworded on 2026-12-22 on Paul's picks (#8788), and that is owed the same lawyer's review.)_
 
-> By submitting, you share this information with **{Chapter}**{ at {School}} so they can contact you about joining. {At a school:} Your name, email, class year and phone also go to **{Council}**, the council {Chapter} belongs to on Frapp (or, if it has none yet, the council it joins), which keeps one recruitment list for {School}. The council sees how many chapters you've signed up with, and which one you join. Other chapters don't see that you signed up here. {Under option B or C, say exactly what other chapters see.} Frapp stores this for them. You can withdraw from this chapter, or delete your recruitment information entirely, at any time from the link we email you. We don't ask for your grades here. If the council checks eligibility, you'll be asked to sign a separate release in Frapp, unless you've already signed one with {School}. Either way, we'll tell you when your eligibility is checked, and you can revoke at any time.
+> By submitting, you share this information with **{Chapter}**{ at {School}} so they can contact you about joining. {At a school:} Your name, email, class year and phone also go to **{Council}**, the council {Chapter} belongs to on Frapp (or, if it has none yet, the council it joins), which keeps one recruitment list for {School}. The council sees which chapters you picked, and which one you join. It can share these details with staff at {School}. Other chapters don't see that you signed up here. {Under option B or C, say exactly what other chapters see.} Frapp stores this for them. You can withdraw from this chapter, or delete your recruitment information entirely, at any time from the link we email you. We don't ask for your grades here. If the council checks eligibility, you'll be asked to sign a separate release in Frapp, unless you've already signed one with {School}. Either way, we'll tell you when your eligibility is checked, and you can revoke at any time.
 
 **The boxes:**
 - **Required:** "I agree, and I'm 18 or older." The Terms require 18 ([`legal.md`](legal.md)), and some first-year PNMs are 17. That's [decision 4](#decisions-for-paul).
@@ -657,7 +667,7 @@ A holder of `council:recruitment_reports` exports these for each season, as CSV 
 | New member rosters | Per chapter: name, email, school-supplied student ID and join date for each PNM who joined. We expect offices to want these for new-member and hazing-prevention reporting. That's an assumption, not checked with a school |
 | Acknowledgements and reports | Which chapters acknowledged the rules, and the violation reports |
 
-Per-PNM, per-chapter detail is available only once the season closes ([above](#council-officers-are-also-chapter-members)). The school office's role sees the same reports in the app.
+The school office's role sees the same reports in the app.
 
 ## The PNM's own view
 

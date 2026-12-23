@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
-import { TaskService } from '../src/application/services/task.service';
+import { TaskCompletionService } from '../src/application/services/task-completion.service';
 import { RbacService } from '../src/application/services/rbac.service';
 import { SupabaseAuthGuard } from '../src/interface/guards/supabase-auth.guard';
 import { ChapterGuard } from '../src/interface/guards/chapter.guard';
@@ -55,7 +55,7 @@ describe('Task lifecycle (e2e)', () => {
     })
       .overrideProvider('SUPABASE_CLIENT')
       .useValue(createSupabaseMock())
-      .overrideProvider(TaskService)
+      .overrideProvider(TaskCompletionService)
       .useValue(taskServiceMock)
       .overrideProvider(RbacService)
       .useValue(rbacServiceMock)
