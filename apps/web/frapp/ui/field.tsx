@@ -126,7 +126,7 @@ export function Field({
 
 /** Every field's look but its corner and its size (`filled-field.ts`). */
 const FIELD_CLASS = cn(
-  "fr:w-full fr:min-w-0 fr:font-sans fr:text-text fr:outline-none fr:placeholder:text-text-faint fr:disabled:cursor-default fr:disabled:opacity-disabled",
+  "fr:w-full fr:min-w-0 fr:font-sans fr:text-ellipsis fr:text-text fr:outline-none fr:placeholder:text-text-faint fr:disabled:cursor-default fr:disabled:opacity-disabled",
   FIELD_REST_CLASS,
   FIELD_FOCUS_CLASS,
   FIELD_INVALID_CLASS,
@@ -141,13 +141,16 @@ const FIELD_SIZE_CLASSES = {
   large: "fr:h-control-large fr:px-control-inset fr:text-body",
   /** In a dialog or a popover. */
   base: "fr:h-control fr:px-control-inset fr:text-label",
-} as const satisfies Record<FieldSize, string>;
+  /** In a form's row, in line with the rows' pills. */
+  small: "fr:h-control-small fr:px-control-inset fr:text-label",
+} as const satisfies Record<FieldSize | "small", string>;
 
 /** A field is `large` (44) on a pane and `base` (36) in a dialog or a popover. */
 export type FieldSize = Extract<ControlSize, "base" | "large">;
 
 export type TextFieldProps = Omit<ComponentPropsWithRef<"input">, "size"> & {
-  size?: FieldSize;
+  /** Or `small` (32) in a form's row, where every other control is a pill. */
+  size?: FieldSize | "small";
 };
 
 /** One line of text. */

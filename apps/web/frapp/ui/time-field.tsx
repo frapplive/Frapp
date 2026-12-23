@@ -153,6 +153,9 @@ export function TimeField({
   );
 }
 
+/** How many earlier times show above the one the list opens on. */
+const ROWS_ABOVE = 3;
+
 function TimeList({
   value,
   anchor,
@@ -171,8 +174,11 @@ function TimeList({
   // The row the list opens on: the picked time, or the anchor's quarter hour.
   const start = value && times.includes(value) ? value : quarterOf(anchor);
   const [active, setActive] = useState(start);
+  // Opened with a few times above it, and a whole row at the top: a list
+  // centred on it would slice the first one under the search field.
+  const first = times[Math.max(0, times.indexOf(start) - ROWS_ABOVE)];
   const reveal = useCallback((node: HTMLDivElement | null) => {
-    scrollWithin(node, { block: "center" });
+    scrollWithin(node, { block: "start" });
   }, []);
   return (
     <Command
@@ -199,7 +205,7 @@ function TimeList({
           <Command.Item
             key={time}
             value={time}
-            ref={!query && time === start ? reveal : undefined}
+            ref={!query && time === first ? reveal : undefined}
             onSelect={() => onPick(time)}
             className={OPTION_ROW_CLASS}
           >

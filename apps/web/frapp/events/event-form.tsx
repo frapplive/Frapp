@@ -28,11 +28,7 @@ import {
   type EventFormField,
   type EventFormTemplateOpening,
 } from "@repo/chat-core/event-form";
-import {
-  useEventTypes,
-  useMyPermissions,
-  useViewerUserId,
-} from "@repo/hooks";
+import { useEventTypes, useMyPermissions, useViewerUserId } from "@repo/hooks";
 import { SHOWS_IN_AUTO, useShowsInOptions } from "@repo/hooks/channel-meeting";
 import {
   useEventEditTarget,
@@ -52,6 +48,8 @@ import {
   EVENT_LOCATION_MAX_LENGTH,
   EVENT_NAME_MAX_LENGTH,
   eventTakesAttendance,
+  MAX_CHECK_IN_OPENS_MINUTES,
+  POINTS_ADJUSTMENT_MAX,
   type EventEditTarget,
 } from "@repo/validation";
 import { RepeatPicker } from "../calendar/repeat-picker";
@@ -68,6 +66,7 @@ import { Button } from "../ui/button";
 import { Chip, EventDot, EVENT_COLOR_CLASSES, eventColorOf } from "../ui/chip";
 import { cn } from "../ui/cn";
 import { TextArea, TextField } from "../ui/field";
+import { NumberField } from "../ui/number-field";
 import {
   FormPane,
   FormTitle,
@@ -579,7 +578,7 @@ function EventFormFrame({
       )}
       <PropertyRow label={EVENT_FORM_LABELS.where} problem={problemOf("where")}>
         <TextField
-          size="base"
+          size="small"
           aria-label={EVENT_FORM_LABELS.where}
           placeholder={EVENT_FORM_LABELS.wherePlaceholder}
           maxLength={EVENT_LOCATION_MAX_LENGTH}
@@ -665,15 +664,11 @@ function EventFormFrame({
           label={EVENT_FORM_LABELS.points(words)}
           problem={problemOf("points")}
         >
-          <TextField
-            size="base"
-            inputMode="numeric"
-            aria-label={EVENT_FORM_LABELS.points(words)}
+          <NumberField
+            label={EVENT_FORM_LABELS.points(words)}
+            max={POINTS_ADJUSTMENT_MAX}
             value={draft.pointsInput}
-            onChange={(event) =>
-              update({ ...draft, pointsInput: event.target.value })
-            }
-            className="fr:w-16 fr:text-right"
+            onChange={(pointsInput) => update({ ...draft, pointsInput })}
           />
         </PropertyRow>
       ) : null}
@@ -760,15 +755,11 @@ function CheckInRows({
   return (
     <>
       <PropertyRow label={EVENT_FORM_LABELS.checkInOpens} problem={problem}>
-        <TextField
-          size="base"
-          inputMode="numeric"
-          aria-label={EVENT_FORM_LABELS.checkInOpens}
+        <NumberField
+          label={EVENT_FORM_LABELS.checkInOpens}
+          max={MAX_CHECK_IN_OPENS_MINUTES}
           value={draft.checkInOpens}
-          onChange={(event) =>
-            update({ ...draft, checkInOpens: event.target.value })
-          }
-          className="fr:w-16 fr:text-right"
+          onChange={(checkInOpens) => update({ ...draft, checkInOpens })}
         />
       </PropertyRow>
       <div className="fr:flex fr:flex-col fr:gap-2 fr:border-t fr:border-line fr:px-4 fr:py-3">

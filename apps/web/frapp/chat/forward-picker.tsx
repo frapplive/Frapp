@@ -138,7 +138,7 @@ function Destinations({
       shouldFilter={false}
       loop
       label={title}
-      className="fr:overflow-hidden fr:rounded-group fr:border fr:border-line fr:outline-none"
+      className="fr:-mx-1.5 fr:outline-none"
     >
       {/* No `autoFocus`: the dialog puts the focus on its first field itself,
           after noting what to give it back to. */}

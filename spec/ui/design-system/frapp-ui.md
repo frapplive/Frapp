@@ -71,7 +71,7 @@ So the phone has two heights, controls side by side share one, and every control
   Web keeps its desktop scale: a control is one of `controlSmall` 32, `control` 36 and `controlLarge` 44 tall, or `chip` 26.
   The composer (48) and the tab bar's plus (the bar's own 62) are sized by what they sit in, not by either scale.
   A `ViewSwitch`, a `Choice` and `Tabs` take the outer height of the `Button` of the same size on the same app: the track is the control, and its segments fill it.
-  On web a field and a search box are 44, or 36 in a dialog; a picker's pill is 32, 36 beside a `base` button or field, or 26 in a dense row.
+  On web a field and a search box are 44, or 36 in a dialog or beside a list's buttons, and a field in a create form's row is 32, the height of the pills in the rows around it; a picker's pill is 32, 36 beside a `base` button or field, or 26 in a dense row.
   **Controls side by side are one height.**
   `frapp/controls-share-a-size` (`packages/eslint-config/ui-rules.js`, tested in `scripts/ui-rules.test.mjs`) fails two sized controls under one parent at two sizes, reading a control with no `size` at its default.
   On the phone it reads any parent; on web only an element whose class lays a flex row, and never the gallery, which lays the sizes side by side on purpose.
@@ -81,12 +81,12 @@ So the phone has two heights, controls side by side share one, and every control
   Each component takes only the words it draws, and its default is in bold.
   On the phone the vocabulary is `small` and `large` alone (#8315), every component takes both, and every default is `large`:
 
-  | Word    | Token          | Height | Web                                                                                                                     | Phone                                                                                                                                                                  |
-  | ------- | -------------- | ------ | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | `chip`  | `chip`         | 26     | `Picker`, `DateField`, `TimeField`                                                                                      | none                                                                                                                                                                   |
-  | `small` | `controlSmall` | 32     | `Button`, `IconButton`, `MoreMenu`, `ViewSwitch`, **`Choice`**; **`Picker`**, **`DateField`**, **`TimeField`**          | `Button`, `IconButton`, `MoreMenu`, `Choice`, `Picker`, `DateField`, `TimeField`, `TextField`, `SearchField`                                                           |
-  | `base`  | `control`      | 36     | **`Button`**, **`IconButton`**, **`MoreMenu`**, **`ViewSwitch`**, `Choice`, `Tabs` (always); `Picker`, `DateField`, `TimeField`; `TextField`, `SearchField` | none                                                                                                                                                                   |
-  | `large` | `controlLarge` | 44     | **`TextField`**, **`SearchField`**                                                                                      | **`Button`**, **`IconButton`**, **`MoreMenu`**, **`Choice`**, **`Picker`**, **`DateField`**, **`TimeField`**, **`TextField`**, **`SearchField`**; `ViewSwitch` and `Tabs` (always) |
+  | Word    | Token          | Height | Web                                                                                                                                                         | Phone                                                                                                                                                                              |
+  | ------- | -------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `chip`  | `chip`         | 26     | `Picker`, `DateField`, `TimeField`                                                                                                                          | none                                                                                                                                                                               |
+  | `small` | `controlSmall` | 32     | `Button`, `IconButton`, `MoreMenu`, `ViewSwitch`, **`Choice`**; **`Picker`**, **`DateField`**, **`TimeField`**; `TextField`                                 | `Button`, `IconButton`, `MoreMenu`, `Choice`, `Picker`, `DateField`, `TimeField`, `TextField`, `SearchField`                                                                       |
+  | `base`  | `control`      | 36     | **`Button`**, **`IconButton`**, **`MoreMenu`**, **`ViewSwitch`**, `Choice`, `Tabs` (always); `Picker`, `DateField`, `TimeField`; `TextField`, `SearchField` | none                                                                                                                                                                               |
+  | `large` | `controlLarge` | 44     | **`TextField`**, **`SearchField`**                                                                                                                          | **`Button`**, **`IconButton`**, **`MoreMenu`**, **`Choice`**, **`Picker`**, **`DateField`**, **`TimeField`**, **`TextField`**, **`SearchField`**; `ViewSwitch` and `Tabs` (always) |
 
   A `Chip` has no `size`: on web it is always `chip`, and on the phone a chip that only states something is `chip` and one that is a control is `small`. A `NumberField` sits in a row, so on the phone it is always `small`; on web it is `small` or `chip`. The phone's `IconButton` also takes `bar`, the tab bar's plus, sized by the bar it sits in. Both `alignment.spec.tsx` files pin this table.
 
@@ -388,6 +388,7 @@ No Save and no title: the pick is the commit.
 A filter names itself on its pill while its list reads the plain choices (`says`): "From" over "Anyone", "From Ravi Shah" over "Ravi Shah" (R15Messages).
 Its pill is a button with a chevron (#8315): the height, grey fill and weight of words of the button beside it, its words at the button's inset ([§ Edges and heights](#edges-and-heights)); empty, it is a dashed edge with no fill.
 On the phone an option can carry a count and a line under its name, which a search matches too: the Directory's Lists picker shows each list's count.
+
 ### Popover
 
 A solid panel under the button that opened it, for a quick list or a filter.

@@ -623,11 +623,14 @@ export function NewButton({
  */
 export function FilterButton({
   count = 0,
+  size = "small",
   folded = false,
   children,
 }: {
   /** How many filters are on. */
   count?: number;
+  /** `base` beside a page's own search field, the field's height. */
+  size?: "small" | "base";
   /**
    * Drawn as its symbol outside a header too, as a narrow header draws it:
    * a page's own row at a phone's width (Directory, #8088).
@@ -653,7 +656,7 @@ export function FilterButton({
           </IconButton>
         ) : (
           <Button
-            size="small"
+            size={size}
             variant={on ? "quietOn" : "quiet"}
             aria-label={filterButtonLabel(count)}
           >

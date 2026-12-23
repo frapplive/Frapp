@@ -33,8 +33,8 @@ const NONE_PENDING: ReadonlySet<string> = new Set();
  * - Joins as: a dropdown drawn as a button, which opens the roles in the
  *   dialog's place: one base role or none, and any other roles as ticks
  *   (Paul, 2026-12-19: "select multiple roles if desired").
- * - At the foot, Send, the dialog's one commit, saying how many go ("Send 3
- *   invites"), and across from it the chapter's link that grants those same
+ * - At the foot, Send, the dialog's one commit, and across from it the
+ *   chapter's link that grants those same
  *   roles: Copy the link with when it stops working, or Make a link when no
  *   link grants them, which copies the link it makes. The button itself says
  *   Copied or Couldn't copy (#8554). Nobody is ever handed a token
@@ -150,7 +150,9 @@ export function InviteDialog({
       {pickingRoles ? (
         <JoinsAsList roles={draft.roles} joinsAs={joinsAs} />
       ) : (
-        <div className="fr:flex fr:flex-col fr:gap-3">
+        // The held red line is most of the space between the two, so the gap
+        // is small; the foot's buttons sit off the pill, which looks alike.
+        <div className="fr:flex fr:flex-col fr:gap-1 fr:pb-2">
           <div className="fr:flex fr:flex-col fr:gap-1.5">
             <span id={toId} className="fr:text-meta fr:text-text-muted">
               {WORDS.to}
@@ -271,7 +273,10 @@ function JoinsAsList({
             onToggle={(id) => {
               const choice = roles.extras.find((each) => each.id === id);
               if (choice) {
-                joinsAs.toggle(choice.name, !joinsAs.extras.includes(choice.name));
+                joinsAs.toggle(
+                  choice.name,
+                  !joinsAs.extras.includes(choice.name),
+                );
               }
             }}
           />

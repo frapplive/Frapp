@@ -215,7 +215,10 @@ describe("the chapter's word for points (#7551)", () => {
     render(<EditTaskPane task={weekly()} onClose={vi.fn()} />);
     const field = screen.getByRole("textbox", { name: "Merits" });
     expect(screen.queryByRole("textbox", { name: "Points" })).toBeNull();
-    await user.type(field, "lots");
+    // The box takes digits only, so what is refused is a number past the cap.
+    await user.clear(field);
+    await user.type(field, "lots999999");
+    expect(field).toHaveProperty("value", "999999");
     await user.click(
       screen.getByRole("button", { name: TASK_FORM_LABELS.save }),
     );
@@ -299,7 +302,9 @@ describe("Change before creating on Everyone invited (#7533)", () => {
         }),
       ),
     );
-    await user.type(screen.getByRole("textbox", { name: "Points" }), "lots");
+    const points = screen.getByRole("textbox", { name: "Points" });
+    await user.clear(points);
+    await user.type(points, "999999");
     await user.click(
       screen.getByRole("button", { name: AI_SUGGESTION_COPY.accept }),
     );

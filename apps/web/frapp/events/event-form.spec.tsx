@@ -671,7 +671,9 @@ describe("the chapter's word for points (#7551)", () => {
       "Alumni dinner",
     );
     await user.clear(field);
-    await user.type(field, "lots");
+    // The box takes digits only, so what is refused is a number past the cap.
+    await user.type(field, "lots999999");
+    expect(field).toHaveProperty("value", "999999");
     await user.click(main(EVENT_FORM_LABELS.create));
     expect(
       await screen.findByText(/^Merits must be a whole number/),
