@@ -293,7 +293,7 @@ A high-severity security vulnerability related to unrestricted file uploads was 
 ### Details
 Previously, the `requestLogoUploadUrl` method in `ChapterService` generated signed upload URLs without validating the provided `contentType` or file extension. This allowed an attacker to upload arbitrary files (e.g., `.html`, `.php`, `.exe`) to the branding storage bucket, posing a significant risk of Cross-Site Scripting (XSS) or other attacks if these assets were later served.
 
-To fix this, the logo path began validating both the `contentType` header and the extracted file extension against an image allowlist (`image/jpeg`, `image/png`, and the rest of the `image` kind now in `@repo/validation`). If either check fails, a `BadRequestException` is thrown, preventing the generation of the signed URL for malicious files.
+To fix this, the logo path began validating both the `contentType` header and the extracted file extension against an image allowlist (`image/jpeg`, `image/png`, and the rest of the `image` kind now in `@repo/validation`). If either check fails, the request is refused with a 400, preventing the generation of the signed URL for malicious files.
 
 ### Prevention
 Always enforce strict content-type and extension allowlists when generating signed storage URLs for user-uploaded content.
@@ -306,7 +306,7 @@ A high-severity tenant-isolation gap was fixed in `apps/api/src/application/serv
 ### Details
 The upload-URL methods generate chapter-scoped storage paths (`chapters/{chapter_id}/backwork/{resource_id}/…` and `chapters/{chapter_id}/documents/{document_id}/…`) server-side, but `confirmUpload` persisted whatever `storage_path` the client submitted without validation. Later download flows mint signed download URLs from that persisted path, so a malicious or buggy client could register metadata pointing outside its own chapter folder and expose another object's signed download URL through a legitimate chapter-scoped resource.
 
-Both `confirmUpload` methods now reject any `storage_path` that does not start with the caller's chapter prefix (`chapters/${chapter_id}/backwork/` and `chapters/${chapter_id}/documents/` respectively), throwing `BadRequestException` before any persistence. This mirrors the existing `ChapterService.confirmLogoUpload` branding-path validation. Download issuance was already scoped by `(id, chapter_id)`, so it remains correct.
+Both `confirmUpload` methods now reject any `storage_path` that does not start with the caller's chapter prefix (`chapters/${chapter_id}/backwork/` and `chapters/${chapter_id}/documents/` respectively), refusing with a 400 before any persistence. This mirrors the existing `ChapterService.confirmLogoUpload` branding-path validation. Download issuance was already scoped by `(id, chapter_id)`, so it remains correct.
 
 ### Prevention
 When a client echoes back a server-generated storage path on a confirm step, always validate it against the expected chapter-scoped prefix before persisting metadata that later mints signed URLs.
@@ -381,6 +381,8 @@ So DELETE events are never RLS-filtered (they were never at risk of being droppe
 
 ### Residual, not closed by this fix
 Because Realtime never applies RLS to DELETE, the unfiltered `chat:actions:global` subscription still fans a bare action `id` out to every authenticated subscriber, cross-chapter. The same holds for the other tables in the `supabase_realtime` publication, `chat_messages` (hard-deleted by a channel's cascade or an import purge) and `chapter_audit_log` (by a chapter's cascade). That id is opaque — no message, user, chapter, or payload — and clients ignore ids absent from their own cache, so it discloses only that *some* action somewhere was removed. Scoping that subscription per-channel is tracked as **FRA-291**.
+
+_Changed 2026-12-23 (#5754): the apps no longer hold that subscription. A reaction taken back goes, as a bare id, only to the members who may read its channel, over their own private `inbox:<user id>` topic. App builds from before then keep the old subscription, so `chat_message_actions` stays in the publication until none is left._
 
 The INSERT/DELETE policies are deliberately unchanged (this issue is read-scoped), and it is worth recording why the obvious write-side worry does **not** apply. Those policies gate on `user_id in (select id from users where supabase_auth_id = auth.uid())`, and `users` is default-deny, so the subselect yields nothing and *every* direct-client write is refused — verified against the local stack as the `authenticated` role, where both a cross-chapter write and a legitimate own-channel write were denied `42501`. A member cannot, therefore, poison a poll tally by POSTing an action row for a message they can no longer read: the write path is already closed. It is closed by accident rather than by design, which is the real defect, and that the policies are effectively no-ops is tracked as **FRA-293**. Genuine hot-path writes are unaffected because they run through the Edge Function / API under `service_role`, which bypasses RLS entirely.
 

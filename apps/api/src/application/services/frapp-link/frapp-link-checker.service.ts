@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import {
   frappLinkKey,
   isModuleEnabled,
@@ -27,6 +27,7 @@ import {
   type IChatChannelRepository,
   type IChatMessageRepository,
 } from '#domain/repositories/chat.repository.interface';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 const GONE: Record<FrappRecordLinkKind, string> = {
   document: "isn't one of this chapter's files any more",
@@ -120,7 +121,7 @@ export class FrappLinkChecker {
         link.kind !== 'link' &&
         !frappLinkModuleOn(chapter?.enabled_modules ?? null, link.kind)
       ) {
-        throw new BadRequestException(`${OFF[link.kind]} can't be attached.`);
+        throw new InvalidInputError(`${OFF[link.kind]} can't be attached.`);
       }
     }
     const idsOf = <K extends FrappLink['kind']>(
@@ -174,7 +175,7 @@ export class FrappLinkChecker {
           link.kind === 'document'
             ? 'Remove it, or attach it again from Chapter Files.'
             : 'Remove it.';
-        throw new BadRequestException(`${name} ${GONE[link.kind]}. ${again}`);
+        throw new InvalidInputError(`${name} ${GONE[link.kind]}. ${again}`);
       }
       const channelId =
         link.kind === 'message' ? messageChannels.get(link.message_id) : null;

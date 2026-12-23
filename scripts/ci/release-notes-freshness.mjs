@@ -49,7 +49,7 @@ import { appendFileSync } from "node:fs";
 import {
   RELEASE_NOTE_PLACES,
   isNewerReleaseNoteVersion,
-} from "../../packages/validation/src/release-notes.ts";
+} from "../../packages/validation/src/release-note-rules.ts";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 import { isAncestor } from "./lib/release-rings.mjs";
 import { latestReleaseTag } from "./lib/release-tag.mjs";
@@ -118,7 +118,7 @@ export function countArrayElements(source, open) {
 /**
  * The newest entry of `RELEASE_NOTES` (newest first; its spec enforces the
  * order): its date and how many lines it has, across every place's list
- * (`RELEASE_NOTE_PLACES` and `releaseNoteLineCount` in the notes file, read
+ * (`RELEASE_NOTE_PLACES` and `releaseNoteLineCount` in release-note-rules.ts, read
  * from this job's trusted checkout). `null` when
  * the file has no such list, as before What's new existed.
  */

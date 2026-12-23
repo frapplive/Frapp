@@ -1,11 +1,11 @@
 import {
-  RELEASE_NOTES,
   RELEASE_NOTE_PLACES,
   freshReleaseNoteLines,
   releaseNoteGroups,
   type ReleaseNote,
   type ReleaseNotePlace,
-} from "./release-notes";
+} from "./release-note-rules";
+import { RELEASE_NOTES } from "./release-notes";
 
 /**
  * What's new draws each change as its own card, led by the glyph of the part

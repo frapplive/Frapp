@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -75,6 +74,7 @@ import {
 import { VerifySessionLocally } from '../decorators/session-check.decorator';
 import { TenantKinds } from '../decorators/tenant-kinds.decorator';
 import { FreeTier } from '../decorators/subscription.decorator';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 /**
  * The week a client named for the recap, refused when it names anything but
@@ -86,7 +86,7 @@ function weekStartOf(
 ): Date | undefined {
   const weekStart = query.week_start ? new Date(query.week_start) : undefined;
   if (weekStart && !acceptableWeekStart(weekStart, now)) {
-    throw new BadRequestException(
+    throw new InvalidInputError(
       'week_start must be between eight days ago and a day from now',
     );
   }

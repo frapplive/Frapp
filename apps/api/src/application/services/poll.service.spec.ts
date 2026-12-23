@@ -1,10 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import {
-  Logger,
-  NotFoundException,
-  BadRequestException,
-  ForbiddenException,
-} from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
 import { PollService } from './poll.service';
 import { ChannelAccessService } from './channel-access.service';
@@ -26,6 +21,11 @@ import type { PollVote } from '#domain/entities/poll-vote.entity';
 import type { Member } from '#domain/entities/member.entity';
 import { MEMBER_ACCESS_HOLDER } from '#domain/utils/channel-access';
 import type { ChannelAccessHolder } from '#domain/utils/channel-access';
+import {
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 jest.mock('@sentry/nestjs', () => ({
   captureException: jest.fn(() => 'event-exception'),
@@ -283,7 +283,7 @@ describe('PollService', () => {
 
       await expect(
         service.vote('msg-1', 'user-2', 'ch-1', [0]),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
     });
 
     it('should reject vote on non-poll message', async () => {
@@ -295,7 +295,7 @@ describe('PollService', () => {
 
       await expect(
         service.vote('msg-1', 'user-2', 'ch-1', [0]),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
     });
 
     it('should reject invalid option index', async () => {
@@ -304,7 +304,7 @@ describe('PollService', () => {
 
       await expect(
         service.vote('msg-1', 'user-2', 'ch-1', [99]),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
     });
 
     it('should reject multiple options for single-choice poll', async () => {
@@ -313,7 +313,7 @@ describe('PollService', () => {
 
       await expect(
         service.vote('msg-1', 'user-2', 'ch-1', [0, 1]),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
     });
 
     it('should replace multi-choice votes with one bulk delete', async () => {
@@ -389,7 +389,7 @@ describe('PollService', () => {
 
       await expect(
         service.vote('msg-1', 'user-2', 'ch-1', [0]),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockVoteRepo.create).not.toHaveBeenCalled();
     });
   });
@@ -426,7 +426,7 @@ describe('PollService', () => {
       mockChannelRepo.findById.mockResolvedValue(baseChannel);
 
       await expect(service.close('msg-1', 'user-2', 'ch-1')).rejects.toThrow(
-        ForbiddenException,
+        NotAllowedError,
       );
       expect(mockMessageRepo.update).not.toHaveBeenCalled();
     });
@@ -461,7 +461,7 @@ describe('PollService', () => {
       mockChannelRepo.findById.mockResolvedValue(baseChannel);
 
       await expect(service.close('msg-1', 'user-1', 'ch-1')).rejects.toThrow(
-        BadRequestException,
+        InvalidInputError,
       );
       expect(mockMessageRepo.update).not.toHaveBeenCalled();
     });
@@ -496,7 +496,7 @@ describe('PollService', () => {
       mockChannelRepo.findById.mockResolvedValue(baseChannel);
 
       await expect(service.close('msg-1', 'user-1', 'ch-1')).rejects.toThrow(
-        BadRequestException,
+        InvalidInputError,
       );
       expect(mockMessageRepo.update).not.toHaveBeenCalled();
     });
@@ -509,7 +509,7 @@ describe('PollService', () => {
       mockChannelRepo.findById.mockResolvedValue(baseChannel);
 
       await expect(service.close('msg-1', 'user-1', 'ch-1')).rejects.toThrow(
-        BadRequestException,
+        InvalidInputError,
       );
     });
 
@@ -517,7 +517,7 @@ describe('PollService', () => {
       mockMessageRepo.findById.mockResolvedValue(null);
 
       await expect(service.close('msg-1', 'user-1', 'ch-1')).rejects.toThrow(
-        NotFoundException,
+        NotFoundError,
       );
     });
 
@@ -586,7 +586,7 @@ describe('PollService', () => {
         mockMessageRepo.findById.mockResolvedValue(cardPoll);
 
         await expect(service.close('msg-1', 'user-2', 'ch-1')).rejects.toThrow(
-          ForbiddenException,
+          NotAllowedError,
         );
         expect(mockMessageRepo.updateIfLive).not.toHaveBeenCalled();
       });
@@ -688,7 +688,7 @@ describe('PollService', () => {
       mockChannelRepo.findById.mockResolvedValue(null);
 
       await expect(service.close('msg-1', 'user-1', 'ch-1')).rejects.toThrow(
-        NotFoundException,
+        NotFoundError,
       );
       expect(mockMessageRepo.update).not.toHaveBeenCalled();
     });
@@ -896,11 +896,11 @@ describe('PollService', () => {
       ]);
     });
 
-    it('should throw NotFoundException when poll not found', async () => {
+    it('should throw NotFoundError when poll not found', async () => {
       mockMessageRepo.findById.mockResolvedValue(null);
 
       await expect(service.getPoll('msg-x', 'ch-1', 'user-2')).rejects.toThrow(
-        NotFoundException,
+        NotFoundError,
       );
     });
   });
@@ -1073,7 +1073,7 @@ describe('PollService', () => {
 
       await expect(
         service.vote('msg-1', 'user-1', 'ch-1', [0]),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockVoteRepo.create).not.toHaveBeenCalled();
     });
 
@@ -1083,7 +1083,7 @@ describe('PollService', () => {
 
       await expect(
         service.vote('msg-1', 'user-1', 'ch-1', [0]),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
     });
 
     it('getPoll → 403 when the caller cannot read the channel', async () => {
@@ -1091,7 +1091,7 @@ describe('PollService', () => {
       mockChannelRepo.findById.mockResolvedValue(privateChannel);
 
       await expect(service.getPoll('msg-1', 'ch-1', 'user-1')).rejects.toThrow(
-        ForbiddenException,
+        NotAllowedError,
       );
     });
 
@@ -1117,7 +1117,7 @@ describe('PollService', () => {
       );
 
       await expect(service.getPoll('msg-1', 'ch-1', 'user-1')).rejects.toThrow(
-        ForbiddenException,
+        NotAllowedError,
       );
     });
   });
@@ -1173,7 +1173,7 @@ describe('PollService', () => {
 
       await expect(
         service.vote('msg-1', 'user-2', 'ch-1', [1]),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       const canModerate = jest.fn(async () => false);
       await service.close('msg-1', 'user-2', 'ch-1', canModerate);
 
@@ -1191,7 +1191,7 @@ describe('PollService', () => {
       });
 
       await expect(service.close('msg-1', 'user-2', 'ch-1')).rejects.toThrow(
-        ForbiddenException,
+        NotAllowedError,
       );
       expect(mockMessageRepo.update).not.toHaveBeenCalled();
     });

@@ -18,7 +18,7 @@ How each platform is run: [`docs/ops/deployment/`](../../docs/ops/deployment/). 
 Each environment has its own Supabase project, and nothing is shared between them. Never copy production members' data into staging.
 
 - Staging: a green CI run on `main` starts `deploy-staging.yml`.
-- Production: `deploy-production.yml` ships one commit, and refuses one that isn't on `main` with green CI. While the repository variable `PRODUCTION_AUTO_DEPLOY` is `on`, each merge starts it and merging is the approval. A person can also start it by typing `DEPLOY TO PRODUCTION`, and that run waits for the owner's click in the `promote` environment (Paul, 2026-12-21, #7341).
+- Production: `deploy-production.yml` ships one commit, and refuses one that isn't on `main` with green CI. While the repository variable `PRODUCTION_AUTO_DEPLOY` is `on`, each merge starts it and merging is the approval. A person can also start it, from the GitHub phone app too, and that run waits for the owner's click in the `promote` environment (Paul, 2026-12-21, #7341).
 
 There is no `production` branch.
 

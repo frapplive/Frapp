@@ -4,9 +4,7 @@ import {
   Inject,
   Injectable,
   Logger,
-  NotFoundException,
   type OnApplicationBootstrap,
-  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -28,7 +26,7 @@ import type { Chapter } from '#domain/entities/chapter.entity';
 import type { Event } from '#domain/entities/event.entity';
 import { TaskStatus, type TaskView } from '#domain/entities/task.entity';
 import { EventService } from '../event.service';
-import { TaskService } from '../task.service';
+import { TaskReadService } from '../task-read.service';
 import { RbacService } from '../rbac.service';
 import { memberAttendance } from '../event-role-targeting';
 import { apiBaseUrl } from '#domain/utils/api-base-url';
@@ -42,6 +40,7 @@ import {
   type AiTextKeyRing,
 } from '#domain/utils/ai-text-cipher';
 import { rememberBounded } from '#domain/utils/bounded-memo';
+import { NotFoundError, UnavailableError } from '#domain/errors/domain-error';
 
 /**
  * Binds a sealed token to its link's chapter and member, so a sealed value
@@ -95,7 +94,7 @@ const LEGACY_MAX_BATCHES = 500;
  * A member gets one private link per chapter. Fetching it reads the chapter's
  * events and the member's open tasks fresh, by the same rules as the app's own
  * reads: the events the member may see (`EventService.findByChapter` with the
- * member as viewer), and the tasks assigned to them (`TaskService.list` as a
+ * member as viewer), and the tasks assigned to them (`TaskReadService.list` as a
  * non-manager). Nothing is copied out ahead of time, so an edit, a cancelled
  * event or a role change reaches the calendar at its next check.
  */
@@ -117,7 +116,7 @@ export class CalendarFeedService implements OnApplicationBootstrap {
     private readonly members: IMemberRepository,
     private readonly rbac: RbacService,
     private readonly events: EventService,
-    private readonly tasks: TaskService,
+    private readonly taskReads: TaskReadService,
     config: ConfigService,
   ) {
     this.apiBase = apiBaseUrl(config.get<string>('API_URL'));
@@ -231,7 +230,7 @@ export class CalendarFeedService implements OnApplicationBootstrap {
     if (cached && cached.until > now.getTime()) return cached.ics;
 
     const feed = await this.feeds.findByTokenHash(hash);
-    if (!feed) throw new NotFoundException('Calendar link not found');
+    if (!feed) throw new NotFoundError('Calendar link not found');
     // A link made before tokens were sealed: the request carries its token,
     // so seal it now. A calendar app fetches its links every few hours, so
     // every link in use converts within a day.
@@ -314,7 +313,7 @@ export class CalendarFeedService implements OnApplicationBootstrap {
       isModuleEnabled(modules, 'tasks')
         ? // Unconfirmed only: a confirmed task is done, and leaving them out
           // in SQL keeps a long-time member's history out of every fetch.
-          this.tasks.list(chapterId, userId, false, {
+          this.taskReads.list(chapterId, userId, false, {
             confirmed: false,
             limit: TASK_LIMIT,
           })
@@ -466,7 +465,7 @@ export class CalendarFeedService implements OnApplicationBootstrap {
    */
   private requireApiBase(): string {
     if (!this.apiBase) {
-      throw new ServiceUnavailableException(
+      throw new UnavailableError(
         'Calendar links are not set up on this server.',
       );
     }
@@ -480,7 +479,7 @@ export class CalendarFeedService implements OnApplicationBootstrap {
    */
   private requireKeyRing(): AiTextKeyRing {
     if (!this.keyRing) {
-      throw new ServiceUnavailableException(
+      throw new UnavailableError(
         'Calendar links are not set up on this server.',
       );
     }

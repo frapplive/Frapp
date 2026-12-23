@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import {
   CHANNEL_ACCESS_LIST_MAX,
   channelAccessEntry,
@@ -26,6 +21,7 @@ import type { IChatCategoryRepository } from '#domain/repositories/chat.reposito
 import type { ChannelType, ChatChannel } from '#domain/entities/chat.entity';
 import { withMembers } from './chapter-group.service';
 import { groupKindOpensChannels } from '#domain/entities/chapter-group.entity';
+import { InvalidInputError, NotFoundError } from '#domain/errors/domain-error';
 
 /** One thing a who-can-see or who-can-post list can name, as the editor offers it. */
 export interface ChannelAccessOption {
@@ -117,7 +113,7 @@ export class ChannelAccessListService {
   ): Promise<void> {
     if (!categoryId) return;
     const category = await this.categoryRepo.findById(categoryId, chapterId);
-    if (!category) throw new NotFoundException('Category not found');
+    if (!category) throw new NotFoundError('Category not found');
   }
 
   /**
@@ -136,7 +132,7 @@ export class ChannelAccessListService {
   ): Promise<ChannelAccessColumns> {
     if (!LISTED_TYPES.has(type)) {
       if (input.who_can_see != null || input.who_can_post != null) {
-        throw new BadRequestException(
+        throw new InvalidInputError(
           "A private channel's members decide who reads it, so it takes no who-can-see or who-can-post list",
         );
       }
@@ -158,7 +154,7 @@ export class ChannelAccessListService {
     whoCanSee ??= null;
     whoCanPost ??= null;
     if (type === 'ROLE_GATED' && whoCanSee === null) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'A ROLE_GATED channel needs a who_can_see list',
       );
     }
@@ -197,17 +193,17 @@ export class ChannelAccessListService {
       ) {
         return { who_can_post: null, is_read_only: false };
       }
-      throw new BadRequestException(
+      throw new InvalidInputError(
         "A private channel's members decide who reads it, so it takes no who-can-see or who-can-post list",
       );
     }
     if (existing.is_audit_log) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Everyone sees the audit log channel and only Frapp posts in it',
       );
     }
     if (sendsLists && matches) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Send the lists or match the category, not both',
       );
     }
@@ -218,10 +214,10 @@ export class ChannelAccessListService {
           ? input.category_id
           : existing.category_id;
       if (!categoryId) {
-        throw new BadRequestException("This channel isn't in a category");
+        throw new InvalidInputError("This channel isn't in a category");
       }
       const category = await this.categoryRepo.findById(categoryId, chapterId);
-      if (!category) throw new NotFoundException('Category not found');
+      if (!category) throw new NotFoundError('Category not found');
       return channelAccessColumns(
         category.who_can_see ?? null,
         category.who_can_post ?? null,
@@ -395,23 +391,23 @@ export class ChannelAccessListService {
       who_can_post: input.who_can_post,
     };
     const kindsLabel = allowUsers
-      ? 'tier, role, pledge class or person'
-      : 'tier, role or pledge class';
+      ? 'tier, role, class or person'
+      : 'tier, role or class';
     const kindsPlural = allowUsers
-      ? 'tiers, roles, pledge classes and people'
-      : 'tiers, roles and pledge classes';
+      ? 'tiers, roles, classes and people'
+      : 'tiers, roles and classes';
     const entries: string[] = [];
     for (const [field, list] of Object.entries(lists)) {
       if (list == null) continue;
       if (list.length === 0) {
-        throw new BadRequestException(
+        throw new InvalidInputError(
           field === 'who_can_see'
             ? `Pick at least one ${kindsLabel} who can see it, or choose everyone`
             : `Pick at least one ${kindsLabel} who can post, or choose everyone who can see it`,
         );
       }
       if (list.length > CHANNEL_ACCESS_LIST_MAX) {
-        throw new BadRequestException(
+        throw new InvalidInputError(
           `A list can name at most ${CHANNEL_ACCESS_LIST_MAX} ${kindsPlural}`,
         );
       }
@@ -424,7 +420,7 @@ export class ChannelAccessListService {
           ? parseChannelListEntry(entry.toLowerCase())
           : parseChannelAccessEntry(entry.toLowerCase());
         if (!value) {
-          throw new BadRequestException(`Not a ${kindsLabel}: ${entry}`);
+          throw new InvalidInputError(`Not a ${kindsLabel}: ${entry}`);
         }
         return value;
       });
@@ -476,18 +472,14 @@ export class ChannelAccessListService {
             selfSetKind === 'major'
               ? ['A major', 'major']
               : ['A class year', 'graduation year'];
-          throw new BadRequestException(
-            `${what} can't decide who sees a channel, because members set their own ${theirs}. Pick ${allowUsers ? 'tiers, roles, pledge classes or people' : 'tiers, roles or pledge classes'} instead.`,
+          throw new InvalidInputError(
+            `${what} can't decide who sees a channel, because members set their own ${theirs}. Pick ${allowUsers ? 'tiers, roles, classes or people' : 'tiers, roles or classes'} instead.`,
           );
         }
         if (!known.has(channelListEntry(kind, id))) {
           const what =
-            kind === 'group'
-              ? 'pledge class'
-              : kind === 'user'
-                ? 'person'
-                : kind;
-          throw new BadRequestException(
+            kind === 'group' ? 'class' : kind === 'user' ? 'person' : kind;
+          throw new InvalidInputError(
             `That ${what} isn't in this chapter anymore. Reload and pick again.`,
           );
         }

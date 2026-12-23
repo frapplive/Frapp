@@ -23,7 +23,6 @@
  *   held weekly by hand, with no series, add a second card: the same meeting,
  *   repeating weekly. The repeat comes from the records, never the reading.
  */
-import { NotFoundException } from '@nestjs/common';
 import type {
   ILanguageModel,
   LanguageModelRequest,
@@ -43,6 +42,7 @@ import {
   type ScriptedReply,
 } from '../../src/infrastructure/ai/scripted-language-model';
 import { createEvalGateway } from './harness/eval-gateway';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 const CHAPTER = '11111111-1111-4111-8111-111111111111';
 const PAUL = '22222222-2222-4222-8222-222222222222';
@@ -194,7 +194,7 @@ function build(
   const channelAccess = {
     assertMessageAccess: jest.fn(async (id: string, chapterId: string) => {
       if (id !== MESSAGE || chapterId !== CHAPTER) {
-        throw new NotFoundException('Message not found');
+        throw new NotFoundError('Message not found');
       }
       return message;
     }),
@@ -480,7 +480,7 @@ describe('chat hints', () => {
 
       await expect(
         hint('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 

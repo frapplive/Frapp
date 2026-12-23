@@ -1,10 +1,4 @@
-import {
-  ForbiddenException,
-  GoneException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { CHAPTER_GROUP_REPOSITORY } from '#domain/repositories/chapter-group.repository.interface';
 import type {
   ChapterGroupChanges,
@@ -20,6 +14,11 @@ import {
   type AuditDiff,
 } from './chapter-audit-log.service';
 import type { RbacService } from './rbac.service';
+import {
+  GoneError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 /** What an older app hears when it tries to make or change a group. */
 export const GROUPS_GONE =
@@ -32,7 +31,7 @@ export const GROUPS_GONE =
  * up to date.
  */
 export const GROUP_NOT_FOUND =
-  'That pledge class, class year or major no longer exists.';
+  'That class, class year or major no longer exists.';
 
 /**
  * The channel rule for a pledge class's members: when a channel or category
@@ -58,7 +57,7 @@ export async function assertMayChangeGroupAccess(
   const may = await rbac.memberHasAnyPermission(chapterId, actorUserId, [
     SystemPermissions.CHANNELS_MANAGE,
   ]);
-  if (!may) throw new ForbiddenException(refusal);
+  if (!may) throw new NotAllowedError(refusal);
 }
 
 /** A group with who is in it now. */
@@ -105,9 +104,9 @@ export class ChapterGroupService {
     data: { name?: string; color?: string | null; mentionable?: boolean },
   ): Promise<ChapterGroupView> {
     const group = await this.groupRepo.findById(id, chapterId);
-    if (!group) throw new NotFoundException(GROUP_NOT_FOUND);
+    if (!group) throw new NotFoundError(GROUP_NOT_FOUND);
     if (data.name !== undefined && data.name.trim() !== group.name) {
-      throw new GoneException(GROUPS_GONE);
+      throw new GoneError(GROUPS_GONE);
     }
     const changes: ChapterGroupChanges = {};
     if (data.color !== undefined && data.color !== group.color) {
@@ -123,7 +122,7 @@ export class ChapterGroupService {
     let updated = group;
     if (Object.keys(changes).length > 0) {
       const saved = await this.groupRepo.update(id, chapterId, changes);
-      if (!saved) throw new NotFoundException(GROUP_NOT_FOUND);
+      if (!saved) throw new NotFoundError(GROUP_NOT_FOUND);
       updated = saved;
       const diff: AuditDiff = {};
       for (const field of Object.keys(

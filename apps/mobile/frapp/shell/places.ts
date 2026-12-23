@@ -4,10 +4,6 @@ import {
 } from "@repo/hooks/settings-search";
 import type { OldSettingsLink } from "@repo/hooks/settings-old-links";
 import { PLUS_MENU_CREATE_ROWS } from "@repo/chat-core/plus-menu";
-import type {
-  NotificationPlace,
-  NotificationTarget,
-} from "@repo/hooks/notification-rows";
 import type { CreateKind } from "@repo/hooks/create-drafts";
 import type { ProfileDoor } from "@repo/hooks/profile-records";
 import {
@@ -164,6 +160,17 @@ export const SHELL_PATHS = {
    * your chapters (`(auth)/chapters`).
    */
   councilChapters: "/council-chapters",
+  /**
+   * A council's Recruitment (#8788), pushed from the council's page, as web's
+   * sidebar opens `/recruitment`: that path is a chapter's own here.
+   */
+  councilRecruitment: "/council-recruitment",
+  /** One candidate, pushed over that list: `councilCandidatePath`. */
+  councilCandidate: "/council-candidate",
+  /** One chapter's candidates, pushed over it: `councilRecruitmentChapterPath`. */
+  councilRecruitmentChapter: "/council-recruitment-chapter",
+  /** The council's own sign-up form (#8802), as web's `?form=1`. */
+  councilForm: "/council-form",
   /** The officer setup checklist (#6563), pushed from its row atop Chat. */
   setup: "/setup",
   whatsNew: "/whats-new",
@@ -327,6 +334,26 @@ export const PROSPECT_PARAM = "prospect";
 /** One prospect's screen, `/prospect?prospect=<id>` (3G8, #7501), pushed from Recruitment. */
 export function prospectPath(candidateId: string): string {
   return `${SHELL_PATHS.prospect}?${PROSPECT_PARAM}=${encodeURIComponent(candidateId)}`;
+}
+
+/** One candidate on a council's list (#8788), as web's `?candidate=`. */
+export const COUNCIL_CANDIDATE_PARAM = "candidate";
+/** The season a link names, on either record's screen. */
+export const COUNCIL_SEASON_PARAM = "season";
+export function councilCandidatePath(
+  candidateId: string,
+  season: string | null = null,
+): string {
+  const path = `${SHELL_PATHS.councilCandidate}?${COUNCIL_CANDIDATE_PARAM}=${encodeURIComponent(candidateId)}`;
+  return season === null
+    ? path
+    : `${path}&${COUNCIL_SEASON_PARAM}=${encodeURIComponent(season)}`;
+}
+
+/** One chapter on it, with everyone who picked it, as web's `?chapter=`. */
+export const COUNCIL_CHAPTER_PARAM = "chapter";
+export function councilRecruitmentChapterPath(chapterId: string): string {
+  return `${SHELL_PATHS.councilRecruitmentChapter}?${COUNCIL_CHAPTER_PARAM}=${encodeURIComponent(chapterId)}`;
 }
 
 /**
@@ -698,50 +725,6 @@ export function createPath(channelId: string, kind: CreateKind): string {
   return `${SHELL_PATHS.channelCreate}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}&${CREATE_KIND_PARAM}=${encodeURIComponent(kind)}`;
 }
 
-/** Where a notification leads, by the place the shared rule names. */
-export const NOTIFICATION_PATHS: Record<NotificationPlace, string> = {
-  chat: TABS.chat.path,
-  messages: TABS.messages.path,
-  directory: PLACE_PATHS.directory,
-  calendar: TABS.calendar.path,
-  profile: TABS.profile.path,
-};
-
-/**
- * The path a notification opens for this member, or `null` when it has
- * nowhere to go: its kind has no place, or the member's shell doesn't have
- * that place (the chapter turned the module off, a council has no calendar,
- * the member can't see the directory). Chat and Profile are every member's.
- */
-export function notificationPath(
-  place: NotificationPlace | null,
-  places: readonly ShellPlace[],
-): string | null {
-  if (!place) return null;
-  if (place !== "chat" && place !== "profile" && !places.includes(place)) {
-    return null;
-  }
-  return NOTIFICATION_PATHS[place];
-}
-
-/**
- * The path a notice's target opens (3D7, #7439), as web's `targetAddress`:
- * a new member's card (`memberPath`), your Profile on its Points or Hours tab, or else the
- * place's own path; `null` where this member's shell lacks the place.
- */
-export function notificationTargetPath(
-  target: NotificationTarget | null,
-  places: readonly ShellPlace[],
-): string | null {
-  const page = notificationPath(target?.place ?? null, places);
-  if (!target || !page) return null;
-  if (target.memberUserId) return memberPath(target.memberUserId);
-  if (target.profileDoor) return profilePath(target.profileDoor);
-  // An approver's "<Name> logged hours": Waiting for review (#7897).
-  if (target.reviewQueue) return serviceReviewPath();
-  return page;
-}
-
 /**
  * Whether a carried path (Welcome back's `to`, a landing's `then`) is one of
  * the app's own routes: one leading slash, never `//host` or `/\host`,
@@ -783,6 +766,10 @@ export const CHAPTER_ONLY_PATHS: readonly string[] = [
  */
 export const COUNCIL_ONLY_PATHS: readonly string[] = [
   SHELL_PATHS.councilChapters,
+  SHELL_PATHS.councilRecruitment,
+  SHELL_PATHS.councilCandidate,
+  SHELL_PATHS.councilRecruitmentChapter,
+  SHELL_PATHS.councilForm,
 ];
 
 /** Each quick action's symbol on the plus sheet. */

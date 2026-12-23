@@ -1,11 +1,6 @@
 import * as caughtFailure from '../../infrastructure/observability/report-caught-failure';
 import { Test, TestingModule } from '@nestjs/testing';
-import {
-  Logger,
-  NotFoundException,
-  BadRequestException,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
 
 jest.mock('@sentry/nestjs', () => ({
@@ -86,6 +81,11 @@ import {
   memberFixture,
   roleFixture,
 } from '#test/helpers/entity-fixtures';
+import {
+  InvalidInputError,
+  NotFoundError,
+  UnavailableError,
+} from '#domain/errors/domain-error';
 
 /**
  * An `invoice.paid` object in the shape Stripe has sent since API version
@@ -377,12 +377,12 @@ describe('BillingService', () => {
       });
     });
 
-    it('should throw NotFoundException when chapter does not exist', async () => {
+    it('should throw NotFoundError when chapter does not exist', async () => {
       mockChapterRepo.findById.mockResolvedValue(null);
 
       await expect(
         service.getChapterBillingStatus('ch-missing'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
     });
   });
 
@@ -544,7 +544,7 @@ describe('BillingService', () => {
             successUrl: 'http://localhost:3000/success',
             cancelUrl: 'http://localhost:3000/cancel',
           }),
-        ).rejects.toThrow(ServiceUnavailableException);
+        ).rejects.toThrow(UnavailableError);
 
         expect(errorSpy).toHaveBeenCalled();
         const printed = loggerPrinted(errorSpy);
@@ -577,7 +577,7 @@ describe('BillingService', () => {
           successUrl: 'http://localhost:3000/success',
           cancelUrl: 'http://localhost:3000/cancel',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
 
       // The refusal has to be a boundary, not just a message: nothing may reach
       // Stripe on this path.
@@ -650,12 +650,12 @@ describe('BillingService', () => {
           successUrl: 'http://localhost:3000/success',
           cancelUrl: 'http://localhost:3000/cancel',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
 
       expect(mockBillingProvider.createCheckoutSession).not.toHaveBeenCalled();
     });
 
-    it('should throw NotFoundException for non-existent chapter', async () => {
+    it('should throw NotFoundError for non-existent chapter', async () => {
       mockChapterRepo.findById.mockResolvedValue(null);
 
       await expect(
@@ -665,10 +665,10 @@ describe('BillingService', () => {
           successUrl: 'http://localhost:3000/success',
           cancelUrl: 'http://localhost:3000/cancel',
         }),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
     });
 
-    it('should throw ServiceUnavailableException on Stripe failure', async () => {
+    it('should throw UnavailableError on Stripe failure', async () => {
       mockChapterRepo.findById.mockResolvedValue(baseChapter);
       mockBillingProvider.createCheckoutSession.mockRejectedValue(
         new Error('Stripe is down'),
@@ -681,7 +681,7 @@ describe('BillingService', () => {
           successUrl: 'http://localhost:3000/success',
           cancelUrl: 'http://localhost:3000/cancel',
         }),
-      ).rejects.toThrow(ServiceUnavailableException);
+      ).rejects.toThrow(UnavailableError);
     });
 
     it('preserves the Stripe error as cause on a generic checkout 503 (FRAPP-API-4)', async () => {
@@ -708,7 +708,7 @@ describe('BillingService', () => {
         })
         .catch((error: unknown) => error);
 
-      expect(thrown).toBeInstanceOf(ServiceUnavailableException);
+      expect(thrown).toBeInstanceOf(UnavailableError);
       expect(thrown).toMatchObject({ cause: stripeError });
       expect(mockBillingProvider.createCustomer).not.toHaveBeenCalled();
       expect(mockBillingProvider.createCheckoutSession).toHaveBeenCalledTimes(
@@ -804,7 +804,7 @@ describe('BillingService', () => {
         })
         .catch((error: unknown) => error);
 
-      expect(thrown).toBeInstanceOf(ServiceUnavailableException);
+      expect(thrown).toBeInstanceOf(UnavailableError);
       expect(thrown).toMatchObject({ cause: missingReplacement });
       expect(mockBillingProvider.createCustomer).toHaveBeenCalledTimes(1);
       expect(mockBillingProvider.createCheckoutSession).toHaveBeenCalledTimes(
@@ -813,7 +813,7 @@ describe('BillingService', () => {
     });
   });
 
-  it('should throw ServiceUnavailableException with non-Error object on Stripe failure', async () => {
+  it('should throw UnavailableError with non-Error object on Stripe failure', async () => {
     mockChapterRepo.findById.mockResolvedValue(baseChapter);
     const stripeError = 'Some string error';
     mockBillingProvider.createCheckoutSession.mockRejectedValue(stripeError);
@@ -828,7 +828,7 @@ describe('BillingService', () => {
         successUrl: 'http://localhost:3000/success',
         cancelUrl: 'http://localhost:3000/cancel',
       }),
-    ).rejects.toThrow(ServiceUnavailableException);
+    ).rejects.toThrow(UnavailableError);
 
     expect(loggerErrorSpy).toHaveBeenCalledWith(
       'Failed to create checkout session for chapter ch-1: Some string error',
@@ -838,7 +838,7 @@ describe('BillingService', () => {
   });
 
   describe('createPortalSession', () => {
-    it('should throw NotFoundException for non-existent chapter', async () => {
+    it('should throw NotFoundError for non-existent chapter', async () => {
       mockChapterRepo.findById.mockResolvedValue(null);
 
       await expect(
@@ -846,7 +846,7 @@ describe('BillingService', () => {
           chapterId: 'ch-missing',
           returnUrl: 'http://localhost:3000/billing',
         }),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
     });
 
     it('should create a portal session for a chapter with billing', async () => {
@@ -881,10 +881,10 @@ describe('BillingService', () => {
           chapterId: 'ch-1',
           returnUrl: 'http://localhost:3000/billing',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
     });
 
-    it('should throw ServiceUnavailableException on Stripe failure', async () => {
+    it('should throw UnavailableError on Stripe failure', async () => {
       mockChapterRepo.findById.mockResolvedValue(baseChapter);
       const stripeError = new Error('Stripe is down');
       mockBillingProvider.createCustomerPortalSession.mockRejectedValue(
@@ -901,7 +901,7 @@ describe('BillingService', () => {
         })
         .catch((error: unknown) => error);
 
-      expect(thrown).toBeInstanceOf(ServiceUnavailableException);
+      expect(thrown).toBeInstanceOf(UnavailableError);
       expect((thrown as Error).message).toBe(
         'Billing service is temporarily unavailable',
       );
@@ -917,7 +917,7 @@ describe('BillingService', () => {
     });
   });
 
-  it('should throw ServiceUnavailableException with non-Error object on Stripe failure for portal session', async () => {
+  it('should throw UnavailableError with non-Error object on Stripe failure for portal session', async () => {
     mockChapterRepo.findById.mockResolvedValue(baseChapter);
     const stripeError = 'Some string error';
     mockBillingProvider.createCustomerPortalSession.mockRejectedValue(
@@ -932,7 +932,7 @@ describe('BillingService', () => {
         chapterId: 'ch-1',
         returnUrl: 'http://localhost:3000/billing',
       }),
-    ).rejects.toThrow(ServiceUnavailableException);
+    ).rejects.toThrow(UnavailableError);
 
     expect(loggerErrorSpy).toHaveBeenCalledWith(
       'Failed to create portal session for chapter ch-1: Some string error',
@@ -958,7 +958,7 @@ describe('BillingService', () => {
         })
         .catch((error: unknown) => error);
 
-      expect(thrown).toBeInstanceOf(ServiceUnavailableException);
+      expect(thrown).toBeInstanceOf(UnavailableError);
       expect(errorSpy).toHaveBeenCalled();
       const printed = loggerPrinted(errorSpy);
       expect(printed).toContain('Failed to create portal session');
@@ -3996,7 +3996,7 @@ describe('BillingService', () => {
       // outcome is still unknown; if that worker fails, the event is lost.
       await expect(
         service.handleWebhookEvent(checkoutEvent('evt_inflight')),
-      ).rejects.toThrow(ServiceUnavailableException);
+      ).rejects.toThrow(UnavailableError);
 
       expect(mockChapterRepo.applySubscriptionWebhook).not.toHaveBeenCalled();
       expect(webhookEventStore.get('evt_inflight')?.attempts).toBe(1);

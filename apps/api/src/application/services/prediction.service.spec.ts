@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import {
   PredictionService,
   QUESTION_WINDOW_MS,
@@ -26,6 +20,12 @@ import type {
   PredictionStake,
 } from '#domain/entities/prediction.entity';
 import * as caughtFailure from '../../infrastructure/observability/report-caught-failure';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const CHAPTER = 'chapter-1';
 const CREATOR = 'user-creator';
@@ -171,15 +171,15 @@ describe('PredictionService', () => {
     const { service } = build();
 
     it('is off unless the chapter turned predictions on', () => {
-      expect(() => service.assertEnabled(null)).toThrow(ForbiddenException);
-      expect(() => service.assertEnabled({})).toThrow(ForbiddenException);
+      expect(() => service.assertEnabled(null)).toThrow(NotAllowedError);
+      expect(() => service.assertEnabled({})).toThrow(NotAllowedError);
       expect(() => service.assertEnabled({ predictions: true })).not.toThrow();
     });
 
     it('needs Points on too, since the stake is points', () => {
       expect(() =>
         service.assertEnabled({ predictions: true, points: false }),
-      ).toThrow(ForbiddenException);
+      ).toThrow(NotAllowedError);
     });
   });
 
@@ -225,7 +225,7 @@ describe('PredictionService', () => {
       memberRepo.findByUserAndChapter.mockResolvedValue(null);
       await expect(
         service.create(actor(CREATOR), { ...createInput, settlerId: SETTLER }),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it.each([
@@ -242,7 +242,7 @@ describe('PredictionService', () => {
       const { service, repo } = build();
       await expect(
         service.create(actor(CREATOR), { ...createInput, ...patch }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(repo.createMarket).not.toHaveBeenCalled();
     });
 
@@ -259,14 +259,14 @@ describe('PredictionService', () => {
       expect(repo.createMarket).not.toHaveBeenCalled();
       await expect(
         service.create(actor(MEMBER), { ...createInput, clientMessageId: 'k' }),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
     });
 
     it('refuses when the module is off', async () => {
       const { service } = build();
       await expect(
         service.create(actor(CREATOR, null), createInput),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
     });
   });
 
@@ -292,7 +292,7 @@ describe('PredictionService', () => {
       );
       await expect(
         service.get(actor(MEMBER), 'market-1'),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it('leaves out questions in channels the member cannot see', async () => {
@@ -385,20 +385,20 @@ describe('PredictionService', () => {
       rbac.isAlumni.mockResolvedValue(alumni);
       await expect(
         service.stake(actor(who), 'market-1', input),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(repo.placeStake).not.toHaveBeenCalled();
     });
 
     it.each([
-      ['prediction.stake.over_cap', BadRequestException, /up to 25 points/],
+      ['prediction.stake.over_cap', InvalidInputError, /up to 25 points/],
       [
         'prediction.stake.insufficient_points',
-        BadRequestException,
+        InvalidInputError,
         /this semester/,
       ],
-      ['prediction.stake.key_reused', ConflictException, /key/],
-      ['prediction.market.not_open', ConflictException, /closed/],
-      ['prediction.answer.not_found', NotFoundException, /answer/],
+      ['prediction.stake.key_reused', ConflictError, /key/],
+      ['prediction.market.not_open', ConflictError, /closed/],
+      ['prediction.answer.not_found', NotFoundError, /answer/],
     ] as const)(
       'turns %s into a readable refusal',
       async (code, type, message) => {
@@ -435,7 +435,7 @@ describe('PredictionService', () => {
       repo.findStakeByClientMessageId.mockResolvedValue(stake(MEMBER, 'no', 5));
       await expect(
         service.stake(actor(MEMBER), 'market-1', input),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
     });
   });
 
@@ -470,7 +470,7 @@ describe('PredictionService', () => {
       );
       await expect(
         service.consent(actor(CREATOR), 'market-1', true),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
     });
   });
 
@@ -484,7 +484,7 @@ describe('PredictionService', () => {
           { answerId: 'yes' },
           NOT_OFFICER,
         ),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
 
       const before = Date.now();
       await service.settle(
@@ -515,7 +515,7 @@ describe('PredictionService', () => {
           { answerId: 'maybe' },
           NOT_OFFICER,
         ),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       await expect(
         service.settle(
           actor(SETTLER),
@@ -523,7 +523,7 @@ describe('PredictionService', () => {
           { answerId: 'yes', knownAt: FUTURE },
           NOT_OFFICER,
         ),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
     });
 
     it('says so when someone settled or voided it first', async () => {
@@ -536,7 +536,7 @@ describe('PredictionService', () => {
           { answerId: 'yes' },
           NOT_OFFICER,
         ),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
     });
   });
 
@@ -572,13 +572,13 @@ describe('PredictionService', () => {
       repo.findMarket.mockResolvedValue(settled(60_000));
       await expect(
         service.question(actor(MEMBER), 'market-1', 'Hm'),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
 
       repo.findMarket.mockResolvedValue(settled(-60_000));
       repo.listStakes.mockResolvedValue([stake(MEMBER, 'yes', 5)]);
       await expect(
         service.question(actor(MEMBER), 'market-1', 'Hm'),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
     });
   });
 
@@ -595,7 +595,7 @@ describe('PredictionService', () => {
       repo.updateMarketStatus.mockResolvedValue(null);
       await expect(
         service.question(actor(MEMBER), 'market-1', 'Late'),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
       expect(repo.addQuestion).not.toHaveBeenCalled();
     });
   });
@@ -614,7 +614,7 @@ describe('PredictionService', () => {
       repo.listStakes.mockResolvedValue([stake(MEMBER, 'no', 5)]);
       await expect(
         service.settle(actor(MEMBER), 'market-1', { answerId: 'yes' }, OFFICER),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
     });
 
     it('confirms a questioned result, and pays it in the market’s chapter', async () => {
@@ -645,7 +645,7 @@ describe('PredictionService', () => {
       );
       await expect(
         service.confirm(actor(MEMBER), 'market-1', null),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
       expect(repo.pay).not.toHaveBeenCalled();
     });
 
@@ -655,7 +655,7 @@ describe('PredictionService', () => {
       repo.listStakes.mockResolvedValue([stake(MEMBER, 'no', 5)]);
       await expect(
         service.confirm(actor(MEMBER), 'market-1', 'no'),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(repo.pay).not.toHaveBeenCalled();
     });
   });
@@ -672,7 +672,7 @@ describe('PredictionService', () => {
       repo.findMarket.mockResolvedValue(market({ status: 'paid' }));
       await expect(
         service.void(actor(SETTLER), 'market-1', { manages: false }),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       await service.void(actor(MEMBER), 'market-1', { manages: true });
       expect(repo.void).toHaveBeenLastCalledWith(CHAPTER, 'market-1', MEMBER, {
         beforePayoutOnly: false,
@@ -683,7 +683,7 @@ describe('PredictionService', () => {
       const { service } = build();
       await expect(
         service.void(actor(MEMBER), 'market-1', { manages: false }),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
     });
   });
 

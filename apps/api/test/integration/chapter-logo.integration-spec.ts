@@ -9,14 +9,14 @@
 // what is left in the bucket.
 //
 // Run: `npm run test:integration -w apps/api` (needs a local Supabase stack;
-// skips cleanly without one). CI runs it in the advisory `api-integration-tests` job (docs/guides/testing.md §6a).
+// skips cleanly without one). CI runs it on every API change
+// (docs/guides/testing.md §6a).
 //
 // The chapter row is an in-memory stand-in: the column write is ordinary
 // PostgREST that other suites cover, and a real row would need a whole
 // chapter's worth of foreign keys for nothing this suite asserts.
 
 import { randomUUID } from 'node:crypto';
-import { BadRequestException } from '@nestjs/common';
 import { ChapterService } from '../../src/application/services/chapter.service';
 import type { ChapterAuditLogService } from '../../src/application/services/chapter-audit-log.service';
 import { SupabaseStorageService } from '../../src/infrastructure/storage/supabase-storage.service';
@@ -24,6 +24,7 @@ import type { FrappSupabaseClient } from '../../src/infrastructure/supabase/data
 import type { Chapter } from '../../src/domain/entities/chapter.entity';
 import type { IChapterRepository } from '../../src/domain/repositories/chapter.repository.interface';
 import { createServiceRoleClient, describeIntegration } from './stack';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 const BUCKET = 'branding';
 /** The smallest valid PNG: the bucket checks the declared type, not the bytes. */
@@ -166,7 +167,7 @@ describeIntegration('Chapter logo replacement against live storage', () => {
 
     await expect(
       service.confirmLogoUpload(chapterId, storagePath, 'user-1'),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toBeInstanceOf(InvalidInputError);
     expect(row.logo_path).toBe(current);
     expect(await listed()).toEqual(before);
   });

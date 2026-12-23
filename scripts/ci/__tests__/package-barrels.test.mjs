@@ -200,6 +200,7 @@ const HIDDEN = {
   validation: [
     "./analytics",
     "./everyone-role",
+    "./release-note-rules",
     "./release-notes",
     "./upload-allowlists",
   ],

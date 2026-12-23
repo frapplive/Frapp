@@ -122,7 +122,7 @@ export function schoolEmailPlaceholder(domains: readonly string[]): string {
 }
 
 /** The `@rpi.edu` list a wrong address is told to use. */
-function domainList(domains: readonly string[]): string {
+export function schoolDomainList(domains: readonly string[]): string {
   const shown = domains.map((domain) => `@${domain}`);
   if (shown.length <= 1) return shown[0] ?? "your school's address";
   return `${shown.slice(0, -1).join(", ")} or ${shown[shown.length - 1]}`;
@@ -133,7 +133,7 @@ export function schoolWrongDomainLine(
   schoolName: string,
   domains: readonly string[],
 ): string {
-  return `Use your ${schoolName} email, ending in ${domainList(domains)}.`;
+  return `Use your ${schoolName} email, ending in ${schoolDomainList(domains)}.`;
 }
 
 /** The refusal for a ceiling, with how long to wait. */

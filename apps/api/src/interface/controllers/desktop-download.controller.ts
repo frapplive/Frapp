@@ -1,13 +1,4 @@
-import {
-  Controller,
-  Get,
-  Header,
-  Logger,
-  NotFoundException,
-  Param,
-  Res,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Controller, Get, Header, Logger, Param, Res } from '@nestjs/common';
 import {
   ApiFoundResponse,
   ApiNotFoundResponse,
@@ -26,6 +17,7 @@ import {
   isDesktopPlatform,
 } from '#domain/constants/desktop-updates';
 import { DesktopDownloadsDto } from '../dtos/desktop-download.dto';
+import { NotFoundError, UnavailableError } from '#domain/errors/domain-error';
 
 /**
  * Where a person gets the desktop app (#6423): what the web app's "Get the
@@ -83,7 +75,7 @@ export class DesktopDownloadController {
     @Param('platform') platform: string,
     @Res() response: Response,
   ): Promise<void> {
-    if (!isDesktopPlatform(platform)) throw new NotFoundException();
+    if (!isDesktopPlatform(platform)) throw new NotFoundError();
     let link: string | null;
     try {
       const installer = (await this.updates.downloads())[platform];
@@ -91,12 +83,11 @@ export class DesktopDownloadController {
     } catch (error) {
       if (!(error instanceof DesktopReleaseStoreError)) throw error;
       this.logger.warn(`Desktop download link unavailable: ${error.reason}`);
-      throw new ServiceUnavailableException(
-        'Desktop downloads are unavailable',
-        { cause: toReportableError(error) },
-      );
+      throw new UnavailableError('Desktop downloads are unavailable', {
+        cause: toReportableError(error),
+      });
     }
-    if (!link) throw new NotFoundException();
+    if (!link) throw new NotFoundError();
     response.setHeader('Cache-Control', 'no-store');
     response.redirect(302, link);
   }

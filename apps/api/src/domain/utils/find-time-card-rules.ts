@@ -28,7 +28,7 @@ import { normalizeClosesAt } from './card-closing';
  *
  * The card closes as a poll does: at its end time (`closes_at`), or early by
  * its creator or a `channels:manage` holder (`closed_at` / `closed_by`,
- * written only by `ChatService.closeCard`). Scheduling a time
+ * written only by `ChatCardService.closeCard`). Scheduling a time
  * (`ChatFindTimeService.schedule`) closes it too and records the event it made
  * (`scheduled_option_id` / `event_id`). A client never writes any of those.
  */

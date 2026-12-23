@@ -146,17 +146,82 @@ describe("role picks on a scheduled message (#7614)", () => {
 });
 
 describe("useScheduledMessages (#5005)", () => {
-  const row = (id: string, thread: string | null) => ({
+  const row = (id: string, thread: string | null, channel = "c") => ({
     id,
+    channel_id: channel,
     thread_root_id: thread,
   });
   let get: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     get = vi.fn(async () => ({
-      data: [row("top", null), row("in-a", "root-a"), row("in-b", "root-b")],
+      data: [
+        row("top", null),
+        row("in-a", "root-a"),
+        row("in-b", "root-b"),
+        row("other", null, "d"),
+      ],
       error: undefined,
     }));
+  });
+
+  it("opens another channel from the same read (#8804)", async () => {
+    const wrapper = createHookWrapper({
+      client: { GET: get },
+      queryClient: new QueryClient(),
+      chapterId: "ch-1",
+    });
+    const { result, rerender } = renderHook(
+      ({ id }: { id: string }) => useScheduledMessages(id),
+      { wrapper, initialProps: { id: "c" } },
+    );
+    await waitFor(() => expect(result.current.data).toHaveLength(3));
+    rerender({ id: "d" });
+    expect(result.current.data?.map((r) => r.id)).toEqual(["other"]);
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens a chat again from a read inside two minutes, unless a message in it was due (#8804)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const wrapper = createHookWrapper({
+        client: { GET: get },
+        // The apps' own default, which would read again sooner.
+        queryClient: new QueryClient({
+          defaultOptions: { queries: { staleTime: 30_000 } },
+        }),
+        chapterId: "ch-1",
+      });
+      const open = (id: string) =>
+        renderHook(() => useScheduledMessages(id), { wrapper });
+      const pending = (sendAt: number) => ({
+        data: [
+          {
+            ...row("top", null),
+            status: "pending",
+            send_at: new Date(sendAt).toISOString(),
+          },
+        ],
+        error: undefined,
+      });
+      get.mockResolvedValue(pending(Date.now() + 100_000));
+      const first = open("c");
+      await waitFor(() => expect(first.result.current.data).toHaveLength(1));
+      first.unmount();
+
+      vi.setSystemTime(Date.now() + 90_000);
+      const again = open("d");
+      expect(again.result.current.fetchStatus).toBe("idle");
+      expect(get).toHaveBeenCalledTimes(1);
+      again.unmount();
+
+      vi.setSystemTime(Date.now() + 11_000);
+      const due = open("c");
+      await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+      due.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("lists the whole channel, or one thread's replies from the same read", async () => {

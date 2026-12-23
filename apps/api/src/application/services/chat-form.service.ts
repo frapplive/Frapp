@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { ChatFormResponse } from '#domain/entities/chat.entity';
 import {
   CHAT_FORM_RESPONSE_REPOSITORY,
@@ -17,6 +11,11 @@ import {
   normalizeFormAnswers,
 } from '#domain/utils/form-card-rules';
 import { ChannelAccessService } from './channel-access.service';
+import {
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 /** The refusal on a form that takes no more answers, keyed by member copy. */
 const FORM_CLOSED = 'This form is closed';
@@ -88,7 +87,7 @@ export class ChatFormService {
       chapterId,
       userId,
     );
-    if (message.kind !== 'form') throw new BadRequestException(NOT_A_FORM);
+    if (message.kind !== 'form') throw new InvalidInputError(NOT_A_FORM);
     if (message.is_deleted) return null;
     const row = await this.responseRepo.findOwn(messageId, userId);
     return row ? { answers: row.answers, updated_at: row.updated_at } : null;
@@ -111,10 +110,10 @@ export class ChatFormService {
       chapterId,
       userId,
     );
-    if (message.kind !== 'form') throw new BadRequestException(NOT_A_FORM);
-    if (message.is_deleted) throw new NotFoundException('Message not found');
+    if (message.kind !== 'form') throw new InvalidInputError(NOT_A_FORM);
+    if (message.is_deleted) throw new NotFoundError('Message not found');
     if (message.sender_id !== userId) {
-      throw new ForbiddenException(NOT_FORM_CREATOR);
+      throw new NotAllowedError(NOT_FORM_CREATOR);
     }
     const [rows, readers] = await Promise.all([
       this.responseRepo.findAllForCreator(messageId),
@@ -156,20 +155,20 @@ export class ChatFormService {
       userId,
       'answer',
     );
-    if (message.kind !== 'form') throw new BadRequestException(NOT_A_FORM);
+    if (message.kind !== 'form') throw new InvalidInputError(NOT_A_FORM);
     if (message.is_deleted) {
-      throw new BadRequestException('Cannot act on a deleted message');
+      throw new InvalidInputError('Cannot act on a deleted message');
     }
     // The RPC decides this again under its lock; this spares the round trip
     // for a form that was closed when it was read.
     if (isCardClosed(message.payload)) {
-      throw new BadRequestException(FORM_CLOSED);
+      throw new InvalidInputError(FORM_CLOSED);
     }
     const checked = normalizeFormAnswers(
       formQuestions(message.payload),
       rawAnswers,
     );
-    if ('error' in checked) throw new BadRequestException(checked.error);
+    if ('error' in checked) throw new InvalidInputError(checked.error);
     try {
       const row = await this.responseRepo.save(
         messageId,
@@ -179,9 +178,9 @@ export class ChatFormService {
       return { answers: row.answers, updated_at: row.updated_at };
     } catch (error) {
       if (!(error instanceof FormResponseRefusedError)) throw error;
-      if (error.reason === 'closed') throw new BadRequestException(FORM_CLOSED);
+      if (error.reason === 'closed') throw new InvalidInputError(FORM_CLOSED);
       // Deleted between the access check and the lock.
-      throw new BadRequestException('Cannot act on a deleted message');
+      throw new InvalidInputError('Cannot act on a deleted message');
     }
   }
 }

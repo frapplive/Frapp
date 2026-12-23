@@ -133,7 +133,7 @@ export interface SharedRecordPayload {
  * A document (#8187) or an event that leaves anyone out (#8279) sent to a
  * conversation: the server writes a plain message whose first line is the
  * record's token alone and whose other lines are the note
- * (`ChatService.sendRecordMention`), so the row carries no name, day or
+ * (`ChatCardService.sendRecordMention`), so the row carries no name, day or
  * place. Such a message draws as the record's card, which each reader names
  * for themselves: a reader who can't open it never learns its name. Any other
  * message, a token in running words among them, keeps its words and the

@@ -91,7 +91,7 @@ const isDone = (task: Pick<Task, 'status' | 'confirmed_at'>): boolean =>
  * task, `spec/behavior/tasks.md` § Reminders from chat).
  *
  * Two jobs, one read rule. Each reader's chip asks {@link resolve}, which names
- * a task only to someone who may read it, the rule `TaskService.mayRead` holds
+ * a task only to someone who may read it, the rule `TaskAudienceService.mayRead` holds
  * (its assignee, a `tasks:manage` holder, or a member of what follows it). And
  * a sent message reminds each mentioned task's assignee ({@link remindFrom}),
  * when the sender may read the task too: a member can't ping someone about a
@@ -101,8 +101,8 @@ const isDone = (task: Pick<Task, 'status' | 'confirmed_at'>): boolean =>
  * (`ChatPushWorkerService`), before the chat push, so a member it reminds gets
  * the reminder in place of that message's chat push (Winston, 2026-12-01: one
  * push, not two). `ChatModule` provides it too, for the chip's read. The read
- * rule is `mayReadTask`, shared with `TaskService`, which this can't reach:
- * `TaskModule` imports `ChatModule`.
+ * rule is `mayReadTask`, shared with `TaskAudienceService.mayRead`; a message
+ * can name many tasks, so {@link reader} reads the caller's side of it once.
  */
 @Injectable()
 export class TaskMentionService {

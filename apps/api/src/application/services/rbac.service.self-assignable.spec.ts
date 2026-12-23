@@ -1,9 +1,3 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
 import type { RbacService } from './rbac.service';
 import type { Role } from '#domain/entities/role.entity';
 import {
@@ -19,6 +13,12 @@ import {
   USER,
   tieredChapterRoles,
 } from '#test/helpers/tiered-chapter.fixture';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const INTRAMURALS = 'role-intramurals';
 const BRAND_NEW = 'role-brand-new';
@@ -116,7 +116,7 @@ describe('RbacService self-assignable roles (#4958)', () => {
             }),
           ),
         ).toEqual({
-          type: BadRequestException,
+          type: InvalidInputError,
           code: 'role.self_assignable_keyed',
         });
       }
@@ -131,7 +131,7 @@ describe('RbacService self-assignable roles (#4958)', () => {
           }),
         ),
       ).toEqual({
-        type: BadRequestException,
+        type: InvalidInputError,
         code: 'role.self_assignable_tiered',
       });
       expect(roleRepo.update).not.toHaveBeenCalled();
@@ -146,7 +146,7 @@ describe('RbacService self-assignable roles (#4958)', () => {
           }),
         ),
       ).toEqual({
-        type: BadRequestException,
+        type: InvalidInputError,
         code: 'role.self_assignable_permissions',
       });
     });
@@ -160,7 +160,7 @@ describe('RbacService self-assignable roles (#4958)', () => {
           }),
         ),
       ).toEqual({
-        type: BadRequestException,
+        type: InvalidInputError,
         code: 'role.self_assignable_permissions',
       });
     });
@@ -174,7 +174,7 @@ describe('RbacService self-assignable roles (#4958)', () => {
           }),
         ),
       ).toEqual({
-        type: BadRequestException,
+        type: InvalidInputError,
         code: 'role.self_assignable_tiered',
       });
     });
@@ -185,7 +185,7 @@ describe('RbacService self-assignable roles (#4958)', () => {
         service.updateAsMember(BRAND_NEW, CHAPTER_ID, USER.riskChair, {
           self_assignable: true,
         }),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(roleRepo.update).not.toHaveBeenCalled();
 
       await service.updateAsMember(BRAND_NEW, CHAPTER_ID, USER.president, {
@@ -229,7 +229,7 @@ describe('RbacService self-assignable roles (#4958)', () => {
           }),
         ),
       ).toEqual({
-        type: BadRequestException,
+        type: InvalidInputError,
         code: 'role.self_assignable_tiered',
       });
       expect(roleRepo.create).not.toHaveBeenCalled();
@@ -246,7 +246,7 @@ describe('RbacService self-assignable roles (#4958)', () => {
           }),
         ),
       ).toEqual({
-        type: BadRequestException,
+        type: InvalidInputError,
         code: 'role.self_assignable_permissions',
       });
       expect(roleRepo.create).not.toHaveBeenCalled();
@@ -262,7 +262,7 @@ describe('RbacService self-assignable roles (#4958)', () => {
           }),
         ),
       ).toEqual({
-        type: BadRequestException,
+        type: InvalidInputError,
         code: 'role.self_assignable_permissions',
       });
       expect(roleRepo.update).not.toHaveBeenCalled();
@@ -285,7 +285,7 @@ describe('RbacService self-assignable roles (#4958)', () => {
           }),
         ),
       ).toEqual({
-        type: BadRequestException,
+        type: InvalidInputError,
         code: 'role.self_assignable_permissions',
       });
     });
@@ -298,7 +298,7 @@ describe('RbacService self-assignable roles (#4958)', () => {
           }),
         ),
       ).toEqual({
-        type: BadRequestException,
+        type: InvalidInputError,
         code: 'role.self_assignable_tiered',
       });
     });
@@ -318,7 +318,7 @@ describe('RbacService self-assignable roles (#4958)', () => {
         service.updateAsMember(BRAND_NEW, CHAPTER_ID, USER.president, {
           permissions: ['events:create'],
         }),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
     });
 
     it('lets a rename or recolor through', async () => {
@@ -373,7 +373,7 @@ describe('RbacService self-assignable roles (#4958)', () => {
             true,
           ),
         ),
-      ).toEqual({ type: ForbiddenException, code: 'role.not_self_assignable' });
+      ).toEqual({ type: NotAllowedError, code: 'role.not_self_assignable' });
       // Held but unmarked: an officer gave it, or stopped offering it, so an
       // officer takes it off.
       brother().role_ids.push(BRAND_NEW);
@@ -386,7 +386,7 @@ describe('RbacService self-assignable roles (#4958)', () => {
             false,
           ),
         ),
-      ).toEqual({ type: ForbiddenException, code: 'role.not_self_assignable' });
+      ).toEqual({ type: NotAllowedError, code: 'role.not_self_assignable' });
       expect(memberRepo.setSelfAssignedRole).not.toHaveBeenCalled();
       expect(audit.record).not.toHaveBeenCalled();
     });
@@ -458,7 +458,7 @@ describe('RbacService self-assignable roles (#4958)', () => {
             true,
           ),
         ),
-      ).toEqual({ type: ForbiddenException, code: 'role.not_self_assignable' });
+      ).toEqual({ type: NotAllowedError, code: 'role.not_self_assignable' });
     });
 
     it.each([
@@ -477,7 +477,7 @@ describe('RbacService self-assignable roles (#4958)', () => {
             ),
           ),
         ).toEqual({
-          type: ForbiddenException,
+          type: NotAllowedError,
           code: 'role.not_self_assignable',
         });
       }
@@ -499,7 +499,7 @@ describe('RbacService self-assignable roles (#4958)', () => {
           ),
         ),
       ).toEqual({
-        type: ForbiddenException,
+        type: NotAllowedError,
         code: 'role.not_self_assignable',
       });
       Object.assign(roleById(INTRAMURALS), {
@@ -513,7 +513,7 @@ describe('RbacService self-assignable roles (#4958)', () => {
           INTRAMURALS,
           true,
         ),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(memberRepo.setSelfAssignedRole).not.toHaveBeenCalled();
     });
 
@@ -526,7 +526,7 @@ describe('RbacService self-assignable roles (#4958)', () => {
           INTRAMURALS,
           true,
         ),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(memberRepo.setSelfAssignedRole).not.toHaveBeenCalled();
     });
 
@@ -538,7 +538,7 @@ describe('RbacService self-assignable roles (#4958)', () => {
           'role-missing',
           true,
         ),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it('answers 409 when the role changed under the lock', async () => {
@@ -553,7 +553,7 @@ describe('RbacService self-assignable roles (#4958)', () => {
           INTRAMURALS,
           true,
         ),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
     });
 
     it('answers 404 for a caller with no membership', async () => {
@@ -564,7 +564,7 @@ describe('RbacService self-assignable roles (#4958)', () => {
           INTRAMURALS,
           true,
         ),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 
@@ -589,7 +589,7 @@ describe('RbacService self-assignable roles (#4958)', () => {
         service.assertMayPostRolePicker(CHAPTER_ID, USER.brother, [
           INTRAMURALS,
         ]),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
     });
 
     it('reads only this chapter’s roles, so a role marked elsewhere is refused', async () => {
@@ -614,7 +614,7 @@ describe('RbacService self-assignable roles (#4958)', () => {
             INTRAMURALS,
             id,
           ]),
-        ).rejects.toBeInstanceOf(BadRequestException);
+        ).rejects.toBeInstanceOf(InvalidInputError);
       }
     });
   });

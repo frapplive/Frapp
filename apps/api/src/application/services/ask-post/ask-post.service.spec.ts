@@ -1,4 +1,3 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { ASK_POST_MAX_AGE_MS } from '@repo/validation';
 import { SYSTEM_SENDER_ID } from '#domain/constants/chat';
 import {
@@ -8,6 +7,10 @@ import {
 import { parseAiTextKeyRing } from '#domain/utils/ai-text-cipher';
 import type { ChapterMemberAccess } from '../rbac.service';
 import { AskPostService } from './ask-post.service';
+import {
+  InvalidInputError,
+  NotAllowedError,
+} from '#domain/errors/domain-error';
 
 const CHAPTER = 'chapter-a';
 const ASKER = 'user-asker';
@@ -170,8 +173,8 @@ const refusedWith = async (attempt: Promise<unknown>, code: string) => {
     () => null,
     (caught: unknown) => caught,
   );
-  expect(error).toBeInstanceOf(BadRequestException);
-  expect((error as BadRequestException).getResponse()).toMatchObject({ code });
+  expect(error).toBeInstanceOf(InvalidInputError);
+  expect((error as InvalidInputError).getResponse()).toMatchObject({ code });
 };
 
 describe('AskPostService', () => {
@@ -318,8 +321,8 @@ describe('AskPostService', () => {
           () => null,
           (caught: unknown) => caught,
         );
-        expect(error).toBeInstanceOf(ForbiddenException);
-        expect((error as ForbiddenException).getResponse()).toMatchObject({
+        expect(error).toBeInstanceOf(NotAllowedError);
+        expect((error as NotAllowedError).getResponse()).toMatchObject({
           code,
         });
         expect(consent.check).toHaveBeenCalledWith(
@@ -336,9 +339,9 @@ describe('AskPostService', () => {
     it('refuses where the asker cannot post, before anything is checked or written', async () => {
       const { post, channelAccess, messageRepo } = build();
       channelAccess.assertChannelAccess.mockRejectedValue(
-        new ForbiddenException(),
+        new NotAllowedError(),
       );
-      await expect(post(receipt())).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(post(receipt())).rejects.toBeInstanceOf(NotAllowedError);
       expect(channelAccess.assertChannelAccess).toHaveBeenCalledWith(
         CHANNEL,
         CHAPTER,

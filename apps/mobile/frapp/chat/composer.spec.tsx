@@ -140,12 +140,6 @@ vi.mock("@repo/hooks", () => ({
     isStarred: () => false,
   }),
   useToggleGifFavorite: () => ({ mutate: vi.fn() }),
-  // The `@` and `+` list (4h), closed here.
-  // An edit's `+` links read as the label a pick writes (#6990).
-  useRecordMentionLabelFor: () => () => "+Ride list",
-  // What went out, for the tasks it links (#7062).
-  useRefreshTaskMentionsAfterSend: () => (content: string) =>
-    state.refreshedMentions.push(content),
   useNowDate: () => new Date("2026-12-05T12:00:00Z"),
   useRecordMentionsOn: () => ({
     tasks: false,
@@ -154,6 +148,17 @@ vi.mock("@repo/hooks", () => ({
     any: false,
   }),
   useRecordMentionOptions: () => ({ options: [], isLoading: false }),
+}));
+// An edit's `+` links read as the label a pick writes (#6990).
+vi.mock("@repo/hooks/record-mentions", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useRecordMentionLabelFor: () => () => "+Ride list",
+}));
+// What went out, for the tasks it links (#7062).
+vi.mock("@repo/hooks/task-mentions", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useRefreshTaskMentionsAfterSend: () => (content: string) =>
+    state.refreshedMentions.push(content),
 }));
 vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: state.offline }),
@@ -1515,6 +1520,22 @@ describe("a reply or an edit waiting above the field on the phone", () => {
     // The plus steps aside, as it does for a forward.
     expect(byLabel(COMPOSER_WORDS.add)).toHaveLength(0);
     expect(byLabel(COMPOSER_WORDS.stopEditing)).toHaveLength(1);
+  });
+
+  it("holds an over-long edit before anything is sent, and drops the line once a reply is picked (#8837)", async () => {
+    const onSaveEdit = vi.fn(async () => undefined);
+    const line = tooLongRefusal(
+      "your message",
+      CHAT_MESSAGE_CONTENT_MAX_LENGTH,
+    );
+    await draw({ target: EDIT, onSaveEdit });
+    await type("a".repeat(CHAT_MESSAGE_CONTENT_MAX_LENGTH + 1));
+    await press(COMPOSER_WORDS.saveEdit);
+    expect(onSaveEdit).not.toHaveBeenCalled();
+    expect(said()).toContain(line);
+    // The line was about the edit, not the reply picked over it.
+    await draw({ target: REPLY, onSaveEdit });
+    expect(said()).not.toContain(line);
   });
 
   it("saves the change, leaves the draft alone, and closes", async () => {

@@ -143,9 +143,9 @@ function daysWord(days: number): string {
 }
 
 /**
- * Recruitment's module page (#5924, #5934, #5973, #6030), on web and the
- * phone: its Rules' day counts, its Joining and Sign-ups picks, and its
- * Stages and Tags pages.
+ * Recruitment's module page (#5924, #5934, #6030), on web and the phone: its
+ * follow-up days, its Joining and Sign-ups picks, and its Stages and Tags
+ * pages.
  */
 export const RUSH_SETTINGS_COPY = {
   roleCantChange: "Your role can't change this.",
@@ -156,20 +156,13 @@ export const RUSH_SETTINGS_COPY = {
       `Needs follow-up after ${daysWord(days)} without a logged contact`,
     failed: "Couldn't save the follow-up days",
   },
-  bidDays: {
-    label: "Bids expire after",
-    hint: "Unless the prospect answers first",
-    readOnly: (days: number) => `Bids expire after ${daysWord(days)}`,
-    failed: "Couldn't save how long bids last",
-  },
   daysSuffix: "days",
   /** The unit beside a count of exactly 1. */
   daySuffix: "day",
   daysRange: (min: number, max: number) => `Pick from ${min} to ${max} days.`,
   joining: {
     heading: "Joining",
-    footnote:
-      "A prospect whose acceptance is confirmed is invited to join with this role.",
+    footnote: "The role picked when you invite someone from their prospect.",
     label: "New member role",
     noRole: "Your New members tier has no role. Pick one.",
     defaultSuffix: " (default)",
@@ -214,22 +207,6 @@ export const RUSH_SETTINGS_COPY = {
     loadFailed: "Couldn't load the tags.",
   },
   stagesAndTagsFailed: "Couldn't load the stages and tags.",
-  /**
-   * Bids (Cutover 4.3, #6561): the class a yes moves a new member into, and
-   * whether bid night's screen (`/bid-night`, counts only) may be put up.
-   */
-  bids: {
-    heading: "Bids",
-    classLabel: "New member class",
-    classHint: "Where a yes to a bid moves in",
-    pickOne: "Pick a class",
-    noneYet: "Add a class in Members first",
-    classFailed: "Couldn't change the new member class",
-    nightLabel: "Bid night screen",
-    nightHint:
-      "How many have said yes, for a screen the room can see. Never names.",
-    nightFailed: "Couldn't change bid night",
-  },
 } as const;
 
 /** The contacts row's warning: who holding the role can't open recruitment. */

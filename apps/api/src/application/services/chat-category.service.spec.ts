@@ -1,4 +1,3 @@
-import { NotFoundException } from '@nestjs/common';
 import { ChatCategoryService } from './chat-category.service';
 import {
   baseChannel,
@@ -7,8 +6,8 @@ import {
 } from '#test/helpers/chat-service.fixture';
 import type { ChatChannel } from '#domain/entities/chat.entity';
 import { MEMBER_ACCESS_HOLDER } from '#domain/utils/channel-access';
+import { NotFoundError } from '#domain/errors/domain-error';
 
-// Moved out of `chat.service.spec.ts` with the methods (#1380).
 describe('ChatCategoryService', () => {
   let categories: ChatCategoryService;
   let mockCategoryRepo: ChatServiceFixture['mockCategoryRepo'];
@@ -96,7 +95,7 @@ describe('ChatCategoryService', () => {
 
       await expect(
         categories.getFollowers('cat-1', 'ch-1', 'user-1'),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       expect(mockChannelRepo.findInCategoryTakingLists).not.toHaveBeenCalled();
     });
 
@@ -255,7 +254,7 @@ describe('ChatCategoryService', () => {
 
       await expect(
         categories.deleteCategory('cat-1', 'ch-other'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockCategoryRepo.delete).not.toHaveBeenCalled();
     });
 
@@ -264,7 +263,7 @@ describe('ChatCategoryService', () => {
 
       await expect(
         categories.updateCategory('cat-1', 'ch-other', { name: 'Renamed' }),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockCategoryRepo.update).not.toHaveBeenCalled();
     });
   });

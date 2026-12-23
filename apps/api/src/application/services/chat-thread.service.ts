@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { NotificationService } from './notification.service';
 import { CHAT_SINCE_NOT_FOUND_CODE } from '@repo/validation';
@@ -30,6 +24,7 @@ import { ChannelAccessService } from './channel-access.service';
 import { ChatBlockService } from './chat-block.service';
 import { maskBlockedMessages, type MaskedChatMessage } from './chat-block-mask';
 import { instantOrThrow } from './instant-bound';
+import { InvalidInputError, NotFoundError } from '#domain/errors/domain-error';
 
 /** What `GET /v1/channels/:id/threads/:rootId` answers. */
 export interface ChatThreadView {
@@ -55,7 +50,7 @@ export type ChatThreadFollowChoice = ChatThreadFollowState | 'none';
 
 /**
  * Message threads (#3785): reading a thread, following or muting it, and its
- * read cursor. Posting a reply is `ChatService.sendMessage` with
+ * read cursor. Posting a reply is `ChatSendService.sendMessage` with
  * `thread_root_id`, so the hot path's checks (dedupe, attachments, mentions,
  * module gates) are not copied here.
  *
@@ -125,7 +120,7 @@ export class ChatThreadService {
         })
         .catch((error: unknown) => {
           if (error instanceof ChatMessageCursorNotFoundError) {
-            throw new NotFoundException({
+            throw new NotFoundError({
               code: CHAT_SINCE_NOT_FOUND_CODE,
               message: 'The since message is not in this thread',
             });
@@ -260,7 +255,7 @@ export class ChatThreadService {
     );
     const root = await this.messageRepo.findById(rootId);
     if (!root || root.channel_id !== channel.id || root.thread_root_id) {
-      throw new NotFoundException('Thread not found');
+      throw new NotFoundError('Thread not found');
     }
     return { root, channel };
   }
@@ -268,7 +263,7 @@ export class ChatThreadService {
   /** Following and reading write a row, so a channel without threads refuses them. */
   private assertThreadable(channel: ChatChannel): void {
     if (!channelAllowsThreads(channel)) {
-      throw new BadRequestException('This channel does not take threads');
+      throw new InvalidInputError('This channel does not take threads');
     }
   }
 }

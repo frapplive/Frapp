@@ -42,7 +42,7 @@ export function rushSignupsCardKey(day: string): string {
  * lists change after the pick (`RushSettingsService.cardChannelCheck`); when
  * it no longer holds nothing is posted, and `rush:manage` holders are told
  * once. Written straight to the table as Frapp's (`SYSTEM_SENDER_ID`), as the
- * poll and Ask notices are: `ChatService.sendMessage` refuses the system as a
+ * poll and Ask notices are: `ChatSendService.sendMessage` refuses the system as a
  * poster.
  */
 @Injectable()
@@ -112,8 +112,7 @@ export class RushSignupsCardService {
    * Tells `rush:manage` holders, once per pick, that the channel stopped being
    * private enough. The mark is claimed first, so two sign-ups at once send
    * one notice, and given back when it reached nobody (`notifyMembers` says
-   * so in its result; it doesn't throw), so the next sign-up tries again. The
-   * bid card's check is the same one, so both kinds of card stop.
+   * so in its result; it doesn't throw), so the next sign-up tries again.
    *
    * The channel isn't named: it can be one a manager can't read.
    */
@@ -133,7 +132,7 @@ export class RushSignupsCardService {
       if (managers.length === 0) return;
       const told = await this.notifications.notifyMembers(chapterId, managers, {
         title: 'Recruitment cards stopped',
-        body: "Someone who can read the recruitment card channel can't open recruitment, so sign-ups and bids are no longer posted there.",
+        body: "Someone who can read the recruitment card channel can't open recruitment, so sign-ups are no longer posted there.",
         priority: 'NORMAL',
         category: RUSH_NOTIFICATION_CATEGORY,
         data: { target: { screen: RUSH_SETTINGS_NOTIFICATION_SCREEN } },

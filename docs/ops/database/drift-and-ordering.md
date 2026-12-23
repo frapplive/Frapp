@@ -9,26 +9,25 @@ promotion is [`promotion-log.md`](promotion-log.md).
 
 Three checks, deliberately different shapes:
 
-| Check                                                                                                 | When                                                   | Scope                      | On failure                     |
-| ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | -------------------------- | ------------------------------ |
-| `migration-order` ([`migration-drift-gate.yml`](../../../.github/workflows/migration-drift-gate.yml)) | Every PR, merge queue entry and push to `main` — **required check** | Staging **and** production | Blocks the merge               |
-| `migration-drift` (same workflow)                                                                     | Every PR and every push to `main`, not the merge queue — **reports only** | Staging only               | Reports; does not block        |
-| [`check-migration-drift.yml`](../../../.github/workflows/check-migration-drift.yml)                   | Daily, 07:00 UTC                                       | Staging **and** production | Files/updates a tracking issue |
+| Check | When | Scope | On failure |
+| --- | --- | --- | --- |
+| `migration-order` ([`migration-drift-gate.yml`](../../../.github/workflows/migration-drift-gate.yml)) | Every PR, merge queue entry and push to `main` — **required check** | Staging **and** production | Blocks the merge |
+| `migration-replay` (same workflow) | The same — **required check** | Production | Blocks the merge |
+| [`check-migration-drift.yml`](../../../.github/workflows/check-migration-drift.yml) | Daily, 07:00 UTC | Staging **and** production | Files/updates a tracking issue |
 
 All three are read-only, and none of them ever repairs anything. The daily
 watchdog calls the Supabase Management API's migration-history endpoint itself
-and sends no SQL. The two PR checks, and `migration-replay` in the same
-workflow, hold no credential at all (#2518). They read the snapshot of that same
-endpoint that
+and sends no SQL. The two PR checks hold no credential at all (#2518). They read
+the snapshot of that same endpoint that
 [`migration-snapshot.yml`](../../../.github/workflows/migration-snapshot.yml)
 publishes from `main` after every deploy. Off `main` (a pull request, a merge
-queue entry, or a dispatch on a branch), when the snapshot predates the latest deploy,
-`migration-order` and `migration-replay` wait for the next publish (the
-budget is set in [`download-migration-snapshot`'s header](../../../.github/actions/download-migration-snapshot/action.yml)),
+queue entry, or a dispatch on a branch), when the snapshot predates the latest
+finished **Deploy production** run, they wait for the publish that run triggers,
 then fail and name the publisher
 ([`agent-infra.md` § GitHub environments and bootstrap secrets](../../ci-cd/agent-infra.md#github-environments-and-bootstrap-secrets)).
-`migration-drift` never waits: it judges the newest snapshot as it is, and says
-when a `Deploy staging` run has overtaken that snapshot (below).
+They never wait for a deploy in progress, or for staging. Why that is safe, and
+how long they wait, is
+[`download-migration-snapshot`'s header](../../../.github/actions/download-migration-snapshot/action.yml).
 
 **After you change a migration ledger by hand, re-publish before you re-run a PR.**
 A `migration repair`, an `--include-all` apply or a hand-applied file triggers no
@@ -88,72 +87,11 @@ without merging.
 This holds inside a queue group too: each entry is built on the one ahead of it,
 so a group's second PR is compared with its first
 ([`github-branch-protection-runbook.md` § Merge queue](../github-branch-protection-runbook.md#merge-queue)).
-Two PRs with the same version aren't this check's to catch: `migration-safety`'s
+Two PRs with the same version aren't this check's to catch: `check:migration-safety`'s
 duplicate-version check refuses them.
 
 `migration-replay` in the queue applies the whole pending set, the PRs ahead
 included, so two migrations that conflict in SQL fail the later PR there.
-
-### `migration-drift` — reports, does not block
-
-It compares `origin/main` against staging's applied history — **not** your PR's
-head — with a 30-minute grace from the moment a migration landed on `main`.
-The grace has to cover the `Deploy staging` run applying the migration and the
-snapshot publish that follows it, because the check reads the published
-snapshot, not staging.
-
-"Landed on `main`" means the commit on `main`'s own first-parent chain — the
-merge commit, or the squash commit where the merge was squashed — not the
-feature-branch commit that authored the file. The distinction is the whole
-grace: a migration authored last week and merged two minutes ago has had two
-minutes, not a week. Until #1363 the gate measured the authoring commit, so any
-PR that sat in review longer than 30 minutes got no grace at all and the gate
-went red across every open PR seconds after any migration merged.
-
-**It is no longer a required check.** It measures whether staging is behind
-main, which is a question no individual PR contains or can change, so as a
-required check it was a repo-wide merge-freeze switch rather than a gate — and
-#1373 used it as one, making every open PR in the repository unmergeable until a
-human intervened. It still runs and reports on every PR, and the daily scheduled
-check above files a self-closing P1 issue for the same condition.
-
-So if `migration-drift` is red on your PR and you did not cause it, read the
-job summary's first line, because red has two meanings:
-
-- **Drift detected.** Staging is out of sync for everyone, and the schema your
-  tests ran against is not the schema on staging. That is worth fixing and
-  worth not ignoring — it is simply no longer worth blocking your merge on.
-  Since #1363 that reading is reliable; before it, a red here in the half hour
-  after a merge was as likely to be the gate mis-dating its own grace window as
-  a real drift.
-- **Cannot verify** (the `stale` verdict, #2518). A migration on `main` is past
-  its grace window, and the newest snapshot cannot show whether staging has
-  it. The summary names which of three reasons applies:
-  - A `Deploy staging` run finished after the snapshot was taken, and the publish
-    it triggers has not landed. The publisher is behind, not staging. If
-    **Migration snapshot** is still running, re-run the check when it
-    finishes. If it failed, fix it, re-run it on `main`, then re-run the check.
-  - A `Deploy staging` run is still in progress. Re-run the check once it and its
-    publish have finished.
-  - The download step could not read what `Deploy staging` did (an Actions API
-    error, named in that step's log). Re-run the check.
-
-  If a migration is still missing after a fresh publish, that run reports
-  drift.
-
-  The first two reasons are usually just a deploy landing, so they go red only
-  once the migration has been on `main` for 90 minutes
-  (`DRIFT_GATE_DEPLOY_ALLOWANCE_MINUTES`). Until then the check stays green and
-  its summary reads **Deploy still landing**, with a warning on the run
-  (2026-11-14: a normal Deploy staging run outran the 30-minute grace and
-  reddened every PR pushed in the gap). A finished run counts only if it
-  finished after the migration merged, and a failed Migration snapshot publish
-  looks the same as a slow one for that window, so the summary repeats the
-  "if it failed, fix it" step. The third reason gets no allowance.
-
-A run can show both. The drift summary then also lists the migrations the
-snapshot cannot vouch for, and any a deploy still landing may hold, with the
-reason and the step for each, so one run reports every problem.
 
 ### `--include-all` (recovery only)
 
@@ -228,9 +166,8 @@ that replays. The `touched` step in
 [`migration-drift-gate.yml`](../../../.github/workflows/migration-drift-gate.yml)
 decides that: a change under `supabase/migrations/` or to the Supabase CLI and
 replay paths it names, a diff it could not read, or a manual dispatch. Any other
-PR skips the replay and stays green whatever production holds. The
-`migration-drift` summary lists any on staging. None of them repairs anything:
-they send no SQL. Reconciling a foreign row is the manual procedure below, and
+PR skips the replay and stays green whatever production holds. Neither repairs
+anything: they send no SQL. Reconciling a foreign row is the manual procedure below, and
 applying a backlog of pending migrations is a deliberate promotion, not
 something a watchdog should do on its own.
 

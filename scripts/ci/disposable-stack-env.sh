@@ -4,14 +4,16 @@
 # `anon`, and `service` set for its caller.
 #
 # Callers: scripts/ci/demo-stack.sh (the web walks and phone emulator proof)
-# and scripts/ci/api-integration-stack.sh (ci.yml `api-integration-tests`).
+# and scripts/ci/api-integration-stack.sh (the API's live database tests).
 # Every value is the local stack's own (`supabase status`), nothing from
 # Infisical; the anon key is public by construction and the service key is
 # masked.
 #
 # Sourced so the caller's `set -euo pipefail` applies and `url`/`anon`/`service`
 # stay shell variables, never files a later step could upload.
-bash scripts/ci/supabase-start-disposable.sh
+# A job that started it earlier waits for that one here, and a second script in
+# that job gets the same stack (background.sh).
+bash scripts/ci/background.sh finish supabase bash scripts/ci/supabase-start-disposable.sh
 
 status="$(supabase status -o env \
   --override-name api.url=SUPABASE_URL \

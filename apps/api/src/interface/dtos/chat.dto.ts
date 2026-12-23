@@ -316,7 +316,7 @@ export class UpdateChannelDto {
 /**
  * A user id as the API compares it: lowercased, since Postgres answers with
  * lowercase UUIDs and a DM's members are compared and counted as strings
- * (`ChatService.getOrCreateDm` / `createGroupDm` lowercase them again).
+ * (`ChatConversationService.getOrCreateDm` / `createGroupDm` lowercase them again).
  */
 function lowercased({ value }: { value: unknown }): unknown {
   if (typeof value === 'string') return value.toLowerCase();
@@ -652,7 +652,7 @@ export class MessageAttachmentDto {
 
 /**
  * A GIF picked in the composer's GIF picker (#4631), as `GET /v1/gifs/*`
- * returned it. `ChatService` stores it as the server's own `metadata.gif`
+ * returned it. `ChatSendService` stores it as the server's own `metadata.gif`
  * after `GifService.messageGif` holds the URL to the provider's media host.
  */
 export class MessageGifDto {
@@ -785,7 +785,7 @@ export class SendMessageDto {
    * May be empty — but only when `attachments` is not. A message that is nothing
    * but a file is a real message, and the emptiness rule is therefore a
    * relationship between two fields, which a per-field validator cannot express;
-   * `ChatService.sendMessage` enforces it.
+   * `ChatSendService.sendMessage` enforces it.
    */
   @ApiProperty({ minLength: 0, maxLength: CHAT_MESSAGE_CONTENT_MAX_LENGTH })
   @IsString()
@@ -834,7 +834,7 @@ export class SendMessageDto {
 
   /**
    * Inline card payload for rich kinds (poll, sign-up, form, announcement, …).
-   * Checked on send by `ChatService.sendMessage`: a poll, sign-up, form or
+   * Checked on send by `ChatSendService.sendMessage`: a poll, sign-up, form or
    * role picker card is rebuilt from its known fields, and once checked a
    * card holds at most {@link CHAT_CARD_PAYLOAD_MAX_CHARS} characters as
    * JSON, or {@link CHAT_FORM_CARD_PAYLOAD_MAX_CHARS} for a form.

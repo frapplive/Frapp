@@ -47,7 +47,7 @@ const createdEvent = {
  * posts the server-originated card through `EventAnnouncementService`), and
  * the UUID fields are validated by the global pipe. The card-posting +
  * forgery-guard behaviour itself is unit-tested in
- * `event-announcement.service.spec.ts` / `chat.service.spec.ts`.
+ * `event-announcement.service.spec.ts` / `chat-send.service.spec.ts`.
  */
 describe('Event chat card — create endpoint wiring (e2e)', () => {
   let app: INestApplication;

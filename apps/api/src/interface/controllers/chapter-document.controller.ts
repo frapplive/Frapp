@@ -4,7 +4,6 @@ import {
   Delete,
   Get,
   HttpCode,
-  InternalServerErrorException,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -25,12 +24,18 @@ import {
 import { ChapterDocumentService } from '../../application/services/chapter-document.service';
 import { ChapterDocumentTypeService } from '../../application/services/chapter-document-type.service';
 import { DocumentChannelService } from '../../application/services/document-channel.service';
-import { ChatService } from '../../application/services/chat.service';
+import { ChatCardService } from '../../application/services/chat-card.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import { RequireModule } from '../decorators/module.decorator';
+import { ReadsEarly } from '../decorators/reads-early.decorator';
+import {
+  readDocumentFoldersEarly,
+  readDocumentsEarly,
+} from '../../infrastructure/supabase/resources-early-read';
+import { runWithEarlyReads } from '../../infrastructure/supabase/request-reads';
 import { VerifySessionLocally } from '../decorators/session-check.decorator';
 import { ThrottleFanOutWrite } from '../decorators/throttle-profiles.decorator';
 import {
@@ -73,6 +78,7 @@ import {
   DocumentChannelReachQueryDto,
   DocumentChannelReachDto,
 } from '../dtos/chapter-document.dto';
+import { InternalFaultError } from '#domain/errors/domain-error';
 
 @ApiTags('Documents')
 @ApiBearerAuth()
@@ -85,7 +91,7 @@ export class ChapterDocumentController {
     private readonly chapterDocumentService: ChapterDocumentService,
     private readonly chapterDocumentTypeService: ChapterDocumentTypeService,
     private readonly documentChannels: DocumentChannelService,
-    private readonly chat: ChatService,
+    private readonly chatCards: ChatCardService,
   ) {}
 
   // Adding a file (#6449): `chapter_docs:upload`, or Can edit in the folder it
@@ -137,7 +143,7 @@ export class ChapterDocumentController {
       userId,
     );
     if (tickets.some((ticket) => !ticket.signedUrl || !ticket.storagePath)) {
-      throw new InternalServerErrorException(
+      throw new InternalFaultError(
         'Storage did not return a signed upload URL or storage path.',
       );
     }
@@ -258,6 +264,7 @@ export class ChapterDocumentController {
   }
 
   @Get()
+  @ReadsEarly(readDocumentsEarly)
   @ApiOperation({
     summary: 'List documents (optional folder and title search)',
   })
@@ -291,11 +298,10 @@ export class ChapterDocumentController {
       folderFilter || searchFilter
         ? { ...folderFilter, ...searchFilter }
         : undefined;
-    return this.chapterDocumentService.findByChapter(
-      chapterId,
-      userId,
-      filter,
-      { minutes: minutes === 'true' },
+    return runWithEarlyReads(() =>
+      this.chapterDocumentService.findByChapter(chapterId, userId, filter, {
+        minutes: minutes === 'true',
+      }),
     );
   }
 
@@ -381,13 +387,16 @@ export class ChapterDocumentController {
   // Enforced by `test/route-declaration-order.e2e-spec.ts` (#990).
 
   @Get('folders')
+  @ReadsEarly(readDocumentFoldersEarly)
   @ApiOperation({ summary: 'List document folders in display order' })
   @ApiOkResponse({ type: DocumentFolderDto, isArray: true })
   async listFolders(
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
   ) {
-    return this.chapterDocumentService.listFolders(chapterId, userId);
+    return runWithEarlyReads(() =>
+      this.chapterDocumentService.listFolders(chapterId, userId),
+    );
   }
 
   // Who can see (#3642 piece 1): what the picker offers, for anyone who sets
@@ -603,7 +612,7 @@ export class ChapterDocumentController {
       chapterId,
       userId,
     );
-    return this.chat.sendRecordMention({
+    return this.chatCards.sendRecordMention({
       record: { kind: 'document', id: file.id },
       chapter_id: chapterId,
       sender_id: userId,
@@ -816,7 +825,7 @@ function toUploadUrlResponse(ticket: {
   documentId: string;
 }): DocumentUploadUrlResponseDto {
   if (!ticket.signedUrl || !ticket.storagePath) {
-    throw new InternalServerErrorException(
+    throw new InternalFaultError(
       'Storage did not return a signed upload URL or storage path.',
     );
   }

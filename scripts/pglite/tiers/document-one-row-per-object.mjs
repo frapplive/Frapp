@@ -9,11 +9,10 @@ console.log(
   // `confirmUpload` answers a retried confirm from a read of the path, and
   // the index is what holds when two confirms race past that read: the API's
   // document create turns its 23505 into the row that won. Every unit suite
-  // mocks the repository, so this is the CI-run proof that the index exists
-  // and that the migration's guard stops on rows it would have to choose
-  // between (the live-PostgREST test,
-  // apps/api/test/integration/chapter-document-confirm.integration-spec.ts,
-  // isn't run in CI).
+  // mocks the repository, so this is the proof without Docker that the index
+  // exists and that the migration's guard stops on rows it would have to choose
+  // between; the live-PostgREST test is
+  // apps/api/test/integration/chapter-document-confirm.integration-spec.ts.
   const CHAPTER = "a3399000-0000-4000-8000-00000000000a";
   const USER = "a3399000-0000-4000-8000-000000000001";
   const PATH = `chapters/${CHAPTER}/documents/a3399000-0000-4000-8000-0000000000d1/minutes.jpg`;

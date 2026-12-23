@@ -1,4 +1,3 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import type { CatchUpMessageRow } from '#domain/repositories/chat-catch-up.repository.interface';
 import { ChatCatchUpService } from './chat-catch-up.service';
 
@@ -63,7 +62,7 @@ function build(options: {
   const rows = options.rows ?? afternoon();
   const stretch = { messages: rows, total: options.total ?? rows.length };
   const channels = {
-    assertChannelAccess: jest.fn(async () => ({
+    readable: jest.fn(async (): Promise<Record<string, unknown> | null> => ({
       id: CHANNEL,
       name: 'general',
       type: 'PUBLIC',
@@ -191,7 +190,7 @@ describe('ChatCatchUpService', () => {
         ],
       ]);
       // The caller checked access to every channel it names.
-      expect(access.assertChannelAccess).not.toHaveBeenCalled();
+      expect(access.readable).not.toHaveBeenCalled();
     });
 
     it('leaves out a member the reader blocked and an imported message nobody linked', async () => {
@@ -271,22 +270,13 @@ describe('ChatCatchUpService', () => {
       expect(read?.notRead).toBe(234);
     });
 
-    it.each([
-      [
-        'not there or another chapter',
-        new NotFoundException('Channel not found'),
-      ],
-      ['not one the reader can open', new ForbiddenException('No access')],
-    ])(
-      'is null for a channel that is %s, and reads nothing',
-      async (_why, error) => {
-        const { service, channels, stretches, consent } = build({});
-        channels.assertChannelAccess.mockRejectedValueOnce(error);
-        expect(await service.readStretch(reader, window)).toBeNull();
-        expect(stretches.readChannelWindow).not.toHaveBeenCalled();
-        expect(consent.chatAuthorsWhoSaidYes).not.toHaveBeenCalled();
-      },
-    );
+    it('is null for a channel the reader can’t open, and reads nothing', async () => {
+      const { service, channels, stretches, consent } = build({});
+      channels.readable.mockResolvedValueOnce(null);
+      expect(await service.readStretch(reader, window)).toBeNull();
+      expect(stretches.readChannelWindow).not.toHaveBeenCalled();
+      expect(consent.chatAuthorsWhoSaidYes).not.toHaveBeenCalled();
+    });
 
     it.each([
       [{ type: 'DM' }],
@@ -340,12 +330,7 @@ describe('ChatCatchUpService', () => {
         messageId: 'msg-hit',
       });
       // The channel is the message's own, and is checked like any other.
-      expect(channels.assertChannelAccess).toHaveBeenCalledWith(
-        CHANNEL,
-        CHAPTER,
-        READER,
-        'read',
-      );
+      expect(channels.readable).toHaveBeenCalledWith(CHANNEL, CHAPTER, READER);
       expect(
         stretches.readChannelWindow.mock.calls.map(([call]) => call),
       ).toEqual([
@@ -398,7 +383,7 @@ describe('ChatCatchUpService', () => {
           limit: 20,
         }),
       ).toBeNull();
-      expect(channels.assertChannelAccess).not.toHaveBeenCalled();
+      expect(channels.readable).not.toHaveBeenCalled();
     });
 
     it('is null for a thread that is not there', async () => {
@@ -429,22 +414,13 @@ describe('ChatCatchUpService', () => {
       readLimit: 60,
     };
 
-    it.each([
-      [
-        'not there or another chapter',
-        new NotFoundException('Channel not found'),
-      ],
-      ['not one the reader can open', new ForbiddenException('No access')],
-    ])(
-      'returns null for a channel that is %s, and reads no rows',
-      async (_why, error) => {
-        const { service, channels, stretches, consent } = build({});
-        channels.assertChannelAccess.mockRejectedValueOnce(error);
-        expect(await service.readConversation(reader, req)).toBeNull();
-        expect(stretches.readConversationFrom).not.toHaveBeenCalled();
-        expect(consent.chatAuthorsWhoSaidYes).not.toHaveBeenCalled();
-      },
-    );
+    it('returns null for a channel the reader can’t open, and reads no rows', async () => {
+      const { service, channels, stretches, consent } = build({});
+      channels.readable.mockResolvedValueOnce(null);
+      expect(await service.readConversation(reader, req)).toBeNull();
+      expect(stretches.readConversationFrom).not.toHaveBeenCalled();
+      expect(consent.chatAuthorsWhoSaidYes).not.toHaveBeenCalled();
+    });
 
     it.each([
       [{ type: 'DM' }],

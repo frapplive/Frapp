@@ -7,8 +7,6 @@ import {
   Headers,
   Inject,
   Logger,
-  BadRequestException,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
@@ -20,6 +18,10 @@ import {
 import type { WebhookRequest } from '../types/request-context.types';
 import { UNVERIFIED_BEARER_THROTTLER } from '../guards/custom-throttler.guard';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
+import {
+  InvalidInputError,
+  UnauthenticatedError,
+} from '#domain/errors/domain-error';
 
 // Webhooks carry no bearer token, so the global throttler keys them by IP —
 // and Stripe delivers bursts from a small shared IP pool, which 429s real
@@ -47,12 +49,12 @@ export class WebhookController {
     @Headers('stripe-signature') signature: string,
   ) {
     if (!signature) {
-      throw new BadRequestException('Missing stripe-signature header');
+      throw new InvalidInputError('Missing stripe-signature header');
     }
 
     const rawBody = req.rawBody;
     if (!rawBody) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Raw body not available. Ensure rawBody parsing is enabled.',
       );
     }
@@ -67,7 +69,7 @@ export class WebhookController {
         'Stripe webhook signature verification failed',
         error,
       );
-      throw new UnauthorizedException('Invalid Stripe webhook signature');
+      throw new UnauthenticatedError('Invalid Stripe webhook signature');
     }
 
     await this.billingService.handleWebhookEvent(event);

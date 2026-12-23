@@ -9,6 +9,7 @@ import type {
   RushCandidateRating,
   RushCandidateTag,
   RushFormSubmission,
+  RushProspectInviteRow,
   RushSettingsPatch,
   RushSettingsRow,
   RushStage,
@@ -51,8 +52,7 @@ export interface IRushPipelineRepository {
 
   /** With the PNM link, for the board's `origin`. */
   listCandidates(chapterId: string): Promise<RushCandidateTableRow[]>;
-  /** One candidate with the pipeline's columns, or null. */
-  /** The whole row, the PNM link included (#6561: the bid's rush email). */
+  /** One candidate's whole row, the PNM link included, or null. */
   findCandidate(
     candidateId: string,
     chapterId: string,
@@ -95,6 +95,12 @@ export interface IRushPipelineRepository {
    * signed up and when, and which namesakes are offered (#5985).
    */
   listFormSubmissions(chapterId: string): Promise<RushFormSubmission[]>;
+
+  /**
+   * Every invite sent from a prospect, newest first, without the ones turned
+   * off and the ones whose email never went out.
+   */
+  listProspectInvites(chapterId: string): Promise<RushProspectInviteRow[]>;
 
   listNotes(
     candidateId: string,

@@ -1,12 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   COUNCIL_RECRUITMENT_OFF_CODE,
   COUNCIL_SEASON_EXISTS_CODE,
@@ -33,15 +25,23 @@ import {
 import type { Chapter } from '#domain/entities/chapter.entity';
 import type {
   CouncilRecruitmentSeason,
+  MasterList,
   Pnm,
   PnmSource,
   RecruitmentSeasonStatus,
 } from '#domain/entities/pnm.entity';
+import { chapterCardMarkText } from '#domain/utils/chapter-card-mark';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { pushUpAcceptedChapters } from './council-push-up';
 import { InterestFormService } from './interest-form.service';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
-/** The fields a master-list row shows, as logged (`council_pnm_access_log.fields`). */
+/** The fields a suggested duplicate shows, as logged (`council_pnm_access_log.fields`). */
 const LIST_FIELDS = ['name', 'school_email', 'class_year'];
 
 /** A PNM's shared fields (§ 3.3): never a phone number, never a pipeline field. */
@@ -56,29 +56,47 @@ export interface PnmSharedView {
   source: PnmSource;
 }
 
-export interface MasterListRow extends PnmSharedView {
+/** One form a candidate filled out. */
+export interface CandidateFormView {
+  /** The chapter whose form it was, or null for the council's own. */
+  chapter_id: string | null;
+  /** The QR code's label it came from, or null. */
+  label: string | null;
+  filled_at: string;
+}
+
+export interface CouncilCandidateView extends Omit<PnmSharedView, 'source'> {
   registered_at: string;
   /** Whether a phone is on file, so a `recruitment_manage` holder knows to reveal it. */
   has_phone: boolean;
-  /** How many of the council's chapters the PNM showed interest in. */
-  interest_count: number;
-  /**
-   * Which chapters, by id: only once the season is closed. While it's open
-   * (or planned) the council sees counts only (Winston, 2026-11-11).
-   */
-  interested_chapter_ids: string[] | null;
+  /** Every form they filled out, first one first. */
+  forms: CandidateFormView[];
+  /** The member chapters they picked, on any form. */
+  chapter_ids: string[];
+  /** The member chapters they joined: a bid they accepted. */
+  joined_chapter_ids: string[];
+}
+
+export interface CouncilChapterCountsView {
+  chapter_id: string;
+  name: string;
+  /** Its short name, else the Greek letters it shows, else null. */
+  mark_text: string | null;
+  interested: number;
+  /** Every bid it sent this season, whatever came of it. */
+  bids: number;
+  bids_out: number;
+  joined: number;
 }
 
 export interface MasterListView {
-  season: CouncilRecruitmentSeason;
-  /** True while counts stand in for which chapters (the season isn't closed). */
-  counts_only: boolean;
-  /**
-   * Per accepted chapter: how many PNMs on this list showed interest. Empty
-   * until the season closes (Winston, 2026-11-24).
-   */
-  chapter_totals: { chapter_id: string; name: string; interested: number }[];
-  pnms: MasterListRow[];
+  /** The season shown, or null for a council that hasn't made one. */
+  season: CouncilRecruitmentSeason | null;
+  /** Every season the council has, newest first. */
+  seasons: CouncilRecruitmentSeason[];
+  chapters: CouncilChapterCountsView[];
+  /** Newest sign-up first. */
+  candidates: CouncilCandidateView[];
 }
 
 export interface DuplicatePairView {
@@ -93,7 +111,6 @@ export interface SeasonInput {
   closes_at: string;
   bid_window_opens_at?: string | null;
   bid_window_closes_at?: string | null;
-  status?: RecruitmentSeasonStatus;
   pnm_retention_days?: number;
 }
 
@@ -102,13 +119,14 @@ export interface SeasonInput {
  * `school-layer.md` § 2.5, § 3.3 and § 4.2 rule 4).
  *
  * The council reads only its own registrations, for PNMs at its own school,
- * with interests limited to its accepted chapters, and never
- * `rush_candidates`. An unverified council, or one with no accepted chapter,
- * gets an empty list (§ 4.2). While a season isn't closed, interests are
- * counts, never PNM-and-chapter pairs. A phone number needs
- * `council:recruitment_manage` (the controller's) and every reveal is
- * logged before the number is read (Paul, 2026-11-11). Every list read is
- * logged too, one row per PNM shown.
+ * with picks limited to its accepted chapters, and never `rush_candidates`:
+ * a bid reaches it as the count a chapter sent up, and by name only once the
+ * person joined. It sees who picked which chapter from the first day (Paul,
+ * 2026-12-22, #8788, in place of counts only until the close). A council
+ * Frapp hasn't approved gets an empty list (§ 4.2). A
+ * phone number needs `council:recruitment_manage` (the controller's) and
+ * every reveal is logged before the number is read (Paul, 2026-11-11). Every
+ * list read is logged too, one row per PNM shown.
  *
  * A chapter reads a PNM only when that PNM showed interest in it or its own
  * candidate is linked; any other id is 404, never 403 (§ 4.2 rule 4).
@@ -127,11 +145,6 @@ export class PnmService {
 
   // Seasons --------------------------------------------------------------------
 
-  async listSeasons(councilId: string): Promise<CouncilRecruitmentSeason[]> {
-    await this.recruitingCouncil(councilId);
-    return this.pnms.findSeasons(councilId);
-  }
-
   async createSeason(
     councilId: string,
     input: SeasonInput,
@@ -147,12 +160,12 @@ export class PnmService {
       closes_at: input.closes_at,
       bid_window_opens_at: input.bid_window_opens_at ?? null,
       bid_window_closes_at: input.bid_window_closes_at ?? null,
-      status: input.status ?? 'planned',
+      status: seasonStatus(input.opens_at, input.closes_at),
       pnm_retention_days:
         input.pnm_retention_days ?? PNM_RETENTION_DEFAULT_DAYS,
     });
     if (!created) {
-      throw new ConflictException({
+      throw new ConflictError({
         code: COUNCIL_SEASON_EXISTS_CODE,
         message: `Your council already has a ${term} season.`,
       });
@@ -165,14 +178,13 @@ export class PnmService {
   async updateSeason(
     councilId: string,
     term: string,
-    patch: SeasonPatch,
+    patch: Omit<SeasonPatch, 'status'>,
   ): Promise<CouncilRecruitmentSeason> {
     await this.recruitingCouncil(councilId);
     const current = await this.season(councilId, term);
-    checkDates(
-      patch.opens_at ?? current.opens_at,
-      patch.closes_at ?? current.closes_at,
-    );
+    const opensAt = patch.opens_at ?? current.opens_at;
+    const closesAt = patch.closes_at ?? current.closes_at;
+    checkDates(opensAt, closesAt);
     checkDates(
       patch.bid_window_opens_at === undefined
         ? current.bid_window_opens_at
@@ -181,7 +193,10 @@ export class PnmService {
         ? current.bid_window_closes_at
         : patch.bid_window_closes_at,
     );
-    const updated = await this.pnms.updateSeason(councilId, term, patch);
+    const updated = await this.pnms.updateSeason(councilId, term, {
+      ...patch,
+      status: seasonStatus(opensAt, closesAt),
+    });
     if (!updated) throw seasonNotFound();
     if (updated.status === 'open' && current.status !== 'open') {
       void this.pushUpChapters(councilId);
@@ -189,85 +204,46 @@ export class PnmService {
     return updated;
   }
 
+  /**
+   * Seasons whose day came open, and ones whose end passed close (hourly,
+   * the recruitment worker). Every open season's chapters send up what hasn't
+   * gone, so a push that failed is tried again. Returns how many are open.
+   */
+  async advanceSeasons(now: Date): Promise<number> {
+    const open = await this.pnms.advanceSeasons(now);
+    for (const councilId of open) await this.pushUpChapters(councilId);
+    return open.length;
+  }
+
   // The master list --------------------------------------------------------------
 
+  /** The council's Recruitment page: `term`'s season, or the current one. */
   async masterList(
     councilId: string,
     actorUserId: string,
-    term: string,
+    term: string | null,
   ): Promise<MasterListView> {
-    const council = await this.recruitingCouncil(councilId);
-    const season = await this.season(councilId, term);
-    const countsOnly = season.status !== 'closed';
-    const empty: MasterListView = {
-      season,
-      counts_only: countsOnly,
-      chapter_totals: [],
-      pnms: [],
-    };
-
-    const accepted = await this.acceptedChapters(councilId);
-    if (!council.council_verified_at || !accepted.length) return empty;
-
-    const registrations = await this.pnms.findRegistrations(councilId, term);
-    const records = await this.pnms.findLivePnmsAtSchool(
-      council.council_school_id!,
-      registrations.map((r) => r.pnm_id),
-    );
-    if (!records.length) return empty;
-    // Interest shown by the season's close: a later season's interest in
-    // an accepted chapter is that season's, and stays counts-only there.
-    const interests = await this.pnms.findInterests(
-      records.map((p) => p.id),
-      accepted.map((c) => c.id),
-      season.closes_at,
-    );
-    const registeredAt = new Map(
-      registrations.map((r) => [r.pnm_id, r.created_at]),
-    );
-    const chaptersByPnm = new Map<string, string[]>();
-    for (const interest of interests) {
-      const list = chaptersByPnm.get(interest.pnm_id) ?? [];
-      list.push(interest.chapter_id);
-      chaptersByPnm.set(interest.pnm_id, list);
-    }
-
-    // No log, no read: the rows go out only once their reads are recorded.
-    await this.pnms.logCouncilAccess(
-      councilId,
-      actorUserId,
-      records.map((p) => ({ pnmId: p.id, fields: LIST_FIELDS })),
-    );
-
+    await this.recruitingCouncil(councilId);
+    const list = await this.pnms.readMasterList(councilId, term, actorUserId);
+    if (!list) throw seasonNotFound();
     return {
-      season,
-      counts_only: countsOnly,
-      // Per-chapter totals wait for the close too: beside each PNM's count
-      // they can tell where a PNM signed up (Winston, 2026-11-24).
-      chapter_totals: countsOnly
-        ? []
-        : accepted.map((chapter) => ({
-            chapter_id: chapter.id,
+      season: list.season,
+      seasons: list.seasons,
+      chapters: list.chapters
+        .map((chapter) => ({
+          chapter_id: chapter.id,
+          name: chapter.name,
+          mark_text: chapterCardMarkText({
             name: chapter.name,
-            interested: interests.filter((i) => i.chapter_id === chapter.id)
-              .length,
-          })),
-      pnms: records
-        .map((pnm) => {
-          const chapterIds = chaptersByPnm.get(pnm.id) ?? [];
-          return {
-            ...sharedView(pnm),
-            registered_at: registeredAt.get(pnm.id) ?? pnm.created_at,
-            has_phone: pnm.phone !== null,
-            interest_count: chapterIds.length,
-            interested_chapter_ids: countsOnly ? null : chapterIds,
-          };
-        })
-        .sort(
-          (a, b) =>
-            a.last_name.localeCompare(b.last_name) ||
-            a.first_name.localeCompare(b.first_name),
-        ),
+            branding: chapter.branding ?? undefined,
+          }),
+          interested: chapter.interested,
+          bids: chapter.bids,
+          bids_out: chapter.bids_out,
+          joined: chapter.joined,
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+      candidates: list.people.map(candidateView),
     };
   }
 
@@ -381,7 +357,7 @@ export class PnmService {
     const council = await this.recruitingCouncil(councilId);
     if (!council.council_verified_at) throw pnmNotFound();
     if (survivorId === loserId) {
-      throw new BadRequestException('Pick two different records to merge.');
+      throw new InvalidInputError('Pick two different records to merge.');
     }
     const result = await this.pnms.merge(
       councilId,
@@ -397,18 +373,18 @@ export class PnmService {
     }
     switch (result.reason) {
       case 'already_merged':
-        throw new ConflictException({
+        throw new ConflictError({
           code: PNM_ALREADY_MERGED_CODE,
           message: 'One of these records was already merged.',
         });
       case 'two_accounts':
-        throw new ConflictException({
+        throw new ConflictError({
           code: PNM_TWO_ACCOUNTS_CODE,
           message:
             'These records belong to two different Frapp accounts, so they are two people.',
         });
       case 'same_record':
-        throw new BadRequestException('Pick two different records to merge.');
+        throw new InvalidInputError('Pick two different records to merge.');
       default:
         throw pnmNotFound();
     }
@@ -441,7 +417,7 @@ export class PnmService {
       throw pnmNotFound();
     }
     if (council.recruitment_model === 'none' || !council.recruitment_model) {
-      throw new ForbiddenException({
+      throw new NotAllowedError({
         code: COUNCIL_RECRUITMENT_OFF_CODE,
         message: "Your council doesn't run recruitment on Frapp.",
       });
@@ -480,19 +456,6 @@ export class PnmService {
     }
   }
 
-  private async acceptedChapters(
-    councilId: string,
-  ): Promise<{ id: string; name: string }[]> {
-    const links = await this.affiliations.findLiveLinksForCouncil(councilId);
-    const ids = links
-      .filter((link) => link.status === 'accepted')
-      .map((link) => link.chapter_id);
-    const listings = await this.affiliations.findListings(ids);
-    return listings
-      .map((row) => ({ id: row.id, name: row.name }))
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }
-
   /** A registrant of this council at its school, or 404. */
   private async councilPnm(council: Chapter, pnmId: string): Promise<Pnm> {
     if (!council.council_verified_at) throw pnmNotFound();
@@ -505,6 +468,44 @@ export class PnmService {
     if (!pnm) throw pnmNotFound();
     return pnm;
   }
+}
+
+/** A season's standing by its dates; the hourly sweep moves it from there. */
+function seasonStatus(
+  opensAt: string,
+  closesAt: string,
+): RecruitmentSeasonStatus {
+  const now = Date.now();
+  if (new Date(closesAt).getTime() <= now) return 'closed';
+  return new Date(opensAt).getTime() <= now ? 'open' : 'planned';
+}
+
+function candidateView(
+  person: MasterList['people'][number],
+): CouncilCandidateView {
+  const { picks, form_at, form_label, ...shared } = person;
+  const forms: CandidateFormView[] = picks.flatMap((pick) =>
+    pick.form_at
+      ? [
+          {
+            chapter_id: pick.chapter_id,
+            label: pick.label,
+            filled_at: pick.form_at,
+          },
+        ]
+      : [],
+  );
+  if (form_at) {
+    forms.push({ chapter_id: null, label: form_label, filled_at: form_at });
+  }
+  return {
+    ...shared,
+    forms: forms.sort((a, b) => a.filled_at.localeCompare(b.filled_at)),
+    chapter_ids: picks.map((pick) => pick.chapter_id),
+    joined_chapter_ids: picks
+      .filter((pick) => pick.joined)
+      .map((pick) => pick.chapter_id),
+  };
 }
 
 function sharedView(pnm: Pnm): PnmSharedView {
@@ -529,21 +530,19 @@ function checkDates(
   end: string | null | undefined,
 ): void {
   if (start && end && new Date(end).getTime() <= new Date(start).getTime()) {
-    throw new BadRequestException(
-      'A season or bid window ends after it opens.',
-    );
+    throw new InvalidInputError('A season or bid window ends after it opens.');
   }
 }
 
-function pnmNotFound(): NotFoundException {
-  return new NotFoundException({
+function pnmNotFound(): NotFoundError {
+  return new NotFoundError({
     code: PNM_NOT_FOUND_CODE,
     message: "That record isn't there.",
   });
 }
 
-function seasonNotFound(): NotFoundException {
-  return new NotFoundException({
+function seasonNotFound(): NotFoundError {
+  return new NotFoundError({
     code: COUNCIL_SEASON_NOT_FOUND_CODE,
     message: "That season isn't there.",
   });

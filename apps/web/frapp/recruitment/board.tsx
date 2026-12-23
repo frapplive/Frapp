@@ -6,8 +6,8 @@ import {
   rushCandidatesByColumn,
   rushCardLine,
   rushCardMark,
-  rushMovableStages,
-  rushMoveTargets,
+  rushCardMoves,
+  rushOpenColumns,
   rushPlacedByBid,
   useMemberDisplayNames,
   RUSH_BOARD_WORDS,
@@ -15,9 +15,11 @@ import {
   type RushPipelineCandidate,
   type RushStage,
 } from "@repo/hooks";
+import { RUSH_ACTION_WORDS } from "@repo/hooks/rush-prospect-actions";
 import { formatRushRatingAverage } from "@repo/validation";
 import { S } from "../ui/symbol";
 import { cn } from "../ui/cn";
+import { CircleButton } from "../ui/day-list";
 import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
 import { ContextMenu, MoreMenu, type MenuEntry } from "../ui/menu";
@@ -44,23 +46,26 @@ export type BoardProps = {
     candidate: RushPipelineCandidate,
     stages: readonly RushStage[],
   ) => void;
+  /** Whether this card carries the ring that marks its prospect joined. */
+  canMarkJoined: (candidate: RushPipelineCandidate) => boolean;
+  onMarkJoined: (candidate: RushPipelineCandidate) => void;
   /** Drawn in New when the chapter has nobody yet (R15Empty). */
   empty?: ReactNode;
 };
 
 /**
  * Recruitment's board (R14Board, #7360): a column per working stage, in
- * order, each with its count, then Bid extended while anyone has a bid out.
- * Closed prospects are behind the header's "N closed", not a column (R14's
- * picked board), which opens them as a list (3G2); a stage with nobody in
- * it keeps its column with a zero (R15Empty).
+ * order, each with its count, then Bid given while anyone is in it. Joined
+ * and closed prospects are behind the header's "N joined" and "N closed", not
+ * columns (R14's picked board), which open them as a list (3G2); a stage with
+ * nobody in it keeps its column with a zero (R15Empty).
  *
  * A card drags to another column to move its stage, as a Pipedrive or Linear
  * card does, and the column it would land in lights while it is held over
  * it. Dragging is a pointer's way in only, so every card's menu (its "...",
  * or a right click) carries Move to, which is how a keyboard or a screen
- * reader moves a prospect, and how one is closed. A card a bid placed (Bid
- * extended, accepted) moves only through its bid, so it doesn't drag.
+ * reader moves a prospect, and how one is closed. A card in Bid given left
+ * its stage by a mark, so it doesn't drag: its ring marks them joined.
  */
 export function Board({
   stages,
@@ -72,14 +77,15 @@ export function Board({
   today,
   onOpen,
   onMove,
+  canMarkJoined,
+  onMarkJoined,
   empty,
 }: BoardProps) {
-  // Grouped with Closed's column, so a closed or accepted prospect is in it
-  // (and so not drawn) rather than in the first column, then drawn without.
+  // Grouped with every column, so a joined or closed prospect is in one that
+  // isn't drawn rather than in the first.
   const everyColumn = rushBoardColumns(stages, all);
   const byColumn = rushCandidatesByColumn(everyColumn, shown);
-  const columns = everyColumn.filter((column) => column.category !== "closed");
-  const movable = rushMovableStages(stages);
+  const columns = rushOpenColumns(everyColumn);
   const faces = useMemberDisplayNames();
   // Held in a ref as well as state: a drop reads it in the same tick.
   const held = useRef<RushPipelineCandidate | null>(null);
@@ -94,6 +100,20 @@ export function Board({
     held.current = null;
     setHeldId(null);
     setOver(null);
+  };
+  /**
+   * Marks a card's prospect joined, which takes the card away: a keyboard's
+   * place goes on to the next card, or the one before it.
+   */
+  const markJoined = (candidate: RushPipelineCandidate) => {
+    const from = document.activeElement;
+    if (from?.matches(":focus-visible")) {
+      const card = from.closest("[data-card]");
+      (card?.nextElementSibling ?? card?.previousElementSibling)
+        ?.querySelector<HTMLElement>("button")
+        ?.focus();
+    }
+    onMarkJoined(candidate);
   };
   /** Where a drop on a column lands: its stage, unless it is hidden. */
   const landingsOf = (columnId: string) =>
@@ -172,7 +192,7 @@ export function Board({
                       ]
                     : []),
                   ...(canMove
-                    ? rushMoveTargets(candidate, movable).map(
+                    ? rushCardMoves(candidate, stages).map(
                         (stage): MenuEntry => ({
                           label: `${RUSH_MOVE_WORDS.moveTo} ${stage.label}`,
                           track: "board: move to",
@@ -230,7 +250,18 @@ export function Board({
                           />
                         )
                       }
-                      viewResults={viewResults}
+                      // Once a bid is given, the average has done its work.
+                      viewResults={viewResults && column.kind === "stage"}
+                      ring={
+                        canMarkJoined(candidate) ? (
+                          <CircleButton
+                            word={RUSH_ACTION_WORDS.joined}
+                            label={`${RUSH_ACTION_WORDS.joined}: ${candidate.display_name}`}
+                            track="board: mark joined"
+                            onPress={() => markJoined(candidate)}
+                          />
+                        ) : null
+                      }
                       staleDays={staleDays}
                       today={today}
                       onOpen={onOpen ? () => onOpen(candidate) : undefined}
@@ -272,12 +303,14 @@ export function Board({
 /**
  * One card (R14Board): the name with the owner's face (an empty circle for
  * nobody), then a quiet line and, at its end, the star average for whoever
- * sees results and the one status symbol (`rushCardMark`).
+ * sees results, the one status symbol (`rushCardMark`), and the ring that
+ * marks someone given a bid joined.
  */
 function Card({
   candidate,
   ownerFace,
   viewResults,
+  ring,
   staleDays,
   today,
   onOpen,
@@ -285,6 +318,7 @@ function Card({
   candidate: RushPipelineCandidate;
   ownerFace: ReactNode;
   viewResults: boolean;
+  ring: ReactNode;
   staleDays: number;
   today: string;
   onOpen?: () => void;
@@ -339,6 +373,12 @@ function Card({
             // Its 28 press box overhangs the line, so every card is one height.
             className="fr:relative fr:-my-1.5 fr:-mr-1"
           />
+        ) : null}
+        {ring ? (
+          // Centred under the face, and no taller than the line.
+          <span className="fr:-my-0.5 fr:mr-0.5 fr:flex fr:shrink-0">
+            {ring}
+          </span>
         ) : null}
       </div>
     </div>

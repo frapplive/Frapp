@@ -1,10 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import {
-  BadRequestException,
-  ConflictException,
-  NotFoundException,
-} from '@nestjs/common';
-import {
   CustomFieldService,
   type UpdateCustomFieldInput,
 } from './custom-field.service';
@@ -17,6 +12,11 @@ import {
   CustomFieldKeyConflictError,
   type ICustomFieldRepository,
 } from '#domain/repositories/custom-field.repository.interface';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const CHAPTER_ID = 'chapter-1';
 const ACTOR_ID = 'user-1';
@@ -220,7 +220,7 @@ describe('CustomFieldService', () => {
           label: 'Shirt size',
           type: 'select',
         }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(repo.create).not.toHaveBeenCalled();
       expect(auditLog.record).not.toHaveBeenCalled();
     });
@@ -256,7 +256,7 @@ describe('CustomFieldService', () => {
           label: 'Dup',
           type: 'text',
         }),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
       expect(auditLog.record).not.toHaveBeenCalled();
     });
 
@@ -301,7 +301,7 @@ describe('CustomFieldService', () => {
 
       await expect(
         service.remove('missing', CHAPTER_ID, ACTOR_ID),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       expect(repo.delete).not.toHaveBeenCalled();
     });
   });
@@ -353,7 +353,7 @@ describe('CustomFieldService', () => {
 
       await expect(
         service.update('f1', CHAPTER_ID, ACTOR_ID, { label: 'New' }),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       expect(auditLog.record).not.toHaveBeenCalled();
     });
 
@@ -376,7 +376,7 @@ describe('CustomFieldService', () => {
         );
         await expect(
           service.update('f1', CHAPTER_ID, ACTOR_ID, body),
-        ).rejects.toBeInstanceOf(BadRequestException);
+        ).rejects.toBeInstanceOf(InvalidInputError);
         expect(auditLog.record).not.toHaveBeenCalled();
       }
     });
@@ -398,7 +398,7 @@ describe('CustomFieldService', () => {
           label: 'Major',
           type: 'text',
         }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(repo.create).not.toHaveBeenCalled();
     },
   );
@@ -644,7 +644,7 @@ describe('CustomFieldService', () => {
           ...(fieldId === 'f-kids' ? [] : [{ field_id: 'f-kids', value: '2' }]),
           { field_id: fieldId, value },
         ]),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(repo.upsertValues).not.toHaveBeenCalled();
     });
 
@@ -684,7 +684,7 @@ describe('CustomFieldService', () => {
         service.updateOwnValues(CHAPTER_ID, MEMBER_ID, ACTOR_ID, [
           { field_id: fieldId, value: '2027' },
         ]),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(repo.upsertValues).not.toHaveBeenCalled();
     });
 
@@ -728,7 +728,7 @@ describe('CustomFieldService', () => {
           { field_id: 'f-shirt', value: 'M' },
           { field_id: 'f-shirt', value: 'L' },
         ]),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
     });
   });
 });

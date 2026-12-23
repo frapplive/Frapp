@@ -19,7 +19,7 @@ import {
 import type { ActivityCard } from './activity-chat-cards';
 import { itemKey, snoozesAt } from './activity-snoozes';
 import { ChatBlockService } from './chat-block.service';
-import { ChatService } from './chat.service';
+import { ChatChannelListService } from './chat-channel-list.service';
 import {
   ChatReminderService,
   REMINDER_LIST_LIMIT,
@@ -71,7 +71,7 @@ export interface NeedsYou {
 @Injectable()
 export class ActivityNeedsYouService {
   constructor(
-    private readonly chatService: ChatService,
+    private readonly chatChannelLists: ChatChannelListService,
     private readonly chatBlocks: ChatBlockService,
     @Inject(CHAT_MESSAGE_REPOSITORY)
     private readonly messageRepo: IChatMessageRepository,
@@ -87,7 +87,7 @@ export class ActivityNeedsYouService {
     now: Date,
   ): Promise<NeedsYou> {
     const [channels, blockedUserIds, cards, member] = await Promise.all([
-      this.chatService.getChannels(chapterId, userId),
+      this.chatChannelLists.getChannels(chapterId, userId),
       this.chatBlocks.listBlockedUserIds(chapterId, userId),
       this.messageRepo.readActivityCards(chapterId, userId, {
         limit: CARD_SCAN_LIMIT,

@@ -9,7 +9,6 @@
  * prompt-injection handling, consent gates, and passing the requesting chapter
  * id to event and minutes reads and usage records.
  */
-import { NotFoundException } from '@nestjs/common';
 import {
   AGENDA_SUGGESTIONS_AI_MAX,
   EVENT_AGENDA_ITEM_MAX,
@@ -38,6 +37,7 @@ import type { RbacService } from '../../src/application/services/rbac.service';
 import { ScriptedLanguageModel } from '../../src/infrastructure/ai/scripted-language-model';
 import { createEvalGateway } from './harness/eval-gateway';
 import { SYNTHETIC_CHAPTER, member } from './synthetic-chapter';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 const OFFICER = member('syn-owen-hale');
 const OTHER_CHAPTER = 'chapter-other-beta';
@@ -283,7 +283,7 @@ async function runSuggestWith(
         const found = allEvents.find(
           (e) => e.id === id && e.chapter_id === cid,
         );
-        if (!found) throw new NotFoundException('Event not found');
+        if (!found) throw new NotFoundError('Event not found');
         return found;
       }),
       findVisibleByIds: jest.fn(async (ids: readonly string[], cid: string) =>

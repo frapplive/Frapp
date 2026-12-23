@@ -22,7 +22,7 @@ export function chatPushPreview(
   options: { withholdForwarded?: boolean } = {},
 ): string {
   // U+FFFC drawn as an "OBJ" box on the lock screen and in the list (#4346).
-  // `ChatService` cleans what it saves; this covers a row written any other way.
+  // `ChatSendService` cleans what it saves; this covers a row written any other way.
   // A title's `#`s (#6415) are formatting, not words, as a client preview reads it.
   // A mentioned record reads "a task", "an event" or "a document" (#6485,
   // #6843): one push body goes to every reader, and only some of them may

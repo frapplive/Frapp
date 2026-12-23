@@ -593,6 +593,18 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
         { sign_in_method: null },
       ],
     ],
+    'rush-candidate-joined': [
+      [
+        'an invite sent from a prospect',
+        { result: { chapterId: 'c7', prospectJoined: true } },
+        { by_hand: false },
+      ],
+      [
+        'any other invite',
+        { result: { chapterId: 'c7', prospectJoined: false } },
+        null,
+      ],
+    ],
   },
   'MemberController.updateOnboarding': {
     'member-onboarding-completed': [
@@ -691,6 +703,9 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
         { is_existing_user: false, posted_to_chat: false },
       ],
     ],
+  },
+  'RushMarkController.joined': {
+    'rush-candidate-joined': [['marked by a member', {}, { by_hand: true }]],
   },
   'SemesterRolloverController.rollover': {
     'semester-rolled-over': [
@@ -1000,6 +1015,10 @@ const CHAPTER_CASES: Record<string, [Partial<FeatureEventInput>, string]> = {
   ],
   'InviteController.redeem/invite-redeemed': [
     { result: { chapterId: 'c7' } },
+    'c7',
+  ],
+  'InviteController.redeem/rush-candidate-joined': [
+    { result: { chapterId: 'c7', prospectJoined: true } },
     'c7',
   ],
 };

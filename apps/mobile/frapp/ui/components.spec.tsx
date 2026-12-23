@@ -1548,8 +1548,8 @@ describe("a toast", () => {
       await withScreenReader();
       const undo = vi.fn();
       act(() => {
-      toast(deleted(undo));
-    });
+        toast(deleted(undo));
+      });
       act(() => {
         vi.advanceTimersByTime(30_000);
       });
@@ -1563,13 +1563,13 @@ describe("a toast", () => {
       await withScreenReader();
       const undo = vi.fn();
       act(() => {
-      toast(deleted(undo));
-    });
+        toast(deleted(undo));
+      });
       act(() => pressable(CONTROL_WORDS.dismiss).props.onPress());
       expect(texts()).toEqual([]);
       act(() => {
-      toast(deleted(undo));
-    });
+        toast(deleted(undo));
+      });
       act(() =>
         tree!.root
           .findByProps({ testID: "toast" })
@@ -1583,8 +1583,8 @@ describe("a toast", () => {
       Platform.OS = "android";
       await withScreenReader();
       await act(async () => {
-      toast(deleted());
-    });
+        toast(deleted());
+      });
       act(() => {
         vi.advanceTimersByTime(30_000);
       });
@@ -1598,8 +1598,8 @@ describe("a toast", () => {
     it("one with no action still leaves after five seconds, with no Dismiss", async () => {
       await withScreenReader();
       act(() => {
-      toast({ line: "Moved to Minutes" });
-    });
+        toast({ line: "Moved to Minutes" });
+      });
       expect(pressables(CONTROL_WORDS.dismiss)).toHaveLength(0);
       act(() => {
         vi.advanceTimersByTime(5100);
@@ -1954,9 +1954,9 @@ describe("a tap outside a dialog", () => {
     expect(Keyboard.dismiss).toHaveBeenCalled();
     act(() => close().props.onPress());
     expect(onClose).not.toHaveBeenCalled();
-    vi.mocked(Keyboard.addListener).mockImplementation(
-      (() => ({ remove: vi.fn() })) as unknown as typeof Keyboard.addListener,
-    );
+    vi.mocked(Keyboard.addListener).mockImplementation((() => ({
+      remove: vi.fn(),
+    })) as unknown as typeof Keyboard.addListener);
   });
 
   it("closes a choice that holds no field, its safe answer (the series question)", async () => {
@@ -2070,6 +2070,28 @@ describe("the header", () => {
       "Save",
       "More for Calendar",
     ]);
+  });
+
+  it("on a person's own page, puts their face before the name and a line under it", async () => {
+    await draw(
+      <Header
+        lead="back"
+        backTo="Recruitment"
+        title="Oscar Lindgren"
+        titleIcon={<Face size="medium" name="Oscar Lindgren" />}
+        titleLine="Bid given yesterday"
+        more={[{ label: "Said no", icon: "close", onSelect: vi.fn() }]}
+      />,
+    );
+    // The line opens nothing, so the buttons are the way back and More.
+    expect(order()).toEqual(["Back to Recruitment", "More for Oscar Lindgren"]);
+    const words = tree!.root.findAllByType(Text);
+    const heading = words.find(
+      (node) => node.props.accessibilityRole === "header",
+    )!;
+    expect(heading.props.accessibilityLabel).toBe("Oscar Lindgren");
+    expect(flat(heading.props.style).fontSize).toBe(text("title").fontSize);
+    expect(texts()).toContain("Bid given yesterday");
   });
 
   it("floating, is three pieces of glass: a round way back, the title's pill, a round More (#7834)", async () => {
@@ -2382,12 +2404,7 @@ describe("the overlay kit's lift", () => {
         <Sheet open onClose={vi.fn()} title="Sort by">
           <Text>Newest</Text>
         </Sheet>
-        <Dialog
-          open
-          title="Delete this?"
-          actions={null}
-          onClose={vi.fn()}
-        />
+        <Dialog open title="Delete this?" actions={null} onClose={vi.fn()} />
       </>,
     );
     const styles = modal();

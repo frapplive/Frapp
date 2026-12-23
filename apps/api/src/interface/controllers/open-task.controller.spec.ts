@@ -1,10 +1,10 @@
-import { BadRequestException } from '@nestjs/common';
 import { TestingModule } from '@nestjs/testing';
 import { createUnguardedTestingModule } from '#test/helpers/guard-stubs.factory';
 import { OpenTaskController } from './open-task.controller';
 import { OpenTaskService } from '../../application/services/open-task.service';
 import { RbacService } from '../../application/services/rbac.service';
 import { SystemPermissions } from '#domain/constants/permissions';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 describe('OpenTaskController (2026-11-18)', () => {
   let controller: OpenTaskController;
@@ -73,7 +73,7 @@ describe('OpenTaskController (2026-11-18)', () => {
         role_id: 'r-1',
         group_id: 'g-1',
       }),
-    ).rejects.toThrow(BadRequestException);
+    ).rejects.toThrow(InvalidInputError);
     expect(openTasks.create).not.toHaveBeenCalled();
   });
 
@@ -107,7 +107,7 @@ describe('OpenTaskController (2026-11-18)', () => {
       controller.update('ch-1', 'officer-1', 'posting-1', {
         claim_scope: { role_id: 'r-1', user_ids: ['a', 'b'] },
       }),
-    ).rejects.toThrow(BadRequestException);
+    ).rejects.toThrow(InvalidInputError);
   });
 
   it('claims as the caller and assigns to whom the officer names', async () => {

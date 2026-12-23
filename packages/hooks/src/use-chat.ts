@@ -880,7 +880,7 @@ export function useSetChannelDisplayLock() {
 
 /**
  * Whether the caller may set Always formal on a channel, mirroring
- * `ChatService.setDisplayLock`: never on a DM or group DM; otherwise the
+ * `ChatChannelService.setDisplayLock`: never on a DM or group DM; otherwise the
  * channel's creator, or anyone holding `channels:manage` (or `*`).
  */
 export function canSetChannelDisplayLock(

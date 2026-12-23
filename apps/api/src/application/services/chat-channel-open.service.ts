@@ -20,7 +20,9 @@ import type { MaskedChatMessage } from './chat-block-mask';
 import { ChatBlockService } from './chat-block.service';
 import { ChatLinkPreviewService } from './chat-link-preview.service';
 import { ChatMentionService, toMentionRoleEntry } from './chat-mention.service';
-import { ChatService } from './chat.service';
+import { ChatChannelListService } from './chat-channel-list.service';
+import { ChatMessageReadService } from './chat-message-read.service';
+import { ChannelAccessService } from './channel-access.service';
 import { isReactionActionType } from '#domain/utils/message-action-types';
 
 /** What `GET /v1/channels/:id/open` answers (#7465). */
@@ -73,7 +75,9 @@ export interface ChannelOpenView {
 @Injectable()
 export class ChatChannelOpenService {
   constructor(
-    private readonly chat: ChatService,
+    private readonly chatChannelLists: ChatChannelListService,
+    private readonly chatMessageReads: ChatMessageReadService,
+    private readonly channelAccess: ChannelAccessService,
     private readonly mentions: ChatMentionService,
     private readonly attachments: ChatAttachmentService,
     private readonly linkPreviews: ChatLinkPreviewService,
@@ -91,7 +95,11 @@ export class ChatChannelOpenService {
     return runWithEarlyReads(async () => {
       // Stage 1 — first and alone: a caller who can't read the channel is
       // refused here, before any other part is read.
-      const channel = await this.chat.getChannel(channelId, chapterId, userId);
+      const channel = await this.chatChannelLists.getChannel(
+        channelId,
+        chapterId,
+        userId,
+      );
 
       // Stage 2 — chain the message-dependent enrichment reads (actions,
       // attachments, link preview images) off `getMessages` alone and run that
@@ -104,7 +112,7 @@ export class ChatChannelOpenService {
         blocked,
       ] = await Promise.all([
         this.readMessagesWithEnrichment(channelId, chapterId, userId),
-        this.chat.listChannelMembers(channelId, chapterId, userId),
+        this.channelAccess.listChannelMembers(channelId, chapterId, userId),
         this.mentions.listMentionRoles(chapterId, userId, channelId, {
           useSharedRoster: true,
         }),
@@ -135,9 +143,14 @@ export class ChatChannelOpenService {
     attachments: Record<string, ChatMessageAttachmentWithUrl[]>;
     linkPreviewImages: Record<string, string | null>;
   }> {
-    const messages = await this.chat.getMessages(channelId, chapterId, userId, {
-      limit: CHANNEL_OPEN_PAGE_LIMIT,
-    });
+    const messages = await this.chatMessageReads.getMessages(
+      channelId,
+      chapterId,
+      userId,
+      {
+        limit: CHANNEL_OPEN_PAGE_LIMIT,
+      },
+    );
     const withFiles = messages
       .filter((message) => attachmentCount(message) > 0)
       .map((message) => message.id);

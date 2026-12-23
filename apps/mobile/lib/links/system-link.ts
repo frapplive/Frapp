@@ -1,6 +1,5 @@
 import { frappPathForLink, isOnOneOfOrigins } from "@repo/validation";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
-import { bidPathForLink } from "@/frapp/onboarding/bid/bid-link";
 import { arrivalOf, isOldRoute } from "@/frapp/flip-map";
 import { systemPathForWebLink } from "./web-address-link";
 
@@ -8,8 +7,6 @@ import { systemPathForWebLink } from "./web-address-link";
  * The path `app/+native-intent.tsx` hands the router for a link the system
  * opened the app with:
  *
- * - a bid's link (`/bid#<token>`) or the paper bid's confirm, as the bid
- *   screen with its token (`bidPathForLink`, Cutover 4.3 #6561);
  * - a dashboard address on this build's origin, by the shared address
  *   table: its phone screen's row (`frappPathForLink`, #7609), the rows a link
  *   tapped inside the chat opens by, so the two doors agree; else the
@@ -28,8 +25,6 @@ export function systemLinkPath(
   path: string,
   origins: readonly string[] = [webAppOrigin()],
 ): string {
-  const bid = bidPathForLink(path, origins);
-  if (bid) return bid;
   if (/^https?:\/\//i.test(path.trim())) {
     const row = frappPathForLink(path, origins);
     if (row) return row;

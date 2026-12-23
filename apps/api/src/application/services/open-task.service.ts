@@ -1,12 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   TASK_AUDIENCE_COPY,
   type OpenTaskScope,
@@ -36,8 +28,19 @@ import {
   checkedDueDate,
   checkedSubtaskTitles,
 } from './task-input-checks';
-import { GROUP_NOTIFY_CONCURRENCY, TaskService } from './task.service';
+import { TaskReadService } from './task-read.service';
+import { TaskPhotoService } from './task-photo.service';
+import {
+  TaskNoticeService,
+  GROUP_NOTIFY_CONCURRENCY,
+} from './task-notice.service';
 import { displayNameFor, notifyQuietly } from './task-push';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 /** A posting's own fields, as an officer writes them. */
 export interface OpenTaskFields {
@@ -105,7 +108,9 @@ export class OpenTaskService {
     @Inject(TASK_REPOSITORY) private readonly taskRepo: ITaskRepository,
     @Inject(USER_REPOSITORY) private readonly userRepo: IUserRepository,
     private readonly audiences: TaskAudienceService,
-    private readonly tasks: TaskService,
+    private readonly taskReads: TaskReadService,
+    private readonly taskPhotos: TaskPhotoService,
+    private readonly taskNotices: TaskNoticeService,
     private readonly notificationService: NotificationService,
   ) {}
 
@@ -170,7 +175,7 @@ export class OpenTaskService {
    */
   async create(input: CreateOpenTaskInput): Promise<OpenTaskView> {
     const title = input.title?.trim();
-    if (!title) throw new BadRequestException('A task needs a title');
+    if (!title) throw new InvalidInputError('A task needs a title');
     const dueDate = checkedDueDate(input.due_date).slice(0, 10);
     const dueAt = checkedDueAt(dueDate, input.due_at);
     const subtaskTitles = checkedSubtaskTitles(input.subtasks ?? []);
@@ -254,14 +259,14 @@ export class OpenTaskService {
   /** The posting, or 404. */
   private async posting(chapterId: string, id: string): Promise<OpenTask> {
     const posting = await this.openTaskRepo.findById(chapterId, id);
-    if (!posting) throw new NotFoundException('Task not found');
+    if (!posting) throw new NotFoundError('Task not found');
     return posting;
   }
 
   /** 409 for a posting someone already has. */
   private assertOpen(posting: OpenTask): void {
     if (posting.status !== 'open') {
-      throw new ConflictException(TASK_AUDIENCE_COPY.alreadyClaimed);
+      throw new ConflictError(TASK_AUDIENCE_COPY.alreadyClaimed);
     }
   }
 
@@ -283,7 +288,7 @@ export class OpenTaskService {
     const changes: OpenTaskChanges = {};
     if (input.title !== undefined) {
       const title = input.title?.trim();
-      if (!title) throw new BadRequestException('A task needs a title');
+      if (!title) throw new InvalidInputError('A task needs a title');
       changes.title = title;
     }
     if (input.description !== undefined) {
@@ -291,7 +296,7 @@ export class OpenTaskService {
     }
     if (input.due_date !== undefined || input.due_at !== undefined) {
       if (input.due_date === null) {
-        throw new BadRequestException('A task needs a due date');
+        throw new InvalidInputError('A task needs a due date');
       }
       const dueDate = checkedDueDate(
         (input.due_date ?? posting.due_date).slice(0, 10),
@@ -307,7 +312,7 @@ export class OpenTaskService {
     }
     // Null isn't a value for either: no proof is "none", no checklist is [].
     if (input.proof_kind === null || input.subtasks === null) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Send proof_kind "none" or an empty subtasks list to clear them',
       );
     }
@@ -339,7 +344,7 @@ export class OpenTaskService {
     // Null is a claim (or a delete) landing between the read and the write.
     if (!updated) {
       this.assertOpen(await this.posting(chapterId, id));
-      throw new ConflictException(TASK_AUDIENCE_COPY.alreadyClaimed);
+      throw new ConflictError(TASK_AUDIENCE_COPY.alreadyClaimed);
     }
     await this.notifyPosted(updated, newlyEligible);
     return reader
@@ -351,7 +356,7 @@ export class OpenTaskService {
   async delete(chapterId: string, id: string): Promise<void> {
     if (await this.openTaskRepo.deleteOpen(chapterId, id)) return;
     this.assertOpen(await this.posting(chapterId, id));
-    throw new ConflictException(TASK_AUDIENCE_COPY.alreadyClaimed);
+    throw new ConflictError(TASK_AUDIENCE_COPY.alreadyClaimed);
   }
 
   /**
@@ -368,7 +373,7 @@ export class OpenTaskService {
     this.assertOpen(posting);
     const reader = await this.audiences.reader(chapterId);
     if (!(await reader.eligible(targetOf(posting))).includes(userId)) {
-      throw new ForbiddenException("This task isn't up for grabs for you");
+      throw new NotAllowedError("This task isn't up for grabs for you");
     }
     const task = await this.take(posting, userId);
 
@@ -414,12 +419,12 @@ export class OpenTaskService {
     this.assertOpen(posting);
     const reader = await this.audiences.reader(chapterId);
     if (!reader.activeIds.has(assigneeId)) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Assign it to an active member of the chapter',
       );
     }
     const task = await this.take(posting, assigneeId);
-    await this.tasks.notifyAssigned(task, actorId);
+    await this.taskNotices.notifyAssigned(task, actorId);
     return task;
   }
 
@@ -433,11 +438,11 @@ export class OpenTaskService {
     );
     if (!result.ok) {
       if (result.reason === 'missing') {
-        throw new NotFoundException('Task not found');
+        throw new NotFoundError('Task not found');
       }
-      throw new ConflictException(TASK_AUDIENCE_COPY.alreadyClaimed);
+      throw new ConflictError(TASK_AUDIENCE_COPY.alreadyClaimed);
     }
-    return this.tasks.findById(result.task.id, posting.chapter_id);
+    return this.taskReads.findById(result.task.id, posting.chapter_id);
   }
 
   /**
@@ -456,18 +461,16 @@ export class OpenTaskService {
     if (!result.ok) {
       switch (result.reason) {
         case 'missing':
-          throw new NotFoundException(
-            "This task wasn't taken from Up for grabs",
-          );
+          throw new NotFoundError("This task wasn't taken from Up for grabs");
         case 'not_assignee':
-          throw new ForbiddenException('Only its assignee can give it back');
+          throw new NotAllowedError('Only its assignee can give it back');
         case 'done':
-          throw new ConflictException(
+          throw new ConflictError(
             "This task is already done, so it can't go back",
           );
       }
     }
-    await this.tasks.releasePhotos(
+    await this.taskPhotos.releasePhotos(
       chapterId,
       photos.map((photo) => photo.storage_path),
     );

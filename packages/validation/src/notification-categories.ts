@@ -51,12 +51,11 @@ import {
  *   every push its announcement predicate matches as URGENT
  *   (`isAnnouncementPush` in `chat-push-worker.service.ts`, which defers to
  *   `isAnnouncementChannel`: a public, read-only channel whose name contains
- *   `announcements`). `ChatService` sends no push of its own (#2771). So a
+ *   `announcements`). Sending a message pushes nothing of its own (#2771). So a
  *   preference row here would suppress nothing — the exact dead-control
  *   failure the first paragraph of this docblock exists to prevent. It ships
  *   once routine announcements are distinguishable from emergency ones; see
- *   #1323. (Earlier versions of this docblock named `chat.service.ts` as an
- *   emitter and a `kind` arm in the predicate; neither exists any more.)
+ *   #1323.
  * - **`admin`** — "message reported" to the officers who can open the chat
  *   report queue (`ChatReportService`, via `notifyUser`), and "Minutes
  *   drafted" / "Minutes not drafted" to the officer who asked for a draft (`MeetingDraftService`).
@@ -170,7 +169,7 @@ export const NOTIFICATION_CATEGORIES = [
     // Shawn found "New members" didn't say what the switch does (#4008).
     label: "Someone joins the chapter",
     description:
-      "A notice each time a new member joins, and when someone asks you for a new invite.",
+      "A notice each time someone joins, and when someone asks you for a new invite.",
     defaultEnabled: true,
     audience: MEMBER_JOINED_AUDIENCE,
   },

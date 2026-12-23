@@ -1,11 +1,20 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { viewedChannelId } from "./chat-activity";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { QueryClient } from "@tanstack/react-query";
+import { readingChannelId, viewedChannelId } from "./chat-activity";
 import {
+  chatFeedDown,
+  chatFeedUp,
+  noteChatArrival,
+  resetChatFeed,
+} from "./chat-feed";
+import {
+  READ_SETTLE_MS,
   useConversationOpenMark as useOpenMark,
   useConversationReadCursor,
 } from "./conversation-read-cursor";
 import { isChannelHeldUnread, releaseChannelUnread } from "./read-cursor";
+import { notificationKeys } from "./use-notifications";
 
 /**
  * The read cursor both apps' new chat moves (`spec/behavior/chat/README.md`
@@ -21,9 +30,20 @@ const calls = vi.hoisted(() => ({
   opened: [] as unknown[],
   /** The opening stamp's answer: what it replaced (#6081). */
   answer: {} as unknown,
+  /** Whether the opening stamp is refused. */
+  refused: false,
+  /** Whether it takes five seconds to answer. */
+  slow: false,
   /** `GET /v1/channels/unread`, or `undefined` before it answers. */
   counts: undefined as unknown,
   unreadError: vi.fn<(error: unknown) => void>(),
+  /** The app's cache, for the bell's rows. */
+  client: undefined as unknown,
+}));
+
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
+  useQueryClient: () => calls.client,
 }));
 
 vi.mock("./use-chat", () => ({
@@ -39,6 +59,8 @@ vi.mock("./use-chat", () => ({
 async function stampAsync(variables: { id: string; previous: boolean }) {
   calls.stamp(variables.id);
   calls.opened.push(variables);
+  if (calls.refused) throw new Error("offline");
+  if (calls.slow) await new Promise((resolve) => setTimeout(resolve, 5_000));
   return calls.answer;
 }
 
@@ -47,10 +69,23 @@ function useReadCursor(channelId: string, active = true) {
   return useConversationReadCursor(channelId, calls.unreadError, active);
 }
 
+/** Stays on what is open long enough for it to count as read. */
+const settle = () =>
+  act(async () => void (await vi.advanceTimersByTimeAsync(READ_SETTLE_MS)));
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  calls.client = new QueryClient();
+});
+
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
+  resetChatFeed();
   calls.opened = [];
   calls.answer = {};
+  calls.refused = false;
+  calls.slow = false;
   calls.counts = undefined;
   calls.stamp.mockReset();
   calls.unread.mockReset();
@@ -60,22 +95,124 @@ afterEach(() => {
 });
 
 describe("useReadCursor", () => {
-  it("stamps the conversation read as it opens and again as it closes", () => {
+  it("stamps the conversation read once stayed on, and again as it closes", async () => {
     const { unmount } = renderHook(() => useReadCursor("general"));
-    expect(calls.stamp.mock.calls).toEqual([["general"]]);
     expect(viewedChannelId()).toBe("general");
+    expect(calls.stamp).not.toHaveBeenCalled();
+    await settle();
+    expect(calls.stamp.mock.calls).toEqual([["general"]]);
 
     unmount();
     expect(calls.stamp.mock.calls).toEqual([["general"], ["general"]]);
     expect(viewedChannelId()).toBeNull();
   });
 
-  it("stamps the one left and the one opened when the conversation changes", () => {
+  it("stamps nothing for one passed through on the way to another (#8804)", async () => {
     const { rerender, unmount } = renderHook(
       ({ id }: { id: string }) => useReadCursor(id),
       { initialProps: { id: "general" } },
     );
+    await act(
+      async () => void (await vi.advanceTimersByTimeAsync(READ_SETTLE_MS - 1)),
+    );
+    // On screen, but what lands in it isn't read yet either.
+    expect(viewedChannelId()).toBe("general");
+    expect(readingChannelId()).toBeNull();
     rerender({ id: "rush" });
+    await settle();
+    expect(calls.stamp.mock.calls).toEqual([["rush"]]);
+    expect(readingChannelId()).toBe("rush");
+    unmount();
+  });
+
+  describe("leaving, with the live feed up (#8804)", () => {
+    async function visit(during: () => void = () => {}) {
+      chatFeedUp();
+      await vi.advanceTimersByTimeAsync(60_000);
+      const view = renderHook(() => useReadCursor("general"));
+      await settle();
+      calls.stamp.mockClear();
+      during();
+      view.unmount();
+      return calls.stamp.mock.calls.length;
+    }
+
+    it("stamps nothing when nothing arrived", async () => {
+      expect(await visit()).toBe(0);
+    });
+
+    it("stamps again when a message arrived there", async () => {
+      expect(await visit(() => noteChatArrival("general"))).toBe(1);
+    });
+
+    it("stamps nothing for a message somewhere else", async () => {
+      expect(await visit(() => noteChatArrival("rush"))).toBe(0);
+    });
+
+    it("stamps again when the feed dropped, even if it is back", async () => {
+      expect(await visit(chatFeedDown)).toBe(1);
+      expect(
+        await visit(() => {
+          chatFeedDown();
+          chatFeedUp();
+        }),
+      ).toBe(1);
+    });
+
+    it("stamps again when the message landed just before the stamp", async () => {
+      chatFeedUp();
+      await vi.advanceTimersByTimeAsync(60_000);
+      noteChatArrival("general");
+      const view = renderHook(() => useReadCursor("general"));
+      await settle();
+      view.unmount();
+      expect(calls.stamp).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      ["general", 1],
+      ["rush", 0],
+    ])(
+      "with a reaction's unread row in the bell for %s, stamps %i times",
+      async (channelId, stamps) => {
+        const row = {
+          id: "n-1",
+          read_at: null,
+          data: { target: { screen: "chat", channelId } },
+        };
+        const bell = () =>
+          (calls.client as QueryClient).setQueryData(
+            notificationKeys.list("chapter-1"),
+            [row],
+          );
+        expect(await visit(() => void bell())).toBe(stamps);
+      },
+    );
+
+    it("stamps again when the first stamp hasn't landed", async () => {
+      calls.slow = true;
+      expect(await visit()).toBe(1);
+    });
+
+    it("stamps again when the first stamp failed", async () => {
+      chatFeedUp();
+      await vi.advanceTimersByTimeAsync(60_000);
+      calls.refused = true;
+      const view = renderHook(() => useReadCursor("general"));
+      await settle();
+      view.unmount();
+      expect(calls.stamp).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it("stamps the one left and the one opened when the conversation changes", async () => {
+    const { rerender, unmount } = renderHook(
+      ({ id }: { id: string }) => useReadCursor(id),
+      { initialProps: { id: "general" } },
+    );
+    await settle();
+    rerender({ id: "rush" });
+    await settle();
     expect(calls.stamp.mock.calls).toEqual([
       ["general"],
       ["general"],
@@ -85,9 +222,10 @@ describe("useReadCursor", () => {
     unmount();
   });
 
-  it("holds the conversation unread after Mark unread, so leaving stamps nothing", () => {
+  it("holds the conversation unread after Mark unread, so leaving stamps nothing", async () => {
     calls.unread.mockResolvedValue(undefined);
     const { result, unmount } = renderHook(() => useReadCursor("general"));
+    await settle();
     act(() => result.current.markUnread("message-7"));
 
     expect(calls.unread).toHaveBeenCalledWith("message-7");
@@ -99,20 +237,31 @@ describe("useReadCursor", () => {
     expect(calls.stamp.mock.calls).toEqual([["general"]]);
   });
 
-  it("lets the hold go when it is opened again", () => {
+  it("stamps nothing when Mark unread comes before it settled", async () => {
+    calls.unread.mockResolvedValue(undefined);
+    const { result } = renderHook(() => useReadCursor("general"));
+    act(() => result.current.markUnread("message-7"));
+    await settle();
+    expect(calls.stamp).not.toHaveBeenCalled();
+  });
+
+  it("lets the hold go when it is opened again", async () => {
     calls.unread.mockResolvedValue(undefined);
     const first = renderHook(() => useReadCursor("general"));
+    await settle();
     act(() => first.result.current.markUnread("message-7"));
     first.unmount();
 
     renderHook(() => useReadCursor("general"));
+    await settle();
     expect(isChannelHeldUnread("general")).toBe(false);
     expect(calls.stamp.mock.calls).toEqual([["general"], ["general"]]);
   });
 
-  it("Mark as read stamps it and lets a hold go", () => {
+  it("Mark as read stamps it and lets a hold go", async () => {
     calls.unread.mockResolvedValue(undefined);
     const { result } = renderHook(() => useReadCursor("general"));
+    await settle();
     act(() => result.current.markUnread("message-7"));
     act(() => result.current.markRead());
     expect(isChannelHeldUnread("general")).toBe(false);
@@ -135,8 +284,9 @@ describe("the New line after the opening stamp (#6081)", () => {
     });
   }
 
-  it("asks the opening stamp what it replaced", () => {
+  it("asks the opening stamp what it replaced", async () => {
     renderHook(() => useReadCursor("general"));
+    await settle();
     expect(calls.opened).toEqual([{ id: "general", previous: true }]);
   });
 
@@ -151,7 +301,7 @@ describe("the New line after the opening stamp (#6081)", () => {
     ];
     calls.answer = { previous: before };
     const { result } = opened();
-    await act(async () => undefined);
+    await settle();
     expect(result.current).toEqual({
       lastReadAt: "2026-12-04T18:00:00Z",
       count: 3,
@@ -165,19 +315,20 @@ describe("the New line after the opening stamp (#6081)", () => {
     ];
     calls.answer = { previous: before };
     const { result } = opened();
-    await act(async () => undefined);
+    await settle();
     expect(result.current?.count).toBe(2);
     expect(result.current?.lastReadAt).toBe("2026-12-04T18:30:00Z");
   });
 });
 
 describe("on the phone, where a screen stays mounted under another", () => {
-  it("claims and stamps on focus, and lets go and stamps on blur", () => {
+  it("claims and stamps on focus, and lets go and stamps on blur", async () => {
     const { rerender, unmount } = renderHook(
       ({ active }: { active: boolean }) => useReadCursor("general", active),
       { initialProps: { active: true } },
     );
     expect(viewedChannelId()).toBe("general");
+    await settle();
     // Something is pushed over it: messages landing now are unseen.
     rerender({ active: false });
     expect(viewedChannelId()).toBeNull();
@@ -185,6 +336,7 @@ describe("on the phone, where a screen stays mounted under another", () => {
     // Back in front: claimed and stamped again.
     rerender({ active: true });
     expect(viewedChannelId()).toBe("general");
+    await settle();
     expect(calls.stamp.mock.calls).toEqual([
       ["general"],
       ["general"],
@@ -193,8 +345,9 @@ describe("on the phone, where a screen stays mounted under another", () => {
     unmount();
   });
 
-  it("stamps nothing while it opens behind another screen", () => {
+  it("stamps nothing while it opens behind another screen", async () => {
     renderHook(() => useReadCursor("general", false));
+    await settle();
     expect(calls.stamp).not.toHaveBeenCalled();
     expect(viewedChannelId()).toBeNull();
   });

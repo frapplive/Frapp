@@ -25,7 +25,6 @@ import {
   REAL_NAME_COPY,
   DISPLAY_NAME_MAX_LENGTH,
   tidyNamePart,
-  type NameParts,
 } from "@repo/validation";
 import { useLatestTrack } from "@/lib/use-latest-track";
 import { usePhotoChange } from "../../profile/photo-change";
@@ -70,9 +69,6 @@ import { StepFrame } from "./step-frame";
  * (`finishes`); on the phone Notifications is last, so it usually doesn't
  * (#5815).
  *
- * After a yes to a bid (Cutover 4.3, #6561) the boxes start from the rush
- * sign-up's name (`prefill`) when sign-in carried none.
- *
  * Leaving it while joining sends the member funnel's step 2,
  * `onboarding-profile-answered` (`spec/behavior/observability.md`
  * § Member Onboarding Funnel): whether a photo and a name came out of it,
@@ -83,7 +79,6 @@ export function YourRoom({
   of,
   finishes,
   onDone,
-  prefill = null,
   joining = true,
 }: {
   step: number;
@@ -92,8 +87,6 @@ export function YourRoom({
   onDone: () => void;
   /** Part of joining, so the funnel counts it; false for a name-only visit. */
   joining?: boolean;
-  /** A name from elsewhere (`offeredName`); the account's own name wins. */
-  prefill?: NameParts | null;
 }) {
   const userQuery = useCurrentUser();
   const updateOnboarding = useUpdateOnboarding();
@@ -103,7 +96,7 @@ export function YourRoom({
   const me = userQuery.data as YourRoomAccount | undefined;
   const nicknames = useOwnNickname({ enabled: !!me }).data;
   const keepNickname = useSetOwnNickname();
-  const room = useYourRoomName(me, prefill, nicknames);
+  const room = useYourRoomName(me, nicknames);
   const house = useHouse();
   const updateUser = useUpdateUser();
   const classLine = yourRoomClassLine(house.data);

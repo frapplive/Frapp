@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   CHANNEL_ACCESS_ENTRY_PATTERN,
   POINTS_ADJUSTMENT_MAX,
@@ -33,12 +33,15 @@ import type {
   AiSuggestionGuess,
   AiSuggestionKindHandler,
 } from './ai-suggestion-kinds';
-import { TaskService } from './task.service';
+import { TaskReadService } from './task-read.service';
+import { TaskCreateService } from './task-create.service';
+import { TaskAudienceService } from './task-audience.service';
 import { OpenTaskService } from './open-task.service';
 import { MeetingService } from './meeting.service';
 import { EventService } from './event.service';
 import type { TaskAudienceTarget } from './task-audience.service';
 import type { EnabledModules } from './module-gate';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 /** A drafted description longer than this is cut, not refused. */
 export const TASK_SUGGESTION_DESCRIPTION_MAX_LENGTH = 2000;
@@ -497,7 +500,7 @@ function existingEventIdOf(payload: AiSuggestionPayload): string | null {
 
 /**
  * Suggested tasks (#4313 is the first producer: tasks from minutes). Accepting
- * one creates the task through {@link TaskService.create} as the officer who
+ * one creates the task through {@link TaskCreateService.create} as the officer who
  * accepted, so it is their task exactly as if they had typed it: the assignee
  * gets the usual assignment push, and no chat card is posted.
  *
@@ -540,7 +543,7 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
       }
       const existingId = existingTaskIdOf(payload);
       if (!existingId) return null;
-      const task = await this.tasks.findById(existingId, chapterId);
+      const task = await this.taskReads.findById(existingId, chapterId);
       return {
         title: task.title,
         description: task.description,
@@ -554,7 +557,9 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
   };
 
   constructor(
-    private readonly tasks: TaskService,
+    private readonly taskReads: TaskReadService,
+    private readonly taskCreates: TaskCreateService,
+    private readonly taskAudiences: TaskAudienceService,
     private readonly openTasks: OpenTaskService,
     private readonly meetings: MeetingService,
     private readonly events: EventService,
@@ -626,16 +631,16 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
     const next = readTaskPayload(payload);
     if (edits.existing_event_id !== undefined) {
       const event = uuidOrNull(edits.existing_event_id);
-      if (!event) throw new BadRequestException('Name the event.');
+      if (!event) throw new InvalidInputError('Name the event.');
       if (edits.existing_task_id !== undefined) {
-        throw new BadRequestException('Name a task or an event, not both.');
+        throw new InvalidInputError('Name a task or an event, not both.');
       }
       // Nothing is made here either: the event exists.
       return { ...toPayload(next), existing_event_id: event };
     }
     if (edits.existing_task_id !== undefined) {
       const existing = uuidOrNull(edits.existing_task_id);
-      if (!existing) throw new BadRequestException('Name the existing task.');
+      if (!existing) throw new InvalidInputError('Name the existing task.');
       // The rest of the edit is moot: nothing is made.
       return { ...toPayload(next), existing_task_id: existing };
     }
@@ -644,7 +649,7 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
     const has = (key: string) => edits[key] !== undefined;
     if (has('title')) {
       const title = text(edits.title, TASK_TITLE_MAX_LENGTH);
-      if (!title) throw new BadRequestException('A task needs a title.');
+      if (!title) throw new InvalidInputError('A task needs a title.');
       next.title = title;
     }
     if (has('description')) {
@@ -703,7 +708,7 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
       delete next.recurrence_rule;
       if (edits.recurrence_rule !== null) {
         if (!isTaskRepeatRule(edits.recurrence_rule)) {
-          throw new BadRequestException("That repeat rule can't be read.");
+          throw new InvalidInputError("That repeat rule can't be read.");
         }
         next.recurrence_rule = edits.recurrence_rule;
       }
@@ -746,13 +751,13 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
     if (existingTaskIdOf(payload) || existingEventIdOf(payload)) return;
     const task = readTaskPayload(payload);
     if (!task.title) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'ai.suggestion.incomplete',
         message: 'A task needs a title.',
       });
     }
     if (!namesSomeone(task)) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'ai.suggestion.incomplete',
         message: 'Pick who this task is for.',
       });
@@ -760,7 +765,7 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
     // A task can have no due date (#5761); one up for grabs still needs
     // one, since whoever claims it gets it by then.
     if (!task.due_date && task.audience === TASK_AUDIENCE_SOMEONE) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'ai.suggestion.incomplete',
         message: 'A task up for grabs needs a due date.',
       });
@@ -769,20 +774,20 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
     // form's words: one member, a day to count from, from nobody.
     if (task.recurrence_rule) {
       if (task.audience !== null || task.assignee_ids?.length) {
-        throw new BadRequestException({
+        throw new InvalidInputError({
           code: 'ai.suggestion.incomplete',
           message:
             "A repeating task is for one member. Pick one, or set it to Doesn't repeat.",
         });
       }
       if (!task.due_date) {
-        throw new BadRequestException({
+        throw new InvalidInputError({
           code: 'ai.suggestion.incomplete',
           message: TASK_REPEAT_NEEDS_DUE_DATE,
         });
       }
       if (task.followed_by) {
-        throw new BadRequestException({
+        throw new InvalidInputError({
           code: 'ai.suggestion.incomplete',
           message: TASK_FOLLOWER_COPY.noRepeat,
         });
@@ -819,13 +824,16 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
     const existingId = existingTaskIdOf(input.payload);
     if (existingId) {
       // Missing or another chapter's answers 404, as the task route does.
-      const existing = await this.tasks.findById(existingId, input.chapterId);
+      const existing = await this.taskReads.findById(
+        existingId,
+        input.chapterId,
+      );
       return { resultId: existing.id };
     }
     const task = readTaskPayload(input.payload);
     // `assertAcceptable` ran before the claim; this narrows the type.
     if (!namesSomeone(task)) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'ai.suggestion.incomplete',
         message: 'Pick who this task is for.',
       });
@@ -837,7 +845,7 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
     // the posting's id.
     if (task.audience === TASK_AUDIENCE_SOMEONE) {
       if (!task.due_date) {
-        throw new BadRequestException({
+        throw new InvalidInputError({
           code: 'ai.suggestion.incomplete',
           message: 'A task up for grabs needs a due date.',
         });
@@ -867,7 +875,7 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
       : meetingId && task.assignee_ids?.length
         ? await this.stillMembers(input.chapterId, task.assignee_ids)
         : task.assignee_ids;
-    const created = await this.tasks.create({
+    const created = await this.taskCreates.create({
       chapter_id: input.chapterId,
       title: task.title,
       description: task.description,
@@ -920,20 +928,20 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
     meetingId: string | null,
   ): Promise<string[]> {
     const invited = meetingId
-      ? await this.tasks.activeAmong(
+      ? await this.taskAudiences.activeAmong(
           chapterId,
           await this.meetings.invitedMemberIdsOf(chapterId, meetingId),
         )
       : [];
     if (invited.length === 0) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'ai.suggestion.incomplete',
         message:
           'This meeting invites nobody who can be given a task. Pick who this task is for.',
       });
     }
     if (invited.length > TASK_PEOPLE_MAX) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'ai.suggestion.incomplete',
         message: `This meeting invites more than the ${TASK_PEOPLE_MAX} people one task takes. Pick who this task is for.`,
       });
@@ -946,9 +954,9 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
     chapterId: string,
     named: string[],
   ): Promise<string[]> {
-    const people = await this.tasks.activeAmong(chapterId, named);
+    const people = await this.taskAudiences.activeAmong(chapterId, named);
     if (people.length === 0) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'ai.suggestion.incomplete',
         message:
           'Nobody this task names can be given one now. Pick who this task is for.',

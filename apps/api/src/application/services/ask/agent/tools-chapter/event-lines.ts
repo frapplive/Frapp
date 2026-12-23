@@ -1,4 +1,3 @@
-import { NotFoundException } from '@nestjs/common';
 import type { Event } from '#domain/entities/event.entity';
 import type { EventAttendanceStatus } from '#domain/entities/event-attendance.entity';
 import { localDateIn } from '#domain/utils/zoned-time';
@@ -14,6 +13,7 @@ import {
   quoted,
   readWindow,
 } from './chapter-tool-kit';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 /** How the event tools find one event and write it (#4901). */
 
@@ -71,7 +71,7 @@ export async function findEvent(
       );
       return { event, candidates: 1, others: [] };
     } catch (error) {
-      if (error instanceof NotFoundException) {
+      if (error instanceof NotFoundError) {
         return { event: null, candidates: 0, others: [] };
       }
       throw error;

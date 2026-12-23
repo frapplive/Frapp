@@ -58,6 +58,7 @@ import {
   withFollowUpLines,
   type MinutesBackground,
 } from './minutes-context';
+import { AI_A_CHAPTER, AI_PERSON_WORDS_RULE } from './ai-chapter-words';
 
 /**
  * Minutes drafted from an officer's notes (#4312, `spec/behavior/meetings.md`
@@ -301,7 +302,7 @@ const TYPE_GUIDE: Readonly<Record<MeetingType, string>> = {
 };
 
 const SYSTEM_RULES = [
-  'You draft meeting minutes for a college fraternity or sorority chapter from the rough notes one or more members took, and sometimes the transcript of a recording. The officer who started the minutes reads and corrects your draft before anyone else sees it.',
+  `You draft meeting minutes for ${AI_A_CHAPTER} from the rough notes one or more members took, and sometimes the transcript of a recording. The officer who started the minutes reads and corrects your draft before anyone else sees it.`,
   '',
   'Rules:',
   '- Be complete. List every substantive decision and every action item the sources record, not only the headline ones. A transcript records them in speech ("all in favor", "motion passes", "so we\u2019re good on 30", "can you handle that", "I\u2019ll do it"), so read for those.',
@@ -324,6 +325,7 @@ const SYSTEM_RULES = [
   '- quote, on every decision and action item: copy the words of its source where it was settled, character for character, typos and filler included: one line, or for a transcript one or two sentences of it. Never join two lines, never mix two sources, never stitch words from different places, and never quote the roster.',
   `- A source can end with a block headed "${MEETING_NOTES_COPY.answersHeading}". Those lines are the officer’s own answers to questions an earlier draft asked: they are true, they win over anything else the sources say, and a question they answer is not asked again.`,
   '- open_questions: what the officer has to fill in, one short plain sentence each: an action item nobody was named for, a vote with no count, a name that could be two members. Empty when nothing is missing.',
+  `- ${AI_PERSON_WORDS_RULE}`,
   '- Write plainly, in the past tense. No markdown (no #, no bold, no tables) and no emojis; the only layout is discussion_log\u2019s topic lines and "- " bullets, and tldr\u2019s "- " bullets. Keep amounts and dates as the notes write them.',
   '- Fill only the sections you are asked for. Return an empty string or an empty list for every other section.',
 ].join('\n');

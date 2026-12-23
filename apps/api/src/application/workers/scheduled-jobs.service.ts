@@ -12,7 +12,7 @@ import {
 } from '../services/notification.service';
 import { PollService } from '../services/poll.service';
 import { ChatReportService } from '../services/chat-report.service';
-import { TaskService } from '../services/task.service';
+import { TaskNoticeService } from '../services/task-notice.service';
 import { planNextCopy } from '../services/task-series-schedule';
 import { LIVE_RECORDING_STALE_MS, type TaskSeries } from '#domain/entities';
 import {
@@ -298,7 +298,7 @@ export class ScheduledJobsService {
     private readonly memberRepo: IMemberRepository,
     private readonly chatReports: ChatReportService,
     private readonly eventExcuses: EventExcuseService,
-    private readonly taskService: TaskService,
+    private readonly taskNotices: TaskNoticeService,
     private readonly rbac: RbacService,
   ) {}
 
@@ -354,7 +354,6 @@ export class ScheduledJobsService {
     for (const [site, sweep] of [
       ['rush-follow-up-sweep', () => this.sweepRushFollowUps(now)],
       ['rush-stale-sweep', () => this.sweepRushStale(now)],
-      ['rush-bid-expiry-sweep', () => this.sweepRushBidExpiry(now)],
     ] as const) {
       try {
         await sweep();
@@ -1158,21 +1157,6 @@ export class ScheduledJobsService {
     return { sent };
   }
 
-  /**
-   * Recruitment bids past their day expire (#5973, `ifc-recruitment.md`
-   * § Bids), a recorded acceptance nobody confirmed with them. One statement
-   * in the database, a compare-and-set on the state, so two instances firing
-   * together expire each bid once and need no dispatch claim. Hourly, so a
-   * bid expires within the hour; every write and the PNM's page also refuse
-   * one whose day has passed, so the hour never lets a late answer in.
-   */
-  async sweepRushBidExpiry(now: Date): Promise<{ expired: number }> {
-    if (isBetaOffModule('rush')) return { expired: 0 };
-    const expired = await this.repository.expireRushBids(now.toISOString());
-    if (expired > 0) this.logger.log(`rush bid expiry sweep: ${expired}`);
-    return { expired };
-  }
-
   /** The chapters' module switches and stale days, or null when unread. */
   private async rushChapters(
     chapterIds: readonly string[],
@@ -1287,7 +1271,7 @@ export class ScheduledJobsService {
       end: plan.nextDueDate === null,
     });
     if (!copy) return false;
-    await this.taskService.notifyAssigned(copy, series.created_by);
+    await this.taskNotices.notifyAssigned(copy, series.created_by);
     return true;
   }
 
@@ -1452,7 +1436,7 @@ export class ScheduledJobsService {
         // failed read reaches nobody and is reported.
         const followers = groupFollowed
           ? []
-          : await this.taskService.followerRecipients(task, task.chapter_id);
+          : await this.taskNotices.followerRecipients(task, task.chapter_id);
         if (task.created_by === task.assignee_id) {
           return [task.assignee_id, ...followers];
         }
@@ -1478,7 +1462,7 @@ export class ScheduledJobsService {
         threshold: 'OVERDUE',
         dueDate: task.due_date,
         recipients: () =>
-          this.taskService.followerRecipients(task, task.chapter_id),
+          this.taskNotices.followerRecipients(task, task.chapter_id),
         resolveFailureLevel: 'warning',
         title: task.title,
         body: `Task overdue · was due ${formatDueDate(task.due_date)}`,

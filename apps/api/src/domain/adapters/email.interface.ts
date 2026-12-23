@@ -1,5 +1,4 @@
-import type { CouncilReviewDecision } from '@repo/validation';
-import type { HouseCounts } from '@repo/validation/house';
+import type { CouncilReviewDecision, SchoolPiece } from '@repo/validation';
 import type { CouncilReviewFacts } from '../entities/council-review.entity';
 
 export const EMAIL_PROVIDER = 'EMAIL_PROVIDER';
@@ -55,6 +54,17 @@ export interface SendInterestFormReceiptEmailParams {
   withdrawUrl: string;
 }
 
+export interface SendCouncilFormReceiptEmailParams {
+  to: string;
+  councilName: string;
+  /** The chapters they picked, by name; empty for none. */
+  chapterNames: string[];
+  /** The council's form, where they can change their picks. */
+  formUrl: string;
+  /** "Withdraw or delete my info": the single-purpose link (#5977). */
+  withdrawUrl: string;
+}
+
 export interface SendInterestFormPushedUpEmailParams {
   to: string;
   chapterName: string;
@@ -79,63 +89,21 @@ export interface SendCouncilDecisionEmailParams {
   councilUrl: string;
 }
 
+/** What a council started sharing, to the school address it added (#8827). */
+export interface SendCouncilSchoolShareEmailParams {
+  to: string;
+  councilName: string;
+  /** Who added the address, or null once their account is gone. */
+  sharedBy: string | null;
+  pieces: SchoolPiece[];
+  pageUrl: string;
+}
+
 /** The marketing site's waitlist confirmation (#7520). */
 export interface SendWaitlistJoinedEmailParams {
   to: string;
   /** How many chapters are founding chapters (`FOUNDING_CHAPTER_COUNT`). */
   foundingCount: number;
-}
-
-export interface SendBidConfirmEmailParams {
-  /** The PNM's address, as the member who recorded the acceptance gave it. */
-  to: string;
-  /** The one-tap page, its token in the fragment so no server logs it. */
-  confirmUrl: string;
-  /** The chapter's name, for the subject and body. */
-  chapterName: string;
-  /** Who recorded the acceptance, by display name. Null drops it. */
-  recorderName: string | null;
-  /**
-   * Whole days until the bid expires if nobody confirms it ("in 7 days"),
-   * not a date, which would need the PNM's time zone; null for a bid with no
-   * expiry, which drops the line.
-   */
-  expiresInDays: number | null;
-}
-
-/** A bid's link to the prospect (#6561, `ifc-recruitment.md` § Bids). */
-export interface SendBidEmailParams {
-  /** The rush email: a verified PNM's school address, else a linked account's. */
-  to: string;
-  /** `<origin>/bid#<token>`, the token in the fragment so no server logs it. */
-  bidUrl: string;
-  chapterName: string;
-  /** The prospect's first (or preferred) name; null drops it. */
-  firstName: string | null;
-  /** The class the bid saves a room in; null drops it. */
-  className: string | null;
-  /** When the bid closes, ISO; null drops the date. */
-  expiresAt: string | null;
-  /** Who extended it, by first name; null drops it. */
-  extenderFirstName: string | null;
-  /**
-   * The chapter's house as the bid page draws it, read as the bid goes out,
-   * for the email's picture (#6566). Null or absent sends no picture.
-   */
-  house?: BidEmailHouse | null;
-}
-
-/** What the bid email's picture of the house is drawn from (#6566). */
-export interface BidEmailHouse {
-  /** Who is home (`bidHouseCounts`), your window kept for you. */
-  counts: HouseCounts;
-  /**
-   * The chapter's mark, best first: its short name, then its
-   * initials. The picture draws the first its font can.
-   */
-  marks: string[];
-  /** The chapter's colour, solid, and the colour on it; null for Frapp's gold. */
-  accent: { primary: string; onPrimary: string } | null;
 }
 
 /**
@@ -159,6 +127,10 @@ export interface IEmailProvider {
   sendInterestFormReceiptEmail(
     params: SendInterestFormReceiptEmailParams,
   ): Promise<boolean>;
+  /** The confirmation after signing up on a council's form (#8802). */
+  sendCouncilFormReceiptEmail(
+    params: SendCouncilFormReceiptEmailParams,
+  ): Promise<boolean>;
   /**
    * A form submitter's details went to the council once the chapter's link
    * was accepted (`ifc-recruitment.md` § Before the chapter's council link
@@ -167,16 +139,6 @@ export interface IEmailProvider {
   sendInterestFormPushedUpEmail(
     params: SendInterestFormPushedUpEmailParams,
   ): Promise<boolean>;
-  /**
-   * A recorded bid acceptance's one-tap confirmation (#5973). Same contract:
-   * never throws, `false` when it didn't go out.
-   */
-  sendBidConfirmEmail(params: SendBidConfirmEmailParams): Promise<boolean>;
-  /**
-   * A bid's link, "Open your bid" (#6561). Same contract: never throws,
-   * `false` when it didn't go out.
-   */
-  sendBidEmail(params: SendBidEmailParams): Promise<boolean>;
   /**
    * A council to check, to the Frapp team (#8756). Same contract: never
    * throws, `false` when it didn't go out.
@@ -187,6 +149,10 @@ export interface IEmailProvider {
   /** The team's answer about a council (#8756). Same contract. */
   sendCouncilDecisionEmail(
     params: SendCouncilDecisionEmailParams,
+  ): Promise<boolean>;
+  /** A council shares with a school address (#8827). Same contract. */
+  sendCouncilSchoolShareEmail(
+    params: SendCouncilSchoolShareEmailParams,
   ): Promise<boolean>;
   /**
    * "You are on the Frapp waitlist", once per address (#7520). Same

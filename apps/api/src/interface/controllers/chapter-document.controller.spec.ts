@@ -1,17 +1,17 @@
-import { InternalServerErrorException } from '@nestjs/common';
 import { TestingModule } from '@nestjs/testing';
 import { createUnguardedTestingModule } from '#test/helpers/guard-stubs.factory';
 import { ChapterDocumentController } from './chapter-document.controller';
 import { ChapterDocumentService } from '../../application/services/chapter-document.service';
 import { ChapterDocumentTypeService } from '../../application/services/chapter-document-type.service';
 import { DocumentChannelService } from '../../application/services/document-channel.service';
-import { ChatService } from '../../application/services/chat.service';
+import { ChatCardService } from '../../application/services/chat-card.service';
 import { RequestDocumentUploadUrlDto } from '../dtos/chapter-document.dto';
 import {
   PERMISSIONS_ANY_KEY,
   PERMISSIONS_KEY,
 } from '../decorators/permissions.decorator';
 import { SystemPermissions } from '#domain/constants/permissions';
+import { InternalFaultError } from '#domain/errors/domain-error';
 
 describe('ChapterDocumentController', () => {
   let controller: ChapterDocumentController;
@@ -34,7 +34,7 @@ describe('ChapterDocumentController', () => {
         },
         { provide: ChapterDocumentTypeService, useValue: {} },
         { provide: DocumentChannelService, useValue: mockDocumentChannels },
-        { provide: ChatService, useValue: mockChat },
+        { provide: ChatCardService, useValue: mockChat },
       ],
     }).compile();
 
@@ -91,7 +91,7 @@ describe('ChapterDocumentController', () => {
 
       await expect(
         controller.requestUploadUrl(chapterId, 'user-1', dto),
-      ).rejects.toBeInstanceOf(InternalServerErrorException);
+      ).rejects.toBeInstanceOf(InternalFaultError);
     });
   });
 
@@ -146,7 +146,7 @@ describe('ChapterDocumentController', () => {
           'doc-1',
           dto,
         ),
-      ).rejects.toBeInstanceOf(InternalServerErrorException);
+      ).rejects.toBeInstanceOf(InternalFaultError);
     });
   });
 

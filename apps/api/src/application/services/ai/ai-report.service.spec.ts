@@ -1,4 +1,3 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { InsertAiReportInput } from '#domain/repositories/ai-report.repository.interface';
 import {
   sealAskReportReceipt,
@@ -8,6 +7,7 @@ import {
 } from '#domain/utils/ai-report-receipt';
 import { openAiText, parseAiTextKeyRing } from '#domain/utils/ai-text-cipher';
 import { AiReportService, aiReportContext } from './ai-report.service';
+import { InvalidInputError, NotFoundError } from '#domain/errors/domain-error';
 
 const CHAPTER = 'chapter-a';
 const REPORTER = 'user-reporter';
@@ -269,7 +269,7 @@ describe('AiReportService', () => {
             NOW,
           ),
         ).rejects.toMatchObject({
-          response: { code: 'ai.report.receipt_invalid' },
+          body: { code: 'ai.report.receipt_invalid' },
         });
       }
       expect(reports.rows).toHaveLength(0);
@@ -362,7 +362,7 @@ describe('AiReportService', () => {
           },
           NOW,
         ),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       await expect(
         service.report(
           {
@@ -374,7 +374,7 @@ describe('AiReportService', () => {
           NOW,
         ),
       ).rejects.toMatchObject({
-        response: { code: 'ai.report.receipt_invalid' },
+        body: { code: 'ai.report.receipt_invalid' },
       });
       expect(reports.rows).toHaveLength(0);
     });
@@ -391,7 +391,7 @@ describe('AiReportService', () => {
           },
           new Date(NOW.getTime() + 8 * DAY),
         ),
-      ).rejects.toMatchObject({ response: { code: 'ai.report.too_old' } });
+      ).rejects.toMatchObject({ body: { code: 'ai.report.too_old' } });
     });
 
     it('keeps nothing new when the member reports the same answer twice', async () => {
@@ -428,7 +428,7 @@ describe('AiReportService', () => {
       // Named by its request, so a draft asked for again is reported anew.
       expect(row.subjectId).toBe('00000000-0000-4000-8000-0000000000d1');
       expect(row.quotedUserIds).toEqual(['officer-1']);
-      expect(row.promptVersion).toBe('minutes-draft@v16');
+      expect(row.promptVersion).toBe('minutes-draft@v17');
       expect(opened(row)).toEqual(
         expect.objectContaining({
           meeting_id: MEETING,
@@ -446,7 +446,7 @@ describe('AiReportService', () => {
           { ...base, subject: 'meeting_draft', subjectId: MEETING },
           NOW,
         ),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(reports.rows).toHaveLength(0);
     });
   });
@@ -483,7 +483,7 @@ describe('AiReportService', () => {
         { ...base, subject: 'ai_suggestion', subjectId: SUGGESTION },
         NOW,
       );
-      expect(reports.rows[0].promptVersion).toBe('act.plan@v5');
+      expect(reports.rows[0].promptVersion).toBe('act.plan@v6');
       expect(reports.rows[0].model).toEqual(expect.any(String));
     });
 
@@ -494,7 +494,7 @@ describe('AiReportService', () => {
           { ...base, subject: 'ai_suggestion', subjectId: SUGGESTION },
           NOW,
         ),
-      ).rejects.toMatchObject({ response: { code: 'ai.report.not_found' } });
+      ).rejects.toMatchObject({ body: { code: 'ai.report.not_found' } });
     });
   });
 

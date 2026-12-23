@@ -1,13 +1,4 @@
-import {
-  ConflictException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-  BadRequestException,
-  Optional,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   ACTIVE_ROLE_SYSTEM_KEY,
   DOCUMENT_FOLDER_NAME_MAX,
@@ -94,24 +85,22 @@ import {
   type ChannelAccessOption,
 } from './channel-access-list.service';
 import { RbacService } from './rbac.service';
-import {
-  MeetingService,
-  postedMinutesFacts,
-  type PostedMinutesFacts,
-} from './meeting.service';
+import { MeetingService, type PostedMinutesFacts } from './meeting.service';
 import { EventService } from './event.service';
 import type { EventViewer } from './event-role-targeting';
-import {
-  RESOURCES_ONE_TRIP_READER,
-  type IResourcesOneTripReader,
-} from '#domain/repositories/resources-one-trip-reader.interface';
 import {
   assertUploadRequestAllowed,
   assertUploadedPathUnder,
   mintChapterUpload,
 } from './chapter-upload';
 import { stripUploadedPhotoMetadata } from './uploaded-photo-metadata';
-import { isRefusal } from '#domain/errors/domain-error';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+  isRefusal,
+} from '#domain/errors/domain-error';
 import { chunkIds } from '#domain/utils/chunk-ids';
 
 /**
@@ -225,8 +214,8 @@ export type OpenedDocument = ListedDocument & {
  * this refusal (a file removed since its row was drawn) from an unknown 404,
  * which its error reporter sends to Sentry (#7165).
  */
-function documentNotFound(): NotFoundException {
-  return new NotFoundException({
+function documentNotFound(): NotFoundError {
+  return new NotFoundError({
     code: 'document.not_found',
     message: 'Document not found',
   });
@@ -237,8 +226,8 @@ function documentNotFound(): NotFoundException {
  * both, as with a document, and coded so the apps leave it out of Sentry
  * like `document.not_found` (#7200).
  */
-function folderNotFound(): NotFoundException {
-  return new NotFoundException({
+function folderNotFound(): NotFoundError {
+  return new NotFoundError({
     code: 'document.folder_not_found',
     message: 'Folder not found',
   });
@@ -271,14 +260,6 @@ export class ChapterDocumentService {
     private readonly events: EventService,
     @Inject(CHAPTER_REPOSITORY)
     private readonly chapterRepo: IChapterRepository,
-    /**
-     * The one-trip Resources reads (#7606, PROOF ONLY): `null` on today's
-     * path, else Way A or Way B as `RESOURCES_READ_PATH` picks. Deleted, or
-     * made the only path, once Paul picks.
-     */
-    @Optional()
-    @Inject(RESOURCES_ONE_TRIP_READER)
-    private readonly oneTrip: IResourcesOneTripReader | null = null,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -480,7 +461,7 @@ export class ChapterDocumentService {
   ): Promise<ChapterDocumentFile> {
     const document = await this.visibleDocument(id, chapterId, userId);
     if (!isDocumentFile(document)) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Only a file can be sent from Documents. Send minutes from their meeting.',
       );
     }
@@ -752,7 +733,7 @@ export class ChapterDocumentService {
         least,
       )
     ) {
-      throw new ForbiddenException(NOT_THIS_FOLDERS_MANAGER);
+      throw new NotAllowedError(NOT_THIS_FOLDERS_MANAGER);
     }
     return { folder, held };
   }
@@ -925,7 +906,7 @@ export class ChapterDocumentService {
         ? await this.folderRepo.findByName(chapterId, folder)
         : null;
     if (!existing) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'Only someone who can upload files can add one at the top level or to a new folder',
       );
     }
@@ -935,7 +916,7 @@ export class ChapterDocumentService {
         'edit',
       )
     ) {
-      throw new ForbiddenException("You can't file into that folder");
+      throw new NotAllowedError("You can't file into that folder");
     }
   }
 
@@ -976,7 +957,7 @@ export class ChapterDocumentService {
       ),
     );
     if (lowered.length > 0) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         "You can't lower what a tier or role that outranks you can do in this folder",
       );
     }
@@ -999,7 +980,7 @@ export class ChapterDocumentService {
       !held.manage &&
       !(await this.mayAddSomewhere(chapterId, userId, held))
     ) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         "You can't set who sees a file until you can add one",
       );
     }
@@ -1056,7 +1037,7 @@ export class ChapterDocumentService {
       list.map((entry) => entry.toLowerCase());
     const levels = [...lower(asked.can_edit), ...lower(asked.can_manage)];
     if (levels.some((entry) => entry.startsWith('group:'))) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Can edit and Can manage go to a tier or a role',
       );
     }
@@ -1114,7 +1095,7 @@ export class ChapterDocumentService {
     if (list === undefined || list === null) return list;
     const kept = await this.listAsKept(chapterId, userId, list);
     if (kept === null) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         "You can't limit who sees a file until you hold a role in one of the chapter's tiers",
       );
     }
@@ -1155,13 +1136,13 @@ export class ChapterDocumentService {
     // (`also_seen_by`), never through a list of its own. Clearing one a
     // deleted folder left on the row is still allowed.
     if (document.meeting_id !== null && whoCanSee !== null) {
-      throw new ConflictException(
+      throw new ConflictError(
         'Minutes are read by those the meeting invites whom their folder lets in. Add readers to these minutes, or change the folder.',
       );
     }
     // An event's file is opened by whoever the event invites (#7974).
     if (document.event_id !== null && whoCanSee !== null) {
-      throw new ConflictException(
+      throw new ConflictError(
         'This file was added to an event, so whoever the event invites can open it. Add readers to the file, or change who the event invites.',
       );
     }
@@ -1201,7 +1182,7 @@ export class ChapterDocumentService {
       change.folder === undefined &&
       change.also_seen_by === undefined
     ) {
-      throw new BadRequestException('Send a new title, folder or readers');
+      throw new InvalidInputError('Send a new title, folder or readers');
     }
     const document = await this.visibleDocument(id, chapterId, userId);
     // Every check runs before anything is written, so a refused request
@@ -1234,19 +1215,19 @@ export class ChapterDocumentService {
     if (change.title !== undefined) {
       const title = change.title.trim();
       if (title === '') {
-        throw new BadRequestException('A file needs a name');
+        throw new InvalidInputError('A file needs a name');
       }
       // Against the stored name trimmed: a linked file's name can keep a
       // space Drive had before its extension, and sending it back unchanged
       // isn't a rename.
       if (title !== document.title.trim()) {
         if (document.meeting_id !== null) {
-          throw new ConflictException(
+          throw new ConflictError(
             "Minutes take their meeting's name. Rename the meeting, and Documents follows.",
           );
         }
         if (document.drive_link_status !== null) {
-          throw new ConflictException(
+          throw new ConflictError(
             'This file keeps its name from Google Drive. Rename it in Drive, and Documents follows.',
           );
         }
@@ -1360,7 +1341,7 @@ export class ChapterDocumentService {
     for (const name of leaving) {
       const folder = await this.folderRepo.findByName(chapterId, name);
       if (folder && !(await this.seesFolder(folder, chapterId, userId))) {
-        throw new ForbiddenException(
+        throw new NotAllowedError(
           "You can't move a file out of a folder you can't see",
         );
       }
@@ -1375,7 +1356,7 @@ export class ChapterDocumentService {
       !mover.held.upload &&
       !mover.held.manage
     ) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'Only someone who can upload files can make a new folder',
       );
     }
@@ -1393,7 +1374,7 @@ export class ChapterDocumentService {
     userId: string,
   ): Promise<{ held: DocumentPermissionsHeld; ownsAll: boolean }> {
     if (documents.some(isDriveFolderCopy)) {
-      throw new ConflictException(
+      throw new ConflictError(
         "This file comes from the chapter's Google Drive folder. Rename or move it in Google Drive, and Documents follows.",
       );
     }
@@ -1436,7 +1417,7 @@ export class ChapterDocumentService {
     if (
       !documents.every((doc) => own(doc) || levelAtLeast(levelOf(doc), least))
     ) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         `Only ${uploaderToo ? 'whoever uploaded a file, or ' : ''}someone who can ${least === 'manage' ? 'manage' : 'edit'} its folder${uploaderToo ? ',' : ''} can ${doing}`,
       );
     }
@@ -1456,9 +1437,7 @@ export class ChapterDocumentService {
   ): Promise<ChapterDocument> {
     const document = await this.visibleDocument(id, chapterId, userId);
     if (document.drive_held_folder_id === null) {
-      throw new ConflictException(
-        'This file is already where Google Drive has it',
-      );
+      throw new ConflictError('This file is already where Google Drive has it');
     }
     const folder = await this.visibleFolder(
       document.drive_held_folder_id,
@@ -1514,7 +1493,7 @@ export class ChapterDocumentService {
     userId: string,
   ): Promise<void> {
     if (!(await this.mayAddSomewhere(chapterId, userId))) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         "You can't add files to this chapter's documents",
       );
     }
@@ -1547,8 +1526,8 @@ export class ChapterDocumentService {
       try {
         tickets.push(await this.mintUpload({ chapterId, ...file }));
       } catch (error) {
-        if (error instanceof BadRequestException) {
-          throw new BadRequestException(
+        if (error instanceof InvalidInputError) {
+          throw new InvalidInputError(
             `File ${index + 1} (${file.filename}): ${error.message}`,
           );
         }
@@ -1620,7 +1599,7 @@ export class ChapterDocumentService {
       eventId !== null &&
       (input.folder != null || input.who_can_see != null)
     ) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         "An event's file goes in Event files, and whoever the event invites can open it",
       );
     }
@@ -1721,7 +1700,7 @@ export class ChapterDocumentService {
     uploadedBy: string,
   ): ChapterDocument {
     if (document.uploaded_by !== uploadedBy) {
-      throw new ConflictException('That upload has already been filed');
+      throw new ConflictError('That upload has already been filed');
     }
     return document;
   }
@@ -1791,7 +1770,7 @@ export class ChapterDocumentService {
     if (
       await this.documentRepo.findByStoragePath(input.storage_path, chapterId)
     ) {
-      throw new ConflictException('That upload has already been filed');
+      throw new ConflictError('That upload has already been filed');
     }
 
     // After the checks above, so a refused claim never rewrites another
@@ -1817,7 +1796,7 @@ export class ChapterDocumentService {
       if (!(await this.documentRepo.findById(id, chapterId))) {
         throw documentNotFound();
       }
-      throw new ConflictException(
+      throw new ConflictError(
         'Someone else uploaded a new version first. Reopen the file and try again.',
       );
     }
@@ -1855,16 +1834,16 @@ export class ChapterDocumentService {
         held,
       );
       if (!levelAtLeast(levelOf(document), 'edit')) {
-        throw new ForbiddenException(
+        throw new NotAllowedError(
           'Only whoever uploaded a file, or someone who can edit its folder, can upload a new version',
         );
       }
     }
     if (!isDocumentFile(document)) {
-      throw new ConflictException(MINUTES_ARE_THE_MEETINGS);
+      throw new ConflictError(MINUTES_ARE_THE_MEETINGS);
     }
     if (document.drive_file_id !== null) {
-      throw new ConflictException(
+      throw new ConflictError(
         'This file comes from Google Drive. Change it in Google Drive, and Documents follows.',
       );
     }
@@ -1884,17 +1863,6 @@ export class ChapterDocumentService {
     filter?: Pick<ChapterDocumentFilter, 'folder' | 'search'>,
     options: { minutes?: boolean } = {},
   ): Promise<ListedDocument[]> {
-    if (this.oneTrip) {
-      const read = await this.oneTrip.listDocuments(chapterId, userId, {
-        folder: filter?.folder,
-        search: filter?.search,
-        withMinutes: options.minutes === true,
-      });
-      const facts = new Map(
-        read.minutes.map((row) => [row.id, postedMinutesFacts(row)]),
-      );
-      return read.documents.map((doc) => listed(doc, facts));
-    }
     const { documents, minutes } = await this.seen(
       chapterId,
       userId,
@@ -1971,14 +1939,14 @@ export class ChapterDocumentService {
     // A file added by its own link is the chapter's to drop: deleting it
     // unlinks it (its link row goes with it), and Drive is untouched.
     if (isDriveFolderCopy(document)) {
-      throw new ConflictException(
+      throw new ConflictError(
         "This file comes from the chapter's Google Drive folder. Remove it in Google Drive.",
       );
     }
     // Minutes are deleted as minutes (`meetings:delete`), and their row goes
     // with them; deleting the row alone would only bring it back.
     if (!isDocumentFile(document)) {
-      throw new ConflictException(MINUTES_ARE_THE_MEETINGS);
+      throw new ConflictError(MINUTES_ARE_THE_MEETINGS);
     }
 
     // The row goes first, then its file (#3526). The other order, on a row
@@ -2013,7 +1981,6 @@ export class ChapterDocumentService {
     chapterId: string,
     userId: string,
   ): Promise<LeveledFolder[]> {
-    if (this.oneTrip) return this.oneTrip.listFolders(chapterId, userId);
     const [{ folders: seen, findOnly }, held] = await Promise.all([
       this.foldersSeen(chapterId, userId),
       this.held(chapterId, userId),
@@ -2056,7 +2023,7 @@ export class ChapterDocumentService {
     if (hidden.length === 0) return new Set();
     const names = new Set(hidden.map((folder) => folder.name));
     // Only a file whose added readers name the member opens its folder this
-    // way, as `document_folders_for` decides: an uploader's own pass doesn't.
+    // way, though: an uploader's own pass doesn't.
     const inHidden = (
       await this.documentRepo.findOpenPastFolder(chapterId)
     ).filter(
@@ -2150,7 +2117,7 @@ export class ChapterDocumentService {
   ): Promise<LeveledFolder> {
     const ownName = normalizeFolderName(name);
     if (ownName === null) {
-      throw new BadRequestException('Folder name must not be empty');
+      throw new InvalidInputError('Folder name must not be empty');
     }
     const held = await this.held(chapterId, userId);
     // The chapter's folder order is `chapter_docs:manage`'s to set.
@@ -2167,20 +2134,20 @@ export class ChapterDocumentService {
       if (
         !mayAddAt(await this.levelIn(parent, chapterId, userId, held), held)
       ) {
-        throw new ForbiddenException("You can't add a folder to that folder");
+        throw new NotAllowedError("You can't add a folder to that folder");
       }
       if (parent.drive_folder_id !== null) {
-        throw new ConflictException(
+        throw new ConflictError(
           'This folder comes from Google Drive. Add folders to it in Drive, and Documents follows.',
         );
       }
       if (whoCanSee !== undefined) {
-        throw new BadRequestException(
+        throw new InvalidInputError(
           'A folder made inside another starts with its list. Change it once the folder is made.',
         );
       }
       const tooLong = (parentName: string) =>
-        new BadRequestException(
+        new InvalidInputError(
           `That name is too long inside "${parentName}". Use a shorter one.`,
         );
       folderName = `${parent.name}${DOCUMENT_FOLDER_PATH_SEPARATOR}${ownName}`;
@@ -2208,7 +2175,7 @@ export class ChapterDocumentService {
       };
     } else {
       if (!held.manage) {
-        throw new ForbiddenException(
+        throw new NotAllowedError(
           'Only someone who manages documents can make a folder at the top level',
         );
       }
@@ -2229,9 +2196,7 @@ export class ChapterDocumentService {
 
     const existing = await this.folderRepo.findByName(chapterId, folderName);
     if (existing) {
-      throw new ConflictException(
-        `A folder named "${folderName}" already exists`,
-      );
+      throw new ConflictError(`A folder named "${folderName}" already exists`);
     }
 
     try {
@@ -2241,7 +2206,7 @@ export class ChapterDocumentService {
       // a concurrent create slips between the two. Report the race as the
       // conflict it is rather than a 500.
       if (isUniqueViolation(error)) {
-        throw new ConflictException(
+        throw new ConflictError(
           `A folder named "${folderName}" already exists`,
         );
       }
@@ -2275,7 +2240,7 @@ export class ChapterDocumentService {
       'manage',
     );
     if (changes.sort_order !== undefined && !held.manage) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'Only someone who manages documents can reorder folders',
       );
     }
@@ -2285,22 +2250,20 @@ export class ChapterDocumentService {
         ? normalizeFolderName(changes.name)
         : undefined;
     if (rename === null) {
-      throw new BadRequestException('Folder name must not be empty');
+      throw new InvalidInputError('Folder name must not be empty');
     }
 
     const isRename = rename !== undefined && rename !== folder.name;
     // A synced folder's name follows Drive's (#5220): the next sync would put
     // it back, so the rename belongs in Drive.
     if (isRename && folder.drive_folder_id !== null) {
-      throw new ConflictException(SYNCED_FOLDER_IS_DRIVES);
+      throw new ConflictError(SYNCED_FOLDER_IS_DRIVES);
     }
 
     if (isRename) {
       const conflict = await this.folderRepo.findByName(chapterId, rename);
       if (conflict) {
-        throw new ConflictException(
-          `A folder named "${rename}" already exists`,
-        );
+        throw new ConflictError(`A folder named "${rename}" already exists`);
       }
     }
 
@@ -2352,9 +2315,7 @@ export class ChapterDocumentService {
         current = renamed;
       } catch (error) {
         if (isUniqueViolation(error)) {
-          throw new ConflictException(
-            `A folder named "${rename}" already exists`,
-          );
+          throw new ConflictError(`A folder named "${rename}" already exists`);
         }
         throw error;
       }
@@ -2381,7 +2342,7 @@ export class ChapterDocumentService {
       throw folderNotFound();
     }
     if (saved.status === 'stale') {
-      throw new ConflictException(
+      throw new ConflictError(
         "This folder's list changed while you were editing it. Reload and try again.",
       );
     }
@@ -2401,7 +2362,7 @@ export class ChapterDocumentService {
     );
     // The next sync would only make it again (#5220).
     if (folder.drive_folder_id !== null) {
-      throw new ConflictException(SYNCED_FOLDER_IS_DRIVES);
+      throw new ConflictError(SYNCED_FOLDER_IS_DRIVES);
     }
 
     // Spec: deleting a folder moves its documents to the root level — no
@@ -2593,7 +2554,7 @@ export class ChapterDocumentService {
     if (folder !== null) {
       const existing = await this.folderRepo.findByName(chapterId, folder);
       if (existing && !(await this.seesFolder(existing, chapterId, userId))) {
-        throw new ForbiddenException("You can't file into that folder");
+        throw new NotAllowedError("You can't file into that folder");
       }
     }
     return (await this.checkedList(chapterId, userId, whoCanSee)) ?? null;
@@ -2737,8 +2698,6 @@ export function normalizeFolderName(
  * chapter's documents folder. A prefix check alone lets relative segments
  * through, and this value is persisted and later signed for download (see
  * the equivalent guard in `BackworkService.confirmUpload`).
- * `assertSafeStoragePath` is domain-layer code and throws a plain `Error`;
- * the catch turns that into the 400 API consumers have always seen.
  *
  * The rest must be the `{documentId}/{filename}` that `requestUploadUrl`
  * mints. The traversal guard lets `?`, `#`, `%` and a trailing space
@@ -2749,21 +2708,17 @@ export function normalizeFolderName(
 function assertMintedDocumentPath(chapterId: string, storagePath: string) {
   const prefix = `chapters/${chapterId}/documents/`;
   if (!storagePath.startsWith(prefix)) {
-    throw new BadRequestException(
+    throw new InvalidInputError(
       'storage_path must be within the chapter documents folder',
     );
   }
-  try {
-    assertSafeStoragePath(
-      storagePath,
-      'storage_path must not contain relative path segments',
-    );
-  } catch (error) {
-    throw new BadRequestException((error as Error).message);
-  }
+  assertSafeStoragePath(
+    storagePath,
+    'storage_path must not contain relative path segments',
+  );
   const segments = storagePath.slice(prefix.length).split('/');
   if (segments.length !== 2 || !segments.every(isObjectKeySegment)) {
-    throw new BadRequestException(
+    throw new InvalidInputError(
       'storage_path must be a path the upload URL route minted',
     );
   }
@@ -2777,8 +2732,6 @@ function assertMintedDocumentPath(chapterId: string, storagePath: string) {
  */
 function assertDocumentContentType(contentType: string | null | undefined) {
   if (contentType != null && !isAllowedUploadMime('document', contentType)) {
-    throw new BadRequestException(
-      `Content type "${contentType}" is not allowed`,
-    );
+    throw new InvalidInputError(`Content type "${contentType}" is not allowed`);
   }
 }

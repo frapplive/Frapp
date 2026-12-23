@@ -12,7 +12,6 @@ A line marked *(untested)* is built but no test pins it.
 **Enforcement layers:**
 
 - RLS is not a second defence for the API. The API holds a service-role client that bypasses it, so `ChapterGuard` and the query's own chapter filter are the only control on every REST path. RLS limits only clients that talk to Postgres directly.
-- With `RESOURCES_READ_PATH=b` (proof only, #7606) the two documents lists read through a second client whose policies let every row through, so the statement's own filter is still what scopes them.
 - The `x-chapter-id` header decides the chapter, and the token's `active_chapter_id` claim is only the default when no header is sent. Two tabs can sit in two chapters on one token (ADR-27).
 - A route serves only the tenant kinds it declares. The wrong kind gets the same answer as someone who isn't a member, so the answer doesn't show that the tenant exists.
 - Resolve permissions from the active chapter's roles only, because a member row can carry another chapter's role id.
@@ -31,7 +30,7 @@ A line marked *(untested)* is built but no test pins it.
 - The phone skips that drop when there was no chapter before, or a first selection would clear its own startup reads.
 - The phone keeps no chapter store of its own on purpose. It reads the chapter from the token.
 - On web the claim corrects the store. A token with no claim clears the store only at sign-in and sign-out, because where the hook is off, every refresh would otherwise undo the person's choice.
-- A switch from the web's chapter menu ends with a full page load, because chat's selected channel and its live subscriptions still belong to the old chapter *(untested)*. If it fails it stays put and says so. Joining by an invite or a bid switches in place, without that load.
+- A switch from the web's chapter menu ends with a full page load, because chat's selected channel and its live subscriptions still belong to the old chapter *(untested)*. If it fails it stays put and says so. Joining by an invite switches in place, without that load.
 - New query keys come from `createChapterQueryKeys`, where the chapter id is required. The whole-cache drop stays as a second defence.
 
 **Sign-out drops the cache too:**

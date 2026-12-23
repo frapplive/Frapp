@@ -1,5 +1,9 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import {
+  CHAT_WRITER_FILES,
+  CHAT_WRITER_IMPORTS,
+} from '#test/helpers/chat-writers';
 
 /**
  * A question asked from a chat composer is answered to the asker alone
@@ -22,7 +26,7 @@ import { join } from 'node:path';
  *    notification.
  * 2. Every call they make on a service or a store they hold is on the list
  *    below. The first check alone is not enough: the lanes hold services
- *    (`TaskService`, `PointsService`, `AiSuggestionService`) that can post
+ *    (`TaskCreateService`, `PointsService`, `AiSuggestionService`) that can post
  *    or notify from their own methods, so a new call into one of those
  *    would add no import. A new call fails here until someone reads what it
  *    does and lists it.
@@ -47,10 +51,7 @@ const CONTROLLERS = join(
 
 /** The modules that can create, edit or delete a chat message, or notify. */
 const WRITERS = [
-  /\/chat\.service'/,
-  /\/chat-thread\.service'/,
-  /\/chat-form\.service'/,
-  /\/chat-reaction\.service'/,
+  ...CHAT_WRITER_IMPORTS,
   /chat\.repository\.interface'/,
   /chat-thread\.repository\.interface'/,
   /chat-push-dispatch\.repository\.interface'/,
@@ -89,8 +90,8 @@ const CALLS = new Set([
   'rbac.findByChapter',
   'rbac.getEffectivePermissions',
   'retrieval.retrieve',
-  'tasks.findById',
-  'tasks.list',
+  'taskReads.findById',
+  'taskReads.list',
   'users.findDisplayIdentitiesByIds',
   // Consent, permission and the lanes' own plumbing.
   'act.availableActions',
@@ -231,9 +232,9 @@ const CALLS = new Set([
   'corpus.readableAmong',
   'events.findVisibleByIds',
   'meetings.readableAmong',
-  'tasks.findById',
-  'tasks.followEntriesOf',
-  'tasks.mayRead',
+  'taskReads.findById',
+  'taskAudiences.followEntriesOf',
+  'taskAudiences.mayRead',
   'messages.locateMessages',
   // An answer's links (#8555, `ask-links.service.ts`): reads only, the
   // addresses in what the answer read and the preview cards the messages
@@ -276,6 +277,14 @@ describe('Asking never posts to a channel or notifies (#4713)', () => {
     join(CONTROLLERS, 'ask.controller.ts'),
   ];
   const named = sources.map((path) => path.slice(path.lastIndexOf('/') + 1));
+
+  it('names only chat services that exist', () => {
+    expect(
+      CHAT_WRITER_FILES.filter(
+        (name) => !existsSync(join(SERVICES, `${name}.ts`)),
+      ),
+    ).toEqual([]);
+  });
 
   it('has sources to read', () => {
     expect(named).toContain('ask.service.ts');

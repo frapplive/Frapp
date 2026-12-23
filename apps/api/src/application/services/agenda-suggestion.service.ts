@@ -1,5 +1,5 @@
 import { validTimeZone } from '#domain/utils/zoned-time';
-import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   AGENDA_SUGGESTIONS_TABLED_MAX,
   eventOthersInvited,
@@ -80,6 +80,7 @@ import {
 } from './meeting-draft-context.service';
 import { MeetingService } from './meeting.service';
 import { RbacService } from './rbac.service';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 const TASK = 'agenda.suggest';
 
@@ -208,7 +209,7 @@ export class AgendaSuggestionService {
     options: AgendaSuggestionOptions = {},
   ): Promise<{ agenda: EventAgendaItem[] }> {
     const context = await this.context(chapterId, eventId, userId, options);
-    if (!context) throw new NotFoundException('Suggestion not found');
+    if (!context) throw new NotFoundError('Suggestion not found');
     const suggestion = await this.open(context, suggestionId);
     const from = tabledFromOf(suggestion);
     const item: EventAgendaItem = {
@@ -243,7 +244,7 @@ export class AgendaSuggestionService {
     options: AgendaSuggestionOptions = {},
   ): Promise<void> {
     const context = await this.context(chapterId, eventId, userId, options);
-    if (!context) throw new NotFoundException('Suggestion not found');
+    if (!context) throw new NotFoundError('Suggestion not found');
     const suggestion = await this.open(context, suggestionId);
     await this.repo.decide(chapterId, eventId, suggestion.id, {
       status: 'dismissed',
@@ -345,7 +346,7 @@ export class AgendaSuggestionService {
     const row = this.visible(context, rows).find(
       (entry) => entry.id === suggestionId,
     );
-    if (!row) throw new NotFoundException('Suggestion not found');
+    if (!row) throw new NotFoundError('Suggestion not found');
     return row;
   }
 

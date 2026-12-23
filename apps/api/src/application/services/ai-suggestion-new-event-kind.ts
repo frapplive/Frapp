@@ -1,8 +1,4 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   DISPLAY_NAME_MAX_LENGTH,
   EVENT_DESCRIPTION_MAX_LENGTH,
@@ -36,6 +32,7 @@ import type {
 import { EventService } from './event.service';
 import { EventTypeService } from './event-type.service';
 import { validTimeZone } from '#domain/utils/zoned-time';
+import { InvalidInputError, NotFoundError } from '#domain/errors/domain-error';
 
 /** An event proposal is stale by the next day (the acting agent, #718). */
 const NEW_EVENT_SUGGESTION_EXPIRY_DAYS = 1;
@@ -417,8 +414,8 @@ export function savedEventChangeView(event: Event): ChangeView {
   };
 }
 
-function incomplete(message: string): BadRequestException {
-  return new BadRequestException({ code: 'ai.suggestion.incomplete', message });
+function incomplete(message: string): InvalidInputError {
+  return new InvalidInputError({ code: 'ai.suggestion.incomplete', message });
 }
 
 /**
@@ -514,7 +511,7 @@ export class NewEventSuggestionKind implements AiSuggestionKindHandler {
     const has = (key: string) => edits[key] !== undefined;
     if (has('name')) {
       const name = text(edits.name, EVENT_NAME_MAX_LENGTH);
-      if (!name) throw new BadRequestException('An event needs a name.');
+      if (!name) throw new InvalidInputError('An event needs a name.');
       next.name = name;
     }
     if (has('location')) {
@@ -522,12 +519,12 @@ export class NewEventSuggestionKind implements AiSuggestionKindHandler {
     }
     if (has('start_time')) {
       const start = instantOrNull(edits.start_time);
-      if (!start) throw new BadRequestException('Pick when it starts.');
+      if (!start) throw new InvalidInputError('Pick when it starts.');
       next.start_time = start;
     }
     if (has('end_time')) {
       const end = instantOrNull(edits.end_time);
-      if (!end) throw new BadRequestException('Pick when it ends.');
+      if (!end) throw new InvalidInputError('Pick when it ends.');
       next.end_time = end;
       // Picked on the card: no longer a guess.
       next.end_guessed = false;
@@ -535,7 +532,7 @@ export class NewEventSuggestionKind implements AiSuggestionKindHandler {
     if (has('point_value')) {
       const points = pointsOrNull(edits.point_value);
       if (points === null) {
-        throw new BadRequestException(
+        throw new InvalidInputError(
           `Points are a whole number from 0 to ${POINTS_ADJUSTMENT_MAX}.`,
         );
       }
@@ -544,7 +541,7 @@ export class NewEventSuggestionKind implements AiSuggestionKindHandler {
       next.point_value = points;
     }
     if (next.end_time <= next.start_time) {
-      throw new BadRequestException('An event ends after it starts.');
+      throw new InvalidInputError('An event ends after it starts.');
     }
     return { ...next };
   }
@@ -601,7 +598,7 @@ export class NewEventSuggestionKind implements AiSuggestionKindHandler {
       // naming someone else's event confirms nothing (as the `event` kind).
       const made = await this.events.findById(madeId, input.chapterId);
       if (made.created_by !== input.userId) {
-        throw new NotFoundException('Event not found');
+        throw new NotFoundError('Event not found');
       }
       return { resultId: made.id };
     }

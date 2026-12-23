@@ -115,7 +115,6 @@ describe("settings search", () => {
     for (const [query, id] of [
       ["interest form", "interest-form"],
       ["follow up", "follow-up-days"],
-      ["bids expire", "bid-expiry"],
       ["new member role", "joining-role"],
       ["recruitment contacts", "signup-contacts"],
       ["card channel", "card-channel"],

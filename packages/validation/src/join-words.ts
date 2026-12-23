@@ -141,7 +141,7 @@ export const JOIN_WORDS = {
   schoolChapters: "Your school's chapters",
   schoolChapterLine: (members: number) =>
     `Your school · ${members} ${members === 1 ? "member" : "members"}`,
-  askForInvite: "Ask a brother for an invite",
+  askForInvite: "Ask a member for an invite",
   /** Already in a chapter, here for another (the switcher's Join another chapter). */
   anotherTitle: "Join another chapter.",
   anotherLine: (chapter: string) => `You're in ${chapter}.`,
@@ -158,15 +158,6 @@ export const JOIN_WORDS = {
    * carries none and a member can't set their own (`N-WebDesktop` note 2).
    */
   classSetBy: "An officer sets your class",
-  /**
-   * Where your room is in the house, under the drawn house of a yes to a
-   * bid (the phone's Welcome home). Your room itself carries no such line
-   * (Paul, 2026-12-18: "get rid of the narration").
-   */
-  roomPlace: (className: string | null) =>
-    className
-      ? `${className} · ground floor, beside the door`
-      : "Ground floor, beside the door",
   addPhoto: "Add a photo",
   changePhoto: "Change photo",
   continue: "Continue",

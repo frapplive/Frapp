@@ -343,7 +343,7 @@ describe('NewEventSuggestionKind', () => {
       const { kind } = build();
       expect(() => kind.assertAcceptable(proposal())).toThrow(
         expect.objectContaining({
-          response: expect.objectContaining({
+          body: expect.objectContaining({
             code: 'ai.suggestion.incomplete',
           }),
         }),

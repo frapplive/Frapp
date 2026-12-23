@@ -50,12 +50,16 @@ vi.mock("@repo/hooks", () => ({
     data: { id: "c1", kind: "chapter", enabled_modules: state.modules },
   }),
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+}));
+vi.mock("@repo/hooks/use-notifications", () => ({
   useNotifications: () => state.read,
   useMarkNotificationRead: () => ({ mutate: state.markRead }),
   useMarkNotificationsRead: () => ({
     mutate: state.markAllRead,
     isPending: false,
   }),
+}));
+vi.mock("@repo/hooks/use-members", () => ({
   useMemberDisplayNames: () => ({
     byId: { u2: "Jordan Ellis" },
     nameFor: (id: string) => (id === "u2" ? "Jordan Ellis" : null),
@@ -64,9 +68,9 @@ vi.mock("@repo/hooks", () => ({
   }),
 }));
 
-import { NOTIFICATIONS_WORDS } from "@repo/validation";
+import { NOTIFICATIONS_WORDS, SYSTEM_SENDER_ID } from "@repo/validation";
+import { minutesArrivalRoute } from "@/frapp/resources/open-file";
 import { NotificationsScreen } from "@/frapp/shell/notifications-screen";
-import { notificationTargetPath } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 import { drawnSymbols } from "@/test/symbols";
@@ -525,20 +529,68 @@ describe("the phone's notifications", () => {
     await press(NOTIFICATIONS_WORDS.showAll);
     expect(screenText(tree!)).toContain("Notification a");
   });
-});
 
-describe("an approver's logged-hours notice (#7897), as web's", () => {
-  it("opens Waiting for review in Settings, not Profile", () => {
-    expect(
-      notificationTargetPath(
-        {
-          place: "profile",
-          memberUserId: null,
-          profileDoor: null,
-          reviewQueue: true,
+  it("opens an approver's logged-hours notice on Waiting for review, not Profile (#7897)", async () => {
+    await draw([
+      row("a", {
+        title: "Jordan Ellis logged 2 service hours",
+        data: { target: { screen: "activity", view: "hours" } },
+      }),
+    ]);
+    await open("logged 2 service hours");
+    expect(vi.mocked(router.push).mock.calls).toEqual([
+      [
+        expect.stringMatching(
+          /page=points-and-hours&view=service-review&tab=hours$/,
+        ),
+      ],
+    ]);
+  });
+
+  it("opens suggested tasks on their minutes, and last year's on Calendar's Tasks (#7811)", async () => {
+    const suggestions = (target: Record<string, unknown>) => ({
+      target: { screen: "ai_suggestions", ...target },
+    });
+    await draw([
+      row("a", {
+        title: "3 suggested tasks to review",
+        data: suggestions({ sourceType: "meeting", sourceId: "m1" }),
+      }),
+      row("b", {
+        title: "Tasks from last year",
+        data: suggestions({ sourceType: "event", sourceId: "e-2025" }),
+      }),
+    ]);
+    await open("3 suggested tasks to review");
+    expect(vi.mocked(router.push).mock.calls).toEqual([
+      [minutesArrivalRoute("m1")],
+    ]);
+    await open("Tasks from last year");
+    expect(vi.mocked(router.dismissTo).mock.calls).toEqual([
+      ["/calendar?view=tasks"],
+    ]);
+  });
+
+  // Web opens both; the phone doesn't yet (#8153).
+  it("opens Calendar for minutes that name no event, and nothing for a message Frapp sent", async () => {
+    await draw([
+      row("a", {
+        title: "Recording may have stopped",
+        data: { target: { screen: "events", meetingId: "m1" } },
+      }),
+      row("b", {
+        title: "Poll closed",
+        data: {
+          target: { screen: "chat", channelId: "c1" },
+          senderId: SYSTEM_SENDER_ID,
         },
-        [],
-      ),
-    ).toMatch(/page=points-and-hours&view=service-review&tab=hours$/);
+      }),
+    ]);
+    await open("Recording may have stopped");
+    expect(vi.mocked(router.dismissTo).mock.calls).toEqual([["/calendar"]]);
+    await open("Poll closed");
+    expect(state.markRead.mock.calls).toEqual([["a"], ["b"]]);
+    expect(router.push).not.toHaveBeenCalled();
+    expect(router.dismissTo).toHaveBeenCalledTimes(1);
   });
 });

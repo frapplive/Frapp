@@ -180,6 +180,8 @@ vi.mock("expo-secure-store", () => {
     deleteItemAsync: vi.fn(async (key: string) => {
       items.delete(key);
     }),
+    AFTER_FIRST_UNLOCK: 0,
+    WHEN_UNLOCKED: 5,
   };
 });
 

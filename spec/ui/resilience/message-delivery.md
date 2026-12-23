@@ -14,8 +14,9 @@ The old text is in Git history at `d12b766`.
 
 ## Receiving Messages (Realtime)
 
-- A Postgres Changes row is the only thing that brings a message to an open app, with polling behind it. Broadcast carries typing only, so never treat it as a second delivery path.
-- A thread and the inbox count as joined only once rows are streaming. A row written between an early join and the stream would reach no one.
+- A Postgres Changes row is the only thing that brings a message to an open thread, with polling behind it. The inbox says that a message exists, never what it says, so never draw one from it.
+- The inbox often hears of a message before its row arrives. A thread gives the row `HEAL_GRACE_MS` before it reads the message itself, and a reaction that comes first is held `EARLY_ACTION_MS` for its message.
+- A thread counts as joined only once rows are streaming. A row written between an early join and the stream would reach no one.
 - After any gap, join first and then read what was missed. Polling uses that same read, so a message that arrives both ways lands once.
 - A full page of missed messages may not reach back to the last one held. The older rows are then dropped and read again on scrolling back, because keeping them would hide the hole.
 - That read brings only new messages. On coming back, on a rejoin, and on opening a thread that is still held, the newest page is read too, or a message deleted meanwhile stays on screen.

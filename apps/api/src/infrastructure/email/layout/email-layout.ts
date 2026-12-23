@@ -36,21 +36,10 @@ type EmailBlock =
   | { kind: 'button'; label: string; url: string }
   /** A link in the body, as its own paragraph ("Withdraw or delete my info"). */
   | { kind: 'link'; label: string; url: string }
-  /** A small, quiet line: when a code stops working, who a bid comes from. */
+  /** A small, quiet line: when a code stops working. */
   | { kind: 'note'; text: string }
   /** A small line that ends in an address shown in full ("The form: …"). */
-  | { kind: 'noteLink'; lead: string; url: string }
-  /**
-   * A picture attached to the email (`cid:`), with the words a mail app
-   * shows when it shows no images. The plain-text part carries the words.
-   */
-  | {
-      kind: 'image';
-      contentId: string;
-      width: number;
-      height: number;
-      alt: string;
-    };
+  | { kind: 'noteLink'; lead: string; url: string };
 
 export type EmailContent = {
   /** The subject, also the HTML's `<title>`. */
@@ -67,7 +56,7 @@ export type RenderedEmail = { subject: string; html: string; text: string };
 /** The body's width, and the content's inside its padding. */
 const EMAIL_WIDTH = 480;
 const PAD = 24;
-export const EMAIL_CONTENT_WIDTH = EMAIL_WIDTH - PAD * 2;
+const EMAIL_CONTENT_WIDTH = EMAIL_WIDTH - PAD * 2;
 
 const FONT =
   "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
@@ -153,16 +142,6 @@ function blockHtml(block: EmailBlock): string {
       return `<p class="fr-muted" style="margin:0 0 12px;font-size:13px;line-height:20px;color:${L.textMuted}">${escapeHtml(block.text)}</p>`;
     case 'noteLink':
       return `<p class="fr-muted" style="margin:0 0 12px;font-size:13px;line-height:20px;color:${L.textMuted}">${escapeHtml(block.lead)} <a class="fr-link" href="${escapeHtml(block.url)}" style="color:${L.textMuted};text-decoration:underline">${escapeHtml(block.url)}</a></p>`;
-    case 'image':
-      // The alt text's own style is what a mail app that blocks images
-      // draws: light on the picture's own dark ground, so it reads either way.
-      // Centred, for a house narrower than the email.
-      return (
-        `<p align="center" style="margin:0 0 20px;text-align:center">` +
-        `<img src="cid:${escapeHtml(block.contentId)}" width="${block.width}" height="${block.height}" alt="${escapeHtml(block.alt)}" ` +
-        `style="display:block;margin:0 auto;width:100%;max-width:${block.width}px;height:auto;border:0;border-radius:16px;background:${D.ground};color:${D.textMuted};font-family:${FONT};font-size:13px;line-height:20px">` +
-        `</p>`
-      );
   }
 }
 
@@ -197,8 +176,6 @@ function blockText(block: EmailBlock): string {
       return `${block.label}: ${block.url}`;
     case 'noteLink':
       return `${block.lead} ${block.url}`;
-    case 'image':
-      return block.alt;
   }
 }
 

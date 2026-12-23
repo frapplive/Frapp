@@ -2,7 +2,7 @@
 
 /**
  * gitleaks wrapper shared by the pre-commit hook, `npm run ci:local-gate`, and
- * the CI `secret-scan` job. Resolves a single pinned gitleaks binary and runs the
+ * the CI `ci-scripts-tests` job. Resolves a single pinned gitleaks binary and runs the
  * mode-appropriate scan against the repo-root .gitleaks.toml. Exits non-zero when
  * a secret is found (gitleaks default `--exit-code 1`).
  *
@@ -39,7 +39,7 @@
  *   - explicitly requested (an audit) -> refuse, non-zero
  *   - fallen back to from range mode  -> warn only, never fail. CI drops here on an
  *     unreachable base or the all-zeros new-branch sentinel (see main), and failing
- *     would red-light the required `secret-scan` check on a force-push.
+ *     would red-light the required `ci-scripts-tests` check on a force-push.
  *   - origin unreachable (offline)    -> warn only, mirroring --soft-missing —
  *     UNLESS shallowness or the refspec already proves the clone incomplete
  *     without needing the network, which still refuses.
@@ -245,7 +245,7 @@ export function coveragePercent(present, total) {
  * so their presence alongside full mode means the fallback at the bottom of
  * `main()` fired. Extracted so the wiring, and not merely the policy it feeds,
  * is pinned by a test: inverting this is what would red-light the required
- * `secret-scan` check on every force-push.
+ * `ci-scripts-tests` check on every force-push.
  */
 export function fullModeIsFallback(argv) {
   return argv.includes("--base") || argv.includes("--head");
@@ -257,7 +257,7 @@ export function fullModeIsFallback(argv) {
  * Split out from the IO below because this is the CI-safety-critical decision:
  * only an explicitly requested audit may refuse. Full mode reached as a fallback
  * from range mode warns, because CI drops there on a force-push and a hard
- * failure would red-light the required `secret-scan` check.
+ * failure would red-light the required `ci-scripts-tests` check.
  *
  * @returns {{action:"pass"|"warn"|"refuse", note:string}} `note` is appended to
  *   the success line so an audit record entry can quote what was covered.
@@ -330,7 +330,7 @@ export function gitSpawnOptions(options = {}) {
 /**
  * Run git for stdout; null when git itself failed (not installed, no repo, offline,
  * or timed out — spawnSync reports a timeout kill as `error`).
- * Exported as the DI seam the tests drive, matching `scripts/ci/check-migration-drift-gate.mjs`.
+ * Exported as the DI seam the tests drive.
  */
 export function defaultRunGit(args, options = {}) {
   const result = spawnSync("git", args, gitSpawnOptions(options));
@@ -480,7 +480,7 @@ function main() {
   // Full mode only, and before the scan so a refusal costs nothing. The presence
   // of --base/--head means we *fell back* to full at the line above rather than
   // being asked for an audit; that path warns and proceeds, because failing it
-  // would red-light the required `secret-scan` check on a force-push.
+  // would red-light the required `ci-scripts-tests` check on a force-push.
   // `staged` and `range` legitimately run in shallow checkouts — they only ever
   // scan a diff — so neither is gated.
   const coverageNote =

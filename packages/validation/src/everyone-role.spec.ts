@@ -119,9 +119,7 @@ describe("mentionRoleHint", () => {
     expect(mentionRoleHint("Exec board", "tier")).toBe("Tier");
     // Never "Group" (#6317): what kind of group it is, or a word covering
     // all three from an API that sends no kind.
-    expect(mentionRoleHint("Alpha", "group", "pledge_class")).toBe(
-      "Pledge class",
-    );
+    expect(mentionRoleHint("Alpha", "group", "pledge_class")).toBe("Class");
     expect(mentionRoleHint("Seniors", "group", "class_year")).toBe(
       "Class year",
     );

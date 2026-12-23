@@ -17,7 +17,11 @@ import type {
 import { chunkIds } from '#domain/utils/chunk-ids';
 import { escapeLikePattern, fetchAllById, inTextList } from '../supabase.utils';
 import { SupabaseQueryError } from '../supabase-query-error';
-import { readOnceShared } from '../request-reads';
+import {
+  hasSharedRead,
+  readCoveredRows,
+  readOnceShared,
+} from '../request-reads';
 import { sharedReadKeys } from '../shared-read-keys';
 import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
 
@@ -77,13 +81,30 @@ export class SupabaseChapterDocumentRepository implements IChapterDocumentReposi
    * cut at PostgREST's 1,000-row cap with no error, so a chapter past 1,000
    * files lost its oldest ones and its folders looked empty. Paged by id, so
    * a file added or deleted mid-read can't make a page repeat or skip
-   * another (`fetchAllById`), then sorted newest first.
+   * another (`fetchAllById`), then sorted newest first. A Resources list has
+   * every file already (`read_resources`, #7606).
    */
   async findByChapter(
     chapterId: string,
     filter?: ChapterDocumentFilter,
   ): Promise<ChapterDocument[]> {
-    const rows = await fetchAllById((after) => {
+    const everyFile = sharedReadKeys.everyFile(chapterId);
+    const rows =
+      filter?.folder === undefined &&
+      !filter?.search &&
+      hasSharedRead(everyFile)
+        ? (
+            await readOnceShared(everyFile, () => this.readFiles(chapterId))
+          ).filter((row) => !filter?.filesOnly || row.meeting_id === null)
+        : await this.readFiles(chapterId, filter);
+    return rows.sort(newestFirst);
+  }
+
+  private readFiles(
+    chapterId: string,
+    filter?: ChapterDocumentFilter,
+  ): Promise<ChapterDocument[]> {
+    return fetchAllById((after) => {
       let query = this.supabase
         .from('chapter_documents')
         .select('*')
@@ -105,7 +126,6 @@ export class SupabaseChapterDocumentRepository implements IChapterDocumentReposi
 
       return query.order('id', { ascending: true }).limit(PAGE_SIZE);
     });
-    return rows.sort(newestFirst);
   }
 
   findFilePage(
@@ -245,6 +265,18 @@ export class SupabaseChapterDocumentRepository implements IChapterDocumentReposi
     chapterId: string,
     meetingIds: readonly string[],
   ): Promise<MinutesRowLists[]> {
+    return readCoveredRows<MinutesRowLists>(
+      sharedReadKeys.filesByMeeting(chapterId),
+      'meeting_id',
+      meetingIds,
+      () => this.findMinutesListsQuery(chapterId, meetingIds),
+    );
+  }
+
+  private async findMinutesListsQuery(
+    chapterId: string,
+    meetingIds: readonly string[],
+  ): Promise<MinutesRowLists[]> {
     const found: MinutesRowLists[] = [];
     for (const chunk of chunkIds([...new Set(meetingIds)])) {
       const { data, error } = await this.supabase
@@ -258,7 +290,15 @@ export class SupabaseChapterDocumentRepository implements IChapterDocumentReposi
     return found;
   }
 
-  async findOpenPastFolder(chapterId: string): Promise<ChapterDocument[]> {
+  findOpenPastFolder(chapterId: string): Promise<ChapterDocument[]> {
+    return readOnceShared(sharedReadKeys.filesOpenPastFolder(chapterId), () =>
+      this.findOpenPastFolderQuery(chapterId),
+    );
+  }
+
+  private findOpenPastFolderQuery(
+    chapterId: string,
+  ): Promise<ChapterDocument[]> {
     return fetchAllById((after, withCount) => {
       let query = this.supabase
         .from('chapter_documents')
@@ -284,7 +324,18 @@ export class SupabaseChapterDocumentRepository implements IChapterDocumentReposi
     folders: readonly string[],
   ): Promise<ChapterDocument[]> {
     if (folders.length === 0) return [];
-    const names = [...folders];
+    return readCoveredRows<ChapterDocument>(
+      sharedReadKeys.filesByFolder(chapterId),
+      'folder',
+      folders,
+      () => this.findInFoldersQuery(chapterId, [...folders]),
+    );
+  }
+
+  private findInFoldersQuery(
+    chapterId: string,
+    names: string[],
+  ): Promise<ChapterDocument[]> {
     return fetchAllById((after) => {
       let query = this.supabase
         .from('chapter_documents')

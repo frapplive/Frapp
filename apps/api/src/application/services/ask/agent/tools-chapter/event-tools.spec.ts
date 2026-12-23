@@ -1,4 +1,3 @@
-import { NotFoundException } from '@nestjs/common';
 import {
   askerContext,
   linesOf,
@@ -14,6 +13,7 @@ import {
   tallyRequiredEvents,
 } from '../../../required-events';
 import { OpenEventAgentTool } from './open-event.tool';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 const context = askerContext();
 const host = askerContext({
@@ -370,7 +370,7 @@ describe('open_event', () => {
     const id = '11111111-2222-4333-8444-555555555555';
     const { tool, events, attendance } = services({
       findById: jest.fn(async () => {
-        throw new NotFoundException('Event not found');
+        throw new NotFoundError('Event not found');
       }),
     });
     const result = await tool.run({ event: `event:${id}`, on: '' }, context);
@@ -769,7 +769,7 @@ describe('event_attendance', () => {
     const id = '11111111-2222-4333-8444-555555555555';
     const { tool, attendance, events } = build(rows, {
       findById: jest.fn(async () => {
-        throw new NotFoundException('Event not found');
+        throw new NotFoundError('Event not found');
       }),
     });
     const result = await tool.run({ event: id, on: '' }, host);

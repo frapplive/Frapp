@@ -22,7 +22,6 @@ const data = vi.hoisted(() => ({
   clear: vi.fn(),
   remind: vi.fn(),
   push: vi.fn(),
-  keep: vi.fn(),
   state: "in",
 }));
 
@@ -31,9 +30,6 @@ vi.mock("next/navigation", () => ({
 }));
 // A new chapter's setup, over these, has its own spec.
 vi.mock("./setup-row", () => ({ SetupRow: () => null }));
-vi.mock("@/lib/shell-cache/use-kept-copy", () => ({
-  useKeepHomeHeights: () => data.keep,
-}));
 vi.mock("@repo/hooks/shell-look", () => ({
   useShellLook: () => ({ chapter: {}, access: { kind: data.kind } }),
 }));
@@ -59,6 +55,13 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 }));
 
 import { HomeSections } from "./home-sections";
+
+/** The sections as the channel list holds them. */
+const Sections = () => (
+  <HomeSections
+    places={{ held: {}, settled: vi.fn(), waiting: false, landed: vi.fn() }}
+  />
+);
 
 const place = { channelId: "social", messageId: "m-1", threadRootId: null };
 const rows = {
@@ -146,7 +149,7 @@ describe("Now and Up next (#8304)", () => {
         },
       ],
     };
-    render(<HomeSections />);
+    render(<Sections />);
     const now = screen.getByRole("region", { name: CHANNELS_HOME_WORDS.now });
     expect(now).toHaveTextContent("Until 8:30 PM · Great Hall");
     expect(within(now).getAllByRole("button")).toHaveLength(2);
@@ -161,7 +164,7 @@ describe("Now and Up next (#8304)", () => {
       title: "Exec board sync",
       meta: "Tomorrow, 5:00 PM · Chapter house",
     };
-    render(<HomeSections />);
+    render(<Sections />);
     expect(
       screen.getByRole("region", { name: CHANNELS_HOME_WORDS.upNext }),
     ).toHaveTextContent("Tomorrow, 5:00 PM · Chapter house");
@@ -169,7 +172,7 @@ describe("Now and Up next (#8304)", () => {
 
   it("asks a council for no events and no tasks, which it hasn't got", () => {
     data.kind = "council";
-    render(<HomeSections />);
+    render(<Sections />);
     expect(data.asked).toHaveBeenCalledWith("events", { enabled: false });
     expect(data.asked).toHaveBeenCalledWith("needs you", { tasks: false });
   });
@@ -177,7 +180,7 @@ describe("Now and Up next (#8304)", () => {
 
 describe("Needs you (#8301)", () => {
   it("isn't there when nothing waits", () => {
-    render(<HomeSections />);
+    render(<Sections />);
     expect(screen.queryByRole("region")).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
   });
@@ -187,7 +190,7 @@ describe("Needs you (#8301)", () => {
       rows: [rows.task, rows.poll, rows.reminder, rows.signup],
       reminders: [],
     };
-    render(<HomeSections />);
+    render(<Sections />);
     expect(screen.queryByText(rows.signup.title)).toBeNull();
     await press(CHANNELS_HOME_WORDS.showMore(1));
     expect(screen.getByText(rows.signup.title)).toBeInTheDocument();
@@ -197,7 +200,7 @@ describe("Needs you (#8301)", () => {
 
   it("opens the task, the card in its channel and the reply in its thread", async () => {
     data.list = { rows: [rows.task, rows.poll, rows.reminder], reminders: [] };
-    render(<HomeSections />);
+    render(<Sections />);
     await press(/^Book the bus/);
     await press(/^Which night/);
     await press(/^Send the venue/);
@@ -214,7 +217,7 @@ describe("Needs you (#8301)", () => {
 
   it("hides a card from its right click", async () => {
     data.list = { rows: [rows.poll], reminders: [] };
-    render(<HomeSections />);
+    render(<Sections />);
     await rightClick(/^Which night/);
     await pick(CHANNELS_HOME_WORDS.hide);
     expect(data.hide).toHaveBeenCalledWith(rows.poll);
@@ -222,7 +225,7 @@ describe("Needs you (#8301)", () => {
 
   it("clears a due reminder from its tick, without opening it", async () => {
     data.list = { rows: [rows.reminder], reminders: [] };
-    render(<HomeSections />);
+    render(<Sections />);
     await press(CHANNELS_HOME_WORDS.doneWith(rows.reminder.title));
     expect(data.clear).toHaveBeenCalledWith("m-2");
     expect(data.push).not.toHaveBeenCalled();
@@ -230,7 +233,7 @@ describe("Needs you (#8301)", () => {
 
   it("offers a reminder the message menu's times, to move it later", async () => {
     data.list = { rows: [rows.reminder], reminders: [] };
-    render(<HomeSections />);
+    render(<Sections />);
     await rightClick(/^Send the venue/);
     screen
       .getByRole("menuitem", { name: CHANNELS_HOME_WORDS.remindLater })
@@ -242,7 +245,7 @@ describe("Needs you (#8301)", () => {
 
   it("keeps a reminder whose channel is gone clearable, opening nothing", async () => {
     data.list = { rows: [{ ...rows.reminder, opens: false }], reminders: [] };
-    render(<HomeSections />);
+    render(<Sections />);
     await press(/^Send the venue/);
     expect(data.push).not.toHaveBeenCalled();
     await rightClick(/^Send the venue/);
@@ -255,7 +258,7 @@ describe("Needs you (#8301)", () => {
 
   it("keeps reminders to come under one line, each with an x", async () => {
     data.list = { rows: [], reminders: [rows.reminder] };
-    render(<HomeSections />);
+    render(<Sections />);
     expect(screen.queryByText(rows.reminder.title)).toBeNull();
     await press(CHANNELS_HOME_WORDS.remindersSet(1));
     await press(CHANNELS_HOME_WORDS.clearReminderOf(rows.reminder.title));
@@ -265,7 +268,7 @@ describe("Needs you (#8301)", () => {
   it("folds with the member's other sections", async () => {
     data.list = { rows: [rows.poll], reminders: [] };
     data.collapsed = new Set(["needs-you"]);
-    render(<HomeSections />);
+    render(<Sections />);
     expect(screen.queryByText(rows.poll.title)).toBeNull();
     await press(/Needs you/);
     expect(data.fold).toHaveBeenCalledWith({

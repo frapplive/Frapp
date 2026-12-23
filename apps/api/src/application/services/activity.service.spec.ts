@@ -1,13 +1,8 @@
-import { BadRequestException } from '@nestjs/common';
 import * as caughtFailure from '../../infrastructure/observability/report-caught-failure';
 import { ActivityService } from './activity.service';
 import { minutesToWriteWindow } from './activity-minutes.service';
 import type { ActivityLink } from './activity-link.service';
-import type {
-  ActivityTaskLists,
-  AssignedTaskItem,
-  TaskListOptions,
-} from './task.service';
+import type { ActivityTaskLists, AssignedTaskItem } from './task-read.service';
 import { TaskStatus } from '#domain/entities/task.entity';
 import type { TaskView } from '#domain/entities/task.entity';
 import type { ChatMessage } from '#domain/entities/chat.entity';
@@ -16,6 +11,7 @@ import type { Event } from '#domain/entities/event.entity';
 import type { EventAttendance } from '#domain/entities/event-attendance.entity';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { EVENTS_NOW_LIMIT } from '@repo/validation';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 const CHAPTER = 'chapter-1';
 const ME = 'user-me';
@@ -105,7 +101,6 @@ const event = (overrides: Partial<Event>): Event =>
 
 function build(permissions: string[] = [SystemPermissions.MEMBERS_VIEW]) {
   const taskService = {
-    listRows: jest.fn().mockResolvedValue([]),
     // As `activity_task_reads` answers, from the fixtures `serveTasks` and
     // `serveItems` hold: none until a spec serves some.
     activityLists: jest.fn(activityListsFrom({ own: [], all: [], items: [] })),
@@ -484,7 +479,7 @@ interface TaskFixtures {
 }
 
 /**
- * `TaskService.activityLists` over fixtures, each list narrowed, ordered and
+ * `TaskReadService.activityLists` over fixtures, each list narrowed, ordered and
  * capped as `activity_task_reads` does it in SQL (#6061), and every list but
  * the caller's own empty without `tasks:manage`. A row keeps a fixture's
  * group, or none.
@@ -562,39 +557,15 @@ function serveFixtures(
 
 /**
  * The caller's own tasks and the chapter's, for Activity
- * (`TaskService.activityLists`) and for the Archive (`TaskService.listRows`),
- * each narrowed as the repository narrows it in SQL (#4037).
+ * (`TaskReadService.activityLists`), narrowed as the repository narrows them in
+ * SQL (#4037).
  */
 function serveTasks(
-  taskService: { listRows: jest.Mock; activityLists: jest.Mock },
+  taskService: { activityLists: jest.Mock },
   own: TaskView[],
   all: TaskView[] = [],
 ) {
   serveFixtures(taskService, { own, all });
-  const matching = (isAdmin: boolean, options: TaskListOptions) =>
-    (isAdmin ? all : own).filter(
-      (row) =>
-        (options.status === undefined ||
-          row.stored_status === options.status) &&
-        (options.confirmed === undefined ||
-          (row.confirmed_at !== null) === options.confirmed) &&
-        (options.createdBy === undefined ||
-          row.created_by === options.createdBy) &&
-        (options.completedSince === undefined ||
-          (row.completed_at !== null &&
-            row.completed_at >= options.completedSince)),
-    );
-  taskService.listRows.mockImplementation(
-    (
-      _chapterId: string,
-      _userId: string,
-      isAdmin: boolean,
-      options: TaskListOptions = {},
-    ) => {
-      const rows = matching(isAdmin, options);
-      return Promise.resolve(rows.slice(0, options.limit ?? rows.length));
-    },
-  );
 }
 
 describe('ActivityService', () => {
@@ -1291,7 +1262,6 @@ describe('ActivityService', () => {
           now: expect.any(Date),
         },
       );
-      expect(taskService.listRows).not.toHaveBeenCalled();
       expect(view.needs_you.tasks.map((row) => row.id)).toEqual([
         'sooner',
         'later',
@@ -1595,7 +1565,7 @@ describe('ActivityService', () => {
         kind: 'group',
         group: { ...summary, total: copies.length },
         copies,
-        // As `TaskService.activityLists` picks it: a copy not confirmed.
+        // As `TaskReadService.activityLists` picks it: a copy not confirmed.
         shared: copies.find((one) => !one.points_awarded) ?? copies[0],
         created_at: iso(-HOUR),
       });
@@ -2727,7 +2697,7 @@ describe('ActivityService', () => {
 
         await expect(
           service.snooze(CHAPTER, ME, item, new Date(at(-HOUR)), LATER),
-        ).rejects.toBeInstanceOf(BadRequestException);
+        ).rejects.toBeInstanceOf(InvalidInputError);
         await expect(
           service.snooze(
             CHAPTER,
@@ -2736,7 +2706,7 @@ describe('ActivityService', () => {
             new Date(at(91 * 24 * HOUR)),
             LATER,
           ),
-        ).rejects.toBeInstanceOf(BadRequestException);
+        ).rejects.toBeInstanceOf(InvalidInputError);
         expect(readRepo.snooze).toHaveBeenCalledTimes(1);
       });
 

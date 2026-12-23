@@ -1,11 +1,5 @@
 import * as path from 'path';
-import {
-  BadRequestException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   CHAT_BACKGROUND_PHOTO,
   channelTakesBackground,
@@ -39,6 +33,7 @@ import type { ChatChannel } from '#domain/entities/chat.entity';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { ChannelAccessService } from './channel-access.service';
 import { stripUploadedPhotoMetadata } from './uploaded-photo-metadata';
+import { InvalidInputError, NotFoundError } from '#domain/errors/domain-error';
 
 const BRANDING_BUCKET = 'branding';
 /**
@@ -171,12 +166,12 @@ export class ChatBackgroundService {
     this.assertPhotoBackgroundAllowed(chapterId);
     const ext = filename.includes('.') ? fileExtension(filename) : 'jpg';
     if (!isAllowedUploadMime('image', contentType)) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Invalid content type. Only images are allowed.',
       );
     }
     if (!isAllowedUploadExtension('image', ext)) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Invalid file extension. Only image files are allowed.',
       );
     }
@@ -200,15 +195,15 @@ export class ChatBackgroundService {
     storagePath: string | undefined,
   ): Promise<ResolvedChatBackground> {
     const channel = await this.channelRepo.findById(channelId, chapterId);
-    if (!channel) throw new NotFoundException('Channel not found');
+    if (!channel) throw new NotFoundError('Channel not found');
     if (isDirectChannel(channel)) {
-      throw new BadRequestException('A DM or group DM has no background');
+      throw new InvalidInputError('A DM or group DM has no background');
     }
     // The audit log is system-write only (#3909), and an archived channel
     // takes no writes; neither gets a background or its announcing line.
     // The clients offer the picker by the same rule (`canSetChannelBackground`).
     if (!channelTakesBackground(channel)) {
-      throw new BadRequestException("This channel can't have a background");
+      throw new InvalidInputError("This channel can't have a background");
     }
 
     let updated: ChatChannel;
@@ -254,7 +249,7 @@ export class ChatBackgroundService {
       const photoPath = await this.assertUploadedPhoto(chapterId, storagePath);
       const channel = await this.announcementChannel(chapterId);
       if (!channel) {
-        throw new BadRequestException(
+        throw new InvalidInputError(
           'A photo background is announced in a channel every member can post in. Mark one as the default channel first.',
         );
       }
@@ -380,24 +375,20 @@ export class ChatBackgroundService {
     this.assertPhotoBackgroundAllowed(chapterId);
     const folder = photoFolder(chapterId);
     if (!storagePath || !storagePath.startsWith(`${folder}/`)) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'storage_path must be a chat background upload for this chapter',
       );
     }
-    try {
-      assertSafeStoragePath(
-        storagePath,
-        'storage_path must not contain relative path segments',
-      );
-    } catch (error) {
-      throw new BadRequestException((error as Error).message);
-    }
+    assertSafeStoragePath(
+      storagePath,
+      'storage_path must not contain relative path segments',
+    );
     const stored = await this.storageProvider.listObjects(
       BRANDING_BUCKET,
       folder,
     );
     if (!stored.some((object) => object.path === storagePath)) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'storage_path does not reference an uploaded photo',
       );
     }

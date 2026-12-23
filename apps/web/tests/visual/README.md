@@ -1,16 +1,15 @@
 # Dashboard browser suite
 
 Playwright tests that drive the app's routes against a real server. The
-signed-out suites run in the **required** `web-responsive-floor` job; since the
+signed-out suites run as `npm run test:floor`, a step of the **required** `web-app-walk` job; since the
 flip (#6460), when every page past sign-in became the new Frapp, whose gate draws
 only an empty frame without a signed-in chapter, the layout floors run signed in with the app
-walk, in the **required** `web-app-walk` job (`signed-in.ts`), and skip in
-`web-responsive-floor`:
+walk, on that job's real stack (`signed-in.ts`), and skip in `test:floor`:
 
 | Suite | Covers |
 | --- | --- |
-| `pre-auth-floor.spec.ts` | every `PRE_AUTH_ROUTES` entry at 375px, plus one guard. `web-responsive-floor` |
-| `pre-auth-fit.spec.ts` | `/sign-in` fits a 1280×650 window without scrolling. `web-responsive-floor` |
+| `pre-auth-floor.spec.ts` | every `PRE_AUTH_ROUTES` entry at 375px, plus one guard. `test:floor` |
+| `pre-auth-fit.spec.ts` | `/sign-in` fits a 1280×650 window without scrolling. `test:floor` |
 | `responsive-floor.spec.ts` | every `DASHBOARD_ROUTES` entry at 375px, and a page header keeps its title at 375 and 390: the conversation, Recruitment and the Directory each show at least 64px of title (or all of it) and no header item overlaps another or runs past the edge (#6763). Signed in, `web-app-walk` |
 | `document-fit.spec.ts` | no `DASHBOARD_ROUTES` entry scrolls the document, or the window that holds the shell, at 1280×420 (#4000). Signed in, `web-app-walk` |
 | `nav-fit.spec.ts` | the sidebar's channel list keeps room for eight rows at 1024×768 (#5946). Signed in, `web-app-walk` |
@@ -149,7 +148,7 @@ config widens the inferred type past what the package exports. It is not in
 
 ## What the harness does and does not exercise
 
-`web-responsive-floor` runs with **no session and no active chapter**, so it
+`test:floor` runs with **no session and no active chapter**, so it
 measures only what a signed-out visitor sees: `/` and sign-in. Every other page
 is the new Frapp, whose gate holds the page until the account's reads answer, so
 signed out it draws nothing worth measuring. Until the flip (#6460) this job

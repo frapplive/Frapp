@@ -1,13 +1,13 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
 import type { ChatMessage } from '#domain/entities/chat.entity';
 import type { Event } from '#domain/entities/event.entity';
 import { ChatFindTimeService } from './chat-find-time.service';
 import type { ChannelAccessService } from './channel-access.service';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 describe('ChatFindTimeService.schedule (#6335)', () => {
   const card = {
@@ -110,18 +110,18 @@ describe('ChatFindTimeService.schedule (#6335)', () => {
   });
 
   it('refuses anyone else', async () => {
-    await expect(schedule('member', false)).rejects.toThrow(ForbiddenException);
+    await expect(schedule('member', false)).rejects.toThrow(NotAllowedError);
     expect(messageRepo.updateIfLiveAndUnscheduled).not.toHaveBeenCalled();
   });
 
   it('refuses an event the caller didn’t make', async () => {
     eventRepo.findById.mockResolvedValue({ ...event, created_by: 'someone' });
-    await expect(schedule()).rejects.toThrow(ForbiddenException);
+    await expect(schedule()).rejects.toThrow(NotAllowedError);
   });
 
   it('refuses an event outside the chapter', async () => {
     eventRepo.findById.mockResolvedValue(null);
-    await expect(schedule()).rejects.toThrow(NotFoundException);
+    await expect(schedule()).rejects.toThrow(NotFoundError);
   });
 
   it('refuses a card already scheduled', async () => {
@@ -129,7 +129,7 @@ describe('ChatFindTimeService.schedule (#6335)', () => {
       ...message,
       payload: { ...card, event_id: 'ev-0' },
     });
-    await expect(schedule()).rejects.toThrow(ConflictException);
+    await expect(schedule()).rejects.toThrow(ConflictError);
   });
 
   it('refuses a time the card doesn’t list', async () => {
@@ -143,7 +143,7 @@ describe('ChatFindTimeService.schedule (#6335)', () => {
 
   it('refuses another kind of card and a deleted one', async () => {
     messageRepo.findById.mockResolvedValue({ ...message, kind: 'poll' });
-    await expect(schedule()).rejects.toThrow(BadRequestException);
+    await expect(schedule()).rejects.toThrow(InvalidInputError);
     messageRepo.findById.mockResolvedValue({ ...message, is_deleted: true });
     await expect(schedule()).rejects.toThrow('deleted');
   });
@@ -160,7 +160,7 @@ describe('ChatFindTimeService.schedule (#6335)', () => {
   // racing the first can't link a second event over it.
   it('refuses a Schedule that lost the race to another', async () => {
     messageRepo.updateIfLiveAndUnscheduled.mockResolvedValue(null);
-    await expect(schedule()).rejects.toThrow(ConflictException);
+    await expect(schedule()).rejects.toThrow(ConflictError);
   });
 
   it('keeps a close at the card’s end time as it was', async () => {
@@ -179,7 +179,7 @@ describe('ChatFindTimeService.schedule (#6335)', () => {
   it('is frozen with the Events module', async () => {
     await expect(
       schedule('organizer', false, { events: false }),
-    ).rejects.toThrow(ForbiddenException);
+    ).rejects.toThrow(NotAllowedError);
     expect(messageRepo.updateIfLiveAndUnscheduled).not.toHaveBeenCalled();
   });
 });

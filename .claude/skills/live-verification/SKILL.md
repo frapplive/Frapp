@@ -216,7 +216,7 @@ assertion the suite would pass without ever rendering the dashboard.
 Don't read the red run as a result either. An unauthenticated run, a regressed redirect, an
 expired session, and the SSO wall all fail the same way. Check the URL each test landed on.
 
-The 375px gate is the local `web-responsive-floor` run, and a staging run doesn't replace it. No
+The 375px gate is the local `npm run test:floor -w apps/web` run, and a staging run doesn't replace it. No
 pixel-baseline suite exists any more ([`quality-gates.md`](../../../docs/ci-cd/quality-gates.md)).
 
 ## Writes and cleanup

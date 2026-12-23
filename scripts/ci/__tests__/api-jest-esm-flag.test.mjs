@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 
 /**
@@ -72,5 +72,31 @@ test("every apps/api jest script launches Node with --experimental-vm-modules", 
       `dependency, on any Node version. Add the flag — via \`NODE_OPTIONS=${FLAG}\` ` +
       `for a bare \`jest\`, or as a direct node flag for a script that already ` +
       `launches node itself. See docs/guides/testing.md § 2a.`,
+  );
+});
+
+/**
+ * Under that flag a suite compiles every file again for every spec, unless its
+ * config names `apps/api/test/jest-runtime.js`. Without the line it only gets
+ * slow, so nothing else would say. `src/jest-runtime.spec.ts` tests the runtime.
+ */
+test("every Jest config an apps/api script runs names test/jest-runtime.js", () => {
+  const api = join(repoRoot, "apps", "api");
+  const read = (path) => JSON.parse(readFileSync(join(api, path), "utf8"));
+  const configs = new Map([["package.json", read("package.json").jest]]);
+  for (const [, command] of jestScripts()) {
+    const path = /--config[ =](\S+)/.exec(command)?.[1];
+    if (path) configs.set(path, read(path));
+  }
+  assert.ok(configs.size >= 4, `found only ${[...configs.keys()].join(", ")}, not the unit, e2e, eval and integration configs`);
+
+  const without = [...configs].filter(([path, { runtime = "", rootDir = "." }]) => {
+    const named = runtime.replace("<rootDir>", resolve(api, dirname(path), rootDir));
+    return resolve(named) !== join(api, "test", "jest-runtime.js");
+  });
+  assert.deepEqual(
+    without.map(([path]) => path),
+    [],
+    'add "runtime": "<rootDir>/…/test/jest-runtime.js" to these, or their specs compile every file again',
   );
 });

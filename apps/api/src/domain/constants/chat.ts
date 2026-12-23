@@ -22,7 +22,7 @@ export const CHAT_MESSAGE_METADATA_MAX_CHARS = 16_384;
 
 /**
  * The most a chat card's `payload` may hold, serialized, once the send has
- * checked it (`ChatService.sendMessage`). A form has its own, below. Measured
+ * checked it (`ChatSendService.sendMessage`). A form has its own, below. Measured
  * against what the apps build with every field at its limit: a sign-up sheet
  * about 5,000 characters, an announcement about 4,000, a poll about 2,900, a
  * role picker about 1,200. Server-built cards (`system_originated`) are not

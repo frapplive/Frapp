@@ -12,7 +12,7 @@
  * read), `AskFromService`, and the retrieval service over `eval-corpus.ts`.
  *
  * **What stands in for the database**, and so is NOT proven by a run: the
- * services under the chapter tools (`MemberService`, `TaskService`,
+ * services under the chapter tools (`MemberService`, `TaskReadService`,
  * `EventService` and the rest) are replaced by the reads below, which
  * return the term chapter's records in each service's own shape. Who may
  * see which event or task is those services' rule and is covered by their
@@ -34,7 +34,6 @@
  * time, and `TermWorld.documentFor` turns a cited source back.
  */
 import { createHash } from 'node:crypto';
-import { NotFoundException } from '@nestjs/common';
 import {
   DEFAULT_MEETING_SECTIONS,
   isModuleEnabled,
@@ -110,6 +109,7 @@ import type {
   ProposedCard,
   RecordedToolCall,
 } from './types';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
@@ -415,7 +415,7 @@ export function createTermWorld(
       quietly(asked === chapterId ? profiles : []),
     findByUserAndChapter: (asked: string, inChapter: string) => {
       const entry = inChapter === chapterId ? person(asked) : undefined;
-      if (!entry) throw new NotFoundException('Member not found');
+      if (!entry) throw new NotFoundError('Member not found');
       return quietly(memberRow(entry));
     },
   };
@@ -434,7 +434,7 @@ export function createTermWorld(
     const finished =
       task.status === 'done' || task.status === 'awaiting_approval';
     const stored = finished ? TaskStatus.COMPLETED : TaskStatus.TODO;
-    // Past due from the day after its due day, as `TaskService` reads it.
+    // Past due from the day after its due day, as `TaskViewService` reads it.
     const pastDue =
       !finished &&
       Date.parse(`${task.due}T00:00:00.000Z`) + DAY_MS <= now.getTime();
@@ -494,7 +494,7 @@ export function createTermWorld(
         inChapter === chapterId
           ? taskRows.find((entry) => entry.id === id)
           : undefined;
-      if (!task) throw new NotFoundException('Task not found');
+      if (!task) throw new NotFoundError('Task not found');
       return quietly(task);
     },
   };
@@ -549,7 +549,7 @@ export function createTermWorld(
       inChapter === chapterId
         ? eventRows.find((entry) => entry.id === id)
         : undefined;
-    if (!found) throw new NotFoundException('Event not found');
+    if (!found) throw new NotFoundError('Event not found');
     return found;
   };
   const events = {
@@ -1029,18 +1029,12 @@ export function createTermWorld(
   };
   const catchUp = new ChatCatchUpService(
     {
-      assertChannelAccess: (
-        channelId: string,
-        inChapter: string,
-        asker: string,
-      ) => {
-        const channel =
+      readable: (channelId: string, inChapter: string, asker: string) =>
+        quietly(
           inChapter === chapterId
-            ? openTo(asker).find((row) => row.id === channelId)
-            : undefined;
-        if (!channel) throw new NotFoundException('Channel not found');
-        return quietly(channel);
-      },
+            ? (openTo(asker).find((row) => row.id === channelId) ?? null)
+            : null,
+        ),
     } as never,
     consent as never,
     stretches,
@@ -1321,7 +1315,7 @@ export function createTermWorld(
         asked === chapterId
           ? meetingRows.find((entry) => entry.meeting.id === id)
           : undefined;
-      if (!row) throw new NotFoundException('Minutes not found');
+      if (!row) throw new NotFoundError('Minutes not found');
       return quietly({
         meeting: row.meeting,
         content: row.content,
@@ -1382,7 +1376,7 @@ export function createTermWorld(
     MemberService: members,
     RbacService: rbac,
     ChapterGroupService: groups,
-    TaskService: tasks,
+    TaskReadService: tasks,
     EventService: events,
     AttendanceService: attendance,
     EventExcuseService: excuses,
@@ -1593,7 +1587,12 @@ export function createTermWorld(
     calls,
     cards,
     retrieval: corpus.retrieval,
-    from: new AskFromService(scope, events as never, tasks as never),
+    from: new AskFromService(
+      scope,
+      events as never,
+      tasks as never,
+      tasks as never,
+    ),
     rbac: {
       getEffectivePermissions: rbac.getEffectivePermissions,
       findByChapter: () => quietly(roles),

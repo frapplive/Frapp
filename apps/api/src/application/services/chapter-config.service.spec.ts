@@ -76,12 +76,7 @@ import * as Sentry from '@sentry/nestjs';
 import { buildChapterConfigFromArchetype } from '@repo/org-archetypes';
 
 import { Test, TestingModule } from '@nestjs/testing';
-import {
-  BadRequestException,
-  ForbiddenException,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import {
   ChapterConfigService,
   mergeDefinedFields,
@@ -113,6 +108,11 @@ import {
 import { createAuditLogServiceMock } from '#test/helpers/audit-log.mock';
 import { ChapterPointsConfigService } from './chapter-points-config.service';
 import { SupabaseQueryError } from '../../infrastructure/supabase/supabase-query-error';
+import {
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 // Read from the real package, not the mock above: compared against the mocked
 // value, a mock that dropped the constant would make both sides `undefined`.
@@ -1415,7 +1415,7 @@ describe('ChapterConfigService module switches (#3028, #4073)', () => {
         enabled_modules: { chat: false },
       }),
     ).rejects.toMatchObject({
-      response: { code: 'chapter.config.module_always_on' },
+      body: { code: 'chapter.config.module_always_on' },
     });
     expect(repos.chapterUpdate).not.toHaveBeenCalled();
   });
@@ -1479,7 +1479,7 @@ describe('ChapterConfigService default invite role (#422)', () => {
       service.patchConfig(CHAPTER_ID, 'user-1', {
         default_invite_role_id: 'role-elsewhere',
       }),
-    ).rejects.toThrow(BadRequestException);
+    ).rejects.toThrow(InvalidInputError);
     expect(repos.chapterUpdate).not.toHaveBeenCalled();
   });
 
@@ -1516,7 +1516,7 @@ describe('ChapterConfigService default invite role (#422)', () => {
         service.patchConfig(CHAPTER_ID, 'user-1', {
           birthday_channel_id: channelId,
         }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(repos.chapterUpdate).not.toHaveBeenCalled();
     },
   );
@@ -1575,7 +1575,7 @@ describe('ChapterConfigService default invite role (#422)', () => {
       service.patchConfig(CHAPTER_ID, 'user-1', {
         default_invite_role_id: 'role-missing',
       }),
-    ).rejects.toThrow(BadRequestException);
+    ).rejects.toThrow(InvalidInputError);
   });
 
   /*
@@ -1644,7 +1644,7 @@ describe('ChapterConfigService default invite role (#422)', () => {
       await expect(
         patch(repos, USER.president, ROLE.president),
       ).rejects.toMatchObject({
-        response: { code: 'chapter.config.default_invite_role_president' },
+        body: { code: 'chapter.config.default_invite_role_president' },
       });
       expect(repos.chapterUpdate).not.toHaveBeenCalled();
     });
@@ -1653,7 +1653,7 @@ describe('ChapterConfigService default invite role (#422)', () => {
       const repos = tieredRepos(USER.riskChair, ROLE.socialChair);
       await expect(
         patch(repos, USER.riskChair, ROLE.socialChair),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(repos.chapterUpdate).not.toHaveBeenCalled();
     });
 
@@ -1661,7 +1661,7 @@ describe('ChapterConfigService default invite role (#422)', () => {
       const repos = tieredRepos(USER.riskChair, ROLE.vicePresident);
       await expect(
         patch(repos, USER.riskChair, ROLE.vicePresident),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(repos.chapterUpdate).not.toHaveBeenCalled();
     });
 
@@ -1676,7 +1676,7 @@ describe('ChapterConfigService default invite role (#422)', () => {
       );
       await expect(
         patch(repos, USER.riskChair, shouted),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(repos.chapterUpdate).not.toHaveBeenCalled();
     });
 
@@ -1857,7 +1857,7 @@ describe('ChapterConfigService — a failed read is never a default (#1626)', ()
 
       const err: unknown = await service.getConfig(CHAPTER_ID).catch((e) => e);
       expect(err).toMatchObject({ message: READ_ERROR.message });
-      expect(err).not.toBeInstanceOf(NotFoundException);
+      expect(err).not.toBeInstanceOf(NotFoundError);
     });
 
     it('still reports a genuinely missing chapter as 404', async () => {
@@ -1867,7 +1867,7 @@ describe('ChapterConfigService — a failed read is never a default (#1626)', ()
       const service = await buildService(repos);
 
       await expect(service.getConfig(CHAPTER_ID)).rejects.toBeInstanceOf(
-        NotFoundException,
+        NotFoundError,
       );
     });
 
@@ -1884,12 +1884,12 @@ describe('ChapterConfigService — a failed read is never a default (#1626)', ()
         .recomputeAndPersistPalette(CHAPTER_ID)
         .catch((e) => e);
       expect(err).toMatchObject({ message: READ_ERROR.message });
-      expect(err).not.toBeInstanceOf(NotFoundException);
+      expect(err).not.toBeInstanceOf(NotFoundError);
     });
 
     it('recomputeAndPersistPalette still reports a genuinely missing chapter as 404', async () => {
       // The palette twin of the 404 branch. Without this, deleting its
-      // NotFoundException leaves the method dying on the `branding` read as a
+      // NotFoundError leaves the method dying on the `branding` read as a
       // 500 instead — a worse status with no test to notice.
       const repos = makeRepos([], null, {}, null, null, {
         chapterRowOverride: null,
@@ -1898,7 +1898,7 @@ describe('ChapterConfigService — a failed read is never a default (#1626)', ()
 
       await expect(
         service.recomputeAndPersistPalette(CHAPTER_ID),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it('throws when the points read fails, via getConfigOrThrow', async () => {

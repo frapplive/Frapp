@@ -23,6 +23,7 @@ import { REQUIRED_MODULE_KEY } from '../decorators/module.decorator';
 import { TENANT_KINDS_KEY } from '../decorators/tenant-kinds.decorator';
 import { moduleRefusalFromServerMessage } from '@repo/validation';
 import type { SubscriptionStatus } from '#domain/entities/chapter.entity';
+import { NotAllowedError } from '#domain/errors/domain-error';
 import * as Sentry from '@sentry/nestjs';
 
 jest.mock('@sentry/nestjs', () => ({
@@ -726,7 +727,7 @@ describe('ChapterGuard', () => {
 
   it('leaves enabled_modules on the request for body-dependent module gates (#2993)', async () => {
     // A `kind: "poll"` chat send and a poll-card vote go through chat routes,
-    // which carry no `@RequireModule`; ChatService gates them from this.
+    // which carry no `@RequireModule`; ChatSendService gates them from this.
     mockSupabaseChain({
       appUser: { id: 'user-1' },
       member: { id: 'member-1', role_ids: ['role-1'] },
@@ -1050,7 +1051,7 @@ describe('ChapterGuard', () => {
       await expect(
         guard.canActivate(mockExecutionContext(request)),
       ).rejects.toMatchObject({
-        response: { code: 'chapter.module.disabled' },
+        body: { code: 'chapter.module.disabled' },
         status: 403,
       });
     });
@@ -1070,8 +1071,8 @@ describe('ChapterGuard', () => {
           (error: unknown) => error,
         );
 
-      expect(refusal).toBeInstanceOf(ForbiddenException);
-      const body = (refusal as ForbiddenException).getResponse() as {
+      expect(refusal).toBeInstanceOf(NotAllowedError);
+      const body = (refusal as NotAllowedError).getResponse() as {
         message?: unknown;
       };
       expect(
@@ -1089,7 +1090,7 @@ describe('ChapterGuard', () => {
 
         await expect(
           guard.canActivate(mockExecutionContext(buildRequest({ method }))),
-        ).rejects.toBeInstanceOf(ForbiddenException);
+        ).rejects.toBeInstanceOf(NotAllowedError);
       },
     );
 

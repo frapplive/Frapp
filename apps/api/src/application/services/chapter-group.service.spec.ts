@@ -1,4 +1,3 @@
-import { GoneException, NotFoundException } from '@nestjs/common';
 import {
   ChapterGroupService,
   GROUP_NOT_FOUND,
@@ -11,6 +10,7 @@ import {
   createChapterGroupRepoMock,
   type ChapterGroupRepoMock,
 } from '#test/helpers/chapter-group-repo.mock';
+import { GoneError, NotFoundError } from '#domain/errors/domain-error';
 
 const CHAPTER = 'ch-1';
 
@@ -115,7 +115,7 @@ describe('ChapterGroupService (#4076)', () => {
       repo.findById.mockResolvedValue(major);
       await expect(
         service.update('m', CHAPTER, 'actor', { name: 'Econ' }),
-      ).rejects.toThrow(GoneException);
+      ).rejects.toThrow(GoneError);
       await expect(
         service.update('m', CHAPTER, 'actor', { name: 'Econ' }),
       ).rejects.toThrow(GROUPS_GONE);
@@ -127,7 +127,7 @@ describe('ChapterGroupService (#4076)', () => {
       const attempt = service.update('x', CHAPTER, 'actor', {
         mentionable: false,
       });
-      await expect(attempt).rejects.toThrow(NotFoundException);
+      await expect(attempt).rejects.toThrow(NotFoundError);
       await expect(attempt).rejects.toThrow(GROUP_NOT_FOUND);
       expect(repo.update).not.toHaveBeenCalled();
     });
@@ -137,7 +137,7 @@ describe('ChapterGroupService (#4076)', () => {
       repo.update.mockResolvedValue(null);
       await expect(
         service.update('m', CHAPTER, 'actor', { mentionable: false }),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(audit.record).not.toHaveBeenCalled();
     });
   });

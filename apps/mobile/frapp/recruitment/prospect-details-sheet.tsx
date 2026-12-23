@@ -2,7 +2,6 @@ import { useState, type ReactNode } from "react";
 import { Linking, StyleSheet, Text, View } from "react-native";
 import {
   RUSH_NEEDS_FOLLOW_UP,
-  rushStageLabel,
   useMemberDisplayNames,
   type RushPipelineAccess,
   type RushPipelineCandidate,
@@ -99,7 +98,7 @@ function ProspectDetails(props: ProspectDetailsProps) {
               }
             />
           ) : (
-            <Value>{rushStageLabel(stages, candidate)}</Value>
+            <Value>{view.stage}</Value>
           )}
         </PropertyRow>
         <PropertyRow label={WORDS.owner}>

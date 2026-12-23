@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   STANDARDS_MEETING_TYPE,
   eventNamesPeople,
@@ -54,6 +54,7 @@ import type {
 import { MeetingService } from './meeting.service';
 import { EventService } from './event.service';
 import { RbacService } from './rbac.service';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 /**
  * How many posted minutes of tonight's type before tonight are read to find
@@ -138,7 +139,7 @@ export class MeetingDraftContextService {
     const tonight = await this.events
       .findById(meeting.event_id, chapterId, userId)
       .catch((error: unknown) => {
-        if (error instanceof NotFoundException) return null;
+        if (error instanceof NotFoundError) return null;
         throw error;
       });
     if (!tonight) return { agenda: [] };

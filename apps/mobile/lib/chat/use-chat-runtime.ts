@@ -112,7 +112,7 @@ function isForeground(): boolean {
  *
  * What it adds over the per-thread wiring this replaced:
  *
- * - **The inbox from launch.** The manager's `chat:inbox:global` channel
+ * - **The inbox from launch.** The manager's inbox, the member's own topic,
  *   reports every new message the member may read, and
  *   `useChatActivityHandler` turns that into fresh unread counts (chat home's
  *   badges, the app badge through `use-badge-sync.ts`) and a fresh Messages
@@ -147,8 +147,8 @@ export function useChatRealtimeBinding(): void {
   );
   /**
    * Once bound, the manager is rebound on every viewer change, a `null` one
-   * included: `configure({ viewerId: null })` rejoins the inbox and every
-   * thread under the session the device now holds. That covers a sign-out, so
+   * included: `configure({ viewerId: null })` leaves the inbox and rejoins
+   * every thread under the session the device now holds. That covers a sign-out, so
    * a signed-out device stops receiving the member's messages, and an
    * in-place account swap (signing in as another member), whose old
    * channels must not stay joined under the previous member until the new

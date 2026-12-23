@@ -1,13 +1,4 @@
-import {
-  BadRequestException,
-  Controller,
-  Get,
-  Header,
-  NotFoundException,
-  Query,
-  Req,
-  Res,
-} from '@nestjs/common';
+import { Controller, Get, Header, Query, Req, Res } from '@nestjs/common';
 import {
   ApiNotFoundResponse,
   ApiOperation,
@@ -15,7 +6,7 @@ import {
   ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
-import { SkipThrottle, ThrottlerException } from '@nestjs/throttler';
+import { SkipThrottle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { CalendarFeedService } from '../../application/services/calendar-feed/calendar-feed.service';
 import {
@@ -27,6 +18,11 @@ import {
   FailedLookupLimiter,
   type LookupOutcome,
 } from '../utils/failed-lookup-limiter';
+import {
+  InvalidInputError,
+  NotFoundError,
+  RateLimitedError,
+} from '#domain/errors/domain-error';
 
 /** What `CalendarFeedService` mints: 32 random bytes, base64url. */
 const TOKEN_SHAPE = /^[A-Za-z0-9_-]{43}$/;
@@ -109,13 +105,13 @@ export class CalendarFeedFetchController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<string> {
     if (typeof token !== 'string' || !TOKEN_SHAPE.test(token)) {
-      throw new BadRequestException('Not a calendar link');
+      throw new InvalidInputError('Not a calendar link');
     }
     const address = clientAddress(req) ?? 'unknown';
     const retryAfter = this.misses.reserve(address, token, Date.now());
     if (retryAfter > 0) {
       res.header('Retry-After', String(retryAfter));
-      throw new ThrottlerException(THROTTLED_MESSAGE);
+      throw new RateLimitedError(THROTTLED_MESSAGE);
     }
     let outcome: LookupOutcome = 'failed';
     try {
@@ -125,7 +121,7 @@ export class CalendarFeedFetchController {
     } catch (error) {
       // Only "no link has this token" is a miss. Any other failure (the
       // database unreachable) says nothing about the link either way.
-      if (error instanceof NotFoundException) {
+      if (error instanceof NotFoundError) {
         outcome = 'missed';
       }
       throw error;

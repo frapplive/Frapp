@@ -1,15 +1,15 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
 import { OpenTaskService } from './open-task.service';
 import { TaskAudienceService } from './task-audience.service';
 import type { OpenTask } from '#domain/entities/open-task.entity';
 import { TaskStatus, type Task } from '#domain/entities/task.entity';
 import type { IOpenTaskRepository } from '#domain/repositories/open-task.repository.interface';
 import { memberFixture } from '#test/helpers/entity-fixtures';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const CHAPTER = 'ch-1';
 const OFFICER = 'officer-1';
@@ -153,6 +153,8 @@ describe('OpenTaskService (2026-11-18)', () => {
         ),
       } as never,
       audiences,
+      tasks as never,
+      tasks as never,
       tasks as never,
       notifications as never,
     );
@@ -384,11 +386,11 @@ describe('OpenTaskService (2026-11-18)', () => {
     it('answers 409 when another claim got there first', async () => {
       repo.claim.mockResolvedValue({ ok: false, reason: 'taken' });
       await expect(service.claim(CHAPTER, 'posting-1', 'sam')).rejects.toThrow(
-        new ConflictException('Someone already claimed this'),
+        new ConflictError('Someone already claimed this'),
       );
       repo.findById.mockResolvedValue(posting({ status: 'claimed' }));
       await expect(service.claim(CHAPTER, 'posting-1', 'sam')).rejects.toThrow(
-        ConflictException,
+        ConflictError,
       );
     });
 
@@ -397,10 +399,10 @@ describe('OpenTaskService (2026-11-18)', () => {
         posting({ scope: 'role', scope_id: 'role-phil' }),
       );
       await expect(service.claim(CHAPTER, 'posting-1', 'jo')).rejects.toThrow(
-        ForbiddenException,
+        NotAllowedError,
       );
       await expect(service.claim(CHAPTER, 'posting-1', 'alum')).rejects.toThrow(
-        ForbiddenException,
+        NotAllowedError,
       );
       expect(repo.claim).not.toHaveBeenCalled();
     });
@@ -408,7 +410,7 @@ describe('OpenTaskService (2026-11-18)', () => {
     it('answers 404 for no such posting', async () => {
       repo.findById.mockResolvedValue(null);
       await expect(service.claim(CHAPTER, 'nope', 'sam')).rejects.toThrow(
-        NotFoundException,
+        NotFoundError,
       );
     });
   });
@@ -440,7 +442,7 @@ describe('OpenTaskService (2026-11-18)', () => {
     it('refuses an alum or a non-member', async () => {
       await expect(
         service.assign(CHAPTER, 'posting-1', OFFICER, 'alum'),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(repo.claim).not.toHaveBeenCalled();
     });
   });
@@ -462,9 +464,9 @@ describe('OpenTaskService (2026-11-18)', () => {
     });
 
     it.each([
-      ['missing', NotFoundException],
-      ['not_assignee', ForbiddenException],
-      ['done', ConflictException],
+      ['missing', NotFoundError],
+      ['not_assignee', NotAllowedError],
+      ['done', ConflictError],
     ] as const)('answers %s with its status', async (reason, error) => {
       repo.release.mockResolvedValue({ ok: false, reason });
       await expect(service.release(CHAPTER, 'task-9', 'sam')).rejects.toThrow(
@@ -543,7 +545,7 @@ describe('OpenTaskService (2026-11-18)', () => {
         service.update(CHAPTER, 'posting-1', OFFICER, {
           target: { kind: 'role', id: 'role-empty' },
         }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(repo.updateOpen).not.toHaveBeenCalled();
 
       repo.findById
@@ -556,7 +558,7 @@ describe('OpenTaskService (2026-11-18)', () => {
         service.update(CHAPTER, 'posting-1', OFFICER, {
           target: { kind: 'chapter' },
         }),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
       expect(notifications.notifyUser).not.toHaveBeenCalled();
     });
 
@@ -565,12 +567,12 @@ describe('OpenTaskService (2026-11-18)', () => {
         service.update(CHAPTER, 'posting-1', OFFICER, {
           proof_kind: null as unknown as undefined,
         }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       await expect(
         service.update(CHAPTER, 'posting-1', OFFICER, {
           subtasks: null as unknown as undefined,
         }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(repo.updateOpen).not.toHaveBeenCalled();
     });
 
@@ -578,10 +580,10 @@ describe('OpenTaskService (2026-11-18)', () => {
       repo.findById.mockResolvedValue(posting({ status: 'claimed' }));
       await expect(
         service.update(CHAPTER, 'posting-1', OFFICER, { title: 'X' }),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
       repo.deleteOpen.mockResolvedValue(false);
       await expect(service.delete(CHAPTER, 'posting-1')).rejects.toThrow(
-        ConflictException,
+        ConflictError,
       );
     });
 
@@ -592,7 +594,7 @@ describe('OpenTaskService (2026-11-18)', () => {
         .mockResolvedValueOnce(posting({ status: 'claimed' }));
       await expect(
         service.update(CHAPTER, 'posting-1', OFFICER, { title: 'X' }),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
     });
 
     it('deletes an open posting, and answers 404 for none', async () => {
@@ -603,7 +605,7 @@ describe('OpenTaskService (2026-11-18)', () => {
       repo.deleteOpen.mockResolvedValue(false);
       repo.findById.mockResolvedValue(null);
       await expect(service.delete(CHAPTER, 'posting-1')).rejects.toThrow(
-        NotFoundException,
+        NotFoundError,
       );
     });
   });

@@ -8,6 +8,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement, ReactNode } from "react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ReadsState } from "@repo/hooks/first-try";
 
 type Channel = {
   id: string;
@@ -20,6 +21,10 @@ const state = vi.hoisted(() => ({
   channelsFailed: false,
   categories: [] as { id: string; name: string }[] | undefined,
   categoriesFailed: false,
+  /** Where the setup section over the list stands. */
+  setup: "in" as ReadsState,
+  /** Each time that section was mounted. */
+  setupMounted: vi.fn(),
   unread: [] as {
     channel_id: string;
     unread_count: number;
@@ -49,10 +54,29 @@ vi.mock("../ui/toast", async (importOriginal) => ({
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
 }));
 // A new chapter's setup over the list has its own spec.
-vi.mock("./setup-row", () => ({ SetupRow: () => null }));
+vi.mock("./setup-row", async () => {
+  const { HomePlace } = await import("./home-place");
+  const { useEffect } = await import("react");
+  return {
+    SetupRow: () => {
+      useEffect(() => state.setupMounted(), []);
+      return (
+        <HomePlace part="setup" state={state.setup}>
+          <p>Setup row</p>
+        </HomePlace>
+      );
+    },
+  };
+});
 vi.mock("@/lib/shell-cache/use-kept-copy", () => ({
   useKeepHomeHeights: () => vi.fn(),
 }));
+vi.mock("@repo/hooks/shell-look", async (original) => {
+  const { shellLook } =
+    await original<typeof import("@repo/hooks/shell-look")>();
+  const chapter = { name: "Northfield", enabled_modules: {}, kind: "chapter" };
+  return { useShellLook: () => shellLook(chapter, []) };
+});
 vi.mock("./open-channel", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./open-channel")>()),
   useOpenChannel: () => ({
@@ -138,6 +162,9 @@ vi.mock("@repo/hooks", async () => {
       isError: state.channelsFailed,
       error: state.channelsFailed ? new TypeError("Failed to fetch") : null,
       isFetching: false,
+      failureCount: state.channelsFailed ? 1 : 0,
+      errorUpdateCount: state.channelsFailed ? 1 : 0,
+      fetchStatus: "fetching",
       refetch: vi.fn(),
     }),
     useCategories: () => ({
@@ -152,6 +179,9 @@ vi.mock("@repo/hooks", async () => {
       data: state.levels,
       isError: state.levelsFailed,
     }),
+    // The other sections over the list, which have their own spec.
+    useNowOrNextState: () => "in",
+    useNeedsYouState: () => "in",
     useSidebarPreferences: () => ({
       pinnedIds: new Set<string>(),
       collapsed: new Set(state.collapsed),
@@ -258,6 +288,7 @@ describe("the channel list", () => {
     state.channelsFailed = false;
     state.categories = [];
     state.categoriesFailed = false;
+    state.setup = "in";
     state.unread = [];
     state.levels = [];
     state.levelsFailed = false;
@@ -334,6 +365,58 @@ describe("the channel list", () => {
     expect(
       screen.getByRole("button", { name: "announcements" }),
     ).toBeInTheDocument();
+  });
+
+  it("lands with the sections over it on a first visit, and waits for none on a later one (#8784)", () => {
+    state.channels = [channel("a", "announcements")];
+    state.setup = "coming";
+    state.setupMounted.mockClear();
+    const row = () => screen.queryByRole("button", { name: "announcements" });
+    const { rerender, unmount } = render(
+      <ChannelList openChannelId={null} onOpen={vi.fn()} />,
+    );
+    expect(row()).toBeNull();
+    // Nor the line under them, which would move as they land.
+    expect(screen.queryByRole("button")).toBeNull();
+    state.setup = "in";
+    rerender(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+    expect(row()).toBeInTheDocument();
+    // Mounted anew, the sections would drop the reads they still have out.
+    expect(state.setupMounted).toHaveBeenCalledOnce();
+    unmount();
+
+    state.setup = "coming";
+    const kept = keptShellFrom(
+      (part) => (part === "home" ? { setup: 0 } : undefined),
+      null,
+    );
+    render(
+      <KeptShellContextProvider value={kept}>
+        <ChannelList openChannelId={null} onOpen={vi.fn()} />
+      </KeptShellContextProvider>,
+    );
+    expect(row()).toBeInTheDocument();
+  });
+
+  it("holds the sections back until the channels are in on a first visit, but not once they failed (#8784)", () => {
+    state.channels = undefined;
+    const list = () => <ChannelList openChannelId={null} onOpen={vi.fn()} />;
+    const { rerender, unmount } = render(list());
+    // Over the bars, they would push them down.
+    expect(screen.getByRole("status")).toBeInTheDocument();
+    expect(screen.queryByText("Setup row")).toBeNull();
+    state.channels = [channel("a", "announcements")];
+    rerender(list());
+    expect(screen.getByText("Setup row")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "announcements" }),
+    ).toBeInTheDocument();
+    unmount();
+
+    state.channels = undefined;
+    state.channelsFailed = true;
+    render(list());
+    expect(screen.getByText("Setup row")).toBeInTheDocument();
   });
 
   it("draws emoji in a channel's name as Noto's, keeping the words (#6735)", () => {

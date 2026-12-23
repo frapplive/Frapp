@@ -433,7 +433,7 @@ export const MODULE_CATALOG: readonly ModuleCatalogEntry[] = Object.freeze([
   },
   {
     key: "rush", label: "Recruitment", icon: "funnel", tier: "paid", alwaysOn: false,
-    description: "Candidate funnel, voting, bid management.",
+    description: "Candidate funnel, voting, bids marked by hand.",
     subFeatures: Object.freeze([
       { key: "rush.funnel",    label: "Stage funnel",                  defaultOn: true },
       { key: "rush.scoring",   label: "Candidate scoring",             defaultOn: true },
@@ -583,6 +583,22 @@ export const VOCABULARY_DEFAULTS: Readonly<Record<ArchetypeKey, VocabularyDefaul
     ) as Record<ArchetypeKey, VocabularyDefaults>,
   );
 
+/**
+ * The words when no chapter's are known: before its read answers, and for a
+ * type Frapp has no words for (a council's). True of any organization, so a
+ * sorority never reads a fraternity's "Rush" or "Pledge class" for a moment,
+ * or for as long as the read fails (#8818).
+ */
+export const NEUTRAL_VOCABULARY: Readonly<VocabularyDefaults> = Object.freeze({
+  recruitment: "Recruitment",
+  pledge: "New member",
+  class: "Class",
+  order: "Order",
+  tier: DEFAULT_TIER_WORD,
+  point: DEFAULT_POINT_WORDS.point,
+  points: DEFAULT_POINT_WORDS.points,
+});
+
 // ─────────────────────────────────────────────────────────────────────────────
 // VOCABULARY LOOKUP
 // A chapter's own word for recruitment, a new member, a class, a member's
@@ -626,9 +642,10 @@ export type MemberViewVocabulary = {
  * Unlike `getConfig`, only a non-blank stored word replaces the archetype's.
  * The config PATCH accepts any string, so a cleared field can be stored as
  * `""`; laid over the defaults as it is, that blank would reach `vocab()`,
- * which falls back to the IFC word, and an NPHC chapter would read "Rush"
- * instead of "Intake". The config read keeps the blank, because it is what
- * Settings edits; a surface naming a word from it goes through this too.
+ * which falls back to the neutral word, and an NPHC chapter would read
+ * "Recruitment" instead of "Intake". The config read keeps the blank, because
+ * it is what Settings edits; a surface naming a word from it goes through this
+ * too.
  */
 export function memberViewVocabulary(
   chapter: MemberViewVocabulary | undefined,
@@ -639,9 +656,12 @@ export function memberViewVocabulary(
       ([, word]) => typeof word === "string" && word.trim() !== "",
     ),
   );
+  const type = chapter.org_archetype ?? "";
   return {
     vocabulary: {
-      ...VOCABULARY_DEFAULTS[getArchetype(chapter.org_archetype ?? "ifc").key],
+      ...(Object.hasOwn(VOCABULARY_DEFAULTS, type)
+        ? VOCABULARY_DEFAULTS[type as ArchetypeKey]
+        : NEUTRAL_VOCABULARY),
       ...stored,
     },
   };
@@ -649,7 +669,7 @@ export function memberViewVocabulary(
 
 /**
  * The chapter's word for `key`: its trimmed override when it has one,
- * otherwise the IFC default (which is also what a caller sees before the
+ * otherwise the neutral one (which is also what a caller sees before the
  * chapter read answers).
  */
 export function vocab(key: VocabKey, chapterConfig?: VocabConfig): string {
@@ -657,7 +677,7 @@ export function vocab(key: VocabKey, chapterConfig?: VocabConfig): string {
   if (typeof override === "string" && override.trim()) {
     return override.trim();
   }
-  return VOCABULARY_DEFAULTS.ifc[key];
+  return NEUTRAL_VOCABULARY[key];
 }
 
 /**

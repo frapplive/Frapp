@@ -1,12 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { MAX_UPLOAD_BYTES, parseDriveFileLink } from '@repo/validation';
 import {
   GOOGLE_DRIVE_API,
@@ -44,6 +36,12 @@ import {
 import { holdsCode } from './google-drive.service';
 import { toReportableError } from '../../../infrastructure/observability/reportable-error';
 import { withoutPhotoMetadata } from '#domain/utils/image-metadata';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotFoundError,
+  UnavailableError,
+} from '#domain/errors/domain-error';
 
 /** How long a check waits after Google asks Frapp to slow down. */
 const RETRY_AFTER_MS = 5 * 60 * 1000;
@@ -122,18 +120,18 @@ export class GoogleDriveLinkService {
   ): Promise<ChapterDocument> {
     const email = this.drive.serviceAccountEmail();
     if (!this.drive.isConfigured() || !email) {
-      throw new ServiceUnavailableException(
+      throw new UnavailableError(
         'Google Drive isn’t available on this server yet.',
       );
     }
     const parsed = parseDriveFileLink(input.link);
     if (parsed?.kind === 'folder') {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'That’s a folder. Paste the link to one file, or ask an officer to connect the folder.',
       );
     }
     if (!parsed) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'That isn’t a Google Drive link. Open the file in Google Drive and copy its link.',
       );
     }
@@ -152,16 +150,16 @@ export class GoogleDriveLinkService {
       email,
     );
     if (item.mimeType === GOOGLE_DRIVE_FOLDER_MIME) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'That’s a folder. Paste the link to one file, or ask an officer to connect the folder.',
       );
     }
     if (item.trashed) {
-      throw new BadRequestException('That file is in the Google Drive trash.');
+      throw new InvalidInputError('That file is in the Google Drive trash.');
     }
     const planned = planFile(item, '');
     if (!planned) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Documents can’t hold that file: it’s over 25 MB, or a type Documents doesn’t take (Google Forms, Drawings and shortcuts can’t be copied).',
       );
     }
@@ -241,7 +239,7 @@ export class GoogleDriveLinkService {
     userId: string,
   ): Promise<void> {
     if (!this.isAvailable()) {
-      throw new ServiceUnavailableException(
+      throw new UnavailableError(
         'Google Drive isn’t available on this server yet.',
       );
     }
@@ -254,9 +252,7 @@ export class GoogleDriveLinkService {
     );
     await this.documents.assertMayAdd(chapterId, userId, document.folder);
     if (!(await this.links.markDue(documentId, chapterId, new Date()))) {
-      throw new NotFoundException(
-        'That document isn’t linked to Google Drive.',
-      );
+      throw new NotFoundError('That document isn’t linked to Google Drive.');
     }
   }
 
@@ -409,7 +405,7 @@ export class GoogleDriveLinkService {
       fileId,
     );
     if (!existing) return;
-    throw new ConflictException(
+    throw new ConflictError(
       existing.drive_link_status !== null
         ? 'That file is already in Documents.'
         : 'That file already comes from the chapter’s Google Drive folder.',
@@ -424,14 +420,14 @@ export class GoogleDriveLinkService {
   ): void {
     const code = this.drive.proofCode(`${chapterId}:${item.id}`);
     if (!code) {
-      throw new ServiceUnavailableException(
+      throw new UnavailableError(
         'Google Drive isn’t available on this server yet.',
       );
     }
     if (holdsCode(code, item.name) || holdsCode(code, item.description)) {
       return;
     }
-    throw new BadRequestException(
+    throw new InvalidInputError(
       `This file isn’t open to anyone with the link, so Frapp needs to know it’s your chapter’s. Add ${code} to its name in Google Drive (or set it to Anyone with the link), then add it again. Once it’s in, you can rename it back. Frapp reads it as ${email}.`,
     );
   }
@@ -460,17 +456,17 @@ export class GoogleDriveLinkService {
     } catch (error) {
       if (error instanceof GoogleDriveApiError) {
         if (error.kind === 'not_found' || error.kind === 'forbidden') {
-          throw new BadRequestException(
+          throw new InvalidInputError(
             `Frapp can’t open that file. In Google Drive, set it to Anyone with the link, or share it with ${email} as a Viewer, then add it again.`,
           );
         }
         if (error.kind === 'too_large') {
-          throw new BadRequestException(
+          throw new InvalidInputError(
             'That file is over 25 MB once copied, which Documents can’t hold.',
           );
         }
       }
-      throw new ServiceUnavailableException(
+      throw new UnavailableError(
         'Couldn’t reach Google Drive. Try again in a moment.',
         { cause: toReportableError(error) },
       );

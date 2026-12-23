@@ -1,9 +1,4 @@
-import {
-  ConflictException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import {
   DOCUMENT_TEXT_EXTRACT_MAX_BYTES,
   DOCUMENT_TEXT_EXTRACTOR,
@@ -27,6 +22,7 @@ import { AiConsentService } from '../ai/ai-consent.service';
 import { aiConsentRefusal } from '../ai/ai-consent-refusal';
 import { AiGatewayService } from '../ai/ai-gateway.service';
 import { AI_FILL_CLAIM_STALE_MS, BackworkService } from '../backwork.service';
+import { ConflictError, NotFoundError } from '#domain/errors/domain-error';
 
 const TASK = 'backwork.fill';
 
@@ -162,7 +158,7 @@ export class BackworkFillService {
 
     // 2.
     const draft = await this.backwork.findOwnDraft(draftId, chapterId, userId);
-    if (!draft) throw new NotFoundException('Draft not found');
+    if (!draft) throw new NotFoundError('Draft not found');
     if (!draft.is_redacted) return { status: 'not_redacted' };
     if (draft.draft_fields?.pages_unchecked) return { status: 'not_checked' };
     const answered = answeredAlready(draft);
@@ -179,7 +175,7 @@ export class BackworkFillService {
       input.now,
     );
     if (!release) {
-      throw new ConflictException(
+      throw new ConflictError(
         'This draft is already being filled in. Wait a moment and look again.',
       );
     }
@@ -192,7 +188,7 @@ export class BackworkFillService {
         chapterId,
         userId,
       );
-      if (!current) throw new NotFoundException('Draft not found');
+      if (!current) throw new NotFoundError('Draft not found');
       const answeredMeanwhile = answeredAlready(current);
       if (answeredMeanwhile) return answeredMeanwhile;
       return await this.readAndFill(
@@ -222,7 +218,7 @@ export class BackworkFillService {
       draft,
       DOCUMENT_TEXT_EXTRACT_MAX_BYTES,
     );
-    if (!stored) throw new NotFoundException('Draft not found');
+    if (!stored) throw new NotFoundError('Draft not found');
     if (stored === 'too_large') {
       return this.record(chapterId, userId, draftId, 'unreadable', {}, []);
     }
@@ -302,7 +298,7 @@ export class BackworkFillService {
       ...(readFrom ? { readFrom } : {}),
     });
     // Published or deleted while the model ran.
-    if (!draft) throw new NotFoundException('Draft not found');
+    if (!draft) throw new NotFoundError('Draft not found');
     const kept = new Set(draft.draft_fields?.ai_filled ?? []);
     return {
       status: outcome,

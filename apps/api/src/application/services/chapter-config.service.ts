@@ -3,14 +3,7 @@ import {
   CHAT_CHANNEL_REPOSITORY,
   type IChatChannelRepository,
 } from '#domain/repositories/chat.repository.interface';
-import {
-  BadRequestException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { Chapter } from '#domain/entities/chapter.entity';
 import {
   DUES_CONFIG_FIELDS,
@@ -74,6 +67,11 @@ import {
 } from './chapter-audit-log.service';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+import {
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 /**
  * Paid module keys, read from the catalog rather than a second hand-kept list —
@@ -326,7 +324,7 @@ export class ChapterConfigService {
     // log, no security event and no Sentry capture. A PostgREST schema-cache
     // reload would turn every config read into a silent 404 on a live chapter.
     if (!chapter) {
-      throw new NotFoundException('Chapter not found');
+      throw new NotFoundError('Chapter not found');
     }
 
     // Workflow overrides fail *closed* on a read error, for the reason spelled out at the points
@@ -482,7 +480,7 @@ export class ChapterConfigService {
       () => this.roleRepo.findByIds([roleId], chapterId),
     );
     if (matches.length === 0) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'chapter.config.invalid_default_invite_role',
         message:
           'default_invite_role_id must name a role that belongs to this chapter.',
@@ -522,14 +520,14 @@ export class ChapterConfigService {
     );
     const refusal = inviteRefusal(context, role);
     if (refusal === INVITE_PRESIDENT_REFUSAL) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'chapter.config.default_invite_role_president',
         message:
           'The default invite role cannot be the President role; presidency moves only through Transfer presidency.',
       });
     }
     if (refusal) {
-      throw new ForbiddenException({
+      throw new NotAllowedError({
         code: 'chapter.config.default_invite_role_out_of_reach',
         message: refusal,
       });
@@ -551,7 +549,7 @@ export class ChapterConfigService {
     // may not even be in, and a birthday post is for the whole chapter. Never
     // the audit feed, which only the system writes.
     if (!channel || !isBirthdayPostChannel(channel)) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'chapter.config.invalid_birthday_channel',
         message:
           "birthday_channel_id must name one of this chapter's public channels that isn't archived or the audit log.",
@@ -653,7 +651,7 @@ export class ChapterConfigService {
     if (dto.enabled_modules !== undefined) {
       const lockedOff = alwaysOnModulesSwitchedOff(dto.enabled_modules);
       if (lockedOff.length > 0) {
-        throw new BadRequestException({
+        throw new InvalidInputError({
           code: 'chapter.config.module_always_on',
           message: `These modules are always on and cannot be switched off: ${lockedOff.join(', ')}.`,
         });
@@ -1009,7 +1007,7 @@ export class ChapterConfigService {
       () => this.chapterRepo.findById(chapterId),
     );
     if (!chapter) {
-      throw new NotFoundException('Chapter not found');
+      throw new NotFoundError('Chapter not found');
     }
 
     const branding = (chapter.branding ?? {}) as {

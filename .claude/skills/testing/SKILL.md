@@ -24,7 +24,7 @@ failures. Where a test lives and what it mocks is stated in
 | Single API test file | `npm run test -w apps/api -- --testPathPatterns="event.service"` |
 | Repository tenant-scope specs only | `npm run test -w apps/api -- --testPathPatterns="\.repository\.spec\.ts$\|repositories/"` |
 | Live-PostgREST integration suite | `npm run test:integration -w apps/api` |
-| Build `packages/*` (what CI's `packages-build` job runs) | `npx turbo run build --filter='./packages/*'` |
+| Build `packages/*` (what CI's `changes` job runs for the others) | `npx turbo run build --filter='./packages/*'` |
 
 Jest 30 takes the plural `--testPathPatterns`. The singular `--testPathPattern` no longer
 exists. The tenant-scope pattern keys on the filename so a repository is included wherever it lives,
@@ -41,7 +41,7 @@ The root has no `test` script and `turbo.json` has no `test` task, so `npm run l
 | Node only | `npm install` | Lint, type-check, `nest build`, every unit suite, API E2E (mocked Supabase), `check:api-contract`, `check:migration-safety`, `check:pglite-migrations` (Postgres in WASM), `test:ci-scripts`, `check:dep-cruiser` (after `packages/*` are built) |
 | + Chromium | `npx playwright install chromium` | `test:floor -w apps/web`, `test:fold -w apps/landing`. Each starts its own app server with stand-in env |
 | + Docker | A running Docker daemon | `docker build -f apps/api/Dockerfile .` |
-| + local Supabase | Docker, then `npm run supabase -- start` and `npm run supabase -- db push --local` | `test:integration -w apps/api` (skips cleanly without a stack locally; CI runs it in the advisory `api-integration-tests` job), `check:role-lock-race` (two real connections; or point `DATABASE_URL` at a bare Postgres and add `-- --apply-migrations`, as CI does), manual API testing, running the apps |
+| + local Supabase | Docker, then `npm run supabase -- start` and `npm run supabase -- db push --local` | `test:integration -w apps/api` (skips cleanly without a stack locally; CI runs it as a step of `web-app-walk`, where a failure blocks the merge), `check:role-lock-race` (two real connections; or point `DATABASE_URL` at a bare Postgres and add `-- --apply-migrations`, as CI does), manual API testing, running the apps |
 | Staging | none locally | The [`live-verification`](../live-verification/SKILL.md) skill |
 
 To run the apps, prefer Infisical-injected env: `npm run dev:api` (port 3001) and `npm run dev:web`
@@ -64,10 +64,10 @@ is reused for up to 5 minutes;
 ### Local execution notes (what YAML alone does not explain)
 
 - **API Nest build:** `npm run build -w apps/api` runs `nest build` (as `lint-and-typecheck` and the API image do), catching emit and decorator errors that `tsc` (`check-types`) misses.
-- **Dependency-cruiser rule self-test:** `npm run check:dep-cruiser:rules` proves the `modules/` wiring rules still fire (run alongside `npm run check:dep-cruiser` in `dependency-cruiser`).
+- **Dependency-cruiser rule self-test:** `npm run check:dep-cruiser:rules` proves the `modules/` wiring rules still fire (run alongside `npm run check:dep-cruiser` in `lint-and-typecheck`).
 - **API AI evals:** `npm run test:ai-evals -w apps/api` runs in `api-tests` alongside `test` and `test:e2e`, and is not part of `ci:local-gate`.
-- **Browser floor and fold suites:** `npm run test:floor -w apps/web` (`web-responsive-floor`) and `npm run test:fold -w apps/landing` (`landing-fold`) — see [Browser suites](#browser-suites).
-- **Timezone parity (`TZ=Asia/Tokyo`):** Mobile specs that assert calendar days must build dates with local-time constructors, not ISO strings ending in `Z`. CI runs `apps/mobile` in UTC (`mobile-validate`) and again with `TZ=Asia/Tokyo` (`mobile-tests-tokyo`) so timezone bugs surface in one of the two.
+- **Browser floor and fold suites:** `npm run test:floor -w apps/web` and `npm run test:fold -w apps/landing`, both steps of `web-app-walk` — see [Browser suites](#browser-suites).
+- **Timezone parity (`TZ=Asia/Tokyo`):** Mobile specs that assert calendar days must build dates with local-time constructors, not ISO strings ending in `Z`. CI runs `apps/mobile` in UTC and again with `TZ=Asia/Tokyo`, both in `mobile-validate`, so timezone bugs surface in one of the two.
 - **Commit-range `BASE_SHA` and `--base`/`--head`:**
   - `npm run check:mobile-native-version`: run after `npm ci` with `BASE_SHA=$(git merge-base origin/main HEAD)` to judge your branch as CI does.
   - `npm run check:migration-safety` and `npm run check:secrets`: pass `-- --base "$(git merge-base origin/main HEAD)" --head HEAD` so commit-range rules run (`npm run ci:local-gate` threads these automatically).
@@ -88,7 +88,7 @@ rendered page, so nothing drifts and nothing needs regenerating. The snapshot su
 committed PNGs was deleted because its baselines drifted with every Chromium bump.
 **Never re-add an `--update-snapshots` step to a checklist** — there are no baselines to update.
 
-- A new spec in `apps/web/tests/visual/` that runs signed out joins `web-responsive-floor`
+- A new spec in `apps/web/tests/visual/` that runs signed out joins `npm run test:floor`
   automatically. One that signs in skips there, and runs in no job until it is added to the `specs`
   list in `scripts/ci/web-walk.sh`, which `web-app-walk` runs on a real stack. Which spec runs where:
   that folder's `README.md`, and

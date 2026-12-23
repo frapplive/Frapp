@@ -247,7 +247,7 @@ function main() {
   if (!existsSync(SQUAWK_BIN)) {
     // Advisory checks must not fail the build on their own tooling. Say so
     // loudly and pass — a missing linter is a CI problem, not a migration
-    // problem, and the drift gate is what actually protects the database.
+    // problem, and `migration-replay` is what actually protects the database.
     console.warn(
       `::warning::squawk not found at ${SQUAWK_BIN}. Skipping lock-safety linting (run \`npm ci\`).`,
     );

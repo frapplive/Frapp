@@ -15,6 +15,7 @@ import {
 } from "./use-frapp-client";
 import { markLegalAcceptanceRecorded } from "./legal-acceptance";
 import { inviteLongDate } from "./invite-card";
+import { rushPipelineKeys } from "./use-rush-pipeline";
 import type { components } from "@repo/api-sdk";
 
 /**
@@ -257,20 +258,57 @@ export function chapterLinkExpiryLabel(
   return link.status === "expired" ? `Expired ${date}` : `Works until ${date}`;
 }
 
-export function useEmailInvites() {
-  const client = useFrappClient();
+/**
+ * Refresh what lists invites, and the prospect one was sent from, whose page
+ * says it went.
+ */
+function useInvitesChanged() {
   const chapterId = useActiveChapterId();
   const queryClient = useQueryClient();
+  return (prospectId?: string) => {
+    void queryClient.invalidateQueries({ queryKey: ["invites", chapterId] });
+    if (prospectId) {
+      void queryClient.invalidateQueries({
+        queryKey: rushPipelineKeys.pipeline(chapterId),
+      });
+    }
+  };
+}
+
+/**
+ * A single-use link of a prospect's own (`POST /v1/invites`), which marks
+ * them joined as an emailed invite does.
+ */
+export function useCreateProspectLink() {
+  const client = useFrappClient();
+  const changed = useInvitesChanged();
+  return useMutation({
+    mutationKey: ["invites", "create-prospect-link"],
+    mutationFn: async (body: { role: string; rush_candidate_id: string }) => {
+      const { data, error } = await client.POST("/v1/invites", { body });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (_link, body) => changed(body.rush_candidate_id),
+  });
+}
+
+export function useEmailInvites() {
+  const client = useFrappClient();
+  const changed = useInvitesChanged();
   return useMutation({
     mutationKey: ["invites", "email-invites"],
-    mutationFn: async (body: { role?: string; emails: string[] }) => {
+    mutationFn: async (body: {
+      role?: string;
+      emails: string[];
+      /** The prospect it was sent from, whom the join marks (one address). */
+      rush_candidate_id?: string;
+    }) => {
       const { data, error } = await client.POST("/v1/invites/email", { body });
       if (error) throw error;
       return data;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["invites", chapterId] });
-    },
+    onSuccess: (_answer, body) => changed(body.rush_candidate_id),
   });
 }
 

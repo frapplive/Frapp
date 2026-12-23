@@ -1,4 +1,3 @@
-import { ServiceUnavailableException } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
 import type { ErrorEvent } from '@sentry/nestjs';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -13,6 +12,7 @@ import {
   cliSucceeded,
   defaultRunSentryCli,
 } from './upload-sentry-sourcemaps';
+import { UnavailableError } from '#domain/errors/domain-error';
 
 /**
  * End-to-end wiring test for the **real** Sentry SDK (issue #682).
@@ -666,10 +666,9 @@ describe('Sentry SDK integration', () => {
         headers: { 'request-id': RAW_FIELD_MARKER },
       });
       Sentry.captureException(
-        new ServiceUnavailableException(
-          'Billing service is temporarily unavailable',
-          { cause },
-        ),
+        new UnavailableError('Billing service is temporarily unavailable', {
+          cause,
+        }),
       );
       await Sentry.flush(2000);
 
@@ -680,7 +679,7 @@ describe('Sentry SDK integration', () => {
       // also sets a fingerprint (`all-exceptions.filter.sentry.spec.ts`).
       expect(values.map((value) => value.type)).toEqual([
         'Error',
-        'ServiceUnavailableException',
+        'UnavailableError',
       ]);
       const [shippedCause, outer] = values;
       expect(outer.value).toBe('Billing service is temporarily unavailable');

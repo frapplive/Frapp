@@ -1,8 +1,3 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
 import { CHAT_MUTE_REFUSALS, ChatMuteService } from './chat-mute.service';
 import type { IChatMuteRepository } from '#domain/repositories/chat-mute.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
@@ -20,6 +15,11 @@ import {
   tieredChapterMembers,
   tieredRankContext,
 } from '#test/helpers/tiered-chapter.fixture';
+import {
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const CHANNEL_ID = '0c000000-0000-4000-8000-000000000001';
 
@@ -125,13 +125,13 @@ describe('ChatMuteService', () => {
   describe('the rank rule (a timeout’s)', () => {
     it('refuses yourself, the President and anyone at or above you', async () => {
       await expect(mute(MEMBER.vicePresident)).rejects.toThrow(
-        new ForbiddenException(CHAT_MUTE_REFUSALS.self),
+        new NotAllowedError(CHAT_MUTE_REFUSALS.self),
       );
       await expect(mute(MEMBER.president)).rejects.toThrow(
-        new ForbiddenException(CHAT_MUTE_REFUSALS.wildcard),
+        new NotAllowedError(CHAT_MUTE_REFUSALS.wildcard),
       );
       await expect(mute(MEMBER.vicePresident, USER.riskChair)).rejects.toThrow(
-        new ForbiddenException(CHAT_MUTE_REFUSALS.outOfReach),
+        new NotAllowedError(CHAT_MUTE_REFUSALS.outOfReach),
       );
       expect(muteRepo.upsert).not.toHaveBeenCalled();
     });
@@ -150,13 +150,13 @@ describe('ChatMuteService', () => {
 
   it('refuses a DM', async () => {
     channel = { ...channel, type: 'DM' };
-    await expect(mute(MEMBER.brother)).rejects.toThrow(BadRequestException);
+    await expect(mute(MEMBER.brother)).rejects.toThrow(InvalidInputError);
   });
 
   it('refuses muting a member who can’t read the channel, and unmutes them silently', async () => {
     memberReads = false;
     await expect(mute(MEMBER.brother)).rejects.toThrow(
-      new BadRequestException(CHAT_MUTE_REFUSALS.cantRead),
+      new InvalidInputError(CHAT_MUTE_REFUSALS.cantRead),
     );
 
     mutes = [
@@ -186,7 +186,7 @@ describe('ChatMuteService', () => {
     members = members.map((m) =>
       m.id === MEMBER.brother ? { ...m, chapter_id: 'elsewhere' } : m,
     );
-    await expect(mute(MEMBER.brother)).rejects.toThrow(NotFoundException);
+    await expect(mute(MEMBER.brother)).rejects.toThrow(NotFoundError);
   });
 
   it('unmutes under the same rule, logging and telling only when there was a mute', async () => {
@@ -235,7 +235,7 @@ describe('ChatMuteService', () => {
         channelId: CHANNEL_ID,
         actorUserId: USER.riskChair,
       }),
-    ).rejects.toThrow(new ForbiddenException(CHAT_MUTE_REFUSALS.outOfReach));
+    ).rejects.toThrow(new NotAllowedError(CHAT_MUTE_REFUSALS.outOfReach));
     expect(muteRepo.delete).not.toHaveBeenCalled();
   });
 
@@ -295,7 +295,7 @@ describe('ChatMuteService', () => {
         channelId: null,
         actorUserId: USER.riskChair,
       }),
-    ).rejects.toThrow(new ForbiddenException(CHAT_MUTE_REFUSALS.outOfReach));
+    ).rejects.toThrow(new NotAllowedError(CHAT_MUTE_REFUSALS.outOfReach));
   });
 
   it('reads the caller’s own mutes', async () => {

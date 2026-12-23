@@ -1,4 +1,3 @@
-import { NotFoundException } from '@nestjs/common';
 import {
   eventAttendanceFor,
   eventLimitsAudience,
@@ -9,6 +8,7 @@ import {
   type EventTimingFields,
 } from '@repo/validation';
 import { SystemPermissions } from '#domain/constants/permissions';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 /**
  * `spec/behavior/events.md` § Attendance by role. The API's one door to the
@@ -265,12 +265,12 @@ export async function visibleEventWithOrganizerRole<
   userId: string,
   lookups: EventViewerLookups,
 ): Promise<{ event: E; role: EventOrganizerRole }> {
-  if (!event) throw new NotFoundException('Event not found');
+  if (!event) throw new NotFoundError('Event not found');
   const viewer = await resolveEventViewer(chapterId, userId, lookups);
   const visible = viewer
     ? isEventVisibleWith(event, viewer)
     : !eventLimitsAudience(event);
-  if (!visible) throw new NotFoundException('Event not found');
+  if (!visible) throw new NotFoundError('Event not found');
   return { event, role: organizerRoleWith(event, viewer, userId) };
 }
 
@@ -285,7 +285,7 @@ export async function visibleEventOrNotFound<E extends EventAttendanceFields>(
   lookups: EventViewerLookups,
 ): Promise<E> {
   if (!event || !(await isEventVisibleTo(event, chapterId, userId, lookups))) {
-    throw new NotFoundException('Event not found');
+    throw new NotFoundError('Event not found');
   }
   return event;
 }

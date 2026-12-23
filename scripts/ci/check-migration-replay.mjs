@@ -470,7 +470,7 @@ export async function runReplayGate({
 
   const remote = await fetchAppliedMigrations({ accessToken, projectRef, fetchImpl });
   if (!remote.ok) {
-    // Deliberately fatal, matching `migration-drift`'s posture: an unreadable
+    // Deliberately fatal, matching `migration-order`'s posture: an unreadable
     // production state means this gate verified nothing, and "verified nothing"
     // must never render as a green check.
     console.error(`::error::Could not read ${label}'s applied migrations: ${remote.error}`);

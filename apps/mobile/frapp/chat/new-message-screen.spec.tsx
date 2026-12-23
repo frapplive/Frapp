@@ -98,8 +98,6 @@ vi.mock("@repo/hooks", async () => {
     useGetOrCreateDm: () => ({ mutateAsync: state.startDm }),
     useCreateGroupDm: () => ({ mutateAsync: state.startGroup }),
     // The composer's `@` and `+` list, closed here.
-    useRecordMentionLabelFor: () => (target: { id: string }) => target.id,
-    useRefreshTaskMentionsAfterSend: () => () => undefined,
     useNowDate: () => new Date("2026-12-05T12:00:00Z"),
     useRecordMentionsOn: () => ({
       tasks: false,
@@ -111,6 +109,16 @@ vi.mock("@repo/hooks", async () => {
     useGifAvailability: () => ({ available: false, provider: "" }),
   };
 });
+// An edit's `+` links read as the label a pick writes (#6990).
+vi.mock("@repo/hooks/record-mentions", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useRecordMentionLabelFor: () => (target: { id: string }) => target.id,
+}));
+// What went out, for the tasks it links (#7062).
+vi.mock("@repo/hooks/task-mentions", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useRefreshTaskMentionsAfterSend: () => () => undefined,
+}));
 vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: state.offline }),
 }));

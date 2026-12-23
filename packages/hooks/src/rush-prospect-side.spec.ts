@@ -127,6 +127,19 @@ describe("rushProspectSideView", () => {
     });
   });
 
+  it("reads the mark, not a stage picker, for someone a mark placed", () => {
+    expect(
+      view({ candidate: candidate({ stage: "bid", bid_state: "extended" }) }),
+    ).toMatchObject({ canMove: false, stage: "Bid given" });
+    expect(
+      view({ candidate: candidate({ stage: "bid", bid_state: "accepted" }) }),
+    ).toMatchObject({ canMove: false, stage: "Joined" });
+    // Closed after a bid is a place their stage gives them again.
+    expect(
+      view({ candidate: candidate({ stage: "no", bid_state: "extended" }) }),
+    ).toMatchObject({ canMove: true, stage: "no" });
+  });
+
   it("never lets the viewer set their own follow-up", () => {
     expect(
       view({ candidate: candidate({ user_id: "me" }) }).canEditFollowUp,

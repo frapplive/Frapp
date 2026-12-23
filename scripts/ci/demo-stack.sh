@@ -52,5 +52,5 @@ update public.users set whats_new_seen_version = '9999-12-31#9999'
   where id = 'c0ffee00-0000-4000-8000-100000000001';
 SQL
 
-npm run build -w apps/api
+bash scripts/ci/background.sh finish api-build npm run build -w apps/api
 bash scripts/ci/demo-api.sh

@@ -1,4 +1,3 @@
-import { BadRequestException } from '@nestjs/common';
 import {
   MAX_BACKWORK_UPLOAD_BYTES,
   MAX_BACKWORK_UPLOAD_LABEL,
@@ -10,6 +9,7 @@ import {
   assertUploadRequestAllowed,
   mintChapterUpload,
 } from './chapter-upload';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 // Documents, Backwork, chat attachments, service hours, tasks and the profile
 // photo all gate an upload request here (#4645), so the messages each one's
@@ -21,8 +21,8 @@ function refusal(run: () => void): string {
   try {
     run();
   } catch (error) {
-    expect(error).toBeInstanceOf(BadRequestException);
-    return (error as BadRequestException).message;
+    expect(error).toBeInstanceOf(InvalidInputError);
+    return (error as InvalidInputError).message;
   }
   throw new Error('expected a 400');
 }

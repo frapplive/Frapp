@@ -71,7 +71,7 @@ export const UNKNOWN_MEMBER_LABEL = "Unknown member";
  * the rows are the same person, which a generic label on one and an id prefix
  * on the other made impossible (#2422). A caller that shows extra identity
  * beside the label (an email, the full id in a fine's picker) adds it around
- * this, never instead of it. Not for copy a non-member reads (a PNM's bid
+ * this, never instead of it. Not for copy a non-member reads (an invite
  * email): the id prefix means nothing outside the chapter.
  *
  * Both arguments are `unknown` because not every caller holds a contract-typed

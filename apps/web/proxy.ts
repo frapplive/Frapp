@@ -11,12 +11,13 @@ export const AUTH_ROUTES = ["/sign-in"];
 /**
  * The pages a session is needed for: every page of the new Frapp's shell,
  * and its pages outside it that an account reaches (joining, the welcome,
- * Start a council, bid night, founding a chapter). Not sign-in, the public
- * pages (`/f/<slug>`, `/withdraw`, `/recruitment/confirm`), the bid page
- * (`/bid`, which asks for a sign-in itself) or `/desktop-sign-in`. The old
- * app's addresses whose job moved never reach the proxy: `next.config.js`
- * redirects them first (`frapp/flip-map.js`). `tests/proxy.spec.ts` holds
- * every page of the shell to this list.
+ * Start a council, founding a chapter). Not sign-in, the public pages
+ * (`/f/<slug>`, `/withdraw`, and `/bid` and `/recruitment/confirm`, where old
+ * bid links land), `/council-review` and the school's `/school` (which ask for
+ * a sign-in themselves) or `/desktop-sign-in`. The old app's addresses whose
+ * job moved never reach the proxy: `next.config.js` redirects them first
+ * (`frapp/flip-map.js`). `tests/proxy.spec.ts` holds every page of the shell
+ * to this list.
  */
 export const PROTECTED_ROUTE_PREFIXES = [
   "/dashboard",
@@ -41,14 +42,19 @@ export const PROTECTED_ROUTE_PREFIXES = [
   "/join",
   "/welcome",
   "/start-council",
-  "/bid-night",
   // Founding a chapter (Cutover 4.4, #6562).
   "/found",
 ];
 
-function needsAuth(pathname: string) {
-  return PROTECTED_ROUTE_PREFIXES.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+/** Gated alone: a council's Recruitment, with a public page under it. */
+export const PROTECTED_PAGES = ["/recruitment"];
+
+export function needsAuth(pathname: string) {
+  return (
+    PROTECTED_PAGES.includes(pathname) ||
+    PROTECTED_ROUTE_PREFIXES.some(
+      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+    )
   );
 }
 
@@ -134,7 +140,7 @@ function readSupabaseEnv(): SupabaseEnv | null {
  * `createServerClient` is invoked per request (never at module load) so this
  * module can be imported in environments without production Supabase secrets.
  *
- * The CI Playwright job (`web-responsive-floor`) is not an example of the
+ * The signed-out Playwright run in CI (`npm run test:floor`) is not an example of the
  * missing-vars path, despite being the usual reason this matters:
  * `playwright.config.ts` injects stand-ins for both vars, so it reaches
  * passthrough via the `SUPABASE_AUTH_BYPASS` branch in `readSupabaseEnv()`
@@ -203,7 +209,7 @@ export async function proxy(request: NextRequest) {
   const env = readSupabaseEnv();
 
   // Environments without Supabase credentials, or with SUPABASE_AUTH_BYPASS
-  // set (e.g. the Playwright `web-responsive-floor` job in CI), cannot make auth
+  // set (e.g. the signed-out Playwright run in CI), cannot make auth
   // decisions. All routes proceed without redirects so pages render their
   // actual content. Real deployments always have valid env vars and never
   // set the bypass flag.
@@ -280,8 +286,8 @@ export async function proxy(request: NextRequest) {
  *
  * Everything else keeps the proxy on every request, prefetch or not:
  *
- * - `/`, sign-in, `/join`, `/welcome`, `/start-council`, `/bid-night`,
- *   `/found` and `/dashboard` are static.
+ * - `/`, sign-in, `/join`, `/welcome`, `/start-council`, `/found` and
+ *   `/dashboard` are static.
  *   Next prefetches a static route whole and reuses that for the navigation
  *   with no second request, so a skipped prefetch would skip the redirect.
  * - `/` stays the plain string because Next only adds the root's transport
@@ -314,8 +320,8 @@ export const config = {
     "/join",
     "/welcome",
     "/start-council",
-    "/bid-night",
     "/found",
+    "/recruitment",
     "/dashboard/:path*",
     {
       source:

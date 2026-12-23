@@ -97,7 +97,6 @@ const REPO_ROOT = join(API_ROOT, '..', '..');
 const MIGRATIONS = join(REPO_ROOT, 'supabase', 'migrations');
 const PGLITE_HARNESS = join(REPO_ROOT, 'scripts', 'pglite');
 
-const CHAT_SERVICE_SPEC = 'application/services/chat.service.spec.ts';
 const CHAT_ATTACHMENT_SERVICE_SPEC =
   'application/services/chat-attachment.service.spec.ts';
 const CHAT_REACTION_SERVICE_SPEC =
@@ -261,7 +260,7 @@ const HTTP_LEDGER: Record<string, Entry> = {
   ChatController_getMessages_v1: {
     status: 'masked',
     proof: {
-      spec: CHAT_SERVICE_SPEC,
+      spec: 'application/services/chat-message-read.service.spec.ts',
       test: 'masks messages from a member the caller has blocked',
     },
   },
@@ -288,7 +287,7 @@ const HTTP_LEDGER: Record<string, Entry> = {
   ChatController_getPinnedMessages_v1: {
     status: 'masked',
     proof: {
-      spec: CHAT_SERVICE_SPEC,
+      spec: 'application/services/chat-message-read.service.spec.ts',
       test: 'masks the pinned list too, which is channel content and not an officer surface',
     },
   },
@@ -351,7 +350,7 @@ const HTTP_LEDGER: Record<string, Entry> = {
   ChatController_forwardMessage_v1: {
     status: 'masked',
     proof: {
-      spec: CHAT_SERVICE_SPEC,
+      spec: 'application/services/chat-forward.service.spec.ts',
       test: 'withholds the copy in its answer when the caller blocked the author',
     },
   },
@@ -382,14 +381,14 @@ const HTTP_LEDGER: Record<string, Entry> = {
   ChatController_setMessageFlag_v1: {
     status: 'masked',
     proof: {
-      spec: CHAT_SERVICE_SPEC,
+      spec: 'application/services/chat-mark.service.spec.ts',
       test: 'masks the flagged message it answers with, for a sender the caller has blocked',
     },
   },
   ChatController_clearMessageFlag_v1: {
     status: 'masked',
     proof: {
-      spec: CHAT_SERVICE_SPEC,
+      spec: 'application/services/chat-mark.service.spec.ts',
       test: 'masks the flagged message it answers with, for a sender the caller has blocked',
     },
   },
@@ -631,10 +630,16 @@ const DIRECT_READ_LEDGER: Record<string, Entry & { creates: number }> = {
     // The third create (20261213172443_house_change_ping, #6562) re-creates
     // it whole with one arm more: `house:<chapter>`, a contentless
     // "members changed" ping, read by that chapter's members as `events:` is.
-    creates: 3,
+    //
+    // The fourth (chat_signals_broadcast, #5754) adds `inbox:<user>`, a
+    // member's own chat signals, joined by that member alone. The trigger
+    // picks who gets each one as the row is written: a message sends ids and
+    // times, and a reaction from somebody the reader blocked isn't sent to
+    // them. `scripts/pglite/tiers/chat-signals.mjs` proves both.
+    creates: 4,
     status: 'open',
     issues: [2725],
-    why: "Authorizes Broadcast and Presence on `chat:channel:<id>`. Neither carries message content, and no client renders chat-topic presence (the push worker reads it). The one thing drawn is the typing indicator, which names the typist from that `userId` (#4325), and both clients drop a blocked member's `typing` from it (`visibleTypingUsers`, #2496). Open because that rule trusts the payload's client-written `userId`, which the insert policy does not check: a modified client can put another id in it, and so another member's name on the line (#2725).",
+    why: "Authorizes a member's own `inbox:<user>`, which carries no message text and no blocked member's reaction, and Broadcast and Presence on `chat:channel:<id>`. Neither of those carries message content, and no client renders chat-topic presence (the push worker reads it). The one thing drawn is the typing indicator, which names the typist from that `userId` (#4325), and both clients drop a blocked member's `typing` from it (`visibleTypingUsers`, #2496). Open because that rule trusts the payload's client-written `userId`, which the insert policy does not check: a modified client can put another id in it, and so another member's name on the line (#2725).",
     proof: {
       clientSpec: 'packages/chat-core/src/realtime-manager.spec.ts',
       test: "a blocked member's typing broadcast leaves the indicator empty",
@@ -655,8 +660,7 @@ const DIRECT_READ_LEDGER: Record<string, Entry & { creates: number }> = {
     status: 'no-foreign-content',
     why: "`to supabase_auth_admin` only, as `auth_admin_can_read_users`: the token hook reads each membership's tenant kind (#5933).",
   },
-  // #7606, PROOF ONLY: Way B's read-only role. Deleted with the policies if
-  // Way B loses the pick.
+  // The Resources read trial's role (#7606).
   ...Object.fromEntries(
     [
       'members',
@@ -673,7 +677,7 @@ const DIRECT_READ_LEDGER: Record<string, Entry & { creates: number }> = {
       {
         creates: 1,
         status: 'no-foreign-content' as const,
-        why: "`to resources_reader` only, the API's direct read-only connection (#7606). `authenticator` is not a member of it, so no client role reaches it.",
+        why: '`to resources_reader` only, a role no client could assume. `20261223031801` drops the policy and the role.',
       },
     ]),
   ),
@@ -967,7 +971,7 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
   },
   // Tasks up for grabs (2026-11-18): "Up for grabs" to everyone it is open
   // to, "<name> claimed" to whoever posted it, and an officer's hand-off
-  // through TaskService's assignment push. Each names the task as an officer
+  // through TaskNoticeService's assignment push. Each names the task as an officer
   // titled it, and the claimer's name. +1 for changing who may claim it
   // (#6302): the same "Up for grabs" to whoever newly may.
   'application/services/open-task.service.ts': {
@@ -1021,21 +1025,38 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
     calls: 1,
     entries: [MEMBER_TEXT],
   },
-  // The one `notifyUser` behind TaskService's and OpenTaskService's pushes
+  // The one `notifyUser` behind TaskNoticeService's and OpenTaskService's pushes
   // (`notifyQuietly`, 2026-11-18); its callers above say what each push
   // names: the task as an officer titled it, and a member's name.
   'application/services/task-push.ts': {
     calls: 1,
     entries: [MEMBER_TEXT],
   },
-  'application/services/task.service.ts': {
-    // +1 for a task for everyone (#4295 step 3): each copy's assignment push.
-    // +3 for a following group (#5473): "finished" to its members, the
-    // review push to one who can confirm, as the creator's names the task.
-    // +2 for Add people (#5905): a group's assignment pushes go through
-    // `notifyEachAssigned`, called once from a new group and once for
-    // members added later; the same push each copy always got.
-    calls: 14,
+  // Every push about a task is written here (#8763): given, done, confirmed
+  // and sent back, to its assignee, its creator and the group following it
+  // (#5473). Each names the task as an officer titled it. The files below
+  // only say when one goes out, so their counts are calls into this one.
+  'application/services/task-notice.service.ts': {
+    calls: 9,
+    entries: [MEMBER_TEXT],
+  },
+  'application/services/task-create.service.ts': {
+    calls: 1,
+    entries: [MEMBER_TEXT],
+  },
+  'application/services/task-edit.service.ts': {
+    calls: 1,
+    entries: [MEMBER_TEXT],
+  },
+  // Marked done, confirmed, sent back.
+  'application/services/task-completion.service.ts': {
+    calls: 3,
+    entries: [MEMBER_TEXT],
+  },
+  // Each copy's assignment push: a new group (#4295 step 3), and members
+  // added to one later (#5905).
+  'application/services/task-group.service.ts': {
+    calls: 2,
     entries: [MEMBER_TEXT],
   },
   'application/workers/scheduled-jobs.service.ts': {

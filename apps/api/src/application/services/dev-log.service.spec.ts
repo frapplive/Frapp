@@ -1,8 +1,3 @@
-import {
-  ConflictException,
-  NotFoundException,
-  UnauthorizedException,
-} from '@nestjs/common';
 import { sha256Hex } from '#domain/utils/token-hash';
 import { SYSTEM_SENDER_ID } from '#domain/constants/chat';
 import type {
@@ -20,6 +15,29 @@ import {
   validateDevLogEnv,
 } from './dev-log.service';
 import { RELEASE_NOTES, releaseNoteLineCount } from '@repo/validation';
+import {
+  ConflictError,
+  NotFoundError,
+  UnauthenticatedError,
+} from '#domain/errors/domain-error';
+
+// Notes of this spec's own: CI doesn't run it when only the real list changes (#8814).
+jest.mock('@repo/validation', () => ({
+  ...jest.requireActual<typeof import('@repo/validation')>('@repo/validation'),
+  RELEASE_NOTES: [
+    {
+      date: '2026-12-03',
+      title: 'Newest',
+      changes: ['Polls can close early.'],
+    },
+    {
+      date: '2026-12-02',
+      title: 'Before it',
+      changes: ['Events now show who is going.'],
+      web: ['The roster now sorts by last name.'],
+    },
+  ],
+}));
 
 const TOKEN = 'a'.repeat(64);
 const CHAPTER_ID = '11111111-1111-4111-8111-111111111111';
@@ -453,20 +471,20 @@ describe('DevLogService', () => {
 
     it('refuses a wrong token, a missing one, and the hash itself', () => {
       expect(() => service.assertToken('b'.repeat(64))).toThrow(
-        UnauthorizedException,
+        UnauthenticatedError,
       );
       expect(() => service.assertToken(undefined)).toThrow(
-        UnauthorizedException,
+        UnauthenticatedError,
       );
       // The stored value is not a credential: leaking it grants nothing.
       expect(() => service.assertToken(sha256Hex(TOKEN))).toThrow(
-        UnauthorizedException,
+        UnauthenticatedError,
       );
     });
 
     it('answers 404 while the Dev log is off, even for the right token', () => {
       delete process.env[DEV_LOG_ENV.tokenHash];
-      expect(() => service.assertToken(TOKEN)).toThrow(NotFoundException);
+      expect(() => service.assertToken(TOKEN)).toThrow(NotFoundError);
     });
   });
 
@@ -500,18 +518,18 @@ describe('DevLogService', () => {
 
     it('refuses to post when the channel is gone or archived', async () => {
       channelRepo.findById.mockResolvedValue(null);
-      await expect(service.post(post)).rejects.toThrow(ConflictException);
+      await expect(service.post(post)).rejects.toThrow(ConflictError);
       channelRepo.findById.mockResolvedValue({
         id: CHANNEL_ID,
         archived_at: '2026-11-11T00:00:00Z',
       });
-      await expect(service.post(post)).rejects.toThrow(ConflictException);
+      await expect(service.post(post)).rejects.toThrow(ConflictError);
       expect(messageRepo.insertIdempotent).not.toHaveBeenCalled();
     });
 
     it('refuses to post while the Dev log is off', async () => {
       delete process.env[DEV_LOG_ENV.channelId];
-      await expect(service.post(post)).rejects.toThrow(NotFoundException);
+      await expect(service.post(post)).rejects.toThrow(NotFoundError);
       expect(channelRepo.findById).not.toHaveBeenCalled();
     });
   });

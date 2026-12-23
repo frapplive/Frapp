@@ -9,8 +9,8 @@
 // everyone, so say why in the pull request that does it.
 //
 // Run: `npm run test:integration -w apps/api -- request-trip-limits` (needs a
-// local Supabase stack; skips cleanly without one). CI runs it in the advisory
-// `api-integration-tests` job (docs/guides/testing.md §6a).
+// local Supabase stack; skips cleanly without one). CI runs it on every API change
+// (docs/guides/testing.md §6a).
 
 // The app validates these at import. Nothing here reaches Stripe.
 process.env.STRIPE_SECRET_KEY ||= 'sk_test_dummy';
@@ -186,6 +186,7 @@ describeIntegration('Calls per request on the busy routes', () => {
     ['unread counts', 3, () => handlerCalls('get', 'channels/unread')],
     ['latest messages', 3, () => handlerCalls('get', 'channels/latest')],
     ['tasks', 1, () => handlerCalls('get', 'tasks')],
+    ['files', 1, () => handlerCalls('get', 'documents?minutes=true')],
     ['document folders', 1, () => handlerCalls('get', 'documents/folders')],
     // The one call, the documents list (#7606), and the account sync a session's
     // first request starts, which nothing waits on.

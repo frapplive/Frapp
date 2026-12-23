@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
-import { ForbiddenException, Logger } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import { ContentFreePropertyError } from '@repo/validation';
 import {
   hashChapterIdForAnalytics,
@@ -23,6 +23,7 @@ import {
 } from '#domain/repositories/member.repository.interface';
 import type { Member } from '#domain/entities/member.entity';
 import { memberFixture } from '#test/helpers/entity-fixtures';
+import { NotAllowedError } from '#domain/errors/domain-error';
 
 const SALT = 'test-env-salt';
 const USER_ID = 'user-123';
@@ -700,7 +701,7 @@ describe('AnalyticsService', () => {
         service.trackFromClient('opened-channel', USER_ID, {
           chapterId: 'chapter-b',
         }),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(members.findByUserAndChapter).toHaveBeenCalledWith(
         USER_ID,
         'chapter-b',

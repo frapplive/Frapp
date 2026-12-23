@@ -31,7 +31,8 @@ import { PAGE_PATHS, PLACE_PATHS, shellPageFor } from "./pages";
  * (`useCameBack`).
  */
 
-const { events, documents, members, photos, rush } = WEB_ADDRESS_PARAMS;
+const { events, documents, members, photos, rush, councilRecruitment } =
+  WEB_ADDRESS_PARAMS;
 
 /** A form or a mark acted on once: no address with one is gone back to. */
 const FORM_PARAMS: readonly string[] = [
@@ -55,6 +56,7 @@ const COVER_PARAMS: readonly string[] = [
   events.meeting,
   events.minutes,
   documents.document,
+  councilRecruitment.form,
 ];
 
 /** A record open beside its place's list, or over it. */
@@ -65,6 +67,8 @@ const BESIDE_PARAMS: readonly string[] = [
   members.member,
   photos.album,
   rush.prospect,
+  councilRecruitment.candidate,
+  councilRecruitment.chapter,
 ];
 
 /**

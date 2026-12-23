@@ -19,7 +19,7 @@ What someone changing a push, the notification list or a notification setting ha
 
 ### The desktop app
 - The desktop app gets no push. It raises a notification from each new row in the list, so the member's settings already hold. It never decides for itself what to mute, and it reads `data.quieted` to stay silent in quiet hours.
-- It also reads the list every minute, because a hidden window can lose its realtime connection and a missed ping isn't sent again.
+- It also reads the list every minute while a realtime connection is down, and every five while both are up (#8804), because a hidden window can lose its connection and a missed ping isn't sent again.
 - A hidden page doesn't count as reading a channel, so the phone still gets the push (2026-11-24). A visible window partly behind another still counts.
 
 ### The in-app list

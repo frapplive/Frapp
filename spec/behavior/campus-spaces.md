@@ -88,7 +88,7 @@ These ship after Campus 0 ([§ 8](#8-phasing)), but their shape is fixed now so 
 
 | Keyed on chapter today | Where | What a school-scoped channel needs |
 |---|---|---|
-| Realtime and PostgREST reads of `chat_messages`, `chat_message_actions` and the `chat:channel:<id>` topic | `can_read_chat_channel` / `can_read_chat_message`, which join `members` on the channel's `chapter_id` (`20260906203000`) | A school branch: an active `school_members` row and channel membership |
+| Realtime and PostgREST reads of `chat_messages`, `chat_message_actions` and the `chat:channel:<id>` topic | `can_read_chat_channel` / `can_read_chat_message`, which join `members` on the channel's `chapter_id` (`20260906203000`; the rule sits in `chat_channel_readable_by` since `20261223042534`), and the trigger functions that send chat's live signals to those members | A school branch: an active `school_members` row and channel membership |
 | Reaction hiding for blocks | `chat_viewer_has_blocked` joins `chat_member_blocks` on `chapter_id` (`20260924170000`) | Also consult `user_blocks` ([§ 5.4](#54-block)) |
 | Unread counts | `get_channel_unread_counts`, with its chapter-keyed block skip | A school-scoped count that skips `user_blocks` |
 | Reports | `chat_message_reports.chapter_id` is `not null` (`20260915210000`); the queue and removal resolve inside the caller's chapter | `school_id` with exactly one of the two set, and the campus queue ([§ 5.2](#52-who-moderates)) |
@@ -357,7 +357,7 @@ Discord's slowmode and verification-level account-age gates are the model ([guid
 
 - **A campus RSVP is its own record,** `campus_event_rsvps(campus_event_id, user_id, status)`, with Going and Maybe. It's not a chapter attendance row: chapter check-in awards points ([`events.md`](events.md)), and someone from another chapter isn't a member. Chapter events have no RSVP yet either: "RSVP intent … is not yet modelled" ([`events.md`](events.md)).
 - **The host sees who's going.** RSVPing is the person's own action toward the host, so the publishing chapter or council sees the names and shown chapters of members and alumni who RSVP'd, and a count. Other attendees see only the count, plus people from their own chapter who RSVP'd.
-  - **PNMs are counted, never named,** to any host. A PNM's RSVP isn't an interest in that chapter, and the recruitment spec decides what a chapter may know about a PNM. A PNM who wants a chapter to know them uses its interest form. A council host sees PNM counts only, matching the recruitment spec's in-season rule.
+  - **PNMs are counted, never named,** to any host. A PNM's RSVP isn't an interest in that chapter, and the recruitment spec decides what a chapter may know about a PNM. A PNM who wants a chapter to know them uses its interest form. A council host sees PNM counts only too: an RSVP isn't a sign-up, so it says nothing the council's own list may show.
 - **Capacity.** The publisher can set a cap; RSVPs past it join a waitlist that moves up automatically.
 - **Members of the publishing chapter** RSVP on the campus copy like anyone else. Nothing is added from the chapter side: chapter events have no RSVP, and adding one later wouldn't feed the campus count except as a pushed field.
 - **Reminders** go only to people who RSVP'd Going ([§ 7](#7-notifications)).

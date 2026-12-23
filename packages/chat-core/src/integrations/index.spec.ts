@@ -100,7 +100,7 @@ describe("filterSlashCommands", () => {
 
       const two = rushRow([MV, "rush:view", "rush:add", "rush:bid"]);
       expect(two?.usage).toBe("add @candidate | bid @candidate");
-      expect(two?.description).toBe("Add a candidate or extend a bid");
+      expect(two?.description).toBe("Add a candidate or mark a bid given");
     });
 
     it("needs rush:view for vote and bid, whose names dispatch looks up, and members:view for all", () => {

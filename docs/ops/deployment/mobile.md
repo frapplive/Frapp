@@ -285,8 +285,8 @@ latest `v*` tag before it builds and again before it uploads, and stops otherwis
 included. The manual path keeps the rule by hand.
 
 **Record every upload.** Each build uploaded to TestFlight or a Play track gets a
-`shipped-builds.json` entry before any tester installs it, because that list arms the required
-`api-contract-check` gate. The CI path opens that PR itself. By hand, it's
+`shipped-builds.json` entry before any tester installs it, because that list arms the contract
+check in the required `lint-and-typecheck`. The CI path opens that PR itself. By hand, it's
 [`apps/mobile/store/README.md` § Shipped builds and the API contract](../../../apps/mobile/store/README.md#shipped-builds-and-the-api-contract).
 
 **Version and build number.** `expo.version` in `apps/mobile/app.json` is still a manual bump
@@ -372,11 +372,11 @@ calls [`_mobile-build.yml`](../../../.github/workflows/_mobile-build.yml) (#3111
 2. **`record`** opens the PR that adds one `shipped-builds.json` entry per build whose
    submission EAS accepted, which may still be in Expo's queue
    (`scripts/ci/record-shipped-builds.mjs`). It uses the PR base sync GitHub App's token, because
-   a PR opened with the Actions `GITHUB_TOKEN` starts no CI, and that PR's `api-contract-check`
-   is the point. It merges itself (`AUTO_MERGE` in `_mobile-build.yml`; Paul, 2026-11-12), so the next `auto` ship sees the build: once `confirm` (step 3) sees every upload finish, the **`merge-record`** job turns on its squash auto-merge with the same App token, and its required checks still hold it. Not before, because a record PR that merged ahead of a failed upload would tag and plan around a build no store has. If an upload failed or never finished, or GitHub refuses auto-merge, that job comments on the PR instead: **drop any failed build's entry and merge it by hand before any tester installs the build.** A build from any
+   a PR opened with the Actions `GITHUB_TOKEN` starts no CI, and the contract check in that PR's
+   `lint-and-typecheck` is the point. It merges itself (`AUTO_MERGE` in `_mobile-build.yml`; Paul, 2026-11-12), so the next `auto` ship sees the build: once `confirm` (step 3) sees every upload finish, the **`merge-record`** job turns on its squash auto-merge with the same App token, and its required checks still hold it. Not before, because a record PR that merged ahead of a failed upload would tag and plan around a build no store has. If an upload failed or never finished, or GitHub refuses auto-merge, that job comments on the PR instead: **drop any failed build's entry and merge it by hand before any tester installs the build.** A build from any
    other commit is refused, not recorded. The run summary lists every platform: its job's status,
    the version and build number, the upload result, and whether it was recorded.
-   If that PR's `api-contract-check` fails, `main` has already changed the API in a way the new
+   If that PR's contract check fails, `main` has already changed the API in a way the new
    build can't take: `main` is ahead of the tag, and nothing compared the change against this
    build until it was listed. Fix it on `main` before the next production ship, or waive a route
    no shipped binary calls ([`apps/mobile/store/README.md` § Shipped builds and the API contract](../../../apps/mobile/store/README.md#shipped-builds-and-the-api-contract)).
@@ -449,7 +449,7 @@ stops if a later ship has tagged another commit; dispatch Deploy production for 
   included, and waits for it like `confirm` does, with nothing rebuilt or redeployed. Merge the
   record PR by hand once the upload finished. To drop the entry, delete it from the record PR
   before merging, or, if that has merged, move it to the registry's `dropped` list with the run
-  as its reason, in a PR of its own (a plain deletion fails `api-contract-check`). A build that
+  as its reason, in a PR of its own (a plain deletion fails the contract check). A build that
   never reached a store can be dropped at once
   ([`apps/mobile/store/README.md` § Shipped builds and the API contract](../../../apps/mobile/store/README.md#shipped-builds-and-the-api-contract)).
 - **One platform uploaded and the other didn't build:** **Re-run failed jobs**, as above. Or merge

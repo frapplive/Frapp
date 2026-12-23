@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { isModuleEnabled } from '@repo/validation';
 import { SystemPermissions, WILDCARD } from '#domain/constants/permissions';
 import type { AskConversationOwner } from '#domain/repositories/ask-history.repository.interface';
@@ -22,10 +22,12 @@ import { EventService } from '../event.service';
 import { MeetingService } from '../meeting.service';
 import { RbacService } from '../rbac.service';
 import { mayReadTask } from '#domain/utils/task-read';
-import { TaskService } from '../task.service';
+import { TaskReadService } from '../task-read.service';
+import { TaskAudienceService } from '../task-audience.service';
 import { AGENT_READ_TOOLS, type AgentReadTool } from './agent/agent-tool';
 import type { AskHistoryRead } from './ask-history-reads';
 import { toolsMemberMayUse, type AgentToolSpec } from './ask-tool';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 /**
  * What one open decides for a saved turn:
@@ -101,7 +103,8 @@ export class AskHistoryAccessService {
     private readonly corpus: CorpusRetrievalService,
     private readonly meetings: MeetingService,
     private readonly events: EventService,
-    private readonly tasks: TaskService,
+    private readonly taskReads: TaskReadService,
+    private readonly taskAudiences: TaskAudienceService,
     @Inject(BACKWORK_RESOURCE_REPOSITORY)
     private readonly backwork: Pick<IBackworkResourceRepository, 'findByIds'>,
     private readonly rbac: RbacService,
@@ -216,17 +219,20 @@ export class AskHistoryAccessService {
           const rows = await Promise.all(
             chunk.map(async (id) => {
               try {
-                const task = await this.tasks.findById(id, chapterId);
+                const task = await this.taskReads.findById(id, chapterId);
                 const reads = await mayReadTask(
                   task,
                   userId,
                   false,
                   () =>
-                    (follows ??= this.tasks.followEntriesOf(chapterId, userId)),
+                    (follows ??= this.taskAudiences.followEntriesOf(
+                      chapterId,
+                      userId,
+                    )),
                 );
                 return [[id, reads ? READS_TASK : null] as const];
               } catch (error) {
-                if (error instanceof NotFoundException) return [];
+                if (error instanceof NotFoundError) return [];
                 throw error;
               }
             }),

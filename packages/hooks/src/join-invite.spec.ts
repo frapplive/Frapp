@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   MONTHS_LATER_DAYS,
   arrivedHouse,
+  inviteHeadingWords,
   invitePanelLine,
   inviteSharerName,
   joinInviteFrom,
   type InviteHouse,
   type InviteSharer,
 } from "./join-invite";
+import { JOIN_WORDS } from "@repo/validation";
 import type { InviteDetails } from "./invite-card";
 import type { House } from "./use-house";
 
@@ -249,5 +251,64 @@ describe("invitePanelLine", () => {
     );
     const dead = joinInviteFrom(card({ state: "expired", house: null }), {});
     expect(invitePanelLine(dead)).toBeNull();
+  });
+});
+
+describe("the heading's words (#8792)", () => {
+  const SENT = "2026-11-08T12:00:00.000Z";
+  const invite = (state: "live" | "expired", sharer: InviteSharer | null) => ({
+    chapter_name: "Northfield",
+    university: "State University",
+    member_count: 47,
+    sent_at: SENT,
+    state,
+    sharer,
+    house: state === "live" ? house() : null,
+  });
+  const words = (
+    card: ReturnType<typeof invite>,
+    viewerMemberId: string | null = null,
+  ) =>
+    inviteHeadingWords(
+      card,
+      joinInviteFrom(card, { now: NOW, viewerMemberId }),
+      "Jordan",
+    );
+
+  it("says who saved the seat, over the chapter and its school", () => {
+    expect(words(invite("live", MARCUS))).toEqual({
+      eyebrow: JOIN_WORDS.eyebrow("Northfield", "State University"),
+      title: JOIN_WORDS.liveTitle("Marcus H."),
+      faced: true,
+      line: JOIN_WORDS.sharerLine("Marcus H.", "Treasurer", SENT),
+    });
+  });
+
+  it("lets the chapter speak for a link nobody shared", () => {
+    expect(words(invite("live", null))).toMatchObject({
+      title: JOIN_WORDS.noSharerTitle,
+      faced: true,
+      line: JOIN_WORDS.chapterLine("Northfield", 47),
+    });
+  });
+
+  it("names who sent a dead link, or the chapter when nobody did", () => {
+    expect(words(invite("expired", MARCUS))).toMatchObject({
+      title: JOIN_WORDS.expiredTitle,
+      faced: true,
+      line: JOIN_WORDS.expiredSharerLine("Marcus H.", SENT),
+    });
+    expect(words(invite("expired", null)).line).toBe(
+      JOIN_WORDS.chapterLine("Northfield", 47),
+    );
+  });
+
+  it("greets a member by name with no face, and with when they moved in", () => {
+    expect(words(invite("live", MARCUS), "m-1")).toMatchObject({
+      title: JOIN_WORDS.memberTitle("Jordan"),
+      faced: false,
+      line: JOIN_WORDS.memberLine(RECENT, "Fall 2026"),
+    });
+    expect(words(invite("expired", MARCUS), "m-1").line).toBe("Northfield");
   });
 });

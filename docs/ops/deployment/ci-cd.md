@@ -41,7 +41,7 @@ production** with a commit SHA, or with `sha` empty for the workflow to pick one
 does, with `environment: production` ([#2805](https://github.com/pdcarlson/Frapp/issues/2805)); its
 layers are that job's steps named `inputs.environment == 'production'`:
 
-1. **Typed confirmation** (`DEPLOY TO PRODUCTION`) — checked in an unscoped `validate` job before any secret is read and before GitHub asks anyone to Approve.
+1. **No re-run** — an unscoped `validate` job refuses one before any secret is read and before GitHub asks anyone to Approve. Nothing has to be typed to start a deploy: the owner's click (step 3) is the check.
 2. **Commit validation** — trim, then the SHA must be an ancestor of `main` _and_ have green CI, asserted against the required-check list branch protection uses, intersected with the jobs that commit's own workflows define (`scripts/ci/validate-deploy-sha.mjs`). Still unscoped. A bad paste fails here with no reviewer request (run 34234768094 sat on Approve, then died at Validate).
    With `sha` empty, `scripts/ci/resolve-deploy-sha.mjs` picks the commit first (#3114), then the pick takes the same validation as a paste and leaves `validate` through the same `sha` output, so `deploy`, `release`, the opt-in store build (`mobile`) and `deploy-outcome` treat both alike. Which commit it picks, and the job summary that names it before the approval: [`promotion.md` § Production: one path, two scopes](../database/promotion.md#production-one-path-two-scopes).
    Last in `validate`, a **What's new check** warns, and never fails, when something members could notice changed since production's release tag but `packages/validation/src/release-notes.ts` gained neither a newer entry nor new lines in the newest one, or when that day's entry got shorter. A commit behind the tag (a rollback) is skipped. What counts as "could notice" is the header of `scripts/ci/release-notes-freshness.mjs` ([#3804](https://github.com/pdcarlson/Frapp/issues/3804)); why it matters to members: [`screens.md` s16](../../../spec/ui/mobile/screens.md).
@@ -105,7 +105,7 @@ layers are that job's steps named `inputs.environment == 'production'`:
 > updated_). Re-run the **Release** workflow with the live SHA. Job ids on that run were `deploy` /
 > `release` / `report` (`needs:` keys those); the UI labels now say migrate-then-ship,
 > mint-tag, and summarize. **Amended 2026-09-08:** an unscoped `validate` job now runs first
-> (confirm / trim / `validate-deploy-sha.mjs`); `release` and `report` still consume
+> (trim / `validate-deploy-sha.mjs`); `release` and `report` still consume
 > `needs.deploy.outputs.*`.
 >
 > **Amended 2026-09-14** — both claims this paragraph used to make about `run-name` and

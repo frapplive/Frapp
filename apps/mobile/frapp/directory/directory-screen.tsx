@@ -11,6 +11,7 @@ import {
   type DirectoryRow,
 } from "@repo/hooks";
 import {
+  directoryEmptyWords,
   directoryLookedThrough,
   directoryModulesOn,
   directoryRowFacts,
@@ -32,6 +33,7 @@ import {
   addPledgeClassLabel,
 } from "@repo/validation";
 import { useChapterModules } from "../chat/chapter-modules";
+import { SchoolSection } from "../council/school-section";
 import { MEMBER_PARAM } from "../shell/places";
 import { useOpenMember } from "./member-sheet";
 import { firstParam } from "@/lib/route-params";
@@ -327,6 +329,9 @@ export function DirectoryScreen({
             menuFor={rowActions.menuFor}
           />
         )}
+        {dir.council && list !== "invited" && resting && !dir.search.on ? (
+          <SchoolSection />
+        ) : null}
       </View>
       {rowActions.node}
       {dir.can.invite ? (
@@ -450,13 +455,7 @@ function ListBody({
   } else if (dir.total === 0) {
     body = (
       <EmptyLine
-        line={
-          list === "alumni"
-            ? WORDS.noAlumni
-            : list === "new"
-              ? WORDS.noNewMembers
-              : WORDS.noActives
-        }
+        line={directoryEmptyWords(dir)}
         action={
           onInvite && (list === "actives" || list === "all") ? (
             <Button
@@ -742,10 +741,7 @@ function SearchResults({
     <>
       {search.actives.length > 0 ? (
         <View>
-          <SectionHeader
-            title={dir.split || dir.council ? WORDS.members : WORDS.actives}
-            count={search.actives.length}
-          />
+          <SectionHeader title={WORDS.members} count={search.actives.length} />
           <MemberRows
             rows={search.actives}
             onOpen={onOpen}

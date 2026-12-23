@@ -2,13 +2,15 @@
 
 > **Status: Approved; being built.** Paul reviewed it on 2026-11-11 and made the calls in [§ Decisions](#decisions-for-paul), and approved the build on 2026-11-23, due 2027-01-11. The plan and record are [#5833](https://github.com/frapplive/Frapp/issues/5833), one sub-issue per slice of [§ Phasing](#phasing).
 >
-> _(Updated 2026-11-24, [#5974](https://github.com/frapplive/Frapp/issues/5974); Winston, `gampheadband`.)_ Paul approved the IFC recruitment work on 2026-11-23, due 2027-01-11 ([#5833](https://github.com/frapplive/Frapp/issues/5833)). **Built so far:** [§ The council master list](#the-council-master-list)'s identity, duplicates and merge queue, the in-season counts and the logged phone reveal (API only, no screens yet), and [§ Retention and deletion](#retention-and-deletion)'s 180-day clock for PNM records. Where they differ from this text is recorded in [`school-layer.md`](../architecture/school-layer.md) § 2.5 and § 3.3, each as "#5974". The rest is still proposed, and the lines below about nothing being scheduled predate the approval.
+> _(Updated 2026-11-24, [#5974](https://github.com/frapplive/Frapp/issues/5974); Winston, `gampheadband`.)_ Paul approved the IFC recruitment work on 2026-11-23, due 2027-01-11 ([#5833](https://github.com/frapplive/Frapp/issues/5833)). **Built so far:** [§ The council master list](#the-council-master-list)'s identity, duplicates and merge queue, the logged phone reveal and [the council's Recruitment page](#the-councils-recruitment-page) (#8788, 2026-12-22), and [§ Retention and deletion](#retention-and-deletion)'s 180-day clock for PNM records. Where they differ from this text is recorded in [`school-layer.md`](../architecture/school-layer.md) § 2.5 and § 3.3, each as "#5974". The rest is still proposed, and the lines below about nothing being scheduled predate the approval.
 >
 > Part of [#4192](https://github.com/pdcarlson/Frapp/issues/4192). Asked by: Winston (`whewitt-frapp`), 2026-11-11.
 > GitHub hides that account's issues and PRs (#4192, epic #4226 and its sub-issues) since 2026-11-11; the visible record is [#5833](https://github.com/frapplive/Frapp/issues/5833) (2026-11-21, Winston as `gampheadband`).
 >
 > **What's built moves out.** As each slice ships, its rules move into [`rush.md`](rush.md) (chapter side) or a council spec, and this file shrinks to what is still proposed. Until a rule has moved, [`rush.md`](rush.md) and the code own what recruitment does, and nothing here overrides them.
 > - **Built (#5924):** stage categories with default stages, tags, ratings and notes, with `rush:read_notes`: [`rush.md` § Pipeline](rush.md#pipeline).
+>
+> _Changed in [#8823](https://github.com/frapplive/Frapp/issues/8823) by pdcarlson, 2026-12-22:_ Frapp stays out of the bidding process. Chapters give bids themselves and mark them by hand ([`rush.md` § Bids](rush.md#bids)), so this file no longer proposes a bid that Frapp sends, holds, expires or takes an answer to.
 
 This is the **behavior** part of the #4192 design. Three sibling designs own the rest, and this file names what it needs from each:
 
@@ -46,7 +48,7 @@ This is the **behavior** part of the #4192 design. Three sibling designs own the
 5. [Chapter interest forms](#chapter-interest-forms)
 6. [The chapter Rush module](#the-chapter-rush-module)
 7. [Eligibility](#eligibility)
-8. [Council rules and bid day](#council-rules-and-bid-day)
+8. [Council rules](#council-rules)
 9. [The PNM's own view](#the-pnms-own-view)
 10. [Retention and deletion](#retention-and-deletion)
 11. [Phasing](#phasing)
@@ -68,7 +70,7 @@ This is the **behavior** part of the #4192 design. Three sibling designs own the
 
 | Actor | Where they act | What they can reach |
 | --- | --- | --- |
-| PNM | The public form (no account), then their own PNM view once their email is verified | Their own record, interests, eligibility, bids and releases |
+| PNM | The public form (no account), then their own PNM view once their email is verified | Their own record, interests, eligibility and releases |
 | Chapter member | Their chapter's Rush module, gated by the `rush:*` keys | Their chapter's candidates, plus the master-list fields the council shares |
 | Council officer | The council's Recruitment area, gated by the council keys below | What PNMs and chapters push up. Never a chapter's pipeline |
 | School office (Greek life) | A role on the council holding `council:grades_import` and `council:recruitment_reports` | Imports grades. Reads verdicts and reports |
@@ -77,8 +79,8 @@ This is the **behavior** part of the #4192 design. Three sibling designs own the
 
 | Key | Allows |
 | --- | --- |
-| `council:recruitment_view` | Read the master list: PNM fields, interest **counts**, eligibility verdicts, acceptances. Contact details, per-chapter detail and bids follow [§ Officers in a chapter](#council-officers-are-also-chapter-members) |
-| `council:recruitment_manage` | The council's registration form, roster imports, merges, season dates and rules, bid-day release |
+| `council:recruitment_view` | Read the master list: PNM fields, the forms they filled out, the chapters they picked, eligibility verdicts, acceptances. Phone numbers and bids follow [§ Officers in a chapter](#council-officers-are-also-chapter-members) |
+| `council:recruitment_manage` | The council's registration form, roster imports, merges, season dates and rules |
 | `council:grades_import` | Upload grade files and see the import summary. Nothing else |
 | `council:eligibility_manage` | Set the eligibility rule, override a verdict, read the reason behind a verdict. **Never reads GPA or credits.** If a later decision stores them, reading them is its own explicit grant ([§ Eligibility](#eligibility)). Includes `council:grades_import` |
 | `council:recruitment_reports` | Export reports for the Greek life office |
@@ -102,8 +104,8 @@ Every rule below is checked against this week, not against one PNM and one chapt
 | Every day | Each recruiter | Texts their 5 to 10 prospects outside Frapp, then logs "texted" in two taps | Phone | Log a contact from the candidate row in two taps, with no form to fill |
 | Event night | 2 brothers at the door | Mark 20 to 40 PNMs present as they arrive | Phone | Search the PNM roster by first name and tap; works with one hand; repeat taps are harmless |
 | Chapter meeting | Whole chapter | Talks through the `bid_ready` list and votes | Phones in the room | One-tap vote on each candidate; results only to `rush:view_results` |
-| Bid night | President or recruitment chair | Extends 10 to 20 bids | Phone or laptop | Extend from the board; window and eligibility checks explain themselves in plain words when they block |
-| The whole season | Council VP of Recruitment | Watches registration, verdicts and bid counts | Laptop, web | Counts and totals only while the season is open ([below](#council-officers-are-also-chapter-members)) |
+| Bid night | President or recruitment chair | Gives 10 to 20 bids outside Frapp and marks each one given | Phone or laptop | One tap on each prospect, with an undo |
+| The whole season | Council VP of Recruitment | Watches registration, verdicts and bid counts | Laptop, web | Every candidate with the form they filled out, and bids as counts per chapter ([below](#council-officers-are-also-chapter-members)) |
 
 **Phone first.** Logging a contact, marking attendance, voting, moving a stage and reading a candidate's page must all work on mobile in the MVP. Setting up the form, managing stages and tags, merges, imports and reports may be web-only at first. The UI design owns the screens, but it may not move a phone action above to web-only.
 
@@ -116,11 +118,8 @@ Every route leads to the same record. A PNM is never created twice.
 1. **A chapter's interest form** ([below](#chapter-interest-forms)).
    - Once the chapter's council link is accepted, a submission is a push-up event that creates or finds the PNM and adds an interest.
    - The chapter's candidate is created in the same step.
-2. **The council's registration form.** The council has its own form, the same shape as a chapter form but with no chapter. Schools that run formal IFC registration point students there.
-   - It creates or finds the PNM, and adds no chapter interest.
-   - The council can add one question: "Which chapters are you interested in?"
-     - Each chapter ticked gets an interest, sourced `council_registration`, pushed **down**: that chapter gets a candidate.
-     - That's the PNM's own choice, so it isn't a chapter reading anything.
+2. **The council's own form** ([below](#the-councils-form)).
+   - It creates or finds the PNM. Each chapter ticked gets an interest and a candidate, sourced `council_registration`: the PNM's own choice, so it isn't a chapter reading anything.
 3. **An import from the school.** A CSV the school or council uploads, such as the incoming class or the school's own registration export.
    - Each row is created or matched as a PNM in an **imported, unverified** state, with the student ID the school supplied.
    - **An imported PNM is never shown to any chapter** until they verify their email and then either show interest or opt in to being shared ([§ What chapters see](#what-chapters-see-on-the-master-list)). Being on a school's list isn't consent to be recruited.
@@ -159,7 +158,7 @@ Every route leads to the same record. A PNM is never created twice.
 | --- | --- |
 | **Core, set by the council** | Legal first and last name; preferred name; verified email; school-supplied student ID; class year or entry term; phone (optional); pronouns (optional); major (optional); how they heard about recruitment; source and date |
 | **The council's own questions** | Up to 10, using the same question types as a chapter form |
-| **Derived** | Interests; eligibility verdict; release status; recruitment outcome (none, bid outstanding, accepted at a chapter, or withdrawn) |
+| **Derived** | Interests; eligibility verdict; release status; recruitment outcome (none, bid given, joined a chapter, or withdrawn) |
 
 **Never collected:** race, religion, health, sexual orientation, immigration status, or a photo the PNM didn't upload.
 - The form builder refuses a question whose label matches a short list of those topics, and says why.
@@ -172,11 +171,8 @@ The council never reads a chapter's pipeline. It holds only what was sent up.
 | Comes from | The event | What it carries |
 | --- | --- | --- |
 | The PNM | Form submission, registration | The core fields, which chapter, the source |
-| The PNM | Acceptance or decline of a bid | Which chapter, when |
 | The PNM | Withdrawal, deletion | The withdrawal or deletion |
-| The chapter | **Bid extended** | PNM, chapter, time, expiry. The chapter emits it when a member extends |
-| The chapter | **Bid declined (recorded), rescinded or expired** | The outcome and time |
-| The chapter | **Acceptance recorded and confirmed** | PNM, chapter, time. Sent only once the acceptance is confirmed ([§ Bids](#bids)) |
+| The chapter | **Bid given, said no, joined** | PNM, chapter, time. From the chapter's own marks ([§ Bids](#bids)) |
 | The school office | Grade import | Through the eligibility service only |
 
 **Chapter-private data has no event and never reaches the council:**
@@ -186,16 +182,26 @@ The council never reads a chapter's pipeline. It holds only what was sent up.
 
 ### Council officers are also chapter members
 
-An IFC officer is usually a brother in one of the chapters the council covers. If they could see which chapters a PNM is talking to, or who has bid on whom, their own chapter would see what the [chapter rules](#what-chapters-see-on-the-master-list) deny it. So while a season is open:
+An IFC officer is usually a brother in one of the chapters the council covers, so whoever opens the master list learns who is talking to a rival. Paul decided on 2026-12-22 that the council sees it all the same: "The whole point is for IfC in this case to be able to see a list of all candidates and what form they filled out to get into the master list." That replaced counts only until the season closes (Winston, 2026-11-11 and 2026-11-24). So, from the first day of a season:
 
-- **Interests and bids show as counts per PNM.** For example, "interested in 3 chapters" or "2 bids outstanding".
-- **Per-chapter aggregates show as totals.** For example, "Chapter A: 40 interested, 12 bids".
-  - Changed by Winston, 2026-11-24 (#5977): per-chapter interest totals wait for the close too. While a season is open or planned, the master list shows each PNM's count only, because totals beside the counts could tell where a PNM signed up.
-- **Which chapter a PNM chose shows only for acceptances.** An acceptance is public to the chapters anyway, as "Accepted elsewhere".
-- **Held bid-day bids show only as counts per chapter** before release.
-- **Per-PNM, per-chapter detail** (who is interested where, who bid on whom) opens to the council when the season closes, for reports.
+- **Every candidate shows the form or forms they filled out,** a chapter's or the council's, with the code it came from, and every chapter they picked.
+- **Someone who filled out two forms is one row.**
+- **Bids show as counts per chapter,** made and still out, never by name. By name the council sees only who joined.
+- **Only the President and the VP Recruitment open the list** until the council gives `council:recruitment_view` to someone else.
 - **Phone numbers** on the master list need `council:recruitment_manage`, and every view of one is in the read log below (Paul, 2026-11-11, [decision 9](#decisions-for-paul)). An officer with that key is usually a chapter member, so the log is what lets the council president and the school office see who looked.
 - **Every council read of a PNM record is logged.** The log is visible to the council president and to the school office.
+
+### The council's Recruitment page
+
+Built for the web and the phone in #8788 (2026-12-22). It has two views, on one season at a time.
+
+- **Candidates:** everyone on the list, with search, and one Filter for form, chapter, class and who joined. A candidate opens their own page: school email, class, forms, chapters picked and where they joined.
+- **Chapters:** each accepted chapter with how many picked it, its bids and how many joined. A chapter opens its candidates.
+- **The season shown** is the open one, else the next one planned, else the last one that ended. The others are behind the page's menu. In an ended season, Chapters puts the biggest new class first, and a chapter's own page puts who joined first; the web also names them under each chapter.
+- **With `council:recruitment_manage`:** start a season and change its dates, compare two records that may be one person and merge them or say they aren't, and show a phone number.
+- **Download** saves the list as a spreadsheet, on the web only.
+- **Share form** opens [the council's form](#the-councils-form): its QR code, link and codes.
+- **A council still waiting for approval** can set its season's dates. Its list stays empty.
 
 ### What chapters see on the master list
 
@@ -215,7 +221,7 @@ Winston deferred this ([answer 5](https://github.com/pdcarlson/Frapp/issues/4192
 - another chapter's private data;
 - another chapter's bids.
 
-**One exception:** once a PNM accepts a bid, other chapters with an interest see **"Accepted elsewhere"**, with no chapter name. The council sends that down from the PNM's acceptance event, so those chapters stop recruiting that person ([§ Bids](#bids)).
+**One exception:** once a PNM joins a chapter, other chapters with an interest see **"Accepted elsewhere"**, with no chapter name. The council sends that down from the chapter's Joined mark, so those chapters stop recruiting that person.
 
 ## Chapter interest forms
 
@@ -228,7 +234,7 @@ Winston deferred this ([answer 5](https://github.com/pdcarlson/Frapp/issues/4192
 ### Before the chapter's council link is accepted
 
 - A form at a chapter whose council link is pending, or whose council is still pending approval, **feeds only the chapter's pipeline.** Nothing is pushed up.
-- **When the link is accepted,** those PNMs join the master list, because the consent text they agreed to already names "the council {Chapter} belongs to on Frapp" ([below](#consent-and-privacy-text)).
+- **When the link is accepted,** those PNMs join the master list, because the consent text they agreed to already names "the council {Chapter} belongs to on Frapp" ([below](#consent-and-privacy-text)). Someone who signed up before 2026-12-22 read words that said the council sees counts only, so they stay the chapter's until they sign up again (#8788).
 - Each PNM is emailed that their details went to the council, with the withdraw link.
 
 ### Chapters with no school
@@ -293,6 +299,7 @@ All in one transaction, written server-side (ADR-27):
    - With no school, it finds or creates the PNM within the chapter.
 2. **Adds an interest,** with the source (`chapter_form`) and QR label. A repeat submission updates it.
 3. **Creates or updates the chapter's candidate,** in the first stage, with `pnm_id` set.
+   - Someone who withdrew and signs up again goes back to the first New stage (#8610). One the chapter closed for another reason stays closed.
    - If an unlinked candidate in the chapter has the same name, the chapter is asked to confirm a link (`rush:add`).
 4. **Pushes the interest up**, if the chapter's council link is accepted ([above](#before-the-chapters-council-link-is-accepted)).
 5. **Tells the chapter:**
@@ -311,14 +318,14 @@ _(Built 2026-11-24, #5977.)_ What the build does, and where it differs from the 
 - **Chapters with no school** keep no `pnms` row: the chapter's own submissions are the match (by email), and the candidate has no `pnm_id`. When the chapter joins a school, its next submission from that address links the candidate to the school-wide record.
 - **Push-up** registers the PNM for the council's open season when the chapter's link is accepted, the council verified and recruiting. With no open season, the form feeds the chapter only. Accepting the link, or opening a season, pushes the chapter's earlier form PNMs up and emails each one newly on the list. An email that doesn't go out stays owed on the PNM's interest (`push_up_email_due_at`, `push_up_email_attempts`) and a sweep every 30 minutes tries it again: six tries in all, 30 minutes, 30 minutes, 1, 2 and 4 hours apart. After the sixth it stays recorded as not sent. One whose interest was withdrawn, or whose council registration is gone or withdrawn, is dropped unsent (#5985, 2026-12-21).
 - **A hand-added namesake** is stored on the submission for the chapter to confirm, and the referrer text names a member only when exactly one matches.
-- **Confirming them** (`rush:add`, #5985, 2026-12-21): `POST /v1/rush/candidates/:id/form/namesake` folds the form-created prospect into the hand-added one (`link_interest_form_namesake`, one transaction). The hand-added row gains `pnm_id` and keeps its own owner, follow-up, stage and bid. It takes the form one's owner or follow-up where it has none, the form one's stage while its own is still a New one, and whichever last contact is later. A form prospect whose bid is open or accepted is refused (`409 interest_form.namesake.has_bid`): the bid is rescinded first (`rush:manage`), never lost by a link. A closed bid (declined, expired, rescinded) doesn't block it. The submissions, notes and logged contacts move to it; tags, ratings and votes move too, and where it already has one from the same tag or member, its own is kept. Then the form-created row is deleted, and every other offer of that hand-added row is cleared. `DELETE` on the same path dismisses the offer and keeps both. `POST /v1/rush/candidates/:id/form/referrer` confirms the suggested member on the newest submission (`referrer_confirmed_at`, `referrer_confirmed_by`); `DELETE` drops the match and keeps the text. Each answers `409` with `interest_form.namesake.gone` or `interest_form.referrer.gone` when there is nothing left to decide. After a link, a repeat submission updates the hand-added prospect and keeps the name a member typed. At a chapter with no school, it finds the prospect through the address's earlier submission. It offers no link again (#8496).
+- **Confirming them** (`rush:add`, #5985, 2026-12-21): `POST /v1/rush/candidates/:id/form/namesake` folds the form-created prospect into the hand-added one (`link_interest_form_namesake`, one transaction). The hand-added row gains `pnm_id` and keeps its own owner, follow-up, stage and bid. It takes the form one's owner or follow-up where it has none, the form one's stage while its own is still a New one, and whichever last contact is later. A form prospect given a bid or joined is refused (`409 interest_form.namesake.has_bid`): that mark is undone first (`rush:bid`), never lost by a link. One who said no doesn't block it. The submissions, notes and logged contacts move to it; tags, ratings and votes move too, and where it already has one from the same tag or member, its own is kept. Then the form-created row is deleted, and every other offer of that hand-added row is cleared. `DELETE` on the same path dismisses the offer and keeps both. `POST /v1/rush/candidates/:id/form/referrer` confirms the suggested member on the newest submission (`referrer_confirmed_at`, `referrer_confirmed_by`); `DELETE` drops the match and keeps the text. Each answers `409` with `interest_form.namesake.gone` or `interest_form.referrer.gone` when there is nothing left to decide. After a link, a repeat submission updates the hand-added prospect and keeps the name a member typed. At a chapter with no school, it finds the prospect through the address's earlier submission. It offers no link again (#8496).
 - **On both apps** (#5985, 2026-12-21): both prospects of an offered link say "Possible duplicate" on top of their page, and carry its symbol on the board, the List, the phone's list and today's sign-ups until their work is over (the pipeline's `possible_duplicate_id`, sent on both). The board and the phone's list show one symbol a prospect, so a follow-up that is due shows first. Compare (`rush:add`, not while paid writes are held, never on one's own prospect) puts the two side by side with what a merge drops crossed out, a bid on the sign-up and the viewer's own second rating included, then offers Different people or Merge. A merge can't be undone; it opens the prospect that remains, with a note or contact half-written about the other. The member the form matched is answered in Details, beside their name: yes, or not them, which still takes back a yes. The API refuses all four answers from the member the prospect is linked to (`403`), and the first two from the member the hand-added one is. A hand-added prospect shows the form's answers once a sign-up is merged into them.
 - **The day's sign-ups card** (#5985, 2026-12-21) is a `rush_signups` message in the card channel ([`rush.md` § Settings](rush.md#settings)), written by `RushSignupsCardService`:
   - **One a day.** The day's first sign-up posts it and each later one moves its `newest_at`, which is how a card on screen knows to read again. A sign-up is a prospect's first stored submission, so sending the form again adds nothing and one who withdrew and signs up again is on the new day's card. The day is the one most of the channel's readers are in, at the time the submission was stored. A card a moderator deletes stays deleted; the next day's is posted as usual.
   - **It never pushes.** The sign-up's own push has already named the prospect to the people who act on it. The day's card makes the channel unread once, as any message does; the sign-ups after it don't.
   - **On both apps:** the count, then the newest four with Show all. Show all leaves the card at the top of the conversation. Each row names the prospect, their class and who referred them, carries the "Possible duplicate" symbol, and opens their page. An unowned one offers Claim (`rush:add`, not while paid writes are held, never on oneself); an owned one shows the owner's face. A reader without `rush:view` sees the day and nobody.
   - **When the channel stops being private enough,** holders of `rush:manage` get one "Recruitment cards stopped" notification per pick of the channel (`rush_settings.card_channel_warned_at`). Picking a channel again clears it.
-- **Not on the page yet:** the chapter's events open to PNMs (the "Open to PNMs" switch comes with § Events and attendance), the council registration link (no council form exists yet), and "Get the app".
+- **Not on the page yet:** the chapter's events open to PNMs (the "Open to PNMs" switch comes with § Events and attendance), the link to the council's form (#8802 built that form, not this link), and "Get the app".
 - **The withdraw link** the consent text promises is in every confirmation email (Winston, 2026-11-24): "Withdraw or delete my info" opens `/withdraw`, with a single-purpose token in the URL fragment (never a server log). It expires after a year, is stored only as a hash on the submission, and is spent by its one use. The page offers one choice of two, then a confirmation: **Withdraw from {Chapter}** (the interest withdrawn, the candidate to Closed, "Withdrew", and the chapter's copy of the form answers deleted) or **Delete my information everywhere** (the PNM record with its interests and registrations, and every form answer from the address, deleted; each chapter's candidate to Closed, "Deleted their information", unlinked, and renamed "Withdrawn prospect" when the form made it). `withdraw_interest_form` does either in one transaction. The routes are rate-limited per IP (120 previews and 5 withdrawals a minute). The day's sign-ups card stores no name, so there is nothing in chat to rewrite; a hand-added candidate's card keeps the name a member typed. The rest of [§ The PNM's own view](#the-pnms-own-view) is still to come.
 - **The phone** has the same settings since [#6030](https://github.com/frapplive/Frapp/issues/6030): Chapter settings → Recruitment → Interest form opens and closes the form, shares or copies each link and shows its QR code large on screen for a PNM to scan, switches the referrer question, edits the blurb and each question (its own screen), adds and removes QR codes, and replaces the form. A recruitment chair who can open the pipeline but not the chapter's settings reaches it there too, through a Modules group holding Recruitment alone. Before #6030 the phone only opened and closed the form, shared its link and switched the referrer question (#5977). A candidate's page on both apps shows what their form gave.
 - **Name lookup:** two candidates with one name answer `409 rush.several_match` with their ids ([§ Name lookup](#name-lookup)). The slash command answers "Several prospects match that name. Pick one." with the matches as choices, each naming its prospect by id; the new web chat's box lists them over the field and runs the command again for the one picked (#5985). The new chat still holds `/rush` itself ("isn't in the new chat yet", `slash-step.ts`), so no member reaches the list until `/rush` runs there (#8499).
@@ -328,9 +335,9 @@ _(Built 2026-11-24, #5977.)_ What the build does, and where it differs from the 
 
 ### Consent and privacy text
 
-The text sits above the submit button, never behind a link. Legal and privacy copy is Paul's ([AGENTS.md § ADR discipline](../../AGENTS.md#adr-discipline)). _(Approved by Paul on [#5932](https://github.com/frapplive/Frapp/issues/5932), 2026-11-24, as drafted here; a lawyer's review is still to come. The no-school variant below is not yet settled.)_
+The text sits above the submit button, never behind a link. Legal and privacy copy is Paul's ([AGENTS.md § ADR discipline](../../AGENTS.md#adr-discipline)). _(Approved by Paul on [#5932](https://github.com/frapplive/Frapp/issues/5932), 2026-11-24, as drafted here; a lawyer's review is still to come. The no-school variant below is not yet settled. What the council sees and shares was reworded on 2026-12-22 on Paul's picks (#8788), and that is owed the same lawyer's review.)_
 
-> By submitting, you share this information with **{Chapter}**{ at {School}} so they can contact you about joining. {At a school:} Your name, email, class year and phone also go to **{Council}**, the council {Chapter} belongs to on Frapp (or, if it has none yet, the council it joins), which keeps one recruitment list for {School}. The council sees how many chapters you've signed up with, and which one you join. Other chapters don't see that you signed up here. {Under option B or C, say exactly what other chapters see.} Frapp stores this for them. You can withdraw from this chapter, or delete your recruitment information entirely, at any time from the link we email you. We don't ask for your grades here. If the council checks eligibility, you'll be asked to sign a separate release in Frapp, unless you've already signed one with {School}. Either way, we'll tell you when your eligibility is checked, and you can revoke at any time.
+> By submitting, you share this information with **{Chapter}**{ at {School}} so they can contact you about joining. {At a school:} Your name, email, class year and phone also go to **{Council}**, the council {Chapter} belongs to on Frapp (or, if it has none yet, the council it joins), which keeps one recruitment list for {School}. The council sees which chapters you picked, and which one you join. It can share these details with staff at {School}. Other chapters don't see that you signed up here. {Under option B or C, say exactly what other chapters see.} Frapp stores this for them. You can withdraw from this chapter, or delete your recruitment information entirely, at any time from the link we email you. We don't ask for your grades here. If the council checks eligibility, you'll be asked to sign a separate release in Frapp, unless you've already signed one with {School}. Either way, we'll tell you when your eligibility is checked, and you can revoke at any time.
 
 **The boxes:**
 - **Required:** "I agree, and I'm 18 or older." The Terms require 18 ([`legal.md`](legal.md)), and some first-year PNMs are 17. That's [decision 4](#decisions-for-paul).
@@ -343,6 +350,54 @@ The text sits above the submit button, never behind a link. Legal and privacy co
 - which boxes were ticked;
 - the time;
 - the source label.
+
+### The council's form
+
+Built for the web and the phone in #8802 (2026-12-23). One form for the whole council: a PNM ticks the chapters they want to meet, and each gets them in New.
+
+**The form itself**
+- It is the chapter form's page, codes, emails and withdraw link, at `/f/<form-slug>`, with the council as its tenant. It has no questions, blurb or referrer yet.
+- It exists from the first time an officer opens it, taking sign-ups. The council's season decides when it does: it needs an approved council that recruits, with a season open. Before that the page says the day sign-ups open.
+- **The chapters on it** are the ones the council has accepted, with Recruitment on, less NPHC chapters. The officers' page names those left off because Recruitment is off.
+
+**What a submission does** (`submit_council_interest_form`, one transaction)
+- Creates or finds the PNM, puts them on the season's master list, and gives each ticked chapter an interest and a candidate by [the chapter form's rules](#what-a-submission-does).
+- Ticking none is allowed: they're on the council's list alone.
+- **Sending it again sets the picks.** The page starts from every chapter they picked before, on any form. One they untick is withdrawn from, except a chapter they've joined; one merely left unticked isn't, since it may have come onto the form after the page opened. Unticking and ticking again doesn't undo a chapter's own pass. What they told a chapter on its own form stays with their sign-up there.
+- If a ticked chapter left the form meanwhile, nothing is stored (`409 interest_form.chapters.changed`): the page reads the list again and keeps the answers.
+- **Each ticked chapter is told** as for its own form, only about someone new to it. Council officers get no notification per sign-up.
+- **Withdrawing** from its link takes the person off the council's list and out of every chapter on it, except one they've joined.
+
+**For the council's officers,** from Recruitment
+- Anyone with `council:recruitment_view` can show the QR code, share the link and pick a place's own code.
+- `council:recruitment_manage` adds and removes codes, stops and takes sign-ups, and replaces the link. A removed code's printed QR still opens the form.
+- **Where they signed up** counts each person once, on the first form they filled out, so its rows add up to the list. It counts the season that matters now, whichever season the list was left on, since that is the one the code signs people up for.
+
+**Its consent text** (`councilFormConsentText`, drawn 2026-12-22 for Paul's picks; the lawyer's review is owed with the chapter form's, #5932):
+
+> By signing up, you share this information with **{Council}** at {School} and the chapters you pick, so they can contact you about joining. Chapters don't see who else you picked. The council sees which chapters you picked, and which one you join. It can share these details with staff at {School}. Frapp stores this for them. You can change your chapters, withdraw, or delete your recruitment information entirely, at any time from the links we email you. We don't ask for your grades here. If the council checks eligibility, you'll be asked to sign a separate release in Frapp, unless you've already signed one with {School}. Either way, we'll tell you when your eligibility is checked, and you can revoke at any time.
+
+The box and what is stored are the chapter form's.
+
+### The school's page
+
+Built for the web and the phone in #8827 (2026-12-23). A council adds an address at its school, ticks what it may see, and that person reads one page.
+
+**Adding an address,** from The school on the council's People, with `council:recruitment_manage`
+- It must be on one of the school's verified domains. That shows it belongs to someone at the school, not that they're staff, so the officer who adds it is the check on who it is.
+- **The ticks** are sign-up numbers, candidates' names and class, and with the names their school emails, phone numbers, the chapter each joined, and the forms and chapters picked. Beside them: the council's chapters, with or without each one's numbers, and its officers. A new address starts on the numbers and the chapters, with nobody's name.
+- A council that doesn't recruit is offered its chapters and officers only.
+- **What they see** is drawn from the council's own list as the ticks change. It says a phone number is on file and never shows it.
+- A council holds up to 20 addresses. One waiting for approval can add them, and the email goes once it's approved.
+- Changing the ticks changes the page at once and sends no email. Stopping closes the page at once.
+
+**Their page,** at `/school`
+- They sign in with that address, by any of Frapp's ways in, and join nothing. A Frapp account made this way belongs to no chapter.
+- It shows the season the council's Recruitment opens on, one list at a time, and downloads the list on show. Someone two councils share with picks between them.
+- Every candidate shown by name, there or on the council's preview, is logged as read, as the council's own list is.
+- It never holds bids, a withdrawn sign-up, or anything private to a chapter.
+
+**In PostHog,** keyed by the council, with how many pieces and whether names or contact details are among them, never an address or a name: `council-school-shared`, `council-school-share-changed`, `council-school-share-stopped`, `council-school-share-emailed` and `council-school-page-opened`.
 
 ## The chapter Rush module
 
@@ -361,7 +416,7 @@ Chat keeps working, and the card links to the candidate's page.
 
 - **Stage:** where the relationship is. The chapter moves it.
 - **Fit rating:** what members think. Each member rates, and the result is an average.
-- **Bid state:** the formal offer. Only bid actions move it.
+- **Bid:** whether one was given, and what came of it. Only a member's mark, or joining from an invite sent from the prospect, changes it.
 
 **Automatic moves still to build** (each lands in the first visible stage of its category, and is skipped when every stage there is hidden):
 
@@ -370,13 +425,11 @@ Chat keeps working, and the card links to the candidate's page.
 | `new` | On creation from a form or an import (an add already lands here) | Interest forms, the master list |
 | `contacted` | On the first logged contact | **Built in #5934** |
 | `met` | When marked present at a chapter event | Step 2, PNM attendance |
-| `closed` | With the reasons below | Bids; the PNM's own view |
+| `closed` | With the reasons below | The master list; the PNM's own view |
 
 **Closed reasons set automatically:** Accepted elsewhere, Withdrew, Deleted their information. The four a member picks by hand are built.
 
-**Bid state** is separate from stage:
-- Its values are `none`, `extended`, `accepted`, `declined`, `expired` and `rescinded` ([§ Bids](#bids)).
-- Extending a bid doesn't move the stage. The board shows bid state as a badge.
+**A bid is separate from stage:** [§ Bids](#bids).
 
 ### Notes, tags, ratings
 
@@ -416,60 +469,13 @@ Chat keeps working, and the card links to the candidate's page.
 
 - **The existing vote stays.** It's anonymous, one per member and one click: support ([`rush.md` § Voting and Bids](rush.md#voting-and-bids)). Seeing the count needs `rush:view_results` (wired by #4084, [`rush.md` § Permissions](rush.md#permissions)).
 - **Voting closes when the season closes.** At deletion ([§ Retention](#retention-and-deletion)), the count is first copied onto the candidate, in a column the data-model design adds. The ballots are then deleted, so the count survives, and the closed season can't be voted on again.
-- **Soon after: a formal bid vote.**
-  - **Who opens it:** a holder of `rush:manage`, as a timed ballot on candidates in `bid_ready`.
-  - **Choices:** Yes, No or Abstain, cast by members with `rush:vote`.
-  - **Threshold:** the chapter sets one: simple majority, two-thirds, or "no more than N No". Nationals differ, so the only default is a simple majority.
-  - **Anonymity:** individual ballots are never shown.
-  - **Results:** only to `rush:view_results`.
-  - **A passing vote doesn't extend a bid.** A holder of `rush:bid` still does.
-  - **Engine:** it should reuse polls ([`polls.md`](polls.md)), not build a second engine.
+- **A formal vote on bids** comes next in [#7674](https://github.com/frapplive/Frapp/issues/7674).
 
 ### Bids
 
-**Built in #5973:** extend, record a decline or an acceptance, confirm, rescind and expire, with the shipped-client compatibility below ([`rush.md` § Bids](rush.md#bids)). **Built in #6561** (Cutover 4.3: plan 365, which Paul approved with its six defaults): the PNM accepting or declining from their own bid link, the seat in place of a second email, "That wasn't me", bid night, the # Rush card and the class channel ([`rush.md` § Bids](rush.md#bids)). The eligibility check, the bid window, bid-day release and the push-ups wait for their slices (§ Phasing); the eligibility check and the push-ups are hooks that do nothing yet.
+A chapter gives its bids outside Frapp and marks each one given, said no or joined; the rules are in [`rush.md` § Bids](rush.md#bids).
 
-**Decided for this slice** (Winston, 2026-11-24, before councils and interest forms exist):
-- **The PNM's email.** Record an acceptance asks the recorder for the PNM's email, filled from the account when the prospect is a linked member. It is stored only to send the one-tap confirmation and to bind the accepted PNM's seat, members can't see it, and it is deleted once the bid is answered. With no email, only a holder of `rush:manage` confirms.
-- **How long a bid lasts.** A chapter setting on the Recruitment settings page, "Bids expire after N days", default 7, from 1 to 30. Once councils land, the council's bid window becomes its ceiling.
-- **Where an accepted PNM shows.** On the board only: the card leaves Bid extended and shows under an "Accepted" group in the folded Closed column. The stage itself doesn't change.
-
-| Action | Who | Rules |
-| --- | --- | --- |
-| **Extend** | `rush:bid` | Allowed only from `none` or `expired`. Any other state returns 409, so an old card can't undo an acceptance ([below](#compatibility-with-shipped-clients)). Blocked outside the council's bid window. For **Not eligible**, blocked or warned, as the council chooses. For **Pending**, warned. Stores the verdict at the time and gets an expiry (the council default, which the chapter can shorten). Pushed up as *bid extended*. Under bid-day release, held until release ([§ Bid day](#bid-day)) |
-| **Accept or decline** | The PNM, from their bid link (#6561), later in [their own view](#the-pnms-own-view) | While the bid is open. Accepting needs the PNM signed in with their rush email (anyone else: "Wrong account", nothing changes); declining needs only the link and takes an optional note for the chair. The link's page shows the house and the class's count only while the bid is open. No bid link goes to a PNM who withdrew from the chapter. A PNM can accept one bid per season unless the council turns that rule off ([§ Rules](#rules)) |
-| **Record a decline** | `rush:bid` | For a paper bid card or a verbal answer. Shown as "Recorded by {member}". Pushed up at once, since a decline changes nothing at other chapters |
-| **Record an acceptance** | `rush:bid` | For a paper bid card or a verbal answer. Shown as "Recorded by {member}, waiting to be confirmed". **It stays inside the chapter until it is confirmed** (below) |
-| **Confirm a recorded acceptance** | The PNM in their own view (one tap, from an email Frapp sends them at once), or a holder of `rush:manage` | Only then is it pushed up and do the [acceptance effects](#bids) run. A recorded acceptance nobody confirms by the bid's expiry stays `extended` and expires as usual |
-| **Rescind** | `rush:manage` | Needs a reason. Pushed up |
-| **Expire** | The system | When the expiry passes with no answer. Pushed up |
-
-**Why a recorded acceptance waits.** Under [#4068 decision 12](rush.md#permissions), every member holds `rush:bid` by default. An acceptance closes the PNM's bids at other chapters and shows them "Accepted elsewhere", so one member's mistaken tap would reach every other chapter. Confirmation keeps those effects behind the PNM or an officer (Paul, 2026-11-11).
-
-**When a PNM accepts** (or a recorded acceptance is confirmed):
-- Under the one-acceptance rule, their other open bids close as `declined`, reason "accepted elsewhere".
-- Other chapters with an interest see "Accepted elsewhere".
-- The PNM gets this chapter's **seat as a new member**: an invite bound to their rush email that emails no one (#6561; until then a second invite email went out). From their bid link they walk straight in, through the invite's redeem and its legal acceptance, into the bid's class; an older build's join screen lists the seat to their verified address.
-  - **The invite carries the chapter's new-member role,** the role in the starting tier set's New members tier ([#4068 decision 10](https://github.com/pdcarlson/Frapp/issues/4068)), not the chapter's default invite role (`default_invite_role_id`, which in some chapters is a full-member role such as Brothers).
-  - **Picking that role** is a setting on the Recruitment settings page. It defaults to the first role in the New members tier, and the page asks the chapter to pick one when that tier has none or has been renamed away.
-- Joining creates a normal membership. The candidate stays as recruitment history, subject to [retention](#retention-and-deletion).
-
-**After a release is revoked,** a bid's stored verdict reads "Pending (release revoked)" to the chapter. The original is kept only in the eligibility audit, which only `council:eligibility_manage` can read ([§ The FERPA release](#the-ferpa-release)).
-
-#### Compatibility with shipped clients
-
-Before #5973 (built as below in #5973, 2026-11-24):
-- `bid_status` allows `none` and `extended`.
-- The response DTOs declare that enum.
-- `RushService.bid` overwrites any state that isn't `extended`.
-- Shipped mobile cards (`packages/hooks/src/rush-card.ts`) treat anything other than `extended` as open.
-
-So the design:
-- **keeps `bid_status`'s two values** on the existing routes and card, mapping `accepted` to `extended` and every other new state to `none`;
-- **adds a new field** for the full bid state;
-- **makes Extend refuse** anything but `none` and `expired`.
-
-A shipped card then shows a sensible state, and its Extend button can't change an accepted or declined bid. The contract change must pass `npm run check:api-breaking:shipped`.
+Joining from an invite creates a normal membership. The candidate stays as recruitment history, subject to [retention](#retention-and-deletion). The new-member role the invite starts with is the first in the starting tier set's New members tier ([#4068 decision 10](https://github.com/pdcarlson/Frapp/issues/4068)), not the chapter's default invite role (`default_invite_role_id`, which in some chapters is a full-member role such as Brothers).
 
 ### Name lookup
 
@@ -482,11 +488,11 @@ Before #5973, `GET /v1/rush/candidates?name=` and `/rush vote|bid <name>` relied
 
 ### Dashboard
 
-**Built in #5973:** the counts by stage, open, mine, needs follow-up, follow-ups due, the bids by state, and the gated ratings and votes ([`rush.md` § Funnel](rush.md#funnel)). The rest joins with the slices that record it.
+**Built in #5973:** the counts by stage, open, mine, needs follow-up, follow-ups due, bids given, joined, and the gated ratings and votes ([`rush.md` § Funnel](rush.md#funnel)). The rest joins with the slices that record it.
 
 The funnel [`rush.md` § Funnel](rush.md#funnel) describes. It shows:
 - counts by stage, in the chapter's order;
-- bids: extended, outstanding, accepted, declined, expired;
+- bids given, and who joined;
 - eligibility counts;
 - needs follow-up, and follow-ups due;
 - my candidates;
@@ -497,14 +503,14 @@ All of it needs `rush:view`, except vote counts and rating averages, which need 
 
 ### Where the chapter's settings live
 
-**Built in #5973:** the recruitment contacts (a Group until #6293, a role since), the card channel, the new-member role, and how long a bid lasts until councils land ([`rush.md` § Settings](rush.md#settings)). The interest form's own settings came with #5977, which reads those contacts rather than keeping its own.
+**Built in #5973:** the recruitment contacts (a Group until #6293, a role since), the card channel and the new-member role ([`rush.md` § Settings](rush.md#settings)). The interest form's own settings came with #5977, which reads those contacts rather than keeping its own.
 
 Every chapter-side setting in this design goes on the **Recruitment module page** in Chapter settings, the one-page-per-module layout from #4073 (switch, rules that save, who can), in the settings-rows shape since #6030: a setting typed in place is a row, and a list of its own (the stages, the tags) is a row that opens its own page with a way back. Nothing here adds a second recruitment settings screen. The page holds:
 
 - the interest form: open or closed, blurb, questions, QR labels, replace form;
 - stages and their categories, tags, and the stale-days setting;
 - the recruitment contacts role and the card channel;
-- the new-member role an accepted PNM's seat carries, the class a bid saves a room in, and the bid-night switch (#6561);
+- the new-member role picked when someone is invited from their prospect;
 - turning on `rush:read_notes` for existing chapters (built in #5924, [`rush.md` § Notes](rush.md#notes));
 - its "Who can" list, which shows the `rush:*` keys in plain words like every other module page.
 
@@ -520,10 +526,10 @@ This is what each key gates in this design. Today's meaning of each key is in [`
 | `rush:add` | Add a candidate; move stages; log contacts; claim an unowned candidate; mark PNM attendance; set follow-ups; confirm a candidate↔PNM link or a referrer match. **New label: "Add and work prospects"** |
 | `rush:notes` | Write notes; tag candidates |
 | `rush:read_notes` (**new**) | Read notes. On for the top two starting tiers in new chapters; opt-in for existing ones ([`rush.md` § Notes](rush.md#notes)) |
-| `rush:vote` | Vote; rate; cast a formal bid-vote ballot |
-| `rush:view_results` | Vote counts, rating averages, bid-vote results |
-| `rush:bid` | Extend a bid; record a decline; record an acceptance (which waits for confirmation) |
-| `rush:manage` | Open, close, edit or replace the form; QR labels; the recruitment contacts role; the card channel; the new-member role; stages, tags and the stale-days setting; assign owners; confirm a recorded acceptance; rescind; merge candidates; delete; CSV export; open a formal bid vote |
+| `rush:vote` | Vote; rate |
+| `rush:view_results` | Vote counts, rating averages |
+| `rush:bid` | Mark a bid given, said no or joined, and undo a mark |
+| `rush:manage` | Open, close, edit or replace the form; QR labels; the recruitment contacts role; the card channel; the new-member role; stages, tags and the stale-days setting; assign owners; merge candidates; delete; CSV export |
 
 **On the clients:** web and mobile hide what a role can't do, using `can` from `@repo/validation`. That closes #4084's client half for every action here.
 
@@ -574,9 +580,9 @@ The research's examples (CU Boulder, Michigan, MSU, CMU, unverified) name the of
 **Revoking** is one action in the PNM's own view. It applies from then on and takes effect at once:
 - Their grade data is **deleted**. An audit entry records that grades existed and were purged.
 - The verdict returns to Pending, and needs a new release to change.
-- Chapters see Pending, including on bids already extended ([§ Bids](#bids)).
+- Chapters see Pending, including for someone already given a bid.
 - The council is told.
-- Outstanding bids stay. Voiding them is a council rule.
+- A bid already given stays marked.
 - **A revocation in Frapp outranks the school's attestation.** A later import that attests a release for a PNM who revoked in Frapp is dropped for that PNM, until the PNM signs again.
 
 **The release is not on the interest form.** It's asked only when the council runs eligibility, and only of verified PNMs.
@@ -623,7 +629,7 @@ The research's examples (CU Boulder, Michigan, MSU, CMU, unverified) name the of
 **Rechecks:**
 - **When:** on every import and every rule change.
 - **Reminders:** the council sets the dates it expects new grades (after final grades post, and before bid day), and the eligibility officer is reminded.
-- **After a bid:** if the verdict changes after a bid was extended, the chapter and the council are told. Voiding the bid is a council rule; by default, they're only told.
+- **After a bid:** if the verdict changes after a bid was given, the chapter and the council are told.
 
 ### Care rules for grade data
 
@@ -658,7 +664,7 @@ The research's examples (CU Boulder, Michigan, MSU, CMU, unverified) name the of
 - an override can't show the number it overrides;
 - a rule change needs a re-import.
 
-## Council rules and bid day
+## Council rules
 
 ### Recruitment calendar
 
@@ -684,31 +690,17 @@ Council kickoffs and info nights are council events with "Open to PNMs" on.
 
 | Rule | What Frapp does |
 | --- | --- |
-| Bid window | Blocks Extend outside the window |
-| Eligibility before bids | Blocks or warns on Extend for Not eligible; warns for Pending |
-| One acceptance per PNM | On by default. A PNM can accept one bid, and accepting closes their other bids. Off lets a PNM hold several acceptances, where the council's rules allow it |
-| Bid expiry | Sets each bid's default expiry |
+| Eligibility before bids | Warns for Not eligible and Pending when a member marks a bid given |
 | Quiet period | Pauses Frapp's chapter-to-PNM messages and follow-up reminders, and shows the quiet period on the dashboard. It can't stop a text sent outside Frapp, and says so |
-| Bid-day release | Holds bids until release ([below](#bid-day)) |
 
-**What Frapp can't enforce** (dry recruitment, no contact in certain places):
+**What Frapp can't enforce** (when and to whom a chapter gives a bid, dry recruitment, no contact in certain places):
 - **The rules document.** The council writes these rules in a document pinned to its recruitment page.
 - **Acknowledgement.** Each chapter's recruitment lead acknowledges it once a season. Who and when are recorded, and the council sees which chapters haven't.
 - **Violation reports.** A chapter, a PNM or a council officer can report a violation from the rules page. The report goes to the council's judicial role. Judicial cases are another part of #4192.
 
-### Bid matching and bid day
+### Bid matching
 
-**No matching for IFC.** IFC recruitment is usually open bidding: a chapter extends a bid and the PNM accepts. Frapp's IFC flow does no matching. Panhellenic's `formal` model needs matching. Frapp will **import** match results first, not build matching ([`council-types.md`](https://github.com/pdcarlson/Frapp/pull/4264) (PR #4264)).
-
-#### Bid day
-
-The council chooses one of two modes:
-- **Rolling** (the default): a bid reaches the PNM as soon as it's extended.
-- **Release:**
-  - Bids extended in the window are held as "submitted". The PNM doesn't see them, and nor do other chapters.
-  - Before release, the council sees only a count per chapter.
-  - At the release time the council releases them all, and every PNM is notified at once. An acceptance deadline then applies.
-  - The council can release early or move the time.
+**No matching for IFC.** IFC recruitment is usually open bidding: a chapter gives a bid and the PNM answers the chapter. Frapp's IFC flow does no matching. Panhellenic's `formal` model needs matching. Frapp will **import** match results first, not build matching ([`council-types.md`](https://github.com/pdcarlson/Frapp/pull/4264) (PR #4264)).
 
 ### Reporting to the Greek life office
 
@@ -718,11 +710,11 @@ A holder of `council:recruitment_reports` exports these for each season, as CSV 
 | --- | --- |
 | Registration summary | PNM counts by source and class year |
 | Eligibility summary | Counts only; no grades leave this way |
-| Bids by chapter | Per chapter: extended, accepted, declined, expired, rescinded |
-| New member rosters | Per chapter: name, email, school-supplied student ID and acceptance date for each accepted PNM. We expect offices to want these for new-member and hazing-prevention reporting. That's an assumption, not checked with a school |
+| Bids by chapter | Per chapter: given, said no, joined |
+| New member rosters | Per chapter: name, email, school-supplied student ID and join date for each PNM who joined. We expect offices to want these for new-member and hazing-prevention reporting. That's an assumption, not checked with a school |
 | Acknowledgements and reports | Which chapters acknowledged the rules, and the violation reports |
 
-Per-PNM, per-chapter detail is available only once the season closes ([above](#council-officers-are-also-chapter-members)). The school office's role sees the same reports in the app.
+The school reads what the council ticks for it on [its own page](#the-schools-page). These reports aren't built.
 
 ## The PNM's own view
 
@@ -731,7 +723,6 @@ Per-PNM, per-chapter detail is available only once the season closes ([above](#c
 **What it shows:**
 - their details (editable) and interests;
 - the events they're invited to;
-- **bids**, with Accept and Decline;
 - their eligibility verdict and reason;
 - their release: sign or revoke;
 - who has read their grades, if grades are ever stored ([§ Eligibility](#eligibility)).
@@ -778,7 +769,7 @@ This builds on the URL and data-model phases 1 and 2 of the concept.
 1. **The chapter pipeline.**
    - Stage categories with default stages; notes, tags and ratings. **Built in #5924** ([`rush.md` § Pipeline](rush.md#pipeline)).
    - Contacts, owner, follow-ups and the stale alert. **Built in #5934** ([`rush.md` § Contacts, owner and follow-ups](rush.md#contacts-owner-and-follow-ups)).
-   - Bid extend, accept, decline, record and expire, with the shipped-client compatibility above. A recorded acceptance waits for confirmation. **Built in #5973** ([`rush.md` § Bids](rush.md#bids)).
+   - Bids marked by hand. **Built in #8823** ([`rush.md` § Bids](rush.md#bids)).
    - The Recruitment module settings page, including the `rush:read_notes` opt-in for existing chapters and the new-member role. **Built in #5924, #5934 and #5973** ([`rush.md` § Settings](rush.md#settings)).
    - The [phone-first actions](#a-recruitment-week-at-real-scale) on mobile.
    - Name-lookup disambiguation; the dashboard. **Built in #5973.**
@@ -799,18 +790,15 @@ This builds on the URL and data-model phases 1 and 2 of the concept.
    - The verdict and overrides.
    - **Verdict only** ([above](#the-mvp-verdict-only)). Storing grades waits for counsel.
 6. **The season, from the council side.**
-   - Dates, the bid window, eligibility before bids, and one acceptance.
-   - **Rolling** bids.
+   - Dates, and eligibility before bids.
    - The rules document with chapter acknowledgement.
    - The bids-by-chapter and new-member-roster exports.
-7. **The PNM's own view:** bids, release, withdraw and delete.
+7. **The PNM's own view:** release, withdraw and delete.
 
 ### Soon after
 
 - The guest QR check-in at events.
 - Option B (the opt-in directory and the invitation to connect).
-- Bid-day release.
-- The formal bid vote.
 - The quiet-period message pause.
 - Violation reports.
 - The shared question builder with the chat form card (#3926).
@@ -859,6 +847,7 @@ Each of these is on the [AGENTS.md raise-first list](../../AGENTS.md#adr-discipl
 6. **Revisiting [#4068 decision 12](rush.md#permissions). Decided: no further tightening.**
    - Every member keeps today's vote and bid by default; chapters tighten it themselves.
    - The one change is that a recorded acceptance waits for the PNM or a holder of `rush:manage` to confirm it ([§ Bids](#bids)), because its effects reach other chapters.
+     - _Changed in #8823 by pdcarlson, 2026-12-22:_ there is no recorded acceptance any more. A holder of `rush:bid` marks someone joined, and can undo it ([`rush.md` § Bids](rush.md#bids)).
    - `rush:read_notes` follows decision 9's defaults ([`rush.md` § Notes](rush.md#notes)).
 7. **The retention defaults. Decided as proposed:** 30 days after season close for chapter notes and other private pipeline data, and 180 days for PNMs who don't join. Raw grades don't arise in the MVP.
 8. **The default master-list option. Decided: A** (interested only) for MVP, B next, never C by default.

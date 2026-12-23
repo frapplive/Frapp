@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import { baselinesFor, checkShipped, registryAtRef, runOasdiff, waiverLines } from "../../check-api-breaking-changes.mjs";
 import { compareRegistries, findRepeatedKeys, parseRegistry } from "../lib/shipped-builds-registry.mjs";
-import { workflowJobs, workflowSteps } from "./helpers/workflow-yaml.mjs";
+import { workflowSteps } from "./helpers/workflow-yaml.mjs";
 
 // The shipped-contract check is the one thing between a PR and every install
 // of a store binary (#2619). Each way it could pass having compared nothing is
@@ -429,16 +429,15 @@ test("runOasdiff reads exit 0 as clean, 1 as breaking, anything else as an error
 // `continue-on-error`, an `if:` that skips it on some event, or the job
 // dropping out of the required roster each make it advisory again.
 
-test("ci.yml runs the shipped check as a blocking step of the required contract job", () => {
+test("ci.yml runs the shipped check as a blocking step", () => {
   const ciPath = path.join(ROOT, ".github/workflows/ci.yml");
   const steps = workflowSteps(ciPath).filter((s) => /check:api-breaking:shipped/.test(s.body));
   assert.equal(steps.length, 1, "exactly one step runs check:api-breaking:shipped");
   const [step] = steps;
-  assert.equal(step.jobId, "api-contract-check");
+  assert.equal(step.jobId, "lint-and-typecheck");
   // On a PR or merge queue entry it compares the registry with the base's (#3783); on a push, with nothing.
   assert.match(step.body, /REGISTRY_BASE: \$\{\{ github\.event\.pull_request\.base\.sha \|\| github\.event\.merge_group\.base_sha \|\| '' \}\}/);
   assert.match(step.body, /\$\{REGISTRY_BASE:\+--registry-base "\$REGISTRY_BASE"\}/);
-  assert.equal(step.if, null, "the step runs on every event");
   assert.doesNotMatch(step.body, /continue-on-error/);
 
   // The advisory base comparison must still run when the blocking step fails:
@@ -446,22 +445,12 @@ test("ci.yml runs the shipped check as a blocking step of the required contract 
   const [advisory] = workflowSteps(ciPath).filter((s) => /check:api-breaking -- --base/.test(s.body));
   assert.match(String(advisory.if), /!cancelled\(\)/);
 
-  const job = workflowJobs(ciPath).find((j) => j.jobId === "api-contract-check");
   // Skipped only on the push the merge queue already passed (#5084), whose
   // queue run ran this same step on the same commit, a docs-only change
   // (#5141), and a PR or queue entry outside `changes.api` (#7326): neither can
-  // move the contract. `api_reads` lists the registry files this job reads from
-  // apps/mobile/store (app-filter-coverage.test.mjs pins the gate's form).
-  assert.equal(
-    job.if,
-    "${{ needs.changes.outputs.skip_suite != 'true' && (github.event_name == 'push' || needs.changes.outputs.api == 'true') }}",
-  );
-  assert.doesNotMatch(String(job.keys.get("continue-on-error") ?? ""), /true/);
-});
-
-test("the contract job stays a required check", async () => {
-  const { CI_CHECKS } = await import("../lib/required-checks.mjs");
-  assert.ok(CI_CHECKS.includes("api-contract-check"));
+  // move the contract. `api_reads` lists the registry files it reads from
+  // apps/mobile/store. moved-checks.test.mjs holds that, and that its job is a
+  // required one that can fail.
 });
 
 test("the npm script points at the committed registry", () => {

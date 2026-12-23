@@ -1,9 +1,3 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
 import { EMPTY_MEETING_CONTENT } from '@repo/validation';
 import { SupabaseQueryError } from '../../infrastructure/supabase/supabase-query-error';
 import type {
@@ -36,6 +30,12 @@ import type {
 } from '#domain/entities/chapter-document.entity';
 import type { IChapterDocumentRepository } from '#domain/repositories/chapter-document.repository.interface';
 import type { IChapterDocumentFolderRepository } from '#domain/repositories/chapter-document-folder.repository.interface';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const CHAPTER = 'ch-1';
 const EXEC_ROLE = 'role-exec';
@@ -388,7 +388,7 @@ describe('MeetingService', () => {
         async (id: string, _chapterId: string, viewer?: string) => {
           const row = events.get(id);
           if (!row || (viewer && !sees(viewer, row))) {
-            throw new NotFoundException('Event not found');
+            throw new NotFoundError('Event not found');
           }
           return row;
         },
@@ -880,7 +880,7 @@ describe('MeetingService', () => {
           meeting_type: 'standards',
           event_id: CHAPTER_EVENT.id,
         }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(repo.create).not.toHaveBeenCalled();
       expect(eventService.findById).not.toHaveBeenCalled();
     });
@@ -892,7 +892,7 @@ describe('MeetingService', () => {
           expected_updated_at: meeting().updated_at,
           meeting_type: 'standards',
         }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(repo.update).not.toHaveBeenCalled();
     });
   });
@@ -937,7 +937,7 @@ describe('MeetingService', () => {
           event_id: CHAPTER_EVENT.id,
         }),
       ).rejects.toMatchObject({
-        response: { code: 'meeting.already_started' },
+        body: { code: 'meeting.already_started' },
       });
       const refusal = await service
         .start(CHAPTER, VP, {
@@ -957,7 +957,7 @@ describe('MeetingService', () => {
             meeting_type: 'exec',
             event_id: EXEC_EVENT.id,
           }),
-        ).rejects.toBeInstanceOf(NotFoundException);
+        ).rejects.toBeInstanceOf(NotFoundError);
       } finally {
         MEMBERS.pop();
         delete PERMISSIONS['user-chair'];
@@ -1009,7 +1009,7 @@ describe('MeetingService', () => {
             end_time: '2026-11-11T01:00:00.000Z',
           },
         }),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(eventService.create).not.toHaveBeenCalled();
     });
 
@@ -1024,7 +1024,7 @@ describe('MeetingService', () => {
             role_ids: ['role-elsewhere'],
           },
         }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
     });
   });
 
@@ -1051,10 +1051,10 @@ describe('MeetingService', () => {
       rows.set('mtg-1', meeting());
       await expect(
         service.channelCardFor(CHAPTER, 'mtg-1', SECRETARY),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       await expect(
         service.channelCardFor(CHAPTER, 'missing', SECRETARY),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it('refuses posted minutes the sender’s event leaves out', async () => {
@@ -1071,7 +1071,7 @@ describe('MeetingService', () => {
       );
       await expect(
         service.channelCardFor(CHAPTER, 'mtg-exec', JAKE),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       await expect(
         service.channelCardFor(CHAPTER, 'mtg-exec', PRESIDENT),
       ).resolves.toMatchObject({
@@ -1116,7 +1116,7 @@ describe('MeetingService', () => {
     it('keeps chapter minutes from a new member the meeting invites, at every door', async () => {
       await expect(service.canRead(CHAPTER, 'mtg-1', NEW)).resolves.toBe(false);
       await expect(service.get(CHAPTER, 'mtg-1', NEW)).rejects.toBeInstanceOf(
-        NotFoundException,
+        NotFoundError,
       );
       expect(await service.list(CHAPTER, NEW)).toEqual([]);
       expect(await service.readableAmong(CHAPTER, NEW, ['mtg-1'])).toEqual(
@@ -1260,7 +1260,7 @@ describe('MeetingService', () => {
           expected_updated_at: rows.get('mtg-1')!.updated_at,
           readers_added: [`role:${NEW_ROLE}`],
         }),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
       rows.set('mtg-1', meeting());
       const view = await service.update(CHAPTER, 'mtg-1', PRESIDENT, {
         expected_updated_at: rows.get('mtg-1')!.updated_at,
@@ -1315,7 +1315,7 @@ describe('MeetingService', () => {
           expected_updated_at: rows.get('mtg-1')!.updated_at,
           readers_added: ['role:not-here'],
         }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
     });
 
     it('counts a draft by the folder it will be filed in, with what it adds', async () => {
@@ -1342,7 +1342,7 @@ describe('MeetingService', () => {
         false,
       );
       await expect(service.get(CHAPTER, 'mtg-1', JAKE)).rejects.toBeInstanceOf(
-        NotFoundException,
+        NotFoundError,
       );
       expect(await service.list(CHAPTER, JAKE)).toEqual([]);
     });
@@ -1375,7 +1375,7 @@ describe('MeetingService', () => {
       );
       await expect(
         service.get(CHAPTER, 'mtg-exec', JAKE),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       await expect(service.canRead(CHAPTER, 'mtg-exec', JAKE)).resolves.toBe(
         false,
       );
@@ -1416,10 +1416,10 @@ describe('MeetingService', () => {
         service.update(CHAPTER, 'mtg-exec', JAKE, {
           expected_updated_at: meeting().updated_at,
         }),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       await expect(
         service.delete(CHAPTER, 'mtg-exec', JAKE),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       // The exec board reads them.
       await expect(service.canRead(CHAPTER, 'mtg-exec', VP)).resolves.toBe(
         true,
@@ -1889,7 +1889,7 @@ describe('MeetingService', () => {
               ],
             },
           }),
-        ).rejects.toBeInstanceOf(BadRequestException);
+        ).rejects.toBeInstanceOf(InvalidInputError);
       });
     });
 
@@ -1938,7 +1938,7 @@ describe('MeetingService', () => {
           expected_updated_at: '2026-01-01T00:00:00.000Z',
           content: { summary: 'Mine' },
         }),
-      ).rejects.toMatchObject({ response: { code: 'meeting.stale' } });
+      ).rejects.toMatchObject({ body: { code: 'meeting.stale' } });
     });
 
     it('refuses an owner who is not in the chapter', async () => {
@@ -1955,7 +1955,7 @@ describe('MeetingService', () => {
             ],
           },
         }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
     });
 
     it('lets another recorder see nothing and change nothing in a draft that is not theirs', async () => {
@@ -1963,7 +1963,7 @@ describe('MeetingService', () => {
         service.update(CHAPTER, 'mtg-1', VP, {
           expected_updated_at: meeting().updated_at,
         }),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it('tells a reader of posted minutes they cannot change them', async () => {
@@ -1975,7 +1975,7 @@ describe('MeetingService', () => {
         service.update(CHAPTER, 'mtg-1', JAKE, {
           expected_updated_at: meeting().updated_at,
         }),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
     });
 
     it('lets the president edit anyone’s minutes', async () => {
@@ -2112,7 +2112,7 @@ describe('MeetingService', () => {
       await expect(
         save([line({ assignee_ids: [JAKE], audience: 'invited' })]),
       ).rejects.toMatchObject({
-        response: { code: 'meeting.action_item.who' },
+        body: { code: 'meeting.action_item.who' },
       });
     });
 
@@ -2133,7 +2133,7 @@ describe('MeetingService', () => {
       rows.set('mtg-1', meeting());
       await expect(
         save([line({ assignee_ids: [JAKE, SAM] })]),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
     });
 
     it('keeps the wider who through a save from a build that sends the owner alone, until that build names an owner', async () => {
@@ -2281,11 +2281,11 @@ describe('MeetingService', () => {
     it("keeps another officer's draft out of reach of one who only records", async () => {
       rows.set('mtg-1', meeting());
       await expect(service.delete(CHAPTER, 'mtg-1', VP)).rejects.toBeInstanceOf(
-        NotFoundException,
+        NotFoundError,
       );
       await expect(
         service.delete(CHAPTER, 'mtg-1', JAKE),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       expect(rows.has('mtg-1')).toBe(true);
     });
 
@@ -2296,10 +2296,10 @@ describe('MeetingService', () => {
       );
       await expect(
         service.delete(CHAPTER, 'mtg-exec', JAKE),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       await expect(
         service.post(CHAPTER, 'mtg-exec', JAKE, meeting().updated_at),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       expect(rows.has('mtg-exec')).toBe(true);
     });
 
@@ -2310,7 +2310,7 @@ describe('MeetingService', () => {
       );
       await expect(
         service.delete(CHAPTER, 'mtg-1', SECRETARY),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       await service.delete(CHAPTER, 'mtg-1', PRESIDENT);
       expect(rows.has('mtg-1')).toBe(false);
     });
@@ -2346,7 +2346,7 @@ describe('MeetingService', () => {
       );
       await expect(
         service.delete(CHAPTER, 'mtg-1', SECRETARY),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(listener).not.toHaveBeenCalled();
       await service.delete(CHAPTER, 'mtg-1', PRESIDENT);
       expect(listener).toHaveBeenCalledTimes(1);
@@ -2395,7 +2395,7 @@ describe('MeetingService', () => {
         meeting_type: 'chapter',
         event_id: CHAPTER_EVENT.id,
       }),
-    ).rejects.toBeInstanceOf(ConflictException);
+    ).rejects.toBeInstanceOf(ConflictError);
   });
   describe('minutes with no meeting (Paul, 2026-11-20)', () => {
     it('starts a draft with no event, dated now, that only its author reads', async () => {
@@ -2426,7 +2426,7 @@ describe('MeetingService', () => {
       await expect(
         service.post(CHAPTER, id, SECRETARY, saved.meeting.updated_at),
       ).rejects.toMatchObject({
-        response: expect.objectContaining({ code: 'meeting.no_event' }),
+        body: expect.objectContaining({ code: 'meeting.no_event' }),
       });
       expect(notifyMembers).not.toHaveBeenCalled();
       const linked = await service.linkEvent(CHAPTER, id, SECRETARY, {
@@ -2515,7 +2515,7 @@ describe('MeetingService', () => {
       await expect(
         service.post(CHAPTER, id, SECRETARY, before),
       ).rejects.toMatchObject({
-        response: expect.objectContaining({ code: 'meeting.stale' }),
+        body: expect.objectContaining({ code: 'meeting.stale' }),
       });
       expect(heard).toEqual([]);
       const undone = await service.unlinkEvent(CHAPTER, id, SECRETARY);
@@ -2533,7 +2533,7 @@ describe('MeetingService', () => {
             end_time: '2026-11-11T01:00:00.000Z',
           },
         }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
     });
   });
 
@@ -2775,7 +2775,7 @@ describe('MeetingService', () => {
           event_id: CHAPTER_EVENT.id,
         }),
       ).rejects.toMatchObject({
-        response: expect.objectContaining({ code: 'meeting.already_started' }),
+        body: expect.objectContaining({ code: 'meeting.already_started' }),
       });
     });
 
@@ -2795,7 +2795,7 @@ describe('MeetingService', () => {
           },
         }),
       ).rejects.toMatchObject({
-        response: expect.objectContaining({ code: 'meeting.already_started' }),
+        body: expect.objectContaining({ code: 'meeting.already_started' }),
       });
       expect(eventService.delete).toHaveBeenCalledWith('evt-new', CHAPTER);
     });
@@ -2812,7 +2812,7 @@ describe('MeetingService', () => {
               end_time: '2026-11-11T01:00:00.000Z',
             },
           }),
-        ).rejects.toBeInstanceOf(ForbiddenException);
+        ).rejects.toBeInstanceOf(NotAllowedError);
         expect(eventService.create).not.toHaveBeenCalled();
       } finally {
         delete PERMISSIONS['user-editor'];
@@ -2871,7 +2871,7 @@ describe('MeetingService', () => {
 
       it('is refused once it is too late, posted, or never linked here', async () => {
         const refused = {
-          response: expect.objectContaining({ code: 'meeting.link_settled' }),
+          body: expect.objectContaining({ code: 'meeting.link_settled' }),
         };
         rows.set('mtg-1', meeting());
         await expect(
@@ -2925,7 +2925,7 @@ describe('MeetingService', () => {
         await link(PRESIDENT, { event_id: CHAPTER_EVENT.id });
         await expect(
           service.unlinkEvent(CHAPTER, 'mtg-1', SECRETARY),
-        ).rejects.toBeInstanceOf(NotFoundException);
+        ).rejects.toBeInstanceOf(NotFoundError);
       });
 
       it('refuses a new meeting that would hide the minutes from their author', async () => {
@@ -2934,7 +2934,7 @@ describe('MeetingService', () => {
         await expect(
           link(SECRETARY, { new_event: NEW_EVENT }),
         ).rejects.toMatchObject({
-          response: expect.objectContaining({
+          body: expect.objectContaining({
             code: 'meeting.link_leaves_you_out',
           }),
         });
@@ -2947,7 +2947,7 @@ describe('MeetingService', () => {
         await link(SECRETARY, { event_id: CHAPTER_EVENT.id });
         await expect(
           service.unlinkEvent(CHAPTER, 'mtg-1', JAKE),
-        ).rejects.toBeInstanceOf(NotFoundException);
+        ).rejects.toBeInstanceOf(NotFoundError);
       });
     });
 
@@ -2957,7 +2957,7 @@ describe('MeetingService', () => {
         service.linkEvent(CHAPTER, 'mtg-1', PRESIDENT, {
           event_id: CHAPTER_EVENT.id,
         }),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
     });
   });
 });

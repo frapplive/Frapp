@@ -16,6 +16,7 @@ import {
 import { useGoneAfterRecheck } from "@repo/hooks/gone-after-recheck";
 import {
   directoryColumnWords,
+  directoryEmptyWords,
   directoryLookedThrough,
   directoryModulesOn,
   directorySearchWords,
@@ -68,6 +69,7 @@ import { InviteDialog } from "./invite-dialog";
 import { InvitedList } from "./invited-list";
 import { useMyLinkItem } from "./my-link";
 import { ProfilePane } from "../profile/profile-pane";
+import { SchoolSection } from "../council/school-section";
 import { MemberPopout } from "../chat/member-popout";
 import { MemberRows, type MemberColumns } from "./member-rows";
 import { OfficeList } from "./office-list";
@@ -550,11 +552,7 @@ function ListBody({
           ) : undefined
         }
       >
-        {list === "alumni"
-          ? WORDS.noAlumni
-          : list === "new"
-            ? WORDS.noNewMembers
-            : WORDS.noActives}
+        {directoryEmptyWords(dir)}
       </EmptyLine>
     );
   } else if (dir.shown === 0) {
@@ -610,6 +608,7 @@ function ListBody({
     <>
       {tools}
       {body}
+      {dir.council && !dir.search.on ? <SchoolSection /> : null}
     </>
   );
 }
@@ -663,10 +662,7 @@ function SearchResults({
     <>
       {search.actives.length > 0 ? (
         <section className="fr:flex fr:flex-col fr:gap-2">
-          <SectionHeader
-            title={dir.split || dir.council ? WORDS.members : WORDS.actives}
-            count={search.actives.length}
-          />
+          <SectionHeader title={WORDS.members} count={search.actives.length} />
           <MemberRows
             rows={search.actives}
             openId={openId}

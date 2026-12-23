@@ -1,16 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  GoneException,
-  HttpException,
-  HttpStatus,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { INVITE_REPOSITORY } from '#domain/repositories/invite.repository.interface';
 import type { IInviteRepository } from '#domain/repositories/invite.repository.interface';
@@ -24,10 +13,6 @@ import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface'
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
 import { SCHOOL_REPOSITORY } from '#domain/repositories/school.repository.interface';
 import type { ISchoolRepository } from '#domain/repositories/school.repository.interface';
-import { RUSH_BID_REPOSITORY } from '#domain/repositories/rush-bid.repository.interface';
-import type { IRushBidRepository } from '#domain/repositories/rush-bid.repository.interface';
-import { PLEDGE_CLASS_REPOSITORY } from '#domain/repositories/pledge-class.repository.interface';
-import type { IPledgeClassRepository } from '#domain/repositories/pledge-class.repository.interface';
 import { Invite, type InviteShare } from '#domain/entities/invite.entity';
 import { resolveInviteToken, type ResolvedInviteToken } from './invite-token';
 import type { Role } from '#domain/entities/role.entity';
@@ -39,7 +24,9 @@ import {
 import { isSubscriptionHardLocked } from '#domain/constants/subscription-grace';
 import { isUniqueViolation } from '#domain/constants/postgres-error-codes';
 import { NotificationService } from './notification.service';
+import { assertModuleEnabled, type EnabledModules } from './module-gate';
 import { RbacService } from './rbac.service';
+import { RushMarkService } from './rush-mark.service';
 import { displayNamesById } from './display-names';
 import {
   buildInvitedList,
@@ -83,6 +70,14 @@ import {
   findPossibleExistingMember,
   possibleExistingMemberMessage,
 } from '#domain/utils/possible-existing-member';
+import {
+  ConflictError,
+  GoneError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+  RateLimitedError,
+} from '#domain/errors/domain-error';
 
 /**
  * What an invite is for, read without using it up (#3352). Only what the
@@ -164,6 +159,13 @@ export function inviteStatus(invite: Invite, now = new Date()): InviteStatus {
 export const NO_BASE_ROLE_JOIN_BODY = 'No base role yet';
 
 /**
+ * The same notice for everyone else. Not "New member": the person may be a
+ * senior or a grad only now getting on Frapp, and New Member is a role
+ * (#8818).
+ */
+export const JOIN_BODY = 'Now in the chapter on Frapp';
+
+/**
  * What the invite's sender is told when someone joins with it (#5625): their
  * own invite, so it says so, rather than the officers' "<name> joined".
  */
@@ -221,6 +223,12 @@ function toListItem(invite: Invite, now: Date): InviteListItem {
   };
 }
 
+/** The prospect an invite is sent from, with the chapter's module switches. */
+export interface InviteProspect {
+  candidateId: string;
+  enabledModules: EnabledModules;
+}
+
 export interface InviteListItem {
   id: string;
   token: string;
@@ -269,6 +277,14 @@ export interface InviteDetails extends InvitePreview {
   member_count: number;
   /** When the invite was made: "sent it on Friday, November 14" on a dead card. */
   sent_at: string;
+}
+
+/** What a redeem answers with. */
+export interface RedeemedInvite {
+  chapterId: string;
+  memberId: string;
+  /** Whether joining marked a prospect joined: the invite came from them. */
+  prospectJoined: boolean;
 }
 
 export interface BulkEmailInviteResult {
@@ -326,9 +342,7 @@ export class InviteService {
     private readonly legalAcceptance: LegalAcceptanceService,
     private readonly rbac: RbacService,
     @Inject(SCHOOL_REPOSITORY) private readonly schoolRepo: ISchoolRepository,
-    @Inject(RUSH_BID_REPOSITORY) private readonly bidRepo: IRushBidRepository,
-    @Inject(PLEDGE_CLASS_REPOSITORY)
-    private readonly pledgeClassRepo: IPledgeClassRepository,
+    private readonly rushMarks: RushMarkService,
   ) {}
 
   private prepareInviteData(
@@ -337,6 +351,7 @@ export class InviteService {
     role: Role,
     email: string | null = null,
     reusable = false,
+    rushCandidateId: string | null = null,
   ): Partial<Invite> {
     const expiresAt = new Date();
     expiresAt.setHours(
@@ -354,7 +369,29 @@ export class InviteService {
       created_by: createdBy,
       email,
       reusable,
+      rush_candidate_id: rushCandidateId,
     };
+  }
+
+  /**
+   * An invite sent from a prospect marks them joined when it is redeemed, so
+   * it needs what marking them does: Recruitment on, and `rush:bid`.
+   */
+  private async requireProspect(
+    { candidateId, enabledModules }: InviteProspect,
+    chapterId: string,
+    actorId: string,
+  ): Promise<void> {
+    assertModuleEnabled(enabledModules, 'rush');
+    const may = await this.rbac.memberHasAnyPermission(chapterId, actorId, [
+      SystemPermissions.RUSH_BID,
+    ]);
+    if (!may) {
+      throw new NotAllowedError(
+        "Your role can't invite someone from Recruitment.",
+      );
+    }
+    await this.rushMarks.requireInvitable(candidateId, chapterId);
   }
 
   /**
@@ -494,7 +531,7 @@ export class InviteService {
     );
     if (everyone) return everyone.name;
 
-    throw new BadRequestException({
+    throw new InvalidInputError({
       code: 'invite.role_unresolved',
       message:
         'No role was named, this chapter has no default invite role configured, and it has no seeded Everyone role to fall back to.',
@@ -505,6 +542,7 @@ export class InviteService {
     chapterId: string,
     createdBy: string,
     requestedRole?: string,
+    prospect: InviteProspect | null = null,
   ): Promise<InviteListItem> {
     // No billing check here by design — subscription state is enforced at the
     // request boundary by ChapterGuard, not in this service. Do not read that
@@ -517,7 +555,15 @@ export class InviteService {
       requestedRole,
       createdBy,
     );
-    const data = this.prepareInviteData(chapterId, createdBy, role);
+    if (prospect) await this.requireProspect(prospect, chapterId, createdBy);
+    const data = this.prepareInviteData(
+      chapterId,
+      createdBy,
+      role,
+      null,
+      false,
+      prospect?.candidateId ?? null,
+    );
     const invite = await this.inviteRepo.create(data);
     // Funnel step 2 (#267). Recorded after the write so an invite that failed
     // to persist never counts as one the chapter created.
@@ -614,7 +660,7 @@ export class InviteService {
         link.role === role.name && inviteRoleIn(context, link)?.id !== role.id,
     );
     if (holder) {
-      throw new ConflictException({
+      throw new ConflictError({
         code: 'invite.chapter_link_conflict',
         message: `A chapter link made before a role was renamed still uses the name "${role.name}". Turn off the ${withCurrentRoleName(context, holder).role} link first, then make this one.`,
       });
@@ -629,7 +675,7 @@ export class InviteService {
       // Another officer made one for this role at the same moment
       // (`invites_one_chapter_link_per_role_id`, or the name index above).
       if (isUniqueViolation(error)) {
-        throw new ConflictException({
+        throw new ConflictError({
           code: 'invite.chapter_link_conflict',
           message:
             'Another officer just made a chapter link for this role. Reload to see it.',
@@ -663,18 +709,32 @@ export class InviteService {
     createdBy: string,
     requestedRole: string | undefined,
     emails: string[],
+    prospect: InviteProspect | null = null,
   ): Promise<BulkEmailInviteResult> {
+    const uniqueEmails = dedupeEmails(emails);
+    if (prospect && uniqueEmails.length !== 1) {
+      throw new InvalidInputError(
+        'An invite sent from a prospect goes to one email address.',
+      );
+    }
     const { role, context } = await this.resolveInviteRole(
       chapterId,
       requestedRole,
       createdBy,
     );
-    const uniqueEmails = dedupeEmails(emails);
+    if (prospect) await this.requireProspect(prospect, chapterId, createdBy);
 
     // The address rides on the row so the inviter's list can name who each
     // invite went to (`GET /v1/invites`), not show a token.
     const inviteData = uniqueEmails.map((email) =>
-      this.prepareInviteData(chapterId, createdBy, role, email),
+      this.prepareInviteData(
+        chapterId,
+        createdBy,
+        role,
+        email,
+        false,
+        prospect?.candidateId ?? null,
+      ),
     );
     const origin = resolveAppOrigin(this.config);
     // Refuse a public http: APP_URL before inserting tokens. mintJoinUrl
@@ -761,124 +821,6 @@ export class InviteService {
   }
 
   /**
-   * The seat an accepted bid saves (#5973, #6561,
-   * `spec/behavior/ifc-recruitment.md` § Bids): one invite bound to the PNM's
-   * rush email, carrying the chapter's new-member role, that **emails no
-   * one**. The prospect walks in through the bid itself (`BidService.accept`
-   * redeems it), and an older build's join screen lists it to their verified
-   * address (`findPendingForVerifiedEmail`), so the old path gets in without
-   * a second email. Kept apart from the daily email ceilings, since it sends
-   * nothing.
-   *
-   * It is made as from the first of `senders` (whoever confirmed it, then
-   * whoever recorded or extended the bid) who may invite someone into the
-   * role now: the redeem checks its sender the same way
-   * ({@link resolveRedeemRoles}), so a seat from anyone else would be
-   * refused when the PNM opens it. With none, or on any failure, the answer
-   * is null and the acceptance stands either way.
-   *
-   * `reuse` is the seat an earlier try made (`rush_candidates.bid_invite_id`):
-   * while it is still live it is answered again rather than a second minted,
-   * so a retried confirm never leaves two seats. It is read before the role,
-   * so a seat already saved survives the role setting being cleared since
-   * (`roleId` null), and a failed read throws rather than answer null, which
-   * the caller would take for a seat that is gone.
-   */
-  async createSeatForAcceptedProspect(input: {
-    chapterId: string;
-    senders: readonly string[];
-    roleId: string | null;
-    email: string;
-    reuse?: string | null;
-  }): Promise<Invite | null> {
-    if (input.reuse) {
-      const existing = await this.inviteRepo.findById(input.reuse);
-      // A live seat is answered again; so is one already used, whose
-      // redeem then answers "already used" for the caller to read the
-      // membership it made. A revoked or expired one gives way to a new one.
-      const status = existing ? inviteStatus(existing) : null;
-      if (
-        existing &&
-        existing.chapter_id === input.chapterId &&
-        (status === 'pending' || status === 'joined')
-      ) {
-        return existing;
-      }
-    }
-    if (!input.roleId) return null;
-    try {
-      const [role] = await this.roleRepo.findByIds(
-        [input.roleId],
-        input.chapterId,
-      );
-      if (!role || role.permissions.includes('*')) return null;
-      const createdBy = await this.firstSenderFor(
-        input.chapterId,
-        input.senders,
-        role.id,
-      );
-      if (!createdBy) return null;
-      return await this.inviteRepo.create(
-        this.prepareInviteData(
-          input.chapterId,
-          createdBy,
-          role,
-          input.email.trim().toLowerCase(),
-        ),
-      );
-    } catch (error) {
-      logThrowable(
-        this.logger,
-        'warn',
-        `Accepted prospect's seat was not saved (chapter ${input.chapterId})`,
-        error,
-      );
-      return null;
-    }
-  }
-
-  /**
-   * Takes back a seat nobody will use (#6561): one a second try at an
-   * accepted bid made before learning the first had claimed one. Never
-   * throws: a seat left behind is an email-bound invite that expires.
-   */
-  async discardSeat(inviteId: string): Promise<void> {
-    try {
-      await this.inviteRepo.revokePending([inviteId]);
-    } catch (error) {
-      logThrowable(
-        this.logger,
-        'warn',
-        `A spare bid seat was not taken back (invite ${inviteId})`,
-        error,
-      );
-    }
-  }
-
-  /**
-   * The first of `senders` who may invite someone into `roleId` now: holds
-   * `members:invite` (or everything) and reaches the role by rank, as the
-   * redeem requires of an invite's sender.
-   */
-  private async firstSenderFor(
-    chapterId: string,
-    senders: readonly string[],
-    roleId: string,
-  ): Promise<string | null> {
-    for (const sender of [...new Set(senders)]) {
-      const context = await this.rbac.getRankContext(chapterId, sender);
-      const role = context.roles.find((r) => r.id === roleId);
-      const mayInvite =
-        context.reach.wildcard ||
-        context.reach.permissions.has(SystemPermissions.MEMBERS_INVITE);
-      if (role && mayInvite && inviteRefusal(context, role) === null) {
-        return sender;
-      }
-    }
-    return null;
-  }
-
-  /**
    * Inserts the batch only when it fits under the daily emailed-invite
    * ceilings (`daily-send-limits.ts`): the chapter's, and the sender's across
    * all their chapters, each counting the emailed invites of the last 24
@@ -904,6 +846,7 @@ export class InviteService {
         role_id: data.role_id ?? null,
         expires_at: data.expires_at as string,
         email: data.email as string,
+        rush_candidate_id: data.rush_candidate_id ?? null,
       })),
       since: new Date(now.getTime() - DAILY_LIMIT_WINDOW_MS),
       chapterLimit: INVITE_EMAILS_PER_CHAPTER_PER_DAY,
@@ -935,13 +878,10 @@ export class InviteService {
       ...ceilings[0],
       roomAt: new Date(now.getTime() + 60_000),
     };
-    throw new HttpException(
-      {
-        code: INVITE_EMAIL_LIMIT_CODE,
-        message: emailInviteLimitMessage(binding, needed, now),
-      },
-      HttpStatus.TOO_MANY_REQUESTS,
-    );
+    throw new RateLimitedError({
+      code: INVITE_EMAIL_LIMIT_CODE,
+      message: emailInviteLimitMessage(binding, needed, now),
+    });
   }
 
   /**
@@ -991,11 +931,11 @@ export class InviteService {
     // Either kind of token (#6560): a member's copy of a chapter link opens
     // its parent, so the parent's used, revoked and expired states decide.
     const resolved = await resolveInviteToken(this.inviteRepo, token);
-    if (!resolved) throw new GoneException('Invite not found');
+    if (!resolved) throw new GoneError('Invite not found');
     const { invite } = resolved;
-    if (invite.used_at) throw new GoneException('Invite already used');
+    if (invite.used_at) throw new GoneError('Invite already used');
     if (new Date(invite.expires_at) < new Date())
-      throw new GoneException('Invite expired');
+      throw new GoneError('Invite expired');
     return resolved;
   }
 
@@ -1062,7 +1002,7 @@ export class InviteService {
     const { invite } = await this.findLiveInvite(token);
     const described = await this.describe(invite);
     // A chapter deleted under a live invite: as dead as the link gets.
-    if (!described) throw new GoneException('Invite not found');
+    if (!described) throw new GoneError('Invite not found');
     // One the redeem would refuse (#1830) says so now, with the redeem's own
     // refusal, rather than offering a Join that can't work.
     if (described.refused) throw inviteRoleOutOfReach();
@@ -1107,10 +1047,10 @@ export class InviteService {
     sharerUserId: string | null;
   }> {
     const resolved = await resolveInviteToken(this.inviteRepo, token);
-    if (!resolved) throw new NotFoundException('Invite not found');
+    if (!resolved) throw new NotFoundError('Invite not found');
     const { invite } = resolved;
     const described = await this.describe(invite);
-    if (!described) throw new NotFoundException('Invite not found');
+    if (!described) throw new NotFoundError('Invite not found');
     const state = linkState(invite, described, now);
     const live = state === 'live';
     // A member's copy was sent when it was made, not when the officer made
@@ -1125,7 +1065,7 @@ export class InviteService {
       now.getTime() - new Date(sentAt).getTime() >
         DEAD_INVITE_DETAILS_DAYS * DAY_MS
     ) {
-      throw new NotFoundException('Invite not found');
+      throw new NotFoundError('Invite not found');
     }
     let memberCount = 0;
     if (live) {
@@ -1265,7 +1205,7 @@ export class InviteService {
     // A member's copy asks its parent's sender (#6560): the officer who can
     // make a new link.
     const resolved = await resolveInviteToken(this.inviteRepo, token);
-    if (!resolved) throw new NotFoundException('Invite not found');
+    if (!resolved) throw new NotFoundError('Invite not found');
     const { invite } = resolved;
     const [described, membership, asker, senderMembership] = await Promise.all([
       this.describe(invite),
@@ -1276,16 +1216,16 @@ export class InviteService {
         invite.chapter_id,
       ),
     ]);
-    if (!described) throw new NotFoundException('Invite not found');
+    if (!described) throw new NotFoundError('Invite not found');
     if (membership) {
-      throw new ConflictException({
+      throw new ConflictError({
         code: 'invite.already_member',
         message: "You're already in this chapter.",
       });
     }
     const state = linkState(invite, described, new Date());
     if (state === 'live') {
-      throw new ConflictException({
+      throw new ConflictError({
         code: 'invite.still_live',
         message: 'This invite still works. Use it to join.',
       });
@@ -1414,7 +1354,7 @@ export class InviteService {
     userId: string,
     acceptTerms = false,
     existingMemberCheck: { verifiedEmail: string | null } | null = null,
-  ): Promise<{ chapterId: string; memberId: string }> {
+  ): Promise<RedeemedInvite> {
     const { invite, share } = await this.findLiveInvite(token);
 
     const existingMember = await this.memberRepo.findByUserAndChapter(
@@ -1422,7 +1362,7 @@ export class InviteService {
       invite.chapter_id,
     );
     if (existingMember)
-      throw new ConflictException('Already a member of this chapter');
+      throw new ConflictError('Already a member of this chapter');
 
     // The chapter that matters here is the INVITE's, which `ChapterGuard`
     // never sees — it resolves the caller's active chapter, and a brand-new
@@ -1439,7 +1379,7 @@ export class InviteService {
     // ("open it from your chapter list"), not advice to wait for a restore.
     const chapter = await this.chapterRepo.findById(invite.chapter_id);
     if (chapter && isSubscriptionHardLocked(chapter)) {
-      throw new ForbiddenException({
+      throw new NotAllowedError({
         code:
           chapter.subscription_status === 'canceled'
             ? 'chapter.subscription.canceled'
@@ -1461,8 +1401,8 @@ export class InviteService {
     if (refusal) throw inviteRoleOutOfReach();
 
     // Last before the claim, so every refusal above answers with what is
-    // actually wrong, and a warning leaves the token for "Join as a new
-    // member" (#5775).
+    // actually wrong, and a warning leaves the token for "Join with
+    // this account" (#5775).
     if (existingMemberCheck) {
       const message = await this.possibleExistingMember(
         userId,
@@ -1471,7 +1411,7 @@ export class InviteService {
         existingMemberCheck.verifiedEmail,
       );
       if (message) {
-        throw new ConflictException({
+        throw new ConflictError({
           code: POSSIBLE_EXISTING_MEMBER_CODE,
           message,
         });
@@ -1483,7 +1423,7 @@ export class InviteService {
     let claimedAt: string | null = null;
     if (!invite.reusable) {
       claimedAt = await this.inviteRepo.markUsedAtomically(invite.id);
-      if (!claimedAt) throw new GoneException('Invite already used');
+      if (!claimedAt) throw new GoneError('Invite already used');
     }
 
     let member: Awaited<ReturnType<IMemberRepository['create']>>;
@@ -1547,42 +1487,32 @@ export class InviteService {
     // first finish of onboarding sends them (`announceJoin`), so nobody is
     // told "welcome.email joined" or "A new member joined".
 
-    await this.joinBidClass(invite, member);
-
-    return { chapterId: invite.chapter_id, memberId: member.id };
+    return {
+      chapterId: invite.chapter_id,
+      memberId: member.id,
+      prospectJoined: await this.markProspectJoined(invite, userId),
+    };
   }
 
   /**
-   * A bid's seat redeemed (#6561): the new member joins the class the bid was
-   * extended into, whichever way they came in (the bid itself, or an older
-   * build's join screen listing the seat to their verified address). The
-   * system's own write, so an officer's rank rules don't apply. Never throws:
-   * a failure costs the class, which an officer can set, never the join.
+   * An invite sent from a prospect marks them joined, whichever address they
+   * signed in with. Never throws: a failure costs the mark, which a member can
+   * make by hand, never the join.
    */
-  private async joinBidClass(
+  private async markProspectJoined(
     invite: Invite,
-    member: { id: string; order_number?: number | null },
-  ): Promise<void> {
-    // Not told by its address: a seat loses that when the person deletes their
-    // account (#8769) and can still be redeemed.
-    if (invite.reusable) return;
+    userId: string,
+  ): Promise<boolean> {
     try {
-      const bid = await this.bidRepo.findBySeatInvite(invite.id);
-      if (!bid?.pledge_class_id || bid.chapter_id !== invite.chapter_id) return;
-      await this.pledgeClassRepo.assignMembers(invite.chapter_id, [
-        {
-          member_id: member.id,
-          pledge_class_id: bid.pledge_class_id,
-          order_number: member.order_number ?? null,
-        },
-      ]);
+      return await this.rushMarks.markJoinedWith(invite, userId);
     } catch (error) {
       logThrowable(
         this.logger,
         'warn',
-        `A bid's new member was not put in their class (invite ${invite.id})`,
+        `A prospect who joined was not marked joined (invite ${invite.id})`,
         error,
       );
+      return false;
     }
   }
 
@@ -1774,10 +1704,8 @@ export class InviteService {
         );
         if (recipients.length === 0) return;
         await this.notificationService.notifyMembers(chapterId, recipients, {
-          title: name ? `${name} joined` : 'A new member joined',
-          body: needsBase
-            ? NO_BASE_ROLE_JOIN_BODY
-            : 'New member of the chapter',
+          title: name ? `${name} joined` : 'Someone joined',
+          body: needsBase ? NO_BASE_ROLE_JOIN_BODY : JOIN_BODY,
           priority: 'NORMAL',
           category: 'members',
           data,
@@ -1882,11 +1810,11 @@ export class InviteService {
     // An invite ranked above the caller is not listed for them, so it is not
     // found here either (#4546).
     if (!invite || invite.chapter_id !== chapterId || !visible(invite)) {
-      throw new NotFoundException('Invite not found');
+      throw new NotFoundError('Invite not found');
     }
 
     if (invite.used_at) {
-      throw new BadRequestException('Invite has already been used');
+      throw new InvalidInputError('Invite has already been used');
     }
 
     // A redeem racing this write may still land its membership; the revoke
@@ -1903,8 +1831,8 @@ const INVITE_REDEEM_REFUSAL =
   "This invite is for a role its sender can't give. Ask an officer for a new invite.";
 
 /** The 403 preview and redeem answer for such an invite. */
-function inviteRoleOutOfReach(): ForbiddenException {
-  return new ForbiddenException({
+function inviteRoleOutOfReach(): NotAllowedError {
+  return new NotAllowedError({
     code: 'invite.role_out_of_reach',
     message: INVITE_REDEEM_REFUSAL,
   });
@@ -1918,7 +1846,7 @@ function inviteRoleOutOfReach(): ForbiddenException {
  */
 function assertInviteRoleWithinReach(context: RankContext, role: Role): void {
   const refusal = inviteRefusal(context, role);
-  if (refusal) throw new ForbiddenException(refusal);
+  if (refusal) throw new NotAllowedError(refusal);
 }
 
 /**
@@ -1928,7 +1856,7 @@ function assertInviteRoleWithinReach(context: RankContext, role: Role): void {
 function existingInviteRole(context: RankContext, roleName: string): Role {
   const role = context.roles.find((candidate) => candidate.name === roleName);
   if (role) return role;
-  throw new BadRequestException({
+  throw new InvalidInputError({
     code: 'invite.role_unknown',
     message: `This chapter has no role named "${roleName}".`,
   });

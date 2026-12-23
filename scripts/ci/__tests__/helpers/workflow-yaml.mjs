@@ -537,14 +537,14 @@ export function workflowFiles(dir = WORKFLOW_DIR) {
  * with `working-directory: scripts/ci` runs `node deploy-alert.mjs`, and a
  * path match would never see it, so its guard would pass over the one caller
  * it was written for. Comment lines never reach a step's body, so prose that
- * names the script isn't a call site.
+ * names the script isn't a call site. Nor is a path filter that lists it.
  */
 export function stepsRunning(script, dir = WORKFLOW_DIR) {
   const name = basename(script).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const token = new RegExp(String.raw`(?<![\w.-])${name}(?![\w.-])`);
   return workflowFiles(dir)
     .flatMap((file) => workflowSteps(join(dir, file)))
-    .filter((step) => token.test(step.body));
+    .filter((step) => token.test(step.body.replace(/^\s*- '[^']*'\s*$/gm, "")));
 }
 
 /**

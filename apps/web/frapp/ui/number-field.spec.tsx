@@ -17,7 +17,7 @@ function Held({
   const [value, setValue] = useState(start);
   return (
     <NumberField
-      label="Bids expire after"
+      label="Needs follow-up after"
       unit="days"
       min={1}
       max={30}
@@ -34,7 +34,7 @@ describe("NumberField", () => {
   it("names itself with its unit, which a screen reader doesn't hear twice", () => {
     render(<Held />);
     const box = screen.getByRole("textbox", {
-      name: "Bids expire after (days)",
+      name: "Needs follow-up after (days)",
     });
     expect(box).toHaveAttribute("inputmode", "numeric");
     expect(screen.getByText("days")).toHaveAttribute("aria-hidden", "true");

@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  Logger,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { chatMuteApplies } from '@repo/validation';
 import { CHAT_MUTE_REPOSITORY } from '#domain/repositories/chat-mute.repository.interface';
 import type { IChatMuteRepository } from '#domain/repositories/chat-mute.repository.interface';
@@ -26,6 +20,10 @@ import {
   pushModeration,
 } from './chat-moderation';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+import {
+  InvalidInputError,
+  NotAllowedError,
+} from '#domain/errors/domain-error';
 
 /** One mute a member has, as the member and moderators read it. */
 export interface ChatMuteEntry {
@@ -151,7 +149,7 @@ export class ChatMuteService {
         member.user_id,
       ))
     ) {
-      throw new BadRequestException(CHAT_MUTE_REFUSALS.cantRead);
+      throw new InvalidInputError(CHAT_MUTE_REFUSALS.cantRead);
     }
 
     const { created } = await this.muteRepo.upsert({
@@ -304,7 +302,7 @@ export class ChatMuteService {
       'read',
     );
     if (!chatMuteApplies(channel)) {
-      throw new BadRequestException(CHAT_MUTE_REFUSALS.direct);
+      throw new InvalidInputError(CHAT_MUTE_REFUSALS.direct);
     }
     return channel;
   }
@@ -321,7 +319,7 @@ export class ChatMuteService {
       actorUserId,
       options,
     );
-    if (refusal) throw new ForbiddenException(refusal);
+    if (refusal) throw new NotAllowedError(refusal);
   }
 
   private nameOf(userId: string): Promise<string> {

@@ -79,6 +79,7 @@ import type {
   ChatSidebarPreferences,
   ChatThreadFollow,
   ClaimedCouncilReviewMail,
+  ClaimedCouncilSchoolMail,
   ClassMemberOrder,
   CorpusCandidate,
   CorpusSource,
@@ -87,6 +88,7 @@ import type {
   CouncilRecruitmentSeason,
   CouncilReview,
   CouncilReviewFacts,
+  CouncilSchoolShareRow,
   DecideCouncilReviewResult,
   DiscordAuthorLink,
   DiscordOAuthState,
@@ -119,6 +121,7 @@ import type {
   MeetingNoMinutes,
   MeetingNote,
   MeetingRecording,
+  MeetingSummary,
   MeetingTemplate,
   Member,
   MemberAppSeen,
@@ -202,7 +205,6 @@ import type { RushCandidateTableRow } from '#domain/entities/rush-candidate.enti
 import type { ActivityMemberReads } from '#domain/repositories/activity-item-read.repository.interface';
 import type { ActivityEventReads } from '#domain/repositories/event.repository.interface';
 import type { ActivityMinutesReadRows } from '#domain/repositories/meeting.repository.interface';
-import type { RushBidConfirmation } from '#domain/repositories/rush-bid.repository.interface';
 import type { StripeWebhookClaimOutcome } from '#domain/repositories/stripe-webhook-event.repository.interface';
 
 /**
@@ -321,6 +323,7 @@ export interface Database {
       council_pnm_access_log: TableDefinition<CouncilPnmAccessLogRow>;
       council_recruitment_seasons: TableDefinition<CouncilRecruitmentSeason>;
       council_reviews: TableDefinition<CouncilReview>;
+      council_school_shares: TableDefinition<CouncilSchoolShareRow>;
       discord_author_links: TableDefinition<DiscordAuthorLink>;
       discord_oauth_states: TableDefinition<DiscordOAuthState>;
       event_agenda_suggestion_runs: TableDefinition<EventAgendaSuggestionRun>;
@@ -380,7 +383,6 @@ export interface Database {
       push_tokens: TableDefinition<PushToken>;
       role_tiers: TableDefinition<RoleTier>;
       roles: TableDefinition<Role>;
-      rush_bid_confirmations: TableDefinition<RushBidConfirmation>;
       rush_candidate_contacts: TableDefinition<RushCandidateContact>;
       rush_candidate_notes: TableDefinition<RushCandidateNote>;
       rush_candidate_ratings: TableDefinition<RushCandidateRating>;
@@ -529,6 +531,10 @@ export interface Database {
           p_assignee_ids: string[];
         };
         Returns: Task[];
+      };
+      advance_recruitment_seasons: {
+        Args: { p_now: string };
+        Returns: string[];
       };
       /**
        * `20261112165020` (#714) — a chapter's AI usage in `[p_from, p_to)`, one
@@ -799,6 +805,10 @@ export interface Database {
         Args: { p_limit: number; p_council_id?: string };
         Returns: ClaimedCouncilReviewMail[];
       };
+      claim_council_school_mail: {
+        Args: { p_limit: number; p_share_id?: string };
+        Returns: ClaimedCouncilSchoolMail[];
+      };
       /**
        * `20261113040008` (#3322) — Google Calendar connections to sync or
        * clean up next, each leased; `returns setof google_calendar_connections`.
@@ -934,9 +944,35 @@ export interface Database {
         };
         Returns: 'written' | 'other_chapter' | 'not_member' | 'missing';
       };
+      /** `20261223045600` (#8802). The listed chapters an address already picked. */
+      council_interest_form_picks: {
+        Args: { p_council_id: string; p_email: string };
+        Returns: string[];
+      };
+      /** `20261223045600` (#8802). What a council's form and its settings read. */
+      council_interest_form_state: {
+        Args: { p_council_id: string };
+        Returns: Json;
+      };
+      council_master_list: {
+        Args: {
+          p_council_id: string;
+          p_term: string | null;
+          p_actor_user_id: string;
+        };
+        Returns: Json;
+      };
       council_review_facts: {
         Args: { p_council_id: string };
         Returns: CouncilReviewFacts | null;
+      };
+      council_school_list: {
+        Args: {
+          p_council_id: string;
+          p_actor_user_id: string;
+          p_fields: string[];
+        };
+        Returns: Json;
       };
       /**
        * `20261202161540` (#6449) — `returns jsonb`. Makes a folder inside
@@ -965,6 +1001,8 @@ export interface Database {
             role_id: string | null;
             expires_at: string;
             email: string;
+            /** Since `20261223054924`. */
+            rush_candidate_id: string | null;
           }[];
           p_since: string;
           p_chapter_limit: number;
@@ -1110,30 +1148,6 @@ export interface Database {
         Args: { p_user_id: string; p_verification_id: string };
         Returns: undefined;
       };
-      /**
-       * `20261211033614` (#7606, PROOF ONLY) — the folders a member sees,
-       * each with their level, as `{row, my_level, my_can_add}[]` JSON
-       * (`readFoldersAnswer`).
-       */
-      document_folders_for: {
-        Args: { p_chapter_id: string; p_user_id: string };
-        Returns: unknown;
-      };
-      /**
-       * `20261211033614` (#7606, PROOF ONLY) — the documents a member sees,
-       * as `{documents, minutes}` JSON (`readDocumentsAnswer`).
-       */
-      documents_list_for: {
-        Args: {
-          p_chapter_id: string;
-          p_user_id: string;
-          p_by_folder: boolean;
-          p_folder: string | null;
-          p_title_pattern: string | null;
-          p_with_minutes: boolean;
-        };
-        Returns: unknown;
-      };
       /** `20261222211308` (#8758). Takes a member off the study list; false when they weren't on it. */
       end_study_hour_requirement: {
         Args: { p_chapter_id: string; p_user_id: string; p_week: string };
@@ -1158,11 +1172,6 @@ export interface Database {
       /** `20261112165020` (#714) — expires unsettled holds; returns the count. */
       expire_ai_spend_holds: {
         Args: { p_older_than: string };
-        Returns: number;
-      };
-      /** `20261124214736` (#5973) — expires open bids past their day; returns the count. */
-      expire_rush_bids: {
-        Args: { p_now: string };
         Returns: number;
       };
       /**
@@ -1529,6 +1538,15 @@ export interface Database {
         Args: { p_session_id: string };
         Returns: boolean;
       };
+      /**
+       * `20261223034859` (#8788) — `returns jsonb`. A council's Recruitment
+       * page in one trip, each person's read logged first. A null term is
+       * the current season.
+       */
+      /**
+       * `20261223034859` (#8788) — `returns setof uuid`. Seasons open and
+       * close on their dates; the councils whose season just opened.
+       */
       /** `20261124223705` (#5974) — `returns jsonb`: `PnmMergeResult`. */
       merge_pnms: {
         Args: {
@@ -1742,6 +1760,28 @@ export interface Database {
                 chat_notices?: Notification[];
               })
           | null;
+      };
+      /**
+       * `20261223031801` (#7606). The files a Resources list needs, and the
+       * folders, minutes, events and groups that decide who sees each; null
+       * for a caller outside the chapter. Every row, with no access rule
+       * applied.
+       */
+      read_resources: {
+        Args: {
+          p_auth_id: string;
+          p_chapter_id: string;
+          p_every_file: boolean;
+        };
+        Returns: {
+          user_id: string;
+          chapter: Chapter;
+          memberships: ChapterGroupMembership[];
+          folders: ChapterDocumentFolder[];
+          files: ChapterDocument[];
+          minutes: MeetingSummary[];
+          events: Event[];
+        } | null;
       };
       /**
        * `20261205014255` (#6611). Records a member's use of an app today, or
@@ -2418,6 +2458,27 @@ export interface Database {
           p_time_zone: string;
         };
         Returns: StudyHoursTotals;
+      };
+      /** `20261223045600` (#8802). A council form's submission, in one transaction. */
+      submit_council_interest_form: {
+        Args: {
+          p_form_id: string;
+          p_verification_id: string;
+          p_proof_hash: string;
+          p_first_name: string;
+          p_last_name: string;
+          p_preferred_name: string | null;
+          p_class_year: number | null;
+          p_phone: string | null;
+          p_chapter_ids: string[];
+          p_left_ids: string[];
+          p_source_label: string | null;
+          p_consent_version: string;
+          p_consent_boxes: string[];
+          p_withdraw_token_hash: string;
+          p_withdraw_ttl_seconds: number;
+        };
+        Returns: Json;
       };
       /** `20261125005308` (#5977). The whole interest-form submission, in one transaction. */
       submit_interest_form: {

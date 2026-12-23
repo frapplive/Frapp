@@ -1,4 +1,4 @@
-import { ForbiddenException, Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { isPseudonymHex } from '@repo/observability';
 import {
@@ -26,6 +26,7 @@ import {
 } from '#domain/repositories/member.repository.interface';
 import type { Member } from '#domain/entities/member.entity';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
+import { NotAllowedError } from '#domain/errors/domain-error';
 
 /** Same shape ChapterGuard / billing use; identity refuses to HMAC anything else. */
 const CHAPTER_ID_SHAPE =
@@ -320,7 +321,7 @@ export class AnalyticsService {
         return;
       }
       if (!member) {
-        throw new ForbiddenException('Not a member of this chapter');
+        throw new NotAllowedError('Not a member of this chapter');
       }
       await this.captureIfEnabled(eventName, userId, options, () => enabled);
       return;

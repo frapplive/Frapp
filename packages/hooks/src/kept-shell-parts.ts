@@ -38,6 +38,7 @@ function keptChapter(data: unknown): unknown {
     "theme_palette",
     "enabled_modules",
     "kind",
+    "recruitment_model",
   ]);
   return typeof row?.name === "string" ? row : undefined;
 }

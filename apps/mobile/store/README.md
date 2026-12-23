@@ -966,7 +966,7 @@ Contacts, Installed apps, Web browsing, and the remaining Personal info types.
 Every install keeps the API calls its binary was built with until its owner updates from the store,
 so CI holds each pull request to the contract of every build that has shipped (#2619).
 [`shipped-builds.json`](shipped-builds.json) lists those builds, and the required
-`api-contract-check` job fails any PR whose `apps/api/openapi.json` breaks the contract at a listed
+`lint-and-typecheck` job fails any PR whose `apps/api/openapi.json` breaks the contract at a listed
 commit (`npm run check:api-breaking:shipped`). While the list is empty the check passes and says it
 compared against nothing. Why it blocks, and how it fails:
 [`quality-gates.md` § Two comparisons, two postures](../../../docs/ci-cd/quality-gates.md#two-comparisons-two-postures).
@@ -976,7 +976,7 @@ install it, in a PR that adds one entry per build. When **Deploy production** su
 (its `mobile_build` input), its `record` job opens that PR for you as soon as EAS accepts the
 submission, while Expo may still be uploading it
 ([`mobile.md` § 6.6](../../../docs/ops/deployment/mobile.md#66-store-submission)). If that PR's
-`api-contract-check` fails, `main` already breaks the build just uploaded: fix it on `main` before
+contract check fails, `main` already breaks the build just uploaded: fix it on `main` before
 the next production ship, or waive the route as below. A build uploaded by hand is recorded by
 hand:
 
@@ -1023,7 +1023,7 @@ builds still in `builds`, as it did when an entry was deleted.
 ```
 
 **The registry only grows, and CI holds it to that (#3783).** On a pull request,
-`api-contract-check` also fails when an entry the base branch has in `builds` is missing, or has a
+it also fails when an entry the base branch has in `builds` is missing, or has a
 different `platform`, `version`, `build`, `sha` or `recorded`, unless it moved to `dropped`. A
 `note` may change. It also fails a key repeated inside one entry, which `JSON.parse` would resolve
 by silently keeping one value: that is how a bad conflict resolution splices two builds into one

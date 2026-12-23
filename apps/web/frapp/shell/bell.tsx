@@ -1,37 +1,23 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
-  useMarkNotificationRead,
-  useMarkNotificationsRead,
-  useMemberDisplayNames,
-  useNotifications,
-} from "@repo/hooks";
-import { canTryAgain, failureLine } from "@repo/hooks/error-copy";
-import {
-  NOTIFICATION_PLACE,
-  groupNotificationsBySource,
-  notificationChatTarget,
-  notificationItemTarget,
   notificationBadgeLook,
-  notificationKindLabel,
-  notificationLook,
+  notificationDestination,
   notificationNoticeGlyph,
-  notificationTarget,
-  notificationTitle,
-  notificationWhen,
-  splitNotificationsByDay,
-  suggestionsNoticeSource,
   titleAroundName,
-  type NotificationEntry,
-  type NotificationFilter,
   type NotificationBadgeGlyph,
+  type NotificationDestination,
   type NotificationKind,
   type NotificationNoticeGlyph,
   type NotificationPlace,
-  type NotificationTarget,
 } from "@repo/hooks/notification-rows";
+import {
+  useNotificationList,
+  type NotificationItem,
+  type NotificationRow,
+} from "@repo/hooks/use-notification-list";
 import {
   NOTIFICATIONS_WORDS,
   eventWebHref,
@@ -67,36 +53,16 @@ import {
   CHAT_REPORTS_HOME,
   oldSettingsWebPath,
 } from "@repo/hooks/settings-old-links";
-import { usePointWords } from "@repo/hooks/use-point-words";
 import { serviceReviewWebPath } from "@repo/hooks/settings-pages";
 import { S, type SymbolIcon } from "../ui/symbol";
 
-/** A notification, as far as the panel reads it. */
-type NotificationRow = {
-  id: string;
-  title: string;
-  body?: string | null;
-  data?: unknown;
-  /** The chat message a chat row is about, kept in its own column. */
-  chat_message_id?: string | null;
-  read_at?: string | null;
-  created_at: string;
-};
-
-/**
- * The page each of a notification's places opens on web
- * (`NOTIFICATION_PLACE` in `@repo/hooks`, the rule the phone reads too),
- * used when a notice names no specific item. Chat notices open their
- * conversation at the message (`notificationChatTarget`), and event, task,
- * open-task posting and minutes notices open their own page in Calendar
- * (`entryAddress`).
- */
 /** Chapter › Chat's report queue in the Settings window (3F7, #7449). */
 const REPORT_QUEUE_PATH = oldSettingsWebPath({
   to: "page",
   home: CHAT_REPORTS_HOME,
 });
 
+/** The page each of a notification's places opens on web. */
 const PLACE_PAGE: Record<NotificationPlace, string> = {
   chat: CHAT_PATH,
   messages: PLACE_PATHS.messages,
@@ -105,108 +71,52 @@ const PLACE_PAGE: Record<NotificationPlace, string> = {
   profile: PAGE_PATHS.profile,
 };
 
-/**
- * The page a notification of this kind opens on, or `null` for nowhere:
- * none for its kind, or a place this member's shell doesn't have (the
- * chapter turned Calendar off, say), as the phone's `notificationPath`.
- * Chat and your profile are everyone's. Without `places` (the desktop app's
- * system notifications, which don't read the shell) no place is dropped.
- */
-export function kindPage(
-  kind: NotificationKind,
-  places?: ReadonlySet<ShellPlace>,
-): string | null {
-  // A new report opens the report queue in Settings (3F10, #7452).
-  if (kind === "reports") return REPORT_QUEUE_PATH;
-  const place = NOTIFICATION_PLACE[kind];
-  if (!place || !hasPlace(place, places)) return null;
-  return PLACE_PAGE[place];
-}
-
-function hasPlace(
-  place: NotificationPlace,
-  places?: ReadonlySet<ShellPlace>,
-): boolean {
-  return (
-    !places || place === "chat" || place === "profile" || places.has(place)
-  );
-}
-
-/**
- * The address a notice's target opens (3D7, #7439): a new member's page
- * beside the Directory, your Profile on its Points or Hours tab, or else
- * the place's page; `null` where this member's shell lacks the place.
- */
-export function targetAddress(
-  target: NotificationTarget | null,
-  places?: ReadonlySet<ShellPlace>,
-): string | null {
-  if (!target || !hasPlace(target.place, places)) return null;
-  if (target.memberUserId) {
-    return memberAddress(target.memberUserId);
+/** The address of what a notice opens (`notificationDestination`). */
+function destinationAddress(opens: NotificationDestination): string {
+  switch (opens.to) {
+    case "chat":
+      // A direct conversation's address moves itself to Messages.
+      return chatDeepLink(opens);
+    case "reports":
+      return REPORT_QUEUE_PATH;
+    case "event":
+      return eventWebHref(opens.eventId);
+    case "task":
+      return taskPagePath(opens.taskId);
+    case "posting":
+      return calendarPostingPath(opens.postingId);
+    case "minutes":
+      // The minutes' own address, which hands them to their event's page or
+      // their own (#7809).
+      return minutesWebHref(opens.meetingId);
+    case "tasks":
+      return CALENDAR_TASKS_PATH;
+    case "member":
+      return memberAddress(opens.userId);
+    case "profile":
+      return profilePath(opens.door);
+    case "service-review":
+      return serviceReviewWebPath();
+    case "place":
+      return PLACE_PAGE[opens.place];
   }
-  if (target.profileDoor) return profilePath(target.profileDoor);
-  if (target.reviewQueue) return serviceReviewWebPath();
-  return PLACE_PAGE[target.place];
 }
 
 /**
- * Where a notification opens. A chat notice opens its conversation at the
- * message it is about, and a thread reply's opens its thread at the reply
- * (`notificationChatTarget`, #7194), as today's panel does (#4975); a direct
- * conversation's address moves itself to Messages. An event, task or open-task
- * posting notice opens its own page in Calendar (`notificationItemTarget`,
- * #8376) when the member's shell has Calendar. Anything else opens what it is
- * about (`targetAddress`): a new member's page, your Points or Hours, or else
- * the page of its kind, or nothing.
+ * Where a notification opens on web, or `null` for nowhere: the bell's rows,
+ * and the desktop app's system notifications, which don't read the shell and
+ * so leave out `places`.
  */
 export function entryAddress(
   row: NotificationRow,
   places?: ReadonlySet<ShellPlace>,
   isMember?: (userId: string) => boolean,
 ): string | null {
-  const chat = notificationChatTarget(row);
-  if (chat) return chatDeepLink(chat);
-  const look = notificationLook(row);
-  const page =
-    look.kind === "reports"
-      ? kindPage(look.kind, places)
-      : targetAddress(notificationTarget(row, isMember), places);
-  if (page === PLACE_PATHS.calendar) {
-    const item = notificationItemTarget(row);
-    if (item) {
-      if (item.kind === "event") return eventWebHref(item.eventId);
-      if (item.kind === "task") return taskPagePath(item.taskId);
-      return calendarPostingPath(item.postingId);
-    }
-    // Minutes that name no event, and suggested tasks from minutes (#7811):
-    // the minutes' own address, which hands them to their event's page or
-    // their own (#7809). Last year's suggestions and any other: Calendar's
-    // Tasks, where Suggested and This time last year are listed.
-    const minutes = minutesOnlyOf(row.data);
-    if (minutes) return minutesWebHref(minutes);
-    const suggestions = suggestionsNoticeSource(row);
-    if (suggestions) {
-      return suggestions.meetingId
-        ? minutesWebHref(suggestions.meetingId)
-        : CALENDAR_TASKS_PATH;
-    }
-  }
-  return page;
-}
-
-/** The minutes an `events` notice names when it names no event (#7809). */
-function minutesOnlyOf(data: unknown): string | null {
-  if (!data || typeof data !== "object") return null;
-  const target = (data as { target?: unknown }).target;
-  if (!target || typeof target !== "object") return null;
-  const { screen, meetingId, eventId } = target as Record<string, unknown>;
-  return screen === "events" &&
-    typeof meetingId === "string" &&
-    meetingId &&
-    !eventId
-    ? meetingId
-    : null;
+  const opens = notificationDestination(row, {
+    isMember,
+    hasPlace: places && ((place) => places.has(place)),
+  });
+  return opens && destinationAddress(opens);
 }
 
 /**
@@ -282,32 +192,13 @@ const NOTIFICATION_CONTROL_CLASS = "fr:cursor-pointer fr:hover:bg-fill-hover";
  * backend brief (B0).
  */
 export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
-  const words = usePointWords();
   const [open, setOpen] = useState(false);
-  const [filter, setFilter] = useState<NotificationFilter>("all");
-  const notifications = useNotifications();
-  const markRead = useMarkNotificationRead();
-  const markAllRead = useMarkNotificationsRead();
-  const names = useMemberDisplayNames();
-  // A new member's notice opens their page only once the roster holds them.
-  const isMember = (userId: string) => Object.hasOwn(names.byId, userId);
   const { places } = useShellAccess();
-
-  const rows = useMemo(
-    () => (notifications.data ?? []) as NotificationRow[],
-    [notifications.data],
-  );
-  const unreadCount = rows.filter((row) => !row.read_at).length;
-  const entries = useMemo(
-    () =>
-      groupNotificationsBySource(rows, {
-        isUnread: (row) => !row.read_at,
-        filter,
-      }),
-    [rows, filter],
-  );
-  const now = new Date();
-  const { today, earlier } = splitNotificationsByDay(entries, now);
+  const list = useNotificationList({
+    hasPlace: (place) => places.has(place),
+    toasts: { errorToast },
+  });
+  const { notifications, filter, setFilter, unreadCount } = list;
 
   const [readHere, setReadHere] = useState<ReadonlySet<string>>(new Set());
   const openPanel = (next: boolean) => {
@@ -315,60 +206,44 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
     if (!next) setReadHere(new Set());
   };
 
-  const openEntry = (entry: NotificationEntry<NotificationRow>) => {
-    if (entry.unreadIds.length > 0) {
-      setReadHere((keys) => new Set(keys).add(entry.key));
-    }
-    if (entry.unreadIds.length === 1 && entry.unreadIds[0]) {
-      markRead.mutate(entry.unreadIds[0]);
-    } else if (entry.unreadIds.length > 1) {
-      markAllRead.mutate({ ids: entry.unreadIds });
-    }
-    const page = entryAddress(entry.lead, places, isMember);
-    if (page) {
+  const openItem = (item: NotificationItem) => {
+    if (item.unread) setReadHere((keys) => new Set(keys).add(item.key));
+    item.read();
+    if (item.destination) {
       openPanel(false);
-      onNavigate(page);
+      onNavigate(destinationAddress(item.destination));
     }
   };
 
-  const group = (label: string, list: NotificationEntry<NotificationRow>[]) =>
-    list.length === 0 ? null : (
+  const group = (label: string, items: NotificationItem[]) =>
+    items.length === 0 ? null : (
       <section aria-label={label} className="fr:grid fr:gap-0.5">
         <h3 className="fr:m-0 fr:px-2 fr:pt-2 fr:pb-1 fr:text-meta fr:font-semibold fr:text-text-muted">
           {label}
         </h3>
-        {list.map((entry) => {
-          const row = entry.lead;
-          const look = notificationLook(row);
-          const person = look.personId ? names.nameFor(look.personId) : null;
-          const title = notificationTitle(row.title);
-          const around = titleAroundName(title, person);
-          const when = notificationWhen(row.created_at, now);
-          const unread = entry.unreadIds.length > 0;
-          const Symbol = NOTICE_SYMBOLS[notificationNoticeGlyph(look.kind)];
+        {items.map((item) => {
+          const { unread, person, title, body, time } = item;
+          const around = titleAroundName(title, person?.name ?? null);
+          const Symbol = NOTICE_SYMBOLS[notificationNoticeGlyph(item.kind)];
           // A row read from here stays a button until the panel closes, so
           // the focus a keyboard press left on it isn't dropped to the page.
           const pressable =
-            unread ||
-            readHere.has(entry.key) ||
-            entryAddress(row, places, isMember) !== null;
+            unread || readHere.has(item.key) || item.destination !== null;
           const content = (
             <>
-              <span className="fr:sr-only">
-                {`${notificationKindLabel(look.kind, words)}, `}
-              </span>
+              <span className="fr:sr-only">{`${item.kindLabel}, `}</span>
               <span className="fr:flex fr:w-2 fr:shrink-0 fr:justify-center fr:pt-3.5">
                 {unread ? <UnreadDot /> : null}
               </span>
               {/* The title names the person; the face only draws them. */}
               <span aria-hidden="true" className="fr:contents">
-                {look.personId ? (
+                {person ? (
                   <Face
-                    name={person}
-                    src={names.avatarFor(look.personId)}
-                    tint={names.avatarTintFor(look.personId)}
+                    name={person.name}
+                    src={person.src}
+                    tint={person.tint}
                     size="medium"
-                    badge={kindBadge(look.kind)}
+                    badge={kindBadge(item.kind)}
                   />
                 ) : (
                   <Face name={null} shape="notice" size="medium">
@@ -390,34 +265,26 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
                     <EmojiText text={title} />
                   )}
                 </span>
-                {row.body ? (
+                {body ? (
                   <span className="fr:block fr:truncate fr:text-meta fr:text-text-muted">
-                    <EmojiText text={row.body} />
+                    <EmojiText text={body} />
                   </span>
                 ) : null}
                 {unread ? <span className="fr:sr-only">Unread</span> : null}
               </span>
-              {when ? (
+              {time ? (
                 <span className="fr:shrink-0 fr:pt-0.5 fr:text-small fr:text-text-faint">
-                  {when.time}
+                  {time}
                 </span>
               ) : null}
             </>
           );
           return pressable ? (
             <button
-              key={entry.key}
+              key={item.key}
               type="button"
-              onClick={() => openEntry(entry)}
-              aria-label={[
-                unread ? NOTIFICATIONS_WORDS.unread : null,
-                notificationKindLabel(look.kind, words),
-                title,
-                row.body,
-                when?.time,
-              ]
-                .filter(Boolean)
-                .join(", ")}
+              onClick={() => openItem(item)}
+              aria-label={item.label}
               className={cn(
                 NOTIFICATION_ROW_CLASS,
                 NOTIFICATION_CONTROL_CLASS,
@@ -427,23 +294,13 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
               {content}
             </button>
           ) : (
-            <div key={entry.key} className={NOTIFICATION_ROW_CLASS}>
+            <div key={item.key} className={NOTIFICATION_ROW_CLASS}>
               {content}
             </div>
           );
         })}
       </section>
     );
-
-  const readAll = () =>
-    markAllRead.mutate(undefined, {
-      onError: (error) =>
-        errorToast({
-          line: failureLine(error, NOTIFICATIONS_WORDS.markAllReadFailed),
-          track: "notifications: mark all read failed",
-          retry: canTryAgain(error) ? readAll : undefined,
-        }),
-    });
 
   const bellName = notificationsLabel(unreadCount);
   const allState = filter === "all" ? "on" : "off";
@@ -507,8 +364,8 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
           </button>
           <span className="fr:flex-1" />
           <LinkButton
-            disabled={unreadCount === 0 || markAllRead.isPending}
-            onClick={readAll}
+            disabled={list.readAllOff}
+            onClick={list.readAll}
             className="fr:whitespace-nowrap fr:disabled:cursor-default fr:disabled:text-text-off fr:disabled:no-underline"
           >
             {NOTIFICATIONS_WORDS.markAllRead}
@@ -534,7 +391,7 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
                 <SkeletonRow />
               </Skeleton>
             )
-          ) : rows.length === 0 ? (
+          ) : list.nothingYet ? (
             <div className="fr:grid fr:justify-items-center fr:gap-1 fr:px-4 fr:py-8 fr:text-center">
               <p className="fr:m-0 fr:text-body fr:font-semibold">
                 {NOTIFICATIONS_WORDS.nothingYet}
@@ -543,7 +400,7 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
                 {NOTIFICATIONS_WORDS.nothingYetLine}
               </p>
             </div>
-          ) : entries.length === 0 ? (
+          ) : list.nothingShown ? (
             <div className="fr:grid fr:justify-items-center fr:gap-1 fr:px-4 fr:py-8">
               <EmptyLine
                 action={
@@ -557,8 +414,8 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
             </div>
           ) : (
             <>
-              {group(NOTIFICATIONS_WORDS.today, today)}
-              {group(NOTIFICATIONS_WORDS.earlier, earlier)}
+              {group(NOTIFICATIONS_WORDS.today, list.today)}
+              {group(NOTIFICATIONS_WORDS.earlier, list.earlier)}
             </>
           )}
         </div>

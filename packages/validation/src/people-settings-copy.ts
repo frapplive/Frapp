@@ -109,6 +109,12 @@ export function deleteTierConfirm(
 export const PLEDGE_CLASS_SETTINGS_COPY = {
   rename: "Rename",
   empty: "Nothing here yet. Add the oldest one first.",
+  /**
+   * The row that opens the Directory's order view, in the chapter's word:
+   * "Pledge class and order are in the Directory", "Line and order are…".
+   */
+  inTheDirectory: (classTerm: string) =>
+    `${classTerm} and order are in the Directory`,
   /** The list's read failed (both apps' error state title). */
   loadFailed: "Couldn't load the list",
 } as const;
