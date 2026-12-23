@@ -1721,7 +1721,7 @@ export interface Database {
           | null;
       };
       /**
-       * `20261223004622` (#7606). The files a Resources list needs, and the
+       * `20261223031801` (#7606). The files a Resources list needs, and the
        * folders, minutes, events and groups that decide who sees each; null
        * for a caller outside the chapter. Every row, with no access rule
        * applied.

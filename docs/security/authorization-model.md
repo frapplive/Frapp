@@ -324,7 +324,7 @@ adds a second `realtime` policy, so the expected hosted figure was **10 + 2 = 12
 The promotion log records that migration as applied; the hosted catalog has not been re-read since
 2026-08-27 (unverified). `20261124203152` (#5933, not yet promoted) adds `auth_admin_can_read_chapters`,
 making it **9 + 2 = 11**. The
-`resources_reader` policies of `20261211033614` (#7606) are dropped again by `20261223004622`.
+`resources_reader` policies of `20261211033614` (#7606) are dropped again by `20261223031801`.
 
 The PGlite CI substrate sees **9**, every `public` one. The two absences are schema-gated rather
 than drift: `realtime.messages` needs a `realtime` schema PGlite does not have.
