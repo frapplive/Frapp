@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { firstNameOf, nameParts, namePartsTooLong } from "./name-parts";
+import {
+  firstNameOf,
+  nameParts,
+  namePartsTooLong,
+  preferredFirstName,
+} from "./name-parts";
 
 describe("nameParts", () => {
   it("returns the stored parts when the account has them", () => {
@@ -46,5 +51,20 @@ describe("firstNameOf", () => {
     expect(firstNameOf("  ")).toBeNull();
     expect(firstNameOf(null)).toBeNull();
     expect(firstNameOf(undefined)).toBeNull();
+  });
+});
+
+describe("preferredFirstName", () => {
+  it("is the preferred name, else the first name, else null", () => {
+    expect(
+      preferredFirstName({ preferred_name: " Leo ", first_name: "Leonard" }),
+    ).toBe("Leo");
+    expect(
+      preferredFirstName({ preferred_name: "  ", first_name: " Leonard " }),
+    ).toBe("Leonard");
+    expect(preferredFirstName({ preferred_name: null, first_name: "" })).toBe(
+      null,
+    );
+    expect(preferredFirstName(null)).toBeNull();
   });
 });

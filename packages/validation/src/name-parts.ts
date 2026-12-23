@@ -41,6 +41,16 @@ export function firstNameOf(name: string | null | undefined): string | null {
   return first ? first : null;
 }
 
+/** What a person goes by: their preferred name, else their first name, else null. */
+export function preferredFirstName(
+  person:
+    | { preferred_name?: string | null; first_name?: string | null }
+    | null
+    | undefined,
+): string | null {
+  return person?.preferred_name?.trim() || person?.first_name?.trim() || null;
+}
+
 /**
  * Whether the two parts joined (the name the chapter sees, `PATCH
  * /v1/users/me` joins them with one space) pass the API's cap, counted in code
