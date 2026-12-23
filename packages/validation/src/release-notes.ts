@@ -67,6 +67,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     changes: [
       "Recruitment for a council lists every candidate, the form they filled out and the chapters they picked.",
       "Unread counts and reactions in chat show up right away, even when the whole chapter is typing at once.",
+      "Recruitment for a council has one sign-up form where people pick the chapters they want to meet.",
     ],
   },
   {
