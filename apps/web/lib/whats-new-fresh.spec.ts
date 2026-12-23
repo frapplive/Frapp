@@ -41,7 +41,11 @@ describe("startWhatsNewFresh", () => {
   it("marks the lines this deploy added to the day the last one had", () => {
     window.localStorage.setItem(
       WHATS_NEW_SNAPSHOT_STORAGE_KEY,
-      JSON.stringify({ date: newest.date, lines: lines.slice(0, 1), fresh: [] }),
+      JSON.stringify({
+        date: newest.date,
+        lines: lines.slice(0, 1),
+        fresh: [],
+      }),
     );
     expect(startWhatsNewFresh()).toEqual(lines.slice(1));
   });

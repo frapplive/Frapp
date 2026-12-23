@@ -21,7 +21,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/auth/session", () => ({
   signOutCurrentSession: () => Promise.resolve(),
 }));
-vi.mock("@/lib/whats-new", () => ({
+vi.mock("@/lib/whats-new-unread", () => ({
   useWhatsNewUnread: () => state.unread,
 }));
 vi.mock("../ui/toast", async (importOriginal) => ({
