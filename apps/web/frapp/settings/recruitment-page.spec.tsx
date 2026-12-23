@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   createTag: vi.fn(),
   removeLabel: vi.fn(),
   form: null as unknown,
+  voting: {} as Record<string, unknown>,
 }));
 const toast = vi.hoisted(() => vi.fn());
 
@@ -128,8 +129,16 @@ vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
       contacts_role_id: null,
       contacts_role_skipped: [],
       card_channel_id: null,
+      vote_role_ids: ["member"],
+      vote_quorum_percent: 50,
+      vote_pass_percent: 67,
+      vote_can_abstain: true,
+      vote_names_seen_by: "nobody",
+      vote_member_count: 3,
+      ...state.voting,
     }),
   useSaveRushSettings: () => mutation(state.settingsSave),
+  useRushSettingsSaving: () => null,
   useSaveRushStages: () => mutation(state.stagesSave),
   useCreateRushTag: () => mutation(state.createTag),
   useRenameRushTag: () => mutation(vi.fn()),
@@ -149,6 +158,17 @@ vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
     query([
       { id: "pledge", name: "New member", permissions: [] },
       { id: "chair", name: "Recruitment chair", permissions: [] },
+      { id: "member", name: "Member", permissions: [] },
+    ]),
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useMembers: () =>
+    query([
+      { user_id: "u1", role_ids: ["member"] },
+      { user_id: "u2", role_ids: ["member", "chair"] },
+      { user_id: "u3", role_ids: ["member"] },
+      { user_id: "u4", role_ids: ["pledge"] },
     ]),
 }));
 vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
@@ -184,6 +204,7 @@ describe("Settings › Chapter › Recruitment", () => {
     state.offline = false;
     state.pipelineFailed = false;
     state.form = FORM;
+    state.voting = {};
     for (const fn of [
       state.settingsSave,
       state.formUpdate,
@@ -203,8 +224,6 @@ describe("Settings › Chapter › Recruitment", () => {
     expect(screen.getByLabelText("Needs follow-up after (days)")).toHaveValue(
       "7",
     );
-    // A bid is marked by hand, so nothing here sets how one runs.
-    expect(screen.queryByText(/^Bid/)).toBeNull();
     expect(screen.getByText("Open")).toBeInTheDocument();
     expect(screen.getByText("7 stages")).toBeInTheDocument();
     expect(screen.getByText("1 tag")).toBeInTheDocument();
@@ -396,9 +415,142 @@ describe("Settings › Chapter › Recruitment", () => {
       .map((lock) => lock.parentElement?.textContent);
     expect(values).toEqual([
       "7 days",
+      "Member",
+      "50%",
+      "67%",
+      "On",
+      "Nobody",
       "New member (default)",
       "No role",
       "No card",
     ]);
+  });
+
+  describe("Voting on bids (#7674)", () => {
+    const pill = () => screen.getByRole("button", { name: /^Who votes/ });
+
+    it("sits under its own heading, one control for each rule", () => {
+      render(<RecruitmentPage />);
+      // The days come first, under Rules itself; the cards after say what they are.
+      const headings = screen
+        .getAllByRole("heading", { level: 2 })
+        .map((heading) => heading.textContent);
+      const first = headings.indexOf("Rules");
+      expect(first).toBeGreaterThan(-1);
+      expect(headings.slice(first, first + 3)).toEqual([
+        "Rules",
+        "Voting on bids",
+        "Joining",
+      ]);
+      expect(pill()).toHaveAccessibleName("Who votes, Member");
+      expect(screen.getByLabelText("Quorum (%)")).toHaveValue("50");
+      // How many of the three voters that comes to.
+      expect(screen.getByText("2 of 3")).toBeInTheDocument();
+      expect(screen.getByLabelText("Yes votes to pass (%)")).toHaveValue("67");
+      expect(
+        screen.getByRole("switch", { name: "Members can abstain" }),
+      ).toBeChecked();
+      expect(
+        screen.getByRole("button", { name: "Who can see who voted, Nobody" }),
+      ).toBeInTheDocument();
+    });
+
+    it("adds a role to who votes, with how many people hold each", async () => {
+      render(<RecruitmentPage />);
+      await userEvent.click(pill());
+      expect(
+        screen.getByRole("option", { name: /^Member, 3 people/ }),
+      ).toHaveAttribute("aria-checked", "true");
+      await userEvent.click(
+        screen.getByRole("option", { name: "Recruitment chair, 1 person" }),
+      );
+      expect(state.settingsSave).toHaveBeenCalledWith({
+        vote_role_ids: ["chair", "member"],
+      });
+    });
+
+    it("keeps the last role that votes, and says why", async () => {
+      render(<RecruitmentPage />);
+      await userEvent.click(pill());
+      await userEvent.click(
+        screen.getByRole("option", { name: /^Member, 3 people/ }),
+      );
+      expect(screen.getByText("One role has to vote")).toBeInTheDocument();
+      expect(state.settingsSave).not.toHaveBeenCalled();
+    });
+
+    it("counts the roles once more than one votes", () => {
+      state.voting = { vote_role_ids: ["member", "chair"] };
+      render(<RecruitmentPage />);
+      expect(pill()).toHaveAccessibleName("Who votes, 2 roles");
+    });
+
+    it("saves each percent on leaving, and says one out of range", async () => {
+      render(<RecruitmentPage />);
+      const quorum = screen.getByLabelText("Quorum (%)");
+      await userEvent.clear(quorum);
+      await userEvent.type(quorum, "60");
+      await userEvent.tab();
+      expect(state.settingsSave).toHaveBeenLastCalledWith({
+        vote_quorum_percent: 60,
+      });
+
+      const pass = screen.getByLabelText("Yes votes to pass (%)");
+      await userEvent.clear(pass);
+      await userEvent.type(pass, "40");
+      await userEvent.tab();
+      expect(
+        screen.getByText("Pick from 50 to 100 percent."),
+      ).toBeInTheDocument();
+      expect(state.settingsSave).toHaveBeenCalledTimes(1);
+    });
+
+    it("saves the switch, and who can see who voted", async () => {
+      render(<RecruitmentPage />);
+      await userEvent.click(
+        screen.getByRole("switch", { name: "Members can abstain" }),
+      );
+      expect(state.settingsSave).toHaveBeenLastCalledWith({
+        vote_can_abstain: false,
+      });
+      await userEvent.click(
+        screen.getByRole("button", { name: /^Who can see who voted/ }),
+      );
+      await userEvent.click(
+        screen.getByRole("option", { name: "Every member" }),
+      );
+      expect(state.settingsSave).toHaveBeenLastCalledWith({
+        vote_names_seen_by: "everyone",
+      });
+    });
+
+    it("says a rule that didn't save", async () => {
+      state.settingsSave.mockRejectedValue(new Error("boom"));
+      render(<RecruitmentPage />);
+      await userEvent.click(
+        screen.getByRole("switch", { name: "Members can abstain" }),
+      );
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: expect.stringContaining(
+            "Couldn't change whether members can abstain",
+          ),
+        }),
+      );
+    });
+
+    it("holds all five offline", () => {
+      state.offline = true;
+      render(<RecruitmentPage />);
+      expect(pill()).toBeDisabled();
+      expect(screen.getByLabelText("Quorum (%)")).toBeDisabled();
+      expect(screen.getByLabelText("Yes votes to pass (%)")).toBeDisabled();
+      expect(
+        screen.getByRole("switch", { name: "Members can abstain" }),
+      ).toBeDisabled();
+      expect(
+        screen.getByRole("button", { name: /^Who can see who voted/ }),
+      ).toBeDisabled();
+    });
   });
 });

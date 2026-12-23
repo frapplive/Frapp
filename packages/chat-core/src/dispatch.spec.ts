@@ -865,7 +865,7 @@ function dispatchHoursCmd(ctx: ChatActionContext) {
 
 const RUSH_COMMAND: SlashCommand = {
   name: "rush",
-  description: "Add a candidate, vote, or mark a bid given",
+  description: "Add a candidate or mark a bid given",
   requiredModule: "rush",
   implemented: true,
 };
@@ -879,7 +879,7 @@ function dispatchRushAddCmd(ctx: ChatActionContext) {
   });
 }
 
-function dispatchRushVoteCmd(ctx: ChatActionContext, args: string) {
+function dispatchRushBidCmd(ctx: ChatActionContext, args: string) {
   return dispatchSlashCommand(ctx, {
     command: RUSH_COMMAND,
     args,
@@ -1357,57 +1357,23 @@ describe("postPoll — the New poll form's send (#3865)", () => {
   });
 });
 
-describe("dispatchRush — vote and bid", () => {
-  it("votes by UUID without a placeholder", async () => {
+describe("dispatchRush — bid", () => {
+  it("marks a bid given by UUID without a placeholder", async () => {
     const id = "11111111-1111-4111-8111-111111111111";
     const post = vi.fn().mockResolvedValue({
-      data: { viewer_has_voted: true },
+      data: { bid_status: "extended" },
       error: null,
       response: { status: 200 },
     });
     const ctx = buildCtx(post);
 
-    const result = await dispatchRushVoteCmd(ctx, `vote ${id}`);
+    const result = await dispatchRushBidCmd(ctx, `bid ${id}`);
 
     expect(result).toEqual({ ok: true });
     expect(placeholderCount(ctx)).toBe(0);
     expect(post).toHaveBeenCalledWith(
-      "/v1/rush/candidates/{id}/vote",
+      "/v1/rush/candidates/{id}/bid",
       expect.objectContaining({ params: { path: { id } } }),
-    );
-  });
-
-  it("looks up a candidate by name before voting", async () => {
-    const get = vi.fn().mockResolvedValue({
-      data: { id: "cand-1" },
-      error: null,
-      response: { status: 200 },
-    });
-    const post = vi.fn().mockResolvedValue({
-      data: {},
-      error: null,
-      response: { status: 200 },
-    });
-    const ctx: ChatActionContext = {
-      ...buildCtx(post),
-      apiClient: {
-        POST: post,
-        GET: get,
-      } as unknown as ChatActionContext["apiClient"],
-    };
-
-    const result = await dispatchRushVoteCmd(ctx, "vote Jane");
-
-    expect(result).toEqual({ ok: true });
-    expect(get).toHaveBeenCalledWith(
-      "/v1/rush/candidates",
-      expect.objectContaining({
-        params: { query: { name: "Jane" } },
-      }),
-    );
-    expect(post).toHaveBeenCalledWith(
-      "/v1/rush/candidates/{id}/vote",
-      expect.objectContaining({ params: { path: { id: "cand-1" } } }),
     );
   });
 
@@ -1426,7 +1392,7 @@ describe("dispatchRush — vote and bid", () => {
       } as unknown as ChatActionContext["apiClient"],
     };
 
-    const result = await dispatchRushVoteCmd(ctx, "vote Nobody");
+    const result = await dispatchRushBidCmd(ctx, "bid Nobody");
 
     expect(result).toEqual({
       ok: false,
@@ -1478,7 +1444,7 @@ describe("dispatchRush — vote and bid", () => {
       } as unknown as ChatActionContext["apiClient"],
     };
 
-    const result = await dispatchRushVoteCmd(ctx, "vote Jake Smith");
+    const result = await dispatchRushBidCmd(ctx, "bid Jake Smith");
 
     expect(result.ok).toBe(false);
     expect(result.choices).toEqual({
@@ -1487,12 +1453,12 @@ describe("dispatchRush — vote and bid", () => {
         {
           label: "Jake Smith",
           detail: "New · added November 2",
-          args: `vote ${first}`,
+          args: `bid ${first}`,
         },
         {
           label: "Jake Smith",
           detail: "Met · added November 20",
-          args: `vote ${second}`,
+          args: `bid ${second}`,
         },
       ],
     });
@@ -1510,11 +1476,11 @@ describe("dispatchRush — vote and bid", () => {
       response: { status: 200 },
     });
     await expect(
-      dispatchRushVoteCmd(ctx, result.choices!.options[1]!.args),
+      dispatchRushBidCmd(ctx, result.choices!.options[1]!.args),
     ).resolves.toEqual({ ok: true });
     expect(get).toHaveBeenCalledTimes(2);
     expect(post).toHaveBeenCalledWith(
-      "/v1/rush/candidates/{id}/vote",
+      "/v1/rush/candidates/{id}/bid",
       expect.objectContaining({ params: { path: { id: second } } }),
     );
   });
@@ -1533,7 +1499,7 @@ describe("dispatchRush — vote and bid", () => {
         GET: get,
       } as unknown as ChatActionContext["apiClient"],
     };
-    const result = await dispatchRushVoteCmd(ctx, "vote Jake");
+    const result = await dispatchRushBidCmd(ctx, "bid Jake");
     expect(result).toEqual({
       ok: false,
       error: "No candidate matches that name",
@@ -1559,15 +1525,16 @@ describe("dispatchRush — vote and bid", () => {
       } as unknown as ChatActionContext["apiClient"],
     };
 
-    const result = await dispatchSlashCommand(ctx, {
-      command: RUSH_COMMAND,
-      args: "bid Jane",
-      channelId: CHANNEL_ID,
-      announcementsChannelId: null,
-    });
+    const result = await dispatchRushBidCmd(ctx, "bid Jane");
 
     expect(result).toEqual({ ok: true });
     expect(placeholderCount(ctx)).toBe(0);
+    expect(get).toHaveBeenCalledWith(
+      "/v1/rush/candidates",
+      expect.objectContaining({
+        params: { query: { name: "Jane" } },
+      }),
+    );
     expect(post).toHaveBeenCalledWith(
       "/v1/rush/candidates/{id}/bid",
       expect.objectContaining({ params: { path: { id: "cand-1" } } }),
@@ -1795,20 +1762,20 @@ describe("one member guard and one status read for every command", () => {
     });
   }
 
-  it("/rush vote does not read an empty-body gateway 502 as a recorded vote (#1717)", async () => {
+  it("/rush bid does not read an empty-body gateway 502 as a marked bid (#1717)", async () => {
     const post = vi.fn().mockResolvedValue({
       data: undefined,
       error: undefined,
       response: { status: 502 },
     });
-    const result = await dispatchRushVoteCmd(
+    const result = await dispatchRushBidCmd(
       buildCtx(post),
-      "vote 11111111-1111-4111-8111-111111111111",
+      "bid 11111111-1111-4111-8111-111111111111",
     );
     expect(result.ok).toBe(false);
   });
 
-  it("/rush vote does not take a lookup that errored with no response as a match", async () => {
+  it("/rush bid does not take a lookup that errored with no response as a match", async () => {
     const get = vi.fn().mockResolvedValue({
       data: { id: "cand-1" },
       error: { message: "network" },
@@ -1822,7 +1789,7 @@ describe("one member guard and one status read for every command", () => {
         GET: get,
       } as unknown as ChatActionContext["apiClient"],
     };
-    const result = await dispatchRushVoteCmd(ctx, "vote Jane");
+    const result = await dispatchRushBidCmd(ctx, "bid Jane");
     expect(result.ok).toBe(false);
     expect(post).not.toHaveBeenCalled();
   });

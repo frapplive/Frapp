@@ -2,8 +2,25 @@ import type { ReactNode } from "react";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-const live = vi.hoisted(() => ({ chat: vi.fn(), table: vi.fn() }));
-vi.mock("next/navigation", () => ({ usePathname: () => "/chat" }));
+const live = vi.hoisted(() => ({
+  chat: vi.fn(),
+  table: vi.fn(),
+  bidVote: vi.fn(),
+  access: { kind: "chapter", enabledModules: { rush: true } } as {
+    kind?: string;
+    enabledModules?: Record<string, boolean>;
+  },
+}));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/chat",
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock("./use-shell-access", () => ({
+  useShellAccess: () => ({ access: live.access, places: new Set() }),
+}));
+vi.mock("./use-bid-vote-live", () => ({
+  useBidVoteLive: live.bidVote,
+}));
 vi.mock("@repo/hooks", () => ({
   useMarkNotificationScreensSeen: () => {},
   useMyChatTimeout: () => {},
@@ -50,5 +67,27 @@ describe("the shell's live bindings", () => {
     expect(live.chat).toHaveBeenCalled();
     expect(live.table).toHaveBeenCalled();
     expect(screen.getByText("the app")).toBe(app);
+  });
+
+  /** #7674: a council votes on no bids, and nor does a chapter without it. */
+  it("listen for the vote on bids in a chapter with Recruitment on", () => {
+    const listens = (access: typeof live.access) => {
+      live.access = access;
+      live.bidVote.mockClear();
+      render(
+        <GateOpenProvider value={true}>
+          <ShellLive>{null}</ShellLive>
+        </GateOpenProvider>,
+      ).unmount();
+      expect(live.bidVote).toHaveBeenCalled();
+      return live.bidVote.mock.lastCall?.[0];
+    };
+    expect(listens({ kind: "chapter", enabledModules: {} })).toBe(true);
+    expect(listens({ kind: "chapter", enabledModules: { rush: false } })).toBe(
+      false,
+    );
+    expect(listens({ kind: "council", enabledModules: {} })).toBe(false);
+    // Nothing is listened to until the chapter is read.
+    expect(listens({})).toBe(false);
   });
 });

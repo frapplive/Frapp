@@ -83,28 +83,25 @@ describe("filterSlashCommands", () => {
     const catalogRow = SLASH_COMMANDS.find((c) => c.name === "rush");
 
     it("is the catalog row for a role holding every key, or before permissions are read", () => {
-      expect(
-        rushRow([MV, "rush:view", "rush:add", "rush:vote", "rush:bid"]),
-      ).toEqual(catalogRow);
+      expect(rushRow([MV, "rush:view", "rush:add", "rush:bid"])).toEqual(
+        catalogRow,
+      );
       expect(rushRow(["*"])).toEqual(catalogRow);
       expect(rushRow(undefined)).toEqual(catalogRow);
-      expect(catalogRow?.usage).toBe(
-        "add @candidate | vote <candidate-id> | bid @candidate",
+      expect(catalogRow?.usage).toBe("add @candidate | bid @candidate");
+      expect(catalogRow?.description).toBe(
+        "Add a candidate or mark a bid given",
       );
     });
 
     it("lists only the subcommands the role holds", () => {
-      const row = rushRow([MV, "rush:view", "rush:vote"]);
-      expect(row?.usage).toBe("vote <candidate-id>");
-      expect(row?.description).toBe("Vote on a candidate");
-
-      const two = rushRow([MV, "rush:view", "rush:add", "rush:bid"]);
-      expect(two?.usage).toBe("add @candidate | bid @candidate");
-      expect(two?.description).toBe("Add a candidate or mark a bid given");
+      const row = rushRow([MV, "rush:view", "rush:bid"]);
+      expect(row?.usage).toBe("bid @candidate");
+      expect(row?.description).toBe("Mark a bid given");
     });
 
-    it("needs rush:view for vote and bid, whose names dispatch looks up, and members:view for all", () => {
-      expect(rushSubcommandsFor([MV, "rush:vote", "rush:bid"])).toEqual([]);
+    it("needs rush:view for bid, whose name dispatch looks up, and members:view for both", () => {
+      expect(rushSubcommandsFor([MV, "rush:bid"])).toEqual([]);
       expect(rushSubcommandsFor(["rush:view", "rush:add", "rush:bid"])).toEqual(
         [],
       );
@@ -120,13 +117,11 @@ describe("filterSlashCommands", () => {
     it("doesn't match a search for a subcommand the role can't use", () => {
       const addOnly = [MV, "rush:add"];
       expect(rushRow(addOnly, "bid")).toBeUndefined();
-      expect(rushRow(addOnly, "vote")).toBeUndefined();
       expect(rushRow(addOnly, "add")).toBeDefined();
     });
 
     it("doesn't list a typed subcommand the role can't use, and keeps one it can", () => {
       const addOnly = [MV, "rush:add"];
-      expect(rushRow(addOnly, "rush vote Bob")).toBeUndefined();
       expect(rushRow(addOnly, "rush bid Sam")).toBeUndefined();
       expect(rushRow(addOnly, "rush add Sam")).toBeDefined();
       // Not a subcommand: listed, and dispatch answers with the usage.
@@ -136,10 +131,10 @@ describe("filterSlashCommands", () => {
     it("keeps the chapter's word on a narrowed row", () => {
       const row = filterSlashCommands("", allEnabled, {
         recruitment: "Intake",
-        permissions: [MV, "rush:view", "rush:vote"],
+        permissions: [MV, "rush:view", "rush:bid"],
       }).find((command) => command.name === "rush");
       expect(row?.displayName).toBe("intake");
-      expect(row?.usage).toBe("vote <candidate-id>");
+      expect(row?.usage).toBe("bid @candidate");
     });
 
     it("rushSubcommandsFor reads each subcommand's keys with canAll", () => {
@@ -147,7 +142,7 @@ describe("filterSlashCommands", () => {
         "bid",
       ]);
       expect(rushSubcommandsFor([])).toEqual([]);
-      expect(rushSubcommandsFor(undefined)).toEqual(["add", "vote", "bid"]);
+      expect(rushSubcommandsFor(undefined)).toEqual(["add", "bid"]);
     });
   });
 

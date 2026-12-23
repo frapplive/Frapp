@@ -276,6 +276,7 @@ describe("the phone shell's table of where things open", () => {
         PLACE_PATHS.calendar,
         PLACE_PATHS.resources,
         PLACE_PATHS.recruitment,
+        SHELL_PATHS.bidVote,
         SHELL_PATHS.resourceUpload,
         SHELL_PATHS.resourceAccess,
         SHELL_PATHS.resourceFile,
@@ -297,6 +298,15 @@ describe("the phone shell's table of where things open", () => {
       if (place)
         expect(known).toContain(notificationPath({ to: "place", place }));
     }
+  });
+
+  it("leads a vote on bids to the vote, and a prospect's news to them (#7674)", () => {
+    expect(notificationPath({ to: "bid-vote", voteId: "v-1" })).toBe(
+      "/bid-vote?vote=v-1",
+    );
+    expect(notificationPath({ to: "prospect", candidateId: "c-1" })).toBe(
+      "/prospect?prospect=c-1",
+    );
   });
 
   it("draws a symbol for every action the plus can hold", () => {

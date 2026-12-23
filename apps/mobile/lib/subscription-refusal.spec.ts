@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { RUSH_CARD_REFUSAL_COPY } from "@repo/hooks";
 import {
   SUBSCRIPTION_REFUSAL_COPY,
   subscriptionRefusalOf,
@@ -21,7 +20,8 @@ function wireError(statusCode: number, message: string) {
   };
 }
 
-const REQUIRED = "Chapter subscription is not active; complete checkout to use this feature.";
+const REQUIRED =
+  "Chapter subscription is not active; complete checkout to use this feature.";
 const CANCELED = "Chapter subscription is canceled; this chapter is read-only.";
 const WRITE_LOCKED =
   "Chapter subscription is past due; write actions are blocked until payment is resolved.";
@@ -86,7 +86,9 @@ describe("subscriptionRefusalOf", () => {
   it("is safe on the shapes a thrown non-API error takes", () => {
     expect(subscriptionRefusalOf(null)).toBeNull();
     expect(subscriptionRefusalOf(undefined)).toBeNull();
-    expect(subscriptionRefusalOf(new Error("Network request failed"))).toBeNull();
+    expect(
+      subscriptionRefusalOf(new Error("Network request failed")),
+    ).toBeNull();
     expect(subscriptionRefusalOf({})).toBeNull();
   });
 });
@@ -219,26 +221,5 @@ describe("SUBSCRIPTION_REFUSAL_COPY", () => {
     expect(SUBSCRIPTION_REFUSAL_COPY.serviceHours).toMatch(/service hours/i);
     expect(SUBSCRIPTION_REFUSAL_COPY.document).toMatch(/documents/i);
     expect(new Set(all).size).toBe(all.length);
-  });
-});
-
-// A chat card web shares keeps its copy beside its rules in `@repo/hooks`
-// (`packages/hooks/src/rush-card.ts`), not in `./subscription-refusal`, and
-// mobile shows it as the card's refusal line. The store answers bind it all
-// the same, so the guard above runs on it here.
-describe("RUSH_CARD_REFUSAL_COPY, shown on the mobile rush card", () => {
-  const all = Object.values(RUSH_CARD_REFUSAL_COPY);
-
-  it("names no price, plan, purchase path or link", () => {
-    for (const copy of all) {
-      expect(copy).not.toMatch(PURCHASE_PATH);
-    }
-  });
-
-  it("points at an officer and never invites a retry", () => {
-    for (const copy of all) {
-      expect(copy).toMatch(/officer/i);
-      expect(copy).not.toMatch(INVITES_RETRY);
-    }
   });
 });

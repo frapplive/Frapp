@@ -77,9 +77,7 @@ describe("frapp.css is tokens.ts, written out", () => {
 });
 
 describe("web text-size scaling (rem units)", () => {
-  const vars = new Map(
-    frappThemeVars().flatMap(([, lines]) => lines),
-  );
+  const vars = new Map(frappThemeVars().flatMap(([, lines]) => lines));
   const REM_SIZE_KEYS = [
     "control",
     "controlSmall",
@@ -98,6 +96,8 @@ describe("web text-size scaling (rem units)", () => {
     "faceMedium",
     "faceLarge",
     "faceCard",
+    "faceStage",
+    "stageFoot",
     "facePortrait",
     "mark",
     "markWide",
@@ -107,9 +107,9 @@ describe("web text-size scaling (rem units)", () => {
     "fieldAreaTall",
   ] as const;
 
-  it("emits all 12 type roles (font size and line height) in rem matching tokens.ts at 16px", () => {
+  it("emits all 13 type roles (font size and line height) in rem matching tokens.ts at 16px", () => {
     const roles = Object.entries(type);
-    expect(roles).toHaveLength(12);
+    expect(roles).toHaveLength(13);
     for (const [key, role] of roles) {
       const sizeVar = `--text-${tokenName(key)}`;
       const lineVar = `${sizeVar}--line-height`;
@@ -122,8 +122,8 @@ describe("web text-size scaling (rem units)", () => {
     }
   });
 
-  it("emits all 24 text-bearing size/height tokens and composer fieldMax in rem matching tokens.ts at 16px", () => {
-    expect(REM_SIZE_KEYS).toHaveLength(24);
+  it("emits all 26 text-bearing size/height tokens and composer fieldMax in rem matching tokens.ts at 16px", () => {
+    expect(REM_SIZE_KEYS).toHaveLength(26);
     for (const key of REM_SIZE_KEYS) {
       const name = `--spacing-${tokenName(key)}`;
       const value = vars.get(name);
@@ -222,7 +222,12 @@ describe("the brief's fixed values (#6444)", () => {
   });
 
   it("sets every display role light", () => {
-    for (const role of ["displayLarge", "display", "displaySmall"] as const) {
+    for (const role of [
+      "displayStage",
+      "displayLarge",
+      "display",
+      "displaySmall",
+    ] as const) {
       expect(fontWeight[type[role].weight]).toBe(300);
     }
   });

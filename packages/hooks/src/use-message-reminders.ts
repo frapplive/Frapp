@@ -121,11 +121,12 @@ export function customReminderProblem(at: Date, now: Date): string | null {
  * words, while the field keeps the sentence.
  */
 export function customReminderWord(at: Date, now: Date): string | null {
-  return pickedTimeWord(at, now, {
-    needs: REMINDER_WORDS.needsBoth,
-    aheadMs: MESSAGE_REMINDER_MAX_AHEAD_DAYS * 24 * 60 * 60 * 1000,
-    over: "Over a year away",
-  });
+  return pickedTimeWord(
+    at,
+    now,
+    { days: MESSAGE_REMINDER_MAX_AHEAD_DAYS },
+    { missing: REMINDER_WORDS.needsBoth, far: "Over a year away" },
+  );
 }
 
 /**

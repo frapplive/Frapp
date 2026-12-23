@@ -40,8 +40,10 @@ import {
   CHAT_PATH,
   PAGE_PATHS,
   PLACE_PATHS,
+  bidVoteAddress,
   memberAddress,
   profilePath,
+  prospectAddress,
 } from "./pages";
 import { useShellAccess } from "./use-shell-access";
 import {
@@ -69,6 +71,7 @@ const PLACE_PAGE: Record<NotificationPlace, string> = {
   directory: PLACE_PATHS.directory,
   calendar: PLACE_PATHS.calendar,
   profile: PAGE_PATHS.profile,
+  recruitment: PLACE_PATHS.recruitment,
 };
 
 /** The address of what a notice opens (`notificationDestination`). */
@@ -97,6 +100,10 @@ function destinationAddress(opens: NotificationDestination): string {
       return profilePath(opens.door);
     case "service-review":
       return serviceReviewWebPath();
+    case "bid-vote":
+      return bidVoteAddress(opens.voteId);
+    case "prospect":
+      return prospectAddress(opens.candidateId);
     case "place":
       return PLACE_PAGE[opens.place];
   }
@@ -136,6 +143,8 @@ const NOTICE_SYMBOLS: Record<NotificationNoticeGlyph, SymbolIcon> = {
   folder: S.folder,
   activity: S.activity,
   announcement: S.announcement,
+  vote: S.vote,
+  recruitment: S.recruitment,
   notifications: S.notifications,
 };
 

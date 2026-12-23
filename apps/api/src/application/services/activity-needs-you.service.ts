@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { isModuleEnabled } from '@repo/validation';
 import { ACTIVITY_ITEM_READ_REPOSITORY } from '#domain/repositories/activity-item-read.repository.interface';
 import type { IActivityItemReadRepository } from '#domain/repositories/activity-item-read.repository.interface';
@@ -9,6 +9,8 @@ import type {
   ActivityCardReads,
   ChannelType,
 } from '#domain/entities/chat.entity';
+import type { RushBidVoteWaiting } from '#domain/entities/rush-bid-vote.entity';
+import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import {
   byClosing,
   CARD_SCAN_LIMIT,
@@ -26,6 +28,7 @@ import {
 } from './chat-reminder.service';
 import type { ActivityReminder } from './chat-reminder.service';
 import type { EnabledModules } from './module-gate';
+import { RushBidVoteService } from './rush-bid-vote.service';
 
 /** The most asks one read serves: a chapter's pile, not a page of history. */
 export const NEEDS_YOU_ASK_LIMIT = 25;
@@ -56,20 +59,26 @@ export interface NeedsYouAsk {
 export interface NeedsYou {
   asks: NeedsYouAsk[];
   reminders: ActivityReminder[];
+  /** The running vote on bids (#7674) while names in it wait on them, else null. */
+  bid_vote: RushBidVoteWaiting | null;
 }
 
 /**
  * What waits on the caller in chat (#8301, `spec/behavior/activity.md` § Needs
  * you on Channels): the cards they haven't answered and the reminders they
- * set. Their tasks are not here; both apps already hold those.
+ * set, with the vote on bids they haven't finished. Their tasks are not here;
+ * both apps already hold those.
  *
  * Its own small read, so the first screen of the app doesn't read the whole
  * Activity page. Which card waits on whom is Activity's own rule
- * (`activity-chat-cards.ts`). A failed read fails whole: the client keeps the
- * list it has, where half a list would read as "answered".
+ * (`activity-chat-cards.ts`). A failed chat read fails whole: the client
+ * keeps the list it has, where half a list would read as "answered". The vote
+ * is one row with other doors to it, so its read never costs the rest.
  */
 @Injectable()
 export class ActivityNeedsYouService {
+  private readonly logger = new Logger(ActivityNeedsYouService.name);
+
   constructor(
     private readonly chatChannelLists: ChatChannelListService,
     private readonly chatBlocks: ChatBlockService,
@@ -78,6 +87,7 @@ export class ActivityNeedsYouService {
     @Inject(ACTIVITY_ITEM_READ_REPOSITORY)
     private readonly readRepo: IActivityItemReadRepository,
     private readonly reminderService: ChatReminderService,
+    private readonly bidVotes: RushBidVoteService,
   ) {}
 
   async getNeedsYou(
@@ -86,21 +96,23 @@ export class ActivityNeedsYouService {
     enabledModules: EnabledModules,
     now: Date,
   ): Promise<NeedsYou> {
-    const [channels, blockedUserIds, cards, member] = await Promise.all([
-      this.chatChannelLists.getChannels(chapterId, userId),
-      this.chatBlocks.listBlockedUserIds(chapterId, userId),
-      this.messageRepo.readActivityCards(chapterId, userId, {
-        limit: CARD_SCAN_LIMIT,
-        polls: isModuleEnabled(enabledModules, 'polls'),
-        cards: true,
-      }),
-      this.readRepo.readMember(chapterId, userId, {
-        now: now.toISOString(),
-        // Only the snoozes that still hold matter here.
-        snoozesEndedAfter: now.toISOString(),
-        reminderLimit: REMINDER_LIST_LIMIT,
-      }),
-    ]);
+    const [channels, blockedUserIds, cards, member, bidVote] =
+      await Promise.all([
+        this.chatChannelLists.getChannels(chapterId, userId),
+        this.chatBlocks.listBlockedUserIds(chapterId, userId),
+        this.messageRepo.readActivityCards(chapterId, userId, {
+          limit: CARD_SCAN_LIMIT,
+          polls: isModuleEnabled(enabledModules, 'polls'),
+          cards: true,
+        }),
+        this.readRepo.readMember(chapterId, userId, {
+          now: now.toISOString(),
+          // Only the snoozes that still hold matter here.
+          snoozesEndedAfter: now.toISOString(),
+          reminderLimit: REMINDER_LIST_LIMIT,
+        }),
+        this.bidVote(chapterId, userId, enabledModules),
+      ]);
     const reads = { channels, blockedUserIds };
     const hidden = snoozesAt(member.snoozes, now.getTime()).active;
     const threads = threadRootsOf(cards);
@@ -141,7 +153,28 @@ export class ActivityNeedsYouService {
         now.getTime(),
         reads,
       ),
+      bid_vote: bidVote,
     };
+  }
+
+  /** Null too when Recruitment is off, and for a council, which runs no votes. */
+  private async bidVote(
+    chapterId: string,
+    userId: string,
+    enabledModules: EnabledModules,
+  ): Promise<RushBidVoteWaiting | null> {
+    if (!isModuleEnabled(enabledModules, 'rush')) return null;
+    try {
+      return await this.bidVotes.waitingOn(chapterId, userId);
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'error',
+        site: 'needs-you-bid-vote',
+        message: `Could not read chapter ${chapterId}'s bid vote for Needs you`,
+        error,
+      });
+      return null;
+    }
   }
 }
 

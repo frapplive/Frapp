@@ -83,7 +83,7 @@ export function MessageCard({
     case "role_picker":
       return <RolePickerCard payload={card.payload} confirmed={confirmed} />;
     case "rush":
-      return <RushCard payload={card.payload} confirmed={confirmed} />;
+      return <RushCard payload={card.payload} />;
     case "rush_signups":
       return (
         <RushSignupsCard

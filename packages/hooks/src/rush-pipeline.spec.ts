@@ -53,8 +53,9 @@ describe("rushPipelineAccess (#5924)", () => {
     move: false,
     writeNotes: false,
     readNotes: false,
-    vote: false,
+    rate: false,
     bid: false,
+    runVote: false,
     invite: false,
     viewResults: false,
     manage: false,
@@ -81,6 +82,7 @@ describe("rushPipelineAccess (#5924)", () => {
         "rush:read_notes",
         "rush:vote",
         "rush:bid",
+        "rush:run_vote",
         "members:invite",
         "rush:view_results",
         "rush:manage",
@@ -96,6 +98,7 @@ describe("rushPipelineAccess (#5924)", () => {
         "rush:add",
         "rush:read_notes",
         "rush:bid",
+        "rush:run_vote",
         "members:invite",
       ]),
     ).toEqual({
@@ -105,6 +108,7 @@ describe("rushPipelineAccess (#5924)", () => {
       move: true,
       readNotes: true,
       bid: true,
+      runVote: true,
       invite: true,
     });
   });

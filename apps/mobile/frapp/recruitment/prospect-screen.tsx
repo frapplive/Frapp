@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   formatTimeOfDay,
   formatWeekdayDay,
@@ -17,10 +17,12 @@ import {
 } from "@repo/hooks";
 import { useGoneAfterRecheck } from "@repo/hooks/gone-after-recheck";
 import { useRushEntry } from "@repo/hooks/rush-entry";
+import { RUSH_BID_VOTE_WORDS } from "@repo/hooks/rush-bid-vote-words";
 import {
   RUSH_PROSPECT_WORDS as WORDS,
   rushContactThreadWords,
   type RushBidEvent,
+  type RushThreadVote,
 } from "@repo/hooks/rush-prospect";
 import {
   rushTodayKey,
@@ -39,16 +41,18 @@ import type { RushProspectActionKind } from "@repo/hooks/rush-prospect-actions";
 import { RUSH_NOTE_MAX } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { InviteSheet } from "../directory/invite-sheet";
-import { color, size, space, text } from "../theme";
+import { color, opacity, size, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
 import { TextArea } from "../ui/field";
 import { Header } from "../ui/header";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { pressTag } from "../ui/press-name";
 import { Screen } from "../ui/screen";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol, type SymbolName } from "../ui/symbol";
+import { BidVoteNamesSheet } from "./bid-vote-names-sheet";
 import { ClosedStrip } from "./closed-strip";
 import { DuplicateStrip } from "./duplicate";
 import { failed, MARK_SAYS } from "./failed";
@@ -63,6 +67,8 @@ const BID_SYMBOLS: Record<RushBidEvent, SymbolName> = {
   joined: "done",
   saidNo: "close",
   invited: "invite",
+  voted: "thumbsUp",
+  votedAgainst: "thumbsDown",
 };
 
 /** Each of the page's actions, in the "..." menu. */
@@ -461,11 +467,20 @@ function ThreadLine({
     );
   }
   if (item.kind === "bid") {
+    const time = formatTimeOfDay(new Date(item.at).toISOString());
+    if (item.vote) {
+      return (
+        <VoteLine
+          symbol={BID_SYMBOLS[item.event]}
+          time={time}
+          prospect={candidate.display_name}
+          what={item.what}
+          vote={item.vote}
+        />
+      );
+    }
     return (
-      <EventLine
-        symbol={BID_SYMBOLS[item.event]}
-        time={formatTimeOfDay(new Date(item.at).toISOString())}
-      >
+      <EventLine symbol={BID_SYMBOLS[item.event]} time={time}>
         {item.who ? (
           <>
             <Text style={styles.eventWho}>{item.who}</Text> {item.what}
@@ -488,16 +503,73 @@ function ThreadLine({
   );
 }
 
+/**
+ * How the chapter voted (#7674): the count for whoever may see it, with a
+ * lock unless that is every member. Where the vote shows its names the line
+ * has people at its end too, and opens who gave each answer.
+ */
+function VoteLine({
+  symbol,
+  time,
+  prospect,
+  what,
+  vote,
+}: {
+  symbol: SymbolName;
+  time: string;
+  /** Whose vote it was, for the names' sheet. */
+  prospect: string;
+  what: string;
+  vote: RushThreadVote;
+}) {
+  const [open, setOpen] = useState(false);
+  const line = (
+    <EventLine
+      symbol={symbol}
+      time={time}
+      marks={[
+        ...(vote.locked ? (["lock"] as const) : []),
+        ...(vote.opensNames ? (["people"] as const) : []),
+      ]}
+    >
+      {/* The dot stays with the words before it when the line wraps. */}
+      {vote.count ? `${what}\u00a0· ${vote.count}` : what}
+    </EventLine>
+  );
+  if (!vote.opensNames) return line;
+  return (
+    <>
+      <Pressable
+        {...pressTag("Prospect: who voted")}
+        accessibilityRole="button"
+        accessibilityHint={RUSH_BID_VOTE_WORDS.showWhoVoted}
+        hitSlop={space[2]}
+        onPress={() => setOpen(true)}
+        style={({ pressed }) => pressed && styles.pressed}
+      >
+        {line}
+      </Pressable>
+      <BidVoteNamesSheet
+        of={open ? { nameId: vote.nameId, name: prospect } : null}
+        onClose={() => setOpen(false)}
+      />
+    </>
+  );
+}
+
 /** A quiet line in the thread: its symbol, what happened, and when. */
 function EventLine({
   symbol,
   time,
   detail,
+  marks = [],
   children,
 }: {
   symbol: SymbolName;
   time: string | null;
   detail?: string | null;
+  /** Small symbols at its end, before the time (a vote's lock). */
+  marks?: readonly SymbolName[];
   children: ReactNode;
 }) {
   return (
@@ -507,6 +579,9 @@ function EventLine({
         <Text style={styles.eventLine}>{children}</Text>
         {detail ? <Text style={styles.meta}>{detail}</Text> : null}
       </View>
+      {marks.map((mark) => (
+        <Symbol key={mark} name={mark} size="small" tint={color.textMuted} />
+      ))}
       {time ? <Text style={styles.time}>{time}</Text> : null}
     </View>
   );
@@ -686,6 +761,7 @@ const styles = StyleSheet.create({
     backgroundColor: color.line,
   },
   dayWord: { ...text("meta", "semibold"), color: color.textMuted },
+  pressed: { opacity: opacity.pressed },
   event: { flexDirection: "row", alignItems: "flex-start", gap: space[2.5] },
   eventLine: { ...text("label"), color: color.text },
   eventWho: { ...text("label", "semibold"), color: color.text },

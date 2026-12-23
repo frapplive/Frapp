@@ -26,8 +26,16 @@ export const SCHEDULE_MAX_DAYS = 120;
  * edit can't pick a day the server will refuse (sweep 12-14, finding 11).
  */
 export function scheduleDayRange(now: Date): { first: string; last: string } {
+  return pickedDayRange(now, SCHEDULE_MAX_DAYS);
+}
+
+/** Today through this many days ahead, for the date picker of any "when". */
+export function pickedDayRange(
+  now: Date,
+  days: number,
+): { first: string; last: string } {
   const first = localIsoDate(now);
-  return { first, last: addIsoDays(first, SCHEDULE_MAX_DAYS) };
+  return { first, last: addIsoDays(first, days) };
 }
 
 export interface SchedulePreset {
@@ -98,46 +106,89 @@ export function formatScheduledFor(at: Date, now: Date): string {
   return `${formatWeekdayDay(at, now) ?? ""} at ${time}`;
 }
 
-/**
- * Why a custom time can't be used, or null when it can: the API refuses the
- * past and anything past 120 days.
- */
-export function scheduleTimeProblem(at: Date, now: Date): string | null {
-  if (Number.isNaN(at.getTime())) return "Pick a date and time.";
-  if (at.getTime() <= now.getTime()) return "Pick a time in the future.";
+const MINUTE_MS = 60_000;
+const DAY_MS = 24 * 60 * MINUTE_MS;
+
+/** How far ahead a picked time may be. */
+export interface PickedTimeLimits {
+  /** The furthest, in days. */
+  days: number;
+  /** The soonest, in minutes, for a time that can't be the next moment. */
+  minutes?: number;
+}
+
+/** What is wrong with a picked time. An empty day or time is an invalid date. */
+function pickedTimeFault(
+  at: Date,
+  now: Date,
+  { days, minutes = 0 }: PickedTimeLimits,
+): "missing" | "past" | "soon" | "far" | null {
   // In milliseconds, as the API counts it, not calendar days: across a
   // daylight-saving change those differ by an hour.
-  if (at.getTime() > now.getTime() + SCHEDULE_MAX_DAYS * 86_400_000) {
-    return `Pick a time within ${SCHEDULE_MAX_DAYS} days.`;
+  const ahead = at.getTime() - now.getTime();
+  if (Number.isNaN(ahead)) return "missing";
+  if (ahead <= 0) return "past";
+  if (ahead < minutes * MINUTE_MS) return "soon";
+  return ahead > days * DAY_MS ? "far" : null;
+}
+
+/**
+ * Why a picked time can't be used, or null when it can, for any "when" with a
+ * limit ahead: a scheduled message's, and a vote's closing time.
+ */
+export function pickedTimeProblem(
+  at: Date,
+  now: Date,
+  limits: PickedTimeLimits,
+): string | null {
+  switch (pickedTimeFault(at, now, limits)) {
+    case "missing":
+      return "Pick a date and time.";
+    case "past":
+      return "Pick a time in the future.";
+    case "soon":
+      return `Pick a time at least ${limits.minutes} minutes away.`;
+    case "far":
+      return `Pick a time within ${limits.days} days.`;
+    case null:
+      return null;
   }
-  return null;
 }
 
 /**
  * The same, as the held button's hover word: what is wrong, named in a few
- * words, while the field's error keeps the sentence.
- */
-export function scheduleTimeWord(at: Date, now: Date): string | null {
-  return pickedTimeWord(at, now, {
-    needs: "Date and time needed",
-    aheadMs: SCHEDULE_MAX_DAYS * 86_400_000,
-    over: `Over ${SCHEDULE_MAX_DAYS} days away`,
-  });
-}
-
-/**
- * A picked time's hover word, for any "when" with a limit ahead: Send
- * later's and Remind me's. An empty day or time arrives as an invalid date.
+ * words, while the field's error keeps the sentence. `say` is for a "when"
+ * that words its own: Remind me's.
  */
 export function pickedTimeWord(
   at: Date,
   now: Date,
-  limit: { needs: string; aheadMs: number; over: string },
+  limits: PickedTimeLimits,
+  say: { missing?: string; far?: string } = {},
 ): string | null {
-  if (Number.isNaN(at.getTime())) return limit.needs;
-  if (at.getTime() <= now.getTime()) return "Time already passed";
-  if (at.getTime() > now.getTime() + limit.aheadMs) return limit.over;
-  return null;
+  switch (pickedTimeFault(at, now, limits)) {
+    case "missing":
+      return say.missing ?? "Date and time needed";
+    case "past":
+      return "Time already passed";
+    case "soon":
+      return `Under ${limits.minutes} minutes away`;
+    case "far":
+      return say.far ?? `Over ${limits.days} days away`;
+    case null:
+      return null;
+  }
+}
+
+/** A scheduled message's own: the API refuses the past and past 120 days. */
+const SCHEDULE_LIMITS: PickedTimeLimits = { days: SCHEDULE_MAX_DAYS };
+
+export function scheduleTimeProblem(at: Date, now: Date): string | null {
+  return pickedTimeProblem(at, now, SCHEDULE_LIMITS);
+}
+
+export function scheduleTimeWord(at: Date, now: Date): string | null {
+  return pickedTimeWord(at, now, SCHEDULE_LIMITS);
 }
 
 /** Why a scheduled message didn't post, for its row in the Scheduled list. */
@@ -228,7 +279,7 @@ export const SCHEDULE_COPY = {
 } as const;
 
 /** "In an hour" counts whole minutes from now. */
-const HOUR_MS = 60 * 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
 
 export interface SendLaterPreset {
   key: "hour" | SchedulePreset["key"];

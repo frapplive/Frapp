@@ -8,6 +8,8 @@ import {
   sortRushStages,
   type RushContactKind,
 } from "@repo/validation";
+import { bidVoteCounts } from "./rush-bid-vote";
+import { RUSH_BID_VOTE_WORDS } from "./rush-bid-vote-words";
 import { rushDayInSentence } from "./rush-dates";
 import {
   rushAddedByLine,
@@ -47,9 +49,6 @@ export const RUSH_PROSPECT_WORDS = {
   yourRating: "Your rating",
   bid: "Bid",
   everyone: "Everyone",
-  votes: "Votes",
-  vote: "Vote",
-  voted: "Voted",
   tags: "Tags",
   addTag: "Add",
   findTag: "Find or create a tag",
@@ -135,7 +134,6 @@ export const RUSH_PROSPECT_WORDS = {
     edit: "Couldn't save the note",
     delete: "Couldn't delete the note",
     rating: "Couldn't save your rating",
-    vote: "Couldn't record your vote",
     tags: "Couldn't change the tags",
     createTag: "Couldn't create the tag",
     followUp: "Couldn't save the follow-up",
@@ -213,8 +211,26 @@ export function rushProspectOriginLine(
   return sourceLabel ? `Signed up at ${sourceLabel}` : "Signed up";
 }
 
-/** What a line in the thread says a mark, or an invite, recorded. */
-export type RushBidEvent = "given" | "joined" | "saidNo" | "invited";
+/** What a line in the thread says a mark, an invite or a vote recorded. */
+export type RushBidEvent =
+  | "given"
+  | "joined"
+  | "saidNo"
+  | "invited"
+  /** The chapter voted, and it passed or didn't (#7674). */
+  | "voted"
+  | "votedAgainst";
+
+/** What of a vote's count its line shows this viewer. */
+export type RushThreadVote = {
+  nameId: string;
+  /** "39 yes, 4 no, 1 abstained"; `null` to anyone who can't see it. */
+  count: string | null;
+  /** Not every member may read the count, so it is drawn with a lock. */
+  locked: boolean;
+  /** The line opens who gave each answer (`useRushBidVoteNames`). */
+  opensNames: boolean;
+};
 
 export type RushThreadItem =
   | { kind: "origin"; id: string; at: number; timed: true }
@@ -227,6 +243,8 @@ export type RushThreadItem =
       /** Who did it, in the strong weight; `null` when the read has no name. */
       who: string | null;
       what: string;
+      /** On a vote's line alone. */
+      vote?: RushThreadVote;
     }
   | {
       kind: "contact";
@@ -258,14 +276,15 @@ export type RushBidThreadCandidate = Pick<
   | "bid_answered_at"
   | "bid_answered_by_name"
   | "bid_answered_via"
+  | "bid_votes"
   | "invite"
 >;
 
 /**
- * A prospect's marks as lines in their thread: who gave them a bid, who
- * marked them joined or that they said no, and who last invited them to
- * Frapp. Someone who joined from their invite is the line's own subject:
- * "Oscar joined Frapp". The read keeps the marks that stand, so one undone
+ * A prospect's marks as lines in their thread: how the chapter voted, who
+ * gave them a bid, who marked them joined or that they said no, and who last
+ * invited them to Frapp. Someone who joined from their invite is the line's
+ * own subject: "Oscar joined Frapp". The read keeps the marks that stand, so one undone
  * since isn't drawn. Names come as the read gives them; it carries no ids,
  * so the viewer isn't called You here.
  */
@@ -299,6 +318,28 @@ export function rushBidThreadItems(
       invite.sent_by_name,
       `invited ${name} to Frapp`,
     );
+  }
+  for (const vote of candidate.bid_votes) {
+    if (!vote.closed_at) continue;
+    const passed = vote.result === "passed";
+    const counts = bidVoteCounts(vote);
+    items.push({
+      kind: "bid",
+      id: `bid-vote-${vote.name_id}`,
+      at: new Date(vote.closed_at).getTime(),
+      timed: true,
+      event: passed ? "voted" : "votedAgainst",
+      who: null,
+      what: `The chapter voted ${passed ? "to" : "not to"} give ${name} a bid`,
+      vote: {
+        nameId: vote.name_id,
+        count:
+          counts &&
+          RUSH_BID_VOTE_WORDS.count(counts.yes, counts.no, counts.abstain),
+        locked: counts !== null && vote.names_seen_by !== "everyone",
+        opensNames: vote.viewer_sees_names,
+      },
+    });
   }
   if (candidate.bid_state === "none") return items;
   const giver = candidate.bid_extended_by_name;

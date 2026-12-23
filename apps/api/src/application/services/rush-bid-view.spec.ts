@@ -1,6 +1,7 @@
 import type { RushCandidateRow } from '#domain/entities/rush-candidate.entity';
 import {
   RETIRED_BID_FIELDS,
+  RETIRED_VOTE_FIELDS,
   rushBidPeople,
   rushBidView,
 } from './rush-bid-view';
@@ -91,5 +92,7 @@ describe('rushBidView', () => {
       // Null, not false: false draws "No invite went out".
       bid_invite_sent: null,
     });
+    // False, not true: true draws "Voted".
+    expect(RETIRED_VOTE_FIELDS).toEqual({ viewer_has_voted: false });
   });
 });

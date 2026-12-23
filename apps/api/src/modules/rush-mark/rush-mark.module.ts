@@ -5,6 +5,8 @@ import { SupabaseRushMarkRepository } from '../../infrastructure/supabase/reposi
 import { RUSH_MARK_REPOSITORY } from '#domain/repositories/rush-mark.repository.interface';
 import { SupabaseRushPipelineRepository } from '../../infrastructure/supabase/repositories/supabase-rush-pipeline.repository';
 import { RUSH_PIPELINE_REPOSITORY } from '#domain/repositories/rush-pipeline.repository.interface';
+import { SupabaseRushBidVoteRepository } from '../../infrastructure/supabase/repositories/supabase-rush-bid-vote.repository';
+import { RUSH_BID_VOTE_REPOSITORY } from '#domain/repositories/rush-bid-vote.repository.interface';
 import { SupabaseRushCandidateRepository } from '../../infrastructure/supabase/repositories/supabase-rush-candidate.repository';
 import { RUSH_CANDIDATE_REPOSITORY } from '#domain/repositories/rush-candidate.repository.interface';
 import { AuthModule } from '../auth/auth.module';
@@ -26,6 +28,11 @@ import { RbacModule } from '../rbac/rbac.module';
       provide: RUSH_PIPELINE_REPOSITORY,
       useClass: SupabaseRushPipelineRepository,
     },
+    // The pipeline shows what the chapter's votes on a prospect decided.
+    {
+      provide: RUSH_BID_VOTE_REPOSITORY,
+      useClass: SupabaseRushBidVoteRepository,
+    },
     {
       provide: RUSH_CANDIDATE_REPOSITORY,
       useClass: SupabaseRushCandidateRepository,
@@ -35,6 +42,7 @@ import { RbacModule } from '../rbac/rbac.module';
     RushMarkService,
     RushPipelineService,
     RUSH_PIPELINE_REPOSITORY,
+    RUSH_BID_VOTE_REPOSITORY,
     RUSH_CANDIDATE_REPOSITORY,
   ],
 })

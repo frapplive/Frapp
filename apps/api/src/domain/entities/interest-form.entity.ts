@@ -196,7 +196,7 @@ export interface ClaimedPushUpEmail {
 /** What `link_interest_form_namesake` answers (#5985). */
 export interface LinkInterestFormNamesakeResult {
   ok: boolean;
-  reason?: 'not_found' | 'no_namesake' | 'has_bid';
+  reason?: 'not_found' | 'no_namesake' | 'has_bid' | 'vote_running';
   /** The hand-added candidate the form's one was folded into. */
   candidate_id?: string;
 }

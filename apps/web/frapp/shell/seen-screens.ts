@@ -15,7 +15,7 @@
  * inside Chapter settings too (#3837), so it marks its own rows read while it
  * is open (`ReadNotices` in `settings/chapter-chat-page.tsx`).
  */
-import { MINUTES_LINK_PATH_PREFIX } from "@repo/validation";
+import { MINUTES_LINK_PATH_PREFIX, WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { PAGE_PATHS, PLACE_PATHS } from "./pages";
 
 const SCREENS_BY_ROUTE: readonly (readonly [string, readonly string[]])[] = [
@@ -35,13 +35,22 @@ const SCREENS_BY_ROUTE: readonly (readonly [string, readonly string[]])[] = [
   [PLACE_PATHS.recruitment, ["rush"]],
 ];
 
+/** A vote on bids stands in Recruitment's place, so it reads its own alone. */
+const BID_VOTE: readonly string[] = ["bid_vote"];
 const NONE: readonly string[] = [];
 
-/** The `data.target.screen` values whose subject `pathname` shows. */
-export function notificationScreensForPath(
+/** The `data.target.screen` values whose subject the page at an address shows. */
+export function notificationScreensAt(
   pathname: string | null,
+  params: Pick<URLSearchParams, "has">,
 ): readonly string[] {
   if (!pathname) return NONE;
+  if (
+    pathname === PLACE_PATHS.recruitment &&
+    params.has(WEB_ADDRESS_PARAMS.rush.vote)
+  ) {
+    return BID_VOTE;
+  }
   for (const [route, screens] of SCREENS_BY_ROUTE) {
     if (pathname === route || pathname.startsWith(`${route}/`)) return screens;
   }

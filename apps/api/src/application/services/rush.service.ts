@@ -12,6 +12,7 @@ import type {
 import { ChatSendService } from './chat-send.service';
 import { RushPipelineService } from './rush-pipeline.service';
 import { RushMarkService } from './rush-mark.service';
+import { RETIRED_VOTE_FIELDS } from './rush-bid-view';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import {
   ConflictError,
@@ -26,20 +27,6 @@ export interface CreateRushCandidateInput {
   user_id?: string | null;
   channel_id?: string;
   client_message_id?: string;
-}
-
-/**
- * Who is reading a candidate, and whether they may see its vote count
- * (`rush:view_results`, #4084). The count is left out of the view, not
- * zeroed, so no client can mistake a hidden count for none.
- *
- * `canViewResults` is a promise so the caller can start the permission read
- * before the candidate read and the two overlap; the controller attaches a
- * handler to it, so a request that 404s first leaves no unhandled rejection.
- */
-export interface RushViewer {
-  id: string;
-  canViewResults: Promise<boolean>;
 }
 
 /** The 409's `code` when a name lookup matches several prospects. */
@@ -72,21 +59,16 @@ export class RushService {
     private readonly marks: RushMarkService,
   ) {}
 
-  async findView(
-    id: string,
-    chapterId: string,
-    viewer: RushViewer,
-  ): Promise<RushCandidateView> {
+  async findView(id: string, chapterId: string): Promise<RushCandidateView> {
     const candidate = await this.rushRepo.findById(id, chapterId);
     if (!candidate) {
       throw new NotFoundError('Candidate not found');
     }
-    return this.toView(candidate, viewer);
+    return { ...candidate, ...RETIRED_VOTE_FIELDS };
   }
 
   async findViewByName(
     chapterId: string,
-    viewer: RushViewer,
     name: string,
   ): Promise<RushCandidateView> {
     const nameKey = lowerTrim(name ?? '');
@@ -108,7 +90,7 @@ export class RushService {
         message: 'Several prospects match',
       });
     }
-    return this.toView(matches[0], viewer);
+    return { ...matches[0], ...RETIRED_VOTE_FIELDS };
   }
 
   /**
@@ -178,53 +160,13 @@ export class RushService {
       : { ...candidate, card_posted: cardPosted };
   }
 
-  async vote(
-    id: string,
-    chapterId: string,
-    voter: RushViewer,
-  ): Promise<RushCandidateView> {
-    const candidate = await this.rushRepo.findById(id, chapterId);
-    if (!candidate) {
-      throw new NotFoundError('Candidate not found');
-    }
-    await this.rushRepo.insertVote(id, chapterId, voter.id);
-    return this.toView(candidate, voter);
-  }
-
   async bid(
     id: string,
     chapterId: string,
-    viewer: RushViewer,
+    actorId: string,
   ): Promise<RushCandidateView> {
-    await this.marks.giveBid(id, chapterId, viewer.id);
-    const candidate = await this.rushRepo.findById(id, chapterId);
-    if (!candidate) {
-      throw new NotFoundError('Candidate not found');
-    }
-    return this.toView(candidate, viewer);
-  }
-
-  private async toView(
-    candidate: RushCandidate,
-    viewer: RushViewer,
-  ): Promise<RushCandidateView> {
-    const [voteCount, viewerHasVoted] = await Promise.all([
-      viewer.canViewResults.then((canViewResults) =>
-        canViewResults
-          ? this.rushRepo.countVotes(candidate.id, candidate.chapter_id)
-          : undefined,
-      ),
-      this.rushRepo.viewerHasVoted(
-        candidate.id,
-        candidate.chapter_id,
-        viewer.id,
-      ),
-    ]);
-    return {
-      ...candidate,
-      ...(voteCount === undefined ? {} : { vote_count: voteCount }),
-      viewer_has_voted: viewerHasVoted,
-    };
+    await this.marks.giveBid(id, chapterId, actorId);
+    return this.findView(id, chapterId);
   }
 
   /**
@@ -253,7 +195,7 @@ export class RushService {
 
   /**
    * Post the `kind:"rush"` candidate card. The display name is embedded at
-   * write time as a snapshot; live vote/bid state is read back through GET.
+   * write time as a snapshot; the live bid is read back through GET.
    * Server-originated — a client cannot forge `kind:"rush"`.
    */
   private async postRushCard(

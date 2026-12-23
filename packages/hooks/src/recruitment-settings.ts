@@ -5,13 +5,22 @@ import {
   INTEREST_FORM_QUESTIONS_MAX,
   INTEREST_FORM_SETTINGS_COPY,
   LOCKED_WORDS,
+  RUSH_BID_VOTE_NAMES_SEEN_BY,
+  RUSH_BID_VOTE_PASS_MAX,
+  RUSH_BID_VOTE_PASS_MIN,
+  RUSH_BID_VOTE_QUORUM_MAX,
+  RUSH_BID_VOTE_QUORUM_MIN,
+  RUSH_BID_VOTE_ROLES_MAX,
   RUSH_SETTINGS_COPY,
   RUSH_STALE_DAYS_MAX,
   RUSH_STALE_DAYS_MIN,
   RUSH_TAGS_MAX,
+  isEveryoneRole,
   normalizeInterestFormLabel,
+  rushBidVoteQuorum,
   rushContactsSkippedLine,
   toastLine,
+  type RushBidVoteNamesSeenBy,
 } from "@repo/validation";
 import { CHAPTER_CHANNELS_WORDS } from "./chapter-channels";
 import { failureLine } from "./error-copy";
@@ -24,6 +33,7 @@ import {
 } from "./interest-form-questions";
 import { rushPipelineAccess } from "./rush-pipeline";
 import { useChannels } from "./use-chat";
+import { useMembers } from "./use-members";
 import {
   interestFormErrorCopy,
   useAddInterestFormLabel,
@@ -42,6 +52,7 @@ import {
   useRenameRushTag,
   useRushPipeline,
   useRushSettings,
+  useRushSettingsSaving,
   useSaveRushSettings,
   useSaveRushStages,
   type RushSettings,
@@ -55,11 +66,10 @@ import type { Tell } from "./use-failure-line";
 
 /**
  * Settings › Chapter › Recruitment (3F9, #7451): today's Recruitment module
- * page moved over as it is, nothing added (Paul, 2026-12-10). Rules hold the
- * follow-up days and the three picks (the role picked for someone invited
- * from their prospect, who hears about sign-ups, where their card goes);
- * Tools hold
- * the interest form, the stages and the tags, each opening its own view
+ * page moved over as it is (Paul, 2026-12-10). Rules hold how the chapter
+ * votes on bids, the follow-up days and the three picks (the role picked for
+ * someone invited from their prospect, who hears about sign-ups, where their
+ * card goes); Tools hold the interest form, the stages and the tags, each opening its own view
  * (`?view=interest-form|stages|tags`), and one question of the form is a
  * step inside its view (`&item=<questionId>`, or `new`).
  *
@@ -163,28 +173,264 @@ export function useRecruitmentAccess(): RecruitmentAccess {
 
 // ── Rules: the follow-up days ───────────────────────────────────────────────
 
+/** `range`'s words unless `typed` is a whole number from `min` to `max`. */
+function numberProblem(
+  typed: string,
+  min: number,
+  max: number,
+  range: (min: number, max: number) => string,
+): string | null {
+  const trimmed = typed.trim();
+  const value = Number(trimmed);
+  return /^\d+$/.test(trimmed) && value >= min && value <= max
+    ? null
+    : range(min, max);
+}
+
 /** What is wrong with typed days, or `null` once they can be sent. */
 export function staleDaysProblem(typed: string): string | null {
-  const trimmed = typed.trim();
-  const days = Number(trimmed);
-  if (
-    !/^\d+$/.test(trimmed) ||
-    days < RUSH_STALE_DAYS_MIN ||
-    days > RUSH_STALE_DAYS_MAX
-  ) {
-    return RUSH_SETTINGS_COPY.daysRange(
-      RUSH_STALE_DAYS_MIN,
-      RUSH_STALE_DAYS_MAX,
-    );
-  }
-  return null;
+  return numberProblem(
+    typed,
+    RUSH_STALE_DAYS_MIN,
+    RUSH_STALE_DAYS_MAX,
+    RUSH_SETTINGS_COPY.daysRange,
+  );
+}
+
+// ── Rules: voting on bids ───────────────────────────────────────────────────
+
+const VOTING = RUSH_SETTINGS_COPY.voting;
+
+/** What is wrong with a typed quorum, or `null` once it can be sent. */
+export function voteQuorumProblem(typed: string): string | null {
+  return numberProblem(
+    typed,
+    RUSH_BID_VOTE_QUORUM_MIN,
+    RUSH_BID_VOTE_QUORUM_MAX,
+    VOTING.percentRange,
+  );
+}
+
+/** What is wrong with a typed share of yes votes, or `null`. */
+export function votePassProblem(typed: string): string | null {
+  return numberProblem(
+    typed,
+    RUSH_BID_VOTE_PASS_MIN,
+    RUSH_BID_VOTE_PASS_MAX,
+    VOTING.percentRange,
+  );
+}
+
+/** A role in Who votes: ticked or not, and how many people hold it. */
+export type VoterRoleOption = {
+  id: string;
+  label: string;
+  /** `null` until the members are read. */
+  people: number | null;
+  /** The role with its head count, for a screen reader. */
+  spoken: string;
+  picked: boolean;
+  /** Why it can't be changed: the last one picked, or no room for another. */
+  held: string | null;
+};
+
+export type BidVoteSettings = {
+  who: {
+    /** The pill: the one role's name, or how many; `null` for none. */
+    value: string | null;
+    options: VoterRoleOption[];
+  };
+  /** `of` is "24 of 47", or `null` while the head count isn't known. */
+  quorum: { percent: number; of: string | null };
+  pass: { percent: number };
+  abstain: boolean;
+  namesSeenBy: {
+    value: RushBidVoteNamesSeenBy;
+    label: string;
+    options: { value: RushBidVoteNamesSeenBy; label: string }[];
+  };
+};
+
+type VoteSettings = Pick<
+  RushSettings,
+  | "vote_role_ids"
+  | "vote_member_count"
+  | "vote_quorum_percent"
+  | "vote_pass_percent"
+  | "vote_can_abstain"
+  | "vote_names_seen_by"
+>;
+
+/**
+ * Voting on bids, as its five controls draw it. `saving` is every change on
+ * its way (`useRushSettingsSaving`): it shows at once, so the next tick builds
+ * on it. The voters it picks are counted from the members, each person once,
+ * until the server's own count comes back.
+ * Everyone is not offered, as in every other pick of roles.
+ */
+export function bidVoteSettings({
+  settings,
+  saving,
+  roles,
+  members,
+}: {
+  settings: VoteSettings;
+  saving?: RushSettingsPatch | null;
+  roles: readonly RoleLike[] | undefined;
+  members: readonly { role_ids?: readonly string[] | null }[] | undefined;
+}): BidVoteSettings {
+  const shown: VoteSettings = { ...settings, ...saving };
+  const holding = (ids: readonly string[]) =>
+    members
+      ? members.filter((member) =>
+          (member.role_ids ?? []).some((id) => ids.includes(id)),
+        ).length
+      : null;
+  const picked = shown.vote_role_ids;
+  const voters = saving?.vote_role_ids
+    ? holding(picked)
+    : settings.vote_member_count;
+
+  const offered = (roles ?? []).filter((role) => !isEveryoneRole(role));
+  const chosen = offered.filter((role) => picked.includes(role.id));
+  const only = chosen.length === 1 ? chosen[0] : undefined;
+  return {
+    who: {
+      value: only
+        ? only.name
+        : chosen.length > 0
+          ? VOTING.whoCount(chosen.length)
+          : null,
+      options: offered.map((role) => {
+        const people = holding([role.id]);
+        const isPicked = picked.includes(role.id);
+        return {
+          id: role.id,
+          label: role.name,
+          people,
+          spoken:
+            people === null ? role.name : VOTING.whoSpoken(role.name, people),
+          picked: isPicked,
+          held: isPicked
+            ? only
+              ? VOTING.whoLast
+              : null
+            : chosen.length >= RUSH_BID_VOTE_ROLES_MAX
+              ? VOTING.whoFull(RUSH_BID_VOTE_ROLES_MAX)
+              : null,
+        };
+      }),
+    },
+    quorum: {
+      percent: shown.vote_quorum_percent,
+      of: voters
+        ? VOTING.quorumOf(
+            rushBidVoteQuorum(voters, shown.vote_quorum_percent),
+            voters,
+          )
+        : null,
+    },
+    pass: { percent: shown.vote_pass_percent },
+    abstain: shown.vote_can_abstain,
+    namesSeenBy: {
+      value: shown.vote_names_seen_by,
+      label: VOTING.namesSeenByOptions[shown.vote_names_seen_by],
+      options: RUSH_BID_VOTE_NAMES_SEEN_BY.map((value) => ({
+        value,
+        label: VOTING.namesSeenByOptions[value],
+      })),
+    },
+  };
+}
+
+/**
+ * The roles that vote once this one is ticked or unticked, or `null` when it
+ * is held.
+ */
+export function voterRolesAfter(
+  options: readonly VoterRoleOption[],
+  roleId: string,
+): string[] | null {
+  const role = options.find((option) => option.id === roleId);
+  if (!role || role.held) return null;
+  return options
+    .filter((option) => (option.id === roleId ? !option.picked : option.picked))
+    .map((option) => option.id);
+}
+
+/**
+ * Voting on bids' reads and saves. The page draws its card once
+ * `useRecruitmentSettings` has the settings; `vote` is `null` until then.
+ */
+export function useBidVoteSettings({ tell }: { tell: Tell }) {
+  const access = useRecruitmentAccess();
+  const settings = useRushSettings({ enabled: access.view });
+  const roles = useRoles({ enabled: access.view });
+  const members = useMembers({ enabled: access.view });
+  const save = useSaveRushSettings();
+  const saving = useRushSettingsSaving();
+  const vote = settings.data
+    ? bidVoteSettings({
+        settings: settings.data,
+        saving,
+        roles: listOf<RoleLike>(roles.data),
+        members: members.data,
+      })
+    : null;
+  const change = async (patch: RushSettingsPatch, failed: string) => {
+    try {
+      await save.mutateAsync(patch);
+    } catch (error) {
+      tell(failureLine(error, failed), "failed");
+    }
+  };
+  const saveNumber = async (
+    patch: RushSettingsPatch,
+    failed: string,
+  ): Promise<true | string> => {
+    try {
+      await save.mutateAsync(patch);
+      return true;
+    } catch (error) {
+      return failureLine(error, failed);
+    }
+  };
+  return {
+    access,
+    roles,
+    vote,
+    toggleRole: (roleId: string) => {
+      const next = vote && voterRolesAfter(vote.who.options, roleId);
+      if (next) void change({ vote_role_ids: next }, VOTING.failed.who);
+    },
+    /** The two numbers' saves, each for a `SavedField`. */
+    saveQuorum: (typed: string) =>
+      saveNumber(
+        { vote_quorum_percent: Number(typed.trim()) },
+        VOTING.failed.quorum,
+      ),
+    savePass: (typed: string) =>
+      saveNumber(
+        { vote_pass_percent: Number(typed.trim()) },
+        VOTING.failed.pass,
+      ),
+    setAbstain: (on: boolean) =>
+      void change({ vote_can_abstain: on }, VOTING.failed.abstain),
+    pickNamesSeenBy: (value: RushBidVoteNamesSeenBy) =>
+      void change({ vote_names_seen_by: value }, VOTING.failed.namesSeenBy),
+  };
 }
 
 // ── Rules: the picks ────────────────────────────────────────────────────────
 
 export type RecruitmentOption = { value: string; label: string };
 
-type RoleLike = { id: string; name: string; permissions?: string[] | null };
+type RoleLike = {
+  id: string;
+  name: string;
+  permissions?: string[] | null;
+  system_key?: string | null;
+};
 type ChannelLike = {
   id: string;
   name: string;

@@ -563,25 +563,15 @@ describe("parseRushArgs", () => {
     });
   });
 
-  it("parses vote with a UUID", () => {
+  it("parses bid with a name or a UUID", () => {
     const id = "11111111-1111-4111-8111-111111111111";
-    expect(parseRushArgs(`vote ${id}`)).toEqual({
-      ok: true,
-      value: { action: "vote", candidateId: id },
-    });
-  });
-
-  it("parses vote with a name token", () => {
-    expect(parseRushArgs("vote @Jane")).toEqual({
-      ok: true,
-      value: { action: "vote", candidateToken: "Jane" },
-    });
-  });
-
-  it("parses bid with a name", () => {
     expect(parseRushArgs("bid @Jane Doe")).toEqual({
       ok: true,
       value: { action: "bid", candidateToken: "Jane Doe" },
+    });
+    expect(parseRushArgs(`bid ${id}`)).toEqual({
+      ok: true,
+      value: { action: "bid", candidateToken: id },
     });
   });
 

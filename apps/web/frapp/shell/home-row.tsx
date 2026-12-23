@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_INSIDE_CLASS } from "../ui/focus";
 import { pressAttributes } from "../ui/press-name";
 import type { SymbolIcon } from "../ui/symbol";
 
@@ -41,7 +41,7 @@ export function QuietLine({
       className={cn(
         HOME_ROW_CLASS,
         "fr:h-nav-row-dense fr:shrink-0 fr:text-small fr:whitespace-nowrap fr:text-text-muted fr:hover:bg-fill-hover fr:hover:text-text",
-        FOCUS_CLASS,
+        FOCUS_INSIDE_CLASS,
         className,
       )}
     >
