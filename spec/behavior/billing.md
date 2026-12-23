@@ -8,12 +8,12 @@ A line marked *(untested)* is built but no test pins it.
 
 Paul's picks of 2026-12-22 and 2026-12-23 (#8877). The price and the offer are in [`positioning.md` § Paid tier](../product/positioning.md#paid-tier-frapp-pro).
 
-- Every chapter carries its own terms from the moment it starts: `billing_start`, its `founding_number` and the last day it is free, `free_through`. No switch in the code decides billing for every chapter at once, and who gets updates first (the beta ring) has nothing to do with it.
+- Every chapter carries its own terms from the moment it starts: `billing_start`, its `founding_number` and the date it is active until, `current_period_end`. Stripe holds that date and Frapp keeps a copy (Paul, 2026-12-23): credit moves it out, and nothing else in Frapp decides it. No switch in the code decides billing for every chapter at once, and who gets updates first (the beta ring) has nothing to do with it.
 - The first 25 chapters are founding ones, free through August 31, 2027. A later chapter gets 30 days. Neither gives a card to start.
 - The database hands out the founding numbers as a chapter is inserted, one start at a time, because two chapters reading "24 so far" at once would both be number 25. A start that fails gives its number back.
 - A council, the App Review demo chapter and the deploy walk's chapter are `on_us`: not charged, no date, and no founding number used up. A council gets a price of its own, not picked yet (#8877).
 - A chapter in its free period is `active` with no subscription. Every gate and every shipped app reads `active` as "everything works", so the free period needs no status of its own.
-- Not built yet (#8877): nothing happens when `free_through` passes, a chapter can't add a card before then, and there is no yearly plan or summer off. What was picked: a chapter that isn't paying keeps chat and can read everything else; a declined card gets 3 days; $390 a year covers all twelve months, and a monthly chapter may take June and July off, with chat only and no charge.
+- Not built yet (#8877): chapters have no Stripe subscription, so the date is the one the subscription will start with; nothing happens when it passes; a chapter can't add a card before then, and there is no yearly plan or summer off. What was picked: a chapter that isn't paying keeps chat and can read everything else; a declined card gets 3 days; $390 a year covers all twelve months, and a monthly chapter may take June and July off, with chat only and no charge.
 
 ## The chapter subscription
 

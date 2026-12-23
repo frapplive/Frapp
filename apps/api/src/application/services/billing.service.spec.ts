@@ -378,22 +378,22 @@ describe('BillingService', () => {
         subscription_id: null,
         billing_start: null,
         founding_number: null,
-        free_through: null,
+        active_through: null,
       });
     });
 
-    it("carries a founding chapter's number and its last free day (#8877)", async () => {
+    it("carries a founding chapter's number and the day it is active through (#8877)", async () => {
       mockChapterRepo.findById.mockResolvedValue({
         ...baseChapter,
         billing_start: 'founding',
         founding_number: 7,
-        free_through: '2027-08-31',
+        current_period_end: '2027-09-01T04:00:00+00:00',
       });
 
       expect(await service.getChapterBillingStatus('ch-1')).toMatchObject({
         billing_start: 'founding',
         founding_number: 7,
-        free_through: '2027-08-31',
+        active_through: '2027-08-31',
       });
     });
 

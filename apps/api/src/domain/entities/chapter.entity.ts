@@ -40,14 +40,14 @@ export interface Chapter {
   // subscription status (FRA-242, spec/behavior/billing.md).
   last_stripe_webhook_at: string | null;
   /**
-   * The terms the chapter started on, its number among the first 25, and the
-   * last day it is free without a card (`YYYY-MM-DD`, US Eastern). The
-   * database writes all three on insert (`chapters_start_billing`, #8877);
-   * the API never does. Optional for the narrower projections.
+   * The terms the chapter started on, its number among the first 25, and
+   * when its subscription next renews or ends. The database writes all three
+   * on insert (`chapters_start_billing`, #8877); the date is Stripe's, and
+   * this is the copy. Optional for the narrower projections.
    */
   billing_start?: ChapterBillingStart;
   founding_number?: number | null;
-  free_through?: string | null;
+  current_period_end?: string | null;
   accent_color: string | null;
   logo_path: string | null;
   /**

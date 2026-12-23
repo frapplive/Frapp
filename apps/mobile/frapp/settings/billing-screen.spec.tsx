@@ -162,7 +162,7 @@ describe("the phone's Plan and billing", () => {
         subscription_id: null,
         billing_start: "founding",
         founding_number: 7,
-        free_through: "2099-08-31",
+        active_through: "2099-08-31",
       },
     };
     await draw();

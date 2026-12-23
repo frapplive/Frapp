@@ -63,7 +63,7 @@ describe("Plan and billing's rules", () => {
       subscription_id: null,
       billing_start: "founding",
       founding_number: 7,
-      free_through: "2027-08-31",
+      active_through: "2027-08-31",
     } as const;
 
     it("reads a founding chapter by its number and its last free day", () => {
@@ -80,7 +80,7 @@ describe("Plan and billing's rules", () => {
           {
             billing_start: "new",
             founding_number: null,
-            free_through: "2027-01-22",
+            active_through: "2027-01-22",
           },
           now,
         ),

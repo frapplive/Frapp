@@ -43245,11 +43245,11 @@
             "nullable": true,
             "description": "Which founding chapter this is, 1 to 25. Null on every other chapter."
           },
-          "free_through": {
+          "active_through": {
             "type": "string",
             "format": "date",
             "nullable": true,
-            "description": "The last day the chapter is free without a card (US Eastern). Null when it is never charged."
+            "description": "The last day the chapter is active before its subscription renews or ends (US Eastern). Null when it is never charged."
           }
         },
         "required": [
@@ -43258,7 +43258,7 @@
           "subscription_id",
           "billing_start",
           "founding_number",
-          "free_through"
+          "active_through"
         ]
       },
       "CreateCheckoutDto": {

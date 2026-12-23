@@ -14053,9 +14053,9 @@ export interface components {
             founding_number: number | null;
             /**
              * Format: date
-             * @description The last day the chapter is free without a card (US Eastern). Null when it is never charged.
+             * @description The last day the chapter is active before its subscription renews or ends (US Eastern). Null when it is never charged.
              */
-            free_through: string | null;
+            active_through: string | null;
         };
         CreateCheckoutDto: {
             /** @description Email for the checkout session */

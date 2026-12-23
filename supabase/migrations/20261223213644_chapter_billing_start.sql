@@ -1,21 +1,23 @@
--- How each chapter started with Frapp, and how long that is free (#8877).
+-- How each chapter started with Frapp, and the date it is active until (#8877).
 --
 -- Every chapter used to start `active` with no end date, by a switch in the
 -- API left from the beta. Now each one carries its own terms, written once
 -- when it starts:
---   * `founding`: one of the first 25, with its number. Free through
---     2027-08-31, or 30 days when that is later.
---   * `new`: every chapter after them. Free for 30 days.
+--   * `founding`: one of the first 25, with its number. Active until the end
+--     of 2027-08-31, or for 30 days when that is later.
+--   * `new`: every chapter after them. Active for 30 days.
 --   * `on_us`: a council, the App Review demo chapter, the deploy walk's
 --     chapter. Never charged, so it has no date.
--- Nothing is refused or charged when a date passes yet; that reads these
--- columns in a later change.
+-- `current_period_end` is a Stripe subscription's own field: the owner's call is
+-- that Stripe holds the date, so this is where Frapp keeps its copy. The value
+-- written here is the one the chapter's subscription starts with; subscriptions
+-- themselves, and what happens when a date passes, come in the next changes.
 --
 -- Promotion: safe before or after the API that reads it. It writes data: every
 -- existing row gets its terms (see "Existing chapters"), and Stripe ids left
 -- on chapters are cleared (#8519). `alter table` locks `chapters` briefly.
 -- Check:
---   select billing_start, founding_number, free_through, count(*)
+--   select billing_start, founding_number, current_period_end, count(*)
 --     from public.chapters group by 1, 2, 3 order by 2;
 -- Rollback: a forward migration that drops trigger `trg_chapters_start_billing`,
 -- function `chapters_start_billing()` and the three columns. The cleared
@@ -24,14 +26,14 @@
 alter table public.chapters
   add column if not exists billing_start text,
   add column if not exists founding_number integer,
-  add column if not exists free_through date;
+  add column if not exists current_period_end timestamptz;
 
 comment on column public.chapters.billing_start is
   'The terms the chapter started on: founding (one of the first 25), new, or on_us (never charged). Set by chapters_start_billing on insert.';
 comment on column public.chapters.founding_number is
   'Which of the first 25 chapters this is, 1 to 25. Null on every other chapter.';
-comment on column public.chapters.free_through is
-  'The last day the chapter is free without a card, US Eastern. Null when it is never charged.';
+comment on column public.chapters.current_period_end is
+  'When the chapter''s subscription next renews or ends: the date it is active until. A copy of the Stripe subscription''s field. Null when it is never charged.';
 
 -- Existing chapters ----------------------------------------------------------
 --
@@ -57,7 +59,7 @@ with ranked as (
 update public.chapters c
    set billing_start = 'founding',
        founding_number = ranked.n,
-       free_through = date '2027-08-31',
+       current_period_end = timestamp '2027-09-01' at time zone 'America/New_York',
        subscription_status = 'active',
        past_due_since = null
   from ranked
@@ -98,9 +100,8 @@ begin
         case billing_start
           when 'founding' then founding_number is not null
                                and founding_number between 1 and 25
-                               and free_through is not null
-          when 'new' then founding_number is null and free_through is not null
-          when 'on_us' then founding_number is null and free_through is null
+          when 'new' then founding_number is null
+          when 'on_us' then founding_number is null
           else false
         end
       );
@@ -122,6 +123,7 @@ set search_path = public, pg_temp
 as $$
 declare
   v_today date := (now() at time zone 'America/New_York')::date;
+  v_last_day date;
 begin
   -- Terms named outright (the demo seed) are kept; the check holds them.
   if new.billing_start is not null then
@@ -129,7 +131,7 @@ begin
   end if;
 
   new.founding_number := null;
-  new.free_through := null;
+  new.current_period_end := null;
 
   if new.kind = 'council' or new.synthetic then
     new.billing_start := 'on_us';
@@ -149,11 +151,13 @@ begin
 
   if new.founding_number is not null then
     new.billing_start := 'founding';
-    new.free_through := greatest(date '2027-08-31', v_today + 30);
+    v_last_day := greatest(date '2027-08-31', v_today + 30);
   else
     new.billing_start := 'new';
-    new.free_through := v_today + 30;
+    v_last_day := v_today + 30;
   end if;
+  -- Midnight in New York, after the last day.
+  new.current_period_end := (v_last_day + 1)::timestamp at time zone 'America/New_York';
   return new;
 end;
 $$;

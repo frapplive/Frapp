@@ -35,6 +35,7 @@ import { NotificationService } from './notification.service';
 import { ActivationService } from './activation.service';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { toReportableError } from '../../infrastructure/observability/reportable-error';
+import { lastBillingDay } from '#domain/utils/billing-day';
 import { pseudonymizeChapterId } from '../../infrastructure/observability/pseudonyms';
 import { reportSwallowed } from '../../infrastructure/observability/report-swallowed';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
@@ -51,7 +52,7 @@ export type ChapterBillingStatus = Pick<
 > & {
   billing_start: NonNullable<Chapter['billing_start']> | null;
   founding_number: number | null;
-  free_through: string | null;
+  active_through: string | null;
 };
 
 export interface CreateCheckoutInput {
@@ -164,7 +165,7 @@ export class BillingService {
       subscription_id: chapter.subscription_id,
       billing_start: chapter.billing_start ?? null,
       founding_number: chapter.founding_number ?? null,
-      free_through: chapter.free_through ?? null,
+      active_through: lastBillingDay(chapter.current_period_end),
     };
   }
 

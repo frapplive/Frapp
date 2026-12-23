@@ -25,7 +25,9 @@ const check = (name, got, want) =>
     want: JSON.stringify(want),
   });
 const rows = async (sql, params = []) => (await db.query(sql, params)).rows;
-const TERMS = `billing_start, founding_number, free_through::text as free_through`;
+// The last day, so a time of day that slipped off midnight in New York shows.
+const TERMS = `billing_start, founding_number,
+  ((current_period_end - interval '1 second') at time zone 'America/New_York')::text as last_second`;
 const start = async (name, columns = {}) => {
   const keys = ["name", "university", ...Object.keys(columns)];
   const values = [name, "Billing U", ...Object.values(columns)];
@@ -63,7 +65,7 @@ const FOUNDING = Number(/FOUNDING_CHAPTER_COUNT = (\d+)/.exec(constants)?.[1]);
 await db.exec("begin");
 try {
   await db.exec(
-    `update chapters set billing_start = 'on_us', founding_number = null, free_through = null`,
+    `update chapters set billing_start = 'on_us', founding_number = null, current_period_end = null`,
   );
   const [{ day, founding_end, month_end }] = await rows(
     `select d::text as day, greatest(date '2027-08-31', d + 30)::text as founding_end,
@@ -86,7 +88,7 @@ try {
   });
   check(
     "a council has nothing to pay and takes no number",
-    [council.billing_start, council.founding_number, council.free_through],
+    [council.billing_start, council.founding_number, council.last_second],
     ["on_us", null, null],
   );
   const walk = await start("A synthetic one", {
@@ -95,7 +97,7 @@ try {
   });
   check(
     "a synthetic chapter has nothing to pay and takes no number",
-    [walk.billing_start, walk.founding_number, walk.free_through],
+    [walk.billing_start, walk.founding_number, walk.last_second],
     ["on_us", null, null],
   );
 
@@ -109,15 +111,15 @@ try {
       Array.from({ length: FOUNDING }, (_, i) => i + 1),
     );
     check(
-      "a founding chapter is free through August 31, 2027",
-      [...new Set(first.map((c) => `${c.billing_start} ${c.free_through}`))],
-      [`founding ${founding_end}`],
+      "a founding chapter is active through August 31, 2027",
+      [...new Set(first.map((c) => `${c.billing_start} ${c.last_second}`))],
+      [`founding ${founding_end} 23:59:59`],
     );
     const after = await start("One too many");
     check(
       "the next chapter gets 30 days and no number",
-      [after.billing_start, after.founding_number, after.free_through],
-      ["new", null, month_end],
+      [after.billing_start, after.founding_number, after.last_second],
+      ["new", null, `${month_end} 23:59:59`],
     );
     await db.query(`delete from chapters where id = $1`, [first[2].id]);
     check(
@@ -129,17 +131,17 @@ try {
 
   check(
     "a founding chapter without a number is refused",
-    await refusal({ billing_start: "founding", free_through: "2027-08-31" }),
+    await refusal({ billing_start: "founding" }),
     "refused",
   );
   check(
-    "a chapter on us with an end date is refused",
-    await refusal({ billing_start: "on_us", free_through: "2027-08-31" }),
+    "a chapter on us with a founding number is refused",
+    await refusal({ billing_start: "on_us", founding_number: 25 }),
     "refused",
   );
   check(
     "terms nobody named are refused",
-    await refusal({ billing_start: "trial", free_through: "2027-08-31" }),
+    await refusal({ billing_start: "trial" }),
     "refused",
   );
 
@@ -157,7 +159,7 @@ try {
     delete from members where chapter_id in (select id from chapters where university = 'Billing U');
     alter table chapters drop constraint chapters_billing_start_terms;
     alter table chapters alter column billing_start drop not null;
-    update chapters set billing_start = 'on_us', founding_number = null, free_through = null;
+    update chapters set billing_start = 'on_us', founding_number = null, current_period_end = null;
   `);
   const madeUp = await start("Made up, and older");
   const used = await start("In real use", {
@@ -165,7 +167,7 @@ try {
     subscription_id: "sub_test8877",
   });
   await db.exec(`
-    update chapters set billing_start = null, founding_number = null, free_through = null,
+    update chapters set billing_start = null, founding_number = null, current_period_end = null,
            subscription_status = case when id = '${madeUp.id}' then 'incomplete' else 'past_due' end,
            past_due_since = case when id = '${used.id}' then now() end,
            created_at = case when id = '${madeUp.id}' then now() - interval '1 year' else created_at end
@@ -193,7 +195,7 @@ try {
     {
       billing_start: "founding",
       founding_number: 1,
-      free_through: "2027-08-31",
+      last_second: "2027-08-31 23:59:59",
       stripe_customer_id: null,
       subscription_id: null,
       subscription_status: "active",

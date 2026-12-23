@@ -59,7 +59,7 @@ export class ChapterBillingStatusDto {
     format: 'date',
     nullable: true,
     description:
-      'The last day the chapter is free without a card (US Eastern). Null when it is never charged.',
+      'The last day the chapter is active before its subscription renews or ends (US Eastern). Null when it is never charged.',
   })
-  free_through: string | null;
+  active_through: string | null;
 }

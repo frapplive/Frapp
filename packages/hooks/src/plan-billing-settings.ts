@@ -160,7 +160,7 @@ export type PlanTerms = {
   subscription_id?: string | null;
   billing_start?: ChapterBillingStart | null;
   founding_number?: number | null;
-  free_through?: string | null;
+  active_through?: string | null;
 };
 
 /**
@@ -177,7 +177,7 @@ export function freePlan(
   const {
     billing_start: start,
     founding_number: number,
-    free_through: end,
+    active_through: end,
   } = terms;
   const day = formatDay(end, now);
   if (!end || !day || !start || start === "on_us") {
