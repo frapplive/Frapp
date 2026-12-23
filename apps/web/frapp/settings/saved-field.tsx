@@ -10,7 +10,6 @@ import {
 } from "react";
 import { CHAPTER_PROFILE_WORDS as WORDS } from "@repo/hooks";
 import { LOCKED_WORDS } from "@repo/validation";
-import { failureLine } from "@repo/hooks/error-copy";
 import { cn } from "../ui/cn";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
@@ -369,20 +368,4 @@ export function SavedNumberRow({
       }
     />
   );
-}
-
-/**
- * What a save on its own resolves to: `true` once it lands, or the failure
- * in plain words: `failed`, then why (`failureLine`).
- */
-export async function savedOrSaid(
-  send: () => Promise<unknown>,
-  failed: string = WORDS.saveFailed,
-): Promise<true | string> {
-  try {
-    await send();
-    return true;
-  } catch (error) {
-    return failureLine(error, failed);
-  }
 }

@@ -63,6 +63,26 @@ vi.mock("../ui/toast", async (importOriginal) => ({
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: state.offline }),
 }));
+vi.mock("@repo/hooks/members-settings", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useMemberFieldOrder: () => ({
+    read: {
+      data: state.fields,
+      isError: state.fieldsFailed,
+      error: new Error("nope"),
+      refetch: vi.fn(),
+    },
+    fields: state.fields ?? [],
+    saving: false,
+    move: state.moveField,
+  }),
+}));
+vi.mock("@repo/hooks/use-custom-fields", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(
+    await import("@repo/hooks/members-settings-fixtures")
+  ).memberFieldWriteMocks(state),
+}));
 vi.mock("@repo/hooks", async () => {
   const { membersHookMocks } =
     await import("@repo/hooks/members-settings-fixtures");
@@ -91,17 +111,6 @@ vi.mock("@repo/hooks", async () => {
         failed: false,
       }
     ),
-    useMemberFieldOrder: () => ({
-      read: {
-        data: state.fields,
-        isError: state.fieldsFailed,
-        error: new Error("nope"),
-        refetch: vi.fn(),
-      },
-      fields: state.fields ?? [],
-      saving: false,
-      move: state.moveField,
-    }),
   };
 });
 

@@ -31,7 +31,7 @@ import {
   useOffline,
 } from "./roles-parts";
 import { ReadOnlyLine } from "./chapter-profile-field";
-import { SavedField, savedOrSaid } from "./saved-field";
+import { SavedField } from "./saved-field";
 
 /**
  * A tier, opened, on the phone (3F5, #7447; `view=tier&item=<id>`): the
@@ -98,12 +98,7 @@ function TierBody({
           maxLength={ROLE_TIER_NAME_MAX_LENGTH}
           disabled={isOffline}
           locked={view.lockedReason}
-          onSave={(name) =>
-            savedOrSaid(
-              () => view.rename(name),
-              ROLES_PAGE_WORDS.renameFailed(tier.name),
-            )
-          }
+          onSave={view.rename}
         />
         <Group>
           <Row

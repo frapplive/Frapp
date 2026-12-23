@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { deleteTierConfirm } from "@repo/validation";
+import { savedOrSaid } from "./saved-or-said";
 import { byDisplayOrder, reachesTier, type TierRow } from "./role-tiers";
 import {
   ROLES_PAGE_WORDS,
@@ -139,9 +140,12 @@ export function useTierView(
     setConfirming,
     confirmWords: deleteTierConfirm(tier.name, words.singular, words.plural),
     remove,
-    /** The rename itself; each app wraps it in its `savedOrSaid`. */
+    /** A failed rename says "Couldn't rename X" under the name. */
     rename: (name: string) =>
-      updateTier.mutateAsync({ id: tier.id, body: { name } }),
+      savedOrSaid(
+        () => updateTier.mutateAsync({ id: tier.id, body: { name } }),
+        ROLES_PAGE_WORDS.renameFailed(tier.name),
+      ),
     /** Can be @mentioned: holds while any save on the tier is in flight. */
     mentionDisabled: !editable || isOffline || updateTier.isPending,
     setMentionable: (on: boolean) =>

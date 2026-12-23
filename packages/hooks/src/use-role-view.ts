@@ -42,6 +42,7 @@ import {
   type PermissionSwitchesProps,
   type RolesFailed,
 } from "./roles-view-model";
+import { savedOrSaid } from "./saved-or-said";
 import { useDeleteRole, useUpdateRole } from "./use-roles";
 import { lockedWordFor } from "./use-roles-data";
 import { useRolePermissionToggle } from "./use-who-can";
@@ -133,14 +134,12 @@ export function useRoleView(
     /** A save is in flight: the switches and Color hold. */
     saving: updateRole.isPending,
     saveQuietly,
-    /** The rename itself; each app wraps it in its `savedOrSaid`. */
+    /** A failed rename says "Couldn't rename X" under the name (#7595). */
     rename: (name: string) =>
-      updateRole.mutateAsync({ id: role.id, body: { name } }),
-    /**
-     * What a failed rename says, on both apps: "Couldn't rename X" (#7595;
-     * the phone said "Couldn't update X").
-     */
-    renameFailed: ROLES_PAGE_WORDS.renameFailed(role.name),
+      savedOrSaid(
+        () => updateRole.mutateAsync({ id: role.id, body: { name } }),
+        ROLES_PAGE_WORDS.renameFailed(role.name),
+      ),
     menu: editable && !everyone ? rolesMenu(steps, removal) : [],
     /**
      * View as this role (#4072): what a member holding only it (and the

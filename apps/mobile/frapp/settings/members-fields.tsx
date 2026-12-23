@@ -1,37 +1,29 @@
-import { failureLine } from "@repo/hooks/error-copy";
-import { useState } from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
 import {
   MEMBERS_PAGE_WORDS as WORDS,
   SETTINGS_WINDOW_WORDS,
-  useCreateCustomField,
-  useDeleteCustomField,
-  useMemberFieldOrder,
-  useUpdateCustomField,
-  type UpdateCustomFieldInput,
 } from "@repo/hooks";
 import {
+  MEMBER_FIELD_CHOICE_MAX_LENGTH,
+  MEMBER_FIELD_TYPE_OPTIONS,
+  MEMBER_FIELD_VISIBILITY_OPTIONS,
+  memberFieldChoices,
+  memberFieldMeta,
+  useDeleteMemberField,
+  useMemberFieldEditor,
+  useMemberFieldList,
+  useNewMemberField,
+} from "@repo/hooks/member-fields-view";
+import { useMemberFieldOrder } from "@repo/hooks/members-settings";
+import {
   CONTROL_WORDS,
-  EMPTY_FIELD_DRAFT,
   MEMBER_FIELD_LABEL_MAX_LENGTH,
   MEMBER_FIELD_TYPE_LABEL,
-  MEMBER_FIELD_TYPES,
-  MEMBER_FIELD_VISIBILITIES,
-  MEMBER_FIELD_VISIBILITY_LABEL,
   MEMBER_FIELDS_COPY,
-  addChoice,
-  createFieldBody,
-  deleteMemberFieldConfirm,
-  memberFieldFacts,
-  newFieldBlocker,
-  parseMaxLength,
-  withChoices,
-  withMaxLength,
   type ChapterCustomField,
   type CustomFieldType,
   type CustomFieldVisibility,
-  type NewFieldDraft,
 } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { settingsPageRoute } from "../shell/places";
@@ -57,7 +49,7 @@ import {
   membersStyles as styles,
   useRefuseOffline,
 } from "./members-parts";
-import { SavedField, SavedNumberRow, savedOrSaid } from "./saved-field";
+import { SavedField, SavedNumberRow } from "./saved-field";
 
 /** `item` for the empty field "Add a field" opens. */
 const NEW_FIELD = "new";
@@ -101,12 +93,7 @@ export function MemberFieldsScreen({
 
 function FieldListScreen() {
   const open = useShellNav();
-  const order = useMemberFieldOrder((error: unknown) =>
-    errorToast({
-      line: failureLine(error, WORDS.orderFailed),
-      track: "members-fields: order failed",
-    }),
-  );
+  const order = useMemberFieldList({ errorToast });
   const remove = useDeleteField(() => undefined);
   const { isOffline } = useConnection();
   const read = order.read;
@@ -153,7 +140,7 @@ function FieldListScreen() {
                   onOpen={() => open(fieldRoute(field.id))}
                 />
               ),
-              meta: `${memberFieldFacts(field)} · ${MEMBER_FIELD_VISIBILITY_LABEL[field.visibility]}`,
+              meta: memberFieldMeta(field),
               // Its one action is a button, not a one-item menu (#7900).
               trailing: isOffline ? undefined : (
                 <IconButton
@@ -185,34 +172,21 @@ function FieldListScreen() {
   );
 }
 
-/** Delete, confirmed, from a row's menu or a field's "...". */
+/** Delete's question, asked from a row or from the field itself. */
 function useDeleteField(onDeleted: () => void) {
-  const del = useDeleteCustomField();
   const refuseOffline = useRefuseOffline();
-  const [asking, setAsking] = useState<ChapterCustomField | null>(null);
-  const words = deleteMemberFieldConfirm(asking?.label ?? "");
-  const confirm = () => {
-    if (!asking) return;
-    const field = asking;
-    setAsking(null);
-    if (refuseOffline()) return;
-    del
-      .mutateAsync(field.id)
-      .then(onDeleted)
-      .catch((error: unknown) =>
-        errorToast({
-          line: failureLine(error, WORDS.deleteFailed(field.label)),
-          track: "members-fields: delete failed",
-        }),
-      );
-  };
+  const { ask, open, close, words, confirm } = useDeleteMemberField({
+    errorToast,
+    refuseOffline,
+    onDeleted,
+  });
   return {
-    ask: setAsking,
+    ask,
     dialog: (
       <Dialog
         track="members-fields: words title"
-        open={asking !== null}
-        onClose={() => setAsking(null)}
+        open={open}
+        onClose={close}
         title={words.title}
         line={words.body}
         actions={
@@ -220,7 +194,7 @@ function useDeleteField(onDeleted: () => void) {
             <Button
               variant="quiet"
               label={CONTROL_WORDS.cancel}
-              onPress={() => setAsking(null)}
+              onPress={close}
             />
             <Button
               track="members-fields: words action"
@@ -235,45 +209,13 @@ function useDeleteField(onDeleted: () => void) {
   };
 }
 
-const TYPE_OPTIONS = MEMBER_FIELD_TYPES.map((type) => ({
-  value: type,
-  label: MEMBER_FIELD_TYPE_LABEL[type],
-}));
-
-const VISIBILITY_OPTIONS = MEMBER_FIELD_VISIBILITIES.map((visibility) => ({
-  value: visibility,
-  label: MEMBER_FIELD_VISIBILITY_LABEL[visibility],
-}));
-
-/** One field, each row saved the moment it changes (web's `FieldEditor`). */
+/** One field's screen: its rows (`FieldEditor`), with Delete in the header. */
 function FieldScreen({ id }: { id: string }) {
   const router = useRouter();
   const order = useMemberFieldOrder(() => undefined);
-  const update = useUpdateCustomField();
-  const refuseOffline = useRefuseOffline();
-  const { isOffline } = useConnection();
   const remove = useDeleteField(() => router.back());
   const read = order.read;
   const field = read.data?.find((entry) => entry.id === id);
-  const save = (body: UpdateCustomFieldInput, failed: string) => {
-    if (!field || refuseOffline()) return;
-    update.mutateAsync({ id: field.id, body }).catch((error: unknown) =>
-      errorToast({
-        line: failureLine(error, failed),
-        track: "members-fields: failed",
-      }),
-    );
-  };
-  /** A typed field's save: its failure is said under the field. */
-  const saveTyped = (
-    body: UpdateCustomFieldInput,
-    failed: string,
-  ): Promise<true | string> =>
-    !field
-      ? Promise.resolve(failed)
-      : isOffline
-        ? Promise.resolve(WORDS.offline)
-        : savedOrSaid(() => update.mutateAsync({ id: field.id, body }), failed);
   // Delete is the field's one action: a button, not a one-item menu (#7900).
   const deleteButton = field ? (
     <IconButton
@@ -313,98 +255,85 @@ function FieldScreen({ id }: { id: string }) {
           line={`${MEMBER_FIELDS_COPY.gone} ${MEMBER_FIELDS_COPY.goneDetail}`}
         />
       ) : (
-        <View style={styles.groups}>
-          <SavedField
-            label={MEMBER_FIELDS_COPY.name}
-            value={field.label}
-            required
-            maxLength={MEMBER_FIELD_LABEL_MAX_LENGTH}
-            disabled={isOffline}
-            onSave={(label) =>
-              saveTyped({ label }, WORDS.renameFailed(field.label))
-            }
-          />
-          <Group>
-            <Row
-              size="compact"
-              title={MEMBER_FIELDS_COPY.type}
-              meta={MEMBER_FIELD_TYPE_LABEL[field.type]}
-            />
-            <Row
-              size="compact"
-              title={MEMBER_FIELDS_COPY.visibleTo}
-              trailing={
-                <Picker<CustomFieldVisibility>
-                  size="small"
-                  label={MEMBER_FIELDS_COPY.visibleTo}
-                  value={field.visibility}
-                  options={VISIBILITY_OPTIONS}
-                  disabled={isOffline}
-                  onChange={(visibility) =>
-                    save({ visibility }, WORDS.changeFailed(field.label))
-                  }
-                />
-              }
-            />
-            <SwitchRow
-              label={MEMBER_FIELDS_COPY.required}
-              checked={field.required}
-              disabled={isOffline}
-              onChange={(required) =>
-                save({ required }, WORDS.changeFailed(field.label))
-              }
-            />
-            <SwitchRow
-              label={MEMBER_FIELDS_COPY.sensitive}
-              checked={field.sensitive}
-              disabled={isOffline}
-              onChange={(sensitive) =>
-                save({ sensitive }, WORDS.changeFailed(field.label))
-              }
-            />
-            {field.type === "text" ? (
-              <SavedNumberRow
-                size="compact"
-                title={MEMBER_FIELDS_COPY.maxLength}
-                value={longestAnswerText(field.options?.max_length ?? null)}
-                placeholder={MEMBER_FIELDS_COPY.noLimit}
-                disabled={isOffline}
-                check={(next) =>
-                  parseMaxLength(next) === undefined
-                    ? MEMBER_FIELDS_COPY.maxLengthFloor
-                    : null
-                }
-                onSave={(next) =>
-                  saveTyped(
-                    {
-                      options: withMaxLength(
-                        field.options,
-                        parseMaxLength(next) ?? null,
-                      ),
-                    },
-                    WORDS.changeFailed(field.label),
-                  )
-                }
-              />
-            ) : null}
-          </Group>
-          {field.type === "select" ? (
-            <OptionsList
-              choices={field.options?.choices ?? []}
-              keepOne
-              disabled={isOffline}
-              onChange={(next) =>
-                save(
-                  { options: withChoices(field.options, next) },
-                  WORDS.optionsFailed,
-                )
-              }
-            />
-          ) : null}
-        </View>
+        <FieldEditor field={field} />
       )}
       {remove.dialog}
     </Screen>
+  );
+}
+
+/** One field, each row saved the moment it changes (web's `FieldEditor`). */
+function FieldEditor({ field }: { field: ChapterCustomField }) {
+  const refuseOffline = useRefuseOffline();
+  const { isOffline } = useConnection();
+  const edit = useMemberFieldEditor(field, {
+    errorToast,
+    refuseOffline,
+    isOffline,
+  });
+  return (
+    <View style={styles.groups}>
+      <SavedField
+        label={MEMBER_FIELDS_COPY.name}
+        value={field.label}
+        required
+        maxLength={MEMBER_FIELD_LABEL_MAX_LENGTH}
+        disabled={isOffline}
+        onSave={edit.rename}
+      />
+      <Group>
+        <Row
+          size="compact"
+          title={MEMBER_FIELDS_COPY.type}
+          meta={MEMBER_FIELD_TYPE_LABEL[field.type]}
+        />
+        <Row
+          size="compact"
+          title={MEMBER_FIELDS_COPY.visibleTo}
+          trailing={
+            <Picker<CustomFieldVisibility>
+              size="small"
+              label={MEMBER_FIELDS_COPY.visibleTo}
+              value={field.visibility}
+              options={MEMBER_FIELD_VISIBILITY_OPTIONS}
+              disabled={isOffline}
+              onChange={edit.setVisibility}
+            />
+          }
+        />
+        <SwitchRow
+          label={MEMBER_FIELDS_COPY.required}
+          checked={field.required}
+          disabled={isOffline}
+          onChange={edit.setRequired}
+        />
+        <SwitchRow
+          label={MEMBER_FIELDS_COPY.sensitive}
+          checked={field.sensitive}
+          disabled={isOffline}
+          onChange={edit.setSensitive}
+        />
+        {field.type === "text" ? (
+          <SavedNumberRow
+            size="compact"
+            title={MEMBER_FIELDS_COPY.maxLength}
+            value={edit.maxLength}
+            placeholder={MEMBER_FIELDS_COPY.noLimit}
+            disabled={isOffline}
+            check={edit.checkMaxLength}
+            onSave={edit.saveMaxLength}
+          />
+        ) : null}
+      </Group>
+      {field.type === "select" ? (
+        <OptionsList
+          choices={edit.choices}
+          keepOne
+          disabled={isOffline}
+          onChange={edit.setChoices}
+        />
+      ) : null}
+    </View>
   );
 }
 
@@ -436,11 +365,6 @@ function SwitchRow({
   );
 }
 
-/** A text field's longest answer as typed: blank is "No limit". */
-function longestAnswerText(max: number | null): string {
-  return max === null ? "" : String(max);
-}
-
 /**
  * A pick-one field's options, dragged into order, removed from a row's
  * menu, and "Add an option" last (web's `OptionsList`).
@@ -456,49 +380,36 @@ function OptionsList({
   disabled: boolean;
   onChange: (next: string[]) => void;
 }) {
+  const list = memberFieldChoices({ choices, keepOne, disabled, onChange });
   return (
     <View style={styles.section}>
       <SectionHeader title={MEMBER_FIELDS_COPY.options} />
       <Sortable
         label={MEMBER_FIELDS_COPY.options}
-        movable={!disabled && choices.length > 1}
-        onMove={(from, to) => {
-          const next = [...choices];
-          const [moved] = next.splice(from, 1);
-          if (moved === undefined) return;
-          next.splice(to, 0, moved);
-          onChange(next);
-        }}
+        movable={list.movable}
+        onMove={list.move}
         rows={choices.map((choice) => ({
           key: choice,
           label: choice,
           title: choice,
-          trailing:
-            disabled || (keepOne && choices.length <= 1) ? undefined : (
-              <IconButton
-                track="members-fields: remove"
-                size="small"
-                symbol="close"
-                label={WORDS.remove(choice)}
-                onPress={() =>
-                  onChange(choices.filter((entry) => entry !== choice))
-                }
-              />
-            ),
+          trailing: list.removable ? (
+            <IconButton
+              track="members-fields: remove"
+              size="small"
+              symbol="close"
+              label={WORDS.remove(choice)}
+              onPress={() => list.remove(choice)}
+            />
+          ) : undefined,
         }))}
       >
         <AddLine
           label={MEMBER_FIELDS_COPY.addOption}
           placeholder={MEMBER_FIELDS_COPY.addOption}
-          maxLength={120}
+          maxLength={MEMBER_FIELD_CHOICE_MAX_LENGTH}
           ruled={choices.length > 0}
           disabled={disabled}
-          onAdd={(typed) => {
-            const next = addChoice(choices, typed);
-            if (next.length === choices.length) return false;
-            onChange(next);
-            return true;
-          }}
+          onAdd={list.add}
         />
       </Sortable>
     </View>
@@ -514,36 +425,16 @@ function OptionsList({
 function NewFieldScreen() {
   const router = useRouter();
   const order = useMemberFieldOrder(() => undefined);
-  const create = useCreateCustomField();
   const refuseOffline = useRefuseOffline();
-  const [draft, setDraft] = useState<NewFieldDraft>(EMPTY_FIELD_DRAFT);
-  const set = (patch: Partial<NewFieldDraft>) =>
-    setDraft((current) => ({ ...current, ...patch }));
-  const missing = newFieldBlocker(draft);
-  const guard = useUnsavedGuard({
-    changed: JSON.stringify(draft) !== JSON.stringify(EMPTY_FIELD_DRAFT),
-  });
-  const submit = () => {
-    if (missing || create.isPending || refuseOffline()) return;
-    create
-      .mutateAsync(
-        createFieldBody(
-          draft,
-          (order.read.data ?? []).map((field) => ({ key: field.key })),
-        ),
-      )
-      .then((made) => {
-        const id = (made as { id?: string } | undefined)?.id;
-        if (id) router.replace(fieldRoute(id));
-        else router.back();
-      })
-      .catch((error: unknown) =>
-        errorToast({
-          line: failureLine(error, WORDS.addFieldFailed),
-          track: "members-fields: add field failed",
-        }),
-      );
-  };
+  const { draft, set, setType, missing, changed, pending, submit } =
+    useNewMemberField({
+      existing: order.read.data ?? [],
+      errorToast,
+      refuseOffline,
+      onCreated: (id) => router.replace(fieldRoute(id)),
+      onUnnamed: () => router.back(),
+    });
+  const guard = useUnsavedGuard({ changed });
   return (
     <Screen
       header={
@@ -556,7 +447,7 @@ function NewFieldScreen() {
               variant="main"
               label={MEMBER_FIELDS_COPY.createField}
               unmet={missing}
-              pending={create.isPending}
+              pending={pending}
               onPress={submit}
             />
           }
@@ -583,8 +474,8 @@ function NewFieldScreen() {
                 size="small"
                 label={MEMBER_FIELDS_COPY.type}
                 value={draft.type}
-                options={TYPE_OPTIONS}
-                onChange={(type) => set({ type, choices: [], maxLength: "" })}
+                options={MEMBER_FIELD_TYPE_OPTIONS}
+                onChange={setType}
               />
             }
           />
@@ -596,7 +487,7 @@ function NewFieldScreen() {
                 size="small"
                 label={MEMBER_FIELDS_COPY.visibleTo}
                 value={draft.visibility}
-                options={VISIBILITY_OPTIONS}
+                options={MEMBER_FIELD_VISIBILITY_OPTIONS}
                 onChange={(visibility) => set({ visibility })}
               />
             }
