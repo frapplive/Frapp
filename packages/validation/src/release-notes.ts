@@ -157,10 +157,12 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Messages sit right above the message box, so more of a chat fits on screen.",
       "Chat no longer imports a Discord server. Messages your chapter already imported stay.",
       "Events and tasks open right away when you tap them, on the web and your phone.",
+      "A chat you read earlier opens on its messages right away on the web, even hours later.",
     ],
     web: [
       "Closing an event, task or file you opened from a chat takes you back to that chat.",
       "Chat, Calendar and every other page show their layout right away instead of a blank window while they load.",
+      "Chat messages have room as you write in a narrow window or a thread, and no line is cut off when you resize.",
     ],
     phone: [
       "Photos waiting to send stay inside the chat message box as you scroll them.",
