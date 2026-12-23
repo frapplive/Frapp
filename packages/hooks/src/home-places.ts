@@ -27,23 +27,28 @@ const NO_PLACES: HomePlaces = { held: {}, settled: () => {} };
 const HomePlacesContext = createContext<HomePlaces>(NO_PLACES);
 export const HomePlacesProvider = HomePlacesContext.Provider;
 
+/** The places over one set of kept heights, saying each change once. */
+function placesOver(
+  held: HomeHeights,
+  keep: (heights: HomeHeights) => void,
+): HomePlaces {
+  let latest = held;
+  return {
+    held,
+    settled: (part, height) => {
+      if (latest[part] === height) return;
+      latest = { ...latest, [part]: height };
+      keep(latest);
+    },
+  };
+}
+
 /** The places, for `HomePlacesProvider`. `keep` is the app's own storage. */
 export function useKeptHomePlaces(
   keep: (heights: HomeHeights) => void,
 ): HomePlaces {
   const kept = useKeptShell()?.home;
-  return useMemo(() => {
-    const held = kept ?? {};
-    let latest = held;
-    return {
-      held,
-      settled: (part, height) => {
-        if (latest[part] === height) return;
-        latest = { ...latest, [part]: height };
-        keep(latest);
-      },
-    };
-  }, [kept, keep]);
+  return useMemo(() => placesOver(kept ?? {}, keep), [kept, keep]);
 }
 
 /** One section's place: the height to hold, and where it says its own. */
