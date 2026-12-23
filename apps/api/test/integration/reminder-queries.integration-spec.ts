@@ -6,7 +6,8 @@
 // compare-and-set: it wins once, and loses when the time moved after the read.
 //
 // Run: `npm run test:integration -w apps/api` (needs a local Supabase stack;
-// skips cleanly without one). CI runs it in the advisory `api-integration-tests` job (docs/guides/testing.md §6a).
+// skips cleanly without one). CI runs it on every API change
+// (docs/guides/testing.md §6a).
 
 import { randomUUID } from 'node:crypto';
 import { SupabaseChatMessageReminderRepository } from '../../src/infrastructure/supabase/repositories/supabase-chat-message-reminder.repository';

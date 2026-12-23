@@ -9,7 +9,8 @@
 // what is left in the bucket.
 //
 // Run: `npm run test:integration -w apps/api` (needs a local Supabase stack;
-// skips cleanly without one). CI runs it in the advisory `api-integration-tests` job (docs/guides/testing.md §6a).
+// skips cleanly without one). CI runs it on every API change
+// (docs/guides/testing.md §6a).
 //
 // The chapter row is an in-memory stand-in: the column write is ordinary
 // PostgREST that other suites cover, and a real row would need a whole

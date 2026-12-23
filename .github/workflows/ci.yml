@@ -1289,8 +1289,11 @@ jobs:
       # its own that could only warn, on a second copy of this stack, until
       # #8842. Before the demo data goes in, so each spec sees only its own
       # rows and the walk sees none of them. To make it a warning again, give this
-      # step `continue-on-error: true`.
+      # step `continue-on-error: true`. Ten minutes, so a hang leaves the walk its
+      # turn: it takes about 2, and a rate-limited image pull can add 6
+      # (scripts/ci/supabase-start-disposable.sh).
       - name: Run the live database tests
+        timeout-minutes: 10
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && (github.event_name == 'push' || needs.changes.outputs.api == 'true') }}
         run: bash scripts/ci/api-integration-stack.sh
 

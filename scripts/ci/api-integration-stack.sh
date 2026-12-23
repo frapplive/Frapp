@@ -29,9 +29,11 @@ export SUPABASE_SERVICE_ROLE_KEY="$service"
 report="$(mktemp)"
 trap 'rm -f "$report"' EXIT
 
+# --forceExit: a connection a spec left open must not hold a required check once
+# every test has reported. The report is written before Jest exits.
 jest_status=0
 INTEGRATION_REQUIRE_STACK=1 \
-  npm run test:integration -w apps/api -- --json --outputFile="$report" || jest_status=$?
+  npm run test:integration -w apps/api -- --forceExit --json --outputFile="$report" || jest_status=$?
 
 # A suite that skipped (a stray `it.skip`, `describe.skip`, or a spec file that
 # stopped being collected) exits 0 having checked nothing. Also parse the report

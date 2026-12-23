@@ -81,6 +81,7 @@ An API lint warning about a missing response type is a known backlog ([`quality-
 
 Use this suite for what only a real server can answer: joins, foreign key hints, filters, paging, row limits. Start a stack first, with `scripts/cloud-sandbox-up.sh` in a cloud session or `scripts/local-dev-setup.sh` on a laptop.
 
+- CI runs it as a step of `web-app-walk` on every API change, and a failure blocks the merge.
 - Without a stack the suite skips, and a skip proves nothing. Set `INTEGRATION_REQUIRE_STACK=1` to make it fail instead, as CI does.
 - Seed two chapters whose data overlaps, such as one shared member and roles with the same name. A query that lost its filter then returns wrong rows.
 - Seed past any limit the code handles: more than 1,000 rows for paging (`max_rows`), more than 100 ids for a chunked lookup (`ID_CHUNK_SIZE`).
