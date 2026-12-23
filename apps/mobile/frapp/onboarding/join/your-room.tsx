@@ -13,9 +13,9 @@ import {
   useSetOwnNickname,
   useUpdateOnboarding,
   useUpdateUser,
-  useYourRoomName,
+  useNameBoxes,
   yourRoomClassLine,
-  type YourRoomAccount,
+  type NamedAccount,
 } from "@repo/hooks";
 import {
   JOIN_WORDS,
@@ -93,10 +93,10 @@ export function YourRoom({
   const photo = usePhotoChange();
   const lastBox = useRef<TextInput>(null);
   const [leaving, setLeaving] = useState(false);
-  const me = userQuery.data as YourRoomAccount | undefined;
+  const me = userQuery.data as NamedAccount | undefined;
   const nicknames = useOwnNickname({ enabled: !!me }).data;
   const keepNickname = useSetOwnNickname();
-  const room = useYourRoomName(me, nicknames);
+  const room = useNameBoxes(me, nicknames);
   const house = useHouse();
   const updateUser = useUpdateUser();
   const classLine = yourRoomClassLine(house.data);

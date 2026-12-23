@@ -8,9 +8,9 @@ import {
   useSetOwnNickname,
   useUpdateOnboarding,
   useUpdateUser,
-  useYourRoomName,
+  useNameBoxes,
   yourRoomClassLine,
-  type YourRoomAccount,
+  type NamedAccount,
 } from "@repo/hooks";
 import {
   JOIN_WORDS,
@@ -63,10 +63,10 @@ export function YourRoom({
   const updateOnboarding = useUpdateOnboarding();
   const photo = usePhotoChange();
   const [leaving, setLeaving] = useState(false);
-  const me = userQuery.data as YourRoomAccount | undefined;
+  const me = userQuery.data as NamedAccount | undefined;
   const nicknames = useOwnNickname({ enabled: !!me }).data;
   const keepNickname = useSetOwnNickname();
-  const room = useYourRoomName(me, nicknames);
+  const room = useNameBoxes(me, nicknames);
   const house = useHouse();
   const updateUser = useUpdateUser();
   const classLine = yourRoomClassLine(house.data);
@@ -234,7 +234,7 @@ export function YourRoom({
 }
 
 /**
- * One of the two name boxes, with its line (`useYourRoomName`'s
+ * One of the two name boxes, with its line (`useNameBoxes`'s
  * `lineFor`): what's wrong with the part once the member has left it.
  */
 function NamePart({

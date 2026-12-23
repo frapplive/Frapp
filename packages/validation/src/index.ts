@@ -403,6 +403,8 @@ export * from "./signed-upload";
 export * from "./similar-task";
 // The start funnel (#8874): steps, closed property sets, why a step failed.
 export * from "./start-funnel";
+// Every word on the screens before the app, web and the phone (#8311).
+export * from "./start-words";
 export * from "./status-labels";
 // Study hours: the timer's cap, what a mark gives, and what can be owed (#8758).
 export * from "./study-hours";

@@ -15,8 +15,8 @@ import {
 } from "@repo/validation";
 import { actionFailure } from "./use-failure-line";
 
-/** The account fields Your room reads. */
-export type YourRoomAccount = {
+/** What the name step reads of an account. */
+export type NamedAccount = {
   id?: string;
   email?: string | null;
   display_name?: string | null;
@@ -28,17 +28,16 @@ export type YourRoomAccount = {
 };
 
 /**
- * Your room's real first and last name (#8209), one rule for the web's
- * dialog and the phone's screen: the boxes start from the account's own
- * name (`realNameStart`); a locked name shows read-only; Continue is ready
- * once both parts are a name (`realNameReady`); a part's line shows once the
- * member has left its box; and `save` sends both parts every time, changed or
- * not, through the screen's `useUpdateUser`, since that is what confirms the
- * name. Called before the account has answered too (hooks can't wait), when it
- * reads as an empty, unlocked name.
+ * The two boxes a member types their real first and last name in (#8209), one
+ * rule for web and the phone: they start from the account's own name
+ * (`realNameStart`); a locked name isn't asked for; the step is `ready` once
+ * both parts are a name (`realNameReady`); a part's line shows once the member
+ * has left its box; and `save` sends both parts every time, changed or not,
+ * since that is what confirms the name. Called before the account has answered
+ * too (hooks can't wait), when it reads as an empty, unlocked name.
  */
-export function useYourRoomName(
-  me: YourRoomAccount | undefined,
+export function useNameBoxes(
+  me: NamedAccount | undefined,
   /**
    * The chapter's nicknames as `useOwnNickname` reads them (#8231): whether
    * they show, and the member's own. Absent until read, when nothing is
@@ -70,7 +69,7 @@ export function useYourRoomName(
     start,
     name,
     ready,
-    /** The name as the room's face reads it. */
+    /** The whole name, as it is typed so far. */
     shown: [name.first, name.last].map(tidyNamePart).join(" ").trim(),
     /** Why the last save failed, for the error toast. */
     failure,

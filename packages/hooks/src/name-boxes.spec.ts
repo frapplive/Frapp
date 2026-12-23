@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { JOIN_WORDS } from "@repo/validation";
-import { yourRoomClass, yourRoomClassLine } from "./your-room-name";
+import { yourRoomClass, yourRoomClassLine } from "./name-boxes";
 
 const house = (pledgeClassId: string | null) => ({
   viewer_member_id: "m1",

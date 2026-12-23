@@ -30,6 +30,7 @@ import {
   useEntryPad,
 } from "../theme";
 import type { ControlSize } from "./control-size";
+import { useOnHouse } from "./on-house";
 import { SEARCH_FLOOR_ON_WASH } from "./on-wash";
 import { useAccent } from "./provider";
 import { Symbol } from "./symbol";
@@ -88,6 +89,7 @@ export function Field({
   children: ReactNode;
 }) {
   const labelId = useId();
+  const onHouse = useOnHouse();
   const standing = error || null;
   const announced = useRef(standing);
   useEffect(() => {
@@ -108,7 +110,10 @@ export function Field({
     >
       <View style={styles.field}>
         {labelHidden ? null : (
-          <Text nativeID={labelId} style={styles.fieldLabel}>
+          <Text
+            nativeID={labelId}
+            style={[styles.fieldLabel, onHouse && styles.fieldLabelOnHouse]}
+          >
             {label}
           </Text>
         )}
@@ -203,6 +208,7 @@ export function TextField({
   ...props
 }: TextFieldProps & { ref?: Ref<TextInput> }) {
   const control = useControl(props);
+  const onHouse = useOnHouse();
   return (
     <TextInput
       accessibilityLabelledBy={control.labelId}
@@ -214,6 +220,7 @@ export function TextField({
       onBlur={control.onBlur}
       style={[
         styles.input,
+        onHouse && styles.onHouse,
         styles.line,
         step === "small" && styles.lineSmall,
         control.edge,
@@ -294,11 +301,13 @@ export function SearchField({
   disabled?: boolean;
 }) {
   const accent = useAccent();
+  const onHouse = useOnHouse();
   const [focused, setFocused] = useState(false);
   return (
     <View
       style={[
         styles.search,
+        onHouse && styles.onHouse,
         onWash && styles.searchOnWash,
         step === "small" && styles.searchSmall,
         focused && { borderColor: accent.text },
@@ -350,6 +359,8 @@ const styles = StyleSheet.create({
   field: { gap: space[1.5] },
   // `meta`, muted, as the boards' `.pfl` and web draw it (#6681).
   fieldLabel: { ...text("meta"), color: color.textMuted },
+  // Over the picture, where muted words would be lost.
+  fieldLabelOnHouse: { color: color.text },
   fieldError: { ...text("meta"), color: color.bad },
   // What one line and several share: the edge, the fill and the ink.
   input: {
@@ -361,6 +372,10 @@ const styles = StyleSheet.create({
     borderColor: color.clear,
     backgroundColor: color.fillControl,
     color: color.text,
+  },
+  onHouse: {
+    borderColor: color.controlEdge,
+    backgroundColor: color.onHouseField,
   },
   // One line, centred in the control's height (`entryText`).
   line: {

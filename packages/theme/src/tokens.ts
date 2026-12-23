@@ -95,6 +95,15 @@ export const color = {
    */
   controlMark: "rgba(255, 255, 255, 0.46)",
 
+  /**
+   * On the drawn house before the app: what a field, and what a quiet button,
+   * stand on. The picture moves behind them, so each is a floor of its own
+   * with `controlEdge` round it, where everywhere else a control is one light
+   * fill with no outline.
+   */
+  onHouseField: "rgba(20, 19, 23, 0.78)",
+  onHouseButton: "rgba(11, 10, 13, 0.28)",
+
   /** The fill of a composer. */
   fillField: "rgba(255, 255, 255, 0.04)",
   /**
@@ -572,6 +581,12 @@ export const size = {
   controlInset: 14,
   /** The composer. */
   composer: 48,
+  /**
+   * The words over the house, on the screens before the app: how wide they
+   * get on a wide phone or a tablet, and one box of an emailed code there.
+   */
+  startWords: 480,
+  codeBox: 56,
   /** A chip. */
   chip: 26,
   /** The smallest thing a finger is asked to hit. */
@@ -1404,6 +1419,26 @@ export const timing = {
    * it a still picture stands in, so signing in never waits on a slow phone.
    */
   houseLaunchWait: 1500,
+  /**
+   * The screens before the app. How long a step that has just come up takes no
+   * tap: the second half of a double tap was meant for the step before it.
+   */
+  stepTakesTaps: 350,
+  /**
+   * The phone: how long the last step's field stays, out of sight, while the
+   * next step's takes the keyboard from it, so the keyboard never goes down.
+   */
+  fieldRelay: 400,
+  /**
+   * The phone: how long the keyboard takes to come to rest, before what it
+   * moved is measured.
+   */
+  keyboardRests: 450,
+  /**
+   * The longest the app waits for the house's door to open onto it, for a
+   * member signing back in.
+   */
+  doorOpens: 1500,
   /** One turn of the small ring on a row whose file is going up (#7974). */
   spin: 900,
   /**

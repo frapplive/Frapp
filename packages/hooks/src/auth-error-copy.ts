@@ -102,7 +102,7 @@ export const EMAIL_CODE_COPY = {
    */
   unconfirmed: (email: string) =>
     `Confirm ${email} first. Enter the code from your sign-up email, or send a new one.`,
-  wrongCode: "That code didn't work. Use the newest email, or send a new code.",
+  wrongCode: "Wrong code. Check your latest email.",
   invalidEmail: "Enter a valid email address.",
   differentEmail: "Use a different email",
   sendAgain: "Send a new code",
