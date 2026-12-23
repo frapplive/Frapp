@@ -65,7 +65,7 @@ function Rows({ panel }: { panel: ShellPanel }) {
         {...pressAttributes("Frapp Intelligence row")}
         onClick={() => panel.startThread()}
         className={cn(
-          "fr:flex fr:h-nav-row-dense fr:w-full fr:shrink-0 fr:cursor-pointer fr:items-center fr:rounded-control fr:border-0 fr:px-3 fr:text-left",
+          "fr:mt-1.5 fr:flex fr:h-nav-row-dense fr:w-full fr:shrink-0 fr:cursor-pointer fr:items-center fr:rounded-control fr:border-0 fr:px-3 fr:text-left",
           markHeld ? "fr:bg-held" : "fr:bg-transparent fr:hover:bg-fill-hover",
           FOCUS_CLASS,
         )}

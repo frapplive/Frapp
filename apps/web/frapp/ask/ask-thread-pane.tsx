@@ -82,7 +82,7 @@ export function AskThreadPane({
   onClose,
 }: {
   view: Extract<ShellPanelView, { kind: "thread" }>;
-  /** The record the page beside has open: the first chip of a thread started from none. */
+  /** The record the page beside has open: the first chip of a thread started from none, unless Search started it. */
   beside: AskThreadFrom | null;
   /** In a window too narrow for both: back to the page, in place of close. */
   back: { to: string; onBack: () => void } | null;
@@ -120,7 +120,7 @@ export function AskThreadPane({
   // The record rides along with each question until its X takes it off; the
   // plus adds more (`useAskAttachments`).
   const attach = useAskAttachments(
-    useAskOpenedRecord(thread.from ?? beside),
+    useAskOpenedRecord(thread.from ?? (thread.searched ? null : beside)),
     thread.field,
   );
   const attachKinds = useAskAttachKinds();

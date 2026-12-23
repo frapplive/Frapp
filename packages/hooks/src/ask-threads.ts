@@ -363,6 +363,8 @@ export interface AskThreadView extends Omit<
   title: string | null;
   /** The record it was started from. */
   from: AskThreadFrom | null;
+  /** Started from Search: no record of the page's goes with its questions. */
+  searched: boolean;
   reading: AskThreadReading;
   /** Reads it again after `failed`. */
   readAgain: () => void;

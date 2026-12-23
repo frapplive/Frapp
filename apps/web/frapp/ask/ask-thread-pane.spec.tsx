@@ -51,6 +51,7 @@ const state = vi.hoisted(() => ({
   field: null as AskFieldStore | null,
   keepDraft: vi.fn<(words: string) => void>(),
   from: null as { kind: "channel" | "event" | "task"; id: string } | null,
+  searched: false,
   place: null as AskThreadPlace | null,
 }));
 const toast = vi.hoisted(() => vi.fn());
@@ -116,6 +117,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     retry: state.retry,
     title: state.title,
     from: state.from,
+    searched: state.searched,
     reading: state.reading,
     readAgain: state.readAgain,
     draft: () => state.draft,
@@ -240,6 +242,7 @@ describe("a thread with Frapp Intelligence (3E4, #8548)", () => {
     state.draft = "";
     state.field = createAskFieldStore();
     state.from = null;
+    state.searched = false;
     state.place = null;
     for (const mock of [
       state.ask,
@@ -449,6 +452,17 @@ describe("a thread with Frapp Intelligence (3E4, #8548)", () => {
     render(pane());
     expect(screen.getByText(/No longer waiting/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Think harder" })).toBeNull();
+  });
+
+  it("keeps Copy and the sources on an answer read back, with nothing to report or rate", () => {
+    state.exchanges = [
+      turn({ kept: true, askId: null, answer: answer({ ask_id: null }) }),
+    ];
+    render(pane());
+    expect(screen.getByRole("button", { name: "Copy answer" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "1 source" })).toBeVisible();
+    for (const name of ["Good answer", "More for this answer"])
+      expect(screen.queryByRole("button", { name })).toBeNull();
   });
 
   it("shows a kept answer that was taken out as one line, with nothing it read (#7369)", () => {
@@ -697,11 +711,9 @@ describe("a thread with Frapp Intelligence (3E4, #8548)", () => {
     ];
     render(pane());
     expect(
-      screen.getByText("Turn on Frapp Intelligence to ask questions."),
+      screen.getByText("Frapp Intelligence is off for you."),
     ).toBeInTheDocument();
-    await userEvent.click(
-      screen.getByRole("button", { name: "Turn on Frapp Intelligence" }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Turn on" }));
     expect(state.retry).toHaveBeenCalledWith("t1", expect.any(Object));
   });
 
@@ -998,16 +1010,16 @@ describe("a thread with Frapp Intelligence (3E4, #8548)", () => {
   });
 
   describe("where it opens (#8548)", () => {
-    const VIEW_CLASS = ".fr\\:overflow-y-auto";
+    const SCROLLER = ".fr\\:overflow-y-auto";
     const view = (container: HTMLElement) =>
-      container.querySelector<HTMLElement>(VIEW_CLASS)!;
+      container.querySelector<HTMLElement>(SCROLLER)!;
     /** A turn of 2,000 in a view of 500, which moves up as the view scrolls. */
     const tall = () => {
       vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(2000);
       vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(500);
       vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
         function (this: Element) {
-          const scrolled = this.closest(VIEW_CLASS);
+          const scrolled = this.closest(SCROLLER);
           const inside = scrolled !== null && scrolled !== this;
           return new DOMRect(0, inside ? -scrolled.scrollTop : 0, 0, 0);
         },
@@ -1078,6 +1090,12 @@ describe("a thread with Frapp Intelligence (3E4, #8548)", () => {
       state.from = { kind: "task", id: "t1" };
       render(pane({ beside: event }));
       expect(screen.getByText("task t1")).toBeInTheDocument();
+      expect(screen.queryByText("event e1")).toBeNull();
+    });
+
+    it("asks about the whole chapter when Search started it, not the page's record", () => {
+      state.searched = true;
+      render(pane({ beside: event }));
       expect(screen.queryByText("event e1")).toBeNull();
     });
 

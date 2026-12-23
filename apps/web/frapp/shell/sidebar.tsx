@@ -182,7 +182,8 @@ export const Sidebar = memo(function Sidebar({
           </div>
           <div className={SIDEBAR_ACTIONS_CLASS}>
             <Button
-              variant={newOpen ? "quietOn" : "quiet"}
+              variant="quiet"
+              aria-pressed={newOpen}
               className="fr:flex-1"
               onClick={onNew}
             >

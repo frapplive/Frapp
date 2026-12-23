@@ -71,6 +71,11 @@ export interface AskThreadState {
   /** Its name, or null while it is blank. */
   title: string | null;
   from: AskThreadFrom | null;
+  /**
+   * It was started from Search, which looks across the chapter: the record
+   * the page beside it has open is not what the question is about.
+   */
+  searched: boolean;
   reading: AskThreadReading;
 }
 
@@ -86,6 +91,7 @@ const BLANK: AskThreadState = {
   conversationId: null,
   title: null,
   from: null,
+  searched: false,
   reading: "ready",
 };
 
@@ -308,13 +314,18 @@ export function createAskThreadStore() {
         const thread = waiting.filter(isUnsent).at(-1) ?? waiting.at(-1)!;
         // Asked for by name again, a record comes back after its X.
         if (from) thread.field.set((now) => ({ ...now, dropped: null }));
-        if (!sameFrom(thread.state.from, from)) {
-          set(thread, { from });
+        // Emptied since, it is no longer Search's.
+        const searched = thread.state.searched && isUnsent(thread);
+        if (
+          !sameFrom(thread.state.from, from) ||
+          searched !== thread.state.searched
+        ) {
+          set(thread, { from, searched });
           changed();
         }
         return thread.key;
       }
-      const thread = add(newKey(), { from });
+      const thread = add(newKey(), { from, searched: words.trim() !== "" });
       thread.draft = words;
       waiting.filter((held) => !isUnsent(held)).forEach(drop);
       blanks = [...blanks, thread.key];

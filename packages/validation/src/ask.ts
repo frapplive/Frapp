@@ -856,7 +856,7 @@ export const ASK_COPY = {
   sources_count: (count: number) =>
     count === 1 ? "1 source" : `${count} sources`,
   unavailable: {
-    consent_required: "Turn on Frapp Intelligence to ask questions.",
+    consent_required: "Frapp Intelligence is off for you.",
     chapter_off:
       "Your chapter's president has turned off questions and requests.",
     chapter_limit:
@@ -889,7 +889,8 @@ export const ASK_COPY = {
   new_thread: "New thread",
   /** An event's, task's or channel's ⋯: a new thread with it attached. */
   ask_here: "Ask Frapp Intelligence",
-  consent_action: "Turn on Frapp Intelligence",
+  /** Beside the line that says it is off, so the name isn't said twice. */
+  consent_action: "Turn on",
   /** Under a finished answer: copies its words, without the markers. */
   copy_answer: "Copy answer",
   copied_answer: "Copied",

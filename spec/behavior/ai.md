@@ -114,6 +114,7 @@ A No isn't a promise that nothing about the member reaches a model, and the priv
 
 - Questions and requests share one field, with no Ask and Do sides (Paul, 2026-11-13).
 - Frapp Intelligence's row in the chat list, New thread, Search, the phone's plus and the ⋯ on an event, a task or a channel each start a new thread, with what the member came from. Nobody lands in whatever thread was open last (#8548).
+- A thread started from Search asks across the chapter, because the search did. The record open beside it isn't attached.
 - A new thread with words not sent yet is kept, and starting one gives it back, the newest first, so nothing typed is lost.
 - Starting or opening a thread never stops a question still being answered in another, so two can be answered at once. Only deleting the thread, closing the app, or changing chapter or account stops one.
 - Threads are in the order they were last asked in. Opening or renaming one doesn't move it, though opening it restarts its 90 days.

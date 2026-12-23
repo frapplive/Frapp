@@ -1,7 +1,14 @@
 "use client";
 
 import { failureLine } from "@repo/hooks/error-copy";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { ViewerImage } from "@repo/chat-core/attachments";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
@@ -151,7 +158,8 @@ import {
   useOpenChannelDesk,
 } from "../shell/open-channel";
 import { useChannelRowMenus } from "../shell/channel-menu";
-import { useWindowForm } from "../shell/use-window-form";
+import { useShellPanel } from "../shell/shell-panel";
+import { PanelBesideContext, useWindowForm } from "../shell/use-window-form";
 import { Face } from "../ui/face";
 import { useFailureToast } from "../ui/failure-toast";
 import { IconButton } from "../ui/icon-button";
@@ -387,6 +395,9 @@ export function Conversation({
   const router = useRouter();
   const go = useGoToConversation();
   const narrow = useWindowForm() !== "wide";
+  // New or Frapp Intelligence is in the one column beside (#8548).
+  const beside = useContext(PanelBesideContext);
+  const shellPanel = useShellPanel();
   const hasMembers = channel.type !== "DM";
   const [membersShown, setMembersShown] = useMembersShown();
   const [membersHere, setMembersHere] = useState(false);
@@ -410,6 +421,15 @@ export function Conversation({
       ? asking.schedule
       : null;
   const setAsked = setAsking;
+  // The member opens a pane from the conversation: it takes the column
+  // beside from the shell's panel, never the conversation's own room.
+  const openAsked = useCallback(
+    (pane: typeof asking) => {
+      shellPanel?.close();
+      setAsking(pane);
+    },
+    [setAsking, shellPanel],
+  );
   const popout = useMemberPopout();
   const remembers = !narrow && !direct;
   // The card waiting in the box (#8187): kept with this conversation's
@@ -419,7 +439,7 @@ export function Conversation({
     viewerId,
     channelId,
   );
-  const side = sidePaneFor({
+  const openSide = sidePaneFor({
     threadId: params.get(CHAT_THREAD_PARAM),
     threads,
     hasMembers,
@@ -429,6 +449,24 @@ export function Conversation({
     schedule: scheduling,
     channel: !direct,
   });
+  // The shell's panel opened over a pane that was open here: that pane steps
+  // out of sight and the conversation stays, since a member asks about what
+  // they are reading. It is back when the panel closes. One that opens after
+  // (a source in an answer, on a thread) takes the middle, back arrow and all.
+  const openKey = openSide
+    ? openSide.kind === "thread"
+      ? `thread:${openSide.rootId}:${params.get(CHAT_MESSAGE_PARAM) ?? ""}`
+      : openSide.kind
+    : null;
+  const [stepped, setStepped] = useState({
+    beside,
+    pane: null as typeof openKey,
+  });
+  if (stepped.beside !== beside)
+    setStepped({ beside, pane: beside ? openKey : null });
+  else if (stepped.pane !== null && stepped.pane !== openKey)
+    setStepped({ beside, pane: null });
+  const side = stepped.pane !== null ? null : openSide;
   // The waiting card's own form is open again (Edit poll): only its form
   // can open while a card waits, since the plus greys the rest.
   const cardFormOpen =
@@ -441,19 +479,22 @@ export function Conversation({
   // A thread takes the pane from a profile, which doesn't come back after.
   const openThread = useCallback(
     (message: ChatMessage) => {
+      shellPanel?.close();
       setAsking((now) => (typeof now === "object" ? null : now));
       pushAddress({ [CHAT_THREAD_PARAM]: message.id });
     },
-    [setAsking],
+    [setAsking, shellPanel],
   );
   const closeThread = () => closeAddress(THREAD_PARAMS);
   // A header symbol opens its pane, and closes it when it is the one open.
   // Over a thread it takes the pane, and the thread closes.
   const ask = (kind: AskedPane) => {
-    if (side?.kind === "thread") {
-      closeThread();
-      setAsked(kind);
-    } else setAsked(side?.kind === kind ? null : kind);
+    if (openSide?.kind !== "thread" && side?.kind === kind) {
+      setAsked(null);
+      return;
+    }
+    if (openSide?.kind === "thread") closeThread();
+    openAsked(kind);
   };
   // The sidebar asked for one of this conversation's panes (#7833, #7899):
   // its right click's Channel details or Pinned messages. Open it here, over
@@ -472,8 +513,9 @@ export function Conversation({
   useEffect(() => {
     if (!paneHere) return;
     if (params.get(CHAT_THREAD_PARAM)) closeAddress(THREAD_PARAMS);
+    shellPanel?.close();
     paneOpened();
-  }, [paneHere, paneOpened, params]);
+  }, [paneHere, paneOpened, params, shellPanel]);
   // An old link to one channel's settings (`/settings?channel=`, today's
   // Chat admin; #6450) lands here marked `pane=details`: the details open,
   // as the sidebar's Channel details opens them, and the one-shot mark
@@ -488,9 +530,12 @@ export function Conversation({
     if (detailsMarked) consumeAddressParam(PANE_MARK, CHAT_DETAILS_PANE);
   }, [detailsMarked]);
   const showMembers = () => {
-    if (side?.kind === "thread") closeThread();
-    setAsked(null);
-    setMembers(true);
+    if (openSide?.kind === "thread") closeThread();
+    openAsked(null);
+    // The shell's panel closes for them, so this is the wide window's own
+    // choice, and is remembered as it is there.
+    if (beside && !direct) setMembersShown(true);
+    else setMembers(true);
   };
   // Members a Block proved have left (the API's "not a member"), so Block
   // stops being offered for them, as today's chat does.
@@ -657,7 +702,7 @@ export function Conversation({
       ),
     [addMessageToAgenda, blockState, viewerId],
   );
-  const openMeeting = useCallback(() => setAsked("meeting"), [setAsked]);
+  const openMeeting = useCallback(() => openAsked("meeting"), [openAsked]);
   const agenda = useMemo(
     () =>
       meeting
@@ -880,8 +925,8 @@ export function Conversation({
     if (!waiting) return;
     if (destination.id === channelId) {
       // Here: a thread covering the conversation gives the middle back.
-      if (narrow) {
-        if (side?.kind === "thread") closeThread();
+      if (narrow && side) {
+        if (side.kind === "thread") closeThread();
         setAsked(null);
         setMembers(false);
       }
@@ -1095,8 +1140,8 @@ export function Conversation({
         keepCreateDraft(viewerId, channelId, kind, seed);
         setSeeded((count) => count + 1);
       }
-      if (side?.kind === "thread") closeThread();
-      setAsked(kind);
+      if (openSide?.kind === "thread") closeThread();
+      openAsked(kind);
     },
   };
 
@@ -1211,9 +1256,9 @@ export function Conversation({
   const openForm = useCallback(
     (message: ChatMessage, view: OpenForm["view"]) => {
       if (threadOpen.current) closeAddress([CHAT_THREAD_PARAM]);
-      setAsking({ form: { message, view } });
+      openAsked({ form: { message, view } });
     },
-    [setAsking],
+    [openAsked],
   );
   // Gives the pane back: one function, so a pane that leaves by itself (a
   // form deleted while it is open) calls it once.
@@ -1225,9 +1270,9 @@ export function Conversation({
       const schedule = findTimeSchedule(message, optionId);
       if (!schedule) return;
       if (threadOpen.current) closeAddress([CHAT_THREAD_PARAM]);
-      setAsking({ schedule });
+      openAsked({ schedule });
     },
-    [setAsking],
+    [openAsked],
   );
 
   // This browser's density here: its pick, the channel's own, or Cozy in
@@ -1879,8 +1924,8 @@ export function Conversation({
                   return;
                 }
                 if (kind === "poll" || kind === "event" || kind === "task") {
-                  if (side?.kind === "thread") closeThread();
-                  setAsked(kind);
+                  if (openSide?.kind === "thread") closeThread();
+                  openAsked(kind);
                 }
               },
               onRemove: () => {

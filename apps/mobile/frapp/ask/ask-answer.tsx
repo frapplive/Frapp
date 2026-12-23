@@ -47,7 +47,6 @@ import {
   AskSourceOpened,
   AskSourceOwner,
   AskSourcesButton,
-  AskSourcesFold,
   CitationMarker,
   useAskOpeners,
 } from "./ask-sources";
@@ -379,15 +378,19 @@ function AnswerBody({
       />
     );
   }
-  const actions = askId ? (
-    <AnswerActions
-      key={askId}
-      askId={askId}
-      answer={answer}
-      busy={busy}
-      onThinkHarder={onThinkHarder}
-    />
-  ) : null;
+  const words =
+    answer.status === "answered" &&
+    (answer.text !== "" || answer.sources.length > 0);
+  const actions =
+    askId || words ? (
+      <AnswerActions
+        key={askId ?? "kept"}
+        askId={askId}
+        answer={answer}
+        busy={busy}
+        onThinkHarder={onThinkHarder}
+      />
+    ) : null;
   if (answer.status === "refused") {
     return (
       <>
@@ -432,8 +435,8 @@ function AnswerBody({
       <AskContacts answer={answer} />
       {cards}
       {/* The sources fold into a count at the end of the row (Paul,
-          2026-12-15); an answer with no row keeps the count alone. */}
-      {actions ?? <AskSourcesFold sources={answer.sources} />}
+          2026-12-15). */}
+      {actions}
     </>
   );
   return answer.ask_id ? (
@@ -593,7 +596,8 @@ const ANSWER_NAME = "this answer";
  * with Think harder and Report this. Under it, what a thumbs down opens:
  * why, in one press, and the offer to send the answer to the Frapp team.
  * The thumbs are drawn only for an answer whose turn the server kept a
- * trace of (`answer.ask_id`). Web's `AnswerActions` mirrored; a thumb a
+ * trace of (`answer.ask_id`), and "..." only while the turn has its id to
+ * report: an answer read back has Copy and its sources. Web's `AnswerActions` mirrored; a thumb a
  * member gave wears the chapter's colour, as an `on` button does.
  */
 function AnswerActions({
@@ -602,7 +606,7 @@ function AnswerActions({
   busy,
   onThinkHarder,
 }: {
-  askId: string;
+  askId: string | null;
   answer: AskAnswer;
   busy: boolean;
   onThinkHarder?: () => void;
@@ -665,7 +669,9 @@ function AnswerActions({
             />
           </>
         ) : null}
-        <MoreMenu label={moreLabel(ANSWER_NAME)} entries={more} />
+        {askId ? (
+          <MoreMenu label={moreLabel(ANSWER_NAME)} entries={more} />
+        ) : null}
         {sources.length > 0 ? (
           <View style={styles.sourcesButton}>
             <AskSourcesButton
@@ -714,7 +720,7 @@ function AnswerActions({
           ) : null}
         </View>
       ) : null}
-      {reporting ? (
+      {reporting && askId ? (
         <ReportAnswerSheet
           askId={askId}
           receipt={answer.report_receipt ?? null}

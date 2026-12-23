@@ -52,6 +52,7 @@ This page replaced a 49,973-word spec of the old look in December 2026 (#8487). 
 ### New and Frapp Intelligence
 - New, a thread and All threads share one panel docked beside the page, one at a time. None of them is a page of its own (Paul, 2026-12-22, [#8548](https://github.com/frapplive/Frapp/issues/8548)).
 - The panel stays while the page beside it changes, so a member can ask about one thing and open another. In a window too narrow for both, it takes the page's room and any move closes it.
+- The panel opening never hides the chat it opened beside, because the chat is what the question is about. A pane already open in that chat steps aside until the panel closes, and a pane the member then opens in it closes the panel and takes its column.
 - New holds only the things the member may start, whether or not they have Frapp Intelligence, because one button that opened two different things was the complaint.
 - The panel closing never stops a question being answered ([`ai.md` § Threads](../../behavior/ai.md#threads)).
 

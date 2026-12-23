@@ -233,6 +233,26 @@ describe("FrappShell", () => {
       expect(newPane()).toBeNull();
     });
 
+    it("gives the focus back to what opened it, and leaves it where the member put it", () => {
+      render(shell());
+      const at = (name: string) => {
+        const button = screen.getByRole("button", { name });
+        act(() => button.focus());
+        return button;
+      };
+      const opener = at("New");
+      press("New");
+      at("Close New");
+      press("Close New");
+      expect(newPane()).toBeNull();
+      expect(opener).toHaveFocus();
+
+      press("New");
+      const ask = at("Ask");
+      press("Close New");
+      expect(ask).toHaveFocus();
+    });
+
     it("opens New for a member without Frapp Intelligence too", () => {
       ask.access = "no";
       render(shell());

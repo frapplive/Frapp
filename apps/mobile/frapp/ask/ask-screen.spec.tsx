@@ -797,6 +797,20 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     expect(labelled("More for this answer")).toHaveLength(0);
   });
 
+  it("keeps Copy on an answer read back, with nothing to report or rate", async () => {
+    state.exchanges = [
+      turn({
+        askId: undefined,
+        kept: true,
+        answer: answer({ ask_id: null }),
+      }),
+    ];
+    await draw();
+    expect(labelled(ASK_COPY.copy_answer)).not.toHaveLength(0);
+    expect(labelled(ASK_FEEDBACK_COPY.up)).toHaveLength(0);
+    expect(labelled("More for this answer")).toHaveLength(0);
+  });
+
   it("says a kept answer was taken out, and shows nothing of it (#7369)", async () => {
     state.exchanges = [turn({ kept: true, removed: true, askId: undefined })];
     await draw();

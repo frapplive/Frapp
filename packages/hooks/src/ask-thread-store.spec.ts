@@ -65,6 +65,7 @@ describe("a blank thread", () => {
       conversationId: null,
       title: null,
       from: null,
+      searched: false,
       reading: "ready",
     });
     expect(store.get("nobody")).toBe(store.get("someone"));
@@ -99,6 +100,22 @@ describe("a blank thread", () => {
     expect(store.get(second).exchanges).toEqual([]);
     // Only spaces are no words.
     expect(store.start({ words: "  " })).toBe(second);
+  });
+
+  // Search looks across the chapter, so the page's record isn't the question's.
+  it("says it came from Search while Search's words are in it, and after they are asked", () => {
+    const store = createAskThreadStore();
+    const search = store.start({ words: "quorum" });
+    expect(store.get(search).searched).toBe(true);
+    expect(store.start()).toBe(search);
+    expect(store.get(search).searched).toBe(true);
+    store.keepDraft(search, "");
+    expect(store.start()).toBe(search);
+    expect(store.get(search).searched).toBe(false);
+
+    const asked = store.start({ words: "quorum" });
+    asking(store, asked, "quorum");
+    expect(store.get(asked).searched).toBe(true);
   });
 
   // The review of #8548: Search's last row took the blank thread's words.
