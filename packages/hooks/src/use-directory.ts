@@ -719,9 +719,7 @@ export function useDirectory(input: {
      * role ("Brothers"), New members under its New Member role's.
      */
     labels: {
-      actives: council
-        ? DIRECTORY_WORDS.members
-        : activeRole?.name.trim() || DIRECTORY_WORDS.actives,
+      actives: (!council && activeRole?.name.trim()) || DIRECTORY_WORDS.members,
       newMembers: newRole?.name.trim() || DIRECTORY_WORDS.newMembers,
     },
     counts: {

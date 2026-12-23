@@ -1,3 +1,5 @@
+import { JOIN_MARK_MS, joinThenOf, type JoinThen } from "@repo/hooks/join-mark";
+
 /**
  * When `/join` steps aside for a member who is already in a chapter (#3850).
  *
@@ -80,15 +82,11 @@ export function shouldSkipJoinForMember({
  * (`apps/mobile/lib/onboarding/invite-token.ts`).
  */
 export const JOIN_THEN_KEY = "then";
-export type JoinThen = "join" | "ask";
 
 export const JOIN_MARK_STORAGE_KEY = "frapp.join-then";
-/** How long a tap on the card stays good for: a sign-in round trip, not a day. */
-export const JOIN_MARK_MS = 30 * 60 * 1000;
 
 export function readJoinThen(search: URLSearchParams): JoinThen | null {
-  const value = search.get(JOIN_THEN_KEY);
-  return value === "join" || value === "ask" ? value : null;
+  return joinThenOf(search.get(JOIN_THEN_KEY));
 }
 
 /** Notes that this browser tapped a way in on `token`'s card, to then do `then`. */

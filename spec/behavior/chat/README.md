@@ -37,7 +37,7 @@ This page replaced a 68,621-word spec in December 2026 (#8478). A line belongs h
 - Private membership stays a `uuid[]` column, because the predicate, an RLS helper, search and push all read the array.
 - Holding the Alumni role changes no access. Only the lists decide.
 - Editing a message and minting an upload URL both authorize as a post, because a signed URL is a write credential.
-- Clients read `chat_message_actions` directly, so its RLS policy must match the API's visibility rules. It also hides a blocked member's reactions, so never reduce it to `can_read_chat_message` alone.
+- Clients read `chat_message_actions` directly, so its RLS policy must match the API's visibility rules. It also hides a blocked member's reactions, so never reduce it to `can_read_chat_message` alone. The trigger that sends reactions live leaves out the same people.
 - The channel list and single-channel reads are filtered per user, because a channel row reveals who talks to whom.
 - Chapter creation fails if seeding its default channels fails.
 
@@ -252,7 +252,7 @@ This page replaced a 68,621-word spec in December 2026 (#8478). A line belongs h
 - Only the poll-expiry notice may store a reply where the reader could not post. The notice quotes the poll rather than reposting its author's text under the system actor.
 
 ## Message persistence
-- A message reaches clients only by Realtime replicating its Postgres row. Never add a separate publish step.
+- A message reaches an open thread only by Realtime replicating its Postgres row, and every other signal comes from a trigger on that row. Never publish from the API, because a crash between the write and the publish would lose the signal.
 
 ## Read receipts
 - Unread counts skip own, deleted, imported and blocked messages. Never-opened channels count everything. Clients never re-derive counts.

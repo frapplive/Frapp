@@ -3,6 +3,7 @@ import { InterestFormModule } from '../interest-form/interest-form.module';
 import { AffiliationService } from '../../application/services/affiliation.service';
 import { PnmService } from '../../application/services/pnm.service';
 import { PnmRetentionWorkerService } from '../../application/workers/pnm-retention-worker.service';
+import { RecruitmentSeasonWorkerService } from '../../application/workers/recruitment-season-worker.service';
 import {
   ChapterAffiliationController,
   CouncilChaptersController,
@@ -27,8 +28,8 @@ import { SchoolModule } from '../school/school.module';
 /**
  * The school layer's third slice (#5974, `school-layer.md` § 2.4 and § 2.5):
  * a chapter's school and council links, a council's member chapters, PNM
- * records on the council's side and a chapter's, and the PNM retention
- * sweep.
+ * records on the council's side and a chapter's, the PNM retention sweep, and
+ * the seasons' opening and closing days (#8788).
  */
 @Module({
   imports: [AuthModule, RbacModule, SchoolModule, InterestFormModule],
@@ -42,6 +43,7 @@ import { SchoolModule } from '../school/school.module';
     AffiliationService,
     PnmService,
     PnmRetentionWorkerService,
+    RecruitmentSeasonWorkerService,
     {
       provide: AFFILIATION_REPOSITORY,
       useClass: SupabaseAffiliationRepository,

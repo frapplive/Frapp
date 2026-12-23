@@ -25,6 +25,17 @@ type Roles = Pick<
   "defaultRole" | "everyone" | "bases" | "extras"
 >;
 
+/** What is wrong with a list of addresses, or null. */
+function addressProblem(addresses: readonly string[]): string | null {
+  const wrong = addresses.filter((email) => !isInviteEmail(email)).length;
+  if (wrong > 0) {
+    return wrong === 1 ? WORDS.notAnAddress : WORDS.notAddresses(wrong);
+  }
+  return addresses.length > MAX_INVITE_EMAILS
+    ? WORDS.tooManyAddresses(MAX_INVITE_EMAILS)
+    : null;
+}
+
 type Pick_ = { base: string | null; extras: readonly string[] };
 
 const has = (list: readonly InviteRoleChoice[], name: string | null) =>
@@ -130,19 +141,12 @@ export function useInviteDraft({
   const all = typed.trim()
     ? dedupeEmails([...emails, ...splitAddresses(typed)])
     : emails;
-  const bad = all.filter((email) => !isInviteEmail(email));
   const unmet =
     all.length === 0
       ? WORDS.addAddressFirst
       : joinsAs.primary === undefined
         ? WORDS.pickRoleFirst
-        : bad.length === 1
-          ? WORDS.notAnAddress
-          : bad.length > 1
-            ? WORDS.notAddresses(bad.length)
-            : all.length > MAX_INVITE_EMAILS
-              ? WORDS.tooManyAddresses(MAX_INVITE_EMAILS)
-              : null;
+        : addressProblem(all);
 
   const take = (words: string) => {
     const parts = splitAddresses(words);
@@ -174,15 +178,10 @@ export function useInviteDraft({
     wrong: (email: string) => !isInviteEmail(email),
     unmet,
     /**
-     * What Send waits for that is worth saying in red: a taken address that
-     * isn't one, or too many. Never one still being typed.
+     * What is wrong with the addresses taken, said in red under them. The one
+     * still being typed is never counted: Send only waits for it (`unmet`).
      */
-    loud:
-      emails.some((email) => !isInviteEmail(email)) ||
-      all.length > MAX_INVITE_EMAILS
-        ? unmet
-        : null,
-    sendLabel: WORDS.send(bad.length === 0 ? all.length : 0),
+    loud: addressProblem(emails),
     changed: emails.length > 0 || typed.trim().length > 0,
     reset,
     roles,

@@ -133,7 +133,7 @@ export function InviteSheet({
               onPress: () => setPickingRoles(false),
             }
           : {
-              label: draft.sendLabel,
+              label: WORDS.send,
               track: "invite-sheet: send",
               unmet: draft.unmet,
               pending: draft.sending,

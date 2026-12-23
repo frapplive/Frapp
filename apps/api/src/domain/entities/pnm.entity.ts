@@ -55,6 +55,10 @@ export interface PnmCouncilRegistration {
   term: string;
   status: PnmRegistrationStatus;
   created_at: string;
+  /** When they first filled out the council's own form; null when they came in on a chapter's. */
+  form_at: string | null;
+  /** That form's QR code label, or null. */
+  form_label: string | null;
 }
 
 /** A row of `pnm_interests`: a PNM's own interest in one chapter (D7). */
@@ -75,6 +79,50 @@ export interface PnmInterest {
   push_up_email_due_at: string | null;
   /** Tries at that email so far, the push-up's own send included. */
   push_up_email_attempts: number;
+  /** When they first filled out this chapter's own form; null when only picked on the council's. */
+  own_form_at: string | null;
+  /** The chapter's bid, sent up by a trigger (#8788); a council sees counts. */
+  bid_state: string;
+}
+
+/** One chapter a candidate picked, as `council_master_list` answers it. */
+export interface MasterListPick {
+  chapter_id: string;
+  /** When they filled out that chapter's own form, or null. */
+  form_at: string | null;
+  /** That form's QR code label, or null. */
+  label: string | null;
+  joined: boolean;
+}
+
+/** What `council_master_list` answers: the council's Recruitment page. */
+export interface MasterList {
+  season: CouncilRecruitmentSeason | null;
+  seasons: CouncilRecruitmentSeason[];
+  chapters: {
+    id: string;
+    name: string;
+    branding: Record<string, unknown> | null;
+    interested: number;
+    bids: number;
+    bids_out: number;
+    joined: number;
+  }[];
+  people: {
+    id: string;
+    first_name: string;
+    last_name: string;
+    preferred_name: string | null;
+    school_email: string;
+    class_year: number | null;
+    has_phone: boolean;
+    email_verified: boolean;
+    registered_at: string;
+    /** When they filled out the council's own form, or null, and its code. */
+    form_at: string | null;
+    form_label: string | null;
+    picks: MasterListPick[];
+  }[];
 }
 
 /** A row of `pnm_merges`: who merged two records and what each held. */

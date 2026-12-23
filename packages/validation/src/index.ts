@@ -300,6 +300,7 @@ export * from "./permission-registry";
 export * from "./permissions";
 export * from "./personal-settings";
 export * from "./phone";
+export * from "./mid-sentence";
 export * from "./phone-reach";
 // Photos' album limits (#6263).
 export * from "./photo-albums";
@@ -349,7 +350,6 @@ export {
   RELEASE_NOTE_PLACES,
   RELEASE_NOTE_TIME_ZONE,
   RELEASE_NOTE_VERSION_PATTERN,
-  RELEASE_NOTES,
   type ReleaseNote,
   releaseNoteDay,
   releaseNoteGroups,
@@ -361,7 +361,8 @@ export {
   releaseNoteVersion,
   type ReleaseNoteVersion,
   type WhatsNewDecision,
-} from "./release-notes";
+} from "./release-note-rules";
+export { RELEASE_NOTES } from "./release-notes";
 // The Repeat control's state, read and written the same way by the web
 // editor and the phone's New event sheet (#4488).
 export * from "./repeat-draft";

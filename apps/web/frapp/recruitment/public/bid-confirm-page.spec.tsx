@@ -205,6 +205,9 @@ describe("the bid confirmation in the new look", () => {
       screen.getByRole("heading", { name: BID_WORDS.confirmedTitle }),
     ).toBeTruthy();
     expect(
+      screen.getByText("To move in, sign in with l•••@state.edu."),
+    ).toBeTruthy();
+    expect(
       screen.getByRole("button", { name: "Continue with Apple" }),
     ).toBeTruthy();
   });

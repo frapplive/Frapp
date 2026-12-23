@@ -11,8 +11,8 @@
 // Lines fold in file-name order.
 //
 // Which list it joins is its folder: `web/` and `phone/` hold lines only true
-// there, the folder itself lines true on both (`changes`); the notes file's
-// `RELEASE_NOTE_PLACES` owns the places and their order. A line in `web/` or
+// there, the folder itself lines true on both (`changes`);
+// release-note-rules.ts's `RELEASE_NOTE_PLACES` owns the places and their order. A line in `web/` or
 // `phone/` that still opens "On the web, " or "On your phone, " loses those
 // words, since the subheading says it. A line at the top written the old way
 // (the rule before the split) moves when it opens with its place: "On the
@@ -24,7 +24,7 @@
 // The notes file is edited as text, keeping `date:` and `changes: [...]`,
 // `web: [...]` and `phone: [...]` literal, one string per line, as
 // `scripts/ci/release-notes-freshness.mjs` reads it. A line is written with `JSON.stringify`, so no line text can end
-// the string it sits in. The writing rules are the notes file's own
+// the string it sits in. The writing rules are release-note-rules.ts's
 // `releaseNoteLineProblem`; a bad or misnamed line file fails here before
 // anything is written, and on every PR through
 // `scripts/ci/__tests__/release-notes-fold.test.mjs`.
@@ -41,7 +41,7 @@ import {
   RELEASE_NOTE_PLACES,
   releaseNoteDay,
   releaseNoteLineProblem,
-} from "../packages/validation/src/release-notes.ts";
+} from "../packages/validation/src/release-note-rules.ts";
 import { isInvokedDirectly } from "./ci/lib/invoked-directly.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");

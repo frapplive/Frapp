@@ -127,12 +127,17 @@ describe("inviting on the phone", () => {
     await act(async () => field().props.onChangeText("liam.ortiz@ "));
     expect(text()).toContain("owen@example.edu");
     expect(text()).toContain(WORDS.notAnAddress);
-    await press(WORDS.send(0));
+    // The next one is half typed: only the one taken is said to be wrong.
+    await act(async () => field().props.onChangeText("sam"));
+    expect(text()).toContain(WORDS.notAnAddress);
+    expect(text()).not.toContain(WORDS.notAddresses(2));
+    await act(async () => field().props.onChangeText(""));
+    await press(WORDS.send);
     expect(state.send).not.toHaveBeenCalled();
 
     await press(WORDS.removeAddress("liam.ortiz@"));
     expect(text()).toContain("New Member");
-    await press(WORDS.send(1));
+    await press(WORDS.send);
     expect(state.send).toHaveBeenCalledWith(
       { role: "New Member", extraRoles: [], emails: ["owen@example.edu"] },
       expect.anything(),
@@ -153,7 +158,7 @@ describe("inviting on the phone", () => {
     await press(WORDS.done);
     expect(text()).toContain("Alumni, Social Chair");
     await act(async () => field().props.onChangeText("owen@example.edu "));
-    await press(WORDS.send(1));
+    await press(WORDS.send);
     expect(state.send).toHaveBeenCalledWith(
       {
         role: "Alumni",
@@ -172,7 +177,7 @@ describe("inviting on the phone", () => {
     await press(CONTROL_WORDS.back);
     expect(text()).toContain("Social Chair");
     await act(async () => field().props.onChangeText("owen@example.edu "));
-    await press(WORDS.send(1));
+    await press(WORDS.send);
     expect(state.send).toHaveBeenCalledWith(
       // The first tick is the invite's own role; the redeem adds Everyone.
       {

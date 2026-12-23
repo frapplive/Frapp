@@ -150,7 +150,7 @@ try {
   const submit = (formId, id, proof, first, last, extra = {}) =>
     fn(
       `select public.submit_interest_form($1, $2, $3, $4, $5, null, 2030::smallint,
-                                          $6, $7::jsonb, $8, $9, '2026-11-24', array['agree_18'],
+                                          $6, $7::jsonb, $8, $9, $11, array['agree_18'],
                                           $10, 31536000)`,
       [
         formId,
@@ -163,6 +163,7 @@ try {
         extra.referrer ?? null,
         extra.label ?? null,
         extra.token ?? `tok-${(tokens += 1)}`,
+        extra.words ?? "2026-12-22",
       ],
     );
   /** A code sent, matched and spent: the whole verify-first path. */
@@ -538,6 +539,35 @@ try {
     [CH_B],
   );
   await councilLink(CH_B, "chapter", "accepted");
+  // A sign-up whose words said the council sees counts only stays the
+  // chapter's (#8788): the council's list names the chapters.
+  const wordsRead = (version) =>
+    db.query(
+      `update interest_form_submissions set consent_version = $2 where chapter_id = $1`,
+      [CH_B, version],
+    );
+  await wordsRead("2026-11-24");
+  const olderWords = await fn(
+    `select public.push_up_chapter_form_interests($1)`,
+    [CH_B],
+  );
+  await wordsRead("2026-12-22");
+  // The same on submit, at a chapter whose council has a season open.
+  const oldPage = await submit(
+    FORM_A,
+    await verified(FORM_A, "old-page@fts-tier.edu"),
+    "proof-hash",
+    "Una",
+    "Page",
+    { words: "2026-11-24" },
+  );
+  const newPage = await submit(
+    FORM_A,
+    await verified(FORM_A, "old-page@fts-tier.edu"),
+    "proof-hash",
+    "Una",
+    "Page",
+  );
   const pushed = await fn(
     `select public.push_up_chapter_form_interests($1, true)`,
     [CH_B],
@@ -849,7 +879,7 @@ try {
           registrations: 1,
           candidates: 1,
           candidate: "new:pnm:true:true",
-          consent: "2026-11-24:agree_18:tabling-quad:true",
+          consent: "2026-12-22:agree_18:tabling-quad:true",
         },
       ],
     },
@@ -943,6 +973,16 @@ try {
           other_lee_offers: 0,
         },
       ],
+    },
+    {
+      name: "a sign-up under the older words is never pushed up to a council",
+      got: [
+        olderWords.pushed,
+        oldPage.ok,
+        oldPage.pushed_up,
+        newPage.pushed_up,
+      ],
+      want: [[], true, false, true],
     },
     {
       name: "a pending council link feeds only the chapter; accepting it pushes up once, emailing only the newly listed",

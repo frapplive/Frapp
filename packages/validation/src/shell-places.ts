@@ -2,6 +2,7 @@ import { ASK_COPY } from "./ask";
 import { isModuleEnabled } from "./module-enablement";
 import { PHOTOS_COPY } from "./photo-albums";
 import { can, canAll, canAny, canCreateChannel } from "./permissions";
+import type { RecruitmentModel } from "./council";
 import type { TenantKind } from "./tenant-slug";
 
 /**
@@ -143,6 +144,8 @@ export type ShellAccess = {
   enabledModules: Record<string, boolean> | null | undefined;
   /** A chapter's space, or a council's (#5933). Unknown reads as a chapter. */
   kind?: TenantKind;
+  /** A council's recruitment model, once read. Unread counts as running one. */
+  recruitmentModel?: RecruitmentModel | null;
 };
 
 /**
@@ -226,6 +229,21 @@ export function hasShellPlace(place: ShellPlace, access: ShellAccess): boolean {
  */
 export function hasCouncilChapters(access: ShellAccess): boolean {
   return access.kind === "council" && can("members:view", access.permissions);
+}
+
+/**
+ * Whether a council's Recruitment, its master list (#8788), is drawn and
+ * read: a row beside its Chapters on both apps. A council's space, for an
+ * officer who holds `council:recruitment_view`, which
+ * `GET /v1/council/recruitment/pnms` checks, and only where the council runs
+ * recruitment at all: a Council admin holds every key under any model.
+ */
+export function hasCouncilRecruitment(access: ShellAccess): boolean {
+  return (
+    access.kind === "council" &&
+    access.recruitmentModel !== "none" &&
+    can("council:recruitment_view", access.permissions)
+  );
 }
 
 /** The places this member has, in the shell's order. */

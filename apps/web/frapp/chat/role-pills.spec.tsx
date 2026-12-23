@@ -26,6 +26,12 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
 }));
 
+vi.mock("@repo/hooks/use-class-words", () => ({
+  useClassWords: () => ({
+    classTerm: "Pledge class",
+    orderTerm: "Fraternal order",
+  }),
+}));
 vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-who-choices")>()),
   useWhoChoices: () => ({

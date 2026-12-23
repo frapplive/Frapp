@@ -15,7 +15,7 @@ import { Event } from '#domain/entities/event.entity';
 import type { EventExcuse } from '#domain/entities/event-excuse.entity';
 import { createKeyCollision } from '../create-key-collision';
 import { SupabaseQueryError } from '../supabase-query-error';
-import { readOnceShared } from '../request-reads';
+import { readCoveredRows, readOnceShared } from '../request-reads';
 import { sharedReadKeys } from '../shared-read-keys';
 import { fetchCountedPages } from '../supabase.utils';
 
@@ -78,6 +78,18 @@ export class SupabaseEventRepository implements IEventRepository {
 
   async findByIds(ids: readonly string[], chapterId: string): Promise<Event[]> {
     if (ids.length === 0) return [];
+    return readCoveredRows<Event>(
+      sharedReadKeys.eventsById(chapterId),
+      'id',
+      ids,
+      () => this.findByIdsQuery(ids, chapterId),
+    );
+  }
+
+  private async findByIdsQuery(
+    ids: readonly string[],
+    chapterId: string,
+  ): Promise<Event[]> {
     const { data, error } = await this.supabase
       .from('events')
       .select('*')

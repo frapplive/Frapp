@@ -53,7 +53,7 @@ export const TASK_FOLLOWER_COPY = {
   /** The switch's word for every task the reader can see. */
   allTasks: "All tasks",
   /** Refused: the creator names a group they aren't in. */
-  notIn: "Pick a tier, role or pledge class you're in",
+  notIn: "Pick a tier, role or class you're in",
   /** Why a repeating task can't name one yet. */
-  noRepeat: "A repeating task can't be from a tier, role or pledge class yet.",
+  noRepeat: "A repeating task can't be from a tier, role or class yet.",
 } as const;

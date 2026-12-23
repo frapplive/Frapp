@@ -76,9 +76,7 @@ describe("InviteDialog", () => {
     expect(
       screen.getByRole("button", { name: "Remove owen@example.edu" }),
     ).toBeInTheDocument();
-    await userEvent.click(
-      screen.getByRole("button", { name: "Send 2 invites" }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(state.send).toHaveBeenCalledWith(
       {
         role: "New Member",
@@ -106,9 +104,7 @@ describe("InviteDialog", () => {
       screen.getByRole("textbox", { name: "Email addresses" }),
       "owen@example.edu ",
     );
-    await userEvent.click(
-      screen.getByRole("button", { name: "Send 1 invite" }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(state.send).toHaveBeenCalledWith(
       {
         role: "Actives",
@@ -123,12 +119,27 @@ describe("InviteDialog", () => {
     open();
     const line = screen.getByRole("textbox", { name: "Email addresses" });
     await userEvent.type(line, "owen@example.edu liam.ortiz@");
-    // Still being typed: Send waits, and nothing is said in red yet.
-    expect(screen.queryByRole("alert")).toBeNull();
+    // Still being typed: Send waits, and nothing is said in red yet. The
+    // line that would say it is held, so saying it moves no button.
+    const said = screen.getByRole("alert");
+    expect(said).toHaveTextContent(/^$/);
     await userEvent.type(line, " ");
-    expect(screen.getByRole("alert")).toHaveTextContent("Address unfinished");
-    await userEvent.click(screen.getByRole("button", { name: /^Send/ }));
+    expect(said).toHaveTextContent("Address unfinished");
+    // The next one is half typed: only the one taken is said to be wrong.
+    await userEvent.type(line, "sam");
+    expect(said).toHaveTextContent("Address unfinished");
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(state.send).not.toHaveBeenCalled();
+  });
+
+  it("keeps what is half typed when the box around it is pressed", async () => {
+    open();
+    const line = screen.getByRole("textbox", { name: "Email addresses" });
+    await userEvent.type(line, "liam.ort");
+    await userEvent.click(line.parentElement!);
+    expect(line).toHaveFocus();
+    expect(line).toHaveValue("liam.ort");
+    expect(screen.queryByRole("button", { name: "Remove liam.ort" })).toBeNull();
   });
 
   it("offers Make a link when no link grants these roles, and Copy when one does", async () => {
@@ -278,7 +289,7 @@ describe("InviteDialog", () => {
       screen.getByRole("textbox", { name: "Email addresses" }),
       "owen@example.edu ",
     );
-    await userEvent.click(screen.getByRole("button", { name: "Send 1 invite" }));
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(
       screen.queryByRole("dialog", { name: "Discard your changes?" }),

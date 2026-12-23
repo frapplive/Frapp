@@ -141,13 +141,16 @@ const FIELD_SIZE_CLASSES = {
   large: "fr:h-control-large fr:px-control-inset fr:text-body",
   /** In a dialog or a popover. */
   base: "fr:h-control fr:px-control-inset fr:text-label",
-} as const satisfies Record<FieldSize, string>;
+  /** In a form's row, in line with the rows' pills. */
+  small: "fr:h-control-small fr:px-control-inset fr:text-label",
+} as const satisfies Record<FieldSize | "small", string>;
 
 /** A field is `large` (44) on a pane and `base` (36) in a dialog or a popover. */
 export type FieldSize = Extract<ControlSize, "base" | "large">;
 
 export type TextFieldProps = Omit<ComponentPropsWithRef<"input">, "size"> & {
-  size?: FieldSize;
+  /** Or `small` (32) in a form's row, where every other control is a pill. */
+  size?: FieldSize | "small";
 };
 
 /** One line of text. */
@@ -166,6 +169,7 @@ export function TextField({
       aria-invalid={field?.invalid ? true : undefined}
       className={cn(
         FIELD_CLASS,
+        "fr:text-ellipsis",
         FIELD_LINE_CLASS,
         FIELD_SIZE_CLASSES[size],
         className,

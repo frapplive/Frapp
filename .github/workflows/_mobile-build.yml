@@ -45,7 +45,7 @@ name: Mobile build
 #      production has moved off. A build from `main`'s tip could call routes
 #      production doesn't serve (#2526).
 #   2. Every uploaded build is listed in `apps/mobile/store/shipped-builds.json`,
-#      which arms the required `api-contract-check` gate. The `record` job
+#      which arms the contract check in the required `lint-and-typecheck`. The `record` job
 #      opens that PR (`scripts/ci/record-shipped-builds.mjs`).
 #
 # ── One job per platform ────────────────────────────────────────────────────

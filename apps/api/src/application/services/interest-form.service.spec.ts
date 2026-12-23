@@ -207,6 +207,7 @@ const SUBMISSION = {
   referrer: 'Sam Lee',
   source_label: 'tabling-quad',
   agree: true,
+  consent_version: INTEREST_FORM_CONSENT_VERSION,
 };
 
 describe('InterestFormService — settings', () => {
@@ -528,6 +529,12 @@ describe('InterestFormService — a submission', () => {
       withdrawTokenHash: expect.stringMatching(/^[0-9a-f]{64}$/),
       withdrawTtlSeconds: 365 * 24 * 60 * 60,
     });
+  });
+
+  it('records the older words for a page that names no version', async () => {
+    const { service, forms } = setup();
+    await service.submit(SLUG, { ...SUBMISSION, consent_version: undefined });
+    expect(forms.submit.mock.calls[0][0].consentVersion).toBe('2026-11-24');
   });
 
   it('drops the referrer when the form does not ask for one', async () => {

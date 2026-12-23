@@ -154,7 +154,7 @@ describe('CouncilService.create', () => {
     expect(held.map((r) => r.name)).toEqual(['VP Recruitment']);
     expect(
       seed.roles.find((r) => r.name === 'VP Recruitment')?.extra_permissions,
-    ).toEqual(['council:recruitment_manage']);
+    ).toEqual(['council:recruitment_view', 'council:recruitment_manage']);
   });
 
   // Delegate carries `MEMBER`; it is matched by its key, not its name.

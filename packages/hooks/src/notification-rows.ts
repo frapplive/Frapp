@@ -171,7 +171,7 @@ export const NOTIFICATION_KIND_LABEL: Record<NotificationKind, string> = {
   announcement: "Announcement",
   channel: "Channel message",
   chat: "Message",
-  join: "New member",
+  join: "Members",
   tasks: "Task",
   events: "Event",
   billing: "Billing",

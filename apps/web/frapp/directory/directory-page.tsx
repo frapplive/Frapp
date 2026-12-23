@@ -16,6 +16,7 @@ import {
 import { useGoneAfterRecheck } from "@repo/hooks/gone-after-recheck";
 import {
   directoryColumnWords,
+  directoryEmptyWords,
   directoryLookedThrough,
   directoryModulesOn,
   directorySearchWords,
@@ -456,6 +457,7 @@ function ListBody({
       {dir.sortOptions.length > 1 && !dir.search.on ? (
         <Picker
           label={WORDS.sortBy}
+          size="base"
           value={dir.sort}
           onChange={onSort}
           options={dir.sortOptions.map((option) => ({
@@ -470,7 +472,7 @@ function ListBody({
         />
       ) : null}
       {dir.filters.length > 0 && !dir.search.on ? (
-        <FilterButton count={dir.filterCount} folded={stacked}>
+        <FilterButton size="base" count={dir.filterCount} folded={stacked}>
           <FilterRowsBody filters={dir.filters} />
           <div className="fr:mt-3 fr:flex fr:items-center fr:justify-between fr:border-t fr:border-line fr:pt-3 fr:text-meta fr:text-text-muted">
             <span>{WORDS.shownOf(dir.shown, dir.total)}</span>
@@ -550,11 +552,7 @@ function ListBody({
           ) : undefined
         }
       >
-        {list === "alumni"
-          ? WORDS.noAlumni
-          : list === "new"
-            ? WORDS.noNewMembers
-            : WORDS.noActives}
+        {directoryEmptyWords(dir)}
       </EmptyLine>
     );
   } else if (dir.shown === 0) {
@@ -663,10 +661,7 @@ function SearchResults({
     <>
       {search.actives.length > 0 ? (
         <section className="fr:flex fr:flex-col fr:gap-2">
-          <SectionHeader
-            title={dir.split || dir.council ? WORDS.members : WORDS.actives}
-            count={search.actives.length}
-          />
+          <SectionHeader title={WORDS.members} count={search.actives.length} />
           <MemberRows
             rows={search.actives}
             openId={openId}

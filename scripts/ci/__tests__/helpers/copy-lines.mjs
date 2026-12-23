@@ -30,6 +30,9 @@
  */
 export const LINE_BREAK = /\r\n|[\n\r\u2028\u2029]/;
 export const LEADING_COMMENT = /^\s*(?:\/\/|\{?\/\*|\*)/;
+/** Markdown's only comment is MDX's: a line opening with a star is bold, or a list. */
+const MARKDOWN_COMMENT = /^\s*\{\/\*/;
+const MARKDOWN = /\.mdx?$/;
 
 /**
  * A `signet-` token with a `.ics`, `.csv` or `.pdf` later on its line: a
@@ -40,8 +43,8 @@ export const LEADING_COMMENT = /^\s*(?:\/\/|\{?\/\*|\*)/;
 export const SIGNET_DOWNLOAD_NAME = /\bsignet-[\w-]*(?=[^\n]{0,80}?\.(?:ics|csv|pdf)\b)/gi;
 
 /** Whether `column` of `line` sits in the comment the line starts with. */
-export function inLeadingComment(line, column) {
-  const lead = line.match(LEADING_COMMENT);
+export function inLeadingComment(line, column, comment = LEADING_COMMENT) {
+  const lead = line.match(comment);
   if (!lead) return false;
   if (lead[0].endsWith("//")) return true;
   // A `*` line may be the `*\/` that closes the block, so search from the star.
@@ -54,9 +57,10 @@ export function inLeadingComment(line, column) {
 export function copyMatches(files, pattern) {
   const found = [];
   for (const { rel, source } of files) {
+    const comment = MARKDOWN.test(rel) ? MARKDOWN_COMMENT : LEADING_COMMENT;
     for (const [index, line] of source.split(LINE_BREAK).entries()) {
       for (const match of line.matchAll(pattern)) {
-        if (!inLeadingComment(line, match.index)) {
+        if (!inLeadingComment(line, match.index, comment)) {
           found.push({ rel, line: index + 1, text: line, match });
         }
       }

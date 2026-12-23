@@ -14,7 +14,7 @@ import {
   OPTION_EMPTY_CLASS,
   OPTION_LIST_CLASS,
   OPTION_ROW_CLASS,
-  OPTION_SEARCH_CLASS,
+  OptionSearch,
 } from "./picker";
 import { Popover } from "./popover";
 import { scrollWithin } from "./scroll-within";
@@ -153,6 +153,9 @@ export function TimeField({
   );
 }
 
+/** How many earlier times show above the one the list opens on. */
+const ROWS_ABOVE = 3;
+
 function TimeList({
   value,
   anchor,
@@ -171,8 +174,11 @@ function TimeList({
   // The row the list opens on: the picked time, or the anchor's quarter hour.
   const start = value && times.includes(value) ? value : quarterOf(anchor);
   const [active, setActive] = useState(start);
+  // Opened with a few times above it, and a whole row at the top: a list
+  // centred on it would slice the first one under the search field.
+  const first = times[Math.max(0, times.indexOf(start) - ROWS_ABOVE)];
   const reveal = useCallback((node: HTMLDivElement | null) => {
-    scrollWithin(node, { block: "center" });
+    scrollWithin(node, { block: "start" });
   }, []);
   return (
     <Command
@@ -182,7 +188,7 @@ function TimeList({
       onValueChange={setActive}
       className="fr:outline-none"
     >
-      <Command.Input
+      <OptionSearch
         value={query}
         onValueChange={(next) => {
           setQuery(next);
@@ -190,7 +196,6 @@ function TimeList({
           setActive(timeOptions(next, anchor)[0] ?? "");
         }}
         placeholder={formatTimeLabel(anchor) || placeholder}
-        className={OPTION_SEARCH_CLASS}
       />
       <Command.List className={OPTION_LIST_CLASS}>
         <Command.Empty className={OPTION_EMPTY_CLASS}>
@@ -200,7 +205,7 @@ function TimeList({
           <Command.Item
             key={time}
             value={time}
-            ref={!query && time === start ? reveal : undefined}
+            ref={!query && time === first ? reveal : undefined}
             onSelect={() => onPick(time)}
             className={OPTION_ROW_CLASS}
           >

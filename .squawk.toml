@@ -1,7 +1,7 @@
 # Squawk — migration lock-safety linting. ADVISORY, not a merge gate.
 #
-# Run over the migrations a PR changes, by the `migration-lock-safety` job in
-# .github/workflows/ci.yml. It reports; it never blocks.
+# Run over the migrations a PR changes, by an advisory step of the `lint-and-typecheck`
+# job in .github/workflows/ci.yml. It reports; it never blocks.
 #
 # ── Why these rules are excluded ────────────────────────────────────────────
 # Squawk out of the box reports 403 issues across 44 of this repo's 51

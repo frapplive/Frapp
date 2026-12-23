@@ -490,6 +490,43 @@ describe("contrast: a composer's edge clears 3:1 where it sits", () => {
   );
 });
 
+describe("contrast: a field's edge while it is typed in clears 3:1 (#8830)", () => {
+  // A field draws no edge at rest, so the chapter's colour on it is the one
+  // mark of which field is typed in. It sits between the surface and the
+  // field's own fill, and a chapter picks any colour it likes.
+  const chapters = [
+    undefined,
+    "#000000",
+    "#FFFFFF",
+    "#0B1F4B",
+    "#6B0F1A",
+    "#14532D",
+    "#4B0082",
+    "#7A7A7A",
+    "#FF0000",
+    "#FFFF00",
+  ];
+  const grounds = [
+    ["ground", color.ground],
+    ["pane", color.pane],
+    ["raised", color.raised],
+    ["float", color.float],
+  ] as const;
+
+  it.each(grounds)("on %s, in any chapter's colour", (_name, surface) => {
+    const filled = hex(over(color.fillControl, surface));
+    for (const seed of chapters) {
+      const edge = readChapterAccent(deriveChapterPalette(seed).palette)!.text;
+      expect(ratio(edge, filled), `${seed} inside`).toBeGreaterThanOrEqual(
+        NON_TEXT,
+      );
+      expect(ratio(edge, surface), `${seed} outside`).toBeGreaterThanOrEqual(
+        NON_TEXT,
+      );
+    }
+  });
+});
+
 describe("contrast: a control's words clear 4.5:1 on its fill (#8315)", () => {
   // A quiet button, a pill, a search box: muted words on the fill, under the
   // pointer and pressed too. Faint words (a held button's, a placeholder)
@@ -784,6 +821,14 @@ describe("what the browser and the system draw is styled from the tokens", () =>
     expect(rule).toContain(`-webkit-text-fill-color: ${color.text}`);
     // A delayed `transition` would also hold the field's border changes.
     expect(rule).not.toContain("transition");
+  });
+
+  it("draws a filled field's own fill from inside while autofill clips it away (#8830)", async () => {
+    const css = await build(["fr:autofill:shadow-field-autofill"]);
+    expect(css).toContain(":autofill");
+    expect(renderFrappCss()).toContain(
+      `--shadow-field-autofill: inset 0 0 0 100vmax ${color.fillControl}`,
+    );
   });
 
   it("stops the window bouncing vertically, leaving the sideways swipe back", () => {

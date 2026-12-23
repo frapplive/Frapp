@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 
 import { INFISICAL_ENV_SLUGS } from "../../check-env-slugs.mjs";
 import { readSupabaseCliPin } from "../lib/supabase-cli-pin.mjs";
+import { changesStep, filterList } from "./helpers/source-reads.mjs";
 import {
   actionFiles,
   JOB_KEY_RE,
@@ -471,31 +472,13 @@ describe("local actions resolve at every call site", () => {
   // nearly every job calls one.
   it("every path-gated job that calls a local action re-runs when an action changes", () => {
     const path = join(WORKFLOWS, "ci.yml");
-    const lines = readFileSync(path, "utf8").split(/\r?\n/);
-    const starts = lines.flatMap((l, i) => (/^\s+filters:\s*\|\s*$/.test(l) ? [i] : []));
-    assert.ok(starts.length > 0, "ci.yml must still define its paths-filter block");
-    // Every paths-filter step in `changes`: `filter` lists what a job reads,
-    // `apps` (predicate-quantifier: every) what it skips.
-    const filters = {};
-    for (const start of starts) {
-      let current = null;
-      for (const line of lines.slice(start + 1)) {
-        if (line.trim() === "" || /^\s*#/.test(line)) continue;
-        if (!/^ {12}/.test(line)) break;
-        const filter = line.match(/^ {12}([\w-]+):\s*$/);
-        if (filter) {
-          current = filter[1];
-          filters[current] = [];
-          continue;
-        }
-        const item = line.match(/^ {14}-\s*["']?([^"'#]+?)["']?\s*(#.*)?$/);
-        if (item && current) filters[current].push(item[1]);
-      }
-    }
-    // A skip-list filter covers an action change unless it skips .github itself.
-    const covers = (list) =>
-      list.includes(".github/actions/**") ||
-      (list[0] === "**" && !list.some((p) => /^!\.github(\/|\*)/.test(p) || p === "!**"));
+    // An area an app's suite runs on lists the few files it reads from the
+    // directories it skips, `.github/` among them, in its `<area>_reads`.
+    const filter = changesStep("filter");
+    const covers = (name) =>
+      [name, `${name}_reads`]
+        .filter((list) => new RegExp(`^\\s+${list}:\\s*$`, "m").test(filter))
+        .some((list) => filterList(filter, list).includes(".github/actions/**"));
     const gated = workflowJobs(path).flatMap((job) =>
       [...(job.if ?? "").matchAll(/needs\.changes\.outputs\.([\w-]+)/g)]
         // Neither is a path filter a job's own files can miss: `queue_tested`
@@ -512,7 +495,7 @@ describe("local actions resolve at every call site", () => {
     );
     const missing = gated
       .filter((g) => usesAction.has(g.job))
-      .filter((g) => !covers(filters[g.filter] ?? []))
+      .filter((g) => !covers(g.filter))
       .map((g) => `${g.job} (filter \`${g.filter}\`)`);
     assert.deepEqual(missing, [], "add '.github/actions/**' to each of these jobs' paths-filter");
   });

@@ -211,6 +211,7 @@ export {
   useSidebarPreferencesRefetch,
 } from "./use-chat-sidebar";
 export * from "./use-chat-timeout";
+export * from "./use-class-words";
 export * from "./use-copy-state";
 export * from "./use-council-chapters";
 export * from "./use-councils";

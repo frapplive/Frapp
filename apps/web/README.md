@@ -53,9 +53,9 @@ environments without production secrets. When `NEXT_PUBLIC_SUPABASE_URL` or
 Vercel + Infisical.
 
 `readSupabaseEnv()` has a **second, separate** passthrough branch, and it is the
-one the CI Playwright job (`web-responsive-floor`) actually takes: when
+one the signed-out Playwright run in CI (`npm run test:floor`) actually takes: when
 `SUPABASE_AUTH_BYPASS=true` and `NODE_ENV !== "production"`, it returns `null`
-before reading either var. That job is *not* an example of the missing-vars path
+before reading either var. That run is *not* an example of the missing-vars path
 — `playwright.config.ts` injects stand-in values for both, so neither is missing.
 Debug a floor run that lands on `/sign-in` by checking whether the bypass flag
 reached the dev server, not whether the Supabase vars are set. That redirect is

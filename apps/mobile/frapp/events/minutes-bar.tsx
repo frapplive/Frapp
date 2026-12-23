@@ -51,7 +51,7 @@ export interface MinutesStart {
  * Each starts the minutes on this meeting, or opens the draft already on it
  * that this officer may write in. With no `onRecord` (another phone is
  * recording the meeting) Record is left out and the other two stay; Upload
- * a meeting transcript is left out where drafting is off.
+ * a transcript is left out where drafting is off.
  */
 export function useMinutesStart(
   page: Ready | null,

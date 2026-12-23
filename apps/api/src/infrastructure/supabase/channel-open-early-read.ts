@@ -2,7 +2,7 @@ import { isUUID } from 'class-validator';
 import { chapterPeopleReads } from './chapter-people-reads';
 import type { Database } from './database.types';
 import type { EarlyRead } from './early-reads';
-import type { MessageRows } from './request-reads';
+import type { CoveredRows } from './request-reads';
 import { sharedReadKeys } from './shared-read-keys';
 import { SupabaseQueryError } from './supabase-query-error';
 
@@ -51,8 +51,8 @@ function channelOpenReads(
     reads.set(key, value);
   }
   const messageIds = rows.messages.map((message) => message.id);
-  const onPage = (found: MessageRows['rows']): MessageRows => ({
-    messageIds,
+  const onPage = (found: CoveredRows['rows']): CoveredRows => ({
+    ids: messageIds,
     rows: found,
   });
   reads.set(

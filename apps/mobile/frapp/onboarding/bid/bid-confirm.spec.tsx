@@ -163,7 +163,9 @@ describe("the phone's paper bid confirm", () => {
     await press.press(BID_WORDS.confirmYes);
     expect(state.confirm).toHaveBeenCalledWith("tok-paper");
     expect(screenText(tree!)).toContain(BID_WORDS.confirmedTitle);
-    expect(screenText(tree!)).toContain(BID_WORDS.confirmedLine);
+    expect(screenText(tree!)).toContain(
+      "To move in, sign in with l•••@state.edu.",
+    );
     expect(screenText(tree!)).toContain(JOIN_WORDS.apple);
     expect(router.replace).not.toHaveBeenCalled();
   });

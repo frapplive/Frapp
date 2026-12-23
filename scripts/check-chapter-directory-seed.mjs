@@ -9,7 +9,7 @@
 // so even once loaded a bad value produces a plausible-looking wrong brand
 // color rather than an error.
 //
-// Runs in CI as the `chapter-directory-seed` job. Deliberately DB-free: no CI
+// Runs in CI in the `ci-scripts-tests` job. Deliberately DB-free: no CI
 // job in this repo stands up Postgres (checked all of ci.yml), so a check that
 // needed one could not run on pull requests at all. The loader's actual
 // execution is covered separately in `pglite-migrations`, the one CI job that

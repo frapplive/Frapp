@@ -8,7 +8,7 @@ description: >
 inputs:
   save:
     description: >
-      `true` in the one job that produces the cache (`packages-build`), which
+      `true` in the one job that produces the cache (`changes`), which
       uses `actions/cache` so the post-job hook writes `.turbo` back. Every
       other job leaves this at `false` and gets `actions/cache/restore`, which
       has no post hook and so cannot race the producer for the same key.

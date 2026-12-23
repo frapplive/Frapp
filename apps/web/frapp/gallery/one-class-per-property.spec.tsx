@@ -55,6 +55,7 @@ function propertiesOf(utility: string): string[] {
     if (TYPE_ROLES.has(rest)) return ["font-size"];
     if (/^(left|right|center|justify|start|end)$/.test(rest)) return ["text-align"];
     if (/^(wrap|nowrap|balance|pretty)$/.test(rest)) return ["text-wrap"];
+    if (/^(ellipsis|clip)$/.test(rest)) return ["text-overflow"];
     return ["color"];
   }
   if (name.startsWith("font-")) {
