@@ -6,7 +6,7 @@ name: Scheduled run sweep
 # Every scheduled watchdog sets `cancel-in-progress: false`, so a run that never
 # finishes holds its concurrency group, and each later run waits and is
 # cancelled, with no alert, when the next one queues. Production guardrails and
-# Staging conformance sat frozen that way for 30 days (2026-10-05 to 11-04). A
+# another watchdog sat frozen that way for 30 days (2026-10-05 to 11-04). A
 # watchdog can't free itself, because its own run is the one waiting, so this
 # workflow does it from outside: it force-cancels a watched run that has held
 # its group for six hours, and raises one `incident` alert when such a run

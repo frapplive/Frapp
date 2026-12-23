@@ -1,22 +1,18 @@
 name: Production Auth conformance
 
-# Sibling of staging-conformance.yml for the Auth settings first users actually
-# hit: custom_access_token_hook, the redirect allow list, Auth SMTP, the
-# Auth email templates, leaked-password protection, and required email
-# confirmations (auth-email-confirm, #3776) on frapp-prod.
-# Staging already watches hook, redirects, SMTP and leaked-password
-# protection (plus Infisical and a sign-in probe) and FAILs on empty SMTP.
-# Leaked-password protection is asserted whatever the SMTP state.
-# Production SMTP is on (#1824), so empty SMTP fails here too, and so does
-# a From other than no-reply@mail.frapp.live. A Magic Link (Supabase's name
-# for the sign-in code email) or Confirm signup template that doesn't print
-# the 6-digit code, or makes any link, fails whatever the SMTP state (#6134,
-# #6136). Both used to SKIP while SMTP was
-# unset, which let a switched-off mailer read as a healthy run (#2349).
+# Daily check of production's dashboard settings, which no migration or deploy
+# performs, so each can revert with every workflow green: on frapp-prod,
+# custom_access_token_hook, the redirect allow list, Auth SMTP, the Auth email
+# templates, leaked-password protection and required email confirmations
+# (#3776); and Infisical's sync into production.
 #
-# Own alert title. A shared one would let a recovered staging close a live
-# production incident. Project ref comes from .github/environments.json, not
-# from injected SUPABASE_PROJECT_REF.
+# Production SMTP is on (#1824), so empty SMTP fails, and so does a From other
+# than no-reply@mail.frapp.live. A Magic Link (Supabase's name for the sign-in
+# code email) or Confirm signup template that doesn't print the 6-digit code,
+# or makes any link, fails whatever the SMTP state (#6134, #6136).
+#
+# The project ref comes from .github/environments.json, not from the injected
+# SUPABASE_PROJECT_REF.
 #
 # ── Why this job does NOT say `environment: production` ─────────────────────
 # ADR-19 put Required reviewers on the `production` GitHub environment. A
@@ -32,8 +28,8 @@ name: Production Auth conformance
 
 on:
   schedule:
-    # 07:45 UTC daily — 15 minutes past staging-conformance.yml (07:30). One
-    # of the daily staggered Management-API watchdogs. `production-uptime.yml`
+    # 07:45 UTC daily. One of the daily staggered Management-API watchdogs.
+    # `production-uptime.yml`
     # probes live `/health/ready` on its own cadence and does not share this
     # stagger (it also fires at :45). Full schedule:
     # docs/ci-cd/agent-infra.md § Scheduled conformance.
@@ -44,9 +40,9 @@ permissions:
   contents: read
 
 concurrency:
-  # Same as staging-conformance: the alert upsert is comment-then-PATCH. A
-  # cancellation between them leaves a recovered comment on an open issue, or
-  # a reopen with no statement of what failed.
+  # The alert upsert is comment-then-PATCH. A cancellation between them leaves
+  # a recovered comment on an open issue, or a reopen with no statement of what
+  # failed.
   group: production-auth-conformance
   cancel-in-progress: false
 
@@ -84,7 +80,7 @@ jobs:
       # credential rejected, and files the alert that says so.
       #
       # `on-missing-credentials: warn` is the other half of that argument.
-      # See staging-conformance.yml and the input's own comment in the action.
+      # See the input's own comment in the action.
       - name: Inject production secrets from Infisical
         continue-on-error: true
         uses: ./.github/actions/infisical-secrets
@@ -94,11 +90,15 @@ jobs:
           client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
           on-missing-credentials: warn
 
-      - name: Assert production Auth conformance
+      - name: Assert production conformance
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          # The identity itself, for the sync check: the action above only
+          # exports what is stored in Infisical.
+          INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_MACHINE_IDENTITY_ID }}
+          INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
           # Injected above: SUPABASE_ACCESS_TOKEN. SUPABASE_PROJECT_REF is also
           # injected; the script ignores it and reads the production ref from
           # .github/environments.json so a wrong env-slug cannot retarget it.

@@ -10,7 +10,7 @@ import { emailFooter, type EmailContent } from '../layout/email-layout';
  * files pasted (`docs/ops/deployment/supabase.md` § Auth email templates).
  *
  * A code and no link (#6134): nothing in either body may make a link, which
- * Staging conformance and Production Auth conformance check daily.
+ * Production Auth conformance checks daily.
  */
 
 /** GoTrue's placeholder for the 6-digit code. */
