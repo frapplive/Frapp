@@ -204,7 +204,8 @@ export const BID_WORDS = {
       .join(" · "),
   /** After Yes: the seat waits for the email the chair wrote down. */
   confirmedTitle: "Your room is waiting.",
-  confirmedLine: "Sign in with the email the chapter has for you to move in.",
+  confirmedLine: (masked: string | null) =>
+    `To move in, sign in with ${masked ?? "the email the chapter has for you"}.`,
   moveIn: "Move in",
   /** After That wasn't me. */
   disownedTitle: "Thanks for telling us.",

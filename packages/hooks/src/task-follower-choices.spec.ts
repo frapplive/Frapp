@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { followerChoices } from "./task-follower-choices";
+import { followerChoices, fromPickerOptions } from "./task-follower-choices";
 import { buildWhoDirectory } from "./task-who-picker";
 
 /**
@@ -111,6 +111,21 @@ describe("followerChoices", () => {
       classTerm: "Line",
     });
     expect(choices.at(-1)?.heading).toBe("Line");
+  });
+
+  it("keeps a class the viewer isn't in under the same word as theirs (#8818)", () => {
+    const choices = followerChoices(directory, {
+      roles,
+      groups,
+      classTerm: "Line",
+    });
+    const formal = "group:7d9f3c1e-5b2a-4c8d-9e6f-1a2b3c4d5e6f";
+    expect(
+      fromPickerOptions(choices, formal, "Formal planning").slice(-2),
+    ).toEqual([
+      { value: "group:g-phil", label: "Philanthropy", detail: "Line · 2" },
+      { value: formal, label: "Formal planning", detail: "Line" },
+    ]);
   });
 
   it("offers nothing before the viewer is known", () => {

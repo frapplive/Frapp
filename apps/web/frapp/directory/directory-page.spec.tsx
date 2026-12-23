@@ -208,6 +208,12 @@ describe("DirectoryPage", () => {
     },
   );
 
+  it("says nobody is here for an empty list, naming no role (#8818)", () => {
+    state.dir = directory({ rows: [], shown: 0, total: 0 });
+    render(<DirectoryPage />);
+    expect(screen.getByText("Nobody here yet.")).toBeInTheDocument();
+  });
+
   it("draws the lists with their counts, and no Invite or Invited for a member", () => {
     render(<DirectoryPage />);
     expect(

@@ -4,7 +4,11 @@
  * and Invited for someone who can invite.
  */
 import { describe, expect, test } from "vitest";
-import { directorySearchWords, directoryViews } from "./directory-views";
+import {
+  directoryEmptyWords,
+  directorySearchWords,
+  directoryViews,
+} from "./directory-views";
 
 const dir = (over: Record<string, unknown> = {}) =>
   ({
@@ -56,11 +60,24 @@ describe("directorySearchWords", () => {
   test("names the open list and its count", () => {
     expect(directorySearchWords(dir())).toBe("Search 18 brothers");
     expect(directorySearchWords(dir({ list: "all" }))).toBe("Search 31 people");
-    expect(directorySearchWords(dir({ list: "new" }))).toBe(
-      "Search 6 new members",
-    );
+    expect(directorySearchWords(dir({ list: "new" }))).toBe("Search 6 people");
     expect(directorySearchWords(dir({ list: "alumni" }))).toBe(
       "Search 3 alumni",
     );
+  });
+});
+
+describe("directoryEmptyWords (#8818)", () => {
+  test("says nobody is there, without a role's name", () => {
+    expect(
+      ["actives", "all", "new", "alumni"].map((list) =>
+        directoryEmptyWords(dir({ list })),
+      ),
+    ).toEqual([
+      "Nobody here yet.",
+      "Nobody here yet.",
+      "Nobody here right now.",
+      "No alumni yet. Graduated members show here.",
+    ]);
   });
 });

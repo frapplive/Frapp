@@ -36,40 +36,55 @@ const NOT_OUR_WORDS = new Map([
   ],
 ]);
 
+/**
+ * Lines on the site that go with its new copy (#8818). Delete the entry with
+ * the line: the last test fails while one is listed and gone.
+ */
+const WAITING_LINES = new Map([
+  [
+    "apps/landing/components/scenes/chat-scene.tsx",
+    "3 guys coming to the bbq thursday",
+  ],
+  [
+    "apps/landing/components/scenes/minutes-scene.tsx",
+    "Three guys from the bbq want to come back.",
+  ],
+]);
+const isWaiting = ({ rel, text }) =>
+  WAITING_LINES.has(rel) && text.includes(WAITING_LINES.get(rel));
+
 /** The component gallery draws made-up members for us, and never ships to one. */
 const isGallery = (rel) => /\/gallery\//.test(rel);
 
 for (const row of SURFACES) {
-  // The site's sample scenes are being rewritten with its copy (#8818).
-  const todo =
-    row.surface === "landing"
-      ? "two sample lines go with the site's new copy"
-      : false;
-  test(
-    `the ${row.surface} copy never takes the reader for a brother`,
-    { todo },
-    () => {
-      const files = surfaceFiles(row).filter(
-        ({ rel }) => !NOT_OUR_WORDS.has(rel) && !isGallery(rel),
-      );
-      const problems = copyMatches(files, ASSUMES_THE_READER).map(
+  test(`the ${row.surface} copy never takes the reader for a brother`, () => {
+    const files = surfaceFiles(row).filter(
+      ({ rel }) => !NOT_OUR_WORDS.has(rel) && !isGallery(rel),
+    );
+    const problems = copyMatches(files, ASSUMES_THE_READER)
+      .filter((found) => !isWaiting(found))
+      .map(
         ({ rel, line, match }) =>
           `${rel}:${line} says "${match[0]}": say "member", or the chapter's own word`,
       );
-      assert.deepEqual(problems, []);
-    },
-  );
+    assert.deepEqual(problems, []);
+  });
 }
 
-test("a listed file still needs its exception", () => {
-  const files = SURFACES.flatMap(surfaceFiles).filter(({ rel }) =>
-    NOT_OUR_WORDS.has(rel),
+test("a listed file or line still needs its exception", () => {
+  const found = copyMatches(
+    SURFACES.flatMap(surfaceFiles).filter(
+      ({ rel }) => NOT_OUR_WORDS.has(rel) || WAITING_LINES.has(rel),
+    ),
+    ASSUMES_THE_READER,
   );
-  const used = new Set(
-    copyMatches(files, ASSUMES_THE_READER).map(({ rel }) => rel),
-  );
+  const files = new Set(found.map(({ rel }) => rel));
+  const lines = new Set(found.filter(isWaiting).map(({ rel }) => rel));
   assert.deepEqual(
-    [...NOT_OUR_WORDS.keys()].filter((rel) => !used.has(rel)),
+    [
+      ...[...NOT_OUR_WORDS.keys()].filter((rel) => !files.has(rel)),
+      ...[...WAITING_LINES.keys()].filter((rel) => !lines.has(rel)),
+    ],
     [],
   );
 });

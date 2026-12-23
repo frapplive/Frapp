@@ -79,7 +79,7 @@ describe("chapter logs", () => {
       chapterLogPhrase("chapter_group_mention_updated", { beforeAName: true }),
     ).toBe("changed who can @mention");
     expect(chapterLogPhrase("chapter_group_color_updated")).toBe(
-      "changed the color of a class or major",
+      "changed the color of a class, class year or major",
     );
     // A manual group's edit from before #6290 still reads as one.
     expect(chapterLogPhrase("chapter_group_updated")).toBe("edited a group");

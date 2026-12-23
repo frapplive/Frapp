@@ -83,6 +83,13 @@ export const SURFACES = [
     ext: /\.(?:ts|tsx)$/,
     floor: 10,
   },
+  // The desktop app is the web app in a window: its menus, tray and notices.
+  {
+    surface: "desktop",
+    roots: ["apps/desktop/src"],
+    ext: /\.ts$/,
+    floor: 10,
+  },
   { surface: "help pages", roots: ["help"], ext: /\.mdx$/, floor: 10 },
   {
     surface: "What's new lines",

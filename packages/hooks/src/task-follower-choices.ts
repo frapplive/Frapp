@@ -135,7 +135,11 @@ export function listedFollowers(
       entry: value,
       kind: parsed.kind,
       name: currentName?.trim() || TASK_FOLLOWER_COPY.deleted,
-      heading: FOLLOWER_HEADINGS[parsed.kind],
+      // By the name its kind already has in this list, so one list never
+      // says both "Line" and "Classes".
+      heading:
+        choices.find((choice) => choice.kind === parsed.kind)?.heading ??
+        FOLLOWER_HEADINGS[parsed.kind],
       count: 0,
     },
   ];

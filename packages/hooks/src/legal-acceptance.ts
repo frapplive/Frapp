@@ -156,7 +156,7 @@ export function joinRedeemBody(
 } {
   // "Already a member?" (#5775): a join's first press asks the API whether
   // someone in the chapter looks like this person under another account;
-  // "Join as a new member" sends it without.
+  // "Join with this account" sends it without.
   return checkExistingMember
     ? { token, accept_terms_privacy: true, check_existing_member: true }
     : { token, accept_terms_privacy: true };

@@ -1468,8 +1468,8 @@ export class InviteService {
     if (refusal) throw inviteRoleOutOfReach();
 
     // Last before the claim, so every refusal above answers with what is
-    // actually wrong, and a warning leaves the token for "Join as a new
-    // member" (#5775).
+    // actually wrong, and a warning leaves the token for "Join with
+    // this account" (#5775).
     if (existingMemberCheck) {
       const message = await this.possibleExistingMember(
         userId,

@@ -340,6 +340,12 @@ describe("the Directory on the phone", () => {
     expect(text()).toContain(WORDS.shownOf(3, 3));
   });
 
+  it("says nobody is here for an empty list, naming no role (#8818)", async () => {
+    state.dir = directory({ rows: [], shown: 0, total: 0 });
+    await draw();
+    expect(text()).toContain("Nobody here yet.");
+  });
+
   it("shows a filter that is on as a chip, with how many are left", async () => {
     state.dir = directory({
       filters: [

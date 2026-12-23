@@ -88,29 +88,23 @@ export function directorySearchWords(
       return WORDS.searchAlumni(dir.counts.alumni);
     case "all":
       return WORDS.searchPeople(dir.counts.all);
+    // The seeded role is "New Member", and "Search 6 new member" reads wrong.
     case "new":
-      return WORDS.searchList(dir.counts.newMembers, dir.labels.newMembers);
+      return WORDS.searchPeople(dir.counts.newMembers);
     default:
       return WORDS.searchList(dir.counts.actives, dir.labels.actives);
   }
 }
 
-/**
- * An empty list's line, by the name its own tab has, so a chapter that calls
- * its Actives role "Sisters" reads "No sisters yet." (#8818).
- */
-export function directoryEmptyWords(
-  dir: Pick<Directory, "labels" | "list">,
-): string {
+/** An empty list's line. New members come and go, so theirs is "right now". */
+export function directoryEmptyWords(dir: Pick<Directory, "list">): string {
   switch (dir.list) {
     case "alumni":
       return WORDS.noAlumni;
-    case "all":
-      return WORDS.noneYet(WORDS.members);
     case "new":
-      return WORDS.noNewMembers(dir.labels.newMembers);
+      return WORDS.emptyNow;
     default:
-      return WORDS.noneYet(dir.labels.actives);
+      return WORDS.emptyYet;
   }
 }
 

@@ -561,7 +561,7 @@ export const DEFAULT_CHANNELS = [
   },
   {
     name: 'alumni',
-    description: 'Alumni and the chapter keeping in touch.',
+    description: 'Alumni and actives keeping in touch.',
     who_can_see: { tiers: [0, 1, 2, 3, 4], alumni: true },
     who_can_post: null,
   },

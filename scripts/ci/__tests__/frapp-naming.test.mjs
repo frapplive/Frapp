@@ -2,8 +2,8 @@
 // name and never reaches a person: this fails a line of shipped copy that
 // says it, or a `signet-` download name, on the phone, the API (and the
 // openapi.json /docs serves), the web dashboard with every package it draws
-// from, the landing site, the help pages and the waiting What's new lines. It
-// also checks the phone's home-screen name.
+// from, the landing site, the desktop app, the help pages and the waiting
+// What's new lines. It also checks the phone's home-screen name.
 //
 // What counts as copy is ./helpers/copy-lines.mjs's rule: a line is copy
 // unless it starts as a comment. Code identifiers (`--signet-*`, `SignetMark`,
