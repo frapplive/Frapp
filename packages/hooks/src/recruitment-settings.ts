@@ -24,6 +24,7 @@ import {
 } from "@repo/validation";
 import { CHAPTER_CHANNELS_WORDS } from "./chapter-channels";
 import { failureLine } from "./error-copy";
+import { savedOrSaid } from "./saved-or-said";
 import {
   interestQuestionProblem,
   interestQuestionTypeLabel,
@@ -384,17 +385,8 @@ export function useBidVoteSettings({ tell }: { tell: Tell }) {
       tell(failureLine(error, failed), "failed");
     }
   };
-  const saveNumber = async (
-    patch: RushSettingsPatch,
-    failed: string,
-  ): Promise<true | string> => {
-    try {
-      await save.mutateAsync(patch);
-      return true;
-    } catch (error) {
-      return failureLine(error, failed);
-    }
-  };
+  const saveNumber = (patch: RushSettingsPatch, failed: string) =>
+    savedOrSaid(() => save.mutateAsync(patch), failed);
   return {
     access,
     roles,
@@ -734,14 +726,11 @@ export function useRecruitmentSettings({ tell }: { tell: Tell }) {
     saving: save.isPending,
     staleDays: pipeline.data?.stale_days ?? null,
     /** The follow-up days' save, for a `SavedField`. */
-    saveStaleDays: async (typed: string): Promise<true | string> => {
-      try {
-        await save.mutateAsync({ stale_days: Number(typed.trim()) });
-        return true;
-      } catch (error) {
-        return failureLine(error, RUSH_SETTINGS_COPY.staleDays.failed);
-      }
-    },
+    saveStaleDays: (typed: string) =>
+      savedOrSaid(
+        () => save.mutateAsync({ stale_days: Number(typed.trim()) }),
+        RUSH_SETTINGS_COPY.staleDays.failed,
+      ),
     pick: async (
       which: "role" | "contacts" | "card",
       value: string,

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AccessibilityInfo, StyleSheet, View } from "react-native";
 import { CHAPTER_PROFILE_WORDS } from "@repo/hooks/settings-chapter-profile";
-import { failureLine } from "@repo/hooks/error-copy";
 import { LOCKED_WORDS } from "@repo/validation";
 import { color, space } from "../theme";
 import { useFailureToast } from "../ui/failure-toast";
@@ -331,22 +330,6 @@ export function SavedNumberRow({
 
 /** "Saved": every Settings page says it the same way. */
 const SAVED = CHAPTER_PROFILE_WORDS.saved;
-
-/**
- * What a save on its own resolves to: `true` once it lands, or the failure
- * in plain words: `failed`, then why (`failureLine`).
- */
-export async function savedOrSaid(
-  send: () => Promise<unknown>,
-  failed: string = CHAPTER_PROFILE_WORDS.saveFailed,
-): Promise<true | string> {
-  try {
-    await send();
-    return true;
-  } catch (error) {
-    return failureLine(error, failed);
-  }
-}
 
 const styles = StyleSheet.create({
   line: { flexDirection: "row", alignItems: "center", gap: space[2] },

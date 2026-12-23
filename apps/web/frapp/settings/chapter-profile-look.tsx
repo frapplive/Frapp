@@ -44,7 +44,7 @@ import { S } from "../ui/symbol";
 import { errorToast, tellAs } from "../ui/toast";
 import { Choices, ConfigGate, ReadOnlyLine } from "./chapter-profile-field";
 import { ConfirmDelete } from "./roles-parts";
-import { SavedField, savedOrSaid } from "./saved-field";
+import { SavedField } from "./saved-field";
 
 /**
  * Chapter profile's Look pages on web (3F4, #7446): Chapter mark, Accent
@@ -72,7 +72,6 @@ export function MarkView({ settings }: { settings: ChapterProfileSettings }) {
     patch: usePatchOrgConfig(),
     isOffline: useNetwork().isOffline,
     lettersPending: usePendingConfigKeys().has("branding"),
-    savedOrSaid,
     say,
   });
   // The mark draws through `chapterMarkFor`, which keeps an organization's
@@ -235,7 +234,6 @@ export function AccentView({ settings }: { settings: ChapterProfileSettings }) {
     settings,
     update: useUpdateChapter(),
     isOffline: useNetwork().isOffline,
-    savedOrSaid,
     say,
   });
 
