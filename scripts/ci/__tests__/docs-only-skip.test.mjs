@@ -21,9 +21,7 @@ import { CI_CHECKS, MOVED_CHECKS } from "../lib/required-checks.mjs";
 //    spec/, or a quoted literal starting `docs/` or `spec/`. Reads built
 //    any other way are invisible to it. scripts/ is not scanned: its checks
 //    that read docs run in the DOC_READERS job, ci-scripts-tests (every test
-//    under scripts/ci/__tests__; the migration check, which reads the
-//    migration ledgers through scripts/ci/lib/ops-docs.mjs; the secret scan,
-//    which reads everything), and the scripts the skipping jobs run read none (checked
+//    under scripts/ci/__tests__; the secret scan, which reads everything), and the scripts the skipping jobs run read none (checked
 //    2026-11-16);
 //  - a filter that fails, or a PR past GitHub's 3000-file listing, never skips.
 

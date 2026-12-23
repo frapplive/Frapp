@@ -61,7 +61,7 @@
 #     every minute from Google's checker regions, and one alert policy that
 #     emails that address when the check fails from more than one of them:
 #     the machine is down, the console is not running, or it cannot reach its
-#     database. Email is the pager (docs/ops/alert-routing.md).
+#     database. Email is the pager (frapp-internal/alerts/where-alerts-go.mdx).
 #
 # Why this shape, with prices: the epic's 2026-12-04 decisions. The region is
 # us-east1, the cheapest eastern region for this machine type, a few
@@ -73,7 +73,7 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # The organization's Common folder and its one billing account, both recorded
-# in docs/ops/deployment/google-cloud.md. Neither is a secret.
+# in frapp-internal/services/google-cloud.mdx. Neither is a secret.
 COMMON_FOLDER_ID="575917033023"
 BILLING_ACCOUNT="0192F1-ED549B-AD9589"
 PROJECT_ID="frapp-console"
@@ -307,7 +307,7 @@ if [[ -n "$INFISICAL_SA_NAME" ]]; then
   # (iam.allowedPolicyMemberDomains), so Infisical's own account is refused
   # until this project adds Infisical's customer to what it inherits. The
   # addition is this project's alone, as in the two API projects
-  # (docs/ops/deployment/cloud-run.md), and it takes a couple of minutes to
+  # (frapp-internal/services/cloud-run-setup.mdx), and it takes a couple of minutes to
   # apply, so the grant that needs it retries for three.
   SHARING_POLICY="$(mktemp)"
   cat >"$SHARING_POLICY" <<YAML
@@ -335,7 +335,7 @@ if [[ -n "$ALERT_EMAIL" ]]; then
   write_uptime_policy uptime.json "Frapp console: not answering" "/healthz failing" \
     "https://$CONSOLE_HOST/healthz has failed from more than one of Google's checker regions. The machine is down, the console is not running, or it cannot reach its database.
 
-Project $PROJECT_ID, machine $MACHINE in $ZONE. Runbook: https://github.com/frapplive/Frapp/blob/main/docs/guides/developer-console.md#when-the-console-is-down"
+Project $PROJECT_ID, machine $MACHINE in $ZONE. Runbook: https://github.com/frapplive/frapp-internal/blob/main/console/down.mdx"
   apply_policy uptime.json
   rm -rf "$WORK"
   # The address is left out: this block is pasted into chats and issues.
@@ -352,7 +352,7 @@ step "Checking no console identity is granted anything on the staging or product
 # A binding on one resource is outside what this reads. The one such binding
 # allowed is console-runtime's roles/run.viewer on staging's frapp-api service,
 # for Health's staging API row. It is made by hand and was not yet made when
-# this was written (#7380; docs/ops/deployment/cloud-run.md § Identities).
+# this was written (#7380; frapp-internal/services/api-identities.mdx § Identities).
 # The API projects' place in this project's metrics scope (#7866) is not a
 # grant on them, and nothing here reads it.
 # Not covered: a grant on one resource inside those projects (a single

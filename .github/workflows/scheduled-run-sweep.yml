@@ -11,7 +11,7 @@ name: Scheduled run sweep
 # workflow does it from outside: it force-cancels a watched run that has held
 # its group for six hours, and raises one `incident` alert when such a run
 # can't be cleared or, with no stuck run in sight, a watchdog's last three
-# scheduled runs were cancelled. When it fires and clears: docs/ops/alert-routing.md.
+# scheduled runs were cancelled. When it fires and clears: frapp-internal/alerts/maintenance-alerts.mdx.
 #
 # Deliberately NO concurrency group: a group is exactly what one stuck run can
 # hold, and this workflow must not freeze the way the ones it frees do. Two

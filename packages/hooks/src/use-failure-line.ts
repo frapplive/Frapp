@@ -71,6 +71,8 @@ type SaysToast = (message: {
   track?: string;
   action?: Notice["action"];
   retry?: () => void;
+  /** Stays until it is dismissed: missed, the outcome can't be pieced together. */
+  lasting?: boolean;
 }) => unknown;
 
 /**

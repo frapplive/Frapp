@@ -1360,7 +1360,7 @@ describe("deploy-outcome alerts on a failed production deploy", () => {
       });
       return { code: result.status, out: result.stdout };
     };
-    const ROLLBACK = /db-rollback-playbook/;
+    const ROLLBACK = /frapp-internal\/database\/when-to-roll-back\.mdx/;
     try {
       const notStarted = run({ ALERT_OUTCOME: "not-started" });
       assert.equal(notStarted.code, 1);

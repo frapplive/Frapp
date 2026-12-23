@@ -75,7 +75,7 @@ node scripts/demo/capture-mobile.mjs        # phone, into screenshots/mobile-app
 - The phone script needs Expo's web build running first: [§ Mobile setup](#mobile-setup).
 - For web, use a production build (`npm run build -w apps/web && npm run start -w apps/web`). `next dev` puts its badge in every shot.
 - Don't commit the output. `screenshots/` is ignored by Git on purpose.
-- The store sets are `capture-mobile.mjs --store`. Follow [`mobile.md` § 6.4](../ops/deployment/mobile.md#64-store-screenshots).
+- The store sets are `capture-mobile.mjs --store`. Follow `frapp-internal/releases/store-screenshots.mdx`.
 - Browse `localhost`, never `127.0.0.1`. The API's CORS list names only `localhost`, and from the number every screen shows its empty state, as if the seed had failed.
 - Run `setup-demo.sh` again before a second capture. Opening a channel marks it read, so its unread badge is gone the next time.
 - A seeded login has accepted no Terms, so the first sign-in lands on the Terms prompt. The scripts tick it; by hand, tick the box and continue.

@@ -85,7 +85,7 @@ export interface ChatStretchRead {
  * logged.
  *
  * Each rule is here, in the product, not in a prompt
- * (`docs/security/ai-prompt-injection.md` C1 to C8):
+ * (`frapp-internal/security/ai-injection-controls.mdx` C1 to C8):
  *
  * - **The reader can open the channel.** The timeline's own check
  *   (`ChannelAccessService`), in the chapter the request's guard resolved. A

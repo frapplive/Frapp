@@ -45,7 +45,7 @@ export function tlsOptions(databaseUrl: string, ca: string | null): pg.PoolConfi
  */
 export function bootHint(reason: string): string | null {
   return /ENETUNREACH [0-9a-f:]*:[0-9a-f:]+:\d+/i.test(reason)
-    ? "DATABASE_URL names an IPv6-only host. Store Supabase's session pooler connection string instead (docs/guides/developer-console.md, Secrets)."
+    ? "DATABASE_URL names an IPv6-only host. Store Supabase's session pooler connection string instead (frapp-internal/console/secrets.mdx)."
     : null;
 }
 

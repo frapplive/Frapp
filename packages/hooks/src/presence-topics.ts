@@ -34,8 +34,7 @@
  * per-channel predicate (`can_read_chat_channel`) rather than chapter
  * membership, so DM and role-gated presence is not visible chapter-wide.
  * Canonical home for the authorisation half:
- * `docs/security/authorization-model.md` § "The policies that do
- * exist".
+ * `frapp-internal/security/database-policies.mdx`.
  *
  * Kept tiny and dependency-free so the pin test can import it without pulling
  * in React or the Supabase client, matching `change-topics.ts`.
@@ -56,7 +55,7 @@
  * neither read the roster nor publish an entry. A chapter member can still
  * `track()` another member's id — Realtime policies see the topic and the
  * message extension, not the presence payload — so presence stays advisory
- * (`authorization-model.md`). Changing the prefix here without a matching
+ * (`frapp-internal/security/database-policies.mdx`). Changing the prefix here without a matching
  * policy branch turns the Directory silently empty; grep the migrations first.
  *
  * **The API reads it too** (2026-11-12): `ChapterPresenceReader` in

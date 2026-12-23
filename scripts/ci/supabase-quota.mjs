@@ -8,7 +8,7 @@
 // in the organization, production included. The first real Discord import on
 // staging went over Free's storage quota that way, which is why the
 // organization moved to Pro. A project whose disk fills goes read-only on its
-// own, with no grace period. docs/ops/deployment/supabase.md
+// own, with no grace period. frapp-internal/services/supabase-projects.mdx
 // § Plan and quotas owns the quotas, and DISK_QUOTA_BYTES and
 // STORAGE_QUOTA_BYTES below copy them. Supabase's own email arrives only once a
 // quota is already exceeded. This watch pages at 70%, while there is room to
@@ -18,7 +18,7 @@
 //
 //   - Disk: `GET /v1/projects/{ref}/config/disk/util`. On Pro the database's
 //     limit is its disk, not Free's 500 MB database size, and with the spend cap
-//     on the disk doesn't grow past what Pro includes (supabase.md, as above).
+//     on the disk doesn't grow past what Pro includes (frapp-internal/services/supabase-projects.mdx).
 //     `fs_used_bytes` includes the database, its WAL and system files, and is
 //     judged against the included size, not the provisioned one.
 //   - Storage: the sum of `storage.objects` sizes, Supabase's own definition of
@@ -80,7 +80,7 @@ export const SUPABASE_API_BASE = "https://api.supabase.com";
 /** The default, and the highest threshold a run may use. */
 export const DEFAULT_THRESHOLD_PERCENT = 70;
 
-// Pro's quotas, from supabase.md § Plan and quotas. Decimal gigabytes, the
+// Pro's quotas, from frapp-internal/services/supabase-projects.mdx § Plan and quotas. Decimal gigabytes, the
 // smaller reading of "GB", so the page comes early rather than late.
 export const DISK_QUOTA_BYTES = 8e9;
 export const STORAGE_QUOTA_BYTES = 100e9;
@@ -326,7 +326,7 @@ export function buildAlertIssueBody({ rows, threshold, runUrl }) {
       "neither quota is billed past its limit. Past the Storage quota, Supabase emails the billing " +
       "address, then restricts **every** project after a grace period, production included. A project " +
       "whose disk fills goes read-only on its own, with no grace period. The quotas, and the plan's cost " +
-      "control: `docs/ops/deployment/supabase.md` § Plan and quotas. An over-quota figure is " +
+      "control: `frapp-internal/services/supabase-projects.mdx` § Plan and quotas. An over-quota figure is " +
       "also one of ADR-24's triggers to revisit (`spec/architecture/adr/adr-24.md`).",
     "",
     "**Over.** Find what grew in the organization's **Usage** page (per project from its dropdown), then " +

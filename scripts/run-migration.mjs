@@ -50,7 +50,7 @@ import { join } from "node:path";
 import { getEnvironment, SUPABASE_PROJECT_REF_PATTERN } from "./ci/lib/environments.mjs";
 import { resolveSupabaseCli } from "./ci/lib/supabase-cli-pin.mjs";
 import { isInvokedDirectly } from "./ci/lib/invoked-directly.mjs";
-import { DRIFT_AND_ORDERING, ROLLBACK_PLAYBOOK } from "./ci/lib/ops-docs.mjs";
+import { FOREIGN_MIGRATION_ROW, INCLUDE_ALL, ROLLBACK_PLAYBOOK } from "./ci/lib/ops-docs.mjs";
 
 const MIGRATIONS_DIR = join(process.cwd(), "supabase", "migrations");
 
@@ -169,7 +169,7 @@ export function validateInvocation({
         "  It applies migrations that sort before the newest version already applied —\n" +
         "  the failure class `migration-order` and `migration-replay` exist to prevent.\n" +
         "  If a run genuinely needs it, set MIGRATION_ALLOW_INCLUDE_ALL=true deliberately\n" +
-        `  and record why. See ${DRIFT_AND_ORDERING} § --include-all.`,
+        `  and record why. See ${INCLUDE_ALL}.`,
     );
   }
 
@@ -366,7 +366,7 @@ export function runMigrationCli({
     log("  ⚠ --include-all is set. `supabase db push` will apply migrations that sort");
     log("    BEFORE the newest version already applied to this database. Do this only as");
     log("    recovery, and only having read why the ordering is wrong in the first place:");
-    log(`    ${DRIFT_AND_ORDERING} § --include-all.`);
+    log(`    ${INCLUDE_ALL}.`);
   }
 
   const migrations = readMigrationFiles(migrationsDir, { readDir });
@@ -401,9 +401,9 @@ export function runMigrationCli({
     error("\n  The deploy pipeline will be halted.");
     error("  Check the migration output above for details.");
     error("  If db push refused a version the database holds and the repo does not:");
-    error(`    ${DRIFT_AND_ORDERING} § Reconciling a foreign migration row.`);
+    error(`    ${FOREIGN_MIGRATION_ROW}.`);
     error("  If it refused a migration that sorts before the newest applied:");
-    error(`    ${DRIFT_AND_ORDERING} § --include-all.`);
+    error(`    ${INCLUDE_ALL}.`);
     error(`  If a migration's SQL failed: ${ROLLBACK_PLAYBOOK}.`);
     return EXIT_MIGRATION_FAILED;
   }

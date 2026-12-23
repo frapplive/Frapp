@@ -40,6 +40,14 @@ vi.mock("@tanstack/react-query", async () => ({
   )),
   useQueryClient: () => ({ invalidateQueries: state.invalidate }),
 }));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
+  useChapterRoster: () => ({ data: undefined }),
+}));
+vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-roles")>()),
+  useMentionRoles: () => ({ data: undefined }),
+}));
 vi.mock("@repo/hooks", async () => {
   const names = await vi.importActual<
     typeof import("@repo/hooks/display-names")
@@ -47,8 +55,6 @@ vi.mock("@repo/hooks", async () => {
   return {
     ...names,
     useChapterAccent: () => null,
-    useChapterRoster: () => ({ data: undefined }),
-    useMentionRoles: () => ({ data: undefined }),
     useCurrentChapter: () => ({ data: undefined }),
     useChannels: () => ({
       data: [state.channel],

@@ -113,5 +113,5 @@ runs:
           echo
           echo "Covers application data only. Storage objects are backed up by the"
           echo "storage job for the same environment in this workflow (#1290); a full"
-          echo "recovery needs both halves. See db-rollback-playbook.md."
+          echo "recovery needs both halves. See frapp-internal/database/restore-from-dump.mdx."
         } >> "$GITHUB_STEP_SUMMARY"

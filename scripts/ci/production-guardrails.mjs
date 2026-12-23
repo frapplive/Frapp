@@ -213,7 +213,7 @@ function buildAlertIssueBody({ findings, runUrl }) {
     "",
     runUrl ? `Run: ${runUrl}` : "",
     "",
-    "These settings are dashboard-only. See `docs/ops/deployment/`.",
+    "These settings are dashboard-only. See `frapp-internal/releases/overview.mdx`.",
   ]
     .filter(Boolean)
     .join("\n");

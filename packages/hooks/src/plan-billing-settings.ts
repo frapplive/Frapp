@@ -1,11 +1,13 @@
 "use client";
 
 import { MODULE_CATALOG } from "@repo/org-archetypes";
-import { formatDay } from "@repo/formatting";
+import { formatDay, localIsoDate } from "@repo/formatting";
 import {
   can,
+  FOUNDING_CHAPTER_COUNT,
   isBetaOffModule,
   isSubscriptionStatus,
+  type ChapterBillingStart,
   type StatusSymbolName,
   type SubscriptionStatus,
 } from "@repo/validation";
@@ -46,11 +48,18 @@ export const PLAN_BILLING_WORDS = {
   cantOpen: "Your role can't open the chapter's plan and billing.",
   loading: "Loading the plan",
   loadFailed: "The plan didn't load",
-  pro: "Pro",
+  pro: "Frapp Pro",
+  /** The phone names no plan: Apple was told so in review. */
+  proOnPhone: "Frapp",
   noSubscription: "No subscription",
   subscription: "Subscription",
   pastDueSince: (day: string) => `Past due since ${day}`,
-  complimentary: "Turned on by Frapp. No card on file and nothing to pay.",
+  founding: (number: number) =>
+    `Founding chapter, ${number} of ${FOUNDING_CHAPTER_COUNT}`,
+  firstDays: "First 30 days",
+  freeUntil: (day: string) => `Free until ${day}`,
+  freeEnded: (day: string) => `Free period ended ${day}`,
+  nothingToPay: "Nothing to pay",
   statusReadFailed: "Couldn't load this chapter's Stripe details.",
   retry: "Retry",
   manage: "Manage in Stripe",
@@ -76,8 +85,6 @@ export const PLAN_BILLING_WORDS = {
   nothingToCancel: "There is no subscription to cancel.",
   cancelInStripe: (action: string) =>
     `To cancel, open ${action} above. Stripe asks you to confirm before anything changes.`,
-  frappTurnedOn:
-    "Frapp turned this plan on, so there is nothing to cancel in Stripe. To change it, write to",
   closeBefore: "To close the chapter for good, write to",
   closeAfter: "Its history is kept, locked for editing.",
   /** The phone's one row in place of every Stripe control. */
@@ -87,13 +94,13 @@ export const PLAN_BILLING_WORDS = {
 export const PLAN_MATRIX_WORDS = {
   module: "Module",
   free: "Free",
-  pro: "Pro",
+  pro: PLAN_BILLING_WORDS.pro,
   yours: "yours",
   included: (column: string) => `Included in ${column}`,
   notIncluded: (column: string) => `Not included in ${column}`,
 } as const;
 
-/** The plan the chapter is on: Pro only while it holds the subscription. */
+/** The plan the chapter is on: Frapp Pro only while it holds the subscription. */
 export function planName(status: SubscriptionStatus | null): string {
   if (status === "active" || status === "past_due")
     return PLAN_BILLING_WORDS.pro;
@@ -148,20 +155,64 @@ export function lapseBanner(status: SubscriptionStatus | null): string | null {
   return null;
 }
 
-/** The meta line under the plan: only facts that exist. */
+/** The plan's reads that say what the chapter pays, off `/v1/billing/status`. */
+export type PlanTerms = {
+  subscription_id?: string | null;
+  billing_start?: ChapterBillingStart | null;
+  founding_number?: number | null;
+  active_through?: string | null;
+};
+
+/**
+ * How a chapter with everything on and no subscription reads (#8877): its
+ * founding number or its first 30 days with the date that ends, or nothing
+ * to pay. `null` for a chapter that pays, and while the terms are unread.
+ */
+export function freePlan(
+  status: SubscriptionStatus | null,
+  terms: PlanTerms | undefined,
+  now: Date = new Date(),
+): { name: string; meta: string } | null {
+  if (status !== "active" || !terms || terms.subscription_id) return null;
+  const {
+    billing_start: start,
+    founding_number: number,
+    active_through: end,
+  } = terms;
+  const day = formatDay(end, now);
+  if (!end || !day || !start || start === "on_us") {
+    return {
+      name: PLAN_BILLING_WORDS.pro,
+      meta: PLAN_BILLING_WORDS.nothingToPay,
+    };
+  }
+  return {
+    name:
+      start === "founding" && number
+        ? PLAN_BILLING_WORDS.founding(number)
+        : PLAN_BILLING_WORDS.firstDays,
+    meta:
+      end < localIsoDate(now)
+        ? PLAN_BILLING_WORDS.freeEnded(day)
+        : PLAN_BILLING_WORDS.freeUntil(day),
+  };
+}
+
+/** The meta line under a plan: its status, and when a lapse began. */
 export function planMeta(input: {
-  status: SubscriptionStatus | null;
+  status: string | null;
   pastDueSince: string | null;
-  complimentary: boolean;
-}): string | null {
-  const parts: string[] = [];
+}): string {
   const lapsedOn =
     input.status === "past_due" && input.pastDueSince
       ? formatDay(input.pastDueSince)
       : null;
-  if (lapsedOn) parts.push(PLAN_BILLING_WORDS.pastDueSince(lapsedOn));
-  if (input.complimentary) parts.push(PLAN_BILLING_WORDS.complimentary);
-  return parts.length ? parts.join(" · ") : null;
+  return [
+    subscriptionStatusLabel(input.status),
+    lapsedOn ? PLAN_BILLING_WORDS.pastDueSince(lapsedOn) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 export type PlanAction = {
@@ -175,24 +226,24 @@ export type PlanAction = {
 /**
  * The plan's one action, split by status (#929): past due goes to the
  * Portal (a second checkout would bill twice), canceled and incomplete to
- * checkout, active to the Portal unless Frapp turned it on by hand (the
- * Portal refuses a chapter with no customer). An unresolved status gets
- * none: it is most likely a paying chapter behind a slow read.
+ * checkout, active to the Portal once the billing read shows a subscription
+ * (the Portal refuses a chapter with no customer, and a free one has none).
+ * An unresolved status gets none: it is most likely a slow read.
  */
 export function planAction(
   status: SubscriptionStatus | null,
-  complimentary: boolean,
+  subscribed: boolean,
 ): PlanAction | null {
   if (status === null) return null;
   if (status === "active") {
-    return complimentary
-      ? null
-      : {
+    return subscribed
+      ? {
           kind: "portal",
           label: PLAN_BILLING_WORDS.manage,
           main: false,
           ask: null,
-        };
+        }
+      : null;
   }
   if (status === "past_due") {
     return {
@@ -220,25 +271,24 @@ export function planAction(
 /**
  * Cancel or close's first line: how to stop paying, by the plan the chapter
  * is on. `loading` while the billing read hasn't answered, so it never
- * guesses; `none` where the read failed and says nothing about a customer.
+ * guesses; `none` where the read failed and says nothing about a subscription.
  */
 export type CancelLine =
   | { kind: "loading" }
   | { kind: "none" }
   | { kind: "nothing" }
-  | { kind: "stripe"; line: string }
-  | { kind: "frapp" };
+  | { kind: "stripe"; line: string };
 
 export function cancelLine(input: {
   status: SubscriptionStatus | null;
-  customerId: string | null | undefined;
+  subscriptionId: string | null | undefined;
   billingRead: "pending" | "paused" | "success" | "error";
 }): CancelLine {
-  const { status, customerId, billingRead } = input;
+  const { status, subscriptionId, billingRead } = input;
   if (status === "incomplete" || status === "canceled")
     return { kind: "nothing" };
   if (billingRead === "pending") return { kind: "loading" };
-  if (customerId) {
+  if (subscriptionId) {
     return {
       kind: "stripe",
       line: PLAN_BILLING_WORDS.cancelInStripe(
@@ -248,7 +298,7 @@ export function cancelLine(input: {
       ),
     };
   }
-  return billingRead === "success" ? { kind: "frapp" } : { kind: "none" };
+  return billingRead === "success" ? { kind: "nothing" } : { kind: "none" };
 }
 
 /** The plan table's name: what a paid chapter has, sold to the rest. */
@@ -297,10 +347,7 @@ export function planMatrixModuleCount(): number {
   );
 }
 
-type BillingStatusRead = {
-  subscription_status?: string;
-  stripe_customer_id?: string | null;
-};
+type BillingStatusRead = PlanTerms & { subscription_status?: string };
 
 /**
  * Whether the viewer may open Plan and billing (`billing:view`, the Billing
@@ -343,21 +390,24 @@ export function usePlanBilling(isOffline: boolean) {
   const pastDueSince = data?.past_due_since ?? null;
   const billingData = billing.data as BillingStatusRead | undefined;
   const shownStatus = status ?? billingData?.subscription_status ?? null;
-  const complimentary =
-    status === "active" &&
-    billing.isSuccess &&
-    !billingData?.stripe_customer_id;
+  const free = freePlan(status, billing.isSuccess ? billingData : undefined);
   const billingPaused = billing.isPending && billing.fetchStatus === "paused";
   const chapterPending = chapter.isPending && chapter.fetchStatus !== "idle";
 
   return {
     status,
     shownStatus,
-    pastDueSince,
-    complimentary,
     onPaidPlan: status === "active" || status === "past_due",
-    /** Neither read has answered: the plan holds its shape. */
-    loading: chapterPending && billing.isPending && !billingPaused,
+    /**
+     * The plan holds its shape until something can be said. An `active`
+     * chapter waits for the billing read too, which says whether it is free
+     * or paying, so the row never names one and then the other.
+     */
+    loading:
+      (chapterPending && billing.isPending && !billingPaused) ||
+      (status === "active" &&
+        billing.isPending &&
+        billing.fetchStatus === "fetching"),
     /** Both reads failed with nothing to show. */
     failed: chapter.isError && !data && !billing.isSuccess && !billingPaused,
     retry: () => {
@@ -371,12 +421,12 @@ export function usePlanBilling(isOffline: boolean) {
     permissionsKnown: permissionsRead.isSuccess,
     isOffline,
     banner: lapseBanner(status),
-    name: planName(status),
-    meta: planMeta({ status, pastDueSince, complimentary }),
-    action: planAction(status, complimentary),
+    name: free?.name ?? planName(status),
+    meta: free?.meta ?? planMeta({ status: shownStatus, pastDueSince }),
+    action: planAction(status, Boolean(billingData?.subscription_id)),
     cancel: cancelLine({
       status,
-      customerId: billingData?.stripe_customer_id,
+      subscriptionId: billingData?.subscription_id,
       billingRead: billing.isSuccess
         ? "success"
         : billing.isError

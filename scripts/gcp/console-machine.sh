@@ -2,7 +2,7 @@
 #
 # Takes the console's blank machine to a serving console. Run on the machine
 # itself, as root, from a copy of this repository; the owner's one line in
-# Cloud Shell does both (docs/guides/developer-console.md):
+# Cloud Shell does both (frapp-internal/console/rebuilding.mdx):
 #
 #   gcloud compute ssh console --project=frapp-console --zone=us-east1-b --tunnel-through-iap --quiet \
 #     --command='rm -rf /tmp/frapp && mkdir /tmp/frapp && curl -fsSL https://codeload.github.com/frapplive/Frapp/tar.gz/refs/heads/main | tar -xz -C /tmp/frapp --strip-components=1 --wildcards "*/scripts/gcp" && sudo bash /tmp/frapp/scripts/gcp/console-machine.sh'

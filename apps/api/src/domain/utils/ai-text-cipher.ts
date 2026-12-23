@@ -10,7 +10,7 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
  * the key that sealed it, so a key can be rotated: add the new key first in
  * `AI_STORED_TEXT_KEY`, keep the old one behind it until no row it sealed is
  * left, then drop it. Ask History's rows have no fixed end, so count them
- * first (`docs/ops/ai-stored-text.md` § Setting the key).
+ * first (`frapp-internal/ai-records/stored-text.mdx` § Setting the key).
  *
  * The envelope is text: `v1.<key id>.<nonce>.<tag>.<ciphertext>`, the last
  * three in base64url. `context` is bound in as additional authenticated

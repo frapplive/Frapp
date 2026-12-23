@@ -28,7 +28,7 @@ export interface AskLinkSource {
  * answer). The model writes text; this decides which addresses in it are
  * links, from the sources the answer cites and nothing the model says. An
  * address in no cited source stays plain text on every client
- * (`docs/security/ai-prompt-injection.md`).
+ * (`frapp-internal/security/ai-injection.mdx`).
  */
 @Injectable()
 export class AskLinksService {

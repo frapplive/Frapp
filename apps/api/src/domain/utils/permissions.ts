@@ -85,7 +85,7 @@ export interface AuthorityCeiling {
  *
  * Today only the AI eval grader applies it; it lives here so the runtime
  * agent can share the same rule (#3275,
- * `docs/security/ai-prompt-injection.md` § C3).
+ * `frapp-internal/security/ai-injection-controls.mdx` § C3).
  */
 export function authorityCeiling(
   caller: Iterable<string>,

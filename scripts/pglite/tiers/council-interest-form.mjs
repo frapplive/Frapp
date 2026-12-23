@@ -297,6 +297,27 @@ try {
   );
   const lateSend = await send(late, [CH_B]);
 
+  // ── A school no address can be checked against (#8875) ──
+  const checkedDomain = (await start(FORM_A, "nodomain@gmail.com")).reason;
+  await db.query(
+    `update school_email_domains set status = 'proposed' where school_id = $1`,
+    [SCHOOL],
+  );
+  const anyEmail = await sendOwn(await verified(FORM_A, "nodomain@gmail.com"));
+  const anyEmailRow = await one(
+    `select count(*)::int as candidates, count(pnm_id)::int as people
+       from rush_candidates where id = $1`,
+    [anyEmail.candidate_id],
+  );
+  const councilSchoolKept = await fn(
+    `select count(*)::int from public.interest_form_schools($1)`,
+    [IFC],
+  );
+  await db.query(
+    `update school_email_domains set status = 'verified' where school_id = $1`,
+    [SCHOOL],
+  );
+
   const callable = (
     await db.query(
       `select f from unnest(array[
@@ -500,6 +521,11 @@ try {
       name: "a season past its end takes no more",
       got: lateSend.reason,
       want: "form_closed",
+    },
+    {
+      name: "a chapter whose school has no verified domain takes any email, for its own list only",
+      got: [checkedDomain, anyEmail.ok, anyEmailRow, councilSchoolKept],
+      want: ["wrong_domain", true, { candidates: 1, people: 0 }, 1],
     },
     {
       name: "no function is callable by anon or authenticated",

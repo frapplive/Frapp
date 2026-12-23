@@ -140,7 +140,7 @@ export type CatchUpOutput = z.infer<typeof CatchUpOutputSchema>;
 
 /**
  * Operator instructions, in the system channel only. The conversation goes
- * in the user turn as data (`docs/security/ai-prompt-injection.md` C1).
+ * in the user turn as data (`frapp-internal/security/ai-injection-controls.mdx` C1).
  */
 export function catchUpSystem(input: {
   readerName: string;

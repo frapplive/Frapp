@@ -129,7 +129,7 @@ export class AiSpendLedgerService
         ) {
           this.poolLinesReported.add(key);
           reportCaughtFailure(this.logger, {
-            // 90% is an error so it reaches Paul's inbox (alert-routing.md:
+            // 90% is an error so it reaches Paul's inbox (`frapp-internal/alerts/app-error-alerts.mdx`:
             // only a new or regressed error-level production issue emails);
             // 50% and 75% are warnings to see in Sentry.
             level: percent >= 90 ? 'error' : 'warning',

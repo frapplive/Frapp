@@ -15,7 +15,7 @@ export const AUTH_LINK_PARAMS = ["code", "error_code", "error"] as const;
 /**
  * A Google or Apple return GoTrue sent to the Site URL, which is `/`,
  * whenever its redirect target is not on the allow list
- * (`docs/ops/deployment/supabase.md`). It goes to the route that exchanges its
+ * (`frapp-internal/services/supabase-auth-settings.mdx`). It goes to the route that exchanges its
  * `code`, rather than being dropped on the hop to `/sign-in`. Decided before
  * any session read, so a return doesn't pay a refresh.
  */

@@ -12,11 +12,11 @@ npm run start -w apps/mobile
 
 Then scan the QR code in Expo Go (same local network).
 Running the app needs Expo Go or an installed build on a phone or emulator, which a headless cloud VM cannot host.
-The Vitest unit tests run headless (including in CI); see [`docs/mobile/testing.md` § Unit tests](../../docs/mobile/testing.md#unit-tests).
+The Vitest unit tests run headless (including in CI); see `frapp-internal/phone/unit-tests.mdx`.
 
 ## Environment
 
-Create `.env.local` with the required variables. See [`docs/internal/environment/ENV_REFERENCE.md`](../../docs/internal/environment/ENV_REFERENCE.md) for the complete list and values per environment, and [`docs/mobile/testing.md`](../../docs/mobile/testing.md) for the full device-run walkthrough.
+Create `.env.local` with the required variables. See [`docs/internal/environment/ENV_REFERENCE.md`](../../docs/internal/environment/ENV_REFERENCE.md) for the complete list and values per environment, and `frapp-internal/phone/run-on-device.mdx` for the full device-run walkthrough.
 
 ## Common commands
 

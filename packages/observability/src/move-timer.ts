@@ -299,7 +299,7 @@ const capped = (count: number, cap: number): string =>
 /**
  * A stall as both apps send it to Sentry (#8053): one issue per screen, so a
  * repeat is a count on that issue and an alert rule can read it
- * (`docs/ops/alert-routing.md`). Screen names only. Everything rides as a
+ * (`frapp-internal/alerts/stalled-screens.mdx`). Screen names only. Everything rides as a
  * tag: the apps' `beforeSend` scrubber drops an event's `extra` and custom
  * contexts (`sentry-scrubbing.ts`), so a number sent there never arrives.
  * The numbers are whole seconds, capped, to keep each tag to few values.

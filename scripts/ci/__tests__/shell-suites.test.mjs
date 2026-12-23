@@ -22,7 +22,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { REPO_ROOT } from "./helpers/doc-sections.mjs";
+import { REPO_ROOT } from "./helpers/repo-root.mjs";
 
 /** Every `*.test.sh` git can see, repo-relative and sorted. */
 function shellSuites() {

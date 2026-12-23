@@ -11986,7 +11986,14 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterBillingStatusDto"
+                }
+              }
+            }
           },
           "default": {
             "description": "Error",
@@ -25197,7 +25204,7 @@
     },
     "/v1/activity/needs-you": {
       "get": {
-        "description": "The chat half of Needs you on Channels (`spec/behavior/activity.md` § Needs you on Channels). `asks`: open polls, sign-up sheets, headcounts and forms from others, in channels the caller can read, that they haven’t answered; soonest to close first, those with no closing time last, at most 25. A card with no closing time is left out once it is 14 days old, and one the caller hid (`PUT /v1/activity/snoozes`) while that lasts. Polls are left out while the chapter has Polls off. `reminders`: the caller’s own message reminders, due ones newest first, then waiting ones soonest first. `bid_vote`: the running vote on bids (`spec/behavior/rush.md` § Voting on bids) while names in it wait on the caller. The caller’s tasks are not here; `GET /v1/tasks` serves them.",
+        "description": "The chat half of Needs you on Channels (`spec/behavior/activity.md` § Needs you). `asks`: open polls, sign-up sheets, headcounts and forms from others, in channels the caller can read, that they haven’t answered; soonest to close first, those with no closing time last, at most 25. A card with no closing time is left out once it is 14 days old, and one the caller hid (`PUT /v1/activity/snoozes`) while that lasts. Polls are left out while the chapter has Polls off. `council_invites`: councils that invited this chapter, for a caller who can answer (`chapter-config:manage`). `reminders`: the caller’s own message reminders, due ones newest first, then waiting ones soonest first. `bid_vote`: the running vote on bids (`spec/behavior/rush.md` § Voting on bids) while names in it wait on the caller. The caller’s tasks are not here; `GET /v1/tasks` serves them.",
         "operationId": "ActivityController_getNeedsYou_v1",
         "parameters": [],
         "responses": {
@@ -25227,7 +25234,7 @@
             "bearer": []
           }
         ],
-        "summary": "Get what waits on the caller in chat",
+        "summary": "Get what waits on the caller in chat, and on their chapter’s officers",
         "tags": [
           "Activity"
         ]
@@ -32311,6 +32318,11 @@
           "directory_id": {
             "type": "string",
             "description": "chapter_directory row id when the chapter was matched"
+          },
+          "school_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The chapter's school (`GET /v1/schools`), for a chapter added by hand. Linked and confirmed as the founder. Ignored with `directory_id`, whose row names its own school."
           },
           "branding": {
             "$ref": "#/components/schemas/BrandingDto"
@@ -43201,6 +43213,57 @@
           "description",
           "metadata",
           "created_at"
+        ]
+      },
+      "ChapterBillingStatusDto": {
+        "type": "object",
+        "properties": {
+          "subscription_status": {
+            "type": "string",
+            "enum": [
+              "incomplete",
+              "active",
+              "past_due",
+              "canceled"
+            ]
+          },
+          "stripe_customer_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "subscription_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "billing_start": {
+            "type": "string",
+            "enum": [
+              "founding",
+              "new",
+              "on_us"
+            ],
+            "nullable": true,
+            "description": "The terms the chapter started on: one of the first chapters, a later one, or never charged."
+          },
+          "founding_number": {
+            "type": "number",
+            "nullable": true,
+            "description": "Which founding chapter this is, 1 to 25. Null on every other chapter."
+          },
+          "active_through": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The last day the chapter is active before its subscription renews or ends (US Eastern). Null when it is never charged."
+          }
+        },
+        "required": [
+          "subscription_status",
+          "stripe_customer_id",
+          "subscription_id",
+          "billing_start",
+          "founding_number",
+          "active_through"
         ]
       },
       "CreateCheckoutDto": {
@@ -55650,6 +55713,33 @@
           "created_at"
         ]
       },
+      "NeedsYouCouncilInviteDto": {
+        "type": "object",
+        "properties": {
+          "link_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The link `PATCH /v1/chapter/affiliations/councils/{linkId}` answers."
+          },
+          "council_name": {
+            "type": "string"
+          },
+          "recruits": {
+            "type": "boolean",
+            "description": "Whether the council would see who fills out the chapter’s interest form, its bids given and who joins: it runs recruitment, and the chapter has a form."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "link_id",
+          "council_name",
+          "recruits",
+          "created_at"
+        ]
+      },
       "NeedsYouBidVoteDto": {
         "type": "object",
         "properties": {
@@ -55692,6 +55782,13 @@
               "$ref": "#/components/schemas/NeedsYouAskDto"
             }
           },
+          "council_invites": {
+            "description": "Councils that invited this chapter and wait on its answer, newest first. Only for a caller with `chapter-config:manage`; empty for everyone else, and while the council is pending approval.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NeedsYouCouncilInviteDto"
+            }
+          },
           "reminders": {
             "description": "The caller’s message reminders: due ones newest first, then waiting ones soonest first.",
             "type": "array",
@@ -55712,6 +55809,7 @@
         },
         "required": [
           "asks",
+          "council_invites",
           "reminders",
           "bid_vote"
         ]

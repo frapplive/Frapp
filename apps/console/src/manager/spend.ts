@@ -13,7 +13,7 @@
  * left costs nothing.
  *
  * The same limit is meant to be set on Anthropic's side too, so a bug here
- * cannot overspend (docs/guides/developer-console.md § The manager).
+ * cannot overspend (frapp-internal/console/manager.mdx).
  */
 
 import type { Db } from "../db.js";

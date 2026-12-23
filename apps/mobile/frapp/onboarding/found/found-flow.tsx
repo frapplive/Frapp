@@ -66,7 +66,7 @@ const SIGN_IN_PATH = "/sign-in";
  * exact name (`FOUND_FLOW_PATH`), as it spares today's `/create-chapter`.
  * Open <chapter> makes the chapter, makes it the active one, then sends the
  * logo picked on the colour step (the logo routes act on the active
- * chapter). Billing is off: the path ends at the chapter. There is no chat
+ * chapter). A new chapter is free with no card (#8877): the path ends at the chapter. There is no chat
  * display step (`G-Found`, #6459). The officer checklist that follows
  * founding is #6563, not built yet.
  *

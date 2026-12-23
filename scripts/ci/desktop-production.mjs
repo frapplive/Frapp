@@ -133,7 +133,7 @@ export async function ship({
     return 0;
   }
   if ((await heldWrapper(gcloud, bucket)) === wrapper) {
-    log(`::notice::Wrapper ${wrapper} was pulled back by hand, so it stays off Frapp until it changes (docs/ops/deployment/desktop-releases.md).`);
+    log(`::notice::Wrapper ${wrapper} was pulled back by hand, so it stays off Frapp until it changes (frapp-internal/releases/desktop-app.mdx).`);
     return 0;
   }
   const shipped = await count({ sha, repository: repo, token, fetchImpl });
@@ -165,7 +165,7 @@ export async function ship({
         log(
           `::error::${missing} Nothing running will sign it. The next staging deploy does, or sooner, re-run the failed jobs of the last ` +
             `Desktop release that failed; the next Deploy production then publishes it. To release ${sha} by hand now: ` +
-            `docs/ops/deployment/desktop-releases.md, When Deploy production has no signed build.`,
+            `frapp-internal/releases/desktop-by-hand.mdx.`,
         );
         continue;
       }
@@ -177,7 +177,7 @@ export async function ship({
         failed = true;
         log(
           `::error::The kept build of wrapper ${wrapper} for ${os} is ${result.version}, older than what beta offers, so ${os} stays on ${version}. ` +
-            `Release ${sha} by hand (docs/ops/deployment/desktop-releases.md, Releasing by hand).`,
+            `Release ${sha} by hand (frapp-internal/releases/desktop-by-hand.mdx).`,
         );
         continue;
       }
