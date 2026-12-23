@@ -476,14 +476,14 @@ describe("the apply instruction is guarded wherever a script prints one (#1585)"
   });
 
   // The rule, not a phrase: any comment naming the apply command must also say
-  // who runs it. Stated this way it covers all twelve ROLLOUT notes and any note
+  // who runs it. Stated this way it covers every ROLLOUT note and any note
   // added later, instead of the one wrapping that existed when it was written.
   it("no comment names the bare apply without saying who runs it", () => {
     const runs = commentRuns(read("../lib/required-checks.mjs"));
     // Without this the filter below is satisfied by an empty list, so a parser
     // regression (or a file that stopped being scanned) would read as "clean".
     assert.ok(
-      runs.filter((r) => r.includes("ROLLOUT")).length >= 10,
+      runs.filter((r) => r.includes("ROLLOUT")).length >= 8,
       "expected the roster's ROLLOUT notes to be found — the comment scan broke",
     );
     const offenders = runs.filter((run) => namesBareApply(run) && !carriesGuard(run));
@@ -495,13 +495,13 @@ describe("the apply instruction is guarded wherever a script prints one (#1585)"
   });
 
   // Pinned by entry name so that deleting the canonical guard is caught. Of the
-  // twelve ROLLOUT notes, these two carry the guard and the other ten delegate
-  // to secret-scan's by "same caveat as secret-scan" — so if that paragraph goes,
-  // ten inherit a clause that no longer exists, which a file-wide phrase match
+  // ROLLOUT notes, these two carry the guard and the others delegate to
+  // ci-scripts-tests' by "same caveat as ci-scripts-tests" — so if that paragraph
+  // goes, they inherit a clause that no longer exists, which a file-wide phrase match
   // cannot see because the other guarded note would satisfy it.
   it("the two notes that carry the instruction each hold the guard themselves", () => {
     const src = read("../lib/required-checks.mjs");
-    for (const entry of ["secret-scan", "web-production-build"]) {
+    for (const entry of ["ci-scripts-tests", "web-production-build"]) {
       assert.ok(
         carriesGuard(noteFor(src, entry)),
         `the ${entry} ROLLOUT note lost its human-step / :verify guard`,

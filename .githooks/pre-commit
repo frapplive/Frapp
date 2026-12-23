@@ -4,7 +4,7 @@
 # Installed automatically by the root package.json "prepare" script, which points
 # git at this directory via `core.hooksPath` (scripts/setup-git-hooks.mjs).
 #
-# Emergency bypass: `git commit --no-verify` (the CI `secret-scan` job still enforces it).
+# Emergency bypass: `git commit --no-verify` (the scan in CI's `ci-scripts-tests` job still enforces it).
 # Docs: docs/ci-cd/secret-scanning.md
 set -euo pipefail
 

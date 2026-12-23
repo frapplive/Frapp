@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RELEASE_NOTES, releaseNoteVersion } from "@repo/validation";
 import {
   WHATS_NEW_SEEN_STORAGE_KEY,
@@ -8,6 +8,17 @@ import {
   readWhatsNewSeen,
   skipWhatsNew,
 } from "./whats-new";
+
+// Notes of this spec's own: CI doesn't run it when only the real list changes (#8814).
+const notes = vi.hoisted(() => [
+  { date: "2026-12-03", title: "Newest", changes: ["One.", "Two."] },
+]);
+vi.mock("@repo/validation", async () => ({
+  ...(await vi.importActual<typeof import("@repo/validation")>(
+    "@repo/validation",
+  )),
+  RELEASE_NOTES: Object.freeze(notes),
+}));
 
 const NOTE = { date: "2026-11-09", title: "Batch", changes: ["One."] };
 

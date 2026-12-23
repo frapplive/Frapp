@@ -209,7 +209,7 @@ function isNewerBuild(a, b) {
  * The newest recorded build per platform in shipped-builds.json's text, or
  * null for a platform with none. It parses with the registry's own
  * `parseRegistry` (`lib/shipped-builds-registry.mjs`, dependency-free), the
- * parse the required `api-contract-check` holds every entry on `main` to, so a
+ * parse the required `lint-and-typecheck` holds every entry on `main` to, so a
  * key repeated inside one entry fails here too rather than probing whichever
  * value `JSON.parse` kept (#3783). Entries in `dropped` are not probed: their
  * installs are held at the update gate. An entry the API's header parser

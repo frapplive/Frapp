@@ -44,7 +44,7 @@ export default defineConfig({
   workers: isCi ? 1 : undefined,
   /**
    * A committed `test.only` narrows the run to that one test and still exits 0.
-   * `web-responsive-floor` is a required check, so the gate would report success
+   * `npm run test:floor` is part of a required check, so the gate would report success
    * having measured a single dashboard route — the same silent-coverage loss it
    * exists to catch. The other hollow-gate route, a run that collects no tests
    * or loses the floor spec among several, is covered in
