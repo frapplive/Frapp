@@ -143,8 +143,6 @@ describe("a line's words", () => {
     ],
     ["no document", line("document"), "Nothing in Resources"],
     ["a document", line("document", { done: true, name: "Bylaws" }), "Bylaws"],
-    ["no zone", line("study-zone"), "No zones yet"],
-    ["a zone", line("study-zone", { done: true, name: "Library" }), "Library"],
   ])("says %s", (_, given, words) => {
     expect(setupLineMeta(given, NOW)).toBe(words);
   });

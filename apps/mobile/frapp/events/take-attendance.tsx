@@ -1,6 +1,15 @@
+import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useMemberDisplayNames } from "@repo/hooks";
 import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
+import {
+  STUDY_MARKING_WORDS,
+  studyMarkingGroups,
+  studyMarkingLine,
+  studyMarkMenu,
+  studyStanding,
+  type StudyMarking,
+} from "@repo/hooks/study-marking";
 import {
   TAKE_ATTENDANCE_WORDS,
   useTakeAttendancePage,
@@ -15,9 +24,13 @@ import {
   takeAttendanceMarkOptions,
   useTakeAttendanceFind,
 } from "@repo/hooks/take-attendance-view";
+import { settingsPageRoute } from "../shell/places";
+import { useShellNav } from "../shell/use-shell-nav";
 import { color, size, space, text } from "../theme";
+import { Button } from "../ui/button";
 import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
+import { Menu, useMenu } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";
@@ -42,7 +55,9 @@ type Ready = Extract<TakeAttendancePage, { status: "ready" }>;
  * (`apps/web/frapp/events/take-attendance.tsx`) with its words in its
  * order: the tally, Find a name or number, Everyone | Not marked with Mark
  * all N here, then one list in fraternal order (#6529), each row led by its
- * place. A tap marks that row in place. What it says, and in which order
+ * place. A tap marks that row in place. At an event that counts study hours
+ * (#8758) the rows are `StudyMarkList`'s: one press, Here, and the hours it
+ * gave. What it says, and in which order
  * (the chapter's fraternal order, #6526), is `useTakeAttendancePage`
  * (`@repo/hooks/take-attendance-page`), which web reads too.
  */
@@ -108,19 +123,29 @@ function TakeAttendanceBody({ page }: { page: TakeAttendancePage }) {
 /**
  * The tally, Find a name or number, then Everyone | Not marked with Mark all
  * N here, and the one list (or what was found). Rows never move on a mark.
+ * Study hours have no tally and no Mark all: a mark there gives hours, so
+ * each is its own press, and Here is the switch's other side (#8758).
  */
 function RollCall({ page }: { page: Ready }) {
-  const { list } = page;
+  const { list, study } = page;
   const { query, setQuery, found } = useTakeAttendanceFind(list);
-  const filters = takeAttendanceFilters(list);
-  const markAll = takeAttendanceMarkAllLabel(list);
+  const filters = takeAttendanceFilters(list, study);
+  const markAll = study ? null : takeAttendanceMarkAllLabel(list);
+  const rows = (people: TakeAttendancePerson[]) =>
+    study ? (
+      <StudyMarkList people={people} page={page} study={study} />
+    ) : (
+      <MarkList people={people} page={page} />
+    );
   return (
     <>
-      <View style={styles.inset}>
-        <Text accessibilityLiveRegion="polite" style={styles.label}>
-          {list.tally}
-        </Text>
-      </View>
+      {study ? null : (
+        <View style={styles.inset}>
+          <Text accessibilityLiveRegion="polite" style={styles.label}>
+            {list.tally}
+          </Text>
+        </View>
+      )}
       {list.total === 0 ? (
         <EmptyLine line={TAKE_ATTENDANCE_WORDS.nobody} />
       ) : (
@@ -141,7 +166,7 @@ function RollCall({ page }: { page: Ready }) {
               {found.length === 0 ? (
                 <EmptyLine line={TAKE_ATTENDANCE_WORDS.noMatches} />
               ) : (
-                <MarkList people={found} page={page} />
+                rows(found)
               )}
             </View>
           ) : (
@@ -166,15 +191,70 @@ function RollCall({ page }: { page: Ready }) {
                 ) : null}
               </View>
               {page.shown.length === 0 ? (
-                <EmptyLine line={TAKE_ATTENDANCE_WORDS.allMarked} />
+                <EmptyLine
+                  line={
+                    study
+                      ? STUDY_MARKING_WORDS.nobodyHere
+                      : TAKE_ATTENDANCE_WORDS.allMarked
+                  }
+                />
+              ) : study ? (
+                <StudyGroups page={page} study={study} rows={rows} />
               ) : (
-                <MarkList people={page.shown} page={page} />
+                rows(page.shown)
               )}
             </View>
           )}
         </>
       )}
     </>
+  );
+}
+
+/**
+ * Who owes hours first, under a heading that opens their week, then everyone
+ * else; one list for a host who can't see who owes.
+ */
+function StudyGroups({
+  page,
+  study,
+  rows,
+}: {
+  page: Ready;
+  study: StudyMarking;
+  rows: (people: TakeAttendancePerson[]) => ReactNode;
+}) {
+  const open = useShellNav();
+  return (
+    <View style={styles.groups}>
+      {studyMarkingGroups(page.shown, study).map((group) => (
+        <View key={group.key}>
+          {group.title === null ? null : (
+            <SectionHeader
+              title={group.title}
+              count={group.people.length}
+              action={
+                // The page opens on this week, so an older event has no link.
+                group.key === "owe" && study.thisWeek ? (
+                  <LinkButton
+                    label={STUDY_MARKING_WORDS.seeWeek}
+                    onPress={() =>
+                      open(
+                        settingsPageRoute(
+                          { id: "points-and-hours" },
+                          { view: "study-hours" },
+                        ),
+                      )
+                    }
+                  />
+                ) : undefined
+              }
+            />
+          )}
+          {rows(group.people)}
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -200,6 +280,99 @@ function MarkList({
   );
 }
 
+/** The rows at a study session, each with Here or the hours it gave. */
+function StudyMarkList({
+  people,
+  page,
+  study,
+}: {
+  people: TakeAttendancePerson[];
+  page: Ready;
+  study: StudyMarking;
+}) {
+  return (
+    <Group>
+      {people.map((person) => (
+        <PersonRow
+          key={person.userId}
+          person={person}
+          line={studyMarkingLine(person, study)?.text}
+          numbered={page.list.numbered}
+          trailing={<StudyMark person={person} page={page} study={study} />}
+          // What they owe and "Counted absent" read whole.
+          wrap
+        />
+      ))}
+    </Group>
+  );
+}
+
+/**
+ * One person's mark at a study session: Here, which gives the whole session,
+ * then what stands: the hours it gave, in green, or a mark that gave none. Its
+ * menu changes how long, or clears it.
+ */
+function StudyMark({
+  person,
+  page,
+  study,
+}: {
+  person: TakeAttendancePerson;
+  page: Ready;
+  study: StudyMarking;
+}) {
+  const menu = useMenu();
+  const standing = studyStanding(person);
+  if (standing === null) {
+    // Someone the event no longer invites can't be given hours.
+    return person.invited ? (
+      <Button
+        size="base"
+        label={STUDY_MARKING_WORDS.here}
+        accessibilityLabel={STUDY_MARKING_WORDS.hereFor(person.fullName)}
+        track="Study session: here"
+        onPress={() => page.give(person.userId, study.minutes)}
+      />
+    ) : null;
+  }
+  const choices = studyMarkMenu(study, person);
+  const spoken = STUDY_MARKING_WORDS.lengthFor(person.fullName, standing.text);
+  return (
+    <>
+      <Button
+        variant={standing.hours ? "quietOk" : "quiet"}
+        size="base"
+        label={standing.text}
+        accessibilityLabel={spoken}
+        track="Study session: hours"
+        opensMenu
+        menuOpen={menu.at !== null}
+        onPress={menu.openAt}
+      />
+      <Menu
+        at={menu.at}
+        onClose={menu.close}
+        label={spoken}
+        entries={[
+          ...choices.map((choice) => ({
+            label: choice.label,
+            track: "Study session: change hours",
+            icon: "hours" as const,
+            checked: choice.checked,
+            onSelect: () => page.give(person.userId, choice.minutes),
+          })),
+          ...(choices.length > 0 ? ["separator" as const] : []),
+          {
+            label: STUDY_MARKING_WORDS.notHere,
+            icon: "absent",
+            onSelect: () => page.give(person.userId, null),
+          },
+        ]}
+      />
+    </>
+  );
+}
+
 /** A person: face, name, the quiet line, and Here · Late · Excused. */
 function MarkRow({
   person,
@@ -210,8 +383,40 @@ function MarkRow({
   page: Ready;
   numbered: boolean;
 }) {
+  return (
+    <PersonRow
+      person={person}
+      line={person.line?.text}
+      numbered={numbered}
+      trailing={
+        <Choice<TakeAttendanceMark>
+          track="take-attendance: mark of"
+          label={TAKE_ATTENDANCE_WORDS.markOf(person.fullName)}
+          options={takeAttendanceMarkOptions(person)}
+          value={person.mark}
+          onChange={(mark) => page.tap(person.userId, mark)}
+          clearable
+        />
+      }
+    />
+  );
+}
+
+/** Their place when the list is numbered, face, name and quiet line. */
+function PersonRow({
+  person,
+  line,
+  numbered,
+  trailing,
+  wrap = false,
+}: {
+  person: TakeAttendancePerson;
+  line: string | undefined;
+  numbered: boolean;
+  trailing: ReactNode;
+  wrap?: boolean;
+}) {
   const { avatarTintFor } = useMemberDisplayNames();
-  const options = takeAttendanceMarkOptions(person);
   const face = (
     <Face
       name={person.fullName}
@@ -236,28 +441,20 @@ function MarkRow({
         )
       }
       title={person.name}
-      meta={person.line?.text}
+      meta={line}
+      wrap={wrap}
       label={
         [
           person.name,
           person.place === null
             ? null
             : TAKE_ATTENDANCE_WORDS.place(person.place),
-          person.line?.text,
+          line,
         ]
           .filter(Boolean)
           .join(", ") || undefined
       }
-      trailing={
-        <Choice<TakeAttendanceMark>
-          track="take-attendance: mark of"
-          label={TAKE_ATTENDANCE_WORDS.markOf(person.fullName)}
-          options={options}
-          value={person.mark}
-          onChange={(mark) => page.tap(person.userId, mark)}
-          clearable
-        />
-      }
+      trailing={trailing}
     />
   );
 }
@@ -274,6 +471,7 @@ const styles = StyleSheet.create({
     gap: space[3],
     paddingBottom: space[2],
   },
+  groups: { gap: space[4] },
   numbered: { flexDirection: "row", alignItems: "center", gap: space[3] },
   place: {
     ...text("meta"),

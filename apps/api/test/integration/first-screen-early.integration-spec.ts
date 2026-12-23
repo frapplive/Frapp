@@ -243,19 +243,6 @@ describeIntegration('Startup data from its early read', () => {
       event('Later', 500),
       event('Sooner', 100, { required_role_ids: [officerRole] }),
     ]);
-    await seed(
-      'study_geofences',
-      ['Library', 'House'].map((name, n) => ({
-        chapter_id: chapterId,
-        name,
-        coordinates: [
-          { lat: 42.7301, lng: -73.6788 },
-          { lat: 42.7311, lng: -73.6788 },
-          { lat: 42.7311, lng: -73.6778 },
-        ],
-        created_at: at(n),
-      })),
-    );
     await seed('chapter_document_folders', [
       {
         chapter_id: chapterId,

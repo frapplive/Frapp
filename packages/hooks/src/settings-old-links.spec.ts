@@ -69,8 +69,10 @@ describe("old Chapter settings links on web (/settings?tab=)", () => {
     ["tab=events", "/settings/chapter/calendar?tab=events"],
     ["tab=tasks", "/settings/chapter/calendar?tab=tasks"],
     ["tab=points", "/settings/chapter/points?tab=points"],
-    ["tab=hours", "/settings/chapter/points?tab=service"],
-    ["tab=geofences", "/settings/chapter/points?tab=study"],
+    ["tab=hours", "/settings/chapter/points?tab=hours"],
+    // Study zones are gone (#8758): the page that took their place.
+    ["tab=geofences", "/settings/chapter/points?tab=hours&view=study-hours"],
+    ["module=geofences", "/settings/chapter/points?tab=hours&view=study-hours"],
     ["tab=meetings", "/settings/chapter/meetings"],
     ["tab=documents", "/settings/chapter/resources?tab=documents"],
     ["tab=backwork", "/settings/chapter/resources?tab=backwork"],
@@ -90,15 +92,16 @@ describe("old Chapter settings links on web (/settings?tab=)", () => {
     ],
     [
       "tab=hours&page=service-history",
-      "/settings/chapter/points?tab=service&view=service-history",
+      "/settings/chapter/points?tab=hours&view=service-history",
     ],
     [
       "tab=geofences&page=study-zones",
-      "/settings/chapter/points?tab=study&view=study-zones",
+      "/settings/chapter/points?tab=hours&view=study-hours",
     ],
+    // The weekly study goal too.
     [
       "tab=hours&page=goal-study",
-      "/settings/chapter/points?tab=study&view=goal-study",
+      "/settings/chapter/points?tab=hours&view=study-hours",
     ],
     ["tab=meetings&page=sections", "/settings/chapter/meetings?view=sections"],
     ["tab=rush&page=stages", "/settings/chapter/recruitment?view=stages"],
@@ -158,8 +161,6 @@ describe("old Chapter settings links on web (/settings?tab=)", () => {
     // Only today's page opens one channel's settings, and the ledger on one
     // member (which the switch sends to the Directory first, #7713).
     "tab=chat&page=chat-admin&channel=c1",
-    // A zone on a page other than Study zones.
-    "tab=chat&page=chat-admin&zone=z1",
     "tab=points&page=points-ledger&member=m1",
     // Stripe's return names Plan and billing's wait, and no other page's.
     "tab=roles&checkout=success",
@@ -170,28 +171,18 @@ describe("old Chapter settings links on web (/settings?tab=)", () => {
     ).toBe("/settings");
   });
 
-  // A study zone's map editor opens the new one (#7713), as today's search
-  // link (`setting=study-zones`) and `/geofences?zone=` (sent on to
-  // `/settings` with every parameter but `tab`) name it.
+  // A study zone's map editor is gone (#8758): a link to one zone, or to a
+  // new one, opens who owes study hours, however it names it.
   it.each([
-    [
-      "tab=geofences&page=study-zones&zone=z1",
-      "/settings/chapter/points?tab=study&view=study-zones&item=z1",
-    ],
-    [
-      "tab=geofences&page=study-zones&zone=new",
-      "/settings/chapter/points?tab=study&view=study-zones&item=new",
-    ],
-    [
-      "tab=geofences&page=study-zones&setting=study-zones&zone=z1",
-      "/settings/chapter/points?tab=study&view=study-zones&item=z1",
-    ],
-    [
-      "tab=geofences&page=study-zones&zone=z1&from=app",
-      "/settings/chapter/points?tab=study&view=study-zones&item=z1",
-    ],
-  ])("/settings?%s opens %s", (search, path) => {
-    expect(web(search)).toBe(path);
+    "tab=geofences&zone=z1",
+    "tab=geofences&page=study-zones&zone=z1",
+    "tab=geofences&page=study-zones&zone=new",
+    "tab=geofences&page=study-zones&setting=study-zones&zone=z1",
+    "tab=geofences&page=study-zones&zone=z1&from=app",
+  ])("/settings?%s opens Study hours", (search) => {
+    expect(web(search)).toBe(
+      "/settings/chapter/points?tab=hours&view=study-hours",
+    );
   });
 
   it("leaves the window's own address alone", () => {
@@ -309,7 +300,7 @@ describe("old settings routes on the phone", () => {
         to: "page",
         home: {
           page: "points-and-hours",
-          tab: "service",
+          tab: "hours",
           view: "goal-service",
         },
       },
@@ -328,6 +319,14 @@ describe("old settings routes on the phone", () => {
       "/module-settings",
       { module: "chat" },
       { to: "page", home: { page: "chapter-chat", tab: "chat" } },
+    ],
+    [
+      "/module-settings",
+      { module: "geofences" },
+      {
+        to: "page",
+        home: { page: "points-and-hours", tab: "hours", view: "study-hours" },
+      },
     ],
     ["/module-settings", { module: "gone" }, { to: "group", area: "chapter" }],
     ["/channel-settings", { channelId: "c1" }, { to: "today" }],

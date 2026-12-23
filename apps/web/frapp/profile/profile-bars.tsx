@@ -5,11 +5,11 @@ import { cn } from "../ui/cn";
 import { Group } from "../ui/row";
 import { Skeleton, SkeletonFace, SkeletonWords } from "../ui/states";
 
-/** The two numbers under your name, on their way. */
+/** The numbers under your name, on their way. */
 export function FigureBars() {
   return (
     <div aria-hidden="true" className="fr:flex fr:gap-6">
-      {[0, 1].map((figure) => (
+      {[0, 1, 2].map((figure) => (
         <div key={figure} className="fr:w-face-card">
           <SkeletonWords size="heading" />
           <SkeletonWords size="meta" width="long" />

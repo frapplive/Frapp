@@ -12,7 +12,6 @@ describe("setupLinesFor (#6563)", () => {
       "roles",
       "event",
       "document",
-      "study-zone",
     ]);
   });
 
@@ -20,10 +19,16 @@ describe("setupLinesFor (#6563)", () => {
     expect(setupLinesFor(["members:view", "events:create"], {})).toEqual([]);
   });
 
+  it("has no line for whoever only manages study hours (#8758)", () => {
+    expect(setupLinesFor(["members:view", "geofences:manage"], {})).toEqual([]);
+  });
+
   it("leaves out a line whose module is off", () => {
-    expect(
-      setupLinesFor(["*"], { geofences: false, documents: false }),
-    ).toEqual(["members", "roles", "event"]);
+    expect(setupLinesFor(["*"], { documents: false })).toEqual([
+      "members",
+      "roles",
+      "event",
+    ]);
   });
 });
 

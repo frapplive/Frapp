@@ -9,6 +9,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
+import { flushSync } from "react-dom";
 import { float } from "@repo/theme/tokens";
 import { CONTROL_WORDS, menuOrder } from "@repo/validation";
 import { cn } from "./cn";
@@ -50,6 +51,13 @@ export type MenuEntry =
       /** Its symbol. Required: a symbol on every row. */
       icon: ReactNode;
       onSelect: () => void;
+      /**
+       * What it does puts the focus somewhere of its own: the message box, a
+       * dialog, a picker. It runs once the menu has closed, and the focus
+       * stays where it put it (#8755). Run while the menu is open, the menu
+       * holds the focus and then takes it back to its button.
+       */
+      movesFocus?: boolean;
       /** The address it opens, so its reads start as it is pointed at (`WarmAhead`). */
       opens?: string;
       /** A second, quieter line under the label. */
@@ -162,12 +170,39 @@ const MENU_PARTS = {
 
 type MenuKind = keyof typeof MENU_PARTS;
 
+/**
+ * What a menu does with a picked row that `movesFocus`: `after` keeps what
+ * the row does until the menu has closed, and `onCloseAutoFocus` does it
+ * then. The focus stays where the row put it; a row that put it nowhere (the
+ * thread it opens is open already) leaves it to the menu, as any other row.
+ */
+function useFocusMoved() {
+  const waiting = useRef<(() => void) | null>(null);
+  return {
+    after: (run: () => void) => {
+      waiting.current = run;
+    },
+    onCloseAutoFocus: (event: Event) => {
+      const run = waiting.current;
+      waiting.current = null;
+      if (!run) return;
+      const was = document.activeElement;
+      // Drawn at once, so what it opened has the focus by the next line.
+      flushSync(run);
+      if (document.activeElement !== was) event.preventDefault();
+    },
+  };
+}
+
 /** The rows of a menu, and of a list a row opens beside it. */
 function MenuRows({
   entries,
+  after,
   kind = "dropdown",
 }: {
   entries: MenuEntries;
+  /** Does what a picked row does once the menu has closed (`movesFocus`). */
+  after: (run: () => void) => void;
   kind?: MenuKind;
 }) {
   const host = useLayerHost();
@@ -207,7 +242,7 @@ function MenuRows({
             collisionPadding={float.edge}
             className={menuClass}
           >
-            <MenuRows entries={entry.submenu} kind={kind} />
+            <MenuRows entries={entry.submenu} after={after} kind={kind} />
           </Parts.SubContent>
         </Parts.Portal>
       </Parts.Sub>
@@ -220,7 +255,9 @@ function MenuRows({
         )}
         disabled={entry.disabled}
         data-warm={entry.opens}
-        onSelect={entry.onSelect}
+        onSelect={
+          entry.movesFocus ? () => after(entry.onSelect) : entry.onSelect
+        }
         {...choiceProps(entry.checked)}
         className={cn(
           MENU_ITEM_CLASS,
@@ -243,7 +280,6 @@ export function Menu({
   head,
   open,
   onOpenChange,
-  onCloseAutoFocus,
   disabled,
 }: {
   /** The button that opens it. It must take a ref and spread its props. */
@@ -267,15 +303,10 @@ export function Menu({
   head?: ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  /**
-   * As it closes, before the focus goes back to its button. A row that
-   * opens a layer of its own (the composer's GIF picker) prevents it, so
-   * the focus stays in that layer rather than closing it.
-   */
-  onCloseAutoFocus?: (event: Event) => void;
 }) {
   const host = useLayerHost();
   const menuClass = cn(MENU_CLASS, useFloatLayerClass());
+  const moved = useFocusMoved();
   return (
     <RadixDropdown.Root open={open} onOpenChange={onOpenChange}>
       <RadixDropdown.Trigger asChild disabled={disabled}>
@@ -289,7 +320,7 @@ export function Menu({
           collisionPadding={float.edge}
           aria-label={label}
           className={menuClass}
-          onCloseAutoFocus={onCloseAutoFocus}
+          onCloseAutoFocus={moved.onCloseAutoFocus}
         >
           {head ? (
             <>
@@ -297,7 +328,7 @@ export function Menu({
               <RadixDropdown.Separator className={MENU_SEPARATOR_CLASS} />
             </>
           ) : null}
-          <MenuRows entries={entries} />
+          <MenuRows entries={entries} after={moved.after} />
         </RadixDropdown.Content>
       </RadixDropdown.Portal>
     </RadixDropdown.Root>
@@ -319,6 +350,7 @@ export function ContextMenu({
 }) {
   const host = useLayerHost();
   const menuClass = cn(MENU_CLASS, useFloatLayerClass());
+  const moved = useFocusMoved();
   return (
     <RadixContext.Root>
       <RadixContext.Trigger asChild>{children}</RadixContext.Trigger>
@@ -327,8 +359,9 @@ export function ContextMenu({
           collisionPadding={float.edge}
           aria-label={label}
           className={menuClass}
+          onCloseAutoFocus={moved.onCloseAutoFocus}
         >
-          <MenuRows entries={entries} kind="context" />
+          <MenuRows entries={entries} after={moved.after} kind="context" />
         </RadixContext.Content>
       </RadixContext.Portal>
     </RadixContext.Root>
@@ -360,7 +393,6 @@ export function MoreMenu({
   size = "base",
   symbol = "more",
   onOpenChange,
-  onCloseAutoFocus,
 }: {
   /** Named for its thing: `moreLabel("Calendar")` is "More for Calendar". */
   label: string;
@@ -374,8 +406,6 @@ export function MoreMenu({
   size?: Extract<ControlSize, "base" | "small">;
   /** Told as it opens and closes: a row keeps itself lit while it's open. */
   onOpenChange?: (open: boolean) => void;
-  /** As it closes (`Menu`'s): a row that opens a layer of its own takes it. */
-  onCloseAutoFocus?: (event: Event) => void;
 }) {
   if (Array.isArray(entries) && entries.length === 0) return null;
   return (
@@ -383,7 +413,6 @@ export function MoreMenu({
       label={label}
       entries={entries}
       onOpenChange={onOpenChange}
-      onCloseAutoFocus={onCloseAutoFocus}
       trigger={
         <IconButton
           label={label}

@@ -178,8 +178,6 @@ export function bindQueryConnectivity(
   // `inactive` is iOS Control Center and the app switcher, not a background:
   // treating it as unfocused drops focus on every notification-shade pull,
   // which would stop a host's 10s attendance poll mid-check-in.
-  // `app/(app)/study.tsx` draws the same line for its session heartbeat:
-  // "Backgrounded means `background` — **not** 'anything but active'."
   const refocusIfSettled = (
     current: AppStateStatus | null | undefined = appState.currentState,
   ) => {

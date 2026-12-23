@@ -1,7 +1,6 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 
 const state = vi.hoisted(() => ({
   permissions: ["*"] as string[],
@@ -13,13 +12,8 @@ const state = vi.hoisted(() => ({
   members: [] as unknown[],
   entries: [] as unknown[] | undefined,
   entriesFailed: false,
-  zones: [] as unknown[] | undefined,
-  zonesFailed: false,
   adjust: vi.fn(),
   proof: vi.fn(),
-  update: vi.fn(),
-  create: vi.fn(),
-  remove: vi.fn(),
   review: vi.fn(),
   hold: null as string | null,
 }));
@@ -62,7 +56,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useMyPermissions: permissions,
   usePermissionList: () => state.permissions,
-  useGeofences: () => query(state.zones, state.zonesFailed),
 }));
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -116,56 +109,6 @@ vi.mock("@repo/hooks/use-service-entries", async (importOriginal) => ({
     isPending: false,
   }),
 }));
-vi.mock("@repo/hooks/use-study", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  useGeofences: () => query(state.zones, state.zonesFailed),
-  useUpdateGeofence: () => ({ mutateAsync: state.update, isPending: false }),
-  useCreateGeofence: () => ({ mutateAsync: state.create, isPending: false }),
-  useDeleteGeofence: () => ({ mutateAsync: state.remove, isPending: false }),
-}));
-
-// No network in a test: the campus lookup and place search answer nothing
-// unless a test says otherwise.
-const searchPlaces = vi.hoisted(() => vi.fn());
-vi.mock("@repo/hooks/map-provider", () => ({
-  MAP_STYLE_URL: "about:blank",
-  searchPlaces,
-}));
-
-// MapLibre needs WebGL, which jsdom has none of. The stand-in draws what the
-// real map lets an officer do: drop the pin, or click three corners.
-vi.mock("./zone-map", () => ({
-  ZoneMap: ({
-    draft,
-    onChange,
-  }: {
-    draft: import("@repo/validation").ZoneDraft;
-    onChange: (next: import("@repo/validation").ZoneDraft) => void;
-  }) => (
-    <div data-testid="zone-map">
-      <button
-        type="button"
-        onClick={() =>
-          onChange(
-            draft.mode === "circle"
-              ? { ...draft, center: { lat: 42.7298, lng: -73.6826 } }
-              : {
-                  ...draft,
-                  points: [
-                    { lat: 30.286, lng: -97.74 },
-                    { lat: 30.287, lng: -97.74 },
-                    { lat: 30.287, lng: -97.739 },
-                  ],
-                },
-          )
-        }
-      >
-        Draw on map
-      </button>
-    </div>
-  ),
-}));
-
 import {
   PointsLedgerRow,
   PointsLedgerView,
@@ -173,19 +116,7 @@ import {
   ServiceHistoryView,
   ServiceReviewRow,
   ServiceReviewView,
-  StudyZonesRow,
-  StudyZonesView,
 } from "./points-tools";
-
-const library = {
-  id: "z1",
-  name: "Main library",
-  is_active: true,
-  points_per_interval: 1,
-  minutes_per_point: 30,
-  min_session_minutes: 15,
-  pause_grace_minutes: 5,
-};
 
 beforeEach(() => {
   state.permissions = ["*"];
@@ -239,24 +170,16 @@ beforeEach(() => {
     { id: "e4", user_id: "me", date: "2026-11-24", status: "PENDING" },
   ];
   state.entriesFailed = false;
-  state.zones = [library];
-  state.zonesFailed = false;
   state.hold = null;
   for (const mock of [
     state.adjust,
     state.proof,
-    state.update,
-    state.create,
-    state.remove,
     state.transactionsCall,
     state.review,
     toast,
-    searchPlaces,
   ]) {
     mock.mockReset();
   }
-  searchPlaces.mockResolvedValue([]);
-  dropAllKeptDrafts();
 });
 
 describe("Points ledger", () => {
@@ -564,280 +487,5 @@ describe("Service history", () => {
     expect(
       screen.getByText("Couldn't load the chapter's service hours."),
     ).toBeInTheDocument();
-  });
-});
-
-describe("Study zones", () => {
-  it("counts the zones on its row", () => {
-    render(<StudyZonesRow onOpen={vi.fn()} />);
-    expect(screen.getByText("1 zone")).toBeInTheDocument();
-  });
-
-  it("lists each zone with what it earns", () => {
-    render(<StudyZonesView />);
-    expect(screen.getByText("Main library")).toBeInTheDocument();
-    expect(
-      screen.getByText("1 point every 30 minutes · 15 minute minimum"),
-    ).toBeInTheDocument();
-  });
-
-  it("turns a zone off, and back on when it fails", async () => {
-    state.update.mockRejectedValue(new TypeError("Failed to fetch"));
-    render(<StudyZonesView />);
-    await userEvent.click(screen.getByRole("switch"));
-    expect(state.update).toHaveBeenCalledWith({
-      id: "z1",
-      body: { is_active: false },
-    });
-    expect(toast).toHaveBeenCalledWith(
-      expect.objectContaining({
-        line: "Couldn't turn Main library off. No connection.",
-      }),
-    );
-    expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", "true");
-  });
-
-  it("draws a new zone on the map and creates it", async () => {
-    state.create.mockResolvedValue({});
-    render(<StudyZonesView />);
-    await userEvent.click(screen.getByRole("button", { name: /New zone/ }));
-    const form = screen.getByRole("form", { name: "New study zone" });
-    await userEvent.type(within(form).getByLabelText("Name"), "Folsom");
-    // Nothing drawn yet: the save says what's missing instead of sending.
-    const create = within(form).getByRole("button", { name: "Create zone" });
-    expect(create).toHaveAttribute("aria-disabled", "true");
-    await userEvent.click(await screen.findByText("Draw on map"));
-    await userEvent.click(create);
-    expect(state.create).toHaveBeenCalledWith({
-      name: "Folsom",
-      is_active: true,
-      points_per_interval: 1,
-      minutes_per_point: 30,
-      min_session_minutes: 15,
-      pause_grace_minutes: 5,
-      circle: { lat: 42.7298, lng: -73.6826, radius_m: 75 },
-    });
-    expect(toast).toHaveBeenCalledWith(
-      expect.objectContaining({
-        line: "Members can study at Folsom now.",
-      }),
-    );
-    // Back on the list.
-    expect(await screen.findByRole("switch")).toBeInTheDocument();
-  });
-
-  it("names a new zone after the place picked from search", async () => {
-    searchPlaces.mockResolvedValue([
-      {
-        id: "w1",
-        name: "Folsom Library",
-        detail: "Troy, New York",
-        lat: 42.73,
-        lng: -73.68,
-      },
-    ]);
-    render(<StudyZonesView item="new" />);
-    await userEvent.type(
-      screen.getByRole("searchbox", { name: "Find a building or address" }),
-      "Folsom",
-    );
-    await userEvent.click(
-      await screen.findByRole("option", { name: /Folsom Library/ }),
-    );
-    expect(screen.getByLabelText("Name")).toHaveValue("Folsom Library");
-    expect(
-      screen.getByText("Drag the pin to move it, or the white dot to resize."),
-    ).toBeInTheDocument();
-  });
-
-  it("edits a zone's name, rate and outline in one save", async () => {
-    state.update.mockResolvedValue({});
-    render(<StudyZonesView />);
-    await userEvent.click(screen.getByText("Main library"));
-    const form = screen.getByRole("form", { name: "Edit Main library" });
-    const name = within(form).getByLabelText("Name");
-    await userEvent.clear(name);
-    await userEvent.type(name, "Science library");
-    const every = within(form).getByLabelText(/^Every/);
-    await userEvent.clear(every);
-    await userEvent.type(every, "60");
-    await userEvent.click(within(form).getByRole("radio", { name: "Outline" }));
-    await userEvent.click(await screen.findByText("Draw on map"));
-    await userEvent.click(within(form).getByRole("button", { name: "Save" }));
-    expect(state.update).toHaveBeenCalledWith({
-      id: "z1",
-      body: {
-        name: "Science library",
-        minutes_per_point: 60,
-        coordinates: [
-          { lat: 30.286, lng: -97.74 },
-          { lat: 30.287, lng: -97.74 },
-          { lat: 30.287, lng: -97.739 },
-        ],
-      },
-    });
-  });
-
-  it("keeps an edit left mid-way, and reopens on it with Discard (#7841)", async () => {
-    render(<StudyZonesView />);
-    await userEvent.click(screen.getByText("Main library"));
-    const name = screen.getByLabelText("Name");
-    await userEvent.clear(name);
-    await userEvent.type(name, "Science library");
-    // Back to the list, not Cancel: the draft stays.
-    await userEvent.click(screen.getByRole("button", { name: "Study zones" }));
-    await userEvent.click(screen.getByText("Main library"));
-    expect(screen.getByLabelText("Name")).toHaveValue("Science library");
-    expect(screen.getByText("Draft restored")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Discard" }));
-    expect(screen.getByLabelText("Name")).toHaveValue("Main library");
-    expect(screen.queryByText("Draft restored")).not.toBeInTheDocument();
-    // Discarded: nothing comes back next time either.
-    await userEvent.click(screen.getByRole("button", { name: "Study zones" }));
-    await userEvent.click(screen.getByText("Main library"));
-    expect(screen.getByLabelText("Name")).toHaveValue("Main library");
-    expect(screen.queryByText("Draft restored")).not.toBeInTheDocument();
-  });
-
-  it("keeps a new zone left mid-way, even past the page (#7841)", async () => {
-    const first = render(<StudyZonesView />);
-    await userEvent.click(screen.getByRole("button", { name: /New zone/ }));
-    await userEvent.type(screen.getByLabelText("Name"), "Folsom");
-    // Leaving the page altogether.
-    first.unmount();
-    render(<StudyZonesView />);
-    await userEvent.click(screen.getByRole("button", { name: /New zone/ }));
-    expect(screen.getByLabelText("Name")).toHaveValue("Folsom");
-    expect(screen.getByText("Draft restored")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Discard" })).toBeInTheDocument();
-  });
-
-  it("keeps nothing after Cancel, or after a save (#7841)", async () => {
-    state.update.mockResolvedValue({});
-    render(<StudyZonesView />);
-    await userEvent.click(screen.getByText("Main library"));
-    await userEvent.type(screen.getByLabelText("Name"), " annex");
-    // Cancel asks before it throws the typing away; Keep editing keeps it.
-    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Keep editing" }),
-    );
-    expect(screen.getByLabelText("Name")).toHaveValue("Main library annex");
-    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Discard" }),
-    );
-    await userEvent.click(screen.getByText("Main library"));
-    expect(screen.getByLabelText("Name")).toHaveValue("Main library");
-    expect(screen.queryByText("Draft restored")).not.toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText("Name"), " annex");
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(state.update).toHaveBeenCalled();
-    await userEvent.click(await screen.findByText("Main library"));
-    expect(screen.getByLabelText("Name")).toHaveValue("Main library");
-    expect(screen.queryByText("Draft restored")).not.toBeInTheDocument();
-  });
-
-  it("holds the draft while a save is in flight, so leaving can't bring it back (#7841)", async () => {
-    let finish: (value: unknown) => void = () => {};
-    state.update.mockReturnValue(
-      new Promise((resolve) => {
-        finish = resolve;
-      }),
-    );
-    render(<StudyZonesView />);
-    await userEvent.click(screen.getByText("Main library"));
-    await userEvent.type(screen.getByLabelText("Name"), " annex");
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    // Away and back while the save is still being sent.
-    await userEvent.click(screen.getByRole("button", { name: "Study zones" }));
-    await userEvent.click(screen.getByText("Main library"));
-    expect(screen.queryByText("Draft restored")).not.toBeInTheDocument();
-    await act(async () => finish({}));
-  });
-
-  it("keeps the draft when a save fails (#7841)", async () => {
-    state.update.mockRejectedValue(new TypeError("Failed to fetch"));
-    render(<StudyZonesView />);
-    await userEvent.click(screen.getByText("Main library"));
-    await userEvent.type(screen.getByLabelText("Name"), " annex");
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(state.update).toHaveBeenCalled();
-    await userEvent.click(screen.getByRole("button", { name: "Study zones" }));
-    await userEvent.click(screen.getByText("Main library"));
-    expect(screen.getByLabelText("Name")).toHaveValue("Main library annex");
-    expect(screen.getByText("Draft restored")).toBeInTheDocument();
-  });
-
-  it("opens straight to a zone's editor from the address, or says it's gone", async () => {
-    const { unmount } = render(<StudyZonesView item="z1" />);
-    expect(
-      screen.getByRole("form", { name: "Edit Main library" }),
-    ).toBeInTheDocument();
-    expect(await screen.findByTestId("zone-map")).toBeInTheDocument();
-    unmount();
-    render(<StudyZonesView item="z9" />);
-    expect(screen.getByText(/isn't here any more/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Study zones" }));
-    expect(screen.getByText("Main library")).toBeInTheDocument();
-  });
-
-  it("deletes a zone only after asking", async () => {
-    state.remove.mockResolvedValue({});
-    render(<StudyZonesView item="z1" />);
-    await userEvent.click(screen.getByRole("button", { name: "Delete zone" }));
-    expect(state.remove).not.toHaveBeenCalled();
-    const dialog = screen.getByRole("dialog");
-    await userEvent.click(
-      within(dialog).getByRole("button", { name: "Delete" }),
-    );
-    expect(state.remove).toHaveBeenCalledWith("z1");
-  });
-
-  it("holds the switch and New zone while writes can't be made", () => {
-    state.hold = "You're offline";
-    render(<StudyZonesView />);
-    expect(screen.getByRole("switch")).toBeDisabled();
-    expect(screen.getByRole("button", { name: /New zone/ })).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
-  });
-
-  it("says empty, failed, and a role that can't manage zones", () => {
-    state.zones = [];
-    const first = render(<StudyZonesView />);
-    expect(screen.getByText(/No study zones yet/)).toBeInTheDocument();
-    first.unmount();
-    state.zones = undefined;
-    state.zonesFailed = true;
-    const second = render(<StudyZonesView />);
-    expect(
-      screen.getByText("Couldn't load the study zones."),
-    ).toBeInTheDocument();
-    second.unmount();
-  });
-
-  it("shows a role that can't manage zones the zones as facts (#2571)", () => {
-    state.permissions = ["members:view"];
-    const first = render(<StudyZonesView />);
-    expect(
-      screen.getByRole("button", { name: "View only. Locked for your role" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Main library")).toBeInTheDocument();
-    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: /New zone/ }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByText("Your role can't manage study zones."),
-    ).toBeNull();
-    first.unmount();
-    state.permissions = [];
-    render(<StudyZonesView />);
-    expect(
-      screen.getByRole("button", { name: "View only. Locked for your role" }),
-    ).toBeInTheDocument();
-    expect(screen.queryByText("Main library")).not.toBeInTheDocument();
   });
 });

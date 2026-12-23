@@ -4,11 +4,11 @@ import { size, space } from "../theme";
 import { Group } from "../ui/row";
 import { Skeleton, SkeletonFace, SkeletonWords } from "../ui/states";
 
-/** The two numbers under your name, on their way. */
+/** The numbers under your name, on their way. */
 export function FigureBars() {
   return (
     <View style={styles.figures}>
-      {[0, 1].map((figure) => (
+      {[0, 1, 2].map((figure) => (
         <View key={figure} style={styles.figure}>
           <SkeletonWords size="title" />
           <SkeletonWords size="meta" width="long" />

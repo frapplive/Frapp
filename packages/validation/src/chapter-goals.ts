@@ -1,9 +1,9 @@
 /**
  * Chapter goals (#1062): the limits both the API and the settings form hold a
- * goal to. Points are whole points; service and study goals are stored in
- * minutes and entered in whole hours.
+ * goal to. Points are whole points; a service goal is stored in minutes and
+ * entered in whole hours.
  */
-export const GOAL_METRICS = ["points", "service", "study"] as const;
+export const GOAL_METRICS = ["points", "service"] as const;
 export type GoalMetric = (typeof GOAL_METRICS)[number];
 
 /** The largest goal each measure accepts, in its stored unit. */
@@ -12,8 +12,6 @@ export const GOAL_TARGET_MAX: Readonly<Record<GoalMetric, number>> = {
   points: 100_000,
   // 500 service hours in a semester.
   service: 500 * 60,
-  // 80 study hours in one week.
-  study: 80 * 60,
 };
 
 /** How many roles one measure can set apart with their own goal. */

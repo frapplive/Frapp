@@ -421,6 +421,17 @@ describe("notificationTarget (3D7, #7439)", () => {
     );
   });
 
+  it("opens Hours on Study for a notice that says what study hours you owe (#8758)", () => {
+    expect(
+      notificationTarget(row({ screen: "service", view: "study" })),
+    ).toEqual({
+      place: "profile",
+      memberUserId: null,
+      profileDoor: "study",
+      reviewQueue: false,
+    });
+  });
+
   it("opens Waiting for review, not your own Hours, for an approver's notice about someone else's entry (#7897)", () => {
     const logged = row({ screen: "activity", view: "hours", entryId: "e1" });
     expect(notificationTarget(logged)).toEqual({

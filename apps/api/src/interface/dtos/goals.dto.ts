@@ -14,7 +14,6 @@ import {
 import { GOAL_ROLE_LIMIT, GOAL_TARGET_MAX } from '@repo/validation';
 import {
   GOAL_METRICS,
-  type GoalMetric,
   type GoalSet,
   type RoleGoal,
 } from '#domain/entities/chapter-goal.entity';
@@ -27,10 +26,18 @@ import type { ChapterGoals } from '../../application/services/chapter-goal.servi
  */
 const TARGET_CEILING = Math.max(...Object.values(GOAL_TARGET_MAX));
 
+/** `study` stays in the path only for the mobile builds already in the stores. */
+const GOAL_PATH_METRICS = [...GOAL_METRICS, 'study'] as const;
+export type GoalPathMetric = (typeof GOAL_PATH_METRICS)[number];
+
 export class GoalMetricParamDto {
-  @ApiProperty({ enum: GOAL_METRICS })
-  @IsIn(GOAL_METRICS)
-  metric!: GoalMetric;
+  @ApiProperty({
+    enum: GOAL_PATH_METRICS,
+    description:
+      '`study` answers 410: what a member owes is set at `PUT /v1/study-hours/requirements`.',
+  })
+  @IsIn(GOAL_PATH_METRICS)
+  metric!: GoalPathMetric;
 }
 
 export class RoleGoalDto implements RoleGoal {
@@ -42,7 +49,7 @@ export class RoleGoalDto implements RoleGoal {
     type: Number,
     nullable: true,
     description:
-      'Points for a points goal; minutes for a service or study goal. Null holds the role to no goal.',
+      'Points for a points goal; minutes for a service goal. Null holds the role to no goal.',
   })
   @ValidateIf((_object, value) => value !== null)
   @IsInt()
@@ -88,7 +95,8 @@ export class ChapterGoalsDto implements ChapterGoals {
 
   @ApiProperty({
     type: GoalSetDto,
-    description: 'Study minutes this week (Sunday to Saturday).',
+    deprecated: true,
+    description: 'Always none: see `GET /v1/study-hours/week`.',
   })
   study!: GoalSetDto;
 }
@@ -112,7 +120,8 @@ export class MyGoalsDto {
   @ApiProperty({
     type: Number,
     nullable: true,
-    description: "The caller's study minutes goal this week, or null.",
+    deprecated: true,
+    description: 'Always null: see `owed` in `GET /v1/study-hours/mine`.',
   })
-  study!: number | null;
+  study!: null;
 }

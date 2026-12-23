@@ -41,6 +41,7 @@ import {
 } from "./fraternal-order";
 import { seriesCadenceOf, type SeriesEventLike } from "./event-series";
 import { memberLabel } from "./display-names";
+import { durationWords } from "./profile-records";
 import {
   selectOwnAttendance,
   useAttendance,
@@ -384,6 +385,11 @@ export type EventPage =
       phase: EventPagePhase;
       /** The event type's name and colour key, when it has one. */
       type: { name: string; color: string | null } | null;
+      /**
+       * Its type counts study hours (#8758): people come to study, so nobody
+       * is offered an agenda or minutes. Ones already there still show.
+       */
+      studySession: boolean;
       /** The event requires the viewer: the head's Required fact. */
       required: boolean;
       when: string | null;
@@ -427,6 +433,12 @@ export type EventPage =
       cameLine: string | null;
       /** `cameLine` is on its way: the page holds its place. */
       cameReading: boolean;
+      /**
+       * After it, the viewer's own mark at a study session, "Here · 1 hour"
+       * (#8758): a host often marks as people leave. While it is on, the
+       * hours are in `live`.
+       */
+      ownStudy: string | null;
       /**
        * Start now's question, for whoever may edit an event that takes
        * attendance, in the two hours before check-in opens; else `null`.
@@ -757,6 +769,7 @@ export function useEventPage(
   // A dated event (all day, time to be decided) has no end time to say:
   // its `end_time` is the saver's midnight.
   const endShown = eventTiming(event) === "timed" ? event.end_time : null;
+  const ownMark = selectOwnAttendance(own.data);
   let live: { title: string; detail: string } | null = null;
   // Who is here, or the member's own mark, is still being read: its place is
   // held, so nothing beside or under it moves when it lands.
@@ -767,12 +780,16 @@ export function useEventPage(
     if (takes) {
       live = rosterPeople ? eventLiveLines(rosterPeople, endShown) : null;
     } else if (!own.isLoading && !own.isError) {
-      const status = selectOwnAttendance(own.data)?.status;
       live = {
-        title: status
-          ? EVENT_PAGE_WORDS.ownMark[status]
+        title: ownMark
+          ? EVENT_PAGE_WORDS.ownMark[ownMark.status]
           : EVENT_PAGE_WORDS.ownMark.none,
-        detail: liveDetail(endShown, 0),
+        detail: [
+          ownMark?.studyMinutes ? durationWords(ownMark.studyMinutes) : null,
+          liveDetail(endShown, 0),
+        ]
+          .filter(Boolean)
+          .join(" · "),
       };
     }
   }
@@ -878,6 +895,7 @@ export function useEventPage(
     event,
     phase,
     type: type ? { name: type.name, color: type.color_key ?? null } : null,
+    studySession: type?.counts_study_hours ?? false,
     required,
     when: eventPageWhen(event, now),
     facts: eventPageFacts(
@@ -910,6 +928,10 @@ export function useEventPage(
       phase === "past" &&
       ((showsRoster && onFirstTry(roster)) ||
         (viewsRoster && onFirstTry(attendance))),
+    ownStudy:
+      phase === "past" && ownMark?.studyMinutes
+        ? `${EVENT_PAGE_WORDS.ownMark[ownMark.status]} · ${durationWords(ownMark.studyMinutes)}`
+        : null,
     // Its save counts back from the start time, so it waits for the server's.
     startNow: answered ? eventStartNow(event, phase, canEdit, now) : null,
     live,

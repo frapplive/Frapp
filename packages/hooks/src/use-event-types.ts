@@ -36,6 +36,8 @@ export type EventTypeFields = {
   name: string;
   point_value: number;
   is_mandatory: boolean;
+  /** Being marked here gives study hours (#8758). */
+  counts_study_hours: boolean;
   /** One of `EVENT_TYPE_HUES`; null goes back to the derived hue (#5311). */
   color?: EventTypeHue | null;
 };

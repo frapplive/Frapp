@@ -239,7 +239,6 @@ const READS = {
   'rpc/get_channel_unread_counts': 1,
   'rpc/get_hidden_channel_ids': 1,
   'rpc/release_ring_of': 1,
-  study_geofences: 1,
   tenant_slugs: 1,
   user_settings: 1,
 };

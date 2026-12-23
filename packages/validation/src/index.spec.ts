@@ -53,8 +53,8 @@ describe("moduleRefusalFromServerMessage", () => {
       moduleKey: "hours",
     });
     expect(
-      moduleRefusalFromServerMessage(moduleDisabledMessage("geofences")),
-    ).toEqual({ moduleKey: "geofences" });
+      moduleRefusalFromServerMessage(moduleDisabledMessage("documents")),
+    ).toEqual({ moduleKey: "documents" });
   });
 
   it("is the sentence the guard has always sent, so shipped builds keep matching", () => {
@@ -67,7 +67,7 @@ describe("moduleRefusalFromServerMessage", () => {
 
   it("does not claim any other 403 message", () => {
     for (const message of [
-      "Alumni members cannot record study hours in this chapter",
+      "Alumni keep no study hours.",
       "Chapter subscription is not active; complete checkout to use this feature.",
       "Missing required permission",
       "",

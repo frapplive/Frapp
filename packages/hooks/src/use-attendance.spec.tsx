@@ -82,7 +82,8 @@ describe("useAttendance", () => {
       expect(result.current.isSuccess).toBe(true);
     });
 
-    expect(mockGet).toHaveBeenCalledWith("/v1/events/{eventId}/attendance", { signal: expect.any(AbortSignal),
+    expect(mockGet).toHaveBeenCalledWith("/v1/events/{eventId}/attendance", {
+      signal: expect.any(AbortSignal),
       params: { path: { eventId: "event-123" } },
     });
     expect(result.current.data).toEqual(mockAttendance);
@@ -154,8 +155,7 @@ describe("useAttendance", () => {
       queryClient
         .getQueryCache()
         .find({ queryKey: ["attendance", eventId], exact: true })?.options as
-        | { refetchInterval?: unknown }
-        | undefined;
+        { refetchInterval?: unknown } | undefined;
 
     it("polls at the interval a caller passes", async () => {
       const mockGet = vi.fn().mockResolvedValue(answered([]));
@@ -622,10 +622,22 @@ describe("selectOwnAttendance", () => {
       selectOwnAttendance({
         attendance: { status: "LATE", check_in_time: "2026-11-09T19:05:00Z" },
       }),
-    ).toEqual({ status: "LATE", checkInTime: "2026-11-09T19:05:00Z" });
+    ).toEqual({
+      status: "LATE",
+      checkInTime: "2026-11-09T19:05:00Z",
+      studyMinutes: null,
+    });
+    expect(selectOwnAttendance({ attendance: { status: "EXCUSED" } })).toEqual({
+      status: "EXCUSED",
+      checkInTime: null,
+      studyMinutes: null,
+    });
+    // The hours a host gave at a study event (#8758).
     expect(
-      selectOwnAttendance({ attendance: { status: "EXCUSED" } }),
-    ).toEqual({ status: "EXCUSED", checkInTime: null });
+      selectOwnAttendance({
+        attendance: { status: "PRESENT", study_minutes: 90 },
+      }),
+    ).toEqual({ status: "PRESENT", checkInTime: null, studyMinutes: 90 });
   });
 
   it("is null for no row or an unreadable one", () => {
@@ -643,7 +655,11 @@ describe("useMyAttendance", () => {
     });
 
   it("reads the member's own row", async () => {
-    const row = { id: "a-1", status: "PRESENT", check_in_time: "2026-11-07T00:52:00Z" };
+    const row = {
+      id: "a-1",
+      status: "PRESENT",
+      check_in_time: "2026-11-07T00:52:00Z",
+    };
     const mockGet = vi.fn().mockResolvedValue(answered({ attendance: row }));
     const { result } = renderHook(() => useMyAttendance("event-1"), {
       wrapper: wrapperFor({ GET: mockGet }),
@@ -651,7 +667,8 @@ describe("useMyAttendance", () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toEqual({ attendance: row });
-    expect(mockGet).toHaveBeenCalledWith("/v1/events/{eventId}/attendance/me", { signal: expect.any(AbortSignal),
+    expect(mockGet).toHaveBeenCalledWith("/v1/events/{eventId}/attendance/me", {
+      signal: expect.any(AbortSignal),
       params: { path: { eventId: "event-1" } },
     });
   });

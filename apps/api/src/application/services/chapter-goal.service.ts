@@ -31,8 +31,7 @@ const NO_GOALS = (): GoalSet => ({ everyone: null, roles: [] });
 
 /**
  * Chapter goals (#1062, `spec/behavior/activity.md` § Goals): what a chapter
- * holds its members to for points and service hours this semester and study
- * hours this week. Officers set them on each module's settings page; every
+ * holds its members to for points and service hours this semester. Officers set them on each module's settings page; every
  * member sees a ring toward theirs in Activity's "This semester" block.
  *
  * A measure has a goal for everyone and, optionally, a different goal for
@@ -54,7 +53,7 @@ export class ChapterGoalService {
 
   /**
    * The caller's own goal on each measure, for a screen that needs only the
-   * goal (the phone's Study screen and More row), without the whole standing.
+   * goal, without the whole standing.
    */
   async goalsForUser(
     chapterId: string,
@@ -172,7 +171,6 @@ export class ChapterGoalService {
     return {
       points: pick(goals.points),
       service: pick(goals.service),
-      study: pick(goals.study),
     };
   }
 
@@ -184,7 +182,6 @@ export class ChapterGoalService {
     const goals: ChapterGoals = {
       points: NO_GOALS(),
       service: NO_GOALS(),
-      study: NO_GOALS(),
     };
     for (const row of rows) {
       if (!(GOAL_METRICS as readonly string[]).includes(row.metric)) continue;

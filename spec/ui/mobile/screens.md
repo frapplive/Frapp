@@ -72,9 +72,7 @@ This page replaced a 35,040-word spec of the old look in December 2026 (#8487). 
 
 ### s10 Study hours
 
-- A live session is recovered from the server on mount, so a relaunch mid-session does not strand the member.
-- The timer shows credited time re-derived from the session's own `last_heartbeat_at`, never an accumulated counter.
-- The heartbeat runs in the foreground only, and foreground state is mirrored to pause and resume.
+- The timer's time is the server's start time, never a counter the phone keeps, so a relaunch or a day in the background shows the right time ([`study-hours.md` § On your own](../../behavior/study-hours.md#on-your-own)).
 
 ### s13 Directory
 

@@ -6,11 +6,11 @@ import { GOAL_METRICS, type GoalMetric } from '@repo/validation';
  *
  * - `points`: points this semester, in points.
  * - `service`: approved service hours this semester, in minutes.
- * - `study`: study hours this week (the Study screen's Sunday week), in
- *   minutes.
+ *
+ * The table may still hold `study` rows, which nothing reads: what a member
+ * owes in study hours is set for them (`study_hour_requirements`, #8758).
  */
-// One list of measures, shared with the settings form and the hooks; the
-// migration's `metric` check is its third copy.
+// One list of measures, shared with the settings form and the hooks.
 export { GOAL_METRICS, type GoalMetric };
 
 /**

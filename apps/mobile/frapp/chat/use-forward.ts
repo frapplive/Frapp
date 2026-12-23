@@ -26,11 +26,11 @@ import type { ComposerTarget } from "@repo/chat-core/composer-target";
 /**
  * Forward in one conversation on the phone (#7028; web's `conversation.tsx`,
  * #6524; `spec/behavior/chat/README.md` § Forward). The picker asks only
- * where, and the message then waits above that conversation's composer.
+ * where, and the message then waits in that conversation's composer.
  * Picked for another conversation, it is held for the moment it takes to
  * open (`staged-forward`) and that conversation is pushed; its screen takes
  * it as it comes to the front. Going back from it forwards nothing: the
- * strip goes with its screen, and a forward the pushed screen never took (a
+ * message goes with its screen, and a forward the pushed screen never took (a
  * conversation that didn't load) is let go as this one comes back to the
  * front, since the phone keeps it mounted underneath, where web's leaves.
  *
@@ -126,7 +126,7 @@ export function useForward({
     async (messageId: string, note: string, mentionPicks: MentionPick[]) => {
       await forward(messageId, note, mentionPicks);
       onLanded();
-      // The strip going is all a screen reader would otherwise get.
+      // The message leaving the box is all a screen reader would otherwise get.
       toast({ line: FORWARD_DONE_ANNOUNCEMENT });
     },
     [forward, onLanded],

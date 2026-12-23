@@ -27,8 +27,8 @@ const TONE_CLASSES = {
  * fading into it, or a large portrait circle when you have none; a press on
  * either opens Change photo. Under it your name, your status as one quiet
  * line with its dot (no pill), which opens the four statuses and your own
- * line, and your points and service hours as two numbers, each opening its
- * page. Each number is drawn only where the chapter uses its module.
+ * line, and your points, service hours and study hours as three numbers,
+ * each opening its page. Each number is drawn only where the chapter uses its module.
  */
 export function ProfileTop({
   name,

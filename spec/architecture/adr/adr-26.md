@@ -1,6 +1,6 @@
 ### ADR-26: Discord bot imports copy attachments inside Supabase, through an Edge Function (2026-09-29)
 
-> **2026-12-22:** the Discord import was removed ([#8715](https://github.com/frapplive/Frapp/issues/8715), Paul), so nothing calls the function any more. It goes in a follow-up. The decision and its reasons are kept below as they were.
+> **2026-12-22:** the Discord import was removed ([#8715](https://github.com/frapplive/Frapp/issues/8715), Paul), and the function, its CI check and its deploy step went with it. The files named below are in git history. The decision and its reasons are kept below as they were.
 
 **Decision:** The owner chose this on 2026-09-29 as option 1 on [#2848](https://github.com/pdcarlson/Frapp/issues/2848).
 

@@ -3,6 +3,7 @@ import {
   ArrayMinSize,
   IsArray,
   IsEnum,
+  IsInt,
   IsUUID,
   IsLatitude,
   IsLongitude,
@@ -12,9 +13,11 @@ import {
   IsString,
   Max,
   MaxLength,
+  Min,
   ValidateIf,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { STUDY_MARK_MINUTES_MAX } from '@repo/validation';
 import type {
   AttendanceMark,
   EventAttendanceStatus,
@@ -264,6 +267,14 @@ export class EventAttendanceDto {
   })
   checked_in_by: string | null;
 
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description:
+      "The study time a host's Here or Late gave, in minutes. Null when the event's type counts no study hours, and on a member's own check-in.",
+  })
+  study_minutes?: number | null;
+
   @ApiProperty({ format: 'date-time' })
   created_at: string;
 }
@@ -301,6 +312,18 @@ export class SetAttendanceMarkDto {
   @ValidateIf((dto: SetAttendanceMarkDto) => dto.status !== null)
   @IsEnum(ATTENDANCE_MARKS)
   status: AttendanceMark | null;
+
+  @ApiPropertyOptional({
+    minimum: 1,
+    maximum: STUDY_MARK_MINUTES_MAX,
+    description:
+      'At an event whose type counts study hours, the study time this Here or Late gives, in minutes. Left out, it gives the whole session. Ignored for any other event and any other mark.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(STUDY_MARK_MINUTES_MAX)
+  study_minutes?: number;
 }
 
 /** "Mark all here": the people the organizer's list showed as not marked. */
@@ -417,6 +440,14 @@ export class AttendanceRosterRowDto {
   check_in_time: string | null;
 
   @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      "The study time the mark gave, in minutes. Null when it gave none, a member's own check-in included.",
+  })
+  study_minutes: number | null;
+
+  @ApiProperty({
     type: AttendanceRosterExcuseDto,
     nullable: true,
     description:
@@ -461,6 +492,14 @@ export class AttendanceRosterDto {
 
   @ApiProperty({ type: AttendanceRosterCountsDto })
   counts: AttendanceRosterCountsDto;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      "What Here gives at this event unless the host changes it, in minutes: the whole session. Null when the event's type counts no study hours.",
+  })
+  study_minutes: number | null;
 
   @ApiProperty({
     type: [AttendanceRosterRowDto],

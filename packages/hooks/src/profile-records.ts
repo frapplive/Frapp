@@ -6,14 +6,11 @@
  * (`apps/mobile/frapp/profile/`) say the same thing in the same order.
  *
  * Pure: the reads are the existing hooks (`useMyPoints`,
- * `useActivityStanding`, `useServiceEntries`, `useStudySessions`), and
- * everything here turns their bodies into what a row says.
+ * `useActivityStanding`, `useServiceEntries`), and everything here turns
+ * their bodies into what a row says. The Study side's rows are
+ * `study-hours.ts`.
  */
-import {
-  formatMinutesRounded,
-  formatWeekdayDay,
-  localIsoDate,
-} from "@repo/formatting";
+import { formatDay, formatWeekdayDay, localIsoDate } from "@repo/formatting";
 import {
   DEFAULT_POINT_WORDS,
   meetingRecordingLengthLabel,
@@ -28,7 +25,6 @@ import {
 import type { ActivityStanding } from "./activity-standing";
 import { onFirstTry } from "./first-try";
 import { isRecord, num, records, str } from "./narrow";
-import { zeroAward, type StudySessionModel } from "./study/session";
 
 export const PROFILE_RECORDS_WORDS = {
   // Points (R9bRecord), each in the chapter's own word (#7551).
@@ -46,23 +42,20 @@ export const PROFILE_RECORDS_WORDS = {
   serviceHour: "service hour",
   /** The number's label under your name (Paul, 2026-12-14). */
   serviceHoursTitle: "Service hours",
-  studyHours: "study hours this week",
+  studyHoursTitle: "Study hours",
+  studyHour: "study hour",
+  studyHours: "study hours",
   hoursViews: "Service or study",
   service: "Service",
   study: "Study",
   logHours: "Log hours",
   noService: "No service hours logged yet.",
-  noStudy: "No study sessions yet.",
   loadingHours: "Loading your hours",
   hoursFailed: "Your hours didn't load",
   // The words a status symbol shows on hover or tap.
   approved: "Approved",
   waiting: "Waiting for approval",
   notApproved: "Not approved",
-  /** A study session that credited nothing. */
-  noCredit: (words: PointWords) => `No ${words.points}`,
-  studyingNow: "Studying now",
-  studySession: "Study session",
   // One service entry, opened (R15Profile).
   entryTitle: "Service entry",
   proof: "Proof",
@@ -104,13 +97,13 @@ export const PROFILE_RECORDS_WORDS = {
 
 const WORDS = PROFILE_RECORDS_WORDS;
 
-// ── The two numbers under your name (Paul, 2026-12-14) ─────────────────
+// ── The numbers under your name (Paul, 2026-12-14) ─────────────────────
 
 /** One of the numbers under your name: what it says, and what it opens. */
 export interface ProfileFigure {
   /** "120", "6.5". */
   figure: string;
-  /** "Points" in the chapter's word, or "Service hours". */
+  /** "Points" in the chapter's word, "Service hours" or "Study hours". */
   label: string;
   /** "120 points", "6.5 service hours", for a screen reader. */
   spoken: string;
@@ -120,7 +113,7 @@ type FirstTry = Parameters<typeof onFirstTry>[0];
 
 /**
  * Which parts of your own Profile are still on their way, on both apps. The
- * two numbers land together, and so do the card's rows, so none of them
+ * numbers land together, and so do the card's rows, so none of them
  * pushes the others down; a read that failed or can't be sent holds nothing.
  */
 export function ownProfileComing(reads: {
@@ -145,28 +138,32 @@ export function ownProfileComing(reads: {
 }
 
 /**
- * The two numbers under your name on your Profile, phone and web (Paul,
+ * The numbers under your name on your Profile, phone and web (Paul,
  * 2026-12-14, "Two numbers that open pages", replacing the About / Points /
- * Hours switch): your points this semester, the number the Points page
- * leads with (`pointsRecord`), and your approved service hours this
- * semester, the number Hours leads with (`hoursHeadlines`). Each is `null`
- * where its module is off or its read hasn't answered, so the page leaves it
- * out rather than drawing a zero it doesn't know.
+ * Hours switch; study hours joined them with #8758): your points this
+ * semester, the number the Points page leads with (`pointsRecord`), then
+ * your service and study hours, the two Hours leads with
+ * (`hoursHeadlines`). Each is `null` where its module is off or its read
+ * hasn't answered, so the page leaves it out rather than drawing a zero it
+ * doesn't know.
  */
 export function profileFigures(input: {
   points: { on: boolean; data: unknown };
   hours: { on: boolean; standing: ActivityStanding | undefined };
   words?: PointWords;
-}): { points: ProfileFigure | null; hours: ProfileFigure | null } {
+}): {
+  points: ProfileFigure | null;
+  hours: ProfileFigure | null;
+  study: ProfileFigure | null;
+} {
   const words = input.words ?? DEFAULT_POINT_WORDS;
   // The balance alone: `pointsRecord` would also word and sort every line.
   const balance =
     input.points.on && isRecord(input.points.data)
       ? num(input.points.data, "balance")
       : null;
-  const service = input.hours.on
-    ? hoursHeadlines(input.hours.standing).service
-    : null;
+  const heads = input.hours.on ? hoursHeadlines(input.hours.standing) : null;
+  const service = heads?.service;
   return {
     points:
       balance === null
@@ -181,6 +178,13 @@ export function profileFigures(input: {
           figure: service.figure,
           label: WORDS.serviceHoursTitle,
           spoken: `${service.figure} ${service.figure === "1" ? WORDS.serviceHour : WORDS.serviceHours}`,
+        }
+      : null,
+    study: heads?.study
+      ? {
+          figure: heads.study.figure,
+          label: WORDS.studyHoursTitle,
+          spoken: heads.study.spoken,
         }
       : null,
   };
@@ -284,6 +288,29 @@ export function durationWords(minutes: number): string {
 export function hoursFigure(minutes: number): string {
   const tenths = Math.round(Math.max(0, minutes) / 6);
   return tenths % 10 === 0 ? String(tenths / 10) : (tenths / 10).toFixed(1);
+}
+
+/**
+ * Time studied as hours, to a tenth and never rounded up: 112 minutes is
+ * "1.8", so what is still short never reads as done.
+ */
+export function studyFigure(minutes: number): string {
+  return String(Math.floor(Math.max(0, minutes) / 6) / 10);
+}
+
+/** Study hours owed, exactly as they were set: 90 is "1.5", 75 is "1.25". */
+export function studyOwedFigure(minutes: number): string {
+  return String(Math.round((Math.max(0, minutes) / 60) * 100) / 100);
+}
+
+/**
+ * What is done of an amount owed: to a tenth like any time studied, but never
+ * less than the amount once it is done, so 75 of 75 minutes is "1.25 of 1.25".
+ */
+export function studyDoneFigure(done: number, owed: number): string {
+  const figure = studyFigure(done);
+  const whole = studyOwedFigure(owed);
+  return done >= owed && Number(figure) < Number(whole) ? whole : figure;
 }
 
 // ── Points (R9bRecord) ──────────────────────────────────────────────────
@@ -481,15 +508,66 @@ function headline(
   };
 }
 
+/** Half a year of days: past it, a day needs its year to be read right. */
+const DUE_YEAR_AFTER_DAYS = 183;
+
+/**
+ * The day study hours are due, in `format`'s words. In December a January day
+ * is plainly the next one, so its year is said only when it is over half a
+ * year off: a phone's row and tile have no room for more.
+ */
+export function studyDueDay(
+  dueOn: string,
+  now: Date,
+  format: (value: string, now: Date) => string | null,
+): string | null {
+  const due = new Date(`${dueOn}T12:00:00`);
+  const days = Math.abs(due.getTime() - now.getTime()) / 86_400_000;
+  return format(dueOn, days <= DUE_YEAR_AFTER_DAYS ? due : now);
+}
+
+/**
+ * What you have done of the study hours you owe, or this semester's when you
+ * owe none (#8758): "1.8 of 3 study hours this week", "2 of 6 study hours by
+ * January 31", "12.5 study hours this semester".
+ */
+function studyHeadline(
+  study: NonNullable<ActivityStanding["study"]>,
+  now: Date,
+): HoursHeadline {
+  const { owed } = study;
+  const figure = owed
+    ? studyDoneFigure(owed.done_minutes, owed.minutes)
+    : studyFigure(study.semester_minutes);
+  const whole = owed ? studyOwedFigure(owed.minutes) : null;
+  const of = whole === null ? null : `of ${whole}`;
+  const due = owed?.due_on ? studyDueDay(owed.due_on, now, formatDay) : null;
+  const when = !owed
+    ? "this semester"
+    : owed.kind === "once" && due
+      ? `by ${due}`
+      : "this week";
+  const label = `${(whole ?? figure) === "1" ? WORDS.studyHour : WORDS.studyHours} ${when}`;
+  return {
+    figure,
+    of,
+    label,
+    spoken: [figure, of, label].filter(Boolean).join(" "),
+  };
+}
+
 /**
  * The two numbers at the top of Hours, from the standing (`GET
  * /v1/activity/standing`, the read the semester's numbers already come
  * from): approved service hours this semester against the chapter's goal,
- * and this week's study hours against yours. A part the standing couldn't
+ * and your study hours against what you owe. A part the standing couldn't
  * read is `null`, and the screen leaves its number out rather than drawing
  * a zero it doesn't know.
  */
-export function hoursHeadlines(standing: ActivityStanding | undefined): {
+export function hoursHeadlines(
+  standing: ActivityStanding | undefined,
+  now: Date = new Date(),
+): {
   service: HoursHeadline | null;
   study: HoursHeadline | null;
   /** "1 hour waiting for approval", or `null` with nothing waiting. */
@@ -505,74 +583,11 @@ export function hoursHeadlines(standing: ActivityStanding | undefined): {
           WORDS.serviceHours,
         )
       : null,
-    study: study
-      ? headline(study.minutes, study.goal_minutes, WORDS.studyHours)
-      : null,
+    study: study ? studyHeadline(study, now) : null,
     waiting:
       service && service.pending_minutes > 0
         ? `${durationWords(service.pending_minutes)} waiting for approval`
         : null,
-  };
-}
-
-// ── Study rows (R15Profile) ─────────────────────────────────────────────
-
-export interface StudyLine {
-  id: string;
-  /** Where: the zone's name, or "Study session". */
-  title: string;
-  /** "Tuesday, November 24", or "Studying now". */
-  meta: string;
-  /**
-   * "1h 30m": `formatMinutesRounded`, the one format both apps give a study
-   * duration (#5579), as today's study rows do.
-   */
-  duration: string;
-  /**
-   * Only a session that credited nothing carries a symbol (R15Profile;
-   * `zeroAward` in `@repo/hooks/study/session`): its word ("Ended early")
-   * and why, with no points. A session that ran its course, or one closed
-   * in the background (`PAUSED_EXPIRED`, which keeps its points), has none.
-   */
-  noCredit: { word: string; detail: string } | null;
-  /** The whole row for a screen reader. */
-  spoken: string;
-}
-
-/** How many of the newest sessions the Study list shows, on both apps. */
-export const STUDY_ROWS_SHOWN = 10;
-
-/**
- * A study session as its row reads on both apps: where, when, how long, and
- * a symbol only when it credited nothing. Study has no approval (Paul,
- * 2026-11-28), so a session that awarded its points carries none.
- */
-export function studyLine(
-  session: StudySessionModel,
-  zoneName: string | null,
-  now: Date = new Date(),
-  words: PointWords = DEFAULT_POINT_WORDS,
-): StudyLine {
-  const award = zeroAward(session.status);
-  const title = zoneName ?? WORDS.studySession;
-  const meta =
-    session.status === "ACTIVE"
-      ? WORDS.studyingNow
-      : (formatWeekdayDay(session.startTime, now) ?? "");
-  const duration = formatMinutesRounded(session.totalForegroundMinutes);
-  const none = WORDS.noCredit(words);
-  const noCredit = award
-    ? { word: award.word, detail: `${none} · ${award.reason}` }
-    : null;
-  return {
-    id: session.id,
-    title,
-    meta,
-    duration,
-    noCredit,
-    spoken: [title, meta, duration, noCredit?.word, noCredit && none]
-      .filter(Boolean)
-      .join(", "),
   };
 }
 

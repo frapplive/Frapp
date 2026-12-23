@@ -23,6 +23,7 @@ The Activity page is gone: since 2026-12-17 its addresses open Calendar's Tasks 
 
 ## Standing
 - The semester's start is the rollover's ([`semester-rollover.md` § Historical Data](semester-rollover.md#historical-data)). If it can't be read, the parts that need it fail, because a total for all time would look like this semester's.
+- Its study part counts what the member owes ([`study-hours.md`](study-hours.md#who-owes-hours)), not a goal.
 
 ### Required events
 - Who an event holds is the absence sweep's own rule, read in one place for both the count in Standing and Calendar's Required filter, so they can't disagree about one event.
@@ -36,6 +37,7 @@ The Activity page is gone: since 2026-12-17 its addresses open Calendar's Tasks 
 - A claim row per chapter, member and week is what stops a second push, because every API replica runs the sweep.
 
 ## Goals
+- Goals are for points and service hours. Study hours are set person by person instead ([`study-hours.md`](study-hours.md#who-owes-hours)); the read still sends an empty study goal, and setting one is refused, for phone builds up to 0.20.0.
 - A role can be set apart with no number. That means its holders have no goal, not that they fall back to everyone's.
 - A member with several roles set apart is held to the highest-ranked one.
 - A deleted role stays in the stored list and is dropped when goals are read.

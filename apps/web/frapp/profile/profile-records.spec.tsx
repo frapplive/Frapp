@@ -8,10 +8,11 @@ import { ProfilePane } from "./profile-pane";
 
 /**
  * Your Profile's Points and Hours tabs (#6454, 3D6, #7438; R9bRecord,
- * R9bHours, R15Profile): a tab only where its module is on, every line
+ * R9bHours, R15Profile): a number only where its module is on, every line
  * behind the points, service entries as symbols, a not-approved entry
  * opened to who said no and their words, Log hours greyed until proof when
- * the chapter asks, and Withdraw asked first.
+ * the chapter asks, and Withdraw asked first. The Study list is
+ * `study-list.spec.tsx`'s.
  */
 
 const MAYA_ID = "22222222-2222-4222-8222-222222222222";
@@ -21,7 +22,6 @@ const state = vi.hoisted(() => ({
   permissions: [] as string[],
   workflows: undefined as { key: string; enabled: boolean }[] | undefined,
   entries: [] as Record<string, unknown>[],
-  sessions: [] as Record<string, unknown>[],
   create: vi.fn(),
   requestUpload: vi.fn(),
   put: vi.fn(),
@@ -46,6 +46,7 @@ vi.mock("../chat/chapter-modules", () => ({
     status: "ready",
     isEnabled: (key: string) => state.modules.has(key),
   }),
+  usePaidWriteHold: () => ({ hold: null, loading: false }),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -62,10 +63,21 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     },
     isError: false,
   }),
-  useStudySessions: () => ({ data: state.sessions, isError: false }),
-  useGeofences: () => ({ data: [] }),
   useRequestServiceProofUploadUrl: () => ({ mutateAsync: state.requestUpload }),
   putSignedUpload: state.put,
+}));
+// Your study sessions and timer (#8758), with nothing pressed here.
+vi.mock("@repo/hooks/use-study-hours", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useMyStudyHours: () => ({
+    data: { can_start: true, running: null, sessions: [] },
+    isError: false,
+  }),
+  useNextStudySessions: () => [],
+  useRefreshStudyHours: () => vi.fn(),
+  useStartStudyTimer: () => ({ mutate: vi.fn(), isPending: false }),
+  useStopStudyTimer: () => ({ mutate: vi.fn(), isPending: false }),
+  useRemoveStudySession: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 // About's own reads (Pick your roles, More details) aren't this spec's:
 // `profile-pane.spec.tsx` covers them.
@@ -106,7 +118,6 @@ beforeEach(() => {
   state.modules = new Set(["points", "hours"]);
   state.permissions = ["service:log"];
   state.workflows = undefined;
-  state.sessions = [];
   state.entries = serviceEntriesFixture();
   state.create.mockReset().mockResolvedValue({});
   state.requestUpload.mockReset().mockResolvedValue({
@@ -121,24 +132,43 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-/** The two numbers under your name, by what each says aloud. */
+/** The three numbers under your name, by what each says aloud. */
 const POINTS = /^[\d,]+ (points|merits)$/;
 const HOURS = /^[\d,]+ service hours$/;
+const STUDY = /^[\d.,]+ study hours this semester$/;
 const figures = () =>
   screen
     .queryAllByRole("button")
     .map((button) => button.getAttribute("aria-label") ?? "")
-    .filter((label) => POINTS.test(label) || HOURS.test(label));
+    .filter((label) =>
+      [POINTS, HOURS, STUDY].some((figure) => figure.test(label)),
+    );
 const onPage = (name: string) =>
   screen.queryByRole("heading", { level: 1, name }) !== null;
 
-describe("the two numbers (Paul, 2026-12-14)", () => {
-  it("show points and service hours where the chapter uses both, and no tabs", () => {
+describe("the three numbers (Paul, 2026-12-14; #8758)", () => {
+  it("show points, service and study hours where the chapter uses both, and no tabs", () => {
     open();
-    expect(figures()).toHaveLength(2);
-    expect(figures()[0]).toMatch(POINTS);
-    expect(figures()[1]).toMatch(HOURS);
+    expect(figures()).toEqual([
+      "164 points",
+      "3 service hours",
+      "6.5 study hours this semester",
+    ]);
+    expect(screen.getByText("Study hours")).toBeTruthy();
     expect(screen.queryByRole("tab", { name: "About" })).toBeNull();
+  });
+
+  it("open Hours on the one pressed: service hours or study hours", async () => {
+    const user = userEvent.setup();
+    const selected = () =>
+      screen.getByRole("tab", { selected: true }).textContent;
+    open();
+    await user.click(screen.getByRole("button", { name: STUDY }));
+    expect(onPage("Hours")).toBe(true);
+    expect(selected()).toMatch(/^Study/);
+    await user.click(screen.getByRole("button", { name: /Profile/ }));
+    await user.click(screen.getByRole("button", { name: HOURS }));
+    expect(selected()).toMatch(/^Service/);
   });
 
   it("leave out a number whose module is off, and draw none with both off", () => {
@@ -147,6 +177,11 @@ describe("the two numbers (Paul, 2026-12-14)", () => {
     expect(figures()).toHaveLength(1);
     expect(figures()[0]).toMatch(POINTS);
     unmount();
+    state.modules = new Set(["hours"]);
+    const hours = open();
+    expect(figures()).toHaveLength(2);
+    expect(figures()[1]).toMatch(STUDY);
+    hours.unmount();
     state.modules = new Set();
     open();
     expect(figures()).toEqual([]);
@@ -233,21 +268,8 @@ describe("Points", () => {
 });
 
 describe("the chapter's word for points (#7551)", () => {
-  it("names the number, the page, the total and a study row's no-credit in it", async () => {
+  it("names the number, the page and the total in it", async () => {
     pointWords.current = { point: "merit", points: "merits" };
-    state.sessions = [
-      {
-        id: "early",
-        geofence_id: null,
-        status: "EXPIRED",
-        start_time: "2026-12-08T12:00:00Z",
-        end_time: "2026-12-08T12:40:00Z",
-        last_heartbeat_at: "2026-12-08T12:40:00Z",
-        paused_at: null,
-        total_foreground_minutes: 40,
-        points_awarded: false,
-      },
-    ];
     const user = userEvent.setup();
     open();
     expect(figures()[0]).toMatch(/ merits$/);
@@ -256,22 +278,11 @@ describe("the chapter's word for points (#7551)", () => {
     expect(screen.getByText("164")).toBeTruthy();
     expect(screen.getByText("merits")).toBeTruthy();
     expect(screen.queryByText("points")).toBeNull();
-    await user.click(screen.getByRole("button", { name: /Profile/ }));
-    await user.click(screen.getByRole("button", { name: HOURS }));
-    await user.click(screen.getByRole("tab", { name: /^Study/ }));
-    const list = screen.getByRole("list", { name: "Study" });
-    expect(
-      within(list)
-        .getByRole("button", { name: /^Ended early/ })
-        .getAttribute("aria-label"),
-    ).toBe(
-      "Ended early. No merits · You left the study zone, or the app stopped reporting",
-    );
   });
 });
 
 describe("Hours", () => {
-  it("draws the two numbers and each entry's state as a symbol with its word", async () => {
+  it("draws its two numbers and each entry's state as a symbol with its word", async () => {
     const user = userEvent.setup();
     open();
     await user.click(screen.getByRole("button", { name: HOURS }));
@@ -279,7 +290,7 @@ describe("Hours", () => {
       screen.getByRole("group", { name: "3 of 5 service hours" }),
     ).toBeTruthy();
     expect(
-      screen.getByRole("group", { name: "6.5 study hours this week" }),
+      screen.getByRole("group", { name: "6.5 study hours this semester" }),
     ).toBeTruthy();
     expect(screen.getByText("1 hour waiting for approval")).toBeTruthy();
     expect(screen.getByRole("tab", { name: /^Service\s*3$/ })).toBeTruthy();
@@ -342,47 +353,6 @@ describe("Hours", () => {
     expect(state.remove).not.toHaveBeenCalled();
     await user.click(within(ask).getByRole("button", { name: "Withdraw" }));
     expect(state.remove).toHaveBeenCalledWith("wait", expect.anything());
-  });
-});
-
-describe("Study rows", () => {
-  const session = (overrides: Record<string, unknown>) => ({
-    id: "s",
-    geofence_id: null,
-    status: "COMPLETED",
-    start_time: "2026-12-08T12:00:00Z",
-    end_time: "2026-12-08T13:30:00Z",
-    last_heartbeat_at: "2026-12-08T13:30:00Z",
-    paused_at: null,
-    total_foreground_minutes: 90,
-    points_awarded: true,
-    ...overrides,
-  });
-
-  it("read as the phone's: 1h 30m, and a symbol only for no credit", async () => {
-    const user = userEvent.setup();
-    state.sessions = [
-      session({ id: "done" }),
-      session({
-        id: "bg",
-        status: "PAUSED_EXPIRED",
-        total_foreground_minutes: 20,
-      }),
-      session({ id: "early", status: "EXPIRED", total_foreground_minutes: 40 }),
-    ];
-    open();
-    await user.click(screen.getByRole("button", { name: HOURS }));
-    await user.click(screen.getByRole("tab", { name: /^Study/ }));
-    const list = screen.getByRole("list", { name: "Study" });
-    expect(within(list).getByText("1h 30m")).toBeTruthy();
-    expect(within(list).getByText("20m")).toBeTruthy();
-    const symbols = within(list).getAllByRole("button", {
-      name: /^Ended early/,
-    });
-    expect(symbols).toHaveLength(1);
-    expect(symbols[0]!.getAttribute("aria-label")).toBe(
-      "Ended early. No points · You left the study zone, or the app stopped reporting",
-    );
   });
 });
 

@@ -50,7 +50,7 @@ export function newActionPath(key: PlusSheetActionKey): string {
       return SHELL_PATHS.eventNew;
     case "newTask":
       return SHELL_PATHS.taskNew;
-    // Your Profile's Hours tab holds Log hours and the study session (3D7,
+    // Your Profile's Hours tab holds Log hours and the study timer (3D7,
     // #7439), as web's New opens `/profile?open=service&new=1`.
     case "logHours":
       return profilePath("service", { logHours: true });

@@ -116,7 +116,7 @@ const SAMPLES: Readonly<Record<string, Record<string, string>[]>> = {
   "/minutes-details": [{ id: "m-1" }],
   "/minutes-transcript": [{ id: "m-1" }],
   "/minutes": [{ id: "m-1" }],
-  "/module-settings": [{ module: "study" }, { module: "study", page: "x" }],
+  "/module-settings": [{ module: "hours" }, { module: "hours", page: "x" }],
   "/notifications": [{ screen: "chat_reports" }],
   "/photo-album": [{ id: "a-1" }, { id: "a-1", add: "1" }],
   "/preferences": [{ page: "account" }, { page: "account", from: "link" }],

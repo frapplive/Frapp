@@ -641,7 +641,8 @@ function ReadyBody({
           onUnsavedNotes={onUnsavedNotes}
           onChangeSuggestion={onChangeSuggestion}
           onRecord={recorder.record}
-          startElsewhere={recorder.startsMinutes}
+          // A study session has no minutes to start (#8758).
+          startElsewhere={recorder.startsMinutes || page.studySession}
         />
       )}
       {page.excuses && page.excuses.rows.length > 0 ? (
@@ -710,7 +711,11 @@ function EventHead({
   const where = page.event.location?.trim() || null;
   const meta = [posted, where].filter(Boolean).join(" · ");
   const live = page.phase === "live" ? page.live : null;
-  const came = page.phase === "past" ? page.cameLine : null;
+  // Your own hours after how many came, at a study session (#8758).
+  const came =
+    page.phase === "past"
+      ? [page.cameLine, page.ownStudy].filter(Boolean).join(" · ") || null
+      : null;
   const reading = page.liveReading || page.cameReading;
   return (
     <View style={[styles.inset, styles.head]}>

@@ -213,6 +213,7 @@ function ready(overrides: Partial<Ready> = {}): Ready {
     } as Ready["event"],
     phase: "upcoming",
     type: { name: "Chapter meeting", color: null },
+    studySession: false,
     required: true,
     when: "Sunday, December 6 · 6:48 – 7:48 PM",
     facts: [
@@ -229,6 +230,7 @@ function ready(overrides: Partial<Ready> = {}): Ready {
     attendanceAction: null,
     attendanceComplete: false,
     cameLine: null,
+    ownStudy: null,
     startNow: null,
     live: null,
     liveReading: false,

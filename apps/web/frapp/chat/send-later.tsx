@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
   SCHEDULE_COPY,
   scheduleDayRange,
@@ -44,9 +44,6 @@ export function SendLater({
 }) {
   const [open, setOpen] = useState(false);
   const [picking, setPicking] = useState(false);
-  // "Pick a day and time" opens its dialog once the menu has closed, so
-  // the dialog takes the focus rather than the clock getting it back.
-  const opening = useRef(false);
   const entries = (): MenuEntry[] => [
     ...sendLaterPresets(new Date()).map((preset): MenuEntry => ({
       label: preset.label,
@@ -58,9 +55,9 @@ export function SendLater({
     {
       label: SCHEDULE_COPY.pickDayAndTime,
       icon: <S.calendar />,
-      onSelect: () => {
-        opening.current = true;
-      },
+      // Its dialog takes the focus.
+      movesFocus: true,
+      onSelect: () => setPicking(true),
     },
   ];
   return (
@@ -73,12 +70,6 @@ export function SendLater({
           align="end"
           label={SCHEDULE_COPY.sendLater}
           entries={entries}
-          onCloseAutoFocus={(event) => {
-            if (!opening.current) return;
-            opening.current = false;
-            event.preventDefault();
-            setPicking(true);
-          }}
           trigger={
             <IconButton label={SCHEDULE_COPY.sendLater}>
               <S.time aria-hidden="true" />

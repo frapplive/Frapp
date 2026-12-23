@@ -3008,14 +3008,14 @@ export interface paths {
         post?: never;
         /**
          * Delete an event, or cancel a recurring series from now forward
-         * @description An `events:delete` holder deletes any event, and whoever made the event deletes it while they are still a member who can see it, unless an officer gave it (or, for `scope` series, any meeting the delete removes) points or made people required (403 `event.delete_officers_only`). Anyone else gets 403 `event.delete_not_yours`, the same for an event that isn't there or that they can't see.
+         * @description An `events:delete` holder deletes any event, and whoever made the event deletes it while they are still a member who can see it, unless an officer gave it (or, for `scope` series, any meeting the delete removes) points or made people required (403 `event.delete_officers_only`), or attendance there gave study hours and they don't hold `geofences:manage` (403 `event.delete_study_hours_locked`). Anyone else gets 403 `event.delete_not_yours`, the same for an event that isn't there or that they can't see.
          */
         delete: operations["EventController_delete_v1"];
         options?: never;
         head?: never;
         /**
          * Update an event
-         * @description An `events:update` holder edits any event. Whoever made the event edits it too while they are still a member who can see it, but without `events:update` they can't change its points, whether everyone must come, the roles or people it requires, or turn on On the calendar only for an event with points or required for everyone (403 `event.requirements_officers_only`), or change or clear the channel it shows in (403 `event.shows_in_officers_only`). Once an officer has given the event (or, for `scope` series, the head or any meeting not yet begun) points or made people required, they also can't change who else is invited, On the calendar only, or a series' times (403 `event.officer_settings_locked`). Anyone else gets 403 `event.edit_not_yours`, the same for an event that isn't there or that they can't see.
+         * @description An `events:update` holder edits any event. Whoever made the event edits it too while they are still a member who can see it, but without `events:update` they can't change its points, whether everyone must come, the roles or people it requires, or turn on On the calendar only for an event with points or required for everyone (403 `event.requirements_officers_only`), or change or clear the channel it shows in (403 `event.shows_in_officers_only`). Once an officer has given the event (or, for `scope` series, the head or any meeting not yet begun) points or made people required, they also can't change who else is invited, On the calendar only, or a series' times (403 `event.officer_settings_locked`). Once attendance there has given study hours, a creator who doesn't hold `geofences:manage` can't change when it starts, its type, or turn on On the calendar only (403 `event.study_hours_locked`). Anyone else gets 403 `event.edit_not_yours`, the same for an event that isn't there or that they can't see.
          */
         patch: operations["EventController_update_v1"];
         trace?: never;
@@ -3401,7 +3401,7 @@ export interface paths {
         };
         /**
          * Take attendance: the organizer's list
-         * @description Everyone the event invites, each with the mark that stands (Here is PRESENT, Late, Excused), who set it and when, and their excuse. Once check-in has closed, anyone left unmarked reads ABSENT. For an `events:update` holder, or whoever made the event while it carries no points (or while nobody in the chapter holds `events:update`); 403 `attendance.organizer_only` otherwise.
+         * @description Everyone the event invites, each with the mark that stands (Here is PRESENT, Late, Excused), who set it and when, and their excuse. Once check-in has closed, anyone left unmarked reads ABSENT. For an `events:update` holder, or whoever made the event while it carries no points and gives no study hours (or while nobody in the chapter holds `events:update`); an event that gives study hours and carries no points is also for a `geofences:manage` holder, who reads every `excuse` as null unless they organize it too. 403 `attendance.organizer_only` otherwise.
          */
         get: operations["AttendanceController_roster_v1"];
         put?: never;
@@ -3422,7 +3422,7 @@ export interface paths {
         get?: never;
         /**
          * Take attendance: set or clear one person's mark
-         * @description Marks the member Here (PRESENT), Late or Excused, or clears the mark that stands (`status: null`), and answers their row as the list now shows it. Here and Late earn the event's points once; Excused and a cleared mark take them back. Excused approves the member's waiting excuse. A mark waits for check-in to open (400 `attendance.mark.not_open`). The organizer may mark themselves. 403 `attendance.organizer_only` for anyone who neither holds `events:update` nor made the event, and for a creator without the permission once the event carries points, unless nobody in the chapter holds it; 403 `attendance.mark.not_invited` for a member the event doesn't invite; 409 `attendance.mark.absent_by_officer` when a creator without the permission would change an ABSENT someone else set.
+         * @description Marks the member Here (PRESENT), Late or Excused, or clears the mark that stands (`status: null`), and answers their row as the list now shows it. Here and Late earn the event's points once; Excused and a cleared mark take them back. Excused approves the member's waiting excuse. A mark waits for check-in to open (400 `attendance.mark.not_open`). The organizer may mark themselves. 403 `attendance.organizer_only` for anyone who neither holds `events:update` nor made the event, and for a creator without the permission once the event carries points or gives study hours, unless nobody in the chapter holds it; a `geofences:manage` holder marks an event that gives study hours and carries no points, but excuses nobody there unless they organize it (403 `attendance.mark.excused_not_yours`); 403 `attendance.mark.not_invited` for a member the event doesn't invite; 409 `attendance.mark.absent_by_officer` when a creator without the permission would change an ABSENT someone else set.
          */
         put: operations["AttendanceController_setMark_v1"];
         post?: never;
@@ -6196,25 +6196,101 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/geofences": {
+    "/v1/study-hours/mine": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** List chapter geofences */
-        get: operations["StudyGeofenceController_list_v1"];
+        /**
+         * Get the caller’s study hours
+         * @description What the caller owes, their minutes this week and this semester, their timer if it is running, and this semester’s sessions. A week is Sunday to Saturday where they are (`X-Time-Zone`).
+         */
+        get: operations["StudyHoursController_mine_v1"];
         put?: never;
-        /** Create geofence (admin) */
-        post: operations["StudyGeofenceController_create_v1"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/geofences/{id}": {
+    "/v1/study-hours/week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List who owes study hours in a week */
+        get: operations["StudyHoursController_week_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/study-hours/semester": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get everyone’s study hours in a semester */
+        get: operations["StudyHoursController_semester_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/study-hours/members/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get one person’s study hours in a semester, week by week
+         * @description Anyone the semester’s own list names, so someone who has left the chapter is found while that semester holds study of theirs.
+         */
+        get: operations["StudyHoursController_person_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/study-hours/requirements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the study hours members owe
+         * @description The same amount for each member named, every week from this one or once by a date. It replaces what each owed; earlier weeks keep what was owed then. Members whose hours change get a push.
+         */
+        put: operations["StudyHoursController_setRequirements_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/study-hours/requirements/{userId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -6224,12 +6300,14 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete geofence (admin) */
-        delete: operations["StudyGeofenceController_delete_v1"];
+        /**
+         * Take a member off the study hours list
+         * @description From this week on. What they owed in earlier weeks, and every hour they did, stays.
+         */
+        delete: operations["StudyHoursController_endRequirement_v1"];
         options?: never;
         head?: never;
-        /** Update geofence (admin) */
-        patch: operations["StudyGeofenceController_update_v1"];
+        patch?: never;
         trace?: never;
     };
     "/v1/study-sessions/start": {
@@ -6241,8 +6319,69 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start study session (with lat/lng) */
+        /**
+         * Start the caller’s study timer
+         * @description Answers the one already running when there is one. The server keeps the time, and it stops itself at three hours.
+         */
         post: operations["StudySessionController_start_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/study-sessions/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop the caller’s study timer */
+        post: operations["StudySessionController_stop_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/study-sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take a session off its member’s study hours
+         * @description The caller’s own, or anyone’s for whoever manages study hours. The record stays and counts for nothing.
+         */
+        delete: operations["StudySessionController_remove_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/study-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Deprecated: list the caller’s timer sessions
+         * @deprecated
+         * @description Use `GET /v1/study-hours/mine`.
+         */
+        get: operations["StudySessionController_list_v1"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6258,7 +6397,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Send heartbeat (with lat/lng) */
+        /**
+         * Deprecated: answers the running session and changes nothing
+         * @deprecated
+         */
         post: operations["StudySessionController_heartbeat_v1"];
         delete?: never;
         options?: never;
@@ -6276,8 +6418,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Pause the active session (app backgrounded / tab hidden)
-         * @description Credits foreground time up to now and starts the grace clock. The session stays ACTIVE until the geofence pause_grace_minutes window elapses, then auto-expires as PAUSED_EXPIRED.
+         * Deprecated: answers the running session and changes nothing
+         * @deprecated
          */
         post: operations["StudySessionController_pause_v1"];
         delete?: never;
@@ -6296,8 +6438,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Resume a paused session (with lat/lng)
-         * @description Resumes without resetting accumulated foreground minutes. If the grace window already elapsed, returns the session as PAUSED_EXPIRED.
+         * Deprecated: answers the running session and changes nothing
+         * @deprecated
          */
         post: operations["StudySessionController_resume_v1"];
         delete?: never;
@@ -6306,32 +6448,18 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/study-sessions/stop": {
+    "/v1/geofences": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
-        /** Stop session and calculate points */
-        post: operations["StudySessionController_stop_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/study-sessions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List own study sessions */
-        get: operations["StudySessionController_list_v1"];
+        /**
+         * Deprecated: always empty (study zones were taken out)
+         * @deprecated
+         */
+        get: operations["StudyZoneController_list_v1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7206,7 +7334,7 @@ export interface paths {
         };
         /**
          * Get how the caller is doing this semester
-         * @description The standing at the top of the Activity page (`spec/behavior/activity.md` § Standing): the caller’s points this semester and their place on the board, the required events they attended, their approved and pending service hours this semester, and their study time this week. Each part is the caller’s own, read through the module that owns it; a module the chapter has off is served null, and a part that fails is served null and named in `unavailable`.
+         * @description The standing at the top of the Activity page (`spec/behavior/activity.md` § Standing): the caller’s points this semester and their place on the board, the required events they attended, their approved and pending service hours this semester, and their study hours this week, this semester and against what they owe (a week is Sunday to Saturday where they are, `X-Time-Zone`). Each part is the caller’s own, read through the module that owns it; a module the chapter has off is served null, and a part that fails is served null and named in `unavailable`.
          */
         get: operations["ActivityController_getStanding_v1"];
         put?: never;
@@ -7613,7 +7741,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The chapter's goals for points, service hours and study hours */
+        /** The chapter's goals for points and service hours */
         get: operations["GoalsController_getGoals_v1"];
         put?: never;
         post?: never;
@@ -7630,7 +7758,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The caller's own goal on each measure (points, service and study minutes), null where none */
+        /** The caller's own goal on each measure (points and service minutes), null where none */
         get: operations["GoalsController_getMyGoals_v1"];
         put?: never;
         post?: never;
@@ -9941,7 +10069,7 @@ export interface components {
              * @description The module the permission belongs to: a module catalog key, or `chapter` for a chapter-level permission.
              * @enum {string}
              */
-            module: "chapter" | "members" | "chat" | "announcements" | "events" | "tasks" | "meetings" | "points" | "hours" | "polls" | "rush" | "backwork" | "documents" | "geofences" | "reports" | "billing" | "council" | "council-recruitment";
+            module: "chapter" | "members" | "chat" | "announcements" | "events" | "tasks" | "meetings" | "points" | "hours" | "polls" | "rush" | "backwork" | "documents" | "reports" | "billing" | "council" | "council-recruitment";
             /** @description The module's display name. */
             module_label: string;
             /** @description What the permission lets a role do. */
@@ -12657,6 +12785,8 @@ export interface components {
              * @enum {string}
              */
             color_key: "amber" | "coral" | "sky" | "pink" | "sand" | "lime" | "teal" | "green";
+            /** @description Whether being marked Here or Late at an event of this type earns study hours. */
+            counts_study_hours: boolean;
             /** @description The type's place in the chapter's list, lowest first. */
             position: number;
             /** Format: date-time */
@@ -12681,6 +12811,8 @@ export interface components {
              * @enum {string}
              */
             color_key?: "amber" | "coral" | "sky" | "pink" | "sand" | "lime" | "teal" | "green";
+            /** @description Whether being marked Here or Late at an event of this type earns study hours. */
+            counts_study_hours?: boolean;
         };
         UpdateEventTypeDto: {
             name?: string;
@@ -12696,6 +12828,8 @@ export interface components {
              * @enum {string}
              */
             color_key?: "amber" | "coral" | "sky" | "pink" | "sand" | "lime" | "teal" | "green";
+            /** @description Whether being marked Here or Late at an event of this type earns study hours. */
+            counts_study_hours?: boolean;
         };
         MeetingListItemDto: {
             /** Format: uuid */
@@ -13147,6 +13281,8 @@ export interface components {
              * @description The officer whose roll-call tick made this row, or null for a member's own check-in and every other mark. Only such a row can be unticked.
              */
             checked_in_by: string | null;
+            /** @description The study time a host's Here or Late gave, in minutes. Null when the event's type counts no study hours, and on a member's own check-in. */
+            study_minutes?: number | null;
             /** Format: date-time */
             created_at: string;
         };
@@ -13209,6 +13345,8 @@ export interface components {
              * @description When the member checked themselves in, or was marked Here while check-in was open.
              */
             check_in_time: string | null;
+            /** @description The study time the mark gave, in minutes. Null when it gave none, a member's own check-in included. */
+            study_minutes: number | null;
             /** @description Their excuse for the event, if they sent one. A waiting one beside a Here or Late mark asks nothing until the mark is cleared. */
             excuse: components["schemas"]["AttendanceRosterExcuseDto"] | null;
         };
@@ -13218,6 +13356,8 @@ export interface components {
             /** @description Check-in has closed, so anyone left unmarked now counts as absent. */
             closed: boolean;
             counts: components["schemas"]["AttendanceRosterCountsDto"];
+            /** @description What Here gives at this event unless the host changes it, in minutes: the whole session. Null when the event's type counts no study hours. */
+            study_minutes: number | null;
             /** @description Everyone the event invites, and anyone else with a row, by name. */
             rows: components["schemas"]["AttendanceRosterRowDto"][];
         };
@@ -13227,6 +13367,8 @@ export interface components {
              * @enum {string|null}
              */
             status: "PRESENT" | "LATE" | "EXCUSED" | null;
+            /** @description At an event whose type counts study hours, the study time this Here or Late gives, in minutes. Left out, it gives the whole session. Ignored for any other event and any other mark. */
+            study_minutes?: number;
         };
         MarkAttendanceHereDto: {
             user_ids: string[];
@@ -16277,60 +16419,183 @@ export interface components {
             /** @description The chapter or organization. Left out, it stays as it is; blank or null clears it. A token from joining with an address already on the list only fills it while it is empty. */
             organization?: Record<string, never> | null;
         };
-        GeofenceCircleDto: {
-            lat: number;
-            lng: number;
-            /** @description Radius in meters. */
-            radius_m: number;
-        };
-        CreateGeofenceDto: {
-            name: string;
-            /** @description An outline's corners. Send exactly one of `circle` or `coordinates`. A circle is stored with the polygon the API derives from it; an outline clears any circle. */
-            coordinates?: components["schemas"]["GeofenceCoordinateDto"][];
-            /** @description A circle zone. Send exactly one of `circle` or `coordinates`. A circle is stored with the polygon the API derives from it; an outline clears any circle. */
-            circle?: components["schemas"]["GeofenceCircleDto"];
-            /** @default true */
-            is_active: boolean;
-            /** @default 30 */
-            minutes_per_point: number;
-            /** @default 1 */
-            points_per_interval: number;
-            /** @default 15 */
-            min_session_minutes: number;
+        StudyOwedDto: {
+            /** @enum {string} */
+            kind: "weekly" | "once";
+            /** @description How much is owed, in minutes. */
+            minutes: number;
             /**
-             * @description Minutes a backgrounded session may stay paused before it auto-expires as PAUSED_EXPIRED.
-             * @default 5
+             * Format: date
+             * @description `once`: the last day to get them done.
              */
-            pause_grace_minutes: number;
+            due_on: string | null;
+            /** @description Minutes that count toward it: that week’s for `weekly`, or everything from the week it was set for `once`. */
+            done_minutes: number;
         };
-        UpdateGeofenceDto: {
-            name?: string;
-            /** @description An outline's corners. Send exactly one of `circle` or `coordinates`. A circle is stored with the polygon the API derives from it; an outline clears any circle. */
-            coordinates?: components["schemas"]["GeofenceCoordinateDto"][];
-            /** @description A circle zone. Send exactly one of `circle` or `coordinates`. A circle is stored with the polygon the API derives from it; an outline clears any circle. */
-            circle?: components["schemas"]["GeofenceCircleDto"];
-            is_active?: boolean;
-            minutes_per_point?: number;
-            points_per_interval?: number;
-            min_session_minutes?: number;
-            /** @description Minutes a backgrounded session may stay paused before it auto-expires as PAUSED_EXPIRED. */
-            pause_grace_minutes?: number;
+        RunningStudyTimerDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            started_at: string;
+        };
+        StudySessionLineDto: {
+            /**
+             * @description `hosted`: a host marked them at an event. `alone`: they ran the timer.
+             * @enum {string}
+             */
+            kind: "hosted" | "alone";
+            /**
+             * Format: uuid
+             * @description The study session’s id when `alone`, for `DELETE /v1/study-sessions/{id}`; the attendance mark’s when `hosted`.
+             */
+            id: string;
+            /** Format: uuid */
+            event_id: string | null;
+            /** @description The event’s name; null when `alone`. */
+            name: string | null;
+            location: string | null;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string | null;
+            minutes: number;
+            /** @description Who marked them; null when `alone`. */
+            marked_by_name: string | null;
+            /** @description Whether `DELETE /v1/study-sessions/{id}` takes it off: an `alone` one, unless the timer before 2026-12-22 paid points for it. */
+            removable: boolean;
+        };
+        MyStudyHoursDto: {
+            /**
+             * Format: date
+             * @description The Sunday this week started on where the caller is.
+             */
+            week_start: string;
+            week_minutes: number;
+            semester_minutes: number;
+            /** @description What the caller owes now, or null for nothing. */
+            owed: components["schemas"]["StudyOwedDto"] | null;
+            /** @description Whether the caller can start the timer. Alumni keep no study hours. */
+            can_start: boolean;
+            /** @description The caller’s timer while it runs, or null. */
+            running: components["schemas"]["RunningStudyTimerDto"] | null;
+            /** @description This semester’s, newest first. */
+            sessions: components["schemas"]["StudySessionLineDto"][];
+        };
+        StudyWeekMemberDto: {
+            /** Format: uuid */
+            user_id: string;
+            display_name: string;
+            avatar_url: string | null;
+            owed: components["schemas"]["StudyOwedDto"];
+            /** @description What counted toward it, newest first. */
+            sessions: components["schemas"]["StudySessionLineDto"][];
+        };
+        StudyWeekDto: {
+            /** Format: date */
+            week_start: string;
+            /** @description Everyone who owes hours in that week, by name. */
+            members: components["schemas"]["StudyWeekMemberDto"][];
+        };
+        StudySemesterMemberDto: {
+            /** Format: uuid */
+            user_id: string;
+            display_name: string;
+            avatar_url: string | null;
+            sessions: number;
+            minutes: number;
+        };
+        PastStudySemesterDto: {
+            /** Format: uuid */
+            id: string;
+            label: string;
+        };
+        StudySemesterDto: {
+            /**
+             * Format: uuid
+             * @description Null for the semester running now.
+             */
+            id: string | null;
+            /** @description The past semester’s name; null for the one running now. */
+            label: string | null;
+            /** @description Events at which someone earned hours. */
+            hosted_sessions: number;
+            /** @description Members with any study time. */
+            people: number;
+            minutes: number;
+            /** @description Everyone in the chapter but alumni, and any alumni or people who have left who studied, most time first, then by name. */
+            members: components["schemas"]["StudySemesterMemberDto"][];
+            /** @description Past semesters, newest first. */
+            past: components["schemas"]["PastStudySemesterDto"][];
+        };
+        StudyPersonWeekDto: {
+            /** Format: date */
+            week_start: string;
+            minutes: number;
+            /** @description What they owed in that week, or null for nothing. */
+            owed: components["schemas"]["StudyOwedDto"] | null;
+            sessions: components["schemas"]["StudySessionLineDto"][];
+        };
+        StudyPersonDto: {
+            /** Format: uuid */
+            user_id: string;
+            display_name: string;
+            avatar_url: string | null;
+            /** @description Whether hours can be set for them. False for alumni and for someone who has left. */
+            can_owe: boolean;
+            /** @description What they owe now, or null for nothing. */
+            owed: components["schemas"]["StudyOwedDto"] | null;
+            /** @description The semester’s weeks with study in them, or owed, newest first. */
+            weeks: components["schemas"]["StudyPersonWeekDto"][];
+        };
+        SetStudyRequirementsDto: {
+            /** @description The members to set the same hours for. */
+            user_ids: string[];
+            /** @description How much study each owes, in minutes. */
+            minutes: number;
+            /**
+             * @description `weekly`: every week from this one. `once`: by `due_on`.
+             * @enum {string}
+             */
+            kind: "weekly" | "once";
+            /**
+             * Format: date
+             * @description `once` only, and needed then: the last day to get them done, `YYYY-MM-DD`.
+             */
+            due_on?: string | null;
+        };
+        SetStudyRequirementsResultDto: {
+            /** @description How many members’ hours changed. Each of them but the caller is told. */
+            changed: number;
         };
         StartStudySessionDto: {
+            /**
+             * Format: uuid
+             * @deprecated
+             */
+            geofence_id?: string;
+            /** @deprecated */
+            lat?: number;
+            /** @deprecated */
+            lng?: number;
+        };
+        StudySessionDto: {
             /** Format: uuid */
-            geofence_id: string;
-            lat: number;
-            lng: number;
-        };
-        StudySessionHeartbeatDto: {
-            lat: number;
-            lng: number;
-            /** @description GPS accuracy in meters for this fix, per the device location API. Optional so older clients that never send it keep working; omitting it skips the accuracy check entirely rather than rejecting the heartbeat. */
-            accuracy_meters?: number;
-        };
-        ResumeStudySessionDto: {
-            lat: number;
-            lng: number;
+            id: string;
+            /** Format: uuid */
+            chapter_id: string;
+            /** Format: uuid */
+            user_id: string;
+            /**
+             * @description `ACTIVE` while it runs, then `COMPLETED`. The others are only on sessions from before 2026-12-22.
+             * @enum {string}
+             */
+            status: "ACTIVE" | "COMPLETED" | "EXPIRED" | "PAUSED_EXPIRED" | "LOCATION_INVALID";
+            /** Format: date-time */
+            start_time: string;
+            /** Format: date-time */
+            end_time: string | null;
+            /** @description The minutes it counts for once stopped. */
+            total_foreground_minutes: number;
         };
         RequestDocumentUploadUrlDto: {
             /** @description Original filename */
@@ -17635,12 +17900,16 @@ export interface components {
             goal_minutes: number | null;
         };
         StandingStudyDto: {
-            /** @description Minutes from study sessions that started this week and have ended. */
+            /** @description Study minutes that count this week, Sunday to Saturday where the caller is. */
             minutes: number;
             /** Format: date-time */
             week_start: string;
-            /** @description The caller’s study goal for the week in minutes (#1062), or null for none. */
+            /** @description What the caller owes every week in minutes, or null. `owed` also says what is owed once. */
             goal_minutes: number | null;
+            /** @description Study minutes that count this semester. */
+            semester_minutes: number;
+            /** @description What the caller owes now (#8758), or null for nothing. */
+            owed: components["schemas"]["StudyOwedDto"] | null;
         };
         ActivityStandingDto: {
             /** @description Null when Points is off or couldn’t be read. */
@@ -17960,7 +18229,7 @@ export interface components {
         RoleGoalDto: {
             /** Format: uuid */
             role_id: string;
-            /** @description Points for a points goal; minutes for a service or study goal. Null holds the role to no goal. */
+            /** @description Points for a points goal; minutes for a service goal. Null holds the role to no goal. */
             target: number | null;
         };
         GoalSetDto: {
@@ -17974,7 +18243,10 @@ export interface components {
             points: components["schemas"]["GoalSetDto"];
             /** @description Approved service minutes this semester. */
             service: components["schemas"]["GoalSetDto"];
-            /** @description Study minutes this week (Sunday to Saturday). */
+            /**
+             * @deprecated
+             * @description Always none: see `GET /v1/study-hours/week`.
+             */
             study: components["schemas"]["GoalSetDto"];
         };
         MyGoalsDto: {
@@ -17982,7 +18254,10 @@ export interface components {
             points: number | null;
             /** @description The caller's approved service minutes goal this semester, or null. */
             service: number | null;
-            /** @description The caller's study minutes goal this week, or null. */
+            /**
+             * @deprecated
+             * @description Always null: see `owed` in `GET /v1/study-hours/mine`.
+             */
             study: number | null;
         };
         DiscordAuthorLinkDto: {
@@ -19384,7 +19659,7 @@ export interface components {
             events?: {
                 [key: string]: unknown;
             }[] | null;
-            /** @description As `GET /v1/geofences`. */
+            /** @description Always empty: study zones were taken out. */
             geofences?: {
                 [key: string]: unknown;
             }[] | null;
@@ -19787,7 +20062,7 @@ export interface components {
             decision: "approve" | "ask";
         };
         /** @enum {string} */
-        SetupLineKey: "members" | "roles" | "event" | "document" | "study-zone";
+        SetupLineKey: "members" | "roles" | "event" | "document";
         ChapterSetupLineDto: {
             key: components["schemas"]["SetupLineKey"];
             done: boolean;
@@ -19797,7 +20072,7 @@ export interface components {
             waiting: number | null;
             /** @description `roles`: the caller is the only one who holds an office. */
             only_you: boolean;
-            /** @description The name of the event, document or study zone that finished the line. */
+            /** @description The name of the event or document that finished the line. */
             name: string | null;
             /** @description `event`: when the named event starts, as an instant, or as a plain `YYYY-MM-DD` for one with no time. */
             starts_at: string | null;
@@ -33331,7 +33606,7 @@ export interface operations {
             };
         };
     };
-    StudyGeofenceController_list_v1: {
+    StudyHoursController_mine_v1: {
         parameters: {
             query?: never;
             header?: never;
@@ -33344,7 +33619,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["MyStudyHoursDto"];
+                };
             };
             /** @description Error */
             default: {
@@ -33357,20 +33634,28 @@ export interface operations {
             };
         };
     };
-    StudyGeofenceController_create_v1: {
+    StudyHoursController_week_v1: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The Sunday the week starts on, `YYYY-MM-DD`. Omitted: this week where the caller is (`X-Time-Zone`). */
+                week?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateGeofenceDto"];
-            };
-        };
+        requestBody?: never;
         responses: {
-            201: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyWeekDto"];
+                };
+            };
+            /** @description `week` is not a Sunday. */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -33387,12 +33672,53 @@ export interface operations {
             };
         };
     };
-    StudyGeofenceController_delete_v1: {
+    StudyHoursController_semester_v1: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description A past semester, from `past`. Omitted: the semester running now. */
+                semester?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudySemesterDto"];
+                };
+            };
+            /** @description No such semester in this chapter. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StudyHoursController_person_v1: {
+        parameters: {
+            query?: {
+                /** @description A past semester, from `past`. Omitted: the semester running now. */
+                semester?: string;
+            };
             header?: never;
             path: {
-                id: string;
+                userId: string;
             };
             cookie?: never;
         };
@@ -33402,6 +33728,15 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
+                content: {
+                    "application/json": components["schemas"]["StudyPersonDto"];
+                };
+            };
+            /** @description No such semester in this chapter, or not a member and no study in it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
                 content?: never;
             };
             /** @description Error */
@@ -33415,22 +33750,64 @@ export interface operations {
             };
         };
     };
-    StudyGeofenceController_update_v1: {
+    StudyHoursController_setRequirements_v1: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                id: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpdateGeofenceDto"];
+                "application/json": components["schemas"]["SetStudyRequirementsDto"];
             };
         };
         responses: {
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetStudyRequirementsResultDto"];
+                };
+            };
+            /** @description The amount is out of range, `once` has no day or one out of range, or someone named is not in the chapter or is an alumnus. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StudyHoursController_endRequirement_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description They owe no study hours. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -33464,89 +33841,12 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
                 content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                    "application/json": components["schemas"]["StudySessionDto"];
                 };
             };
-        };
-    };
-    StudySessionController_heartbeat_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StudySessionHeartbeatDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    StudySessionController_pause_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    StudySessionController_resume_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ResumeStudySessionDto"];
-            };
-        };
-        responses: {
-            201: {
+            /** @description Alumni keep no study hours. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -33576,6 +33876,57 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
+                content: {
+                    "application/json": components["schemas"]["StudySessionDto"];
+                };
+            };
+            /** @description The timer is not running. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StudySessionController_remove_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such session, or not one the caller may take off. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The timer is still running, or the session earned points before 2026-12-22. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
                 content?: never;
             };
             /** @description Error */
@@ -33602,7 +33953,121 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["StudySessionDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StudySessionController_heartbeat_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudySessionDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StudySessionController_pause_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudySessionDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StudySessionController_resume_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudySessionDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StudyZoneController_list_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>[];
+                };
             };
             /** @description Error */
             default: {
@@ -35429,7 +35894,7 @@ export interface operations {
     ActivityController_getActivity_v1: {
         parameters: {
             query?: {
-                /** @description Where the caller’s week begins, in their own time zone (the Study screen’s week: Sunday at midnight). Between eight days ago and a day from now: outside that, the standing answers 400 and `GET /v1/activity` counts the default week. Omitted: last Sunday at midnight UTC. */
+                /** @description Where the caller’s week begins, in their own time zone (Sunday at midnight). Between eight days ago and a day from now: outside that, the recap answers 400 and `GET /v1/activity` counts the default week. Omitted: last Sunday at midnight UTC. */
                 week_start?: string;
                 /** @description `true` asks for the Minutes run (`minutes`) and counts it in `needs_you_count`. Omitted, `minutes` is served empty and not counted, for builds from before it (#5949). */
                 minutes?: "true";
@@ -35555,7 +36020,10 @@ export interface operations {
     ActivityController_getStanding_v1: {
         parameters: {
             query?: {
-                /** @description Where the caller’s week begins, in their own time zone (the Study screen’s week: Sunday at midnight). Between eight days ago and a day from now: outside that, the standing answers 400 and `GET /v1/activity` counts the default week. Omitted: last Sunday at midnight UTC. */
+                /**
+                 * @deprecated
+                 * @description Ignored: the week is worked out from `X-Time-Zone`. Still accepted from builds that send it.
+                 */
                 week_start?: string;
             };
             header?: never;
@@ -35571,13 +36039,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ActivityStandingDto"];
                 };
-            };
-            /** @description `week_start` is more than eight days back or a day ahead. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Error */
             default: {
@@ -35621,7 +36082,7 @@ export interface operations {
     ActivityController_getRecap_v1: {
         parameters: {
             query?: {
-                /** @description Where the caller’s week begins, in their own time zone (the Study screen’s week: Sunday at midnight). Between eight days ago and a day from now: outside that, the standing answers 400 and `GET /v1/activity` counts the default week. Omitted: last Sunday at midnight UTC. */
+                /** @description Where the caller’s week begins, in their own time zone (Sunday at midnight). Between eight days ago and a day from now: outside that, the recap answers 400 and `GET /v1/activity` counts the default week. Omitted: last Sunday at midnight UTC. */
                 week_start?: string;
                 /** @description Where the caller’s last week began, in their own time zone (the Sunday before `week_start`, at midnight). Used when it is within three hours of seven days before `week_start` (a clock change moves it by an hour); otherwise, or omitted, seven days before `week_start`. */
                 last_week_start?: string;
@@ -36442,6 +36903,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description `study` answers 410: what a member owes is set at `PUT /v1/study-hours/requirements`. */
                 metric: "points" | "service" | "study";
             };
             cookie?: never;
@@ -36462,6 +36924,13 @@ export interface operations {
             };
             /** @description A target out of range, a role named twice, or a role not in this chapter. */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Study hours are set for each member now, on the web in Settings. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };

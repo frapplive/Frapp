@@ -556,16 +556,19 @@ export function Timeline({
         />
       ) : awayFromBottom ? (
         <div className="fr:pointer-events-none fr:absolute fr:inset-x-0 fr:bottom-2 fr:flex fr:justify-center">
-          <Button
-            track="timeline: jump to latest label"
-            size="small"
-            variant="quiet"
-            onClick={toLatest}
-            className="fr:pointer-events-auto fr:bg-float fr:shadow-bar"
-          >
-            <S.arrowDown aria-hidden="true" className="fr:size-icon-small" />
-            {jumpToLatestLabel(false)}
-          </Button>
+          {/* The solid fill is the holder's: a quiet button has none of its
+              own, and the messages under it showed through its words. */}
+          <span className="fr:pointer-events-auto fr:flex fr:rounded-button fr:bg-float fr:shadow-bar">
+            <Button
+              track="timeline: jump to latest label"
+              size="small"
+              variant="quiet"
+              onClick={toLatest}
+            >
+              <S.arrowDown aria-hidden="true" className="fr:size-icon-small" />
+              {jumpToLatestLabel(false)}
+            </Button>
+          </span>
         </div>
       ) : null}
     </div>

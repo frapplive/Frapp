@@ -10,7 +10,7 @@ What someone changing the rollover has to know and can't get from the code or it
 
 ## Historical Data
 - The new semester starts the day after the last archive's last day, not at the moment someone pressed the button, because an archive owns its whole last day.
-- Points, service hours and required events all read that one start. A second way of working it out would let two screens disagree about the same member.
+- Points, service hours, study hours and required events all read that one start. A second way of working it out would let two screens disagree about the same member.
 - Before a chapter's first rollover, the semester is all of its history.
 - Rollover deletes nothing. A total that drops to zero is a narrower window, not lost rows.
 

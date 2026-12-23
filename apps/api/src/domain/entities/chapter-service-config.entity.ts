@@ -13,9 +13,7 @@
 export interface ChapterServiceConfig {
   chapter_id: string;
   /**
-   * Minutes of approved service that earn one SERVICE point. Named to match
-   * `study_geofences.minutes_per_point`, the established spelling for this
-   * conversion in the schema (spec/architecture/README.md).
+   * Minutes of approved service that earn one SERVICE point.
    */
   minutes_per_point: number;
   created_at: string;

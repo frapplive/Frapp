@@ -171,9 +171,8 @@
   --spacing-settings-list: 296px;
   --spacing-settings-page: 1120px;
   --spacing-number-field: 72px;
-  --spacing-zone-map: 440px;
-  --spacing-map-handle: 14px;
-  --spacing-map-pin: 16px;
+  --spacing-progress-bar: 96px;
+  --spacing-progress-figure: 116px;
   --spacing-screen-inset: 14px;
   --spacing-floating-bar: 62px;
   --spacing-floating-bar-foot: 22px;
@@ -248,6 +247,8 @@
   --spacing-composer-field-max: 9.125rem;
   --spacing-composer-row-gap: 4px;
   --spacing-composer-lines: 8px;
+  --spacing-composer-quote-x: 14px;
+  --spacing-composer-quote-y: 4px;
   --spacing-composer-upload-tile: 64px;
   --spacing-composer-upload-gap: 8px;
   --spacing-composer-upload-ring: 28px;

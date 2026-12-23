@@ -106,12 +106,9 @@ describe("a web address opens its phone screen (#6050)", () => {
     expect(systemPathForWebLink(`${ORIGIN}/settings`, [ORIGIN])).toBe(
       "/chapter-settings",
     );
-    for (const link of [
-      `${ORIGIN}/settings?tab=roles&group=g1`,
-      `${ORIGIN}/settings?tab=geofences&page=study-zones&zone=z1`,
-    ]) {
-      expect(webLinkTarget(link, [ORIGIN]), link).toBeNull();
-    }
+    expect(
+      webLinkTarget(`${ORIGIN}/settings?tab=roles&group=g1`, [ORIGIN]),
+    ).toBeNull();
   });
 
   it("opens one channel's settings, on its Description when asked (#6553)", () => {

@@ -21,11 +21,11 @@ import {
   serviceEntryTitle,
   serviceSymbol,
   serviceSymbolDetail,
-  studyLine,
+  studyFigure,
+  studyOwedFigure,
   PROFILE_RECORDS_WORDS as WORDS,
 } from "./profile-records";
 import type { ActivityStanding } from "./activity-standing";
-import type { StudySessionModel } from "./study/session";
 
 // Noon, local, so no time zone moves a day.
 const NOW = new Date(2026, 10, 30, 12);
@@ -66,6 +66,20 @@ describe("figures", () => {
     expect(hoursFigure(180)).toBe("3");
     expect(hoursFigure(390)).toBe("6.5");
     expect(hoursFigure(0)).toBe("0");
+  });
+
+  it("never rounds time studied up, so what is short never reads as done", () => {
+    expect(studyFigure(112)).toBe("1.8");
+    expect(studyFigure(179)).toBe("2.9");
+    expect(studyFigure(180)).toBe("3");
+    expect(studyFigure(5)).toBe("0");
+    expect(studyFigure(-10)).toBe("0");
+  });
+
+  it("says study hours owed as they were set", () => {
+    expect(studyOwedFigure(180)).toBe("3");
+    expect(studyOwedFigure(90)).toBe("1.5");
+    expect(studyOwedFigure(75)).toBe("1.25");
   });
 });
 
@@ -161,84 +175,85 @@ describe("service entries", () => {
 });
 
 describe("the two numbers", () => {
-  const standing = (part: Partial<ActivityStanding>): ActivityStanding =>
-    ({
-      points: null,
-      required_events: null,
-      service: null,
-      study: null,
-      unavailable: [],
-      ...part,
-    }) as ActivityStanding;
+  const standing = (part: Partial<ActivityStanding>): ActivityStanding => ({
+    points: null,
+    required_events: null,
+    service: null,
+    study: null,
+    unavailable: [],
+    ...part,
+  });
+  type Study = NonNullable<ActivityStanding["study"]>;
+  const studied = (part: Partial<Study>, now = NOW) =>
+    hoursHeadlines(
+      standing({
+        study: {
+          minutes: 0,
+          week_start: "2026-11-29T05:00:00Z",
+          goal_minutes: null,
+          semester_minutes: 750,
+          owed: null,
+          ...part,
+        },
+      }),
+      now,
+    ).study!;
 
   it("says 3 of 5 only where the chapter set a goal", () => {
-    const withGoal = hoursHeadlines(
-      standing({
-        service: {
-          approved_minutes: 180,
-          pending_minutes: 60,
-          goal_minutes: 300,
-        },
-        study: { minutes: 390, week_start: "", goal_minutes: null },
-      } as Partial<ActivityStanding>),
-    );
+    const service = {
+      approved_minutes: 180,
+      pending_minutes: 60,
+      goal_minutes: 300,
+    };
+    const withGoal = hoursHeadlines(standing({ service }));
     expect(withGoal.service).toMatchObject({ figure: "3", of: "of 5" });
     expect(withGoal.service!.spoken).toBe("3 of 5 service hours");
-    expect(withGoal.study).toMatchObject({ figure: "6.5", of: null });
     expect(withGoal.waiting).toBe("1 hour waiting for approval");
+    expect(
+      hoursHeadlines(standing({ service: { ...service, goal_minutes: null } }))
+        .service!.spoken,
+    ).toBe("3 service hours");
+  });
+
+  it("says this week's study hours against what you owe every week (#8758)", () => {
+    const weekly = { kind: "weekly", due_on: null } as const;
+    expect(
+      studied({ owed: { ...weekly, minutes: 180, done_minutes: 112 } }).spoken,
+    ).toBe("1.8 of 3 study hours this week");
+    expect(
+      studied({ owed: { ...weekly, minutes: 60, done_minutes: 30 } }).spoken,
+    ).toBe("0.5 of 1 study hour this week");
+  });
+
+  it("names the day study hours owed once are due, with its year only when it is over half a year off", () => {
+    const owed = {
+      kind: "once",
+      minutes: 360,
+      due_on: "2027-01-31",
+      done_minutes: 120,
+    } as const;
+    expect(studied({ owed }).spoken).toBe("2 of 6 study hours by January 31");
+    expect(
+      studied({ owed: { ...owed, due_on: "2027-08-31" } }).spoken,
+    ).toBe("2 of 6 study hours by August 31, 2027");
+  });
+
+  it("says the semester's study hours when you owe none", () => {
+    expect(studied({ minutes: 60 })).toEqual({
+      figure: "12.5",
+      of: null,
+      label: "study hours this semester",
+      spoken: "12.5 study hours this semester",
+    });
+    expect(studied({ semester_minutes: 60 }).spoken).toBe(
+      "1 study hour this semester",
+    );
   });
 
   it("leaves a number out when it couldn't be read", () => {
     const none = hoursHeadlines(standing({}));
     expect(none).toEqual({ service: null, study: null, waiting: null });
     expect(hoursHeadlines(undefined).service).toBeNull();
-  });
-});
-
-describe("study rows", () => {
-  const session = (
-    overrides: Partial<StudySessionModel> = {},
-  ): StudySessionModel => ({
-    id: "s1",
-    geofenceId: "z1",
-    status: "COMPLETED",
-    startTime: "2026-11-24T18:00:00",
-    endTime: "2026-11-24T19:30:00",
-    lastHeartbeatAt: "2026-11-24T19:30:00",
-    pausedAt: null,
-    totalForegroundMinutes: 90,
-    pointsAwarded: true,
-    ...overrides,
-  });
-
-  it("carries no symbol unless the session credited nothing", () => {
-    expect(studyLine(session(), "Main library", NOW)).toMatchObject({
-      title: "Main library",
-      meta: "Tuesday, November 24",
-      duration: "1h 30m",
-      noCredit: null,
-      spoken: "Main library, Tuesday, November 24, 1h 30m",
-    });
-    // Closed in the background keeps its points: no symbol.
-    expect(
-      studyLine(session({ status: "PAUSED_EXPIRED" }), null, NOW).noCredit,
-    ).toBeNull();
-    const early = studyLine(session({ status: "EXPIRED" }), null, NOW);
-    expect(early.title).toBe("Study session");
-    // EXPIRED is leaving the zone OR the app going quiet, as endedNotice says.
-    expect(early.noCredit).toEqual({
-      word: "Ended early",
-      detail:
-        "No points · You left the study zone, or the app stopped reporting",
-    });
-    expect(early.spoken).toMatch(/, Ended early, No points$/);
-    expect(
-      studyLine(session({ status: "LOCATION_INVALID" }), null, NOW).noCredit
-        ?.word,
-    ).toBe("Location unconfirmed");
-    expect(studyLine(session({ status: "ACTIVE" }), null, NOW).meta).toBe(
-      "Studying now",
-    );
   });
 });
 
@@ -345,7 +360,7 @@ describe("profileOpening (3D7, #7439)", () => {
   });
 });
 
-describe("the two numbers under your name (Paul, 2026-12-14)", () => {
+describe("the numbers under your name (Paul, 2026-12-14)", () => {
   const hours = {
     required_events: null,
     service: { approved_minutes: 1_860, pending_minutes: 0, goal_minutes: 300 },
@@ -368,6 +383,30 @@ describe("the two numbers under your name (Paul, 2026-12-14)", () => {
       label: "Service hours",
       spoken: "31 service hours",
     });
+  });
+
+  it("reads your study hours against what you owe, as Hours leads with (#8758)", () => {
+    const standing = {
+      ...hours,
+      study: {
+        minutes: 112,
+        week_start: "2026-11-29T05:00:00Z",
+        goal_minutes: 180,
+        semester_minutes: 750,
+        owed: { kind: "weekly", minutes: 180, due_on: null, done_minutes: 112 },
+      },
+    } as unknown as ActivityStanding;
+    const input = { points: { on: false, data: null } };
+    expect(
+      profileFigures({ ...input, hours: { on: true, standing } }).study,
+    ).toEqual({
+      figure: "1.8",
+      label: "Study hours",
+      spoken: "1.8 of 3 study hours this week",
+    });
+    expect(
+      profileFigures({ ...input, hours: { on: false, standing } }).study,
+    ).toBeNull();
   });
 
   it("says one hour as one", () => {
@@ -398,7 +437,7 @@ describe("the two numbers under your name (Paul, 2026-12-14)", () => {
         points: { on: false, data: { balance: 9, transactions: [] } },
         hours: { on: true, standing: undefined },
       }),
-    ).toEqual({ points: null, hours: null });
+    ).toEqual({ points: null, hours: null, study: null });
   });
 });
 

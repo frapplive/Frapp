@@ -37,6 +37,7 @@ import { EventsPlace } from "./events-place";
 const state = vi.hoisted(() => ({
   page: { status: "loading" } as unknown,
   minutes: { status: "none" } as unknown,
+  notYet: { status: "hidden" } as unknown,
   meetingMinutes: { status: "loading" } as unknown,
   meetingPart: { status: "loading" } as unknown,
   partElsewhere: null as unknown,
@@ -106,9 +107,11 @@ vi.mock("@/lib/address/address", () => ({
   closeAddress: state.close,
   pushAddressHref: state.pushHref,
 }));
-// The slot's states while nothing is posted are `minutes-not-yet.spec.tsx`'s.
-vi.mock("@repo/hooks/minutes-not-yet", () => ({
-  useMinutesNotYet: () => ({ status: "hidden" }),
+// The slot's states while nothing is posted are `minutes-not-yet.spec.tsx`'s;
+// here, only that a study session draws no card to start them (#8758).
+vi.mock("@repo/hooks/minutes-not-yet", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/minutes-not-yet")>()),
+  useMinutesNotYet: () => state.notYet,
 }));
 vi.mock("@repo/hooks/event-minutes", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-minutes")>()),
@@ -332,6 +335,7 @@ const page: Ready = {
   event: { id: "e1", name: "Chapter" } as Ready["event"],
   phase: "past",
   type: { name: "Chapter meeting", color: null },
+  studySession: false,
   required: false,
   when: "Sunday, November 29 · 6:48 – 7:48 PM",
   facts: [],
@@ -344,6 +348,7 @@ const page: Ready = {
   attendanceAction: null,
   attendanceComplete: false,
   cameLine: "43 of 50 came",
+  ownStudy: null,
   startNow: null,
   live: null,
   liveReading: false,
@@ -507,6 +512,7 @@ beforeEach(() => {
   state.toast.mockReset();
   state.page = page;
   state.minutes = { status: "none" };
+  state.notYet = { status: "hidden" };
   state.people = { status: "ready", missed: [], came: [] };
   state.part = { status: "loading" };
   state.params = new URLSearchParams("event=e1");
@@ -667,6 +673,25 @@ describe("a meeting's minutes on its event page", () => {
       screen.getByRole("menuitem", { name: /Edit minutes/ }),
     );
     expect(state.pushHref).toHaveBeenCalledWith("/events?minutes=m1");
+  });
+
+  it("offers no minutes to start at a study session", () => {
+    state.notYet = {
+      status: "start",
+      meetingId: null,
+      role: "author",
+      authorName: null,
+    };
+    const { rerender } = render(<EventPage eventId="e1" />);
+    expect(
+      screen.getByRole("button", { name: "Take meeting notes" }),
+    ).toBeTruthy();
+    state.page = { ...page, studySession: true };
+    rerender(<EventPage eventId="e1" />);
+    expect(screen.getByText("43 of 50 came")).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Take meeting notes" }),
+    ).toBeNull();
   });
 
   it("says so when the minutes can't be read, and keeps the event", () => {

@@ -213,14 +213,13 @@ describe("bootOnRehearsal's other verdicts", () => {
     assert.ok(result.lines.some((l) => l.startsWith("::error::[new build on the rehearsal] client policy")));
   });
 
-  it("asks the smoke for the rehearsal's own address, and for no copy-function check", async () => {
+  it("asks the smoke for the rehearsal's own address", async () => {
     let asked;
     const smoke = async (opts) => {
       asked = opts;
       return passingSmoke();
     };
     await boot(fakeWorld(), { label: "previous", image: `img:${OLD_SHA}`, commit: OLD_SHA, pending: ["a.sql"], smoke });
-    assert.equal(asked.copyFunction, false);
     assert.deepEqual(asked.env, {
       TARGET_ENVIRONMENT: "staging",
       API_HEALTHCHECK_URL: `http://127.0.0.1:${BOOT_PORTS.previous}/health`,
