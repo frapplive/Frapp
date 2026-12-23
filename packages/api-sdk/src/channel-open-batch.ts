@@ -53,6 +53,7 @@ type Part =
   | { kind: "members" }
   | { kind: "mention_roles" }
   | { kind: "background" }
+  | { kind: "important" }
   | { kind: "attachments"; messageIds: string[] }
   | { kind: "link_preview_images"; messageIds: string[] };
 
@@ -108,6 +109,10 @@ export function channelOpenPartFor(
     case "/v1/chat-backgrounds/channels/{id}":
       return id && keys.length === 0
         ? { channelId: id, part: { kind: "background" } }
+        : null;
+    case "/v1/channels/{id}/important":
+      return id && keys.length === 0
+        ? { channelId: id, part: { kind: "important" } }
         : null;
     case "/v1/channels/mention-roles": {
       const channelId = query?.channel_id;
@@ -235,7 +240,7 @@ function sweep(now: number): void {
  * route.
  *
  * A whole part (the page, the channel, its members, the mention roles, the
- * background) is handed out once: a second read of it is a refetch, which
+ * background, the important strip) is handed out once: a second read of it is a refetch, which
  * wants the server's answer now.
  *
  * Files and link images are answered only where the open had something to
@@ -285,6 +290,8 @@ function answerFrom(
     }
     default: {
       if (entry.taken.has(part.kind)) return undefined;
+      // An API from before a part was added answers without it.
+      if (open[part.kind] === undefined) return undefined;
       entry.taken.add(part.kind);
       if (part.kind === "messages") {
         heldActions.set(channelId, {

@@ -223,6 +223,30 @@ describe("useImportantMessages", () => {
     await waitFor(() => expect(GET).toHaveBeenCalledTimes(2));
   });
 
+  it("doesn't re-read when a channel's first messages arrive with a flag on one (#8804)", async () => {
+    const { GET, wrapper } = setup(answer(["a"]));
+    const flagged: Flagged[] = [
+      { id: "a", flag: "important", flagged_at: "t" },
+    ];
+    const { rerender } = renderHook(
+      ({ loaded }: { loaded: Flagged[] | undefined }) =>
+        useImportantMessages("chan-1", loaded),
+      {
+        wrapper,
+        initialProps: { loaded: undefined as Flagged[] | undefined },
+      },
+    );
+    await waitFor(() => expect(GET).toHaveBeenCalledTimes(1));
+
+    rerender({ loaded: flagged });
+    await act(async () => {});
+    expect(GET).toHaveBeenCalledTimes(1);
+
+    // A flag that changes after that is still read.
+    rerender({ loaded: [{ id: "a", flag: "important", flagged_at: "u" }] });
+    await waitFor(() => expect(GET).toHaveBeenCalledTimes(2));
+  });
+
   it("keeps a later write's message off the strip when an earlier answer lands last", async () => {
     const { POST, wrapper } = setup(answer(["a", "b", "c"]));
     const answers: Array<(value: unknown) => void> = [];

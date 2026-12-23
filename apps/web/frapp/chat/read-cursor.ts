@@ -55,7 +55,9 @@ export function useReceipt(
   channel: ChatChannel,
   viewerId: string | null,
 ): Receipt | null {
-  const latest = useChannelLatestMessages();
+  // Only a one-to-one conversation has the line, so opening a channel reads
+  // nothing for it (#8804).
+  const latest = useChannelLatestMessages({ enabled: channel.type === "DM" });
   const found = receiptFor(latest.data, channel, viewerId);
   const messageId = found?.messageId ?? null;
   const status = found?.status ?? null;

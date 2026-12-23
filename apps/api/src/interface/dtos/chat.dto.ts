@@ -75,6 +75,7 @@ import {
 } from '#domain/constants/list-query-limits';
 import { splitIdList } from './id-list-query';
 import { ChatBackgroundResponseDto } from './chat-background.dto';
+import { ImportantMessagesDto } from './chat-important.dto';
 
 const CHANNEL_TYPES = ['PUBLIC', 'PRIVATE', 'ROLE_GATED'] as const;
 
@@ -2510,4 +2511,10 @@ export class ChannelOpenDto {
     description: 'As `GET /v1/chat-backgrounds/channels/{id}`.',
   })
   background: ChatBackgroundResponseDto;
+
+  @ApiProperty({
+    type: ImportantMessagesDto,
+    description: 'As `GET /v1/channels/{id}/important`.',
+  })
+  important: ImportantMessagesDto;
 }

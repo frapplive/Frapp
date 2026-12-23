@@ -6,7 +6,7 @@
     },
     "web chat/channel -> chat/channel (first)": {
       "pageRequests": 0,
-      "apiReads": 3
+      "apiReads": 1
     },
     "web chat/channel -> events (again)": {
       "pageRequests": 0,

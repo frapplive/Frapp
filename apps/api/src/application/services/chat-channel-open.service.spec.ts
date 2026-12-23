@@ -11,6 +11,7 @@ import type { ChatAttachmentService } from './chat-attachment.service';
 import type { ChatLinkPreviewService } from './chat-link-preview.service';
 import type { ChatBackgroundService } from './chat-background.service';
 import type { ChatBlockService } from './chat-block.service';
+import type { ChatImportantService } from './chat-important.service';
 import type { IChatMessageActionRepository } from '#domain/repositories/chat.repository.interface';
 
 const CHAPTER = 'chapter-1';
@@ -51,6 +52,7 @@ describe('ChatChannelOpenService (#7465)', () => {
   let linkPreviews: jest.Mocked<Pick<ChatLinkPreviewService, 'imageUrls'>>;
   let backgrounds: jest.Mocked<Pick<ChatBackgroundService, 'getForChannel'>>;
   let blocks: jest.Mocked<Pick<ChatBlockService, 'listBlockedUserIds'>>;
+  let important: jest.Mocked<Pick<ChatImportantService, 'listUnseen'>>;
   let actionRepo: jest.Mocked<
     Pick<IChatMessageActionRepository, 'findEveryActionOnMessages'>
   >;
@@ -103,6 +105,9 @@ describe('ChatChannelOpenService (#7465)', () => {
     blocks = {
       listBlockedUserIds: jest.fn().mockResolvedValue(['user-blocked']),
     };
+    important = {
+      listUnseen: jest.fn().mockResolvedValue({ messages: [], total: 0 }),
+    };
     actionRepo = {
       findEveryActionOnMessages: jest
         .fn()
@@ -119,6 +124,7 @@ describe('ChatChannelOpenService (#7465)', () => {
       linkPreviews as unknown as ChatLinkPreviewService,
       backgrounds as unknown as ChatBackgroundService,
       blocks as unknown as ChatBlockService,
+      important as unknown as ChatImportantService,
       actionRepo as unknown as IChatMessageActionRepository,
     );
   });
@@ -146,6 +152,8 @@ describe('ChatChannelOpenService (#7465)', () => {
       CHAPTER,
       VIEWER,
     );
+    expect(important.listUnseen).toHaveBeenCalledWith(CHANNEL, CHAPTER, VIEWER);
+    expect(view.important).toEqual({ messages: [], total: 0 });
     expect(view.channel).toEqual({ id: CHANNEL, can_post: true });
     expect(view.members).toEqual([{ user_id: VIEWER }]);
     expect(view.background).toEqual({ background: 'plain' });
@@ -203,6 +211,7 @@ describe('ChatChannelOpenService (#7465)', () => {
     expect(chat.listChannelMembers).not.toHaveBeenCalled();
     expect(mentions.listMentionRoles).not.toHaveBeenCalled();
     expect(backgrounds.getForChannel).not.toHaveBeenCalled();
+    expect(important.listUnseen).not.toHaveBeenCalled();
     expect(actionRepo.findEveryActionOnMessages).not.toHaveBeenCalled();
   });
 

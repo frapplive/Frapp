@@ -33370,6 +33370,66 @@
           "holiday_season"
         ]
       },
+      "ImportantMessageRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "flagged_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sender_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The sender, or null for an imported Discord row."
+          },
+          "author_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "An imported row's Discord name; null for a member's message."
+          },
+          "excerpt": {
+            "type": "string",
+            "description": "The message's first words on one line, at most 140 characters, for the strip's preview."
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "flagged_at",
+          "sender_id",
+          "author_name",
+          "excerpt"
+        ]
+      },
+      "ImportantMessagesDto": {
+        "type": "object",
+        "properties": {
+          "messages": {
+            "description": "Unseen Important messages flagged in the last 14 days, oldest first, at most 50.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportantMessageRefDto"
+            }
+          },
+          "total": {
+            "type": "number",
+            "description": "How many unseen Important messages there are, among at most 1000 flagged in the window."
+          }
+        },
+        "required": [
+          "messages",
+          "total"
+        ]
+      },
       "ChannelOpenDto": {
         "type": "object",
         "properties": {
@@ -33430,6 +33490,14 @@
                 "$ref": "#/components/schemas/ChatBackgroundResponseDto"
               }
             ]
+          },
+          "important": {
+            "description": "As `GET /v1/channels/{id}/important`.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImportantMessagesDto"
+              }
+            ]
           }
         },
         "required": [
@@ -33440,7 +33508,8 @@
           "link_preview_images",
           "members",
           "mention_roles",
-          "background"
+          "background",
+          "important"
         ]
       },
       "MessageAttachmentDto": {
@@ -35324,66 +35393,6 @@
         },
         "required": [
           "category_ids"
-        ]
-      },
-      "ImportantMessageRefDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "flagged_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "sender_id": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true,
-            "description": "The sender, or null for an imported Discord row."
-          },
-          "author_name": {
-            "type": "string",
-            "nullable": true,
-            "description": "An imported row's Discord name; null for a member's message."
-          },
-          "excerpt": {
-            "type": "string",
-            "description": "The message's first words on one line, at most 140 characters, for the strip's preview."
-          }
-        },
-        "required": [
-          "id",
-          "created_at",
-          "flagged_at",
-          "sender_id",
-          "author_name",
-          "excerpt"
-        ]
-      },
-      "ImportantMessagesDto": {
-        "type": "object",
-        "properties": {
-          "messages": {
-            "description": "Unseen Important messages flagged in the last 14 days, oldest first, at most 50.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ImportantMessageRefDto"
-            }
-          },
-          "total": {
-            "type": "number",
-            "description": "How many unseen Important messages there are, among at most 1000 flagged in the window."
-          }
-        },
-        "required": [
-          "messages",
-          "total"
         ]
       },
       "MarkImportantSeenDto": {
