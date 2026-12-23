@@ -17,7 +17,10 @@
 //   so moving both at once would ask members to agree to words the site
 //   doesn't show yet, and stamp them as having read them. Until then
 //   `VERSION_DUE_ONCE_LIVE` names the version the page is waiting for, and the
-//   change that moves the constant sets it back to null.
+//   change that moves the constant sets it back to null. This test reads one
+//   commit, so it can't tell that change from one that moves the page and the
+//   constant together, and it can't tell a due value that was dropped inside
+//   the constant's own month. Whoever reviews a legal page checks both.
 // - A second material revision inside a month whose version is already taken
 //   can't move a truthful date, so it takes a revision suffix instead:
 //   `2026-09.2`, then `2026-09.3`. Any other value asks nobody again, and the
@@ -182,7 +185,7 @@ export const PINNED_PAGES = {
   privacy: {
     path: "apps/landing/app/privacy/page.tsx",
     lastUpdated: "December 2026",
-    fingerprint: "310edd6b1e71bb78",
+    fingerprint: "cd16af764e29bcb3",
   },
   ferpa: {
     path: "apps/landing/app/ferpa/page.tsx",

@@ -13,8 +13,8 @@ export const metadata: Metadata = routeMetadata({
 // here moves `lastUpdated` below, and once the page is live moves
 // `LEGAL_POLICY_VERSION` in the API, which asks every user to accept again. Any
 // change to the text updates this page's pin in
-// scripts/ci/__tests__/legal-policy-version.test.mjs, which enforces both. The
-// rule: spec/behavior/legal.md § Changing a page.
+// scripts/ci/__tests__/legal-policy-version.test.mjs. The rule:
+// spec/behavior/legal.md § Changing a page.
 const sections = [
   {
     heading: "1. Agreement to Terms",
