@@ -8,7 +8,9 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import { CachedRosterProvider } from "@repo/hooks";
+import type { HomeHeights } from "@repo/hooks/home-places";
 import {
+  KEPT_HOME_PART,
   KEPT_OPEN_PART,
   KeptShellContextProvider,
   keptShellFrom,
@@ -165,4 +167,22 @@ export function useKeptCopy(): {
     queryClient.removeQueries({ type: "inactive" });
   }, [queryClient]);
   return useMemo(() => ({ keepOpen, forget }), [keepOpen, forget]);
+}
+
+/** Keeps how tall the sections over the channels were, for the next launch. */
+export function useKeepHomeHeights(): (heights: HomeHeights) => void {
+  const [authUserId, chapterId] = useKeptShellScope();
+  return useCallback(
+    (heights) => {
+      if (!authUserId || !chapterId) return;
+      writeKeptShellRow(
+        firstPaintGeneration(),
+        { authUserId, chapterId, build: currentBuild() },
+        KEPT_HOME_PART,
+        heights,
+        Date.now(),
+      );
+    },
+    [authUserId, chapterId],
+  );
 }

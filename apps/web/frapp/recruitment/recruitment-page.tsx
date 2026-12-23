@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordBars } from "../ui/record-bars";
+import { RecruitmentBars } from "./recruitment-bars";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   closeAddress,
@@ -57,7 +59,7 @@ import { FilterButton, NewButton, PaneHeader } from "../ui/pane-header";
 import { LinkButton } from "../ui/section-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { ViewSwitch } from "../ui/segments";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine, ErrorCard } from "../ui/states";
 import { errorToast } from "../ui/toast";
 import { Board } from "./board";
 import { CodeCard } from "./code-card";
@@ -225,7 +227,7 @@ export function RecruitmentPage() {
       />
     );
   } else if (!ready) {
-    body = <BoardSkeleton />;
+    body = <RecruitmentBars list={view === "list"} />;
   } else if (!moduleOn) {
     body = <EmptyLine>{RUSH_BOARD_WORDS.off(term)}</EmptyLine>;
   } else if (!access.view) {
@@ -239,7 +241,7 @@ export function RecruitmentPage() {
         onRetry={() => void pipeline.refetch()}
       />
     ) : (
-      <BoardSkeleton />
+      <RecruitmentBars list={view === "list"} />
     );
   }
 
@@ -346,9 +348,7 @@ export function RecruitmentPage() {
             {gone ? (
               <EmptyLine>{RUSH_BOARD_WORDS.gone}</EmptyLine>
             ) : (
-              <Skeleton label={RUSH_BOARD_WORDS.loading}>
-                <SkeletonRow lead="person" />
-              </Skeleton>
+              <RecordBars label={RUSH_BOARD_WORDS.loading} />
             )}
           </PaneBody>
         </Pane>
@@ -547,15 +547,5 @@ export function RecruitmentPage() {
       {prospect ?? codePane}
       {dialogs}
     </>
-  );
-}
-
-function BoardSkeleton() {
-  return (
-    <Skeleton label={RUSH_BOARD_WORDS.loading}>
-      <SkeletonRow lead="none" />
-      <SkeletonRow lead="none" />
-      <SkeletonRow lead="none" />
-    </Skeleton>
   );
 }

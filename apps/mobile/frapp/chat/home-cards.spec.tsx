@@ -25,6 +25,7 @@ vi.mock("./use-home-reads", () => ({
   useHomeReads: () => ({
     events: data.servesChapter,
     tasks: data.servesChapter,
+    known: true,
   }),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
@@ -33,6 +34,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     data.asked(options);
     return data.shown;
   },
+  useNowOrNextState: () => "in",
 }));
 
 import { NowOrNext } from "./home-cards";
@@ -75,7 +77,7 @@ describe("Now and Up next (#8304)", () => {
 
   it("draws nothing with nothing on and nothing ahead", () => {
     const tree = draw(<NowOrNext onOpenPath={() => undefined} />);
-    expect(tree.toJSON()).toBeNull();
+    expect(tree.toJSON()).toMatchObject({ children: null });
   });
 
   it("shows the next event while nothing is on, and opens its page", () => {

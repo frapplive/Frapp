@@ -87,6 +87,8 @@ const KEPT: KeptShell = {
   me: null,
   permissions: ["members:view"],
   chapter: { name: "Alpha", kind: "chapter" },
+  tasks: null,
+  home: null,
   events: null,
   roleIds: null,
   alumniRoleId: null,

@@ -23,6 +23,7 @@ const reads = vi.hoisted(() => ({
   meetings: [] as unknown[],
   tasks: [] as unknown[] | undefined,
   tasksFetchStatus: "fetching",
+  tasksFailures: 0,
   events: [] as unknown[] | undefined,
   eventsFailed: false,
 }));
@@ -60,6 +61,8 @@ vi.mock("./use-tasks", async (importOriginal) => ({
     ...answered(reads.tasks),
     isPending: reads.tasks === undefined,
     fetchStatus: reads.tasksFetchStatus,
+    failureCount: reads.tasksFailures,
+    errorUpdateCount: 0,
   }),
 }));
 vi.mock("./use-meetings", async (importOriginal) => ({
@@ -236,6 +239,34 @@ describe("posted minutes on Schedule, through the hooks (3B12, #7290)", () => {
         MEETING_DAY,
       ),
     );
+  });
+});
+
+describe("events that land before the tasks (#7607)", () => {
+  const loading = () =>
+    renderHook(() => useCalendarData(NOW)).result.current.loading;
+  beforeEach(() => {
+    reads.events = [];
+    reads.tasks = undefined;
+  });
+  afterEach(() => {
+    reads.tasks = [];
+    reads.tasksFetchStatus = "fetching";
+    reads.tasksFailures = 0;
+  });
+
+  it("wait for them, so a day's tasks don't push its events down", () => {
+    expect(loading()).toBe(true);
+    reads.tasks = [];
+    expect(loading()).toBe(false);
+  });
+
+  it("wait for no read that failed once or can't be sent", () => {
+    reads.tasksFailures = 1;
+    expect(loading()).toBe(false);
+    reads.tasksFailures = 0;
+    reads.tasksFetchStatus = "paused";
+    expect(loading()).toBe(false);
   });
 });
 

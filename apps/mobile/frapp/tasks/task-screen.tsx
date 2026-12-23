@@ -73,19 +73,14 @@ import { Checkbox } from "../ui/checkbox";
 import { Face } from "../ui/face";
 import { TextArea, TextField } from "../ui/field";
 import { AddLine } from "../ui/sortable";
+import { RecordBars } from "../ui/record-bars";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { useAskAboutRow } from "../ask/ask-from";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import {
-  EmptyLine,
-  ErrorCard,
-  Skeleton,
-  SkeletonLine,
-  SkeletonRow,
-} from "../ui/states";
+import { EmptyLine, ErrorCard } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import type { SymbolName } from "../ui/symbol";
 import { actionFailure, useFailureToast } from "../ui/failure-toast";
@@ -276,14 +271,7 @@ function TaskScreenBody({
 }) {
   switch (page.status) {
     case "loading":
-      return (
-        <Skeleton label={TASK_PAGE_WORDS.loading}>
-          <SkeletonLine />
-          <SkeletonLine />
-          <SkeletonRow />
-          <SkeletonRow />
-        </Skeleton>
-      );
+      return <RecordBars label={TASK_PAGE_WORDS.loading} />;
     case "gone":
       return <EmptyLine line={TASK_PAGE_WORDS.gone} />;
     case "error":

@@ -5,6 +5,7 @@ import {
   shownNeedsYou,
   SIDEBAR_SAVE_FAILED_LINE,
   useNeedsYou,
+  useNeedsYouState,
   useNeedsYouWrites,
   useSetSidebarSectionCollapsed,
   useSidebarPreferences,
@@ -22,6 +23,7 @@ import { SectionHeader } from "../ui/section-header";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { errorToast, tellNoticeAs } from "../ui/toast";
 import { WhenMenu, type WhenStep } from "../ui/when-menu";
+import { HomePlace } from "./home-place";
 import { useHomeReads } from "./use-home-reads";
 import { REMIND_TIMES } from "./when-times";
 
@@ -72,7 +74,10 @@ export function NeedsYou({
 }: {
   onOpenPath: (path: string) => void;
 }) {
-  const list = useNeedsYou({ tasks: useHomeReads().tasks });
+  const { tasks, known } = useHomeReads();
+  const list = useNeedsYou({ tasks });
+  const reads = useNeedsYouState({ tasks });
+  const state = known ? reads : "coming";
   const folded = useSidebarPreferences().collapsed.has("needs-you");
   const fold = useSetSidebarSectionCollapsed(SAVE_FAILED);
   const writes = useNeedsYouWrites(sayWrite);
@@ -96,7 +101,16 @@ export function NeedsYou({
       }}
     />
   );
-  if (!list) return when;
+  if (!list) {
+    return (
+      <>
+        <HomePlace part="needs-you" state={state}>
+          {null}
+        </HomePlace>
+        {when}
+      </>
+    );
+  }
 
   const menuOf = (
     row: NeedsYouRow,
@@ -189,50 +203,56 @@ export function NeedsYou({
     <Symbol name={name} size="small" tint={color.textMuted} />
   );
   return (
-    <View style={styles.section}>
-      <SectionHeader
-        track="Needs you heading"
-        title={CHANNELS_HOME_WORDS.needsYou}
-        count={list.rows.length > 0 ? list.rows.length : undefined}
-        folded={folded}
-        onFoldedChange={(next) =>
-          fold.mutate({ sectionKey: "needs-you", collapsed: next })
-        }
-      />
-      {folded ? null : (
-        <Group>
-          {rows.map((row) => draw(row, "tick"))}
-          {more > 0 ? (
-            <Row
-              key="more"
-              size="compact"
-              emphasis="read"
-              track={all ? "Needs you show less" : "Needs you show more"}
-              lead={quiet(all ? "collapse" : "expand")}
-              title={
-                all
-                  ? CHANNELS_HOME_WORDS.showLess
-                  : CHANNELS_HOME_WORDS.showMore(more)
-              }
-              onOpen={() => setAll(!all)}
-            />
-          ) : null}
-          {list.reminders.length > 0 ? (
-            <Row
-              key="ahead"
-              size="compact"
-              emphasis="read"
-              track="Needs you reminders set"
-              lead={quiet("remind")}
-              title={CHANNELS_HOME_WORDS.remindersSet(list.reminders.length)}
-              onOpen={() => setAhead(!ahead)}
-            />
-          ) : null}
-          {ahead ? list.reminders.map((row) => draw(row, "clear")) : null}
-        </Group>
-      )}
+    <>
+      <HomePlace part="needs-you" state={state} asLoaded={!all && !ahead}>
+        <View style={styles.section}>
+          <SectionHeader
+            track="Needs you heading"
+            title={CHANNELS_HOME_WORDS.needsYou}
+            count={list.rows.length > 0 ? list.rows.length : undefined}
+            folded={folded}
+            onFoldedChange={(next) =>
+              fold.mutate({ sectionKey: "needs-you", collapsed: next })
+            }
+          />
+          {folded ? null : (
+            <Group>
+              {rows.map((row) => draw(row, "tick"))}
+              {more > 0 ? (
+                <Row
+                  key="more"
+                  size="compact"
+                  emphasis="read"
+                  track={all ? "Needs you show less" : "Needs you show more"}
+                  lead={quiet(all ? "collapse" : "expand")}
+                  title={
+                    all
+                      ? CHANNELS_HOME_WORDS.showLess
+                      : CHANNELS_HOME_WORDS.showMore(more)
+                  }
+                  onOpen={() => setAll(!all)}
+                />
+              ) : null}
+              {list.reminders.length > 0 ? (
+                <Row
+                  key="ahead"
+                  size="compact"
+                  emphasis="read"
+                  track="Needs you reminders set"
+                  lead={quiet("remind")}
+                  title={CHANNELS_HOME_WORDS.remindersSet(
+                    list.reminders.length,
+                  )}
+                  onOpen={() => setAhead(!ahead)}
+                />
+              ) : null}
+              {ahead ? list.reminders.map((row) => draw(row, "clear")) : null}
+            </Group>
+          )}
+        </View>
+      </HomePlace>
       {when}
-    </View>
+    </>
   );
 }
 

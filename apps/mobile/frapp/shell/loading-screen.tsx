@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { LOADING_WORDS } from "@repo/validation";
 import { size, space } from "../theme";
@@ -16,39 +17,55 @@ import { Skeleton, SkeletonLine, SkeletonRow } from "../ui/states";
 export function LoadingScreen({
   title,
   back = false,
+  views,
+  headerFloats = false,
+  children,
 }: {
   title?: string;
   back?: boolean;
+  /** The header's own row of lists or tabs, on its way. */
+  views?: ReactNode;
+  /** The screen it becomes floats its header, so its content starts under it. */
+  headerFloats?: boolean;
+  /** The screen's own loading shape, when it has one. */
+  children?: ReactNode;
 }) {
   return (
     <Screen
       refreshable
+      headerFloats={headerFloats}
       header={
         title || back ? (
-          <Header title={title} lead={back ? "back" : "none"} />
+          <Header title={title} lead={back ? "back" : "none"} views={views} />
         ) : undefined
       }
     >
-      <Skeleton label={title ? LOADING_WORDS.page(title) : LOADING_WORDS.label}>
-        <View style={styles.body}>
-          <View style={styles.inset}>
-            <SkeletonLine width="short" />
-          </View>
-          <Group>
-            <SkeletonRow width="long" />
-            <SkeletonRow />
-            <SkeletonRow width="long" />
-          </Group>
-          <View style={styles.inset}>
-            <SkeletonLine width="short" />
-          </View>
-          <Group>
-            <SkeletonRow />
-            <SkeletonRow width="long" />
-          </Group>
-        </View>
-      </Skeleton>
+      {children ?? <RowsBars title={title} />}
     </Screen>
+  );
+}
+
+function RowsBars({ title }: { title?: string }) {
+  return (
+    <Skeleton label={title ? LOADING_WORDS.page(title) : LOADING_WORDS.label}>
+      <View style={styles.body}>
+        <View style={styles.inset}>
+          <SkeletonLine width="short" />
+        </View>
+        <Group>
+          <SkeletonRow width="long" />
+          <SkeletonRow />
+          <SkeletonRow width="long" />
+        </Group>
+        <View style={styles.inset}>
+          <SkeletonLine width="short" />
+        </View>
+        <Group>
+          <SkeletonRow />
+          <SkeletonRow width="long" />
+        </Group>
+      </View>
+    </Skeleton>
   );
 }
 

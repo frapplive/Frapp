@@ -30,6 +30,7 @@ vi.mock("./use-home-reads", () => ({
   useHomeReads: () => ({
     events: data.servesChapter,
     tasks: data.servesChapter,
+    known: true,
   }),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
@@ -38,6 +39,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     data.asked(options);
     return data.list;
   },
+  useNeedsYouState: () => "in",
   useNeedsYouWrites: () => ({
     hide: data.hide,
     clear: data.clear,

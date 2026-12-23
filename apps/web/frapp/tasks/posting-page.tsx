@@ -17,17 +17,12 @@ import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { Button } from "../ui/button";
 import { type MenuEntry } from "../ui/menu";
+import { RecordBars } from "../ui/record-bars";
 import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import {
-  EmptyLine,
-  ErrorCard,
-  Skeleton,
-  SkeletonLine,
-  SkeletonRow,
-} from "../ui/states";
+import { EmptyLine, ErrorCard } from "../ui/states";
 import { S } from "../ui/symbol";
 import { tellAs } from "../ui/toast";
 import { ConfirmDialog } from "./task-dialogs";
@@ -102,11 +97,7 @@ export function PostingPage({
         compact={docked}
         titleHidden={docked}
         title={ready ? ready.posting.title : POSTING_PAGE_WORDS.eyebrow}
-        back={
-          docked
-            ? dayBack
-            : dayBack ?? panelBack
-        }
+        back={docked ? dayBack : (dayBack ?? panelBack)}
         action={
           ready && (ready.canClaim || ready.canManage) ? (
             <>
@@ -182,13 +173,7 @@ function PostingPageBody({
 }) {
   switch (page.status) {
     case "loading":
-      return (
-        <Skeleton label={POSTING_PAGE_WORDS.loading}>
-          <SkeletonLine />
-          <SkeletonLine />
-          <SkeletonRow />
-        </Skeleton>
-      );
+      return <RecordBars label={POSTING_PAGE_WORDS.loading} />;
     case "gone":
       return (
         <div className="fr:flex fr:flex-col fr:items-start fr:gap-2">

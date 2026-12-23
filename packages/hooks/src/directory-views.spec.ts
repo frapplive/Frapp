@@ -8,6 +8,7 @@ import { directorySearchWords, directoryViews } from "./directory-views";
 
 const dir = (over: Record<string, unknown> = {}) =>
   ({
+    status: "ready",
     council: false,
     split: true,
     list: "actives",
@@ -50,6 +51,11 @@ describe("directoryViews", () => {
       ).map((v) => v.value),
     ).toEqual(["actives", "alumni", "invited"]);
   });
+});
+
+test("says no lists and no count until the members and roles are in", () => {
+  expect(directoryViews(dir({ status: "loading" }))).toEqual([]);
+  expect(directorySearchWords(dir({ status: "loading" }))).toBe("Search");
 });
 
 describe("directorySearchWords", () => {
