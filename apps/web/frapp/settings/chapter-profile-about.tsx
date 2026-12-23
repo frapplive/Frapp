@@ -28,7 +28,7 @@ import { SectionHeader } from "../ui/section-header";
 import { tellAs } from "../ui/toast";
 import { SchoolAndCouncil } from "./chapter-profile-affiliations";
 import { Choices, ConfigGate, ReadOnlyLine } from "./chapter-profile-field";
-import { SavedField, savedOrSaid } from "./saved-field";
+import { SavedField } from "./saved-field";
 
 /**
  * Chapter profile's About the chapter pages on web (3F4, #7446): Identity
@@ -40,7 +40,7 @@ import { SavedField, savedOrSaid } from "./saved-field";
 
 /** A config save on its own (`chapterConfigSave`). */
 function useConfigSave() {
-  return chapterConfigSave(usePatchOrgConfig(), savedOrSaid);
+  return chapterConfigSave(usePatchOrgConfig());
 }
 
 /**

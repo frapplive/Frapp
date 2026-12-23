@@ -44,7 +44,7 @@ import {
   VocabularyView,
 } from "./chapter-profile-about";
 import { ConfigGate, Opens, ReadOnlyLine } from "./chapter-profile-field";
-import { SavedField, savedOrSaid } from "./saved-field";
+import { SavedField } from "./saved-field";
 import {
   AccentView,
   BackgroundView,
@@ -157,7 +157,7 @@ function CouncilProfile({ view: opened }: { view?: SettingsPageView }) {
     );
   }
   const { typeName, school } = councilIdentity(council, chapter);
-  const save = chapterProfileFieldSave(profile, update, savedOrSaid);
+  const save = chapterProfileFieldSave(profile, update);
   const facts = [
     typeName ? { title: COUNCIL_SETTINGS_COPY.type, value: typeName } : null,
     school ? { title: COUNCIL_SETTINGS_COPY.school, value: school } : null,
@@ -314,7 +314,7 @@ function ProfileFields({
   const { isOffline } = useNetwork();
   const disabled = isOffline;
   const locked = !settings.canEditProfile;
-  const save = chapterProfileFieldSave(profile, update, savedOrSaid);
+  const save = chapterProfileFieldSave(profile, update);
   return (
     <div className="fr:flex fr:flex-col fr:gap-3">
       <div {...settingMark("chapter-name")}>

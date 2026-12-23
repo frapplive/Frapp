@@ -16,14 +16,6 @@ import {
   useChapterRoleColors,
   useIsPermissionHidden,
 } from "@repo/hooks";
-import { memberLabel } from "@repo/hooks/display-names";
-import { parseChapterRoles } from "@repo/hooks/chapter-roles";
-import {
-  holderTakeable,
-  MEMBER_ROLES_WORDS,
-  ROLE_HOLDER_WORDS,
-  useTakeRole,
-} from "@repo/hooks/member-roles";
 import {
   ROLES_PAGE_WORDS,
   roleHoldersValue,
@@ -40,6 +32,7 @@ import {
   useRoleChannels,
 } from "@repo/hooks/role-channels";
 import { rolesViewState } from "@repo/hooks/roles-view-model";
+import { useRoleHolders } from "@repo/hooks/use-role-holders";
 import {
   roleTierChoices,
   useRoleColorPicker,
@@ -87,7 +80,7 @@ import {
   useOffline,
 } from "./roles-parts";
 import { ReadOnlyLine } from "./chapter-profile-field";
-import { SavedField, savedOrSaid } from "./saved-field";
+import { SavedField } from "./saved-field";
 
 /**
  * A role, opened, on the phone (3F5, #7447; `view=role&item=<id>`): the
@@ -153,9 +146,7 @@ function RoleBody({ data, role }: { data: RolesPageData; role: TieredRole }) {
           maxLength={ROLE_NAME_MAX_LENGTH}
           disabled={isOffline || everyone}
           locked={lockedReason}
-          onSave={(name) =>
-            savedOrSaid(() => view.rename(name), view.renameFailed)
-          }
+          onSave={view.rename}
         />
         <Group>
           <Row
@@ -285,12 +276,7 @@ function RoleBody({ data, role }: { data: RolesPageData; role: TieredRole }) {
   );
 }
 
-/**
- * Who holds the role, A to Z, under its Members row. Someone who may change
- * the role gets a Remove on each row that takes it from that member at once
- * (`PATCH /v1/members/{id}/roles`, which checks their rank again and says
- * why it refuses); giving it back undoes it, so nothing asks first.
- */
+/** Who holds the role, each with Remove where it is theirs (`useRoleHolders`). */
 function Holders({
   data,
   role,
@@ -303,69 +289,25 @@ function Holders({
   /** The viewer may change this role (`useRoleView`). */
   writable: boolean;
 }) {
-  const takeRole = useTakeRole();
-  const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
-  const holders = (data.membersQuery.data ?? [])
-    .filter((member) => member.role_ids?.includes(role.id))
-    .map((member) => ({
-      member,
-      name: memberLabel(member.display_name, member.user_id),
-    }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const holders = useRoleHolders(data, role, { writable, failed, toast });
   if (holders.length === 0) {
     return names.map((name, index) => (
       <Row key={`${name}-${index}`} size="compact" title={name} />
     ));
   }
-  const take = (member: (typeof holders)[number]["member"], name: string) => {
-    if (pending.has(member.id)) return;
-    const id = member.id;
-    setPending((prev) => new Set(prev).add(id));
-    // From a fresh read of their roles, as web's holder rows take it.
-    takeRole
-      .take({
-        memberId: id,
-        userId: member.user_id,
-        roleId: role.id,
-        roles: parseChapterRoles(data.rolesQuery.data),
-      })
-      .then(
-        () =>
-          toast({
-            line: ROLE_HOLDER_WORDS.removed(name, role.name),
-            track: "roles-role: removed",
-          }),
-        (error: unknown) => failed(MEMBER_ROLES_WORDS.failed, error),
-      )
-      .finally(() =>
-        setPending((prev) => {
-          const next = new Set(prev);
-          next.delete(id);
-          return next;
-        }),
-      );
-  };
-  return holders.map(({ member, name }) => (
+  return holders.map(({ userId, name, removeLabel, take }) => (
     <Row
-      key={member.id}
+      key={userId}
       size="compact"
       title={name}
       trailing={
-        holderTakeable({
-          writable,
-          canManage: data.canManage,
-          reach: data.reach,
-          role,
-          roles: data.roles,
-          tiers: data.tiers,
-          member,
-        }) ? (
+        take ? (
           <IconButton
             track="roles-role: remove"
             size="small"
             symbol="close"
-            label={ROLE_HOLDER_WORDS.remove(name, role.name)}
-            onPress={() => take(member, name)}
+            label={removeLabel}
+            onPress={take}
           />
         ) : undefined
       }
