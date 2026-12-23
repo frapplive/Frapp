@@ -12,7 +12,6 @@ import {
   FAILED_ROUNDS_TO_ROLL_BACK,
   PASSING_VERDICTS,
   VERDICTS,
-  findWatchTarget,
   judgeRound,
   readNewIssues,
   retagTraffic,
@@ -273,25 +272,6 @@ describe("retagTraffic", () => {
   });
 });
 
-describe("findWatchTarget", () => {
-  const readCommit = async () => SHA;
-  it("watches the revision taking all traffic when it runs this commit", async () => {
-    assert.deepEqual(await findWatchTarget({ service: watched(), sha: SHA, readCommit }), { revision: NEW });
-  });
-
-  it("watches nothing when the service serves another commit, a split, or an already proven revision", async () => {
-    const other = await findWatchTarget({ service: watched(), sha: "c".repeat(40), readCommit });
-    assert.match(other.reason, /this run moved no API traffic/);
-    const split = service([
-      { type: REVISION, revision: NEW, percent: 50 },
-      { type: REVISION, revision: OLD, percent: 50 },
-    ]);
-    assert.match((await findWatchTarget({ service: split, sha: SHA, readCommit })).reason, /no single revision takes all traffic/);
-    const proven = service([{ type: REVISION, revision: NEW, percent: 100, tag: KNOWN_GOOD_TAG }]);
-    assert.match((await findWatchTarget({ service: proven, sha: SHA, readCommit })).reason, /already finished a clean watch/);
-  });
-});
-
 describe("readNewIssues", () => {
   const answer = (status, body) => async () => new Response(JSON.stringify(body), { status });
   // The web app reports under the same commit, so the release's own total counts its issues too.
@@ -330,7 +310,7 @@ describe("readNewIssues", () => {
 
 describe("the report", () => {
   it("passes only the verdicts that leave nothing for a person", () => {
-    assert.deepEqual([...PASSING_VERDICTS].sort(), ["clean", "moved-by-hand", "nothing-to-watch", "superseded"]);
+    assert.deepEqual([...PASSING_VERDICTS].sort(), ["clean", "moved-by-hand", "superseded"]);
     for (const verdict of VERDICTS) assert.match(verdict, /^[a-z-]+$/, "a bare word, so no masked value can ride on it");
   });
 

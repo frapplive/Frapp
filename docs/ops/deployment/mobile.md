@@ -340,8 +340,7 @@ calls [`_mobile-build.yml`](../../../.github/workflows/_mobile-build.yml) (#3111
    the cloud builds before it. Each job:
    - checks out the validated SHA and nothing else, runs `npm ci`, and installs eas-cli
      **24.8.0** with `--before=2026-10-01`, so none of eas-cli's own dependencies can be a version published
-     after that date (it ships no lockfile; the lockfile fix is #3118). The runner is set up as
-     **Staging app**'s build of the same platform is (§ 6.8): iOS picks the runner's newest stable
+     after that date (it ships no lockfile; the lockfile fix is #3118). iOS picks the runner's newest stable
      Xcode 26, because a local build ignores `eas.json`'s `image`; Android uses Java 17 and gives
      Gradle 4 GB.
    - Android only: fetches `GOOGLE_SERVICES_JSON`, a File variable whose file `eas build --local`
@@ -514,10 +513,8 @@ stops if a later ship has tagged another commit; dispatch Deploy production for 
   `extra.eas.build.experimental.ios.appExtensions`) is `live.frapp.mobile.NotificationService`, and
   `live.frapp.mobile.staging.NotificationService` for Frapp Staging. The same **All: Set up all the
   required credentials** run as the capability item above, from a checkout that has the extension,
-  sets up every target the config lists; run it for `production` and again for `staging`
-  (`--profile staging`), **before the PR that adds the extension merges**: the Staging app
-  workflow builds iOS on its own after the staging deploy that follows the merge, since the new
-  native inputs move the staging runtime. The same release adds the Communication Notifications capability
+  sets up every target the config lists; run it for `production` before the store build that
+  first carries the extension. The same release adds the Communication Notifications capability
   (`com.apple.developer.usernotifications.communication` under `ios.entitlements`), so that run
   covers both. *Derived from eas-cli's documented handling of `appExtensions`; not yet run, so
   correct this from the first time it is.*
@@ -633,11 +630,9 @@ laptop too; after a bump, or when a run disagrees, re-check it against
 
 A JS-only fix can reach installed beta builds as an over-the-air update instead of a store build.
 Deploy production publishes one on every ship by default (`mobile_build: auto`, below), and a person can still
-publish from a laptop. Both go through the same guard. The staging app variant is built and
-updated by its own workflow ([§ 6.8](#68-frapp-staging)); #2511 still
-owns promotion and staged rollout. Its runtime is the version plus a hash of its native inputs, not
-the version alone ([`spec/environments`](../../../spec/environments/README.md#mobile-eas)), so what
-follows about `expo.version` is about the store app.
+publish from a laptop. Both go through the same guard. #2511 still owns promotion and staged
+rollout. What follows is about the store app; nothing updates Frapp Staging any more
+([§ 6.8](#68-frapp-staging)).
 
 An update only reaches phones whose store build has the same `expo.version` (the `appVersion`
 runtime policy). Once a PR changes native code and bumps that version on `main`, nothing more
@@ -830,49 +825,17 @@ is skipped there.
 
 Frapp Staging is the second app that installs beside the store app and talks to staging
 (the `staging` profile; what makes it a separate app is in
-[`spec/environments` § Mobile (EAS)](../../../spec/environments/README.md#mobile-eas)). It was for
-the people building Frapp, never a chapter (Paul, 2026-11-13); since 2026-11-19 it is also the app
-Paul's chapter beta-tests on, while production has no members yet. The **Staging app** workflow
-([`staging-app.yml`](../../../.github/workflows/staging-app.yml)) builds, uploads and updates it.
-Its header owns how; this section is how to use it.
+[`spec/environments` § Mobile (EAS)](../../../spec/environments/README.md#mobile-eas)). Paul's
+chapter beta-tested on it until it moved to production on 2026-12-20, and the staging API now shows
+it the "Your chapter has moved" screen.
 
-One run at a time: while a run is in flight, GitHub keeps only the newest waiting run and cancels
-an older waiting one, so dispatch again if a run you asked a named platform from shows as cancelled.
-
-It runs by itself after every successful staging deploy, for the commit that deploy shipped: it
-publishes the update, and builds each platform whose runtime has no uploaded binary: iOS to
-TestFlight, Android to the Play internal track. Play took the app's first bundle by hand in Play
-Console on 2026-11-20 (a new app's first bundle can't go through the API); every later one is
-uploaded by the workflow. Android push works only when EAS's `preview` environment has a
-`GOOGLE_SERVICES_JSON` File variable that lists `live.frapp.mobile.staging`; without one the build
-ships with push off and its summary says so. A run by hand takes these choices:
-
-- **`build: auto`** (the default) publishes the commit as an update to the `staging` channel, and
-  builds a binary for a platform only when no uploaded binary carries this commit's runtime, which
-  is the version plus a hash of the native inputs. So a JS-only change reaches installed apps in
-  minutes, and a native change produces a new TestFlight build and a new Play internal build.
-- **`ios`**, **`android`**, **`all`** build that platform whatever the record says. Use one after
-  an upload failed.
-- **`none`** publishes the update only.
-
-Binaries are compiled on GitHub's runners with `eas build --local` (Paul, 2026-11-13, after the
-spike in #4877), so they cost no Expo build. They are signed with the credentials EAS holds for
-`live.frapp.mobile.staging`, and uploaded through EAS Submit (`submit.staging` in `eas.json`; its
-`ascAppId`, `6834835826`, is the Frapp Staging app in App Store Connect), whose free queue adds about 47
-minutes before a binary reaches the store. The run's summary says what each platform did, and its
-`confirm` job goes red when an upload didn't finish. Any failed job on `main` emails the owner through the
-*Staging app updates are failing* alert ([`alert-routing.md`](../alert-routing.md#automated-github-issue-alerts)),
-once per change in what fails, and the next all-green automatic run closes it.
-
-Since 2026-11-17 the staging binary claims `app.staging.frapp.live`'s `/join` and `/check-in`
-(`withStagingVariant` in `apps/mobile/app.config.js`), so a staging QR opens Frapp Staging. The
-claim needs three things beyond the build: the `live.frapp.mobile.staging` App ID's provisioning
-profile must include the Associated Domains capability (`eas credentials -p ios --profile staging`
-regenerates it, the way [§ 6.6](#66-store-submission) does for the store app), and the staging web must publish its two
-`.well-known` files, which name the staging app on any non-production Vercel deployment but stay
-404 until `NEXT_PUBLIC_APPLE_TEAM_ID` and `NEXT_PUBLIC_ANDROID_APP_CERT_SHA256` are set in
-Infisical `staging` ([`ENV_REFERENCE.md`](../../internal/environment/ENV_REFERENCE.md)). Until
-then a staging QR opens the staging web page, whose Open in Frapp Staging still reaches the app.
+**Nothing builds or updates it any more.** The Staging app workflow, which published an update after
+every staging deploy and built a binary when the native inputs moved, was removed on 2026-12-22
+([#7643](https://github.com/frapplive/Frapp/issues/7643)). An installed copy keeps the last update it
+got. The variant itself (`withStagingVariant` in `apps/mobile/app.config.js`, the `staging` profile in
+`eas.json`) stays until the next `expo.version` bump: `app.config.js` is a native input, so editing it
+stops over-the-air updates to the store app until a new store build is out (§ 6.7). Its App Store
+Connect and Play Console entries, and its signing credentials in EAS, are untouched.
 
 **Getting testers in (2026-11-19).** Testers outside the developer team come in through a TestFlight
 **external** group with its public link turned on, not as App Store Connect users: nobody's Apple ID
@@ -890,35 +853,10 @@ and an invite link opened on a phone then walks the tester from getting the app 
 invite in it
 ([`spec/behavior/onboarding.md` § Invite Token Rules](../../../spec/behavior/onboarding.md#invite-token-rules)).
 
-**Phones left on an old runtime (#6487).** A binary takes updates only while its runtime is the one
-the workflow publishes for, so a native change leaves every older binary on the last update it got,
-with nothing telling its member (Sentry FRAPP-MOBILE-1N / 1P: an iPhone a week behind froze on a
-screen `main` had already fixed). So staging has an automatic minimum for Frapp Staging. The
-workflow's `record` job writes the runtime each published update was for, and each binary a tester
-can install, to staging's `staging_app_runtime` and `staging_app_builds`; the staging API reads them
-live (`stagingFloor` in `apps/api/src/domain/utils/staging-floor.ts`, cached five minutes). It
-blocks a build at or below the newest recorded build of a retired runtime, and sends the member to
-the install link, but only while the current runtime has a recorded build to send them to, and
-never past that build. It follows the runtime actually published, so a revert back to an earlier
-runtime moves it back too. Anything it can't prove is stranded, such as a build missing from the
-record, it lets through. It applies only where the platform has an install link, only to Frapp
-Staging (native builds name their app in `X-Client-App`, so an `e2e` or `preview` build of the store
-app talking to staging is left alone; a binary too old to send it is taken for Frapp Staging), and
-a hand-set `MOBILE_MIN_VERSION_*` in Infisical `staging` still applies where it is higher. Neither
-blocks a platform whose `MOBILE_UPDATE_URL_*` staging leaves unset, because Frapp Staging's install
-links live only there (never in code, 2026-12-07). Per platform:
-
-- **iOS** builds are not recorded: a new build reaches the public link only once it is added to
-  the external group, which CI can't see, so iOS keeps the hand-set minimum until Paul decides how
-  CI learns it ([#6622](https://github.com/frapplive/Frapp/issues/6622)).
-- **Android** builds are recorded. A block with nowhere to go would strand the member, so the floor
-  takes effect only while staging sets `MOBILE_UPDATE_URL_ANDROID`, Play's internal-testing join
-  link ([`ENV_REFERENCE.md`](../../internal/environment/ENV_REFERENCE.md#references--framework-specific-names);
-  never in code, 2026-12-07).
-
-Known limits: a staging binary's native crashes are not symbolicated in Sentry, because a local
-build can't read the Secret EAS variable the upload needs; and a native change takes about an hour
-and a half to reach a phone (build, Expo's queue, the store's processing).
+**Phones left on an old runtime (#6487).** Staging's automatic minimum for Frapp Staging (`stagingFloor`
+in `apps/api/src/domain/utils/staging-floor.ts`) reads the runtime and builds the removed workflow
+recorded in `staging_app_runtime` and `staging_app_builds`. Nothing writes them now, so it answers
+from the last record.
 
 ### 6.9 Production testers: Play closed test and TestFlight beta
 

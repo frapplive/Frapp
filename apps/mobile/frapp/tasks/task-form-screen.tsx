@@ -1,104 +1,50 @@
 import { type ReactNode, useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import * as Sentry from "@sentry/react-native";
-import { postFromForm } from "@repo/chat-core/create-form";
-import type { DispatchResult, TaskInput } from "@repo/chat-core/dispatch";
 import {
   TASK_FORM_LABELS,
   TASK_FORM_PROOF_CHOICES,
-  taskFormDraftFrom,
-  taskFormDraftOfSeed,
-  taskFormDraftOf,
-  taskFormSave,
-  postingFormDraftOf,
-  postingFormSave,
-  postingFormStoredOf,
-  withTaskFormDefaults,
-  taskFormUnmet,
-  taskFormSeriesLine,
-  taskFormSet,
   withoutTaskFormAudience,
-  withTaskFormDue,
   withTaskFormAudience,
-  taskFormRows,
-  type TaskFormMode,
-  type PostingFormStored,
-  type TaskFormBody,
-  type TaskFormDraft,
-  type TaskFormEdit,
-  type TaskFormField,
-  type TaskFormStored,
+  withTaskFormDue,
   type TaskFormSeed,
 } from "@repo/chat-core/task-form";
-import {
-  useCreateOpenTask,
-  useCreateTask,
-  useMyPermissions,
-  useUpdateOpenTask,
-  useUpdateTask,
-  useViewerUserId,
-  useActiveChapterId,
-  type OpenTask,
-  useMemberDisplayNames,
-} from "@repo/hooks";
-import { POSTING_PAGE_WORDS, usePostingPage } from "@repo/hooks/posting-page";
-import {
-  checkSeededTaskForm,
-  createTaskFromForm,
-  postOpenTaskFromForm,
-  savePostingEdit,
-  saveTaskEdit,
-  submitSeededTaskForm,
-  taskFormFirstDue,
-  taskFormNewStep,
-  taskFormStages,
-  type TaskFormProblem,
-} from "@repo/hooks/task-form-submit";
-import { useCreateDraft } from "@repo/hooks/create-drafts";
-import { taskFormComposerCard } from "@repo/hooks/composer-form-cards";
-import type { ComposerCard } from "@repo/chat-core/composer-card";
+import type { OpenTask } from "@repo/hooks";
 import type { MinutesTaskRow } from "@repo/hooks/event-minutes";
-import {
-  actionItemFormSeed,
-  actionItemTaskRefusal,
-  useMinutesItemTask,
-} from "@repo/hooks/minutes-tabs-view";
-import {
-  suggestedTaskRefusal,
-  suggestionEditsFromForm,
-} from "@repo/hooks/suggested-task-card";
-import type { TaskSuggestionEdits } from "@repo/hooks/use-ai-suggestions";
-import {
-  TASK_WHO_FINDER_WORDS,
-  taskFormKeep,
-  taskFormWhoPicked,
-  taskWhoSetHint,
-  taskWhoSetLabel,
-  toggleTaskFormWho,
-  useTaskWhoChoices,
-} from "@repo/hooks/task-who-finder";
-import {
-  taskDuplicateSeed,
-  taskFormStoredOfRow,
-  type TaskRowModel,
-} from "@repo/hooks/task-page";
+import { POSTING_PAGE_WORDS, usePostingPage } from "@repo/hooks/posting-page";
 import {
   fromPickerOptions,
   FROM_JUST_YOU,
 } from "@repo/hooks/task-follower-choices";
-import { useWhoDirectory } from "@repo/hooks/use-who-directory";
+import type { TaskRowModel } from "@repo/hooks/task-page";
+import {
+  TASK_WHO_FINDER_WORDS,
+  taskFormWhoPicked,
+  taskWhoSetHint,
+  taskWhoSetLabel,
+  toggleTaskFormWho,
+} from "@repo/hooks/task-who-finder";
+import type { TaskSuggestionEdits } from "@repo/hooks/use-ai-suggestions";
+import {
+  useActionItemTaskForm,
+  useEditPostingForm,
+  useEditTaskForm,
+  useNewTaskForm,
+  useSuggestionTaskForm,
+  useTaskFormFields,
+  withTypedStep,
+  type TaskFormChat as SharedTaskFormChat,
+  type TaskFormDuplicate,
+  type TaskFormKit,
+  type TaskFormModel,
+  useTaskDuplicate,
+} from "@repo/hooks/use-task-form";
 import { TASK_PAGE_WORDS, useTaskPage } from "@repo/hooks/use-task-page";
 import {
-  AI_SUGGESTION_COPY,
-  can,
-  CREATE_CARD_WORDS,
-  MINUTES_PAGE_COPY,
-  TASK_SERIES_SCOPE_COPY,
   TASK_SUBTASK_TITLE_MAX_LENGTH,
   TASK_SUBTASKS_MAX,
   TASK_TITLE_MAX_LENGTH,
   type TaskProofKind,
-  COMPOSER_CARD_WORDS,
 } from "@repo/validation";
 import {
   ChoiceRow,
@@ -113,10 +59,9 @@ import { SeriesQuestion } from "../calendar/series-question";
 import { WhenRow } from "../calendar/when-row";
 import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import { calendarFormKey } from "@repo/chat-core/event-form";
 import { color, entryText, size, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
-import { useFailureToast, type ActionFailure } from "../ui/failure-toast";
+import { useFailureToast } from "../ui/failure-toast";
 import { Header } from "../ui/header";
 import { useAccent } from "../ui/provider";
 import { Group, Row } from "../ui/row";
@@ -124,25 +69,22 @@ import { Screen } from "../ui/screen";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
-import { usePointWords } from "@repo/hooks/use-point-words";
-import { formProblemText } from "@repo/chat-core/points-input";
+
+/** What the shared form (`@repo/hooks/use-task-form`) borrows from the phone. */
+function useTaskFormKit(): TaskFormKit {
+  return {
+    toast,
+    track: "task-form-screen",
+    report: (error) =>
+      Sentry.captureException(error, { tags: { plus_menu_form: "task" } }),
+    paid: usePaidWriteHold(),
+  };
+}
 
 /** Where a new task's card goes, when New task opens from a conversation. */
-export type TaskFormChat = {
-  channelId: string;
+export type TaskFormChat = SharedTaskFormChat & {
   /** The conversation's viewer, so the plus's Draft mark finds this draft. */
   viewerId: string | null;
-  post: (input: TaskInput) => Promise<DispatchResult>;
-  /** The plus's own rules: a role, a module, the connection. */
-  hold?: { refused: string | null; loading: boolean };
-  /**
-   * Puts one person's task in the composer as a card instead of giving it
-   * (#8187): it is made when that message is sent. A task for several
-   * people has no card, so it is still given at once.
-   */
-  stage?: (card: ComposerCard | null) => void;
-  /** The waiting card's draft, opened again by its pencil: Edit task. */
-  editing?: TaskFormDraft;
 };
 
 /**
@@ -151,10 +93,8 @@ export type TaskFormChat = {
  * (`apps/web/frapp/tasks/task-form.tsx`) as a pushed screen: Cancel, the
  * title and Give on top, the name, then People, Due, Repeats, Proof,
  * Points and Details. Give stays grey until there is a name and someone
- * it's for. From Calendar's Tasks (`/task-new`) or chat's plus (`chat`),
- * where one person's task posts its card; several people's copies are made
- * without one, as web decides. Both apps hold `@repo/chat-core/task-form`'s
- * draft.
+ * it's for. From Calendar's Tasks (`/task-new`) or chat's plus (`chat`).
+ * What it does is `useNewTaskForm`, which web draws from too.
  */
 export function NewTaskScreen({
   chat,
@@ -162,145 +102,17 @@ export function NewTaskScreen({
   onClose,
 }: {
   chat?: TaskFormChat;
-  /**
-   * A task's Duplicate (#7897), web's `NewTaskPane` `duplicate`: New task
-   * filled in from it, kept under its own key.
-   */
-  duplicate?: { taskId: string; seed: TaskFormSeed };
+  /** A task's Duplicate (#7897): New task filled in from it. */
+  duplicate?: TaskFormDuplicate;
   onClose: () => void;
 }) {
-  const ownViewerId = useViewerUserId();
-  const viewerId = chat ? chat.viewerId : ownViewerId;
-  const chapterId = useActiveChapterId();
-  const create = useCreateTask();
-  const createOpen = useCreateOpenTask();
-  const paid = usePaidWriteHold();
-  const kept = useCreateDraft<TaskFormDraft>(
-    {
-      viewerId,
-      channelId: duplicate
-        ? `duplicate:${duplicate.taskId}`
-        : (chat?.channelId ?? calendarFormKey(chapterId)),
-      onDone: onClose,
-      editing: chat?.editing,
-    },
-    "task",
-    () =>
-      duplicate ? taskFormDraftOfSeed(duplicate.seed) : taskFormDraftFrom(),
-  );
-  // A draft kept by an older build lacks the newer rows' fields.
-  const draft = withTaskFormDefaults(kept.draft);
-  const [problem, setProblem] = useState<TaskFormProblem>(null);
-  const { nameFor } = useMemberDisplayNames();
-  const editing = chat?.editing !== undefined;
-  // One person's task waits in the composer as a card (#8187); a task for
-  // several people, or a role, is given at once with no card.
-  const stages = Boolean(chat?.stage) && taskFormStages(draft, new Date());
-  // Made at once from Edit task, the card it was is taken out of the box.
-  const madeInstead = () => {
-    if (editing) chat?.stage?.(null);
-  };
-
-  const submit = (sent: TaskFormDraft = draft) => {
-    const step = taskFormNewStep(sent, {
-      inChat: Boolean(chat),
-      canStage: Boolean(chat?.stage),
-      now: new Date(),
-    });
-    if (step.kind === "refused") {
-      setProblem(step.problem);
-      return;
-    }
-    setProblem(null);
-    if (step.kind === "open") {
-      void kept.send(() =>
-        postOpenTaskFromForm(step.body, {
-          create: createOpen.mutateAsync,
-          toast,
-          track: "task-form-screen",
-        }),
-      );
-      return;
-    }
-    if (step.kind === "stage" && chat?.stage) {
-      const stage = chat.stage;
-      const card = taskFormComposerCard(
-        step.input,
-        nameFor(step.input.assignee_id),
-        new Date(),
-      );
-      kept.stage((held) => stage({ ...card, draft: held }));
-      return;
-    }
-    if (step.kind === "post" && chat) {
-      void kept.send(() =>
-        postFromForm(
-          () => chat.post(step.input),
-          CREATE_CARD_WORDS.taskUnconfirmed,
-          {
-            report: (error) =>
-              Sentry.captureException(error, {
-                tags: { plus_menu_form: "task" },
-              }),
-            lasting: (line) =>
-              toast({ line, track: "task-form-screen: line", lasting: true }),
-          },
-        ),
-      );
-      return;
-    }
-    if (step.kind === "create") {
-      void kept.send(() =>
-        createTaskFromForm(step.body, {
-          create: create.mutateAsync,
-          inChat: Boolean(chat),
-          madeInstead,
-          toast,
-          track: "task-form-screen",
-        }),
-      );
-    }
-  };
-
-  return (
-    <TaskFormFrame
-      heading={
-        editing ? COMPOSER_CARD_WORDS.editTitle.task : TASK_FORM_LABELS.newTitle
-      }
-      actionLabel={
-        stages
-          ? editing
-            ? COMPOSER_CARD_WORDS.update
-            : COMPOSER_CARD_WORDS.addToMessage
-          : TASK_FORM_LABELS.give
-      }
-      draft={draft}
-      // A task up for grabs posts no card, so a conversation's New task
-      // gives to people only.
-      mode={chat ? "chat" : "new"}
-      update={(next) => {
-        setProblem(null);
-        kept.update(next);
-      }}
-      problem={problem}
-      hold={
-        chat?.hold?.refused ??
-        paid.hold ??
-        (editing && !kept.touched ? COMPOSER_CARD_WORDS.unchanged : null)
-      }
-      pending={kept.posting || paid.loading || (chat?.hold?.loading ?? false)}
-      onAction={submit}
-      onClose={() => {
-        // Closing Edit task drops its changes; the waiting card stays as it was.
-        kept.drop();
-        onClose();
-      }}
-      restored={kept.restored}
-      onDiscard={kept.discard}
-      failure={kept.failure}
-      changed={kept.changed}
-    />
-  );
+  const form = useNewTaskForm(useTaskFormKit(), {
+    chat,
+    duplicate,
+    viewerId: chat?.viewerId,
+    onClose,
+  });
+  return <TaskFormFrame form={form} />;
 }
 
 /** What Change before creating opens on: the suggestion as its card stands. */
@@ -308,12 +120,9 @@ export type SuggestionTaskSeed = TaskFormSeed;
 
 /**
  * Change before creating, from a suggested task's card on a meeting's
- * screen (cutover 3B7, #7289; `spec/behavior/meetings.md` § Suggested
- * tasks: "on the phone either opens the task form on the suggestion"): New
- * task's own form, opened on the suggestion, whose Create task accepts the
- * suggestion with exactly what the form holds, so the task is made under
- * the officer's permission and keeps the minutes' id. Nothing is kept as a
- * draft: the card is where the suggestion waits.
+ * screen (`spec/behavior/meetings.md` § Suggested tasks: "on the phone
+ * either opens the task form on the suggestion"), by
+ * `useSuggestionTaskForm`.
  */
 export function SuggestionTaskScreen({
   seed,
@@ -325,28 +134,16 @@ export function SuggestionTaskScreen({
   /** Accepts the suggestion with these fields; throws when refused. */
   onCreate: (task: TaskSuggestionEdits) => Promise<void>;
 }) {
-  return (
-    <SeededTaskScreen
-      seed={seed}
-      mode="suggestion"
-      heading={AI_SUGGESTION_COPY.change}
-      save={async (body, draft) => {
-        await onCreate(suggestionEditsFromForm(body, draft));
-        return AI_SUGGESTION_COPY.created;
-      }}
-      refusal={suggestedTaskRefusal}
-      onClose={onClose}
-    />
-  );
+  const form = useSuggestionTaskForm(useTaskFormKit(), {
+    seed,
+    accept: onCreate,
+    onClose,
+    onCreated: onClose,
+  });
+  return <TaskFormFrame form={form} />;
 }
 
-/**
- * Make a task, from a Not tasks row of posted minutes (#6062), as web's
- * `ActionItemTaskPane`: New task's own form, opened on the action item (its
- * name, the people the minutes named, their day), whose Create task makes
- * it over the action-item route, so the task links to the minutes by id and
- * an item never gets two.
- */
+/** Make a task from posted minutes' Not tasks row (`useActionItemTaskForm`). */
 export function ActionItemTaskScreen({
   meetingId,
   row,
@@ -356,102 +153,13 @@ export function ActionItemTaskScreen({
   row: Pick<MinutesTaskRow, "index" | "item">;
   onClose: () => void;
 }) {
-  const make = useMinutesItemTask(meetingId);
-  const [seed] = useState(() => actionItemFormSeed(row.item));
-  return (
-    <SeededTaskScreen
-      seed={seed}
-      mode="action-item"
-      heading={MINUTES_PAGE_COPY.tasks.makeTask}
-      save={(body, draft) =>
-        make.create(row, {
-          title: body.title,
-          assigneeIds: draft.assigneeIds,
-          due: body.due_date ?? null,
-        })
-      }
-      refusal={actionItemTaskRefusal}
-      onClose={onClose}
-    />
-  );
-}
-
-/**
- * New task's form opened on what another place handed it, whose Create
- * task is that place's own save: a suggestion's accept, or an action
- * item's task. Nothing is kept as a draft: the place it came from still
- * holds it.
- */
-function SeededTaskScreen({
-  seed,
-  mode,
-  heading,
-  save,
-  refusal,
-  onClose,
-}: {
-  seed: TaskFormSeed;
-  mode: "suggestion" | "action-item";
-  heading: string;
-  /** Saves what the form holds; answers the toast's line, throws when refused. */
-  save: (body: TaskFormBody, draft: TaskFormDraft) => Promise<string>;
-  refusal: (error: unknown) => string;
-  onClose: () => void;
-}) {
-  const paid = usePaidWriteHold();
-  const [start] = useState<TaskFormDraft>(() => taskFormDraftOfSeed(seed));
-  const [draft, setDraft] = useState(start);
-  const [problem, setProblem] = useState<TaskFormProblem>(null);
-  const [pending, setPending] = useState(false);
-  const [failure, setFailure] = useState<ActionFailure | null>(null);
-
-  const submit = async (sent: TaskFormDraft = draft) => {
-    const checked = checkSeededTaskForm(sent, start, new Date());
-    if (!checked.ok) {
-      setProblem(checked.problem);
-      return;
-    }
-    setProblem(null);
-    setFailure(null);
-    setPending(true);
-    try {
-      const error = await submitSeededTaskForm(checked.body, sent, {
-        save,
-        refusal,
-        toast,
-        track: "task-form-screen",
-      });
-      if (error !== null) {
-        setFailure(error);
-        return;
-      }
-      onClose();
-    } finally {
-      setPending(false);
-    }
-  };
-
-  return (
-    <TaskFormFrame
-      heading={heading}
-      actionLabel={AI_SUGGESTION_COPY.accept}
-      draft={draft}
-      mode={mode}
-      update={(next) => {
-        setProblem(null);
-        setDraft(next);
-      }}
-      problem={problem}
-      hold={paid.hold}
-      pending={pending || paid.loading}
-      onAction={(sent) => void submit(sent)}
-      onClose={onClose}
-      restored={false}
-      onDiscard={() => setDraft(start)}
-      failure={failure}
-      changed={draft !== start}
-    />
-  );
+  const form = useActionItemTaskForm(useTaskFormKit(), {
+    meetingId,
+    row,
+    onClose,
+    onCreated: onClose,
+  });
+  return <TaskFormFrame form={form} />;
 }
 
 /**
@@ -503,10 +211,8 @@ export function TaskEditScreen({
 }
 
 /**
- * Edit, the same form, from a task's screen (`/task-edit?id=<id>`), web's
- * `EditTaskPane`: it sends only what changed, to one person. On the copy of
- * a repeating task still to come it asks This task or All upcoming tasks
- * (`taskSaveScope`), the server's `instance` and `series`.
+ * Edit, the same form, from a task's screen (`/task-edit?id=<id>`), and its
+ * This task or All upcoming tasks question (`useEditTaskForm`).
  */
 export function EditTaskScreen({
   task,
@@ -515,98 +221,12 @@ export function EditTaskScreen({
   task: TaskRowModel;
   onClose: () => void;
 }) {
-  const viewerId = useViewerUserId();
-  const update = useUpdateTask();
-  const paid = usePaidWriteHold();
-  // The task as Edit opened it: a refetch mid-edit (someone else's rename)
-  // must not make a field this form never touched read as changed.
-  const [stored] = useState<TaskFormStored>(() => taskFormStoredOfRow(task));
-  const kept = useCreateDraft<TaskFormDraft>(
-    { viewerId, channelId: `edit:${task.id}`, onDone: onClose },
-    "task",
-    () => taskFormDraftOf(stored),
-  );
-  const draft = withTaskFormDefaults(kept.draft);
-  const [problem, setProblem] = useState<TaskFormProblem>(null);
-  const [asking, setAsking] = useState<TaskFormEdit | null>(null);
-
-  const send = (body: TaskFormEdit, scope: "instance" | "series") => {
-    void kept.send(() =>
-      saveTaskEdit(task, body, scope, {
-        update: update.mutateAsync,
-        toast,
-      }),
-    );
-  };
-
-  const submit = (sent: TaskFormDraft = draft) => {
-    const saved = taskFormSave(
-      stored,
-      sent,
-      { status: task.displayStatus ?? "TODO", series: task.series },
-      new Date(),
-    );
-    if (saved.kind === "refused") {
-      setProblem({ field: saved.field, text: saved.problem });
-      return;
-    }
-    setProblem(null);
-    if (saved.kind === "unchanged") {
-      kept.drop();
-      onClose();
-      return;
-    }
-    if (saved.scope === "ask") {
-      setAsking(saved.body);
-      return;
-    }
-    send(saved.body, saved.scope);
-  };
-
+  const { form, question } = useEditTaskForm(useTaskFormKit(), {
+    task,
+    onClose,
+  });
   return (
-    <TaskFormFrame
-      heading={TASK_FORM_LABELS.editTitle}
-      actionLabel={TASK_FORM_LABELS.save}
-      draft={draft}
-      fromName={task.followedByName}
-      update={(next) => {
-        setProblem(null);
-        kept.update(next);
-      }}
-      problem={problem}
-      hold={paid.hold}
-      pending={kept.posting || paid.loading}
-      onAction={submit}
-      onClose={() => {
-        kept.drop();
-        onClose();
-      }}
-      restored={kept.restored}
-      onDiscard={kept.discard}
-      failure={kept.failure}
-      changed={kept.changed}
-      mode="edit"
-      repeatEditable={stored.recurrence_rule !== null}
-      question={
-        <SeriesQuestion
-          open={asking !== null}
-          line={taskFormSeriesLine(draft)}
-          thisDay={task.dueDate ?? task.createdAt ?? new Date().toISOString()}
-          words={{
-            title: TASK_SERIES_SCOPE_COPY.saveTitle,
-            thisOne: TASK_SERIES_SCOPE_COPY.thisTask,
-            upcoming: TASK_SERIES_SCOPE_COPY.allUpcoming,
-            upcomingNote: TASK_FORM_LABELS.seriesUpcomingNote,
-          }}
-          onCancel={() => setAsking(null)}
-          onPick={(scope) => {
-            const body = asking;
-            setAsking(null);
-            if (body) send(body, scope);
-          }}
-        />
-      }
-    />
+    <TaskFormFrame form={form} question={<SeriesQuestion {...question} />} />
   );
 }
 
@@ -659,13 +279,7 @@ export function PostingEditScreen({
   );
 }
 
-/**
- * The form in its `posting` mode, web's `EditPostingPane`: name, due (which
- * it keeps), points, proof and details, sending only what changed
- * (`PATCH /v1/open-tasks/:id`). A claim that got there first says so and
- * goes back to the posting's screen, which says it is no longer up for
- * grabs.
- */
+/** The form in its `posting` mode, by `useEditPostingForm`. */
 function EditPostingScreen({
   posting,
   onClose,
@@ -673,65 +287,8 @@ function EditPostingScreen({
   posting: OpenTask;
   onClose: () => void;
 }) {
-  const viewerId = useViewerUserId();
-  const update = useUpdateOpenTask();
-  const paid = usePaidWriteHold();
-  const [stored] = useState<PostingFormStored>(() =>
-    postingFormStoredOf(posting),
-  );
-  const kept = useCreateDraft<TaskFormDraft>(
-    { viewerId, channelId: `edit-posting:${posting.id}`, onDone: onClose },
-    "task",
-    () => postingFormDraftOf(stored),
-  );
-  const draft = withTaskFormDefaults(kept.draft);
-  const [problem, setProblem] = useState<TaskFormProblem>(null);
-
-  const submit = (sent: TaskFormDraft = draft) => {
-    const saved = postingFormSave(stored, sent, new Date());
-    if (saved.kind === "refused") {
-      setProblem({ field: saved.field, text: saved.problem });
-      return;
-    }
-    setProblem(null);
-    if (saved.kind === "unchanged") {
-      kept.drop();
-      onClose();
-      return;
-    }
-    void kept.send(() =>
-      savePostingEdit(posting.id, saved.body, {
-        update: update.mutateAsync,
-        toast,
-      }),
-    );
-  };
-
-  return (
-    <TaskFormFrame
-      heading={POSTING_PAGE_WORDS.editTitle}
-      actionLabel={TASK_FORM_LABELS.save}
-      draft={draft}
-      update={(next) => {
-        setProblem(null);
-        kept.update(next);
-      }}
-      problem={problem}
-      hold={paid.hold}
-      pending={kept.posting || paid.loading}
-      onAction={submit}
-      onClose={() => {
-        kept.drop();
-        onClose();
-      }}
-      restored={kept.restored}
-      onDiscard={kept.discard}
-      failure={kept.failure}
-      changed={kept.changed}
-      mode="posting"
-      repeatEditable={false}
-    />
-  );
+  const form = useEditPostingForm(useTaskFormKit(), { posting, onClose });
+  return <TaskFormFrame form={form} />;
 }
 
 /**
@@ -742,71 +299,26 @@ function EditPostingScreen({
  * under itself, or a type row typed in place (`../calendar/form-rows`).
  */
 function TaskFormFrame({
-  mode,
-  heading,
-  actionLabel,
-  draft,
-  update,
-  problem,
-  hold,
-  pending,
-  onAction,
-  onClose,
-  restored,
-  onDiscard,
-  failure,
-  changed,
-  fromName = null,
-  repeatEditable = true,
+  form,
   question,
 }: {
-  mode: TaskFormMode;
-  heading: string;
-  actionLabel: string;
-  draft: TaskFormDraft;
-  update: (next: TaskFormDraft) => void;
-  problem: TaskFormProblem;
-  hold: string | null;
-  pending: boolean;
-  /**
-   * The header's action, given the form as sent when the press itself
-   * changed it (a step still being typed is kept, not dropped).
-   */
-  onAction: (sent?: TaskFormDraft) => void;
-  onClose: () => void;
-  restored: boolean;
-  onDiscard: () => void;
-  failure: ActionFailure | null;
-  changed: boolean;
-  /** A one-off task starts no series on an edit. */
-  repeatEditable?: boolean;
+  form: TaskFormModel;
   /** Edit's series question, drawn over the form. */
   question?: ReactNode;
-  /** The task's From by its read's name, when the viewer isn't in it. */
-  fromName?: string | null;
 }) {
-  const words = usePointWords();
-  const guard = useUnsavedGuard({ changed });
-  const permissions = useMyPermissions().data?.permissions;
-  const followers = useWhoDirectory().followers;
-  const unmet = hold ?? taskFormUnmet(draft);
-  // A refused points field says so in the chapter's word (#7551).
-  const problemOf = (...fields: TaskFormField[]) =>
-    problem && fields.includes(problem.field)
-      ? formProblemText(problem, words)
-      : null;
-  const first = taskFormFirstDue(draft);
-  const rows = taskFormRows(mode, draft, {
-    managesTasks: can("tasks:manage", permissions),
-    repeatEditable,
-  });
-  // People's finder: the chapter, its tiers, roles and classes, then its
-  // people, where the task can go to a set (2026-12-17), as on web.
-  const people = useTaskWhoChoices({
-    sets: rows.peopleSets,
-    keep: taskFormKeep(draft),
-  });
-  const set = taskFormSet(draft);
+  const { mode, draft, update, pending } = form;
+  const {
+    words,
+    rows,
+    who: people,
+    set,
+    followers,
+    unmet,
+    problemOf,
+    firstDue,
+    startsInName,
+  } = useTaskFormFields(form);
+  const guard = useUnsavedGuard({ changed: form.changed });
   const invited = draft.audience === "invited";
   const names = draft.assigneeIds.map(people.personName);
   const who = invited
@@ -816,24 +328,21 @@ function TaskFormFrame({
       : names.length > 0
         ? names.join(", ")
         : null;
-  // The cursor starts in the name only on a blank new task: a form opened
-  // on something already written is opened to change one thing in it.
-  const blank = (mode === "new" || mode === "chat") && !draft.title.trim();
   // A step being typed is the form's own: pressing the header's action
   // without Return keeps it rather than dropping it (#7976 review).
   const [stepTyped, setStepTyped] = useState("");
   const act = () => {
-    const step = stepTyped.trim();
-    if (!rows.steps || !step || draft.steps.length >= TASK_SUBTASKS_MAX) {
-      onAction();
+    const steps = rows.steps ? withTypedStep(draft.steps, stepTyped) : null;
+    if (!steps) {
+      form.onAction();
       return;
     }
-    const sent = { ...draft, steps: [...draft.steps, step] };
+    const sent = { ...draft, steps };
     update(sent);
     setStepTyped("");
-    onAction(sent);
+    form.onAction(sent);
   };
-  useFailureToast(failure, {
+  useFailureToast(form.failure, {
     track: "task-form-screen: failed",
     retry: () => {
       if (!unmet && !pending) act();
@@ -845,14 +354,14 @@ function TaskFormFrame({
       header={
         <Header
           lead="cancel"
-          title={heading}
-          onLead={() => guard.attempt(onClose)}
+          title={form.heading}
+          onLead={() => guard.attempt(form.onClose)}
           action={
             <Button
               track="task-form-screen: action label"
               variant="main"
               size="base"
-              label={actionLabel}
+              label={form.actionLabel}
               unmet={unmet}
               pending={pending}
               onPress={act}
@@ -863,10 +372,10 @@ function TaskFormFrame({
     >
       <View style={styles.form}>
         <View style={styles.inset}>
-          {restored ? <DraftRestored onDiscard={onDiscard} /> : null}
+          {form.restored ? <DraftRestored onDiscard={form.onDiscard} /> : null}
           <FormTitle
             display
-            autoFocus={blank}
+            autoFocus={startsInName}
             value={draft.title}
             onChange={(title) => update({ ...draft, title })}
             label={TASK_FORM_LABELS.name}
@@ -954,7 +463,7 @@ function TaskFormFrame({
               owner="task"
               label={TASK_FORM_LABELS.repeats}
               draft={draft.repeat}
-              start={first}
+              start={firstDue}
               onChange={(repeat) => update({ ...draft, repeat })}
             />
           ) : null}
@@ -1008,7 +517,7 @@ function TaskFormFrame({
                 options={fromPickerOptions(
                   followers,
                   draft.followedBy,
-                  fromName,
+                  form.fromName,
                 )}
                 onChange={(entry) =>
                   update({
@@ -1104,9 +613,9 @@ function StepsRows({
   const accent = useAccent();
   const full = steps.length >= TASK_SUBTASKS_MAX;
   const commit = () => {
-    const step = typed.trim();
-    if (!step || full) return;
-    onChange([...steps, step]);
+    const next = withTypedStep(steps, typed);
+    if (!next) return;
+    onChange(next);
     setTyped("");
   };
   return (
@@ -1158,7 +667,7 @@ function StepsRows({
 /**
  * A task's Duplicate (#7897), `/task-new?duplicate=<id>`, web's
  * `DuplicateTaskPlace`: New task filled in from the task once its page has
- * read it (`taskDuplicateSeed`); a task that can't be read says so.
+ * read it (`useTaskDuplicate`); a task that can't be read says so.
  */
 export function DuplicateTaskScreen({
   taskId,
@@ -1167,31 +676,9 @@ export function DuplicateTaskScreen({
   taskId: string;
   onClose: () => void;
 }) {
-  const page = useTaskPage(taskId);
-  const who = useWhoDirectory();
-  const [now] = useState(() => new Date());
-  // The form keeps what it opens on, so it waits for the group's people
-  // and the viewer's From choices, as web's `DuplicateTaskPlace`.
-  if (
-    page.status === "ready" &&
-    !page.peopleReading &&
-    who.sets !== "loading"
-  ) {
-    return (
-      <NewTaskScreen
-        duplicate={{
-          taskId,
-          seed: taskDuplicateSeed(
-            page.task,
-            page.people?.rows.map((person) => person.userId) ?? [],
-            now,
-            (entry) => who.followers.some((choice) => choice.entry === entry),
-          ),
-        }}
-        onClose={onClose}
-      />
-    );
-  }
+  const { page, duplicate } = useTaskDuplicate(taskId);
+  if (duplicate)
+    return <NewTaskScreen duplicate={duplicate} onClose={onClose} />;
   return (
     <Screen
       header={

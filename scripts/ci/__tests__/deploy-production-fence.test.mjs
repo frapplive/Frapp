@@ -940,6 +940,10 @@ describe("installs run before any secret, and the trust split holds", () => {
     assert.equal(watch.env.get("WATCH_REVISION"), "${{ steps.cloud-run.outputs.revision }}");
     assert.equal(watch.env.get("DEPLOY_SHA"), INPUT_SHA);
     assert.equal(watch.env.get("API_WATCH_MINUTES"), "${{ steps.ids.outputs.api_watch_minutes }}");
+    // The deploy reads the same minutes to decide whether to keep `known-good`,
+    // the revision this watch rolls back to, and fails without them.
+    const deploy = sharedSteps()[at("Deploy the API to Cloud Run")];
+    assert.equal(deploy.env.get("API_WATCH_MINUTES"), watch.env.get("API_WATCH_MINUTES"));
     assert.ok(at(watch.name) > at("Upload the commit to Vercel production (web + landing)"));
   });
 });

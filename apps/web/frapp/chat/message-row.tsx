@@ -337,6 +337,11 @@ function SentMessageBody({
   // The toolbar's picker and the one after the reactions each open alone.
   const [picking, setPicking] = useState(false);
   const [pickingMore, setPickingMore] = useState(false);
+  // The toolbar's buttons are drawn once the row is first pointed at or
+  // focused: no one sees them before that, and drawn on every row they were
+  // the largest part of opening a conversation (#7607).
+  const [reached, setReached] = useState(false);
+  const reach = useCallback(() => setReached(true), []);
   const chips = useMentionChips(message);
   // Held still across renders (and across reaction toggles on this row), so
   // the words' memo holds and a row isn't parsed again unless its mentions or
@@ -889,6 +894,8 @@ function SentMessageBody({
     <div
       role="listitem"
       data-message-id={message.id}
+      onPointerOver={reach}
+      onFocusCapture={reach}
       onPointerDownCapture={notePressed}
       onContextMenuCapture={notePressed}
       className={cn(
@@ -907,7 +914,7 @@ function SentMessageBody({
       )}
     >
       {content}
-      {showToolbar ? (
+      {showToolbar && reached ? (
         <div
           className={cn(
             TOOLBAR_CLASS,

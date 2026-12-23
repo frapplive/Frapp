@@ -638,7 +638,7 @@ test("dependabotIgnoreEntries reads non-npm ecosystems and plural directories li
   - package-ecosystem: docker
     directories:
       - "/apps/api"
-      - "/scripts/ci/drill"
+      - "/tools/other"
     ignore:
       - dependency-name: "node"
         update-types: ["version-update:semver-major"]
@@ -648,7 +648,7 @@ test("dependabotIgnoreEntries reads non-npm ecosystems and plural directories li
     [{ name: "node", updateTypes: ["version-update:semver-major"] }],
   );
   assert.deepEqual(
-    dependabotIgnoreEntries(text, { ecosystem: "docker", directory: "/scripts/ci/drill" }),
+    dependabotIgnoreEntries(text, { ecosystem: "docker", directory: "/tools/other" }),
     [{ name: "node", updateTypes: ["version-update:semver-major"] }],
   );
   assert.throws(

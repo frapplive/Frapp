@@ -7,6 +7,12 @@ import { AuthService } from '../../application/services/auth.service';
 import { TimeZoneSyncService } from '../../application/services/time-zone-sync.service';
 import { AppSeenService } from '../../application/services/app-seen.service';
 import { MemberDeviceService } from '../../application/services/member-device.service';
+import {
+  readEarly,
+  readOnceShared,
+  runWithEarlyReads,
+  runWithRequestReads,
+} from '../../infrastructure/supabase/request-reads';
 
 describe('AuthSyncInterceptor', () => {
   // The memo is process-wide, so every case uses its own sessions.
@@ -563,6 +569,63 @@ describe('AuthSyncInterceptor', () => {
       });
     }
   });
+
+  describe('rows read beside the session check (#8721)', () => {
+    const session = (name: string, fullName?: string) => ({
+      id: auth(name),
+      email: 'a@example.com',
+      user_metadata: { full_name: fullName },
+    });
+    /** One request whose early read held the row as it was when it began. */
+    const handlerSees = (
+      supabaseUser: ReturnType<typeof session>,
+      beforeInterceptor: () => Promise<unknown> = () => Promise.resolve(),
+    ) =>
+      runWithRequestReads('GET', async () => {
+        readEarly(() => Promise.resolve(new Map([['row', 'early']])));
+        await beforeInterceptor();
+        await interceptor.intercept(
+          mockExecutionContext(supabaseUser, { id: 'user-1' }),
+          mockCallHandler,
+        );
+        return runWithEarlyReads(() =>
+          readOnceShared('row', () => Promise.resolve('afresh')),
+        );
+      });
+
+    beforeEach(() => {
+      mockAuthService.syncUser.mockResolvedValue({ id: 'user-1' });
+    });
+
+    it('are kept for a session that has not changed', async () => {
+      await expect(handlerSees(session('a'))).resolves.toBe('early');
+      await expect(handlerSees(session('a'))).resolves.toBe('early');
+    });
+
+    it('are dropped by the request that brings a change, and by one already under way', async () => {
+      await handlerSees(session('a'));
+      const renamed = session('a', 'Ada Lovelace');
+      const alongside = handlerSees(renamed, async () => {
+        await expect(handlerSees(renamed)).resolves.toBe('afresh');
+      });
+      await expect(alongside).resolves.toBe('afresh');
+    });
+
+    it('are kept again by a request that begins after the change', async () => {
+      jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
+      try {
+        await handlerSees(session('a'));
+        await handlerSees(session('a', 'Ada Lovelace'));
+        jest.advanceTimersByTime(1);
+        await expect(handlerSees(session('a', 'Ada Lovelace'))).resolves.toBe(
+          'early',
+        );
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+  });
+
   describe('on a route with no chapter guard, given the guard’s row lookup (#3583)', () => {
     const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
 

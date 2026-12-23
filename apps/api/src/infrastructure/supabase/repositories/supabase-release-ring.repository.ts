@@ -7,6 +7,8 @@ import type {
   ReleaseRingParts,
 } from '#domain/entities/release-ring.entity';
 import type { IReleaseRingRepository } from '#domain/repositories/release-ring.repository.interface';
+import { readOnceShared } from '../request-reads';
+import { sharedReadKeys } from '../shared-read-keys';
 
 /**
  * Release rings through the service role (#7336). Per person, not per
@@ -18,12 +20,14 @@ export class SupabaseReleaseRingRepository implements IReleaseRingRepository {
     @Inject(SUPABASE_CLIENT) private readonly supabase: FrappSupabaseClient,
   ) {}
 
-  async partsOf(userId: string): Promise<ReleaseRingParts | null> {
-    const { data, error } = await this.supabase.rpc('release_ring_of', {
-      p_user_id: userId,
+  partsOf(userId: string): Promise<ReleaseRingParts | null> {
+    return readOnceShared(sharedReadKeys.releaseRing(userId), async () => {
+      const { data, error } = await this.supabase.rpc('release_ring_of', {
+        p_user_id: userId,
+      });
+      if (error) throw new SupabaseQueryError(error);
+      return data?.[0] ?? null;
     });
-    if (error) throw new SupabaseQueryError(error);
-    return data?.[0] ?? null;
   }
 
   async setOwn(

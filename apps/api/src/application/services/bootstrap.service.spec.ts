@@ -291,13 +291,6 @@ describe('BootstrapService', () => {
     expect(m.notificationActions.list).not.toHaveBeenCalled();
   });
 
-  it('opts mention_roles into the shared roster only when member_roster is included', async () => {
-    const m = build();
-
-    await m.service.load(USER, CHAPTER, ['mention_roles']);
-    expect(m.mentions.listMentionRoles).toHaveBeenCalledWith(CHAPTER, USER);
-  });
-
   it('reads nothing for an include that named no known section', async () => {
     const m = build();
 

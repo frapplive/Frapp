@@ -346,7 +346,6 @@ describe("the migration snapshot is published as the store build starts", () => 
 
 // Each platform builds in its own job on a GitHub runner (#5162).
 const BUILD_JOBS = ["ios", "android"];
-const STAGING = join(REPO_ROOT, ".github", "workflows", "staging-app.yml");
 const INPUTS = "Check the inputs, and that EXPO_TOKEN reached this job";
 const CONFIRM = "Confirm the tree is exactly the shipped commit";
 const INSTALL_EAS = "Install EAS CLI";
@@ -520,7 +519,7 @@ describe("each build job builds the validated SHA and nothing else", () => {
       const steps = stepsOf(CALLED, id);
       const checkouts = steps.filter((s) => /uses:\s*actions\/checkout@/.test(s.body));
       // The shipped commit, then only the trusted ref's build-number reader,
-      // beside it (pinned in "staging-app.yml's build steps" below).
+      // beside it (pinned in "the build number's reader" below).
       assert.equal(checkouts.length, 2, id);
       assert.match(checkouts[0].body, /^\s+ref: \$\{\{ inputs\.sha \}\}\s*$/m);
       assert.match(checkouts[0].body, /^\s+persist-credentials: false\s*$/m);
@@ -970,69 +969,23 @@ describe("the build step, against a stand-in eas", () => {
   });
 });
 
-// One reader of the build number for all four builds (#6628), so a fix for a
-// change in eas-cli's wording reaches staging's too. The reader's own cases
-// are in eas-build-number.test.mjs; these pin who calls it and what each
-// caller does with a miss.
-describe("staging-app.yml's build steps, against a stand-in npm", () => {
-  const STAGING_BUILD = { ios: BUILD, android: "Build (Release bundle, signed with EAS's keystore)" };
-
-  /** Runs `platform`'s staging build step with an `npm run eas` that prints `printed`. */
-  function run(platform, printed) {
-    const { dir, output, path } = withStub("npm", `printf '%b\\n' '${printed.replace(/'/g, "'\\''")}'`);
-    mobileRepo(dir);
-    trustedCheckout(dir);
-    const result = runStep(stepNamed(STAGING, platform, STAGING_BUILD[platform]), {
-      cwd: dir,
-      env: { PATH: path, RUNNER_TEMP: dir, GITHUB_OUTPUT: output },
-    });
-    const outputs = readOutputs(output);
-    rmSync(dir, { recursive: true, force: true });
-    return { status: result.status, stdout: result.stdout, outputs };
-  }
-
-  it("hands on the version and the build number eas-cli printed", () => {
-    for (const [platform, printed] of [
-      ["ios", "✔ Incremented buildNumber from \\033[1m24\\033[22m to \\033[1m25\\033[22m."],
-      ["android", "✔ Incremented versionCode from 24 to 25."],
-    ]) {
-      const { status, stdout, outputs } = run(platform, printed);
-      assert.equal(status, 0, stdout);
-      assert.deepEqual(outputs, { version: "0.13.0", build: "25" }, platform);
-    }
-  });
-
-  it("warns and hands nothing on when it can't read one build number, but doesn't fail the build", () => {
-    for (const platform of ["ios", "android"]) {
-      for (const printed of ["Build successful", "✔ Incremented versionCode from 24 to 25.\\n✔ Incremented versionCode from 25 to 26."]) {
-        const { status, stdout, outputs } = run(platform, printed);
-        assert.equal(status, 0, `${platform}: ${printed}`);
-        assert.match(stdout, /::warning::Couldn't read the one build number/, `${platform}: ${printed}`);
-        assert.deepEqual(outputs, {}, `${platform}: ${printed}`);
-      }
-    }
-  });
-
+// One reader of the build number for both store builds (#6628). The reader's
+// own cases are in eas-build-number.test.mjs; this pins who calls it.
+describe("the build number's reader", () => {
   it("reads it through the trusted ref's script, with no pattern of its own", () => {
-    const builds = [
-      ...Object.entries({ ios: BUILD, android: BUILD }).map(([id, name]) => [CALLED, id, name]),
-      ...Object.entries(STAGING_BUILD).map(([id, name]) => [STAGING, id, name]),
-    ];
-    const [first] = builds;
-    for (const [path, id, name] of builds) {
-      const where = `${path.split("/").pop()} ${id}`;
-      const script = scriptOf(stepNamed(path, id, name));
-      assert.match(script, /^mv \.trusted-ci "\$RUNNER_TEMP\/trusted-ci"/m, where);
-      assert.match(script, /node "\$RUNNER_TEMP\/trusted-ci\/scripts\/ci\/eas-build-number\.mjs" /, where);
-      assert.doesNotMatch(script, /node scripts\/ci\/eas-build-number|Incremented|Initialized/, where);
-      // Right before the build, the trusted ref (no `ref:`), the scripts only,
-      // and the same step in all four jobs.
-      const steps = stepsOf(path, id);
-      const at = steps.findIndex((s) => s.name === name);
-      assert.equal(steps[at - 1].name, TRUSTED, where);
-      assert.equal(steps[at - 1].body, stepNamed(first[0], first[1], TRUSTED).body, where);
-    }
     const trusted = stepNamed(CALLED, "ios", TRUSTED).body;
+    for (const id of BUILD_JOBS) {
+      const script = scriptOf(stepNamed(CALLED, id, BUILD));
+      assert.match(script, /^mv \.trusted-ci "\$RUNNER_TEMP\/trusted-ci"/m, id);
+      assert.match(script, /node "\$RUNNER_TEMP\/trusted-ci\/scripts\/ci\/eas-build-number\.mjs" /, id);
+      assert.doesNotMatch(script, /node scripts\/ci\/eas-build-number|Incremented|Initialized/, id);
+      // Right before the build, the trusted ref (no `ref:`), the scripts only,
+      // and the same step in both jobs.
+      const steps = stepsOf(CALLED, id);
+      const at = steps.findIndex((s) => s.name === BUILD);
+      assert.equal(steps[at - 1].name, TRUSTED, id);
+      assert.equal(steps[at - 1].body, trusted, id);
+    }
     assert.match(trusted, /uses: actions\/checkout@/);
     assert.doesNotMatch(trusted, /^\s+ref:/m);
     assert.match(trusted, /^\s+path: \.trusted-ci\s*$/m);

@@ -72,11 +72,11 @@ Every GitHub secret sits in one of these four environments. They and `promote`, 
 | | | `VERCEL_API_KEY` | `production-guardrails.yml`, `production-release-pin.yml`, `_plan-move.yml`, `_move-ring.yml` |
 | | | `RELEASE_GITHUB_TOKEN` | `release.yml`, `mobile-release-tags.yml`, `_move-ring.yml`, `roll-back.yml` |
 | | | `PR_BASE_SYNC_APP_CLIENT_ID`, `PR_BASE_SYNC_APP_PRIVATE_KEY` | `pr-base-sync.yml`, `release-notes-fold.yml`, `_mobile-build.yml` |
-| | | `EXPO_TOKEN` | `_mobile-build.yml`, `_mobile-update.yml`, `mobile-retry-upload.yml`, `_move-ring.yml`, `staging-app.yml` |
+| | | `EXPO_TOKEN` | `_mobile-build.yml`, `_mobile-update.yml`, `mobile-retry-upload.yml`, `_move-ring.yml` |
 | | | `SENTRY_AUTH_TOKEN` (optional) | `_mobile-build.yml`, `_mobile-update.yml`. Without it the build still ships, and its Sentry stack traces are unreadable |
 | | | The twelve desktop signing secrets, listed in [`desktop-releases.md` § 2](../ops/deployment/desktop-releases.md#2-signing-secrets) | `desktop-release.yml` |
 | | | `DEV_LOG_TOKEN` (optional) | `dev-log.yml`. Without it nothing is posted and the run stays green |
-| `staging` | None | `INFISICAL_MACHINE_IDENTITY_ID`, `INFISICAL_CLIENT_SECRET` | `_deploy.yml`, `api-watch.yml`, `db-backup.yml`, `staging-app.yml`, `staging-conformance.yml` |
+| `staging` | None | `INFISICAL_MACHINE_IDENTITY_ID`, `INFISICAL_CLIENT_SECRET` | `_deploy.yml`, `db-backup.yml`, `staging-conformance.yml` |
 | | | `VERCEL_API_KEY` | `_deploy.yml`, `deploy-staging.yml` |
 | | | `STAGING_SMOKE_USER_EMAIL`, `STAGING_SMOKE_USER_PASSWORD` (optional, not set) | `staging-conformance.yml` |
 | `production` | **None, on purpose** ([#7341](https://github.com/frapplive/Frapp/issues/7341)) | `INFISICAL_MACHINE_IDENTITY_ID`, `INFISICAL_CLIENT_SECRET` | `_deploy.yml`, `deploy-production.yml`, `app-review-seed.yml` |

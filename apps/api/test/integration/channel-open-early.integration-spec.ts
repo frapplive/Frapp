@@ -334,6 +334,7 @@ describeIntegration('Opening a channel from its early read', () => {
       authUserId: person.authId,
       chapterId,
       params: { id: channelId },
+      query: {},
     });
 
   it('brings exactly the rows each repository reads', async () => {
