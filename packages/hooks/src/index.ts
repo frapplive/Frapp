@@ -40,6 +40,7 @@ export * from "./coming-up-tracking";
 export * from "./composer-send-later";
 export * from "./conversation-read-cursor";
 export * from "./council-chapter-steps";
+export * from "./council-invite";
 export * from "./desktop-downloads";
 export * from "./directory-list";
 export * from "./directory-page";
@@ -88,7 +89,6 @@ export * from "./name-conversation";
 // The new Frapp preview switch (cutover Stage 0, #6443).
 export * from "./needs-you";
 export * from "./needs-you-writes";
-export * from "./council-invite";
 export * from "./new-messages";
 export * from "./new-minutes";
 export * from "./now-or-next";
