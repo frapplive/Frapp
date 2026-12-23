@@ -17,6 +17,8 @@
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
+  /* The same size on a page that is scaled down (`app/site.css`, `.page`) as in the nav over it. */
+  zoom: calc(1 / var(--page-zoom, 1));
 }
 .button:hover {
   background: #fff;

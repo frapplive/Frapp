@@ -23,7 +23,6 @@
 }
 
 html {
-  scroll-behavior: smooth;
   background: var(--color-ground);
   /*
    * The wide steps below size the page to the media-query width, which counts
@@ -99,6 +98,7 @@ button {
 @media (min-width: 1024px) {
   .page {
     min-width: 1440px;
+    zoom: var(--page-zoom, 1);
   }
   .only-narrow {
     display: none !important;
@@ -107,27 +107,27 @@ button {
 
 @media (min-width: 1024px) and (max-width: 1099.98px) {
   .page {
-    zoom: 0.711;
+    --page-zoom: 0.711;
   }
 }
 @media (min-width: 1100px) and (max-width: 1199.98px) {
   .page {
-    zoom: 0.764;
+    --page-zoom: 0.764;
   }
 }
 @media (min-width: 1200px) and (max-width: 1279.98px) {
   .page {
-    zoom: 0.833;
+    --page-zoom: 0.833;
   }
 }
 @media (min-width: 1280px) and (max-width: 1359.98px) {
   .page {
-    zoom: 0.889;
+    --page-zoom: 0.889;
   }
 }
 @media (min-width: 1360px) and (max-width: 1439.98px) {
   .page {
-    zoom: 0.944;
+    --page-zoom: 0.944;
   }
 }
 
@@ -514,20 +514,6 @@ button {
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
-.qr {
-  display: grid;
-  grid-template-columns: repeat(21, 6px);
-  grid-auto-rows: 6px;
-  padding: 12px;
-  border-radius: 14px;
-  background: var(--color-text);
-}
-.qr i {
-  background: var(--color-ground);
-}
-.qr i.o {
-  background: transparent;
-}
 .dg {
   display: grid;
   grid-template-columns: repeat(8, 52px);
@@ -562,14 +548,44 @@ button {
   border-color: rgba(255, 255, 255, 0.55);
   transform: none;
 }
-.dg i.me {
-  border-color: #ffffff;
-  box-shadow: 0 0 0 7px rgba(255, 255, 255, 0.13);
-  transform: none;
+/* The list an organizer marks people on. */
+.roll {
+  display: grid;
+  gap: 12px;
 }
-.dg i.me.on {
-  color: var(--color-ground);
-  box-shadow: 0 0 0 7px rgba(255, 255, 255, 0.2);
+.roll > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.roll .marks {
+  display: flex;
+  margin-left: auto;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+}
+.roll button {
+  height: 38px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: rgba(255, 255, 255, 0.76);
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.roll button:hover {
+  color: #ffffff;
+}
+.roll button[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+.roll button[data-tone="ok"][aria-pressed="true"] {
+  background: var(--color-ok-wash);
+  color: var(--color-ok);
 }
 .mk {
   color: #ffffff;
@@ -1610,9 +1626,8 @@ button {
     height: 30px;
     font-size: 0;
   }
-  .pp .dg i.me,
-  .pp .dg i.me.on {
-    box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.16);
+  .roll .who {
+    display: none;
   }
   .pp .num {
     font-size: 40px;
@@ -2140,6 +2155,7 @@ h2.d.big {
   line-height: 31px;
   color: rgba(255, 255, 255, 0.78);
   max-width: 46ch;
+  text-wrap: pretty;
 }
 .feature-join {
   margin-top: 32px;
@@ -2353,7 +2369,7 @@ h2.d.big {
   line-height: 21px;
   color: rgba(255, 255, 255, 0.62);
 }
-.li .pb {
+.li > button {
   margin-left: auto;
 }
 

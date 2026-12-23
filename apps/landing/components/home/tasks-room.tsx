@@ -28,7 +28,7 @@ export function TasksRoom() {
           <div className={styles.picture}>
             <picture>
               <source
-                media="(max-width: 599px)"
+                media="(max-width: 599px), (min-width: 900px) and (max-width: 1239px)"
                 srcSet={tasksNarrow.src}
                 width={tasksNarrow.width}
                 height={tasksNarrow.height}

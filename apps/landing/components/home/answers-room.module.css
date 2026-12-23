@@ -156,6 +156,10 @@
   .columns {
     grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
   }
+  /* The first answer's source takes two lines here. */
+  .said {
+    min-height: calc(4.26 * var(--answer-size) + 59px);
+  }
   .binder span {
     font-size: 13px;
   }
@@ -202,5 +206,8 @@
 @media (max-width: 379px) {
   .questions button {
     font-size: 18.5px;
+  }
+  .said {
+    min-height: calc(5.7 * 20px + 55px);
   }
 }

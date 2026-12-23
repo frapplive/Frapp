@@ -59,6 +59,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
+    // The attribute has Next jump to the top of a new page instead of scrolling there.
     <html lang="en" className={figtree.variable}>
       <body>
         <PageviewTracker />

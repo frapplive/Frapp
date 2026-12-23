@@ -24,27 +24,27 @@ export const FEATURE_PAGES: Record<FeatureKey, FeaturePageCopy> = {
     path: "/chat",
     line: "Chat for the whole chapter.",
     sub: "Channels for chapter business, the committees and the tailgate. Direct messages for everything else.",
-    aiLine: "Back in a busy channel in one tap.",
-    you: "Open the channel.",
+    aiLine: "You can be away for a day and still know what happened.",
+    you: "Open Frapp when you get back.",
     frapp:
-      "Sums up what you missed, line by line, and answers a question right where you asked it.",
+      "Shows a few lines on what you missed, each one opening its message, and answers a question right where you asked it.",
   },
   events: {
     name: "Events",
     path: "/events",
-    line: "Attendance without the roll call.",
-    sub: "Mark a meeting required. Everyone scans the code at the door, and the chapter sees who is here, who is excused and who is not.",
+    line: "Take attendance for the whole chapter from one list.",
+    sub: "Mark a meeting required, and whoever runs it marks each person here, late or excused. Anybody who can't make it asks to be excused in Frapp.",
     aiLine: "Less to run before and after every meeting.",
     you: "Put the meeting on the calendar and mark it required.",
     frapp:
-      "Suggests the agenda from last week's minutes, counts who checked in, and notices what the chapter did this time last year.",
+      "Suggests the agenda from last week's minutes, gives points to the people who came when you ask, and notices what the chapter did this time last year.",
   },
   tasks: {
     name: "Tasks",
     path: "/tasks",
-    line: "Who has it, and by when.",
+    line: "See who has a task and when it's due.",
     sub: "Give a task to a committee or to one person, or leave it up for grabs.",
-    aiLine: "Nobody has to chase anybody.",
+    aiLine: "Frapp can set the task up for you.",
     you: "Say who has it and when it is due.",
     frapp:
       "Sets a task up when you ask for one, suggests the ones your minutes named, and approves one more day when the reason holds up.",
@@ -52,9 +52,9 @@ export const FEATURE_PAGES: Record<FeatureKey, FeaturePageCopy> = {
   minutes: {
     name: "Meetings",
     path: "/minutes",
-    line: "Notes that turn into tasks.",
-    sub: "Record the meeting, or write down what the chapter decided. Frapp suggests the tasks that came out of it, and you add the ones you want.",
-    aiLine: "You don't have to write the minutes.",
+    line: "Record the meeting, and Frapp drafts the minutes.",
+    sub: "When an officer posts them, everybody who said they'd do something gets a task for it. You can write your own notes instead if you'd rather not record.",
+    aiLine: "You check the minutes instead of writing them.",
     you: "Hit Record on your phone, or take notes.",
     frapp:
       "Drafts the minutes, pulls out the tasks with the line each one came from, and lists every date the meeting named.",
@@ -64,7 +64,7 @@ export const FEATURE_PAGES: Record<FeatureKey, FeaturePageCopy> = {
     path: "/documents",
     line: "The bylaws, the budget, the files.",
     sub: "Folders for the whole chapter, or only for the people who need them.",
-    aiLine: "Nobody digs through folders.",
+    aiLine: "Ask a question, and Frapp finds the file it's in.",
     you: "Upload the file once.",
     frapp:
       "Reads it, answers from it, and shows which file the answer came from.",

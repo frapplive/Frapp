@@ -110,7 +110,15 @@
   }
 }
 @media (max-width: 379px) {
+  .calendar {
+    margin-right: 4px;
+    margin-left: -8px;
+    padding-right: 4px;
+    padding-left: 4px;
+  }
   .grid span {
+    padding-left: 2px;
     font-size: 11px;
+    letter-spacing: -0.05em;
   }
 }

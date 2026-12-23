@@ -131,6 +131,8 @@
     margin-bottom: 18px;
   }
   .afterward .caption {
+    /* Clear of the pipe that comes down past it from the recorder. */
+    max-width: 82%;
     margin-bottom: 27px;
   }
   .attendance {

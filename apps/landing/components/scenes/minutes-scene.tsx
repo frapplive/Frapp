@@ -2,13 +2,12 @@
 
 import { useMemo, useState } from "react";
 import { Crest } from "../site/crest";
-import { FlipButton } from "../site/frapp-card";
 import { useSeen, useSequence } from "./motion";
 
 /*
- * Fifty-two minutes of notes from a made-up chapter meeting. Each highlighted
- * phrase lights at step `s`, its wire at `s + 1` and its suggested task at
- * `s + 2`, so the eye follows a phrase to the task it became.
+ * The notes of a made-up meeting. Each highlighted phrase lights at step `s`,
+ * its wire at `s + 1` and its task at `s + 2`, so the eye follows a phrase to
+ * the task it became. Whoever is named gets the task when the minutes post.
  */
 type Line = string | { mark: string; s: number };
 const NOTES: { head: string; lines: Line[] }[] = [
@@ -135,7 +134,6 @@ function Tasks({
                 {t.who}
               </div>
             </div>
-            <FlipButton label="Add" done="Added" />
           </div>
         </div>
       ))}
@@ -174,7 +172,7 @@ export function MinutesScenePanel() {
   return (
     <div ref={ref} className={run ? "vz run" : "vz"}>
       <div className="vl" style={{ position: "absolute", left: 64, top: 52 }}>
-        Chapter meeting · Sunday, November 29 · 52 minutes of notes
+        Weekly meeting · Sunday, November 29 · 52 minutes, recorded
       </div>
       <div
         className="nts"
@@ -211,7 +209,7 @@ export function MinutesSceneNarrow() {
   const { ref, run, step } = useMinutesSteps();
   return (
     <div ref={ref} className={run ? "vz run" : "vz"} style={{ padding: 6 }}>
-      <div className="vl">Chapter meeting · 52 minutes of notes</div>
+      <div className="vl">Weekly meeting · 52 minutes, recorded</div>
       <div className="nts">
         <Notes step={step} />
       </div>

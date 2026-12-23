@@ -1,4 +1,4 @@
-/* The site's nav: bare over the top of a page, a glass pill once it scrolls. */
+/* The site's nav: bare over the top of a page, a glass pill once it scrolls, and out of the way at the end. */
 
 .top {
   position: sticky;
@@ -7,9 +7,12 @@
   height: 82px;
   margin-bottom: -82px;
   padding-top: 14px;
+  /* Only the bar takes a press, not the strip of page on either side of it. */
+  pointer-events: none;
 }
 
 .bar {
+  pointer-events: auto;
   display: flex;
   align-items: center;
   gap: 30px;
@@ -24,9 +27,15 @@
   line-height: 1.4;
   transition:
     background 0.35s,
-    border-color 0.35s;
+    border-color 0.35s,
+    opacity 0.22s,
+    visibility 0.22s;
 }
-.top[data-scrolled] .bar {
+.top[data-place="end"] .bar {
+  opacity: 0;
+  visibility: hidden;
+}
+.top:not([data-place="top"]) .bar {
   border-color: rgba(255, 255, 255, 0.1);
   background: rgba(21, 20, 25, 0.72);
   -webkit-backdrop-filter: blur(24px);

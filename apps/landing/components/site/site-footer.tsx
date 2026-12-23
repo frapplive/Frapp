@@ -53,13 +53,18 @@ export function SiteFooter() {
   ];
   return (
     <>
-      <footer className={styles.footer}>
+      <footer className={styles.footer} data-nav-end>
         <div className={styles.columns}>
           <div className={styles.first}>
-            <Link className={styles.brand} href={ROUTES.home}>
+            <RecordedLink
+              className={styles.brand}
+              href={ROUTES.home}
+              cta="go-home"
+              surface="footer"
+            >
               <Crest width={20} height={24} />
               Frapp
-            </Link>
+            </RecordedLink>
             <p className={styles.line}>{FOOTER_LINE}</p>
           </div>
           <Column

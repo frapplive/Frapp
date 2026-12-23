@@ -1,13 +1,11 @@
 "use client";
 
+import { CHAPTER_NAME_MAX_LENGTH } from "@repo/validation";
 import { useId, useSyncExternalStore } from "react";
 import { captureLandingCta } from "../../lib/posthog/client";
 import { Crest } from "./crest";
 import button from "./button.module.css";
 import styles from "./setup-form.module.css";
-
-/** Long enough for any chapter's full name. */
-const NAME_MAX_LENGTH = 80;
 
 /** What the sign and the row over the form say before anything is typed. */
 export const UNNAMED_CHAPTER = "Your chapter";
@@ -43,7 +41,7 @@ export function SetupForm({
 }) {
   const id = useId();
   return (
-    <div className={className}>
+    <div className={className} data-nav-end>
       <div className={styles.ping}>
         <span className={styles.face}>
           <Crest width={18} height={21} />
@@ -73,7 +71,7 @@ export function SetupForm({
           name="chapter"
           value={name}
           onChange={(event) => onName(event.target.value)}
-          maxLength={NAME_MAX_LENGTH}
+          maxLength={CHAPTER_NAME_MAX_LENGTH}
           autoComplete="organization"
           placeholder="Your chapter's name"
           aria-label="Your chapter's name"

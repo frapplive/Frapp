@@ -14,6 +14,7 @@ export const LANDING_CTA_EVENT = "landing-cta-clicked";
  * never the name.
  */
 export const LANDING_CTAS = [
+  "go-home",
   "log-in",
   "start-chapter",
   "see-pricing",

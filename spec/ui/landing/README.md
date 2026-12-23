@@ -69,7 +69,7 @@ The phone, the laptop and the computer are drawn from the app or are pictures of
 
 Home, the nav and the endings are one markup that reflows, with their styles beside each component. The feature pages, Chapters and Apps are still drawn twice: a wide composition at 1024 and up on a 1440 frame that scales in steps, and a phone one below 1024 (`.only-wide`, `.only-narrow` in [`app/site.css`](../../../apps/landing/app/site.css)). They move to Home's look one at a time.
 
-[`tests/visual/fold.spec.ts`](../../../apps/landing/tests/visual/fold.spec.ts) checks the built site: no sideways scroll on any page from 320 to 1920 wide, Home's headline and button in the first screen on a laptop and a phone, every room lit under reduced motion, and the menu, the questions and the start form from the keyboard.
+[`tests/visual/fold.spec.ts`](../../../apps/landing/tests/visual/fold.spec.ts) checks the built site: no sideways scroll on any page from 320 to 1920 wide, Home's headline and button in the first screen on a laptop and a phone, every room lit under reduced motion, the nav out of the way at the end of a page, Pricing and the logo arriving at once every time they're pressed, and the menu, the questions and the start form from the keyboard.
 
 ### What the frames may draw
 
@@ -78,7 +78,7 @@ What a drawn screen may show is bounded by `spec/behavior/`, not by what would s
 - Only what the app does. No RSVP, no dues card, no read marker on a message (`app/pages.spec.ts` checks the first two). Nothing says Frapp sends or accepts bids.
 - An @Frapp question and its answer are seen by the asker alone until they post it, so the viewer is the one who asks.
 - Made-up demo people and chapters only. The repo is public: no real member's name, ever.
-- Scrolling is the browser's own. A room's lamp comes on once when you reach it, and under reduced motion everything is already on.
+- Scrolling is the browser's own, and a link to a part of a page arrives there at once. A room's lamp comes on once when you reach it, and under reduced motion everything is already on.
 
 ## Marketing copy rules
 

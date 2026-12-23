@@ -19,6 +19,11 @@ import { expect, test, type Page } from "@playwright/test";
  *     shown, with nothing waiting on a scroll.
  *  5. The menu, the questions and the way to start a chapter work from the
  *     keyboard and carry what was typed to the web app.
+ *  6. At the end of a page the nav steps aside, so it never sits over the
+ *     sign, the form or the footer, and it returns on the way up. The menu
+ *     closes when something beside it is pressed.
+ *  7. Pricing and the logo work every time they are pressed, not only the
+ *     first, and arrive at once.
  */
 
 const ROUTES = [
@@ -125,6 +130,77 @@ test("reduced motion lights every room without a scroll", async ({ page }) => {
       document.getAnimations().filter((a) => a.playState === "running").length,
   );
   expect(moving).toBe(0);
+});
+
+for (const [route, width, height] of [
+  ["/", 1440, 700],
+  ["/", 390, 664],
+  ["/about", 1440, 700],
+  // A page that ends on the footer alone.
+  ["/support", 390, 664],
+] as const) {
+  test(`the nav steps aside at the end of ${route} at ${width}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page, route, width, height);
+    const nav = page.getByRole("navigation", { name: "Site" });
+    await expect(nav).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(nav).toBeHidden();
+    await page.evaluate(() => window.scrollTo(0, 300));
+    await expect(nav).toBeVisible();
+  });
+}
+
+test("the sign is clear of the nav while its name is typed", async ({
+  page,
+}) => {
+  // About what an iPhone shows above its keyboard.
+  await open(page, "/", 390, 411);
+  const sign = page.locator("[data-nav-end]").first();
+  await expect(sign).toContainText("Your chapter");
+  await sign.evaluate((el) =>
+    window.scrollBy(0, el.getBoundingClientRect().top - 40),
+  );
+  await expect(page.getByRole("navigation", { name: "Site" })).toBeHidden();
+});
+
+test("a press beside the open menu closes it", async ({ page }) => {
+  await open(page, "/", 390, 844);
+  const menu = page
+    .getByRole("navigation", { name: "Site" })
+    .locator("details")
+    .filter({ hasText: "Menu" });
+  await menu.locator("summary").click();
+  await expect(menu).toHaveAttribute("open", "");
+  // The press alone, because iPhone Safari may never send the click.
+  await page.locator("h1").dispatchEvent("pointerdown");
+  await expect(menu).not.toHaveAttribute("open", "");
+});
+
+test("Pricing and the logo work every time, and arrive at once", async ({
+  page,
+}) => {
+  await open(page, "/", 1440, 900);
+  const nav = page.getByRole("navigation", { name: "Site" });
+  const scrolled = () => page.evaluate(() => Math.round(window.scrollY));
+  const pricing = nav.getByRole("link", { name: "Pricing" });
+  await pricing.click();
+  await expect.poll(scrolled).toBeGreaterThan(3000);
+  const there = await scrolled();
+  await page.evaluate(() => window.scrollTo(0, 600));
+  await pricing.click();
+  // One frame: a scroll through every room on the way there is hard to look at.
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  expect(await scrolled()).toBe(there);
+
+  const logo = nav.getByRole("link", { name: "Frapp", exact: true });
+  await logo.click();
+  await expect.poll(scrolled).toBe(0);
+  await page.evaluate(() => window.scrollTo(0, 900));
+  await logo.click();
+  await expect.poll(scrolled).toBe(0);
 });
 
 test.describe("from the keyboard", () => {

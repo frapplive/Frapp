@@ -23,7 +23,7 @@ const QUESTIONS: readonly [Question, ...Question[]] = [
     id: "ask-formal",
     asked: "when is formal",
     answer:
-      "Formal is Saturday, April 10 at the Riverhouse. The chapter voted on it November 15, 19 to 3.",
+      "Formal is Saturday, April 10 at the Riverhouse. The chapter voted on it November\u00a015, 19\u00a0to\u00a03.",
     source: "From the meeting on November 15 and the Riverhouse contract",
     from: ["november-15", "contract"],
   },

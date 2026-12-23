@@ -14,9 +14,11 @@ import {
 /**
  * The trial the product commits to (#913, `spec/product/positioning.md`). The
  * old site's pricing section sold it as "14 days, card up front, first
- * charge on day 15"; the waitlist site that replaced it (#6138) shows no
- * pricing yet, but the commitment stands, so a checkout session that charges on
- * day zero breaks a commercial promise, not just a spec.
+ * charge on day 15". Today's site sells something else ($39 a month, summers
+ * free, the first chapters free until a date, no card to start: #8871), and
+ * #8877 brings checkout in line with it. Until then the trial stands, so a
+ * checkout session that charges on day zero breaks a commercial promise, not
+ * just a spec.
  *
  * It has to live here rather than on the Price: Stripe's Price object has no
  * writable trial field, so `subscription_data.trial_period_days` on the

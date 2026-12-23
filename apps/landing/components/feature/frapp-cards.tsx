@@ -7,10 +7,7 @@ import { FlipButton, FrappCard } from "../site/frapp-card";
  */
 
 const Catch = (
-  <FrappCard key="catch" title="Frapp caught you up" when="Saturday, 10:40 AM">
-    <div className="fs" style={{ marginTop: 10 }}>
-      64 new messages in # tailgate
-    </div>
+  <FrappCard key="catch" title="While you were away" when="Saturday, 10:40 AM">
     <div className="pt">
       <b>For you</b>Tess asked if you can cover the door at 9.
     </div>
@@ -30,7 +27,7 @@ const InChannel = (
       11:00 AM on Saturday, in lot C.
     </div>
     <div className="fa">
-      <span className="src"># tailgate</span>
+      <span className="src">Tailgate, November 28</span>
     </div>
   </FrappCard>
 );
@@ -73,7 +70,7 @@ const Points = (
       give 5 points to everyone who came to the meeting tonight
     </div>
     <div className="ft" style={{ marginTop: 12 }}>
-      5 points each to the 44 members who checked in.
+      5 points each to the 44 members who were there.
     </div>
     <div className="fa">
       <FlipButton label="Give points" done="Points given" />
@@ -124,25 +121,23 @@ const Draft = (
     <div className="fa">
       <FlipButton label="Review and post" done="Posted to the chapter" />
       <span className="fs" style={{ margin: "0 0 0 6px" }}>
-        Written from 52 minutes of notes
+        Written from a 52 minute recording
       </span>
     </div>
   </FrappCard>
 );
 
 const TaskSuggest = (
-  <FrappCard key="tasksug" title="Frapp suggested four tasks">
+  <FrappCard key="tasksug" title="Frapp found four tasks in it">
     <div className="ft">Ask if the alumni house is free</div>
     <div className="fs">Jordan Ellis · Due Friday</div>
     <div className="fs quote">
       From the notes: &quot;Jordan thinks the alumni house is free that weekend
       but nobody has asked.&quot;
     </div>
-    <div className="fa">
-      <FlipButton label="Add" done="Added" />
-      <span className="fs" style={{ margin: "0 0 0 6px" }}>
-        and three more
-      </span>
+    <div className="fs">
+      Jordan gets it once the minutes are posted, and the other three go out
+      with it.
     </div>
   </FrappCard>
 );
@@ -192,7 +187,7 @@ const Series = (
     <div className="you">put our meeting on the calendar every sunday at 7</div>
     <div className="fr">
       <div>
-        <div className="h">Chapter meeting</div>
+        <div className="h">Weekly meeting</div>
         <div className="s">Every Sunday until February 21, 2027 · 13 times</div>
       </div>
       <FlipButton label="Create events" done="Created" />

@@ -35,7 +35,7 @@ export function ChapterSign({ startUrl }: { startUrl: string }) {
   }, [shown]);
   return (
     <>
-      <div className={styles.sign}>
+      <div className={styles.sign} data-nav-end>
         <div ref={sign} className={styles.plate}>
           <div>
             <span ref={lettering}>{shown}</span>

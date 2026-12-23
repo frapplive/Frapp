@@ -79,7 +79,7 @@
 
 @media (min-width: 900px) and (max-width: 1239px) {
   .columns {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
     gap: 32px;
   }
 }
@@ -105,7 +105,8 @@
     margin-left: -70px;
   }
 }
-@media (max-width: 599px) {
+/* Where the closer crop of the picture is used (`tasks-room.tsx`). */
+@media (max-width: 599px), (min-width: 900px) and (max-width: 1239px) {
   .route {
     top: 46.7%;
     left: 70%;

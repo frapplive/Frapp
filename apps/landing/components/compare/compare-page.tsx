@@ -159,7 +159,7 @@ export function ComparePage({ other }: { other: Other }) {
             <div className="ob">
               <div className="mid" style={{ justifyContent: "space-between" }}>
                 <div>
-                  <div className="h">Chapter meeting</div>
+                  <div className="h">Weekly meeting</div>
                   <div className="s">
                     Sunday, December 6 ·{" "}
                     <span style={{ whiteSpace: "nowrap" }}>7:00 PM</span>

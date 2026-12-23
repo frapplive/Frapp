@@ -70,3 +70,16 @@
     padding-left: 16px;
   }
 }
+/* Room for all of "Your chapter's name" on the narrowest phones. */
+@media (max-width: 359px) {
+  .form {
+    gap: 6px;
+    padding-left: 13px;
+  }
+  .form input {
+    font-size: 16px;
+  }
+  .form button {
+    padding: 0 13px;
+  }
+}

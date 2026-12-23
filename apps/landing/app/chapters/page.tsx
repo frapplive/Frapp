@@ -113,7 +113,7 @@ export default function ChaptersPage() {
 
       <section className="wrap chapters-early" aria-labelledby="early-title">
         <h2 className="d" id="early-title">
-          Get in early. Bring a chapter with you.
+          Get your chapter on early, and bring another one with you.
         </h2>
         <div className="early">
           <div className="pop">

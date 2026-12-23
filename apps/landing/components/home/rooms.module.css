@@ -88,7 +88,7 @@
 
 @media (max-width: 899px) {
   .room {
-    padding: var(--room-head, 72px) 20px var(--room-foot, 0);
+    padding: var(--room-head, 72px) var(--site-gutter) var(--room-foot, 0);
     border-top-width: 10px;
   }
   .heading {

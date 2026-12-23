@@ -32,13 +32,13 @@ const sections = [
   {
     heading: "3. Notifications",
     paragraphs: [
-      "Push notifications are optional. Turn them on or off in the app's Notifications settings, or in the device's system settings for Frapp. Quiet hours and notification categories live in the app. Mute an individual channel from the web dashboard.",
+      "Push notifications are optional. Turn them on or off in the app's Notifications settings, or in the device's system settings for Frapp. Quiet hours and notification categories live in the app. To mute one channel, right-click it on the web or hold it on your phone, then choose Notifications.",
     ],
   },
   {
     heading: "4. Deleting your account",
     paragraphs: [
-      "Signed-in members delete their Frapp account themselves. On the web dashboard, open My Profile and choose Delete account. In the mobile app, open You, then Settings, then Delete account. If you have not joined a chapter yet, open Account at the top of the join screen, then Delete account. If the app is asking you to accept updated Terms, Delete account is on that screen too. Deletion is irreversible.",
+      "Signed-in members delete their Frapp account themselves. On the web, choose your name at the foot of the sidebar, then Settings. On your phone, open the Profile tab, tap the gear, then Settings. In Settings, open Account and choose Delete account. If you have not joined a chapter yet, open Account at the top of the join screen, then Delete account. If the app is asking you to accept updated Terms, Delete account is on that screen too. Deletion is irreversible.",
       "We remove your profile and personal information; records a chapter is required to keep for its own compliance obligations (for example dues ledgers and audit history) are retained in anonymized form, as described in the Privacy Policy.",
       "If you cannot sign in, email team@frapp.live from the address on the account and we will complete the same deletion.",
     ],
@@ -55,7 +55,7 @@ export default function SupportPage() {
   return (
     <LegalDocument
       title="Support"
-      lastUpdated="September 2026"
+      lastUpdated="December 2026"
       sections={sections}
     />
   );

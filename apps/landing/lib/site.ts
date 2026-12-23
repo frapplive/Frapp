@@ -30,7 +30,8 @@ export const HOME_DESCRIPTION =
  * it from here. "Free" and what comes after it always go in one sentence, so
  * nobody reads the first half alone.
  */
-export const MONTHLY_PRICE = "$39 a month";
+const PRICE = "$39";
+export const MONTHLY_PRICE = `${PRICE} a month`;
 export const FREE_UNTIL = "August 31, 2027";
 export const PRICE_LINE = `The first ${FOUNDING_CHAPTER_COUNT} chapters are free until ${FREE_UNTIL}, then it's ${MONTHLY_PRICE}`;
 /** The same sentence as a heading, with its date kept on one line. */
@@ -38,8 +39,7 @@ export const PRICE_HEADING = PRICE_LINE.replace(
   FREE_UNTIL,
   FREE_UNTIL.replaceAll(" ", "\u00a0"),
 );
-export const PRICE_DETAIL =
-  "The $39 covers everybody in your chapter during the school year, with Frapp Intelligence included, and summers are free. You don't need a card to start, so you can set it up tonight by yourself and invite your exec board when you like how it looks.";
+export const PRICE_DETAIL = `The ${PRICE} covers everybody in your chapter during the school year, with Frapp Intelligence included, and summers are free. You don't need a card to start, so you can set it up tonight by yourself and invite your exec board when you like how it looks.`;
 
 /** What Frapp is, under the brand in the footer. */
 export const FOOTER_LINE =
