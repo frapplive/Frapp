@@ -50,7 +50,7 @@ export type RushBidVoteEndOutcome = RushBidVoteOutcome<
 /**
  * The chapter's votes on bids (#7674). Every write is a database function
  * that locks what it changes, counts, and signals the change
- * (`20261223071531_bid_votes.sql`); nothing here writes a table directly.
+ * (`20261223155246_bid_votes.sql`); nothing here writes a table directly.
  */
 export interface IRushBidVoteRepository {
   start(

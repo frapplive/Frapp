@@ -44,7 +44,7 @@ const before = (a: string, b: string) => (a === b ? 0 : a < b ? -1 : 1);
  * Who is Bid ready now, in the vote's order: the stages left to right, newest
  * first in each. A prospect linked to a Frapp account has joined, whatever
  * their mark says. The database decides again as the vote starts
- * (`rush_bid_ready_candidates`, `20261223071531_bid_votes.sql`); change both
+ * (`rush_bid_ready_candidates`, `20261223155246_bid_votes.sql`); change both
  * together.
  */
 export function bidReadyCandidates<C extends ReadyCandidate>(

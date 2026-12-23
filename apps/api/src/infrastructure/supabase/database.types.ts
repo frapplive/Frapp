@@ -678,7 +678,7 @@ export interface Database {
         Returns: BackworkResource[];
       };
       /**
-       * `20261223071531` (#7674). The chapter's votes on bids: every write to
+       * `20261223155246` (#7674). The chapter's votes on bids: every write to
        * the four `rush_bid_vote*` tables, each answering what it did or why it
        * did nothing (`RushBidVoteOutcome`), plus the two reads that need the
        * voter lists. Service role only.
@@ -915,7 +915,7 @@ export interface Database {
         };
         Returns: undefined;
       };
-      /** `20261223071531`: see `cast_rush_bid_vote`. */
+      /** `20261223155246`: see `cast_rush_bid_vote`. */
       close_rush_bid_vote: {
         Args: {
           p_chapter_id: string;
@@ -1183,7 +1183,7 @@ export interface Database {
         Args: { p_user_id: string; p_verification_id: string };
         Returns: undefined;
       };
-      /** `20261223071531`: see `cast_rush_bid_vote`. */
+      /** `20261223155246`: see `cast_rush_bid_vote`. */
       end_rush_bid_vote: {
         Args: { p_chapter_id: string; p_vote_id: string };
         Returns: Json;
@@ -1214,7 +1214,7 @@ export interface Database {
         Args: { p_older_than: string };
         Returns: number;
       };
-      /** `20261223071531`: see `cast_rush_bid_vote`. */
+      /** `20261223155246`: see `cast_rush_bid_vote`. */
       extend_rush_bid_vote: {
         Args: { p_chapter_id: string; p_vote_id: string };
         Returns: Json;
@@ -1610,7 +1610,7 @@ export interface Database {
         Args: { p_link_hash: string; p_actor: string };
         Returns: OpenCouncilReviewResult;
       };
-      /** `20261223071531`: see `cast_rush_bid_vote`. */
+      /** `20261223155246`: see `cast_rush_bid_vote`. */
       open_rush_bid_vote_name: {
         Args: { p_chapter_id: string; p_name_id: string };
         Returns: Json;
@@ -1870,7 +1870,7 @@ export interface Database {
         };
         Returns: Json;
       };
-      /** `20261223071531`: see `cast_rush_bid_vote`. */
+      /** `20261223155246`: see `cast_rush_bid_vote`. */
       record_rush_bid_vote_results: {
         Args: { p_chapter_id: string; p_actor_id: string; p_results: Json };
         Returns: Json;
@@ -2127,12 +2127,12 @@ export interface Database {
         };
         Returns: SemesterArchive;
       };
-      /** `20261223071531`: who votes under the chapter's settings today. */
+      /** `20261223155246`: who votes under the chapter's settings today. */
       rush_bid_vote_members: {
         Args: { p_chapter_id: string };
         Returns: string[];
       };
-      /** `20261223071531`: one member's reading of a vote's names. */
+      /** `20261223155246`: one member's reading of a vote's names. */
       rush_bid_vote_names_for: {
         Args: { p_chapter_id: string; p_vote_id: string; p_user_id: string };
         Returns: RushBidVoteNameReading[];
@@ -2453,7 +2453,7 @@ export interface Database {
         };
         Returns: string;
       };
-      /** `20261223071531`: see `cast_rush_bid_vote`. Null settles every chapter's. */
+      /** `20261223155246`: see `cast_rush_bid_vote`. Null settles every chapter's. */
       settle_due_rush_bid_votes: {
         Args: { p_chapter_id: string | null };
         Returns: Json;
@@ -2468,7 +2468,7 @@ export interface Database {
         Args: { p_user_id: string; p_keep_session_id: string };
         Returns: number;
       };
-      /** `20261223071531`: see `cast_rush_bid_vote`. */
+      /** `20261223155246`: see `cast_rush_bid_vote`. */
       skip_rush_bid_vote_name: {
         Args: { p_chapter_id: string; p_name_id: string };
         Returns: Json;
@@ -2489,7 +2489,7 @@ export interface Database {
         };
         Returns: Json;
       };
-      /** `20261223071531`: see `cast_rush_bid_vote`. */
+      /** `20261223155246`: see `cast_rush_bid_vote`. */
       start_rush_bid_vote: {
         Args: {
           p_chapter_id: string;

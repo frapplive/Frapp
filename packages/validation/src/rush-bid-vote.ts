@@ -43,7 +43,7 @@ export const RUSH_BID_VOTE_PASS_DEFAULT = 67;
 /**
  * How many of `eligible` members must vote for a name to have quorum: the
  * percentage rounded up, and never fewer than one. Whole numbers only.
- * `rush_bid_vote_freeze_name` (`20261223071531_bid_votes.sql`) has the same sum
+ * `rush_bid_vote_freeze_name` (`20261223155246_bid_votes.sql`) has the same sum
  * for a running vote; change both together.
  */
 export function rushBidVoteQuorum(eligible: number, percent: number): number {

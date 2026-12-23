@@ -1,6 +1,6 @@
 import { db, miss } from "../harness.mjs";
 
-// ─── Functional: the chapter votes on bids (20261223071531, #7674) ──────────
+// ─── Functional: the chapter votes on bids (20261223155246, #7674) ──────────
 //
 // A vote decides who the chapter gives a bid to, on a secret ballot, so this
 // tier runs whole votes and reads back what each function answered, what is
@@ -15,7 +15,7 @@ import { db, miss } from "../harness.mjs";
 //
 // Everything runs inside one transaction and is rolled back.
 console.log(
-  "\n=== Functional: the chapter votes on bids (20261223071531_bid_votes) ===",
+  "\n=== Functional: the chapter votes on bids (20261223155246_bid_votes) ===",
 );
 {
   const id = (group, n) =>

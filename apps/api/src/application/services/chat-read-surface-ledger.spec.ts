@@ -637,7 +637,7 @@ const DIRECT_READ_LEDGER: Record<string, Entry & { creates: number }> = {
     // times, and a reaction from somebody the reader blocked isn't sent to
     // them. `scripts/pglite/tiers/chat-signals.mjs` proves both.
     //
-    // The fifth (20261223071531_bid_votes, #7674) adds `bid-vote:<chapter>`,
+    // The fifth (20261223155246_bid_votes, #7674) adds `bid-vote:<chapter>`,
     // an empty "the vote changed" ping read by that chapter's members, and
     // `bid-vote-count:<vote>`, how many have voted on a name, read by that
     // vote's voters and whoever runs votes. No answer and no member is in
