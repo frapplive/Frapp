@@ -155,7 +155,7 @@ import { useWindowForm } from "../shell/use-window-form";
 import { Face } from "../ui/face";
 import { useFailureToast } from "../ui/failure-toast";
 import { IconButton } from "../ui/icon-button";
-import { MoreMenu } from "../ui/menu";
+import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { copyText as copyWords } from "../ui/copy";
@@ -183,6 +183,7 @@ import {
 } from "./composer";
 import { EventInviteDialog } from "./event-invite-dialog";
 import { ScheduledLine } from "./scheduled";
+import { useAskAboutRow } from "../ask/ask-from";
 import {
   useChannelAsk,
   useChannelAskStore,
@@ -562,7 +563,7 @@ export function Conversation({
   // `@Frapp` from this conversation's composer (#4713, #7370): the question
   // is asked, not sent, and its answer is drawn here for this member alone,
   // under the message that is newest now. Null for a member without Ask.
-  const channelAsk = useChannelAsk();
+  const channelAsk = useChannelAsk(channelId);
   const newestKey = rows.at(-1)?.row.message.client_message_id ?? null;
   const composerAsk = useMemo(
     () =>
@@ -570,10 +571,16 @@ export function Conversation({
         ? {
             busy: channelAsk.busy,
             send: (question: string) =>
-              channelAsk.send(channelId, question, newestKey),
+              channelAsk.send({
+                // The server names no direct conversation, so nor does its
+                // question's chip.
+                channelName: direct ? null : channel.name,
+                question,
+                after: newestKey,
+              }),
           }
         : null,
-    [channelAsk, channelId, newestKey],
+    [channelAsk, direct, channel.name, newestKey],
   );
   // "Post for everyone here": checked from the turn, then waiting in the
   // strip until Send posts it, with what was written going after it.
@@ -750,7 +757,13 @@ export function Conversation({
     // New channel in its category belongs to the list, not one channel.
     omit: direct ? ["new-channel"] : ["pinned-messages", "new-channel"],
   });
-  const headerEntries = headerMenu.entriesFor(channel);
+  // Ask first (#8548), with this channel attached. A direct conversation has
+  // none: the server reads no record for one.
+  const askAbout = useAskAboutRow("channel", direct ? null : channelId);
+  const channelRows = headerMenu.entriesFor(channel);
+  const headerEntries: MenuEntry[] = askAbout
+    ? [askAbout, "separator", ...channelRows]
+    : channelRows;
 
   const authorName = useCallback(
     (message: Pick<ChatMessage, "sender_id" | "author_name">) =>

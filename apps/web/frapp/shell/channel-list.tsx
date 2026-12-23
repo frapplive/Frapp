@@ -71,6 +71,7 @@ import {
   CHANNEL_ROW_BASE_CLASS,
   ChannelListSkeleton,
 } from "./channel-list-skeleton";
+import { AskRows } from "./ask-rows";
 import { HomeSections } from "./home-sections";
 import { ListHeading } from "./list-heading";
 import {
@@ -487,6 +488,7 @@ export function ChannelList({
       {menus.dialogs}
       <ChannelScroller menu={listMenu} label={CHANNEL_LIST_WORDS.list}>
         <HomeSections />
+        <AskRows />
         {head}
         {rows}
         {drag.live}

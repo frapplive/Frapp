@@ -3,8 +3,8 @@ import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import {
   useAskSignal,
   useSmoothText,
-  type AskConversation,
   type AskExchange,
+  type AskTurnActions,
 } from "@repo/hooks";
 import {
   askAnswerNotes,
@@ -20,7 +20,7 @@ import {
   ASK_EFFORT_COPY,
   ASK_FEEDBACK_COPY,
   ASK_FEEDBACK_REASONS,
-  ASK_HISTORY_COPY,
+  ASK_THREADS_COPY,
   askQuestionShown,
   askUnavailableLine,
   askUnavailableOffersRetry,
@@ -214,7 +214,7 @@ export function AskTurn({
         {quoted ? null : (
           <AskQuestionBubble>{exchange.question}</AskQuestionBubble>
         )}
-        <Text style={styles.meta}>{ASK_HISTORY_COPY.removedAnswer}</Text>
+        <Text style={styles.meta}>{ASK_THREADS_COPY.removedAnswer}</Text>
       </View>
     );
   }
@@ -332,7 +332,7 @@ function KeptCard({
 
 /** What a turn's cards change in the conversation. */
 export type AskTurnCards = Pick<
-  AskConversation,
+  AskTurnActions,
   "setProposal" | "resolveProposal" | "resolveCard"
 >;
 

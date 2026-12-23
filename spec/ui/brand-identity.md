@@ -43,6 +43,8 @@ The default chapter seed has the same value as the mark's gold but is a separate
 The mark and logo **MUST NOT** take the chapter accent, ever. Chapter theming recolors product UI. The brand itself never retints.
 
 > **One exception, Paul's, 2026-11-13 ([#4702](https://github.com/frapplive/Frapp/issues/4702)): the crest as the icon for Frapp Intelligence takes the chapter accent**, because there it is an icon and not the brand's signature. No live screen draws it today: Frapp Intelligence's symbol is a sparkle (`ask` in `packages/theme/src/symbols.ts`). The mark everywhere else stays the fixed gold on charcoal.
+>
+> Changed in #8548 by Paul, 2026-12-22: Frapp Intelligence is drawn as its name, a wordmark with no icon, so nothing uses this exception. "Frapp" is semibold in the text colour and "Intelligence" is light in `house-gold`, never the chapter's accent. A settings or menu row, which has to have a symbol, takes a plain one. The sparkle now means only something Frapp suggested (`suggested` in `symbols.ts`).
 
 ### Banned logo vocabulary
 

@@ -38,12 +38,12 @@ export const KEPT_OPEN_PART = "open";
 export const KEPT_HOME_PART = "home";
 
 /** A section over the channel list that holds its place (`home-places.ts`). */
-export type HomePart = "setup" | "now" | "needs-you";
+export type HomePart = "setup" | "now" | "needs-you" | "ask";
 
 /** Each section's height, 0 for one that had nothing to show. */
 export type HomeHeights = Partial<Record<HomePart, number>>;
 
-const HOME_PARTS: readonly HomePart[] = ["setup", "now", "needs-you"];
+const HOME_PARTS: readonly HomePart[] = ["setup", "now", "needs-you", "ask"];
 
 /** The heights that are heights: any build may have written them (`keptRowBuild`). */
 function keptHeights(value: unknown): HomeHeights | null {
@@ -62,7 +62,7 @@ export type KeptOwnPart = typeof KEPT_OPEN_PART | typeof KEPT_HOME_PART;
 
 /**
  * The build a part's row must come from to be drawn, for `usableKeptRow`. An
- * answer's shape can change with a build; the heights are three numbers, and
+ * answer's shape can change with a build; the heights are a few numbers, and
  * dropping them would move the channel list on the first open after a deploy.
  */
 export function keptRowBuild(part: string, build: string): string | null {

@@ -12,18 +12,15 @@ const state = vi.hoisted(() => ({
   kind: "chapter",
   filesEnabled: [] as boolean[],
   askAccess: "no" as "yes" | "no" | "unknown",
-  kept: [] as string[],
+  startThread: vi.fn(),
   searchData: undefined as unknown,
 }));
 
 vi.mock("../ask/ask-host", () => ({
-  useAskHost: () => ({
-    access: state.askAccess,
-    keptDraft: () => "",
-    keepDraft: () => undefined,
-    handDraft: (text: string) => state.kept.push(text),
-    handed: null,
-  }),
+  useAskHost: () => ({ access: state.askAccess }),
+}));
+vi.mock("./shell-panel", () => ({
+  useShellPanel: () => ({ startThread: state.startThread }),
 }));
 
 vi.mock("@repo/hooks", async () => {
@@ -142,7 +139,7 @@ describe("the search dialog", () => {
   beforeEach(() => {
     state.permissions = ["members:view"];
     state.askAccess = "no";
-    state.kept = [];
+    state.startThread.mockReset();
     state.searchedFor = [];
     state.lagging = false;
     state.channelName = "announcements";
@@ -259,12 +256,12 @@ describe("the search dialog", () => {
         name: 'Ask Frapp Intelligence about "banquet"',
       }),
     );
-    // The page opens with the words in its field (#7427).
-    expect(state.kept).toEqual(["banquet"]);
-    expect(onNavigate).toHaveBeenCalledWith("/ask");
+    // A new thread beside the page, with the words in its field (#7427).
+    expect(state.startThread).toHaveBeenCalledWith({ words: "banquet" });
+    expect(onNavigate).not.toHaveBeenCalled();
   });
 
-  it("offers no Ask row where the page would have no field (#7427)", async () => {
+  it("offers no Ask row to a member without Frapp Intelligence (#7427)", async () => {
     // The role may use it, but the chapter has Frapp Intelligence off.
     state.permissions = ["members:view", "ai:use"];
     state.askAccess = "no";

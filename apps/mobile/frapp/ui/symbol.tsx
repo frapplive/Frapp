@@ -232,7 +232,7 @@ const ICON: Record<IconName, LucideIcon> = {
   news: Gift,
   notifications: Bell,
   notificationsOff: BellOff,
-  ask: Sparkle,
+  suggested: Sparkle,
   history: RotateCcwClock,
   conversations: MessagesSquare,
   edit: Pencil,

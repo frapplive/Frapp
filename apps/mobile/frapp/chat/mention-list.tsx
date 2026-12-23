@@ -14,7 +14,8 @@ import {
   reservedMentionName,
   roleColorOrNull,
 } from "@repo/validation";
-import { color, radius, size, text } from "../theme";
+import { FrappIntelligenceMark } from "../ask/wordmark";
+import { color, size, text } from "../theme";
 import { Face } from "../ui/face";
 import { menuParts } from "../ui/menu";
 import { Symbol, type SymbolName } from "../ui/symbol";
@@ -78,6 +79,11 @@ export function MentionList({
               <Pressable
                 testID={`mention-row-${mentionRowKey(row)}`}
                 accessibilityRole="button"
+                accessibilityLabel={
+                  row.kind === "ask"
+                    ? `${row.label}, ${ASK_COPY.mention_hint}`
+                    : undefined
+                }
                 onPress={() => onPick(row)}
                 style={({ pressed }) => [
                   menuParts.row,
@@ -122,14 +128,13 @@ function RowBody({
     );
   }
   if (row.kind === "ask") {
-    // Frapp's own mark in its gold, so the first row reads as Frapp at a
-    // glance, and what picking it does said before it is picked (#7370).
+    // Its own mark, so the first row reads as Frapp Intelligence at a glance,
+    // and what picking it does said before it is picked (#7370).
     return (
       <>
-        <View style={[styles.glyph, styles.askGlyph]} testID="mention-ask">
-          <Symbol name="ask" size="small" tint={color.houseGold} />
+        <View style={styles.askMark} testID="mention-ask">
+          <FrappIntelligenceMark size="body" />
         </View>
-        <Name words={row.label} />
         <Trailing words={ASK_COPY.mention_hint} />
       </>
     );
@@ -257,10 +262,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  askGlyph: {
-    borderRadius: radius.full,
-    backgroundColor: color.houseGoldWash,
-  },
+  askMark: { flex: 1, flexDirection: "row" },
   name: { flex: 1, ...text("body", "medium"), color: color.text },
   muted: { color: color.textMuted },
   trailing: {

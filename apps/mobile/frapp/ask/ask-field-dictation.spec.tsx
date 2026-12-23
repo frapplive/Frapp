@@ -92,7 +92,7 @@ afterEach(() => {
   tree = undefined;
 });
 
-function Field({ tall, start = "" }: { tall: boolean; start?: string }) {
+function Field({ start = "" }: { start?: string }) {
   const [value, setValue] = useState(start);
   return (
     <FrappUi>
@@ -102,7 +102,6 @@ function Field({ tall, start = "" }: { tall: boolean; start?: string }) {
         onChange={setValue}
         onSend={onSend}
         unmet={null}
-        tall={tall}
         attach={NO_ATTACHMENTS}
         attachKinds={[]}
       />
@@ -119,8 +118,8 @@ const press = async (label: string) => {
   const [node] = byLabel(label);
   await act(async () => node!.props.onPress());
 };
-const redraw = async (tall: boolean) => {
-  await act(async () => tree!.update(<Field tall={tall} />));
+const redraw = async () => {
+  await act(async () => tree!.update(<Field />));
 };
 const shown = (words: string) =>
   tree!.root.findAll(
@@ -128,79 +127,74 @@ const shown = (words: string) =>
   ).length > 0;
 
 describe("dictation in Ask's field on the phone", () => {
-  it.each([true, false])(
-    "puts a mic before Send, with no star (tall: %s)",
-    (tall) => {
-      act(() => {
-        tree = create(<Field tall={tall} />);
-      });
-      expect(byLabel(DICTATION_COPY.dictate)).toHaveLength(1);
-      expect(
-        tree!.root.findAll(
-          (node) => typeof node.type === "string" && node.props.name === "ask",
-        ),
-      ).toHaveLength(0);
-    },
-  );
+  it("puts a mic before Send, with no star", () => {
+    act(() => {
+      tree = create(<Field />);
+    });
+    expect(byLabel(DICTATION_COPY.dictate)).toHaveLength(1);
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          typeof node.type === "string" && node.props.name === "suggested",
+      ),
+    ).toHaveLength(0);
+  });
 
   it("shows no mic where the phone can't dictate", () => {
     state.available = false;
     act(() => {
-      tree = create(<Field tall />);
+      tree = create(<Field />);
     });
     expect(byLabel(DICTATION_COPY.dictate)).toHaveLength(0);
   });
 
-  it.each([true, false])(
-    "listens with cancel, Stop and a ready Send (tall: %s)",
-    async (tall) => {
-      act(() => {
-        tree = create(<Field tall={tall} />);
-      });
-      await press(DICTATION_COPY.dictate);
-      expect(state.start).toHaveBeenCalledOnce();
-      state.phase = "listening";
-      await redraw(tall);
-      expect(byLabel(ASK_COPY.placeholder)).toHaveLength(0);
-      expect(byLabel(DICTATION_COPY.cancel)).toHaveLength(1);
-      expect(byLabel(DICTATION_COPY.stop)).toHaveLength(1);
-      const [send] = byLabel(ASK_COPY.send);
-      expect(send!.props.accessibilityState).toMatchObject({ disabled: false });
-    },
-  );
+  it("listens with cancel, Stop and a ready Send", async () => {
+    act(() => {
+      tree = create(<Field />);
+    });
+    await press(DICTATION_COPY.dictate);
+    expect(state.start).toHaveBeenCalledOnce();
+    state.phase = "listening";
+    await redraw();
+    expect(byLabel(ASK_COPY.placeholder)).toHaveLength(0);
+    expect(byLabel(DICTATION_COPY.cancel)).toHaveLength(1);
+    expect(byLabel(DICTATION_COPY.stop)).toHaveLength(1);
+    const [send] = byLabel(ASK_COPY.send);
+    expect(send!.props.accessibilityState).toMatchObject({ disabled: false });
+  });
 
   it("sends what was heard once Send stops it", async () => {
     act(() => {
-      tree = create(<Field tall />);
+      tree = create(<Field />);
     });
     state.phase = "listening";
-    await redraw(true);
+    await redraw();
     await press(ASK_COPY.send);
     expect(state.finish).toHaveBeenCalledOnce();
     expect(onSend).not.toHaveBeenCalled();
     await act(async () => state.options!.onText("Tidied."));
     state.phase = "idle";
-    await redraw(true);
+    await redraw();
     expect(onSend).toHaveBeenCalledOnce();
   });
 
   it("drops a held Send when cancel is pressed", async () => {
     act(() => {
-      tree = create(<Field tall />);
+      tree = create(<Field />);
     });
     state.phase = "listening";
-    await redraw(true);
+    await redraw();
     await press(ASK_COPY.send);
     await press(DICTATION_COPY.cancel);
     expect(state.cancel).toHaveBeenCalledOnce();
     state.phase = "idle";
-    await redraw(true);
+    await redraw();
     expect(onSend).not.toHaveBeenCalled();
   });
 
   it("puts the words in where the cursor was, with nothing to put back", async () => {
     act(() => {
-      tree = create(<Field tall={false} start="Who drives? Bring cones." />);
+      tree = create(<Field start="Who drives? Bring cones." />);
     });
     const [input] = byLabel(ASK_COPY.placeholder);
     await act(async () =>
@@ -220,7 +214,7 @@ describe("dictation in Ask's field on the phone", () => {
   it("says why a try ended, with Open Settings where the mic is off", async () => {
     state.notice = "denied";
     act(() => {
-      tree = create(<Field tall />);
+      tree = create(<Field />);
     });
     expect(shown(DICTATION_COPY.notice.denied)).toBe(true);
     expect(shown(DICTATION_COPY.openSettings)).toBe(true);

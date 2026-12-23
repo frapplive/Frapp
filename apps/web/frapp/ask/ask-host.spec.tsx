@@ -11,11 +11,10 @@ vi.mock("@repo/hooks/use-ai-surfaces", () => ({
   useAiSurfaces: () => ({ askAccess: state.askAccess }),
 }));
 vi.mock("@repo/hooks", () => ({
-  AskConversationProvider: ({ children }: { children: React.ReactNode }) =>
-    children,
+  AskThreadsProvider: ({ children }: { children: React.ReactNode }) => children,
   useActiveChapterId: () => "chapter-1",
 }));
-// The channel's half of the conversation has its own spec.
+// A channel's half of the threads has its own spec.
 vi.mock("./ask-in-channel", () => ({
   AskInChannelBridge: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -57,25 +56,5 @@ describe("AskHost", () => {
       </AskHost>,
     );
     expect(screen.getByTestId("access")).toHaveTextContent("no");
-  });
-
-  it("keeps what was typed for the next visit to the page", () => {
-    const seen: ReturnType<typeof useAskHost>[] = [];
-    function Keeper({
-      onHost,
-    }: {
-      onHost: (host: ReturnType<typeof useAskHost>) => void;
-    }) {
-      onHost(useAskHost());
-      return null;
-    }
-    render(
-      <AskHost>
-        <Keeper onHost={(host) => seen.push(host)} />
-      </AskHost>,
-    );
-    const host = seen.at(-1);
-    host?.keepDraft("who owes hours");
-    expect(host?.keptDraft()).toBe("who owes hours");
   });
 });

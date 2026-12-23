@@ -62,7 +62,8 @@ export const SYMBOLS = {
   news: "gift",
   notifications: "bell",
   notificationsOff: "bell-off",
-  ask: "sparkle",
+  /** Something Frapp suggested, such as a task it found in minutes. */
+  suggested: "sparkle",
   history: "rotate-ccw-clock",
   conversations: "messages-square",
   // You

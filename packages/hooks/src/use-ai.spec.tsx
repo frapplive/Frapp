@@ -12,6 +12,7 @@ import {
   useFrappAiChoice,
   useUpdateAiChapterSettings,
 } from "./use-ai";
+import { askHistoryKeys } from "./use-ask-history";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
 const answered = (data: unknown) => ({
@@ -118,6 +119,27 @@ describe("the AI hooks", () => {
       body: { sheet_version: 1, answer: "yes" },
     });
     expect(queryClient.getQueryData(aiConsentKey)).toEqual(saved);
+  });
+
+  it("reads the member's threads again after a No, which deletes them", async () => {
+    const threads = askHistoryKeys.list("chapter-1");
+    queryClient.setQueryData(threads, []);
+    const PUT = vi
+      .fn()
+      .mockImplementation((_path: string, { body }) =>
+        Promise.resolve(answered({ ...STATE, answer: body.answer })),
+      );
+    const { result } = renderHook(() => useAnswerAiConsent(), {
+      wrapper: wrapper({ PUT }),
+    });
+    await act(() =>
+      result.current.mutateAsync({ sheet_version: 1, answer: "yes" }),
+    );
+    expect(queryClient.getQueryState(threads)?.isInvalidated).toBe(false);
+    await act(() =>
+      result.current.mutateAsync({ sheet_version: 1, answer: "no" }),
+    );
+    expect(queryClient.getQueryState(threads)?.isInvalidated).toBe(true);
   });
 
   it("reads the sheet again when the answer was to an old version", async () => {

@@ -1,15 +1,7 @@
 "use client";
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
-import { AskConversationProvider, useActiveChapterId } from "@repo/hooks";
+import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { AskThreadsProvider, useActiveChapterId } from "@repo/hooks";
 import { useAiSurfaces } from "@repo/hooks/use-ai-surfaces";
 import type { AskAccess } from "@repo/validation";
 import { useIsRolePreviewActive } from "@/lib/stores/role-preview-store";
@@ -17,14 +9,13 @@ import { useShellAccess } from "../shell/use-shell-access";
 import { AskInChannelBridge } from "./ask-in-channel";
 
 /**
- * Frapp Intelligence's host in the new app (3E4, #7365): who has it, and its
- * one conversation. Today's `AskHost` (`components/ask/ask-host.tsx`) does
- * the same for today's app.
+ * Frapp Intelligence's host in the shell (3E4, #7365; #8548): who has it, and
+ * the threads the member has open.
  *
- * It sits in the shell, above every page, so the thread is the same one on
- * every visit to `/ask`, and a question still being answered when a member
- * follows a source away keeps going and is there when they come back. The
- * conversation is one chapter's: it starts over in another.
+ * It sits above every page, so a thread is where it was left whichever page
+ * is beside it, and a question still being answered when the member opens
+ * another thread keeps going. The threads are one chapter's: another starts
+ * with none.
  *
  * **Who has it** is the server's answer, read the way the phone reads it
  * (`useAiSurfaces`): the server has AI, the president has it on, and the
@@ -35,28 +26,6 @@ import { AskInChannelBridge } from "./ask-in-channel";
 export interface AskHostValue {
   /** `unknown` while the reads behind the answer are out, or one failed. */
   access: AskAccess;
-  /**
-   * What is typed in the field, kept here so it is still there after a
-   * member follows a source and comes back. Kept outside state: the field
-   * owns the value while it is up.
-   */
-  keptDraft: () => string;
-  keepDraft: (text: string) => void;
-  /**
-   * Words handed to the field from elsewhere (Find's "Ask Frapp
-   * Intelligence about …", #7427): kept, and counted, so a page already
-   * open puts them in its field as well as one that opens for them.
-   */
-  handDraft: (text: string) => void;
-  /** The latest hand-off, by its count; null before the first. */
-  handed: { text: string; count: number } | null;
-  /**
-   * The conversation is docked beside the page (#7997, Paul 2026-12-15:
-   * "ask FRAP in a sidebar instead of going full screen"). New opens and
-   * closes it; the panel's Full page opens `/ask` with the same thread.
-   */
-  panel: boolean;
-  setPanel: (open: boolean) => void;
 }
 
 const AskHostContext = createContext<AskHostValue | null>(null);
@@ -72,35 +41,13 @@ export function AskHost({ children }: { children: ReactNode }) {
   const previewing = useIsRolePreviewActive();
   const chapterId = useActiveChapterId();
   const access: AskAccess = previewing ? "no" : surfaces.askAccess;
-  const draft = useRef("");
-  const keptDraft = useCallback(() => draft.current, []);
-  const keepDraft = useCallback((text: string) => {
-    draft.current = text;
-  }, []);
-  const [handed, setHanded] = useState<AskHostValue["handed"]>(null);
-  const handDraft = useCallback((text: string) => {
-    draft.current = text;
-    setHanded((last) => ({ text, count: (last?.count ?? 0) + 1 }));
-  }, []);
-  const [panel, setPanel] = useState(false);
-  const value = useMemo(
-    () => ({
-      access,
-      keptDraft,
-      keepDraft,
-      handDraft,
-      handed,
-      panel,
-      setPanel,
-    }),
-    [access, keptDraft, keepDraft, handDraft, handed, panel],
-  );
+  const value = useMemo(() => ({ access }), [access]);
   return (
-    <AskConversationProvider scope={chapterId}>
+    <AskThreadsProvider scope={chapterId}>
       <AskHostContext value={value}>
-        {/* `@Frapp` in a channel (#7370): the same conversation. */}
+        {/* `@Frapp` in a channel (#7370): kept as threads too. */}
         <AskInChannelBridge access={access}>{children}</AskInChannelBridge>
       </AskHostContext>
-    </AskConversationProvider>
+    </AskThreadsProvider>
   );
 }

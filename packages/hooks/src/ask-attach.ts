@@ -88,7 +88,7 @@ export function useAskAttachments(opened: AskAttachedShown | null) {
  */
 export interface AskPhotoAttached {
   url: string;
-  /** Absent on a kept turn read back from History, which is never re-sent. */
+  /** Absent on a kept turn read back from the server, which is never re-sent. */
   storagePath?: string;
 }
 

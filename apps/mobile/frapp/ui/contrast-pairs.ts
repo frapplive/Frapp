@@ -23,7 +23,8 @@ import {
  * These are calculations from the tokens, not readings from a screen. The
  * glass test on real phones (#3545) is where they get checked by eye.
  */
-type TextToken = "text" | "textMuted" | "textFaint" | "accentText";
+type TextToken =
+  "text" | "textMuted" | "textFaint" | "accentText" | "houseGold";
 
 export type PhoneContrastPair = ContrastPair<TextToken>;
 
@@ -134,6 +135,14 @@ for (const [depth, points] of Object.entries(WASH_DEPTHS)) {
     );
     // A section header's action, in the default chapter colour.
     add("A section header's link", "accentText", accent.text, on, backdrop);
+    // Frapp Intelligence's row in the chat list (#8548).
+    add(
+      "The gold half of Frapp Intelligence's name",
+      "houseGold",
+      color.houseGold,
+      on,
+      backdrop,
+    );
     // A conversation's times, marks and day line (#6909): its oldest rows
     // scroll up under the floating header, where the wash is strongest.
     add(
@@ -181,6 +190,14 @@ for (const [mode, fill] of Object.entries(GLASS_FILLS)) {
   );
   add("An action bar's title", "text", color.text, on, stack);
   add("An action bar's meta line", "textMuted", color.textMuted, on, stack);
+  // In a thread's header, and in the plus sheet's line.
+  add(
+    "The gold half of Frapp Intelligence's name",
+    "houseGold",
+    color.houseGold,
+    on,
+    stack,
+  );
   // The composer's box is the same glass (#7834, #8087).
   add(
     "The composer's placeholder",

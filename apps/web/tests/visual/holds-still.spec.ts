@@ -35,7 +35,6 @@ const PAGES = [
   "/rush",
   "/members",
   "/profile",
-  "/ask",
   "/settings/notifications",
   "/settings/chapter/members",
 ] as const;

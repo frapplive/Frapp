@@ -24,7 +24,7 @@ import { Button, type ButtonProps } from "./button";
 import { cn } from "./cn";
 import { EmojiText } from "./emoji";
 import { SearchField } from "./field";
-import { FOCUS_CLASS, REACH_CLASS } from "./focus";
+import { FOCUS_CLASS } from "./focus";
 import { IconButton } from "./icon-button";
 import { MoreMenu, MoreTray, type MenuEntry } from "./menu";
 import {
@@ -82,10 +82,6 @@ import { S } from "./symbol";
  * before it, which stacks the two as a person's name and what they are
  * ("Stewardship committee · Online"). `stacked` puts `meta` under the
  * title instead: a thread, and the conversation it is in (R6Thread).
- *
- * A view inside a page keeps the page's name before its own, as a two-step
- * path at the title's size: `path` draws "Frapp Intelligence › History",
- * whose first step is the way back (R11History; Paul, 2026-11-30).
  */
 /** Folds below this: the pane beside chat, and a little above it. */
 const FOLD_WIDTH = size.paneNarrow + size.row * 2;
@@ -207,11 +203,11 @@ function useFold<T extends HTMLElement>() {
 
 export function PaneHeader({
   title,
+  titleMark,
   meta,
   metaLink,
   lead,
   back,
-  path,
   views,
   search,
   filter,
@@ -227,6 +223,11 @@ export function PaneHeader({
 }: {
   /** The page's name: the header's `h1`, and what Close and More are named for. */
   title: string;
+  /**
+   * The title drawn as its own mark, in place of its words: Frapp
+   * Intelligence's (`ask/wordmark.tsx`). `title` still names Close and More.
+   */
+  titleMark?: ReactNode;
   /** A quiet line about the page beside its title: "47 members". */
   meta?: string;
   /**
@@ -240,11 +241,6 @@ export function PaneHeader({
   lead?: ReactNode;
   /** For a page under another: where back goes. Replaces the big title. */
   back?: { to: string; onBack: () => void };
-  /**
-   * For a view inside a page: the page's name before the title, as the
-   * first step of a path that goes back to it (R11History).
-   */
-  path?: { from: string; onBack: () => void };
   /** The page's `ViewSwitch`. */
   views?: ReactNode;
   /** The page's search: what is typed, and what the field says it searches. */
@@ -286,6 +282,7 @@ export function PaneHeader({
 }) {
   const { ref, fold, narrow, width, side } = useFold<HTMLElement>();
   const tight = fold === "tight";
+  const drawnTitle = titleMark ?? <EmojiText text={title} />;
   // Tight, the controls that crowd the title go behind one "...".
   const {
     folded: trayFolded,
@@ -380,14 +377,7 @@ export function PaneHeader({
           <>
             {back ? (
               <>
-                <IconButton
-                  label={backLabel(back.to)}
-                  word={CONTROL_WORDS.back}
-                  onClick={back.onBack}
-                  className="fr:-ml-2.5"
-                >
-                  <S.back aria-hidden="true" />
-                </IconButton>
+                <PaneBack {...back} />
                 <h1 className="fr:sr-only">{title}</h1>
                 <button
                   ref={setTitle}
@@ -404,42 +394,6 @@ export function PaneHeader({
                   {back.to}
                 </button>
               </>
-            ) : path ? (
-              <div
-                ref={setTitle}
-                className={cn(
-                  TITLE_FLOOR_CLASS,
-                  "fr:flex fr:items-center fr:gap-2",
-                )}
-              >
-                <button
-                  type="button"
-                  onClick={path.onBack}
-                  aria-label={backLabel(path.from)}
-                  className={cn(
-                    // The words truncate inside it, not the button, so its
-                    // reach isn't clipped (#6940).
-                    "fr:flex fr:min-w-0 fr:shrink fr:cursor-pointer fr:rounded-control fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:font-sans fr:text-text-muted fr:hover:text-text",
-                    compact ? "fr:text-title" : "fr:text-display",
-                    FOCUS_CLASS,
-                    REACH_CLASS,
-                  )}
-                >
-                  <span className="fr:min-w-0 fr:truncate">{path.from}</span>
-                </button>
-                <S.open
-                  aria-hidden="true"
-                  className="fr:size-icon fr:shrink-0 fr:text-text-faint"
-                />
-                <h1
-                  className={cn(
-                    "fr:m-0 fr:min-w-0 fr:shrink-0 fr:truncate",
-                    compact ? "fr:text-title" : "fr:text-display",
-                  )}
-                >
-                  <EmojiText text={title} />
-                </h1>
-              </div>
             ) : lead || (stacked && meta) ? (
               // The face and the title are the header's own items, not a box
               // of their own: a box would take the whole title's width as its
@@ -460,7 +414,7 @@ export function PaneHeader({
                 ) : null}
                 <div ref={setTitle} className={TITLE_FLOOR_CLASS}>
                   <h1 className="fr:m-0 fr:truncate fr:text-title">
-                    <EmojiText text={title} />
+                    {drawnTitle}
                   </h1>
                   {/* Tight, the line under the title is left out as the one
                       beside it is: the title keeps the room. */}
@@ -488,7 +442,7 @@ export function PaneHeader({
                     compact ? "fr:text-title" : "fr:text-display",
                   )}
                 >
-                  <EmojiText text={title} />
+                  {drawnTitle}
                 </h1>
                 {tight ? null : (
                   // Tight, the quiet line is left out: squeezed it shows a
@@ -528,7 +482,7 @@ export function PaneHeader({
                   compact ? "fr:text-title" : "fr:text-display",
                 )}
               >
-                <EmojiText text={title} />
+                {drawnTitle}
               </h1>
             )}
             {trayFolded.has("views") ? null : (
@@ -586,6 +540,23 @@ export function PaneHeader({
         )}
       </header>
     </PaneHeaderFoldContext>
+  );
+}
+
+/**
+ * A pane's back arrow, starting on its edge. A header draws it for `back`;
+ * a pane that keeps its own title beside it passes it as `lead`.
+ */
+export function PaneBack({ to, onBack }: { to: string; onBack: () => void }) {
+  return (
+    <IconButton
+      label={backLabel(to)}
+      word={CONTROL_WORDS.back}
+      onClick={onBack}
+      className="fr:-ml-2.5"
+    >
+      <S.back aria-hidden="true" />
+    </IconButton>
   );
 }
 

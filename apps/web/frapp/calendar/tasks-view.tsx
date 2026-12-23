@@ -317,7 +317,7 @@ function SuggestedRow({
   return (
     <Row
       lead={
-        <S.ask
+        <S.suggested
           aria-hidden="true"
           className="fr:size-icon fr:shrink-0 fr:text-accent-text"
         />

@@ -2020,6 +2020,39 @@ describe('AskService', () => {
       expect(steps(events)).toEqual(['start', 'searching', 'proposing', 'act']);
     });
 
+    it('tells History the channel of a turn that ends in a card (#8548)', async () => {
+      const chip = { kind: 'channel' as const, id: 'ch-1', name: 'general' };
+      const openAt: AskFromPart = {
+        source: { id: 'from:channel', title: 'A channel', text: '#general' },
+        ref: { type: 'channel', id: chip.id },
+        label: 'The channel you asked from',
+        name: chip.name,
+        read: { type: 'message', channel_id: chip.id, message_id: null },
+        attached: chip,
+      };
+      const { service } = build({
+        permissions: OFFICER,
+        proposeTools: [proposeTool()],
+        openAt: [openAt],
+        loop: [{ type: 'end', outcome: outcome({ cards: [proposed('s1')] }) }],
+      });
+      const heard: AskSourcesRead[] = [];
+      const events: AskTurnEvent[] = [];
+      for await (const event of service.ask(
+        input({
+          cards: 'one',
+          from: { channel_id: chip.id },
+          onSourcesRead: (read: AskSourcesRead) => heard.push(read),
+        }),
+        NOW,
+      )) {
+        events.push(event);
+      }
+      expect(events.at(-1)?.type).toBe('act');
+      expect(heard).toHaveLength(1);
+      expect(heard[0].attached).toEqual([chip]);
+    });
+
     it('ends in the card, in place of an answer, for a client that draws one at a time', async () => {
       // Even beside an answer that stands: this client can show one or
       // the other, and the card is what the member asked for.

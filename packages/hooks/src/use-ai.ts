@@ -9,6 +9,7 @@ import {
 } from "@tanstack/react-query";
 import { codeOf, throwUnlessOk, type components } from "@repo/api-sdk";
 import { can, type AskAccess } from "@repo/validation";
+import { askHistoryKeys } from "./use-ask-history";
 import {
   useActiveChapterId,
   useFrappClient,
@@ -134,6 +135,11 @@ export function useAnswerAiConsent() {
     },
     onSuccess: (state) => {
       queryClient.setQueryData(aiConsentKey, state);
+      // A No deletes every kept chat (`ai.md` § Threads), and their list may be on
+      // screen beside the switch.
+      if (state.answer === "no") {
+        void queryClient.invalidateQueries({ queryKey: askHistoryKeys.all });
+      }
     },
     onError: (error) => {
       if (codeOf(error) === "ai.consent.stale_sheet") {

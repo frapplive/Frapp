@@ -139,8 +139,8 @@ export const SHELL_PATHS = {
   newMessage: "/new-message",
   notifications: "/notifications",
   ask: "/ask",
-  /** Ask's History, pushed over Ask by its header's button (#7369). */
-  askHistory: "/ask-history",
+  /** Every thread, pushed over a thread by its header's button (#7369). */
+  askThreads: "/ask-threads",
   settings: "/settings",
   /** One page of Settings or Chapter settings (#6456): `settingsPageRoute`. */
   settingsPage: "/settings-page",
@@ -518,21 +518,17 @@ export function calendarPostingPath(postingId: string): string {
   return `${CALENDAR_TASKS_PATH}&${CALENDAR_POSTING_PARAM}=${encodeURIComponent(postingId)}`;
 }
 
-/**
- * Ask's names for the record it opens with attached (#7997): the screen whose
- * ⋯ pushed it, `/ask?event=<id>`, as web's panel attaches the page beside.
- */
-export const ASK_FROM_PARAMS = {
-  event: "event",
-  task: "task",
-  channel: "channel",
-} as const;
+/** The address's name for the thread Ask shows: its key on this phone. */
+export const ASK_THREAD_PARAM = "thread";
 
-export type AskFromKind = keyof typeof ASK_FROM_PARAMS;
+/** One thread, `/ask?thread=<key>` (#8548), by a key `useAskThreads` gave. */
+export function askThreadPath(key: string): string {
+  return `${SHELL_PATHS.ask}?${ASK_THREAD_PARAM}=${encodeURIComponent(key)}`;
+}
 
-/** Ask with one event, task or channel attached (#7997). */
-export function askAboutPath(kind: AskFromKind, id: string): string {
-  return `${SHELL_PATHS.ask}?${ASK_FROM_PARAMS[kind]}=${encodeURIComponent(id)}`;
+/** Every thread, over the one it was opened from. */
+export function askThreadsPath(key: string): string {
+  return `${SHELL_PATHS.askThreads}?${ASK_THREAD_PARAM}=${encodeURIComponent(key)}`;
 }
 
 /** The address's name for the task a task's screen shows. */

@@ -223,7 +223,7 @@ export const S: Record<SymbolName, LucideIcon> = {
   news: Gift,
   notifications: Bell,
   notificationsOff: BellOff,
-  ask: Sparkle,
+  suggested: Sparkle,
   history: RotateCcwClock,
   conversations: MessagesSquare,
   edit: Pencil,

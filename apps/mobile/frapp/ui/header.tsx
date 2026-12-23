@@ -15,15 +15,7 @@ import {
   CONTROL_WORDS,
   moreLabel,
 } from "@repo/validation";
-import {
-  color,
-  opacity,
-  radius,
-  scrollbar,
-  size,
-  space,
-  text,
-} from "../theme";
+import { color, opacity, radius, scrollbar, size, space, text } from "../theme";
 import { Beside, type Box, openBeside } from "./beside";
 import { Button, IconButton } from "./button";
 import { emojiText } from "./emoji";
@@ -32,6 +24,15 @@ import { useHeaderMarks } from "./header-marks";
 import { type MenuEntry, MoreMenu } from "./menu";
 import { Symbol, type SymbolName } from "./symbol";
 import { SMALL_SYMBOL_REACH } from "./touch";
+
+/** One of the two buttons in a floating header's pair (`pair`). */
+export type HeaderTool = {
+  symbol: SymbolName;
+  label: string;
+  /** The name its presses are recorded under (`IconButton`'s). */
+  track: string;
+  onPress: () => void;
+};
 
 type HeaderProps = {
   /**
@@ -127,8 +128,20 @@ type HeaderProps = {
    * is a round glass button. Its screen puts Search first in `more`, so
    * `search`, `filter`, `status` and `action` are not drawn. The screen
    * draws the blur under it (`EdgeBlur`), since the glass is mostly clear.
+   * Changed 2026-12-23 (#8548): Frapp Intelligence has two things to press
+   * and nothing for a ···, so its header ends in a `pair`.
    */
   floating?: boolean;
+  /**
+   * In a floating header, in `more`'s place: two buttons in one piece of
+   * glass, for a screen with exactly two things to do.
+   */
+  pair?: readonly [HeaderTool, HeaderTool];
+  /**
+   * In a floating header, drawn in the title's words' place: a name that is
+   * its own mark. `title` still says it to a screen reader.
+   */
+  titleMark?: ReactNode;
   /**
    * Before the title in a floating header: a channel's mark (`TitleMark`)
    * or a person's face.
@@ -174,6 +187,8 @@ export function Header({
   more,
   moreIsSettings,
   floating = false,
+  pair,
+  titleMark,
   titleIcon,
   titlePanel,
 }: HeaderProps) {
@@ -202,6 +217,7 @@ export function Header({
         leadLabel={leadLabel}
         onBack={onBack}
         title={title ?? ""}
+        titleMark={titleMark}
         titleIcon={titleIcon}
         titleLabel={titleLabel}
         titleCue={titleCue}
@@ -211,6 +227,7 @@ export function Header({
         onTitleLine={titleLinePress}
         titleLineLabel={titleLineLabel}
         marks={marks}
+        pair={pair}
         more={more}
         moreLabel={name ? moreLabel(name) : CONTROL_WORDS.more}
       />
@@ -367,16 +384,17 @@ const PANEL_SHARE = 0.5;
 
 /**
  * The floating header's three pieces (`floating`): the way back, the title's
- * pill, the menu. The two sides share the width the pill leaves, so the pill
- * stays centred on the screen whichever buttons are there. The row between
- * the pieces is see-through, and so is it to a touch: the messages under it
- * take their own presses.
+ * pill, the menu or the `pair`. The two sides share the width the pill
+ * leaves, so the pill stays centred on the screen whichever buttons are
+ * there. The row between the pieces is see-through, and so is it to a touch:
+ * the messages under it take their own presses.
  */
 function FloatingHeader({
   lead,
   leadLabel,
   onBack,
   title,
+  titleMark,
   titleIcon,
   titleLabel,
   titleCue,
@@ -386,6 +404,7 @@ function FloatingHeader({
   onTitleLine,
   titleLineLabel,
   marks,
+  pair,
   more,
   moreLabel: menuLabel,
 }: {
@@ -393,6 +412,7 @@ function FloatingHeader({
   leadLabel: string;
   onBack: () => void;
   title: string;
+  titleMark?: ReactNode;
   titleIcon?: ReactNode;
   titleLabel?: string;
   titleCue: "expand" | "open";
@@ -402,6 +422,7 @@ function FloatingHeader({
   onTitleLine?: () => void;
   titleLineLabel?: string;
   marks: ReactNode | null;
+  pair?: HeaderProps["pair"];
   more?: readonly MenuEntry[];
   moreLabel: string;
 }) {
@@ -416,7 +437,7 @@ function FloatingHeader({
     <View pointerEvents="box-none" style={styles.floating}>
       <View
         pointerEvents="box-none"
-        style={[styles.side, marks ? styles.sideMarked : null]}
+        style={[styles.side, marks && !pair ? styles.sideMarked : null]}
       >
         {lead === "none" ? null : (
           // The button fills its round glass, which clips its press to the
@@ -455,9 +476,12 @@ function FloatingHeader({
                   accessibilityRole="header"
                   accessibilityLabel={title}
                   numberOfLines={1}
+                  // Beside a status mark a narrow phone's pill is a few
+                  // points short of a mark, which is drawn smaller, not cut.
+                  adjustsFontSizeToFit={titleMark !== undefined}
                   style={[styles.doorTitle, text("body", "semibold")]}
                 >
-                  {emojiText(title, "body")}
+                  {titleMark ?? emojiText(title, "body")}
                 </Text>
                 {isDoor ? (
                   <Pressable
@@ -521,10 +545,36 @@ function FloatingHeader({
       ) : null}
       <View
         pointerEvents="box-none"
-        style={[styles.side, styles.sideEnd, marks ? styles.sideMarked : null]}
+        style={[
+          styles.side,
+          styles.sideEnd,
+          // A pair's side is as wide as the pair; the way back's isn't
+          // widened to match, so on a narrow phone the pill sits a little
+          // left of the middle rather than cutting its words.
+          marks
+            ? pair
+              ? styles.sidePairMarked
+              : styles.sideMarked
+            : pair
+              ? styles.sidePair
+              : null,
+        ]}
       >
         {marks}
-        {more && more.length > 0 ? (
+        {pair ? (
+          <Glass style={styles.pair}>
+            {pair.map((tool) => (
+              <IconButton
+                key={tool.symbol}
+                surface="inGlass"
+                symbol={tool.symbol}
+                label={tool.label}
+                track={tool.track}
+                onPress={tool.onPress}
+              />
+            ))}
+          </Glass>
+        ) : more && more.length > 0 ? (
           <Glass style={styles.circle}>
             <MoreMenu surface="inGlass" label={menuLabel} entries={more} />
           </Glass>
@@ -587,6 +637,13 @@ const styles = StyleSheet.create({
   // With the mark up, both sides keep room for two rounds, so the title
   // pill gives way and stays centred rather than the mark covering it.
   sideMarked: { minWidth: size.touch + space[2] + size.touch },
+  sidePair: { minWidth: size.touch + size.touch },
+  sidePairMarked: { minWidth: size.touch + space[2] + size.touch + size.touch },
+  pair: {
+    flexDirection: "row",
+    height: size.touch,
+    borderRadius: radius.full,
+  },
   circle: {
     width: size.touch,
     height: size.touch,

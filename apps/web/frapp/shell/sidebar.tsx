@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { memo, type ComponentProps, type ReactNode } from "react";
+import { memo, useState, type ComponentProps, type ReactNode } from "react";
 import { useNowOrNext } from "@repo/hooks/now-or-next";
 import { useShellLook } from "@repo/hooks/shell-look";
 import { useChatTabCounts, useDueTaskCount } from "@repo/hooks/tab-counts";
@@ -31,6 +31,7 @@ import { ConnectionMark } from "./connection-mark";
 import { Count } from "./count";
 import { OnDot } from "./home-sections";
 import { RestartToUpdate } from "./restart-to-update";
+import { useShellPanelView } from "./shell-panel";
 import { useShellAccess } from "./use-shell-access";
 import { useSidebarRows } from "./use-sidebar-rows";
 import {
@@ -97,9 +98,9 @@ export const Sidebar = memo(function Sidebar({
   form: "full" | "rail";
   /** The row the open page lights. */
   currentRow: ShellRowId | null;
-  /** New's own page, or Frapp Intelligence beside the page, is open: its button is held. */
+  /** New is open beside the page: its button is held. */
   newOpen: boolean;
-  /** New: Frapp Intelligence beside the page, or New's own page. */
+  /** Opens New beside the page, or closes it. */
   onNew: () => void;
   onOpenChannel: (channelId: string) => void;
   /** Opens a page by its address. */
@@ -122,6 +123,7 @@ export const Sidebar = memo(function Sidebar({
   const eventOn =
     useNowOrNext({ enabled: rail && channelsHomeReads(access).events })
       ?.kind === "now";
+  const channelsPopover = useClosesForPanel();
   const moreState = currentRow === "more" ? "current" : "rest";
 
   const goToPlace = useGoToPlace();
@@ -312,6 +314,7 @@ export const Sidebar = memo(function Sidebar({
           {/* The channel list, one press away (R15Shell, "Narrower still"):
               a list under its button, never a card over the page. */}
           <Popover
+            {...channelsPopover}
             side="right"
             align="start"
             width="content"
@@ -356,6 +359,23 @@ export const Sidebar = memo(function Sidebar({
     </Glass>
   );
 });
+
+/**
+ * The rail's channel list closes as one of its Frapp Intelligence rows opens
+ * the panel beside the page, and leaves the focus with the thread's field.
+ */
+function useClosesForPanel() {
+  const view = useShellPanelView();
+  const [held, setHeld] = useState({ view, open: false });
+  if (held.view !== view) setHeld({ view, open: false });
+  return {
+    open: held.open && held.view === view,
+    onOpenChange: (open: boolean) => setHeld({ view, open }),
+    onCloseAutoFocus: (event: Event) => {
+      if (document.activeElement !== document.body) event.preventDefault();
+    },
+  };
+}
 
 /** The channel list, lit where the chat page says: it alone draws again when that changes. */
 function OpenChannelList({ onOpen }: { onOpen: (channelId: string) => void }) {

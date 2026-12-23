@@ -28,6 +28,7 @@ import { useFloatingBarRoom } from "../ui/glass-tab-bar";
 import { Header } from "../ui/header";
 import { useUi } from "../ui/provider";
 import { Screen } from "../ui/screen";
+import { AskRows } from "./ask-rows";
 import { BellButton } from "./bell-button";
 import { chapterPageHasRows, useHasChapterSettings } from "./chapter-page";
 import { useLandingThen } from "./land-in-app";
@@ -38,7 +39,9 @@ import { useShellNav } from "./use-shell-nav";
  * Chat, the tab the new Frapp opens on (R10Phones, "What opens first"): the
  * chapter's name as its title, then Search and the bell as round glass
  * buttons. Threads sit under their channels in the list, as Discord's do
- * (#5277; Paul, 2026-12-17), so there is no Threads list behind a ⋯.
+ * (#5277; Paul, 2026-12-17), so there is no Threads list behind a ⋯. Frapp
+ * Intelligence and the member's latest threads with it are the last thing
+ * over the channels (#8548).
  *
  * The name opens the chapter's page, where today it opens a menu of two
  * (Paul, 2026-11-30, 11:50 AM). It is a door only while that page has
@@ -149,6 +152,7 @@ export function ChatTab() {
           <NotificationsCard />
           <NowOrNext onOpenPath={open} />
           <NeedsYou onOpenPath={open} />
+          <AskRows onOpenPath={open} />
         </HomePlacesProvider>
       )}
       <ChannelList

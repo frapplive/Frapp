@@ -121,7 +121,7 @@ describe("apps/web/proxy.ts", () => {
   });
 
   test("gates every page of the new Frapp's shell and its own pages outside it", async () => {
-    // `/ask` (2026-11-22), `/meetings` and `/whats-new` were once left out
+    // `/meetings` and `/whats-new` (2026-11-22) were once left out
     // of both lists, so a signed-out visit rendered an empty shell instead of
     // going to sign-in, and the check above, which only holds the two lists
     // to each other, stayed green. Since the flip (#6460) the pages are the

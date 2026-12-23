@@ -2,10 +2,10 @@ import { z } from "zod";
 import { AskAnswerSchema, AskAttachedShownSchema } from "./ask";
 
 /**
- * Ask History (#7363, #7364; Paul's picks on #4704, 2026-11-22;
- * `spec/behavior/ai.md` § One conversation): a member's chats with Frapp,
- * kept on the server so they can come back to them on any device. Only the
- * member sees them. A chat is kept 90 days after it was last opened, or
+ * A member's threads with Frapp (#7363, #7364; Paul's picks on #4704,
+ * 2026-11-22; `spec/behavior/ai.md` § Threads), kept on the server
+ * so they can come back to them on any device. A chat here is one of those
+ * threads. Only the member sees them. A chat is kept 90 days after it was last opened, or
  * less when the member deletes it, turns AI off, leaves the chapter or
  * deletes their account.
  *
@@ -48,7 +48,7 @@ export const AskConversationSummarySchema = z.object({
   id: z.string(),
   title: z.string(),
   created_at: z.string(),
-  /** When a turn was last added or the chat was renamed. */
+  /** When a turn was last added. Its lists are in this order (#8548). */
   updated_at: z.string(),
   /** When the member last opened it. The 90 days run from here. */
   last_opened_at: z.string(),
@@ -85,7 +85,7 @@ export function askHistoryMadeKind(kind: string): AskHistoryMade | null {
   }
 }
 
-/** One row of History: the chat, how long it is and what it made. */
+/** One row of All threads: the chat, how long it is and what it made. */
 export const AskConversationListItemSchema =
   AskConversationSummarySchema.extend({
     /** How many questions (turns) it holds. */
@@ -132,7 +132,7 @@ export const AskConversationTurnSchema = z.object({
    * backwork, a live read their role no longer allows, or a member they have
    * blocked; #7425). `answer.text` is then empty and `answer.sources` too,
    * and the question and any card ids stay. A client shows
-   * {@link ASK_HISTORY_COPY}`.removedAnswer` in its place, which gives no
+   * {@link ASK_THREADS_COPY}`.removedAnswer` in its place, which gives no
    * reason, so it never says which kind of thing went.
    */
   removed: z.boolean(),
@@ -158,17 +158,21 @@ export const AskConversationSchema = AskConversationSummarySchema.extend({
 });
 export type AskConversation = z.infer<typeof AskConversationSchema>;
 
-/** The words web and the phone share for History (R11History, R15Ask). */
-export const ASK_HISTORY_COPY = {
+/** The words web and the phone share for threads (#8548; R11History, R15Ask). */
+export const ASK_THREADS_COPY = {
   /** In place of an answer taken out (`removed`). */
   removedAnswer: "This answer used something you can no longer open.",
-  /** The page's title, and the header button's name. */
-  title: "History",
+  /** The list's title, and the header button's name. */
+  title: "All threads",
+  /** The chat list's row, spoken: it starts a new thread. */
+  row: "Frapp Intelligence, new thread",
+  /** The threads under that row, spoken as a group. */
+  rowsLabel: "Your latest threads",
   /** Under the list, and under the empty state. */
   kept: "Kept for 90 days. Only you can see these.",
-  empty: "No conversations yet",
+  empty: "No threads yet",
   rename: "Rename",
-  delete: "Delete conversation",
+  delete: "Delete thread",
   /** The row's ··· button. */
   more: (title: string) => `More for ${title}`,
   /** A row's second line: "9:34 PM · 6 questions". */
@@ -180,20 +184,20 @@ export const ASK_HISTORY_COPY = {
     task: "Made a task",
     points: "Gave points",
   } satisfies Record<AskHistoryMade, string>,
-  deleteTitle: "Delete this conversation?",
+  deleteTitle: "Delete this thread?",
   deleteBody: (title: string) =>
-    `“${title}” leaves your History. Anything Frapp made for you stays.`,
+    `“${title}” leaves your threads. Anything Frapp made for you stays.`,
   cancel: "Cancel",
   confirmDelete: "Delete",
   /** The rename field's name. */
-  renameLabel: "Conversation name",
+  renameLabel: "Thread name",
   save: "Save",
-  /** The search field past {@link ASK_HISTORY_SEARCH_FROM} chats. */
-  search: "Search conversations",
-  noMatch: "No conversations match",
-  loadFailed: "History couldn't load.",
-  openFailed: "This conversation couldn't open.",
-  gone: "This conversation is no longer here.",
+  /** The search field past {@link ASK_THREADS_SEARCH_FROM} threads. */
+  search: "Search threads",
+  noMatch: "No threads match",
+  loadFailed: "Your threads couldn't load.",
+  openFailed: "This thread couldn't open.",
+  gone: "This thread is no longer here.",
   tryAgain: "Try again",
   renameFailed: "Couldn't rename it.",
   deleteFailed: "Couldn't delete it.",
@@ -201,10 +205,10 @@ export const ASK_HISTORY_COPY = {
   cardGone: "No longer waiting",
 } as const;
 
-/** History shows a search field once it holds more chats than this (#4704). */
-export const ASK_HISTORY_SEARCH_FROM = 15;
+/** All threads shows a search field once it holds more than this (#4704). */
+export const ASK_THREADS_SEARCH_FROM = 15;
 
-/** History's rows whose title holds every word of `query`, in order. */
+/** The threads whose title holds every word of `query`, in order. */
 export function filterAskHistory<T extends { title: string }>(
   rows: readonly T[],
   query: string,

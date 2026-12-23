@@ -117,7 +117,7 @@ describeIntegration('Ask History storage', () => {
       await repo.findConversation(mine!.id, owner, new Date(now.getTime() - 1)),
     ).not.toBeNull();
     expect(await repo.deleteConversation(theirs!.id, owner)).toBe(false);
-    expect(await repo.rename(theirs!.id, owner, SEALED, now)).toBe(false);
+    expect(await repo.rename(theirs!.id, owner, SEALED)).toBe(false);
   });
 
   it('numbers turns in order and finds the ones that read an author', async () => {

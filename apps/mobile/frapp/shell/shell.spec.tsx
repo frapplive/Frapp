@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
   memberships: [] as unknown[],
   notifications: [] as { read_at?: string | null }[],
   selectChapter: vi.fn<(id: string) => Promise<boolean>>(async () => true),
+  startThread: vi.fn(() => "t-new"),
   savedActions: null as string[] | null,
   /** The server has AI and the chapter has it on (`useMayAsk`'s other half). */
   aiOn: true,
@@ -46,11 +47,12 @@ vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
 // Chat home's sections have their own specs (`chat/home-cards`,
-// `away-card`, `needs-you`, `setup/setup`).
+// `away-card`, `needs-you`, `setup/setup`, `ask-rows`).
 // A council's notice has its own reads (`../council/chapters-screen.spec.tsx`).
 vi.mock("../council/council-notice", () => ({ CouncilNotice: () => null }));
 vi.mock("../setup/setup-row", () => ({ SetupRow: () => null }));
 vi.mock("../chat/home-cards", () => ({ NowOrNext: () => null }));
+vi.mock("./ask-rows", () => ({ AskRows: () => null }));
 vi.mock("../chat/away-card", () => ({ AwayCard: () => null }));
 vi.mock("../chat/needs-you", () => ({ NeedsYou: () => null }));
 // So has the time away the shell holds (`away-host`).
@@ -88,6 +90,7 @@ vi.mock("@repo/hooks", async () => {
     }),
     useOwnAvatarTint: () => null,
     useMyChatTimeout: () => ({ data: { until: null, mutes: [] } }),
+    useAskThreads: () => ({ startThread: state.startThread }),
     updateUserSettingsMutationKey: ["settings", "update-user-settings"],
     useUserSettings: () => ({ data: { shape: state.shape } }),
     useUpdateUserSettings: () => ({ mutateAsync: vi.fn() }),
@@ -172,10 +175,10 @@ vi.mock("@/frapp/chat/swipe-to-last", () => ({
 }));
 
 import {
+  ASK_COPY,
   COMPOSER_WORDS,
   NEW_ACTION_LABELS,
   NEW_ACTION_ORDER,
-  PLUS_SHEET_WORDS,
   SHELL_PLACES,
   SWITCH_CHAPTER_FAILED,
 } from "@repo/validation";
@@ -194,6 +197,7 @@ import {
   SHELL_PATHS,
   TAB_KEYS,
   TABS,
+  askThreadPath,
   isTabPath,
 } from "@/frapp/shell/places";
 import { notificationPath } from "@/frapp/shell/notification-path";
@@ -201,7 +205,11 @@ import { NOTIFICATION_PLACE } from "@repo/hooks/notification-rows";
 import { ShellTabBar } from "@/frapp/shell/tab-bar";
 import { FrappShell } from "@/frapp/shell/frapp-shell";
 import { FrappUi } from "@/frapp/ui/provider";
+import { pressNames } from "@/test/press-names";
 import { screenText } from "@/test/screen-text";
+
+/** The plus's line that starts a thread, spoken: the name, then its words. */
+const ASK_LINE = `${ASK_COPY.name}. ${ASK_COPY.placeholder}`;
 
 const ALL_ON = {
   events: true,
@@ -489,7 +497,7 @@ describe("the phone's shell", () => {
       // The first six of the shared order this member may use.
       expect(tiles).toEqual(
         expect.arrayContaining([
-          PLUS_SHEET_WORDS.ask,
+          ASK_LINE,
           "New minutes",
           "Search",
           "New event",
@@ -499,6 +507,17 @@ describe("the phone's shell", () => {
         ]),
       );
       expect(tiles).not.toContain("Log hours");
+    });
+
+    it("starts a new thread from the Frapp Intelligence line, under a fixed press name (#8548)", async () => {
+      await bar();
+      await press("New");
+      expect(pressNames(tree!.root)).toContain("Plus Frapp Intelligence");
+      await press(ASK_LINE);
+      expect(state.startThread).toHaveBeenCalledWith();
+      expect(vi.mocked(router.push).mock.calls).toEqual([
+        [askThreadPath("t-new")],
+      ]);
     });
 
     it("keeps the arrangement the member made in the current app", async () => {
@@ -514,7 +533,7 @@ describe("the phone's shell", () => {
       state.permissions = OFFICER.filter((grant) => grant !== "ai:use");
       await bar();
       await press("New");
-      expect(labels("button")).not.toContain(PLUS_SHEET_WORDS.ask);
+      expect(labels("button")).not.toContain(ASK_LINE);
     });
 
     it("draws no ask line where the chapter has no Frapp Intelligence", async () => {
@@ -523,14 +542,14 @@ describe("the phone's shell", () => {
       state.aiOn = false;
       await bar();
       await press("New");
-      expect(labels("button")).not.toContain(PLUS_SHEET_WORDS.ask);
+      expect(labels("button")).not.toContain(ASK_LINE);
     });
 
     it("draws no ask line in a council's space, whatever its grants", async () => {
       state.chapter = { ...state.chapter, kind: "council" };
       await bar();
       await press("New");
-      expect(labels("button")).not.toContain(PLUS_SHEET_WORDS.ask);
+      expect(labels("button")).not.toContain(ASK_LINE);
     });
 
     it("opens Search from its tile, and New event its form (#7008)", async () => {

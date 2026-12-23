@@ -6,8 +6,29 @@ import { ASK_COPY, ASK_POST_COPY } from "@repo/validation";
 const state = vi.hoisted(() => ({
   access: "yes" as "yes" | "no" | "unknown",
   exchanges: [] as AskExchange[],
+  busy: new Set<string>(),
   ask: vi.fn(),
+  retry: vi.fn(),
+  forChannel: vi.fn(() => "thread-1"),
   dismiss: vi.fn(),
+}));
+// One object, as the provider holds one: a new one each draw would read as
+// a new store.
+const held = vi.hoisted(() => ({
+  store: {
+    subscribe: () => () => undefined,
+    channelTurns: () => state.exchanges,
+    busyChannels: () => state.busy,
+    forChannel: state.forChannel,
+  },
+  ask: state.ask,
+  retry: state.retry,
+  actions: {
+    setProposal: () => undefined,
+    resolveProposal: () => undefined,
+    resolveCard: () => undefined,
+    dismissFromChannel: state.dismiss,
+  },
 }));
 
 vi.mock("@/lib/ai/availability", () => ({
@@ -29,23 +50,18 @@ vi.mock("./ask-answer", async () => {
   const { createElement } =
     await vi.importActual<typeof import("react")>("react");
   return {
-    AskTurn: ({ exchange }: { exchange: AskExchange }) =>
-      createElement("Text", null, exchange.answer?.text ?? ""),
+    AskTurn: ({ exchange, busy }: { exchange: AskExchange; busy: boolean }) =>
+      createElement(
+        "Text",
+        { testID: "answer", busy },
+        exchange.answer?.text ?? "",
+      ),
   };
 });
 // The shared core (`useChannelAskCore`) reads these modules directly.
-vi.mock("@repo/hooks/use-ask", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks/use-ask")>()),
-  useAsk: () => ({
-    exchanges: state.exchanges,
-    working: false,
-    ask: state.ask,
-    retry: vi.fn(),
-    setProposal: vi.fn(),
-    resolveProposal: vi.fn(),
-    resolveCard: vi.fn(),
-    dismissFromChannel: state.dismiss,
-  }),
+vi.mock("@repo/hooks/ask-threads", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/ask-threads")>()),
+  useAskThreadsHeld: () => held,
 }));
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
@@ -103,12 +119,14 @@ let tree: ReactTestRenderer | null = null;
 
 function Channel({
   stage,
+  name,
   onAsk,
 }: {
   stage: AskPostStage | null;
+  name: string | null;
   onAsk: (ask: ChannelAsk) => void;
 }) {
-  const ask = useChannelAsk("c1");
+  const ask = useChannelAsk("c1", name);
   onAsk(ask);
   return (
     <ChannelAskStage stage={stage}>
@@ -120,13 +138,17 @@ function Channel({
   );
 }
 
-async function draw(stage: AskPostStage | null = null) {
+async function draw(
+  stage: AskPostStage | null = null,
+  name: string | null = "general",
+) {
   await act(async () => {
     tree = create(
       <FrappUi>
         <ChannelAskBridge>
           <Channel
             stage={stage}
+            name={name}
             onAsk={(ask) => {
               seen = ask;
             }}
@@ -172,7 +194,9 @@ describe("an answer asked from a channel, on the phone", () => {
   beforeEach(() => {
     state.access = "yes";
     state.exchanges = [turn()];
+    state.busy = new Set();
     state.ask.mockReset();
+    state.forChannel.mockClear();
     state.dismiss.mockReset();
     seen = null;
   });
@@ -191,17 +215,60 @@ describe("an answer asked from a channel, on the phone", () => {
     expect(frame).toHaveLength(1);
     const words = screenText(tree!);
     expect(words).toContain(ASK_COPY.only_you);
+    // The name is drawn in two halves and heard as one.
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          node.props.accessibilityLabel ===
+          `${ASK_COPY.name}. ${ASK_COPY.only_you}.`,
+      ),
+    ).not.toHaveLength(0);
     expect(words).toContain("when is formal");
     expect(words).toContain("Formal is Saturday, April 11.");
   });
 
-  it("asks from here, under the message the screen names", async () => {
+  it("asks from here, under the message the screen names, in this channel's thread, kept (#8548)", async () => {
     await draw();
     seen!.send!("when is formal", "m2");
+    expect(state.forChannel).toHaveBeenCalledWith("c1", {
+      kind: "channel",
+      id: "c1",
+    });
     expect(state.ask).toHaveBeenCalledWith(
+      "thread-1",
       "when is formal",
-      expect.objectContaining({ channelId: "c1", afterMessage: "m2" }),
+      expect.objectContaining({
+        channelId: "c1",
+        channelName: "general",
+        afterMessage: "m2",
+        save: true,
+      }),
     );
+  });
+
+  it("carries no channel's name from a direct conversation", async () => {
+    await draw(null, null);
+    seen!.send!("when is formal", "m2");
+    expect(state.forChannel).toHaveBeenCalledWith("c1", null);
+    expect(state.ask).toHaveBeenCalledWith(
+      "thread-1",
+      "when is formal",
+      expect.objectContaining({ channelId: "c1", channelName: null }),
+    );
+  });
+
+  it("waits on this channel's own last question, never another channel's", async () => {
+    state.busy = new Set(["c2"]);
+    await draw();
+    expect(seen!.busy).toBe(false);
+    act(() => tree!.unmount());
+    state.busy = new Set(["c1"]);
+    await draw();
+    expect(seen!.busy).toBe(true);
+    const [answer] = tree!.root.findAll(
+      (node) => typeof node.type === "string" && node.props.testID === "answer",
+    );
+    expect(answer!.props.busy).toBe(true);
   });
 
   it("draws nothing and asks nothing without Ask", async () => {

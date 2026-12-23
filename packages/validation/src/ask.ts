@@ -806,6 +806,16 @@ export const askSuggestionText = {
  */
 export const ASK_SOURCE_NUMBERS_SHOWN = 3;
 
+/**
+ * The product's name as its wordmark draws it (#8548): "Frapp" in the text's
+ * colour and "Intelligence" in the house gold. Joined by a space they are
+ * {@link ASK_COPY}`.name`, which is what a screen reader hears.
+ */
+export const ASK_NAME_PARTS = {
+  first: "Frapp",
+  second: "Intelligence",
+} as const;
+
 /** The words Ask shows, shared so web and mobile cannot drift. */
 export const ASK_COPY = {
   name: "Frapp Intelligence",
@@ -875,11 +885,9 @@ export const ASK_COPY = {
   } satisfies Record<AskSourceKind, string>,
   send: "Send",
   try_again: "Try again",
-  /** Clears the thread: the next question starts with nothing before it. */
-  new_conversation: "New conversation",
-  /** The panel beside a page (#7997): the same thread as its own page. */
-  full_page: "Full page",
-  /** An event's, task's or channel's ⋯ on the phone: Ask with it attached. */
+  /** Starts a thread of its own: its first question has nothing before it. */
+  new_thread: "New thread",
+  /** An event's, task's or channel's ⋯: a new thread with it attached. */
   ask_here: "Ask Frapp Intelligence",
   consent_action: "Turn on Frapp Intelligence",
   /** Under a finished answer: copies its words, without the markers. */
@@ -903,7 +911,7 @@ export const ASK_COPY = {
   /** On an answer drawn in a channel for the asker alone. */
   only_you: "Only you can see this",
   dismiss: "Dismiss",
-  /** A second `@Frapp` question while the first is still being answered. */
+  /** A second `@Frapp` question in a channel whose first is still being answered. */
   still_answering: "Frapp is still answering your last question.",
   /** The same, as Send's hover word on the Ask page. */
   still_answering_word: "Still answering",
@@ -964,7 +972,7 @@ export function readChannelAsk(input: {
   access: AskAccess;
   /** Files or photos staged on the message. */
   attachments: number;
-  /** A question is already being answered. */
+  /** This channel's last question is still being answered. */
   busy: boolean;
 }): ChannelAskReading {
   if (input.access === "no") return { kind: "post" };

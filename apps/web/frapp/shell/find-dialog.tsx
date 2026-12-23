@@ -52,8 +52,10 @@ import { OPTION_ROW_CLASS } from "../ui/picker";
 import { FLOAT_ENTER_CLASS } from "../ui/popover";
 import { ErrorCard } from "../ui/states";
 import { useAskHost } from "../ask/ask-host";
+import { WithMark } from "../ask/wordmark";
 import { S, type SymbolIcon } from "../ui/symbol";
-import { PAGE_PATHS, PLACE_PATHS, memberAddress } from "./pages";
+import { PLACE_PATHS, memberAddress } from "./pages";
+import { useShellPanel } from "./shell-panel";
 
 /** The kinds search finds, in the order its chips and its results show. */
 const KINDS: readonly { group: FindGroup; label: string; icon: SymbolIcon }[] =
@@ -313,11 +315,10 @@ export function FindDialog({
     }
   };
 
-  // The page's own gate (#7427): the server has AI, the chapter's Ask is on,
-  // the role may use it, and this is no role preview. A row offered on less
-  // lands on New with no field.
-  const askHost = useAskHost();
-  const mayAsk = !council && askHost?.access === "yes";
+  // Frapp Intelligence's own gate (#7427): the server has AI, the chapter has
+  // it on, the role may use it, and this is no role preview.
+  const panel = useShellPanel();
+  const mayAsk = useAskHost()?.access === "yes" && !council;
   // The typed words have reached the search but the debounce hasn't let
   // them go yet: still on the way, never a miss.
   const settling = searches && mode === null && query !== letters;
@@ -524,21 +525,17 @@ export function FindDialog({
                   value="ask-frapp-intelligence"
                   onSelect={() => {
                     close();
-                    // The words go with the row: the page opens with them in
-                    // its field (#7427).
-                    askHost?.handDraft(letters);
-                    onNavigate(PAGE_PATHS.ask);
+                    // The words go with the row: a new thread beside the
+                    // page, with them in its field and not sent (#7427).
+                    panel?.startThread({ words: letters });
                   }}
                   className={cn(
                     OPTION_ROW_CLASS,
                     "fr:mt-1 fr:min-h-row-compact fr:border-t fr:border-line",
                   )}
                 >
-                  <span aria-hidden="true" className={LEAD_TILE_CLASS}>
-                    <S.ask />
-                  </span>
                   <span className="fr:min-w-0 fr:flex-1 fr:truncate fr:font-semibold">
-                    {askAboutLabel(letters)}
+                    <WithMark words={askAboutLabel(letters)} size="label" />
                   </span>
                   <S.open
                     aria-hidden="true"

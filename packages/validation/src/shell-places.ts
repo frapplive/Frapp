@@ -50,6 +50,8 @@ export const SHELL_WORDS = {
   more: "More",
   switchChapter: "Switch chapter",
   new: "New",
+  /** New, for a member who can start none of its things. */
+  nothingToStart: "Nothing to start",
   search: "Search",
   notifications: "Notifications",
   profile: "Profile",
@@ -379,12 +381,11 @@ export const SHAPE_WORDS = {
 } as const;
 
 /**
- * The phone's plus sheet (R10Phones, "The plus"): the line that opens Frapp
- * Intelligence, above the things a member starts most.
+ * The phone's plus sheet (R10Phones, "The plus"): the line that starts a
+ * thread with Frapp Intelligence, above the things a member starts most.
  */
 export const PLUS_SHEET_WORDS = {
   title: SHELL_WORDS.new,
-  ask: "What do you need?",
 } as const;
 
 /** The chapter's page on the phone, for a screen reader: "Northfield, the chapter's page". */

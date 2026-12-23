@@ -46,6 +46,7 @@ vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock("expo-router", () => ({
+  useFocusEffect: () => undefined,
   useRouter: () => ({
     back: vi.fn(),
     replace: vi.fn(),
@@ -81,8 +82,13 @@ vi.mock("@/lib/tasks/task-photos", () => ({
 // Who may ask (#7997): off unless a test turns it on, so each ⋯ reads as
 // it did for a member without Frapp Intelligence.
 const askAccess = vi.hoisted(() => ({ current: "no" as "yes" | "no" }));
+const startThread = vi.hoisted(() => vi.fn(() => "t-new"));
 vi.mock("@/frapp/ask/ask-access", () => ({
   useMayAsk: () => askAccess.current,
+}));
+vi.mock("@repo/hooks/ask-threads", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/ask-threads")>()),
+  useAskThreads: () => ({ startThread }),
 }));
 const write = vi.hoisted(() => (fn: ReturnType<typeof vi.fn>) => ({
   mutate: fn,
@@ -169,7 +175,7 @@ import {
   COMPOSER_CARD_WORDS,
   TASK_NUDGE_WORDS,
 } from "@repo/validation";
-import { askAboutPath } from "@/frapp/shell/places";
+import { askThreadPath } from "@/frapp/shell/places";
 import { TaskScreen } from "@/frapp/tasks/task-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -627,7 +633,7 @@ describe("a task's screen on the phone", () => {
     ).toEqual([TASK_PAGE_WORDS.copyLink, COMPOSER_CARD_WORDS.sendInChat]);
   });
 
-  it("opens Ask with the task attached, last before the deletes (#7997)", async () => {
+  it("starts a thread with the task attached, last before the deletes (#7997)", async () => {
     askAccess.current = "yes";
     try {
       state.page = ready({ status: "TODO", stored_status: "TODO" });
@@ -651,7 +657,10 @@ describe("a task's screen on the phone", () => {
           typeof entry !== "string" && entry.label === ASK_ROW_COPY.ask_here,
       ) as { onSelect: () => void };
       act(() => ask.onSelect());
-      expect(state.pushed).toContain(askAboutPath("task", "t-1"));
+      expect(startThread).toHaveBeenCalledWith({
+        from: { kind: "task", id: "t-1" },
+      });
+      expect(state.pushed).toContain(askThreadPath("t-new"));
     } finally {
       askAccess.current = "no";
     }
