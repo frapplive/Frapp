@@ -178,9 +178,12 @@ export function useConversationMenu(input: {
         // The channel's next meeting takes any message that has words and
         // isn't on its agenda yet, until the meeting is over (#7689). Read
         // the clock lazily when the menu opens so 30s ticks never rebuild kit.
-        canAddToAgenda:
-          !!meeting &&
-          canAddMessageToAgenda(meeting, new Date(), message, copyText),
+        canAddToAgenda: canAddMessageToAgenda(
+          meeting,
+          new Date(),
+          message,
+          copyText,
+        ),
         on: {
           ...more.on,
           addToAgenda: () => addToAgenda(message),

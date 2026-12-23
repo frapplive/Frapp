@@ -210,6 +210,8 @@ describe("a row that asks first", () => {
   it("asks where to forward, then hands over the message and the place", () => {
     const view = open();
     const { forward } = view.press((on) => on.forward?.());
+    // Offered among the rare rows, as in a thread on web (#7028).
+    expect(view.menu.forwardIn).toBe("rare");
     expect(forward?.open).toBe(true);
     const place = { id: "c2", label: "#rides", direct: false };
     act(() => (forward?.onPick as (to: typeof place) => void)(place));

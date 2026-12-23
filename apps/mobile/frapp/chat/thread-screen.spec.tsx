@@ -1130,6 +1130,18 @@ describe("a thread on the phone", () => {
     expect(state.writes.react).toHaveBeenCalledWith("m2", "👍");
   });
 
+  it("takes the viewer's own reaction back from its chip", async () => {
+    const replies = state.thread.messages as ChatMessage[];
+    replies[0] = {
+      ...replies[0]!,
+      reactions: { "reaction:👍": ["u1", "u2"] },
+    };
+    await draw();
+    await press(MESSAGE_WORDS.reactedWith(2, "👍"));
+    expect(state.writes.unreact).toHaveBeenCalledWith("m2", "👍");
+    expect(state.writes.react).not.toHaveBeenCalled();
+  });
+
   it("opens the emoji picker from a reply's chips' +, and reacts in the chips' spelling (#6967)", async () => {
     const replies = state.thread.messages as ChatMessage[];
     replies[0] = { ...replies[0]!, reactions: { "reaction:👍": ["u1"] } };

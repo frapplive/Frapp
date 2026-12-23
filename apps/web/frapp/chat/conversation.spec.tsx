@@ -238,6 +238,8 @@ const page = vi.hoisted(() => ({
   /** What `useComposerMentions` answers: who `@` offers here. */
   mentions: { members: [], roles: [] } as unknown,
   act: vi.fn(async () => undefined),
+  react: vi.fn(async () => undefined),
+  unreact: vi.fn(async () => undefined),
   closePoll: vi.fn(async () => undefined),
   flag: vi.fn(async () => undefined),
   removePreview: vi.fn(async () => undefined),
@@ -609,8 +611,8 @@ vi.mock("@/lib/chat/use-chat-channel", () => ({
     sendGif: page.sendGif,
     edit: page.edit,
     delete: vi.fn(async () => undefined),
-    react: vi.fn(async () => undefined),
-    unreact: vi.fn(async () => undefined),
+    react: page.react,
+    unreact: page.unreact,
     retry: vi.fn(),
     discard: vi.fn(),
     setPinned: vi.fn(async () => undefined),
@@ -966,6 +968,8 @@ beforeEach(() => {
   page.albumAsked = [];
   page.keepAlbum = vi.fn();
   page.albumDialog = null;
+  page.react.mockClear();
+  page.unreact.mockClear();
   page.closePoll.mockClear();
   page.closeCard.mockClear();
   page.linkFindTime.mockClear();
@@ -2140,6 +2144,23 @@ describe("pins are a channel's", () => {
     expect(menu()).not.toContain(MESSAGE_MENU_WORDS.pin);
     // Anyone may still be reminded of a message there.
     expect(menu()).toContain(MESSAGE_MENU_WORDS.remindMe);
+  });
+});
+
+describe("a press on a reaction's chip", () => {
+  it("joins someone else's, and takes the viewer's own back", () => {
+    render(<Conversation channel={CHANNEL} />);
+    const press = (reactors: string[]) =>
+      (page.kit as RowKit).toggleReaction(
+        { ...message("m1"), reactions: { "reaction:👍": reactors } },
+        "👍",
+      );
+    press(["u2"]);
+    expect(page.react).toHaveBeenCalledExactlyOnceWith("m1", "👍");
+    expect(page.unreact).not.toHaveBeenCalled();
+    press(["u2", page.viewer!]);
+    expect(page.unreact).toHaveBeenCalledExactlyOnceWith("m1", "👍");
+    expect(page.react).toHaveBeenCalledTimes(1);
   });
 });
 

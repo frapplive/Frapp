@@ -14,21 +14,14 @@ import {
   type ComposerTarget,
 } from "@repo/chat-core/composer-target";
 import { setChannelLocked } from "@repo/chat-core/density";
-import {
-  forwardTargetLine,
-  forwardTargetNamesAuthor,
-  type ForwardTarget,
-} from "@repo/chat-core/forward";
+import type { ForwardTarget } from "@repo/chat-core/forward";
 import {
   channelAllowsReplies,
   channelAllowsThreadReplies,
   channelAllowsThreads,
   copyableText,
 } from "@repo/chat-core/message-actions";
-import {
-  stageForward,
-  takeStagedForward,
-} from "@repo/chat-core/staged-forward";
+import { stageForward } from "@repo/chat-core/staged-forward";
 import { chatMessagesKey, type ChatMessage } from "@repo/chat-core/types";
 import { loadedReachesCursor } from "@repo/chat-core/deleted";
 import { useQueryClient } from "@tanstack/react-query";
@@ -55,13 +48,13 @@ import {
 } from "@repo/hooks/channel-meeting";
 import {
   FORWARD_DONE_ANNOUNCEMENT,
-  FORWARD_UNAVAILABLE_BODY,
   type ForwardDestination,
 } from "@repo/hooks/forward-destinations";
 import { useChannelPass } from "@repo/hooks/channel-pass";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import { useReplyQuotes } from "@repo/hooks/reply-quotes";
+import { useWaitingForward } from "@repo/hooks/use-waiting-forward";
 import { useAlbumOffer } from "@repo/hooks/use-photo-burst-offer";
 import {
   can,
@@ -490,35 +483,14 @@ export function Conversation({
   // above that conversation's composer. Picked for another conversation, it
   // is held for the moment it takes to open (`staged-forward`); the
   // conversation is keyed by its channel, so this one takes it as it mounts.
-  const waitToForward = (waiting: ForwardTarget) => {
-    // The picker offers what `can_post` doesn't refuse; this conversation
-    // has a composer only where the member may post. Where the two differ
-    // there is nowhere for the message to wait, and it says so rather than
-    // dropping it unseen.
-    if (!canPost) {
-      errorToast({ line: FORWARD_UNAVAILABLE_BODY });
-      return;
-    }
-    const { sender_id, author_name } = waiting.preview;
-    setTarget({
-      kind: "forward",
-      messageId: waiting.messageId,
-      // A copy the member's block list hides isn't named either.
-      name: forwardTargetNamesAuthor(waiting)
-        ? authorName({ sender_id, author_name })
-        : null,
-      text: forwardTargetLine(waiting),
-    });
-  };
-  // Taken in an effect, once: the names are read as it arrives.
-  const takeForward = useRef(waitToForward);
-  useEffect(() => {
-    takeForward.current = waitToForward;
+  const waitToForward = useWaitingForward({
+    channelId,
+    canWait: canPost,
+    inFront: true,
+    nameFor,
+    setTarget,
+    errorToast,
   });
-  useEffect(() => {
-    const waiting = takeStagedForward(channelId);
-    if (waiting) takeForward.current(waiting);
-  }, [channelId]);
   const forwardTo = (
     waiting: ForwardTarget,
     destination: ForwardDestination,

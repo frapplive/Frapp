@@ -9,8 +9,10 @@ import type { SidePane } from "./side-pane";
 /** What each pane is handed of the conversation; what it draws is its own spec's. */
 const seen = vi.hoisted(() => ({
   props: {} as Record<string, unknown>,
+  toast: vi.fn(),
   errorToast: vi.fn(),
   go: vi.fn(),
+  opened: vi.fn(),
 }));
 const standIn = vi.hoisted(() => (props: Record<string, unknown>) => {
   seen.props = props;
@@ -21,7 +23,15 @@ vi.mock("./members-pane", () => ({ MembersPane: standIn }));
 vi.mock("./search-pane", () => ({ SearchPane: standIn }));
 vi.mock("./links-pane", () => ({ LinksPane: standIn }));
 vi.mock("./pinned-pane", () => ({ PinnedPane: standIn }));
-vi.mock("./create-pane", () => ({ CreatePane: standIn }));
+vi.mock("./create-pane", async () => {
+  const { useEffect } = await import("react");
+  return {
+    CreatePane: (props: Record<string, unknown>) => {
+      useEffect(() => seen.opened(), []);
+      return standIn(props);
+    },
+  };
+});
 vi.mock("./form-pages", () => ({ FormPagePane: standIn }));
 vi.mock("./meeting-pane", () => ({ MeetingPane: standIn }));
 vi.mock("./details-pane", () => ({ DetailsPane: standIn }));
@@ -31,6 +41,7 @@ vi.mock("../shell/open-channel", () => ({
 }));
 vi.mock("../ui/toast", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../ui/toast")>()),
+  toast: seen.toast,
   errorToast: seen.errorToast,
 }));
 
@@ -45,35 +56,39 @@ const chat = {
     message("m4", { is_pinned: true }),
   ],
   scheduleFindTime: vi.fn(async () => undefined),
+  setPinned: vi.fn(async () => undefined),
+  postEvent: vi.fn(async () => ({ ok: true })),
+  postTask: vi.fn(async () => ({ ok: true })),
 };
 const panes = { backTo: () => undefined, close: vi.fn() };
 const onGo = vi.fn();
 
-function draw(side: SidePane, type = "PUBLIC") {
+const drawn = (side: SidePane, type = "PUBLIC", seeded = 0) => (
+  <ConversationSide
+    side={side}
+    panes={panes as never}
+    channel={{ id: "c1", type } as ChatChannel}
+    title="general"
+    heading="# general"
+    direct={type !== "PUBLIC"}
+    viewerId="me"
+    permissions={[]}
+    canManage={false}
+    isAuditLog={false}
+    chat={chat as never}
+    tools={{} as never}
+    meeting={null}
+    seeded={seeded}
+    editingCard={null}
+    stageCard={vi.fn()}
+    onGo={onGo}
+    onOpenMember={vi.fn()}
+    openMemberId={null}
+  />
+);
+function draw(side: SidePane, type?: string) {
   seen.props = {};
-  render(
-    <ConversationSide
-      side={side}
-      panes={panes as never}
-      channel={{ id: "c1", type } as ChatChannel}
-      title="general"
-      heading="# general"
-      direct={type !== "PUBLIC"}
-      viewerId="me"
-      permissions={[]}
-      canManage={false}
-      isAuditLog={false}
-      chat={chat as never}
-      tools={{} as never}
-      meeting={null}
-      seeded={0}
-      editingCard={null}
-      stageCard={vi.fn()}
-      onGo={onGo}
-      onOpenMember={vi.fn()}
-      openMemberId={null}
-    />,
-  );
+  render(drawn(side, type));
   return seen.props;
 }
 
@@ -91,6 +106,36 @@ describe("ConversationSide", () => {
 
   it("tells the pinned list which loaded messages are pinned and still there", () => {
     expect(draw({ kind: "pinned" }).loadedPins).toBe("m2,m4");
+  });
+
+  it("unpins from the list, and Undo pins it again", async () => {
+    const { onUnpin } = draw({ kind: "pinned" }) as {
+      onUnpin: (id: string) => void;
+    };
+    onUnpin("m2");
+    expect(chat.setPinned).toHaveBeenLastCalledWith("m2", false);
+    await vi.waitFor(() => expect(seen.toast).toHaveBeenCalledTimes(1));
+    seen.toast.mock.calls[0]?.[0].action.onAction();
+    expect(chat.setPinned).toHaveBeenLastCalledWith("m2", true);
+  });
+
+  it("posts what the plus makes into this conversation", () => {
+    const { posts } = draw({ kind: "task" }) as {
+      posts: Record<"event" | "task", (input: object) => unknown>;
+    };
+    const made = { title: "Order pizza" };
+    posts.task(made);
+    expect(chat.postTask).toHaveBeenCalledWith("c1", made);
+    posts.event(made);
+    expect(chat.postEvent).toHaveBeenCalledWith("c1", made);
+  });
+
+  it("opens the form afresh for a second typed command, which fills it again", () => {
+    const { rerender } = render(drawn({ kind: "task" }));
+    rerender(drawn({ kind: "task" }));
+    expect(seen.opened).toHaveBeenCalledTimes(1);
+    rerender(drawn({ kind: "task" }, "PUBLIC", 1));
+    expect(seen.opened).toHaveBeenCalledTimes(2);
   });
 
   it("calls a group's members its people", () => {
