@@ -1,5 +1,5 @@
 // Production's deploy: `.github/workflows/deploy-production.yml`, which
-// confirms, validates and reports, and the job it calls, `_deploy.yml`, whose
+// validates and reports, and the job it calls, `_deploy.yml`, whose
 // steps named `inputs.environment == 'production'` are production's layers
 // (#2805). Named for the replay/apply fence, its first subject.
 //
@@ -37,7 +37,7 @@ import { BETA_HOST } from "../../../apps/web/lib/release-ring.js";
 import { evaluate, workflowFiles, workflowJobs, workflowKeys, workflowSteps } from "./helpers/workflow-yaml.mjs";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
-// The dispatch: confirmation, validation, the call, the tag and the report.
+// The dispatch: validation, the call, the tag and the report.
 const CALLER = join(REPO_ROOT, ".github", "workflows", "deploy-production.yml");
 // The job it calls, shared with staging since #2805.
 const SHARED = join(REPO_ROOT, ".github", "workflows", "_deploy.yml");
@@ -240,34 +240,17 @@ describe("the replay/apply fence", () => {
   });
 });
 
-describe("the confirmation-phrase step", () => {
-  const CONFIRM_STEP = "Verify confirmation phrase";
-
-  function runConfirm(confirm) {
-    const path = join(workspace, "confirm.sh");
-    writeFileSync(path, extractStepScript(CALLER, CONFIRM_STEP).replace(/\$\{\{[^}]*\}\}/g, ""));
-    try {
-      const output = execFileSync("bash", [path], {
-        encoding: "utf8",
-        stdio: "pipe",
-        env: { ...process.env, CONFIRM: confirm, GITHUB_RUN_ATTEMPT: "1" },
-      });
-      return { code: 0, output };
-    } catch (error) {
-      return { code: error.status ?? 1, output: `${error.stdout ?? ""}${error.stderr ?? ""}` };
+describe("starting a deploy from a phone", () => {
+  // The GitHub phone app may show no fields, and the owner starts these there. GitHub fills
+  // in a default for what isn't sent, and refuses the start when a required input is missing.
+  it("needs nothing typed: every input has a default", () => {
+    const text = withoutComments(readFileSync(CALLER, "utf8"));
+    const inputs = text.slice(text.indexOf("\n    inputs:\n"), text.indexOf("\npermissions:")).split(/\n(?= {6}\w+:\n)/).slice(1);
+    assert.deepEqual(inputs.map((input) => input.trim().split(":")[0]), ["sha", "dry_run_only", "scope", "bump", "mobile_build", "merge_run"]);
+    for (const input of inputs) {
+      assert.match(input, /^ {8}required: false$/m);
+      assert.match(input, /^ {8}default: \S/m);
     }
-  }
-
-  it("accepts the exact phrase", () => assert.equal(runConfirm("DEPLOY TO PRODUCTION").code, 0));
-  it("rejects a near miss", () => assert.equal(runConfirm("deploy to production").code, 1));
-  it("rejects trailing whitespace", () => assert.equal(runConfirm("DEPLOY TO PRODUCTION ").code, 1));
-  it("rejects an empty confirmation", () => assert.equal(runConfirm("").code, 1));
-
-  // The step is first in the job precisely so a typo costs nothing: it must not
-  // reference a secret, or the run has already asked for one before failing.
-  it("references no secret, so a typo costs nothing", () => {
-    const source = extractStepScript(CALLER, CONFIRM_STEP);
-    assert.ok(!/secrets\./.test(source));
   });
 });
 
@@ -1131,18 +1114,17 @@ describe("the production served-commit check", () => {
 describe("SHA validation runs before the production environment (run 34234768094)", () => {
   it("validate has no environment, so a bad paste cannot open a reviewer gate", () => {
     const validate = callerJob("validate");
-    assert.equal(validate.keys.get("name"), "Confirm and validate the SHA");
+    assert.equal(validate.keys.get("name"), "Validate the SHA");
     assert.equal(validate.keys.has("environment"), false);
     assert.equal(validate.keys.get("outputs").get("sha"), "${{ steps.sha.outputs.sha }}");
     const names = workflowSteps(CALLER).filter((s) => s.jobId === "validate").map((s) => s.name);
-    assert.deepEqual(names.slice(0, 2), ["Verify confirmation phrase", "Trim the SHA"]);
+    assert.deepEqual(names.slice(0, 2), ["Refuse a re-run", "Trim the SHA"]);
     assert.ok(names.includes("Validate the commit"));
     // The commit it checks is the one the call deploys. Pointed at
     // `github.sha`, it would pass main's own tip and wave any SHA through.
     const check = workflowSteps(CALLER).find((s) => s.jobId === "validate" && s.name === "Validate the commit");
     assert.equal(check.env.get("DEPLOY_SHA"), "${{ steps.sha.outputs.sha }}");
     assert.equal(callerJob("deploy").keys.get("with").get("sha"), VALIDATED_SHA);
-    assert.equal(sharedSteps().some((s) => s.name === "Verify confirmation phrase"), false);
   });
 
   // The owner's click is `approve`'s, in the `promote` environment, and only when a person
@@ -1212,11 +1194,9 @@ describe("SHA validation runs before the production environment (run 34234768094
       }).status;
     assert.deepEqual([attempt("production", "1"), attempt("production", "2"), attempt("staging", "2")], [0, 1, 0]);
     // The whole run is refused in `validate`, before the owner is asked for nothing.
-    const confirm = (GITHUB_RUN_ATTEMPT) =>
-      spawnSync("bash", ["-c", extractStepScript(CALLER, "Verify confirmation phrase")], {
-        env: { PATH: process.env.PATH, CONFIRM: "DEPLOY TO PRODUCTION", GITHUB_RUN_ATTEMPT },
-      }).status;
-    assert.deepEqual([confirm("1"), confirm("2")], [0, 1]);
+    const start = (GITHUB_RUN_ATTEMPT) =>
+      spawnSync("bash", ["-c", extractStepScript(CALLER, "Refuse a re-run")], { env: { PATH: process.env.PATH, GITHUB_RUN_ATTEMPT } }).status;
+    assert.deepEqual([start("1"), start("2")], [0, 1]);
   });
 
   it("every production job refuses a re-run nobody approved, and every approve job checks somebody was asked", () => {

@@ -31,8 +31,8 @@ name: Deploy production
 run-name: "${{ inputs.dry_run_only == true && 'DRY RUN · ' || '' }}${{ inputs.scope }} ${{ inputs.sha || '(newest green main)' }}"
 
 # The ONLY path to production. A human opens Actions, names a commit (or leaves
-# `sha` empty for `validate` to name one, below), types a confirmation, and
-# approves the run. After a merge, `deploy-on-merge.yml` dispatches the same run with
+# `sha` empty for `validate` to name one, below), and the owner approves the run.
+# No input is required, so a run can start from a phone with nothing typed (#8833). After a merge, `deploy-on-merge.yml` dispatches the same run with
 # the commit named, while its switch is on, and nobody is asked.
 #
 # ── What this replaced ──────────────────────────────────────────────────────
@@ -127,10 +127,10 @@ run-name: "${{ inputs.dry_run_only == true && 'DRY RUN · ' || '' }}${{ inputs.s
 # production's layers are its steps named `inputs.environment ==
 # 'production'`.
 #
-# SHA confirmation, trim, and `validate-deploy-sha.mjs` run in a *prior*
+# The SHA's trim and `validate-deploy-sha.mjs` run in a *prior*
 # unscoped job. Run 34234768094 sat on the reviewer gate for 20 minutes, then
 # died at Validate because the paste had a trailing space — production was not
-# touched, but the approval was spent. A bad SHA or confirmation must fail
+# touched, but the approval was spent. A bad SHA must fail
 # before GitHub asks anyone to Approve.
 #
 # ── Names other things depend on ────────────────────────────────────────────
@@ -147,10 +147,6 @@ on:
         description: "Full 40-character commit SHA to deploy (must be on main and CI-green). Empty: the newest main commit with green CI"
         required: false
         default: ""
-        type: string
-      confirm:
-        description: "Type exactly: DEPLOY TO PRODUCTION"
-        required: true
         type: string
       dry_run_only:
         # This one sentence is the whole description an operator gets in the
@@ -205,7 +201,7 @@ permissions:
 
 jobs:
   validate:
-    name: Confirm and validate the SHA
+    name: Validate the SHA
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # No `environment:`. This job is the whole point of the split: it must
@@ -231,17 +227,9 @@ jobs:
       # What this ship will be tagged, or empty: the web build says it in Settings.
       version: ${{ steps.version.outputs.version }}
     steps:
-      # First step on purpose: a mistyped confirmation must cost nothing. No
-      # checkout, no secrets injected, no CLI installed before this passes.
-      - name: Verify confirmation phrase
-        env:
-          CONFIRM: ${{ inputs.confirm }}
+      # First, before anyone is asked: `_deploy.yml` refuses a re-run too.
+      - name: Refuse a re-run
         run: |
-          if [ "$CONFIRM" != "DEPLOY TO PRODUCTION" ]; then
-            echo "::error::Confirmation phrase did not match. Type exactly: DEPLOY TO PRODUCTION"
-            exit 1
-          fi
-          # Here, before anyone is asked: `_deploy.yml` refuses a re-run too.
           if [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then
             echo "::error::A production deploy can't be re-run. Dispatch Deploy production again, with this run's commit pasted to ship the same one."
             exit 1
@@ -830,8 +818,7 @@ jobs:
   # the step summary, red when the tag failed after a live ship.
   #
   # Named `deploy-outcome`, the job the alert's body names. Runs whenever
-  # `deploy` was attempted: `validate` failing (a mistyped confirmation, a red
-  # SHA) skips `deploy`, and costs nothing, so it never alerts.
+  # `deploy` was attempted: `validate` failing (a red SHA, say) skips `deploy`, and costs nothing, so it never alerts.
   deploy-outcome:
     name: Summarize — red if the tag failed even when live
     needs: [validate, deploy, release]
