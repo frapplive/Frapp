@@ -1,5 +1,6 @@
 import { DOCUMENTS_TYPE_PARAM } from "./document-links";
 import {
+  COUNCIL_VISIT_PARAM,
   DOCUMENT_LINK_PARAM,
   EVENT_LINK_PARAM,
   MEETING_MINUTES_PARAM,
@@ -90,6 +91,9 @@ export const WEB_ADDRESS_PARAMS = {
     // A task's page on its own, not beside Calendar's list (#8003):
     // `?task=<id>&full=1`.
     full: "full",
+    // An event of the chapter's council, beside Calendar's list (#8909):
+    // `?council=<id>`.
+    council: COUNCIL_VISIT_PARAM,
   },
   // Tasks folded into Activity with #5948 (`/tasks` only redirects here).
   activity: {
@@ -323,6 +327,14 @@ const COUNCIL_RECRUITMENT_SCREENS: readonly FrappAddress[] = [
   },
 ];
 
+/** A council's event as one of its chapters sees it (#8909). */
+const COUNCIL_VISIT_SCREEN: FrappAddress = {
+  when: [P.events.council],
+  pathname: "/chapter-council-event",
+  params: { [P.events.council]: "event" },
+  implied: [P.events.view, P.events.whose, P.events.day],
+};
+
 /**
  * A council's event, one chapter at it and its Edit (#8909), which only the
  * new look has.
@@ -479,6 +491,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
       P.events.duplicate,
       P.events.meeting,
       P.events.suggestion,
+      P.events.council,
     ],
     // A suggestion is opened from Calendar's Tasks, where the phone hands
     // the form what it holds; a link names only the web's (#7811).
@@ -487,6 +500,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
         "This time last year's forms open from Calendar's Tasks, which lists the suggestion (#7811)",
     },
     frapp: [
+      COUNCIL_VISIT_SCREEN,
       // A part of posted minutes with no event, and the minutes themselves,
       // on their own screen (#7809).
       {
@@ -536,6 +550,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
       },
     ],
     phone: [
+      COUNCIL_VISIT_SCREEN,
       {
         when: [P.events.event],
         pathname: "/event-details",

@@ -5,6 +5,7 @@ import type { NeedsYouList, NeedsYouRow, NowOrNext } from "@repo/hooks";
 import {
   CHANNELS_HOME_WORDS,
   COUNCIL_INVITE_WORDS,
+  councilVisitWebHref,
   eventWebHref,
 } from "@repo/validation";
 import { chatDeepLink } from "@/lib/chat/chat-links";
@@ -172,6 +173,7 @@ describe("Now and Up next (#8304)", () => {
           until: "Until 8:30 PM",
           rest: "Great Hall",
           narrowRest: "Great Hall",
+          council: null,
         },
         {
           eventId: "e-2",
@@ -179,6 +181,7 @@ describe("Now and Up next (#8304)", () => {
           until: "Until 9:00 PM",
           rest: null,
           narrowRest: null,
+          council: null,
         },
       ],
     };
@@ -190,17 +193,34 @@ describe("Now and Up next (#8304)", () => {
     expect(data.push).toHaveBeenCalledWith(eventWebHref("e-2"));
   });
 
-  it("shows the event ahead while nothing is on", () => {
+  it("shows the event ahead while nothing is on, and the council's beside it", async () => {
     data.shown = {
       kind: "next",
-      eventId: "e-1",
-      title: "Exec board sync",
-      meta: "Tomorrow, 5:00 PM · Chapter house",
+      rows: [
+        {
+          eventId: "e-1",
+          title: "Exec board sync",
+          meta: "Tomorrow, 5:00 PM · Chapter house",
+          council: null,
+        },
+        {
+          eventId: "v-1",
+          title: "Prevention workshop",
+          meta: "Tuesday at 7:00 PM · 8 from us",
+          council: {
+            id: "c-1",
+            name: "Interfraternity Council",
+            mark_text: "IFC",
+          },
+        },
+      ],
     };
     render(<Sections />);
     expect(
       screen.getByRole("region", { name: CHANNELS_HOME_WORDS.upNext }),
     ).toHaveTextContent("Tomorrow, 5:00 PM · Chapter house");
+    await press(/^Prevention workshop/);
+    expect(data.push).toHaveBeenCalledWith(councilVisitWebHref("v-1"));
   });
 
   it("asks a council for no events and no tasks, which it hasn't got", () => {

@@ -72,6 +72,7 @@ const COVER_PARAMS: readonly string[] = [
 /** A record open beside its place's list, or over it. */
 const BESIDE_PARAMS: readonly string[] = [
   events.event,
+  events.council,
   events.task,
   events.posting,
   members.member,

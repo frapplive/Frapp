@@ -22,6 +22,7 @@ import {
   CHANNELS_HOME_WORDS,
   COUNCIL_INVITE_WORDS,
   channelsHomeReads,
+  councilVisitWebHref,
   eventWebHref,
 } from "@repo/validation";
 import { chatDeepLink } from "@/lib/chat/chat-links";
@@ -55,6 +56,7 @@ const KIND: Record<NeedsYouRow["kind"], { icon: SymbolIcon; track: string }> = {
   headcount: { icon: S.signup, track: "Needs you headcount" },
   form: { icon: S.signup, track: "Needs you form" },
   council: { icon: S.council, track: "Needs you council invite" },
+  "council-event": { icon: S.event, track: "Needs you council event" },
   "bid-vote": { icon: S.vote, track: "Needs you bid vote" },
   reminder: { icon: S.remind, track: "Needs you reminder" },
 };
@@ -104,7 +106,7 @@ export function HomeSections({ places }: { places: HomePlaces }) {
   );
 }
 
-/** Now with a row for each event that is on, or Up next with the one ahead. */
+/** Now with a row for each event that is on, or Up next with what is ahead. */
 function NowOrNext() {
   const router = useRouter();
   const { chapter, access } = useShellLook();
@@ -122,7 +124,11 @@ function NowOrNext() {
   const on = shown.kind === "now";
   const rows = on
     ? shown.rows
-    : [{ ...shown, until: null, narrowRest: shown.meta || null }];
+    : shown.rows.map((row) => ({
+        ...row,
+        until: null,
+        narrowRest: row.meta || null,
+      }));
   const title = on ? CHANNELS_HOME_WORDS.now : CHANNELS_HOME_WORDS.upNext;
   return (
     <HomePlace part="now" state={state}>
@@ -131,44 +137,49 @@ function NowOrNext() {
           {title}
         </div>
         <div className="fr:overflow-hidden fr:rounded-control fr:bg-fill-hover">
-          {rows.map((row) => (
-            <button
-              key={row.eventId}
-              type="button"
-              {...pressAttributes(on ? "Now event" : "Up next event")}
-              {...warmsAddress(eventWebHref(row.eventId))}
-              onClick={() => router.push(eventWebHref(row.eventId))}
-              className={cn(
-                HOME_ROW_CLASS,
-                "fr:px-3 fr:py-1.5 fr:hover:bg-fill-hover",
-                FOCUS_INSIDE_CLASS,
-              )}
-            >
-              <span className="fr:relative fr:shrink-0">
-                <S.event
-                  aria-hidden="true"
-                  className="fr:size-icon-small fr:text-text-muted"
-                />
-                {on ? (
-                  <OnDot className="fr:absolute fr:-top-1 fr:-right-1" />
-                ) : null}
-              </span>
-              <span className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col">
-                <span className="fr:truncate fr:text-label fr:text-text">
-                  <EmojiText text={row.title} />
+          {rows.map((row) => {
+            const href = row.council
+              ? councilVisitWebHref(row.eventId)
+              : eventWebHref(row.eventId);
+            return (
+              <button
+                key={row.eventId}
+                type="button"
+                {...pressAttributes(on ? "Now event" : "Up next event")}
+                {...warmsAddress(href)}
+                onClick={() => router.push(href)}
+                className={cn(
+                  HOME_ROW_CLASS,
+                  "fr:px-3 fr:py-1.5 fr:hover:bg-fill-hover",
+                  FOCUS_INSIDE_CLASS,
+                )}
+              >
+                <span className="fr:relative fr:shrink-0">
+                  <S.event
+                    aria-hidden="true"
+                    className="fr:size-icon-small fr:text-text-muted"
+                  />
+                  {on ? (
+                    <OnDot className="fr:absolute fr:-top-1 fr:-right-1" />
+                  ) : null}
                 </span>
-                {row.until || row.narrowRest ? (
-                  <span className="fr:truncate fr:text-meta fr:text-text-muted">
-                    {row.until ? (
-                      <span className="fr:text-ok">{row.until}</span>
-                    ) : null}
-                    {row.until && row.narrowRest ? " · " : null}
-                    {row.narrowRest}
+                <span className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col">
+                  <span className="fr:truncate fr:text-label fr:text-text">
+                    <EmojiText text={row.title} />
                   </span>
-                ) : null}
-              </span>
-            </button>
-          ))}
+                  {row.until || row.narrowRest ? (
+                    <span className="fr:truncate fr:text-meta fr:text-text-muted">
+                      {row.until ? (
+                        <span className="fr:text-ok">{row.until}</span>
+                      ) : null}
+                      {row.until && row.narrowRest ? " · " : null}
+                      {row.narrowRest}
+                    </span>
+                  ) : null}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </section>
     </HomePlace>
@@ -239,6 +250,7 @@ function NeedsYou() {
   const addressOf = (row: NeedsYouRow) => {
     if (row.kind === "council") return null;
     if (row.kind === "task") return taskPagePath(row.taskId);
+    if (row.kind === "council-event") return councilVisitWebHref(row.eventId);
     return row.kind === "bid-vote"
       ? bidVoteAddress(row.voteId)
       : chatDeepLink(row);
@@ -247,7 +259,12 @@ function NeedsYou() {
     if (row.kind === "council") return invite.open(row);
     const address = addressOf(row);
     if (!address) return;
-    if (row.kind === "task" || row.kind === "bid-vote") router.push(address);
+    if (
+      row.kind === "task" ||
+      row.kind === "bid-vote" ||
+      row.kind === "council-event"
+    )
+      router.push(address);
     else go(address);
   };
 
@@ -256,7 +273,8 @@ function NeedsYou() {
     if (
       row.kind === "task" ||
       row.kind === "bid-vote" ||
-      row.kind === "council"
+      row.kind === "council" ||
+      row.kind === "council-event"
     )
       return [];
     if (row.kind !== "reminder") {
@@ -384,7 +402,8 @@ function NeedsYouLine({
 }) {
   const Icon = KIND[row.kind].icon;
   const reminder = row.kind === "reminder";
-  const late = row.kind === "task" && row.late;
+  const late =
+    (row.kind === "task" && row.late) || row.kind === "council-event";
   const underTick = reminder && due;
   // An invite has no day, and its title alone wouldn't say what it is.
   const end = row.kind === "council" ? COUNCIL_INVITE_WORDS.tag : row.day;

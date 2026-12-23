@@ -109,6 +109,8 @@ export const SHELL_PATHS = {
   arrangeChannels: "/arrange-channels",
   /** One event, pushed over Calendar or a chat card (#7005): `eventPath`. */
   event: "/event",
+  /** Its council's event, as the chapter sees it (#8909): `councilVisitPath`. */
+  councilVisit: "/chapter-council-event",
   /** A part of an event's minutes, pushed over it (#7287): `minutesPartPath`. */
   minutesPart: "/minutes-part",
   /** One set of minutes in the one-page editor (#7288): `minutesPath`. */
@@ -394,6 +396,12 @@ export function councilCandidatePath(
 export const COUNCIL_CHAPTER_PARAM = "chapter";
 export function councilRecruitmentChapterPath(chapterId: string): string {
   return `${SHELL_PATHS.councilRecruitmentChapter}?${COUNCIL_CHAPTER_PARAM}=${encodeURIComponent(chapterId)}`;
+}
+
+/** A council's event in one of its chapters (#8909), as web's `?council=`. */
+export const COUNCIL_VISIT_EVENT_PARAM = "event";
+export function councilVisitPath(eventId: string): string {
+  return `${SHELL_PATHS.councilVisit}?${COUNCIL_VISIT_EVENT_PARAM}=${encodeURIComponent(eventId)}`;
 }
 
 /** One event on a council's calendar (#8909), as web's `?council-event=`. */

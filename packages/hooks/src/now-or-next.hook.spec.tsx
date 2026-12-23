@@ -16,6 +16,11 @@ vi.mock("./use-events-now", async (original) => ({
   useEventsNow: () => state.onNow,
 }));
 
+vi.mock("./use-council-visits", () => ({
+  useCouncilVisits: () => ({ data: undefined }),
+  useManagesCouncilVisits: () => false,
+}));
+
 import { KeptShellContextProvider, keptShellFrom } from "./kept-shell";
 import { useNowOrNext } from "./now-or-next";
 
@@ -54,7 +59,7 @@ describe("useNowOrNext from the kept events", () => {
   it("draws the next kept event while the reads are out", () => {
     expect(shown([event("Rush", 17, 18)])).toMatchObject({
       kind: "next",
-      eventId: "Rush",
+      rows: [{ eventId: "Rush" }],
     });
   });
 
@@ -68,7 +73,9 @@ describe("useNowOrNext from the kept events", () => {
 
   it("goes on drawing when the live events land before what is on now", () => {
     state.events = { data: [event("Exec", 15, 16)], isError: false };
-    expect(shown([event("Rush", 17, 18)])).toMatchObject({ eventId: "Exec" });
+    expect(shown([event("Rush", 17, 18)])).toMatchObject({
+      rows: [{ eventId: "Exec" }],
+    });
     // With nothing kept it never drew, so it waits for both.
     expect(shown(null)).toBeNull();
   });
@@ -76,6 +83,8 @@ describe("useNowOrNext from the kept events", () => {
   it("draws the live answers once they land", () => {
     state.events = { data: [event("Exec", 15, 16)], isError: false };
     state.onNow = { data: [], isError: false };
-    expect(shown([event("Rush", 17, 18)])).toMatchObject({ eventId: "Exec" });
+    expect(shown([event("Rush", 17, 18)])).toMatchObject({
+      rows: [{ eventId: "Exec" }],
+    });
   });
 });

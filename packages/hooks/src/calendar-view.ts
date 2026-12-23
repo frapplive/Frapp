@@ -44,6 +44,7 @@ import {
   type CalendarTask,
 } from "./calendar-tasks";
 import { useMeetingsOn } from "./chapter-gates";
+import { visitAsksMe, type CouncilVisit } from "./council-visits";
 import { onFirstTry } from "./first-try";
 import { useKeptShell, useWhileOut } from "./kept-shell";
 import { useKeptView } from "./kept-view";
@@ -52,6 +53,7 @@ import {
   type RequiredEvent,
 } from "./use-activity-required-events";
 import { useAttendanceOfViewer } from "./use-event-excuses";
+import { useCouncilVisits } from "./use-council-visits";
 import { useEventTypes } from "./use-event-types";
 import { useEvents } from "./use-events";
 import { useMeetings, type MeetingSummary } from "./use-meetings";
@@ -166,6 +168,12 @@ export interface CalendarEvent extends EventTimingFields {
   recurrence_rule?: string | null;
   /** When check-in opens, so the row can say it is on as the page does. */
   check_in_opens_minutes?: number | null;
+  /**
+   * Its council's, for an event the chapter was asked to (#8909): it opens
+   * the council's event, and has no type and no menu. `mine` is whether it
+   * asks the viewer to come.
+   */
+  council?: { name: string; mine: boolean };
   /** Who made it: its menu gives them Edit and Delete too (`eventGrantsFor`). */
   created_by?: string | null;
 }
@@ -214,11 +222,35 @@ export function readCalendarEvents(data: unknown): CalendarEvent[] {
   return data
     .map(readCalendarEvent)
     .filter((event): event is CalendarEvent => event !== null)
-    .sort(
-      (first, second) =>
-        (parseInstant(first.start_time)?.getTime() ?? 0) -
-        (parseInstant(second.start_time)?.getTime() ?? 0),
-    );
+    .sort(byStart);
+}
+
+function byStart(first: CalendarEvent, second: CalendarEvent): number {
+  return (
+    (parseInstant(first.start_time)?.getTime() ?? 0) -
+    (parseInstant(second.start_time)?.getTime() ?? 0)
+  );
+}
+
+/** The council's events on the days they fall, beside the chapter's own. */
+export function withCouncilVisits(
+  events: CalendarEvent[],
+  visits: readonly CouncilVisit[] | undefined,
+): CalendarEvent[] {
+  if (!visits || visits.length === 0) return events;
+  const asked = visits.map((visit): CalendarEvent => ({
+    id: visit.id,
+    name: visit.name,
+    location: visit.location,
+    start_time: visit.starts_at,
+    end_time: visit.ends_at,
+    point_value: null,
+    event_type_id: null,
+    attendance: attendanceFieldsOf({ others_invited: false }),
+    council: { name: visit.council.name, mine: visitAsksMe(visit) },
+    ...eventTimingFieldsOf({}),
+  }));
+  return [...events, ...asked].sort(byStart);
 }
 
 /** One of the chapter's event types, as the filter and the colours read it. */
@@ -476,6 +508,7 @@ function eventMeta(
   return [
     formatEventRowTime(event, now),
     event.location,
+    event.council?.name,
     event.point_value ? formatPoints(event.point_value, words) : null,
   ]
     .filter(Boolean)
@@ -523,7 +556,9 @@ export function eventsInScope(
 ): CalendarEvent[] {
   return scope === "chapter"
     ? [...events]
-    : events.filter((event) => invited(event.attendance));
+    : events.filter((event) =>
+        event.council ? event.council.mine : invited(event.attendance),
+      );
 }
 
 /** The tasks a scope shows: Mine is the viewer's own. */
@@ -931,7 +966,12 @@ export function useCalendarData(
   const { point, points } = usePointWords();
   const words = useMemo(() => ({ point, points }), [point, points]);
   const requiredQuery = useRequiredEvents({ enabled: current.required });
-  const events = useMemo(() => readCalendarEvents(eventRows), [eventRows]);
+  // They land on their days when read: a failed read leaves the chapter's own.
+  const { data: visits } = useCouncilVisits();
+  const events = useMemo(
+    () => withCouncilVisits(readCalendarEvents(eventRows), visits),
+    [eventRows, visits],
+  );
   const types = useMemo(
     () => readCalendarTypes(typesQuery.data),
     [typesQuery.data],
