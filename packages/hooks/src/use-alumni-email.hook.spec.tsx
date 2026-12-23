@@ -85,7 +85,9 @@ describe("the email for after graduation (#8922)", () => {
     act(() => result.current.form.setCode("123456"));
     await act(async () => result.current.form.check("123456"));
     expect(onSaved).toHaveBeenCalledOnce();
-    expect(result.current.saved.email).toBe("ana@example.com");
+    await waitFor(() =>
+      expect(result.current.saved.email).toBe("ana@example.com"),
+    );
     // What happened is recorded, never the address.
     expect(capture.mock.calls).toEqual([
       ["alumni-email", { action: "send", ok: true }],
