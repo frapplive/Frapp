@@ -14,7 +14,11 @@ import {
 } from "./rush-prospect";
 import { RUSH_NO_BID, rushCandidateFixture } from "./rush-fixtures";
 import type { RushStageView } from "./rush-pipeline";
-import type { RushContact, RushNote } from "./use-rush-pipeline";
+import type {
+  RushContact,
+  RushNote,
+  RushPipelineCandidate,
+} from "./use-rush-pipeline";
 
 /**
  * Every moment is built from local clock parts, so its day on this device
@@ -371,6 +375,72 @@ describe("rushBidThreadItems", () => {
         bid_answered_via: "system",
       }),
     ).toEqual([givenLine]);
+  });
+
+  it("says how the chapter voted, before any bid is marked", () => {
+    const vote = {
+      name_id: "n1",
+      result: "passed",
+      closed_at: at(18, 19),
+      viewer_sees_names: false,
+      names_seen_by: "nobody",
+    } as const;
+    const items = (...bid_votes: RushPipelineCandidate["bid_votes"]) =>
+      rushBidThreadItems(rushCandidateFixture({ bid_votes }));
+    expect(items(vote)).toEqual([
+      {
+        kind: "bid",
+        id: "bid-vote-n1",
+        at: Date.parse(at(18, 19)),
+        timed: true,
+        event: "voted",
+        who: null,
+        what: "The chapter voted to give Owen a bid",
+        vote: { nameId: "n1", count: null, locked: false, opensNames: false },
+      },
+    ]);
+    // Whoever may see the count and the names, and a second vote on them.
+    expect(
+      items(vote, {
+        name_id: "n2",
+        result: "not_passed",
+        closed_at: at(19, 19),
+        yes_count: 12,
+        no_count: 31,
+        abstain_count: 2,
+        viewer_sees_names: true,
+        names_seen_by: "runner",
+      })[1],
+    ).toMatchObject({
+      id: "bid-vote-n2",
+      event: "votedAgainst",
+      what: "The chapter voted not to give Owen a bid",
+      vote: {
+        nameId: "n2",
+        count: "12\u00a0yes, 31\u00a0no, 2\u00a0abstained",
+        locked: true,
+        opensNames: true,
+      },
+    });
+    // A count every member may read has no lock.
+    expect(
+      items({
+        ...vote,
+        yes_count: 39,
+        no_count: 4,
+        abstain_count: 0,
+        viewer_sees_names: true,
+        names_seen_by: "everyone",
+      })[0],
+    ).toMatchObject({
+      vote: { count: "39\u00a0yes, 4\u00a0no", locked: false },
+    });
+    // And beside the marks that stand.
+    expect(
+      rushBidThreadItems(rushCandidateFixture({ ...given, bid_votes: [vote] }))
+        .map((item) => item.id)
+        .sort(),
+    ).toEqual(["bid-given-p1", "bid-vote-n1"]);
   });
 
   it("puts the marks' lines in the thread by time", () => {

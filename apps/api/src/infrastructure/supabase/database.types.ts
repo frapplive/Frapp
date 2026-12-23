@@ -158,7 +158,6 @@ import type {
   ReleaseRingParts,
   Role,
   RoleTier,
-  RushCandidateVote,
   ScheduledNotificationDispatch,
   School,
   SchoolChapter,
@@ -210,6 +209,13 @@ import type {
   RushStage,
   RushTag,
 } from '#domain/entities/rush-pipeline.entity';
+import type {
+  RushBidVote,
+  RushBidVoteBallot,
+  RushBidVoteName,
+  RushBidVoteNameReading,
+  RushBidVoteVoter,
+} from '#domain/entities/rush-bid-vote.entity';
 import type { RushCandidateTableRow } from '#domain/entities/rush-candidate.entity';
 import type { ActivityMemberReads } from '#domain/repositories/activity-item-read.repository.interface';
 import type { ActivityEventReads } from '#domain/repositories/event.repository.interface';
@@ -392,11 +398,14 @@ export interface Database {
       push_tokens: TableDefinition<PushToken>;
       role_tiers: TableDefinition<RoleTier>;
       roles: TableDefinition<Role>;
+      rush_bid_vote_ballots: TableDefinition<RushBidVoteBallot>;
+      rush_bid_vote_names: TableDefinition<RushBidVoteName>;
+      rush_bid_vote_voters: TableDefinition<RushBidVoteVoter>;
+      rush_bid_votes: TableDefinition<RushBidVote>;
       rush_candidate_contacts: TableDefinition<RushCandidateContact>;
       rush_candidate_notes: TableDefinition<RushCandidateNote>;
       rush_candidate_ratings: TableDefinition<RushCandidateRating>;
       rush_candidate_tags: TableDefinition<RushCandidateTag>;
-      rush_candidate_votes: TableDefinition<RushCandidateVote>;
       rush_candidates: TableDefinition<RushCandidateTableRow>;
       rush_settings: TableDefinition<RushSettingsRow>;
       rush_stages: TableDefinition<RushStage>;
@@ -683,6 +692,21 @@ export interface Database {
         Returns: BackworkResource[];
       };
       /**
+       * `20261223155246` (#7674). The chapter's votes on bids: every write to
+       * the four `rush_bid_vote*` tables, each answering what it did or why it
+       * did nothing (`RushBidVoteOutcome`), plus the two reads that need the
+       * voter lists. Service role only.
+       */
+      cast_rush_bid_vote: {
+        Args: {
+          p_chapter_id: string;
+          p_name_id: string;
+          p_user_id: string;
+          p_answer: string;
+        };
+        Returns: Json;
+      };
+      /**
        * `20261129223009` (#6263). A channel's image attachments, newest
        * first, for Photos' "Add from a channel"; only a channel open to the
        * whole chapter answers. Service role only.
@@ -909,6 +933,15 @@ export interface Database {
           p_thread_root_id?: string | null;
         };
         Returns: undefined;
+      };
+      /** `20261223155246`: see `cast_rush_bid_vote`. */
+      close_rush_bid_vote: {
+        Args: {
+          p_chapter_id: string;
+          p_vote_id: string | null;
+          p_name_id: string | null;
+        };
+        Returns: Json;
       };
       /**
        * `20261125005308` (#5977). Checks a code typed on an interest form and,
@@ -1169,6 +1202,11 @@ export interface Database {
         Args: { p_user_id: string; p_verification_id: string };
         Returns: undefined;
       };
+      /** `20261223155246`: see `cast_rush_bid_vote`. */
+      end_rush_bid_vote: {
+        Args: { p_chapter_id: string; p_vote_id: string };
+        Returns: Json;
+      };
       /** `20261222211308` (#8758). Takes a member off the study list; false when they weren't on it. */
       end_study_hour_requirement: {
         Args: { p_chapter_id: string; p_user_id: string; p_week: string };
@@ -1194,6 +1232,11 @@ export interface Database {
       expire_ai_spend_holds: {
         Args: { p_older_than: string };
         Returns: number;
+      };
+      /** `20261223155246`: see `cast_rush_bid_vote`. */
+      extend_rush_bid_vote: {
+        Args: { p_chapter_id: string; p_vote_id: string };
+        Returns: Json;
       };
       /**
        * `20261125000245` (#5949). Files a meeting's posted minutes as a
@@ -1586,6 +1629,11 @@ export interface Database {
         Args: { p_link_hash: string; p_actor: string };
         Returns: OpenCouncilReviewResult;
       };
+      /** `20261223155246`: see `cast_rush_bid_vote`. */
+      open_rush_bid_vote_name: {
+        Args: { p_chapter_id: string; p_name_id: string };
+        Returns: Json;
+      };
       /** `20261116135639` (#5133) — pays a settled market, or re-pays a paid one whose winner changed. */
       pay_prediction_market: {
         Args: {
@@ -1841,6 +1889,11 @@ export interface Database {
         };
         Returns: Json;
       };
+      /** `20261223155246`: see `cast_rush_bid_vote`. */
+      record_rush_bid_vote_results: {
+        Args: { p_chapter_id: string; p_actor_id: string; p_results: Json };
+        Returns: Json;
+      };
       /**
        * `20261215045123` (#8003). Records one nudge (a reminder with no chat
        * message), or answers false when the task was nudged within the window
@@ -2092,6 +2145,16 @@ export interface Database {
           p_member_role_id: string;
         };
         Returns: SemesterArchive;
+      };
+      /** `20261223155246`: who votes under the chapter's settings today. */
+      rush_bid_vote_members: {
+        Args: { p_chapter_id: string };
+        Returns: string[];
+      };
+      /** `20261223155246`: one member's reading of a vote's names. */
+      rush_bid_vote_names_for: {
+        Args: { p_chapter_id: string; p_vote_id: string; p_user_id: string };
+        Returns: RushBidVoteNameReading[];
       };
       /** `20261113040011`. Raises `form_card_missing` or `form_closed`. */
       save_chat_form_response: {
@@ -2409,6 +2472,11 @@ export interface Database {
         };
         Returns: string;
       };
+      /** `20261223155246`: see `cast_rush_bid_vote`. Null settles every chapter's. */
+      settle_due_rush_bid_votes: {
+        Args: { p_chapter_id: string | null };
+        Returns: Json;
+      };
       /** `20261216064227` (#6564), signed-in devices; service role only. */
       sign_out_member_device: {
         Args: { p_user_id: string; p_session_id: string };
@@ -2418,6 +2486,11 @@ export interface Database {
       sign_out_other_member_devices: {
         Args: { p_user_id: string; p_keep_session_id: string };
         Returns: number;
+      };
+      /** `20261223155246`: see `cast_rush_bid_vote`. */
+      skip_rush_bid_vote_name: {
+        Args: { p_chapter_id: string; p_name_id: string };
+        Returns: Json;
       };
       /** `20261125005308` (#5977). Records an interest form's code under its ceilings. */
       start_interest_form_code: {
@@ -2432,6 +2505,16 @@ export interface Database {
           p_max_per_address: number;
           p_max_per_ip: number;
           p_cooldown_seconds: number;
+        };
+        Returns: Json;
+      };
+      /** `20261223155246`: see `cast_rush_bid_vote`. */
+      start_rush_bid_vote: {
+        Args: {
+          p_chapter_id: string;
+          p_actor_id: string;
+          p_mode: string;
+          p_closes_at: string | null;
         };
         Returns: Json;
       };

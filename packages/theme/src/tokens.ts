@@ -606,6 +606,14 @@ export const size = {
    * 2026-12-17: "could we make these shorter?").
    */
   faceCard: 64,
+  /** Whose name a page is showing a whole room, over it (`displayStage`). */
+  faceStage: 84,
+  /**
+   * What is kept under that name for the vote on it: as tall as a runner's
+   * settled result, the tallest of its usual states, so the face and the
+   * name stay where they are when a vote closes and the next one opens.
+   */
+  stageFoot: 200,
   /** The band in a member's title colour atop their card, behind the face. */
   cardBand: 56,
   /** The chapter's mark in the sidebar. */
@@ -966,6 +974,8 @@ export type TypeRole = {
 export const type = {
   /** A recording's running clock, the one figure its screen is for (R7Phones 6, #7282). */
   timer: { size: 56, lineHeight: 64, weight: "light", tracking: -0.03 },
+  /** The one name a page is showing a whole room: the bid vote's stage on web. */
+  displayStage: { size: 56, lineHeight: 64, weight: "light", tracking: -0.03 },
   /** A phone screen's title, and the title of an event's or a task's page. */
   displayLarge: { size: 32, lineHeight: 40, weight: "light", tracking: -0.025 },
   /** A pane's title on web. */

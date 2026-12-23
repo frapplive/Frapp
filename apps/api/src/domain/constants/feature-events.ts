@@ -269,7 +269,6 @@ export const FEATURE_EVENTS = {
     feature: 'rush',
     properties: ['is_existing_user', 'posted_to_chat'],
   },
-  'rush-candidate-voted': { feature: 'rush', properties: [] },
   'rush-candidate-bid': { feature: 'rush', properties: [] },
   'rush-candidate-bid-undone': { feature: 'rush', properties: [] },
   'rush-candidate-said-no': { feature: 'rush', properties: [] },
@@ -278,6 +277,29 @@ export const FEATURE_EVENTS = {
   // prospect, true when a member marked them.
   'rush-candidate-joined': { feature: 'rush', properties: ['by_hand'] },
   'rush-candidate-joined-undone': { feature: 'rush', properties: [] },
+  // The chapter's vote on bids (#7674): its mode and counts of names. Never a
+  // result, and never an answer: a ballot is secret.
+  'rush-bid-vote-started': {
+    feature: 'rush',
+    properties: ['mode', 'name_count'],
+  },
+  'rush-bid-vote-results-entered': {
+    feature: 'rush',
+    properties: ['mode', 'name_count'],
+  },
+  'rush-bid-vote-ballot-cast': { feature: 'rush', properties: ['mode'] },
+  'rush-bid-vote-closed': {
+    feature: 'rush',
+    properties: ['mode', 'settled_count', 'short_count'],
+  },
+  'rush-bid-vote-extended': {
+    feature: 'rush',
+    properties: ['mode', 'name_count'],
+  },
+  'rush-bid-vote-ended': {
+    feature: 'rush',
+    properties: ['mode', 'name_count', 'settled_count'],
+  },
 
   // Reports
   'report-generated': {

@@ -16,12 +16,6 @@ import {
   NotFoundError,
 } from '#domain/errors/domain-error';
 
-const sees = (id: string) => ({ id, canViewResults: Promise.resolve(true) });
-const blind = (id: string) => ({
-  id,
-  canViewResults: Promise.resolve(false),
-});
-
 describe('RushService', () => {
   let service: RushService;
   let mockRushRepo: jest.Mocked<IRushCandidateRepository>;
@@ -51,9 +45,6 @@ describe('RushService', () => {
       findById: jest.fn(),
       findByNameKey: jest.fn(),
       create: jest.fn(),
-      insertVote: jest.fn(),
-      countVotes: jest.fn().mockResolvedValue(0),
-      viewerHasVoted: jest.fn().mockResolvedValue(false),
     };
     mockUserRepo = {
       findByIds: jest
@@ -210,28 +201,6 @@ describe('RushService', () => {
     });
   });
 
-  describe('vote', () => {
-    it('is idempotent — a duplicate vote still returns the view, not a conflict', async () => {
-      mockRushRepo.findById.mockResolvedValue(baseCandidate);
-      mockRushRepo.insertVote.mockResolvedValue('duplicate');
-      mockRushRepo.countVotes.mockResolvedValue(1);
-      mockRushRepo.viewerHasVoted.mockResolvedValue(true);
-
-      const result = await service.vote('cand-1', 'ch-1', sees('user-2'));
-
-      expect(result.vote_count).toBe(1);
-      expect(result.viewer_has_voted).toBe(true);
-    });
-
-    it('404s when the candidate is missing', async () => {
-      mockRushRepo.findById.mockResolvedValue(null);
-      await expect(
-        service.vote('missing', 'ch-1', sees('user-2')),
-      ).rejects.toBeInstanceOf(NotFoundError);
-      expect(mockRushRepo.insertVote).not.toHaveBeenCalled();
-    });
-  });
-
   describe('bid', () => {
     it('marks the bid given, then answers the card view', async () => {
       mockRushRepo.findById.mockResolvedValue({
@@ -240,7 +209,7 @@ describe('RushService', () => {
         bid_state: 'extended',
       });
 
-      const result = await service.bid('cand-1', 'ch-1', sees('user-1'));
+      const result = await service.bid('cand-1', 'ch-1', 'user-1');
 
       expect(mockMarks.giveBid).toHaveBeenCalledWith(
         'cand-1',
@@ -256,70 +225,30 @@ describe('RushService', () => {
         new ConflictError('They already joined.'),
       );
       await expect(
-        service.bid('cand-1', 'ch-1', sees('user-1')),
+        service.bid('cand-1', 'ch-1', 'user-1'),
       ).rejects.toBeInstanceOf(ConflictError);
       expect(mockRushRepo.findById).not.toHaveBeenCalled();
     });
   });
 
   describe('findView', () => {
-    it('never includes voter identities on the view', async () => {
+    // `viewer_has_voted` is false, never left out: phones up to 0.20 require
+    // it, and true would draw "Voted".
+    it('answers the candidate, with nothing of the one-tap vote', async () => {
       mockRushRepo.findById.mockResolvedValue(baseCandidate);
-      mockRushRepo.countVotes.mockResolvedValue(3);
-      mockRushRepo.viewerHasVoted.mockResolvedValue(false);
 
-      const result = await service.findView('cand-1', 'ch-1', sees('user-1'));
-
-      expect(result).toEqual({
+      await expect(service.findView('cand-1', 'ch-1')).resolves.toEqual({
         ...baseCandidate,
-        vote_count: 3,
         viewer_has_voted: false,
       });
-      expect(result).not.toHaveProperty('voters');
+      expect(mockRushRepo.findById).toHaveBeenCalledWith('cand-1', 'ch-1');
     });
 
-    // `rush:view_results` (#4084): the count is left out, not zeroed, and
-    // never counted; whether the viewer voted still comes back.
-    it('leaves vote_count out for a viewer without rush:view_results', async () => {
-      mockRushRepo.findById.mockResolvedValue(baseCandidate);
-      mockRushRepo.viewerHasVoted.mockResolvedValue(true);
-
-      const result = await service.findView('cand-1', 'ch-1', blind('user-1'));
-
-      expect(result).toEqual({ ...baseCandidate, viewer_has_voted: true });
-      expect(result).not.toHaveProperty('vote_count');
-      expect(mockRushRepo.countVotes).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('vote and bid without rush:view_results', () => {
-    it('a vote answers without the count', async () => {
-      mockRushRepo.findById.mockResolvedValue(baseCandidate);
-      mockRushRepo.insertVote.mockResolvedValue('inserted');
-      mockRushRepo.viewerHasVoted.mockResolvedValue(true);
-
-      const result = await service.vote('cand-1', 'ch-1', blind('user-2'));
-
-      expect(mockRushRepo.insertVote).toHaveBeenCalledWith(
-        'cand-1',
-        'ch-1',
-        'user-2',
+    it('404s when the candidate is missing', async () => {
+      mockRushRepo.findById.mockResolvedValue(null);
+      await expect(service.findView('missing', 'ch-1')).rejects.toBeInstanceOf(
+        NotFoundError,
       );
-      expect(result).not.toHaveProperty('vote_count');
-      expect(result.viewer_has_voted).toBe(true);
-    });
-
-    it('a bid answers without the count', async () => {
-      mockRushRepo.findById.mockResolvedValue({
-        ...baseCandidate,
-        bid_status: 'extended',
-      });
-      mockRushRepo.viewerHasVoted.mockResolvedValue(false);
-
-      const result = await service.bid('cand-1', 'ch-1', blind('user-1'));
-
-      expect(result).not.toHaveProperty('vote_count');
-      expect(mockRushRepo.countVotes).not.toHaveBeenCalled();
     });
   });
 
@@ -327,15 +256,14 @@ describe('RushService', () => {
     it('404s when the name is unknown', async () => {
       mockRushRepo.findByNameKey.mockResolvedValue([]);
       await expect(
-        service.findViewByName('ch-1', sees('user-1'), 'Nobody'),
+        service.findViewByName('ch-1', 'Nobody'),
       ).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it('reads the one prospect a name matches', async () => {
       mockRushRepo.findByNameKey.mockResolvedValue([baseCandidate]);
-      mockRushRepo.viewerHasVoted.mockResolvedValue(false);
       await expect(
-        service.findViewByName('ch-1', sees('user-1'), '  JANE doe '),
+        service.findViewByName('ch-1', '  JANE doe '),
       ).resolves.toMatchObject({ id: baseCandidate.id });
       expect(mockRushRepo.findByNameKey).toHaveBeenCalledWith(
         'ch-1',
@@ -352,14 +280,13 @@ describe('RushService', () => {
       };
       mockRushRepo.findByNameKey.mockResolvedValue([baseCandidate, second]);
       const refusal = await service
-        .findViewByName('ch-1', sees('user-1'), baseCandidate.display_name)
+        .findViewByName('ch-1', baseCandidate.display_name)
         .catch((error: unknown) => error);
       expect(refusal).toBeInstanceOf(ConflictError);
       expect((refusal as ConflictError).getResponse()).toEqual({
         code: 'rush.several_match',
         message: 'Several prospects match',
       });
-      expect(mockRushRepo.viewerHasVoted).not.toHaveBeenCalled();
 
       await expect(
         service.findNameMatches('ch-1', ` ${baseCandidate.display_name} `),
@@ -383,7 +310,7 @@ describe('RushService', () => {
 
     it('rejects a blank name', async () => {
       await expect(
-        service.findViewByName('ch-1', sees('user-1'), '   '),
+        service.findViewByName('ch-1', '   '),
       ).rejects.toBeInstanceOf(InvalidInputError);
       expect(mockRushRepo.findByNameKey).not.toHaveBeenCalled();
     });

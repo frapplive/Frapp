@@ -1,11 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { QueryClient } from "@tanstack/react-query";
-import {
-  rushKeys,
-  useRushCandidate,
-  useVoteRushCandidate,
-} from "./use-rush";
+import { useRushCandidate } from "./use-rush";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
 const VIEW = {
@@ -18,7 +14,6 @@ const VIEW = {
   bid_status: "none",
   created_by: "user-a",
   created_at: "2026-11-04T18:00:00.000Z",
-  vote_count: 3,
   viewer_has_voted: false,
 };
 
@@ -48,7 +43,8 @@ describe("useRushCandidate", () => {
       wrapper: createWrapper(queryClient, { GET }),
     });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(GET).toHaveBeenCalledWith("/v1/rush/candidates/{id}", { signal: expect.any(AbortSignal),
+    expect(GET).toHaveBeenCalledWith("/v1/rush/candidates/{id}", {
+      signal: expect.any(AbortSignal),
       params: { path: { id: "cand-1" } },
     });
     expect(result.current.data).toEqual(VIEW);
@@ -66,10 +62,10 @@ describe("useRushCandidate", () => {
   });
 
   it.each([403, 404])(
-    "replaces a tally read earlier with null when a refetch answers %i",
+    "replaces a read made earlier with null when a refetch answers %i",
     async (statusCode) => {
       // A deleted candidate (404) or a lost permission (403) must clear the
-      // tally: a thrown refetch would keep the read before it.
+      // card: a thrown refetch would keep the read before it.
       let answer: { data: unknown; error: unknown } = {
         data: VIEW,
         error: null,
@@ -115,45 +111,5 @@ describe("useRushCandidate", () => {
       wrapper: createWrapper(queryClient, { GET }),
     });
     await waitFor(() => expect(result.current.isError).toBe(true));
-  });
-});
-
-describe("useVoteRushCandidate", () => {
-  let queryClient: QueryClient;
-
-  beforeEach(() => {
-    queryClient = createTestQueryClient();
-  });
-
-  it("posts to the candidate's route and replaces the card's read with the answer", async () => {
-    const answered = { ...VIEW, vote_count: 4, viewer_has_voted: true };
-    const POST = vi.fn().mockResolvedValue({ data: answered, error: null });
-    const { result } = renderHook(() => useVoteRushCandidate(), {
-      wrapper: createWrapper(queryClient, { POST }),
-    });
-    await act(async () => {
-      await result.current.mutateAsync("cand-1");
-    });
-    expect(POST).toHaveBeenCalledWith("/v1/rush/candidates/{id}/vote", {
-      params: { path: { id: "cand-1" } },
-    });
-    expect(
-      queryClient.getQueryData(rushKeys.detail("chapter-1", "cand-1")),
-    ).toEqual(answered);
-  });
-
-  it("throws a refusal for the card to word, and leaves the read alone", async () => {
-    queryClient.setQueryData(rushKeys.detail("chapter-1", "cand-1"), VIEW);
-    const error = { statusCode: 403, message: "No roles assigned" };
-    const POST = vi.fn().mockResolvedValue({ data: undefined, error });
-    const { result } = renderHook(() => useVoteRushCandidate(), {
-      wrapper: createWrapper(queryClient, { POST }),
-    });
-    await act(async () => {
-      await expect(result.current.mutateAsync("cand-1")).rejects.toBe(error);
-    });
-    expect(
-      queryClient.getQueryData(rushKeys.detail("chapter-1", "cand-1")),
-    ).toEqual(VIEW);
   });
 });

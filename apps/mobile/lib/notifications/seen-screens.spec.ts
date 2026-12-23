@@ -34,11 +34,17 @@ describe("notificationScreensForPathname", () => {
     expect(notificationScreensForPathname(null)).toEqual([]);
   });
 
+  it("reads a vote's notice on the vote's own page, never on Recruitment (#7674)", () => {
+    expect(notificationScreensForPathname("/bid-vote")).toEqual(["bid_vote"]);
+    expect(notificationScreensForPathname("/recruitment")).toEqual(["rush"]);
+  });
+
   it("covers every non-chat screen a notification tap lands on", () => {
     const params = {
       eventId: "e-1",
       taskId: "t-1",
       candidateId: "c-1",
+      voteId: "v-1",
       suggestionId: "s-1",
     };
     for (const screen of [
@@ -51,6 +57,7 @@ describe("notificationScreensForPathname", () => {
       "service",
       "members",
       "rush",
+      "bid_vote",
       "ai_suggestions",
       "suggestions",
       // The weekly recap push (#4985).

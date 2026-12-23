@@ -280,7 +280,8 @@ export function SavedNumberRow({
     const shown = value.trim();
     const words = shown
       ? unit
-        ? `${shown} ${unit}`
+        ? // "50%", and "7 days".
+          `${shown}${unit === "%" ? "" : " "}${unit}`
         : shown
       : (placeholder ?? LOCKED_WORDS.notSet);
     return (

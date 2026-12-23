@@ -33,12 +33,20 @@ function subscribe(onChange: () => void): () => void {
  */
 export function useWindowForm(): WindowForm {
   const beside = useContext(PanelBesideContext);
-  const form = useSyncExternalStore(
+  const form = useWholeWindowForm();
+  return beside && form === "wide" ? "narrow" : form;
+}
+
+/**
+ * The window's own form, whatever is docked in it: for a rule about the
+ * screen it is on (a vote up on a wall), not the room a page has left.
+ */
+export function useWholeWindowForm(): WindowForm {
+  return useSyncExternalStore(
     subscribe,
     () => windowFormFor(window.innerWidth),
     () => "wide" as const,
   );
-  return beside && form === "wide" ? "narrow" : form;
 }
 
 /**

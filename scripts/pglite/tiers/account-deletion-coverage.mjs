@@ -81,6 +81,7 @@ const KEPT_TABLES = {
       "open_tasks",
       "photo_album_photos",
       "photo_albums",
+      "rush_bid_votes",
       "rush_candidates",
       "school_chapters",
       "school_email_domains",

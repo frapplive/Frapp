@@ -1,14 +1,15 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RushPipelineCandidate } from "@repo/hooks";
+import type { RushBidVote } from "@repo/hooks/rush-bid-vote";
 import type { RushPipelineAccess } from "@repo/hooks/rush-pipeline";
 
 /**
  * Recruitment's list on the phone (#7500, 3G7; R14Phones phone 1,
  * R15Recruit's chair's phone board): Yours and Everyone with the three
  * sections, the chair's board and its Move to, Add a prospect behind
- * `rush:add` and the paid-write hold, the loading, failed and empty states,
- * and the "..."'s Sign-ups. What the sections and chips hold is
+ * `rush:add` and the paid-write hold, the vote on bids (#7674), the loading,
+ * failed and empty states, and the "..."'s Sign-ups. What the sections and chips hold is
  * `@repo/hooks`' (`rushWorkSections`, `rushStageTabs`), each with its own
  * spec; here the reads are stand-ins and the rules are real.
  */
@@ -19,6 +20,13 @@ const state = vi.hoisted(() => ({
   add: vi.fn(),
   move: vi.fn(),
   mark: vi.fn(),
+  /** The chapter's running vote, as its read answers it. */
+  vote: null as RushBidVote | null,
+  voteRead: true,
+  askedForVote: null as boolean | null,
+  startVote: vi.fn(),
+  enterResults: vi.fn(),
+  online: true,
 }));
 
 // A picker's options are a FlatList's rows.
@@ -36,6 +44,7 @@ vi.mock("@/frapp/chat/chapter-modules", () => ({
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useChapterAccent: () => null,
+  useQueryOnline: () => state.online,
 }));
 // Subpath imports escape a barrel mock: each read is mocked at its own path.
 vi.mock("@repo/hooks/rush-entry", async (importOriginal) => ({
@@ -52,6 +61,22 @@ vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
     isPending: false,
   }),
   useSetRushFollowUp: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
+vi.mock("@repo/hooks/use-rush-bid-vote", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-rush-bid-vote")>()),
+  useRunningRushBidVote: ({ enabled }: { enabled: boolean }) => {
+    state.askedForVote = enabled;
+    return {
+      data: state.voteRead ? { vote: state.vote } : undefined,
+      isFetched: state.voteRead,
+    };
+  },
+  useRushBidVoteRunner: () => ({
+    run: vi.fn(),
+    start: state.startVote,
+    enterResults: state.enterResults,
+    busy: false,
+  }),
 }));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
@@ -70,12 +95,22 @@ import {
   RUSH_WORK_SECTION_TITLES,
 } from "@repo/hooks";
 import {
+  RUSH_BID_VOTE_START_WORDS,
+  RUSH_BID_VOTE_WORDS,
+} from "@repo/hooks/rush-bid-vote-words";
+import {
+  rushBidVoteFixture,
   rushCandidateFixture,
   rushPipelineFixture,
   rushStageFixture,
 } from "@repo/hooks/rush-fixtures";
 import { rushPipelineAccess } from "@repo/hooks/rush-pipeline";
-import { RUSH_CLOSED_REASON_LABELS, STATUS_WORDS } from "@repo/validation";
+import {
+  CONTROL_WORDS,
+  RUSH_CLOSED_REASON_LABELS,
+  STATUS_WORDS,
+  UNSAVED_CHANGES_WORDS,
+} from "@repo/validation";
 import {
   RecruitmentListScreen,
   resetRecruitmentViewForTests,
@@ -184,6 +219,10 @@ beforeEach(() => {
   state.entry = entry(MEMBER);
   state.pipeline = pipeline();
   state.hold = null;
+  state.vote = null;
+  state.voteRead = true;
+  state.askedForVote = null;
+  state.online = true;
 });
 afterEach(() => {
   act(() => tree?.unmount());
@@ -493,6 +532,205 @@ describe("adding a prospect", () => {
     await draw();
     await press(/^New prospect/);
     expect(text()).not.toContain(RUSH_ADD_PROSPECT.commit);
+  });
+});
+
+describe("the chapter's vote on bids (#7674)", () => {
+  const RUNNER = [...CHAIR, "rush:run_vote"];
+  const START = RUSH_BID_VOTE_START_WORDS;
+  const BID_READY = {
+    stages: [...STAGES, stage("bid_ready", "Bid ready", "bid_ready", 0)],
+    candidates: [
+      ...PROSPECTS,
+      candidate("p6", "Joel Bergstrom", { stage: "bid_ready" }),
+      candidate("p7", "Kai Nakamura", {
+        stage: "bid_ready",
+        created_at: "2026-12-01T03:00:00.000Z",
+      }),
+    ],
+  };
+  const chair = (extra: Record<string, unknown> = {}) => {
+    state.entry = entry(RUNNER, extra);
+    state.pipeline = {
+      ...pipeline(),
+      data: rushPipelineFixture(BID_READY),
+    };
+  };
+  const menu = async () => {
+    await press(/^More for/);
+    return find(/vote/i).map((node) => node.props.accessibilityLabel as string);
+  };
+
+  it("has one row over every view while a vote runs, which opens it", async () => {
+    state.vote = rushBidVoteFixture({ id: "v9" });
+    await draw();
+    const row = new RegExp(`^${RUSH_BID_VOTE_WORDS.title}, `);
+    expect(find(row)).not.toHaveLength(0);
+    await press(/^Everyone/);
+    await press(row);
+    expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
+      "/bid-vote?vote=v9",
+    );
+  });
+
+  it("draws no row, and reads no vote, where there is none to see", async () => {
+    await draw();
+    expect(text()).not.toContain(RUSH_BID_VOTE_WORDS.title);
+    expect(state.askedForVote).toBe(true);
+    act(() => tree!.unmount());
+    state.entry = entry([], { show: false, settled: false });
+    await draw();
+    expect(state.askedForVote).toBe(false);
+  });
+
+  it("starts from the menu and Bid ready's heading, only for whoever runs votes", async () => {
+    chair();
+    state.entry = entry(CHAIR);
+    await draw();
+    expect(await menu()).toHaveLength(0);
+    act(() => tree!.unmount());
+
+    chair();
+    await draw();
+    expect(await menu()).toContain(START.title);
+    act(() => tree!.unmount());
+
+    await draw();
+    await press(RUSH_BOARD_WORDS.board);
+    await press("New 3");
+    expect(find(START.title)).toHaveLength(0);
+    await press("Bid ready 2");
+    await press(START.title);
+    expect(text()).toContain(START.room);
+    expect(text()).toContain(START.until);
+  });
+
+  it("opens the vote that is running instead of starting another", async () => {
+    chair();
+    state.vote = rushBidVoteFixture({ id: "v9", viewer_runs: true });
+    await draw();
+    await press(RUSH_BOARD_WORDS.board);
+    await press("Bid ready 2");
+    expect(find(START.title)).toHaveLength(0);
+    await press(RUSH_BID_VOTE_WORDS.title);
+    expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
+      "/bid-vote?vote=v9",
+    );
+  });
+
+  it.each([
+    ["with nobody Bid ready", () => (state.pipeline = pipeline())],
+    ["offline", () => (state.online = false)],
+    ["while the plan holds writes", () => (state.hold = "Payment past due")],
+    ["before the running vote is read", () => (state.voteRead = false)],
+  ])("can't start %s", async (_when, change) => {
+    chair();
+    change();
+    await draw();
+    await press(/^More for/);
+    const [item] = tree!.root.findAll(
+      (node) =>
+        node.props.accessibilityRole === "menuitem" &&
+        String(node.props.accessibilityLabel).startsWith(START.title),
+    );
+    expect(item?.props.accessibilityState).toMatchObject({ disabled: true });
+  });
+
+  it("starts in the room or for a day, and opens what it started", async () => {
+    state.startVote.mockResolvedValue(rushBidVoteFixture({ id: "v2" }));
+    chair();
+    await draw();
+    await press(/^More for/);
+    await press(START.title);
+    // A day vote is what it opens on: tomorrow, 8:00 PM here.
+    expect(text()).toContain("8:00 PM");
+    await press(START.start);
+    expect(state.startVote).toHaveBeenLastCalledWith({
+      mode: "until",
+      closes_at: new Date(2026, 11, 11, 20).toISOString(),
+    });
+    expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
+      "/bid-vote?vote=v2",
+    );
+    expect(text()).not.toContain(START.room);
+
+    await press(/^More for/);
+    await press(START.title);
+    await press(START.room);
+    expect(text()).not.toContain("8:00 PM");
+    await press(START.start);
+    expect(state.startVote).toHaveBeenLastCalledWith({ mode: "room" });
+  });
+
+  it("keeps both steps' picks going back and forth between them", async () => {
+    chair();
+    await draw();
+    await press(/^More for/);
+    await press(START.title);
+    await press(START.room);
+    await press(START.enterResult);
+    const picked = (word: string) =>
+      tree!.root
+        .findAll(
+          (node) =>
+            (node.type as unknown) === "Pressable" &&
+            node.props.accessibilityLabel === word,
+        )
+        .map((node) => node.props.accessibilityState?.checked);
+    await act(async () => find(RUSH_BID_VOTE_WORDS.passed)[0]!.props.onPress());
+    // The sheet's own arrow, drawn over the screen's.
+    const stepBack = () =>
+      act(async () => find(CONTROL_WORDS.back).at(-1)!.props.onPress());
+    const before = picked(RUSH_BID_VOTE_WORDS.passed);
+    expect(before.filter(Boolean)).toHaveLength(1);
+
+    await stepBack();
+    // In the room is still the way picked, so no time is shown.
+    expect(text()).toContain(START.room);
+    expect(text()).not.toContain("8:00 PM");
+    await press(START.enterResult);
+    expect(picked(RUSH_BID_VOTE_WORDS.passed)).toEqual(before);
+
+    // The picks would go with the sheet, so either step asks first.
+    await stepBack();
+    await press(CONTROL_WORDS.cancel);
+    expect(text()).toContain(UNSAVED_CHANGES_WORDS.title);
+  });
+
+  it("stays open when the vote couldn't start", async () => {
+    state.startVote.mockResolvedValue(null);
+    chair();
+    await draw();
+    await press(/^More for/);
+    await press(START.title);
+    await press(START.start);
+    expect(vi.mocked(useRouter)().push).not.toHaveBeenCalled();
+    expect(text()).toContain(START.room);
+  });
+
+  it("enters the results of a vote held somewhere else, sending only the names picked", async () => {
+    state.enterResults.mockResolvedValue(rushBidVoteFixture({ id: "v3" }));
+    chair();
+    await draw();
+    await press(/^More for/);
+    await press(START.title);
+    await press(START.enterResult);
+    // Nothing is picked yet, so nothing is sent.
+    await press(START.save);
+    expect(state.enterResults).not.toHaveBeenCalled();
+    const passed = () => find(RUSH_BID_VOTE_WORDS.passed);
+    const notPassed = () => find(RUSH_BID_VOTE_WORDS.notPassed);
+    await act(async () => passed()[0]!.props.onPress());
+    await act(async () => notPassed().at(-1)!.props.onPress());
+    // A second press takes a pick back.
+    await act(async () => passed()[0]!.props.onPress());
+    await press(START.save);
+    expect(state.enterResults).toHaveBeenCalledWith([
+      { candidate_id: "p7", passed: false },
+    ]);
+    expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
+      "/bid-vote?vote=v3",
+    );
   });
 });
 

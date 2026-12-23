@@ -47,6 +47,8 @@ export type NotificationKind =
   | "reports"
   | "import"
   | "recap"
+  | "bid-vote"
+  | "recruitment"
   | "suggestions"
   | "other";
 
@@ -71,6 +73,8 @@ export const NOTIFICATION_TILE_HUE: Record<NotificationTileKind, RoleColorHex> =
     reports: roleColor("rose"),
     import: roleColor("slate"),
     recap: roleColor("violet"),
+    "bid-vote": roleColor("periwinkle"),
+    recruitment: roleColor("orange"),
     suggestions: roleColor("sand"),
     other: roleColor("slate"),
   };
@@ -90,6 +94,8 @@ export const NOTIFICATION_TILE_GLYPH = {
   import: "folder",
   // The weekly recap push (#4985) opens Activity.
   recap: "activity",
+  "bid-vote": "vote",
+  recruitment: "recruitment",
   // Frapp answered or built a suggestion (#8869): Frapp's own mark, in gold,
   // not a symbol.
   suggestions: "frapp",
@@ -185,6 +191,8 @@ export const NOTIFICATION_KIND_LABEL: Record<NotificationKind, string> = {
   reports: "Report",
   import: "Discord import",
   recap: "Weekly recap",
+  "bid-vote": "Bid vote",
+  recruitment: "Recruitment",
   suggestions: "Suggestion",
   other: "Notice",
 };
@@ -245,6 +253,9 @@ const SCREEN_TILES: Record<string, NotificationTileKind> = {
   discord_import: "import",
   // The weekly recap push (#4985).
   activity: "recap",
+  bid_vote: "bid-vote",
+  // A prospect's reminder or answer, which carries its `candidateId`.
+  rush: "recruitment",
   // Frapp answered or built a suggestion (#8869).
   suggestions: "suggestions",
 };
@@ -649,7 +660,7 @@ export function notificationEntryCount(entry: {
  * route. The phone reads it (#6447), and web's bell (#6671).
  */
 export type NotificationPlace =
-  "chat" | "messages" | "directory" | "calendar" | "profile";
+  "chat" | "messages" | "directory" | "calendar" | "profile" | "recruitment";
 
 export const NOTIFICATION_PLACE: Record<
   NotificationKind,
@@ -667,6 +678,8 @@ export const NOTIFICATION_PLACE: Record<
   events: "calendar",
   service: "profile",
   points: "profile",
+  "bid-vote": "recruitment",
+  recruitment: "recruitment",
   billing: null,
   reports: null,
   import: null,
@@ -781,6 +794,10 @@ export type NotificationDestination =
   | { to: "profile"; door: ProfileDoor }
   /** Waiting for review, in Settings (#7897). */
   | { to: "service-review" }
+  /** A bid vote's own page, which a voter opens with no Recruitment place. */
+  | { to: "bid-vote"; voteId: string }
+  /** A prospect's page in Recruitment. */
+  | { to: "prospect"; candidateId: string }
   | { to: "place"; place: NotificationPlace };
 
 /**
@@ -788,8 +805,9 @@ export type NotificationDestination =
  * phone's list (#8376, #7811, #7809): the thing it names, or else the place
  * its kind belongs to (`notificationTarget`), or `null` for nowhere: a kind
  * with no page, or a place this member's shell doesn't have (the chapter
- * turned Calendar off, say). Chat and Profile are every member's. Without
- * `hasPlace` no place is dropped.
+ * turned Calendar off, say). Chat and Profile are every member's, and a bid
+ * vote's page opens for whoever was told of it: a member may vote on bids
+ * without seeing Recruitment. Without `hasPlace` no place is dropped.
  */
 export function notificationDestination(
   row: NotificationRowInput & { chat_message_id?: string | null },
@@ -811,6 +829,8 @@ export function notificationDestination(
   const chat = notificationChatTarget(row);
   if (chat) return { to: "chat", ...chat, inShell };
   if (notificationLook(row).kind === "reports") return { to: "reports" };
+  const voteId = noticeId(row, "bid_vote", "voteId");
+  if (voteId) return { to: "bid-vote", voteId };
   const item = notificationItemTarget(row);
   if (item?.kind === "suggestion") {
     return { to: "suggestion", suggestionId: item.suggestionId };
@@ -820,8 +840,11 @@ export function notificationDestination(
   if (item?.kind === "event") return { to: "event", eventId: item.eventId };
   if (item?.kind === "task") return { to: "task", taskId: item.taskId };
   if (item) return { to: "posting", postingId: item.postingId };
-  const minutes = noticeMinutes(row);
+  // The minutes an `events` notice names (#7809).
+  const minutes = noticeId(row, "events", "meetingId");
   if (minutes) return { to: "minutes", meetingId: minutes, suggested: false };
+  const candidateId = noticeId(row, "rush", "candidateId");
+  if (candidateId) return { to: "prospect", candidateId };
   const suggestions = suggestionsNoticeSource(row);
   if (suggestions) {
     return suggestions.meetingId
@@ -835,13 +858,15 @@ export function notificationDestination(
   return { to: "place", place: target.place };
 }
 
-/** The minutes an `events` notice names (#7809). */
-function noticeMinutes(row: Pick<NotificationRowInput, "data">): string | null {
+/** The id a notice about `screen` names in its target, or `null`. */
+function noticeId(
+  row: Pick<NotificationRowInput, "data">,
+  screen: string,
+  key: string,
+): string | null {
   const data = isRecord(row.data) ? row.data : {};
   const target = isRecord(data.target) ? data.target : {};
-  return stringAt(target, "screen") === "events"
-    ? stringAt(target, "meetingId")
-    : null;
+  return stringAt(target, "screen") === screen ? stringAt(target, key) : null;
 }
 
 function targetScreen(row: NotificationRowInput): string | null {

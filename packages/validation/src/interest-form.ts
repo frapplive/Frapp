@@ -256,6 +256,7 @@ export const INTEREST_FORM_REFUSAL = {
   withdrawInvalid: "interest_form.withdraw.invalid",
   noNamesake: "interest_form.namesake.gone",
   namesakeHasBid: "interest_form.namesake.has_bid",
+  namesakeInVote: "interest_form.namesake.in_vote",
   noReferrer: "interest_form.referrer.gone",
 } as const;
 

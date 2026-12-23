@@ -261,7 +261,8 @@ describe("the shell's small words", () => {
  * named before it.
  */
 describe("the notifications panel's pages, by kind", () => {
-  // The bell's own table before #6671, which every kind still lands on.
+  // The bell's own table before #6671, which every kind of then still lands
+  // on, and where each kind since opens.
   const before: Record<NotificationKind, string | null> = {
     mention: "/chat",
     channel: "/chat",
@@ -275,6 +276,9 @@ describe("the notifications panel's pages, by kind", () => {
     service: "/profile",
     points: "/profile",
     recap: "/chat",
+    // A vote on bids, and Recruitment's own (#7674).
+    "bid-vote": "/rush?vote=vote-1",
+    recruitment: "/rush",
     billing: null,
     // A new report opens Settings' report queue since 3F10 (#7452).
     reports: "/settings/chapter/chat?tab=chat&view=reports",
@@ -299,6 +303,8 @@ describe("the notifications panel's pages, by kind", () => {
     service: screen("service"),
     points: screen("points"),
     recap: screen("activity"),
+    "bid-vote": { target: { screen: "bid_vote", voteId: "vote-1" } },
+    recruitment: screen("rush"),
     billing: screen("billing"),
     reports: screen("chat_reports"),
     suggestions: screen("suggestions"),

@@ -10,10 +10,19 @@ import { rushCardMoves } from "@repo/hooks/rush-move";
 import { size, space } from "../theme";
 import { Chip } from "../ui/chip";
 import type { MenuEntry } from "../ui/menu";
-import { SectionHeader } from "../ui/section-header";
+import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine } from "../ui/states";
 import { ProspectRows } from "./prospect-rows";
 import { RECRUITMENT_LIST_WORDS as WORDS } from "./words";
+
+/** "Start a vote" or "Bid vote" at Bid ready's heading. */
+type BoardVoteLink = {
+  label: string;
+  disabled: boolean;
+  /** Why it is greyed. */
+  why: string | null;
+  open: () => void;
+};
 
 /**
  * The chair's board on the phone (R15Recruit, "The chair's board on the
@@ -26,7 +35,9 @@ import { RECRUITMENT_LIST_WORDS as WORDS } from "./words";
  * Dragging is web's; here a long press on a row opens Move to in a sheet
  * headed by the row, the same targets as a web card's menu
  * (`rushCardMoves`), for whoever may move prospects now. The ring at a row's
- * end marks someone given a bid joined, as web's card does.
+ * end marks someone given a bid joined, as web's card does. Bid ready's
+ * heading carries the way into the chapter's vote (#7674), as web's column
+ * does.
  */
 export function StageBoard({
   stages,
@@ -35,6 +46,7 @@ export function StageBoard({
   canMove,
   staleDays,
   today,
+  vote,
   onOpen,
   onMove,
   onMarkJoined,
@@ -48,6 +60,8 @@ export function StageBoard({
   canMove: boolean;
   staleDays: number;
   today: string;
+  /** Starts a vote on bids, or opens the one running; `null` hides it. */
+  vote: BoardVoteLink | null;
   onOpen: (candidate: RushPipelineCandidate) => void;
   onMove: (
     candidate: RushPipelineCandidate,
@@ -72,6 +86,9 @@ export function StageBoard({
     tabs.find((t) => t.id === picked?.id) ??
     tabs[Math.min(picked?.at ?? 0, tabs.length - 1)] ??
     null;
+  const bidReady = stages.some(
+    (stage) => stage.key === tab?.id && stage.category === "bid_ready",
+  );
   const menuFor = canMove
     ? (candidate: RushPipelineCandidate): MenuEntry[] =>
         rushCardMoves(candidate, stages).map((stage) => ({
@@ -101,7 +118,21 @@ export function StageBoard({
       </ScrollView>
       {tab ? (
         <View>
-          <SectionHeader title={tab.label} count={tab.candidates.length} />
+          <SectionHeader
+            title={tab.label}
+            count={tab.candidates.length}
+            action={
+              vote && bidReady ? (
+                <LinkButton
+                  label={vote.label}
+                  track="Bid vote: open from the board"
+                  disabled={vote.disabled}
+                  hint={vote.why ?? undefined}
+                  onPress={vote.open}
+                />
+              ) : undefined
+            }
+          />
           {tab.candidates.length === 0 ? (
             <EmptyLine line={WORDS.nobodyIn(tab.label)} />
           ) : (

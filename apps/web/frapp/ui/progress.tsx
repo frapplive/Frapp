@@ -80,34 +80,70 @@ export function ProgressParts({
   );
 }
 
+/** A share from 0 to 1 as a width, or a place, along the bar. */
+const along = (share: number) => `${Math.min(1, Math.max(0, share)) * 100}%`;
+
+/** `thin` in a row; `thick` where a page is about it. */
+const BAR_SIZE_CLASSES = { thin: "fr:h-1", thick: "fr:h-2" } as const;
+
 /**
- * How far along something is, as one thin bar. Drawing only: the figure
+ * How far along something is, as one bar. Drawing only: the figure
  * beside it, or the row it sits in, says it in words.
+ *
+ * `mark` is a point it has to reach (a vote's quorum): a tick across the bar
+ * with its words over it. The words stop short of the bar's ends, so a mark
+ * near either is still read whole.
  */
 export function ProgressBar({
   share,
+  size = "thin",
   fillClass = "fr:bg-text",
+  mark,
   className,
 }: {
   /** From 0 to 1. */
   share: number;
+  size?: keyof typeof BAR_SIZE_CLASSES;
   fillClass?: string;
+  mark?: { share: number; label: string };
   className?: string;
 }) {
-  const width = `${Math.min(1, Math.max(0, share)) * 100}%`;
-  return (
+  const bar = (
     <span
       aria-hidden="true"
       data-part="progress-bar"
       className={cn(
-        "fr:block fr:h-1 fr:overflow-hidden fr:rounded-bar fr:bg-fill-active",
-        className,
+        "fr:block fr:overflow-hidden fr:rounded-bar fr:bg-fill-active",
+        BAR_SIZE_CLASSES[size],
+        mark ? undefined : className,
       )}
     >
       <span
         className={cn("fr:block fr:h-full fr:rounded-bar", fillClass)}
-        style={{ width }}
+        style={{ width: along(share) }}
       />
+    </span>
+  );
+  if (!mark) return bar;
+  return (
+    <span aria-hidden="true" className={cn("fr:block", className)}>
+      <span
+        className="fr:relative fr:block fr:w-fit fr:-translate-x-1/2 fr:text-meta fr:whitespace-nowrap fr:text-text-muted"
+        style={{
+          left: `clamp(2.25rem, ${along(mark.share)}, calc(100% - 2.25rem))`,
+        }}
+      >
+        {mark.label}
+      </span>
+      {/* The tick stands past the bar at both edges. */}
+      <span className="fr:relative fr:block fr:py-1.5">
+        {bar}
+        <span
+          data-part="progress-mark"
+          className="fr:absolute fr:inset-y-0 fr:w-0.5 fr:-translate-x-1/2 fr:rounded-full fr:bg-text"
+          style={{ left: along(mark.share) }}
+        />
+      </span>
     </span>
   );
 }

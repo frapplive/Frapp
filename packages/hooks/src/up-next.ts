@@ -144,6 +144,12 @@ export function formatDayWord(at: Date, now: Date): string {
   return formatDayHeading(at, now) ?? "";
 }
 
+/** `formatDayWord` inside a line: "today", "yesterday", "Friday", "December 14". */
+export function dayInLine(at: Date, now: Date): string {
+  const day = formatDayWord(at, now);
+  return /^(Today|Tomorrow|Yesterday)$/.test(day) ? day.toLowerCase() : day;
+}
+
 /** The day in words, then the clock time while it is inside the coming week. */
 export function formatEventTime(startTime: string, now: Date): string {
   const start = parseInstant(startTime);

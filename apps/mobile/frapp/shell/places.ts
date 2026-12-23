@@ -150,6 +150,8 @@ export const SHELL_PATHS = {
   serviceEntry: "/service-entry",
   /** One prospect, pushed over Recruitment's list (3G8, #7501): `prospectPath`. */
   prospect: "/prospect",
+  /** A vote on bids (#7674): `bidVotePath`. */
+  bidVote: "/bid-vote",
   /** One album, pushed over Photos (#7694): `albumPath`. */
   photoAlbum: "/photo-album",
   /** Recruitment's sign-up codes at the table, pushed over its list (3G10, #7502). */
@@ -353,6 +355,14 @@ export const PROSPECT_PARAM = "prospect";
 /** One prospect's screen, `/prospect?prospect=<id>` (3G8, #7501), pushed from Recruitment. */
 export function prospectPath(candidateId: string): string {
   return `${SHELL_PATHS.prospect}?${PROSPECT_PARAM}=${encodeURIComponent(candidateId)}`;
+}
+
+/** The vote screen's name for which vote it shows, as web's `/rush?vote=`. */
+export const BID_VOTE_PARAM = WEB_ADDRESS_PARAMS.rush.vote;
+
+/** A vote on bids, `/bid-vote?vote=<id>` (#7674). */
+export function bidVotePath(voteId: string): string {
+  return `${SHELL_PATHS.bidVote}?${BID_VOTE_PARAM}=${encodeURIComponent(voteId)}`;
 }
 
 /** One candidate on a council's list (#8788), as web's `?candidate=`. */
@@ -770,6 +780,7 @@ export const CHAPTER_ONLY_PATHS: readonly string[] = [
   SHELL_PATHS.resourceAccess,
   SHELL_PATHS.resourceFile,
   PLACE_PATHS.recruitment,
+  SHELL_PATHS.bidVote,
   PLACE_PATHS.photos,
   SHELL_PATHS.photoAlbum,
   SHELL_PATHS.setup,

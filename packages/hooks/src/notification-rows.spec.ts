@@ -114,6 +114,8 @@ describe("notificationLook", () => {
     expect(tile("chat_reports").kind).toBe("reports");
     // The weekly recap push (#4985).
     expect(tile("activity").kind).toBe("recap");
+    expect(tile("bid_vote").kind).toBe("bid-vote");
+    expect(tile("rush").kind).toBe("recruitment");
     expect(tile("something-new").kind).toBe("other");
     expect(notificationLook({ title: "t", body: null, data: null }).kind).toBe(
       "other",
@@ -611,6 +613,25 @@ describe("notificationDestination", () => {
     expect(opens({})).toBeNull();
   });
 
+  it("opens a bid vote for a voter whose shell has no Recruitment", () => {
+    const vote = at("bid_vote", { voteId: "v1" });
+    expect(opens(vote)).toEqual({ to: "bid-vote", voteId: "v1" });
+    expect(opens(vote, nowhere)).toEqual({ to: "bid-vote", voteId: "v1" });
+    // One that names no vote is Recruitment's, for those who have it.
+    expect(opens(at("bid_vote"))).toEqual({
+      to: "place",
+      place: "recruitment",
+    });
+    expect(opens(at("bid_vote"), nowhere)).toBeNull();
+  });
+
+  it("opens the prospect a Recruitment notice names, for those who see Recruitment", () => {
+    const about = at("rush", { candidateId: "c-1" });
+    expect(opens(about)).toEqual({ to: "prospect", candidateId: "c-1" });
+    expect(opens(about, nowhere)).toBeNull();
+    expect(opens(at("rush"))).toEqual({ to: "place", place: "recruitment" });
+  });
+
   it("names a conversation, its message and thread, and whether the shell has its place", () => {
     const chat = at("chat", { channelId: "c1", threadRootId: "root" });
     expect(opens(chat, everywhere, "m1")).toEqual({
@@ -639,7 +660,14 @@ describe("NOTIFICATION_PLACE (#6447)", () => {
     expect(Object.keys(NOTIFICATION_PLACE).sort()).toEqual(
       Object.keys(NOTIFICATION_KIND_LABEL).sort(),
     );
-    const places = ["chat", "messages", "directory", "calendar", "profile"];
+    const places = [
+      "chat",
+      "messages",
+      "directory",
+      "calendar",
+      "profile",
+      "recruitment",
+    ];
     for (const place of Object.values(NOTIFICATION_PLACE)) {
       if (place !== null) expect(places).toContain(place);
     }
@@ -703,6 +731,7 @@ describe("notificationBadgeLook and notificationNoticeGlyph", () => {
   it("gives a notice its tile's glyph, else the megaphone or the bell", () => {
     expect(notificationNoticeGlyph("billing")).toBe("billing");
     expect(notificationNoticeGlyph("import")).toBe("folder");
+    expect(notificationNoticeGlyph("bid-vote")).toBe("vote");
     expect(notificationNoticeGlyph("suggestions")).toBe("frapp");
     expect(notificationNoticeGlyph("announcement")).toBe("announcement");
     expect(notificationNoticeGlyph("chat")).toBe("notifications");

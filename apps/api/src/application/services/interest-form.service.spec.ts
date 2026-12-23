@@ -940,6 +940,19 @@ describe("InterestFormService — a prospect's page: namesake and referrer (#598
     });
     forms.linkNamesake.mockResolvedValueOnce({
       ok: false,
+      reason: 'vote_running',
+    });
+    await expect(
+      service.linkNamesake(CHAPTER, CANDIDATE, 'me'),
+    ).rejects.toMatchObject({
+      body: {
+        code: 'interest_form.namesake.in_vote',
+        message:
+          'The chapter is voting on one of them. Link them once the vote ends.',
+      },
+    });
+    forms.linkNamesake.mockResolvedValueOnce({
+      ok: false,
       reason: 'not_found',
     });
     await expect(

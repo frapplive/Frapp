@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  MESSAGE_REMINDER_MAX_AHEAD_DAYS,
+  customReminderWord,
   messageReminderPresetTime,
   reminderEntryToDate,
   reminderSetDescription,
@@ -69,5 +71,23 @@ describe("reminderEntryToDate", () => {
   it("reads nothing while the day or the time is missing", () => {
     expect(reminderEntryToDate("2026-11-20T")).toBeNull();
     expect(reminderEntryToDate("T17:30")).toBeNull();
+  });
+});
+
+describe("customReminderWord", () => {
+  const now = new Date(2026, 10, 11, 15, 7);
+  const ahead = (ms: number) => new Date(now.getTime() + ms);
+  const YEAR_MS = MESSAGE_REMINDER_MAX_AHEAD_DAYS * 24 * 60 * 60_000;
+
+  it("says why Set is held, and takes the next moment through a year ahead", () => {
+    expect(customReminderWord(new Date(Number.NaN), now)).toBe(
+      "Day and time needed",
+    );
+    expect(customReminderWord(now, now)).toBe("Time already passed");
+    expect(customReminderWord(ahead(1), now)).toBeNull();
+    expect(customReminderWord(ahead(YEAR_MS), now)).toBeNull();
+    expect(customReminderWord(ahead(YEAR_MS + 1), now)).toBe(
+      "Over a year away",
+    );
   });
 });

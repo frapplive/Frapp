@@ -76,7 +76,7 @@ export function MessageCard({
     case "role_picker":
       return <RolePickerCard message={message} payload={card.payload} />;
     case "rush":
-      return <RushCard message={message} payload={card.payload} />;
+      return <RushCard payload={card.payload} />;
     case "rush_signups":
       return <RushSignupsCard payload={card.payload} />;
     case "announcement":

@@ -97,6 +97,13 @@ describe("web addresses", () => {
     ).toEqual({ pathname: "/rush-prospect", params: { candidateId: "p1" } });
   });
 
+  it("maps a vote on bids (#7674)", () => {
+    expect(phoneAddressFor("/rush", "?vote=v1")).toEqual({
+      pathname: "/bid-vote",
+      params: { vote: "v1" },
+    });
+  });
+
   it("maps an album and the Photos page (#6263)", () => {
     expect(phoneAddressFor("/photos", "?album=a1")).toEqual({
       pathname: "/photo-album",
@@ -252,6 +259,7 @@ describe("new-look phone screens (#7609)", () => {
     [`/members?member=${ID}`, `/directory?member=${ID}`],
     [`/members?tab=alumni&member=${ID}`, `/directory?member=${ID}`],
     [`/rush?prospect=${ID}`, `/prospect?prospect=${ID}`],
+    [`/rush?vote=${ID}`, `/bid-vote?vote=${ID}`],
     ["/profile", "/profile"],
     ["/profile?open=points", "/profile?open=points"],
     ["/profile?open=service", "/profile?open=service"],

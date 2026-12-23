@@ -92,12 +92,16 @@ function RowFrame({
   metaId,
   detail,
   trailing,
+  under,
+  underLead = false,
   size,
   pressable,
   current,
   radio = false,
+  plain = false,
   wrap = false,
   trailingFolds = false,
+  trailingGives = false,
   menu,
   setting,
   member,
@@ -111,6 +115,10 @@ function RowFrame({
   /** A second muted line under the meta (`Row`'s `detail`). */
   detail?: ReactNode;
   trailing?: ReactNode;
+  /** Controls or a line of their own under the title (`Row`'s `under`). */
+  under?: ReactNode;
+  /** `under` starts under the lead (`Row`'s `underLead`). */
+  underLead?: boolean;
   size: RowSize;
   /** A press anywhere on the row does something, so it shows hover and press. */
   pressable: boolean;
@@ -118,10 +126,14 @@ function RowFrame({
   current: boolean;
   /** A radio says it is checked itself, so its row isn't also "current". */
   radio?: boolean;
+  /** Outside a group's box, where rows aren't ruled (`RadioGroup`'s `plain`). */
+  plain?: boolean;
   /** The meta line may take two lines (`Row`'s `wrap`). */
   wrap?: boolean;
   /** The trailing slot drops under the title (`Row`'s `trailingFolds`). */
   trailingFolds?: boolean;
+  /** Short of room, the trailing slot is cut, not the title (`RadioRow`'s `control`). */
+  trailingGives?: boolean;
   /** A right click on the row opens this menu (`Row`'s `menu`). */
   menu?: { entries: MenuEntries; label: string };
   /** The Settings entry this row draws (`settingMark`, #7900). */
@@ -130,31 +142,17 @@ function RowFrame({
   member?: string;
   className?: string;
 }) {
-  const frame = (
-    <div
-      role="listitem"
-      data-setting={setting}
-      data-member={member}
-      aria-current={current && !radio ? "true" : undefined}
-      className={cn(
-        "fr:relative fr:flex fr:items-center fr:gap-3.5 fr:border-t fr:border-line fr:px-control-inset fr:transition-colors fr:first:border-t-0",
-        ROW_SIZE_CLASSES[size],
-        trailingFolds && "fr:flex-wrap fr:gap-y-1",
-        current
-          ? "fr:bg-held"
-          : pressable &&
-              "fr:hover:bg-fill-hover fr:has-[:active]:bg-fill-active",
-        className,
-      )}
-    >
-      {lead ? (
-        <div className="fr:flex fr:shrink-0 fr:items-center">{lead}</div>
-      ) : null}
+  const words = (
+    <>
       <div
-        className={cn(
-          "fr:flex-1",
-          trailingFolds ? "fr:min-w-pane-title-floor" : "fr:min-w-0",
-        )}
+        className={
+          trailingGives
+            ? "fr:grow"
+            : cn(
+                "fr:flex-1",
+                trailingFolds ? "fr:min-w-pane-title-floor" : "fr:min-w-0",
+              )
+        }
       >
         {target}
         {meta ? (
@@ -177,10 +175,53 @@ function RowFrame({
       {trailing ? (
         // A mark alone is part of the row, as marks and counts in one
         // `data-marks` are: a press on them opens the row.
-        <div className="fr:relative fr:ml-auto fr:flex fr:shrink-0 fr:items-center fr:gap-2 fr:has-[>[data-marks]:only-child]:pointer-events-none fr:has-[>svg:only-child]:pointer-events-none">
+        <div
+          className={cn(
+            "fr:relative fr:ml-auto fr:flex fr:items-center fr:gap-2 fr:has-[>[data-marks]:only-child]:pointer-events-none fr:has-[>svg:only-child]:pointer-events-none",
+            trailingGives ? "fr:min-w-0" : "fr:shrink-0",
+          )}
+        >
           {trailing}
         </div>
       ) : null}
+    </>
+  );
+  const leading = lead ? (
+    <div className="fr:flex fr:shrink-0 fr:items-center">{lead}</div>
+  ) : null;
+  const frame = (
+    <div
+      role="listitem"
+      data-setting={setting}
+      data-member={member}
+      aria-current={current && !radio ? "true" : undefined}
+      className={cn(
+        "fr:relative fr:flex fr:gap-x-3.5 fr:px-control-inset fr:transition-colors",
+        under ? "fr:items-start" : "fr:items-center",
+        plain
+          ? "fr:rounded-tile"
+          : "fr:border-t fr:border-line fr:first:border-t-0",
+        ROW_SIZE_CLASSES[size],
+        trailingFolds && "fr:flex-wrap fr:gap-y-1",
+        current
+          ? !plain && "fr:bg-held"
+          : pressable &&
+              "fr:hover:bg-fill-hover fr:has-[:active]:bg-fill-active",
+        className,
+      )}
+    >
+      {under && underLead ? null : leading}
+      {under ? (
+        <div className="fr:min-w-0 fr:flex-1">
+          <div className="fr:flex fr:items-center fr:gap-x-3.5">
+            {underLead ? leading : null}
+            {words}
+          </div>
+          <div className="fr:pt-1.5 fr:pb-0.5">{under}</div>
+        </div>
+      ) : (
+        words
+      )}
     </div>
   );
   const hasMenu =
@@ -200,6 +241,8 @@ export function Row({
   meta,
   detail,
   trailing,
+  under,
+  underLead = false,
   size = "base",
   emphasis = "normal",
   onOpen,
@@ -228,6 +271,14 @@ export function Row({
    */
   detail?: ReactNode;
   trailing?: ReactNode;
+  /**
+   * Controls or a line of their own under the title and what trails it, from
+   * the title's own edge: a vote's answers in a narrow window (#7674). Only
+   * for a row that opens nothing.
+   */
+  under?: ReactNode;
+  /** `under` starts under the lead: what it holds needs the row's whole width. */
+  underLead?: boolean;
   size?: RowSize;
   emphasis?: RowEmphasis;
   /** Opens the row's thing. The whole row takes the press. */
@@ -301,6 +352,8 @@ export function Row({
       meta={meta}
       detail={detail}
       trailing={trailing}
+      under={under}
+      underLead={underLead}
       size={size}
       pressable={Boolean(onOpen ?? href)}
       current={current}
@@ -355,6 +408,7 @@ type RadioGroupState = {
   value: string | null;
   onChange: (value: string) => void;
   disabled: boolean;
+  plain: boolean;
 };
 
 const RadioGroupContext = createContext<RadioGroupState | null>(null);
@@ -383,6 +437,7 @@ export function RadioGroup<T extends string>({
   onChange,
   arrowsPick = true,
   disabled = false,
+  plain = false,
   className,
   children,
 }: {
@@ -393,6 +448,11 @@ export function RadioGroup<T extends string>({
   /** Called with a row that is not already the checked one. */
   onChange: (value: T) => void;
   arrowsPick?: boolean;
+  /**
+   * The rows without a group's box round them, in a popover, which is one
+   * already: no rules between them, and the check alone marks the picked one.
+   */
+  plain?: boolean;
   className?: string;
   /** `RadioRow`s. */
   children: ReactNode;
@@ -420,6 +480,7 @@ export function RadioGroup<T extends string>({
         value,
         onChange: onChange as (value: string) => void,
         disabled,
+        plain,
       }}
     >
       <div
@@ -429,7 +490,7 @@ export function RadioGroup<T extends string>({
         onKeyDown={onKeyDown}
         className={className}
       >
-        <Group>{children}</Group>
+        {plain ? <div role="list">{children}</div> : <Group>{children}</Group>}
       </div>
     </RadioGroupContext>
   );
@@ -446,6 +507,8 @@ export function RadioRow({
   title,
   meta,
   lead,
+  control,
+  under,
   size = "base",
 }: {
   value: string;
@@ -454,6 +517,10 @@ export function RadioRow({
   meta?: ReactNode;
   /** A drawing, a symbol: for the eye, the title and meta say it. */
   lead?: ReactNode;
+  /** What the choice holds, set in its row: the time "Open until" is until. */
+  control?: ReactNode;
+  /** The same under its title, in a window with no room for it beside that. */
+  under?: ReactNode;
   size?: RowSize;
 }) {
   const group = useContext(RadioGroupContext);
@@ -465,17 +532,35 @@ export function RadioRow({
       lead={lead}
       meta={meta}
       metaId={meta ? metaId : undefined}
+      under={
+        under ? (
+          // Over the row's own press, and no wider than what it holds.
+          <div className="fr:relative fr:w-fit fr:max-w-full">{under}</div>
+        ) : undefined
+      }
       size={size}
       pressable={!checked && !group.disabled}
       current={checked}
       radio
+      plain={group.plain}
+      trailingGives={control !== undefined}
       trailing={
-        checked ? (
-          <S.check
-            aria-hidden="true"
-            data-checked=""
-            className="fr:size-icon"
-          />
+        checked || control ? (
+          <>
+            {control ? (
+              <span className="fr:flex fr:min-w-0">{control}</span>
+            ) : null}
+            {checked ? (
+              <S.check
+                aria-hidden="true"
+                data-checked=""
+                className="fr:size-icon fr:shrink-0"
+              />
+            ) : (
+              // The check's room, so picking the row moves nothing in it.
+              <span className="fr:size-icon fr:shrink-0" />
+            )}
+          </>
         ) : null
       }
       target={

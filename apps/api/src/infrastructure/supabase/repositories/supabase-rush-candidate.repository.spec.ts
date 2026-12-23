@@ -1,6 +1,5 @@
 import { SupabaseRushCandidateRepository } from './supabase-rush-candidate.repository';
 import {
-  CHAPTER_A,
   CHAPTER_B,
   USER_SHARED,
   createTenantHarness,
@@ -65,50 +64,6 @@ describe('SupabaseRushCandidateRepository — tenant scope', () => {
     expect(found.map((row) => row.id)).toEqual([CANDIDATE_B]);
   });
 
-  it('countVotes and viewerHasVoted filter by chapter', async () => {
-    harness = createTenantHarness({
-      tables: {
-        ...seed(),
-        rush_candidate_votes: [
-          inA({
-            id: '0a000000-0000-4000-8000-000000000095',
-            candidate_id: CANDIDATE_A,
-            voter_id: USER_SHARED,
-            created_at: '2026-01-01T00:00:00.000Z',
-          }),
-          inB({
-            id: '0b000000-0000-4000-8000-000000000095',
-            candidate_id: CANDIDATE_B,
-            voter_id: USER_SHARED,
-            created_at: '2026-01-01T00:00:00.000Z',
-          }),
-        ],
-      },
-      collisionExempt: { rush_candidate_votes: ['candidate_id'] },
-    });
-    repo = new SupabaseRushCandidateRepository(harness.client);
-
-    const count = await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.countVotes(CANDIDATE_B, CHAPTER_B),
-    );
-    expect(count).toBe(1);
-
-    const leakedCount = await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.countVotes(CANDIDATE_A, CHAPTER_B),
-    );
-    expect(leakedCount).toBe(0);
-
-    const voted = await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.viewerHasVoted(CANDIDATE_B, CHAPTER_B, USER_SHARED),
-    );
-    expect(voted).toBe(true);
-
-    const leakedVote = await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.viewerHasVoted(CANDIDATE_A, CHAPTER_B, USER_SHARED),
-    );
-    expect(leakedVote).toBe(false);
-  });
-
   it('create stamps the caller chapter and does not write a twin', async () => {
     const created = await harness.expectTenantScoped(CHAPTER_B, () =>
       repo.create({
@@ -127,23 +82,6 @@ describe('SupabaseRushCandidateRepository — tenant scope', () => {
       harness
         .rows('rush_candidates')
         .filter((r) => r.display_name === 'Pat Lee'),
-    ).toHaveLength(1);
-  });
-
-  it('insertVote writes only the caller chapter row', async () => {
-    const outcome = await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.insertVote(CANDIDATE_B, CHAPTER_B, USER_SHARED),
-    );
-    expect(outcome).toBe('inserted');
-    expect(
-      harness
-        .rows('rush_candidate_votes')
-        .filter((r) => r.chapter_id === CHAPTER_A),
-    ).toHaveLength(0);
-    expect(
-      harness
-        .rows('rush_candidate_votes')
-        .filter((r) => r.candidate_id === CANDIDATE_B),
     ).toHaveLength(1);
   });
 });

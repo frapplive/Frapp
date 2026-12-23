@@ -40,6 +40,7 @@ A line marked *(untested)* is built but no test pins it.
   - requests for more time on a task, and asks for a meeting's minutes
   - their upvotes on the suggestions board, and whom they blocked there
   - custom-field values, snoozed Activity rows and scheduled messages, which go with the `members` row
+- Their answers in votes on bids, and their places among a name's voters, go. The totals of a name already settled don't change, because they were stored when it was. A name still being voted on loses the answer and keeps its quorum.
 - Deleting an account counts as saying No to AI. The member's passages leave the chat index, and answers in other members' Ask chats that read their messages are taken out, at the next hourly pass rather than at once.
 - An invite sent to the person's current address, or that their membership says they joined with, loses its address and stays as the chapter's record. One still waiting keeps working as a one-use link, but isn't offered at sign-in any more. An address they used before can stay, because nothing ties it to them. The Discord name and account number saved when they connected a server are cleared too. Accounts deleted before this rule (2026-12-23) keep them.
 - Their recruitment information goes the way the withdraw link's "Delete my recruitment information" takes it ([`ifc-recruitment.md`](ifc-recruitment.md#the-pnms-own-view)): the record and form answers are deleted, and each chapter's card closes, without the name if their own form gave it.

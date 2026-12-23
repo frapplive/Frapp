@@ -59,9 +59,9 @@ export interface SlashCommand {
 /**
  * `/rush`'s subcommands, what each one does, and every key its dispatch
  * needs (#4070). Every rush route sits under `members:view`; `add` posts
- * with `rush:add`; `vote` and `bid` take a name, which dispatch resolves
- * through `GET /v1/rush/candidates` (`rush:view`) before it posts with
- * `rush:vote` or `rush:bid`. The palette offers only the subcommands a role
+ * with `rush:add`; `bid` takes a name, which dispatch resolves through
+ * `GET /v1/rush/candidates` (`rush:view`) before it posts with `rush:bid`.
+ * The palette offers only the subcommands a role
  * holds all of (#4084, `rushSubcommandsFor`), and this table is the one
  * source of the `/rush` row's usage and description.
  */
@@ -71,12 +71,6 @@ export const RUSH_SUBCOMMANDS = [
     phrase: "add a candidate",
     usage: "add @candidate",
     permissions: ["members:view", "rush:add"],
-  },
-  {
-    name: "vote",
-    phrase: "vote on a candidate",
-    usage: "vote <candidate-id>",
-    permissions: ["members:view", "rush:view", "rush:vote"],
   },
   {
     name: "bid",
@@ -93,7 +87,7 @@ const ALL_RUSH_SUBCOMMANDS: readonly RushSubcommand[] = RUSH_SUBCOMMANDS.map(
 
 /**
  * The `/rush` subcommands `permissions` allows, in catalog order. `undefined`
- * (not read yet, or the read failed) allows all three, as `canAnnounce`'s
+ * (not read yet, or the read failed) allows them all, as `canAnnounce`'s
  * absence does: the server refuses what the role can't do anyway.
  */
 export function rushSubcommandsFor(

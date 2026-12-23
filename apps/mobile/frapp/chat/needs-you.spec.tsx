@@ -64,6 +64,14 @@ const rows = {
     day: "Yesterday",
     late: true,
   },
+  bidVote: {
+    kind: "bid-vote",
+    key: "bid-vote:v-1",
+    voteId: "v-1",
+    title: "Bid vote · 3 left",
+    detail: "Voting closes tomorrow at 8:00 PM",
+    day: "Tomorrow",
+  },
   poll: {
     ...place,
     kind: "poll",
@@ -143,6 +151,14 @@ describe("Needs you (#8301)", () => {
     expect(said()).toContain(rows.signup.title);
     await press(CHANNELS_HOME_WORDS.showLess);
     expect(said()).not.toContain(rows.signup.title);
+  });
+
+  it("opens a vote on bids, and offers no way to hide it (#7674)", async () => {
+    data.list = { rows: [rows.bidVote], reminders: [] };
+    await draw();
+    expect(find(/^Bid vote/, "onLongPress")).toEqual([]);
+    await press(/^Bid vote/);
+    expect(opened).toEqual(["/bid-vote?vote=v-1"]);
   });
 
   it("opens the task, the card in its channel and the reply in its thread", async () => {

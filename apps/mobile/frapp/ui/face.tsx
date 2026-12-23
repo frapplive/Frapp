@@ -6,7 +6,14 @@ import { color, opacity, radius, size, space, text } from "../theme";
 import { Symbol, type SymbolName } from "./symbol";
 
 export type FaceSize =
-  "tiny" | "small" | "base" | "medium" | "large" | "card" | "portrait";
+  | "tiny"
+  | "small"
+  | "base"
+  | "medium"
+  | "large"
+  | "card"
+  | "stage"
+  | "portrait";
 export type FaceShape = "person" | "thing" | "notice";
 
 type FaceProps = {
@@ -28,8 +35,9 @@ type FaceProps = {
   shape?: FaceShape;
   /**
    * 16, 24, 28, 36 or 40, as web's (`tiny`, in a reply's quote, draws the
-   * photo or the tint and no letters, #8205); `card`, 80, is the face a member's profile
-   * card leads with, over its band (Paul, 2026-12-17); `portrait`, 128, is
+   * photo or the tint and no letters, #8205); `card`, 64, is the face a member's profile
+   * card leads with, over its band (Paul, 2026-12-17); `stage`, 84, stands
+   * over the one name a vote is on (#7674); `portrait`, 128, is
    * the page's subject: your photo atop your own Profile when it has no
    * poster (Paul, 2026-12-14).
    */
@@ -200,11 +208,13 @@ const styles = StyleSheet.create({
   medium: { width: size.faceMedium, height: size.faceMedium },
   large: { width: size.faceLarge, height: size.faceLarge },
   card: { width: size.faceCard, height: size.faceCard },
+  stage: { width: size.faceStage, height: size.faceStage },
   portrait: { width: size.facePortrait, height: size.facePortrait },
   lettersSmall: { ...text("caption", "bold"), color: color.textMuted },
   lettersMedium: { ...text("meta", "bold"), color: color.textMuted },
   lettersLarge: { ...text("label", "bold"), color: color.textMuted },
   lettersCard: { ...text("displaySmall"), color: color.textMuted },
+  lettersStage: { ...text("display", "bold"), color: color.textMuted },
   lettersPortrait: { ...text("displayLarge"), color: color.textMuted },
 });
 
@@ -215,6 +225,7 @@ const SIZE = {
   medium: styles.medium,
   large: styles.large,
   card: styles.card,
+  stage: styles.stage,
   portrait: styles.portrait,
 } as const;
 
@@ -226,5 +237,6 @@ const LETTERS = {
   medium: styles.lettersMedium,
   large: styles.lettersLarge,
   card: styles.lettersCard,
+  stage: styles.lettersStage,
   portrait: styles.lettersPortrait,
 } as const;

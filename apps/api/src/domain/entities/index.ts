@@ -72,6 +72,7 @@ export * from './poll-vote.entity';
 export * from './prediction.entity';
 export * from './release-ring.entity';
 export * from './role.entity';
+export * from './rush-bid-vote.entity';
 export * from './rush-candidate.entity';
 export * from './scheduled-notification-dispatch.entity';
 export * from './school.entity';

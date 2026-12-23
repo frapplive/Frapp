@@ -127,6 +127,8 @@ export const SYMBOLS = {
   star: "star",
   unstar: "star-off",
   poll: "chart-no-axes-column",
+  /** The chapter's vote on bids: its notice, its row in Needs you, its page. */
+  vote: "vote",
   /** A sign-up, a headcount or a form: something to fill in. */
   signup: "clipboard-list",
   thumbsUp: "thumbs-up",

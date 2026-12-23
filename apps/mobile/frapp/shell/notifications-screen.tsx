@@ -46,6 +46,8 @@ const NOTICE_SYMBOLS: Record<
   activity: "activity",
   announcement: "announcement",
   notifications: "notifications",
+  recruitment: "recruitment",
+  vote: "vote",
 };
 
 /** The phone's symbol for each badge glyph (`notificationBadgeLook`). */

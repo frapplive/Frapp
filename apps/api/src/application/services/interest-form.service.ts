@@ -580,6 +580,13 @@ export class InterestFormService {
           'This prospect was given a bid or joined. Undo that before linking them.',
       });
     }
+    if (result.reason === 'vote_running') {
+      throw new ConflictError({
+        code: INTEREST_FORM_REFUSAL.namesakeInVote,
+        message:
+          'The chapter is voting on one of them. Link them once the vote ends.',
+      });
+    }
     throw namesakeGone();
   }
 

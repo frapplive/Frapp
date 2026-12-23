@@ -91,9 +91,9 @@ export const SystemPermissions = {
   MEETINGS_EDIT: 'meetings:edit',
   MEETINGS_DELETE: 'meetings:delete',
 
-  // Recruitment (#4070; the pipeline, #5924). `RUSH_VIEW_RESULTS` gates no
-  // route: it decides whether a candidate read carries `vote_count` and the
-  // rating average. `RUSH_READ_NOTES` reads notes, kept apart from
+  // Recruitment (#4070; the pipeline, #5924). `RUSH_VOTE` rates a prospect;
+  // `RUSH_VIEW_RESULTS` gates no route: it decides whether the pipeline read
+  // carries the rating average. `RUSH_READ_NOTES` reads notes, kept apart from
   // `RUSH_NOTES` (write and tag) because #4070's backfill gave `rush:notes`
   // to every member (`spec/behavior/rush.md` § Notes).
   RUSH_VIEW: 'rush:view',
@@ -102,6 +102,7 @@ export const SystemPermissions = {
   RUSH_READ_NOTES: 'rush:read_notes',
   RUSH_VOTE: 'rush:vote',
   RUSH_VIEW_RESULTS: 'rush:view_results',
+  RUSH_RUN_VOTE: 'rush:run_vote',
   RUSH_BID: 'rush:bid',
   RUSH_MANAGE: 'rush:manage',
 
