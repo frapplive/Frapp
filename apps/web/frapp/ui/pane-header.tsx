@@ -172,7 +172,7 @@ function useTray({
   const title = useRef<HTMLElement | null>(null);
   const line = useRef<HTMLElement | null>(null);
   const holders = useRef<
-    Record<(typeof TIGHT_FOLDS)[number], HTMLElement | null>
+    Record<(typeof SLOT_FOLDS)[number], HTMLElement | null>
   >({
     panes: null,
     views: null,
