@@ -72,6 +72,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Recruitment for a council can be shared with your school: add an address and tick what it sees.",
       "Recruitment no longer sends bids: give them yourself, then mark each prospect Bid given, Said no or Joined.",
       "Recruitment prospects can be invited to Frapp from their own page, and are marked Joined when they join.",
+      "Buttons and dropdowns now match everywhere, and on your phone the Directory's lists are one dropdown with counts.",
     ],
   },
   {

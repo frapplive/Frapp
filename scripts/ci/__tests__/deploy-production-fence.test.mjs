@@ -473,7 +473,7 @@ describe("DEPLOY_SHA is sourced per step, not somewhere in the file", () => {
     "Build the Vercel production bundles (web + landing)",
     "Deploy the API to Cloud Run",
     "Verify production serves the commit",
-    "Deploy the commit to Vercel production (web + landing)",
+    "Upload the commit to Vercel production (web + landing)",
   ];
 
   // A loop over an empty list passes. If the reader ever stops recognising
@@ -538,7 +538,8 @@ describe("production's steps run in the order that fails before it writes", () =
     "Deploy the API to Cloud Run",
     "Verify production serves the commit",
     "Check the API answers its clients (production)",
-    "Deploy the commit to Vercel production (web + landing)",
+    "Upload the commit to Vercel production (web + landing)",
+    "Watch the new API revision, and roll back if it fails (production)",
     "Give the beta ring this web build",
   ];
 
@@ -562,7 +563,7 @@ describe("a production deploy gives the beta ring its web build", () => {
 
   it("points the address the web app names at the deployment just uploaded", () => {
     assert.equal(beta.env.get("VERCEL_ALIAS"), BETA_HOST);
-    const upload = find("Deploy the commit to Vercel production (web + landing)");
+    const upload = find("Upload the commit to Vercel production (web + landing)");
     assert.match(upload.body, /id: upload-production/);
     assert.match(upload.body, /"web_id=\$\(grep -oP '\^vercel_deployment_id\\\[frapp-web\\\]/);
     assert.equal(
@@ -571,15 +572,15 @@ describe("a production deploy gives the beta ring its web build", () => {
     );
   });
 
-  it("warns, and passes, when the address can't be moved: production already ships the commit", () => {
-    const run = spawnSync("bash", ["-e", "-c", extractStepScript(SHARED, "Give the beta ring this web build")], {
-      cwd: REPO_ROOT,
-      encoding: "utf8",
-      // No key and no deployment id, as when the upload printed none.
-      env: { PATH: `${dirname(process.execPath)}:${process.env.PATH}` },
-    });
-    assert.equal(run.status, 0, run.stderr);
-    assert.match(run.stdout, /::warning::beta\.app\.frapp\.live was not moved/);
+  // #7341: a watch that puts the old API back fails the job, so beta keeps the web app that fits it.
+  it("comes last, only after everything before it passed, and fails the deploy when the address can't be moved", () => {
+    assert.equal(sharedSteps().at(-1).name, beta.name);
+    assert.equal(beta.if, "${{ inputs.environment == 'production' && !inputs.dry_run && inputs.scope != 'migrations-only' }}");
+    // A person may have rolled the API back during the watch, which then passes.
+    assert.match(beta.body, /set -euo pipefail\n\s+node "\$TRUSTED_CI\/verify-served-commit\.mjs"\n\s+node "\$TRUSTED_CI\/assign-vercel-alias\.mjs"/);
+    assert.equal(beta.env.get("DEPLOY_SHA"), "${{ inputs.sha }}");
+    assert.equal(beta.env.get("TRUSTED_CI"), find("Keep a trusted copy of the served-commit check").env.get("TRUSTED_CI"));
+    assert.doesNotMatch(beta.body, /continue-on-error/);
   });
 });
 
@@ -609,7 +610,8 @@ describe("the dry run rehearses the build and ships nothing", () => {
     "Deploy the API to Cloud Run",
     "Verify production serves the commit",
     "Check the API answers its clients (production)",
-    "Deploy the commit to Vercel production (web + landing)",
+    "Upload the commit to Vercel production (web + landing)",
+    "Watch the new API revision, and roll back if it fails (production)",
     "Give the beta ring this web build",
   ];
 
@@ -793,7 +795,7 @@ describe("installs run before any secret, and the trust split holds", () => {
     const verifiers = sharedSteps().filter((s) => /verify-served-commit\.mjs/.test(s.body));
     assert.deepEqual(
       verifiers.map((s) => s.name),
-      ["Verify staging serves the commit", "Verify production serves the commit"],
+      ["Verify staging serves the commit", "Verify production serves the commit", "Give the beta ring this web build"],
     );
     for (const step of verifiers) {
       assert.equal(step.env.get("TRUSTED_CI"), dir, `"${step.name}" reads another copy`);
@@ -867,7 +869,7 @@ describe("installs run before any secret, and the trust split holds", () => {
       // The key it calls the function with is the one the injection already
       // gave every step; the step names no secret of its own.
       assert.doesNotMatch(step.body, /secrets\./, `"${step.name}" passes a secret the job didn't already hold`);
-      for (const upload of ["Upload web + landing to staging", "Deploy the commit to Vercel production (web + landing)"]) {
+      for (const upload of ["Upload web + landing to staging", "Upload the commit to Vercel production (web + landing)"]) {
         assert.ok(at(step.name) < at(upload), `"${step.name}" must run before "${upload}"`);
       }
     }
@@ -877,16 +879,16 @@ describe("installs run before any secret, and the trust split holds", () => {
     assert.equal(checks[1].env.get("SERVICE_LABEL"), "frapp-api-prod");
   });
 
-  it("checks the source maps from the trusted copy, last, on a real full production run only", () => {
+  it("checks the source maps from the trusted copy, after the uploads, on a real full production run only", () => {
     const copy = sharedSteps()[at("Keep a trusted copy of the served-commit check")];
     const checks = sharedSteps().filter((s) => /verify-sentry-sourcemaps\.mjs/.test(s.body));
     assert.deepEqual(
       checks.map((s) => s.name),
       ["Check Sentry has this commit's source maps (staging)", "Check Sentry has this commit's source maps (production)"],
     );
-    // Last but for production's API watch: they judge what shipped, and only
-    // the watch, which comes after everything that ships, follows them.
-    assert.deepEqual(sharedSteps().slice(-3, -1).map((s) => s.name), checks.map((s) => s.name));
+    // They judge what was uploaded. Only production's API watch, and the
+    // beta ring's web app, which waits for it, follow them.
+    assert.deepEqual(sharedSteps().slice(-4, -2).map((s) => s.name), checks.map((s) => s.name));
     for (const step of checks) {
       assert.equal(step.env.get("TRUSTED_CI"), copy.env.get("TRUSTED_CI"), `"${step.name}" reads another copy`);
       assert.match(step.body, /run: node "\$TRUSTED_CI\/verify-sentry-sourcemaps\.mjs"/);
@@ -903,12 +905,12 @@ describe("installs run before any secret, and the trust split holds", () => {
   });
 
   // #7641: production's API watch is a step of this job, never a job of its
-  // own (a second environment gate, playbook lesson 206), runs last, from the
-  // trusted copy, on a real full run only, and watches the revision this run
+  // own (a second environment gate, playbook lesson 206), runs after everything
+  // but beta's web app, from the trusted copy, on a real full run only, and watches the revision this run
   // deployed.
-  it("watches the new API revision last, from the trusted copy, on a real full production run that moved the API", () => {
+  it("watches the new API revision after everything but beta's web app, from the trusted copy, on a real full production run that moved the API", () => {
     const copy = sharedSteps()[at("Keep a trusted copy of the served-commit check")];
-    const watch = sharedSteps().at(-1);
+    const watch = sharedSteps().at(-2);
     assert.equal(watch.name, "Watch the new API revision, and roll back if it fails (production)");
     // Not the default success(): a check that fails after the traffic move
     // (served commit, client checks, Vercel) is what the watch must undo.
@@ -925,7 +927,7 @@ describe("installs run before any secret, and the trust split holds", () => {
     // the revision this watch rolls back to, and fails without them.
     const deploy = sharedSteps()[at("Deploy the API to Cloud Run")];
     assert.equal(deploy.env.get("API_WATCH_MINUTES"), watch.env.get("API_WATCH_MINUTES"));
-    assert.ok(at(watch.name) > at("Deploy the commit to Vercel production (web + landing)"));
+    assert.ok(at(watch.name) > at("Upload the commit to Vercel production (web + landing)"));
   });
 });
 
@@ -937,7 +939,7 @@ describe("the preflight asserts against the services production ships to", () =>
   const byName = () => new Map(sharedSteps().map((step) => [step.name, step]));
   it("uses the Vercel projects the deploy steps use", () => {
     const preflight = byName().get("Provider guardrail preflight");
-    for (const name of ["Build the Vercel production bundles (web + landing)", "Deploy the commit to Vercel production (web + landing)"]) {
+    for (const name of ["Build the Vercel production bundles (web + landing)", "Upload the commit to Vercel production (web + landing)"]) {
       for (const key of ["VERCEL_WEB_PROJECT_ID", "VERCEL_LANDING_PROJECT_ID", "VERCEL_TEAM_ID"]) {
         assert.equal(preflight.env.get(key), byName().get(name).env.get(key), `${key} differs from "${name}"'s`);
       }
@@ -1179,6 +1181,8 @@ describe("SHA validation runs before the production environment (run 34234768094
       "deploy-production.yml desktop",
       "desktop-release.yml point",
       "desktop-release.yml publish",
+      "promote.yml desktop",
+      "roll-back.yml api",
     ]);
   });
 
@@ -1211,6 +1215,8 @@ describe("SHA validation runs before the production environment (run 34234768094
       ["deploy-production.yml", "desktop"],
       ["desktop-release.yml", "point", true],
       ["desktop-release.yml", "publish", true],
+      ["promote.yml", "desktop"],
+      ["roll-back.yml", "api"],
     ]) {
       const path = join(REPO_ROOT, ".github", "workflows", file);
       const steps = workflowSteps(path);

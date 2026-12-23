@@ -19,6 +19,7 @@ import {
   heldRoles,
   isBaseRole,
   isEveryoneRole,
+  midSentence,
   raised,
   type PointWords,
   type ProfileCorrectionPatch,
@@ -63,16 +64,12 @@ export type DirectorySortOption = {
   value: DirectorySort;
   /** The row in the picker: "Most points". */
   label: string;
-  /** The pill's words while it is the sort: "Sorted by most points". */
+  /** What says it is the sort, in web's pill and the phone's chip: "Sorted by most points". */
   says: string;
 };
 
 function sortOption(value: DirectorySort, label: string): DirectorySortOption {
-  return {
-    value,
-    label,
-    says: `Sorted by ${label.charAt(0).toLowerCase()}${label.slice(1)}`,
-  };
+  return { value, label, says: `Sorted by ${midSentence(label)}` };
 }
 
 /**
@@ -773,10 +770,8 @@ export const DIRECTORY_WORDS = {
   needsBaseRole: "Needs a base role",
   searchInvited: "Search invites",
   sortBy: "Sort by",
-  /** The chip a sort other than A to Z leaves under the search (#8315). */
-  sortedBy: (sort: string) => `Sorted by ${sort}`,
-  /** Its X: back to A to Z. */
-  clearSort: (sort: string) => `Stop sorting by ${sort}`,
+  /** The X on the phone's sort chip (#8315): back to A to Z. */
+  clearSort: (sort: string) => `Stop sorting by ${midSentence(sort)}`,
   loading: "Loading the directory",
   /** R15Directory: what a search that found nobody looked through. */
   nobodyNamed: (query: string) => `Nobody named ${query}`,
@@ -906,24 +901,20 @@ export const DIRECTORY_WORDS = {
   to: "To",
   /** The roles a new member joins with, and the picker it opens (#8315). */
   joinsAs: "Joins as",
-  baseRole: "Base role",
-  inviteRoles: "Roles",
-  noBaseRole: "No base role",
-  send: (count: number) =>
-    count === 0
-      ? "Send"
-      : count === 1
-        ? "Send 1 invite"
-        : `Send ${count} invites`,
+  /** Its last answer, after New Member, Actives and Alumni. */
+  noneOfThese: "None of these",
+  /**
+   * One label however many addresses are in: they are the chips above it, and
+   * a label that grew as they were typed pushed the link's buttons beside it.
+   */
+  send: "Send",
   sent: (count: number) =>
     count === 1 ? "Invite sent" : `${count} invites sent`,
   sendFailed: "Couldn't send the invites",
   someNotSent: (count: number) =>
     count === 1 ? "1 invite wasn't sent" : `${count} invites weren't sent`,
-  /** The other way in, under the addresses (#8315). */
-  orShareLink: "Or share a link",
-  linkTitle: "Invite link",
-  linkLine: (roles: string, until: string) => `Joins as ${roles} · ${until}`,
+  /** On the phone, over the buttons: "The link works until Wednesday, January 6". */
+  aboutLink: (line: string) => `The link ${midSentence(line)}`,
   makeLink: "Make a link",
   makeLinkFailed: "Couldn't make the link",
   linkLoadFailed: "Couldn't load the link",

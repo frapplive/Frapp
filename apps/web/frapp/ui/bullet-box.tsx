@@ -15,9 +15,9 @@ import {
 } from "@repo/validation";
 import { cn } from "./cn";
 import {
-  FILLED_FIELD_CLASS,
-  FILLED_FOCUS_WITHIN_CLASS,
-  FILLED_HOVER_WITHIN_CLASS,
+  FIELD_BOX_CLASS,
+  FIELD_FOCUS_WITHIN_CLASS,
+  FIELD_REST_CLASS,
 } from "./filled-field";
 import { growField } from "./grow-field";
 
@@ -139,9 +139,9 @@ export function BulletBox({
       aria-label={label}
       className={cn(
         "fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-1 fr:px-control-inset fr:py-3",
-        FILLED_FIELD_CLASS,
-        FILLED_HOVER_WITHIN_CLASS,
-        FILLED_FOCUS_WITHIN_CLASS,
+        FIELD_BOX_CLASS,
+        FIELD_REST_CLASS,
+        FIELD_FOCUS_WITHIN_CLASS,
         className,
       )}
     >

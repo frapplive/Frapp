@@ -45,7 +45,7 @@ export function mergeNotes(
  * it does.
  *
  * `server` is the notes read as it stands, once the box holds its first text.
- * The same notes are written from elsewhere (the head's Upload a meeting
+ * The same notes are written from elsewhere (the head's Upload a
  * transcript, the recorder's notes, the member's other device), so the box
  * follows it: with nothing unsaved it takes the server's text, and otherwise
  * the two are put together (`mergeNotes`) and saved. A box that didn't would

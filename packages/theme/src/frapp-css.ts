@@ -324,7 +324,15 @@ export function frappThemeVars(): readonly (readonly [
               `inset 0 1px 0 ${liftShine}, ${shadowCss(shadow[level.shadow])}`,
             ] as const,
         ),
-      ),
+      ).concat([
+        // A filled field's own fill, laid inside it. Autofill clips the
+        // field's background to its words, so while it lasts the fill is
+        // drawn by this instead (`renderFrappBase`).
+        [
+          "--shadow-field-autofill",
+          `inset 0 0 0 100vmax ${color.fillControl}`,
+        ] as const,
+      ]),
     ],
     [
       "Layers",
@@ -467,9 +475,10 @@ export function renderFrappBase(): string {
     ),
     "  /* Autofill keeps the field's words. Chromium and Safari paint their\n" +
       "   * yellow or blue behind them with `!important`; clipping the\n" +
-      "   * background to the text hides that fill (and, while the field is\n" +
-      "   * autofilled, the field's own faint fill) and leaves the border and\n" +
-      "   * its transitions alone. Firefox matches `:-webkit-autofill` too. */",
+      "   * background to the text hides that fill and leaves the border and\n" +
+      "   * its transitions alone. It hides the field's own fill too, so a\n" +
+      "   * filled field draws that as `shadow-field-autofill` meanwhile.\n" +
+      "   * Firefox matches `:-webkit-autofill` too. */",
     rule("input:-webkit-autofill,\n  textarea:-webkit-autofill", [
       "-webkit-background-clip: text",
       "background-clip: text",

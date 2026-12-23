@@ -17,7 +17,7 @@ Advisory today, and what each waits for:
 | The phone app's walk | It gates phone updates instead ([§ The emulator walk](#the-emulator-walk)). |
 | Android Kotlin compile ([`mobile-native-compile.yml`](../../.github/workflows/mobile-native-compile.yml)) | It has to move into `ci.yml` first (below). |
 | Squawk over changed migrations (a step of `lint-and-typecheck`) | Its findings need a baseline. |
-| oasdiff against the pull request's base | The web app ships with the API change. |
+| oasdiff against the pull request's base | The newest web app ships with the API change. |
 | `nestjs-typed` | It has a backlog and is set to `warn`. |
 | knip (`npm run check:knip`) | Local only until its backlog is cleared ([#4544](https://github.com/frapplive/Frapp/issues/4544)). |
 | Web and phone pairs, one side changed | Flagged, not blocked: a fix to one app is real, and the pair's own specs catch drift (Paul, 2026-12-13). |
@@ -116,7 +116,7 @@ Install the pinned binary first: `bash scripts/install-oasdiff.sh`.
 
 ### Two comparisons, two postures
 
-- `npm run check:api-breaking:shipped` compares with every build in `apps/mobile/store/shipped-builds.json`, and blocks. An installed phone app keeps the calls it was built with. A waiver goes in `apps/mobile/store/api-breaking-ignore.txt`, by the rules in [the store README](../../apps/mobile/store/README.md#shipped-builds-and-the-api-contract).
+- `npm run check:api-breaking:shipped` compares with every build in `apps/mobile/store/shipped-builds.json`, with the release stable runs and with the one Roll back would put it on (`stable/v*` tags), and blocks. An installed phone app keeps the calls it was built with, and stable's web app keeps them until the next Promote. A waiver goes in `apps/mobile/store/api-breaking-ignore.txt`, by the rules in [the store README](../../apps/mobile/store/README.md#shipped-builds-and-the-api-contract).
 - `npm run check:api-breaking -- --base origin/main` compares with the pull request's base, and only reports.
 
 If you call `oasdiff breaking` yourself, pass `--fail-on ERR`. Without it, it exits 0 on a break.

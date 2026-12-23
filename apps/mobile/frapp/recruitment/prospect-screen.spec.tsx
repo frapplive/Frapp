@@ -549,7 +549,7 @@ describe("a prospect's bid, marked by hand", () => {
     expect(labels()).not.toContain(WORDS.moreKinds);
     await press(ACTIONS.invite);
     expect(text()).toContain(DIRECTORY_WORDS.inviteTo("Northfield"));
-    await press(DIRECTORY_WORDS.send(1));
+    await press(DIRECTORY_WORDS.send);
     expect(state.calls.invite).toHaveBeenCalledWith(
       {
         role: "New Member",

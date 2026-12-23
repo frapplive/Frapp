@@ -62,7 +62,7 @@ export function openMinutesEditor(meetingId: string): void {
  *   them, which reads Asked after a press;
  * - someone else is writing them: the row says who, and offers nothing;
  * - whoever takes the minutes: the start card (notes, Draft the minutes,
- *   Upload a meeting transcript, Own notes only, the note-takers);
+ *   Upload a transcript, Own notes only, the note-takers);
  * - their own minutes being drafted: one status row; written but not posted:
  *   Minutes · Draft · Not posted yet, and Open.
  */
@@ -300,7 +300,7 @@ const selectionOf = (field: HTMLTextAreaElement) =>
 /**
  * The start card (R15Meetings, "The same meeting, for whoever takes the
  * minutes"): the notes box, saved as typing rests; Draft the minutes, grey
- * until there are notes; Upload a meeting transcript, which goes under the
+ * until there are notes; Upload a transcript, which goes under the
  * notes and drafts (#8045); Own notes only at the trailing edge; and who
  * else takes notes. A note-taker someone added sees
  * the box only, under whose minutes it feeds.

@@ -5,6 +5,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type ComponentProps,
   type ComponentPropsWithRef,
   type ReactNode,
 } from "react";
@@ -13,6 +14,11 @@ import { CONTROL_WORDS, nothingMatchesLine } from "@repo/validation";
 import { cn } from "./cn";
 import type { ControlSize } from "./control-size";
 import { useFieldControl } from "./field";
+import {
+  FIELD_FOCUS_CLASS,
+  FIELD_LINE_CLASS,
+  FIELD_REST_CLASS,
+} from "./filled-field";
 import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { Popover } from "./popover";
 import { S } from "./symbol";
@@ -137,9 +143,27 @@ export const OPTION_ROW_PICKED_CLASS = `${OPTION_ROW_SHAPE_CLASS} fr:bg-accent-s
 export const OPTION_LIST_CLASS =
   "fr:max-h-picker-list fr:overflow-y-auto fr:p-1.5 fr:outline-none";
 
-/** The search line at the top of a long picker's list. */
-export const OPTION_SEARCH_CLASS =
-  "fr:h-control-large fr:w-full fr:border-0 fr:border-b fr:border-line fr:bg-transparent fr:px-control-inset fr:font-sans fr:text-label fr:text-text fr:outline-none fr:placeholder:text-text-faint";
+/**
+ * The search line at the top of a long picker's list: a field like every
+ * other, set in as the rows under it are (the phone's picker draws the same).
+ */
+export function OptionSearch(
+  props: Omit<ComponentProps<typeof Command.Input>, "className">,
+) {
+  return (
+    <div className="fr:shrink-0 fr:px-1.5 fr:pt-1.5 fr:pb-1">
+      <Command.Input
+        {...props}
+        className={cn(
+          "fr:h-control fr:w-full fr:px-control-inset fr:font-sans fr:text-label fr:text-text fr:outline-none fr:placeholder:text-text-faint",
+          FIELD_LINE_CLASS,
+          FIELD_REST_CLASS,
+          FIELD_FOCUS_CLASS,
+        )}
+      />
+    </div>
+  );
+}
 
 export const OPTION_EMPTY_CLASS =
   "fr:px-2.5 fr:py-2 fr:text-label fr:text-text-muted";
@@ -414,12 +438,11 @@ export function PickerList<T extends string>({
       className="fr:outline-none"
     >
       {searchable ? (
-        <Command.Input
+        <OptionSearch
           autoFocus={search !== undefined}
           value={query}
           onValueChange={setQuery}
           placeholder={search ?? CONTROL_WORDS.search}
-          className={OPTION_SEARCH_CLASS}
         />
       ) : null}
       <Command.List className={OPTION_LIST_CLASS}>

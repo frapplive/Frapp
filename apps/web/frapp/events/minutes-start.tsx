@@ -21,7 +21,7 @@ type Ready = Extract<EventPage, { status: "ready" }>;
  * The one way to start a meeting's minutes while it is on, at the head's
  * right beside Take attendance, the phone's Start minutes
  * (`apps/mobile/frapp/events/minutes-bar.tsx`). Paul's ways (2026-12-15,
- * #8045) are Record, Own notes only and Upload a meeting transcript; the web
+ * #8045) are Record, Own notes only and Upload a transcript; the web
  * doesn't record from the browser yet (#8011), so it asks the other two.
  * `useMinutesBar` says when it shows: while the meeting is on, for whoever
  * records minutes, until they are posted. On the officer's own draft it

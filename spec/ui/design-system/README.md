@@ -57,7 +57,7 @@ A user must never be able to complete work the server will reject. When the app 
 - Every control that takes the keyboard shows when it has focus, and focus moves in the order things are drawn.
 - On web, a skip link takes the keyboard past the sidebar to the page (WCAG 2.4.1). The marketing site has one and the app doesn't yet (#8630).
 - A button that is only an icon has a label.
-- Text has a contrast of at least 4.5:1, and anything else that carries meaning 3:1. The one exception is the scrollbar thumb (owner, 2026-11-05).
+- Text has a contrast of at least 4.5:1, and anything else that carries meaning 3:1. The exceptions are the scrollbar thumb (owner, 2026-11-05) and a grey control's fill, which has no outline at rest (owner, 2026-12-19 and 2026-12-22).
 - A dialog hides what it covers from screen readers, takes focus when it opens, holds it while it is open and gives it back to whatever opened it. Radix gives it back only for a dialog opened by its own trigger, so a dialog opened from state has to remember its opener.
 - Under reduced motion nothing moves; a fade may stay. Nothing waits for a motion to finish, and nothing is said only by one.
 

@@ -179,8 +179,9 @@ describe("vercelDeployArgs", () => {
     assert.ok(!args.includes("--prod"), "a staging deploy must not take production traffic");
   });
 
-  it("production adds --prod", () => {
-    assert.ok(vercelDeployArgs({ target: VERCEL_TARGET_PRODUCTION, sha: SHA }).includes("--prod"));
+  it("production adds --prod, and leaves the public addresses where they are until Promote", () => {
+    const args = vercelDeployArgs({ target: VERCEL_TARGET_PRODUCTION, sha: SHA });
+    assert.ok(args.includes("--prod") && args.includes("--skip-domain"), args.join(" "));
   });
 
   // A --prebuilt upload carries NO git metadata of its own, and ADR-19's

@@ -13,6 +13,7 @@ import {
   localClock,
   localIsoDate,
 } from "@repo/formatting";
+import { midSentence } from "@repo/validation";
 
 /** What the presets send at: 9 AM, Slack's default. */
 const SCHEDULE_PRESET_HOUR = 9;
@@ -357,7 +358,7 @@ export function scheduledLine(
 /** "Tomorrow at 9:00 AM" reads "tomorrow at 9:00 AM" mid-sentence. */
 function lowerFirst(text: string): string {
   return /^(Today|Tomorrow) /.test(text)
-    ? text.charAt(0).toLowerCase() + text.slice(1)
+    ? midSentence(text)
     : text;
 }
 
