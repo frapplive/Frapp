@@ -9,7 +9,7 @@ import type {
 export interface CouncilInvite {
   link_id: string;
   council_name: string;
-  /** Whether the council recruits, so what it sees of a member chapter differs. */
+  /** Whether the council would see the chapter's sign-ups: it recruits, and the chapter has a form. */
   recruits: boolean;
   created_at: string;
 }
@@ -39,19 +39,24 @@ export async function openCouncilInvites(
     (link) => link.status === 'proposed' && link.proposed_by_side === 'council',
   );
   if (!links.length) return [];
-  const councils = new Map(
-    (await affiliations.findListings(links.map((link) => link.council_id))).map(
-      (council) => [council.id, council],
-    ),
+  const listings = new Map(
+    (
+      await affiliations.findListings([
+        chapterId,
+        ...links.map((link) => link.council_id),
+      ])
+    ).map((listing) => [listing.id, listing]),
   );
+  // An NPHC chapter has no interest form, so no council sees a sign-up of its.
+  const hasForm = listings.get(chapterId)?.org_archetype !== 'nphc';
   return links.flatMap((link) => {
-    const council = councils.get(link.council_id);
+    const council = listings.get(link.council_id);
     if (!council || heldInvite(link, council)) return [];
     return [
       {
         link_id: link.id,
         council_name: council.name,
-        recruits: runsRecruitment(council.recruitment_model),
+        recruits: hasForm && runsRecruitment(council.recruitment_model),
         created_at: link.created_at,
       },
     ];

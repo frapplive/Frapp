@@ -7,7 +7,7 @@ import { Dialog } from "../ui/dialog";
 
 /**
  * A council's invite, opened from Needs you (#8875, the same question as the
- * phone's): what the council would see, then Decline or Join. Escape and a
+ * phone's): what the council would see, then Not now, Decline or Join. Escape and a
  * click outside leave the invite waiting.
  */
 export function CouncilInviteDialog({
@@ -25,6 +25,13 @@ export function CouncilInviteDialog({
       line={asking?.line}
       actions={
         <>
+          <Button
+            variant="quiet"
+            track="Answer council invite later"
+            onClick={close}
+          >
+            {WORDS.later}
+          </Button>
           <Button
             variant="quiet"
             track="Decline council invite"

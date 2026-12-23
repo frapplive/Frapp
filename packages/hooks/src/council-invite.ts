@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   COUNCIL_INVITE_WORDS as WORDS,
   CHANNELS_HOME_WORDS,
@@ -9,9 +10,11 @@ import { useNeedsYouWrite, type NeedsYouCouncilRow } from "./needs-you";
 import { useShellLook } from "./shell-look";
 import {
   affiliationErrorCopy,
-  useDecideChapterCouncil,
+  chapterAffiliationsKey,
+  decideChapterCouncil,
 } from "./use-council-chapters";
 import type { Notice } from "./use-failure-line";
+import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 
 /**
  * A council's invite in Needs you, one set for both apps (#8875): the row
@@ -27,7 +30,9 @@ export function useCouncilInvite(notify: (notice: Notice) => void): {
   answer: (answer: "accepted" | "declined") => void;
 } {
   const chapterName = useShellLook().chapter?.name ?? "";
-  const decide = useDecideChapterCouncil().mutateAsync;
+  const client = useFrappClient();
+  const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
   const [row, setRow] = useState<NeedsYouCouncilRow | null>(null);
   const write = useNeedsYouWrite<{
     linkId: string;
@@ -35,7 +40,15 @@ export function useCouncilInvite(notify: (notice: Notice) => void): {
   }>(
     "council-invite",
     async (input) => {
-      await decide(input);
+      // Needs you is `useNeedsYouWrite`'s to refresh, once no other write is
+      // out; Settings' list of councils is refreshed here.
+      try {
+        await decideChapterCouncil(client, input);
+      } finally {
+        void queryClient.invalidateQueries({
+          queryKey: chapterAffiliationsKey(chapterId),
+        });
+      }
     },
     (read, { linkId }) => ({
       ...read,

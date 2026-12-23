@@ -271,11 +271,20 @@ describe("Needs you (#8301)", () => {
     expect(data.invite.answer).toHaveBeenCalledWith(answer);
   });
 
-  it("leaves the invite waiting on Escape", async () => {
+  it.each([
+    ["Escape", () => user.keyboard("{Escape}")],
+    [
+      COUNCIL_INVITE_WORDS.later,
+      () =>
+        user.click(
+          screen.getByRole("button", { name: COUNCIL_INVITE_WORDS.later }),
+        ),
+    ],
+  ])("leaves the invite waiting on %s", async (_how, leave) => {
     data.list = { rows: [rows.council], reminders: [] };
     data.invite.asking = { title: "Join?", line: "" };
     render(<Sections />);
-    await user.keyboard("{Escape}");
+    await leave();
     expect(data.invite.close).toHaveBeenCalled();
     expect(data.invite.answer).not.toHaveBeenCalled();
   });

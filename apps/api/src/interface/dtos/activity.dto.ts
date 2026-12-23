@@ -1699,7 +1699,7 @@ export class NeedsYouCouncilInviteDto implements CouncilInvite {
 
   @ApiProperty({
     description:
-      'Whether the council runs recruitment, so it would see who fills out the chapter’s interest form, its bids given and who joins.',
+      'Whether the council would see who fills out the chapter’s interest form, its bids given and who joins: it runs recruitment, and the chapter has a form.',
   })
   recruits: boolean;
 

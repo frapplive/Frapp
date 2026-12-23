@@ -67,7 +67,7 @@ export interface NeedsYou {
 
 /**
  * What waits on the caller in chat (#8301, `spec/behavior/activity.md` § Needs
- * you on Channels): the cards they haven't answered, the council invites they
+ * you): the cards they haven't answered, the council invites they
  * can answer for the chapter and the reminders they set. Their tasks are not
  * here; both apps already hold those.
  *

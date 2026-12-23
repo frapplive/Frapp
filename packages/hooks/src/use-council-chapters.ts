@@ -36,7 +36,7 @@ export type CouncilLink = components["schemas"]["CouncilLinkDto"];
 
 const councilChaptersKey = (councilId: string | null) =>
   ["council-chapters", councilId] as const;
-const chapterAffiliationsKey = (chapterId: string | null) =>
+export const chapterAffiliationsKey = (chapterId: string | null) =>
   ["chapter-affiliations", chapterId] as const;
 
 // The council's side ------------------------------------------------------------
@@ -223,26 +223,30 @@ export function useRequestCouncil() {
   });
 }
 
+/** The write alone, for a caller that refreshes its own reads. */
+export async function decideChapterCouncil(
+  client: ReturnType<typeof useFrappClient>,
+  input: { linkId: string; status: CouncilLinkDecision },
+): Promise<CouncilLink> {
+  const { data, error } = await client.PATCH(
+    "/v1/chapter/affiliations/councils/{linkId}",
+    {
+      params: { path: { linkId: input.linkId } },
+      body: { status: input.status },
+    },
+  );
+  if (error) throw error;
+  return data as CouncilLink;
+}
+
 /** Accepts or declines a council's invitation, withdraws a request, or leaves. */
 export function useDecideChapterCouncil() {
   const client = useFrappClient();
   const invalidate = useInvalidateChapterAffiliations();
   return useMutation({
     mutationKey: ["chapter-affiliations", "council-decide"],
-    mutationFn: async (input: {
-      linkId: string;
-      status: CouncilLinkDecision;
-    }) => {
-      const { data, error } = await client.PATCH(
-        "/v1/chapter/affiliations/councils/{linkId}",
-        {
-          params: { path: { linkId: input.linkId } },
-          body: { status: input.status },
-        },
-      );
-      if (error) throw error;
-      return data as CouncilLink;
-    },
+    mutationFn: (input: { linkId: string; status: CouncilLinkDecision }) =>
+      decideChapterCouncil(client, input),
     onSettled: invalidate,
   });
 }

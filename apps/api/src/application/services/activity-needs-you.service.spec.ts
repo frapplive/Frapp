@@ -185,6 +185,15 @@ describe('ActivityNeedsYouService', () => {
       expect(invites).toEqual([{ ...invite, recruits: false }]);
     });
 
+    it('says a chapter with no interest form shares no sign-ups', async () => {
+      const { invites } = await invitesOf(
+        [link()],
+        [council(), { id: 'chapter', org_archetype: 'nphc' }],
+      );
+
+      expect(invites).toEqual([{ ...invite, recruits: false }]);
+    });
+
     it('holds the invite of a council pending approval', async () => {
       const read = await invitesOf(
         [link()],

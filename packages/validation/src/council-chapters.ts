@@ -187,7 +187,7 @@ export const CHAPTER_AFFILIATIONS_COPY = {
   leaveSchool: "Unlink school",
   councils: "Councils",
   councilsHint:
-    "A council sees nothing of your chapter until you're a member, and never reads your chapter's data.",
+    "A council sees nothing of your chapter until you join. One that runs recruitment then sees who fills out your interest form, how many bids you give and who joins. It never sees your chat, notes or votes.",
   noCouncils: "No council at your school is on Frapp yet.",
   confirmSchoolFirst: "Confirm your school to see its councils.",
   askToJoin: "Ask to join",
@@ -221,8 +221,9 @@ export const COUNCIL_INVITE_WORDS = {
   title: (council: string) => `Join ${council}?`,
   sees: (recruits: boolean) =>
     recruits
-      ? "The council sees who fills out your interest form, how many bids you give and who joins your chapter. Not your chat, notes or votes."
-      : "The council sees that your chapter is a member. Not your chat, notes or votes.",
+      ? "The council sees everyone on your interest form, past sign-ups included, how many bids you give and who joins. It can share that with your school. It never sees your chat, notes or votes."
+      : "The council sees that your chapter is a member. It never sees your chat, notes or votes.",
+  later: "Not now",
   join: "Join",
   decline: "Decline",
   joined: (chapter: string, council: string) => `${chapter} joined ${council}`,

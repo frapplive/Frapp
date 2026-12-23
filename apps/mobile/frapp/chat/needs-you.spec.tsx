@@ -238,6 +238,15 @@ describe("Needs you (#8301)", () => {
     expect(data.invite.answer).toHaveBeenCalledWith(answer);
   });
 
+  it("leaves the invite waiting on Not now", async () => {
+    data.list = { rows: [rows.council], reminders: [] };
+    data.invite.asking = { title: "Join?", line: "" };
+    await draw();
+    await press(COUNCIL_INVITE_WORDS.later);
+    expect(data.invite.close).toHaveBeenCalled();
+    expect(data.invite.answer).not.toHaveBeenCalled();
+  });
+
   it("folds with the member's other sections", async () => {
     data.list = { rows: [rows.poll], reminders: [] };
     data.collapsed = new Set(["needs-you"]);

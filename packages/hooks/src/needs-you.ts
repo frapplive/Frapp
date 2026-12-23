@@ -31,7 +31,7 @@ import { useViewerUserId } from "./use-user";
 
 /**
  * Needs you, the section over the channel list on both apps (#8301;
- * `spec/behavior/activity.md` § Needs you on Channels): the member's own
+ * `spec/behavior/activity.md` § Needs you): the member's own
  * tasks that are due, the cards in chat they haven't answered, the council
  * invites they can answer for the chapter, and their reminders. Worked out here once; the phone draws a row's `detail`, web's
  * narrower one its `day`.

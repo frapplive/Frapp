@@ -186,7 +186,11 @@ export class SupabaseInterestFormRepository implements IInterestFormRepository {
     if (!schoolIds.length) return { schools: [], council: null };
 
     const [schoolRows, domainRows, councilLinks] = await Promise.all([
-      this.supabase.from('schools').select('id, name').in('id', schoolIds),
+      this.supabase
+        .from('schools')
+        .select('id, name')
+        .in('id', schoolIds)
+        .eq('status', 'verified'),
       this.supabase
         .from('school_email_domains')
         .select('school_id, domain')
@@ -212,8 +216,11 @@ export class SupabaseInterestFormRepository implements IInterestFormRepository {
       const domains = (domainRows.data ?? [])
         .filter((row) => row.school_id === id)
         .map((row) => row.domain);
-      return [{ id, name, domains }];
+      // A school no address can be checked against is no school to the form
+      // (`interest_form_schools`): it takes any email and feeds no council.
+      return domains.length ? [{ id, name, domains }] : [];
     });
+    if (!schools.length) return { schools: [], council: null };
 
     let council: InterestFormPlace['council'] = null;
     const councilIds = (councilLinks.data ?? []).map((row) => row.council_id);
@@ -223,7 +230,10 @@ export class SupabaseInterestFormRepository implements IInterestFormRepository {
         .select('id, name, council_school_id, council_verified_at')
         .in('id', councilIds)
         .eq('kind', 'council')
-        .in('council_school_id', schoolIds)
+        .in(
+          'council_school_id',
+          schools.map((school) => school.id),
+        )
         .not('council_verified_at', 'is', null)
         // The council the submission is pushed to: one that recruits
         // (`interest_form_push_target`), so the consent text never names a

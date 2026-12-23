@@ -267,7 +267,8 @@ export class ChapterOnboardingService {
 
     // Picking the school in set-up confirms it: the founder is the chapter's
     // officer (school-layer.md § 2.4). It joins no council; it lets the
-    // school's councils find the chapter. A failure here is reported and
+    // school's councils find the chapter, and once the school has a verified
+    // email domain the chapter's interest form takes only its addresses. A failure here is reported and
     // moves on, since an officer can link the school in Settings.
     if (dto.directory_id || dto.school_id) {
       await this.schools

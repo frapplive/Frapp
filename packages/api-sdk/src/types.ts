@@ -7242,7 +7242,7 @@ export interface paths {
         };
         /**
          * Get what waits on the caller in chat, and on their chapter’s officers
-         * @description The chat half of Needs you on Channels (`spec/behavior/activity.md` § Needs you on Channels). `asks`: open polls, sign-up sheets, headcounts and forms from others, in channels the caller can read, that they haven’t answered; soonest to close first, those with no closing time last, at most 25. A card with no closing time is left out once it is 14 days old, and one the caller hid (`PUT /v1/activity/snoozes`) while that lasts. Polls are left out while the chapter has Polls off. `council_invites`: councils that invited this chapter, for a caller who can answer (`chapter-config:manage`). `reminders`: the caller’s own message reminders, due ones newest first, then waiting ones soonest first. The caller’s tasks are not here; `GET /v1/tasks` serves them.
+         * @description The chat half of Needs you on Channels (`spec/behavior/activity.md` § Needs you). `asks`: open polls, sign-up sheets, headcounts and forms from others, in channels the caller can read, that they haven’t answered; soonest to close first, those with no closing time last, at most 25. A card with no closing time is left out once it is 14 days old, and one the caller hid (`PUT /v1/activity/snoozes`) while that lasts. Polls are left out while the chapter has Polls off. `council_invites`: councils that invited this chapter, for a caller who can answer (`chapter-config:manage`). `reminders`: the caller’s own message reminders, due ones newest first, then waiting ones soonest first. The caller’s tasks are not here; `GET /v1/tasks` serves them.
          */
         get: operations["ActivityController_getNeedsYou_v1"];
         put?: never;
@@ -17839,7 +17839,7 @@ export interface components {
              */
             link_id: string;
             council_name: string;
-            /** @description Whether the council runs recruitment, so it would see who fills out the chapter’s interest form, its bids given and who joins. */
+            /** @description Whether the council would see who fills out the chapter’s interest form, its bids given and who joins: it runs recruitment, and the chapter has a form. */
             recruits: boolean;
             /** Format: date-time */
             created_at: string;

@@ -55,6 +55,7 @@ function setup() {
   );
   act(() => result.current.open(row));
   return {
+    queryClient,
     invite: () => result.current,
     waiting: () =>
       queryClient.getQueryData<NeedsYouRead>(KEY)!.council_invites.length,
@@ -101,6 +102,24 @@ describe("useCouncilInvite (#8875)", () => {
     expect(invite().asking).toBeNull();
     expect(patch).not.toHaveBeenCalled();
     expect(waiting()).toBe(1);
+  });
+
+  it("refreshes Settings' councils, and leaves Needs you alone while another write is out", async () => {
+    const { queryClient, invite } = setup();
+    const refreshed = vi.spyOn(queryClient, "invalidateQueries");
+    // Another row's write, still on its way.
+    void queryClient
+      .getMutationCache()
+      .build(queryClient, {
+        mutationKey: ["needs-you-write", "hide"],
+        mutationFn: () => new Promise<void>(() => {}),
+      })
+      .execute(undefined);
+    act(() => invite().answer("accepted"));
+    await waitFor(() => expect(said).toHaveLength(1));
+    expect(refreshed.mock.calls.map(([filter]) => filter?.queryKey)).toEqual([
+      ["chapter-affiliations", "chapter-1"],
+    ]);
   });
 
   it("brings the row back when the answer didn't save", async () => {
