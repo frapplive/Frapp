@@ -131,6 +131,12 @@ export interface TenantSeed {
     system_key: string | null;
     name: string;
   }) => boolean;
+  /**
+   * What the caller adds to the tenant beyond the seed. It runs once the
+   * tenant's channels exist and before its founder moves in, so a tenant with
+   * somebody in it has it (#8873). A rejection undoes the tenant.
+   */
+  beforeFounder?: (tenant: Chapter) => Promise<void>;
 }
 
 export const CHAPTER_SEED: TenantSeed = {
@@ -409,15 +415,26 @@ export class ChapterService {
       // at its school, for good with nobody in it, and refuse its own
       // founder's next try (#5933, #8873). So it goes, and the cascade takes
       // everything seeded under it.
-      await this.chapterRepo.deleteUnopened(chapter.id).catch((cleanup) =>
-        reportCaughtFailure(this.logger, {
-          level: 'error',
-          site: 'tenant-seed-cleanup',
-          message: `Failed to delete tenant ${chapter.id} after its seed failed`,
-          error: cleanup,
-        }),
-      );
-      throw error;
+      const deleted = await this.chapterRepo
+        .deleteUnopened(chapter.id)
+        .catch((cleanup) => {
+          reportCaughtFailure(this.logger, {
+            level: 'error',
+            site: 'tenant-seed-cleanup',
+            message: `Failed to delete tenant ${chapter.id} after its seed failed`,
+            error: cleanup,
+          });
+          return true;
+        });
+      if (deleted) throw error;
+      // It refused: the founder is in it. They move in last, so the write
+      // landed and only its answer was lost, and the tenant is whole.
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'tenant-seed-answer-lost',
+        message: `Tenant ${chapter.id} was seeded, but the last write's answer was lost`,
+        error,
+      });
     }
 
     return chapter;
@@ -560,6 +577,8 @@ export class ChapterService {
         cause: toReportableError(err),
       });
     }
+
+    await seed.beforeFounder?.(chapter);
 
     // A chapter's founder is an active too (#5802), so their profile carries
     // a base role; a council's holds the title they picked (#5933). The

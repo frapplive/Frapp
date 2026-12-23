@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import { codeOf, statusOf } from "@repo/api-sdk";
+import { namedAnalyticsEventBody } from "@repo/observability/identified-posthog";
 import {
   startFailureReason,
   startFunnelEventName,
@@ -48,15 +49,14 @@ export function useStartFunnel({
   return useCallback<RecordStartStep>(
     (input) => {
       if (!enabled || !client) return false;
+      const body = namedAnalyticsEventBody({
+        name: startFunnelEventName(input.step),
+        app,
+        properties: startFunnelProperties(input),
+      });
+      if (!body) return false;
       void client
-        .POST("/v1/analytics/events", {
-          body: {
-            name: startFunnelEventName(input.step),
-            app,
-            properties: startFunnelProperties(input),
-          },
-          keepalive: true,
-        })
+        .POST("/v1/analytics/events", { body, keepalive: true })
         .catch(() => undefined);
       return true;
     },

@@ -7,9 +7,19 @@ import type {
 } from '#domain/repositories/chapter-directory.repository.interface';
 import { SupabaseQueryError } from '../supabase-query-error';
 import type { PagedQueryResult } from '../supabase.utils';
+import { chapterWasUsed } from './chapter-was-used';
 
 const SEARCH_COLUMNS =
   'id, org_letters, org_name, archetype, chapter_designation, university, university_short, founded_year, default_colors, website';
+
+/** A chapter that links a directory row, as `findLinkedIds` reads it. */
+interface LinkingChapter {
+  id: string;
+  directory_id: string;
+  legal_accepted_by: string | null;
+  created_at: string;
+  members: { user_id: string }[];
+}
 
 @Injectable()
 export class SupabaseChapterDirectoryRepository implements IChapterDirectoryRepository {
@@ -63,27 +73,46 @@ export class SupabaseChapterDirectoryRepository implements IChapterDirectoryRepo
   /**
    * One read of `chapters` by `directory_id`, through the service client: the
    * question crosses chapters by design (is anyone already here?), and only
-   * the directory ids come back, never a chapter's id or name. Synthetic
+   * the directory ids leave here, never which chapter it is. Synthetic
    * chapters don't count.
    */
-  async findLinkedIds(ids: readonly string[]): Promise<Set<string>> {
+  async findLinkedIds(
+    ids: readonly string[],
+    except: { startedBy: string; since: Date },
+  ): Promise<Set<string>> {
     const wanted = [...new Set(ids)].filter(Boolean);
     if (wanted.length === 0) return new Set();
     const { data, error } = await this.supabase
       .from('chapters')
-      // The inner join drops a chapter nobody is in: what a setup that failed
-      // partway leaves (#8873), which nobody could be asked to let you into.
-      .select('directory_id, members!inner(id)')
-      .limit(1, { referencedTable: 'members' })
+      .select(
+        'id, directory_id, legal_accepted_by, created_at, members(user_id)',
+      )
+      // Two tell a founder on their own from a chapter with others in it.
+      .limit(2, { referencedTable: 'members' })
       .in('directory_id', wanted)
       // A synthetic chapter (the walk chapter, #7640) never makes a real
       // chapter's row read as taken.
       .eq('synthetic', false);
     if (error) throw new SupabaseQueryError(error);
+    const chapters = (data ?? []) as unknown as LinkingChapter[];
+    const linked = await Promise.all(
+      chapters.map(async (chapter) => {
+        const [first, second] = chapter.members;
+        // What a setup that stopped partway leaves has nobody in it, and nor
+        // does a chapter whose last member deleted their account (#8873).
+        if (!first) return chapterWasUsed(this.supabase, chapter.id);
+        const theirsToOpenAgain =
+          !second &&
+          first.user_id === except.startedBy &&
+          chapter.legal_accepted_by === except.startedBy &&
+          Date.parse(chapter.created_at) >= except.since.getTime();
+        return !theirsToOpenAgain;
+      }),
+    );
     return new Set(
-      (data ?? [])
-        .map((row) => row.directory_id)
-        .filter((id): id is string => typeof id === 'string'),
+      chapters
+        .filter((_, index) => linked[index])
+        .map((chapter) => chapter.directory_id),
     );
   }
 

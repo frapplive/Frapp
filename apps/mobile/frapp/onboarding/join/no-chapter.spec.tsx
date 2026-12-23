@@ -270,6 +270,10 @@ describe("the phone's join with no invite in hand", () => {
       "start-choose-way-in",
       { outcome: "reached", has_chapter: false },
     ];
+    const refused = [
+      "start-choose-way-in",
+      { outcome: "failed", reason: "wrong_link", has_chapter: false },
+    ];
     const went = (way: string) => [
       "start-choose-way-in",
       { outcome: "finished", way, has_chapter: false },
@@ -326,13 +330,13 @@ describe("the phone's join with no invite in hand", () => {
       expect(funnel.sent()).not.toMatch(/tok-casey|Kappa|Casey/);
     });
 
-    it("counts a pasted link when a usable one is sent, not the box or a wrong one", async () => {
+    it("counts a pasted link when it opens and when it is refused, not the box", async () => {
       const funnel = funnelled();
       await press.press(JOIN_WORDS.pasteLink);
       await paste("https://example.com/rusty");
-      expect(funnel.events()).toEqual([reached]);
+      expect(funnel.events()).toEqual([reached, refused]);
       await paste("https://app.frapp.live/join?token=rusty123");
-      expect(funnel.events()).toEqual([reached, went("paste-link")]);
+      expect(funnel.events()).toEqual([reached, refused, went("paste-link")]);
       expect(funnel.sent()).not.toContain("rusty");
     });
 

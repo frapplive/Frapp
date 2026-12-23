@@ -239,7 +239,11 @@ export function NoChapter() {
               onPress={() => void out()}
             />
             {pasting ? (
-              <OtherLinkForm autoFocus onOpened={() => goBy("paste-link")} />
+              <OtherLinkForm
+                autoFocus
+                record={record}
+                hasChapter={hasChapter}
+              />
             ) : (
               <Button
                 wide
@@ -316,7 +320,8 @@ export function NoChapter() {
             <OtherLinkForm
               autoFocus
               focusRequest={asks}
-              onOpened={() => goBy("paste-link")}
+              record={record}
+              hasChapter={hasChapter}
             />
           ) : (
             <Button

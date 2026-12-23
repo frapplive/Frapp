@@ -92,13 +92,7 @@ export function FindStep({
       <OnFrappPanel
         row={onFrapp}
         onBack={() => setOnFrapp(null)}
-        onLinkOpened={() =>
-          record({
-            step: "choose-way-in",
-            outcome: "finished",
-            way: "paste-link",
-          })
-        }
+        record={record}
       />
     );
   }
@@ -249,11 +243,11 @@ function Results({
 function OnFrappPanel({
   row,
   onBack,
-  onLinkOpened,
+  record,
 }: {
   row: ChapterDirectoryResult;
   onBack: () => void;
-  onLinkOpened: () => void;
+  record: RecordStartStep;
 }) {
   const [pasting, setPasting] = useState(false);
   const name = directoryRowName(row);
@@ -284,7 +278,7 @@ function OnFrappPanel({
       panel={
         <>
           {pasting ? (
-            <OtherLinkForm autoFocus onOpened={onLinkOpened} />
+            <OtherLinkForm autoFocus record={record} />
           ) : (
             <Button
               wide

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   isApplePrivateRelay,
@@ -172,7 +172,11 @@ export function NoChapter() {
     return (
       <RelayAccount
         email={email ?? ""}
-        pasting={pasting}
+        paste={
+          pasting ? (
+            <OtherLinkForm autoFocus record={record} hasChapter={hasChapter} />
+          ) : null
+        }
         onPaste={() => setPasting(true)}
         onGo={goBy}
         leaving={leave.leaving === "sign-out"}
@@ -244,7 +248,8 @@ export function NoChapter() {
             <OtherLinkForm
               autoFocus
               focusRequest={asks}
-              onOpened={() => goBy("paste-link")}
+              record={record}
+              hasChapter={hasChapter}
             />
           ) : (
             <Button className="fr:w-full" onClick={() => setPasting(true)}>
@@ -308,14 +313,15 @@ export function NoChapter() {
  */
 function RelayAccount({
   email,
-  pasting,
+  paste,
   onPaste,
   onGo,
   leaving,
   onSignInAnotherWay,
 }: {
   email: string;
-  pasting: boolean;
+  /** The box to paste a link in, once it's asked for. */
+  paste: ReactNode;
   onPaste: () => void;
   /** The way in taken from here, for the start funnel. */
   onGo: (way: StartWay) => void;
@@ -355,9 +361,7 @@ function RelayAccount({
           >
             {SIGN_IN_WORDS.signInAnotherWay}
           </Button>
-          {pasting ? (
-            <OtherLinkForm autoFocus onOpened={() => onGo("paste-link")} />
-          ) : (
+          {paste ?? (
             <Button className="fr:w-full" onClick={onPaste}>
               {JOIN_WORDS.pasteLink}
             </Button>

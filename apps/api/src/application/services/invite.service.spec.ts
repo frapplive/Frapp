@@ -278,6 +278,7 @@ describe('InviteService', () => {
       claimSubscriptionId: jest.fn(),
       updatePaletteIfSeedUnchanged: jest.fn(),
       findCouncilBySchoolAndType: jest.fn(),
+      wasUsed: jest.fn().mockResolvedValue(false),
       deleteUnopened: jest.fn().mockResolvedValue(true),
       applySubscriptionWebhook: jest.fn(),
       create: jest.fn(),

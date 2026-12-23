@@ -64,7 +64,8 @@ export type StartFindWay = (typeof START_FIND_WAYS)[number];
 /**
  * Why a step failed, a closed set so no error text reaches analytics:
  * `already_on_frapp` (the chapter, or a council of that type at the school),
- * `not_set_up` (Frapp can't check emails at that school yet),
+ * `not_set_up` (Frapp can't check emails at that school yet), `wrong_link`
+ * (what was pasted isn't an invite, so nothing was asked of the API),
  * `rate_limited` (429), `refused` (any other 4xx, a wrong code included),
  * `offline` (no answer while the device reads offline), `server` (5xx) and
  * `other`.
@@ -72,6 +73,7 @@ export type StartFindWay = (typeof START_FIND_WAYS)[number];
 export const START_FAILURE_REASONS = [
   "already_on_frapp",
   "not_set_up",
+  "wrong_link",
   "rate_limited",
   "refused",
   "offline",

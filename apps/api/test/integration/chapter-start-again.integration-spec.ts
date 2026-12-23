@@ -18,6 +18,7 @@ import {
   ChapterOnboardingService,
   type ChapterOnboardingInput,
 } from '../../src/application/services/chapter-onboarding.service';
+import { ActivationService } from '../../src/application/services/activation.service';
 import { ChapterDirectoryService } from '../../src/application/services/chapter-directory.service';
 import { ChapterService } from '../../src/application/services/chapter.service';
 import { ChapterDirectoryModule } from '../../src/modules/chapter-directory/chapter-directory.module';
@@ -25,6 +26,8 @@ import { ChapterModule } from '../../src/modules/chapter/chapter.module';
 import { SupabaseModule } from '../../src/modules/supabase/supabase.module';
 import type { FrappSupabaseClient } from '../../src/infrastructure/supabase/database.types';
 import type { IChatChannelRepository } from '#domain/repositories/chat.repository.interface';
+import type { IChapterRepository } from '#domain/repositories/chapter.repository.interface';
+import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import {
   createServiceRoleClient,
   describeIntegration,
@@ -100,34 +103,86 @@ describeIntegration('Starting a chapter again (#8873)', () => {
     if (error) throw error;
   }
 
-  /** Whether Find your chapter says this one is on Frapp. */
-  async function markedOnFrapp(dto: ChapterOnboardingInput): Promise<boolean> {
-    const rows = await moduleRef.get(ChapterDirectoryService).search(school);
+  /** Whether Find your chapter tells this person it is on Frapp. */
+  async function markedOnFrapp(
+    dto: ChapterOnboardingInput,
+    userId: string = randomUUID(),
+  ): Promise<boolean> {
+    const rows = await moduleRef
+      .get(ChapterDirectoryService)
+      .search(userId, school);
     const row = rows.find((found) => found.id === dto.directory_id);
     if (!row) throw new Error('the directory row was not found');
     return row.on_frapp;
   }
 
-  /** What a server that stopped before the founder moved in leaves behind. */
-  async function leftover(
+  const refusal = {
+    status: 409,
+    body: { code: CHAPTER_ALREADY_ON_FRAPP_CODE },
+  };
+
+  /** The repositories the chapter service writes with, to break one. */
+  function repos() {
+    const service: unknown = moduleRef.get(ChapterService);
+    return service as {
+      channelRepo: IChatChannelRepository;
+      memberRepo: IMemberRepository;
+      chapterRepo: IChapterRepository;
+    };
+  }
+
+  /**
+   * What a server that stopped before the founder moved in leaves behind: no
+   * membership, and nothing that ran after to clean up.
+   */
+  async function stoppedPartway(
     userId: string,
     dto: ChapterOnboardingInput,
   ): Promise<string> {
-    const made = await onboarding.onboard(userId, dto);
-    await supabase.from('members').delete().eq('chapter_id', made.id);
-    const { data: channels } = await supabase
+    const stopped = new Error('the server stopped');
+    const { memberRepo, chapterRepo } = repos();
+    jest.spyOn(memberRepo, 'create').mockRejectedValueOnce(stopped);
+    jest.spyOn(chapterRepo, 'deleteUnopened').mockRejectedValueOnce(stopped);
+    await expect(onboarding.onboard(userId, dto)).rejects.toThrow();
+    jest.restoreAllMocks();
+    const [id] = await chaptersOf(userId);
+    await backdate(id);
+    return id;
+  }
+
+  async function everyoneLeaves(chapterId: string): Promise<void> {
+    const { error } = await supabase
+      .from('members')
+      .delete()
+      .eq('chapter_id', chapterId);
+    if (error) throw error;
+  }
+
+  async function deleteMessages(chapterId: string): Promise<void> {
+    const { data } = await supabase
       .from('chat_channels')
       .select('id')
-      .eq('chapter_id', made.id);
-    await supabase
+      .eq('chapter_id', chapterId);
+    const { error } = await supabase
       .from('chat_messages')
       .delete()
       .in(
         'channel_id',
-        (channels ?? []).map((channel) => channel.id),
+        (data ?? []).map((channel) => channel.id),
       );
-    await backdate(made.id);
-    return made.id;
+    if (error) throw error;
+  }
+
+  async function countOf(
+    table: 'chapter_custom_fields' | 'chapter_activation_milestones',
+    chapterId: string,
+  ): Promise<number> {
+    const { count, error } = await supabase
+      .from(table)
+      .select('id', { count: 'exact', head: true })
+      .eq('chapter_id', chapterId);
+    if (error) throw error;
+    return count ?? 0;
   }
 
   beforeAll(async () => {
@@ -174,9 +229,7 @@ describeIntegration('Starting a chapter again (#8873)', () => {
   ])('leaves nothing of %s when setup fails partway', async (_what, input) => {
     const userId = await founder();
     const dto = await input();
-    const { channelRepo } = moduleRef.get(ChapterService) as unknown as {
-      channelRepo: IChatChannelRepository;
-    };
+    const { channelRepo } = repos();
     jest
       .spyOn(channelRepo, 'createMany')
       .mockRejectedValue(new Error('pool down'));
@@ -214,32 +267,118 @@ describeIntegration('Starting a chapter again (#8873)', () => {
     },
   );
 
-  it("refuses someone else's, however old and even once everyone has left", async () => {
+  it('takes what the founder changed between the two tries', async () => {
+    const userId = await founder();
+    const dto = await listed();
+    const { id } = await onboarding.onboard(userId, {
+      ...dto,
+      branding: { ...dto.branding, colors: { accent: '#C9A56F' } },
+    });
+    const again = await onboarding.onboard(userId, {
+      ...dto,
+      org_archetype: 'npc',
+      branding: { ...dto.branding, colors: { accent: '#1F5FAF' } },
+    });
+    expect(again).toMatchObject({
+      id,
+      already_started: true,
+      org_archetype: 'npc',
+      accent_color: '#1F5FAF',
+    });
+    // The member view: what billing and the legal stamp hold stays out (#930).
+    expect(again).not.toHaveProperty('stripe_customer_id');
+    expect(again).not.toHaveProperty('legal_accepted_by');
+  });
+
+  it('answers the chapter when only the answer to the last write was lost', async () => {
+    const userId = await founder();
+    const dto = await listed();
+    const { memberRepo } = repos();
+    const create = memberRepo.create.bind(memberRepo);
+    jest.spyOn(memberRepo, 'create').mockImplementationOnce(async (data) => {
+      await create(data);
+      throw new Error('fetch failed');
+    });
+    const made = await onboarding.onboard(userId, dto);
+    expect(made.already_started).toBe(false);
+    expect(await chaptersOf(userId)).toEqual([made.id]);
+  });
+
+  it('has its fields before anyone is in it, and is greeted by the next try', async () => {
+    const userId = await founder();
+    const dto = await listed();
+    const { id } = await onboarding.onboard(userId, dto);
+    const fields = await countOf('chapter_custom_fields', id);
+    expect(fields).toBeGreaterThan(0);
+
+    // As if the server had stopped just after the founder moved in.
+    await deleteMessages(id);
+    await supabase
+      .from('chapter_activation_milestones')
+      .delete()
+      .eq('chapter_id', id);
+    // The next try lands on a server that never recorded it.
+    const activation = moduleRef.get(ActivationService, { strict: false });
+    (activation as unknown as { recorded: Set<string> }).recorded.clear();
+    const again = await onboarding.onboard(userId, dto);
+    expect(again).toMatchObject({ id, already_started: false });
+    expect(await countOf('chapter_custom_fields', id)).toBe(fields);
+    expect(await countOf('chapter_activation_milestones', id)).toBe(1);
+  });
+
+  it('leaves their own chapter open to a founder who is alone in it', async () => {
+    const userId = await founder();
+    const dto = await listed();
+    const { id } = await onboarding.onboard(userId, dto);
+    expect(await markedOnFrapp(dto, userId)).toBe(false);
+    expect(await markedOnFrapp(dto)).toBe(true);
+
+    const joined = await founder();
+    await seedRows(supabase, 'members', [
+      { user_id: joined, chapter_id: id, role_ids: [] },
+    ]);
+    expect(await markedOnFrapp(dto, userId)).toBe(true);
+  });
+
+  // Each sign that somebody was in it, on its own (`chapterWasUsed`).
+  it("refuses someone else's, with people in it and however little is left of it", async () => {
     const dto = await listed();
     const { id } = await onboarding.onboard(await founder(), dto);
-    expect(await markedOnFrapp(dto)).toBe(true);
-    const refusal = {
-      status: 409,
-      body: { code: CHAPTER_ALREADY_ON_FRAPP_CODE },
+    const refused = async () => {
+      expect(await markedOnFrapp(dto)).toBe(true);
+      await expect(
+        onboarding.onboard(await founder(), dto),
+      ).rejects.toMatchObject(refusal);
+      const { data } = await supabase
+        .from('chapters')
+        .select('id')
+        .eq('id', id);
+      expect(data).toEqual([{ id }]);
     };
-    await expect(
-      onboarding.onboard(await founder(), dto),
-    ).rejects.toMatchObject(refusal);
-
-    // Nobody is in it now, but its messages say somebody was.
-    await supabase.from('members').delete().eq('chapter_id', id);
+    await refused();
     await backdate(id);
-    await expect(
-      onboarding.onboard(await founder(), dto),
-    ).rejects.toMatchObject(refusal);
-    const { data } = await supabase.from('chapters').select('id').eq('id', id);
-    expect(data).toEqual([{ id }]);
+    await refused();
+
+    // Members only.
+    await deleteMessages(id);
+    await supabase
+      .from('chapter_activation_milestones')
+      .delete()
+      .eq('chapter_id', id);
+    await refused();
+
+    // Nobody, and no message: only the mark that its founder got in.
+    await seedRows(supabase, 'chapter_activation_milestones', [
+      { chapter_id: id, milestone: 'activation-onboarding-submitted' },
+    ]);
+    await everyoneLeaves(id);
+    await refused();
   });
 
   it('clears a setup that stopped partway, and does not call it on Frapp', async () => {
     const dto = await listed();
     const first = await founder();
-    const stopped = await leftover(first, dto);
+    const stopped = await stoppedPartway(first, dto);
     expect(await markedOnFrapp(dto)).toBe(false);
 
     const second = await founder();

@@ -72,13 +72,7 @@ export function FindStep({
       <OnFrappPanel
         row={mode.row}
         onBack={() => setMode({ kind: "search" })}
-        onLinkOpened={() =>
-          record({
-            step: "choose-way-in",
-            outcome: "finished",
-            way: "paste-link",
-          })
-        }
+        record={record}
       />
     );
   }
@@ -278,11 +272,11 @@ function SearchResults({
 function OnFrappPanel({
   row,
   onBack,
-  onLinkOpened,
+  record,
 }: {
   row: ChapterDirectoryResult;
   onBack: () => void;
-  onLinkOpened: () => void;
+  record: RecordStartStep;
 }) {
   const [pasting, setPasting] = useState(false);
   const name = directoryRowName(row);
@@ -304,7 +298,7 @@ function OnFrappPanel({
             {FOUND_WORDS.onFrappLine}
           </p>
           {pasting ? (
-            <OtherLinkForm autoFocus onOpened={onLinkOpened} />
+            <OtherLinkForm autoFocus record={record} />
           ) : (
             <Button
               variant="main"

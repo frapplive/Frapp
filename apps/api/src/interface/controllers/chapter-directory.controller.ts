@@ -1,4 +1,10 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Query,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -6,11 +12,14 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { ChapterDirectoryService } from '../../application/services/chapter-directory.service';
+import { CurrentUser } from '../decorators/current-user.decorator';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
+import { AuthSyncInterceptor } from '../interceptors/auth-sync.interceptor';
 
 @ApiTags('Chapter Directory')
 @ApiBearerAuth()
 @UseGuards(SupabaseAuthGuard)
+@UseInterceptors(AuthSyncInterceptor)
 @Controller('chapter-directory')
 export class ChapterDirectoryController {
   constructor(private readonly directoryService: ChapterDirectoryService) {}
@@ -32,9 +41,10 @@ export class ChapterDirectoryController {
       'Narrow to chapters where a word of the school name, short name or a nickname starts with this ("rens", "RPI"). Without q, lists that school\'s chapters.',
   })
   async search(
+    @CurrentUser('id') userId: string,
     @Query('q') q?: string,
     @Query('university') university?: string,
   ) {
-    return this.directoryService.search(q ?? '', university);
+    return this.directoryService.search(userId, q ?? '', university);
   }
 }

@@ -135,11 +135,16 @@ export interface IChapterRepository {
   ): Promise<AppliedSubscriptionWebhook | null>;
   create(data: Partial<Chapter>): Promise<Chapter>;
   /**
+   * Whether anybody ever got into a chapter or council (#8873): it has a
+   * member, a chat message, or an activation milestone, the first of which is
+   * recorded as its founder gets in. A setup that stopped partway has none.
+   */
+  wasUsed(id: string): Promise<boolean>;
+  /**
    * Deletes a chapter or council nobody ever got into, and through the
    * cascade everything keyed to it, and gives its address back: what a setup
-   * that failed partway leaves (#5933, #8873). It refuses, answering false, a
-   * row that has a member or a chat message, so no chapter anyone used can go
-   * this way.
+   * that failed partway leaves (#5933, #8873). It refuses, answering false,
+   * one that {@link wasUsed}, so no chapter anyone used can go this way.
    */
   deleteUnopened(id: string): Promise<boolean>;
   update(id: string, data: Partial<Chapter>): Promise<Chapter>;

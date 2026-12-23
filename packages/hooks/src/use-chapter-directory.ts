@@ -24,7 +24,9 @@ export interface ChapterDirectoryResult {
   /**
    * Whether a chapter on Frapp already links this row (#6562): Find your
    * chapter marks it "already on Frapp" and leads to joining, so nobody
-   * founds a second copy. Optional for an API that predates it.
+   * founds a second copy. False for one the caller started in the last day
+   * and is alone in, which picking the row opens again (#8873). Optional for
+   * an API that predates it.
    */
   on_frapp?: boolean;
 }

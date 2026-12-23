@@ -83,7 +83,7 @@ import {
   ChapterOnboardingService,
   welcomeGreeting,
 } from './chapter-onboarding.service';
-import { ChapterService } from './chapter.service';
+import { ChapterService, type TenantSeed } from './chapter.service';
 import { ActivationService } from './activation.service';
 import { LegalAcceptanceService } from './legal-acceptance.service';
 import { SchoolService } from './school.service';
@@ -153,16 +153,30 @@ describe('ChapterOnboardingService', () => {
   let findStartedByUserSince: jest.Mock;
   let proposeLinkFromDirectory: jest.Mock;
   let findByDirectoryId: jest.Mock;
+  let wasUsed: jest.Mock;
   let deleteUnopened: jest.Mock;
+  let updateChapter: jest.Mock;
   let findMembership: jest.Mock;
+  let countMembers: jest.Mock;
 
   beforeEach(async () => {
     findByDirectoryId = jest.fn().mockResolvedValue(null);
+    wasUsed = jest.fn().mockResolvedValue(false);
     deleteUnopened = jest.fn().mockResolvedValue(true);
+    updateChapter = jest.fn((id: string, columns: Partial<Chapter>) =>
+      Promise.resolve(standing({ id, ...columns })),
+    );
     findMembership = jest.fn().mockResolvedValue(null);
+    countMembers = jest.fn().mockResolvedValue(1);
     proposeLinkFromDirectory = jest.fn().mockResolvedValue('school-rpi');
     findStartedByUserSince = jest.fn().mockResolvedValue([]);
-    chapterService = { create: jest.fn().mockResolvedValue(makeChapter()) };
+    chapterService = {
+      create: jest.fn(async (_userId, _data, seed: TenantSeed) => {
+        const chapter = makeChapter();
+        await seed.beforeFounder?.(chapter);
+        return chapter;
+      }),
+    };
     mockActivation = { record: jest.fn().mockResolvedValue(true) };
     mockLegalAcceptance = {
       requireOrAccept: jest.fn().mockResolvedValue(undefined),
@@ -200,12 +214,17 @@ describe('ChapterOnboardingService', () => {
           useValue: {
             findStartedByUserSince,
             findByDirectoryId,
+            wasUsed,
             deleteUnopened,
+            update: updateChapter,
           },
         },
         {
           provide: MEMBER_REPOSITORY,
-          useValue: { findByUserAndChapter: findMembership },
+          useValue: {
+            findByUserAndChapter: findMembership,
+            countByChapter: countMembers,
+          },
         },
         { provide: SchoolService, useValue: { proposeLinkFromDirectory } },
       ],
@@ -233,7 +252,7 @@ describe('ChapterOnboardingService', () => {
     findByDirectoryId.mockResolvedValue(
       standing({ legal_accepted_by: 'someone-else' }),
     );
-    deleteUnopened.mockResolvedValue(false);
+    wasUsed.mockResolvedValue(true);
 
     await expect(service.onboard('user-1', directoryDto)).rejects.toMatchObject(
       {
@@ -254,6 +273,7 @@ describe('ChapterOnboardingService', () => {
       .mockResolvedValue(
         standing({ legal_accepted_by: 'someone-else', minutesOld: 0 }),
       );
+    wasUsed.mockResolvedValue(true);
     chapterService.create.mockRejectedValueOnce(directoryRowTaken());
 
     await expect(service.onboard('user-1', directoryDto)).rejects.toMatchObject(
@@ -294,6 +314,7 @@ describe('ChapterOnboardingService', () => {
         findByDirectoryId.mockResolvedValue(first);
         findStartedByUserSince.mockResolvedValue([first]);
         findMembership.mockResolvedValue({ id: 'm-1' });
+        mockActivation.record.mockResolvedValue(false);
 
         await expect(service.onboard('user-1', dto)).resolves.toMatchObject({
           id: 'standing',
@@ -301,10 +322,69 @@ describe('ChapterOnboardingService', () => {
         });
         expect(findMembership).toHaveBeenCalledWith('user-1', 'standing');
         expect(chapterService.create).not.toHaveBeenCalled();
-        expect(mockActivation.record).not.toHaveBeenCalled();
         expect(messageInsert).not.toHaveBeenCalled();
+        expect(requestInsert).not.toHaveBeenCalled();
       },
     );
+
+    it('greets a chapter the first try stopped before greeting', async () => {
+      findByDirectoryId.mockResolvedValue(standing());
+      findMembership.mockResolvedValue({ id: 'm-1' });
+      await expect(
+        service.onboard('user-1', directoryDto),
+      ).resolves.toMatchObject({ id: 'standing', already_started: false });
+      expect(messageInsert).toHaveBeenCalledTimes(1);
+    });
+
+    it('gives it what they chose last, while nobody else is in it', async () => {
+      findByDirectoryId.mockResolvedValue(
+        standing({ accent_color: '#C9A56F', org_archetype: 'ifc' }),
+      );
+      findMembership.mockResolvedValue({ id: 'm-1' });
+      const changed: ChapterOnboardingInput = {
+        ...directoryDto,
+        branding: { ...directoryDto.branding, colors: { accent: '#1F5FAF' } },
+      };
+      await expect(service.onboard('user-1', changed)).resolves.toMatchObject({
+        accent_color: '#1F5FAF',
+        org_archetype: 'nphc',
+      });
+      const [id, columns] = updateChapter.mock.calls[0];
+      expect(id).toBe('standing');
+      // The look and the type only: never who accepted the terms, or when.
+      expect(Object.keys(columns).sort()).toEqual([
+        'accent_color',
+        'branding',
+        'enabled_modules',
+        'org_archetype',
+        'theme_palette',
+        'theme_palette_engine_version',
+        'vocabulary',
+      ]);
+    });
+
+    it('changes nothing once somebody else is in it', async () => {
+      findByDirectoryId.mockResolvedValue(standing({ name: 'Zeta Beta Zeta' }));
+      findMembership.mockResolvedValue({ id: 'm-1' });
+      countMembers.mockResolvedValue(2);
+      await expect(
+        service.onboard('user-1', directoryDto),
+      ).resolves.toMatchObject({ name: 'Zeta Beta Zeta' });
+      expect(updateChapter).not.toHaveBeenCalled();
+    });
+
+    it('is refused as anyone is once the day is over', async () => {
+      findByDirectoryId.mockResolvedValue(standing({ minutesOld: 25 * 60 }));
+      findMembership.mockResolvedValue({ id: 'm-1' });
+      wasUsed.mockResolvedValue(true);
+      await expect(
+        service.onboard('user-1', directoryDto),
+      ).rejects.toMatchObject({
+        status: 409,
+        body: { code: CHAPTER_ALREADY_ON_FRAPP_CODE },
+      });
+      expect(updateChapter).not.toHaveBeenCalled();
+    });
 
     it('answers it past the daily ceiling too', async () => {
       findByDirectoryId.mockResolvedValue(standing());
@@ -319,17 +399,25 @@ describe('ChapterOnboardingService', () => {
       ).resolves.toMatchObject({ id: 'standing' });
     });
 
-    it('asks for a moment while the first try is still setting it up', async () => {
-      findByDirectoryId.mockResolvedValue(standing({ minutesOld: 0 }));
-      await expect(
-        service.onboard('user-1', directoryDto),
-      ).rejects.toMatchObject({
-        status: 503,
-        body: { code: CHAPTER_STILL_OPENING_CODE },
-      });
-      expect(deleteUnopened).not.toHaveBeenCalled();
-      expect(chapterService.create).not.toHaveBeenCalled();
-    });
+    it.each([
+      ['their own', 'user-1'],
+      ["someone else's", 'someone-else'],
+    ])(
+      'asks for a moment while %s first try is setting it up',
+      async (_whose, starter) => {
+        findByDirectoryId.mockResolvedValue(
+          standing({ minutesOld: 0, legal_accepted_by: starter }),
+        );
+        await expect(
+          service.onboard('user-1', directoryDto),
+        ).rejects.toMatchObject({
+          status: 503,
+          body: { code: CHAPTER_STILL_OPENING_CODE },
+        });
+        expect(deleteUnopened).not.toHaveBeenCalled();
+        expect(chapterService.create).not.toHaveBeenCalled();
+      },
+    );
 
     it.each([
       ['their own', directoryDto, standing()],
@@ -357,6 +445,7 @@ describe('ChapterOnboardingService', () => {
         .mockResolvedValueOnce(null)
         .mockResolvedValue(standing({ minutesOld: 0 }));
       findMembership.mockResolvedValue({ id: 'm-1' });
+      mockActivation.record.mockResolvedValue(false);
       chapterService.create.mockRejectedValueOnce(directoryRowTaken());
       await expect(
         service.onboard('user-1', directoryDto),

@@ -13,7 +13,11 @@ import {
 } from './chapter-palette';
 import { buildCustomFieldRows } from './custom-field-provisioning';
 import { LEGAL_POLICY_VERSION } from '#domain/constants/legal';
-import { ChapterService } from './chapter.service';
+import {
+  toChapterMemberView,
+  type ChapterMemberView,
+} from './chapter-member-view';
+import { CHAPTER_SEED, ChapterService } from './chapter.service';
 import { ActivationService } from './activation.service';
 import { LegalAcceptanceService } from './legal-acceptance.service';
 import { SchoolService } from './school.service';
@@ -86,12 +90,27 @@ function alreadyOnFrapp(): ConflictError {
 function stillOpening(): UnavailableError {
   return new UnavailableError({
     code: CHAPTER_STILL_OPENING_CODE,
-    message: 'Your chapter is still being set up. Try again in a moment.',
+    message: 'This chapter is still being set up. Try again in a moment.',
   });
 }
 
-/** What `onboard` answers: the chapter, and whether an earlier try made it. */
-export type OnboardedChapter = Chapter & { already_started: boolean };
+/**
+ * What `onboard` answers: the chapter as its members may read it (#930), and
+ * whether an earlier try already had it whole.
+ */
+export type OnboardedChapter = ChapterMemberView & {
+  already_started: boolean;
+};
+
+/** What the wizard's answers come to. */
+interface WizardChoices {
+  /** The type applied: the one asked for, or `ifc`. */
+  archetype: string;
+  branding: Branding;
+  customFields: CustomFieldEntry[];
+  /** What they write on the chapter's own row. */
+  columns: Partial<Chapter>;
+}
 
 /**
  * What `onboard` needs from the wizard submit.
@@ -137,13 +156,13 @@ export interface ChapterOnboardingInput {
  * Orchestrates the onboarding wizard submit (Chunk 03), entirely on the cold
  * path (NestJS + service-role Supabase), not the chat hot path:
  *  1. materialize the chapter config from the archetype seed,
- *  2. create the chapter (+ default roles / membership / channels via
- *     ChapterService.create),
- *  3. seed the archetype's default custom fields into chapter_custom_fields,
- *  4. post a one-time welcome system_audit message into #general,
- *  5. for manual-entry chapters (no directory match), record a
- *     chapter_directory_requests row so the curated seed can be backfilled;
- *     for a directory match, propose the chapter's school link (#5929).
+ *  2. create the chapter (+ default roles / channels via
+ *     ChapterService.create) and, before its founder moves in, seed the
+ *     archetype's default custom fields and, for a directory match, propose
+ *     the chapter's school link (#5929),
+ *  3. post a one-time welcome system_audit message into #general,
+ *  4. for manual-entry chapters (no directory match), record a
+ *     chapter_directory_requests row so the curated seed can be backfilled.
  */
 @Injectable()
 export class ChapterOnboardingService {
@@ -172,10 +191,11 @@ export class ChapterOnboardingService {
     userId: string,
     dto: ChapterOnboardingInput,
   ): Promise<OnboardedChapter> {
+    const choices = this.choicesOf(dto);
     // Before the daily ceiling, so a founder's second try at a chapter that
     // did open is never told they have started too many.
     const started = await this.alreadyStarted(userId, dto);
-    if (started) return { ...started, already_started: true };
+    if (started) return this.openAgain(userId, dto, choices, started);
     const refusal = await this.chapterStartRefusal(userId);
     if (refusal) throw refusal;
 
@@ -188,24 +208,8 @@ export class ChapterOnboardingService {
       dto.accept_terms_privacy,
     );
 
-    const archetypeKey = dto.org_archetype ?? 'ifc';
-    // buildChapterConfigFromArchetype deep-clones (structuredClone) the seed,
-    // so per-chapter edits never leak back into the shared catalog.
-    const seed = buildChapterConfigFromArchetype(archetypeKey);
-
-    const branding = this.normalizeBranding(dto.branding);
-    const colors = (branding.colors ?? {}) as { accent?: string };
-    const paletteColumns = this.buildPalette(colors);
-
     const config: Partial<Chapter> = {
-      org_archetype: seed.archetype,
-      enabled_modules: seed.modules,
-      // `vocabulary`/`theme_palette` are stored as loose jsonb
-      // (Record<string, unknown>) but sourced from fixed-key interfaces
-      // (VocabularyDefaults/ChapterPalette) that carry no index signature, so
-      // widen through `unknown` to keep the assignment type-check deterministic.
-      vocabulary: seed.vocabulary as unknown as Record<string, unknown>,
-      branding,
+      ...choices.columns,
       directory_id: dto.directory_id ?? null,
       // FRA-17: stamp Terms/Privacy acceptance from the session actor + server
       // clock. The DTO's @Equals(true) guarantees the admin accepted before we
@@ -214,35 +218,26 @@ export class ChapterOnboardingService {
       legal_accepted_at: new Date().toISOString(),
       legal_policy_version: LEGAL_POLICY_VERSION,
       legal_accepted_by: userId,
-      // #795: the wizard's accent never reached `chapters.accent_color`, so the
-      // column kept its schema default `#2563EB` and every surface reading it —
-      // the dashboard shell, mobile branding, the membership summary — showed
-      // Royal Blue for a chapter that had chosen something else. `branding` is
-      // authoritative; this mirrors it into the column in the same INSERT.
-      ...(colors.accent ? { accent_color: colors.accent } : {}),
-      // Always present now: `buildChapterPalette` yields at least the accent
-      // map even for a chapter that supplied no colours, because §3 defines the
-      // no-accent case as the house seed run through the same pipeline. The
-      // conditional spread this replaced could never be false. Stamped with
-      // the engine version in the same spread (#1165), so a new chapter is
-      // never mistaken for a stale one by the palette sweep.
-      ...paletteColumns,
     };
 
     let chapter: Chapter;
     try {
-      chapter = await this.chapterService.create(userId, {
-        name: dto.name,
-        university: dto.university,
-        config,
-      });
+      chapter = await this.chapterService.create(
+        userId,
+        { name: dto.name, university: dto.university, config },
+        {
+          ...CHAPTER_SEED,
+          beforeFounder: (made) =>
+            this.furnish(made.id, userId, dto, choices.customFields),
+        },
+      );
     } catch (error) {
       // Two submits for the same directory row at once both pass the read
       // above; the unique index refuses the second create (#7845). It may be
       // the founder's own first try, so the read answers again.
       if (isUniqueViolationOf(error, CHAPTERS_DIRECTORY_ID_UNIQUE)) {
         const first = await this.alreadyStarted(userId, dto);
-        if (first) return { ...first, already_started: true };
+        if (first) return this.openAgain(userId, dto, choices, first);
         throw stillOpening();
       }
       // Submits that arrive together all pass the count above; the database
@@ -251,53 +246,103 @@ export class ChapterOnboardingService {
       throw await this.startLimitFromCreateError(error, userId);
     }
 
-    // Step 1 of the activation funnel (#267). Recorded here rather than in
-    // ChapterService.create so it counts *wizard* completions specifically —
-    // the flow the funnel is measuring — and not chapters created by any other
-    // caller (tests, seeds, future admin tooling).
-    await this.activation.record(
-      chapter.id,
-      'activation-onboarding-submitted',
-      { archetype: seed.archetype },
-    );
+    await this.recordOpened(chapter.id, choices);
+    await this.greet(userId, dto, choices, chapter);
+    return { ...toChapterMemberView(chapter), already_started: false };
+  }
 
-    // Best-effort: a failed custom-field / welcome / directory-request write
-    // must not roll back an otherwise successfully created chapter, so each
-    // rejection (a PostgREST error the repository threw, or fetch/DNS/TLS) is
-    // logged and reported to Sentry here, and nowhere else.
-    // The field seed and the directory request report at `error`, not `warn`:
-    // a failure is silent from the officer's side — onboarding still returns
-    // 201 — and nothing retries either write. The field seed also fails for
-    // *every* chapter, not one, since the rows are identical each time. A
-    // wrong conflict target or a renamed column would otherwise seed nothing
-    // indefinitely with no signal above debug noise.
-    await this.provisionCustomFields(chapter.id, seed.customFields).catch(
-      (err) =>
-        reportCaughtFailure(this.logger, {
-          level: 'error',
-          site: 'onboarding-custom-field-seed',
-          message: 'Failed to provision archetype custom fields',
-          error: err,
-        }),
-    );
+  /**
+   * A founder's second try at a chapter their first one made (#8873). They
+   * may have picked another colour or kind in between, so while nobody else
+   * is in it, what they chose last is what the chapter gets. A first try that
+   * stopped just after they moved in never greeted the chapter, so this one
+   * does.
+   */
+  private async openAgain(
+    userId: string,
+    dto: ChapterOnboardingInput,
+    choices: WizardChoices,
+    first: Chapter,
+  ): Promise<OnboardedChapter> {
+    const alone = (await this.memberRepo.countByChapter(first.id)) === 1;
+    const chapter = alone
+      ? await this.chapterRepo.update(first.id, choices.columns)
+      : first;
+    const unfinished = await this.recordOpened(chapter.id, choices);
+    if (unfinished) await this.greet(userId, dto, choices, chapter);
+    return { ...toChapterMemberView(chapter), already_started: !unfinished };
+  }
 
-    await this.postWelcomeMessage(chapter.id, chapter.name, branding).catch(
-      (err) =>
-        reportCaughtFailure(this.logger, {
-          level: 'warning',
-          site: 'onboarding-welcome-message',
-          message: 'Failed to post onboarding welcome message',
-          error: err,
-        }),
-    );
+  private choicesOf(dto: ChapterOnboardingInput): WizardChoices {
+    // buildChapterConfigFromArchetype deep-clones (structuredClone) the seed,
+    // so per-chapter edits never leak back into the shared catalog.
+    const seed = buildChapterConfigFromArchetype(dto.org_archetype ?? 'ifc');
+    const branding = this.normalizeBranding(dto.branding);
+    const colors = (branding.colors ?? {}) as { accent?: string };
+    return {
+      archetype: seed.archetype,
+      branding,
+      customFields: seed.customFields,
+      columns: {
+        org_archetype: seed.archetype,
+        enabled_modules: seed.modules,
+        // `vocabulary`/`theme_palette` are stored as loose jsonb
+        // (Record<string, unknown>) but sourced from fixed-key interfaces
+        // (VocabularyDefaults/ChapterPalette) that carry no index signature, so
+        // widen through `unknown` to keep the assignment type-check deterministic.
+        vocabulary: seed.vocabulary as unknown as Record<string, unknown>,
+        branding,
+        // #795: the wizard's accent never reached `chapters.accent_color`, so the
+        // column kept its schema default `#2563EB` and every surface reading it —
+        // the dashboard shell, mobile branding, the membership summary — showed
+        // Royal Blue for a chapter that had chosen something else. `branding` is
+        // authoritative; this mirrors it into the column in the same write.
+        ...(colors.accent ? { accent_color: colors.accent } : {}),
+        // Always present now: `buildChapterPalette` yields at least the accent
+        // map even for a chapter that supplied no colours, because §3 defines the
+        // no-accent case as the house seed run through the same pipeline. The
+        // conditional spread this replaced could never be false. Stamped with
+        // the engine version in the same spread (#1165), so a new chapter is
+        // never mistaken for a stale one by the palette sweep.
+        ...this.buildPalette(colors),
+      },
+    };
+  }
 
+  /**
+   * What a chapter from the wizard has beyond its roles and channels, written
+   * before its founder moves in, so one with somebody in it has it all.
+   *
+   * Best-effort, as is {@link greet}: a failed write must not undo the
+   * chapter, so each rejection (a PostgREST error the repository threw, or
+   * fetch/DNS/TLS) is logged and reported to Sentry here, and nowhere else.
+   * The field seed reports at `error`, not `warn`: a failure is silent from
+   * the officer's side, nothing retries it, and it fails for *every* chapter,
+   * not one, since the rows are identical each time. A wrong conflict target
+   * or a renamed column would otherwise seed nothing indefinitely with no
+   * signal above debug noise.
+   */
+  private async furnish(
+    chapterId: string,
+    userId: string,
+    dto: ChapterOnboardingInput,
+    customFields: readonly CustomFieldEntry[],
+  ): Promise<void> {
+    await this.provisionCustomFields(chapterId, customFields).catch((err) =>
+      reportCaughtFailure(this.logger, {
+        level: 'error',
+        site: 'onboarding-custom-field-seed',
+        message: 'Failed to provision archetype custom fields',
+        error: err,
+      }),
+    );
     // The Find step matched a directory row: propose the chapter's link to
     // that row's school, which an officer confirms later (#5929,
     // school-layer.md § 2.4 and § 7 step 3). Nothing about the chapter
     // changes until then, so a failure here is reported and moves on.
     if (dto.directory_id) {
       await this.schools
-        .proposeLinkFromDirectory(chapter.id, dto.directory_id, userId)
+        .proposeLinkFromDirectory(chapterId, dto.directory_id, userId)
         .catch((err) =>
           reportCaughtFailure(this.logger, {
             level: 'warning',
@@ -307,15 +352,51 @@ export class ChapterOnboardingService {
           }),
         );
     }
+  }
 
+  /**
+   * Step 1 of the activation funnel (#267), and the chapter's lasting mark
+   * that its founder got in (`wasUsed`, #8873): true the first time only.
+   * Recorded here rather than in ChapterService.create so it counts *wizard*
+   * completions specifically — the flow the funnel is measuring — and not
+   * chapters created by any other caller (tests, seeds, future admin tooling).
+   */
+  private recordOpened(
+    chapterId: string,
+    { archetype }: WizardChoices,
+  ): Promise<boolean> {
+    return this.activation.record(
+      chapterId,
+      'activation-onboarding-submitted',
+      { archetype },
+    );
+  }
+
+  /** The welcome post, and a request to list a chapter the directory lacks. */
+  private async greet(
+    userId: string,
+    dto: ChapterOnboardingInput,
+    { archetype, branding }: WizardChoices,
+    chapter: Chapter,
+  ): Promise<void> {
+    await this.postWelcomeMessage(chapter.id, chapter.name, branding).catch(
+      (err) =>
+        reportCaughtFailure(this.logger, {
+          level: 'warning',
+          site: 'onboarding-welcome-message',
+          message: 'Failed to post onboarding welcome message',
+          error: err,
+        }),
+    );
     if (!dto.directory_id) {
       await this.recordDirectoryRequest(
         chapter.id,
         userId,
         dto,
         branding,
-        seed.archetype,
+        archetype,
       ).catch((err) =>
+        // `error`: silent from the officer's side, and nothing retries it.
         reportCaughtFailure(this.logger, {
           level: 'error',
           site: 'onboarding-directory-request',
@@ -324,15 +405,13 @@ export class ChapterOnboardingService {
         }),
       );
     }
-
-    return { ...chapter, already_started: false };
   }
 
   /**
    * The chapter this submit is a second try at, or null when there is none
-   * and one may be made (#8873). A founder whose first answer never arrived
-   * gets the chapter it made; one whose first try stopped partway gets the
-   * leftover cleared away. Someone else's chapter is still a 409.
+   * and one may be made (#8873). For a day, a founder whose first answer
+   * never arrived gets the chapter it made. One that stopped before anybody
+   * got in is cleared away. Someone else's chapter is still a 409.
    */
   private async alreadyStarted(
     userId: string,
@@ -343,17 +422,18 @@ export class ChapterOnboardingService {
       : await this.startedByHand(userId, dto);
     if (!standing) return null;
 
-    const own = standing.legal_accepted_by === userId;
+    const age = Date.now() - Date.parse(standing.created_at);
     if (
-      own &&
+      standing.legal_accepted_by === userId &&
+      age < DAILY_LIMIT_WINDOW_MS &&
       (await this.memberRepo.findByUserAndChapter(userId, standing.id))
     ) {
       return standing;
     }
-    if (Date.now() - Date.parse(standing.created_at) < SETUP_WINDOW_MS) {
-      throw own ? stillOpening() : alreadyOnFrapp();
+    if (!(await this.chapterRepo.wasUsed(standing.id))) {
+      if (age < SETUP_WINDOW_MS) throw stillOpening();
+      if (await this.chapterRepo.deleteUnopened(standing.id)) return null;
     }
-    if (await this.chapterRepo.deleteUnopened(standing.id)) return null;
     // Somebody is in it, or was. By hand, nothing says it is the same chapter.
     if (dto.directory_id) throw alreadyOnFrapp();
     return null;

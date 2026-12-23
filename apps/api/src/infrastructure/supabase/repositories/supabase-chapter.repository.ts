@@ -18,6 +18,7 @@ import { SupabaseQueryError } from '../supabase-query-error';
 import { readOnceShared } from '../request-reads';
 import { sharedReadKeys } from '../shared-read-keys';
 import { fetchAllPages } from '../supabase.utils';
+import { chapterWasUsed } from './chapter-was-used';
 import { forgetRequestContext } from '../request-context-cache';
 
 /**
@@ -256,20 +257,12 @@ export class SupabaseChapterRepository implements IChapterRepository {
     };
   }
 
+  wasUsed(id: string): Promise<boolean> {
+    return chapterWasUsed(this.supabase, id);
+  }
+
   async deleteUnopened(id: string): Promise<boolean> {
-    const [members, messages] = await Promise.all([
-      this.supabase.from('members').select('id').eq('chapter_id', id).limit(1),
-      this.supabase
-        .from('chat_messages')
-        .select(
-          'id, chat_channels!chat_messages_channel_id_fkey!inner(chapter_id)',
-        )
-        .eq('chat_channels.chapter_id', id)
-        .limit(1),
-    ]);
-    if (members.error) throw new SupabaseQueryError(members.error);
-    if (messages.error) throw new SupabaseQueryError(messages.error);
-    if (members.data.length > 0 || messages.data.length > 0) return false;
+    if (await this.wasUsed(id)) return false;
 
     // An address outlives its chapter so an old link never lands in another
     // one (ADR-27). Nobody ever had a link to this one, and kept, it would

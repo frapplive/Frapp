@@ -1,3 +1,9 @@
+jest.mock('@sentry/nestjs', () => ({
+  ...jest.requireActual<typeof import('@sentry/nestjs')>('@sentry/nestjs'),
+  captureException: jest.fn(),
+}));
+
+import * as Sentry from '@sentry/nestjs';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Logger } from '@nestjs/common';
 import { deriveChapterPalette } from '@repo/chapter-theme';
@@ -153,6 +159,7 @@ describe('ChapterService', () => {
       claimSubscriptionId: jest.fn(),
       updatePaletteIfSeedUnchanged: jest.fn(),
       findCouncilBySchoolAndType: jest.fn(),
+      wasUsed: jest.fn().mockResolvedValue(false),
       deleteUnopened: jest.fn().mockResolvedValue(true),
       applySubscriptionWebhook: jest.fn(),
       create: jest.fn(),
@@ -906,19 +913,47 @@ describe('ChapterService', () => {
       mockChapterRepo.create.mockResolvedValue(
         chapterFixture({ id: 'half-made', subscription_status: 'active' }),
       );
-      mockRoleTierRepo.createMany.mockRejectedValue(new Error('pool down'));
     });
+    const stopsPartway = () =>
+      mockRoleTierRepo.createMany.mockRejectedValueOnce(new Error('pool down'));
 
     it('deletes the row and rethrows', async () => {
+      stopsPartway();
       await expect(start()).rejects.toThrow('pool down');
       expect(mockChapterRepo.deleteUnopened).toHaveBeenCalledWith('half-made');
     });
 
     it('still says what failed when the delete fails too', async () => {
+      stopsPartway();
       mockChapterRepo.deleteUnopened.mockRejectedValueOnce(
         new Error('still down'),
       );
       await expect(start()).rejects.toThrow('pool down');
+      expect(Sentry.captureException).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'still down' }),
+        expect.objectContaining({
+          tags: expect.objectContaining({ caught_at: 'tenant-seed-cleanup' }),
+        }),
+      );
+    });
+
+    // The founder moves in last, so a tenant that refuses to be deleted is
+    // whole: only the answer to that last write was lost.
+    it('answers the tenant when its founder did get in', async () => {
+      mockRoleRepo.createMany.mockResolvedValueOnce(
+        mockSystemRolesForChapter('half-made'),
+      );
+      mockMemberRepo.create.mockRejectedValueOnce(new Error('fetch failed'));
+      mockChapterRepo.deleteUnopened.mockResolvedValueOnce(false);
+      await expect(start()).resolves.toMatchObject({ id: 'half-made' });
+      expect(Sentry.captureException).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'fetch failed' }),
+        expect.objectContaining({
+          tags: expect.objectContaining({
+            caught_at: 'tenant-seed-answer-lost',
+          }),
+        }),
+      );
     });
   });
 
@@ -929,16 +964,19 @@ describe('ChapterService', () => {
     mockRoleRepo.createMany.mockResolvedValueOnce(
       mockSystemRolesForChapter(chapter.id),
     );
-    await service.create('user-1', {
-      name: 'Alpha',
-      university: 'State U',
-      config: {},
-    });
+    const beforeFounder = jest.fn().mockResolvedValue(undefined);
+    await service.create(
+      'user-1',
+      { name: 'Alpha', university: 'State U', config: {} },
+      { ...CHAPTER_SEED, beforeFounder },
+    );
+    expect(beforeFounder).toHaveBeenCalledWith(chapter);
     const [membership] = mockMemberRepo.create.mock.invocationCallOrder;
     for (const earlier of [
       mockRoleTierRepo.createMany,
       mockRoleRepo.createMany,
       mockChannelRepo.createMany,
+      beforeFounder,
     ]) {
       expect(earlier.mock.invocationCallOrder.at(-1)).toBeLessThan(membership);
     }

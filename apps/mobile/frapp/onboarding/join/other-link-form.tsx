@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, type TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
+import type { RecordStartStep } from "@repo/hooks";
 import { extractInviteToken, JOIN_WORDS } from "@repo/validation";
 import { space } from "../../theme";
 import { Button } from "../../ui/button";
@@ -13,17 +14,20 @@ import { joinFlowPath } from "./join-paths";
  * too; the invite does the rest. A raw token or a whole join link both work
  * (`extractInviteToken`). Each new `focusRequest` puts the cursor back in
  * the field, for a page whose other rows lead here while it's already open.
- * `onOpened` hears that a link that works as one was sent, as it opens, and
- * never the link.
+ *
+ * With `record` it is a way in on the start funnel (#8874), which hears that
+ * a link was opened, or refused as not an invite, and never the link.
  */
 export function OtherLinkForm({
   autoFocus = false,
   focusRequest = 0,
-  onOpened,
+  record,
+  hasChapter,
 }: {
   autoFocus?: boolean;
   focusRequest?: number;
-  onOpened?: () => void;
+  record?: RecordStartStep;
+  hasChapter?: boolean;
 }) {
   const router = useRouter();
   const [value, setValue] = useState("");
@@ -36,9 +40,20 @@ export function OtherLinkForm({
     const token = extractInviteToken(value);
     if (!token) {
       setError(JOIN_WORDS.pasteWrong);
+      record?.({
+        step: "choose-way-in",
+        outcome: "failed",
+        reason: "wrong_link",
+        has_chapter: hasChapter,
+      });
       return;
     }
-    onOpened?.();
+    record?.({
+      step: "choose-way-in",
+      outcome: "finished",
+      way: "paste-link",
+      has_chapter: hasChapter,
+    });
     router.replace(joinFlowPath(token));
   };
   return (

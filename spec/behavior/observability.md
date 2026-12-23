@@ -196,6 +196,7 @@ The decision and its rejected alternatives are [ADR-22](../architecture/adr/adr-
 - A step is named by what the person is doing, never by its screen, because a rebuilt screen would otherwise start its history over.
 - Each step is one event with what happened in `outcome`, so a funnel over the names alone reads as who got to each step. Leave `start-describe-chapter` out of one, because someone who picks a listed chapter never gets there.
 - It carries values from closed sets only. Never a chapter, a school, an address or a search, nor the length of one.
+- A pasted link that isn't an invite counts as a failure (`wrong_link`) of the screen it was pasted on, though nothing was asked of the server, because the person is just as stuck.
 - An event taken while offline is lost, so `offline` is counted too low.
 - The phone opens the web app to start a council, so those steps carry `app` `web` whichever app the person came from.
 
