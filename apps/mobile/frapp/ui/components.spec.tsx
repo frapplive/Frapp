@@ -1995,15 +1995,45 @@ describe("a press that commits or answers", () => {
       <>
         <Button label="More time" onPress={vi.fn()} />
         <Button variant="quietOn" label="Following" onPress={vi.fn()} />
+        <Button variant="quietOk" label="2 hours" onPress={vi.fn()} />
         <Button variant="quietDanger" label="Discard" onPress={vi.fn()} />
       </>,
     );
-    for (const label of ["More time", "Following", "Discard"]) {
+    for (const label of ["More time", "Following", "2 hours", "Discard"]) {
       const rest = drawnStyle(pressable(label)).backgroundColor;
       const held = drawnStyle(pressable(label), true).backgroundColor;
       expect(held, label).toBe(color.fillControlPressed);
       expect(rest, label).not.toBe(color.fillControlPressed);
     }
+  });
+
+  it("a button that opens a menu draws a chevron and says when it's open (#8758)", async () => {
+    const button = (open: boolean) => (
+      <Button
+        variant="quietOk"
+        label="2 hours"
+        opensMenu
+        menuOpen={open}
+        onPress={vi.fn()}
+      />
+    );
+    await draw(button(false));
+    expect(drawnSymbol(tree!.root).name).toBe("expand");
+    expect(pressable("2 hours").props.accessibilityState.expanded).toBe(false);
+    await draw(button(true));
+    expect(pressable("2 hours").props.accessibilityState.expanded).toBe(true);
+    expect(drawnStyle(pressable("2 hours")).backgroundColor).toBe(
+      color.fillControlPressed,
+    );
+  });
+
+  it("a symbol button with nothing to do stays, and takes no press (#8758)", async () => {
+    await draw(
+      <IconButton symbol="open" label="Next week" disabled onPress={vi.fn()} />,
+    );
+    const next = pressable("Next week");
+    expect(next.props.disabled).toBe(true);
+    expect(next.props.accessibilityState.disabled).toBe(true);
   });
 });
 

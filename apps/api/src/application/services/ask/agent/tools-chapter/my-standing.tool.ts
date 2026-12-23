@@ -7,15 +7,15 @@ import type {
   AgentToolContext,
   AgentToolResult,
 } from '../agent-tool';
+import { durationWords } from '#domain/utils/duration-words';
 import {
-  duration,
   found,
   listSourceId,
   liveSource,
-  localWeekStart,
   nothing,
   percent,
 } from './chapter-tool-kit';
+import { studyLines } from './study-lines';
 
 const input = z.object({});
 type Args = z.infer<typeof input>;
@@ -29,7 +29,7 @@ type Args = z.infer<typeof input>;
 export class MyStandingAgentTool implements AgentReadTool<Args> {
   readonly name = 'my_standing';
   readonly description =
-    "Where the asking member stands with the chapter, the way their Activity page shows it: points this semester against their goal and their place, required events attended this semester and their attendance rate, service hours against their goal, and study time this week against their goal. Use it for 'am I on track' and 'what do I still need'.";
+    "Where the asking member stands with the chapter, the way their Activity page shows it: points this semester against their goal and their place, required events attended this semester and their attendance rate, service hours against their goal, and study hours against what they owe. Use it for 'am I on track' and 'what do I still need'.";
   readonly permission = SystemPermissions.MEMBERS_VIEW;
   // The route itself is always on; each part answers for its own module.
   readonly module = null;
@@ -40,12 +40,12 @@ export class MyStandingAgentTool implements AgentReadTool<Args> {
   constructor(private readonly standing: ActivityStandingService) {}
 
   async run(_args: Args, context: AgentToolContext): Promise<AgentToolResult> {
-    const { chapterId, userId, now } = context;
+    const { chapterId, userId, now, timeZone } = context;
     const standing = await this.standing.getStanding(
       chapterId,
       userId,
       context.enabledModules,
-      { now, weekStart: localWeekStart(context) },
+      { now, timeZone },
     );
     const lines: string[] = [];
     const { points, required_events: events, service, study } = standing;
@@ -77,29 +77,19 @@ export class MyStandingAgentTool implements AgentReadTool<Args> {
     }
     if (service) {
       lines.push(
-        `Your approved service time this semester: ${duration(service.approved_minutes)}.`,
-        `Your service time waiting for approval: ${duration(service.pending_minutes)}.`,
+        `Your approved service time this semester: ${durationWords(service.approved_minutes)}.`,
+        `Your service time waiting for approval: ${durationWords(service.pending_minutes)}.`,
       );
       if (service.goal_minutes !== null) {
         lines.push(
-          `Your service goal this semester: ${duration(service.goal_minutes)}.`,
+          `Your service goal this semester: ${durationWords(service.goal_minutes)}.`,
           service.approved_minutes >= service.goal_minutes
             ? 'You have reached your service goal.'
-            : `You need ${duration(service.goal_minutes - service.approved_minutes)} more of approved service to reach your goal.`,
+            : `You need ${durationWords(service.goal_minutes - service.approved_minutes)} more of approved service to reach your goal.`,
         );
       } else lines.push('You have no service goal this semester.');
     }
-    if (study) {
-      lines.push(`Your study time this week: ${duration(study.minutes)}.`);
-      if (study.goal_minutes !== null) {
-        lines.push(
-          `Your study goal for the week: ${duration(study.goal_minutes)}.`,
-          study.minutes >= study.goal_minutes
-            ? 'You have reached your study goal for the week.'
-            : `You need ${duration(study.goal_minutes - study.minutes)} more of study this week to reach your goal.`,
-        );
-      } else lines.push('You have no study goal for the week.');
-    }
+    if (study) lines.push(...studyLines(study, { now, timeZone }));
     const unread =
       standing.unavailable.length > 0
         ? `Part of the standing could not be read just now (${standing.unavailable.join(', ')}), so it is missing here, not zero.`

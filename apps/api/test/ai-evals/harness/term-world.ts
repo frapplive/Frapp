@@ -328,6 +328,7 @@ export function createTermWorld(
       color_key: 'amber',
       point_value: type.points,
       is_mandatory: type.required,
+      counts_study_hours: false,
       created_at: stamp,
       updated_at: stamp,
     }),

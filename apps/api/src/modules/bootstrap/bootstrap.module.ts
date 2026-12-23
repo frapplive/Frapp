@@ -13,7 +13,6 @@ import { NewFrappPreviewModule } from '../new-frapp-preview/new-frapp-preview.mo
 import { NotificationModule } from '../notification/notification.module';
 import { RbacModule } from '../rbac/rbac.module';
 import { ReleaseRingModule } from '../release-ring/release-ring.module';
-import { StudyModule } from '../study/study.module';
 import { UserModule } from '../user/user.module';
 
 /** `GET /v1/bootstrap` (#4709): reads from the modules whose routes it stands in for. */
@@ -30,7 +29,6 @@ import { UserModule } from '../user/user.module';
     NotificationModule,
     RbacModule,
     ReleaseRingModule,
-    StudyModule,
     UserModule,
   ],
   controllers: [BootstrapController],

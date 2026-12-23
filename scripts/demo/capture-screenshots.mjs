@@ -59,12 +59,16 @@ const ROUTES = [
   // chapter ledger opens from Chapter settings' Points page (#6030).
   ["points", "/profile?open=points", "Your points"],
   ["service", "/profile?open=service", "Your service hours"],
-  ["study", "/profile?open=study", "Your study sessions"],
+  ["study", "/profile?open=study", "Your study hours"],
   ["standings", "/members?sort=points", "Standings"],
   ["points-ledger", "/settings?tab=points&page=points-ledger", "Points ledger"],
   ["documents", "/documents", "Document library"],
   ["reports", "/settings?tab=reports&page=reports", "Reports"],
-  ["geofences", "/settings?tab=geofences&page=study-zones", "Study zones"],
+  [
+    "study-hours",
+    "/settings/chapter/points?tab=hours&view=study-hours",
+    "Study hours",
+  ],
   ["backwork", "/backwork", "Backwork archive"],
   ["settings", "/settings", "Chapter settings"],
   ["profile", "/profile", "Member profile"],

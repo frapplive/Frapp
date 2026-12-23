@@ -27,6 +27,7 @@ import {
   purposeStringProblems,
   reactNativeCoreCategories,
   requesterProblems,
+  retiredProblems,
   requiredReasonCategories,
   requiredReasonProblems,
   scanPod,
@@ -64,8 +65,8 @@ const REMOVE = { "tools:node": "remove" };
 const RECORDER =
   "requestRecordingPermissionsAsync( requestNotificationPermissionsAsync( setAudioModeAsync( allowsBackgroundRecording";
 
-/** The calls every requester but location's makes: the scanner, the picker, the recorder and dictation. */
-const NOT_LOCATION = `useCameraPermissions( requestCameraPermissionsAsync( requestMediaLibraryPermissionsAsync( requestPermissionsAsync( ${RECORDER}`;
+/** The calls every requester makes: the camera, the picker, the recorder and dictation. */
+const REQUESTERS = `requestCameraPermissionsAsync( requestMediaLibraryPermissionsAsync( requestPermissionsAsync( ${RECORDER}`;
 
 /** The app manifest `expo config --type introspect` returned when this gate landed. */
 function currentManifest() {
@@ -176,37 +177,32 @@ test("every roster entry's requester call exists in the app today", () => {
   assert.deepEqual(requesterProblems(read), []);
 });
 
-const LOCATION_GONE = (call) =>
-  [
-    `NSLocationWhenInUseUsageDescription: apps/mobile/lib/location.ts no longer calls ${call}. If the feature is gone, drop the permission and its roster entry; if the call moved, update requestedBy`,
-    `android.permission.ACCESS_FINE_LOCATION: apps/mobile/lib/location.ts no longer calls ${call}. If the feature is gone, drop the permission and its roster entry; if the call moved, update requestedBy`,
-    `android.permission.ACCESS_COARSE_LOCATION: apps/mobile/lib/location.ts no longer calls ${call}. If the feature is gone, drop the permission and its roster entry; if the call moved, update requestedBy`,
-  ];
+const LIBRARY_GONE = (call) =>
+  `NSPhotoLibraryAddUsageDescription: apps/mobile/lib/save-photos.ts no longer calls ${call}. If the feature is gone, drop the permission and its roster entry; if the call moved, update requestedBy`;
 
 test("a second requester of a shared permission is checked too (#6464)", () => {
   const read = (file) =>
     file.endsWith("attachment-upload.ts")
       ? "requestMediaLibraryPermissionsAsync("
-      : `${NOT_LOCATION} requestForegroundPermissionsAsync(`;
+      : REQUESTERS;
   const gone = (key) =>
     `${key}: apps/mobile/lib/chat/attachment-upload.ts no longer calls requestCameraPermissionsAsync. If the feature is gone, drop the permission and its roster entry; if the call moved, update requestedBy`;
   assert.deepEqual(requesterProblems(read), [gone("NSCameraUsageDescription"), gone("android.permission.CAMERA")]);
 });
 
 test("a purpose string whose feature is gone fails", () => {
-  const read = (file) => (file.endsWith("location.ts") ? "export function here() {}" : NOT_LOCATION);
-  assert.deepEqual(requesterProblems(read), LOCATION_GONE("requestForegroundPermissionsAsync"));
+  const read = (file) => (file.endsWith("save-photos.ts") ? "export function save() {}" : REQUESTERS);
+  assert.deepEqual(requesterProblems(read), [LIBRARY_GONE("requestPermissionsAsync")]);
 });
 
 test("a requester call that survives only in a comment fails", () => {
-  const live = NOT_LOCATION;
   for (const leftover of [
-    "// was requestForegroundPermissionsAsync() before the study-zone rebuild",
-    "/* requestForegroundPermissionsAsync(); */",
-    "/**\n * Calls requestForegroundPermissionsAsync() on mount.\n */",
+    "// was requestPermissionsAsync() before the album rebuild",
+    "/* requestPermissionsAsync(); */",
+    "/**\n * Calls requestPermissionsAsync() on mount.\n */",
   ]) {
-    const problems = requesterProblems((file) => (file.endsWith("location.ts") ? leftover : live));
-    assert.deepEqual(problems, LOCATION_GONE("requestForegroundPermissionsAsync"), leftover);
+    const problems = requesterProblems((file) => (file.endsWith("save-photos.ts") ? leftover : REQUESTERS));
+    assert.deepEqual(problems, [LIBRARY_GONE("requestPermissionsAsync")], leftover);
   }
 });
 
@@ -232,8 +228,46 @@ test("a /* or // inside a string, a line comment, or JSX text can't swallow a li
 });
 
 test("a deleted requester file fails", () => {
-  const problems = requesterProblems((file) => (file.endsWith("location.ts") ? null : NOT_LOCATION));
-  assert.ok(problems.some((p) => p === "NSLocationWhenInUseUsageDescription: its requester apps/mobile/lib/location.ts no longer exists"), problems.join("\n"));
+  const problems = requesterProblems((file) => (file.endsWith("save-photos.ts") ? null : REQUESTERS));
+  assert.deepEqual(problems, ["NSPhotoLibraryAddUsageDescription: its requester apps/mobile/lib/save-photos.ts no longer exists"]);
+});
+
+// ── the roster's retired entries ─────────────────────────────────────────────
+
+const LOCATION_KEYS = [
+  "NSLocationWhenInUseUsageDescription",
+  "android.permission.ACCESS_FINE_LOCATION",
+  "android.permission.ACCESS_COARSE_LOCATION",
+];
+
+test("a retired permission stays only until the version it retired under moves (#8773)", () => {
+  assert.deepEqual(retiredProblems({ version: "0.20.0", sources: [] }), []);
+  const problems = retiredProblems({ version: "0.21.0", sources: [] });
+  assert.deepEqual(problems.map((p) => p.split(":")[0]), LOCATION_KEYS);
+  for (const problem of problems) assert.match(problem, /expo\.version is now 0\.21\.0, so it leaves in this change.*#8773/);
+});
+
+test("a retired permission the app asks for again fails, and one named in a comment doesn't", () => {
+  const ask = (text) => retiredProblems({ version: "0.20.0", sources: [{ file: "apps/mobile/lib/where.ts", text }] });
+  assert.deepEqual(ask("// was requestForegroundPermissionsAsync()"), []);
+  const problems = ask("await requestForegroundPermissionsAsync();");
+  assert.deepEqual(problems.map((p) => p.split(":")[0]), LOCATION_KEYS);
+  assert.match(problems[0], /apps\/mobile\/lib\/where\.ts calls requestForegroundPermissionsAsync, but the roster says its feature is gone/);
+});
+
+test("a retired permission already gone from the build says to clear the roster", () => {
+  const plist = rosterInfoPlist();
+  delete plist.NSLocationWhenInUseUsageDescription;
+  assert.deepEqual(purposeStringProblems(plist), [
+    "iOS ships no NSLocationWhenInUseUsageDescription: its feature is gone, so take the entry off the roster too (#8773)",
+  ]);
+  const manifest = currentManifest();
+  manifest.manifest["uses-permission"] = manifest.manifest["uses-permission"].filter(
+    (entry) => entry.$["android:name"] !== "android.permission.ACCESS_FINE_LOCATION",
+  );
+  assert.deepEqual(androidPermissionProblems(manifest), [
+    "the Android manifest doesn't declare android.permission.ACCESS_FINE_LOCATION: its feature is gone, so take the entry off the roster too (#8773)",
+  ]);
 });
 
 // ── the roster's linked-only keys ────────────────────────────────────────────
@@ -248,14 +282,16 @@ test("a declined linked-only purpose string fails, because App Store Connect rej
 });
 
 test("a linked-only key has no requester to check", () => {
-  const live = `requestForegroundPermissionsAsync( ${NOT_LOCATION}`;
-  assert.deepEqual(requesterProblems(() => live), []);
+  assert.deepEqual(requesterProblems(() => REQUESTERS), []);
 });
 
-test("every iOS roster entry names exactly one of a requester or a linked API", () => {
+test("every iOS roster entry names exactly one of a requester, a linked API or the version it retired under", () => {
   for (const [key, entry] of IOS_PURPOSE_STRINGS) {
     const linked = entry.linkedBy !== undefined;
-    assert.equal(linked, entry.requestedBy === null, `${key}: requestedBy is null exactly when linkedBy is set`);
+    const retired = entry.retired !== undefined;
+    assert.ok(!(linked && retired), `${key}: linkedBy and retired are never both set`);
+    assert.equal(linked || retired, entry.requestedBy === null, `${key}: requestedBy is null exactly when linkedBy or retired is set`);
+    if (retired) continue;
     if (linked) {
       for (const field of ["packageName", "symbol"]) {
         assert.equal(typeof entry.linkedBy[field], "string", `${key}: linkedBy.${field}`);
@@ -745,7 +781,8 @@ function fixture({
   declared = DECLARED,
   podSource,
   modules,
-  location = "requestForegroundPermissionsAsync();",
+  version = "0.20.0",
+  savePhotos = "requestPermissionsAsync(true);",
   reactNativeSource = "[[NSUserDefaults standardUserDefaults] boolForKey:k]; mach_absolute_time();",
   aggregation = AGGREGATION_RB,
   reactNativePath = true,
@@ -757,12 +794,10 @@ function fixture({
     mkdirSync(dirname(join(root, rel)), { recursive: true });
     writeFileSync(join(root, rel), text);
   };
-  put("apps/mobile/components/check-in/check-in-scanner.tsx", "useCameraPermissions();");
-  put("apps/mobile/lib/location.ts", location);
   put("apps/mobile/lib/minutes/recorder/device.ts", RECORDER);
   put("apps/mobile/lib/dictation/speech.ts", "requestPermissionsAsync();");
   put("apps/mobile/lib/chat/attachment-upload.ts", "requestMediaLibraryPermissionsAsync(); requestCameraPermissionsAsync();");
-  put("apps/mobile/lib/save-photos.ts", "requestPermissionsAsync(true);");
+  put("apps/mobile/lib/save-photos.ts", savePhotos);
   const podDirs = {};
   podDirs["expo-location"] = join(root, "node_modules/expo-location/ios");
   put("node_modules/expo-location/ios/Requesters/MotionActivityPermissionRequester.swift", motionRequester);
@@ -774,6 +809,7 @@ function fixture({
   if (aggregation !== null) put("node_modules/react-native/scripts/cocoapods/privacy_manifest_utils.rb", aggregation);
   const outputs = {
     config: {
+      version,
       ios: { privacyManifests: { NSPrivacyAccessedAPITypes: declared.map((c) => ({ NSPrivacyAccessedAPIType: c })) } },
       _internal: { modResults: { ios: { infoPlist, ...(podfileProperties ? { podfileProperties } : {}) }, android: { manifest } } },
     },
@@ -837,14 +873,20 @@ test("main reads a linked-only key's symbol from the pod autolinking lists, and 
 });
 
 test("main reports a purpose string whose requester is gone", () => {
-  const f = fixture({ location: "// requestForegroundPermissionsAsync() went with study zones\nexport function here() {}" });
+  const f = fixture({ savePhotos: "// requestPermissionsAsync() went with Save to Photos\nexport function save() {}" });
   try {
     const { violations } = main(f.root, f.run);
-    assert.deepEqual(violations.map((v) => v.split(":")[0]), [
-      "NSLocationWhenInUseUsageDescription",
-      "android.permission.ACCESS_FINE_LOCATION",
-      "android.permission.ACCESS_COARSE_LOCATION",
-    ]);
+    assert.deepEqual(violations.map((v) => v.split(":")[0]), ["NSPhotoLibraryAddUsageDescription"]);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test("main reads the version from the config, so a bump that keeps a retired permission fails", () => {
+  const f = fixture({ version: "0.21.0" });
+  try {
+    const { violations } = main(f.root, f.run);
+    assert.deepEqual(violations.map((v) => v.split(":")[0]), LOCATION_KEYS);
   } finally {
     f.cleanup();
   }

@@ -254,7 +254,7 @@ _(Built 2026-11-24, #5933, with three differences from the sketch above.)_ **The
 
 **Modules don't keep a council away from chapter features. Route kinds do.**
 - `enabled_modules` is deep-merged on every config patch, and `isModuleEnabled` reads a missing key as on (`packages/validation/src/index.ts`).
-- So a module map can't lock anything. What keeps points, dues, study zones, backwork, tasks and rush away from a council is ADR-27's default: those routes serve the `chapter` kind only.
+- So a module map can't lock anything. What keeps points, dues, study hours, backwork, tasks and rush away from a council is ADR-27's default: those routes serve the `chapter` kind only.
 - The council profile's module map just decides what the council's nav shows. Polls serve the council kind too.
 - The new `council-recruitment` module key gets an explicit `false` in every chapter archetype. Its routes serve `council` only, so a chapter can't reach them whatever its map says.
 

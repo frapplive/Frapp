@@ -338,10 +338,13 @@ export function useEventAgenda(
     }
   }
 
-  // Nothing to show: a member with an empty agenda, or an editor once the
-  // meeting has started with nothing on it and no New business to open.
+  // Nothing to show: a member with an empty agenda, an editor once the
+  // meeting has started with nothing on it and no New business to open, or
+  // a study session nobody gave one.
   const visible =
-    agenda.length > 0 || reshape || memberAdds || (canEdit && showNewBusiness);
+    agenda.length > 0 ||
+    (!page.studySession &&
+      (reshape || memberAdds || (canEdit && showNewBusiness)));
 
   const indent = (id: string) =>
     change((current) => indentAgendaItem(current, id));

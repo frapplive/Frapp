@@ -54,6 +54,7 @@ import type {
   RequiredEventOfMember,
 } from '../../application/services/required-events';
 import { EventResponseDto } from './event.dto';
+import { StudyOwedDto } from './study-hours.dto';
 import { RECAP_PARTS } from '../../application/services/activity-recap.service';
 import type {
   ActivityRecap,
@@ -1329,7 +1330,21 @@ export class ActivityWeekQueryDto {
     required: false,
     format: 'date-time',
     description:
-      'Where the caller’s week begins, in their own time zone (the Study screen’s week: Sunday at midnight). Between eight days ago and a day from now: outside that, the standing answers 400 and `GET /v1/activity` counts the default week. Omitted: last Sunday at midnight UTC.',
+      'Where the caller’s week begins, in their own time zone (Sunday at midnight). Between eight days ago and a day from now: outside that, the recap answers 400 and `GET /v1/activity` counts the default week. Omitted: last Sunday at midnight UTC.',
+  })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  week_start?: string;
+}
+
+/** `GET /v1/activity/standing`'s query, which the read no longer uses. */
+export class StandingQueryDto {
+  @ApiProperty({
+    required: false,
+    format: 'date-time',
+    deprecated: true,
+    description:
+      'Ignored: the week is worked out from `X-Time-Zone`. Still accepted from builds that send it.',
   })
   @IsOptional()
   @IsISO8601({ strict: true })
@@ -1483,7 +1498,7 @@ export class StandingServiceDto implements StandingService {
 export class StandingStudyDto implements StandingStudy {
   @ApiProperty({
     description:
-      'Minutes from study sessions that started this week and have ended.',
+      'Study minutes that count this week, Sunday to Saturday where the caller is.',
   })
   minutes: number;
 
@@ -1494,9 +1509,19 @@ export class StandingStudyDto implements StandingStudy {
     type: Number,
     nullable: true,
     description:
-      'The caller’s study goal for the week in minutes (#1062), or null for none.',
+      'What the caller owes every week in minutes, or null. `owed` also says what is owed once.',
   })
   goal_minutes: number | null;
+
+  @ApiProperty({ description: 'Study minutes that count this semester.' })
+  semester_minutes: number;
+
+  @ApiProperty({
+    type: StudyOwedDto,
+    nullable: true,
+    description: 'What the caller owes now (#8758), or null for nothing.',
+  })
+  owed: StudyOwedDto | null;
 }
 
 export class ActivityStandingDto implements ActivityStanding {

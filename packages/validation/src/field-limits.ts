@@ -39,19 +39,14 @@ export const ROLE_TIER_NAME_MAX_LENGTH = 80;
  * uncapped write is not fully reversible.
  *
  * Deliberately not a list. Three review rounds each enumerated the award paths
- * and each undercounted — attendance, tasks, study, and service accrual all
+ * and each undercounted — attendance, tasks and service accrual all
  * write this column, some through Postgres RPCs rather than a service. The
  * authoritative enumeration is the table in `dto-constraint-coverage.spec.ts`,
  * which fails in CI; prose that counts them rots silently. When you add an
  * award path, add its row there.
  *
- * One real exception, stated rather than glossed: a study award is
- * `intervals × points_per_interval`, and the interval count comes from
- * server-measured session length rather than the request, so bounding the input
- * cannot bound the row. Clamping that computed award is a product decision
- * tracked in #948. Service accrual looks similar but is not: its award is
- * `floor(duration_minutes / minutesPerPoint)` with `minutesPerPoint >= 1`, so
- * capping `duration_minutes` bounds the row provably.
+ * Service accrual's award is `floor(duration_minutes / minutesPerPoint)` with
+ * `minutesPerPoint >= 1`, so capping `duration_minutes` bounds the row.
  *
  * It also keeps the value inside `int4`: `point_transactions.amount` and
  * `events.point_value` are both `int`, so an unbounded `@IsInt()` overflows

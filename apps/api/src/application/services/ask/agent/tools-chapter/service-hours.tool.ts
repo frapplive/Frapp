@@ -8,10 +8,10 @@ import type {
   AgentToolContext,
   AgentToolResult,
 } from '../agent-tool';
+import { durationWords } from '#domain/utils/duration-words';
 import {
   count,
   dayArg,
-  duration,
   fitRows,
   found,
   holds,
@@ -117,11 +117,11 @@ export class ServiceHoursAgentTool implements AgentReadTool<Args> {
       `Approved service from ${longDay(days.from, timeZone)} to ${longDay(days.to, timeZone)}.`,
       `Members with approved service in that range: ${logged.length}.`,
       `Active members with none in that range: ${none.length} of ${active}.`,
-      `The chapter's approved service in that range: ${duration(total)}.`,
+      `The chapter's approved service in that range: ${durationWords(total)}.`,
       ...(approves
         ? [
             `Active members with nothing logged in that range, approved or waiting: ${nothingLogged.length} of ${active}.`,
-            `Entries waiting for approval: ${waiting.length}, ${duration(waiting.reduce((sum, entry) => sum + entry.duration_minutes, 0))} in all.`,
+            `Entries waiting for approval: ${waiting.length}, ${durationWords(waiting.reduce((sum, entry) => sum + entry.duration_minutes, 0))} in all.`,
           ]
         : []),
     ];
@@ -129,14 +129,14 @@ export class ServiceHoursAgentTool implements AgentReadTool<Args> {
       .slice(0, WAITING_LIMIT)
       .map(
         (entry) =>
-          `Waiting for approval: ${people.name(entry.user_id)}, ${duration(entry.duration_minutes)} on ${longDay(entry.date, timeZone)}.`,
+          `Waiting for approval: ${people.name(entry.user_id)}, ${durationWords(entry.duration_minutes)} on ${longDay(entry.date, timeZone)}.`,
       );
     const rows = [
       ...[...logged]
         .sort((a, b) => b.total_minutes - a.total_minutes)
         .map(
           (row) =>
-            `${people.name(row.user_id)}: ${duration(row.total_minutes)} across ${count(row.entry_count, 'entry', 'entries')}.`,
+            `${people.name(row.user_id)}: ${durationWords(row.total_minutes)} across ${count(row.entry_count, 'entry', 'entries')}.`,
         ),
       ...none.map((profile) => {
         const held = waitingInRange.get(profile.user_id);

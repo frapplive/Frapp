@@ -76,7 +76,9 @@ describe("createQueryErrorReporter", () => {
       expect(report!.level).toBe("warning");
       expect(report!.error).toBeInstanceOf(Error);
       expect(report!.error.name).toBe("ApiError");
-      expect(report!.error.message).toBe('query "members" answered 503 (DEGRADED)');
+      expect(report!.error.message).toBe(
+        'query "members" answered 503 (DEGRADED)',
+      );
       expect(report!.fingerprint).toEqual([
         "react-query",
         "query",
@@ -97,10 +99,17 @@ describe("createQueryErrorReporter", () => {
 
     it("never carries the server's message or any key segment after the root", () => {
       const h = harness();
-      h.query(apiBody(500), ["search", CHAPTER_ID, "jamie's lost jacket", "chan-1"]);
+      h.query(apiBody(500), [
+        "search",
+        CHAPTER_ID,
+        "jamie's lost jacket",
+        "chan-1",
+      ]);
 
       const serialized = JSON.stringify(h.reports, (_key, value: unknown) =>
-        value instanceof Error ? { name: value.name, message: value.message } : value,
+        value instanceof Error
+          ? { name: value.name, message: value.message }
+          : value,
       );
       expect(h.reports).toHaveLength(1);
       expect(serialized).toContain('"search"');
@@ -187,10 +196,6 @@ describe("createQueryErrorReporter", () => {
 
     it("leaves out a 4xx whose code is member-caused: normal use, nothing to fix", () => {
       const h = harness();
-      h.mutation(apiBody(400, { code: "study.outside_zone" }), [
-        "study-sessions",
-        "start-study-session",
-      ]);
       h.mutation(apiBody(400, { code: "attendance.check_in.window_closed" }), [
         "attendance",
         "check-in",
@@ -378,7 +383,9 @@ describe("createQueryErrorReporter", () => {
       const roots = ["user", "tasks", "points", "channels", "events"];
       for (const root of roots) {
         h.query(
-          new ExpoFetchError("UnexpectedException: The network connection was lost."),
+          new ExpoFetchError(
+            "UnexpectedException: The network connection was lost.",
+          ),
           [root, CHAPTER_ID],
         );
       }
@@ -387,7 +394,10 @@ describe("createQueryErrorReporter", () => {
       );
       expect(h.reports.map((r) => r.tags.query_key_root)).toEqual(roots);
       // The rate limit is per root: the same root again inside the window is held.
-      h.query(new ExpoFetchError("UnexpectedException: cancelled"), ["user", CHAPTER_ID]);
+      h.query(new ExpoFetchError("UnexpectedException: cancelled"), [
+        "user",
+        CHAPTER_ID,
+      ]);
       expect(h.reports).toHaveLength(roots.length);
     });
 
@@ -401,9 +411,20 @@ describe("createQueryErrorReporter", () => {
 
   describe("a fetch-shaped message that is not a dead fetch", () => {
     it.each([
-      ["a chunk that failed to load", new TypeError("Failed to fetch dynamically imported module: https://app.frapp.live/_next/a.js")],
-      ["a plain Error with a dead-fetch message", new Error("Network request failed")],
-      ["a TypeError with text after the message", new TypeError("Load failed for good")],
+      [
+        "a chunk that failed to load",
+        new TypeError(
+          "Failed to fetch dynamically imported module: https://app.frapp.live/_next/a.js",
+        ),
+      ],
+      [
+        "a plain Error with a dead-fetch message",
+        new Error("Network request failed"),
+      ],
+      [
+        "a TypeError with text after the message",
+        new TypeError("Load failed for good"),
+      ],
     ])("reports %s as an exception", (_label, error) => {
       const h = harness();
       h.query(error);
@@ -416,7 +437,9 @@ describe("createQueryErrorReporter", () => {
   describe("an exception thrown inside a queryFn", () => {
     it("passes the Error on as it is and keeps Sentry's own grouping", () => {
       const h = harness();
-      const thrown = new TypeError("Cannot read properties of undefined (reading 'map')");
+      const thrown = new TypeError(
+        "Cannot read properties of undefined (reading 'map')",
+      );
       h.query(thrown, ["polls", CHAPTER_ID]);
       expect(h.reports).toHaveLength(1);
       expect(h.reports[0]!.error).toBe(thrown);
@@ -443,10 +466,15 @@ describe("createQueryErrorReporter", () => {
     });
 
     it("reads a reworded failure by its cause, so a refusal or a timeout is not our bug (#8706)", () => {
-      const reworded = (cause: unknown) => new Error("Couldn't send your answers", { cause });
+      const reworded = (cause: unknown) =>
+        new Error("Couldn't send your answers", { cause });
       const h = harness();
-      h.mutation(reworded(apiBody(400, { code: "FORM_CLOSED" })), ["form-answers"]);
-      h.mutation(reworded(new TypeError("Network request timed out")), ["events"]);
+      h.mutation(reworded(apiBody(400, { code: "FORM_CLOSED" })), [
+        "form-answers",
+      ]);
+      h.mutation(reworded(new TypeError("Network request timed out")), [
+        "events",
+      ]);
       h.mutation(reworded(apiBody(401)), ["form-answers"]);
       h.mutation(reworded(new RangeError("our bug")), ["polls"]);
       expect(h.reports.map((r) => [r.tags.query_failure, r.level])).toEqual([
@@ -474,11 +502,17 @@ describe("createQueryErrorReporter", () => {
 
     it("limits per error type and message, so a second bug under one root still reports", () => {
       const h = harness();
-      h.query(new TypeError("Cannot read properties of undefined (reading 'map')"));
-      h.query(new TypeError("Cannot read properties of undefined (reading 'map')"));
+      h.query(
+        new TypeError("Cannot read properties of undefined (reading 'map')"),
+      );
+      h.query(
+        new TypeError("Cannot read properties of undefined (reading 'map')"),
+      );
       h.query(new TypeError("Cannot read properties of null (reading 'id')"));
       h.query(new RangeError("Cannot read properties of null (reading 'id')"));
-      expect(h.reports.map((r) => `${r.error.name}: ${r.error.message}`)).toEqual([
+      expect(
+        h.reports.map((r) => `${r.error.name}: ${r.error.message}`),
+      ).toEqual([
         "TypeError: Cannot read properties of undefined (reading 'map')",
         "TypeError: Cannot read properties of null (reading 'id')",
         "RangeError: Cannot read properties of null (reading 'id')",
@@ -487,7 +521,11 @@ describe("createQueryErrorReporter", () => {
 
     it("takes the query hash out of TanStack's own errors, leaving the original alone", () => {
       const h = harness();
-      const queryKey = ["backwork", CHAPTER_ID, { search: "jamie's lost jacket" }];
+      const queryKey = [
+        "backwork",
+        CHAPTER_ID,
+        { search: "jamie's lost jacket" },
+      ];
       const queryHash = JSON.stringify(queryKey);
       const thrown = new Error(`${queryHash} data is undefined`);
       h.query(thrown, queryKey, queryHash);
@@ -537,8 +575,12 @@ describe("createQueryErrorReporter", () => {
         ["react-query", "mutation", "chapter-config", "409"],
         ["react-query", "mutation", "unkeyed", "409"],
       ]);
-      expect(h.reports[1]!.error.message).toBe('mutation "unkeyed" answered 409');
-      expect(JSON.stringify(h.reports.map((r) => r.tags))).not.toContain("member text");
+      expect(h.reports[1]!.error.message).toBe(
+        'mutation "unkeyed" answered 409',
+      );
+      expect(JSON.stringify(h.reports.map((r) => r.tags))).not.toContain(
+        "member text",
+      );
     });
   });
 
@@ -551,7 +593,12 @@ describe("createQueryErrorReporter", () => {
         expect(report.tags).not.toHaveProperty("request_id");
         expect(report.tags).not.toHaveProperty("error_code");
       }
-      expect(h.reports[0]!.fingerprint).toEqual(["react-query", "query", "members", "500"]);
+      expect(h.reports[0]!.fingerprint).toEqual([
+        "react-query",
+        "query",
+        "members",
+        "500",
+      ]);
     });
   });
 

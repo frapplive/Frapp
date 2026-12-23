@@ -19,11 +19,11 @@ What someone changing points has to know and can't get from the code or the test
 - The ledger is append-only. A correction is a new row with the opposite amount.
 - Nobody can both earn and approve the same award. Every path with an approver refuses it: manual adjustment, task confirmation and service approval. A new path with an approver must too. Taking attendance is the one exception: an organizer may mark themselves and earn the points (Paul, 2026-12-02).
 - Service approval refuses a member's own entry even when it is too short to earn points, so who may approve never depends on a rate setting.
-- Check-in and study are outside that rule, because they have no approver.
+- Check-in is outside that rule, because it has no approver.
 - A flag records the chapter's rule at the time of the adjustment. Changing the threshold never re-evaluates old rows.
 - Both limits have a floor of 1, because a rate limit of 0 would refuse every adjustment. To stop adjustments, take `points:adjust` away.
 - Whoever holds `chapter-config:manage` can loosen both limits, so handing that permission out for branding hands this out too. Whether the limits need their own permission is open (#1582).
-- Every path that writes the ledger has the same ceiling on one amount, because the ledger can't be edited and a correction has the same ceiling. A study award is limited by its rate but not by its total (#948).
+- Every path that writes the ledger has the same ceiling on one amount, because the ledger can't be edited and a correction has the same ceiling.
 - A repeated `client_message_id` is answered before the rate limit is checked, so an officer at the limit isn't told a grant that went through was refused.
 - A replay never sends the notification again, and posts the chat card only in the channel stored on the row, because another channel would announce a fine a second time.
 - A key reused for a different adjustment is a 409, never the stored row, because keys are shared by the whole chapter and the stored row may be about someone else.

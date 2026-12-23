@@ -25,6 +25,8 @@ import { useGreyedReason } from "./use-greyed-reason";
  *   "Remove"), inside the dialog that asked. Never on a page.
  * - `quietOn`: a quiet button whose thing is on, in the chapter's colour
  *   (the Filter button with filters on).
+ * - `quietOk`: a quiet button that already holds a yes, in green (the hours
+ *   beside someone marked here).
  * - `quietDanger`: a quiet button in red words, for the press that throws
  *   work away ("Discard") beside the one that keeps it.
  * - `plain`: muted words with no fill, for the quiet way on under a stack of
@@ -59,6 +61,8 @@ const BUTTON_VARIANT_CLASSES = {
     "fr:cursor-pointer fr:border-transparent fr:bg-bad fr:text-on-bad fr:enabled:hover:bg-bad-hover fr:enabled:active:bg-bad-pressed",
   quietOn:
     "fr:cursor-pointer fr:border-transparent fr:bg-accent-subtle-bg fr:text-accent-text",
+  quietOk:
+    "fr:cursor-pointer fr:border-transparent fr:bg-ok-wash fr:text-ok fr:enabled:hover:bg-fill-control-hover",
   quietDanger:
     "fr:cursor-pointer fr:border-transparent fr:bg-fill-control fr:text-bad fr:enabled:hover:bg-fill-control-hover fr:enabled:active:bg-fill-control-pressed",
   plain:
@@ -80,6 +84,7 @@ const BUTTON_HELD_CLASSES = {
   danger: BUTTON_FILLED_HELD_CLASS,
   quiet: BUTTON_QUIET_HELD_CLASS,
   quietOn: BUTTON_QUIET_HELD_CLASS,
+  quietOk: BUTTON_QUIET_HELD_CLASS,
   quietDanger: BUTTON_QUIET_HELD_CLASS,
   plain:
     "fr:cursor-default fr:border-transparent fr:bg-transparent fr:text-text-faint",

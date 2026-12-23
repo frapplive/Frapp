@@ -80,7 +80,7 @@ const ROSTER = [
   'GET events',
   'GET events/:id',
   'GET events/channel-meetings',
-  // Chapter study zone polygons/circles and point settings; no credentials, signed URLs, account data, or admin records.
+  // Retired with study zones (#8758): always an empty list.
   'GET geofences',
   // Static boolean and GIF provider name; no credentials, signed URLs, account data, or admin records.
   'GET gifs/availability',
@@ -96,6 +96,8 @@ const ROSTER = [
   'GET role-tiers',
   'GET search',
   'GET semesters',
+  // The caller's own study hours: what they owe, their minutes, their timer and their sessions, with the names of who marked them; no credentials, signed URLs, account data, or admin records. Everyone else's (`week`, `semester`, `members/:userId`) still calls getUser.
+  'GET study-hours/mine',
   'GET tasks',
   'GET tasks/mentions',
   'GET threads',

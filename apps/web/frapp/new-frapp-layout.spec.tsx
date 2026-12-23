@@ -254,7 +254,6 @@ function makeBootstrapBody(
     channels: [{ id: "chan-1", name: "general", type: "PUBLIC" }],
     channel_unread: [],
     notifications: [],
-    geofences: [],
     documents_any: { any: false },
     ...overrides,
   };

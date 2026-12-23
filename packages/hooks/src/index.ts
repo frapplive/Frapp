@@ -147,6 +147,9 @@ export * from "./similar-tasks";
 // on both apps (#5950).
 export * from "./standings";
 export * from "./start-minutes";
+export * from "./study-hours";
+export * from "./study-hours-page";
+export * from "./study-marking";
 export * from "./task-card";
 // Mentioning a task in chat with `+` (#6485).
 export * from "./task-mentions";
@@ -275,7 +278,7 @@ export * from "./use-settings-pages";
 export * from "./use-settings-search-report";
 export * from "./use-setup-checklist";
 export * from "./use-smooth-text";
-export * from "./use-study";
+export * from "./use-study-hours";
 // Asking for more time on a task (#6096).
 export * from "./use-task-extensions";
 export * from "./use-tasks";

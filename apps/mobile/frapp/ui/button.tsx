@@ -20,7 +20,7 @@ import { Symbol, type SymbolName } from "./symbol";
 import { touchReach } from "./touch";
 
 type ButtonVariant =
-  "main" | "quiet" | "danger" | "quietOn" | "quietDanger" | "plain";
+  "main" | "quiet" | "danger" | "quietOn" | "quietOk" | "quietDanger" | "plain";
 
 export type ButtonProps = {
   /** The words: a verb and its thing ("Mark done", "New event"). */
@@ -28,13 +28,15 @@ export type ButtonProps = {
   /** The press, where it landed: a button that opens a menu opens it there. */
   onPress: (event: GestureResponderEvent) => void;
   /**
-   * The same five as web's button:
+   * The same as web's button:
    *
    * - `main`: the screen's one main action, white.
    * - `quiet`: everything worded beside it.
    * - `danger`: the confirming press of something that destroys, filled.
    * - `quietOn`: a quiet button whose thing is on, in the chapter's colour
    *   (the Filter button with filters on).
+   * - `quietOk`: a quiet button that already holds a yes, in green (the
+   *   hours beside someone marked here, #8758).
    * - `quietDanger`: a quiet button in red words, for the press that throws
    *   work away beside the one that keeps it (Discard, R9bPhones).
    * - `plain`: words with no edge, muted, for the quiet way on under a
@@ -54,6 +56,10 @@ export type ButtonProps = {
   brand?: BrandMarkName;
   /** Shown after the words: how many filters are on. */
   count?: number;
+  /** A chevron after the words: a press opens a menu that changes them. */
+  opensMenu?: boolean;
+  /** With `opensMenu`: its menu is open. */
+  menuOpen?: boolean;
   /** What a screen reader hears, when it is more than the words. */
   accessibilityLabel?: string;
   /**
@@ -89,6 +95,7 @@ const FILLED: Record<ButtonVariant, boolean> = {
   danger: true,
   quiet: false,
   quietOn: false,
+  quietOk: false,
   quietDanger: false,
   plain: false,
 };
@@ -109,6 +116,8 @@ export function Button({
   symbol,
   brand,
   count,
+  opensMenu = false,
+  menuOpen = false,
   accessibilityLabel,
   track,
   unmet = null,
@@ -137,9 +146,11 @@ export function Button({
           ? color.bad
           : variant === "quietOn"
             ? accent.text
-            : variant === "danger"
-              ? color.onBad
-              : color.onMainButton;
+            : variant === "quietOk"
+              ? color.ok
+              : variant === "danger"
+                ? color.onBad
+                : color.onMainButton;
 
   const press = (event: GestureResponderEvent) => {
     if (pending) return;
@@ -169,7 +180,11 @@ export function Button({
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? label}
         accessibilityHint={unmet ?? undefined}
-        accessibilityState={{ disabled: held, busy: pending }}
+        accessibilityState={{
+          disabled: held,
+          busy: pending,
+          expanded: opensMenu ? menuOpen : undefined,
+        }}
         hitSlop={step === "small" ? SMALL_REACH : undefined}
         onPress={guarded}
         style={({ pressed }) => [
@@ -187,8 +202,9 @@ export function Button({
                 variant === "danger" &&
                   (pressed ? styles.dangerPressed : styles.danger),
                 variant === "quietOn" && { backgroundColor: accent.subtleBg },
+                variant === "quietOk" && styles.quietOk,
                 // Last, so a press answers on every quiet variant.
-                !filled && pressed && styles.quietPressed,
+                !filled && (pressed || menuOpen) && styles.quietPressed,
               ],
         ]}
       >
@@ -214,6 +230,7 @@ export function Button({
             {count}
           </Text>
         )}
+        {opensMenu ? <Symbol name="expand" size="small" tint={ink} /> : null}
       </Pressable>
       {reason}
     </View>
@@ -275,6 +292,11 @@ type IconButtonProps = {
    */
   busy?: boolean;
   /**
+   * There is nothing for it to do right now (next week, on this one): it
+   * stays where it is, greyed, and a press does nothing.
+   */
+  disabled?: boolean;
+  /**
    * `large` is the touch size, 44. `small` is 32, for a row's own control;
    * its touch area still reaches 44. `bar` is the tab bar's plus, the size
    * of the bar it sits beside.
@@ -293,6 +315,7 @@ export function IconButton({
   tone = "plain",
   held = false,
   busy = false,
+  disabled = false,
   size: step = "large",
 }: IconButtonProps) {
   const accent = useAccent();
@@ -305,8 +328,9 @@ export function IconButton({
       : step === "small"
         ? styles.iconSmall
         : styles.icon;
-  const tint =
-    tone === "on"
+  const tint = disabled
+    ? color.textOff
+    : tone === "on"
       ? accent.text
       : surface !== "plain" || held || busy
         ? color.text
@@ -320,7 +344,9 @@ export function IconButton({
       accessibilityState={{
         expanded: held || undefined,
         busy: busy || undefined,
+        disabled: disabled || undefined,
       }}
+      disabled={disabled}
       hitSlop={step === "small" ? SMALL_ICON_REACH : undefined}
       onPress={busy ? undefined : press}
       style={({ pressed }) => [
@@ -361,6 +387,8 @@ const styles = StyleSheet.create({
   // One fill and no outline for every control that isn't the main action
   // (#8315), the fill a picker's pill, search and a field wear too.
   quiet: { backgroundColor: color.fillControl },
+  // A quiet control that says something is done: the good wash, no outline.
+  quietOk: { backgroundColor: color.okWash },
   quietPressed: { backgroundColor: color.fillControlPressed },
   plain: { backgroundColor: color.clear },
   filledHeld: { backgroundColor: color.mainButtonOff },

@@ -24,9 +24,7 @@
 export type PermissionScope = "chapter" | "council";
 
 /**
- * The groups permissions are shown under, in display order. `label` is the
- * product's name for the group, which is not always the module's own
- * (`geofences` is "Study zones" wherever a member reads it).
+ * The groups permissions are shown under, in display order.
  */
 export const PERMISSION_MODULES = [
   { key: "chapter", label: "Chapter" },
@@ -37,12 +35,11 @@ export const PERMISSION_MODULES = [
   { key: "tasks", label: "Tasks" },
   { key: "meetings", label: "Meetings" },
   { key: "points", label: "Points" },
-  { key: "hours", label: "Service hours" },
+  { key: "hours", label: "Hours" },
   { key: "polls", label: "Polls" },
   { key: "rush", label: "Recruitment" },
   { key: "backwork", label: "Backwork" },
   { key: "documents", label: "Documents" },
-  { key: "geofences", label: "Study zones" },
   { key: "reports", label: "Reports" },
   { key: "billing", label: "Billing" },
   // Council keys (#5933). Not module-catalog keys: a council's modules are
@@ -308,6 +305,13 @@ export const PERMISSION_REGISTRY: readonly PermissionDefinition[] = [
     "Approve service hours",
     "Approve or reject the service hours members submit.",
   ),
+  // The stored string is from when this managed study zones (#8758).
+  chapterPermission(
+    "geofences:manage",
+    "hours",
+    "Manage study hours",
+    "Set the study hours each member owes, see everyone's, and take off time that shouldn't count.",
+  ),
 
   chapterPermission(
     "polls:create",
@@ -395,13 +399,6 @@ export const PERMISSION_REGISTRY: readonly PermissionDefinition[] = [
     "documents",
     "Manage documents",
     "Organize and delete the chapter's documents.",
-  ),
-
-  chapterPermission(
-    "geofences:manage",
-    "geofences",
-    "Manage study zones",
-    "Create, edit and delete the places study hours count.",
   ),
 
   chapterPermission(

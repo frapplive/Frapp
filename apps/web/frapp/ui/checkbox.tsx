@@ -30,6 +30,7 @@ export function Checkbox({
   onCheckedChange,
   disabled = false,
   children,
+  boxAt = "start",
   track,
   className,
 }: {
@@ -38,6 +39,11 @@ export function Checkbox({
   disabled?: boolean;
   /** The words it answers, as its label. */
   children: ReactNode;
+  /**
+   * `end` for a row of a list people are picked from: the words fill the
+   * row, a face before a name, and the box sits at the row's end.
+   */
+  boxAt?: "start" | "end";
   /** Its recorded name when its words are built at runtime (`press-name.ts`). */
   track?: string;
   className?: string;
@@ -47,10 +53,21 @@ export function Checkbox({
     <div
       // On the row, so a press on the box or on its words carries it.
       {...pressAttributes(track ?? wordsOf(children))}
-      className={cn("fr:flex fr:items-start fr:gap-3", className)}
+      className={cn(
+        "fr:flex fr:gap-3",
+        boxAt === "end"
+          ? "fr:flex-row-reverse fr:items-center"
+          : "fr:items-start",
+        className,
+      )}
     >
       {/* The box sits on the first line of its words, whatever they wrap to. */}
-      <span className="fr:relative fr:mt-px fr:flex fr:size-icon fr:shrink-0">
+      <span
+        className={cn(
+          "fr:relative fr:flex fr:size-icon fr:shrink-0",
+          boxAt === "start" && "fr:mt-px",
+        )}
+      >
         <input
           id={id}
           type="checkbox"
@@ -70,7 +87,13 @@ export function Checkbox({
           <MarkTick className="fr:pointer-events-none fr:absolute fr:inset-0 fr:m-auto" />
         ) : null}
       </span>
-      <label htmlFor={id} className="fr:cursor-pointer fr:text-body">
+      <label
+        htmlFor={id}
+        className={cn(
+          "fr:cursor-pointer fr:text-body",
+          boxAt === "end" && "fr:min-w-0 fr:flex-1",
+        )}
+      >
         {children}
       </label>
     </div>

@@ -170,7 +170,7 @@ describe("first-screen batching", () => {
 
     // Split, permissions would go to its own route and lose its companions.
     expect(urlsOf(fetchMock)).toEqual([
-      "/v1/bootstrap?include=permissions,channels,channel_unread,geofences,documents_any",
+      "/v1/bootstrap?include=permissions,channels,channel_unread,documents_any",
     ]);
   });
 
@@ -187,11 +187,11 @@ describe("first-screen batching", () => {
       api.GET("/v1/channels/unread"),
     ]);
 
-    // What's new rides with the shell; the nav's "not set up yet" reads ride
-    // with the page, so the shell's answer never waits on them.
+    // What's new rides with the shell; the nav's "not set up yet" read rides
+    // with the page, so the shell's answer never waits on it.
     expect(urlsOf(fetchMock)).toEqual([
       "/v1/bootstrap?include=permissions,user,whats_new",
-      "/v1/bootstrap?include=channels,channel_unread,geofences,documents_any",
+      "/v1/bootstrap?include=channels,channel_unread,documents_any",
     ]);
   });
 
@@ -218,21 +218,17 @@ describe("first-screen batching", () => {
     ]);
     await shell;
     // What the setup checklist fires once permissions answer, while the page
-    // layer, which carries its companions, is still out.
-    const followers = Promise.all([
-      api.GET("/v1/geofences"),
-      api.GET("/v1/documents/any"),
-    ]);
+    // layer, which carries its companion, is still out.
+    const follower = api.GET("/v1/documents/any");
     await new Promise((resolve) => setTimeout(resolve, 50));
     releasePage();
-    const [geofences, documents] = await followers;
+    const documents = await follower;
     await page;
 
     expect(urlsOf(fetchMock)).toEqual([
       "/v1/bootstrap?include=permissions,user,whats_new",
-      "/v1/bootstrap?include=channels,channel_unread,geofences,documents_any",
+      "/v1/bootstrap?include=channels,channel_unread,documents_any",
     ]);
-    expect(geofences.data).toEqual({ section: "geofences" });
     expect(documents.data).toEqual({ section: "documents_any" });
   });
 
@@ -415,7 +411,7 @@ describe("first-screen batching", () => {
     const again = await api.GET("/v1/documents/any");
 
     expect(urlsOf(fetchMock)).toEqual([
-      "/v1/bootstrap?include=permissions,channels,geofences,documents_any",
+      "/v1/bootstrap?include=permissions,channels,documents_any",
       "/v1/documents/any",
     ]);
     expect(documents.data).toEqual({ section: "documents_any" });
@@ -766,7 +762,7 @@ describe("first-screen batching", () => {
 
     expect(urlsOf(fetchMock)).toEqual([
       "/v1/bootstrap?include=new_frapp_preview,chapters,legal_acceptance,permissions,current_chapter",
-      "/v1/bootstrap?include=channels,channel_unread,geofences,documents_any",
+      "/v1/bootstrap?include=channels,channel_unread,documents_any",
     ]);
     expect(preview.data).toEqual({ section: "new_frapp_preview" });
     expect(chapters.data).toEqual({ section: "chapters" });

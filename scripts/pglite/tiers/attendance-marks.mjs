@@ -10,6 +10,8 @@ console.log(
   // exactly what was earned (append-only ledger), a mark laid over a member's
   // own check-in doesn't pay twice, Excused approves a waiting excuse and
   // anything else reopens an approved one, and "Mark all here" fills in only.
+  // Study time (#8758) rides on the same row: only someone who was there has
+  // any, and changing it is a change of mark that pays nothing more.
   const CHAPTER = "a6449000-0000-4000-8000-00000000000c";
   const ORGANIZER = "a6449000-0000-4000-8000-0000000000a0";
   const MEMBER = "a6449000-0000-4000-8000-0000000000a1";
@@ -32,11 +34,12 @@ console.log(
       by = ORGANIZER,
       absentWhenCleared = false,
       keepOthersAbsent = false,
+      studyMinutes = null,
     } = {},
   ) =>
     (
       await one(
-        `select set_event_attendance_mark($1, $2, $3, $4, $5, $6, 'Chapter', $7, false, $8, $9) as r`,
+        `select set_event_attendance_mark($1, $2, $3, $4, $5, $6, 'Chapter', $7, false, $8, $9, $10) as r`,
         [
           EVENT,
           userId,
@@ -47,15 +50,22 @@ console.log(
           time,
           absentWhenCleared,
           keepOthersAbsent,
+          studyMinutes,
         ],
       )
     ).r;
-  const allHere = async (userIds) =>
-    (
-      await one(
-        `select mark_event_attendance_here($1, $2::uuid[], $3, $4, 10, 'Chapter', now()) as ids`,
-        [EVENT, userIds, CHAPTER, ORGANIZER],
-      )
+  // Without study time, as the API from before 20261222211308 calls it: the
+  // new argument has a default, so that API kept working while it was replaced.
+  const allHere = async (userIds, studyMinutes) =>
+    (studyMinutes === undefined
+      ? await one(
+          `select mark_event_attendance_here(p_event_id => $1, p_user_ids => $2::uuid[], p_chapter_id => $3, p_marked_by => $4, p_point_value => 10, p_event_name => 'Chapter', p_check_in_time => now()) as ids`,
+          [EVENT, userIds, CHAPTER, ORGANIZER],
+        )
+      : await one(
+          `select mark_event_attendance_here($1, $2::uuid[], $3, $4, 10, 'Chapter', now(), $5) as ids`,
+          [EVENT, userIds, CHAPTER, ORGANIZER, studyMinutes],
+        )
     ).ids;
   const ledger = (userId) =>
     one(
@@ -66,7 +76,7 @@ console.log(
     );
   const row = (userId) =>
     one(
-      `select status, marked_by, marked_at, checked_in_by, check_in_time, excuse_reason
+      `select status, marked_by, marked_at, checked_in_by, check_in_time, excuse_reason, study_minutes
          from event_attendance where event_id = $1 and user_id = $2`,
       [EVENT, userId],
     );
@@ -398,6 +408,47 @@ console.log(
       { approvedLate, declinedLate },
     );
 
+    // ── Study time ──
+    await db.exec(`delete from event_attendance where event_id = '${EVENT}';`);
+    const paidBefore = (await ledger(MEMBER)).total;
+    const studied = await mark(MEMBER, "PRESENT", { studyMinutes: 120 });
+    const sameAgain = await mark(MEMBER, "PRESENT", { studyMinutes: 120 });
+    const fewer = await mark(MEMBER, "PRESENT", { studyMinutes: 60 });
+    const studiedLate = await mark(MEMBER, "LATE", { studyMinutes: 60 });
+    const paidOnce = (await ledger(MEMBER)).total - paidBefore;
+    check(
+      "a Here carries its study time; the same Here with other time is a change, and pays nothing more",
+      studied.attendance.study_minutes === 120 &&
+        sameAgain.changed === false &&
+        fewer.changed === true &&
+        fewer.attendance.study_minutes === 60 &&
+        studiedLate.attendance.study_minutes === 60 &&
+        paidOnce === 10,
+      { studied, sameAgain, fewer, studiedLate, paidOnce },
+    );
+
+    const excusedStudy = await mark(MEMBER, "EXCUSED", { studyMinutes: 60 });
+    await mark(MEMBER, "PRESENT", { studyMinutes: 90 });
+    const clearedStudy = await mark(MEMBER, null, { absentWhenCleared: true });
+    check(
+      "Excused has no study time whatever was sent, and a clear that leaves an absence leaves none on it",
+      excusedStudy.attendance.study_minutes === null &&
+        clearedStudy.attendance.status === "ABSENT" &&
+        clearedStudy.attendance.study_minutes === null,
+      { excusedStudy, clearedStudy },
+    );
+
+    await mark(SELF, "PRESENT", { studyMinutes: 30 });
+    const allStudied = await allHere([MEMBER, SWEPT, SELF], 120);
+    check(
+      "Mark all here gives its study time to whoever it marks, and leaves the time someone already has",
+      allStudied.length === 2 &&
+        (await row(MEMBER)).study_minutes === 120 &&
+        (await row(SWEPT)).study_minutes === 120 &&
+        (await row(SELF)).study_minutes === 30,
+      { allStudied, self: await row(SELF) },
+    );
+
     // ── The lock order, as text ──
     // One connection can't overlap two writers
     // (`apps/api/test/integration/attendance-marks.integration-spec.ts` does,
@@ -448,8 +499,8 @@ console.log(
 
     const granted = await one(
       `select
-         has_function_privilege('authenticated', 'set_event_attendance_mark(uuid, uuid, uuid, text, uuid, integer, text, timestamptz, boolean, boolean, boolean)', 'execute') as one,
-         has_function_privilege('authenticated', 'mark_event_attendance_here(uuid, uuid[], uuid, uuid, integer, text, timestamptz)', 'execute') as many
+         has_function_privilege('authenticated', 'set_event_attendance_mark(uuid, uuid, uuid, text, uuid, integer, text, timestamptz, boolean, boolean, boolean, integer)', 'execute') as one,
+         has_function_privilege('authenticated', 'mark_event_attendance_here(uuid, uuid[], uuid, uuid, integer, text, timestamptz, integer)', 'execute') as many
        where exists (select 1 from pg_roles where rolname = 'authenticated')`,
     );
     check(

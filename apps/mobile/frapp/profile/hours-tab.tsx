@@ -5,7 +5,6 @@ import {
   useMemberDisplayNames,
   usePermissionList,
   useServiceEntries,
-  useStudySessions,
   useViewerUserId,
 } from "@repo/hooks";
 import {
@@ -21,7 +20,7 @@ import {
   type HoursView,
 } from "@repo/hooks/profile-records";
 import { useOpenWhenAsked } from "@repo/hooks/use-open-when-asked";
-import { selectSessions } from "@repo/hooks/study/session";
+import { useMyStudyPage } from "@repo/hooks/study-hours-page";
 import { can } from "@repo/validation";
 import { serviceEntryPath } from "../shell/places";
 import { color, radius, size, space, text } from "../theme";
@@ -30,10 +29,12 @@ import { Group, Row } from "../ui/row";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
+import { tellAs } from "../ui/toast";
 import { useLogHoursSheet } from "./log-hours-sheet";
 import { useEntryActions } from "./service-entry-screen";
-import type { StudySession } from "@/lib/study/use-study-session";
-import { StudyPanel } from "./study-panel";
+import { StudyList } from "./study-list";
+
+const tell = tellAs("hours-tab: study line");
 
 /**
  * Your Profile's Hours tab on the phone (#6454 step 3D6, #7438; R9bPhones,
@@ -42,24 +43,18 @@ import { StudyPanel } from "./study-panel";
  * numbers, then one list at a time under the Service / Study switch.
  *
  * Service entries wear their state as a symbol, the word on a tap, and push
- * the entry's own page (`service-entry-screen.tsx`). Study is the study
- * panel (`study-panel.tsx`), because a session starts and runs only on the
- * phone.
- *
- * The switch's place and the study session are the Profile screen's, so a
- * running session outlives a switch to another tab, and Profile can open on
- * Study while one runs (#7438).
+ * the entry's own page (`service-entry-screen.tsx`). Study is the solo
+ * timer and your sessions (`study-list.tsx`, #8758). The switch's place is
+ * the Profile screen's, so a notice can open either.
  */
 export function HoursTab({
   view,
   onView,
-  study,
   logRequested = false,
   onLogOpened,
 }: {
   view: HoursView;
   onView: (view: HoursView) => void;
-  study: StudySession;
   /** New's Log hours named in the route: open the sheet, once. */
   logRequested?: boolean;
   /** Called once the asked-for sheet is open, to drop the mark. */
@@ -71,14 +66,13 @@ export function HoursTab({
   const entriesQuery = useServiceEntries(viewerId ?? undefined, undefined, {
     enabled: Boolean(viewerId),
   });
-  const studyQuery = useStudySessions();
+  const study = useMyStudyPage({ tell });
   const log = useLogHoursSheet();
   // Filing an entry is `service:log`, as the legacy log screens gate it.
   const mayLog = can("service:log", usePermissionList());
   useOpenWhenAsked(logRequested && mayLog, () => log.open(), onLogOpened);
   const heads = hoursHeadlines(standing.data);
   const entries = serviceEntries(entriesQuery.data);
-  const sessions = selectSessions(studyQuery.data);
 
   return (
     <View style={styles.body}>
@@ -111,7 +105,9 @@ export function HoursTab({
                 value: "study",
                 label: WORDS.study,
                 count:
-                  studyQuery.data === undefined ? undefined : sessions.length,
+                  study.query.data === undefined
+                    ? undefined
+                    : study.rows.length,
               },
             ]}
           />
@@ -127,7 +123,7 @@ export function HoursTab({
       </View>
 
       {view === "study" ? (
-        <StudyPanel study={study} />
+        <StudyList page={study} />
       ) : entriesQuery.isError && entriesQuery.data === undefined ? (
         <View style={styles.inset}>
           <ErrorCard

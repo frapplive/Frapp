@@ -14,8 +14,7 @@
  * The cap is what keeps a member whose phone reports a 2 km circle from
  * passing on that circle alone.
  *
- * Distance is the great-circle helper study zones use too
- * (`distanceMeters` in `@repo/validation`).
+ * Distance is great-circle (`distanceMeters` in `@repo/validation`).
  */
 
 import { distanceMeters } from '@repo/validation';

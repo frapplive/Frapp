@@ -110,7 +110,7 @@ export const BUILT_PAGE_VIEWS: Partial<
     ComponentType<{
       context: SettingsPagesContext;
       view?: SettingsPageView;
-      /** The tier, role, group or study zone a view opens (`?item=`). */
+      /** The tier, role, group or member a view opens (`?item=`). */
       item?: string;
     }>
   >
@@ -569,9 +569,12 @@ function OpenPage({
   const Built = BUILT_PAGE_VIEWS[page.id]!;
   return (
     // Keyed by its list, so a search that lands on the list opens it even
-    // while the page is already showing.
+    // while the page is already showing. Study hours moves between its list
+    // and a person by itself, and keeps the week it was on.
     <Built
-      key={`${view ?? "page"}:${item ?? ""}`}
+      key={
+        view === "study-hours" ? view : `${view ?? "page"}:${item ?? ""}`
+      }
       context={context}
       view={view}
       item={item}

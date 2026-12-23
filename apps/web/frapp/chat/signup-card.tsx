@@ -40,6 +40,7 @@ import { FOCUS_CLASS } from "../ui/focus";
 import { Menu } from "../ui/menu";
 import { LinkButton } from "../ui/section-header";
 import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";
+import { ProgressBar } from "../ui/progress";
 import { S } from "../ui/symbol";
 import { exportEntries } from "./export-entries";
 import type { RowKit } from "./row-kit";
@@ -189,15 +190,10 @@ export function SignupCard({
                   </span>
                 </span>
                 {percent !== null ? (
-                  <span className="fr:block fr:h-1 fr:overflow-hidden fr:rounded-bar fr:bg-fill-active">
-                    <span
-                      className={cn(
-                        "fr:block fr:h-full fr:rounded-bar",
-                        action.held ? "fr:bg-text" : "fr:bg-control-mark",
-                      )}
-                      style={{ width: `${percent}%` }}
-                    />
-                  </span>
+                  <ProgressBar
+                    share={percent / 100}
+                    fillClass={action.held ? undefined : "fr:bg-control-mark"}
+                  />
                 ) : null}
               </button>
               <span id={`${countId}-${slot.id}`} className="fr:sr-only">

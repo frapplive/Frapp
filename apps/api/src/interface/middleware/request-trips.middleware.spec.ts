@@ -108,11 +108,12 @@ describe('requestTripsMiddleware feeding the speed recorder (#7512)', () => {
       authCalls: 1,
     });
     // The guard's 15 ms read is in the checks, the handler's two parallel
-    // 20 ms reads are about 20 ms of database time, and the parts add up.
+    // 20 ms reads are database time, and the parts add up. No ceiling: a busy
+    // runner's timers fire late (#7944), and `request-trips.spec.ts` holds
+    // that overlapping reads count once, on a clock of its own.
     const r = route as RouteMinute;
     expect(r.checksMs).toBeGreaterThanOrEqual(12);
     expect(r.dbMs).toBeGreaterThanOrEqual(15);
-    expect(r.dbMs).toBeLessThan(40);
     expect(Math.abs(r.checksMs + r.dbMs + r.codeMs - r.totalMs)).toBeLessThan(
       0.5,
     );

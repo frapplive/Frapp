@@ -23,7 +23,7 @@
 -- block after that prefix says what it is:
 --   0000000000xx chapter / roles        1000000000nn users (roster n)
 --   2000000000nn synthetic auth ids     3000000000xx events
---   4000000000xx chat                   5000000000xx study geofences
+--   4000000000xx chat                   5000000000xx event types
 --   6000000000xx polls                  70000000xxxx backwork depts / profs
 --   8000000000nn documents              9000000000nn backwork resources
 -- `seed-demo.mjs` refuses to render if the namespace appears anywhere but in
@@ -100,7 +100,7 @@ VALUES ('c0ffee00-0000-4000-8000-000000000001', 'Beta Theta Omega', 'Westfield U
         '{"chat":true,"members":true,"announcements":true,"audit-log":true,
           "chapter-settings":true,"events":true,"tasks":true,"points":true,
           "hours":true,"dues":true,"polls":true,"rush":true,"backwork":true,
-          "documents":true,"reports":true,"onboarding":true,"geofences":true,
+          "documents":true,"reports":true,"onboarding":true,
           "academics":true,"philanthropy":true,"risk":true,"billing":true}'::jsonb,
         now() - interval '14 months');
 
@@ -339,8 +339,7 @@ FROM (VALUES
 -- security claim about a check that is not running. Seeding exactly one zoned
 -- event keeps both branches of that screen reachable in a demo stack.
 --
--- The polygon sits beside the Chapter House study geofence below, so the whole
--- fictional chapter stays in one invented place.
+-- The polygon is on the fictional campus, at real coordinates in Akron, Ohio.
 UPDATE events
    SET check_in_zone = '[{"lat":41.0788,"lng":-81.5232},{"lat":41.0794,"lng":-81.5232},{"lat":41.0794,"lng":-81.5226},{"lat":41.0788,"lng":-81.5226}]'::jsonb,
        check_in_zone_name = 'Great Room'
@@ -438,7 +437,7 @@ FROM (VALUES
 INSERT INTO point_transactions (chapter_id, user_id, amount, category, description, created_at)
 SELECT 'c0ffee00-0000-4000-8000-000000000001', u.id,
        CASE c.cat WHEN 'ATTENDANCE' THEN 10 WHEN 'SERVICE' THEN 20
-                  WHEN 'ACADEMIC' THEN 15 WHEN 'STUDY' THEN 5
+                  WHEN 'ACADEMIC' THEN 15 WHEN 'MANUAL' THEN 5
                   WHEN 'FINE' THEN -15 ELSE 10 END,
        c.cat, c.descr,
        now() - (interval '1 day' * ((u.n * 3 + c.i * 5) % 45))
@@ -446,7 +445,7 @@ FROM u CROSS JOIN (VALUES
  (1,'ATTENDANCE','Chapter meeting attendance'),
  (2,'SERVICE','Approved service hours'),
  (3,'ACADEMIC','Semester GPA above 3.5'),
- (4,'STUDY','Logged study hours'),
+ (4,'MANUAL','Set up the Great Room for chapter'),
  (5,'ATTENDANCE','Founders Day Banquet')
 ) AS c(i, cat, descr)
 WHERE u.n <= 23 AND (u.n + c.i) % 3 <> 0;
@@ -556,40 +555,119 @@ JOIN chat_messages msg ON msg.content = r.body
   AND msg.channel_id = 'c0ffee00-0000-4000-8000-4000000000b2'
 JOIN u ON u.n = ANY (r.who);
 
--- ── Study geofences + sessions ───────────────────────────────────────────────
--- The zones sit on the fictional campus, at real coordinates in Akron, Ohio. A
--- member anywhere else cannot start a session, which is the product working:
--- the App Review note says so rather than pretending the reviewer can.
-INSERT INTO study_geofences (id, chapter_id, name, coordinates, is_active,
-                             minutes_per_point, points_per_interval, min_session_minutes)
-VALUES
- ('c0ffee00-0000-4000-8000-5000000000d1', 'c0ffee00-0000-4000-8000-000000000001', 'Hargrove Library — 3rd Floor',
-  '[{"lat":41.0812,"lng":-81.5190},{"lat":41.0816,"lng":-81.5190},{"lat":41.0816,"lng":-81.5183},{"lat":41.0812,"lng":-81.5183}]'::jsonb,
-  true, 60, 5, 30),
- ('c0ffee00-0000-4000-8000-5000000000d2', 'c0ffee00-0000-4000-8000-000000000001', 'Chapter House Study Room',
-  '[{"lat":41.0790,"lng":-81.5225},{"lat":41.0793,"lng":-81.5225},{"lat":41.0793,"lng":-81.5220},{"lat":41.0790,"lng":-81.5220}]'::jsonb,
-  true, 60, 5, 30),
- ('c0ffee00-0000-4000-8000-5000000000d3', 'c0ffee00-0000-4000-8000-000000000001', 'Engineering Commons',
-  '[{"lat":41.0845,"lng":-81.5162},{"lat":41.0849,"lng":-81.5162},{"lat":41.0849,"lng":-81.5156},{"lat":41.0845,"lng":-81.5156}]'::jsonb,
-  true, 60, 5, 30);
+-- ── Study hours ──────────────────────────────────────────────────────────────
+-- Hours come two ways (`spec/behavior/study-hours.md`): a host marks who came
+-- to an event of a type that counts, or a member runs their own timer. Neither
+-- earns points here.
+--
+-- Everything is dated from the day of the seed, and what is owed counts in
+-- weeks that start on Sunday, so a Sunday seed opens on a week with nothing
+-- done in it yet and Tuesday onward shows some done and some short. The week
+-- before always shows both (`scripts/pglite/tiers/demo-seed.mjs` holds that).
+INSERT INTO event_types (id, chapter_id, name, point_value, position, color_key, counts_study_hours)
+VALUES ('c0ffee00-0000-4000-8000-5000000000e1', 'c0ffee00-0000-4000-8000-000000000001', 'Study', 0, 1, 'teal', true);
 
-INSERT INTO study_sessions (chapter_id, user_id, geofence_id, status, start_time, end_time,
-                            total_foreground_minutes, points_awarded, created_at)
-SELECT 'c0ffee00-0000-4000-8000-000000000001', u.id,
-       (ARRAY['c0ffee00-0000-4000-8000-5000000000d1','c0ffee00-0000-4000-8000-5000000000d2','c0ffee00-0000-4000-8000-5000000000d3']::uuid[])[1 + (u.n + g.i) % 3],
-       'COMPLETED',
-       now() - (interval '1 day' * ((u.n + g.i) % 21)) - interval '4 hours',
-       now() - (interval '1 day' * ((u.n + g.i) % 21)) - interval '4 hours' + (interval '1 minute' * (45 + (u.n * 7 + g.i * 13) % 120)),
-       45 + (u.n * 7 + g.i * 13) % 120, true,
-       now() - (interval '1 day' * ((u.n + g.i) % 21))
-FROM u CROSS JOIN generate_series(1,3) AS g(i)
-WHERE u.n <= 23 AND (u.n + g.i) % 4 <> 0;
+-- Eight sessions behind, two a week, and two ahead. After the attendance above,
+-- which marks everyone at every past event and would mark these too.
+INSERT INTO events (id, chapter_id, name, description, location, start_time, end_time,
+                    point_value, is_mandatory, event_type_id, created_at)
+SELECT e.id::uuid, 'c0ffee00-0000-4000-8000-000000000001', e.name, e.descr, e.loc,
+       date_trunc('day', now()) + (e.day_offset * interval '1 day') + (e.start_hour * interval '1 hour'),
+       date_trunc('day', now()) + (e.day_offset * interval '1 day') + (e.start_hour * interval '1 hour')
+         + (e.mins * interval '1 minute'),
+       0, false, 'c0ffee00-0000-4000-8000-5000000000e1', now() - interval '32 days'
+FROM (VALUES
+ ('c0ffee00-0000-4000-8000-3000000000c1','Study Hall','Quiet tables on the third floor.','Hargrove Library — 3rd Floor',          -1, 19, 120),
+ ('c0ffee00-0000-4000-8000-3000000000c2','Calculus Study Session','Problem sets 7 and 8.','Engineering Commons — Room 120',         -2, 18,  90),
+ ('c0ffee00-0000-4000-8000-3000000000c3','Study Hall','Quiet tables on the third floor.','Hargrove Library — 3rd Floor',          -7, 19, 120),
+ ('c0ffee00-0000-4000-8000-3000000000c4','Study Hall','Quiet tables on the third floor.','Hargrove Library — 3rd Floor',          -8, 19, 120),
+ ('c0ffee00-0000-4000-8000-3000000000c5','Study Hall','Quiet tables on the third floor.','Hargrove Library — 3rd Floor',         -14, 19, 120),
+ ('c0ffee00-0000-4000-8000-3000000000c6','Midterm Review','Bring your notes. Whiteboards are booked.','Chapter House — Library',    -15, 18, 180),
+ ('c0ffee00-0000-4000-8000-3000000000c7','Study Hall','Quiet tables on the third floor.','Hargrove Library — 3rd Floor',         -20, 19, 120),
+ ('c0ffee00-0000-4000-8000-3000000000c8','Study Hall','Quiet tables on the third floor.','Hargrove Library — 3rd Floor',         -21, 19, 120),
+ ('c0ffee00-0000-4000-8000-3000000000d1','Study Hall','Quiet tables on the third floor.','Hargrove Library — 3rd Floor',           1, 20, 120),
+ ('c0ffee00-0000-4000-8000-3000000000d2','Chemistry Study Session','Practice problems before exam 3.','Engineering Commons — Room 120', 4, 18, 120)
+) AS e(id, name, descr, loc, day_offset, start_hour, mins);
 
-INSERT INTO study_sessions (chapter_id, user_id, geofence_id, status, start_time,
-                            last_heartbeat_at, total_foreground_minutes, created_at)
-SELECT 'c0ffee00-0000-4000-8000-000000000001', id, 'c0ffee00-0000-4000-8000-5000000000d1', 'ACTIVE',
-       now() - interval '52 minutes', now() - interval '30 seconds', 52, now() - interval '52 minutes'
-FROM u WHERE n IN (6, 14, 20);
+-- Who came, and what the host gave them: `mins` is less than the session for
+-- whoever left early. The VP and the Secretary take turns hosting.
+INSERT INTO event_attendance (event_id, user_id, status, check_in_time, marked_by, marked_at,
+                              checked_in_by, study_minutes, created_at)
+SELECT e.id, u.id, CASE WHEN s.late THEN 'LATE' ELSE 'PRESENT' END,
+       CASE WHEN NOT s.late THEN e.start_time + interval '5 minutes' END,
+       h.id, e.end_time - interval '5 minutes',
+       CASE WHEN NOT s.late THEN h.id END,
+       s.mins, e.start_time
+FROM (VALUES
+ ('c1', 3, ARRAY[1,4,6,10,19,20,22], 120, false),
+ ('c1', 3, ARRAY[12,23],              60, false),
+ ('c2', 4, ARRAY[6,10,19,21],         90, false),
+ ('c2', 4, ARRAY[12],                 45, true),
+ ('c3', 3, ARRAY[1,6,12,19,20,21,23],120, false),
+ ('c3', 3, ARRAY[17],                 60, true),
+ ('c4', 4, ARRAY[1,10,12,19,20],     120, false),
+ ('c5', 3, ARRAY[1,6,10,20,21,23],   120, false),
+ ('c5', 3, ARRAY[8],                  90, false),
+ ('c6', 4, ARRAY[1,12,19,20,21],     180, false),
+ ('c7', 3, ARRAY[6,10,12,19,22],     120, false),
+ ('c7', 3, ARRAY[21],                 90, true),
+ ('c8', 4, ARRAY[1,19,20,21],        120, false)
+) AS s(event, host, who, mins, late)
+JOIN events e ON e.id = ('c0ffee00-0000-4000-8000-3000000000' || s.event)::uuid
+JOIN u ON u.n = ANY (s.who)
+JOIN u h ON h.n = s.host;
+
+-- Studied alone, on their own timer: no place, no host and no points.
+INSERT INTO study_sessions (chapter_id, user_id, status, start_time, end_time, last_heartbeat_at,
+                            total_foreground_minutes, created_at)
+SELECT 'c0ffee00-0000-4000-8000-000000000001', u.id, 'COMPLETED', t.started,
+       t.started + (t.mins * interval '1 minute'), t.started + (t.mins * interval '1 minute'),
+       t.mins, t.started
+FROM (
+  SELECT s.who, s.mins,
+         date_trunc('day', now()) - (s.days_ago * interval '1 day') + s.at::interval AS started
+  FROM (VALUES
+   (1,   2, '15:10',  40),
+   (1,   9, '16:25',  75),
+   (21,  1, '14:05',  65),
+   (12, 10, '20:30', 110),
+   (7,   4, '17:45',  50),
+   (23, 11, '13:20', 180)
+  ) AS s(who, days_ago, at, mins)
+) AS t
+JOIN u ON u.n = t.who;
+
+-- One timer still running.
+INSERT INTO study_sessions (chapter_id, user_id, status, start_time, last_heartbeat_at, created_at)
+SELECT 'c0ffee00-0000-4000-8000-000000000001', id, 'ACTIVE',
+       now() - interval '52 minutes', now() - interval '52 minutes', now() - interval '52 minutes'
+FROM u WHERE n = 14;
+
+-- Who owes hours: mostly the new members, and the login, whose own Study page
+-- has nothing to show otherwise. #19's went up last week, so the weeks before
+-- still read what was owed then; #23 owes one amount by a day.
+INSERT INTO study_hour_requirements (chapter_id, user_id, minutes, kind, starts_on, due_on, ends_on,
+                                     set_by, created_at)
+SELECT 'c0ffee00-0000-4000-8000-000000000001', u.id, o.mins, o.kind,
+       w.sunday + o.from_week * 7,
+       CASE WHEN o.kind = 'once' THEN current_date + 18 END,
+       w.sunday + o.to_week * 7,
+       (SELECT id FROM u WHERE n = 1),
+       (w.sunday + o.from_week * 7)::timestamptz + interval '16 hours'
+FROM (VALUES
+ (1,  180, 'weekly', -4, NULL::int),
+ (6,  120, 'weekly', -4, NULL),
+ (10, 120, 'weekly', -4, NULL),
+ (12, 180, 'weekly', -4, NULL),
+ (17, 120, 'weekly', -4, NULL),
+ (19, 120, 'weekly', -4, -1),
+ (19, 210, 'weekly', -1, NULL),
+ (20, 240, 'weekly', -4, NULL),
+ (21, 180, 'weekly', -4, NULL),
+ (23, 600, 'once',   -2, NULL)
+) AS o(who, mins, kind, from_week, to_week)
+JOIN u ON u.n = o.who
+CROSS JOIN (SELECT current_date - extract(dow FROM current_date)::int AS sunday) AS w;
 
 -- ── Documents ────────────────────────────────────────────────────────────────
 -- Stored where the API itself puts an upload

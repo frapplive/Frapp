@@ -7,15 +7,8 @@ import {
   prepareDestination,
 } from "next/dist/shared/lib/router/utils/prepare-destination";
 import { GOOGLE_CALENDAR_RETURN_PARAMS } from "@repo/hooks";
-import {
-  studyZoneOutlineAddress,
-  studyZonesAddress,
-} from "@repo/hooks/points-tools";
-import {
-  oldSettingsAddressTarget,
-  oldSettingsWebLink,
-  oldSettingsWebPath,
-} from "@repo/hooks/settings-old-links";
+import { studyHoursAddress } from "@repo/hooks/points-tools";
+import { oldSettingsAddressTarget } from "@repo/hooks/settings-old-links";
 import {
   BUILT_SETTINGS_PAGES,
   settingsPageById,
@@ -27,7 +20,6 @@ import { answeredHere } from "@/lib/release-ring.js";
 import {
   CHAT_SETTINGS_PATH,
   REPORTS_SETTINGS_PATH,
-  STUDY_ZONES_SETTINGS_PATH,
 } from "@/lib/settings/settings-paths";
 import { STANDING_DOORS, standingHref } from "@/lib/standing/standing-doors";
 import {
@@ -446,24 +438,15 @@ describe("the map's addresses match the modules that spell them", () => {
     ["/affiliations", "/settings?tab=org&page=type"],
     ["/chat-admin", CHAT_SETTINGS_PATH],
     ["/discord-import", "/settings?tab=chat&tool=discord-import"],
-    ["/geofences", STUDY_ZONES_SETTINGS_PATH],
+    ["/geofences", "/settings?tab=geofences&page=study-zones"],
     ["/reports", REPORTS_SETTINGS_PATH],
     ["/roles", "/settings?tab=roles"],
   ])("%s goes where the window opens %s", (route, address) => {
     expect(to(route)).toBe(oldSettingsAddressTarget(address));
   });
 
-  it("opens a study zone's editor as the window opens the old link", () => {
-    expect(to("/geofences")).toBe(studyZonesAddress());
-    expect(by("/geofences").zone).toBe(`${studyZonesAddress()}&item=:zone`);
-    const link = oldSettingsWebLink({
-      tab: "geofences",
-      page: "study-zones",
-      zone: "z1",
-    });
-    expect(link && link.to !== "today" ? oldSettingsWebPath(link) : null).toBe(
-      studyZoneOutlineAddress("z1"),
-    );
+  it("opens Study hours where the study zones were", () => {
+    expect(to("/geofences")).toBe(studyHoursAddress());
   });
 
   // The old `/points`, `/service` and `/study` opened the same `?open=`.
@@ -493,5 +476,4 @@ describe("the map's addresses match the modules that spell them", () => {
       account: settingsPagePath(settingsPageById("account")),
     });
   });
-
 });

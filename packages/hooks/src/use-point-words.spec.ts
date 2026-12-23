@@ -4,13 +4,8 @@ import { directorySorts, DIRECTORY_WORDS } from "./directory-page";
 import { eventPageFacts } from "./event-page";
 import { EVENT_TYPES_WORDS, eventTypeDraftUnmet } from "./event-types-settings";
 import { notificationKindLabel } from "./notification-rows";
-import {
-  PROFILE_RECORDS_WORDS,
-  pointsRecord,
-  studyLine,
-} from "./profile-records";
+import { PROFILE_RECORDS_WORDS, pointsRecord } from "./profile-records";
 import { notificationCategoryRows } from "./settings-notifications";
-import { endedNotice, type StudySessionModel } from "./study/session";
 import { taskPageFacts } from "./use-task-page";
 import { pointWordsOf } from "./use-point-words";
 
@@ -60,27 +55,6 @@ describe("the chapter's word for points across the new tree's copy (#7551)", () 
       MERITS,
     );
     expect(record.lines[0]!.spoken).toMatch(/plus 1 merit$/);
-  });
-
-  it("says a study session that credited nothing in it", () => {
-    const session: StudySessionModel = {
-      id: "s",
-      geofenceId: null,
-      status: "EXPIRED",
-      startTime: "2026-12-08T12:00:00Z",
-      endTime: "2026-12-08T12:40:00Z",
-      lastHeartbeatAt: "2026-12-08T12:40:00Z",
-      pausedAt: null,
-      totalForegroundMinutes: 40,
-      pointsAwarded: false,
-    };
-    expect(studyLine(session, null, NOW, MERITS).noCredit?.detail).toMatch(
-      /^No merits · /,
-    );
-    expect(endedNotice(session, MERITS)).toMatch(/No merits were awarded\.$/);
-    expect(endedNotice({ ...session, status: "COMPLETED" }, MERITS)).toMatch(
-      /^Session ended\. Your merits are on the way/,
-    );
   });
 
   it("names the Directory's sort, its row, and a standing's figure in it", () => {
@@ -168,7 +142,7 @@ describe("the chapter's word for points across the new tree's copy (#7551)", () 
     ).toBe("1 merit");
     expect(
       eventTypeDraftUnmet(
-        { name: "Social", points: "lots", required: false },
+        { name: "Social", points: "lots", required: false, study: false },
         null,
         [],
         MERITS,

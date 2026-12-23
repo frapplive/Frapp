@@ -1,5 +1,12 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   TAKE_ATTENDANCE_WORDS,
@@ -9,6 +16,9 @@ import {
   attendancePersonFixture as person,
   takeAttendanceReadyFixture,
 } from "@repo/hooks/take-attendance-fixtures";
+import { studyHoursAddress } from "@repo/hooks/points-tools";
+import type { StudyWeekRead } from "@repo/hooks/study-hours";
+import { studyMarking } from "@repo/hooks/study-marking";
 import { AttendanceMarking } from "./take-attendance";
 
 /**
@@ -29,6 +39,7 @@ const state = vi.hoisted(() => ({
   tap: vi.fn(),
   markAll: vi.fn(),
   setFilter: vi.fn(),
+  give: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -41,7 +52,9 @@ vi.mock("@/lib/address/address", () => ({
   pushAddress: vi.fn(),
 }));
 vi.mock("@repo/hooks/take-attendance-page", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks/take-attendance-page")>()),
+  ...(await importOriginal<
+    typeof import("@repo/hooks/take-attendance-page")
+  >()),
   useTakeAttendancePage: () => state.page,
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
@@ -97,6 +110,7 @@ beforeEach(() => {
     state.tap,
     state.markAll,
     state.setFilter,
+    state.give,
   ]) {
     fn.mockReset();
   }
@@ -110,8 +124,12 @@ describe("Attendance marking in People on web", () => {
     expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
     expect(screen.getByText("1 here · 1 late · 5 not marked")).toBeTruthy();
     const filter = screen.getByRole("radiogroup", { name: "Who to show" });
-    expect(within(filter).getByRole("radio", { name: /^Everyone\s*7$/ })).toBeTruthy();
-    expect(within(filter).getByRole("radio", { name: /^Not marked\s*5$/ })).toBeTruthy();
+    expect(
+      within(filter).getByRole("radio", { name: /^Everyone\s*7$/ }),
+    ).toBeTruthy();
+    expect(
+      within(filter).getByRole("radio", { name: /^Not marked\s*5$/ }),
+    ).toBeTruthy();
     expect(
       screen.getByText("Asked to be excused · Away for a family event"),
     ).toBeTruthy();
@@ -225,7 +243,9 @@ describe("Attendance marking in People on web", () => {
     expect(screen.getByText("Ben Carver")).toBeTruthy();
     expect(screen.getByText("Marcus Hale")).toBeTruthy();
     expect(screen.getByText("Owen Park")).toBeTruthy();
-    expect(screen.queryByRole("radiogroup", { name: "Who to show" })).toBeNull();
+    expect(
+      screen.queryByRole("radiogroup", { name: "Who to show" }),
+    ).toBeNull();
   });
 
   it("offers only the clear for someone the event no longer invites", () => {
@@ -251,5 +271,235 @@ describe("Attendance marking in People on web", () => {
     expect(
       screen.getByText(TAKE_ATTENDANCE_WORDS.closed.not_yours),
     ).toBeTruthy();
+  });
+});
+
+/**
+ * An event whose type counts as study hours (#8758): one press gives the
+ * whole session, and the hours it gave can be changed or taken back. What
+ * that writes is `take-attendance-page.ts`'s.
+ */
+describe("Attendance marking at a study event", () => {
+  /** Wednesday, January 20, 2027. */
+  const NOW = new Date(2027, 0, 20, 21);
+  const owes = (
+    id: string,
+    done_minutes: number,
+  ): StudyWeekRead["members"][number] => ({
+    user_id: id,
+    display_name: id,
+    avatar_url: null,
+    owed: { kind: "weekly", minutes: 180, due_on: null, done_minutes },
+    sessions: [],
+  });
+  const WEEK: StudyWeekRead = {
+    week_start: "2027-01-17",
+    members: [owes("Dylan Frost", 60), owes("Owen Park", 0)],
+  };
+  const people = () => [
+    person("Ben Carver"),
+    person("Dylan Frost"),
+    person("Marcus Hale", "PRESENT", {
+      minutes: 120,
+      length: "2 hours",
+      line: { text: "Marked here by you just now", tone: "muted" },
+    }),
+    person("Owen Park"),
+  ];
+  /** A two-hour session, with who owes hours when the host may see it. */
+  const study = (
+    week: StudyWeekRead | null = null,
+    over: Partial<Ready> = {},
+    thisWeek = true,
+  ) =>
+    takeAttendanceReadyFixture(people(), {
+      title: "Take attendance",
+      when: null,
+      setFilter: state.setFilter,
+      tap: state.tap,
+      markAllHere: state.markAll,
+      study: studyMarking(120, week, thisWeek, NOW),
+      give: state.give,
+      ...over,
+    });
+  const lists = () =>
+    screen.getAllByRole("list").map((list) => ({
+      name: list.getAttribute("aria-label"),
+      rows: within(list)
+        .getAllByRole("button")
+        .map((button) => button.getAttribute("aria-label")),
+    }));
+
+  it("gives the whole session with one press, and no Late or Excused", async () => {
+    state.page = study();
+    render(<AttendanceMarking eventId="e1" />);
+    expect(screen.queryByRole("radio", { name: "Late" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Mark all/ })).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Mark Ben Carver here" }),
+    );
+    expect(state.give).toHaveBeenCalledWith("Ben Carver", 120);
+  });
+
+  it("changes how long someone was here, from the hours beside their name", async () => {
+    state.page = study();
+    render(<AttendanceMarking eventId="e1" />);
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: "Marcus Hale, 2 hours. Change how long",
+      }),
+    );
+    expect(
+      screen
+        .getAllByRole("menuitemcheckbox")
+        .map((item) => [item.textContent, item.getAttribute("aria-checked")]),
+    ).toEqual([
+      ["30 minutes", "false"],
+      ["1 hour", "false"],
+      ["1 hour 30 minutes", "false"],
+      ["2 hours", "true"],
+    ]);
+    await userEvent.click(
+      screen.getByRole("menuitemcheckbox", { name: "1 hour 30 minutes" }),
+    );
+    expect(state.give).toHaveBeenCalledWith("Marcus Hale", 90);
+  });
+
+  it("takes the hours back with Not here", async () => {
+    state.page = study();
+    render(<AttendanceMarking eventId="e1" />);
+    await userEvent.click(screen.getByRole("button", { name: /^Marcus Hale/ }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Not here" }));
+    expect(state.give).toHaveBeenCalledWith("Marcus Hale", null);
+  });
+
+  it("changes or clears a mark that gave no hours", async () => {
+    state.page = study(null, {
+      shown: [person("Ben Carver", "LATE"), person("Owen Park", "EXCUSED")],
+    });
+    render(<AttendanceMarking eventId="e1" />);
+    expect(screen.queryByRole("button", { name: /^Mark .* here$/ })).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: "Ben Carver, Late. Change how long",
+      }),
+    );
+    expect(
+      screen
+        .getAllByRole("menuitemcheckbox")
+        .map((item) => item.getAttribute("aria-checked")),
+    ).toEqual(["false", "false", "false", "false"]);
+    await userEvent.click(
+      screen.getByRole("menuitemcheckbox", { name: "1 hour" }),
+    );
+    expect(state.give).toHaveBeenLastCalledWith("Ben Carver", 60);
+    await userEvent.click(screen.getByRole("button", { name: /^Owen Park/ }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Not here" }));
+    expect(state.give).toHaveBeenLastCalledWith("Owen Park", null);
+  });
+
+  it("keeps the keyboard on the row as Here becomes hours and back", async () => {
+    /** Each press lands, as the page's own mark does at once. */
+    function Marking() {
+      const [minutes, setMinutes] = useState<number | null>(null);
+      state.page = study(null, {
+        shown: [
+          person("Ben Carver", minutes === null ? null : "PRESENT", {
+            minutes,
+            length: minutes === null ? null : "2 hours",
+          }),
+          person("Owen Park"),
+        ],
+        give: (_userId, given) => setMinutes(given),
+      });
+      return <AttendanceMarking eventId="e1" />;
+    }
+    const user = userEvent.setup();
+    render(<Marking />);
+    screen.getByRole("button", { name: "Mark Ben Carver here" }).focus();
+    await user.keyboard("{Enter}");
+    const hours = screen.getByRole("button", { name: /^Ben Carver, 2 hours/ });
+    await waitFor(() => expect(hours).toHaveFocus());
+
+    await user.keyboard("{Enter}");
+    await user.keyboard("{End}{Enter}");
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Mark Ben Carver here" }),
+      ).toHaveFocus(),
+    );
+    // The next person is one Tab away.
+    await user.tab();
+    expect(
+      screen.getByRole("button", { name: "Mark Owen Park here" }),
+    ).toHaveFocus();
+  });
+
+  it("puts who owes hours first, with how far along they are", () => {
+    state.page = study(WEEK);
+    render(<AttendanceMarking eventId="e1" />);
+    expect(lists()).toEqual([
+      {
+        name: "Owe hours this week",
+        rows: ["Mark Dylan Frost here", "Mark Owen Park here"],
+      },
+      {
+        name: "Everyone else",
+        rows: ["Mark Ben Carver here", "Marcus Hale, 2 hours. Change how long"],
+      },
+    ]);
+    expect(screen.getByText("1 of 3 hours")).toBeInTheDocument();
+    expect(screen.getByText("0 of 3 hours")).toBeInTheDocument();
+  });
+
+  it("opens the week from there, for a host who may see it", async () => {
+    state.page = study(WEEK);
+    render(<AttendanceMarking eventId="e1" />);
+    await userEvent.click(screen.getByRole("button", { name: "See the week" }));
+    expect(state.push).toHaveBeenCalledWith(studyHoursAddress());
+  });
+
+  it("says nothing of who owes hours to a host who may not see it", () => {
+    state.page = study(null);
+    render(<AttendanceMarking eventId="e1" />);
+    expect(lists()).toHaveLength(1);
+    expect(screen.queryByText(/owe hours|of 3 hours/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: "See the week" })).toBeNull();
+  });
+
+  it("doesn't link an earlier week, which the page can't open on", () => {
+    state.page = study(WEEK, {}, false);
+    render(<AttendanceMarking eventId="e1" />);
+    expect(screen.getByText("Owe hours that week")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "See the week" })).toBeNull();
+  });
+
+  it("counts who is here in place of a tally, and says when nobody is", async () => {
+    state.page = study();
+    const { rerender } = render(<AttendanceMarking eventId="e1" />);
+    expect(screen.queryByText(/not marked/i)).toBeNull();
+    await userEvent.click(screen.getByRole("radio", { name: /^Here\s*1$/ }));
+    expect(state.setFilter).toHaveBeenCalledWith("here");
+    state.page = study(null, { filter: "here", shown: [] });
+    rerender(<AttendanceMarking eventId="e1" />);
+    expect(screen.getByText("Nobody is marked here yet.")).toBeInTheDocument();
+  });
+
+  it("only takes hours back from someone the event no longer invites", async () => {
+    state.page = study(null, {
+      shown: [
+        person("Left Member", "PRESENT", {
+          minutes: 60,
+          length: "1 hour",
+          invited: false,
+        }),
+      ],
+    });
+    render(<AttendanceMarking eventId="e1" />);
+    await userEvent.click(screen.getByRole("button", { name: /^Left Member/ }));
+    expect(screen.queryByRole("menuitemcheckbox")).toBeNull();
+    expect(
+      screen.getByRole("menuitem", { name: "Not here" }),
+    ).toBeInTheDocument();
   });
 });
