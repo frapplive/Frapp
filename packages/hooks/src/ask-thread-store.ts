@@ -3,14 +3,16 @@ import {
   type AskAttachedKind,
   type AskHistoryMade,
 } from "@repo/validation";
+import { createAskFieldStore, type AskFieldStore } from "./ask-attach";
 import type { AskExchange, AskThreadTurns } from "./use-ask";
 
 /**
  * The threads a member has open with Frapp while the app runs (#8548;
  * `spec/behavior/ai.md` § Threads), outside React's render path. Each holds
- * its own turns, its own request, its unsent words and where it was scrolled
- * to, so moving between threads drops nothing. The saved ones are also on the
- * server; `ask-threads.ts` reads those and joins the two.
+ * its own turns, its own request, its unsent words with what is attached to
+ * them, and where it was scrolled to, so moving between threads drops
+ * nothing. The saved ones are also on the server; `ask-threads.ts` reads
+ * those and joins the two.
  *
  * A thread is named by a key made on the device, because a new one has no id
  * until the server keeps its first question. The key is no part of a thread's
@@ -91,13 +93,17 @@ interface Thread {
   key: string;
   state: AskThreadState;
   draft: string;
+  /** What its field holds beside the words. */
+  field: AskFieldStore;
   place: AskThreadPlace | null;
   askedAt: number;
   savedAt: number | null;
   /** The question being answered. */
   asking: AbortController | null;
-  /** The read that fills it. */
+  /** The read that fills it, or checks what it shows. */
   opening: AbortController | null;
+  /** `askedAt` as that read began: a question asked since is not in it. */
+  openedAfter: number;
 }
 
 // A key names one thread for as long as the app runs, in any store.
@@ -107,6 +113,37 @@ const newKey = () => `thread-${run}-${(nextKey += 1)}`;
 
 const isLive = (exchange: AskExchange) => !exchange.kept;
 const isWorking = (exchange: AskExchange) => exchange.phase === "working";
+const isAnswered = ({ answer, proposal }: AskExchange) =>
+  proposal !== null || (answer !== null && answer.status !== "unavailable");
+
+/** Words typed, or things attached, that were never sent. */
+const isUnsent = ({ draft, field }: Thread) =>
+  draft.trim() !== "" ||
+  field.get().picked.length > 0 ||
+  field.get().photos.length > 0;
+
+/**
+ * A thread's turns after the server checked its kept ones as the member is
+ * now (`ai.md` § Threads). An answer it took out goes here too, from the
+ * thread and from the channel it was asked in. The rest stay as they are,
+ * with their cards and thumbs. `added` is whether turns only the server has,
+ * asked on another device, join the end.
+ */
+function checkedTurns(
+  now: readonly AskExchange[],
+  chat: AskThreadKept,
+  added: boolean,
+): AskExchange[] {
+  // The server lists the turns it keeps in the order they were asked.
+  let at = 0;
+  const turns = now.map((turn) => {
+    if (turn.savedIn !== chat.id) return turn;
+    const kept = chat.exchanges[at];
+    at += 1;
+    return kept?.removed && !turn.removed ? { ...kept, id: turn.id } : turn;
+  });
+  return added ? [...turns, ...chat.exchanges.slice(at)] : turns;
+}
 
 export type AskThreadStore = ReturnType<typeof createAskThreadStore>;
 
@@ -129,11 +166,13 @@ export function createAskThreadStore() {
       key,
       state: { ...BLANK, ...state },
       draft: "",
+      field: createAskFieldStore(),
       place: null,
       askedAt: 0,
       savedAt: null,
       asking: null,
       opening: null,
+      openedAfter: 0,
     };
     threads.set(key, thread);
     dropped.delete(key);
@@ -217,10 +256,15 @@ export function createAskThreadStore() {
     return key;
   };
 
-  /** Starts the read that fills a thread, over any turns it held. */
-  const beginOpening = (thread: Thread) => {
+  const beginRead = (thread: Thread) => {
     thread.opening?.abort();
     thread.opening = new AbortController();
+    thread.openedAfter = thread.askedAt;
+  };
+
+  /** Starts the read that fills a thread, over any turns it held. */
+  const beginOpening = (thread: Thread) => {
+    beginRead(thread);
     set(thread, { exchanges: [], reading: "loading" });
     changed();
   };
@@ -254,7 +298,8 @@ export function createAskThreadStore() {
     /**
      * Starts a thread and answers its key. With no words it is the blank one
      * already held, its draft with it, so pressing New thread again piles up
-     * nothing.
+     * nothing. With words it is another, and the blank one stays for New
+     * thread while a member has something unsent in it.
      */
     start: ({ from = null, words = "" }: AskThreadStart = {}): string => {
       const waiting = blank ? threads.get(blank) : undefined;
@@ -265,9 +310,10 @@ export function createAskThreadStore() {
         }
         return waiting.key;
       }
-      if (waiting) drop(waiting);
       const thread = add(newKey(), { from });
       thread.draft = words;
+      if (waiting && isUnsent(waiting)) return thread.key;
+      if (waiting) drop(waiting);
       blank = thread.key;
       return thread.key;
     },
@@ -283,10 +329,11 @@ export function createAskThreadStore() {
       (channelThread(channelId) ?? add(newKey(), { from })).key,
 
     /**
-     * Opens a row's thread and answers its key at once. A thread asked in
-     * since the app started is shown as it was left. Any other is read from
-     * the server again, because opening checks each answer against what the
-     * member can still see: `opening` says which read that is.
+     * Opens a row's thread and answers its key at once. Opening reads it from
+     * the server again, because that checks each answer against what the
+     * member can still see: `opening` says which read that is. A thread asked
+     * in since the app started is shown as it was left while that runs; any
+     * other waits for it.
      */
     open: ({
       key: rowKey,
@@ -296,7 +343,11 @@ export function createAskThreadStore() {
       if (!conversationId) return rowKey;
       const key = keyFor(conversationId);
       const thread = threads.get(key) ?? add(key);
-      if (thread.opening || thread.state.exchanges.some(isLive)) return key;
+      if (thread.opening || thread.asking) return key;
+      if (thread.state.exchanges.some(isLive)) {
+        beginRead(thread);
+        return key;
+      }
       set(thread, { conversationId, title });
       beginOpening(thread);
       return key;
@@ -333,16 +384,36 @@ export function createAskThreadStore() {
       const thread = threads.get(key);
       if (!thread || thread.opening !== abort) return;
       thread.opening = null;
-      set(
-        thread,
-        typeof result === "string"
-          ? { reading: result }
-          : {
-              exchanges: result.exchanges,
-              title: result.title,
-              reading: "ready",
-            },
-      );
+      if (thread.state.reading === "ready") {
+        // What it shows was being checked. A check that couldn't be read
+        // changes nothing; the next open makes it again.
+        const askedSince = thread.askedAt !== thread.openedAfter;
+        if (result === "failed" || (result === "gone" && askedSince)) return;
+        set(
+          thread,
+          result === "gone"
+            ? { exchanges: [], reading: "gone" }
+            : {
+                exchanges: checkedTurns(
+                  thread.state.exchanges,
+                  result,
+                  !askedSince,
+                ),
+                title: result.title,
+              },
+        );
+      } else {
+        set(
+          thread,
+          typeof result === "string"
+            ? { reading: result }
+            : {
+                exchanges: result.exchanges,
+                title: result.title,
+                reading: "ready",
+              },
+        );
+      }
       changed();
     },
 
@@ -421,6 +492,14 @@ export function createAskThreadStore() {
       if (thread) thread.draft = words;
     },
 
+    /**
+     * What a thread's field holds beside its words, the same store for as
+     * long as the thread is held. One dropped gets its own, kept nowhere.
+     */
+    field: (key: string): AskFieldStore =>
+      threads.get(key)?.field ??
+      (dropped.has(key) ? createAskFieldStore() : add(key).field),
+
     place: (key: string): AskThreadPlace | null =>
       threads.get(key)?.place ?? null,
 
@@ -448,6 +527,19 @@ export function createAskThreadStore() {
       );
       if (asked.length === 0) return;
       asked.forEach(drop);
+      changed();
+    },
+
+    /**
+     * Drops every thread Frapp answered in: the member turned it off, which
+     * deletes them. A question still waiting for that Yes stays.
+     */
+    forgetAnswered: () => {
+      const answered = [...threads.values()].filter(
+        ({ state }) => state.conversationId || state.exchanges.some(isAnswered),
+      );
+      if (answered.length === 0) return;
+      answered.forEach(drop);
       changed();
     },
 

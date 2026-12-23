@@ -942,6 +942,22 @@ export const ASK_COPY = {
 } as const;
 
 /**
+ * A line's words on each side of the product's name, for a screen that draws
+ * the name as its wordmark, or null for a line that doesn't say it.
+ */
+export function aroundAskName(
+  words: string,
+): { before: string; after: string } | null {
+  const at = words.indexOf(ASK_COPY.name);
+  return at < 0
+    ? null
+    : {
+        before: words.slice(0, at),
+        after: words.slice(at + ASK_COPY.name.length),
+      };
+}
+
+/**
  * Whether this member has Ask, as a composer needs it: `unknown` while the
  * reads behind the answer are in flight or failed.
  */

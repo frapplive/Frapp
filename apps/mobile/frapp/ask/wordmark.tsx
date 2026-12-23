@@ -1,5 +1,5 @@
 import { StyleSheet, Text } from "react-native";
-import { ASK_COPY, ASK_NAME_PARTS } from "@repo/validation";
+import { aroundAskName, ASK_COPY, ASK_NAME_PARTS } from "@repo/validation";
 import { color, text } from "../theme";
 
 /**
@@ -39,13 +39,13 @@ export function WithMark({
   words: string;
   size: keyof typeof MARK;
 }) {
-  const at = words.indexOf(ASK_COPY.name);
-  if (at < 0) return <>{words}</>;
+  const around = aroundAskName(words);
+  if (!around) return <>{words}</>;
   return (
     <>
-      {words.slice(0, at)}
+      {around.before}
       <FrappIntelligenceMark size={size} />
-      {words.slice(at + ASK_COPY.name.length)}
+      {around.after}
     </>
   );
 }

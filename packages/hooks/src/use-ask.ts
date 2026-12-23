@@ -219,6 +219,11 @@ export interface AskExchange {
    */
   kept?: true;
   /**
+   * The chat on the server that keeps this turn. An answer that replaced a
+   * kept one (Think harder) carries it too: it stands in that turn's place.
+   */
+  savedIn?: string;
+  /**
    * A kept answer that was taken out (`AskConversationTurn.removed`): the
    * screen shows `ASK_THREADS_COPY.removedAnswer` in its place.
    */
@@ -460,6 +465,7 @@ export function exchangesOfKept(chat: AskConversationRead): AskExchange[] {
     resolution: null,
     failure: null,
     kept: true,
+    savedIn: chat.id,
     ...(turn.removed ? { removed: true } : {}),
     ...(turn.attached?.length ? { attached: turn.attached } : {}),
     ...(turn.photos?.length ? { photos: turn.photos } : {}),
@@ -690,6 +696,7 @@ export async function askInThread(
       ...(attached ? { attached } : {}),
       ...(photos ? { photos } : {}),
       ...(effort === "more" ? { effort } : {}),
+      ...(again?.savedIn ? { savedIn: again.savedIn } : {}),
     },
     ...later,
   ]);
@@ -820,6 +827,7 @@ export async function askInThread(
           // The chat the turn was kept in: the next question goes there.
           // One that started a new chat (the old one was deleted on
           // another device) moves the thread to it.
+          update((current) => ({ ...current, savedIn: event.id }));
           thread.keep(event);
           if (chapterId) {
             void queryClient.invalidateQueries({

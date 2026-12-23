@@ -101,6 +101,28 @@ describe("a blank thread", () => {
     expect(store.start({ words: "  " })).toBe(second);
   });
 
+  // The review of #8548: Search's last row took the blank thread's words.
+  it("keeps its own unsent words when another starts with some", () => {
+    const store = createAskThreadStore();
+    const first = store.start();
+    store.keepDraft(first, "What did we");
+    const search = store.start({ words: "quorum" });
+    expect(search).not.toBe(first);
+    expect(store.draft(search)).toBe("quorum");
+    expect(store.start()).toBe(first);
+    expect(store.draft(first)).toBe("What did we");
+  });
+
+  it("keeps what is attached to it, words or none", () => {
+    const store = createAskThreadStore();
+    const first = store.start();
+    const general = { kind: "channel" as const, id: "c1", name: "general" };
+    store.field(first).set((now) => ({ ...now, picked: [general] }));
+    store.start({ words: "quorum" });
+    expect(store.start()).toBe(first);
+    expect(store.field(first).get().picked).toEqual([general]);
+  });
+
   it("keeps the words typed under a key not started here", () => {
     const store = createAskThreadStore();
     store.keepDraft("restored", "");
@@ -216,17 +238,13 @@ describe("opening a kept thread", () => {
     });
   });
 
-  it("reads again one that was only read back, and not one asked in here", () => {
+  it("reads again one that was only read back", () => {
     const store = createAskThreadStore();
     const key = store.open(row("chat-1"));
     store.opened(key, store.opening(key)!.abort, chat("What is quorum?"));
     store.open(row("chat-1"));
     expect(store.get(key).reading).toBe("loading");
-    store.opened(key, store.opening(key)!.abort, chat("What is quorum?"));
-    asking(store, key, "And to expel a member?").finish();
-    store.open(row("chat-1"));
-    expect(store.get(key).reading).toBe("ready");
-    expect(store.get(key).exchanges).toHaveLength(2);
+    expect(store.opening(key)).not.toBeNull();
   });
 
   it("says a read that failed, or a thread that is gone, and reads the first again", () => {
@@ -264,6 +282,96 @@ describe("opening a kept thread", () => {
     store.turnsOf(key).keep({ id: "chat-2", title: "What is quorum?" });
     expect(store.keyFor("chat-2")).toBe(key);
     expect(store.keyFor("chat-1")).not.toBe(key);
+  });
+});
+
+/**
+ * A thread asked in here is checked too: an answer from something the member
+ * can no longer see goes, as it does from one read back (the review of #8548).
+ */
+describe("opening a thread asked in since the app started", () => {
+  const kept = (questions: string[], removed: number[] = []) => ({
+    id: "chat-1",
+    title: "Quorum",
+    exchanges: questions.map((question, i) =>
+      turn(question, {
+        kept: true,
+        savedIn: "chat-1",
+        ...(removed.includes(i) ? { removed: true } : {}),
+      }),
+    ),
+  });
+  /** Two questions asked here and kept, then opened from its row. */
+  function opened() {
+    const store = createAskThreadStore();
+    const key = store.start();
+    for (const question of ["What is quorum?", "And to expel a member?"]) {
+      const asked = asking(store, key, question, {
+        ...inChannel("c1", "2026-12-01T10:00:00Z"),
+        savedIn: "chat-1",
+      });
+      asked.kept("chat-1");
+      asked.finish();
+    }
+    store.open(row("chat-1"));
+    return { store, key, check: store.opening(key)!.abort };
+  }
+  const QUESTIONS = ["What is quorum?", "And to expel a member?"];
+
+  it("shows it as it was left while the check runs", () => {
+    const { store, key } = opened();
+    expect(store.get(key).reading).toBe("ready");
+    expect(store.get(key).exchanges).toHaveLength(2);
+  });
+
+  it("takes out an answer the check took out, here and in its channel", () => {
+    const { store, key, check } = opened();
+    const [first, second] = store.get(key).exchanges;
+    store.opened(key, check, kept(QUESTIONS, [0]));
+    const after = store.get(key).exchanges;
+    expect(after[0]).toMatchObject({ id: first!.id, removed: true });
+    expect(after[1]).toBe(second);
+    expect(store.channelTurns()).toEqual([second]);
+  });
+
+  it("adds what was asked in it on another device", () => {
+    const { store, key, check } = opened();
+    store.opened(key, check, kept([...QUESTIONS, "From my laptop?"]));
+    expect(store.get(key).exchanges.map(({ question }) => question)).toEqual([
+      ...QUESTIONS,
+      "From my laptop?",
+    ]);
+  });
+
+  it("keeps a question asked while the check ran", () => {
+    const { store, key, check } = opened();
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 1000);
+    const asked = asking(store, key, "And a quorum of what?");
+    vi.restoreAllMocks();
+    store.opened(key, check, kept([...QUESTIONS, "And a quorum of what?"]));
+    expect(store.get(key).exchanges).toHaveLength(3);
+    expect(store.get(key).exchanges[2]!.id).toBe(asked.id);
+    expect(asked.abort.signal.aborted).toBe(false);
+  });
+
+  it("stays as shown when the check can't be read, and goes when it is gone", () => {
+    const { store, key, check } = opened();
+    const before = store.get(key);
+    store.opened(key, check, "failed");
+    expect(store.get(key)).toBe(before);
+    store.open(row("chat-1"));
+    store.opened(key, store.opening(key)!.abort, "gone");
+    expect(store.get(key)).toMatchObject({ exchanges: [], reading: "gone" });
+  });
+
+  it("isn't checked while it is being answered", () => {
+    const store = createAskThreadStore();
+    const key = store.start();
+    const asked = asking(store, key, "What is quorum?");
+    asked.kept("chat-1");
+    store.open(row("chat-1"));
+    expect(store.opening(key)).toBeNull();
+    expect(asked.abort.signal.aborted).toBe(false);
   });
 });
 
@@ -353,6 +461,18 @@ describe("dropping threads", () => {
     expect(store.get(read).reading).toBe("ready");
     expect(store.start()).toBe(blank);
     expect(store.draft(blank)).toBe("unsent");
+  });
+
+  it("drops the answered ones on a No, and keeps a question waiting for a Yes", () => {
+    const store = createAskThreadStore();
+    asking(store, "one", "Kept?").kept("chat-1");
+    asking(store, "two", "Answered, not kept?", {
+      answer: { status: "answered" } as AskExchange["answer"],
+    });
+    const waiting = asking(store, "three", "Asked before the sheet?");
+    store.forgetAnswered();
+    expect(store.held().map(({ key }) => key)).toEqual(["three"]);
+    expect(waiting.abort.signal.aborted).toBe(false);
   });
 
   it("stops everything in flight when nothing is left to show it", () => {

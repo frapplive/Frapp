@@ -23,6 +23,7 @@ import {
   type AskThreadStart,
   type AskThreadStore,
 } from "./ask-thread-store";
+import type { AskFieldStore } from "./ask-attach";
 import { AskThreadMemoryContext } from "./ask-threads-context";
 import {
   askAgainInThread,
@@ -176,9 +177,9 @@ export function useAskThreads(): {
 const reading = new WeakSet<AbortController>();
 
 /**
- * Fills a thread that is waiting on the server (`GET
- * /v1/ai/ask/conversations/{id}`), never from a cache: a kept answer is
- * checked again on every open. One that is gone is dropped from the list.
+ * Fills a thread that is waiting on the server, or checks one already shown
+ * (`GET /v1/ai/ask/conversations/{id}`), never from a cache: a kept answer
+ * is checked again on every open. One that is gone is dropped from the list.
  */
 function useReadThread(store: AskThreadStore): (key: string) => void {
   const client = useFrappClient();
@@ -272,9 +273,10 @@ export function useAskThreadRows({ enabled }: { enabled: boolean }): {
 }
 
 /**
- * {@link useAskThreadRows}'s rows. A thread the server kept since the list
- * was read (`readAt`) is drawn from the device until the next read has it;
- * one kept before that and missing from the list was deleted elsewhere.
+ * {@link useAskThreadRows}'s rows. A thread is drawn from the device while the
+ * list can't have its last question yet: it is being answered, it failed, or
+ * the server kept it since the list was read (`readAt`). One kept before that
+ * and missing from the list was deleted elsewhere.
  *
  * A thread being answered leads whatever the device's clock says: its time is
  * the device's, and the others' are the server's.
@@ -286,10 +288,23 @@ export function askThreadRows(
   keyFor: (conversationId: string) => string,
 ): readonly AskThreadRow[] {
   const listed = new Set(kept.map(({ id }) => id));
-  const own = held.filter(({ conversationId, savedAt }) =>
-    conversationId === null
-      ? true
-      : !listed.has(conversationId) && savedAt !== null && savedAt >= readAt,
+  const since = (thread: AskHeldThread) =>
+    thread.savedAt !== null && thread.savedAt >= readAt;
+  const own = held.filter(
+    (thread) =>
+      thread.conversationId === null ||
+      (!listed.has(thread.conversationId) && since(thread)),
+  );
+  // Asked in again since the list was read, by the chat each is kept in.
+  const ahead = new Map(
+    held
+      .filter((thread) => {
+        const unsaved =
+          thread.savedAt === null ||
+          thread.savedAt < Date.parse(thread.updatedAt);
+        return thread.working || unsaved || since(thread);
+      })
+      .map((thread) => [thread.conversationId, thread]),
   );
   const rows: { row: AskThreadRow; working: boolean }[] = [
     ...own.map((thread) => ({
@@ -303,17 +318,20 @@ export function askThreadRows(
       },
       working: thread.working,
     })),
-    ...kept.map((chat) => ({
-      row: {
-        key: keyFor(chat.id),
-        conversationId: chat.id,
-        title: chat.title,
-        updatedAt: chat.updated_at,
-        questions: chat.questions,
-        made: chat.made,
-      },
-      working: false,
-    })),
+    ...kept.map((chat) => {
+      const thread = ahead.get(chat.id);
+      return {
+        row: {
+          key: keyFor(chat.id),
+          conversationId: chat.id,
+          title: chat.title,
+          updatedAt: thread?.updatedAt ?? chat.updated_at,
+          questions: thread?.questions ?? chat.questions,
+          made: chat.made,
+        },
+        working: thread?.working ?? false,
+      };
+    }),
   ];
   return rows
     .sort(
@@ -354,6 +372,8 @@ export interface AskThreadView extends Omit<
   /** Its unsent words. Read as its field opens; keeping them redraws nothing. */
   draft: () => string;
   keepDraft: (words: string) => void;
+  /** What its field holds beside the words, for `useAskAttachments`. */
+  field: AskFieldStore;
   /** Where it was scrolled to, or null the first time it is shown. */
   place: () => AskThreadPlace | null;
   keepPlace: (place: AskThreadPlace) => void;
@@ -382,6 +402,7 @@ export function useAsk(key: string): AskThreadView {
       },
       draft: () => store.draft(key),
       keepDraft: (words: string) => store.keepDraft(key, words),
+      field: store.field(key),
       place: () => store.place(key),
       keepPlace: (place: AskThreadPlace) => store.keepPlace(key, place),
     }),

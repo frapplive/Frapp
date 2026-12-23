@@ -9,6 +9,7 @@ import { createContext } from "react";
 export interface AskThreadMemory {
   forget: (conversationId: string) => void;
   forgetSaved: () => void;
+  forgetAnswered: () => void;
   rename: (conversationId: string, title: string) => void;
 }
 

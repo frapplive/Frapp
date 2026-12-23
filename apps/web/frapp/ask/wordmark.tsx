@@ -1,4 +1,4 @@
-import { ASK_COPY, ASK_NAME_PARTS } from "@repo/validation";
+import { aroundAskName, ASK_NAME_PARTS } from "@repo/validation";
 import { cn } from "../ui/cn";
 
 /** The role the words beside the mark are set in. */
@@ -38,13 +38,13 @@ export function FrappIntelligenceMark({ size }: { size: MarkSize }) {
  * Frapp Intelligence about …". Inline, for inside a row's own line.
  */
 export function WithMark({ words, size }: { words: string; size: MarkSize }) {
-  const at = words.indexOf(ASK_COPY.name);
-  if (at < 0) return <>{words}</>;
+  const around = aroundAskName(words);
+  if (!around) return <>{words}</>;
   return (
     <>
-      {words.slice(0, at)}
+      {around.before}
       <FrappIntelligenceMark size={size} />
-      {words.slice(at + ASK_COPY.name.length)}
+      {around.after}
     </>
   );
 }

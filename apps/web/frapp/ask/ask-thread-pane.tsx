@@ -69,8 +69,9 @@ function offsetIn(view: HTMLElement, child: HTMLElement): number {
  * one column of turns with the field under them, named in its header by the
  * thread's name, which is the member's own words and so never a press name.
  *
- * Mounted afresh for each thread (its owner keys it): what is typed and where
- * it was scrolled are the thread's own (`useAsk`), so it opens as it was left.
+ * Mounted afresh for each thread (its owner keys it): what is typed, what is
+ * attached to it and where it was scrolled are the thread's own (`useAsk`), so
+ * it opens as it was left.
  */
 export function AskThreadPane({
   view,
@@ -118,7 +119,10 @@ export function AskThreadPane({
   const field = useRef<HTMLTextAreaElement>(null);
   // The record rides along with each question until its X takes it off; the
   // plus adds more (`useAskAttachments`).
-  const attach = useAskAttachments(useAskOpenedRecord(thread.from ?? beside));
+  const attach = useAskAttachments(
+    useAskOpenedRecord(thread.from ?? beside),
+    thread.field,
+  );
   const attachKinds = useAskAttachKinds();
   // Beside the page it is a side pane; over it, in a window too narrow for
   // both, it takes the page's room as any pane with a back arrow does.

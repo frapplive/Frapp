@@ -1,7 +1,11 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { SHELL_WORDS } from "@repo/validation";
+import {
+  NEW_ACTION_LABELS,
+  SHELL_WORDS,
+  WEB_NEW_ACTIONS,
+} from "@repo/validation";
 
 const state = vi.hoisted(() => ({
   permissions: [] as string[],
@@ -68,6 +72,14 @@ describe("NewPane", () => {
     expect(screen.getByRole("link", { name: "Upload" })).toHaveAttribute(
       "href",
       "/documents?new=1",
+    );
+  });
+
+  it("has an address for every action the web starts, in the shared order", () => {
+    state.permissions = ["*"];
+    draw();
+    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(
+      WEB_NEW_ACTIONS.map((key) => NEW_ACTION_LABELS[key]),
     );
   });
 

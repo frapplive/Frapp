@@ -126,6 +126,7 @@ A No isn't a promise that nothing about the member reaches a model, and the priv
 - A thread goes 90 days after it was last opened, and sooner when the member deletes it, says No (every thread, in every chapter), leaves the chapter or deletes their account.
 - Deleting threads works with AI off and without `ai:use`, so a member can always remove what is theirs *(untested)*.
 - Opening a kept thread checks every answer again as the member is now. One that read something they can no longer open is erased for good, and so is a follow-up that leaned on it (Paul, 2026-12-11).
+- A thread asked in since the app started shows as it was left while that check runs, and stays so if the check can't be read.
 - A turn that ended in a card has no answer to erase. It loses only the name of what was attached to it, once the member can no longer open that.
 - When that check can't be read, the answer is neither served nor erased.
 - Two accepted gaps: a stretch of chat read as one passage is checked by its channel and first message only (#7703), and a live read is checked by its tool's permission, not record by record.

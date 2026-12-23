@@ -229,7 +229,10 @@ function AskThread({ threadKey }: { threadKey: string }) {
   // The record the thread was started from rides on every question until
   // its chip's X takes it off, as web's panel sends the page beside it; the
   // plus adds more (`useAskAttachments`).
-  const attach = useAskAttachments(useAskOpenedRecord(thread.from));
+  const attach = useAskAttachments(
+    useAskOpenedRecord(thread.from),
+    thread.field,
+  );
   const attachKinds = useAskAttachKinds();
 
   const options = (): AskOptions => ({

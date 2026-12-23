@@ -3,6 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AskExchange, AskThreadReading } from "@repo/hooks";
 import {
+  createAskFieldStore,
+  type AskFieldStore,
+} from "@repo/hooks/ask-attach";
+import {
   ASK_COPY,
   ASK_STARTER,
   type AskAnswer,
@@ -40,6 +44,7 @@ const state = vi.hoisted(() => ({
   reading: "ready" as AskThreadReading,
   readAgain: vi.fn<() => void>(),
   draft: "",
+  field: null as AskFieldStore | null,
   keepDraft: vi.fn<(words: string) => void>(),
   from: null as { kind: "channel" | "event" | "task"; id: string } | null,
 }));
@@ -109,6 +114,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     reading: state.reading,
     readAgain: state.readAgain,
     draft: () => state.draft,
+    field: state.field,
     keepDraft: state.keepDraft,
     place: () => null,
     keepPlace: () => undefined,
@@ -225,6 +231,7 @@ describe("a thread with Frapp Intelligence (3E4, #8548)", () => {
     state.title = null;
     state.reading = "ready";
     state.draft = "";
+    state.field = createAskFieldStore();
     state.from = null;
     for (const mock of [
       state.ask,
@@ -948,6 +955,17 @@ describe("a thread with Frapp Intelligence (3E4, #8548)", () => {
       ).toBeInTheDocument();
       expect(screen.queryByRole("menuitem", { name: "Event" })).toBeNull();
       expect(screen.queryByRole("menuitem", { name: "Task" })).toBeNull();
+    });
+
+    // The review of #8548: All threads and back dropped it.
+    it("keeps what is attached when the pane goes to All threads and back", async () => {
+      const first = render(pane());
+      await attach("Event", "Formal");
+      first.unmount();
+      render(pane());
+      expect(
+        screen.getByRole("button", { name: "Remove Formal" }),
+      ).toBeInTheDocument();
     });
 
     it("takes a chip off with its X before sending", async () => {

@@ -366,6 +366,35 @@ describe("opening a kept thread", () => {
     ).toHaveLength(1);
   });
 
+  // The review of #8548: one asked in here was never checked again.
+  it("checks one asked in here behind what it shows, and takes out what the server did", async () => {
+    const server = api();
+    const app = open(server);
+    app.start();
+    const asked = await app.ask("What did the exec channel say?");
+    await answered(asked, { id: "c1", title: "Exec" });
+    await waitFor(() => expect(app.titles()).toHaveLength(1));
+    press(app, "c1");
+    expect(app.result.current.thread).toMatchObject({
+      reading: "ready",
+      exchanges: [{ answer: ANSWER }],
+    });
+    const { data } = read("c1", "What did the exec channel say?");
+    const [turn] = data.turns;
+    await act(async () =>
+      server.reads.get("c1")!({
+        data: {
+          ...data,
+          turns: [{ ...turn!, answer: { ...ANSWER, text: "" }, removed: true }],
+        },
+        error: undefined,
+      }),
+    );
+    expect(app.result.current.thread.exchanges).toMatchObject([
+      { question: "What did the exec channel say?", removed: true },
+    ]);
+  });
+
   it("tells one that is gone from one that couldn't be read, and drops the first from the list", async () => {
     const server = api([chatRow("c1", "Quorum?", "2026-12-01T10:00:00Z")]);
     const app = open(server);
@@ -467,6 +496,55 @@ describe("the list of threads", () => {
     );
     expect(titles([own({ conversationId: "x", savedAt: 50 })])).toEqual([
       "Kept",
+    ]);
+  });
+
+  // The review of #8548: one already kept stayed where the last read put it.
+  it("moves a kept thread as it is asked in again, before the list is read again", () => {
+    const kept = [
+      chatRow("a", "Newest kept", "2026-12-02T10:00:00Z"),
+      chatRow("b", "Older kept", "2026-12-01T10:00:00Z"),
+    ];
+    const readAt = Date.parse("2026-12-02T11:00:00Z");
+    const again = (extra: Partial<AskHeldThread>): AskHeldThread => ({
+      key: "b",
+      conversationId: "b",
+      title: "Older kept",
+      updatedAt: "2026-12-02T12:00:00Z",
+      questions: 2,
+      made: [],
+      working: false,
+      savedAt: Date.parse("2026-12-01T10:00:00Z"),
+      ...extra,
+    });
+    const rows = (held: AskHeldThread[], list = kept) =>
+      askThreadRows(list, readAt, held, (id) => id).map(
+        ({ title, questions }) => [title, questions],
+      );
+    const first = [
+      ["Older kept", 2],
+      ["Newest kept", 1],
+    ];
+    expect(rows([again({ working: true })])).toEqual(first);
+    // Answered: the server has it, and the list hasn't been read since.
+    expect(
+      rows([again({ savedAt: Date.parse("2026-12-02T12:00:05Z") })]),
+    ).toEqual(first);
+    // A device clock that runs behind leaves the one being answered first.
+    expect(
+      rows([again({ working: true, updatedAt: "2026-11-30T10:00:00Z" })]),
+    ).toEqual(first);
+    // The list was read after it was kept: the list is right.
+    expect(
+      rows([
+        again({
+          updatedAt: "2026-12-01T09:59:55Z",
+          savedAt: Date.parse("2026-12-01T10:00:00Z"),
+        }),
+      ]),
+    ).toEqual([
+      ["Newest kept", 1],
+      ["Older kept", 1],
     ]);
   });
 

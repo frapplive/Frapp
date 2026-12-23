@@ -706,8 +706,10 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
       { pathname: "/chapter-settings" },
     ],
   },
-  // Pages with no address of their own below the path yet. Frapp
-  // Intelligence (`/ask`) gets one when its conversations get ids (#4704).
+  // Pages with no address of their own below the path. Frapp Intelligence's
+  // threads have none on purpose (`spec/ui/web-dashboard/README.md`
+  // § Addresses): on the web they are beside the page, and `/ask` is an old
+  // link.
   { path: "/ask", params: [], phone: [{ pathname: "/ask" }] },
   { path: "/whats-new", params: [], phone: [{ pathname: "/whats-new" }] },
   { path: "/setup", params: [], phone: [{ pathname: "/setup" }] },

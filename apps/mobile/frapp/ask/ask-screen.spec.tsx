@@ -1,6 +1,10 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AskExchange } from "@repo/hooks";
+import {
+  createAskFieldStore,
+  type AskFieldStore,
+} from "@repo/hooks/ask-attach";
 import type { AskAnswer, AskSuggestion } from "@repo/validation";
 
 // The plus's sheet lists its rows in a FlatList: drawn here, so a pick is a press.
@@ -32,6 +36,7 @@ const state = vi.hoisted(() => ({
   readAgain: vi.fn<() => void>(),
   startThread: vi.fn<() => string>(),
   drafts: new Map<string, string>(),
+  field: null as AskFieldStore | null,
   places: new Map<string, { top: number; atEnd: boolean }>(),
   rate: vi.fn<(rating: string) => void>(),
   rating: null as "up" | "down" | null,
@@ -169,6 +174,7 @@ vi.mock("@repo/hooks", async () => ({
     readAgain: state.readAgain,
     draft: () => state.drafts.get(key) ?? "",
     keepDraft: (words: string) => state.drafts.set(key, words),
+    field: state.field,
     place: () => state.places.get(key) ?? null,
     keepPlace: (place: { top: number; atEnd: boolean }) =>
       state.places.set(key, place),
@@ -282,7 +288,7 @@ function turn(fields: Partial<AskExchange> = {}): AskExchange {
 /**
  * A thread on the phone (3E5, #7366; #8548), each of R15Ask's phone
  * states reached with the preview on, as a member drives it. Web's
- * `frapp/ask/ask-page.spec.tsx` mirrored, words from the shared constants.
+ * `frapp/ask/ask-thread-pane.spec.tsx` mirrored, words from the shared constants.
  */
 describe("Frapp Intelligence on the phone (3E5)", () => {
   let tree: ReactTestRenderer | undefined;
@@ -302,6 +308,7 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     state.reading = "ready";
     state.startThread.mockReturnValue("new");
     state.drafts.clear();
+    state.field = createAskFieldStore();
     state.places.clear();
     state.permissions = ["ai:use", "events:create", "members:view"];
     state.starterMode = "greeting";
