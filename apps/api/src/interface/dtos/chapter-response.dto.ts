@@ -184,8 +184,7 @@ export class ChapterMembershipSummaryDto {
   @ApiProperty({
     type: String,
     nullable: true,
-    description:
-      "The tenant's current URL slug. No page address uses it yet.",
+    description: "The tenant's current URL slug. No page address uses it yet.",
     example: 'fiji-rpi',
   })
   slug: string | null;

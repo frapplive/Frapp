@@ -281,9 +281,9 @@ export const AI_MODEL_CATALOG = {
     promptCaching: true,
   },
   /**
-   * Corpus embeddings (#720). Gemini Embedding at 1,536 dimensions, decision
-   * 3. Model id and price unverified (see above). Served by the Google adapter
-   * once `GOOGLE_VERTEX_PROJECT` and its key are set; until then, outside
+   * Corpus embeddings (#720). Gemini Embedding at 1,536 dimensions, the
+   * width of the corpus column. Model id and price unverified (see above).
+   * Served by the Google adapter once `GOOGLE_VERTEX_PROJECT` and its key are set; until then, outside
    * scripted mode, the gateway answers "not available".
    */
   'corpus.embed': {

@@ -318,7 +318,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Update chapter config (writes audit log + posts to #chapter-audit) */
+        /** Update chapter config (writes the audit log) */
         patch: operations["ChapterConfigController_patchConfig_v1"];
         trace?: never;
     };
@@ -4819,7 +4819,7 @@ export interface paths {
         head?: never;
         /**
          * Turn the chapter’s AI features on or off
-         * @description President only. Each change is recorded in the audit log and mirrored to #chapter-audit; a switch turned off stops that feature’s next call.
+         * @description President only. Each change is recorded in the audit log; a switch turned off stops that feature’s next call.
          */
         patch: operations["AiChapterSettingsController_updateSettings_v1"];
         trace?: never;
@@ -10130,7 +10130,7 @@ export interface components {
             updated_at: string;
             org_archetype?: string;
             /**
-             * @description The tenant kind (ADR-27): `council` draws the council shell (#5933).
+             * @description The tenant kind: `council` draws the council shell (#5933).
              * @enum {string}
              */
             kind?: "chapter" | "council";
@@ -10174,7 +10174,7 @@ export interface components {
             dismissed_ops_nudges: string[];
             chapter: components["schemas"]["ChapterMemberViewDto"];
             /**
-             * @description The tenant's current URL slug (ADR-27), what its pages live under as `/c/<slug>/…`.
+             * @description The tenant's current URL slug. No page address uses it yet.
              * @example fiji-rpi
              */
             slug: string | null;
@@ -10201,7 +10201,7 @@ export interface components {
             updated_at: string;
             org_archetype?: string;
             /**
-             * @description The tenant kind (ADR-27): `council` draws the council shell (#5933).
+             * @description The tenant kind: `council` draws the council shell (#5933).
              * @enum {string}
              */
             kind?: "chapter" | "council";
@@ -10272,7 +10272,7 @@ export interface components {
             updated_at: string;
             org_archetype?: string;
             /**
-             * @description The tenant kind (ADR-27): `council` draws the council shell (#5933).
+             * @description The tenant kind: `council` draws the council shell (#5933).
              * @enum {string}
              */
             kind?: "chapter" | "council";
@@ -10503,7 +10503,7 @@ export interface components {
             /** @example RPI */
             short_name: string;
             /**
-             * @description The school's current URL slug (`/s/<slug>`, ADR-27).
+             * @description The school's current URL slug (`/s/<slug>`).
              * @example rpi
              */
             slug: string | null;
@@ -31413,7 +31413,7 @@ export interface operations {
     TenantController_resolve_v1: {
         parameters: {
             query: {
-                /** @description The slug from the page's URL (`/c/<slug>/…`). Matched in lower case; anything that is not a slug the caller's own tenant holds or held answers 404. */
+                /** @description The tenant's URL slug. Matched in lower case; anything that is not a slug the caller's own tenant holds or held answers 404. */
                 slug: string;
             };
             header?: never;

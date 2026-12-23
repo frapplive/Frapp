@@ -283,7 +283,7 @@ What the AI may read, do and say is [`ai.md`](../behavior/ai.md). How to call a 
 ### Model access
 
 - Every call goes through `AiGatewayService`. It checks the chapter's consent, sets the spend aside, picks the model from `ai-model-catalog.ts`, checks citations and records the cost. A call around it skips all five.
-- Nothing is stored with a provider: no uploaded files, no provider-side indexes, no saved threads.
+- Nothing is stored with a provider: no uploaded files, no provider-side indexes, no saved threads. Chapter content in a vendor's store is harder to delete, to keep to the people who may read it, and to move to another vendor.
 - A tool names the permission and module of the route it copies, and only reads or proposes. A person confirms every write.
 - An answer streams over a `POST`, and a refusal over consent, a switch or a photo comes before the stream opens, as an ordinary error. A spending cap or a failure comes inside it. The events have a version, in `@repo/validation`, because old phone builds read them.
 - Keep no prompt or answer text anywhere new. The few places that hold it are listed in [`ai.md` § Stored AI text](../behavior/ai.md#stored-ai-text).

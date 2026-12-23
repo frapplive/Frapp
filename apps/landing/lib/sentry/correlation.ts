@@ -21,8 +21,9 @@ const landingPostHog = {
  * After the scrubber runs, attach session/replay tags and emit the marker.
  *
  * Landing visitors are anonymous PostHog UUIDs. Those must never become
- * Sentry `user.id` or `tags.posthog_distinct_id` — aliasing a marketing
- * visitor onto a later authenticated distinct id is rejected.
+ * Sentry `user.id` or `tags.posthog_distinct_id`: aliasing a marketing
+ * visitor onto a later signed-in id is rejected, because it would attach what
+ * someone browsed before signing in to a member's record.
  */
 export function attachPostHogCorrelation(
   event: BrowserErrorEvent,

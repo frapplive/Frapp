@@ -19,7 +19,7 @@ import { join } from 'node:path';
  *   This is how it works today, not a ban on a faster path. One would be a
  *   new design decision (#1613). It needs a client handler, and it must not
  *   show a message twice when the Postgres Changes row for it arrives. If you
- *   fail the first check below, you are making that decision, so make it on
+ *   fail the broadcast check below, you are making that decision, so make it on
  *   purpose.
  * - **The chat topic stays `chat:channel:<id>`.** Clients publish who has the
  *   channel open there, and `chat-push-worker` joins the same topic to read

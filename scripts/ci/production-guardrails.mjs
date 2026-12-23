@@ -3,11 +3,11 @@
 // Assert the provider settings that make deploy-off-`main` safe, and keep
 // asserting them.
 //
-// Retiring the `production` branch made `deploy-production.yml` the only way to
-// production. That is only true while the Vercel projects stay unlinked from
-// Git, a dashboard setting that fails open: if it drifts, Vercel itself can put
-// a merge to `main` on the live sites with no CI gate, no migration and no
-// Promote, and nothing anywhere goes red.
+// Retiring the `production` branch made our own workflows (Deploy production,
+// Promote, Roll back) the only way to production. That is only true while the
+// Vercel projects stay unlinked from Git, a dashboard setting that fails open:
+// if it drifts, Vercel itself can put a merge to `main` on the live sites with
+// no CI gate, no migration and no Promote, and nothing anywhere goes red.
 //
 //   Vercel `frapp-web` and `frapp-landing` must NOT be linked to Git.
 //
@@ -208,7 +208,8 @@ function buildAlertIssueBody({ findings, runUrl }) {
     "A Vercel setting that keeps production safe has changed, or could not be read.",
     "",
     "`frapp-web` and `frapp-landing` must stay disconnected from Git on Vercel, so that only",
-    "`deploy-production.yml` can reach production. It stops before it changes anything until this is fixed.",
+    "our own workflows (Deploy production, Promote and Roll back) can change the live sites. Deploy",
+    "production stops before it changes anything until this is fixed.",
     "",
     ...findings.map((f) => `- ${f}`),
     "",

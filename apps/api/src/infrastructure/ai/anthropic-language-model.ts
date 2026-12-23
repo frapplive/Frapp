@@ -27,7 +27,8 @@ export type AnthropicMessagesClient = Pick<Anthropic, 'messages'>;
  *
  * What it does not do, on purpose:
  * - No provider-side state: no Files API, no stored documents, no message
- *   threads. Every request carries what it needs.
+ *   threads. Chapter content in a vendor's store is harder to delete and to
+ *   keep to its readers. Every request carries what it needs.
  * - No server-side model fallback. The catalog names one model per task and
  *   the evals grade that model, so a refusal comes back as a refusal.
  * - No `thinking` or sampling parameters. Current Claude models think

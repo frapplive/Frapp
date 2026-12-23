@@ -716,7 +716,7 @@ create trigger academic_record_access_log_append_only
 
 **Append-only is a trigger, not a policy.** `chapter_audit_log`'s `using (false)` policies (`20260523130000_audit_log.sql`) don't bind the service role, which bypasses RLS. The trigger binds everyone except a superuser running `alter table … disable trigger`, and that's on the migration record.
 
-**Separate from `chapter_audit_log`.** That log mirrors member-visible rows into the `#chapter-audit` chat channel (`ChatBridgeWorkerService`), and a GPA access must never reach chat.
+**Separate from `chapter_audit_log`.** Chapter officers read that log on the Logs page, and a GPA access must never show there.
 
 **What it holds.** No grade value. Its rows have no foreign keys and outlive the record they describe, so "was this seen?" can be answered after a purge.
 

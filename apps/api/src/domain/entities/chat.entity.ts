@@ -117,13 +117,11 @@ export interface ChatChannel {
    */
   is_default: boolean;
   /**
-   * The chapter's audit-log channel, `#chapter-audit` (#3909): at most one
-   * per chapter (a partial unique index), set when the chapter is seeded
-   * (`DEFAULT_CHANNELS`, or the `chat_channels_flag_audit_log` trigger for an
-   * API that doesn't send it) and never by an officer. It is system-write only: `canAccessChannel` refuses
-   * every member write in it whatever the caller's permissions. Nothing posts
-   * in it since the audit mirror was removed (2026-11-21); older chapters keep
-   * the channel and its history.
+   * Marked the chapter's audit-log channel, `#chapter-audit` (#3909). That
+   * channel and its messages were deleted on 2026-11-21, and officers read
+   * `chapter_audit_log` on the Logs page instead. Nothing sets this now. Until
+   * #5808 removes the column and the code that reads it, `canAccessChannel`
+   * still refuses every member write in a flagged channel.
    */
   is_audit_log: boolean;
   /**

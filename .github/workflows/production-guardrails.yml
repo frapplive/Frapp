@@ -2,8 +2,8 @@ name: Production guardrails
 
 # Watchdog for the provider setting that makes deploy-off-`main` safe.
 #
-# Since #1340, `deploy-production.yml` is meant to be the ONLY way code reaches
-# production. That is true only while a dashboard setting stays put, and it
+# Since #1340, our own workflows (Deploy production, Promote, Roll back) are meant to
+# be the ONLY way code reaches production. That is true only while a dashboard setting stays put, and it
 # fails OPEN: if it drifts, Vercel itself can put a merge to `main` on the live
 # sites with no CI gate, no migration and no Promote, and nothing anywhere
 # turns red on its own.

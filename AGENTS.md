@@ -46,11 +46,11 @@ Judgment over rules: the principles are [`spec/engineering.md`](spec/engineering
 
 ## Past decisions
 
-- What Paul picked before, with the reason and what changing it costs, is in `frapp-internal/decisions/`, one page per subject. These are past picks, not rules, and none of them blocks a new ask. When an ask goes against one, show Paul the old pick, what it stops and what changing it costs, and let Paul decide again. Then record the new pick on that page.
-- What must hold today is in the spec, the doc or the code comment it governs, with its reason in words. Never cite a record by number, and don't start a new decision log here.
+- What Paul picked before, with the reason and what changing it costs, is in `frapp-internal/decisions/`, one page per subject. These are past picks, not rules. When Paul asks for something that goes against one, show the old pick, what it stops and what changing it costs, and let Paul decide again. The next bullets say what anyone else may build against and what goes to Paul first. A new pick is recorded on that page, or in the issue, saying so, when you can't open that repository.
 - Shawn, Winston and Evan may build against Paul's product picks (how the app looks, reads and behaves, and trying something new), not this file's process rules (the review gate, who merges, secrets). Such a PR names the pick it changes in its issue and body, changes the spec, and leaves Paul's note in place with a line under it: "Changed in #N by <login>, <date>". Paul's merge accepts it.
 - Raise it with Paul first, and build only once he says go, for: pricing and billing; legal or App Store copy; the product name and emblem; security and data deletion; production changes; removing a feature. Raising means filing it per [`file-follow-up`](.claude/skills/file-follow-up/SKILL.md), where it holds in `triage`, and asking the user to pass it to Paul.
-- A rule enters this file only by the test at its top. Who picked it, when and why goes on its subject page in `frapp-internal/decisions/`; if you can't open that repository, put it in the issue and say so.
+- What must hold today is in the spec, the doc or the code comment it governs, with its reason in words. Never cite a record by number, and don't start a new decision log here.
+- A rule enters this file only by the test at its top. Who picked it, when and why goes on its subject page in `frapp-internal/decisions/`.
 
 ## Documentation discipline
 

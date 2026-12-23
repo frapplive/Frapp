@@ -135,7 +135,7 @@ export class AiChapterSettingsController {
   @ApiOperation({
     summary: 'Turn the chapter’s AI features on or off',
     description:
-      'President only. Each change is recorded in the audit log and mirrored to #chapter-audit; a switch turned off stops that feature’s next call.',
+      'President only. Each change is recorded in the audit log; a switch turned off stops that feature’s next call.',
   })
   @ApiOkResponse({ type: AiChapterSettingsDto })
   @ApiForbiddenResponse({
