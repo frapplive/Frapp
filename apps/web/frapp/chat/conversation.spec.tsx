@@ -891,6 +891,14 @@ function symbols(): string[] {
 const pane = () => screen.queryByTestId("pane")?.textContent ?? null;
 const press = (name: string) =>
   userEvent.click(screen.getByRole("button", { name }));
+/** Picks one top-level row of a message's menu. */
+const pickRow = (label: string, on: ChatMessage = message("m1")) =>
+  act(() =>
+    (page.kit as RowKit)
+      .menuOf(on)
+      .flatMap((entry) => (entry === "separator" ? [] : [entry]))
+      .find((entry) => entry.label === label)!.onSelect!(),
+  );
 
 /**
  * The open menu's rows and the lines between them, a row with a second line
@@ -2324,6 +2332,15 @@ describe("today's rows on a message (#7590)", () => {
     });
   });
 
+  it("offers no Mention while a message is being edited, whose words fill the box", () => {
+    render(<Conversation channel={CHANNEL} />);
+    pickRow("Edit", { ...message("m2"), sender_id: page.viewer });
+    expect(page.composer!.target).toMatchObject({ kind: "edit" });
+    expect(labels((page.kit as RowKit).menuOf(message("m1")))).not.toContain(
+      MESSAGE_MENU_WORDS.mention,
+    );
+  });
+
   it("offers no Mention on Frapp's own posts", () => {
     render(<Conversation channel={CHANNEL} />);
     const system = { ...message("m1"), sender_id: SYSTEM_SENDER_ID };
@@ -2764,6 +2781,35 @@ describe("the plus's forms and Close poll (#6450 step 3c, #6804)", () => {
     );
     expect(page.composer!.target).toBeNull();
   });
+
+  it("closes a waiting card's form when the card is taken out of the box", async () => {
+    stageCard("c1", {
+      ...sharedDocumentCard({ id: "p1", name: "wings", folder: null }),
+      kind: "poll",
+      made: true,
+    } as unknown as ComposerCard);
+    render(<Conversation channel={CHANNEL} />);
+    const card = () =>
+      page.composer!.card as {
+        editing: boolean;
+        onEdit: () => void;
+        onRemove: () => void;
+      };
+    act(() => card().onEdit());
+    expect(card().editing).toBe(true);
+    act(() => card().onRemove());
+    expect(page.composer!.target).toBeNull();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("region", {
+          name: COMPOSER_CARD_WORDS.editTitle.poll,
+        }),
+      ).toBeNull(),
+    );
+    expect(
+      screen.queryByRole("region", { name: CREATE_CARD_WORDS.pollTitle }),
+    ).toBeNull();
+  });
 });
 
 describe("slash commands (#7873)", () => {
@@ -3077,6 +3123,16 @@ describe("Forward is pick, then go (#6524)", () => {
     ]);
     expect(target()).toMatchObject({ kind: "forward", messageId: "m2" });
   });
+
+  it("gives a narrow window's middle back when a pane covers it", async () => {
+    page.form = "narrow";
+    render(<Conversation channel={CHANNEL} />);
+    await press(SIDE_PANE_WORDS.pinned);
+    expect(pane()).toContain("pinned");
+    pickForward();
+    await userEvent.click(screen.getByRole("button", { name: "to here" }));
+    expect(pane()).toBeNull();
+  });
 });
 
 describe("a link sent here from a Frapp Intelligence answer (#8555)", () => {
@@ -3145,6 +3201,19 @@ describe("a task, event or document sent here from its own menu (#8187)", () => 
     render(<Conversation channel={CHANNEL} />);
     expect(card()).toBeNull();
     expect(takeStagedCard("c2")).toBeNull();
+  });
+
+  it("holds Send offline, except while a reply holds the box instead", () => {
+    page.offline = true;
+    stageCard(
+      "c1",
+      sharedDocumentCard({ id: "doc-1", name: "Bylaws", folder: null }),
+    );
+    render(<Conversation channel={CHANNEL} />);
+    expect(page.composer!.hold).not.toBeNull();
+    pickRow("Reply");
+    expect(page.composer!.target).toMatchObject({ kind: "reply" });
+    expect(page.composer!.hold).toBeNull();
   });
 
   it("says so where the conversation that opens has no composer", () => {
@@ -3578,6 +3647,21 @@ describe("the channel's next meeting in its header (#7689)", () => {
     expect(pane()).toBe("meeting e1");
     await press(CHANNEL_MEETING_WORDS.opens(MEETING.name));
     expect(pane()).not.toBe("meeting e1");
+  });
+
+  it("gives a narrow window's middle back when the meeting beside it is over", async () => {
+    page.form = "narrow";
+    page.meeting = MEETING;
+    const view = render(<Conversation channel={CHANNEL} />);
+    await press(CHANNEL_MEETING_WORDS.opens(MEETING.name));
+    const middle = () =>
+      view.container.querySelector<HTMLElement>(
+        `section[aria-label="${CHANNEL.name}"]`,
+      )!;
+    expect(middle().hidden).toBe(true);
+    page.meeting = null;
+    view.rerender(<Conversation channel={{ ...CHANNEL }} />);
+    expect(middle().hidden).toBe(false);
   });
 
   it("never asks in a direct conversation, or where Calendar is off", () => {

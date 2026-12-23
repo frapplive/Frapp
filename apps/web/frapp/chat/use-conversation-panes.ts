@@ -144,7 +144,7 @@ export function useConversationPanes({
   };
   // A header symbol opens its pane, and closes it when it is the one open.
   const toggle = (kind: AskedPane) => {
-    if (!threadIsOpen && side?.kind === kind) setAsking(null);
+    if (side?.kind === kind) setAsking(null);
     else openPane(kind);
   };
   // Gives the pane back: one function, so a pane that leaves by itself (a
