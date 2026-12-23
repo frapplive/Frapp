@@ -113,6 +113,15 @@ export const WEB_ADDRESS_PARAMS = {
     season: "season",
     form: "form",
   },
+  // A council's Calendar (#8909): an event in the page's place, one
+  // chapter's people beside it, and the event's Edit (`edit=1`). Its event is
+  // not `event`, which opens beside a chapter's Calendar
+  // (`place-address.ts` goes by the name).
+  councilEvents: {
+    event: "council-event",
+    chapter: "chapter",
+    edit: "edit",
+  },
   // Photos (#6263): the album open in place of the grid, and its Add photos
   // view in the album's panel (`panel=add`, `DOCKED_PANELS.photos`).
   photos: { album: "album", panel: "panel" },
@@ -311,6 +320,32 @@ const COUNCIL_RECRUITMENT_SCREENS: readonly FrappAddress[] = [
     pathname: "/council-form",
     params: {},
     implied: [P.councilRecruitment.form],
+  },
+];
+
+/**
+ * A council's event, one chapter at it and its Edit (#8909), which only the
+ * new look has.
+ */
+const COUNCIL_EVENT_SCREENS: readonly FrappAddress[] = [
+  {
+    when: [P.councilEvents.event, P.councilEvents.edit],
+    pathname: "/council-event-new",
+    params: { [P.councilEvents.event]: "event" },
+    implied: [P.councilEvents.edit],
+  },
+  {
+    when: [P.councilEvents.event, P.councilEvents.chapter],
+    pathname: "/council-event-chapter",
+    params: {
+      [P.councilEvents.event]: "event",
+      [P.councilEvents.chapter]: "chapter",
+    },
+  },
+  {
+    when: [P.councilEvents.event],
+    pathname: "/council-event",
+    params: { [P.councilEvents.event]: "event" },
   },
 ];
 
@@ -769,6 +804,13 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   { path: "/backwork/upload", params: [], phone: null },
   { path: "/affiliations", params: [], phone: null },
   { path: "/chapters", params: [], phone: null },
+  {
+    path: "/council-events",
+    params: Object.values(P.councilEvents),
+    ids: [P.councilEvents.event, P.councilEvents.chapter],
+    frapp: COUNCIL_EVENT_SCREENS,
+    phone: [...COUNCIL_EVENT_SCREENS, { pathname: "/council-calendar" }],
+  },
   {
     path: "/recruitment",
     params: Object.values(P.councilRecruitment),

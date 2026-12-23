@@ -72,6 +72,7 @@ export const COUNCIL_EVENT_WORDS = {
   numberNeeded: "Number needed",
   percentNeeded: "Percent needed",
   roleNeeded: "Role needed",
+  nothingChanged: "Nothing changed",
   createFailed: "Couldn't create the event",
   saveFailed: "That change wasn't saved",
   created: (name: string) => `${name} is on the calendar`,
@@ -82,8 +83,8 @@ export const COUNCIL_EVENT_WORDS = {
   gone: "This event isn't on the calendar any more",
   short: "Short",
   full: "Full",
-  came: (count: number) => `${count.toLocaleString()} came`,
-  hereCount: (count: number) => `${count.toLocaleString()} here`,
+  came: (count: string) => `${count} came`,
+  hereCount: (count: string) => `${count} here`,
   edit: "Edit",
   delete: "Delete event",
   deleteTitle: (name: string) => `Delete ${name}?`,
@@ -167,6 +168,20 @@ export function councilEventOver(
 ): boolean {
   const end = parseInstant(event.ends_at);
   return end !== null && end.getTime() <= now.getTime();
+}
+
+/** How long after it ends an event still offers Check-in, for a code shown last. */
+const CHECK_IN_OFFERED_AFTER_MS = 3 * 60 * 60_000;
+
+/** Whether an officer can still open check-in, or close it. */
+export function councilCheckInOffered(
+  event: { ends_at: string; check_in_open: boolean },
+  now: Date,
+): boolean {
+  return (
+    event.check_in_open ||
+    now.getTime() < Date.parse(event.ends_at) + CHECK_IN_OFFERED_AFTER_MS
+  );
 }
 
 /** Whether the event is asked of any chapter at all. */
@@ -565,6 +580,37 @@ export function councilRoleOffers(
   return typed && !has(typed, picked) && !has(typed, starts)
     ? [...starts, typed]
     : starts;
+}
+
+/** The two answers on the Chapters list that aren't a chapter. */
+export const COUNCIL_CHAPTERS_ALL = "all";
+export const COUNCIL_CHAPTERS_NONE = "none";
+
+/** Whether a row of the Chapters list is ticked. */
+export function isCouncilChapterPicked(
+  chapterIds: readonly string[] | null,
+  value: string,
+): boolean {
+  if (value === COUNCIL_CHAPTERS_ALL) return chapterIds === null;
+  if (value === COUNCIL_CHAPTERS_NONE) return chapterIds?.length === 0;
+  return chapterIds?.includes(value) ?? false;
+}
+
+/**
+ * The chapters after a press on the list. A chapter pressed while everyone is
+ * asked narrows it to that one, and taking the last one back asks everyone
+ * again, so a council's own meeting is only ever picked by name.
+ */
+export function councilChaptersPressed(
+  chapterIds: string[] | null,
+  value: string,
+): string[] | null {
+  if (value === COUNCIL_CHAPTERS_ALL) return null;
+  if (value === COUNCIL_CHAPTERS_NONE) return [];
+  const held = chapterIds ?? [];
+  if (!held.includes(value)) return [...held, value];
+  const left = held.filter((id) => id !== value);
+  return left.length > 0 ? left : null;
 }
 
 /** What the Chapters control says for a draft. */
