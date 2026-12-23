@@ -280,7 +280,7 @@ jobs:
     if: ${{ !cancelled() && inputs.restore_production == true && needs.backup-production.result == 'success' }}
     runs-on: ubuntu-latest
     environment: production-backup
-    timeout-minutes: 150
+    timeout-minutes: 120
 
     steps:
       - name: Checkout
