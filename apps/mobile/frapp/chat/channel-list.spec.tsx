@@ -58,6 +58,7 @@ import {
   keptShellFrom,
   type KeptShell,
 } from "@repo/hooks/kept-shell";
+import { HomePlacesProvider } from "@repo/hooks/home-places";
 import { useRouter } from "expo-router";
 import { ChannelList } from "@/frapp/chat/channel-list";
 import { channelPath, threadPath } from "@/frapp/shell/places";
@@ -173,6 +174,25 @@ describe("the phone's channel list", () => {
     expect(labels()).not.toContain("announcements");
     chatList.categoriesFailed = true;
     await draw();
+    expect(labels()).toContain("announcements");
+  });
+
+  it("draws only its bars while the sections over it are coming on a first visit (#8784)", async () => {
+    chatList.channels = [channel("a", "announcements")];
+    const list = (waiting: boolean) => (
+      <HomePlacesProvider
+        value={{ held: {}, settled: vi.fn(), waiting, landed: vi.fn() }}
+      >
+        <FrappUi>
+          <ChannelList onOpen={onOpen} />
+        </FrappUi>
+      </HomePlacesProvider>
+    );
+    await act(async () => {
+      tree = create(list(true));
+    });
+    expect(labels()).toEqual([]);
+    await act(async () => tree!.update(list(false)));
     expect(labels()).toContain("announcements");
   });
 
