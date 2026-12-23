@@ -999,7 +999,7 @@ export interface Database {
             role: string;
             /** Since `20261210215141` (#7613). */
             role_id: string | null;
-            /** Since `20261223051603` (#8315); `{}` when left out. */
+            /** Since `20261223083347` (#8315); `{}` when left out. */
             extra_role_ids?: string[];
             expires_at: string;
             email: string;

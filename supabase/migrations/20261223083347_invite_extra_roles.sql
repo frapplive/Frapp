@@ -16,7 +16,9 @@
 --
 -- 2. `create_emailed_invites` writes `extra_role_ids` from each invite's JSON
 --    (a JSON array of uuids). JSON without the key still inserts, with `{}`.
---    Same signature, so `create or replace` keeps its grants.
+--    It keeps writing `rush_candidate_id` as
+--    `20261223054924_rush_marks_by_hand.sql` made it do (#8823). Same
+--    signature, so `create or replace` keeps its grants.
 --
 -- 3. A chapter link is one per SET of roles, not one per role. The two
 --    one-live-link indexes (`invites_one_chapter_link_per_role` by name,
@@ -44,7 +46,7 @@ alter table public.invites
   add column if not exists extra_role_ids uuid[] not null default '{}';
 
 comment on column public.invites.extra_role_ids is
-  'Roles this invite grants beside its own (role_id) and Everyone, by id (#8315). Never a base role, Everyone, or a role carrying *; the API checks each at create and again at redeem against the sender''s reach, and drops one that no longer passes or no longer exists. See 20261223051603_invite_extra_roles.sql.';
+  'Roles this invite grants beside its own (role_id) and Everyone, by id (#8315). Never a base role, Everyone, or a role carrying *; the API checks each at create and again at redeem against the sender''s reach, and drops one that no longer passes or no longer exists. See 20261223083347_invite_extra_roles.sql.';
 
 create or replace function public.create_emailed_invites(
   p_chapter_id uuid,
@@ -101,10 +103,13 @@ begin
   end if;
 
   with inserted as (
-    insert into public.invites (token, chapter_id, role, role_id, extra_role_ids, expires_at, created_by, email)
-    select a.token, p_chapter_id, a.role, a.role_id, coalesce(a.extra_role_ids, '{}'), a.expires_at, p_created_by, a.email
+    insert into public.invites
+      (token, chapter_id, role, role_id, extra_role_ids, expires_at, created_by, email, rush_candidate_id)
+    select a.token, p_chapter_id, a.role, a.role_id, coalesce(a.extra_role_ids, '{}'), a.expires_at, p_created_by, a.email,
+           a.rush_candidate_id
       from jsonb_to_recordset(p_invites)
-             as a(token text, role text, role_id uuid, extra_role_ids uuid[], expires_at timestamptz, email text)
+             as a(token text, role text, role_id uuid, extra_role_ids uuid[], expires_at timestamptz, email text,
+                  rush_candidate_id uuid)
     returning *
   )
   select coalesce(jsonb_agg(to_jsonb(inserted)), '[]'::jsonb)
@@ -116,7 +121,7 @@ end;
 $$;
 
 comment on function public.create_emailed_invites(uuid, uuid, jsonb, timestamptz, integer, integer) is
-  'Inserts a batch of emailed invites for one chapter and sender when it fits under both daily ceilings, counted under advisory locks; otherwise inserts nothing and answers the counted times (POST /v1/invites/email). Writes role_id since 20261210215141_invites_role_id.sql and extra_role_ids since 20261223051603_invite_extra_roles.sql. See 20261117172019_daily_limits_counted_under_lock.sql.';
+  'Inserts a batch of emailed invites for one chapter and sender when it fits under both daily ceilings, counted under advisory locks; otherwise inserts nothing and answers the counted times (POST /v1/invites/email). Writes role_id since 20261210215141_invites_role_id.sql and extra_role_ids since 20261223083347_invite_extra_roles.sql. See 20261117172019_daily_limits_counted_under_lock.sql.';
 
 drop index if exists public.invites_one_chapter_link_per_role;
 create unique index if not exists invites_one_chapter_link_per_roles
