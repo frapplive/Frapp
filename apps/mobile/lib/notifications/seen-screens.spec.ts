@@ -35,7 +35,12 @@ describe("notificationScreensForPathname", () => {
   });
 
   it("covers every non-chat screen a notification tap lands on", () => {
-    const params = { eventId: "e-1", taskId: "t-1", candidateId: "c-1" };
+    const params = {
+      eventId: "e-1",
+      taskId: "t-1",
+      candidateId: "c-1",
+      suggestionId: "s-1",
+    };
     for (const screen of [
       "events",
       "tasks",
@@ -47,6 +52,7 @@ describe("notificationScreensForPathname", () => {
       "members",
       "rush",
       "ai_suggestions",
+      "suggestions",
       // The weekly recap push (#4985).
       "activity",
     ]) {

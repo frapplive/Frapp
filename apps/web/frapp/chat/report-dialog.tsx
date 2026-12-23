@@ -7,6 +7,7 @@ import {
   REPORT_ALREADY_TITLE,
   REPORT_FORM_PROMPT,
   REPORT_FORM_TITLE,
+  REPORT_REASON_BLANK,
   REPORT_REASON_NEEDED,
   REPORT_REASON_OPTIONS,
   REPORT_SEND_LABEL,
@@ -130,6 +131,7 @@ export function ReportForm({
             onChange={setReason}
             options={REASONS}
             label={REPORT_FORM_PROMPT}
+            placeholder={REPORT_REASON_BLANK}
           />
         </Field>
         <TextArea

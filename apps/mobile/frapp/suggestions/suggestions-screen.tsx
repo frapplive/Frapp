@@ -123,7 +123,11 @@ export function SuggestionsScreen() {
                 <ViewSwitch
                   label={WORDS.title}
                   track="Suggestion views"
-                  views={board.views}
+                  // No count: beside it "Unanswered" would be cut short.
+                  views={board.views.map(({ value, label }) => ({
+                    value,
+                    label,
+                  }))}
                   value={view}
                   onChange={setChosen}
                 />

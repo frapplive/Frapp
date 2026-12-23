@@ -200,7 +200,7 @@ function ChapterUpvotes({ suggestion }: { suggestion: Suggestion }) {
               key={`${chapter.name}:${at}`}
               className="fr:flex fr:items-center fr:gap-3"
             >
-              <span className="fr:w-progress-bar fr:shrink-0 fr:truncate">
+              <span className="fr:min-w-0 fr:flex-1 fr:truncate">
                 {chapter.name}
               </span>
               <ProgressBar

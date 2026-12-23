@@ -26,20 +26,17 @@ export function SuggestionRow({
   onOpen: () => void;
   onUpvote: (card: SuggestionCard) => void;
 }) {
+  const who = suggestionWho(card);
+  // Only Frapp's team is told how many chapters.
+  const chapters = card.upvote_chapters;
   return (
     <Row
       leadControl={<UpvoteTile card={card} onUpvote={onUpvote} />}
       title={card.title}
       wrap
-      meta={suggestionWho(card)}
+      meta={chapters === null ? who : `${who} · ${WORDS.chapters(chapters)}`}
       metaEnd={
-        card.upvote_chapters === null ? (
-          <UpvoterFaces card={card} counted />
-        ) : (
-          <Text style={styles.count}>
-            {WORDS.chapters(card.upvote_chapters)}
-          </Text>
-        )
+        chapters === null ? <UpvoterFaces card={card} counted /> : undefined
       }
       label={suggestionLabel(card)}
       menu={menu}

@@ -195,10 +195,16 @@ describe('SuggestionService', () => {
       expect(
         (await service.list(team, { ...page, view: 'yours' as const })).view,
       ).toBe('yours');
+      // Unanswered is the team's: a member asking for it gets Top.
+      expect(
+        (await service.list(viewer, { ...page, view: 'unanswered' as const }))
+          .view,
+      ).toBe('top');
       expect(repo.list.mock.calls.map(([, asked]) => asked.view)).toEqual([
         'top',
         'unanswered',
         'yours',
+        'top',
       ]);
     });
 

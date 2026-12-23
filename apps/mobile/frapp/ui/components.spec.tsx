@@ -58,6 +58,7 @@ import { Header, TitleMark } from "@/frapp/ui/header";
 import { wordPosition } from "@/frapp/ui/hover-word";
 import { LongPress, Menu, MoreMenu } from "@/frapp/ui/menu";
 import { matchingOptions, Picker, PICKER_SEARCH_PAST } from "@/frapp/ui/picker";
+import { ProgressBar } from "@/frapp/ui/progress";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Group, RadioGroup, RadioRow, Row } from "@/frapp/ui/row";
 import { LinkButton, SectionHeader } from "@/frapp/ui/section-header";
@@ -656,7 +657,9 @@ describe("the segment", () => {
         onChange={onChange}
       />,
     );
-    expect(drawnStyle(pressable("Month")).backgroundColor).toBe(color.fillThumb);
+    expect(drawnStyle(pressable("Month")).backgroundColor).toBe(
+      color.fillThumb,
+    );
     expect(inkOf("Month")).toBe(color.text);
     expect(inkOf("Schedule")).toBe(color.textMuted);
     expect(pressable("Month").props.accessibilityState).toMatchObject({
@@ -1389,6 +1392,21 @@ describe("the Filter button", () => {
       name: "filter",
       color: color.text,
     });
+  });
+});
+
+describe("a progress bar (#8869)", () => {
+  it("fills by its share, and never past the end", async () => {
+    const fillOf = async (share: number) => {
+      await draw(<ProgressBar share={share} fill={color.textMuted} />);
+      const [bar] = tree!.root.findAllByProps({ testID: "progress-bar" });
+      return flat(bar!.findAllByType("View" as never).at(-1)!.props.style);
+    };
+    expect(await fillOf(0.25)).toMatchObject({
+      width: "25%",
+      backgroundColor: color.textMuted,
+    });
+    expect(await fillOf(1.4)).toMatchObject({ width: "100%" });
   });
 });
 

@@ -44,10 +44,7 @@ export function UpvoteTile({
       onPress={() => onUpvote(card)}
       style={({ pressed }) => [
         styles.tile,
-        card.upvoted && {
-          borderColor: accent.border,
-          backgroundColor: accent.subtleBg,
-        },
+        card.upvoted && { backgroundColor: accent.subtleBg },
         pressed && styles.held,
       ]}
     >
@@ -69,7 +66,6 @@ export function UpvoteButton({
 }) {
   return (
     <Button
-      size="base"
       variant={card.upvoted ? "quietOn" : "quiet"}
       symbol="arrowUp"
       label={card.upvotes.toLocaleString("en-US")}
@@ -85,6 +81,7 @@ export function FrappFace({ size: step = "small" }: { size?: FaceSize }) {
   return (
     <View style={styles.frapp}>
       <Face name={WORDS.frapp} src={systemAvatar()} shape="thing" size={step} />
+      <View pointerEvents="none" style={styles.frame} />
     </View>
   );
 }
@@ -182,14 +179,19 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: radius.tile,
-    borderWidth: 1,
-    borderColor: color.controlEdge,
+    backgroundColor: color.fillControl,
   },
-  held: { backgroundColor: color.fillActive },
+  held: { backgroundColor: color.fillControlPressed },
   count: text("meta", "bold"),
-  frapp: {
-    // Its frame is the mark's, not the row's height.
-    alignSelf: "flex-start",
+  // The mark's own size, not its row's height.
+  frapp: { alignSelf: "flex-start" },
+  // Over the mark's edge, so the words beside it start where a face's do.
+  frame: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     borderRadius: radius.tile,
     borderWidth: 1,
     borderColor: color.houseGoldLine,

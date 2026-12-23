@@ -47,10 +47,10 @@ export function UpvoteTile({
         type="button"
         onClick={() => onUpvote(card)}
         className={cn(
-          "fr:relative fr:z-sticky fr:flex fr:size-12 fr:shrink-0 fr:cursor-pointer fr:flex-col fr:items-center fr:justify-center fr:rounded-tile fr:border fr:p-0 fr:text-meta fr:font-bold fr:transition-colors",
+          "fr:relative fr:z-sticky fr:flex fr:size-12 fr:shrink-0 fr:cursor-pointer fr:flex-col fr:items-center fr:justify-center fr:rounded-tile fr:border-0 fr:p-0 fr:text-meta fr:font-bold fr:transition-colors",
           card.upvoted
-            ? "fr:border-accent-border fr:bg-accent-subtle-bg fr:text-accent-text"
-            : "fr:border-control-edge fr:bg-transparent fr:text-text fr:hover:bg-fill-hover fr:active:bg-fill-active",
+            ? "fr:bg-accent-subtle-bg fr:text-accent-text"
+            : "fr:bg-fill-control fr:text-text fr:hover:bg-fill-control-hover fr:active:bg-fill-control-pressed",
           FOCUS_CLASS,
         )}
       >

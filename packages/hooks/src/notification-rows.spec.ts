@@ -524,6 +524,14 @@ describe("notificationDestination", () => {
     target: { screen, ...rest },
   });
 
+  it("opens the suggestion Frapp answered or built, whatever places a chapter has (#8869)", () => {
+    const notice = at("suggestions", { suggestionId: "s1" });
+    const there = { to: "suggestion", suggestionId: "s1" };
+    expect(opens(notice)).toEqual(there);
+    expect(opens(notice, nowhere)).toEqual(there);
+    expect(opens(at("suggestions"))).toBeNull();
+  });
+
   it("names the thing a Calendar notice is about, before its page", () => {
     expect(opens(at("events", { eventId: "e1", meetingId: "m1" }))).toEqual({
       to: "event",
@@ -695,6 +703,7 @@ describe("notificationBadgeLook and notificationNoticeGlyph", () => {
   it("gives a notice its tile's glyph, else the megaphone or the bell", () => {
     expect(notificationNoticeGlyph("billing")).toBe("billing");
     expect(notificationNoticeGlyph("import")).toBe("folder");
+    expect(notificationNoticeGlyph("suggestions")).toBe("frapp");
     expect(notificationNoticeGlyph("announcement")).toBe("announcement");
     expect(notificationNoticeGlyph("chat")).toBe("notifications");
   });

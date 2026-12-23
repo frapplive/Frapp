@@ -357,7 +357,8 @@ function Comment({
           >
             {who}
           </Text>
-          {`  ${when}`}
+          {/* One piece, so "PM" is never left alone on a line. */}
+          {`  ${when.replaceAll(" ", "\u00a0")}`}
         </Text>
         <Text style={styles.words}>{emojiText(comment.body, "body")}</Text>
       </View>
@@ -386,11 +387,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space[3],
   },
-  chapterName: {
-    width: size.progressBar,
-    ...text("label"),
-    color: color.text,
-  },
+  chapterName: { flex: 1, ...text("label"), color: color.text },
   chapterCount: { ...text("label", "semibold"), color: color.text },
   // A comment's own padding is its held patch's, so the list outdents by it.
   thread: {
