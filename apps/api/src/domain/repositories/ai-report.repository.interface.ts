@@ -22,7 +22,7 @@ export interface InsertAiReportInput {
 /**
  * Storage for reports (#4315). There is no read of a report here on purpose:
  * no API serves stored AI text, and the Frapp team reads rows from the
- * database with the key (`docs/ops/ai-stored-text.md`).
+ * database with the key (`frapp-internal/ai-records/stored-text.mdx`).
  */
 export interface IAiReportRepository {
   /**

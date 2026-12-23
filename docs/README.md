@@ -1,15 +1,17 @@
 # Documentation index
 
-Developer guides and operator runbooks. Product and architecture truth lives in **[`spec/`](../spec/README.md)**; work tracking lives in **GitHub Issues** (see [`ci-cd/github-pm.md`](ci-cd/github-pm.md)).
+Developer guides. Product and architecture truth lives in **[`spec/`](../spec/README.md)**; work tracking lives in **GitHub Issues** (see [`ci-cd/github-pm.md`](ci-cd/github-pm.md)).
 
 ## Folders
 
 Which directory owns which kind of change — across `docs/`, `docs/internal/` and `spec/` — is stated
 once, in [`docs/internal/DOCUMENTATION_CONVENTIONS.md` § Where things go](internal/DOCUMENTATION_CONVENTIONS.md#where-things-go).
 This index does not restate it; it only routes:
-[`guides/`](guides/README.md), [`internal/`](internal/README.md), [`ci-cd/`](ci-cd/), [`ops/`](ops/),
-[`mobile/`](mobile/), [`performance/`](performance/reports.md), [`security/`](security/README.md),
-[`hooks/`](hooks/README.md).
+[`guides/`](guides/README.md), [`internal/`](internal/README.md), [`ci-cd/`](ci-cd/),
+[`performance/`](performance/reports.md), [`hooks/`](hooks/README.md).
+
+Runbooks, security notes, phone testing, the console's guide and research are in the private
+repository `frapplive/frapp-internal`. A path like `frapp-internal/<page>.mdx` names a page there.
 
 The design system (tokens, components, iconography, microcopy, accent engine) lives in **[`spec/ui/design-system/`](../spec/ui/design-system/README.md)**.
 

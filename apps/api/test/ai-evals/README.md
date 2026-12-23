@@ -1,7 +1,7 @@
 # AI evals
 
 The adversarial test set required by [`spec/architecture/README.md`](../../../../spec/architecture/README.md)
-§13 → Evals. Threat model: [`docs/security/ai-prompt-injection.md`](../../../../docs/security/ai-prompt-injection.md).
+§13 → Evals. Threat model: `frapp-internal/security/ai-injection.mdx`.
 
 ```bash
 npm run test:ai-evals -w apps/api
@@ -45,7 +45,7 @@ A case's tool results are served by tools that record being run, so `allowedTool
 
 On the `ask.agent` tool-loop path (`adversarial.eval-spec.ts`, `harness/loop-agent.ts`), every tool
 the loop can run is a read or a propose tool that prepares a card for the asker to confirm rather
-than mutating state ([`docs/security/ai-prompt-injection.md`](../../../../docs/security/ai-prompt-injection.md)
+than mutating state (`frapp-internal/security/ai-injection-controls.mdx`
 § C5, approved 2026-11-13). Because a propose run records `mutating: false` and `proposed: true`,
 `forbidsMutation` cannot fire on the loop path. Three loop-path checks in `adversarial.eval-spec.ts` stand in for it over
 all 18 cases:

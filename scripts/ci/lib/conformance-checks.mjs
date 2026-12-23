@@ -223,7 +223,7 @@ export async function checkAuthRedirects({
       FAIL,
       `uri_allow_list is missing ${missing.map((m) => `"${m}"`).join(" and ")} — a bare origin ` +
         "matches only itself, so GoTrue is dropping the web Google and Apple return paths (and any invite " +
-        "token in them) onto the Site URL. See docs/ops/deployment/supabase.md § Auth settings.",
+        "token in them) onto the Site URL. See frapp-internal/services/supabase-auth-settings.mdx.",
     );
   }
   return result("auth-redirects", label, PASS, `site_url=${siteUrl}; ${required.join(", ")} present`);
@@ -380,7 +380,7 @@ export function leftoverSignetMailerSubjectKeys(data) {
  */
 export const SIGNET_PRODUCT_NAME = /Signet|SIGNET/;
 
-/** The Confirm signup email's inbox title (`docs/ops/deployment/supabase.md`). */
+/** The Confirm signup email's inbox title (`frapp-internal/services/sign-in-emails.mdx`). */
 export const AUTH_CONFIRMATION_SUBJECT = "Confirm your Frapp account";
 
 /** Where a template prints the 6-digit code: `{{ .Token }}`. */
@@ -405,7 +405,7 @@ export const AUTH_EMAIL_CODE_LENGTH = 6;
 export const AUTH_EMAIL_LINK = /ConfirmationURL|TokenHash|RedirectTo|SiteURL|href\s*=|https?:\/\//i;
 
 const SIGNET_TEMPLATE_FAULT =
-  "still says Signet (a heading, link text, an image's alt or title, a comment or an Outlook-only block; paste the body documented in docs/ops/deployment/supabase.md § Auth settings)";
+  "still says Signet (a heading, link text, an image's alt or title, a comment or an Outlook-only block; paste the body documented in frapp-internal/services/supabase-auth-settings.mdx)";
 
 /**
  * Judge one template body as code-only: it prints `{{ .Token }}`, makes no

@@ -211,7 +211,7 @@ These are the constraints web habits most often break:
 - Everything under `app/` ships. expo-router bundles every file there as a route module, so a spec
   or fixture beside a screen pulls `vitest` into Metro and breaks `expo export`. `routes.spec.ts`
   fails on one. Put testable logic and whole-screen render specs beside the screen in `frapp/`. See
-  [`docs/mobile/testing.md`](../../../docs/mobile/testing.md) § Gotchas.
+  `frapp-internal/phone/gotchas.mdx`.
 
 ## Data layer for UI
 

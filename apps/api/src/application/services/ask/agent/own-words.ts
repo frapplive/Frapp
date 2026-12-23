@@ -1,6 +1,6 @@
 /**
  * The one sentence a turn of the tool loop may show with no source (Paul,
- * 2026-11-16, `docs/security/ai-prompt-injection.md` C6 and C7 as changed
+ * 2026-11-16, `frapp-internal/security/ai-injection-controls.mdx` C6 and C7 as changed
  * then). Some right answers rest on nothing a tool can return: "hi" back,
  * what Frapp can do, "I don't give out phone numbers", "which Jordan do you
  * mean?". Before, every one of them was replaced by "couldn't find that".

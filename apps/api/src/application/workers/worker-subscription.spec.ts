@@ -410,7 +410,7 @@ describe('WorkerSubscription', () => {
         await jest.advanceTimersByTimeAsync(gapMs);
       };
 
-      // Literals on purpose: `api-process.md` § In-process chat workers states these two numbers, and a
+      // Literals on purpose: `frapp-internal/services/chat-push-worker.mdx` states these two numbers, and a
       // test written in terms of the constants would follow them anywhere.
       it('means three drops inside 30 minutes', async () => {
         expect(WORKER_SUBSCRIPTION_UNSTABLE_DROPS).toBe(3);

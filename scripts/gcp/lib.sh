@@ -95,7 +95,7 @@ project_role() {
 }
 
 # A private bucket: no public access, and access decided by IAM alone, which
-# is what the organization requires (docs/ops/deployment/google-cloud.md).
+# is what the organization requires (frapp-internal/services/google-cloud.mdx).
 # Usage: ensure_private_bucket <gs://bucket> <location>
 ensure_private_bucket() {
   if ! exists storage buckets describe "$1"; then
@@ -167,7 +167,7 @@ ensure_github_sign_in() {
 INFISICAL_PRINCIPAL="infisical-us@infisical-us.iam.gserviceaccount.com"
 # Infisical's Google Workspace customer, which the organization's Domain
 # restricted sharing rule has to admit before a grant can name the account
-# above (docs/ops/deployment/cloud-run.md, found 2026-11-16).
+# above (frapp-internal/services/cloud-run-setup.mdx, found 2026-11-16).
 INFISICAL_CUSTOMER_ID="C03rsjmyl"
 
 # Prints the name Infisical requires for the account its sync acts as: it
@@ -205,7 +205,7 @@ ensure_infisical_sync_account() {
     echo "($INFISICAL_CUSTOMER_ID) yet. Read it with:" >&2
     echo "  gcloud org-policies describe iam.allowedPolicyMemberDomains --project=$PROJECT_ID --effective" >&2
     echo "A change to it takes a few minutes to apply, so running this script again is the first thing" >&2
-    echo "to try. The policy is set per project: docs/ops/deployment/google-cloud.md says where." >&2
+    echo "to try. The policy is set per project: frapp-internal/services/google-cloud.mdx says where." >&2
     exit 1
   fi
 }

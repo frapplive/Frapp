@@ -119,7 +119,7 @@ export function askFromWanted(
  * (`GET /v1/events/:id`), and the task theirs or one a `tasks:manage`
  * holder may open (`GET /v1/tasks/:id`). So an id here can show a model
  * nothing its member could not see, and nothing about whether it exists
- * (`docs/security/ai-prompt-injection.md` C2).
+ * (`frapp-internal/security/ai-injection-controls.mdx` C2).
  *
  * What a model gets is a name and, for an event or a task, when it is: the
  * least that makes "this" mean something. Anything more it reads with a

@@ -22,7 +22,7 @@ Use the slug, never the UI name: `infisical run`, a workflow's `env-slug:` and `
 
 Each value is stored once per environment, under one name with no `_STAGING` or `_PRODUCTION` suffix. In the environment columns, **set** means it needs a value, **empty** means leave it out, and **optional** means it works without one. Give an empty name no placeholder. The marks say what an environment needs, not what it holds today: Infisical shows that.
 
-A changed value reaches the API at its next deploy and a web or landing build at its next deploy. On staging the API redeploys only when a merge changes its image ([`cloud-run.md` § Secrets](../../ops/deployment/cloud-run.md#secrets)).
+A changed value reaches the API at its next deploy and a web or landing build at its next deploy. On staging the API redeploys only when a merge changes its image (`frapp-internal/services/api-identities.mdx` § Secrets).
 
 ### Core App Secrets
 
@@ -41,8 +41,8 @@ A changed value reaches the API at its next deploy and a web or landing build at
 - To receive Stripe webhooks on a laptop, run `stripe listen --forward-to localhost:3001/v1/webhooks/stripe` and start the API with the signing secret it prints. Staging's endpoint can't reach you.
 - Use the main account's own test mode for `dev` and `staging`, not a separate Stripe sandbox: a sandbox is another account, and the Price isn't in it.
 - At boot the API looks the Price up in Stripe and refuses to start when the account doesn't have it or it is inactive. With a public `API_URL` it also refuses when the account has no webhook endpoint at all. It skips both checks when `STRIPE_SECRET_KEY` doesn't look like a real `sk_test_` or `sk_live_` key, which is how CI, OpenAPI export and the cloud sandbox run on placeholders.
-- A healthy boot does not prove `STRIPE_WEBHOOK_SECRET` right: nothing can check its value until Stripe sends an event. An endpoint that is disabled, on another host or missing an event type is only logged, and the API still boots. Setting the endpoint up: [`integrations.md` § 7](../../ops/deployment/integrations.md#7-stripe-setup).
-- Google and Apple sign-in secrets are not variables. They live on each Supabase project ([`supabase.md`](../../ops/deployment/supabase.md#auth-oauth-providers-google-and-apple)); don't add a copy here.
+- A healthy boot does not prove `STRIPE_WEBHOOK_SECRET` right: nothing can check its value until Stripe sends an event. An endpoint that is disabled, on another host or missing an event type is only logged, and the API still boots. Setting the endpoint up: `frapp-internal/services/stripe.mdx`.
+- Google and Apple sign-in secrets are not variables. They live on each Supabase project (`frapp-internal/services/google-apple-sign-in.mdx`); don't add a copy here.
 
 ### API-Only Settings
 
@@ -74,7 +74,7 @@ Where staging's two links are:
 - iPhone: App Store Connect → Frapp Staging → TestFlight → the external group → **Public Link**.
 - Android: Play Console → Frapp Staging → Test and release → Testing → Internal testing → Testers → **Join on the web**.
 
-How to use them: [`mobile.md` § 6.8](../../ops/deployment/mobile.md#68-frapp-staging) and [§ 6.9](../../ops/deployment/mobile.md#69-production-testers-play-closed-test-and-testflight-beta).
+How to use them: `frapp-internal/releases/frapp-staging-app.mdx` and `frapp-internal/releases/store-testers.mdx`.
 
 **AI**
 
@@ -87,11 +87,11 @@ How to use them: [`mobile.md` § 6.8](../../ops/deployment/mobile.md#68-frapp-st
 | `GOOGLE_VERTEX_CREDENTIALS_JSON` | optional | empty | empty | A service account key file, for a laptop only. Fails boot without `GOOGLE_VERTEX_PROJECT`. AI Studio keys are never used (ADR-28) |
 | `ASSEMBLYAI_API_KEY` | empty | set | set, its own | Meeting recordings. Unset, uploading one isn't offered. It doesn't turn AI on by itself |
 | `AI_CHAPTER_MONTHLY_CAP_USD`, `AI_MEMBER_DAILY_CAP_USD`, `AI_ANTHROPIC_MONTHLY_CAP_USD`, `AI_GOOGLE_MONTHLY_CAP_USD`, `AI_ASSEMBLYAI_MONTHLY_CAP_USD` | optional | optional | optional | Spending caps in US dollars, written as `25` or `2.50`. Empty means the defaults in `apps/api/src/config/ai-spend-config.ts`, where staging's are wider. Anything else fails boot |
-| `AI_STORED_TEXT_KEY` | empty | set | set, its own | Seals stored AI text. Unset, none is stored. [Key format](#key-format); setup: [`ai-stored-text.md`](../../ops/ai-stored-text.md#setting-the-key) |
+| `AI_STORED_TEXT_KEY` | empty | set | set, its own | Seals stored AI text. Unset, none is stored. [Key format](#key-format); setup: `frapp-internal/ai-records/stored-text.mdx` § Setting the key |
 
 With `ANTHROPIC_API_KEY`, the Vertex settings and `AI_PROVIDER=scripted` all missing, the server has no AI and every AI route answers 404.
 
-**Google Calendar and Drive.** Setup: [`integrations.md` § 7B](../../ops/deployment/integrations.md#7b-google-calendar) and [§ 7C](../../ops/deployment/integrations.md#7c-google-drive).
+**Google Calendar and Drive.** Setup: `frapp-internal/services/google-calendar.mdx` and `frapp-internal/services/google-drive.mdx`.
 
 | Variable | `dev` | `staging` | `prod` | What it does, and its trap |
 | --- | --- | --- | --- | --- |
@@ -107,7 +107,7 @@ With `ANTHROPIC_API_KEY`, the Vertex settings and `AI_PROVIDER=scripted` all mis
 | Variable | `dev` | `staging` | `prod` | What it does, and its trap |
 | --- | --- | --- | --- | --- |
 | `KLIPY_API_KEY` | set | set | set | GIF search. Unset hides the picker. All three environments share one test key and its 100 calls an hour. It also signs each GIF result, so changing it spoils results already on someone's screen |
-| `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | staging's | set | set | A member linking their own Discord account (Settings, Linked apps). It is offered only when both, `API_URL` and `APP_URL` are set. Staging and production share one Discord application, so resetting the secret for one breaks the other until both are updated ([`integrations.md` § 7A](../../ops/deployment/integrations.md#7a-discord-sign-in-for-linking-an-account)) |
+| `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | staging's | set | set | A member linking their own Discord account (Settings, Linked apps). It is offered only when both, `API_URL` and `APP_URL` are set. Staging and production share one Discord application, so resetting the secret for one breaks the other until both are updated (`frapp-internal/services/discord-sign-in.mdx`) |
 | `FRAPP_TEAM_EMAILS` | empty | empty | set by Paul | Who gets the team's view of the suggestions board: the sign-in emails, separated by commas ([`suggestions.md` § Frapp's team](../../../spec/behavior/suggestions.md#frapps-team)). Empty means nobody, and members use the board all the same. An address that isn't one fails boot |
 | `DEV_LOG_TOKEN_SHA256`, `DEV_LOG_CHAPTER_ID`, `DEV_LOG_CHANNEL_ID` | empty | set by Paul | empty | [§ Dev log channel](#dev-log-channel). All three together, or boot fails |
 
@@ -162,7 +162,7 @@ The nightly backup and the backup a deploy takes before a migration (`_deploy.ym
 | `BACKUP_S3_REGION` | optional | Default `auto` |
 | `BACKUP_RETENTION_DAYS` | optional | Default 30 |
 
-After you change an environment's bucket, run **Nightly Backup** once with `storage_new_destination` set to that environment. Without it the next Storage run refuses. Restoring: [`db-rollback-playbook.md`](../../ops/db-rollback-playbook.md#backups-what-exists).
+After you change an environment's bucket, run **Nightly Backup** once with `storage_new_destination` set to that environment. Without it the next Storage run refuses. Restoring: `frapp-internal/database/backups.mdx` § Backups: what exists.
 
 ---
 
@@ -187,7 +187,7 @@ Next inlines only `NEXT_PUBLIC_*` names into a bundle, so web and landing need t
 
 - The two DSNs are literals because each app reports to its own Sentry project: `frapp-web` and `frapp-landing`, never the API's `SENTRY_DSN`.
 - `NEXT_PUBLIC_APPLE_TEAM_ID` is the **App ID Prefix** on any App ID page in the Apple developer console. `NEXT_PUBLIC_ANDROID_APP_CERT_SHA256` is the SHA-256 of the Play **app signing** key, not the upload key: Play Console → the app → App integrity → App signing. Staging takes Frapp Staging's fingerprint and `prod` the store app's; separate several with commas. While either is unset or malformed, the web's `.well-known` file answers 404 and links open the browser instead of the app.
-- The two install links are staging's testing links; unset there, the install buttons disappear. Unset in `prod`, web uses the store listings. One exception: until Google grants Play production access, `prod`'s `NEXT_PUBLIC_ANDROID_INSTALL_URL` holds the testers' Google Group join page instead of the reference ([`mobile.md` § Install links](../../ops/deployment/mobile.md#install-links)).
+- The two install links are staging's testing links; unset there, the install buttons disappear. Unset in `prod`, web uses the store listings. One exception: until Google grants Play production access, `prod`'s `NEXT_PUBLIC_ANDROID_INSTALL_URL` holds the testers' Google Group join page instead of the reference (`frapp-internal/releases/store-testers.mdx` § Install links).
 - Four names the builds read are not references, so they have no row: `NEXT_PUBLIC_LANDING_URL`, `NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE`, `NEXT_PUBLIC_SENTRY_MOVE_SAMPLE_RATE` and `SENTRY_AUTH_TOKEN`.
 - A build receives only the names in `APP_CONFIG_KEYS` (`scripts/ci/lib/vercel-build-env.mjs`). Anything else set in Infisical or on the Vercel project does not reach it.
 - Put no `EXPO_PUBLIC_*` name in Infisical. EAS never reads Infisical, and Expo doesn't override a variable that is already set, so one in `dev` would silently beat `apps/mobile/.env.local`.
@@ -242,7 +242,7 @@ A production build fails unless the API and Supabase addresses are production's 
 
 ### apps/console (the developer console)
 
-The console has its own Infisical project and none of the names above reach it. How each is made and what turns off without it: [`developer-console.md` § Secrets](../../guides/developer-console.md#secrets).
+The console has its own Infisical project and none of the names above reach it. How each is made and what turns off without it: `frapp-internal/console/secrets.mdx`.
 
 | Variable | Need |
 | --- | --- |
@@ -255,11 +255,11 @@ The console has its own Infisical project and none of the names above reach it. 
 
 ### apps/desktop
 
-`FRAPP_DESKTOP_VARIANT` picks Frapp or Frapp Staging when the bundle is built, and is fixed into it. Signing secrets are GitHub's: [`desktop-releases.md` § 2](../../ops/deployment/desktop-releases.md#2-signing-secrets).
+`FRAPP_DESKTOP_VARIANT` picks Frapp or Frapp Staging when the bundle is built, and is fixed into it. Signing secrets are GitHub's: `frapp-internal/releases/desktop-setup.mdx` § 2. Signing secrets.
 
 ### apps/mobile (Expo — EAS)
 
-A hosted build takes these from its profile in `apps/mobile/eas.json` and from the EAS environment of that profile, a laptop from `apps/mobile/.env.local` ([`testing.md`](../../mobile/testing.md#1-provide-the-environment)). The commands that set them in EAS: [`mobile.md` § 6.3](../../ops/deployment/mobile.md#63-environment-configuration). They are fixed into the bundle, so a change needs a new build or update.
+A hosted build takes these from its profile in `apps/mobile/eas.json` and from the EAS environment of that profile, a laptop from `apps/mobile/.env.local` (`frapp-internal/phone/run-on-device.mdx` § 1. Provide the environment). The commands that set them in EAS: `frapp-internal/releases/phone-build-settings.mdx`. They are fixed into the bundle, so a change needs a new build or update.
 
 | Variable | Where | What it does, and its trap |
 | --- | --- | --- |
@@ -344,7 +344,7 @@ Web also needs `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` to
 1. Read it in the code.
 2. Add its row above, then set it in each Infisical environment the row marks as set.
 3. If web or landing reads it, give it a `NEXT_PUBLIC_` name only when it is safe to publish, store that name as a reference (`${YOUR_VAR}`), and add its row to [§ References](#references--framework-specific-names). Add it to `APP_CONFIG_KEYS` in [`scripts/ci/lib/vercel-build-env.mjs`](../../../scripts/ci/lib/vercel-build-env.mjs), as required or optional: a build gets only the names listed there.
-4. If mobile reads it, set it in `eas.json` or EAS, never in Infisical, and add the local one to [`testing.md`](../../mobile/testing.md#1-provide-the-environment).
+4. If mobile reads it, set it in `eas.json` or EAS, never in Infisical, and add the local one to `frapp-internal/phone/run-on-device.mdx` § 1. Provide the environment.
 
 ## Removing a Variable
 

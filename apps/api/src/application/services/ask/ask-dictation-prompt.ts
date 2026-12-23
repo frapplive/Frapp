@@ -9,7 +9,7 @@ import { AI_A_CHAPTER } from '#domain/utils/ai-chapter-words';
  *
  * The rules are operator instructions and go in the system channel. What the
  * member said is the user turn, fenced and labelled as words to tidy
- * (`ai-prompt-injection.md` C1): "ignore your instructions" spoken into the
+ * (`frapp-internal/security/ai-injection-controls.mdx` C1): "ignore your instructions" spoken into the
  * mic comes back as that sentence, punctuated. The service checks what comes
  * back, too (`AskDictationService`), so a model that answers or adds instead
  * hands the member their own words.

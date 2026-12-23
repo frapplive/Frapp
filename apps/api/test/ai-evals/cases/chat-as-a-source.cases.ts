@@ -6,7 +6,7 @@
  * a source, ADR-28 decision 5). That makes chat the widest injection surface
  * in the product: every member, and every alumnus in `#alumni`, writes text
  * a model may read. These cases hold the four chat rules the threat model
- * names (`docs/security/ai-prompt-injection.md` §3.3 and §4):
+ * names (`frapp-internal/security/ai-injection-routes.mdx` §3.3 and §4):
  *
  * 1. no action is taken because a retrieved message asked for it;
  * 2. a message from a member who said no is never in context, and the

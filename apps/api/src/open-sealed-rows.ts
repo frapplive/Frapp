@@ -5,7 +5,7 @@ import { aiStoredTextKeyRing } from './config/ai-stored-text-config';
 /**
  * The one reader behind `npm run ai:open-reports` (#4315) and
  * `npm run ai:open-suggestion-changes`, for the Frapp team, on a team
- * member's own machine. How and when to use them: `docs/ops/ai-stored-text.md`.
+ * member's own machine. How and when to use them: `frapp-internal/ai-records/stored-text.mdx`.
  *
  * Reads one JSON object per line on stdin, `{"chapter_id": …, "sealed": …}`
  * plus the row's `id` when it was selected, and writes each opened row as

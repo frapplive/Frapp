@@ -6,7 +6,7 @@
 //
 // Until #8663 a commit also had to have been deployed to staging and verified
 // there. What production's own run covers of that, and what it doesn't:
-// promotion.md § Production: one path, two scopes.
+// frapp-internal/database/how-migrations-ship.mdx § Production: one path, two scopes.
 //
 // A pasted SHA never comes through here. This script only picks the commit;
 // `validate-deploy-sha.mjs` then validates the pick exactly as it validates a

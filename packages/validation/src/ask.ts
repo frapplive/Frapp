@@ -737,7 +737,7 @@ export function askSourceTarget(source: AskSource): AskSourceTarget | null {
  * it as the member's own request. Every other suggestion names a record
  * another member may have written, so a tap sends it as a question only, and
  * it is never among the earlier messages the request reading is shown
- * (`docs/security/ai-prompt-injection.md` C3).
+ * (`frapp-internal/security/ai-injection-controls.mdx` C3).
  */
 export const ASK_SUGGESTION_KINDS = [
   "event",

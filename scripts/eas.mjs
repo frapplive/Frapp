@@ -355,7 +355,7 @@ export function main(
     if (!guard.ok) {
       log("ERROR: refusing to publish this update:");
       for (const e of guard.errors) log(`  - ${e}`);
-      log("How the by-hand OTA path works: docs/ops/deployment/mobile.md § 6.7.");
+      log("How the by-hand OTA path works: frapp-internal/releases/phone-updates.mdx.");
       return 1;
     }
     for (const n of guard.notes) log(n);
