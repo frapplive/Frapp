@@ -5,7 +5,7 @@ name="$1"; type="$2"; export OUT="$PWD/out-$name" PLATFORM=ios; mkdir -p "$OUT"
 runtime="$(xcrun simctl list runtimes -j | python3 -c 'import json,sys;r=[x for x in json.load(sys.stdin)["runtimes"] if x["isAvailable"] and "iOS" in x["name"]];print(r[-1]["identifier"])')"
 echo "runtime $runtime"
 defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
-id="$(xcrun simctl create "$name" "$type" "$runtime")" || exit 1
+id="$(xcrun simctl create "$name" "$type" "$runtime" || xcrun simctl create "$name" "iPhone 16 Pro" "$runtime")" || exit 1
 xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b | tail -1
 xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
 xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences KeyboardDidShowProductivityTutorial -bool true
