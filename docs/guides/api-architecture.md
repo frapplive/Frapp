@@ -20,7 +20,7 @@ The layers and what each holds: [`api-development` § Architecture](../../.claud
 
 ## 2. Guards and interceptors
 
-The order of the chain, what each guard sets and which decorators exist: [`api-development` § Auth and guard chain](../../.claude/skills/api-development/SKILL.md#auth-and-guard-chain). What each guard proves, and what requests share: [`authorization-model.md` § 1](../security/authorization-model.md#1-the-model-in-short).
+The order of the chain, what each guard sets and which decorators exist: [`api-development` § Auth and guard chain](../../.claude/skills/api-development/SKILL.md#auth-and-guard-chain). What each guard proves, and what requests share: `frapp-internal/security/access-model.mdx` § 1. The model in short.
 
 ### Subscription enforcement (ChapterGuard)
 

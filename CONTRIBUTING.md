@@ -7,7 +7,7 @@ Set up your machine with [`docs/guides/getting-started.md`](docs/guides/getting-
 
 ## Branch Model
 
-`main` is the only long-lived branch. Every merge to it deploys to staging. Production deploys one green commit on `main`: by itself after a merge while `PRODUCTION_AUTO_DEPLOY` is `on`, or when the owner starts and approves it ([`ci-cd.md`](docs/ops/deployment/ci-cd.md#how-deployments-are-gated)).
+`main` is the only long-lived branch. Every merge to it deploys to staging. Production deploys one green commit on `main`: by itself after a merge while `PRODUCTION_AUTO_DEPLOY` is `on`, or when the owner starts and approves it (`frapp-internal/releases/staging-deploy.mdx` § How Deployments Are Gated).
 
 - Nobody pushes to `main`. Every change, hotfixes included, is a branch and a pull request.
 - A pull request's base is `main`, or the branch of the open pull request it builds on. One that isn't based on `main` runs no CI until GitHub moves it there ([`AGENTS.md` § Stacked pull requests](AGENTS.md#stacked-pull-requests)).
@@ -16,7 +16,7 @@ Set up your machine with [`docs/guides/getting-started.md`](docs/guides/getting-
 
 Every required check must pass before a merge, for admins too. The list is in [`required-checks.mjs`](scripts/ci/lib/required-checks.mjs), and why some checks don't block is in [`quality-gates.md`](docs/ci-cd/quality-gates.md).
 
-No doc says check by check whether one is live today, because what GitHub enforces is what an admin last applied ([runbook](docs/ops/github-branch-protection-runbook.md#required-status-checks)).
+No doc says check by check whether one is live today, because what GitHub enforces is what an admin last applied (`frapp-internal/releases/required-checks.mdx` § Required Status Checks).
 
 ### PR review requirement policy
 

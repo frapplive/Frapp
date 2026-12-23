@@ -185,7 +185,7 @@ export function isEndedSubscription(status: string | undefined): boolean {
  * `api_version`, or the account default when that is null, never the SDK's
  * pinned version, so the shape here is set in the Stripe dashboard, not in
  * code. Which version each endpoint receives:
- * `docs/ops/deployment/integrations.md` § 7.1.
+ * `frapp-internal/services/stripe.mdx`.
  */
 export interface InvoiceWebhookObject {
   id?: string;
@@ -200,7 +200,7 @@ export interface InvoiceWebhookObject {
   /**
    * Pre-Basil payloads only. Kept as a read fallback on purpose: the live
    * endpoint shows 2026-08-26.dahlia, but whether that is a pin or the
-   * account default isn't recorded (docs/ops/deployment/integrations.md § 7),
+   * account default isn't recorded (frapp-internal/services/stripe.mdx),
    * and reading one extra field costs nothing.
    */
   subscription?: string | { id: string } | null;

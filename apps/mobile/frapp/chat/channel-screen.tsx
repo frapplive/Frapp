@@ -17,11 +17,6 @@ import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
 import { loadedReachesCursor } from "@repo/chat-core/deleted";
 import { FORMAL_CHAT_DENSITY } from "@repo/chat-core/density";
 import {
-  sendFirstMessage,
-  takeFirstMessage,
-} from "@repo/chat-core/first-message";
-import { decorateThread } from "@repo/chat-core/grouping";
-import {
   CHANNEL_UNAVAILABLE_BODY,
   CHANNEL_UNAVAILABLE_TITLE,
 } from "@repo/chat-core/join-denied";
@@ -34,15 +29,20 @@ import {
   channelAllowsReplies,
   channelAllowsThreads,
 } from "@repo/chat-core/message-actions";
+import { reactionToggle } from "@repo/chat-core/reaction-spelling";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { useReplyQuotes } from "@repo/hooks/reply-quotes";
+import { useMentionTargets } from "@repo/hooks/use-chat-row-people";
+import { useComposerCard } from "@repo/hooks/use-composer-card";
+import { useConversationDraft } from "@repo/hooks/use-conversation-draft";
+import { useConversationRows } from "@repo/hooks/use-conversation-rows";
+import { useMovedIn } from "@repo/hooks/use-moved-in";
+import { useRosterLookups } from "@repo/hooks/use-roster-lookups";
 import {
   conversationTitle,
-  movedInArrivals,
   useAskPostInComposer,
   useAskPostStage,
   resolveAuthorLabel,
-  useHouse,
   useConversationOpenMark,
   useConversationReadCursor,
   otherMemberId,
@@ -54,13 +54,8 @@ import {
   useImportantMessages,
   useComposerHold,
 } from "@repo/hooks";
-import { type CreateKind, useWaitingCard } from "@repo/hooks/create-drafts";
-import {
-  composerCardOfflineHold,
-  composerCardSendError,
-  gifComposerCard,
-  type ComposerCard,
-} from "@repo/chat-core/composer-card";
+import type { CreateKind } from "@repo/hooks/create-drafts";
+import { gifComposerCard } from "@repo/chat-core/composer-card";
 import * as Sentry from "@sentry/react-native";
 import {
   CHANNEL_MEETING_WORDS,
@@ -74,13 +69,9 @@ import { useAlbumOffer } from "@repo/hooks/use-photo-burst-offer";
 import {
   CHANNEL_LIST_WORDS,
   CHANNEL_VIEW_WORDS,
-  COMPOSER_CARD_WORDS,
   COMPOSER_WORDS,
   can,
-  draftWithMention,
   isDirectChannel,
-  mentionPickLabel,
-  withMentionPick,
   MESSAGES_PAGE_WORDS,
   NO_DRAFT_PICKS,
   SIDE_PANE_WORDS,
@@ -96,15 +87,6 @@ import { PickReactionContext } from "@/lib/chat/pick-reaction";
 import { SeeReactionsContext } from "@/lib/chat/see-reactions";
 import { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { blockListNotice } from "@repo/chat-core/block-copy";
-import { takeStagedCard } from "@repo/chat-core/staged-card";
-import { useStagedWords } from "@repo/hooks/use-staged-words";
-import { useDocumentChannelReach } from "@repo/hooks/use-documents";
-import {
-  eventReachNotice,
-  sharedEventIdOf,
-  useEventChannelReach,
-  waitingCardWarn,
-} from "@repo/hooks/use-event-reach";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { asRoute } from "@/lib/href";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
@@ -144,14 +126,13 @@ import { minutesArrivalRoute } from "../resources/open-file";
 import { ChannelAskStage, useChannelAsk } from "../ask/ask-in-channel";
 import { useJumpRequests } from "./jump-request";
 import { useMessageActions } from "./message-actions";
-import { useRosterLookups } from "./roster-lookups";
 import { TypingRow } from "./typing-row";
 import { useMessageJump } from "./message-jump";
 import type { RowKit } from "./message-row";
 import { useReaderCount } from "./reader-count";
 import { OverBackgroundContext } from "./over-background";
 import { useReactorsSheet } from "./reactors-sheet";
-import { reactionToggle, useMentionTargets, useRowPeople } from "./row-people";
+import { useRowPeople } from "./row-people";
 import {
   ChannelMissing,
   ConversationFrame,
@@ -415,13 +396,8 @@ function Conversation({
   const memberCount = useReaderCount(channel);
   // Who moved in lately, as room tiles in the chapter's default channel
   // (Cutover 4.2, #6560): drawn from the house's `joined_at`, never stored.
-  const isDefault =
-    (channel as { is_default?: boolean | null }).is_default === true;
-  const house = useHouse({ enabled: isDefault });
-  const movedIn = useMemo(
-    () =>
-      isDefault && house.data ? movedInArrivals(house.data.members) : undefined,
-    [isDefault, house.data],
+  const movedIn = useMovedIn(
+    (channel as { is_default?: boolean | null }).is_default === true,
   );
 
   // A reaction the server refused is already rolled back by chat-core; say
@@ -467,7 +443,8 @@ function Conversation({
     viewerId,
   );
   const blockNotice = blockListNotice(blockList.status, thread.heldCount);
-  const rows = useMemo(() => decorateThread(thread.rows), [thread.rows]);
+  const { rows, newestKey, onlyDeletedLoaded, pagingForRow, jump } =
+    useConversationRows(chat, thread);
   // Someone who joined after the roster loaded is named above their message.
   useRosterCatchUp([], chat.messages);
 
@@ -531,26 +508,20 @@ function Conversation({
     if (forwardWaiting) setStaged(null);
   }
   const { nameFor, isMember, markDeparted } = useRosterLookups();
-  // Mention (#7590): `@Name ` at the end of the draft, with the member as
-  // its pick, the body the `@` list would have written.
-  const { draft: mentionDraft, setDraft: setMentionDraft } = chat;
+  // What New message or Send in chat left for this box goes in once chat can
+  // send on this phone, and Mention adds to its draft.
   const { setDraftPicks } = chat;
-  const mention = useCallback(
-    (message: ChatMessage, name: string) => {
-      const next = draftWithMention(mentionDraft, name);
-      if (next === null || !message.sender_id) return;
-      setMentionDraft(next);
-      const pick = {
-        user_id: message.sender_id,
-        label: mentionPickLabel(name),
-      };
-      setDraftPicks((held) => ({
-        ...held,
-        people: withMentionPick(held.people, pick),
-      }));
-    },
-    [mentionDraft, setMentionDraft, setDraftPicks],
-  );
+  const mention = useConversationDraft({
+    channelId: channel.id,
+    viewerId,
+    canPost,
+    canSend: chat.canSend,
+    wordsReady: focused && chat.canSend && chat.draftReady,
+    chat,
+    setDraftPicks: (picks) => setDraftPicks(() => picks),
+    tellFirstMessage: tellAs("channel-screen: line"),
+    toast,
+  });
   const { cancel: cancelForward } = forward;
   // `@Frapp` from this channel's composer (#4713, #7370): asked, not sent,
   // and drawn here for this member alone under the message newest now.
@@ -558,7 +529,6 @@ function Conversation({
     channel.id,
     isDirectChannel(channel) ? null : channel.name,
   );
-  const newestKey = rows.at(-1)?.row.message.client_message_id ?? null;
   const askSend = channelAsk.send;
   const composerAsk = useMemo(
     () => ({
@@ -659,51 +629,24 @@ function Conversation({
     );
   if (stagedGone) setStaged(null);
   const target = askTarget ?? forward.target ?? staged;
-  // The card from the plus waits in the box until Send (#8187), kept per
-  // conversation like a draft. A reply, edit or forward stages over it.
-  const [waitingCard, setWaitingCard] = useWaitingCard<ComposerCard>(
+  // Scheduling is a write with no outbox: offline, Send later says so.
+  const { isOffline } = useConnection();
+  // The card from the plus, or one sent here from its own menu, waits in the
+  // box until Send (#8187). A reply, edit or forward stages over it.
+  const waiting = useComposerCard({
+    channelId: channel.id,
     viewerId,
-    channel.id,
-  );
-  // A task, event or document sent here from its own menu (#8187, Send in
-  // chat): picked there, it waits in this box as a card, taken as this
-  // conversation comes to the front (`staged-card`), as a forward is.
-  // Where the member can't post it says so.
-  const waitWithCard = (card: ComposerCard) => {
-    if (!canPost) {
-      errorToast({ line: COMPOSER_CARD_WORDS.unavailable });
-      return;
-    }
-    setWaitingCard(card);
-  };
-  const takeCard = useRef(waitWithCard);
-  useEffect(() => {
-    takeCard.current = waitWithCard;
+    canPost,
+    inFront: focused,
+    isOffline,
+    covered: target !== null,
+    nameOf: people.nameOf,
+    sendCard: chat.sendCard,
+    toasts: { toast, errorToast },
+    warningTrack: "channel-screen: answer warning",
+    report: (cause, tags) => Sentry.captureException(cause, { tags }),
   });
-  useEffect(() => {
-    if (!focused) return;
-    const card = takeStagedCard(channel.id);
-    if (card) takeCard.current(card);
-  }, [channel.id, focused]);
-  // A document's "2 of 30 here can't open this": sending it never changes
-  // who can, so the box says so before Send.
-  const reach = useDocumentChannelReach(
-    waitingCard?.kind === "document" ? waitingCard.recordId : null,
-    channel.id,
-  ).data;
-  // An event's "Zach isn't invited, so it shows as a private event." (#8279),
-  // with Invite for a sender who may add them.
-  const sharedEventId = sharedEventIdOf(waitingCard);
-  const eventReach = useEventChannelReach(sharedEventId, channel.id).data;
-  const nameOfMember = (id: string) => people.nameOf?.(id) ?? "";
-  const eventNotice = eventReachNotice(eventReach, nameOfMember);
-  const [inviting, setInviting] = useState(false);
-  const cardWarn = waitingCardWarn({
-    card: waitingCard,
-    event: eventNotice,
-    document: reach,
-    onInvite: () => setInviting(true),
-  });
+  const { card: waitingCard, setCard: setWaitingCard } = waiting;
   const composerTarget: ComposerTarget | null =
     target ?? (waitingCard ? { kind: "card", card: waitingCard } : null);
   const targetRef = useRef(target);
@@ -830,35 +773,12 @@ function Conversation({
 
   // Going to one message (#6993): the one the route names as the
   // conversation opens, or a pin or a search hit asked for from a screen
-  // pushed over this one. The live read of who is signed in, as web's
-  // waits for: until it answers, the rows may be the screenful kept from
-  // the last visit.
-  const liveViewerId = useViewerUserId();
-  const { loadOlder: pageOlder, loadNewer } = chat;
-  const drawnIds = useMemo(
-    () => new Set(thread.rows.map((row) => row.message.id)),
-    [thread.rows],
-  );
+  // pushed over this one.
   const consumeNamed = useCallback(
     () => onMessageSettled?.(),
     [onMessageSettled],
   );
-  const jumping = useMessageJump({
-    named: messageId,
-    ready: liveViewerId !== null && !chat.isCatchingUp,
-    messages: chat.messages,
-    drawnIds,
-    isLoading: chat.isLoading,
-    // Only a conversation with nothing to show: rows are still gone to when
-    // a later read of them failed.
-    loadError: Boolean(chat.loadError) && chat.messages.length === 0,
-    hasOlder: chat.hasOlder,
-    isLoadingOlder: chat.isLoadingOlder,
-    olderError: chat.olderError,
-    loadOlder: pageOlder,
-    loadNewer,
-    consumeNamed,
-  });
+  const jumping = useMessageJump({ ...jump, named: messageId, consumeNamed });
   // The line floats where a jump's line does, so it waits under one; the
   // timeline's own "N hidden" count says it meanwhile.
   const blockLineShown = blockNotice !== null && jumping.notice === null;
@@ -924,6 +844,7 @@ function Conversation({
     faceOf: people.faceOf,
   });
 
+  const { loadOlder: pageOlder } = chat;
   const loadOlder = useCallback(() => void pageOlder(), [pageOlder]);
 
   useJumpRequests(channel.id, jumping.jumpTo, focused);
@@ -943,21 +864,6 @@ function Conversation({
         focusedRef.current && AppState.currentState === "active",
     },
   );
-
-  // A loaded window whose every message was deleted draws no rows, so no
-  // list is there to reach its end and ask for older ones: ask here, page by
-  // page, until a message to draw arrives or the history runs out, as
-  // today's thread does.
-  const onlyDeletedLoaded =
-    rows.length === 0 && thread.heldCount === 0 && chat.messages.length > 0;
-  const pagingOn =
-    onlyDeletedLoaded &&
-    chat.hasOlder &&
-    !chat.isLoadingOlder &&
-    !chat.olderError;
-  useEffect(() => {
-    if (pagingOn) loadOlder();
-  }, [pagingOn, loadOlder]);
 
   // The words go with the people `@` picked and each `+` label as its
   // record's token; the draft's picks are spent with it by the channel.
@@ -995,39 +901,7 @@ function Conversation({
     else if (forward.target) forward.cancel();
     else setStaged(null);
   }, [askTarget, cancelAskPost, forward]);
-  // The words New message was sent with: this conversation's first send,
-  // or its next, through the same outbox as any other. They weren't written
-  // in this composer, so a draft waiting in it is left alone. Taken once
-  // chat can send on this phone (the viewer resolved), and only by the
-  // member who wrote them. If they can't be queued they stay New message's
-  // kept draft, and go into this composer too when it is empty
-  // (`sendFirstMessage`, #7064).
-  const canSend = chat.canSend;
-  const { draft, draftReady, setDraft } = chat;
-  const draftNow = useRef(draft);
-  useEffect(() => {
-    draftNow.current = draft;
-  }, [draft]);
-  useEffect(() => {
-    if (!canSend) return;
-    const first = takeFirstMessage(channelId, viewerId);
-    if (!first) return;
-    void sendFirstMessage(first, {
-      send,
-      composerEmpty: () => !draftNow.current.trim(),
-      putInComposer: setDraft,
-      toast: tellAs("channel-screen: line"),
-    });
-  }, [channelId, canSend, viewerId, send, setDraft]);
-  useStagedWords(channelId, focused && canSend && draftReady, {
-    canPost,
-    draft: () => draftNow.current,
-    setDraft,
-    refuse: () => toast({ line: COMPOSER_CARD_WORDS.unavailable }),
-  });
   const composerMentions = useComposerMentions(channel.id);
-  // Scheduling is a write with no outbox: offline, Send later says so.
-  const { isOffline } = useConnection();
   const sendLater = useComposerSendLater(channel.id, isOffline);
   // The plus's Poll (#7037) opens its form pushed over the conversation.
   const openCreate = useCallback(
@@ -1080,7 +954,7 @@ function Conversation({
           />
         </InRoom>
       ) : chat.isLoading ||
-        pagingOn ||
+        pagingForRow ||
         (onlyDeletedLoaded && chat.isLoadingOlder) ? (
         <Waiting density={density} />
       ) : (
@@ -1166,7 +1040,7 @@ function Conversation({
             // Pressing a made poll, task or event opens its form again,
             // filled, as "Edit poll" with Update (#8187).
             // A sent task, event, document or minutes opens its own screen.
-            warn: cardWarn,
+            warn: waiting.warn,
             onEdit: () => {
               if (!waitingCard) return;
               const { kind, recordId } = waitingCard;
@@ -1187,41 +1061,11 @@ function Conversation({
               }
             },
             onRemove: () => setWaitingCard(null),
-            onSend: async (note, mentionPicks) => {
-              if (!waitingCard) return;
-              const answer = await chat.sendCard(waitingCard, {
-                content: note,
-                mentionPicks,
-              });
-              if (!answer.ok) {
-                // An outbox refusal's cause goes to error reporting, as the
-                // poll form's did.
-                if ("cause" in answer && answer.cause) {
-                  Sentry.captureException(answer.cause, {
-                    tags: { chat_send: "composer_card" },
-                  });
-                }
-                throw composerCardSendError(answer);
-              }
-              if ("warning" in answer && answer.warning) {
-                toast({
-                  line: answer.warning,
-                  track: "channel-screen: answer warning",
-                  lasting: true,
-                });
-              }
-              setWaitingCard(null);
-            },
+            onSend: waiting.send,
           }}
           onForward={sendForward}
           onSaveEdit={saveEdit}
-          // A task, event or shared card has no outbox to wait in.
-          hold={
-            forward.hold ??
-            (isOffline && !target && waitingCard
-              ? composerCardOfflineHold(waitingCard)
-              : null)
-          }
+          hold={forward.hold ?? waiting.hold}
           // Tidied only where Frapp Intelligence may read the words: never
           // a direct conversation's (#5826).
           dictation={{ key: channel.id, tidy: !direct }}
@@ -1279,16 +1123,7 @@ function Conversation({
         onClose={album.closeDialog}
         onMade={album.onMade}
       />
-      {sharedEventId && eventReach ? (
-        <EventInviteSheet
-          open={inviting && eventNotice !== null}
-          onClose={() => setInviting(false)}
-          eventId={sharedEventId}
-          eventName={waitingCard?.face.title ?? ""}
-          reach={eventReach}
-          nameOf={nameOfMember}
-        />
-      ) : null}
+      {waiting.invite ? <EventInviteSheet {...waiting.invite} /> : null}
     </KeyboardAvoidingArea>
   );
 }

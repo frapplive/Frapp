@@ -238,7 +238,7 @@ interface RanCall {
  * The model is offered read tools and asks for some; this runs them and
  * asks again, until it writes an answer or a limit says it must. Every rule
  * that keeps that safe is here, not in a prompt
- * (`docs/security/ai-prompt-injection.md`):
+ * (`frapp-internal/security/ai-injection.mdx`):
  *
  * - **Only an offered tool runs.** The caller offers the tools this member
  *   passed the permission and module check for. A name that is not among

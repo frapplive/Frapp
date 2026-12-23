@@ -129,7 +129,7 @@ interface WebhookEventRow {
  * at the same store is precisely the "API restarted / second instance"
  * scenario that the old in-process `Set` could not survive. The SQL itself is
  * verified against real Postgres — see the FRA-23 notes in
- * `docs/ops/database/promotion-log.md`.
+ * `frapp-internal/database-changes/index.mdx`.
  */
 function createWebhookEventRepo(
   store: Map<string, WebhookEventRow>,

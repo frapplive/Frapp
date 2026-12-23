@@ -59,7 +59,7 @@ import { requireEnv } from "./lib/env.mjs";
 import { ghRequest } from "./lib/github.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 
-const MOBILE_DOC = "docs/ops/deployment/mobile.md";
+const MOBILE_DOC = "frapp-internal/releases/store-build-needs.mdx";
 
 /** Deploy production's app release: `deploy-production.yml`'s `mobile-plan`, `walk`, `mobile` and `ota`. */
 export const PRODUCTION_MOBILE_CONFIG = {
@@ -93,11 +93,12 @@ export const PRODUCTION_MOBILE_CONFIG = {
     `production once their fix has merged: that fix starts no deploy by itself. A store upload that failed can be retried with ` +
     `Retry a store upload; an iOS build that fails on a provisioning profile capability needs the ` +
     `owner's interactive \`npm run eas -- credentials --platform ios\` on the \`production\` profile ` +
-    `(${MOBILE_DOC} § 6.6).`,
+    `(${MOBILE_DOC}).`,
   closesOn: "the next Deploy production with `mobile_build: auto` or `update` whose app release jobs all succeed and that leaves no phone waiting for a store build",
 };
 
-const DESKTOP_DOC = "docs/ops/deployment/desktop-releases.md";
+const DESKTOP_SETUP_DOC = "frapp-internal/releases/desktop-setup.mdx";
+const DESKTOP_BY_HAND_DOC = "frapp-internal/releases/desktop-by-hand.mdx";
 
 /** The desktop apps' releases: `desktop-release.yml`, automatic after each staging deploy (#6409). */
 export const DESKTOP_RELEASE_CONFIG = {
@@ -126,7 +127,7 @@ export const DESKTOP_RELEASE_CONFIG = {
     `A job that never started needs nothing: the next staging deploy signs what is missing. Otherwise open ` +
     `the failed step's log from the run link and re-run the run: a re-run of one commit keeps its ` +
     `version, and a channel is always given the version's kept feed, so its checksums match the bucket's files. A Windows sign-in error is ` +
-    `usually an expired \`AZURE_CLIENT_SECRET\`; a Mac signing error, the Developer ID certificate (${DESKTOP_DOC} § 2).`,
+    `usually an expired \`AZURE_CLIENT_SECRET\`; a Mac signing error, the Developer ID certificate (${DESKTOP_SETUP_DOC} § 2. Signing secrets).`,
   closesOn: "the next automatic Desktop release run in which every job that ran succeeds",
 };
 
@@ -151,7 +152,7 @@ export const PRODUCTION_DESKTOP_CONFIG = {
     `Open the failed step's log. "No signed Frapp build of wrapper ..." means no signed production build of ` +
     `it is kept and nothing running will make one. The next staging deploy signs it, or sooner, re-run the failed ` +
     `jobs of the last Desktop release that failed; the next Deploy production then publishes it. If it can't wait, release ` +
-    `it by hand (${DESKTOP_DOC}, When Deploy production has no signed build).`,
+    `it by hand (${DESKTOP_BY_HAND_DOC}).`,
   closesOn: "the next Deploy production whose desktop job succeeds",
 };
 

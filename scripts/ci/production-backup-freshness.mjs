@@ -64,7 +64,6 @@
 // Semantics: `lib/backup-job-freshness.mjs`. Tests: its own suite, and
 // `scripts/ci/__tests__/production-backup-freshness.test.mjs` for every watch.
 
-import { basename } from "node:path";
 
 import {
   defineAlert,
@@ -80,7 +79,7 @@ import {
 import { requireEnv } from "./lib/env.mjs";
 import { ghGetWithFallback } from "./lib/github.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
-import { ROLLBACK_PLAYBOOK } from "./lib/ops-docs.mjs";
+import { BACKUP_JOB_FAILED, privateDocUrl } from "./lib/ops-docs.mjs";
 
 export const WORKFLOW_FILE = "db-backup.yml";
 export const DEFAULT_BRANCH = "main";
@@ -88,7 +87,7 @@ export const STALE_AFTER_MS = 36 * 60 * 60 * 1000;
 export const HUNG_AFTER_MS = 3 * 60 * 60 * 1000;
 
 // The Storage watches' shared why: a red job can be a refusal, not a crash.
-const STORAGE_REFUSAL_LINE = `A failed job may be the job refusing bad content rather than crashing: no manifest under the prefix (BACKUP_S3_BUCKET or the prefix changed), a manifest recording another destination, a listing that would tombstone every object, or objects the manifest lists missing offsite. Read the job's \`::error::\` first, then [\`${basename(ROLLBACK_PLAYBOOK)}\` § If the backup job fails](https://github.com/pdcarlson/Frapp/blob/main/${ROLLBACK_PLAYBOOK}#if-the-backup-job-fails), which says which re-run input, if any, is the fix.`;
+const STORAGE_REFUSAL_LINE = `A failed job may be the job refusing bad content rather than crashing: no manifest under the prefix (BACKUP_S3_BUCKET or the prefix changed), a manifest recording another destination, a listing that would tombstone every object, or objects the manifest lists missing offsite. Read the job's \`::error::\` first, then [what to do when the backup job fails](${privateDocUrl(BACKUP_JOB_FAILED)}), which says which re-run input, if any, is the fix.`;
 
 // Why a staging backup is not a test artifact, said once for both staging watches.
 const STAGING_STAKES_LINE =

@@ -920,7 +920,7 @@ jobs:
         run: npm run check:react-pin -- --require-expo-map
 
       # Hands the module graph to Metro as EAS does, before "Build shared packages"
-      # (#2388; why: docs/mobile/testing.md; mobile-bundle-gate.test.mjs locks the
+      # (#2388; why: frapp-internal/phone/gotchas.mdx; mobile-bundle-gate.test.mjs locks the
       # order). Never add `--dev`. No EAS profile
       # or EXPO_PUBLIC_* is set, so no secrets and nothing real is inlined. iOS only:
       # the app's sources have no platform split.
@@ -960,7 +960,7 @@ jobs:
         run: npm run check:mobile-native-declarations
 
       # Runs the config plugins as EAS does before compiling; a root `overrides` entry
-      # once broke every iOS build unseen (docs/security/security-fixes.md).
+      # once broke every iOS build unseen (frapp-internal/security-fixes/npm-audit-first-pass.mdx).
       # `--clean` keeps a cached runner from masking an incremental-only plugin.
       - name: Native projects generate from app.json (expo prebuild)
         working-directory: apps/mobile
@@ -1066,7 +1066,7 @@ jobs:
 
   # ── Dependency audit gate (issue #618) ──────────────────────────────────
   # No install: audits the lockfile. Allowlist entries need a reason, an issue and
-  # an expiry (docs/security/security-fixes.md § npm audit sweep + CI gate).
+  # an expiry (frapp-internal/security-fixes/npm-audit-gate.mdx).
   # On a PR and in the merge queue it runs only when `deps` changed (#6571,
   # Paul 2026-12-02): an advisory published against a lockfile nobody touched
   # failed every queue entry three times in two days (#6511, #6546, #6569).
@@ -1103,7 +1103,7 @@ jobs:
   # and probe-role enforcement (scripts/pglite/), runs the two-connection lock
   # harness (scripts/db-race/) on a Postgres container (scripts/ci/start-postgres.sh), then checks
   # the change-ping contract. Realtime, Presence and GoTrue with real JWTs are out
-  # of reach (ADR-12); other limits: docs/security/authorization-model.md
+  # of reach (ADR-12); other limits: frapp-internal/security/access-tests.mdx
   # § RLS enforcement.
   pglite-migrations:
     needs: changes

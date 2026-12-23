@@ -70,7 +70,7 @@ describe('validateEnv', () => {
   // a name present in Infisical with a blank value still fails at boot.
   // The deploy's config check (scripts/ci/check-deploy-config.mjs, #3112) runs
   // this function to refuse a blank secret before anything is applied, and
-  // docs/ops/database/promotion.md tells the operator it does.
+  // frapp-internal/database/run-production-migration.mdx tells the operator it does.
   it.each([
     ['an empty string', ''],
     ['whitespace only', '   '],

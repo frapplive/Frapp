@@ -109,7 +109,7 @@ import { ENVIRONMENTS, loadEnvironments, supabaseAccessTokenFor } from "./lib/en
 import { resilientFetch } from "./lib/http.mjs";
 import { openSnapshot, SNAPSHOT_WORKFLOW } from "./lib/migration-snapshot.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
-import { DRIFT_AND_ORDERING } from "./lib/ops-docs.mjs";
+import { FOREIGN_MIGRATION_ROW, INCLUDE_ALL } from "./lib/ops-docs.mjs";
 
 const MIGRATIONS_DIR = join(process.cwd(), "supabase", "migrations");
 
@@ -263,9 +263,9 @@ const CLI_REFUSAL =
 function renameRemedy(floor) {
   const suggestion = suggestVersion(floor);
   return (
-    `Remedy: run \`npm run migration:renumber\`, which does this and moves each one's ledger page, or rename each to a version after \`${floor}\`` +
+    `Remedy: run \`npm run migration:renumber\`, which does this, or rename each to a version after \`${floor}\`` +
     (suggestion ? ` — e.g. \`${suggestion}_<same_name>.sql\`` : "") +
-    `, keeping the name, and rename its page in docs/ops/database/migrations/ to match. Safe while the migration is unapplied everywhere, which is the ` +
+    `, keeping the name. Safe while the migration is unapplied everywhere, which is the ` +
     `ordinary case for one still in review.`
   );
 }
@@ -362,7 +362,7 @@ export function decideOrderOutcome({ local, queue = null, results, introduced = 
         `and \`supabase db push\` refuses to run against that environment at all from then on.\n\n` +
         `If you are renaming a migration to fix its ordering: that is the right fix only while it ` +
         `is unapplied everywhere, and it is not, so it is the wrong fix here. Land a forward ` +
-        `migration instead, or repair the ledger first — ${DRIFT_AND_ORDERING} § Reconciling a foreign migration row.`,
+        `migration instead, or repair the ledger first — ${FOREIGN_MIGRATION_ROW}.`,
     };
   }
 
@@ -397,7 +397,7 @@ export function decideOrderOutcome({ local, queue = null, results, introduced = 
       `REFUSED by the Supabase CLI, which halts rather than reordering:\n\n  ${CLI_REFUSAL}\n\n` +
       lines.join("\n") +
       `\n\nIf a listed migration has already been applied somewhere, renaming it strands that ` +
-      `state and the rename is the wrong move — read ${DRIFT_AND_ORDERING} § \`--include-all\` first.`,
+      `state and the rename is the wrong move — read ${INCLUDE_ALL} first.`,
   };
 }
 

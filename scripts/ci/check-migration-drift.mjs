@@ -96,7 +96,7 @@ import {
 import { requireEnv } from "./lib/env.mjs";
 import { supabaseAccessTokenFor } from "./lib/environments.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
-import { DRIFT_AND_ORDERING } from "./lib/ops-docs.mjs";
+import { FOREIGN_MIGRATION_ROW } from "./lib/ops-docs.mjs";
 import { latestReleaseTag } from "./lib/release-tag.mjs";
 
 // ── Constants ───────────────────────────────────────────────────────────────
@@ -432,7 +432,7 @@ const FOREIGN_GUIDANCE =
   "`supabase db push` refuses to run while one is present. The CLI suggests " +
   "`migration repair --status reverted`; **do not run it blind**: a version `main` renamed and one " +
   "git never held need opposite fixes, and deleting the first makes the next `db push` re-run SQL " +
-  `the database already ran. Follow \`${DRIFT_AND_ORDERING}\` § Reconciling a foreign migration row.`;
+  `the database already ran. Follow \`${FOREIGN_MIGRATION_ROW}\`.`;
 
 function migrationList(migrations, limit = 10) {
   const shown = migrations.slice(0, limit).map((m) => `\`${m.version}_${m.name}\``);

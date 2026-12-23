@@ -22,7 +22,7 @@ import { RbacModule } from '../rbac/rbac.module';
  * comes from the database rather than from the deployment topology: the
  * `scheduled_notification_dispatches` claim for the reminder sweeps, and a
  * compare-and-set write for the stale-palette sweep — see
- * `docs/ops/deployment/api-process.md` § In-process scheduled jobs.
+ * `frapp-internal/services/scheduled-jobs.mdx`.
  *
  * Imports `AttendanceModule` to reuse `markAutoAbsent` rather than restate its
  * eligibility rules, `NotificationModule` for the preference- and

@@ -144,7 +144,7 @@ and it exists for signal quality: `/next` ranks this backlog, and filler buries 
 - **Runtime signals** (best effort). Live evidence makes these the highest-signal issues.
   - Sentry MCP: new or growing error clusters, and regressions on recent releases. Read the
     organization slug, projects, and region from
-    [`alert-routing.md`](../../../docs/ops/alert-routing.md). A wrong slug returns 403,
+    `frapp-internal/alerts/where-alerts-go.mdx`. A wrong slug returns 403,
     which looks like a revoked grant, so call `find_organizations` before recording Sentry as
     unreachable.
   - GitHub MCP: repeated CI failures or flaky jobs on recent `main` runs. A deploy workflow
