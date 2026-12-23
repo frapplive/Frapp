@@ -217,6 +217,8 @@ interface ManagerContext {
  *   dropped, but a message that landed after the summaries were read and
  *   before this join reached no one (#4961). The client decides whether to
  *   read them again (`createChatActivityHandler` in `@repo/hooks`).
+ * - `dropped`: the inbox stopped delivering, or the device went offline.
+ *   Nothing is to be read again yet: the rejoin's `resync` says when.
  * - `unavailable`: Realtime went on refusing `channelId`'s join because the
  *   member may not read it (#5765): it was deleted, or their access went. The
  *   manager has stopped asking for it; the client reads the channel list
@@ -238,6 +240,7 @@ export type MessageActivity =
     }
   | { type: "resync" }
   | { type: "joined" }
+  | { type: "dropped" }
   | { type: "unavailable"; channelId: string };
 
 /**
@@ -674,7 +677,7 @@ class ChatRealtimeManager {
     this.inboxFirstRefusedAt = null;
     this.inboxRefused = false;
     this.dropEarlyActions();
-    this.inboxLive = false;
+    this.inboxDown();
     this.inboxEpoch = 0;
     this.channelActivityEpoch.clear();
     this.newestReads.clear();
@@ -1087,6 +1090,7 @@ class ChatRealtimeManager {
 
   private handleOffline = (): void => {
     this.offline = true;
+    this.reportActivity({ type: "dropped" });
     this.emitStatus();
   };
 
@@ -1827,7 +1831,7 @@ class ChatRealtimeManager {
     const topic = viewerId ? inboxTopic(viewerId) : null;
     this.inboxTopic = topic;
     this.inboxChannel = null;
-    this.inboxLive = false;
+    this.inboxDown();
     this.inboxEpoch += 1;
     try {
       for (const taken of new Set([previous, topic])) {
@@ -1997,6 +2001,7 @@ class ChatRealtimeManager {
         this.inboxLive = false;
         this.inboxEpoch += 1;
         this.inboxOwesResync = true;
+        this.reportActivity({ type: "dropped" });
         if (
           status === "CHANNEL_ERROR" &&
           isJoinDenied(error) &&
@@ -2057,6 +2062,13 @@ class ChatRealtimeManager {
         // One panel's failure must not starve another, or the timeline.
       }
     }
+  }
+
+  /** The inbox is being taken down by this manager, which no status reports. */
+  private inboxDown(): void {
+    if (!this.inboxLive) return;
+    this.inboxLive = false;
+    this.reportActivity({ type: "dropped" });
   }
 
   /** Hands activity to the client, never letting its failure into a frame dispatch. */

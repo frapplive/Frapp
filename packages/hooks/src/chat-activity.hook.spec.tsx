@@ -14,6 +14,7 @@ import {
   useChatActivityHandler,
 } from "./chat-activity";
 import { CHANNEL_UNREAD_COUNTS_KEY } from "./use-chat";
+import { isChatFeedUp, resetChatFeed } from "./chat-feed";
 import { createHookWrapper } from "./test-utils";
 
 const VIEWER = "viewer-1";
@@ -37,6 +38,7 @@ describe("useChatActivityHandler (#3698)", () => {
     release?.();
     vi.useRealTimers();
     queryClient.clear();
+    resetChatFeed();
   });
 
   function render() {
@@ -58,6 +60,26 @@ describe("useChatActivityHandler (#3698)", () => {
     expect(post).toHaveBeenCalledWith("/v1/channels/{id}/read", {
       params: { path: { id: "c1" } },
     });
+  });
+
+  test("a message in a thread only passed through stamps nothing (#8804)", async () => {
+    release = claimViewedChannel("c1", { settled: false });
+    const { result } = render();
+    act(() => {
+      result.current({ type: "message", channelId: "c1", senderId: OTHER });
+      result.current({ type: "resync" });
+    });
+    await act(() => vi.advanceTimersByTimeAsync(CHAT_ACTIVITY_COALESCE_MS));
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  test("hears the feed's last drop after the shell unmounted (#8804)", () => {
+    const { result, unmount } = render();
+    act(() => result.current({ type: "joined" }));
+    expect(isChatFeedUp()).toBe(true);
+    unmount();
+    result.current({ type: "dropped" });
+    expect(isChatFeedUp()).toBe(false);
   });
 
   test("in the background, the claimed thread is not stamped; the counts are re-read", async () => {

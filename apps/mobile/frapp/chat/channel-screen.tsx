@@ -934,7 +934,7 @@ function Conversation({
   }, [focused]);
   const important = useImportantMessages(
     chat.unavailable ? null : channel.id,
-    chat.messages,
+    chat.isLoading ? undefined : chat.messages,
     {
       isOnScreen: () =>
         focusedRef.current && AppState.currentState === "active",
