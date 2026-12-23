@@ -156,7 +156,7 @@ end;
 $$;
 
 comment on function public.create_emailed_invites(uuid, uuid, jsonb, timestamptz, integer, integer) is
-  'Inserts a batch of emailed invites for one chapter and sender when it fits under both daily ceilings, counted under advisory locks; otherwise inserts nothing and answers the counted times (POST /v1/invites/email). Writes role_id since 20261210215141_invites_role_id.sql and rush_candidate_id since 20261223033344_rush_marks_by_hand.sql. See 20261117172019_daily_limits_counted_under_lock.sql.';
+  'Inserts a batch of emailed invites for one chapter and sender when it fits under both daily ceilings, counted under advisory locks; otherwise inserts nothing and answers the counted times (POST /v1/invites/email). Writes role_id since 20261210215141_invites_role_id.sql and rush_candidate_id since 20261223054924_rush_marks_by_hand.sql. See 20261117172019_daily_limits_counted_under_lock.sql.';
 
 -- 3. Seats not used yet ----------------------------------------------------------
 

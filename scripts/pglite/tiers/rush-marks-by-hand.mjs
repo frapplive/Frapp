@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { db, miss } from "../harness.mjs";
 
-// ─── Functional: bids marked by hand (20261223033344) ───────────────────────
+// ─── Functional: bids marked by hand (20261223054924) ───────────────────────
 //
 // #8823: `rescinded` becomes `none`, `expired` becomes `extended`, no bid keeps
 // an expiry day, a seat not used yet carries its prospect, and
@@ -13,7 +13,7 @@ import { db, miss } from "../harness.mjs";
 //
 // Everything runs inside one transaction and is rolled back.
 console.log(
-  "\n=== Functional: bids marked by hand (20261223033344_rush_marks_by_hand) ===",
+  "\n=== Functional: bids marked by hand (20261223054924_rush_marks_by_hand) ===",
 );
 {
   const id = (n) => `a8823000-0000-4000-8000-0000000000${n}`;
@@ -41,7 +41,7 @@ console.log(
     const file = readFileSync(
       join(
         process.cwd(),
-        "supabase/migrations/20261223033344_rush_marks_by_hand.sql",
+        "supabase/migrations/20261223054924_rush_marks_by_hand.sql",
       ),
       "utf8",
     );

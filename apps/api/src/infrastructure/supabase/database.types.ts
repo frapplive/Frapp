@@ -976,7 +976,7 @@ export interface Database {
             role_id: string | null;
             expires_at: string;
             email: string;
-            /** Since `20261223033344`. */
+            /** Since `20261223054924`. */
             rush_candidate_id: string | null;
           }[];
           p_since: string;
