@@ -1,0 +1,363 @@
+import { mixHex } from "@repo/color";
+import { PAPER, inkOn } from "../draw/colours";
+import { crest } from "../draw/crest";
+import { TAU, once } from "../draw/maths";
+import { box, cut, lobes, sheet } from "../draw/paper";
+import type { Point } from "../draw/stage";
+import { room } from "../room/room";
+import type { Parts } from "../scene-parts";
+import { porchPosts } from "./garden";
+import { flag } from "./flag";
+import { doorLights } from "./door-lights";
+
+/** The windows, as places on the front: across, down, wide, high. */
+const WINDOWS = [
+  [82, 72, 12, 15],
+  [266, 72, 12, 15],
+  [51.5, 118, 17, 26],
+  [85.5, 118, 17, 26],
+  [139.5, 118, 13, 26],
+  [171.5, 118, 17, 26],
+  [207.5, 118, 13, 26],
+  [257.5, 118, 17, 26],
+  [291.5, 118, 17, 26],
+  [51.5, 166, 17, 32],
+  [85.5, 166, 17, 32],
+  [139.5, 166, 13, 32],
+  [257.5, 166, 17, 32],
+  [291.5, 166, 17, 32],
+  [207.5, 166, 13, 32],
+] as const;
+/** Windows with people in them. */
+const COMPANY = new Set([5, 6, 12]);
+/** Dark ones: a house with everyone's lights on looks like a drawing of one. */
+const DARK = { frapp: new Set([4, 9]), theirs: new Set([4]) };
+const COLUMNS = [126.5, 157.5, 195.5, 226.5];
+const BUSHES = [48, 72, 98, 262, 288, 312];
+const PORCH = 221.6;
+
+const front = once(() => ({
+  roof: cut("M24 101L58 50H302L336 101Z"),
+  gable: cut("M118 99L180 56L242 99Z"),
+  door: cut("M169 222V178a11 11 0 0 1 22 0V222Z"),
+  doorframe: cut("M165 222V178a15 15 0 0 1 30 0V222Z"),
+  lamp: cut("M176.4 117H183.6L185 125H175Z"),
+  bushes: (
+    [
+      [15, 13],
+      [18, 16],
+      [14, 12],
+      [14, 12],
+      [19, 17],
+      [15, 13],
+    ] as const
+  ).map(([width, height], i) =>
+    lobes(width, height, 8, 20 + i, { flat: true }),
+  ),
+}));
+
+/** The front of the house, from the flag on its roof to the bushes by its steps. */
+export function house(parts: Parts): void {
+  const { stage, state } = parts;
+  const { ctx, tone } = stage;
+  const { roof, gable, door, doorframe, lamp, bushes } = front();
+
+  flag(parts);
+  stage.plane(26, () => {
+    for (const x of [66, 280]) {
+      sheet(stage, box(x, 34, 14, 44), "#4b3d72", 1);
+      sheet(stage, box(x - 2, 31, 18, 5, 1), PAPER.trimDark, 1);
+    }
+  });
+  stage.plane(10, () => {
+    sheet(stage, roof, PAPER.roof, 2);
+    ctx.strokeStyle = "rgba(195,180,208,.10)";
+    ctx.lineWidth = 0.8;
+    for (let i = 1; i < 6; i++) {
+      ctx.beginPath();
+      ctx.moveTo(58 - i * 5.6, 50 + i * 8.4);
+      ctx.lineTo(302 + i * 5.6, 50 + i * 8.4);
+      ctx.stroke();
+    }
+    sheet(stage, box(56, 47.5, 248, 3.4, 1), PAPER.trimDark, 0.8);
+  });
+  stage.plane(0, () => {
+    sheet(
+      stage,
+      box(38, 102, 284, 130),
+      stage.linear(0, 102, 0, 232, PAPER.wall, PAPER.wallLow),
+      2,
+    );
+    ctx.fillStyle = "rgba(8,4,16,.20)";
+    ctx.fillRect(118, 104, 124, 124);
+    sheet(stage, box(38, 152.6, 284, 2.6), "#54467c", 0.6);
+    for (const x of [88, 272]) {
+      sheet(
+        stage,
+        cut(`M${x - 12} 97V70L${x} 58L${x + 12} 70V97Z`),
+        PAPER.wall,
+        1.4,
+      );
+      sheet(
+        stage,
+        cut(
+          `M${x - 15.5} 72L${x} 56L${x + 15.5} 72L${x + 13} 74L${x} 61L${x - 13} 74Z`,
+        ),
+        PAPER.trim,
+        1,
+      );
+    }
+    WINDOWS.forEach((_, i) => pane(parts, i));
+    sheet(stage, box(31, 97.4, 298, 6, 1), PAPER.trim, 1.6, 0.2);
+    sheet(stage, doorframe, PAPER.trim, 1.2, 0.2);
+  });
+
+  stage.through(0, door, () => {
+    if (state.door > 0.01) room(parts);
+    else {
+      ctx.fillStyle = "#2a1c2c";
+      ctx.fillRect(0, 0, stage.width, stage.height);
+    }
+  });
+  stage.through(0, door, () => leaf(parts));
+  porch(parts);
+
+  stage.plane(-1, () =>
+    sheet(stage, box(162.5, 220.2, 35, 2.6, 0.6), PAPER.trimLight, 0.8, 0.2),
+  );
+  stage.plane(-18, () => {
+    for (const x of COLUMNS) {
+      sheet(
+        stage,
+        box(x, 108, 7.4, 112),
+        stage.linear(x, 0, x + 7.4, 0, "#d9ccdf", PAPER.trim, PAPER.trimDark),
+        1.8,
+        0.2,
+      );
+      for (const y of [105, 217.6])
+        sheet(stage, box(x - 2, y, 11.4, 4.6, 0.8), PAPER.trimLight, 0.8, 0.2);
+    }
+    sheet(stage, box(119, 98.4, 122, 7.6, 1), PAPER.trimLight, 1.6, 0.2);
+    sheet(stage, gable, PAPER.wall, 2.2, 0);
+    ctx.strokeStyle = PAPER.trimLight;
+    ctx.lineWidth = 3.6;
+    ctx.lineJoin = "round";
+    ctx.stroke(gable);
+    if (state.letters) {
+      const seal = tone(0.12);
+      sheet(stage, box(171.4, 75.4, 17.2, 17.2, 8.6), seal, 0.8, 0.3);
+      ctx.fillStyle = inkOn(seal);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      stage.fit(state.letters, 700, state.letters.length > 2 ? 6.4 : 8, 14.4);
+      ctx.fillText(state.letters, 180, 84.5);
+      ctx.textBaseline = "alphabetic";
+    } else {
+      stage.dot(180, 84, 8.6, PAPER.gold);
+      ctx.save();
+      ctx.translate(180 - 6.2, 84 - 6.4);
+      crest(stage, 12.6);
+      ctx.restore();
+    }
+    // The porch light, left on. It flickers when the door is rattled.
+    ctx.strokeStyle = "#17102a";
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(180, 106);
+    ctx.lineTo(180, 117);
+    ctx.stroke();
+    ctx.fillStyle =
+      state.knock > 0.05 && Math.sin(stage.time * 70) > 0
+        ? "#7a5a34"
+        : PAPER.warm;
+    ctx.fill(lamp);
+  });
+
+  doorLights(parts);
+  porchPosts(stage);
+  stage.plane(-22, () =>
+    sheet(stage, box(117, PORCH, 126, 6, 1), "#a999bb", 1.2, 0.2),
+  );
+  stage.plane(-27, () =>
+    sheet(stage, box(148, 226.4, 64, 5.6, 1), "#b9aac8", 1.4, 0.2),
+  );
+  stage.plane(-24, () =>
+    bushes.forEach((bush, i) => {
+      ctx.save();
+      ctx.translate(BUSHES[i] as number, 232);
+      sheet(stage, bush, i % 2 ? "#2c6a6b" : "#255a5e", 1.2, 0);
+      ctx.restore();
+    }),
+  );
+  stage.plane(-19, () =>
+    stage.glow(
+      180,
+      150,
+      86,
+      "rgba(255,190,100,.34)",
+      "rgba(255,170,80,.10)",
+      "rgba(255,170,80,0)",
+    ),
+  );
+}
+
+/** A window: its frame, the light in it, the curtains, and sometimes someone. */
+function pane(parts: Parts, i: number): void {
+  const { stage, state } = parts;
+  const { ctx } = stage;
+  const [x, y, width, height] = WINDOWS[i] as (typeof WINDOWS)[number];
+  const lit = !(state.letters ? DARK.theirs : DARK.frapp).has(i);
+
+  sheet(
+    stage,
+    box(x - 2, y - 2, width + 4, height + 4, 1),
+    PAPER.trim,
+    0.7,
+    0.2,
+  );
+  ctx.fillStyle = lit
+    ? stage.linear(0, y, 0, y + height, PAPER.warm, PAPER.warmLow)
+    : "#1b1530";
+  ctx.fillRect(x, y, width, height);
+  if (lit) {
+    ctx.fillStyle = "rgba(143,78,61,.34)";
+    ctx.beginPath();
+    for (const [edge, way] of [
+      [x, 1],
+      [x + width, -1],
+    ] as const) {
+      ctx.moveTo(edge, y);
+      ctx.quadraticCurveTo(
+        edge + way * width * 0.42,
+        y + height * 0.1,
+        edge + way * width * 0.1,
+        y + height * 0.8,
+      );
+      ctx.lineTo(edge, y + height * 0.8);
+      ctx.closePath();
+    }
+    ctx.fill();
+    if (COMPANY.has(i)) {
+      const drift = Math.sin(stage.time * 0.5 + i) * 0.35;
+      ctx.save();
+      ctx.clip(box(x, y, width, height));
+      ctx.fillStyle = "#6a3a3c";
+      if (width > 14) {
+        const near = i === 12;
+        someone(
+          ctx,
+          x + width * 0.255 + drift,
+          y + height,
+          near ? 11.4 : 9.4,
+          0.98,
+          near,
+        );
+        someone(ctx, x + width * 0.745 - drift, y + height, 8.6, 0.92, !near);
+      } else someone(ctx, x + width * 0.27 + drift, y + height, 9, 0.8, true);
+      ctx.restore();
+    }
+  }
+  ctx.strokeStyle = lit ? "#8a5a3c" : "#2f2747";
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(x + width / 2, y);
+  ctx.lineTo(x + width / 2, y + height);
+  ctx.moveTo(x, y + height * 0.46);
+  ctx.lineTo(x + width, y + height * 0.46);
+  ctx.stroke();
+  sheet(
+    stage,
+    box(x - 3.4, y + height + 1.6, width + 6.8, 2.4, 0.6),
+    PAPER.trim,
+    0.6,
+    0.2,
+  );
+}
+
+/** A head and shoulders against the light, `tall` up from the sill. */
+function someone(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  sill: number,
+  tall: number,
+  size: number,
+  longHair: boolean,
+): void {
+  const y = sill - tall;
+  const k = size;
+  ctx.beginPath();
+  ctx.ellipse(x, y, 1.55 * k, 1.95 * k, 0, 0, TAU);
+  ctx.fill();
+  ctx.fill(
+    cut(
+      `M${x - 0.8 * k} ${y + 1.2 * k}H${x + 0.8 * k}V${y + 2.9 * k}C${x + 2.4 * k} ${y + 3.3 * k} ${x + 3.3 * k} ${y + 4 * k} ${x + 3.5 * k} ${y + 6 * k}V${sill + 1}H${x - 3.5 * k}V${y + 6 * k}C${x - 3.3 * k} ${y + 4 * k} ${x - 2.4 * k} ${y + 3.3 * k} ${x - 0.8 * k} ${y + 2.9 * k}Z`,
+    ),
+  );
+  if (longHair)
+    ctx.fill(
+      cut(
+        `M${x - 1.9 * k} ${y + 2.6 * k}C${x - 2.6 * k} ${y - 2.9 * k} ${x + 2.6 * k} ${y - 2.9 * k} ${x + 1.9 * k} ${y + 2.6 * k}Z`,
+      ),
+    );
+}
+
+/** The door itself: shut it fills its arch, open it swings into the hall. */
+function leaf({ stage, state }: Parts): void {
+  const { tone } = stage;
+  const swing = state.door * 1.42;
+  const [across, away] = [Math.cos(swing), Math.sin(swing)];
+  const rattle = Math.sin(stage.time * 58) * 1.1 * state.knock;
+  const at = (u: number, y: number): Point => [
+    169 + 22 * u * across + rattle * u,
+    y,
+    22 * u * away,
+  ];
+  const panel = (
+    u0: number,
+    u1: number,
+    y0: number,
+    y1: number,
+    fill: string,
+  ) => stage.quad([at(u0, y0), at(u1, y0), at(u1, y1), at(u0, y1)], fill);
+
+  panel(
+    0,
+    1,
+    166,
+    222,
+    mixHex(
+      state.letters ? tone(0.1) : PAPER.gold,
+      state.letters ? tone(-0.4) : PAPER.goldDark,
+      state.door * 0.55,
+    ),
+  );
+  const light = mixHex(PAPER.warm, PAPER.warmLow, 0.3 + state.door * 0.4);
+  panel(0.12, 0.46, 169, 178, light);
+  panel(0.54, 0.88, 169, 178, light);
+  for (const [u0, u1] of [
+    [0.17, 0.45],
+    [0.55, 0.83],
+  ] as const)
+    for (const [y0, y1] of [
+      [183, 198],
+      [203, 217],
+    ] as const)
+      panel(u0, u1, y0, y1, "rgba(41,33,9,.24)");
+  const [x, y, scale] = stage.project(at(0.88, 201));
+  stage.dot(x, y, 1.1 * scale, "#fff6da");
+}
+
+/** The porch is a floor you walk over, back to the wall and the doorstep. */
+function porch({ stage, state }: Parts): void {
+  stage.floor(117, 243, PORCH, -22, 0.5, "#8f80a4");
+  stage.floor(117, 243, PORCH - 0.1, -7, 0.5, "rgba(20,10,34,.26)");
+  stage.floor(
+    163,
+    197,
+    PORCH - 0.2,
+    -22,
+    0.5,
+    mixHex("#a08fb2", "#f1c27a", state.door * 0.6),
+  );
+  stage.floor(148, 212, 226.4, -27, -22, "#9d8db1");
+}

@@ -1,0 +1,30 @@
+{
+  "name": "@repo/house-scene",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "sideEffects": false,
+  "description": "The house everyone signs in at, drawn in cut paper on a canvas: one drawing for web and for the page the phone shows it in.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./view": "./src/view.ts",
+    "./build-page": "./scripts/build-page.cjs"
+  },
+  "scripts": {
+    "lint": "eslint . --max-warnings 0",
+    "check-types": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@repo/color": "*",
+    "@repo/theme": "*",
+    "esbuild": "0.28.2"
+  },
+  "devDependencies": {
+    "@repo/eslint-config": "*",
+    "@repo/typescript-config": "*",
+    "@types/node": "^26.6.12",
+    "typescript": "npm:@typescript/typescript6@6.0.2",
+    "vitest": "^4.1.10"
+  }
+}

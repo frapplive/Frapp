@@ -1,0 +1,147 @@
+import { mixHex } from "@repo/color";
+import { PAPER, fade } from "../draw/colours";
+import { clamp, ease, lerp, once } from "../draw/maths";
+import { box, cut, sheet } from "../draw/paper";
+import type { Parts } from "../scene-parts";
+import { ROOM } from "./place";
+
+const FLOOR = ROOM.floor;
+const LEG = "#1d1228";
+const POLE = "#231932";
+
+const shapes = once(() => ({
+  back: cut("M-24 -42C-25 -52 -8 -54 -5 -44L0 -16V-5H-22Z"),
+  seat: cut("M-20 -21H17C21 -21 21 -14 17 -13L16 -5H-20Z"),
+  arm: cut(
+    "M-14 -27C-14 -32 13 -31 15 -27C18 -21 14 -18 14 -5H8C9 -16 9 -19 5 -20H-14Z",
+  ),
+}));
+
+/** What comes into the room once the chapter has something to put in it. */
+export function furniture(parts: Parts): void {
+  const { stage, state } = parts;
+  const { tone } = stage;
+  if (state.rug > 0.01) rug(parts);
+  if (state.lamp > 0.01) lamp(parts, 226);
+  if (state.council) councilFlag(parts, state.council);
+  if (state.chairs > 0.01) {
+    const out = (1 - ease.out(state.chairs)) * 96;
+    chair(parts, 112 - out, 1, [tone(-0.08), tone(-0.3), tone(0.14)]);
+    chair(parts, 248 + out, -1, ["#2f7a86", "#23636e", "#4796a0"]);
+  }
+}
+
+/** Rolls out from the fire toward you. */
+function rug({ stage, state }: Parts): void {
+  const { tone } = stage;
+  const edge = lerp(258, 120, state.rug);
+  const layer = (
+    x0: number,
+    x1: number,
+    near: number,
+    far: number,
+    fill: string,
+  ) => {
+    const from = Math.max(near, edge);
+    if (from < far) stage.floor(x0, x1, FLOOR - 0.3, from, far, fill);
+  };
+  const [cloth, field] = [tone(-0.42), tone(-0.55)];
+  layer(112, 248, 118, 262, "rgba(7,4,13,.28)");
+  layer(114, 246, 122, 260, cloth);
+  layer(120, 240, 132, 252, PAPER.gold);
+  layer(122.5, 237.5, 135, 249, field);
+  layer(136, 224, 154, 230, "#8f4e3d");
+  layer(139, 221, 158, 226, "#a8604a");
+  if (state.rug < 0.99)
+    stage.plane(edge, () =>
+      sheet(stage, box(113, 214, 134, 8, 4), cloth, 1.4, 0.2),
+    );
+}
+
+/** On a small table, below the pictures and beside the fire. */
+function lamp({ stage, state }: Parts, x: number): void {
+  const { ctx } = stage;
+  const { light } = state;
+  stage.plane(282, () => {
+    ctx.translate((1 - ease.out(state.lamp)) * 70, 0);
+    sheet(stage, box(x - 6, 201, 1.8, 21), POLE, 0.6);
+    sheet(stage, box(x + 4.2, 201, 1.8, 21), POLE, 0.6);
+    sheet(stage, box(x - 9, 198.5, 18, 3.2, 1), "#5a3a45", 1, 0.2);
+    ctx.translate(x, 0);
+    sheet(
+      stage,
+      cut("M-2.6 198.5C-4.6 194 -2 192 -.8 189H.8C2 192 4.6 194 2.6 198.5Z"),
+      "#8fb0b3",
+      0.6,
+      0.25,
+    );
+    sheet(
+      stage,
+      cut("M-5 177H5L8.5 189.5H-8.5Z"),
+      mixHex("#8a6d3c", "#ffe0a0", light),
+      1,
+      0.2,
+    );
+    if (light > 0.01)
+      stage.glow(
+        0,
+        185,
+        56,
+        fade("#ffd48a", 0.5 * light),
+        fade("#ffb060", 0.12 * light),
+        fade("#ffb060", 0),
+      );
+  });
+}
+
+/** The flag of the council this chapter is in. */
+function councilFlag({ stage, state }: Parts, name: string): void {
+  const { ctx } = stage;
+  const x = 125;
+  const since = stage.time - state.councilAt;
+  const up = stage.reduced ? 1 : ease.out(clamp(since / 0.7));
+  const open = stage.reduced ? 1 : ease.back(clamp((since - 0.35) / 0.6));
+  const wave = Math.sin(stage.time * 1.3) * 0.5;
+  stage.plane(282, () => {
+    ctx.translate(0, (1 - up) * 20);
+    ctx.globalAlpha *= clamp(since / 0.25);
+    sheet(stage, box(x - 5, 219, 10, 3.4, 1), PAPER.gold, 0.8, 0.3);
+    sheet(stage, box(x - 0.8, 166, 1.6, 54), PAPER.pole, 0.8, 0.2);
+    stage.dot(x, 165, 2, PAPER.gold);
+    if (open <= 0) return;
+    ctx.translate(x + 0.8, 168);
+    ctx.scale(open, 1);
+    sheet(
+      stage,
+      cut(
+        `M0 0C6 ${-1.4 + wave} 11 ${1.6 - wave} 17.5 ${0.3 + wave}L15 ${7 + wave}L17.5 ${13.8 + wave}C11 ${15 - wave} 6 ${12 + wave} 0 13.5Z`,
+      ),
+      "#c9a227",
+      1.3,
+      0.3,
+    );
+    ctx.fillStyle = PAPER.ink;
+    ctx.textAlign = "center";
+    stage.fit(name, 900, 6.8, 13);
+    ctx.fillText(name, 7.7, 9.3);
+  });
+}
+
+function chair(
+  { stage }: Parts,
+  x: number,
+  facing: 1 | -1,
+  [arm, back, seat]: readonly [string, string, string],
+): void {
+  const { ctx } = stage;
+  const shape = shapes();
+  stage.plane(212, () => {
+    ctx.translate(x, FLOOR);
+    ctx.scale(facing, 1);
+    sheet(stage, box(-19, -4, 4, 4), LEG, 0.4);
+    sheet(stage, box(12, -4, 4, 4), LEG, 0.4);
+    sheet(stage, shape.back, back, 1.6);
+    sheet(stage, shape.seat, seat, 1.2);
+    sheet(stage, shape.arm, arm, 1.4);
+  });
+}

@@ -1,0 +1,175 @@
+import { PAPER, inkOn } from "../draw/colours";
+import { clamp, closing, lerp } from "../draw/maths";
+import { cut, sheet } from "../draw/paper";
+import type { Stage } from "../draw/stage";
+import { type Letter, breakLines, place, wordsOf } from "../letters";
+import type { Parts } from "../scene-parts";
+
+/** The middle of the name, on the wall. */
+const MIDDLE = 66;
+const SAG = 5;
+/** One line to the next, in letters. */
+const LEADING = 1.56;
+/** A space between words, in letters. */
+const GAP = 0.55;
+
+const cells = (line: Letter[][]): number =>
+  line.reduce((sum, word) => sum + word.length, 0) + (line.length - 1) * GAP;
+
+/** One flag, `size` tall and hanging from its middle. */
+const flagShape = (size: number): Path2D => {
+  const half = size * 0.46;
+  const drop = size * 1.14;
+  return cut(
+    `M${-half} 0H${half}V${drop * 0.8}L0 ${drop}L${-half} ${drop * 0.8}Z`,
+  );
+};
+
+/** How far the empty name has faded in or out. */
+export function fadeBlank({ stage, state }: Parts, empty: boolean): number {
+  const to = empty ? 1 : 0;
+  state.blank = lerp(state.blank, to, closing(stage.elapsed, 7));
+  return state.blank;
+}
+
+/** The chapter's name on a string, a flag to a letter. */
+export function bunting(parts: Parts): void {
+  const { stage, state } = parts;
+  const { ctx, time, tone } = stage;
+  const { lines, size } = breakLines(wordsOf(state.name), (tried) =>
+    Math.min(
+      166 / Math.max(...tried.map(cells)),
+      (tried.length > 2 ? 53 : 58) / (tried.length * LEADING),
+      25,
+    ),
+  );
+
+  const blank = fadeBlank(parts, !lines.length);
+  if (blank > 0.02) empty(stage, blank);
+
+  const fills = [tone(0.02), tone(0.32), tone(-0.2)] as const;
+  const ink = inkOn(tone(0));
+  const leading = size * LEADING;
+  const top = MIDDLE - (lines.length * leading) / 2;
+  let count = 0;
+  lines.forEach((line, row) => {
+    const width = cells(line) * size;
+    const y = top + row * leading;
+    const left = 180 - width / 2;
+    string(stage, 180, y, width + 10);
+    let x = left;
+    for (const word of line) {
+      for (const letter of word) {
+        const u = (x + size / 2 - (left - 5)) / (width + 10);
+        const at = place(
+          letter,
+          x + size / 2,
+          y + SAG * 4 * u * (1 - u),
+          size,
+          stage.elapsed,
+        );
+        const since = time - letter.born;
+        if (since >= 0) {
+          const settling = Math.exp(-since * 2.6);
+          const swing =
+            Math.sin(since * 8.5) *
+              settling *
+              0.85 *
+              (letter.lean > 0.5 ? 1 : -1) +
+            Math.sin(time * 1.4 + at.x * 0.05) * 0.03 * (1 - settling) +
+            state.gust * Math.sin(time * 13 + at.x * 0.08) * 0.3;
+          ctx.save();
+          ctx.translate(at.x, at.y);
+          ctx.rotate(stage.reduced ? 0 : swing);
+          ctx.scale(1, stage.arrive(letter.born, 0.32));
+          flag(
+            stage,
+            letter.character,
+            at.size,
+            fills[(count % 3) as 0 | 1 | 2],
+            ink,
+          );
+          ctx.restore();
+        }
+        x += size;
+        count++;
+      }
+      x += size * GAP;
+    }
+  });
+
+  state.falling = state.falling.filter(({ at, fell, lean, character }) => {
+    const since = time - fell;
+    if (!at || since > 1 || stage.reduced) return false;
+    ctx.save();
+    ctx.globalAlpha *= clamp(1.6 - since * 1.8);
+    ctx.translate(at.x + (lean - 0.5) * 30 * since, at.y + 150 * since * since);
+    ctx.rotate((lean - 0.5) * 5 * since);
+    flag(stage, character, at.size, fills[0], ink);
+    ctx.restore();
+    return true;
+  });
+}
+
+/** A string of blank flags, where the name will go. */
+function empty(stage: Stage, alpha: number): void {
+  const { ctx, time } = stage;
+  const y = MIDDLE - 16;
+  const shape = flagShape(22);
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  string(stage, 180, y, 166);
+  for (let i = 0; i < 7; i++) {
+    const u = (i + 0.5) / 7;
+    ctx.save();
+    ctx.translate(97 + 166 * u, y + SAG * 4 * u * (1 - u));
+    ctx.rotate(Math.sin(time * 1.3 + i * 0.6) * 0.035);
+    ctx.fillStyle = "rgba(20,12,34,.34)";
+    ctx.fill(shape);
+    ctx.setLineDash([2.4, 2]);
+    ctx.strokeStyle = "rgba(239,224,196,.42)";
+    ctx.lineWidth = 0.8;
+    ctx.stroke(shape);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function flag(
+  stage: Stage,
+  character: string,
+  size: number,
+  fill: string,
+  ink: string,
+): void {
+  const { ctx } = stage;
+  sheet(stage, flagShape(size), fill, 1.5, 0.34);
+  // The fold over the string.
+  ctx.fillStyle = "rgba(20,10,20,.14)";
+  ctx.fillRect(-size * 0.46, 0, size * 0.92, size * 0.09);
+  ctx.fillStyle = ink;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  stage.fit(character.toUpperCase(), 900, size * 0.66, size * 0.86);
+  ctx.fillText(character.toUpperCase(), 0, size * 0.74);
+}
+
+function string({ ctx }: Stage, x: number, y: number, width: number): void {
+  const [left, right] = [x - width / 2, x + width / 2];
+  ctx.strokeStyle = PAPER.cream;
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.moveTo(left - 3, y - 2);
+  for (let i = 0; i <= 20; i++) {
+    const u = i / 20;
+    ctx.lineTo(left + width * u, y + SAG * 4 * u * (1 - u));
+  }
+  ctx.lineTo(right + 3, y - 2);
+  ctx.stroke();
+  ctx.fillStyle = PAPER.cream;
+  for (const end of [left - 3, right + 3]) {
+    ctx.beginPath();
+    ctx.arc(end, y - 2, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}

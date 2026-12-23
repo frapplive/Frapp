@@ -1,0 +1,198 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { Director } from "./director";
+import { Stage } from "./draw/stage";
+import { SceneState } from "./state";
+import { FRAPP_HOUSE, type HouseView } from "./view";
+
+const ROOM: HouseView = { ...FRAPP_HOUSE, place: "room", light: 0.25 };
+
+let stage: Stage;
+let state: SceneState;
+let director: Director;
+let settled: HouseView[];
+let now: number;
+
+/** Runs the scene on for `ms`, a picture at a time. */
+function run(ms: number, each: () => void = () => {}): void {
+  for (const end = now + ms; now < end; now += 16) {
+    stage.time = now / 1000;
+    director.advance(now);
+    each();
+  }
+}
+
+beforeEach(() => {
+  stage = new Stage({} as CanvasRenderingContext2D, "Figtree");
+  state = new SceneState();
+  settled = [];
+  now = 1000;
+  director = new Director(stage, state, (view) => settled.push(view));
+});
+
+describe("coming in", () => {
+  it("shows the first view as it is, with nothing moving", () => {
+    director.show({ ...ROOM, name: "Kappa", things: ["rug"], look: "name" });
+    expect(state).toMatchObject({
+      walk: 1,
+      door: 1,
+      rug: 1,
+      look: 1,
+      light: 0.25,
+    });
+    expect(director.tweens.busy).toBe(false);
+    expect(settled).toHaveLength(1);
+  });
+
+  it("walks from the street into a room that is ready before the door opens", () => {
+    director.show(FRAPP_HOUSE);
+    director.show({ ...ROOM, name: "Kappa", things: ["rug", "chairs"] });
+    expect(state).toMatchObject({ walk: 0, rug: 1, chairs: 1 });
+    expect(state.name).toHaveLength(5);
+    run(1500);
+    expect(state.walk).toBeGreaterThan(0.2);
+    expect(settled).toHaveLength(1);
+    run(1500);
+    expect(state).toMatchObject({ walk: 1, door: 1 });
+    expect(settled.map(({ place }) => place)).toEqual(["street", "room"]);
+  });
+
+  it("keeps the eye on the way in until you are there, then rests it on what is typed", () => {
+    director.show({ ...FRAPP_HOUSE, place: "porch" });
+    director.show({ ...ROOM, look: "name" });
+    run(2700, () => {
+      if (state.walk < 1) expect(state.look).toBe(0);
+    });
+    // Asked for on the way.
+    run(700);
+    expect(state.look).toBe(1);
+  });
+
+  it("rests on the newest view when one comes on the way in", () => {
+    director.show(FRAPP_HOUSE);
+    director.show(ROOM);
+    run(800);
+    director.show({ ...ROOM, look: "you", name: "Zeta" });
+    run(3000);
+    expect(state).toMatchObject({ walk: 1, look: 1, lookY: 126 });
+    expect(settled.at(-1)?.look).toBe("you");
+  });
+
+  it("is there at once on a tap", () => {
+    director.show(FRAPP_HOUSE);
+    director.show({ ...ROOM, look: "name" });
+    run(100);
+    director.finish();
+    expect(state).toMatchObject({ walk: 1, door: 1, look: 1 });
+    expect(settled.at(-1)?.place).toBe("room");
+  });
+
+  it("opens the door into its light for a member signing back in", () => {
+    director.show(FRAPP_HOUSE);
+    director.show({ ...FRAPP_HOUSE, place: "through" });
+    run(1000);
+    expect(state).toMatchObject({ walk: 0, dash: 1, flood: 1 });
+    expect(settled.at(-1)?.place).toBe("through");
+  });
+});
+
+describe("a cut", () => {
+  it("goes behind the veil to leave the room", () => {
+    director.show(ROOM);
+    director.show(FRAPP_HOUSE);
+    run(200);
+    expect(state.walk).toBe(1);
+    run(100);
+    expect(state.walk).toBe(0);
+    run(300);
+    expect(state.veil).toBe(0);
+    expect(settled.map(({ place }) => place)).toEqual(["room", "street"]);
+  });
+
+  it("comes up on the newest view, not the one it was for", () => {
+    director.show(ROOM);
+    director.show(FRAPP_HOUSE);
+    run(100);
+    director.show({ ...ROOM, room: "council", name: "IFC" });
+    run(700);
+    expect(state).toMatchObject({ walk: 1, room: "council", veil: 0 });
+    expect(settled).toHaveLength(2);
+    expect(settled.at(-1)?.room).toBe("council");
+  });
+
+  it("changes whose house it is, and nothing else does outside", () => {
+    director.show(FRAPP_HOUSE);
+    director.show({ ...FRAPP_HOUSE, letters: "KTG" });
+    run(100);
+    expect(state.veil).toBeGreaterThan(0);
+    run(600);
+    expect(state).toMatchObject({ letters: "KTG", veil: 0 });
+    director.show({ ...FRAPP_HOUSE, letters: "KTG", place: "porch" });
+    run(100);
+    expect(state.veil).toBe(0);
+  });
+
+  it("is what every change of place becomes when motion is reduced", () => {
+    stage.reduced = true;
+    director.show(FRAPP_HOUSE);
+    director.show(ROOM);
+    run(700, () => expect([0, 1]).toContain(state.walk));
+    expect(state).toMatchObject({ walk: 1, veil: 0 });
+  });
+});
+
+describe("at the door", () => {
+  const porch: HouseView = { ...FRAPP_HOUSE, place: "porch", digits: 0 };
+
+  it("lights a code that comes in all at once one digit after another", () => {
+    director.show(porch);
+    run(100);
+    director.show({ ...porch, digits: 6 });
+    expect(state.digits).toBe(6);
+    const [first = 0, , , , , last = 0] = state.bulbLitAt;
+    expect(last - first).toBeCloseTo(0.35);
+  });
+
+  it("rattles for each wrong code and puts the lights out", () => {
+    director.show({ ...porch, digits: 6 });
+    director.show({ ...porch, knocks: 1 });
+    expect(state).toMatchObject({ knock: 1, digits: 0 });
+    run(700);
+    expect(state.knock).toBe(0);
+    director.show({ ...porch, digits: 1, knocks: 1 });
+    expect(state.knock).toBe(0);
+  });
+});
+
+describe("the room", () => {
+  it("hangs only what is new, and leaves what is up where it is", () => {
+    const one = { id: "a", initials: "AB", photo: null };
+    director.show({ ...ROOM, people: [one] });
+    run(500);
+    director.show({ ...ROOM, people: [one, { ...one, id: "b" }] });
+    const [a, b] = state.people;
+    expect(a?.hungAt).toBeLessThan(0);
+    expect(b?.hungAt).toBeGreaterThan(stage.time);
+  });
+
+  it("puts your picture up again only when it is a different one", () => {
+    const you = { initials: "CC", photo: null, waiting: false };
+    director.show({ ...ROOM, you: { ...you, initials: "" } });
+    run(500);
+    director.show({ ...ROOM, you });
+    const up = state.you?.hungAt;
+    run(500);
+    director.show({ ...ROOM, you: { ...you, initials: "CD" } });
+    expect(state.you).toMatchObject({ initials: "CD", hungAt: up });
+    director.show({ ...ROOM, you: { ...you, photo: "https://x.test/a.jpg" } });
+    expect(state.you?.hungAt).toBeGreaterThan(up ?? 0);
+  });
+
+  it("comes to the colour picked", () => {
+    director.show(ROOM);
+    director.show({ ...ROOM, accent: "#23636E" });
+    run(300);
+    expect(state.accent).not.toBe("#23636E");
+    run(400);
+    expect(state.accent).toBe("#23636E");
+  });
+});
