@@ -57,7 +57,6 @@ export function SeasonSheet({
         />
         {clears && draft[key] ? (
           <IconButton
-            size="base"
             symbol="close"
             label={`${CONTROL_WORDS.remove}: ${label}`}
             track="Clear season date"
