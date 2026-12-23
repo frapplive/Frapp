@@ -15,6 +15,7 @@ import {
 } from "@repo/validation";
 import { ARCHETYPES } from "@repo/org-archetypes";
 import { optionMatchesSearch } from "./fuzzy-match";
+import { needsYouKeys } from "./needs-you";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 
 /**
@@ -146,13 +147,20 @@ export function useChapterAffiliations(options?: { enabled?: boolean }) {
   });
 }
 
+/** Re-reads the chapter's links, and Needs you, which lists its invites. */
 function useInvalidateChapterAffiliations() {
   const queryClient = useQueryClient();
   const chapterId = useActiveChapterId();
-  return () =>
-    queryClient.invalidateQueries({
+  return () => {
+    if (chapterId) {
+      void queryClient.invalidateQueries({
+        queryKey: needsYouKeys.chapter(chapterId),
+      });
+    }
+    return queryClient.invalidateQueries({
       queryKey: chapterAffiliationsKey(chapterId),
     });
+  };
 }
 
 /** Names and confirms the chapter's school. */

@@ -1,5 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { isModuleEnabled } from '@repo/validation';
+import { can, isModuleEnabled } from '@repo/validation';
+import { SystemPermissions } from '#domain/constants/permissions';
+import { AFFILIATION_REPOSITORY } from '#domain/repositories/affiliation.repository.interface';
+import type { IAffiliationRepository } from '#domain/repositories/affiliation.repository.interface';
 import { ACTIVITY_ITEM_READ_REPOSITORY } from '#domain/repositories/activity-item-read.repository.interface';
 import type { IActivityItemReadRepository } from '#domain/repositories/activity-item-read.repository.interface';
 import type { ActivityItemKind } from '#domain/entities/activity-item-read.entity';
@@ -18,6 +21,8 @@ import {
 } from './activity-chat-cards';
 import type { ActivityCard } from './activity-chat-cards';
 import { itemKey, snoozesAt } from './activity-snoozes';
+import { openCouncilInvites } from './council-invites';
+import type { CouncilInvite } from './council-invites';
 import { ChatBlockService } from './chat-block.service';
 import { ChatChannelListService } from './chat-channel-list.service';
 import {
@@ -26,6 +31,7 @@ import {
 } from './chat-reminder.service';
 import type { ActivityReminder } from './chat-reminder.service';
 import type { EnabledModules } from './module-gate';
+import { RbacService } from './rbac.service';
 
 /** The most asks one read serves: a chapter's pile, not a page of history. */
 export const NEEDS_YOU_ASK_LIMIT = 25;
@@ -55,13 +61,15 @@ export interface NeedsYouAsk {
 
 export interface NeedsYou {
   asks: NeedsYouAsk[];
+  council_invites: CouncilInvite[];
   reminders: ActivityReminder[];
 }
 
 /**
  * What waits on the caller in chat (#8301, `spec/behavior/activity.md` § Needs
- * you on Channels): the cards they haven't answered and the reminders they
- * set. Their tasks are not here; both apps already hold those.
+ * you on Channels): the cards they haven't answered, the council invites they
+ * can answer for the chapter and the reminders they set. Their tasks are not
+ * here; both apps already hold those.
  *
  * Its own small read, so the first screen of the app doesn't read the whole
  * Activity page. Which card waits on whom is Activity's own rule
@@ -78,6 +86,9 @@ export class ActivityNeedsYouService {
     @Inject(ACTIVITY_ITEM_READ_REPOSITORY)
     private readonly readRepo: IActivityItemReadRepository,
     private readonly reminderService: ChatReminderService,
+    @Inject(AFFILIATION_REPOSITORY)
+    private readonly affiliations: IAffiliationRepository,
+    private readonly rbac: RbacService,
   ) {}
 
   async getNeedsYou(
@@ -86,21 +97,23 @@ export class ActivityNeedsYouService {
     enabledModules: EnabledModules,
     now: Date,
   ): Promise<NeedsYou> {
-    const [channels, blockedUserIds, cards, member] = await Promise.all([
-      this.chatChannelLists.getChannels(chapterId, userId),
-      this.chatBlocks.listBlockedUserIds(chapterId, userId),
-      this.messageRepo.readActivityCards(chapterId, userId, {
-        limit: CARD_SCAN_LIMIT,
-        polls: isModuleEnabled(enabledModules, 'polls'),
-        cards: true,
-      }),
-      this.readRepo.readMember(chapterId, userId, {
-        now: now.toISOString(),
-        // Only the snoozes that still hold matter here.
-        snoozesEndedAfter: now.toISOString(),
-        reminderLimit: REMINDER_LIST_LIMIT,
-      }),
-    ]);
+    const [channels, blockedUserIds, cards, member, invites] =
+      await Promise.all([
+        this.chatChannelLists.getChannels(chapterId, userId),
+        this.chatBlocks.listBlockedUserIds(chapterId, userId),
+        this.messageRepo.readActivityCards(chapterId, userId, {
+          limit: CARD_SCAN_LIMIT,
+          polls: isModuleEnabled(enabledModules, 'polls'),
+          cards: true,
+        }),
+        this.readRepo.readMember(chapterId, userId, {
+          now: now.toISOString(),
+          // Only the snoozes that still hold matter here.
+          snoozesEndedAfter: now.toISOString(),
+          reminderLimit: REMINDER_LIST_LIMIT,
+        }),
+        this.councilInvites(chapterId, userId),
+      ]);
     const reads = { channels, blockedUserIds };
     const hidden = snoozesAt(member.snoozes, now.getTime()).active;
     const threads = threadRootsOf(cards);
@@ -136,12 +149,34 @@ export class ActivityNeedsYouService {
 
     return {
       asks,
+      council_invites: invites,
       reminders: await this.reminderService.listFor(
         member.reminders,
         now.getTime(),
         reads,
       ),
     };
+  }
+
+  /**
+   * A council's invite is the chapter's to answer, so only whoever can
+   * answer it sees it (`chapter-config:manage`, the answering route's key).
+   * Permissions are read only when an invite waits: this read runs every two
+   * minutes for every member, and an invite is rare.
+   */
+  private async councilInvites(
+    chapterId: string,
+    userId: string,
+  ): Promise<CouncilInvite[]> {
+    const invites = await openCouncilInvites(this.affiliations, chapterId);
+    if (!invites.length) return [];
+    const permissions = await this.rbac.getEffectivePermissions(
+      chapterId,
+      userId,
+    );
+    return can(SystemPermissions.CHAPTER_CONFIG_MANAGE, permissions)
+      ? invites
+      : [];
   }
 }
 

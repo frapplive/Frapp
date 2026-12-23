@@ -45,6 +45,8 @@ import {
   CHAT_MESSAGE_ACTION_REPOSITORY,
   CHAT_MESSAGE_REPOSITORY,
 } from '#domain/repositories/chat.repository.interface';
+import { AFFILIATION_REPOSITORY } from '#domain/repositories/affiliation.repository.interface';
+import { SupabaseAffiliationRepository } from '../../infrastructure/supabase/repositories/supabase-affiliation.repository';
 import { AuthModule } from '../auth/auth.module';
 import { ChatBlockModule } from '../chat-block/chat-block.module';
 import { ChannelAccessModule } from '../channel-access/channel-access.module';
@@ -100,6 +102,11 @@ import { TaskModule } from '../task/task.module';
     ActivityService,
     // What waits on the caller in chat, for Channels (#8301).
     ActivityNeedsYouService,
+    // Its council invites (#8875).
+    {
+      provide: AFFILIATION_REPOSITORY,
+      useClass: SupabaseAffiliationRepository,
+    },
     // To do's minutes rows (#5949), read through `MeetingService` in one
     // round trip (#6061 step 2).
     ActivityMinutesService,

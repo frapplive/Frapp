@@ -12,6 +12,7 @@ import {
   SCHOOL_STEP_COPY,
 } from '@repo/validation';
 import type { IEmailProvider } from '#domain/adapters/email.interface';
+import type { IAffiliationRepository } from '#domain/repositories/affiliation.repository.interface';
 import type { ISchoolRepository } from '#domain/repositories/school.repository.interface';
 import type { School, SchoolMember } from '#domain/entities/school.entity';
 import {
@@ -80,6 +81,11 @@ async function refusal(promise: Promise<unknown>) {
 describe('SchoolService', () => {
   let repo: jest.Mocked<ISchoolRepository>;
   let email: jest.Mocked<IEmailProvider>;
+  let affiliations: {
+    proposeSchoolLink: jest.Mock;
+    findLiveSchoolLinks: jest.Mock;
+    setSchoolLinkStatus: jest.Mock;
+  };
   let service: SchoolService;
 
   beforeEach(() => {
@@ -112,7 +118,6 @@ describe('SchoolService', () => {
         .mockResolvedValue({ ok: true, member_id: 'm-1' }),
       discardVerification: jest.fn().mockResolvedValue(undefined),
       findSchoolIdForDirectoryRow: jest.fn().mockResolvedValue(SCHOOL_ID),
-      proposeChapterLink: jest.fn().mockResolvedValue(undefined),
       findSchoolIdsForEmail: jest.fn().mockResolvedValue([]),
       findChaptersAtSchools: jest.fn().mockResolvedValue([]),
     };
@@ -128,7 +133,22 @@ describe('SchoolService', () => {
       sendCouncilFormReceiptEmail: jest.fn().mockResolvedValue(true),
       sendInterestFormPushedUpEmail: jest.fn().mockResolvedValue(true),
     };
-    service = new SchoolService(repo, email);
+    affiliations = {
+      proposeSchoolLink: jest.fn().mockResolvedValue(true),
+      findLiveSchoolLinks: jest
+        .fn()
+        .mockResolvedValue([
+          { id: 'sl-1', school_id: SCHOOL_ID, status: 'proposed' },
+        ]),
+      setSchoolLinkStatus: jest
+        .fn()
+        .mockResolvedValue({ ok: true, link: { id: 'sl-1' } }),
+    };
+    service = new SchoolService(
+      repo,
+      email,
+      affiliations as unknown as IAffiliationRepository,
+    );
   });
 
   describe('search', () => {
@@ -481,25 +501,65 @@ describe('SchoolService', () => {
     });
   });
 
-  describe('proposeLinkFromDirectory', () => {
-    it("proposes the row's school for the chapter", async () => {
-      await expect(
-        service.proposeLinkFromDirectory('ch-1', 'dir-1', USER_ID),
-      ).resolves.toBe(SCHOOL_ID);
-      expect(repo.proposeChapterLink).toHaveBeenCalledWith(
-        SCHOOL_ID,
+  describe('linkFoundersSchool (#8875)', () => {
+    const confirmed = () =>
+      expect(affiliations.setSchoolLinkStatus).toHaveBeenCalledWith(
         'ch-1',
+        'sl-1',
+        'active',
         USER_ID,
       );
+
+    it("confirms the directory row's school, as the founder", async () => {
+      await expect(
+        service.linkFoundersSchool('ch-1', { directoryId: 'dir-1' }, USER_ID),
+      ).resolves.toBe(SCHOOL_ID);
+      expect(affiliations.proposeSchoolLink).toHaveBeenCalledWith(
+        'ch-1',
+        SCHOOL_ID,
+        USER_ID,
+      );
+      confirmed();
     });
 
-    it('proposes nothing when the row has no school', async () => {
+    it('confirms the school picked for a chapter added by hand', async () => {
+      await expect(
+        service.linkFoundersSchool('ch-1', { schoolId: SCHOOL_ID }, USER_ID),
+      ).resolves.toBe(SCHOOL_ID);
+      expect(repo.findSchoolIdForDirectoryRow).not.toHaveBeenCalled();
+      confirmed();
+    });
+
+    it('links nothing when the row has no school', async () => {
       repo.findSchoolIdForDirectoryRow.mockResolvedValue(null);
 
       await expect(
-        service.proposeLinkFromDirectory('ch-1', 'dir-1', USER_ID),
+        service.linkFoundersSchool('ch-1', { directoryId: 'dir-1' }, USER_ID),
       ).resolves.toBeNull();
-      expect(repo.proposeChapterLink).not.toHaveBeenCalled();
+      expect(affiliations.proposeSchoolLink).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['unknown', null],
+      ['suspended', school({ status: 'suspended' })],
+    ])('links nothing to an %s school', async (_which, found) => {
+      repo.findById.mockResolvedValue(found);
+
+      await expect(
+        service.linkFoundersSchool('ch-1', { schoolId: SCHOOL_ID }, USER_ID),
+      ).resolves.toBeNull();
+      expect(affiliations.proposeSchoolLink).not.toHaveBeenCalled();
+    });
+
+    it('fails loudly when the database refuses the confirm', async () => {
+      affiliations.setSchoolLinkStatus.mockResolvedValue({
+        ok: false,
+        reason: 'invalid_transition',
+      });
+
+      await expect(
+        service.linkFoundersSchool('ch-1', { schoolId: SCHOOL_ID }, USER_ID),
+      ).rejects.toThrow('invalid_transition');
     });
   });
 

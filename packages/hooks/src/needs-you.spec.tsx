@@ -72,7 +72,7 @@ const list = (
 ) =>
   needsYouList({
     tasks: dueTasks(readTaskRows(tasks), "me", now),
-    read: { asks: [], reminders: [], ...read },
+    read: { asks: [], council_invites: [], reminders: [], ...read },
     now,
   });
 
@@ -97,6 +97,44 @@ describe("needsYouList (#8301)", () => {
       "poll:formal",
       "poll:shirts",
     ]);
+  });
+
+  it("puts a council's invite by the day it came, above what closes later", () => {
+    const { rows } = list({
+      asks: [ask("formal"), ask("shirts", { closes_at: null })],
+      council_invites: [
+        {
+          link_id: "link-1",
+          council_name: "Interfraternity Council",
+          recruits: true,
+          created_at: at(21, 9).toISOString(),
+        },
+      ],
+      reminders: [reminder("contract")],
+    });
+    expect(rows.map((row) => row.key)).toEqual([
+      "council:link-1",
+      "reminder:contract",
+      "poll:formal",
+      "poll:shirts",
+    ]);
+    expect(rows[0]).toMatchObject({
+      kind: "council",
+      title: "Interfraternity Council",
+      detail: "Council invite",
+      day: null,
+      recruits: true,
+    });
+  });
+
+  it("draws a copy kept from before invites were served", () => {
+    const kept = { asks: [ask("formal")], reminders: [] } as unknown;
+    const { rows } = needsYouList({
+      tasks: [],
+      read: kept as NeedsYouRead,
+      now: NOW,
+    });
+    expect(rows.map((row) => row.key)).toEqual(["poll:formal"]);
   });
 
   it("says what each row is and when, the phone's line and web's day", () => {
@@ -202,6 +240,7 @@ function setup(write: ReturnType<typeof vi.fn>) {
   const queryClient = createTestQueryClient();
   queryClient.setQueryData<NeedsYouRead>(KEY, {
     asks: [ask("formal"), ask("dinner", { kind: "headcount" })],
+    council_invites: [],
     reminders: [reminder("contract")],
   });
   const wrapper = createHookWrapper({

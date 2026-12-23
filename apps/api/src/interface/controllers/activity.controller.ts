@@ -168,9 +168,10 @@ export class ActivityController {
   @FreeTier()
   @VerifySessionLocally()
   @ApiOperation({
-    summary: 'Get what waits on the caller in chat',
+    summary:
+      'Get what waits on the caller in chat, and on their chapter’s officers',
     description:
-      'The chat half of Needs you on Channels (`spec/behavior/activity.md` § Needs you on Channels). `asks`: open polls, sign-up sheets, headcounts and forms from others, in channels the caller can read, that they haven’t answered; soonest to close first, those with no closing time last, at most 25. A card with no closing time is left out once it is 14 days old, and one the caller hid (`PUT /v1/activity/snoozes`) while that lasts. Polls are left out while the chapter has Polls off. `reminders`: the caller’s own message reminders, due ones newest first, then waiting ones soonest first. The caller’s tasks are not here; `GET /v1/tasks` serves them.',
+      'The chat half of Needs you on Channels (`spec/behavior/activity.md` § Needs you on Channels). `asks`: open polls, sign-up sheets, headcounts and forms from others, in channels the caller can read, that they haven’t answered; soonest to close first, those with no closing time last, at most 25. A card with no closing time is left out once it is 14 days old, and one the caller hid (`PUT /v1/activity/snoozes`) while that lasts. Polls are left out while the chapter has Polls off. `council_invites`: councils that invited this chapter, for a caller who can answer (`chapter-config:manage`). `reminders`: the caller’s own message reminders, due ones newest first, then waiting ones soonest first. The caller’s tasks are not here; `GET /v1/tasks` serves them.',
   })
   @ApiOkResponse({ type: NeedsYouDto })
   async getNeedsYou(

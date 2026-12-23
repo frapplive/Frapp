@@ -4,10 +4,12 @@ import type {
   ChatMessage,
 } from '#domain/entities/chat.entity';
 import type { IActivityItemReadRepository } from '#domain/repositories/activity-item-read.repository.interface';
+import type { IAffiliationRepository } from '#domain/repositories/affiliation.repository.interface';
 import type { IChatMessageRepository } from '#domain/repositories/chat.repository.interface';
 import type { ChatBlockService } from './chat-block.service';
 import type { ChatReminderService } from './chat-reminder.service';
 import type { ChatChannelListService } from './chat-channel-list.service';
+import type { RbacService } from './rbac.service';
 import {
   ActivityNeedsYouService,
   NEEDS_YOU_ASK_LIMIT,
@@ -87,6 +89,9 @@ function setup(
     ...member,
   });
   const listFor = jest.fn().mockResolvedValue([{ id: 'reminder-1' }]);
+  const findLiveLinksForChapter = jest.fn().mockResolvedValue([]);
+  const findListings = jest.fn().mockResolvedValue([]);
+  const getEffectivePermissions = jest.fn().mockResolvedValue([]);
   const service = new ActivityNeedsYouService(
     {
       getChannels: jest
@@ -101,8 +106,21 @@ function setup(
     { readActivityCards } as unknown as IChatMessageRepository,
     { readMember } as unknown as IActivityItemReadRepository,
     { listFor } as unknown as ChatReminderService,
+    {
+      findLiveLinksForChapter,
+      findListings,
+    } as unknown as IAffiliationRepository,
+    { getEffectivePermissions } as unknown as RbacService,
   );
-  return { service, readActivityCards, readMember, listFor };
+  return {
+    service,
+    readActivityCards,
+    readMember,
+    listFor,
+    findLiveLinksForChapter,
+    findListings,
+    getEffectivePermissions,
+  };
 }
 
 const idsOf = async (built: ReturnType<typeof setup>) =>
@@ -111,6 +129,86 @@ const idsOf = async (built: ReturnType<typeof setup>) =>
   );
 
 describe('ActivityNeedsYouService', () => {
+  describe("a council's invite (#8875)", () => {
+    const link = (over: Record<string, unknown> = {}) => ({
+      id: 'cl-1',
+      council_id: 'ifc',
+      status: 'proposed',
+      proposed_by_side: 'council',
+      created_at: hoursFromNow(-5),
+      ...over,
+    });
+    const council = (over: Record<string, unknown> = {}) => ({
+      id: 'ifc',
+      name: 'Interfraternity Council',
+      council_verified_at: hoursFromNow(-48),
+      recruitment_model: 'open_bidding',
+      ...over,
+    });
+    const invite = {
+      link_id: 'cl-1',
+      council_name: 'Interfraternity Council',
+      recruits: true,
+      created_at: hoursFromNow(-5),
+    };
+    const invitesOf = async (
+      links: object[],
+      councils: object[],
+      permissions = ['chapter-config:manage'],
+    ) => {
+      const built = setup({});
+      built.findLiveLinksForChapter.mockResolvedValue(links);
+      built.findListings.mockResolvedValue(councils);
+      built.getEffectivePermissions.mockResolvedValue(permissions);
+      const view = await built.service.getNeedsYou('chapter', ME, null, NOW);
+      return { ...built, invites: view.council_invites };
+    };
+
+    it.each([
+      ['an officer who can answer it', ['chapter-config:manage'], [invite]],
+      ['the president', ['*'], [invite]],
+      ['a member', ['members:view'], []],
+    ])('shows it to %s', async (_who, permissions, shown) => {
+      const read = await invitesOf([link()], [council()], permissions);
+
+      expect(read.invites).toEqual(shown);
+      expect(read.findLiveLinksForChapter).toHaveBeenCalledWith('chapter');
+      expect(read.getEffectivePermissions).toHaveBeenCalledWith('chapter', ME);
+    });
+
+    it('says when the council runs no recruitment', async () => {
+      const { invites } = await invitesOf(
+        [link()],
+        [council({ recruitment_model: 'none' })],
+      );
+
+      expect(invites).toEqual([{ ...invite, recruits: false }]);
+    });
+
+    it('holds the invite of a council pending approval', async () => {
+      const read = await invitesOf(
+        [link()],
+        [council({ council_verified_at: null })],
+      );
+
+      expect(read.invites).toEqual([]);
+    });
+
+    it("leaves out the chapter's own ask and a council it is in, and reads nothing more", async () => {
+      const read = await invitesOf(
+        [
+          link({ proposed_by_side: 'chapter' }),
+          link({ id: 'cl-2', status: 'accepted' }),
+        ],
+        [council()],
+      );
+
+      expect(read.invites).toEqual([]);
+      expect(read.findListings).not.toHaveBeenCalled();
+      expect(read.getEffectivePermissions).not.toHaveBeenCalled();
+    });
+  });
+
   it('orders every kind together, soonest to close first and no closing time last', async () => {
     expect(
       await idsOf(

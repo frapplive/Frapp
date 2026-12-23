@@ -11,6 +11,7 @@ import {
 } from "@repo/formatting";
 import {
   CHANNELS_HOME_WORDS,
+  COUNCIL_INVITE_WORDS,
   NEEDS_YOU_QUERY_ROOT,
   isDirectChannel,
   type NeedsYouAskKind,
@@ -31,13 +32,14 @@ import { useViewerUserId } from "./use-user";
 /**
  * Needs you, the section over the channel list on both apps (#8301;
  * `spec/behavior/activity.md` § Needs you on Channels): the member's own
- * tasks that are due, the cards in chat they haven't answered, and their
- * reminders. Worked out here once; the phone draws a row's `detail`, web's
+ * tasks that are due, the cards in chat they haven't answered, the council
+ * invites they can answer for the chapter, and their reminders. Worked out here once; the phone draws a row's `detail`, web's
  * narrower one its `day`.
  */
 
 export type NeedsYouRead = components["schemas"]["NeedsYouDto"];
 type Ask = components["schemas"]["NeedsYouAskDto"];
+type CouncilInvite = components["schemas"]["NeedsYouCouncilInviteDto"];
 type Reminder = components["schemas"]["ActivityReminderDto"];
 
 /** Its root is shared with chat-core, whose card writes re-read it. */
@@ -83,8 +85,15 @@ export type NeedsYouReminderRow = RowWords &
     /** False once the member can't read the channel: it only clears. */
     opens: boolean;
   };
+/** A council's invite, for an officer who can answer it: it opens a question. */
+export type NeedsYouCouncilRow = RowWords & {
+  kind: "council";
+  linkId: string;
+  councilName: string;
+  recruits: boolean;
+};
 export type NeedsYouRow =
-  NeedsYouTaskRow | NeedsYouAskRow | NeedsYouReminderRow;
+  NeedsYouTaskRow | NeedsYouAskRow | NeedsYouCouncilRow | NeedsYouReminderRow;
 
 export interface NeedsYouList {
   /** What waits on the member now, soonest first. The heading counts these. */
@@ -151,6 +160,26 @@ function askRow(ask: Ask, now: Date): Dated<NeedsYouRow> {
   };
 }
 
+/**
+ * No deadline, so it stands by the day it came: among what is already due,
+ * not under every poll that closes next week.
+ */
+function councilRow(invite: CouncilInvite): Dated<NeedsYouRow> {
+  return {
+    at: parseInstant(invite.created_at)?.getTime() ?? 0,
+    row: {
+      kind: "council",
+      key: `council:${invite.link_id}`,
+      linkId: invite.link_id,
+      councilName: invite.council_name,
+      recruits: invite.recruits,
+      title: invite.council_name,
+      detail: COUNCIL_INVITE_WORDS.row,
+      day: null,
+    },
+  };
+}
+
 function reminderRow(
   reminder: Reminder,
   now: Date,
@@ -188,7 +217,7 @@ const soonest = (a: Dated<unknown>, b: Dated<unknown>) =>
   a.at === b.at ? 0 : a.at - b.at;
 
 /**
- * The section's rows: tasks, unanswered cards and due reminders in one list,
+ * The section's rows: tasks, unanswered cards, council invites and due reminders in one list,
  * soonest deadline first and those with none last; reminders still to come
  * apart. Between reads the clock moves it: a card that closed leaves, and a
  * reminder that comes due joins the rows.
@@ -208,6 +237,8 @@ export function needsYouList({
     const row = askRow(ask, now);
     if (row.at > at) rows.push(row);
   }
+  // A copy this device kept from before invites were served has no list.
+  rows.push(...(read?.council_invites ?? []).map(councilRow));
   const waiting: Dated<NeedsYouReminderRow>[] = [];
   for (const reminder of read?.reminders ?? []) {
     const due = Date.parse(reminder.remind_at) <= at;

@@ -4,6 +4,7 @@ import {
   failureLine,
   shownNeedsYou,
   SIDEBAR_SAVE_FAILED_LINE,
+  useCouncilInvite,
   useNeedsYou,
   useNeedsYouState,
   useNeedsYouWrites,
@@ -23,6 +24,7 @@ import { SectionHeader } from "../ui/section-header";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { errorToast, tellNoticeAs } from "../ui/toast";
 import { WhenMenu, type WhenStep } from "../ui/when-menu";
+import { CouncilInviteDialog } from "../council/council-invite-dialog";
 import { HomePlace } from "./home-place";
 import { useHomeReads } from "./use-home-reads";
 import { REMIND_TIMES } from "./when-times";
@@ -35,6 +37,7 @@ const KIND: Record<NeedsYouRow["kind"], { symbol: SymbolName; track: string }> =
     signup: { symbol: "signup", track: "Needs you sign-up" },
     headcount: { symbol: "signup", track: "Needs you headcount" },
     form: { symbol: "signup", track: "Needs you form" },
+    council: { symbol: "council", track: "Needs you council invite" },
     reminder: { symbol: "remind", track: "Needs you reminder" },
   };
 
@@ -49,8 +52,12 @@ const SAVE_FAILED = {
 /** What a row's own actions say, or why one failed. */
 const sayWrite = tellNoticeAs("needs-you: line");
 
-/** Where a row opens; `null` for a reminder in a channel they have left. */
+/**
+ * Where a row goes; `null` for a reminder in a channel they have left, and
+ * for a council's invite, which is answered here.
+ */
 function pathOf(row: NeedsYouRow): string | null {
+  if (row.kind === "council") return null;
   if (row.kind === "task") return taskPath(row.taskId);
   if (row.kind === "reminder" && !row.opens) return null;
   return row.threadRootId
@@ -60,8 +67,8 @@ function pathOf(row: NeedsYouRow): string | null {
 
 /**
  * Needs you on chat home (#8301; `useNeedsYou`, one rule with web): the
- * member's tasks that are due, the cards in chat they haven't answered and
- * their reminders, soonest first, three until Show more. It folds like a
+ * member's tasks that are due, the cards in chat they haven't answered, a
+ * council's invite to answer and their reminders, soonest first, three until Show more. It folds like a
  * category, kept with the member's other folds, and is not there at all
  * when nothing waits.
  *
@@ -81,6 +88,7 @@ export function NeedsYou({
   const folded = useSidebarPreferences().collapsed.has("needs-you");
   const fold = useSetSidebarSectionCollapsed(SAVE_FAILED);
   const writes = useNeedsYouWrites(sayWrite);
+  const invite = useCouncilInvite(sayWrite);
   const [all, setAll] = useState(false);
   const [ahead, setAhead] = useState(false);
   // Remind me later: the reminder it is for, and the row its times open by.
@@ -108,6 +116,7 @@ export function NeedsYou({
           {null}
         </HomePlace>
         {when}
+        <CouncilInviteDialog invite={invite} />
       </>
     );
   }
@@ -116,7 +125,7 @@ export function NeedsYou({
     row: NeedsYouRow,
     end: "tick" | "clear",
   ): MenuEntry[] | undefined => {
-    if (row.kind === "task") return undefined;
+    if (row.kind === "task" || row.kind === "council") return undefined;
     const path = pathOf(row);
     const open = () => {
       if (path) onOpenPath(path);
@@ -192,7 +201,13 @@ export function NeedsYou({
             ) : undefined
           }
           menu={menuOf(row, end)}
-          onOpen={path ? () => onOpenPath(path) : undefined}
+          onOpen={
+            row.kind === "council"
+              ? () => invite.open(row)
+              : path
+                ? () => onOpenPath(path)
+                : undefined
+          }
         />
       </View>
     );
@@ -252,6 +267,7 @@ export function NeedsYou({
         </View>
       </HomePlace>
       {when}
+      <CouncilInviteDialog invite={invite} />
     </>
   );
 }

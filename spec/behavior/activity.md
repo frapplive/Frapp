@@ -16,7 +16,8 @@ The Activity page is gone: since 2026-12-17 its addresses open Calendar's Tasks 
 - The row offers no Check in, because taking attendance is the organizer's job (Paul, 2026-12-21).
 
 ## Needs you
-- `GET /v1/activity/needs-you` serves only what chat asks. Tasks are left out, because both apps already hold them.
+- `GET /v1/activity/needs-you` serves what chat asks and the council invites waiting on the chapter. Tasks are left out, because both apps already hold them.
+- A council's invite shows only to members who can answer it (`chapter-config:manage`), since it is the chapter's to answer. It has no Hide, so it stays until someone joins or declines. A council pending approval's doesn't show.
 - A card with no closing time asks for 14 days. Nothing ends such a card, so every old poll a member skipped would stay for good.
 - Hide is a snooze of 90 days. The card stays open in its channel, so hiding answers nothing.
 - The read fails whole, unlike the rest of this page's reads. The app keeps the list it has, because half a list would read as answered.

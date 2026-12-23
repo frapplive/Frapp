@@ -101,13 +101,4 @@ export interface ISchoolRepository {
   ): Promise<SchoolChapterListing[]>;
   /** The school seeded from a directory row's university, or null. */
   findSchoolIdForDirectoryRow(directoryId: string): Promise<string | null>;
-  /**
-   * Proposes a chapter's link to its school (§ 2.4, minimal). Does nothing
-   * when the pair already has a live link.
-   */
-  proposeChapterLink(
-    schoolId: string,
-    chapterId: string,
-    proposedBy: string,
-  ): Promise<void>;
 }

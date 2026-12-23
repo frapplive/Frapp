@@ -6,6 +6,7 @@ import {
   failureLine,
   shownNeedsYou,
   SIDEBAR_SAVE_FAILED_LINE,
+  useCouncilInvite,
   useNeedsYou,
   useNeedsYouState,
   useNeedsYouWrites,
@@ -19,6 +20,7 @@ import { HomePlacesProvider, type HomePlaces } from "@repo/hooks/home-places";
 import { useShellLook } from "@repo/hooks/shell-look";
 import {
   CHANNELS_HOME_WORDS,
+  COUNCIL_INVITE_WORDS,
   channelsHomeReads,
   eventWebHref,
 } from "@repo/validation";
@@ -34,6 +36,7 @@ import { ContextMenu, type MenuEntry } from "../ui/menu";
 import { pressAttributes } from "../ui/press-name";
 import { S, type SymbolIcon } from "../ui/symbol";
 import { errorToast, tellNoticeAs } from "../ui/toast";
+import { CouncilInviteDialog } from "../council/council-invite-dialog";
 import { AwayCard } from "./away-card";
 import { HomePlace } from "./home-place";
 import { HOME_ROW_CLASS, HOME_ROW_SYMBOL_CLASS, QuietLine } from "./home-row";
@@ -49,6 +52,7 @@ const KIND: Record<NeedsYouRow["kind"], { icon: SymbolIcon; track: string }> = {
   signup: { icon: S.signup, track: "Needs you sign-up" },
   headcount: { icon: S.signup, track: "Needs you headcount" },
   form: { icon: S.signup, track: "Needs you form" },
+  council: { icon: S.council, track: "Needs you council invite" },
   reminder: { icon: S.remind, track: "Needs you reminder" },
 };
 
@@ -180,8 +184,8 @@ export function OnDot({ className }: { className?: string }) {
 }
 
 /**
- * The member's tasks that are due, the cards in chat they haven't answered
- * and their reminders, soonest first (`useNeedsYou`), three until Show more.
+ * The member's tasks that are due, the cards in chat they haven't answered,
+ * a council's invite to answer and their reminders, soonest first (`useNeedsYou`), three until Show more.
  * A right click hides a card or moves a reminder; pointing at a due reminder
  * puts its tick where the day was.
  */
@@ -196,19 +200,23 @@ function NeedsYou() {
   const folded = useSidebarPreferences().collapsed.has("needs-you");
   const fold = useSetSidebarSectionCollapsed(SAVE_FAILED);
   const writes = useNeedsYouWrites(sayWrite);
+  const invite = useCouncilInvite(sayWrite);
   const [all, setAll] = useState(false);
   const [ahead, setAhead] = useState(false);
   /** The reminder a day and time is being picked for. */
   const [picking, setPicking] = useState<string | null>(null);
   const dialog = (
-    <RemindDialog
-      open={picking !== null}
-      onClose={() => setPicking(null)}
-      onPick={(at) => {
-        if (picking) writes.remind(picking, at);
-        setPicking(null);
-      }}
-    />
+    <>
+      <RemindDialog
+        open={picking !== null}
+        onClose={() => setPicking(null)}
+        onPick={(at) => {
+          if (picking) writes.remind(picking, at);
+          setPicking(null);
+        }}
+      />
+      <CouncilInviteDialog invite={invite} />
+    </>
   );
   if (!list) {
     return (
@@ -221,13 +229,23 @@ function NeedsYou() {
     );
   }
 
+  /** Where a row goes; `null` for an invite, which is answered here. */
   const addressOf = (row: NeedsYouRow) =>
-    row.kind === "task" ? taskPagePath(row.taskId) : chatDeepLink(row);
-  const open = (row: NeedsYouRow) =>
-    row.kind === "task" ? router.push(addressOf(row)) : go(addressOf(row));
+    row.kind === "council"
+      ? null
+      : row.kind === "task"
+        ? taskPagePath(row.taskId)
+        : chatDeepLink(row);
+  const open = (row: NeedsYouRow) => {
+    if (row.kind === "council") return invite.open(row);
+    const address = addressOf(row);
+    if (!address) return;
+    if (row.kind === "task") router.push(address);
+    else go(address);
+  };
 
   const menuOf = (row: NeedsYouRow, due: boolean): MenuEntry[] => {
-    if (row.kind === "task") return [];
+    if (row.kind === "task" || row.kind === "council") return [];
     if (row.kind !== "reminder") {
       return [
         {
@@ -346,8 +364,8 @@ function NeedsYouLine({
   /** False for a reminder still to come, which ends in an x. */
   due: boolean;
   menu: readonly MenuEntry[];
-  /** What `onOpen` opens. */
-  address: string;
+  /** Where `onOpen` goes, when it goes somewhere. */
+  address: string | null;
   onOpen?: () => void;
   onClear: (messageId: string) => void;
 }) {
@@ -355,6 +373,8 @@ function NeedsYouLine({
   const reminder = row.kind === "reminder";
   const late = row.kind === "task" && row.late;
   const underTick = reminder && due;
+  // An invite has no day, and its title alone wouldn't say what it is.
+  const end = row.kind === "council" ? COUNCIL_INVITE_WORDS.tag : row.day;
   const line = (
     <div className="fr:group fr:relative fr:flex fr:h-nav-row-dense fr:shrink-0 fr:items-center fr:rounded-control fr:hover:bg-fill-hover fr:data-[state=open]:bg-fill-active">
       <button
@@ -362,7 +382,7 @@ function NeedsYouLine({
         {...pressAttributes(KIND[row.kind].track)}
         aria-label={`${row.title}, ${row.detail}`}
         aria-disabled={onOpen ? undefined : true}
-        {...(onOpen ? warmsAddress(address) : {})}
+        {...(onOpen && address ? warmsAddress(address) : {})}
         onClick={onOpen}
         className={cn(
           HOME_ROW_CLASS,
@@ -375,7 +395,7 @@ function NeedsYouLine({
         <span className="fr:min-w-0 fr:flex-1 fr:truncate fr:text-label fr:text-text">
           <EmojiText text={row.title} />
         </span>
-        {row.day ? (
+        {end ? (
           <span
             className={cn(
               "fr:shrink-0 fr:text-meta",
@@ -383,7 +403,7 @@ function NeedsYouLine({
               underTick && DAY_UNDER_TICK_CLASS,
             )}
           >
-            {row.day}
+            {end}
           </span>
         ) : null}
       </button>

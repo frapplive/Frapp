@@ -2,7 +2,7 @@ import type { ReactElement } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NeedsYouList, NeedsYouRow } from "@repo/hooks";
-import { CHANNELS_HOME_WORDS } from "@repo/validation";
+import { CHANNELS_HOME_WORDS, COUNCIL_INVITE_WORDS } from "@repo/validation";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 
@@ -20,6 +20,12 @@ const data = vi.hoisted(() => ({
   hide: vi.fn(),
   clear: vi.fn(),
   remind: vi.fn(),
+  invite: {
+    asking: null as { title: string; line: string } | null,
+    open: vi.fn(),
+    close: vi.fn(),
+    answer: vi.fn(),
+  },
 }));
 
 vi.mock("react-native", async () => {
@@ -46,6 +52,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     remind: data.remind,
   }),
   useChapterAccent: () => null,
+  useCouncilInvite: () => data.invite,
   useSidebarPreferences: () => ({ collapsed: data.collapsed }),
   useSetSidebarSectionCollapsed: () => ({ mutate: data.fold }),
 }));
@@ -92,6 +99,16 @@ const rows = {
     detail: "Sign-up in events",
     day: null,
   },
+  council: {
+    kind: "council",
+    key: "council:link-1",
+    linkId: "link-1",
+    councilName: "Interfraternity Council",
+    recruits: true,
+    title: "Interfraternity Council",
+    detail: "Council invite",
+    day: null,
+  },
 } satisfies Record<string, NeedsYouRow>;
 
 let tree: ReactTestRenderer | null = null;
@@ -115,6 +132,9 @@ beforeEach(() => {
   data.collapsed = new Set();
   data.servesChapter = true;
   opened.length = 0;
+  data.invite.asking = null;
+  data.invite.open.mockClear();
+  data.invite.answer.mockClear();
   for (const spy of [data.asked, data.fold, data.hide, data.clear, data.remind])
     spy.mockClear();
 });
@@ -192,6 +212,30 @@ describe("Needs you (#8301)", () => {
     expect(said()).toContain(rows.reminder.title);
     await press(CHANNELS_HOME_WORDS.clearReminderOf(rows.reminder.title));
     expect(data.clear).toHaveBeenCalledWith("m-2");
+  });
+
+  it("opens a council's invite as a question, going nowhere", async () => {
+    data.list = { rows: [rows.council], reminders: [] };
+    await draw();
+    await press(/^Interfraternity Council/);
+    expect(data.invite.open).toHaveBeenCalledWith(rows.council);
+    expect(opened).toEqual([]);
+  });
+
+  it.each([
+    [COUNCIL_INVITE_WORDS.join, "accepted"],
+    [COUNCIL_INVITE_WORDS.decline, "declined"],
+  ])("answers the invite with %s", async (word, answer) => {
+    data.list = { rows: [rows.council], reminders: [] };
+    data.invite.asking = {
+      title: "Join Interfraternity Council?",
+      line: COUNCIL_INVITE_WORDS.sees(true),
+    };
+    await draw();
+    expect(said()).toContain("Join Interfraternity Council?");
+    expect(said()).toContain(COUNCIL_INVITE_WORDS.sees(true));
+    await press(word);
+    expect(data.invite.answer).toHaveBeenCalledWith(answer);
   });
 
   it("folds with the member's other sections", async () => {

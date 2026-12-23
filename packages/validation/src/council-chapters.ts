@@ -207,3 +207,24 @@ export const CHAPTER_AFFILIATIONS_COPY = {
   leaveTitle: (council: string) => `Leave ${council}?`,
   leaveBody: "Your chapter stops being a member. You can ask to join again.",
 } as const;
+
+/**
+ * A council's invite in the chapter's Needs you, and the question it opens
+ * (#8875). `sees` is what the officer agrees to, so it names only what a
+ * council reads of a member chapter; a council that doesn't recruit reads no
+ * more than the membership.
+ */
+export const COUNCIL_INVITE_WORDS = {
+  row: "Council invite",
+  /** Web's one-line row, where another row says its day. */
+  tag: "Invite",
+  title: (council: string) => `Join ${council}?`,
+  sees: (recruits: boolean) =>
+    recruits
+      ? "The council sees who fills out your interest form, how many bids you give and who joins your chapter. Not your chat, notes or votes."
+      : "The council sees that your chapter is a member. Not your chat, notes or votes.",
+  join: "Join",
+  decline: "Decline",
+  joined: (chapter: string, council: string) => `${chapter} joined ${council}`,
+  declined: "Invite declined",
+} as const;
