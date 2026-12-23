@@ -6,23 +6,21 @@
  * `expo-secure-store` has no web implementation: its web entry point is
  * literally `export default {}`
  * (`node_modules/expo-secure-store/build/ExpoSecureStore.web.js`), so every
- * `getItemAsync` call throws `TypeError: … is not a function`. Both callers
- * catch and read that as "no value", which means a react-native-web build can
- * sign in and then immediately forget: the Supabase session never persists and
- * the API token never reaches `frapp-client.tsx`, so every authenticated call
- * 401s and the app bounces back to `/sign-in`.
+ * `getItemAsync` call throws `TypeError: … is not a function`. Without this
+ * file a react-native-web build would treat that as a keychain that won't
+ * answer, and wait on it at every load (`session-store.ts`).
  *
- * That is what kept `scripts/demo/capture-mobile.mjs` from photographing any
- * signed-in screen off the real app, and why it fell back to the committed
- * design board for those surfaces. With this seam and the flag below set, the
- * running app renders its own signed-in screens against a seeded local stack.
+ * A build that forgets its sign-in at every load is what kept
+ * `scripts/demo/capture-mobile.mjs` from photographing any signed-in screen off
+ * the real app, and why it fell back to the committed design board for those
+ * surfaces. With this seam and the flag below set, the running app renders its
+ * own signed-in screens against a seeded local stack.
  *
  * ## Default off, and strictly so
  *
  * Only the exact string `"1"` switches persistence on; unset, empty, `"0"`,
- * `"true"`, anything else leaves this module behaving exactly as the stub does
- * today — it delegates to `expo-secure-store` and lets the same `TypeError`
- * reach the same catch. When the parse is ambiguous the safe answer is off.
+ * `"true"`, anything else keeps nothing past the page: every read is empty.
+ * When the parse is ambiguous the safe answer is off.
  *
  * Off is the safe answer because `localStorage` is not secure storage. It is
  * readable by any script on the origin and survives until it is cleared, so a
@@ -50,8 +48,6 @@
  * (`frapp-client.tsx`, `more/legal.ts`, `payments/stripe.ts`, `supabase.ts`)
  * uses the static form for this reason.
  */
-import * as SecureStore from "expo-secure-store";
-
 /** The single variable that governs web persistence. Named for the specs. */
 export const WEB_SECURE_STORE_ENV_KEY = "EXPO_PUBLIC_WEB_SECURE_STORE";
 
@@ -82,21 +78,13 @@ function store(): Storage | null {
 }
 
 export async function getItemAsync(key: string): Promise<string | null> {
-  const backing = store();
-  // Delegating reproduces today's behaviour exactly, TypeError included, rather
-  // than inventing a quieter failure the callers have not been written against.
-  if (!backing) return SecureStore.getItemAsync(key);
-  return backing.getItem(PREFIX + key);
+  return store()?.getItem(PREFIX + key) ?? null;
 }
 
 export async function setItemAsync(key: string, value: string): Promise<void> {
-  const backing = store();
-  if (!backing) return SecureStore.setItemAsync(key, value);
-  backing.setItem(PREFIX + key, value);
+  store()?.setItem(PREFIX + key, value);
 }
 
 export async function deleteItemAsync(key: string): Promise<void> {
-  const backing = store();
-  if (!backing) return SecureStore.deleteItemAsync(key);
-  backing.removeItem(PREFIX + key);
+  store()?.removeItem(PREFIX + key);
 }

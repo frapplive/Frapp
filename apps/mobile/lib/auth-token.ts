@@ -1,28 +1,25 @@
-import * as SecureStore from "./secure-store";
+import * as Keychain from "./secure-store";
+import { getSupabaseClient, readPersistedSession } from "./supabase";
 
 /**
- * Where the API access token lives for `frapp-client.tsx`'s SDK middleware.
+ * The access token `frapp-client.tsx` puts on every request, in memory only:
+ * the session it comes from is saved once, by `lib/session-store.ts`.
  *
  * This module is deliberately the *only* thing both the auth session provider
  * and the API client depend on. The provider writes; the client reads. Putting
- * the key in either of those two files instead would make them import each other.
+ * the token in either of those two files instead would make them import each
+ * other.
  */
-export const AUTH_TOKEN_STORAGE_KEY = "frapp.mobile.auth-token";
 
 type Listener = () => void;
 
 const listeners = new Set<Listener>();
 
 /**
- * In-process copy of the token so an in-app account switch can update the
- * API client on the same turn as `setSession`. SecureStore writes are async;
- * identity `GET /v1/analytics/identity` must not go out with the previous
- * member's Bearer while that write is still in flight.
- *
- * `undefined` means "not yet written this process" — cold start still reads
- * SecureStore. `null` is an explicit sign-out.
+ * `undefined` until the provider knows who is signed in. `null` is an explicit
+ * sign-out.
  */
-let memoryToken: string | null | undefined;
+let currentToken: string | null | undefined;
 
 /**
  * Notifies token readers within the running app.
@@ -39,7 +36,26 @@ export function subscribeToAuthToken(listener: Listener): () => void {
   };
 }
 
-function notifyAuthTokenChanged() {
+/**
+ * The token held now. Before the provider's first answer, the saved session's:
+ * a request sent that early would otherwise go out with no token.
+ */
+export async function readAuthToken(): Promise<string | null> {
+  if (currentToken !== undefined) return currentToken;
+  const supabase = getSupabaseClient();
+  const saved = supabase ? await readPersistedSession(supabase) : null;
+  // The provider may have answered during the read.
+  return currentToken !== undefined
+    ? currentToken
+    : (saved?.access_token ?? null);
+}
+
+/**
+ * Set on the same turn as the session, so an in-app account switch can't send
+ * `GET /v1/analytics/identity` with the previous member's token.
+ */
+export function setAuthToken(token: string | null): void {
+  currentToken = token;
   // Copy first: a listener that unsubscribes itself would otherwise mutate the
   // set mid-iteration.
   for (const listener of [...listeners]) {
@@ -47,34 +63,14 @@ function notifyAuthTokenChanged() {
   }
 }
 
-export async function readAuthToken(): Promise<string | null> {
-  if (memoryToken !== undefined) return memoryToken;
+/**
+ * Deletes the second copy of the token that builds before #8738 kept in the
+ * keychain. Goes once no phone can still hold one.
+ */
+export async function deleteOldTokenCopy(): Promise<void> {
   try {
-    return await SecureStore.getItemAsync(AUTH_TOKEN_STORAGE_KEY);
+    await Keychain.deleteItemAsync("frapp.mobile.auth-token");
   } catch {
-    return null;
-  }
-}
-
-export async function writeAuthToken(token: string): Promise<void> {
-  memoryToken = token;
-  notifyAuthTokenChanged();
-  try {
-    await SecureStore.setItemAsync(AUTH_TOKEN_STORAGE_KEY, token);
-  } catch {
-    // A failed persist leaves the in-process token in place so the current
-    // session can still call the API. Surfacing it here would take down the
-    // sign-in screen for a condition the SDK already degrades gracefully on
-    // (401 -> re-auth).
-  }
-}
-
-export async function clearAuthToken(): Promise<void> {
-  memoryToken = null;
-  notifyAuthTokenChanged();
-  try {
-    await SecureStore.deleteItemAsync(AUTH_TOKEN_STORAGE_KEY);
-  } catch {
-    // Same rationale as writeAuthToken. Sign-out must never appear to fail.
+    // Tried again at the next launch. Nothing reads it.
   }
 }

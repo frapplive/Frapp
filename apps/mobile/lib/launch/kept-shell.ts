@@ -1,7 +1,14 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { QueryClient, Query } from "@tanstack/react-query";
-import { KEPT_OPEN_PART, type KeptShellPartName } from "@repo/hooks/kept-shell";
+import {
+  KEPT_HOME_PART,
+  KEPT_OPEN_PART,
+  keptRowBuild,
+  type KeptOwnPart,
+  type KeptShellPartName,
+} from "@repo/hooks/kept-shell";
 import { KEPT_SHELL_PARTS } from "@repo/hooks/kept-shell-parts";
+import { currentUserIdOf } from "@repo/hooks/use-user";
 import {
   KEPT_ROW_MAX_CHARS,
   createKeptRowRewriteGate,
@@ -33,8 +40,10 @@ import { firstPaintGeneration, firstPaintKey } from "./first-paint-cache";
  * details), the events list cut to what a calendar list draws
  * (`keptEventList`): no notes, agenda, description, attachments or check-in
  * zone; the chapter's name, look and modules, nothing about billing; the
- * member's own permissions, roles and channel-list arrangement; the channel
- * categories' names and order; and whether the gate opened the app.
+ * member's own permissions, roles and channel-list arrangement; their open
+ * tasks and the ones they gave, as the Calendar draws them (`keptCalendarTasks`); the channel
+ * categories' names and order; whether the gate opened the app; and how tall the sections
+ * over the channel list were.
  *
  * **Keying is the boundary.** Rows are filed under the Supabase auth uid and
  * the chapter they were fetched for (`firstPaintKey`), so there is no key
@@ -51,18 +60,23 @@ import { firstPaintGeneration, firstPaintKey } from "./first-paint-cache";
  * ({@link keptShellBuild}: the native version and build, and the over-the-air
  * update running), and a row from another build is dropped unread, so a new
  * build never draws an old shape: the first launch after an update loads live.
+ * The sections' heights are the exception (`keptRowBuild`).
  * How old, how big and from which build a row may be are the rules web's shell
  * cache follows too (`@repo/hooks` kept-rows).
  *
  * Every entry point swallows: a failure costs one ordinary launch.
  */
 
-/** Every row kept: the shared parts, and whether the gate opened the app. */
-type KeptRowName = KeptShellPartName | typeof KEPT_OPEN_PART;
+/**
+ * Every row kept: the shared parts, whether the gate opened the app, and how
+ * tall the sections over the channels were.
+ */
+type KeptRowName = KeptShellPartName | KeptOwnPart;
 
 const ROW_NAMES: readonly KeptRowName[] = [
   ...KEPT_SHELL_PARTS.map((part) => part.name),
   KEPT_OPEN_PART,
+  KEPT_HOME_PART,
 ];
 
 /** What was kept, by part. */
@@ -99,7 +113,7 @@ export async function readKeptShell(
       } catch {
         // A broken row reads as none, and goes.
       }
-      if (usableKeptRow(row, scope.build, now)) {
+      if (usableKeptRow(row, keptRowBuild(name, scope.build), now)) {
         kept[name] = row.data;
       } else {
         drop.push(key);
@@ -175,7 +189,11 @@ export function keepShellAnswers(
     if (!part) return;
     const answer = query.state.data;
     const now = Date.now();
-    const data = part.keep(answer, scope.chapterId);
+    const data = part.keep(
+      answer,
+      scope.chapterId,
+      currentUserIdOf(queryClient.getQueryData(["user", "me"])),
+    );
     if (data === undefined || !rewrite(part.name, answer, now)) return;
     writeKeptShellRow(
       generation,

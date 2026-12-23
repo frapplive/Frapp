@@ -29,7 +29,7 @@ import {
   START_FAILED_COPY,
   type OAuthProvider,
 } from "./auth-providers";
-import { clearAuthToken, writeAuthToken } from "./auth-token";
+import { deleteOldTokenCopy, setAuthToken } from "./auth-token";
 import { accessTokenPayload } from "./fresh-auth-token";
 import { resetObservabilityOnLogout } from "./observability/reset";
 import { reportAuthFailure } from "./sentry/auth-failures";
@@ -381,14 +381,9 @@ export function AuthSessionProvider({
       opts: { clearCallbackError: boolean },
     ) => {
       if (cancelled) return;
-      // Memory-token update is synchronous inside write/clear so identity
-      // GET cannot go out with the previous member's Bearer. Child effects
-      // run before the token-mirror effect below.
-      if (nextSession?.access_token) {
-        void writeAuthToken(nextSession.access_token);
-      } else {
-        void clearAuthToken();
-      }
+      // Synchronous, so no request can go out with the previous member's
+      // Bearer.
+      setAuthToken(nextSession?.access_token ?? null);
       // Product cache next, still on this turn: observers that refetch on
       // `queryClient.clear()` must already see User B's Bearer. Clearing
       // before the write would refill `["user","me"]` with User A's token.
@@ -469,8 +464,10 @@ export function AuthSessionProvider({
       .catch(() => {
         settled = true;
         clearTimeout(provisional);
-        if (!cancelled) setStatus("unauthenticated");
+        applySession(null, { clearCallbackError: false });
       });
+
+    void deleteOldTokenCopy();
 
     const { data } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (cancelled) return;
@@ -488,20 +485,6 @@ export function AuthSessionProvider({
       data.subscription.unsubscribe();
     };
   }, [supabase]);
-
-  // Mirror the access token into SecureStore under the key the API SDK already
-  // reads (`AUTH_TOKEN_STORAGE_KEY`). This is the whole seam: the SDK client
-  // stays unaware of Supabase, and every refreshed token propagates for free.
-  // Skip hydrating: first paint has no session yet and must not `clearAuthToken`
-  // (that would poison the in-process token before `getSession` resolves).
-  useEffect(() => {
-    if (status === "hydrating") return;
-    if (accessToken) {
-      void writeAuthToken(accessToken);
-    } else {
-      void clearAuthToken();
-    }
-  }, [accessToken, status]);
 
   // Chapter context comes from the token claim, never from a local pick
   // (`chapterId` above). Reading the claim and sending it as `x-chapter-id`
@@ -849,13 +832,13 @@ export function AuthSessionProvider({
     }
 
     // Always clear locally, even when the remote revoke failed — a token left
-    // in SecureStore would keep the SDK sending a Bearer header for a session
+    // in memory would keep the SDK sending a Bearer header for a session
     // the member believes they ended.
-    await clearAuthToken();
+    setAuthToken(null);
     // Drop every cached query on the way out, for every sign-out path.
     //
     // Mobile's `QueryClient` is a module singleton, and the rest of this
-    // function clears only SecureStore and React state — so without this the
+    // function clears only the session, the token and React state — so without this the
     // next member to sign in on the same device is served the previous one's
     // rows until each entry goes stale. Several keys are not account-scoped at
     // all (`["settings"]`, `["user","me"]`), so they would never re-key their

@@ -8,7 +8,7 @@ import { readAuthToken, subscribeToAuthToken } from "./auth-token";
  * Deliberately kept out of `frapp-client.tsx`: that module builds the provider
  * and therefore imports the Supabase auth session, which pulls in native
  * modules (`expo-linking`). Every consumer of this hook would inherit that
- * dependency for no reason — reading the token needs nothing but SecureStore.
+ * dependency for no reason — reading the token doesn't need it.
  */
 export function useIsApiAuthenticated(): boolean {
   const [isAuthenticated, setIsAuthenticated] = useState(false);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import {
   conversationBackgroundOf,
   type ConversationBackground,
@@ -211,12 +211,7 @@ export function useKeepChatBackground(
 export function useWaitingBackground(
   channelId: string | null,
 ): ConversationBackground | null {
-  const { userId, chapterId } = useClientScopeIfAny();
-  useSyncExternalStore(
-    subscribe,
-    () => version,
-    () => version,
-  );
+  const kept = useKeptChatBackground(channelId);
   const { data } = useChatBackground(channelId);
   useKeepChatBackground(channelId, data?.paint);
   if (!channelId) return null;
@@ -226,7 +221,30 @@ export function useWaitingBackground(
       photo_url: data.photo_url,
     });
   }
-  const kept = keptChatBackground(userId, chapterId, channelId);
-  if (kept === undefined || kept === CHAT_BACKGROUND_PHOTO) return null;
-  return conversationBackgroundOf({ paint: kept });
+  return kept;
+}
+
+/**
+ * What `channelId` resolved to last time on this device, ready to draw:
+ * `null` when it was plain, a photo, or never kept.
+ */
+export function useKeptChatBackground(
+  channelId: string | null,
+): ConversationBackground | null {
+  const { userId, chapterId } = useClientScopeIfAny();
+  useSyncExternalStore(
+    subscribe,
+    () => version,
+    () => version,
+  );
+  const kept = channelId
+    ? keptChatBackground(userId, chapterId, channelId)
+    : undefined;
+  return useMemo(
+    () =>
+      kept === undefined || kept === CHAT_BACKGROUND_PHOTO
+        ? null
+        : conversationBackgroundOf({ paint: kept }),
+    [kept],
+  );
 }

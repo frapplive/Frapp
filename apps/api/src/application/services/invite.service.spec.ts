@@ -1419,6 +1419,20 @@ describe('InviteService', () => {
       ]);
     });
 
+    // Deleting an account clears the address on its invites (#8769).
+    it('sets the class of a seat whose address was cleared', async () => {
+      arrangeRedeem({ invite: { ...seatInvite(), email: null }, member });
+      mockBidRepo.findBySeatInvite.mockResolvedValue({
+        id: 'cand-1',
+        chapter_id: 'ch-1',
+        pledge_class_id: 'class-spring',
+      });
+
+      await service.redeem('test-uuid', 'user-2');
+
+      expect(mockPledgeClassRepo.assignMembers).toHaveBeenCalledTimes(1);
+    });
+
     it('sets nothing for an invite that is no bid seat', async () => {
       arrangeRedeem({ invite: seatInvite(), member });
 

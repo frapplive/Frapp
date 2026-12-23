@@ -30,7 +30,7 @@ import { useCameBack, useSettleHere } from "../shell/place-address";
 import { NewButton, PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { ViewSwitch } from "../ui/segments";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard } from "../ui/states";
 import {
   taskViewScopeOf,
   useCalendarTaskView,
@@ -41,6 +41,7 @@ import {
   CALENDAR_TASKS_VIEW,
   NEW_TASK_INTENT,
 } from "../tasks/task-paths";
+import { ScheduleBars } from "./calendar-bars";
 import { CalendarFilters } from "./calendar-filters";
 import { MonthView } from "./month-view";
 import { ScheduleView } from "./schedule-view";
@@ -158,14 +159,8 @@ export function CalendarPage({
   // the live ones.
   const { permissions } = useShellLook().access;
   const settle = useSettleHere();
-  const canCreate = canAll(
-    EVENT_CREATE_PERMISSIONS,
-    permissions,
-  );
-  const canGive = canAll(
-    TASK_CREATE_PERMISSIONS,
-    permissions,
-  );
+  const canCreate = canAll(EVENT_CREATE_PERMISSIONS, permissions);
+  const canGive = canAll(TASK_CREATE_PERMISSIONS, permissions);
   const hold = usePaidWriteHold();
 
   // A day the address moves to while the page is open shows Month at that
@@ -181,7 +176,10 @@ export function CalendarPage({
 
   const switchView = (nextView: CalendarViewKey) => {
     setView(nextView);
-    if (nextView !== "month" && params.get(WEB_ADDRESS_PARAMS.events.day) !== null) {
+    if (
+      nextView !== "month" &&
+      params.get(WEB_ADDRESS_PARAMS.events.day) !== null
+    ) {
       const next = new URLSearchParams(params.toString());
       next.delete(WEB_ADDRESS_PARAMS.events.day);
       const query = next.toString();
@@ -211,14 +209,8 @@ export function CalendarPage({
         onRetry={data.retry}
       />
     );
-  } else if (data.loading) {
-    body = (
-      <Skeleton label={CALENDAR_WORDS.loading}>
-        <SkeletonRow lead="none" />
-        <SkeletonRow lead="none" />
-        <SkeletonRow lead="none" />
-      </Skeleton>
-    );
+  } else if (data.loading && view === "schedule") {
+    body = <ScheduleBars />;
   } else if (view === "schedule") {
     body = (
       <ScheduleView

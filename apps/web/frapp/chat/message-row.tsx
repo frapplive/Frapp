@@ -63,6 +63,7 @@ import { FOCUS_CLASS } from "../ui/focus";
 import { HoverWord } from "../ui/hover-word";
 import { IconButton } from "../ui/icon-button";
 import { ContextMenu, MoreMenu } from "../ui/menu";
+import { SkeletonControl } from "../ui/states";
 import {
   importedReactionGlyph,
   selectImportedReactions,
@@ -569,7 +570,7 @@ function SentMessageBody({
   const drawn = drawnReactions(message, kit);
   const chipsOnBubble =
     bubbles &&
-    drawn.entries.length + drawn.imported.length > 0 &&
+    drawn.entries.length + drawn.imported.length + drawn.coming > 0 &&
     hasBubbleWords(message) &&
     !card &&
     !bidCard &&
@@ -1282,7 +1283,7 @@ function drawnReactions(message: ChatMessage, kit: RowKit) {
     },
   );
   const imported = selectImportedReactions(message.kind, message.payload);
-  return { entries, imported };
+  return { entries, imported, coming: kit.reactionsComing?.(message) ?? 0 };
 }
 
 /** The reactions under a message (R6Chat): tap one to add yours or take it back. */
@@ -1307,8 +1308,8 @@ function Reactions({
    */
   overlap?: boolean;
 }) {
-  const { entries, imported } = drawnReactions(message, kit);
-  if (entries.length === 0 && imported.length === 0) return null;
+  const { entries, imported, coming } = drawnReactions(message, kit);
+  if (entries.length + imported.length + coming === 0) return null;
   const onBase = (key: string, chip: ReactNode) =>
     overlap ? (
       <span
@@ -1380,6 +1381,16 @@ function Reactions({
           </HoverWord>,
         );
       })}
+      {Array.from({ length: coming }, (_, chip) =>
+        onBase(
+          `coming:${chip}`,
+          <SkeletonControl
+            key={`coming:${chip}`}
+            size="chip"
+            className="fr:w-control fr:rounded-full"
+          />,
+        ),
+      )}
       {kit.canReact
         ? onBase(
             "react",
