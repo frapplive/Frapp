@@ -1,8 +1,13 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { deadInviteCopy } from "@repo/hooks";
-import { JOIN_WORDS, LOADING_WORDS } from "@repo/validation";
+import { deadInviteCopy, EXISTING_MEMBER_COPY } from "@repo/hooks";
+import {
+  JOIN_WORDS,
+  LOADING_WORDS,
+  POSSIBLE_EXISTING_MEMBER_CODE,
+} from "@repo/validation";
+import { EMAIL_CODE_COPY } from "@repo/hooks/auth-error-copy";
 import { timing } from "@repo/theme/tokens";
 import { rememberJoinMark } from "@/lib/auth/join-visit";
 
@@ -89,7 +94,12 @@ vi.mock("@/lib/auth/oauth", () => ({
   DESKTOP_HANDOFF_COPY: "Sign-in opened in your browser",
 }));
 vi.mock("@/lib/supabase/client", () => ({
-  createSupabaseBrowserClient: () => ({ auth: {} }),
+  createSupabaseBrowserClient: () => ({
+    auth: {
+      signInWithOtp: async () => ({ error: null }),
+      verifyOtp: async () => ({ error: null }),
+    },
+  }),
 }));
 vi.mock("../../shell/confirm-drop-uploads", () => ({
   useConfirmDropUploads: () => ({
@@ -178,6 +188,19 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
 });
+
+/** Signs in on the page itself, with the code from the email. */
+async function signInWithCode() {
+  await userEvent.click(screen.getByRole("button", { name: JOIN_WORDS.email }));
+  await userEvent.type(screen.getByRole("textbox"), "kamryn@example.com");
+  await userEvent.click(
+    screen.getByRole("button", { name: EMAIL_CODE_COPY.sendLabel }),
+  );
+  await userEvent.type(
+    await screen.findByLabelText(`${EMAIL_CODE_COPY.codeLabel}, digit 1 of 6`),
+    "123456",
+  );
+}
 
 describe("a live link someone shared", () => {
   it("names who saved the seat, counts the house and offers the ways in", async () => {
@@ -289,6 +312,64 @@ describe("a live link someone shared", () => {
     render(<InviteFlow token="tok-1" />);
     // The mark comes off the address first.
     expect(state.replace).toHaveBeenCalledWith("/join?token=tok-1");
+    await waitFor(() => expect(state.redeem).toHaveBeenCalledTimes(1));
+  });
+
+  it("joins with the account signed in to after Sign in another way (#8793)", async () => {
+    rememberJoinMark("tok-1", "join");
+    state.params = new URLSearchParams("token=tok-1&then=join");
+    state.session = { state: "signed-in", user: { id: "u1" } };
+    state.redeem.mockRejectedValueOnce({
+      statusCode: 409,
+      code: POSSIBLE_EXISTING_MEMBER_CODE,
+      message: "Kamryn Gavin is already a member of Northfield.",
+    });
+    const { rerender } = render(<InviteFlow token="tok-1" />);
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: EXISTING_MEMBER_COPY.signInOther,
+      }),
+    );
+    state.session = { state: "signed-out", user: null };
+    rerender(<InviteFlow token="tok-1" />);
+
+    // Signed in elsewhere, with no way in taken here: Join waits to be pressed.
+    state.session = { state: "signed-in", user: { id: "u2" } };
+    rerender(<InviteFlow token="tok-1" />);
+    expect(
+      await screen.findByRole("button", {
+        name: JOIN_WORDS.join("Northfield"),
+      }),
+    ).not.toHaveAttribute("aria-busy", "true");
+    expect(state.redeem).toHaveBeenCalledTimes(1);
+
+    // Signed in here with the emailed code: that joins.
+    state.session = { state: "signed-out", user: null };
+    rerender(<InviteFlow token="tok-1" />);
+    await signInWithCode();
+    await waitFor(() => expect(state.recheck).toHaveBeenCalledTimes(2));
+    state.session = { state: "signed-in", user: { id: "u2" } };
+    rerender(<InviteFlow token="tok-1" />);
+    await waitFor(() => expect(state.redeem).toHaveBeenCalledTimes(2));
+  });
+
+  it("joins with a sign-in that follows an invite that couldn't be read", async () => {
+    rememberJoinMark("tok-1", "join");
+    state.params = new URLSearchParams("token=tok-1&then=join");
+    state.details = {
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      error: new TypeError("Failed to fetch"),
+      refetch: vi.fn(),
+    };
+    const { rerender } = render(<InviteFlow token="tok-1" />);
+    showCard();
+    rerender(<InviteFlow token="tok-1" />);
+    await signInWithCode();
+    await waitFor(() => expect(state.recheck).toHaveBeenCalled());
+    state.session = { state: "signed-in", user: { id: "u1" } };
+    rerender(<InviteFlow token="tok-1" />);
     await waitFor(() => expect(state.redeem).toHaveBeenCalledTimes(1));
   });
 

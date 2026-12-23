@@ -17,7 +17,6 @@ export const sharedReadKeys = {
   releaseRing: (userId: string) => `release_ring_of:${userId}`,
   userSettings: (userId: string) => `user_settings:${userId}`,
   chapterEvents: (chapterId: string) => `events:chapter:${chapterId}`,
-  geofences: (chapterId: string) => `study_geofences:chapter:${chapterId}`,
   firstFiles: (chapterId: string, limit: number) =>
     `chapter_documents:files:${chapterId}:${limit}`,
   restrictedFolders: (chapterId: string) =>

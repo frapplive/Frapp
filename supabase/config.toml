@@ -36,7 +36,7 @@ double_confirm_changes = false
 enable_confirmations = false
 # The digits in an emailed code. The apps' code boxes take exactly this many
 # (`EMAIL_CODE_LENGTH`, packages/hooks/src/auth-error-copy.ts), and the daily
-# conformance runs hold both hosted projects to it (`auth-email-code`).
+# conformance run holds production to it (`auth-email-code`).
 otp_length = 6
 
 # Every Auth email carries only the 6-digit code (#6134), as the hosted
@@ -75,11 +75,3 @@ file_size_limit = "209715200" # 200MB -- the meeting-audio bucket ceiling (MAX_M
 
 [realtime]
 enabled = true
-
-# The Discord importer's attachment copy (#2848, ADR-26). The platform's JWT
-# check is off because the handler checks the caller's service credential
-# itself: that check also accepts the newer `sb_secret_…` keys, which are not
-# JWTs and which the platform check refuses. The deploy (`_deploy.yml`, through
-# `scripts/ci/deploy-edge-functions.mjs`) reads this setting from here.
-[functions.discord-attachment-copy]
-verify_jwt = false

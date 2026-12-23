@@ -3,7 +3,6 @@ import {
   EVENT_PAGE_WORDS,
   eventLiveLines,
   eventPageFacts,
-  eventPageMeta,
   eventPersonStatus,
   eventPageWhen,
   eventStartNow,
@@ -81,18 +80,6 @@ describe("eventPageWhen", () => {
         at(3, 9),
       ),
     ).toBeNull();
-  });
-});
-
-describe("eventPageMeta", () => {
-  it("joins where and who came", () => {
-    expect(
-      eventPageMeta({ location: " Third Floor Lounge ", came: "9 of 11 came" }),
-    ).toBe("Third Floor Lounge · 9 of 11 came");
-  });
-
-  it("leaves out what isn't there", () => {
-    expect(eventPageMeta({ location: "  " })).toBeNull();
   });
 });
 

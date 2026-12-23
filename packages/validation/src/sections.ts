@@ -72,8 +72,8 @@ export const NEW_ACTION_LABELS: Record<NewActionKey, string> = {
 /**
  * The actions web's New page draws, in the shared order. The rest belong to
  * the phone or to another row: Search is the sidebar's own row, Invite is in
- * the Directory, and Host check-in and Study need the phone in hand (its
- * camera, its location).
+ * the Directory, Study starts from the Hours page, and Host check-in needs the
+ * phone in hand (its camera).
  */
 const WEB_NEW_ACTION_KEYS: ReadonlySet<NewActionKey> = new Set([
   "newMinutes",
@@ -132,9 +132,8 @@ export function availableNewActions({
     // Filing an entry is `service:log` (`POST /v1/service-entries`), which the
     // seeded New Member and Alumni roles don't hold.
     logHours: on("hours") && can("service:log", permissions),
-    // A session starts against the chapter's study zones, so both modules.
-    // The study endpoints sit behind `members:view` too.
-    study: on("hours") && on("geofences") && can("members:view", permissions),
+    // The study timer and the page it is on sit behind `members:view`.
+    study: on("hours") && can("members:view", permissions),
     upload: on("documents") && can("chapter_docs:upload", permissions),
   };
   return NEW_ACTION_ORDER.filter((key) => allowed[key]);

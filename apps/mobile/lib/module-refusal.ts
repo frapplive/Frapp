@@ -14,7 +14,7 @@
  *   also 403 for permission denials and the `chapter.context.*` family, which
  *   keep their own copy and their retry.
  * - **The exact message.** Until #1020 `AllExceptionsFilter` dropped the
- *   guard's `code: 'chapter.module.disabled'`, so study's branch keyed on it
+ *   guard's `code: 'chapter.module.disabled'`, so a branch keyed on it
  *   never fired (#2393). The code arrives now, but only the message names the
  *   module; checking the code first is #2995. The guard builds its message
  *   with `moduleDisabledMessage` from `@repo/validation`, and the matcher lives
@@ -35,8 +35,6 @@ export function moduleRefusalOf(error: unknown): { moduleKey: string } | null {
 
 /**
  * Per-surface member copy.
- * Study's rows live with its other copy, as `MODULE_OFF_COPY` in
- * `packages/hooks/src/study/errors.ts`.
  *
  * Each names the module as Settings → Modules labels it (`MODULE_CATALOG` in
  * `@repo/org-archetypes`), because that is the switch the officer turns back

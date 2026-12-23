@@ -29,6 +29,12 @@ export interface EventType {
    * Separate from `color`, which only the legacy screens read.
    */
   color_key: string;
+  /**
+   * Whether a host's mark at an event of this type earns study hours (#8758).
+   * Read from the type, never copied onto the event: the hours themselves are
+   * kept on each mark (`EventAttendance.study_minutes`).
+   */
+  counts_study_hours: boolean;
   position: number;
   created_at: string;
   updated_at: string;

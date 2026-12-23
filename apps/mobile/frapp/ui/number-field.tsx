@@ -17,7 +17,8 @@ import { touchReach } from "./touch";
  * right-aligned box at a picker pill's height with its unit after it
  * ("days"), instead of a full-width field stacked under a label.
  *
- * It takes digits only, up to `max`'s length, on the number pad. Leaving it
+ * It takes digits only, up to `max`'s length, on the number pad (`typed` is
+ * for an amount that isn't whole). Leaving it
  * (or the keyboard's Done, where there is one) is the caller's commit; in a
  * form, Done is the form's own (`onSubmit`), as a text field's is.
  * Inside a `Field` it takes the field's label and error; in a row, `label`
@@ -29,6 +30,7 @@ export function NumberField({
   label,
   unit,
   max,
+  typed,
   placeholder,
   disabled = false,
   invalid = false,
@@ -46,6 +48,11 @@ export function NumberField({
   /** After the box: "days". */
   unit?: string;
   max?: number;
+  /**
+   * What the box keeps of what was typed, for an amount that isn't a whole
+   * number (study hours' "1.5", #8758): it then takes a decimal point too.
+   */
+  typed?: (text: string) => string;
   /** What a blank box means: "No limit". */
   placeholder?: string;
   disabled?: boolean;
@@ -76,7 +83,7 @@ export function NumberField({
       <TextInput
         accessibilityLabelledBy={control.labelId}
         accessibilityLabel={control.label}
-        keyboardType="number-pad"
+        keyboardType={typed ? "decimal-pad" : "number-pad"}
         returnKeyType="done"
         maxLength={longest}
         value={value}
@@ -85,6 +92,10 @@ export function NumberField({
         hitSlop={touchReach(height)}
         {...entryPaint(control.accent)}
         onChangeText={(next) => {
+          if (typed) {
+            onChange(typed(next));
+            return;
+          }
           if (!/^\d*$/.test(next)) return;
           if (longest !== undefined && next.length > longest) return;
           onChange(next);

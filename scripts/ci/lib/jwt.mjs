@@ -2,7 +2,7 @@
 // into a token this job asked for, never for trusting a token. Null for
 // anything that isn't a JWT with a JSON payload.
 //
-// Used by staging-conformance.mjs and deploy-walk.mjs.
+// Used by deploy-walk.mjs.
 export function decodeJwtPayload(token) {
   try {
     const payload = token.split(".")[1];

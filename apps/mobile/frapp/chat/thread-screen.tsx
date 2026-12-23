@@ -268,10 +268,10 @@ function Thread({
   // As the channel: a new member is named above their reply. The channel's
   // own catch-up never sees replies, nor a first message it doesn't hold.
   useRosterCatchUp([], reactable);
-  // Edit (#7667): the message being changed waits above the composer, as
+  // Edit (#7667): the message being changed waits in the composer, as
   // in the channel (#6990), and saves through the thread's writes, which
   // name the row's home: the first message edits as a channel post, a
-  // reply as a reply. While a save is out its strip waits for the answer,
+  // reply as a reply. While a save is out it waits for the answer,
   // so nothing else is opened over it.
   const [editing, setEditing] = useState<Extract<
     ComposerTarget,
@@ -282,7 +282,7 @@ function Thread({
     (message: ChatMessage) => setEditing(editTargetFor(message)),
     [],
   );
-  // A message deleted underneath its edit takes the strip with it.
+  // A message deleted underneath its edit takes the edit with it.
   if (
     editing !== null &&
     reactable.some(

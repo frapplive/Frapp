@@ -101,6 +101,7 @@ export * from "./connection-state";
 export * from "./council";
 // Affiliations and PNM records (#5974): link states, offers, codes, copy.
 export * from "./council-chapters";
+export * from "./council-review";
 export * from "./council-start";
 // A member's own custom-field values (#581): the rule the API and both forms check.
 export * from "./custom-field-key";
@@ -396,11 +397,8 @@ export * from "./sign-up-links";
 export * from "./signed-upload";
 export * from "./similar-task";
 export * from "./status-labels";
-// The draft a study zone is drawn as, and its request body (#7713).
-export * from "./study-zone-draft";
-// Study zone shapes: a circle or a traced outline, and the polygon a circle
-// is stored as (map picker, Pick study zones on a map).
-export * from "./study-zone-shape";
+// Study hours: the timer's cap, what a mark gives, and what can be owed (#8758).
+export * from "./study-hours";
 // Client-side subscription write gate. Moved out of `apps/web/lib/subscription.ts`
 // so it sits next to `can` and `isModuleEnabled` as the third shared client gate.
 export * from "./subscription";
@@ -458,5 +456,5 @@ export * from "./web-addresses";
 export * from "./week-start";
 export * from "./welcome-back-words";
 export * from "./welcome-card";
-// Point-in-polygon, shared by the API's geofence check and the phone's s10 screen.
+// Point-in-polygon, for event check-in zones.
 export * from "./zone-geometry";

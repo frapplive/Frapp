@@ -30,10 +30,11 @@ import {
 } from "@repo/validation";
 import type { ComposerCard } from "@repo/chat-core/composer-card";
 import { pollFormComposerCard } from "@repo/hooks/composer-form-cards";
+import type { TaskFormChat } from "@repo/hooks/use-task-form";
 import { NewEventPane, type EventFormChat } from "../events/event-form";
 import { S } from "../ui/symbol";
 import type { PostFindTime } from "./find-time-pane";
-import { NewTaskPane, type TaskFormChat } from "../tasks/task-form";
+import { NewTaskPane } from "../tasks/task-form";
 import { TextField } from "../ui/field";
 import {
   FormPane,

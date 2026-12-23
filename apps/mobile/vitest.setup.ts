@@ -218,21 +218,6 @@ vi.mock("expo-document-picker", () => ({
   getDocumentAsync: vi.fn().mockResolvedValue({ canceled: true, assets: null }),
 }));
 
-// The chat event card (#3185) imports `lib/location.ts`, so every spec that
-// renders a chat thread loads it, and the native module can't. Default-denied
-// on purpose, as the image picker above is: a spec that wants a fix mocks
-// `lib/location` (or this module) with the path it means to exercise.
-vi.mock("expo-location", () => ({
-  getForegroundPermissionsAsync: vi
-    .fn()
-    .mockResolvedValue({ granted: false, canAskAgain: true }),
-  requestForegroundPermissionsAsync: vi
-    .fn()
-    .mockResolvedValue({ granted: false, canAskAgain: true }),
-  getCurrentPositionAsync: vi.fn(),
-  Accuracy: { Balanced: 3, High: 4 },
-}));
-
 // The clipboard is native; specs assert on the call (expo-clipboard).
 // No system Paste button (`UIPasteControl`) here, so Paste is Frapp's own
 // button, which reads `getStringAsync` on the tap (#5626).
@@ -256,12 +241,6 @@ vi.mock("expo-haptics", () => ({
     Warning: "warning",
     Error: "error",
   },
-}));
-
-// expo-keep-awake is native: s10's "Keep screen on" (lib/study/keep-screen-on.ts).
-vi.mock("expo-keep-awake", () => ({
-  activateKeepAwakeAsync: vi.fn().mockResolvedValue(undefined),
-  deactivateKeepAwake: vi.fn().mockResolvedValue(undefined),
 }));
 
 // expo-image is native. A host element named "ExpoImage" stands in, so a

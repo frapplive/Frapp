@@ -11,7 +11,6 @@ import {
   raiseAlert,
   resolveAlert,
 } from "../lib/alert-issue.mjs";
-import * as apiWatchAlert from "../api-watch-alert.mjs";
 import * as checkMigrationDrift from "../check-migration-drift.mjs";
 import * as clockAheadTests from "../clock-ahead-tests.mjs";
 import * as deployAlert from "../deploy-alert.mjs";
@@ -28,7 +27,6 @@ import * as productionUptime from "../production-uptime.mjs";
 import * as routineHeartbeat from "../routine-heartbeat.mjs";
 import * as scheduledRunSweep from "../scheduled-run-sweep.mjs";
 import * as sentrySourcemapsAlert from "../sentry-sourcemaps-alert.mjs";
-import * as stagingConformance from "../staging-conformance.mjs";
 import * as supabaseQuota from "../supabase-quota.mjs";
 
 import { makeFetchMock } from "./helpers.mjs";
@@ -61,7 +59,6 @@ function codeLines(source) {
 // serve two workflows from one table, and sentry-sourcemaps-alert.mjs one alert
 // per project and environment.
 const FLAT = {
-  "api-watch-alert": apiWatchAlert,
   "check-migration-drift": checkMigrationDrift,
   "clock-ahead-tests": clockAheadTests,
   "deploy-on-merge": deployOnMerge,
@@ -73,7 +70,6 @@ const FLAT = {
   "production-uptime": productionUptime,
   "routine-heartbeat": routineHeartbeat,
   "scheduled-run-sweep": scheduledRunSweep,
-  "staging-conformance": stagingConformance,
   "supabase-quota": supabaseQuota,
 };
 const ALERTS = [
@@ -83,7 +79,7 @@ const ALERTS = [
     script: "deploy-alert",
     alert: config.alert,
   })),
-  // One alert per app release workflow: Staging app and Deploy production's.
+  // One alert per app release workflow: Desktop release and Deploy production's.
   ...Object.values(mobileReleaseAlert.ALERT_CONFIGS).map((config) => ({
     name: `mobile-release-alert:${config.name}`,
     script: "mobile-release-alert",

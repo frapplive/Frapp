@@ -85,11 +85,11 @@ This is the **behavior** part of the #4192 design. Three sibling designs own the
 
 `council:grades_import` and `council:eligibility_manage` are **explicit-grant only**: `*` doesn't reach them ([#4222](https://github.com/pdcarlson/Frapp/pull/4222)).
 
-**When a council's master list exists.** Under ADR-27, a new council starts **Unverified** and sees nothing. Two things must happen first:
+**When a council's master list exists.** Under ADR-27, a new council starts **pending approval** and sees nothing. Two things must happen first:
 1. Chapters accept its link.
-2. The Greek life office (or Frapp staff) clears the badge.
+2. Frapp staff approve the council ([who checks a council](../architecture/school-layer.md#who-checks-a-council)).
 
-So **a master list exists only for a verified council, and only covers chapters whose link is accepted.** Until then, chapter forms feed only the chapter ([below](#before-the-chapters-council-link-is-accepted)).
+So **a master list exists only for an approved council, and only covers chapters whose link is accepted.** Until then, chapter forms feed only the chapter ([below](#before-the-chapters-council-link-is-accepted)).
 
 ## A recruitment week at real scale
 
@@ -227,7 +227,7 @@ Winston deferred this ([answer 5](https://github.com/pdcarlson/Frapp/issues/4192
 
 ### Before the chapter's council link is accepted
 
-- A form at a chapter whose council link is pending, or whose council is still Unverified, **feeds only the chapter's pipeline.** Nothing is pushed up.
+- A form at a chapter whose council link is pending, or whose council is still pending approval, **feeds only the chapter's pipeline.** Nothing is pushed up.
 - **When the link is accepted,** those PNMs join the master list, because the consent text they agreed to already names "the council {Chapter} belongs to on Frapp" ([below](#consent-and-privacy-text)).
 - Each PNM is emailed that their details went to the council, with the withdraw link.
 
@@ -324,7 +324,7 @@ _(Built 2026-11-24, #5977.)_ What the build does, and where it differs from the 
 - **Name lookup:** two candidates with one name answer `409 rush.several_match` with their ids ([§ Name lookup](#name-lookup)). The slash command answers "Several prospects match that name. Pick one." with the matches as choices, each naming its prospect by id; the new web chat's box lists them over the field and runs the command again for the one picked (#5985). The new chat still holds `/rush` itself ("isn't in the new chat yet", `slash-step.ts`), so no member reaches the list until `/rush` runs there (#8499).
 - **Where the name rule differs:** the index is unique among hand-added candidates (`origin = 'manual'`, as `school-layer.md` § 2.5 has it), not among unlinked ones as [§ Name lookup](#name-lookup) says. The two differ only at a chapter with no school, where a form candidate has no `pnm_id`: a hand add of the same name there is allowed, not 409. _For Paul or Winston:_ which rule is meant.
 - **A phone given on one chapter's form stays that chapter's:** it is on the submission, which the chapter reads, and the form never sets `pnms.phone_shared`, so it never reaches another chapter linked to the PNM.
-- **A council verified after the fact:** form PNMs reach the master list when the link is accepted or a season opens, but only for a verified council. Nothing in the API verifies a council yet (staff set `council_verified_at` by hand), so whoever does must also run `push_up_chapter_form_interests` for its accepted chapters until that step is built.
+- **A council verified after the fact:** form PNMs reach the master list when the link is accepted or a season opens, but only for a verified council. Approving a council ([who checks a council](../architecture/school-layer.md#who-checks-a-council)) pushes up the form PNMs of every chapter it had already accepted (#8756, 2026-12-22).
 
 ### Consent and privacy text
 

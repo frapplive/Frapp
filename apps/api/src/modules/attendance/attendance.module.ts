@@ -12,6 +12,9 @@ import { RbacModule } from '../rbac/rbac.module';
 import { NotificationModule } from '../notification/notification.module';
 import { AuthModule } from '../auth/auth.module';
 import { EventExcuseService } from '../../application/services/event-excuse.service';
+import { EventTypeService } from '../../application/services/event-type.service';
+import { EVENT_TYPE_REPOSITORY } from '#domain/repositories/event-type.repository.interface';
+import { SupabaseEventTypeRepository } from '../../infrastructure/supabase/repositories/supabase-event-type.repository';
 import { EventExcuseController } from '../../interface/controllers/event-excuse.controller';
 import { EVENT_EXCUSE_REPOSITORY } from '#domain/repositories/event-excuse.repository.interface';
 import { SupabaseEventExcuseRepository } from '../../infrastructure/supabase/repositories/supabase-event-excuse.repository';
@@ -30,6 +33,9 @@ import { CheckInScreenSweepService } from '../../application/workers/check-in-sc
     AttendanceService,
     AttendanceMarkService,
     EventExcuseService,
+    // Whether an event's type counts study hours (#8758).
+    EventTypeService,
+    { provide: EVENT_TYPE_REPOSITORY, useClass: SupabaseEventTypeRepository },
     {
       provide: EVENT_EXCUSE_REPOSITORY,
       useClass: SupabaseEventExcuseRepository,

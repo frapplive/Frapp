@@ -7,7 +7,7 @@ What someone changing alumni access has to know and can't get from the code or t
 
 ### Enforcement
 - The block on checking in, studying and similar lives in each service, not in the permission guard, because alumni hold `members:view` and the guard would let them through.
-- An alumni member may still stop a study session, because nothing else moves a session out of `ACTIVE`.
+- An alumni member may still stop a study timer that was running when they became alumni, so it counts what they studied and not the full 3 hours.
 - An event that names the member, or a role they hold, admits them to check-in, because that is the chapter's explicit choice.
 - For the same reason alumni can't pick roles for themselves: an event listing a role lets its holders check in, and a self-picked role is not an officer's choice.
 - Alumni an event doesn't name are left out of auto-absent, because they can neither check in nor excuse themselves.

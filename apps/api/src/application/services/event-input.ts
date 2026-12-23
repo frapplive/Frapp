@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { Event } from '#domain/entities/event.entity';
-import type { GeofenceCoordinate } from '#domain/entities/study.entity';
+import type { GeofenceCoordinate } from '#domain/entities/geofence.entity';
 import {
   agendaOutlineOf,
   agendaProblem,

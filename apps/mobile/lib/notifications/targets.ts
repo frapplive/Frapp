@@ -187,6 +187,9 @@ function taskTarget(taskId: string, view: string | null): NotificationTarget {
   return { pathname: "/task-details", params: { id: taskId } };
 }
 
+/** Your Hours on Study, which the flip map opens on your Profile. */
+const STUDY: NotificationTarget = { pathname: "/study" };
+
 /**
  * Where an unrecognized or malformed target lands. Always renderable.
  *
@@ -305,6 +308,9 @@ export function resolveNotificationTarget(
       params: { [FALLBACK_SCREEN_PARAM]: CHAT_REPORTS_SCREEN },
     };
   }
+  // What study hours you owe opens your Hours on Study (#8758); the rest of
+  // `service` is about hours you logged.
+  if (screen === "service" && str(target, "view") === "study") return STUDY;
   const route = screen ? ROUTES[screen] : undefined;
   if (!route) return FALLBACK;
 

@@ -120,9 +120,10 @@ export function deepLinkFor(notification: NotificationRow): string {
         ? `/meetings/${target.sourceId}`
         : everyonesTasksLink();
     // "Service hours approved" and "rejected" go to whoever logged the
-    // entry: their own log, on their Profile (#5950).
+    // entry: their own log, on their Profile (#5950). What study hours you
+    // owe opens its Study view (#8758).
     case "service":
-      return standingHref("service");
+      return standingHref(target.view === "study" ? "study" : "service");
     // The weekly recap push (#4985): Activity, where the "Last week" card is.
     case "activity":
       return "/activity";

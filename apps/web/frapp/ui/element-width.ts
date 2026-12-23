@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from "react";
  * no ResizeObserver (jsdom).
  *
  * `PaneHeader` folds by it, Recruitment's list drops columns by it and the
- * prospect's pane stacks by it.
+ * prospect's pane and the chat composer stack by it.
  */
 export function useElementWidth<T extends HTMLElement>() {
   const ref = useRef<T | null>(null);

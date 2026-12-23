@@ -84,9 +84,33 @@ const askAccess = vi.hoisted(() => ({ current: "no" as "yes" | "no" }));
 vi.mock("@/frapp/ask/ask-access", () => ({
   useMayAsk: () => askAccess.current,
 }));
+const write = vi.hoisted(() => (fn: ReturnType<typeof vi.fn>) => ({
+  mutate: fn,
+  mutateAsync: fn,
+  isPending: false,
+}));
 vi.mock("@repo/hooks/use-tasks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-tasks")>()),
   useAddToTaskGroup: () => ({ mutateAsync: state.addPeople, isPending: false }),
+  // A fresh link of its own, never the read's, which may have gone stale.
+  useTaskPhotoUrl: (_taskId: string, photo: { id: string } | null) => ({
+    data: photo ? `https://fresh.example/${photo.id}` : undefined,
+    isError: false,
+  }),
+  useConfirmTask: () => write(state.confirm),
+  useRejectTask: () => write(state.reject),
+  useRequestTaskPhotoUploadUrl: () => write(vi.fn()),
+  useRemoveFromTaskGroup: () => write(vi.fn()),
+  useDeleteTask: () => write(vi.fn()),
+  useTasks: () => ({ data: [] }),
+  useUpdateTask: () => write(vi.fn()),
+  useSetSubtaskDone: () => write(state.tick),
+  useAddSubtask: () => write(state.addStep),
+  // The × removes at once and offers Undo (`useRemoveStepWithUndo`).
+  useRemoveStepWithUndo: () => ({
+    pending: false,
+    remove: state.removeStep,
+  }),
 }));
 vi.mock("@repo/hooks/task-who-finder", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/task-who-finder")>()),
@@ -111,46 +135,32 @@ vi.mock("@repo/hooks/use-task-page", async () => {
     }),
   };
 });
-vi.mock("@repo/hooks", async () => {
-  const card = await vi.importActual<typeof import("@repo/hooks/task-card")>(
-    "@repo/hooks/task-card",
-  );
-  const write = (fn: ReturnType<typeof vi.fn>) => ({
-    mutate: fn,
-    mutateAsync: fn,
-    isPending: false,
-  });
-  return {
-    taskProofRefusal: card.taskProofRefusal,
-    useChapterAccent: () => null,
-    useNow: () => new Date(2026, 11, 3, 12).getTime(),
-    useCurrentChapter: () => ({ data: undefined }),
-    useMemberDisplayNames: () => ({ avatarTintFor: () => null }),
-    // A fresh link of its own, never the read's, which may have gone stale.
-    useTaskPhotoUrl: (_taskId: string, photo: { id: string } | null) => ({
-      data: photo ? `https://fresh.example/${photo.id}` : undefined,
-      isError: false,
-    }),
-    useConfirmTask: () => write(state.confirm),
-    useApproveTaskExtension: () => write(state.approve),
-    useRejectTask: () => write(state.reject),
-    useDeclineTaskExtension: () => write(vi.fn()),
-    useRequestTaskExtension: () => write(vi.fn()),
-    useRequestTaskPhotoUploadUrl: () => write(vi.fn()),
-    useReleaseTask: () => write(vi.fn()),
-    useRemoveFromTaskGroup: () => write(vi.fn()),
-    useDeleteTask: () => write(vi.fn()),
-    useTasks: () => ({ data: [] }),
-    useUpdateTask: () => write(vi.fn()),
-    useSetSubtaskDone: () => write(state.tick),
-    useAddSubtask: () => write(state.addStep),
-    // The × removes at once and offers Undo (`useRemoveStepWithUndo`).
-    useRemoveStepWithUndo: () => ({
-      pending: false,
-      remove: state.removeStep,
-    }),
-  };
-});
+vi.mock("@repo/hooks/use-chapter-accent", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chapter-accent")>()),
+  useChapterAccent: () => null,
+}));
+vi.mock("@repo/hooks/use-now", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-now")>()),
+  useNow: () => new Date(2026, 11, 3, 12).getTime(),
+}));
+vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chapters")>()),
+  useCurrentChapter: () => ({ data: undefined }),
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
+  useMemberDisplayNames: () => ({ avatarTintFor: () => null }),
+}));
+vi.mock("@repo/hooks/use-task-extensions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-task-extensions")>()),
+  useApproveTaskExtension: () => write(state.approve),
+  useDeclineTaskExtension: () => write(vi.fn()),
+  useRequestTaskExtension: () => write(vi.fn()),
+}));
+vi.mock("@repo/hooks/use-open-tasks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-open-tasks")>()),
+  useReleaseTask: () => write(vi.fn()),
+}));
 
 import { taskScreenControls, toTaskRow } from "@repo/hooks/task-page";
 import { TASK_PAGE_WORDS, taskPageMeta } from "@repo/hooks/use-task-page";

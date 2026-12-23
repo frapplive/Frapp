@@ -19,7 +19,6 @@ import { ChapterDocumentService } from './chapter-document.service';
 import { EventService } from './event.service';
 import { inviteStatus } from './invite.service';
 import { RbacService } from './rbac.service';
-import { StudyService } from './study.service';
 
 /** One line of the setup checklist, with what the chapter has so far. */
 export interface ChapterSetupLine {
@@ -31,7 +30,7 @@ export interface ChapterSetupLine {
   waiting: number | null;
   /** `roles`: the caller is the only one who holds an office. */
   only_you: boolean;
-  /** The event's, document's or zone's name, once there is one. */
+  /** The event's or document's name, once there is one. */
   name: string | null;
   /** When the named event starts: an instant, or the plain day of a dated one. */
   starts_at: string | null;
@@ -75,7 +74,6 @@ export class ChapterSetupService {
     private readonly tierRepo: IRoleTierRepository,
     private readonly events: EventService,
     private readonly documents: ChapterDocumentService,
-    private readonly study: StudyService,
   ) {}
 
   async read(
@@ -93,7 +91,6 @@ export class ChapterSetupService {
       roles: () => this.roles(chapterId, userId),
       event: () => this.event(chapterId, userId, now),
       document: () => this.document(chapterId, userId),
-      'study-zone': () => this.studyZone(chapterId),
     };
     return {
       lines: await Promise.all(
@@ -177,18 +174,5 @@ export class ChapterSetupService {
   ): Promise<ChapterSetupLine> {
     const name = await this.documents.firstVisibleTitle(chapterId, userId);
     return { ...EMPTY, key: 'document', done: name !== null, name };
-  }
-
-  /** Active zones only: members can study in no other. */
-  private async studyZone(chapterId: string): Promise<ChapterSetupLine> {
-    const zone = (await this.study.listGeofences(chapterId)).find(
-      (candidate) => candidate.is_active,
-    );
-    return {
-      ...EMPTY,
-      key: 'study-zone',
-      done: zone !== undefined,
-      name: zone?.name ?? null,
-    };
   }
 }

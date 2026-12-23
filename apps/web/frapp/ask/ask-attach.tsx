@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type ReactElement } from "react";
+import { type ReactElement } from "react";
 import {
   useAskAttachChoices,
   type AskPhotoAttached,
@@ -164,7 +164,6 @@ export function AskAttachPlus({
   /** Photo was picked: open the file picker. */
   onPhoto: () => void;
 }) {
-  const chosen = useRef<AskAttachedKind | null>(null);
   const photo: MenuEntry = {
     label: ASK_ATTACH_COPY.photo,
     icon: <S.photo />,
@@ -179,9 +178,9 @@ export function AskAttachPlus({
       icon: <Symbol />,
       disabled: full,
       ...(full ? { detail: ASK_ATTACH_COPY.full } : {}),
-      onSelect: () => {
-        chosen.current = kind;
-      },
+      // The list opens over the field and takes the focus.
+      movesFocus: true,
+      onSelect: () => onChoose(kind),
     };
   })];
   return (
@@ -190,15 +189,6 @@ export function AskAttachPlus({
       align="start"
       label={ASK_ATTACH_COPY.attach}
       entries={entries}
-      // The list opens over the field and takes the focus, so it doesn't go
-      // back to the plus.
-      onCloseAutoFocus={(event) => {
-        const kind = chosen.current;
-        chosen.current = null;
-        if (!kind) return;
-        event.preventDefault();
-        onChoose(kind);
-      }}
       trigger={
         <IconButton label={ASK_ATTACH_COPY.attach} corner="flush">
           <S.plus aria-hidden="true" />

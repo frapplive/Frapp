@@ -28,16 +28,16 @@ describe('EventController.getOne', () => {
       CHANNELS,
     );
 
-    await expect(controller.getOne('ch-1', 'evt-1', 'user-1')).resolves.toEqual(
-      {
-        id: 'evt-1',
-        chapter_id: 'ch-1',
-        name: 'Meeting',
-        check_in_needs_code: true,
-        can_take_attendance: true,
-        can_decide_excuses: false,
-      },
-    );
+    await expect(
+      controller.getOne('ch-1', 'evt-1', 'user-1', { hours: false }),
+    ).resolves.toEqual({
+      id: 'evt-1',
+      chapter_id: 'ch-1',
+      name: 'Meeting',
+      check_in_needs_code: true,
+      can_take_attendance: true,
+      can_decide_excuses: false,
+    });
     expect(findById).toHaveBeenCalledWith('evt-1', 'ch-1', 'user-1');
     expect(checkInNeedsCode).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'evt-1', chapter_id: 'ch-1' }),
@@ -48,6 +48,7 @@ describe('EventController.getOne', () => {
       expect.objectContaining({ id: 'evt-1' }),
       'ch-1',
       'user-1',
+      { hours: false },
     );
   });
 
@@ -62,9 +63,9 @@ describe('EventController.getOne', () => {
       CHANNELS,
     );
 
-    await expect(controller.getOne('ch-1', 'evt-1', 'user-1')).rejects.toThrow(
-      'Event not found',
-    );
+    await expect(
+      controller.getOne('ch-1', 'evt-1', 'user-1', { hours: false }),
+    ).rejects.toThrow('Event not found');
     expect(checkInNeedsCode).not.toHaveBeenCalled();
   });
 });

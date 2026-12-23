@@ -84,66 +84,6 @@ Follow the internal promotion and rollback runbooks when promoting schema change
 - `docs/ops/database/promotion.md`
 - `docs/ops/db-rollback-playbook.md`
 
-### Edge Functions
-
-The repo has one Supabase Edge Function, `discord-attachment-copy` (`supabase/functions/`). It copies
-a Discord bot import's attachments from Discord's CDN into the `chat-archive` bucket, so the bytes
-never pass through the API ([ADR-26](../../../spec/architecture/adr/adr-26.md), #2848).
-The API's `SupabaseArchiveMediaCopier` is its only caller.
-
-**How it deploys.** Only through CI, never by hand. `_deploy.yml` runs
-`scripts/ci/deploy-edge-functions.mjs` after the migrations and before the API:
-
-- on staging, every run whose plan is not `stale`;
-- on production, a real `full` run.
-
-The script checks the injected `SUPABASE_PROJECT_REF` against `.github/environments.json`, as the
-migrations do. It then runs `supabase functions deploy <name> --use-api --project-ref <ref>` for
-each function, so Supabase bundles it and the job needs no Docker. Order and gating:
-[CI/CD § How Deployments Are Gated](ci-cd.md#how-deployments-are-gated).
-
-**Its credential.** `SUPABASE_FUNCTIONS_DEPLOY_TOKEN`, one per Infisical environment. It is a
-scoped access token for that environment's project alone, with only the **Edge Functions**
-read-write permission. The read-only `SUPABASE_ACCESS_TOKEN` cannot deploy a function.
-[`ENV_REFERENCE.md` § CD Secrets](../../internal/environment/ENV_REFERENCE.md#cd-secrets-deploy-workflows-only)
-says how to mint it. When it is missing, the deploy refuses the run before anything is written, at
-**Check the config before anything is written**, wherever this step would deploy a function: staging
-unless its plan is `stale`, and every production `full` run, dry runs included
-([#3112](https://github.com/pdcarlson/Frapp/issues/3112)).
-
-**Its settings.**
-
-- **`verify_jwt = false`**, in `supabase/config.toml`, which the deploy reads. The function checks the
-  caller's service credential itself, and that check also accepts the newer `sb_secret_…` keys, which
-  the platform's JWT check refuses.
-- **How it checks the caller** (`callerVerdict` in `handler.ts`). A key that matches the function's own
-  `SUPABASE_SERVICE_ROLE_KEY` or one of its `SUPABASE_SECRET_KEYS` byte for byte is accepted with no
-  network call. Any other key goes to Auth's admin API (`/auth/v1/admin/users`, the exact query is in
-  `callerVerdict`) and is accepted only on a 200, which Auth gives a service credential and nothing else,
-  whatever its bytes. That second step exists because on staging the API's legacy key matched neither of
-  the function's, so every copy got a 401 (#2981). Auth answering 401 or 403 makes the request a 401.
-  Auth answering anything else, failing, or not answering within `AUTH_CHECK_TIMEOUT_MS` makes it a 503
-  that names the cause, which the API retries and logs. Storage writes always use the function's own
-  key, never the caller's.
-- **No secrets of its own.** It reads the platform's default `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
-  and `SUPABASE_SECRET_KEYS`.
-- **No region pin.** `frapp-prod` is in `us-east-2`, which Edge Functions do not offer as an
-  invocation region.
-
-**Limits it is built around** (Supabase [`functions/limits`](https://supabase.com/docs/guides/functions/limits),
-read 2026-09-29): 256 MB of memory, 2 s of CPU per request with async I/O excluded, and a
-**150 s request idle timeout**, past which the caller gets a 504. So a call works to its own time and
-byte budget, answers well before that, and hands back what it did not get to as `deferred` for the API
-to send again. The budgets, and why each is set where it is, are the constants at the top of
-`supabase/functions/discord-attachment-copy/handler.ts`.
-
-**To check it is deployed:** Supabase MCP `list_edge_functions` for the project, or the dashboard's
-**Edge Functions** page. Its logs are there too. Every deploy that ships also calls it once the way
-the API does, with the key Infisical holds for the API, and fails when it refuses that key
-([`ci-cd.md` § Deploy verification](ci-cd.md#deploy-verification), #2990). A bot import whose copy service is missing or
-refusing the API fails with *"Could not copy attachments into the archive: the copy service
-answered …"* on the job.
-
 ### Collect Keys
 
 For each project, note its URL, `https://<project-ref>.supabase.co` (`SUPABASE_URL` /
@@ -162,19 +102,19 @@ each since [#2583](https://github.com/pdcarlson/Frapp/issues/2583)). Write in th
 Authentication → URL Configuration / SMTP Settings, or with `PATCH` on the same path using a
 personal token that can write; no stored CI token can.
 
-| Setting | `frapp-prod` | `frapp-staging` |
+| Setting | `frapp-prod` (the daily run checks these) | `frapp-staging` (nothing checks these since 2026-12-22, #7643) |
 | --- | --- | --- |
 | Site URL | `https://app.frapp.live` (read 2026-09-07) | `https://app.staging.frapp.live` (read 2026-09-07) |
 | Redirect allow list | `https://app.frapp.live`, `https://api.frapp.live`, **`frapp://**`**, **`https://app.frapp.live/**`** (read 2026-09-07) | `https://app.staging.frapp.live`, `https://api-staging.frapp.live`, `exp://localhost:8081`, **`frapp://**`**, **`https://app.staging.frapp.live/**`** (read 2026-09-07) |
-| Email confirmations | required (`mailer_autoconfirm: false`; asserted daily as `auth-email-confirm` since #3776, which hands an invite's token to an account whose address is confirmed) | required (asserted daily as `auth-email-confirm`) |
+| Email confirmations | required (`mailer_autoconfirm: false`; asserted daily as `auth-email-confirm` since #3776, which hands an invite's token to an account whose address is confirmed) | required (last checked 2026-12-22) |
 | Custom SMTP | **on** — Resend `smtp.resend.com:465`, user `resend`, From `Signet <no-reply@mail.frapp.live>` (owner send proof 2026-09-09 ~23:07Z from `https://app.frapp.live`). Target sender name `Frapp`: [ADR-25 step 3](#adr-25-step-3-the-sender-becomes-frapp) | **on** — Resend `smtp.resend.com:465`, From `Signet <no-reply@mail.staging.frapp.live>` (owner send proof 2026-09-09 from `https://app.staging.frapp.live`). Target sender name `Frapp`: [ADR-25 step 3](#adr-25-step-3-the-sender-becomes-frapp) |
-| Auth email rate limit | **300 per hour** (owner dashboard toast 2026-09-09) | **300 per hour** (owner dashboard 2026-09-09; asserted daily as `auth-smtp`) |
+| Auth email rate limit | **300 per hour** (owner dashboard toast 2026-09-09) | **300 per hour** (owner dashboard 2026-09-09) |
 | Sign-ups and sign-ins (`rate_limit_otp`, per 5 min per IP) | **150** (owner dashboard 2026-11-06, raised from the default 30 for migration day, [#925](https://github.com/pdcarlson/Frapp/issues/925)) | unread |
 | Token verifications (`rate_limit_verify`, per 5 min per IP) | **150** (owner dashboard 2026-11-06, raised from the default 30, #925) | unread |
 | Token refreshes (`rate_limit_token_refresh`, per 5 min per IP) | **300** (owner dashboard 2026-11-06, raised from the default 150, #925) | unread |
 | Password minimum length | 6 | 6 |
-| Emailed code length ("Email OTP Length", Authentication → Sign In / Providers → Email; `mailer_otp_length`) | **6**, the length the apps' code boxes take. It was **8** until 2026-12-18: the owner's first sign-up on a store build got an 8-digit code the app could not take, so no emailed code had ever worked on production. He set 6 that day, and the first run to assert the length passed (22:24Z). Asserted daily as `auth-email-code` | **must be 6**. Read as **8** on 2026-12-18 by the first run to assert it (alert [#2106](https://github.com/frapplive/Frapp/issues/2106)), so emailed codes could not be entered there either; password, Apple and Google sign-in were unaffected. Asserted daily as `auth-email-code` |
-| Leaked password protection ("Prevent use of leaked passwords", Authentication → Sign In / Providers → Email; Pro plan and up) | **on** (owner 2026-09-29; security advisor clear at 21:14Z; asserted daily as `auth-leaked-password`) | **on** (owner 2026-09-29; security advisor clear at 21:31Z; asserted daily as `auth-leaked-password`) |
+| Emailed code length ("Email OTP Length", Authentication → Sign In / Providers → Email; `mailer_otp_length`) | **6**, the length the apps' code boxes take. It was **8** until 2026-12-18: the owner's first sign-up on a store build got an 8-digit code the app could not take, so no emailed code had ever worked on production. He set 6 that day, and the first run to assert the length passed (22:24Z). Asserted daily as `auth-email-code` | **must be 6**. Read as **8** on 2026-12-18 by the first run to assert it (alert [#2106](https://github.com/frapplive/Frapp/issues/2106)), so emailed codes could not be entered there either; password, Apple and Google sign-in were unaffected. Still 8 on 2026-12-22, the last run that checked it |
+| Leaked password protection ("Prevent use of leaked passwords", Authentication → Sign In / Providers → Email; Pro plan and up) | **on** (owner 2026-09-29; security advisor clear at 21:14Z; asserted daily as `auth-leaked-password`) | **on** (owner 2026-09-29; security advisor clear at 21:31Z) |
 | Custom access-token hook | `public.custom_access_token_hook` (enabled) | same |
 
 **The per-IP Auth limits were raised on `frapp-prod` on 2026-11-06 ([#925](https://github.com/pdcarlson/Frapp/issues/925)).** About 100 members sign in at once on migration day ([#2776](https://github.com/pdcarlson/Frapp/issues/2776)), many from one campus IP, and at the default 30 per 5 minutes the sign-in and verification buckets would refuse part of the chapter. The web email-link `verifyOtp` (gone since #6136) and the PKCE `exchangeCodeForSession` run server-side in `apps/web/app/auth/callback/route.ts`, so GoTrue counts those against the web host's egress IPs, shared by every web member, not the member's own IP. *2026-11-26: a code typed on web is verified from the member's browser (#6134), so it counts against the member's own IP. 2026-12-17: the emails carry no link at all (#6136), so only Google and Apple returns go through the callback.* The values were set in the dashboard, not read through the Management API (agent sandboxes can't reach `api.supabase.com`), and nothing asserts them daily yet. Staging still has whatever it had; match it before the migration-day rehearsal.
@@ -201,8 +141,8 @@ with the unauthenticated probe `GET /auth/v1/verify?token=<invalid>&type=magicli
 (with a valid `apikey`): GoTrue answers with a redirect to `redirect_to` when it is allowed and to
 the Site URL when it is not, so `redirect_to=https://api-staging.frapp.live/anything` (a path under
 a bare entry) went to the Site URL while `…/app.staging.frapp.live/join?token=abc` now goes through.
-`scripts/ci/staging-conformance.mjs` asserts both wildcards daily (`auth-redirects`), so this cannot
-silently revert or be forgotten on a new project. *2026-12-17 (#6136): no email send passes
+`scripts/ci/production-auth-conformance.mjs` asserts both wildcards on production daily
+(`auth-redirects`), so this cannot silently revert. *2026-12-17 (#6136): no email send passes
 `emailRedirectTo` any more; the web wildcard now admits the Google and Apple returns to
 `/auth/callback?next=…` and the desktop hand-off's `/auth/desktop` (table in
 [§ Auth OAuth providers](#auth-oauth-providers-google-and-apple)).*
@@ -232,7 +172,7 @@ names only; never paste values into Slack or git):
   templates were **intentionally not copied**.
 - Both projects are at **300/hour**. `_dmarc.frapp.live` is `v=DMARC1; p=none;`.
 
-`staging-conformance.mjs` asserts the host, that live From, `smtp_sender_name=Frapp`,
+`production-auth-conformance.mjs` asserts the host, that live From, `smtp_sender_name=Frapp`,
 and the send cap daily (`auth-smtp`) so a revert to the hosted 2/hour mailer, a leftover
 Signet sender, or the burned apex From cannot sit green. It also asserts the two Auth
 emails daily (`auth-email-code`, `checkAuthEmailCode`): the Magic Link template (Supabase's
@@ -245,7 +185,7 @@ must have 6 digits (`mailer_otp_length`, since [#8275](https://github.com/frappl
 production sent 8 while the apps' boxes took 6).
 
 Production SMTP is on, so the 07:45 `production-auth-conformance.yml` watchdog
-fails an empty host, as staging does. It requires `Frapp <no-reply@mail.frapp.live>`
+fails an empty host. It requires `Frapp <no-reply@mail.frapp.live>`
 at ≥300/hour and fails a burned apex From. It runs the same `auth-email-code` judgment on
 `frapp-prod`, whatever the SMTP state, so the 07:45 job fails a body that makes a link or
 lacks the code. Both used to be skipped while the host was empty (#2349).
@@ -315,8 +255,8 @@ Neither file is edited by hand. Both are written by
 `supabase-auth.email.spec.ts` fails when a file and the layout disagree. On Windows that
 npm script fails under `cmd.exe` until [#8117](https://github.com/frapplive/Frapp/issues/8117)
 lands; from `apps/api` in Git Bash, run `npx jest supabase-auth -u` instead. They print
-`{{ .Token }}` and make no link: `scripts/ci/__tests__/staging-conformance.test.mjs` runs
-`checkAuthEmailCode`'s judgment on both files, so a body the daily runs would fail fails CI
+`{{ .Token }}` and make no link: `scripts/ci/__tests__/conformance-checks.test.mjs` runs
+`checkAuthEmailCode`'s judgment on both files, so a body the daily run would fail fails CI
 first. A bare code-only body pasted before #6566 also passes conformance; the files replace it.
 
 The local stack sends the same two, from `supabase/templates/` (`supabase/config.toml`, where
@@ -325,8 +265,8 @@ locally, so only the sign-in code goes out unless a run turns them on). Restart 
 stack to pick them up.
 
 **Both projects must be code only.** `frapp-staging` and `frapp-prod` are to carry the two files
-above, and Staging conformance and Production Auth conformance fail either project's body if it
-makes a link or lacks the code (`auth-email-code`). Neither app handles an emailed link any
+above, and Production Auth conformance fails production's body if it makes a link or lacks the
+code (`auth-email-code`). Neither app handles an emailed link any
 more ([#6136](https://github.com/pdcarlson/Frapp/issues/6136), Paul: "delete everything related
 to magic links"), so a link pasted back would sign nobody in: the member still gets in with the
 code beside it. *2026-12-17: staging's pasted Magic Link body still made a link (incident
@@ -337,7 +277,7 @@ Paul confirms both.*
 **Who pastes them.** No session can: the Management API (`api.supabase.com`) is unreachable
 from agent sandboxes, and no stored token can write Auth config. Paul pastes them in the
 dashboard (frapp-staging or frapp-prod → Authentication → Emails → Templates: **Magic Link**,
-then **Confirm signup**) and dispatches that project's conformance workflow to confirm.
+then **Confirm signup**) and, for production, dispatches Production Auth conformance to confirm.
 
 *Paul, 2026-11-26: switch without forcing an update.* The minimum version was not raised for
 the switch. A phone build older than 0.15.0 (the first with #6134) keeps signing in with a
@@ -380,8 +320,9 @@ migration merged and not yet shipped reads as unreleased
    commit (unset, the new API default is already Frapp). After that deploy, the same three
    Auth settings on `frapp-prod`. Renaming Auth before the deploy would send Frapp sign-in
    mail beside Signet invite mail from the older build.
-3. **Confirm.** Dispatch Staging conformance and Production Auth conformance, then update
-   the table above with the values read and the date.
+3. **Confirm.** Dispatch Production Auth conformance, then update the table above with
+   the values read and the date. *2026-12-22 (#7643): staging's own conformance run is
+   gone, so nothing confirms step 1.*
 
 ### <a id="invite-mail-api-render"></a>Invite mail (API, Cloud Run)
 
@@ -456,7 +397,7 @@ Observation 2026-09-10 for the first two Google rows, **2026-09-13 for the Apple
 
 Why: the browser flow opens the Supabase authorize URL, so iOS asks `"Frapp" Wants to Use "<project-ref>.supabase.co" to Sign In` and Android shows that host in a Custom Tab. With Google's SDK, iOS asks for `google.com` and Android shows Google's account sheet. The app passes the SDK's ID token to `signInWithIdToken`, as native Sign in with Apple already does. Written 2026-11-06 from Google's and Supabase's docs, before anyone ran the steps; correct it from the consoles when they are run.
 
-1. **iOS client.** Google Cloud project `signet-frapp` → Google Auth Platform → Clients → Create client → type **iOS**, bundle ID `live.frapp.mobile`. Record its client ID in `apps/mobile/app.json` → `expo.extra.googleSignIn.iosClientId`. Frapp Staging is a separate app (`live.frapp.mobile.staging`), and Google ties an iOS client to one bundle ID, so it needs its own iOS client, recorded in `STAGING_GOOGLE_SIGN_IN` in `apps/mobile/app.config.js`, which the staging variant uses in place of `app.json`'s (2026-11-21). *2026-11-24: made by the owner as "iOS Client (staging)" in `signet-frapp`, Client ID `661618060468-60r0l5n3vck4g04u5n2p7ep3t4h1q67n.apps.googleusercontent.com` (his screenshot), and recorded there.* A change to `app.config.js` moves the staging runtime (`stagingRuntimeVersion` in `scripts/eas-update.mjs`), so `staging-app.yml` builds and uploads new Frapp Staging binaries after the next staging deploy on its own. Until it exists, every Google sign-in in Frapp Staging opens the `supabase.co` sheet. `app.config.js` then adds the package's config plugin with the reversed ID as a URL scheme (and lists it in `LSApplicationQueriesSchemes`), so this takes a **native build**. An update that sets the ID is safe but does nothing on a binary built without it: the app asks `canOpenURL` whether its own binary registers the scheme and stays on the browser flow when it doesn't, because Google's SDK crashes a release build that lacks it.
+1. **iOS client.** Google Cloud project `signet-frapp` → Google Auth Platform → Clients → Create client → type **iOS**, bundle ID `live.frapp.mobile`. Record its client ID in `apps/mobile/app.json` → `expo.extra.googleSignIn.iosClientId`. Frapp Staging is a separate app (`live.frapp.mobile.staging`), and Google ties an iOS client to one bundle ID, so it needs its own iOS client, recorded in `STAGING_GOOGLE_SIGN_IN` in `apps/mobile/app.config.js`, which the staging variant uses in place of `app.json`'s (2026-11-21). *2026-11-24: made by the owner as "iOS Client (staging)" in `signet-frapp`, Client ID `661618060468-60r0l5n3vck4g04u5n2p7ep3t4h1q67n.apps.googleusercontent.com` (his screenshot), and recorded there.* Nothing builds Frapp Staging since 2026-12-22 ([`mobile.md` § 6.8](mobile.md#68-frapp-staging)), so a change to either staging ID reaches no installed copy. Until the client exists, every Google sign-in in Frapp Staging opens the `supabase.co` sheet. `app.config.js` then adds the package's config plugin with the reversed ID as a URL scheme (and lists it in `LSApplicationQueriesSchemes`), so this takes a **native build**. An update that sets the ID is safe but does nothing on a binary built without it: the app asks `canOpenURL` whether its own binary registers the scheme and stays on the browser flow when it doesn't, because Google's SDK crashes a release build that lacks it.
 2. **Android client.** Same place, type **Android**, package `live.frapp.mobile`, SHA-1 of the Play **app signing** key (Play Console → App integrity → App signing), which signs every install from Play, internal testing included. A build installed outside Play (an EAS preview APK) is signed with the upload key instead and needs a second Android client with that SHA-1 (`npm run eas -- credentials`, from the repo root). Record one Android client's ID in `expo.extra.googleSignIn.androidClientId`. Frapp Staging needs its own Android client too, for package `live.frapp.mobile.staging` and its own signing key's SHA-1, recorded in `STAGING_GOOGLE_SIGN_IN`. *2026-11-24: made by the owner as "Android Client (staging)", Client ID `661618060468-mgt5cpb7s6m796u998tf821s8k8v3mbo.apps.googleusercontent.com`, and recorded there.* The SDK never reads it: Android signs in against the Web client, and Google matches the app by package and SHA-1. The field is the switch, because without the Android client every attempt ends in `DEVELOPER_ERROR` after the member has picked an account. Android needs no native config, so an update can turn it on for any binary built with the package; one built before it falls back to the browser.
 3. **Supabase Client IDs.** On `frapp-staging` and `frapp-prod` → Authentication → Providers → Google → **Client IDs**: add the iOS client ID after the Web client ID, comma-separated, Web client first. iOS tokens carry the iOS client as their audience; Android tokens carry the Web client named in `app.json`'s `webClientId`. That is staging's Web client, which `frapp-prod` no longer lists (2026-11-17), so on prod Android needs `app.json`'s `webClientId` changed to the production Web client first ([#4148](https://github.com/frapplive/Frapp/issues/4148)). The staging variant already names staging's (`STAGING_GOOGLE_SIGN_IN`, 2026-11-21); `frapp-staging`'s Client IDs take the staging iOS client.
 4. **Skip nonce check: On**, same page, both projects. The free SDK can't hand Supabase a raw nonce, and Google's iOS SDK puts its own nonce in the token, which Supabase rejects with the check on. Supabase's Google guide says to enable it for iOS. The cost: Supabase then accepts any unexpired Google ID token (about an hour) whose audience is in Client IDs, with nothing tying it to the request, so a leaked token can be replayed, and a token whose audience both projects list (the iOS client from step 3) works on both. Step 3 widens the same door: the iOS client is a public client, so another app could run Google sign-in with it and trade the token for a Frapp session, which a nonce would not stop either. Native Apple sign-in keeps its own nonce either way.
@@ -512,7 +453,7 @@ machine that downloaded it.
    2026-09-13, so it must be regenerated by 2027-03-13**, after which web Apple
    sign-in breaks with no deploy to correlate against. That date is derived from
    Apple's 6-month cap, not read off the issued token; decode the JWT's own `exp`
-   to confirm it. Nothing asserts this expiry — neither conformance script checks
+   to confirm it. Nothing asserts this expiry — the conformance run doesn't check
    the Apple provider — so it is tracked only by **#2192**, and by nothing that
    will surface on the day. A correct value starts
    `eyJ`; one starting `-----BEGIN PRIVATE KEY-----` is the `.p8` pasted by
@@ -536,7 +477,7 @@ machine that downloaded it.
    [§ Auth settings](#auth-settings-hosted-dashboard-or-management-api); read them
    there rather than from a second copy here. Neither project carries the other's
    origin, and that is deliberate: `checkAuthRedirects` in
-   `scripts/ci/staging-conformance.mjs` asserts exactly `${siteUrl}/**` plus
+   `scripts/ci/lib/conformance-checks.mjs` asserts exactly `${siteUrl}/**` plus
    `frapp://**`. Pasting the staging wildcard into production would let production
    GoTrue redirect a member onto a staging host. This list governs where GoTrue
    may send the member *afterward*; the `supabase.co/auth/v1/callback` URLs belong
@@ -603,8 +544,7 @@ Apple on web, and Google by the owner's report. So a staging check of their
 config can be written ([#2949](https://github.com/pdcarlson/Frapp/issues/2949)),
 though the native-only Apple client ids (the bundle id and `host.exp.Exponent`)
 are config no sign-in has exercised yet. `frapp-prod` has an observed Google
-sign-in and no Apple one. Neither conformance script checks either provider
-today.
+sign-in and no Apple one. The conformance run checks neither provider today.
 
 *2026-09-30 ([#2945](https://github.com/pdcarlson/Frapp/issues/2945)): this
 paragraph was headed "Not proven — and not only for Apple". It said no live

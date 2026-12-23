@@ -85,23 +85,17 @@ _2026-12-14, Paul: dues and member invoices removed from both front ends; API ke
 - **Grouping:** Multiple notifications from the same source collapsed into one.
 - **Per-channel mute:** Users can mute individual chat channels.
 - **Badge count:** Unread notifications plus what addresses the member in chat: @-mentions and unread direct messages ([`notifications.md`](../behavior/notifications.md) § Badge Count).
-- **Triggers:** Chat mentions, DMs, announcements, event reminders, point changes, study session events, billing alerts, admin notifications.
+- **Triggers:** Chat mentions, DMs, announcements, event reminders, point changes, study hours set for a member, billing alerts, admin notifications.
 - **In-app history:** All notifications stored in `notifications` table; viewable and dismissable.
 - **Preferences:** Per-category opt-in/opt-out.
 
-## Location & Study Hours
+## Study hours
 
-- **Mode:** Active, opt-in tracking only.
-- **Geofences:** An officer finds the place on a map (search or click) and draws the zone as a circle (a pin and a radius) or traces its outline, for approved study locations (e.g. campus library). Either way the server checks a polygon: a circle is stored with the polygon it derives from it.
-- **Session flow:**
-  1. User selects a geofence and taps "Start Studying."
-  2. API validates that the user's GPS coordinates are inside the polygon.
-  3. App enters dedicated **study mode screen** (timer, location status, progress, streak).
-  4. Client sends a heartbeat every 5 minutes with updated GPS (foreground only).
-  5. If the app goes to the background, the client tells the server and the session **pauses** — time stops accruing at that instant. Grace window (`pause_grace_minutes`, per study zone, default 5 minutes) before it auto-expires as `PAUSED_EXPIRED`, keeping only the minutes studied before the pause.
-  6. Server validates each heartbeat (point-in-polygon). Departure or GPS spoofing expires the session.
-  7. User stops session. Server calculates `total_foreground_minutes` and awards points via the Points service.
-- **Reward logic:** Chapter-configurable (e.g. 1 point per 30 minutes). Minimum session length required (e.g. 15 minutes).
+- **A session is a Calendar event.** The host marks who came and for how long.
+- **A timer for studying alone.** Start and Stop, on the phone and the web. It needs no location and stops itself at 3 hours.
+- **Who owes hours.** Whoever holds Manage study hours sets each person's amount, every week or once by a day. It is private to that person and those holders.
+
+Behavior: [`study-hours.md`](../behavior/study-hours.md). An event's own check-in by location is separate.
 
 ## Events & Attendance
 
@@ -166,7 +160,6 @@ _2026-12-14, Paul: dues and member invoices removed from both front ends; API ke
 - Admins archive the current leaderboard period with a label (e.g. "Fall 2025") and start a new one.
 - Points continue to accumulate (no data deleted). Leaderboard defaults to the new period; historical periods remain selectable.
 - Optional bulk role promotion (e.g. "New Member" → Actives, the role once called Member).
-- Study session configs carry forward.
 
 ## Reports & Export
 
@@ -225,7 +218,7 @@ Not every paid module has a slash command: a module gets one only when it has a 
 | Events | `events` | Calendar, RSVP, QR check-in, post-event points |
 | Tasks | `tasks` | Assignments, confirmations, points-on-completion |
 | Points | `points` | Earn/spend ledger, leaderboard |
-| Service Hours | `hours` | Time tracking with approval queue |
+| Service and study hours | `hours` | Service hours with an approval queue, and study hours ([`spec/behavior/study-hours.md`](../behavior/study-hours.md)) |
 | Dues | `dues` | Invoices, payment plans, scholarships, Stripe |
 | Polls | `polls` | Chapter votes, anonymous or named — anonymity **not built**, and not a small addition ([`spec/behavior/polls.md` § Anonymous polls](../behavior/polls.md#anonymous-polls)) |
 | Recruitment | `rush` | Candidate funnel, voting, bid management |
@@ -233,7 +226,6 @@ Not every paid module has a slash command: a module gets one only when it has a 
 | Documents | `documents` | Chapter-level docs (bylaws, policies, uploads), with posted minutes filed inside ([`chapter-docs.md` § Minutes](../behavior/chapter-docs.md#minutes)) |
 | Reports | `reports` | Health dashboard, nationals export, advisor digest |
 | Onboarding | `onboarding` | Structured new-member pathway |
-| Study zones | `geofences` | The places where a study session counts ([`spec/behavior/study-sessions.md`](../behavior/study-sessions.md)). An event's own check-in zone is drawn on the event and is not gated by this key |
 | Meetings | `meetings` | Minutes written by hand, or drafted from notes or a recording, with suggested tasks and one template per chapter ([`spec/behavior/meetings.md`](../behavior/meetings.md)) |
 | AI Q&A | `ai` | Ask-anything over meeting minutes, documents, structured data, announcements, and channel messages from members who agreed ([`spec/behavior/ai.md`](../behavior/ai.md)) |
 
@@ -255,21 +247,16 @@ A new chapter's officers get one **Set up your chapter** list instead of an offi
 | Give your exec their roles | `roles:manage` | always on | at least two people hold an office |
 | Schedule the first event | `events:create`, `events:update` and `members:view` (`events:update` keeps it with the officers who run the calendar, since every member can create an event) | `events` | the chapter has an event |
 | Upload the bylaws | `chapter_docs:upload` | `documents` | Resources has a document this officer can see |
-| Add a study zone | `geofences:manage` | `geofences` | the chapter has an active study zone |
 
 - An officer sees only the lines they can do, in a chapter's first 60 days. A council has no list.
 - It goes for good once every line of theirs is done, or when they press Hide setup, which has one Undo. Deleting the only event later doesn't bring it back. Both are kept per officer per chapter, as `setup-checklist` in `members.dismissed_ops_nudges`.
 - The row draws nothing until its read has loaded, and nothing when it fails; the page says it failed and offers a retry.
-- The phone can't draw a study zone, so that line opens the web app until the first one exists.
 
 ## Not-set-up features
 
-Nobody is sent to a feature that is on but that nobody has set up yet, when its screen could only say so. Two features qualify, and the web nav and the mobile You tab leave them out until the first item exists:
+Nobody is sent to a feature that is on but that nobody has set up yet, when its screen could only say so. One feature qualifies: **Documents** with nothing in it, for a viewer without `chapter_docs:upload`. Whoever can upload keeps it, because the upload is on that screen.
 
-- **Study hours** with no active study zone hides from everyone. _(Since #5950, 2026-11-24, neither list has a Study hours row to hide: web reads a member's sessions on their Profile, whose Study hours door is drawn only once they have a session, and the phone opens Study from the This semester gauge and New. The rule below stands for any entry point that comes back.)_ Zones are made on the web app's zone list, which the Chapter settings Study zones page's Zones row opens (`/settings?tab=geofences&page=study-zones`; `/geofences` redirects there), which neither Study screen links to, so an officer who manages zones would land on the same dead end; the [setup checklist](#setup-checklist) above sends them to that page instead. Only active zones count, because both Study screens list only those, and a zone that has sessions can't be deleted, so a chapter done with zones deactivates them. While the zones module (`geofences`) is off no zone can exist, so Study hours counts as not set up.
-- **Documents** with nothing in it hides from a viewer without `chapter_docs:upload`. Whoever can upload keeps it, because the upload is on that screen.
-
-The rule is shared by both clients (`useHiddenUnsetFeatures` in `@repo/hooks`), and it reads a feature's list only for a viewer it could hide the feature from, and only while the list's module is on. For Documents that read is only whether the viewer sees any file (`GET /v1/documents/any`, `useHasDocuments`, #7112), not the list. Nothing hides while the viewer's permissions, the chapter's modules or the list are still loading, or after the list's read fails: a row hides on a read that answers "none", or on its list's module being off. Only the entry points hide: the routes stay open, so a link into one still lands.
+_(2026-12-22: the new look doesn't do this. Resources shows Documents whenever the module is on, and the hook that hid it, `useHiddenUnsetFeatures`, went with the old screens in #8697.)_
 
 **Backwork is not one of them.** Members upload it themselves (`backwork:upload` is in the Member and New Member roles), so an empty library is theirs to start, and hiding it would hide the only way to add the first file. Its nav row is instead gated on `backwork:upload` or `backwork:admin`, the pair the library's read requires, so a viewer the library would refuse (Alumni, an officer whose roles carry neither) isn't sent to a page that can only fail.
 

@@ -6,22 +6,18 @@
 // `autoIncrement`) and prints it as "Incremented buildNumber from N to M"
 // (iOS) or "Incremented versionCode from N to M" (Android), or "Initialized
 // buildNumber with M" for an app's first build. That line is the only place a
-// local build reports the number, so every build step that records one reads
-// it here: the store builds in `.github/workflows/_mobile-build.yml` and the
-// staging builds in `.github/workflows/staging-app.yml`. One reader keeps them
+// local build reports the number, so both store builds
+// (`.github/workflows/_mobile-build.yml`) read it here. One reader keeps them
 // on one pattern when eas-cli changes its wording.
 //
 // It prints the number, or exits 1 with what it found on stderr, unless the
 // log holds exactly one: two would mean it can't tell which the binary
-// carries. What a miss means is each caller's call, and they differ on
-// purpose: a store build refuses to upload a binary it can't record, while a
-// staging build warns and ships it unrecorded.
+// carries. A store build then refuses to upload a binary it can't record.
 //
 // Node built-ins only: the store build runs it in a job that holds
 // EXPO_TOKEN. Every caller runs it from a sparse checkout of the trusted ref
 // (the commit the workflow file came from), never from the commit it is
-// building, which may predate this file: a rollback, or a staging deploy that
-// finished after a newer merge.
+// building, which may predate this file, as in a rollback.
 //
 // Usage: node scripts/ci/eas-build-number.mjs <log>
 // Unit tests: scripts/ci/__tests__/eas-build-number.test.mjs.

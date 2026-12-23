@@ -22,10 +22,10 @@
   1. **This ADR and the naming rule.** The naming rule in [`spec/ui/brand-identity.md`](../../ui/brand-identity.md) § 1 is its one canonical statement, and the specs and the skill that restated it now link to it.
   2. **The mobile binary.** This step is first because it is the beta's critical path, and each binary stays as shipped until its user updates.
      - *Code:*
-       - `expo.name`, the three iOS permission strings, and the in-app copy. That includes the Settings recovery paths to the app's location switch, which must match `expo.name` in the same build. One helper, `apps/mobile/lib/study/location-settings-path.ts`, returns every form of the path. *(Corrected 2026-11-05: this said `Settings → Frapp → …`, which is right only on iOS before 18. The path differs by OS and by iOS version, because iOS 18 put each app's page under an Apps row and the app installs from iOS 16.4, so the Start card and the location primer now name the member's own. Corrected 2026-12-18 (#8253): `frapp-naming.test.mjs` no longer pins each form to `expo.name`; it fails phone copy that says Signet and checks `expo.name` is Frapp.)*
-       - The local study-pause notification, the Stripe PaymentSheet merchant fallback, the calendar-export filename and PRODID, and the listing paste in `apps/mobile/store/README.md`.
+       - `expo.name`, the three iOS permission strings, and the in-app copy. That includes the Settings recovery paths to the app's location switch, which must match `expo.name` in the same build. One helper, `apps/mobile/lib/study/location-settings-path.ts`, returns every form of the path. *(Corrected 2026-11-05: this said `Settings → Frapp → …`, which is right only on iOS before 18. The path differs by OS and by iOS version, because iOS 18 put each app's page under an Apps row and the app installs from iOS 16.4, so the Start card and the location primer now name the member's own. Corrected 2026-12-18 (#8253): `frapp-naming.test.mjs` no longer pins each form to `expo.name`; it fails phone copy that says Signet and checks `expo.name` is Frapp. Corrected 2026-12-22 (#8758): the helper, the Start card and the location primer are gone with the old study timer, so nothing names the path now.)*
+       - The local study-pause notification (gone 2026-12-22, #8758), the Stripe PaymentSheet merchant fallback, the calendar-export filename and PRODID, and the listing paste in `apps/mobile/store/README.md`.
      - *Specs:*
-       - `spec/behavior/study-sessions.md` (the study-pause notification).
+       - `spec/behavior/study-sessions.md` (the study-pause notification). _(2026-12-22: the notification and the page are gone, #8758.)_
        - `spec/ui/design-system/writing.md` (the study and payment copy). Its § 7 Sign in title is shared by mobile s01 and web `/sign-in`, so this step splits that row per surface, and step 4 moves the web half.
        - `spec/ui/design-system/components.md` and `spec/ui/mobile/patterns.md` (the "Ask Signet" sheet header).
        - `spec/ui/mobile/screens.md` (the s01 wordmark).
@@ -35,7 +35,7 @@
        - The invite email's From name, subject and body.
        - The OpenAPI title and descriptions, with the regenerated contract.
        - A new forward migration renaming the system actor `Signet System` → `Frapp System`.
-       - The conformance naming checks in `scripts/ci/staging-conformance.mjs`, which `production-auth-conformance.mjs` reuses:
+       - The conformance naming checks in `scripts/ci/staging-conformance.mjs`, which `production-auth-conformance.mjs` reuses (*Corrected 2026-12-22 ([#7643](https://github.com/frapplive/Frapp/issues/7643)): they are in `scripts/ci/lib/conformance-checks.mjs`, and only production is checked*):
          - the constants `AUTH_SMTP_SENDER_NAME` and `AUTH_MAGIC_LINK_SUBJECT`; *Corrected 2026-12-17 ([#6136](https://github.com/pdcarlson/Frapp/issues/6136)): the subject constant is now `AUTH_SIGN_IN_CODE_SUBJECT`, and the check `auth-magic-link` (`checkAuthMagicLink`) is `auth-email-code` (`checkAuthEmailCode`).*
          - the `auth-smtp` check labels that say "the sender is Signet";
          - the `leftoverFrappMailerSubjectKeys` guard. It fails any `mailer_subjects_*` containing "Frapp" before the subject is compared, so it inverts to catch leftover Signet, with its lock `signet-mailer-subjects.test.mjs`. *2026-09-24: done in step 3 ([#2578](https://github.com/pdcarlson/Frapp/issues/2578)): the guard is now `leftoverSignetMailerSubjectKeys` and its lock `frapp-mailer-subjects.test.mjs`.*

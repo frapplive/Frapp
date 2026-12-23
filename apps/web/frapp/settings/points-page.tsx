@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import {
   FEATURE_PAGE_WORDS,
   type FeatureTab,
@@ -20,11 +21,10 @@ import {
 import {
   SERVICE_HISTORY_WORDS,
   SERVICE_REVIEW_WORDS,
-  STUDY_ZONES_WORDS,
   ledgerTitle,
   usePointsToolShown,
-  type PointsToolView,
 } from "@repo/hooks/points-tools";
+import { STUDY_HOURS_WORDS } from "@repo/hooks/study-hours";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import type { GoalMetric } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
@@ -48,19 +48,19 @@ import {
   ServiceHistoryView,
   ServiceReviewRow,
   ServiceReviewView,
-  StudyZonesRow,
-  StudyZonesView,
 } from "./points-tools";
 import { RowValue } from "./notifications-page";
 import { SavedNumberRow } from "./saved-field";
+import { StudyHoursRow, StudyHoursView } from "./study-hours";
 
 /**
- * Settings › Chapter › Points and hours (3F9, #7451; R12Chapter): three
- * tabs, Points, Service hours and Study hours, each with its module's
- * switch, then Rules and Goal, then Who can. Points' Rules are the two
- * limits on points added or taken by hand; Service hours' are the point
- * rate and the proof switch. A tab's goal opens inside the window
- * (`?view=goal-points`), with everyone's goal and any role's own.
+ * Settings › Chapter › Points and hours (3F9, #7451; R12Chapter): two
+ * tabs, Points and Hours, each with its module's switch, then Rules and
+ * Goal, Tools, then Who can. Points' Rules are the two limits on points
+ * added or taken by hand; Hours' are service hours' point rate and proof
+ * switch, with Study hours among its Tools (#8758). A tab's goal opens
+ * inside the window (`?view=goal-points`), with everyone's goal and any
+ * role's own.
  *
  * Every number saves on its own when its field is left, and
  * points are named in the chapter's own word (#6531). The model is
@@ -72,12 +72,12 @@ export function PointsPage({
   item,
 }: {
   view?: SettingsPageView;
-  /** A study zone the Study zones view opens its map editor on (`new` for a new one, #7713). */
+  /** Whose hours the Study hours view opens on (#8758). */
   item?: string;
 }) {
   const metric = goalOfView(view);
   const words = usePointWords();
-  const tool = view ? pointsTool(view, words, item) : undefined;
+  const tool = pointsTool(view, words, item);
   const opened = metric
     ? {
         key: goalView(metric),
@@ -97,22 +97,19 @@ function pointsParts(tab: FeatureTab, open: OpenFeatureView): FeatureTabParts {
     return {
       rules: <PointsRulesGroup />,
       goal,
-      more: <ToolsSection view="ledger" open={open} />,
+      more: <PointsTools open={open} />,
     };
   }
-  if (tab.id === "service") {
-    return {
-      rules: <ServiceRulesGroup />,
-      goal,
-      more: <ToolsSection view="service-history" open={open} />,
-    };
-  }
-  return { goal, more: <ToolsSection view="study-zones" open={open} /> };
+  return {
+    rules: <ServiceRulesGroup />,
+    goal,
+    more: <HoursTools open={open} />,
+  };
 }
 
-/** A tool's view inside the window: the ledger, service history or zones. */
+/** A tool's view inside the window: the ledger, service or study hours. */
 function pointsTool(
-  view: SettingsPageView,
+  view: SettingsPageView | undefined,
   words: ReturnType<typeof usePointWords>,
   item?: string,
 ): FeatureView | undefined {
@@ -133,52 +130,64 @@ function pointsTool(
       body: <ServiceReviewView />,
     };
   }
-  if (view === "study-zones") {
+  if (view === "study-hours") {
     return {
       key: view,
-      title: STUDY_ZONES_WORDS.title,
-      body: <StudyZonesView item={item} />,
+      title: STUDY_HOURS_WORDS.title,
+      body: <StudyHoursView item={item} />,
+      whole: true,
     };
   }
   return undefined;
 }
 
-/**
- * A tab's Tools: the tool's row, under its heading, drawn only for a viewer
- * who has the tool (the page's other sections are drawn only when given).
- */
-function ToolsSection({
-  view,
-  open,
-}: {
-  view: PointsToolView;
-  open: OpenFeatureView;
-}) {
+/** Points' Tools: the ledger, for a viewer who can read it. */
+function PointsTools({ open }: { open: OpenFeatureView }) {
+  const openTool = useOpenTool(open);
+  if (!usePointsToolShown("ledger")) return null;
+  return (
+    <ToolsSection>
+      <PointsLedgerRow onOpen={() => openTool("ledger")} />
+    </ToolsSection>
+  );
+}
+
+/** Hours' Tools: study hours, then service hours to review and reviewed. */
+function HoursTools({ open }: { open: OpenFeatureView }) {
+  const openTool = useOpenTool(open);
+  const study = usePointsToolShown("study-hours");
+  const service = usePointsToolShown("service-history");
+  if (!study && !service) return null;
+  return (
+    <ToolsSection>
+      <StudyHoursRow />
+      {service ? (
+        <>
+          <ServiceReviewRow onOpen={() => openTool("service-review")} />
+          <ServiceHistoryRow onOpen={() => openTool("service-history")} />
+        </>
+      ) : null}
+    </ToolsSection>
+  );
+}
+
+function useOpenTool(open: OpenFeatureView) {
   const words = usePointWords();
-  const shown = usePointsToolShown(view);
-  if (!shown) return null;
-  const onOpen = () => {
+  return (view: SettingsPageView) => {
     const tool = pointsTool(view, words);
     if (tool) open(tool);
   };
+}
+
+/**
+ * A tab's tools under their heading. The rows are drawn only for a viewer
+ * who has one (the page's other sections are drawn only when given).
+ */
+function ToolsSection({ children }: { children: ReactNode }) {
   return (
     <section className="fr:flex fr:flex-col fr:gap-1">
       <SectionHeader title={FEATURE_PAGE_WORDS.sections.tools} />
-      <Group>
-        {view === "ledger" ? <PointsLedgerRow onOpen={onOpen} /> : null}
-        {view === "service-history" ? (
-          <ServiceReviewRow
-            onOpen={() => {
-              const tool = pointsTool("service-review", words);
-              if (tool) open(tool);
-            }}
-          />
-        ) : null}
-        {view === "service-history" ? (
-          <ServiceHistoryRow onOpen={onOpen} />
-        ) : null}
-        {view === "study-zones" ? <StudyZonesRow onOpen={onOpen} /> : null}
-      </Group>
+      <Group>{children}</Group>
     </section>
   );
 }
@@ -343,7 +352,6 @@ function ServiceRulesGroup() {
 const GOAL_MARK: Readonly<Record<GoalMetric, { "data-setting": string }>> = {
   points: settingMark("points-goal"),
   service: settingMark("service-goals"),
-  study: settingMark("study-goals"),
 };
 
 /** A tab's Goal: one row with everyone's goal, opening the goal's view. */

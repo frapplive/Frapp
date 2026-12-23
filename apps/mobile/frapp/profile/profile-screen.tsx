@@ -55,7 +55,6 @@ import { ProfileTop } from "./profile-top";
 import { RolesSheet } from "./roles-sheet";
 import { RecordPage } from "./record-page";
 import { StatusSheet } from "./status-sheet";
-import { useProfileStudy } from "./study-panel";
 import { usePointWords } from "@repo/hooks/use-point-words";
 
 /**
@@ -65,8 +64,8 @@ import { usePointWords } from "@repo/hooks/use-point-words";
  * `frapp/profile/profile-pane.tsx` draws the same, in the same order.
  *
  * Top to bottom: your photo as a poster with your name and status on it, or
- * a portrait when you have no photo (`profile-top.tsx`); your points and
- * service hours as two numbers, each opening its page; then one card: Bio,
+ * a portrait when you have no photo (`profile-top.tsx`); your points, service
+ * hours and study hours (#8758), each opening its page; then one card: Bio,
  * Roles (three named, "and N more", the whole list on a press), your facts,
  * and your chapter's own fields. A fact is read as a fact: no pencils. One
  * you can change opens Edit profile on its field when pressed; your empty
@@ -127,7 +126,7 @@ export function ProfileScreen({
   );
   const tabs = profileTabs({ points: pointsOn, hours: hoursOn });
   const shownTab = tabs.includes(tab) ? tab : "about";
-  // The two numbers are the same reads the pages lead with, so a number and
+  // The numbers are the same reads the pages lead with, so a number and
   // the page it opens never disagree.
   const pointsRead = useMyPoints("semester", undefined, { enabled: pointsOn });
   const standing = useActivityStanding({ enabled: hoursOn });
@@ -136,27 +135,6 @@ export function ProfileScreen({
     hours: { on: hoursOn, standing: standing.data },
     words,
   });
-  // The study session lives here, not in the Study panel, so a move to
-  // another page doesn't stop its heartbeat or its pause on leaving the app
-  // (#7438).
-  const { study, primer } = useProfileStudy({
-    shown: shownTab === "hours" && hoursView === "study",
-  });
-  // A running session is never hidden: when one turns up (adopted from the
-  // server on opening, or started here), Profile shows it, once per session.
-  const sessionId = study.session?.id ?? null;
-  // Shown through `show`, so the route names Study too and a notice that
-  // names another page still moves it.
-  const revealedRef = useRef<string | null>(null);
-  const showRef = useRef(show);
-  useEffect(() => {
-    showRef.current = show;
-  });
-  useEffect(() => {
-    if (!sessionId || revealedRef.current === sessionId) return;
-    revealedRef.current = sessionId;
-    showRef.current("hours", "study");
-  }, [sessionId]);
   // Android's back on Points or Hours goes back to the profile, as the
   // header's arrow does, rather than out of the app. Only while this tab is
   // in front (every tab stays mounted), and one subscription for the page's
@@ -260,7 +238,6 @@ export function ProfileScreen({
         pickable={pickable}
       />
       {details.editors}
-      {primer}
     </>
   );
 
@@ -278,7 +255,6 @@ export function ProfileScreen({
           <HoursTab
             view={hoursView}
             onView={pickHoursView}
-            study={study}
             logRequested={opening?.logHours ?? false}
             onLogOpened={onLogOpened}
           />
@@ -388,8 +364,10 @@ export function ProfileScreen({
         photoEntries={photoEntries}
         points={figures.points}
         hours={figures.hours}
+        study={figures.study}
         onPoints={() => pickTab("points")}
-        onHours={() => pickTab("hours")}
+        onHours={() => show("hours", "service")}
+        onStudy={() => show("hours", "study")}
       />
       {card.length > 0 ? (
         <View style={styles.card}>

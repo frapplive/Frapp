@@ -37,6 +37,7 @@ import { EventsPlace } from "./events-place";
 const state = vi.hoisted(() => ({
   page: { status: "loading" } as unknown,
   minutes: { status: "none" } as unknown,
+  notYet: { status: "hidden" } as unknown,
   meetingMinutes: { status: "loading" } as unknown,
   meetingPart: { status: "loading" } as unknown,
   partElsewhere: null as unknown,
@@ -106,9 +107,11 @@ vi.mock("@/lib/address/address", () => ({
   closeAddress: state.close,
   pushAddressHref: state.pushHref,
 }));
-// The slot's states while nothing is posted are `minutes-not-yet.spec.tsx`'s.
-vi.mock("@repo/hooks/minutes-not-yet", () => ({
-  useMinutesNotYet: () => ({ status: "hidden" }),
+// The slot's states while nothing is posted are `minutes-not-yet.spec.tsx`'s;
+// here, only that a study session draws no card to start them (#8758).
+vi.mock("@repo/hooks/minutes-not-yet", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/minutes-not-yet")>()),
+  useMinutesNotYet: () => state.notYet,
 }));
 vi.mock("@repo/hooks/event-minutes", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-minutes")>()),
@@ -141,36 +144,36 @@ vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
   // A Not tasks row's Assign and Make a task (#6062).
   useMakeActionItemTask: () => ({ mutateAsync: state.make, isPending: false }),
 }));
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
+vi.mock("@repo/hooks/use-open-tasks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-open-tasks")>()),
   useCreateOpenTask: () => ({ mutateAsync: vi.fn() }),
+}));
+vi.mock("@repo/hooks/use-events", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-events")>()),
   useDeleteEvent: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   // `/events` reads who may open its forms (#7008); none opens here.
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+  // To tell's picker (#7531) lists the viewer's conversations.
+  useViewerUserId: () => "me",
+}));
+vi.mock("@repo/hooks/use-event-excuses", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-event-excuses")>()),
   useDecideEventExcuse: () => ({ mutate: vi.fn(), isPending: false }),
   useSendEventExcuse: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useEditEventExcuse: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useWithdrawEventExcuse: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+vi.mock("@repo/hooks/use-ai-suggestions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-ai-suggestions")>()),
   useAcceptAiSuggestion: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
+vi.mock("@repo/hooks/use-ai-report", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-ai-report")>()),
   useAiReportPolicy: () => ({ data: { keeps_text: true }, isError: false }),
   useReportAi: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useMemberDisplayNames: () => ({
-    byId: {},
-    nameFor: (id: string) => id,
-    avatarFor: () => null,
-    avatarTintFor: () => null,
-  }),
-  // To tell's picker (#7531) lists the viewer's conversations.
-  useViewerUserId: () => "me",
-  useChannels: () => ({
-    data: [
-      { id: "c-general", name: "general", type: "PUBLIC", member_ids: [] },
-    ],
-    isPending: false,
-    isError: false,
-    isFetching: false,
-    refetch: vi.fn(),
-  }),
 }));
 // To tell's picker reads its list in the shared hook
 // (`@repo/hooks/use-forward-destinations`, #7062), by its own paths.
@@ -188,7 +191,12 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
-  useMemberDisplayNames: () => ({ byId: {} }),
+  useMemberDisplayNames: () => ({
+    byId: {},
+    nameFor: (id: string) => id,
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
 }));
 // A To tell row's words for a conversation read the chat (#7531).
 vi.mock("@repo/hooks/minutes-tell", () => ({
@@ -327,9 +335,10 @@ const page: Ready = {
   event: { id: "e1", name: "Chapter" } as Ready["event"],
   phase: "past",
   type: { name: "Chapter meeting", color: null },
+  studySession: false,
   required: false,
   when: "Sunday, November 29 · 6:48 – 7:48 PM",
-  meta: "43 of 50 came",
+  meta: "Third Floor Lounge",
   facts: [],
   description: null,
   attachments: [],
@@ -340,6 +349,7 @@ const page: Ready = {
   attendanceAction: null,
   attendanceComplete: false,
   cameLine: "43 of 50 came",
+  ownStudy: null,
   startNow: null,
   live: null,
   liveReading: false,
@@ -502,6 +512,7 @@ beforeEach(() => {
   state.toast.mockReset();
   state.page = page;
   state.minutes = { status: "none" };
+  state.notYet = { status: "hidden" };
   state.people = { status: "ready", missed: [], came: [] };
   state.part = { status: "loading" };
   state.params = new URLSearchParams("event=e1");
@@ -662,6 +673,25 @@ describe("a meeting's minutes on its event page", () => {
       screen.getByRole("menuitem", { name: /Edit minutes/ }),
     );
     expect(state.pushHref).toHaveBeenCalledWith("/events?minutes=m1");
+  });
+
+  it("offers no minutes to start at a study session", () => {
+    state.notYet = {
+      status: "start",
+      meetingId: null,
+      role: "author",
+      authorName: null,
+    };
+    const { rerender } = render(<EventPage eventId="e1" />);
+    expect(
+      screen.getByRole("button", { name: "Take meeting notes" }),
+    ).toBeTruthy();
+    state.page = { ...page, studySession: true };
+    rerender(<EventPage eventId="e1" />);
+    expect(screen.getByText("43 of 50 came")).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Take meeting notes" }),
+    ).toBeNull();
   });
 
   it("says so when the minutes can't be read, and keeps the event", () => {

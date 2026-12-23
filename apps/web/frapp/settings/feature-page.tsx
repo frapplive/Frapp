@@ -2,7 +2,7 @@
 
 import { failureLine } from "@repo/hooks/error-copy";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import {
   FEATURE_PAGE_WORDS,
   featurePage,
@@ -52,7 +52,24 @@ export type FeatureTabParts = {
 };
 
 /** A view opened from a row: a tool, or one permission's Who can. */
-export type FeatureView = { key: string; title: string; body: ReactNode };
+export type FeatureView = {
+  key: string;
+  title: string;
+  body: ReactNode;
+  /**
+   * The body draws its own way back and title (`useFeatureViewBack`): a
+   * view with an action beside its title, or a page inside it.
+   */
+  whole?: boolean;
+};
+
+const FeatureViewBack = createContext<{ to: string; onBack: () => void }>({
+  to: "",
+  onBack: () => undefined,
+});
+
+/** Where a `whole` view goes back to: the tab it opened from. */
+export const useFeatureViewBack = () => useContext(FeatureViewBack);
 
 export type OpenFeatureView = (view: FeatureView) => void;
 
@@ -71,8 +88,18 @@ export function FeaturePage({
   const pathname = usePathname();
   const params = useSearchParams();
   const tab = featureTabFrom(page, params.get("tab"));
-  const [view, setView] = useState<FeatureView | null>(opened ?? null);
+  const [held, setView] = useState<FeatureView | null>(opened ?? null);
+  // The address's own view is drawn as it is now, so one that follows the
+  // address (Study hours' person) isn't left at what it opened on.
+  const view = held && opened?.key === held.key ? opened : held;
 
+  if (view?.whole) {
+    return (
+      <FeatureViewBack value={{ to: tab.title, onBack: () => setView(null) }}>
+        {view.body}
+      </FeatureViewBack>
+    );
+  }
   if (view) {
     return (
       <section className="fr:flex fr:flex-col fr:gap-1">

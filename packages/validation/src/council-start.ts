@@ -26,6 +26,9 @@ export const START_COUNCIL_COPY = {
   somethingElse: "Something else",
   customTitleLabel: "Your title, as you'd write it",
   customTitlePlaceholder: "Recruitment Chair",
+  /** What the Frapp team checks the council by (#8756). */
+  referenceLabel: "Council's website or Instagram",
+  referencePlaceholder: "@northfieldifc",
   submit: "Start council",
   typeRequired: "Pick a council type.",
   nameRequired: "Name the council.",
@@ -55,7 +58,7 @@ export const START_COUNCIL_ENTRY = {
 export const COUNCIL_SETUP_TITLE = "Set up your council";
 
 export const COUNCIL_HOME_COPY = {
-  unverified: "Unverified",
+  pending: "Pending approval",
   nextLabel: "Next steps",
   invite: "Invite delegates",
   titles: "Edit titles",
@@ -71,8 +74,8 @@ export const COUNCIL_SETTINGS_COPY = {
   type: "Type",
   school: "School",
   status: "Status",
-  verified: "Verified",
-  unverified: "Unverified",
+  verified: "Approved",
+  unverified: "Pending approval",
   saved: "Saved",
   saveFailed: "Couldn't save the name.",
   nameRequired: "Name the council.",
@@ -87,6 +90,8 @@ export interface CouncilDraft {
   name: string | null;
   titleKey: string | null;
   customTitle: string;
+  /** The council's website or Instagram; blank when it has neither. */
+  reference: string;
   accepted: boolean;
 }
 
@@ -114,6 +119,7 @@ export const EMPTY_COUNCIL_DRAFT: CouncilDraft = {
   name: null,
   titleKey: null,
   customTitle: "",
+  reference: "",
   accepted: false,
 };
 
