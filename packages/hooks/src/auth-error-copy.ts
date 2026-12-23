@@ -143,8 +143,7 @@ export const EMAIL_SEND_CAPPED_COPY =
 export const UNCONFIRMED_EMAIL_COPY =
   "Confirm your email first. Enter the code we sent when you created your account.";
 
-export const WRONG_CREDENTIALS_COPY =
-  "That email and password don't match. Check them and try again, or email yourself a code instead.";
+export const WRONG_CREDENTIALS_COPY = "That email and password don't match.";
 
 export const SIGN_IN_FAILED = "Couldn't sign in.";
 

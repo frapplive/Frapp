@@ -52,7 +52,13 @@ describe("Field", () => {
         <ChipField inputRef={typed}>
           <input ref={typed} aria-label="To" />
         </ChipField>
-        <NumberField label="Points" value="5" onChange={vi.fn()} min={0} max={99} />
+        <NumberField
+          label="Points"
+          value="5"
+          onChange={vi.fn()}
+          min={0}
+          max={99}
+        />
         <CodeBoxes label="Code" length={1} value="" onChange={vi.fn()} />
         <BulletBox label="In short" value="One" onChange={vi.fn()} />
         <InPlaceText
@@ -80,7 +86,10 @@ describe("Field", () => {
     const drawn = [
       box(screen.getByLabelText("To")),
       box(screen.getByRole("textbox", { name: /^Points/ })),
-      box(screen.getByRole("textbox", { name: /^Code/ })),
+      // The code's own field lies unseen over its boxes.
+      screen
+        .getByRole("textbox", { name: /^Code/ })
+        .parentElement!.querySelector<HTMLElement>("span"),
       box(screen.getByDisplayValue("One")),
       box(inPlace),
     ];
@@ -97,7 +106,9 @@ describe("Field", () => {
         `${at}`,
       ).toHaveLength(1);
       expect(
-        classes.filter((name) => /^fr:(border-[tbxy](-|$)|rounded-[tb]-)/.test(name)),
+        classes.filter((name) =>
+          /^fr:(border-[tbxy](-|$)|rounded-[tb]-)/.test(name),
+        ),
         `${at}`,
       ).toEqual([]);
     }

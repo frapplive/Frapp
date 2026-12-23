@@ -30,7 +30,10 @@ export function Window({
 }: {
   /** The chapter's palette as CSS variables; the house default without it. */
   accent?: CSSProperties;
-  /** The house is behind this page (`frapp/house/house.tsx`), and is its ground. */
+  /**
+   * The house is behind this page (`frapp/house/house.tsx`), and is its
+   * ground: no wash, no pane, and nothing kept from the window's edge.
+   */
   onHouse?: boolean;
   children: ReactNode;
   className?: string;
@@ -39,8 +42,8 @@ export function Window({
     <div
       style={accent}
       className={cn(
-        "fr:fixed fr:inset-0 fr:isolate fr:flex fr:gap-pane-gap fr:overflow-clip fr:p-window-inset fr:font-sans fr:text-body fr:text-text fr:antialiased",
-        !onHouse && "fr:bg-ground",
+        "fr:fixed fr:inset-0 fr:isolate fr:flex fr:gap-pane-gap fr:overflow-clip fr:font-sans fr:text-body fr:text-text fr:antialiased",
+        !onHouse && "fr:bg-ground fr:p-window-inset",
         className,
       )}
     >

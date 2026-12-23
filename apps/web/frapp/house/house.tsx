@@ -136,3 +136,8 @@ export function HouseProvider({ children }: { children: ReactNode }) {
 export function useHouse(view: HouseView, free: HouseFrame | null) {
   return useScreenOnHouse(useContext(HouseContext), true, view, free);
 }
+
+/** Whether the drawing is up yet, or can't be here. */
+export function useHouseStage(): HouseStage {
+  return useContext(HouseContext)?.stage ?? "gone";
+}

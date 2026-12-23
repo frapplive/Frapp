@@ -430,10 +430,8 @@ function VerifyStep({
         label={COPY.codeLabel}
         invalid={Boolean(error)}
         describedBy={error ? errorId : undefined}
-        disabled={verify.isPending}
-        onComplete={(full) => {
-          if (!verify.isPending) check(full);
-        }}
+        checking={verify.isPending}
+        onComplete={check}
       />
       <div aria-live="polite">
         {error ? (

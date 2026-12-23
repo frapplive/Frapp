@@ -48,7 +48,6 @@ export function usePhoneSignIn({
       withProvider: async (provider) => {
         clearFailure(PROVIDER_FAILED);
         await session.signInWithOAuthProvider(provider);
-        return "done";
       },
       sendCode: (email) => session.sendEmailCode({ email, screen }),
       checkCode: (email, code) =>

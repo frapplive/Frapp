@@ -586,6 +586,8 @@ export const size = {
    * get on a wide phone or a tablet, and one box of an emailed code there.
    */
   startWords: 480,
+  /** The same, in the column beside the house on a computer. */
+  startColumn: 352,
   codeBox: 56,
   /** A chip. */
   chip: 26,
@@ -672,6 +674,10 @@ export const size = {
    * before it scrolls: a long request stays readable as it is written.
    */
   fieldAreaTall: 188,
+  /** A message written over the house: two lines, before it grows. */
+  fieldMessage: 68,
+  /** The picture on the card a link is sent as. */
+  linkPicture: 72,
   /** The list beside a conversation: Messages' direct conversations (R6DMs). */
   listPane: 340,
   /**
@@ -1390,6 +1396,8 @@ export const timing = {
   hoverWordDetailShown: 4000,
   /** How long typing rests before a search goes out. */
   searchDebounce: 200,
+  /** How long a search may take before the page says it isn't working. */
+  searchSlow: 6000,
   /**
    * The phone: how long a photo pick still holds its place in the message
    * box, and Send with it, once its screen has gone (#8182).
@@ -1424,6 +1432,32 @@ export const timing = {
    * tap: the second half of a double tap was meant for the step before it.
    */
   stepTakesTaps: 350,
+  /** Signed in: the longest the door waits to hear whether there is an app to open. */
+  chapterKnown: 2000,
+  /**
+   * The web: the longest a room waits for the street to be drawn, when Apple or
+   * Google has just sent someone back to be walked in from there.
+   */
+  streetDrawn: 2500,
+  /** The web: how long after leaving for Apple or Google a return is walked in. */
+  providerReturns: 600_000,
+  /**
+   * Starting a chapter: how long its name is up on the wall before its
+   * school's pennant and its plaque follow, and its color is asked.
+   */
+  chapterHangs: 520,
+  /**
+   * Starting a chapter: how far apart what it now has is ticked off, so three
+   * answers landing at once still read as three things.
+   */
+  setUpBeat: 430,
+  /**
+   * The most a founder waits for a read once the chapter exists: nothing after
+   * it needs the read, and the way back is held.
+   */
+  setUpLongest: 8000,
+  /** How long "Copied" is read before the app opens. */
+  copiedThenIn: 900,
   /**
    * The phone: how long the last step's field stays, out of sight, while the
    * next step's takes the keyboard from it, so the keyboard never goes down.

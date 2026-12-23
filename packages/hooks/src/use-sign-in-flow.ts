@@ -33,10 +33,11 @@ export type SignInProvider = "apple" | "google";
 /** How an app asks its sign-in service. Each throws what went wrong. */
 export type SignInCalls = {
   /**
-   * Opens Apple or Google. `leaving` is a page on its way there, which keeps
-   * its buttons held until it has gone.
+   * Opens Apple or Google, and answers once that is over: signed in or closed
+   * on the phone, and on the web only if the page comes back from it, since
+   * the buttons are held until then.
    */
-  withProvider: (provider: SignInProvider) => Promise<"leaving" | "done">;
+  withProvider: (provider: SignInProvider) => Promise<void>;
   sendCode: (email: string) => Promise<void>;
   checkCode: (email: string, code: string) => Promise<void>;
   /** The code a password account's own sign-up email carried, sent again. */
@@ -121,7 +122,7 @@ export function useSignInFlow({
     onStart?.();
     record?.({ step: "sign-in-started", method: provider });
     try {
-      if ((await calls.withProvider(provider)) === "leaving") return;
+      await calls.withProvider(provider);
     } catch (caught) {
       onProviderFailed(describeProviderError(caught));
     }

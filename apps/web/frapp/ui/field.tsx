@@ -19,9 +19,11 @@ import {
   FIELD_FOCUS_WITHIN_CLASS,
   FIELD_INVALID_CLASS,
   FIELD_LINE_CLASS,
+  FIELD_ON_HOUSE_CLASS,
   FIELD_REST_CLASS,
 } from "./filled-field";
 import { FOCUS_CLASS, REACH_CLASS } from "./focus";
+import { useOnHouse } from "./on-house";
 import { S } from "./symbol";
 
 /**
@@ -85,6 +87,7 @@ export function Field({
   children: ReactNode;
 }) {
   const id = useId();
+  const onHouse = useOnHouse();
   const control: FieldControl = {
     id: `${id}-control`,
     labelId: `${id}-label`,
@@ -106,7 +109,11 @@ export function Field({
           className={
             labelHidden
               ? "fr:sr-only"
-              : "fr:mb-2 fr:text-meta fr:text-text-muted"
+              : cn(
+                  "fr:mb-2 fr:text-meta",
+                  // Over the picture, where muted words would be lost.
+                  onHouse ? "fr:text-text" : "fr:text-text-muted",
+                )
           }
         >
           {label}
@@ -134,10 +141,9 @@ export function Field({
   );
 }
 
-/** Every field's look but its corner and its size (`filled-field.ts`). */
+/** Every field's look but its floor, its corner and its size (`filled-field.ts`). */
 const FIELD_CLASS = cn(
   "fr:w-full fr:min-w-0 fr:font-sans fr:text-text fr:outline-none fr:placeholder:text-text-faint fr:disabled:cursor-default fr:disabled:opacity-disabled",
-  FIELD_REST_CLASS,
   FIELD_FOCUS_CLASS,
   FIELD_INVALID_CLASS,
 );
@@ -155,6 +161,13 @@ const FIELD_SIZE_CLASSES = {
   small: "fr:h-control-small fr:px-control-inset fr:text-label",
 } as const satisfies Record<FieldSize | "small", string>;
 
+/**
+ * Over the house, in words big enough that Safari on an iPhone doesn't zoom
+ * the page in on the field as it is tapped.
+ */
+const FIELD_ON_HOUSE_SIZE_CLASS =
+  "fr:h-control-large fr:px-control-inset fr:text-body-large";
+
 /** A field is `large` (44) on a pane and `base` (36) in a dialog or a popover. */
 export type FieldSize = Extract<ControlSize, "base" | "large">;
 
@@ -171,6 +184,7 @@ export function TextField({
   ...props
 }: TextFieldProps) {
   const field = useFieldControl();
+  const onHouse = useOnHouse();
   return (
     <input
       type={type ?? "text"}
@@ -179,9 +193,10 @@ export function TextField({
       aria-invalid={field?.invalid ? true : undefined}
       className={cn(
         FIELD_CLASS,
+        onHouse ? FIELD_ON_HOUSE_CLASS : FIELD_REST_CLASS,
         "fr:text-ellipsis",
         FIELD_LINE_CLASS,
-        FIELD_SIZE_CLASSES[size],
+        onHouse ? FIELD_ON_HOUSE_SIZE_CLASS : FIELD_SIZE_CLASSES[size],
         className,
       )}
       {...props}
@@ -198,6 +213,7 @@ export function TextArea({
   ...props
 }: ComponentPropsWithRef<"textarea">) {
   const field = useFieldControl();
+  const onHouse = useOnHouse();
   return (
     <textarea
       id={field?.id}
@@ -205,8 +221,10 @@ export function TextArea({
       aria-invalid={field?.invalid ? true : undefined}
       className={cn(
         FIELD_CLASS,
+        onHouse ? FIELD_ON_HOUSE_CLASS : FIELD_REST_CLASS,
         FIELD_BOX_CLASS,
-        "fr:block fr:min-h-field-area fr:resize-none fr:px-control-inset fr:py-2.5 fr:text-body",
+        "fr:block fr:min-h-field-area fr:resize-none fr:px-control-inset fr:py-2.5",
+        onHouse ? "fr:text-body-large" : "fr:text-body",
         className,
       )}
       {...props}
@@ -218,6 +236,8 @@ const SEARCH_SIZE_CLASSES = {
   large: "fr:h-control-large fr:pl-control-inset fr:text-body",
   base: "fr:h-control fr:pl-control-inset fr:text-label",
 } as const satisfies Record<FieldSize, string>;
+const SEARCH_ON_HOUSE_SIZE_CLASS =
+  "fr:h-control-large fr:pl-control-inset fr:text-body-large";
 
 /**
  * The search field: a pill with the search symbol, and an X once it holds
@@ -261,6 +281,7 @@ export function SearchField({
   className?: string;
 }) {
   const field = useFieldControl();
+  const onHouse = useOnHouse();
   const input = useRef<HTMLInputElement>(null);
   const clear = () => {
     onChange("");
@@ -294,9 +315,9 @@ export function SearchField({
       className={cn(
         "fr:flex fr:min-w-0 fr:items-center fr:gap-2.5 fr:pr-1.5 fr:has-[:disabled]:opacity-disabled",
         FIELD_LINE_CLASS,
-        FIELD_REST_CLASS,
+        onHouse ? FIELD_ON_HOUSE_CLASS : FIELD_REST_CLASS,
         FIELD_FOCUS_WITHIN_CLASS,
-        SEARCH_SIZE_CLASSES[size],
+        onHouse ? SEARCH_ON_HOUSE_SIZE_CLASS : SEARCH_SIZE_CLASSES[size],
         className,
       )}
     >
