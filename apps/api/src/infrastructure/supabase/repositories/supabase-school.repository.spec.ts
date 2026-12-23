@@ -290,26 +290,6 @@ describe("SupabaseSchoolRepository — chapter setup's school link", () => {
       repo.findSchoolIdForDirectoryRow('dir-missing'),
     ).resolves.toBeNull();
   });
-
-  it('proposes the link for that chapter only, as proposed, never active', async () => {
-    const harness = harnessWithDirectory();
-    const repo = new SupabaseSchoolRepository(harness.client);
-
-    await harness.expectTenantScoped(CHAPTER_A, () =>
-      repo.proposeChapterLink(SCHOOL, CHAPTER_A, 'user-1'),
-    );
-
-    const written = harness
-      .rows('school_chapters')
-      .filter((row) => row.school_id === SCHOOL);
-    expect(written).toEqual([
-      expect.objectContaining({
-        chapter_id: CHAPTER_A,
-        status: 'proposed',
-        proposed_by: 'user-1',
-      }),
-    ]);
-  });
 });
 
 describe("SupabaseSchoolRepository — your school's chapters (#7767)", () => {

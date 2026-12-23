@@ -151,7 +151,7 @@ describe('ChapterOnboardingService', () => {
   let requestInsert: jest.Mock;
   let fieldsUpsert: jest.Mock;
   let findStartedByUserSince: jest.Mock;
-  let proposeLinkFromDirectory: jest.Mock;
+  let linkFoundersSchool: jest.Mock;
   let findByDirectoryId: jest.Mock;
   let wasUsed: jest.Mock;
   let deleteUnopened: jest.Mock;
@@ -168,7 +168,7 @@ describe('ChapterOnboardingService', () => {
     );
     findMembership = jest.fn().mockResolvedValue(null);
     countMembers = jest.fn().mockResolvedValue(1);
-    proposeLinkFromDirectory = jest.fn().mockResolvedValue('school-rpi');
+    linkFoundersSchool = jest.fn().mockResolvedValue('school-rpi');
     findStartedByUserSince = jest.fn().mockResolvedValue([]);
     chapterService = {
       create: jest.fn(async (_userId, _data, seed: TenantSeed) => {
@@ -226,7 +226,7 @@ describe('ChapterOnboardingService', () => {
             countByChapter: countMembers,
           },
         },
-        { provide: SchoolService, useValue: { proposeLinkFromDirectory } },
+        { provide: SchoolService, useValue: { linkFoundersSchool } },
       ],
     }).compile();
 
@@ -897,31 +897,46 @@ describe('ChapterOnboardingService', () => {
   });
 
   describe("the chapter's school (#5929)", () => {
-    it("proposes the matched directory row's school, as the founder", async () => {
+    it("links the matched directory row's school, as the founder", async () => {
       await service.onboard('user-1', directoryDto);
 
-      expect(proposeLinkFromDirectory).toHaveBeenCalledWith(
+      expect(linkFoundersSchool).toHaveBeenCalledWith(
         'ch-1',
-        directoryDto.directory_id,
+        { directoryId: directoryDto.directory_id, schoolId: undefined },
         'user-1',
       );
     });
 
-    it('proposes nothing for a manual entry, which has no directory row', async () => {
+    it('links the school picked for a chapter added by hand', async () => {
+      await service.onboard('user-1', {
+        name: 'Made Up Chapter Name',
+        university: 'Nowhere State',
+        school_id: 'school-1',
+        accept_terms_privacy: true,
+      });
+
+      expect(linkFoundersSchool).toHaveBeenCalledWith(
+        'ch-1',
+        { directoryId: undefined, schoolId: 'school-1' },
+        'user-1',
+      );
+    });
+
+    it('links nothing for a manual entry with no school picked', async () => {
       await service.onboard('user-1', {
         name: 'Made Up Chapter Name',
         university: 'Nowhere State',
         accept_terms_privacy: true,
       });
 
-      expect(proposeLinkFromDirectory).not.toHaveBeenCalled();
+      expect(linkFoundersSchool).not.toHaveBeenCalled();
     });
 
-    it('still onboards, and reports it, when proposing the link fails', async () => {
+    it('still onboards, and reports it, when linking the school fails', async () => {
       const warned = jest
         .spyOn(service['logger'], 'warn')
         .mockImplementation(() => undefined);
-      proposeLinkFromDirectory.mockRejectedValueOnce(
+      linkFoundersSchool.mockRejectedValueOnce(
         new SupabaseQueryError({ message: 'boom' }),
       );
 

@@ -4,7 +4,7 @@
  * is on, and Needs you. They name things and say when; they never tell the
  * member what to do with a row.
  *
- * `spec/behavior/activity.md` § Needs you on Channels.
+ * `spec/behavior/activity.md` § Needs you.
  */
 
 /**

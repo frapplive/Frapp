@@ -60,6 +60,12 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useHideSetup: () => vi.fn(),
     useNeedsYou: () => chatList.needsYou,
     useNeedsYouState: () => "in",
+    useCouncilInvite: () => ({
+      asking: null,
+      open: vi.fn(),
+      close: vi.fn(),
+      answer: vi.fn(),
+    }),
     useNeedsYouWrites: () => ({
       hide: vi.fn(),
       clear: vi.fn(),
