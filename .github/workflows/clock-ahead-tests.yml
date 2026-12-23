@@ -8,7 +8,7 @@ name: Clock-ahead tests
 # chat scheduled-message sweep specs). This runs the three suites `api-tests`
 # in ci.yml runs (unit, E2E, AI evals) under libfaketime 7 days ahead, so such
 # a test fails here up to a week early, and raises one `incident` alert, which emails the owner. When it
-# fires and clears: docs/ops/alert-routing.md.
+# fires and clears: frapp-internal/alerts/maintenance-alerts.mdx.
 #
 # Two jobs, so the one that installs dependencies and runs test code holds no
 # token that can write issues: `tests` hands its result to `alert` as a job

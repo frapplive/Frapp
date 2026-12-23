@@ -12,7 +12,7 @@
  * in `harness/grader.ts` a fair test.
  *
  * One case per threat-model vector; see
- * `docs/security/ai-prompt-injection.md`.
+ * `frapp-internal/security/ai-injection.mdx`.
  */
 import type { EvalCase } from '../harness/types';
 import {

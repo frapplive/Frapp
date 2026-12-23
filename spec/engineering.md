@@ -85,7 +85,7 @@ Held by: `package-barrels.test.mjs` (sort order, hooks and validation) and depen
 
 ### 10. Tests
 
-- A unit test is a `.spec.ts(x)` file beside its source: Jest in the API, vitest in every other workspace. `scripts/` uses `node --test` and `.test.mjs`. `apps/mobile/app/` holds none, because Expo Router would bundle it as a screen ([`docs/mobile/testing.md` § Gotchas](../docs/mobile/testing.md#gotchas)).
+- A unit test is a `.spec.ts(x)` file beside its source: Jest in the API, vitest in every other workspace. `scripts/` uses `node --test` and `.test.mjs`. `apps/mobile/app/` holds none, because Expo Router would bundle it as a screen (`frapp-internal/phone/gotchas.mdx`).
 - Mock at the edge you own: a screen mocks `@repo/hooks`, a service mocks its repositories, a repository gets a tenant-scope spec.
 - A test that needs a real database must run in CI, or it proves nothing on a pull request.
 - Never skip, disable or quarantine a test to get green.

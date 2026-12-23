@@ -1,5 +1,5 @@
 import { mock, test } from "node:test";
-import { ALERT_ROUTING } from "../lib/ops-docs.mjs";
+import { ALERT_ESCALATION, privateDocUrl } from "../lib/ops-docs.mjs";
 import assert from "node:assert/strict";
 
 import {
@@ -312,28 +312,28 @@ const reopenWithBody = async (body, state = "closed", { bodyStatus = 200 } = {})
   return { out, patches, patch: patches.find((p) => "body" in p) ?? null };
 };
 
-test("a reopen rewrites a footer that links a moved doc to the current ALERT_ROUTING path", async () => {
+test("a reopen rewrites a footer that links a moved doc to the current ALERT_ESCALATION page", async () => {
   const { out, patch } = await reopenWithBody(`What failed and how to fix it.${OLD_NOTE}`);
   assert.equal(out.action, "reopened");
-  assert.equal(patch.body, withAgentNote("What failed and how to fix it.", "o/r"));
-  assert.ok(patch.body.includes(`blob/main/${ALERT_ROUTING}#escalation`));
+  assert.equal(patch.body, withAgentNote("What failed and how to fix it."));
+  assert.ok(patch.body.includes(privateDocUrl(ALERT_ESCALATION)));
   assert.ok(!patch.body.includes("docs/internal/ops"), "the dead link is gone");
 });
 
 test("a reopen adds the footer to a body filed before there was one", async () => {
   const { patch } = await reopenWithBody("Filed before withAgentNote.");
-  assert.equal(patch.body, withAgentNote("Filed before withAgentNote.", "o/r"));
+  assert.equal(patch.body, withAgentNote("Filed before withAgentNote."));
 });
 
 test("a reopen leaves a body whose footer is already current untouched", async () => {
-  const { patches } = await reopenWithBody(withAgentNote("Current.", "o/r"));
+  const { patches } = await reopenWithBody(withAgentNote("Current."));
   assert.deepEqual(patches, [{ state: "open", assignees: [ALERT_ASSIGNEE] }]);
 });
 
 test("a reopen rewrites a footer GitHub's web UI saved with CRLF, not adding a second", async () => {
   const crlf = `Edited in the browser.${OLD_NOTE}`.replace(/\n/g, "\r\n");
   const { patch } = await reopenWithBody(crlf);
-  assert.equal(patch.body, withAgentNote("Edited in the browser.", "o/r"));
+  assert.equal(patch.body, withAgentNote("Edited in the browser."));
   assert.equal(patch.body.match(/_Agents:/g).length, 1);
 });
 
@@ -346,7 +346,7 @@ test("a reopen of an alert with no body sends no rewrite", async () => {
 test("the rewrite goes after the reopen, so a rejected body still leaves the alert reopened", async () => {
   const { out, patches } = await reopenWithBody(`Too long.${OLD_NOTE}`, "closed", { bodyStatus: 422 });
   assert.deepEqual(patches[0], { state: "open", assignees: [ALERT_ASSIGNEE] });
-  assert.equal(patches[1].body, withAgentNote("Too long.", "o/r"));
+  assert.equal(patches[1].body, withAgentNote("Too long."));
   assert.equal(out.action, "reopened");
 });
 
@@ -358,7 +358,7 @@ test("a comment on an already-open alert writes no body without refreshBodyOnRai
 
 test("a reopen keeps everything above the footer, a caller's own rule included", async () => {
   const { patch } = await reopenWithBody(`Line one\n\n---\nA rule the caller drew.${OLD_NOTE}`);
-  assert.equal(patch.body, withAgentNote("Line one\n\n---\nA rule the caller drew.", "o/r"));
+  assert.equal(patch.body, withAgentNote("Line one\n\n---\nA rule the caller drew."));
 });
 
 test("refreshBodyOnRaise rewrites an open alert's body; default leaves it alone", async () => {
@@ -380,7 +380,7 @@ test("refreshBodyOnRaise rewrites an open alert's body; default leaves it alone"
   });
   const patch = on.calls.find((c) => c.method === "PATCH");
   assert.ok(patch, "body refresh must issue a PATCH");
-  assert.deepEqual(JSON.parse(patch.body), { body: withAgentNote("issue body", "o/r") });
+  assert.deepEqual(JSON.parse(patch.body), { body: withAgentNote("issue body") });
 });
 
 test("every alert body ends with one pointer to what agents may do with it", async () => {
@@ -391,7 +391,7 @@ test("every alert body ends with one pointer to what agents may do with it", asy
   await raiseAlert({ ...args(fetchImpl), ...builders });
   const { body } = JSON.parse(calls.find((c) => c.method === "POST").body);
   assert.ok(body.startsWith("issue body\n\n---\n"), "the watchdog's own body comes first");
-  const link = `https://github.com/o/r/blob/main/${ALERT_ROUTING}#escalation`;
+  const link = privateDocUrl(ALERT_ESCALATION);
   assert.equal(body.split(link).length - 1, 1, "exactly one pointer");
 });
 

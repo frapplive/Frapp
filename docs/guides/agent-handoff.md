@@ -3,7 +3,7 @@
 How an agent in one Claude account gets an agent in another to do work, through the Frapp console.
 The old text is in Git history at `89bcc2a`.
 
-The accounts share the console, the issue and the public repository, and nothing else. What each tool takes is in its own description. The console itself: [`developer-console.md`](developer-console.md).
+The accounts share the console, the issue and the public repository, and nothing else. What each tool takes is in its own description. The console itself: `frapp-internal/console/index.mdx`.
 
 ## How to offload work
 

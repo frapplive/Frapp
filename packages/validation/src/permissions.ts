@@ -91,7 +91,7 @@ export const EXEC_PERMISSIONS = ["roles:manage", "members:remove"] as const;
  *
  * Prose that restates it in words, and changes with it by hand: the Status line, § Report and § Officer action of
  * `spec/behavior/chat/README.md`, and the `chat/reports` row of
- * `docs/security/authorization-model.md`.
+ * `frapp-internal/security/access-model.mdx`.
  */
 export const CHAT_REPORT_QUEUE_PERMISSIONS = [
   "members:view",
@@ -196,8 +196,8 @@ export function canAllOfAny(
  * Prose that restates it: `spec/behavior/rbac.md`'s `chapter-config:manage`
  * row, `spec/behavior/chapter-config.md` § "PATCH /chapters/current — core
  * chapter profile", the `chapters/current` row of
- * `docs/security/authorization-model.md`, and the #930 section of
- * `docs/security/security-fixes.md`.
+ * `frapp-internal/security/access-model.mdx`, and
+ * `frapp-internal/security-fixes/chapter-payload.mdx` (#930).
  */
 export const CHAPTER_PROFILE_PERMISSIONS = [
   "chapter-config:view",

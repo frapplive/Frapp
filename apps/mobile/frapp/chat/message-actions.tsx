@@ -353,7 +353,7 @@ export function useMessageActions(input: MessageActionsInput): {
     const target = senderTarget(acting, name, isMember ?? (() => null));
     const starrable = starrableGif(acting, blockState, viewerId, gifs);
     const starred = starrable ? isStarred(starrable.id) : false;
-    // Web's rule (`conversation.tsx`): its organizer, on a card still open.
+    // Web's rule (`use-conversation-menu.tsx`): its organizer, on a card still open.
     const closable = closeCard
       ? closableCardKind(acting, viewerId, new Date().getTime(), canManage)
       : null;

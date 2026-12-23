@@ -15,7 +15,7 @@ import { expect, vi } from "vitest";
  * A screen joins with one test in the spec that already draws it with its
  * fakes: `it("goes quiet once drawn (#8114)", () => expectSettles(<Screen />))`
  * inside its providers. It mounts and unmounts its own tree. What it cannot
- * see: docs/mobile/testing.md § Redraw loops.
+ * see: frapp-internal/phone/unit-tests.mdx § Redraw loops.
  */
 export async function expectSettles(
   element: ReactElement,

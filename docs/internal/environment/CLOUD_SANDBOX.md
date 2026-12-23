@@ -195,7 +195,7 @@ Don't add a bare `frapp.live` or `supabase.co` either. Nobody has tested whether
 
 - **Signing in.** Egress only reaches the host. Staging landing still answers with Vercel's own login ([`live-verification` § Vercel Authentication](../../../.claude/skills/live-verification/SKILL.md#vercel-authentication)), and a signed-in check needs a staging test account ([§ Staging smoke credentials](../../../.claude/skills/live-verification/SKILL.md#staging-smoke-credentials)), never a real member's.
 - **Provider APIs.** Vercel, Sentry, PostHog and the Supabase Management API are blocked to direct calls, so a `403` there says nothing about a token. Use their MCP connectors, which skip this list. Infisical is the exception: no connector can read its secrets, so it is called directly. An environment outside the token's scope answers `200` with no secrets, not `403`.
-- **One deployment's own `*.vercel.app` address.** Only the staging hostnames are listed, and they can lag behind the newest build. Read the alias through the Vercel connector ([`vercel.md`](../../ops/deployment/vercel.md)).
+- **One deployment's own `*.vercel.app` address.** Only the staging hostnames are listed, and they can lag behind the newest build. Read the alias through the Vercel connector (`frapp-internal/services/vercel.mdx`).
 - **Safe writes.** A `POST` to staging is real.
 
 ### Checking whether egress is live

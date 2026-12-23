@@ -19,6 +19,7 @@ import { AuthSyncInterceptor } from '../interceptors/auth-sync.interceptor';
 import type { RequestContext } from '../types/request-context.types';
 import type { IEmailProvider } from '#domain/adapters/email.interface';
 import type { School } from '#domain/entities/school.entity';
+import type { IAffiliationRepository } from '#domain/repositories/affiliation.repository.interface';
 import type { ISchoolRepository } from '#domain/repositories/school.repository.interface';
 
 jest.mock('../../infrastructure/analytics/posthog-runtime', () => ({
@@ -93,7 +94,12 @@ describe('SchoolController POST /v1/schools/:schoolId/verification', () => {
       sendAlumniEmailCode: jest.fn().mockResolvedValue(true),
     } as unknown as IEmailProvider;
 
-    const service = new SchoolService(repo, email);
+    // Starting a school email check links no chapter.
+    const service = new SchoolService(
+      repo,
+      email,
+      {} as IAffiliationRepository,
+    );
 
     const moduleRef = await Test.createTestingModule({
       controllers: [SchoolController],

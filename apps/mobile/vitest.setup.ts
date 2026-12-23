@@ -27,7 +27,7 @@ globalThis.AbortSignal = phoneAbort.AbortSignal;
 // between caught the throw and the test went on to pass. Only React's own
 // line counts (a string first argument): an error boundary logging the
 // caught throw must not throw again. What this cannot see, and the
-// per-screen check beside it (`test/settles.tsx`): docs/mobile/testing.md
+// per-screen check beside it (`test/settles.tsx`): frapp-internal/phone/unit-tests.mdx
 // § Redraw loops.
 //
 // Registered before the drafts' cleanup below: hooks run in reverse, so a

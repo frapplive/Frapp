@@ -43,6 +43,13 @@ export function isRecruitmentModel(value: unknown): value is RecruitmentModel {
   );
 }
 
+/** Whether a council recruits through Frapp at all: a model, and not `none`. */
+export function runsRecruitment(
+  model: RecruitmentModel | null | undefined,
+): boolean {
+  return !!model && model !== "none";
+}
+
 /**
  * The `org_archetype` a council row stores: a marker only, never a chapter
  * archetype (`school-layer.md` § 2.3). The database refuses it on a chapter

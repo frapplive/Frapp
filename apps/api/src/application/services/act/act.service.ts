@@ -77,7 +77,7 @@ export interface ActInput extends ActMember {
  * `AiSuggestionService.accept` when they confirm.
  *
  * One request runs these steps, and each rule is here, in the product, not
- * in a prompt (`docs/security/ai-prompt-injection.md` C1 to C5, C8):
+ * in a prompt (`frapp-internal/security/ai-injection-controls.mdx` C1 to C5, C8):
  *
  * 1. **Who may act.** The member holds `ai:act` (checked by the route's
  *    guard and again here, for a caller that is not a route). The actions

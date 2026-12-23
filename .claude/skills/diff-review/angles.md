@@ -133,16 +133,16 @@ failed check, or a lost behavior.
 
     | Source of truth | Docs that restate it |
     | --- | --- |
-    | `scripts/ci/lib/required-checks.mjs` (`CI_CHECKS` / `DOCS_CHECKS` / `DRIFT_CHECKS`) | `github-branch-protection-runbook.md`, `spec/environments/README.md`, `quality-gates.md`, `docs/README.md`, `docs/hooks/README.md` |
+    | `scripts/ci/lib/required-checks.mjs` (`CI_CHECKS` / `DOCS_CHECKS` / `DRIFT_CHECKS`) | `frapp-internal/releases/required-checks.mdx`, `spec/environments/README.md`, `quality-gates.md`, `docs/README.md`, `docs/hooks/README.md` |
     | `CHAT_MESSAGE_KINDS`, declared in three files (`@repo/validation`, `chat.entity.ts`, `@repo/chat-core`) | `spec/behavior/chat/README.md`, `spec/architecture/README.md` |
     | `push-rules.ts:defaultLevelFor` | `spec/behavior/notifications.md`, `spec/architecture/README.md` |
-    | `packages/validation/src/upload-allowlists.ts` (`MAX_UPLOAD_BYTES`, kinds); per-bucket caps differ, and `config.toml` is a different number | `content-validation.md` (the owner), `spec/architecture/README.md` § 7 |
+    | `packages/validation/src/upload-allowlists.ts` (`MAX_UPLOAD_BYTES`, kinds); per-bucket caps differ, and `config.toml` is a different number | `frapp-internal/security/file-uploads.mdx` (the owner), `spec/architecture/README.md` § 7 |
     | `buildChapterConfigFromArchetype` (which seeds are `structuredClone`d) | `spec/engineering.md`, `spec/architecture/README.md` |
-    | `DEFAULT_SYSTEM_ROLES` / `DEFAULT_CHANNELS` / `SystemPermissions` | `spec/behavior/rbac.md`, `spec/behavior/chat/README.md`, `spec/behavior/alumni.md`, `spec/product/modules.md`, `spec/product/personas.md`, `authorization-model.md` |
+    | `DEFAULT_SYSTEM_ROLES` / `DEFAULT_CHANNELS` / `SystemPermissions` | `spec/behavior/rbac.md`, `spec/behavior/chat/README.md`, `spec/behavior/alumni.md`, `spec/product/modules.md`, `spec/product/personas.md`, `frapp-internal/security/access-model.mdx` |
     | `scripts/check-env-slugs.mjs:INFISICAL_ENV_SLUGS` | `ENV_REFERENCE.md` (the owner), and the slug warnings in `SECRETS_MANAGEMENT.md`, `LOCAL_DEV.md`, `agent-infra.md`, `.claude/skills/infrastructure-research/SKILL.md` |
-    | Storage bucket declarations in `supabase/migrations/` | `spec/architecture/README.md` § 7, `authorization-model.md` |
+    | Storage bucket declarations in `supabase/migrations/` | `spec/architecture/README.md` § 7, `frapp-internal/security/access-model.mdx` |
     | `apps/web/tests/visual/routes.ts` | `apps/web/tests/visual/README.md` |
-    | The React pin in every `package.json`, root `overrides` included (`git ls-files '*package.json' \| xargs grep -ln '"react": "19'`) | Held by `npm run check:react-pin`, not by a doc; `security-fixes.md` and `docs/mobile/testing.md` describe it |
+    | The React pin in every `package.json`, root `overrides` included (`git ls-files '*package.json' \| xargs grep -ln '"react": "19'`) | Held by `npm run check:react-pin`, not by a doc; `frapp-internal/phone/gotchas.mdx` describes it |
     | `QueryClient` defaults in `apps/web/lib/providers/query-provider.tsx` and `apps/mobile/lib/query-client.ts`; they differ, and an unset option resolves per platform | `spec/ui/resilience/api-retry.md`, `spec/ui/web-dashboard/README.md` |
     | The `delete from` block of the `anonymize_user` RPC (the latest migration re-creating it wins) | `spec/behavior/data-retention.md` |
     | `throttle-profiles.decorator.ts` and every handler applying a profile (applied per route, never inherited) | `spec/behavior/README.md` § Per-route rate limits, `docs/guides/api-architecture.md` |
@@ -165,7 +165,7 @@ invariants the codebase can't enforce for itself.
 
 - **Tenant isolation.** RLS is on for every base table with no permissive policies (the chat hot
   path's narrow client-read policies are the audited exception; see
-  `docs/security/authorization-model.md`), but the API holds the `service_role` key, which
+  `frapp-internal/security/access-model.mdx`), but the API holds the `service_role` key, which
   bypasses RLS. Isolation for API queries is therefore application-layer only. Flag a new query
   without `.eq('chapter_id', chapterId)`, and a role or permission lookup not re-scoped by
   `chapter_id` (a cross-chapter `role_id` leaks permissions). Reference pattern:

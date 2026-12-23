@@ -25,7 +25,7 @@ These get the full review and are merged by the owner himself: a change to who m
    - a process that stops halfway (deploy, scale-down);
    - one member's data reaching another member;
    - a performance claim: the before and after query or request counts, read from the code.
-4. Search `spec/` and `docs/` for the functions and features you changed. If a page describes the old behavior, change that page in the same pull request. Never write "Spec impact: None" without having searched. When you searched and a page that mentions what you changed still holds, name that page's path on the Spec impact line ("Spec impact: None; read docs/security/authorization-model.md, still holds").
+4. Search `spec/` and `docs/` for the functions and features you changed. If a page describes the old behavior, change that page in the same pull request. Never write "Spec impact: None" without having searched. When you searched and a page that mentions what you changed still holds, name that page's path on the Spec impact line ("Spec impact: None; read frapp-internal/security/access-model.mdx, still holds").
 5. The repo is public. The title says what the change does, never which weakness production still has. No real names anywhere.
 6. A pull request that changes `apps/web/frapp/**` or `apps/mobile/frapp/**` fills the template's "How it ran" section: the `web-app-walk` job's result or "web walk not run" and why, and for the phone how it was run or "not run on a phone" and why.
 

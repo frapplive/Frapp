@@ -10,7 +10,7 @@ We maintain three main environments:
 - **Staging** — Supabase Cloud (staging project), the API on Google Cloud Run, web and landing on Vercel. A merge to `main` whose CI passes runs its deploy, which ships what the merge changed.
 - **Production** — Supabase Cloud (prod project), the API on Google Cloud Run (#5228; Render until its cutover), web and landing on Vercel. Deployed only from a named commit, by the **Deploy production** workflow.
 
-How each deploy runs, in order: [`docs/ops/deployment/ci-cd.md` § How Deployments Are Gated](../ops/deployment/ci-cd.md#how-deployments-are-gated). Why it is shaped that way: [`spec/environments/README.md` § 6](../../spec/environments/README.md#6-continuous-deployment-cd).
+How each deploy runs, in order: `frapp-internal/releases/staging-deploy.mdx` § How Deployments Are Gated. Why it is shaped that way: [`spec/environments/README.md` § 6](../../spec/environments/README.md#6-continuous-deployment-cd).
 
 ## 2. Secrets management
 
@@ -22,7 +22,7 @@ Key principles:
 
 - **Infisical is the single source of truth** for all non-local secrets.
 - **No `.env.example` files** — the centralized `ENV_REFERENCE.md` replaces them.
-- **No placeholder secrets in CI** — CI (`ci.yml`) reads no runtime secrets. Where a job needs a value only to exist, it sets a deliberately fake stand-in that ships nowhere; what ships gets real values from Infisical (the frontends at build time, the API through its sync to Google Secret Manager) ([`ci-cd.md` § Secrets in CI vs CD](../ops/deployment/ci-cd.md#secrets-in-ci-vs-cd)).
+- **No placeholder secrets in CI** — CI (`ci.yml`) reads no runtime secrets. Where a job needs a value only to exist, it sets a deliberately fake stand-in that ships nowhere; what ships gets real values from Infisical (the frontends at build time, the API through its sync to Google Secret Manager) (`frapp-internal/releases/deploy-secrets.mdx`).
 - **Provider-native syncs** — Infisical pushes secrets to its sync destinations automatically (inventory linked above). Mobile EAS credentials are managed in Expo/EAS.
 
 ## 3. Local development setup

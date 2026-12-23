@@ -13,7 +13,7 @@ import {
  * It is operator text only, and the same bytes on every round of a turn, so
  * the provider can reuse what it has already read. Who is asking, and
  * everything a tool returns, travel as data beside the question, never in
- * here (`docs/security/ai-prompt-injection.md` C1).
+ * here (`frapp-internal/security/ai-injection-controls.mdx` C1).
  */
 export const ASK_AGENT_PROMPT_VERSION = 'ask.agent@v22';
 

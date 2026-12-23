@@ -19,7 +19,7 @@ has no web manifest and no service worker.
 >
 > **Updated 2026-11-25 ([#4843](https://github.com/frapplive/Frapp/issues/4843)).** Decisions 7
 > and 8 are built but have not run: no signed release exists until Paul adds the signing secrets
-> and the buckets ([`desktop-releases.md`](../../../docs/ops/deployment/desktop-releases.md)).
+> and the buckets (`frapp-internal/releases/desktop-app.mdx`).
 > Decision 8 changed, with a dated note under it.
 >
 > **Updated 2026-11-30.** Decision 3 changed, with a dated note under it: there are two desktop
@@ -176,7 +176,7 @@ channels that both use production, Developer ID plus Azure signing.
   needed only for an Electron security update or a change to the bridge.
   *Updated 2026-11-30 (#6409):* a shell release now happens on its own when the shell changes,
   after each staging deploy and inside Deploy production, with no version to raise
-  ([`desktop-releases.md` § Automatic releases](../../../docs/ops/deployment/desktop-releases.md#automatic-releases)).
+  (`frapp-internal/releases/desktop-automatic.mdx`).
 
 **What this record does not decide.**
 
@@ -186,6 +186,6 @@ channels that both use production, Developer ID plus Azure signing.
   *Updated 2026-12-01 ([#6550](https://github.com/frapplive/Frapp/issues/6550)):* a chapter member
   asked, and Paul said to build it. Both apps ship for Linux as an AppImage through the same
   automatic releases, unsigned (nothing signs an AppImage), updating themselves from the same
-  feeds ([`desktop-releases.md` § Linux](../../../docs/ops/deployment/desktop-releases.md#linux)).
+  feeds (`frapp-internal/releases/desktop-by-hand.mdx` § Linux).
 - The Mac App Store and Microsoft Store. Direct download first.
 - Whether the desktop app counts as presence for phone push (decision 6, settled in #4842).
