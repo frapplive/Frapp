@@ -521,7 +521,7 @@ function VoteLine({
 }) {
   const [open, setOpen] = useState(false);
   const line = (
-    <EventLine symbol={symbol} time={time} locked={vote.count !== null}>
+    <EventLine symbol={symbol} time={time} locked={vote.locked}>
       {/* The dot stays with the words before it when the line wraps. */}
       {vote.count ? `${what}\u00a0· ${vote.count}` : what}
     </EventLine>

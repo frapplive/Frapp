@@ -47930,6 +47930,16 @@
             "type": "boolean",
             "description": "The caller may read who gave each answer (`GET /v1/rush/bid-votes/names/{nameId}/voters`)."
           },
+          "names_seen_by": {
+            "type": "string",
+            "enum": [
+              "nobody",
+              "runner",
+              "everyone"
+            ],
+            "nullable": true,
+            "description": "The rule the name was voted on under. Null before it opens, and for an entered result."
+          },
           "name_id": {
             "type": "string",
             "format": "uuid"
@@ -47939,6 +47949,7 @@
           "result",
           "closed_at",
           "viewer_sees_names",
+          "names_seen_by",
           "name_id"
         ]
       },
@@ -49005,6 +49016,16 @@
             "type": "boolean",
             "description": "The caller may read who gave each answer (`GET /v1/rush/bid-votes/names/{nameId}/voters`)."
           },
+          "names_seen_by": {
+            "type": "string",
+            "enum": [
+              "nobody",
+              "runner",
+              "everyone"
+            ],
+            "nullable": true,
+            "description": "The rule the name was voted on under. Null before it opens, and for an entered result."
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -49077,15 +49098,6 @@
             "type": "boolean",
             "nullable": true
           },
-          "names_seen_by": {
-            "type": "string",
-            "enum": [
-              "nobody",
-              "runner",
-              "everyone"
-            ],
-            "nullable": true
-          },
           "voted": {
             "type": "number",
             "description": "How many have voted. While a name is open this is all anyone is told, whoever runs the vote included. 0 for a name that ended without a result, whose ballots are deleted, and for an entered result."
@@ -49109,6 +49121,7 @@
           "result",
           "closed_at",
           "viewer_sees_names",
+          "names_seen_by",
           "id",
           "candidate_id",
           "position",
@@ -49122,7 +49135,6 @@
           "quorum_needed",
           "pass_percent",
           "can_abstain",
-          "names_seen_by",
           "voted",
           "viewer_can_answer",
           "viewer_answer"

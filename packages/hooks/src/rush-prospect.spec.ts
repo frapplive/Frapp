@@ -383,6 +383,7 @@ describe("rushBidThreadItems", () => {
       result: "passed",
       closed_at: at(18, 19),
       viewer_sees_names: false,
+      names_seen_by: "nobody",
     } as const;
     const items = (...bid_votes: RushPipelineCandidate["bid_votes"]) =>
       rushBidThreadItems(rushCandidateFixture({ bid_votes }));
@@ -395,7 +396,7 @@ describe("rushBidThreadItems", () => {
         event: "voted",
         who: null,
         what: "The chapter voted to give Owen a bid",
-        vote: { nameId: "n1", count: null, opensNames: false },
+        vote: { nameId: "n1", count: null, locked: false, opensNames: false },
       },
     ]);
     // Whoever may see the count and the names, and a second vote on them.
@@ -408,13 +409,30 @@ describe("rushBidThreadItems", () => {
         no_count: 31,
         abstain_count: 2,
         viewer_sees_names: true,
+        names_seen_by: "runner",
       })[1],
     ).toMatchObject({
       id: "bid-vote-n2",
       event: "votedAgainst",
       what: "The chapter voted not to give Owen a bid",
-      vote: { nameId: "n2", count: "12 yes, 31 no", opensNames: true },
+      vote: {
+        nameId: "n2",
+        count: "12 yes, 31 no, 2 abstained",
+        locked: true,
+        opensNames: true,
+      },
     });
+    // A count every member may read has no lock.
+    expect(
+      items({
+        ...vote,
+        yes_count: 39,
+        no_count: 4,
+        abstain_count: 0,
+        viewer_sees_names: true,
+        names_seen_by: "everyone",
+      })[0],
+    ).toMatchObject({ vote: { count: "39 yes, 4 no", locked: false } });
     // And beside the marks that stand.
     expect(
       rushBidThreadItems(rushCandidateFixture({ ...given, bid_votes: [vote] }))

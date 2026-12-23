@@ -200,7 +200,7 @@ describe("a vote in the room, while a name is open", () => {
     const seenBy = (names_seen_by: RushBidVoteName["names_seen_by"]) =>
       see(room(namesOf({ names_seen_by }))).chips.seenBy;
     expect(seenBy("runner")).toEqual({
-      label: "The runner sees who voted",
+      label: "Whoever runs it sees who voted",
       symbol: "people",
     });
     expect(seenBy("everyone")).toEqual({

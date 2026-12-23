@@ -838,12 +838,14 @@ describe('RushPipelineService', () => {
               result: 'not_passed',
               closed_at: '2026-11-20T02:00:00.000Z',
               viewer_sees_names: false,
+              names_seen_by: 'nobody',
             },
             {
               name_id: 'n2',
               result: 'passed',
               closed_at: '2026-11-27T02:00:00.000Z',
               viewer_sees_names: false,
+              names_seen_by: 'nobody',
             },
           ],
           [],
@@ -856,6 +858,7 @@ describe('RushPipelineService', () => {
           no_count: 4,
           abstain_count: 2,
           viewer_sees_names: false,
+          names_seen_by: 'nobody',
         });
       });
 
@@ -895,6 +898,7 @@ describe('RushPipelineService', () => {
           result: 'passed',
           closed_at: '2026-11-20T02:00:00.000Z',
           viewer_sees_names: false,
+          names_seen_by: null,
         });
       });
 

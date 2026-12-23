@@ -304,6 +304,7 @@ describe("ProspectPane", () => {
             result: "passed",
             closed_at: daysAgo(1, 20).toISOString(),
             viewer_sees_names: false,
+            names_seen_by: "nobody",
             ...over,
           },
         ],

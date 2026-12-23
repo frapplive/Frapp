@@ -15900,6 +15900,11 @@ export interface components {
             abstain_count?: number;
             /** @description The caller may read who gave each answer (`GET /v1/rush/bid-votes/names/{nameId}/voters`). */
             viewer_sees_names: boolean;
+            /**
+             * @description The rule the name was voted on under. Null before it opens, and for an entered result.
+             * @enum {string|null}
+             */
+            names_seen_by: "nobody" | "runner" | "everyone" | null;
             /** Format: uuid */
             name_id: string;
         };
@@ -16356,6 +16361,11 @@ export interface components {
             abstain_count?: number;
             /** @description The caller may read who gave each answer (`GET /v1/rush/bid-votes/names/{nameId}/voters`). */
             viewer_sees_names: boolean;
+            /**
+             * @description The rule the name was voted on under. Null before it opens, and for an entered result.
+             * @enum {string|null}
+             */
+            names_seen_by: "nobody" | "runner" | "everyone" | null;
             /** Format: uuid */
             id: string;
             /** Format: uuid */
@@ -16387,8 +16397,6 @@ export interface components {
             /** @description Percent of the yes and no votes that must be yes to pass. */
             pass_percent: number | null;
             can_abstain: boolean | null;
-            /** @enum {string|null} */
-            names_seen_by: "nobody" | "runner" | "everyone" | null;
             /** @description How many have voted. While a name is open this is all anyone is told, whoever runs the vote included. 0 for a name that ended without a result, whose ballots are deleted, and for an entered result. */
             voted: number;
             /** @description The name is open and the caller is one of its voters. */

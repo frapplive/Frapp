@@ -224,8 +224,10 @@ export type RushBidEvent =
 /** What of a vote's count its line shows this viewer. */
 export type RushThreadVote = {
   nameId: string;
-  /** "39 yes, 4 no", drawn with a lock; `null` to anyone who can't see it. */
+  /** "39 yes, 4 no, 1 abstained"; `null` to anyone who can't see it. */
   count: string | null;
+  /** Not every member may read the count, so it is drawn with a lock. */
+  locked: boolean;
   /** The line opens who gave each answer (`useRushBidVoteNames`). */
   opensNames: boolean;
 };
@@ -331,7 +333,10 @@ export function rushBidThreadItems(
       what: `The chapter voted ${passed ? "to" : "not to"} give ${name} a bid`,
       vote: {
         nameId: vote.name_id,
-        count: counts && RUSH_BID_VOTE_WORDS.count(counts.yes, counts.no),
+        count:
+          counts &&
+          RUSH_BID_VOTE_WORDS.count(counts.yes, counts.no, counts.abstain),
+        locked: counts !== null && vote.names_seen_by !== "everyone",
         opensNames: vote.viewer_sees_names,
       },
     });

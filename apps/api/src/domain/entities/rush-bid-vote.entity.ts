@@ -105,6 +105,8 @@ export interface RushBidVoteResultView {
   abstain_count?: number;
   /** They may read who gave each answer. */
   viewer_sees_names: boolean;
+  /** The rule the name was voted on under; null before it opens. */
+  names_seen_by: RushBidVoteNamesSeenBy | null;
 }
 
 /** A settled result on the prospect it is about, for the pipeline. */
@@ -129,7 +131,6 @@ export interface RushBidVoteNameView extends RushBidVoteResultView {
   quorum_needed: number | null;
   pass_percent: number | null;
   can_abstain: boolean | null;
-  names_seen_by: RushBidVoteNamesSeenBy | null;
   voted: number;
   viewer_can_answer: boolean;
   viewer_answer: RushBidVoteAnswer | null;

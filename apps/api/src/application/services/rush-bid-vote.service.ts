@@ -575,6 +575,5 @@ function rulesOf(name: RushBidVoteName) {
     quorum_needed: name.quorum_needed,
     pass_percent: name.pass_percent,
     can_abstain: name.can_abstain,
-    names_seen_by: name.names_seen_by,
   };
 }

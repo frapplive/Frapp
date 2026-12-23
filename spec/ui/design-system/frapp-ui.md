@@ -243,6 +243,16 @@ One mark however many states, so a header never gives a row of them its room; it
 Its name is the states' words. A press on a lone state that lives somewhere goes there (a recording's screen, the presidency's confirm sheet); any other press opens the states beside it (`openBeside`).
 The phone's is `apps/mobile/frapp/ui/status-mark.tsx`, gathered by `apps/mobile/frapp/shell/status-marks.tsx`; a screen with no header floats it in the top corner. Web draws the connection the same way in its sidebar's head (`apps/web/frapp/shell/connection-mark.tsx`), from the same symbol choice (`CONNECTION_SYMBOLS`).
 
+### ProgressBar
+
+How far along something is, as one bar: `thin` in a row, `thick` where a page is about it.
+`mark` is a point it has to reach (a bid vote's quorum, #7674): a tick across the bar with its words over it.
+The bar is a drawing; the figure beside it says the progress in words.
+
+### Stars
+
+`Stars` is a rating to read, never to press: its whole stars lit, the average in figures and how many ratings it is from. `StarFigure` is the same rating in a list: one star and the average.
+
 ### AboutMark
 
 What a setting means, or why it can't be changed right now, as a small faint symbol beside it whose words show under the pointer, on focus or on a tap, in place of a caption line under the row (#7899; Paul, 2026-12-14: "Maybe it's an icon, that you hover over and you see something").
@@ -330,6 +340,11 @@ Two to four short choices that stay visible in a form or a row (attendance: Here
 Every choice is named, so no control's result is a guess.
 It never changes a page's view.
 
+### AnswerPills
+
+A question's answers as separate pills, the one picked in white: Yes, No and Abstain on a bid vote (#7674). Another press changes the answer.
+Every pill records its press under one name, never its answer, so nothing that leaves the page tells a secret vote's answers apart. Each is its own Tab stop, so no key answers by moving. A choice that isn't secret is a `Choice`.
+
 ### RadioGroup
 
 `RadioGroup` and `RadioRow`: one of a few, each with a line under it, as rows in one `Group` (Appearance's density; "This event" or "All upcoming events") ([#6987](https://github.com/frapplive/Frapp/issues/6987)).
@@ -355,6 +370,7 @@ A row is a lead, a title and one meta line; the picked one sits on the held grey
 Picks one value.
 It shows the current value, opens a list with a check on it, and adds a search line once the list is long.
 No Save and no title: the pick is the commit.
+`MultiPicker` picks any of a list and stays open while they are ticked (a bid vote's roles, #7674).
 A filter names itself on its pill while its list reads the plain choices (`says`): "From" over "Anyone", "From Ravi Shah" over "Ravi Shah" (R15Messages).
 ### Popover
 

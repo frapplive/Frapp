@@ -509,8 +509,9 @@ function ThreadLine({
 }
 
 /**
- * What the chapter voted, with the count for whoever may read it, behind a
- * lock. Where the names may be read too, the line opens them.
+ * What the chapter voted, with the count for whoever may read it, and a lock
+ * unless that is every member. Where the names may be read too, the line opens
+ * them.
  */
 function VoteLine({
   what,
@@ -528,10 +529,12 @@ function VoteLine({
         <span className="fr:text-text-muted">
           {" · "}
           {vote.count}
-          <S.lock
-            aria-hidden="true"
-            className="fr:ml-1.5 fr:inline fr:size-icon-small fr:align-text-bottom"
-          />
+          {vote.locked ? (
+            <S.lock
+              aria-hidden="true"
+              className="fr:ml-1.5 fr:inline fr:size-icon-small fr:align-text-bottom"
+            />
+          ) : null}
         </span>
       ) : null}
     </>

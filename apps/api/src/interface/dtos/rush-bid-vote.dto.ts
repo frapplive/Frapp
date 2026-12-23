@@ -93,6 +93,14 @@ export class RushBidVoteResultDto implements RushBidVoteResultView {
       'The caller may read who gave each answer (`GET /v1/rush/bid-votes/names/{nameId}/voters`).',
   })
   viewer_sees_names: boolean;
+
+  @ApiProperty({
+    enum: RUSH_BID_VOTE_NAMES_SEEN_BY,
+    nullable: true,
+    description:
+      'The rule the name was voted on under. Null before it opens, and for an entered result.',
+  })
+  names_seen_by: RushBidVoteNamesSeenBy | null;
 }
 
 /** One settled vote on a prospect, for their history. */
@@ -183,12 +191,6 @@ export class RushBidVoteNameDto
 
   @ApiProperty({ type: Boolean, nullable: true })
   can_abstain: boolean | null;
-
-  @ApiProperty({
-    enum: RUSH_BID_VOTE_NAMES_SEEN_BY,
-    nullable: true,
-  })
-  names_seen_by: RushBidVoteNamesSeenBy | null;
 
   @ApiProperty({
     description:

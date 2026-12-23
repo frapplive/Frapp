@@ -51,7 +51,7 @@ export const RUSH_BID_VOTE_WORDS = {
   toPass: (percent: number) => `${percent}% to pass`,
   seenBy: {
     nobody: "Anonymous",
-    runner: "The runner sees who voted",
+    runner: "Whoever runs it sees who voted",
     everyone: "Everyone sees who voted",
   } satisfies Record<RushBidVoteNamesSeenBy, string>,
 

@@ -37,5 +37,6 @@ export function rushBidVoteResultView(
     closed_at: name.closed_at,
     ...(counted ? { yes_count, no_count, abstain_count } : {}),
     viewer_sees_names: seesNames,
+    names_seen_by: name.names_seen_by,
   };
 }

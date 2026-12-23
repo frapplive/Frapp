@@ -601,6 +601,7 @@ describe("how the chapter voted on a prospect (#7674)", () => {
     result: "not_passed" as const,
     closed_at: new Date(2026, 11, 9, 19).toISOString(),
     viewer_sees_names: false,
+    names_seen_by: "nobody" as const,
   };
   const show = async (
     bidVote: RushPipelineCandidate["bid_votes"][number] = vote,
@@ -629,8 +630,11 @@ describe("how the chapter voted on a prospect (#7674)", () => {
       no_count: 31,
       abstain_count: 2,
       viewer_sees_names: true,
+      names_seen_by: "runner",
     });
-    expect(text().replace(/\u00a0/g, " ")).toContain(`${LINE} · 12 yes, 31 no`);
+    expect(text().replace(/\u00a0/g, " ")).toContain(
+      `${LINE} · 12 yes, 31 no, 2 abstained`,
+    );
     expect(locks()).toHaveLength(1);
     expect(state.namesOf).toBeNull();
     state.names = [
