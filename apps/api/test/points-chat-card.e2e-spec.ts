@@ -28,7 +28,7 @@ const { AuthGuardStub, ChapterGuardStub } = createGuardStubs({
  * forwards `channel_id` / `client_message_id` into `PointsService.adjustPoints`
  * (which posts the server-originated card), and the new UUID fields are
  * validated by the global pipe. The card-posting + forgery-guard behaviour
- * itself is unit-tested in `points.service.spec.ts` / `chat.service.spec.ts`.
+ * itself is unit-tested in `points.service.spec.ts` / `chat-send.service.spec.ts`.
  */
 describe('Points chat card — adjust endpoint wiring (e2e)', () => {
   let app: INestApplication;

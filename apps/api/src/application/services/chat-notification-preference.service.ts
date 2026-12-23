@@ -17,7 +17,7 @@ import { InvalidInputError, ServerError } from '#domain/errors/domain-error';
  * A member's own chat notification levels: per channel (#296), per message
  * kind (#500), and chapter-wide (#3840).
  *
- * Split out of `ChatService` (#1380). It shares nothing with the chat hot path
+ * It shares nothing with the chat hot path
  * but the channel-access check, and it answers with the push worker's own
  * `resolveLevel`, so what a member sees here is what the worker does.
  */
@@ -203,7 +203,7 @@ export class ChatNotificationPreferenceService {
   /**
    * Set the caller's notification level for one channel.
    *
-   * `assertChannelAccess` first, for the same reason `ChatService.markChannelRead`
+   * `assertChannelAccess` first, for the same reason `ChatReadStateService.markChannelRead`
    * does it:
    * `chat_channels` has RLS enabled with no policies (#1009) and the API holds
    * the `service_role` key, so this application-layer check is the only thing

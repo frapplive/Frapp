@@ -39,9 +39,8 @@ export interface ChatSidebarView {
  * unread counts, notification levels), and the unread and muted inputs to it
  * are still the server's own numbers.
  *
- * **A separate service from `ChatService`**, : it shares nothing with the chat hot path but the authorization seam,
- * `ChannelAccessService`, and #1380 is open to split `ChatService` rather than
- * grow it.
+ * It shares nothing with the chat hot path but the authorization seam,
+ * `ChannelAccessService`.
  *
  * No route or method takes a user id from the caller; the owner is always the
  * authenticated member, so nobody, an officer included, can read or change

@@ -24,7 +24,7 @@ import {
 
 /**
  * What a GIF message stores in `metadata.gif` (#4631). Server-written only:
- * `ChatService` drops a client's own `metadata.gif`, so the only way in is
+ * `ChatSendService` drops a client's own `metadata.gif`, so the only way in is
  * {@link GifService.messageGif}, which holds the URL to the provider's media
  * host and the size to sane bounds.
  */

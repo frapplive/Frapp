@@ -8,11 +8,11 @@ import { ChapterDocumentService } from './chapter-document.service';
 import { ChapterService } from './chapter.service';
 import { ChatBackgroundService } from './chat-background.service';
 import { ChatBlockService } from './chat-block.service';
+import { ChatChannelListService } from './chat-channel-list.service';
 import { ChatCategoryService } from './chat-category.service';
 import { ChatMentionService, toMentionRoleEntry } from './chat-mention.service';
 import { ChatNotificationPreferenceService } from './chat-notification-preference.service';
 import { ChatSidebarService } from './chat-sidebar.service';
-import { ChatService } from './chat.service';
 import { EventService } from './event.service';
 import { GifService } from './gif.service';
 import { LegalAcceptanceService } from './legal-acceptance.service';
@@ -53,7 +53,7 @@ function sectionReaders(s: {
   chapters: ChapterService;
   notifications: NotificationService;
   notificationActions: NotificationActionService;
-  chat: ChatService;
+  chatChannelLists: ChatChannelListService;
   categories: ChatCategoryService;
   chatPreferences: ChatNotificationPreferenceService;
   sidebar: ChatSidebarService;
@@ -91,10 +91,10 @@ function sectionReaders(s: {
     settings: ({ userId }: Caller) => s.notifications.getSettings(userId),
     /** `GET /v1/channels` */
     channels: ({ userId, chapterId }: Caller) =>
-      s.chat.getChannelList(chapterId, userId),
+      s.chatChannelLists.getChannelList(chapterId, userId),
     /** `GET /v1/channels/unread` */
     channel_unread: ({ userId, chapterId }: Caller) =>
-      s.chat.getUnreadCounts(chapterId, userId),
+      s.chatChannelLists.getUnreadCounts(chapterId, userId),
     /** `GET /v1/channels/categories/list` */
     channel_categories: ({ chapterId }: Caller) =>
       s.categories.getCategories(chapterId),
@@ -333,7 +333,7 @@ export class BootstrapService {
     chapters: ChapterService,
     notifications: NotificationService,
     notificationActions: NotificationActionService,
-    chat: ChatService,
+    chatChannelLists: ChatChannelListService,
     categories: ChatCategoryService,
     chatPreferences: ChatNotificationPreferenceService,
     sidebar: ChatSidebarService,
@@ -354,7 +354,7 @@ export class BootstrapService {
       chapters,
       notifications,
       notificationActions,
-      chat,
+      chatChannelLists,
       categories,
       chatPreferences,
       sidebar,

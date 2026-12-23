@@ -130,8 +130,8 @@ export function toMentionRoleEntry({
 /**
  * Who a chat message `@`-mentions, and which roles a member may `@`.
  *
- * Split out of `ChatService` when roles became mentionable (2026-11-06, owner
- * direction "roles should be attable"): resolution now needs the chapter's
+ * Its own service since roles became mentionable (2026-11-06, owner
+ * direction "roles should be attable"): resolution needs the chapter's
  * roles and, for a role an officer switched off, the sender's permissions, and the
  * picker needs the same answer the resolver gives, so both read it here.
  *

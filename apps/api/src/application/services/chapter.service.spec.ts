@@ -1013,7 +1013,7 @@ describe('ChapterService', () => {
   });
 
   // #1008: the chapter seeder inserts DEFAULT_CHANNELS straight into
-  // `chat_channels`, bypassing `ChatService.createChannel`, so the creator
+  // `chat_channels`, bypassing `ChatChannelService.createChannel`, so the creator
   // seed that makes a PRIVATE channel readable does not run on this path. The
   // seeds carry who-can-see lists, never member lists, so none is PRIVATE.
   it('should seed no channel a member list decides', () => {

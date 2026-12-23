@@ -7,7 +7,6 @@ import {
 } from '#test/helpers/chat-service.fixture';
 import { InvalidInputError } from '#domain/errors/domain-error';
 
-// Moved out of `chat.service.spec.ts` with the methods (#1380).
 describe('ChatNotificationPreferenceService', () => {
   let notificationPreferences: ChatNotificationPreferenceService;
   let mockChannelRepo: ChatServiceFixture['mockChannelRepo'];

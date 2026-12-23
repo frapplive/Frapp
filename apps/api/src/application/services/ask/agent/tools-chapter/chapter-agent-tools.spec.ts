@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { CHAT_WRITER_IMPORTS } from '#test/helpers/chat-writers';
 import { toolsMemberMayUse } from '../../ask-tool';
 import type { AgentReadTool } from '../agent-tool';
 import { CHAPTER_AGENT_TOOLS } from './index';
@@ -197,7 +198,7 @@ const READS = new Set([
 
 /** Modules that write: a tool file must not even import one. */
 const WRITERS = [
-  /\/chat\.service'/,
+  ...CHAT_WRITER_IMPORTS,
   /\/notification\.service'/,
   /\/study-(hours|timer)\.service'/,
   /repository\.interface'/,

@@ -6,7 +6,7 @@ import type { ChatMessage, MessageGif } from "./types";
  * Which of Reply, Edit and Delete a message offers, decided once for web and
  * mobile (#2775). They are the UX pre-filter that keeps a client from offering
  * a control that would fail. The server enforces ownership, `channels:manage`,
- * channel access and the read-only reply rule (`ChatService.editMessage` /
+ * channel access and the read-only reply rule (`ChatEditService.editMessage` /
  * `deleteMessage` / `sendMessage`), and refuses to edit an imported row
  * (#2878) or any card (#2863). Two clients deriving these separately is how
  * one of them came to offer Edit on every imported row for a while (see
@@ -194,7 +194,7 @@ export function canDeleteMessage(
 
 /**
  * Pin message / Unpin message: a `channels:manage` holder's control
- * (`ChatService.pinMessage`, chapter-wide). In the audit log (#3909) nothing
+ * (`ChatMarkService.pinMessage`, chapter-wide). In the audit log (#3909) nothing
  * takes a new pin, so only a pinned line offers it, to take the pin off.
  */
 export function canChangeMessagePin(
@@ -227,7 +227,7 @@ export function channelAllowsReplies(channel: {
 /**
  * Whether a row is marked edited: edited, and not since deleted.
  *
- * A soft delete leaves `edited_at` set (`ChatService.softDeleteMessage` clears
+ * A soft delete leaves `edited_at` set (`ChatEditService.softDeleteMessage` clears
  * only the content), and "edited" on a tombstone describes words that are gone.
  */
 export function showsEditedMarker(message: {

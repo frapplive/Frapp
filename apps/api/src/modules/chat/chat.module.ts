@@ -5,7 +5,16 @@ import { TaskAudienceService } from '../../application/services/task-audience.se
 import { TASK_REPOSITORY } from '#domain/repositories/task.repository.interface';
 import { SupabaseTaskRepository } from '../../infrastructure/supabase/repositories/supabase-task.repository';
 import { AuthModule } from '../auth/auth.module';
-import { ChatService } from '../../application/services/chat.service';
+import { ChatChannelListService } from '../../application/services/chat-channel-list.service';
+import { ChatChannelService } from '../../application/services/chat-channel.service';
+import { ChatConversationService } from '../../application/services/chat-conversation.service';
+import { ChatMessageReadService } from '../../application/services/chat-message-read.service';
+import { ChatSendService } from '../../application/services/chat-send.service';
+import { ChatForwardService } from '../../application/services/chat-forward.service';
+import { ChatCardService } from '../../application/services/chat-card.service';
+import { ChatEditService } from '../../application/services/chat-edit.service';
+import { ChatMarkService } from '../../application/services/chat-mark.service';
+import { ChatReadStateService } from '../../application/services/chat-read-state.service';
 import { ChatChannelOpenService } from '../../application/services/chat-channel-open.service';
 import { ChatAttachmentService } from '../../application/services/chat-attachment.service';
 import { ChatLinkPreviewService } from '../../application/services/chat-link-preview.service';
@@ -129,7 +138,7 @@ import { CHAT_SCHEDULED_MESSAGE_REPOSITORY } from '#domain/repositories/chat-sch
     ChatBookmarkController,
     // Report and block (#2257) live beside chat rather than in a module of
     // their own: both need `ChannelAccessService` and `MEMBER_REPOSITORY`,
-    // which this module already imports, and `ChatService.getMessages`
+    // which this module already imports, and `ChatMessageReadService.getMessages`
     // injects `ChatBlockService` to mask what it serves.
     ChatReportController,
     ChatBlockController,
@@ -159,8 +168,17 @@ import { CHAT_SCHEDULED_MESSAGE_REPOSITORY } from '#domain/repositories/chat-sch
       provide: CHAT_NOTIFICATION_PREFERENCE_REPOSITORY,
       useClass: SupabaseChatNotificationPreferenceRepository,
     },
-    ChatService,
-    // Scheduled messages (#4956): the send goes through `ChatService`, so the
+    ChatChannelListService,
+    ChatChannelService,
+    ChatConversationService,
+    ChatMessageReadService,
+    ChatSendService,
+    ChatForwardService,
+    ChatCardService,
+    ChatEditService,
+    ChatMarkService,
+    ChatReadStateService,
+    // Scheduled messages (#4956): the send goes through `ChatSendService`, so the
     // service and its minute sweep live beside it.
     ChatScheduledMessageService,
     ChatScheduledMessageSweepService,
@@ -171,9 +189,9 @@ import { CHAT_SCHEDULED_MESSAGE_REPOSITORY } from '#domain/repositories/chat-sch
     // `@`-mention resolution and the picker's roles (2026-11-06).
     ChatMentionService,
     ChapterPresenceReader,
-    // Split out of `ChatService` (#1380): the chat buckets' objects, and a
+    // The chat buckets' objects, and a
     // member's own notification levels. Neither touches the send hot path's
-    // ordering; `ChatService.sendMessage` calls into the first.
+    // ordering; `ChatSendService.sendMessage` calls into the first.
     ChatAttachmentService,
     ChatNotificationPreferenceService,
     // Link preview cards (#4806): the sender's remove and the image URLs,
@@ -190,7 +208,7 @@ import { CHAT_SCHEDULED_MESSAGE_REPOSITORY } from '#domain/repositories/chat-sch
       provide: LINK_PREVIEW_FETCHER,
       useFactory: () => new HttpsLinkTitleFetcher(),
     },
-    // Step 2 (#1380): channel categories, and reactions/actions on a message.
+    // Channel categories, and reactions/actions on a message.
     // Neither is on the send path; both are called only by `ChatController`.
     ChatCategoryService,
     // Who can see and post in each channel (#3722): the lists' checks and
@@ -295,7 +313,11 @@ import { CHAT_SCHEDULED_MESSAGE_REPOSITORY } from '#domain/repositories/chat-sch
   // The chat services `BootstrapModule` reads the first screen from
   // (#4709).
   exports: [
-    ChatService,
+    ChatChannelListService,
+    ChatChannelService,
+    ChatConversationService,
+    ChatSendService,
+    ChatCardService,
     ChatReportService,
     ChatCategoryService,
     ChatNotificationPreferenceService,

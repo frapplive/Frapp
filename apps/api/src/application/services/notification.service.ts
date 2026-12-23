@@ -600,7 +600,7 @@ export class NotificationService {
   /**
    * Notify every member of a chapter.
    *
-   * There is no audience filter. Its one caller, `ChatService`'s announcement
+   * There is no audience filter. Its one caller, chat's announcement
    * fan-out, dropped blockers through one; that path was deleted when the chat
    * push worker became the only chat push path (#2771), and the worker applies
    * `ChatBlockService.filterOutBlockers` itself. A caller whose audience

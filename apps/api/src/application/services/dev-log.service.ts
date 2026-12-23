@@ -407,7 +407,7 @@ export class DevLogService {
 
   /**
    * Post into the configured channel as Frapp. A `text` row from the system
-   * sender, written through the repository because `ChatService.sendMessage`
+   * sender, written through the repository because `ChatSendService.sendMessage`
    * refuses `SYSTEM_SENDER_ID` as a poster (as the poll and welcome notices
    * do). `text`, not `system_audit`: that kind draws its words unlinked and
    * defaults push to off, and a member who wants a ping here sets the channel

@@ -18,7 +18,8 @@ import {
 import { keyedActionItems } from '#domain/utils/minutes-action-item-who';
 import { nameBasedUuid } from '#domain/utils/name-based-uuid';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
-import { ChatService } from './chat.service';
+import { ChatConversationService } from './chat-conversation.service';
+import { ChatSendService } from './chat-send.service';
 import { isRefusal } from '#domain/errors/domain-error';
 
 /** The cap lives in `@repo/validation`, which the draft's Tasks tab reads too. */
@@ -62,7 +63,8 @@ export class MinutesMessagesService {
   private readonly logger = new Logger(MinutesMessagesService.name);
 
   constructor(
-    private readonly chat: ChatService,
+    private readonly chatConversations: ChatConversationService,
+    private readonly chatSends: ChatSendService,
     @Inject(MEETING_ACTION_ITEM_MESSAGE_REPOSITORY)
     private readonly sent: IMeetingActionItemMessageRepository,
     @Inject(MEMBER_REPOSITORY)
@@ -96,7 +98,7 @@ export class MinutesMessagesService {
           await this.release(meeting, key);
           continue;
         }
-        const { message } = await this.chat.sendMessage({
+        const { message } = await this.chatSends.sendMessage({
           chapter_id: meeting.chapter_id,
           channel_id: channelId,
           sender_id: posterId,
@@ -159,7 +161,7 @@ export class MinutesMessagesService {
     if (!to || !(await this.members.findByUserAndChapter(to, chapterId))) {
       return null;
     }
-    const dm = await this.chat.getOrCreateDm({
+    const dm = await this.chatConversations.getOrCreateDm({
       chapter_id: chapterId,
       member_ids: [posterId, to],
     });

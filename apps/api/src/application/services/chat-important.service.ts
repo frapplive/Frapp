@@ -46,7 +46,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * that, the oldest flags in the window go uncounted.
  *
  * Its own service: it shares only the channel-access seam
- * and the block list with `ChatService`.
+ * and the block list with the other chat services.
  */
 @Injectable()
 export class ChatImportantService {

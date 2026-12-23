@@ -107,7 +107,7 @@ describe('SupabaseChatMessageActionRepository — tenant scope', () => {
   it('updateForVote returns null when no row matches (not PGRST116)', async () => {
     // Zero rows used to throw PostgREST PGRST116 because the query ended in
     // `.single()`. The domain contract is `Promise<ChatMessageAction | null>`
-    // so ChatService can re-raise ChatMessageActionDuplicateError instead of
+    // so ChatReactionService can re-raise ChatMessageActionDuplicateError instead of
     // leaking PGRST116 out of the UPSERT recovery catch.
     const updated = await harness.expectTenantScoped(CHAPTER_B, () =>
       repo.updateForVote(MISSING_MESSAGE, USER_SHARED, 'vote', {

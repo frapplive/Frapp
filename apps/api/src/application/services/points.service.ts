@@ -19,7 +19,7 @@ import type {
   PointCategory,
 } from '#domain/entities/point-transaction.entity';
 import { NotificationService } from './notification.service';
-import { ChatService } from './chat.service';
+import { ChatSendService } from './chat-send.service';
 import { ChapterPointsConfigService } from './chapter-points-config.service';
 import { RbacService } from './rbac.service';
 import { clampListLimit } from '#domain/constants/list-query-limits';
@@ -96,7 +96,7 @@ export class PointsService {
     @Inject(MEMBER_REPOSITORY)
     private readonly memberRepo: IMemberRepository,
     private readonly notificationService: NotificationService,
-    private readonly chatService: ChatService,
+    private readonly chatSends: ChatSendService,
     private readonly chapterPointsConfig: ChapterPointsConfigService,
     private readonly rbacService: RbacService,
   ) {}
@@ -631,7 +631,7 @@ export class PointsService {
    * `(channel_id, sender_id, client_message_id)` — not by key alone. Posting
    * into the request's channel would therefore not collide with a card that
    * already landed in the origin, and a FINE would re-broadcast. Using the
-   * stored channel makes the second send a no-op against that index (ChatService
+   * stored channel makes the second send a no-op against that index (`sendMessage`
    * returns the existing row) when the original post succeeded, and a heal
    * when it failed.
    *
@@ -663,7 +663,7 @@ export class PointsService {
   /**
    * The `/points` slash command asks us to surface an append-only card in chat.
    * The card is server-originated (a client cannot forge `kind:"points"` — see
-   * ChatService.SERVER_ONLY_KINDS) and best-effort: the ledger row is the
+   * `SERVER_ONLY_KINDS` in chat-send.service.ts) and best-effort: the ledger row is the
    * source of truth, so a failed post is logged and never rolls the txn back.
    *
    * Returns whether the card posted, or `undefined` when no card was due
@@ -694,7 +694,7 @@ export class PointsService {
    * here and embedded in the payload so the card stays a correct immutable audit
    * record even if a member later leaves the chapter. Posts as the admin (the
    * actor) into the channel they ran the command from; channel access is
-   * re-checked by `ChatService.sendMessage`.
+   * re-checked by `ChatSendService.sendMessage`.
    */
   private async postPointsCard(
     input: AdjustPointsInput,
@@ -726,7 +726,7 @@ export class PointsService {
     const preposition = isFine ? 'from' : 'to';
     const content = `${verb} ${Math.abs(txn.amount)} points ${preposition} ${recipientName}: ${input.reason}`;
 
-    await this.chatService.sendMessage({
+    await this.chatSends.sendMessage({
       chapter_id: input.chapterId,
       channel_id: input.channelId!,
       sender_id: input.adminUserId,

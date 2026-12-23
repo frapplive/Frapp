@@ -24,7 +24,7 @@ import {
 import type { Member } from '#domain/entities/member.entity';
 import type { PointTransaction } from '#domain/entities/point-transaction.entity';
 import { NotificationService } from './notification.service';
-import { ChatService } from './chat.service';
+import { ChatSendService } from './chat-send.service';
 import { RbacService } from './rbac.service';
 import {
   ChapterPointsConfigService,
@@ -93,7 +93,7 @@ describe('PointsService', () => {
     Pick<IMemberRepository, 'findByUserAndChapter' | 'findByChapter'>
   >;
   let mockRbacService: jest.Mocked<Pick<RbacService, 'getAlumniRoleId'>>;
-  let mockChatService: jest.Mocked<Pick<ChatService, 'sendMessage'>>;
+  let mockChatService: jest.Mocked<Pick<ChatSendService, 'sendMessage'>>;
   let mockChapterPointsConfig: jest.Mocked<
     Pick<ChapterPointsConfigService, 'getConfig'>
   >;
@@ -246,7 +246,7 @@ describe('PointsService', () => {
         { provide: USER_REPOSITORY, useValue: mockUserRepo },
         { provide: MEMBER_REPOSITORY, useValue: mockMemberRepo },
         { provide: NotificationService, useValue: mockNotificationService },
-        { provide: ChatService, useValue: mockChatService },
+        { provide: ChatSendService, useValue: mockChatService },
         {
           provide: ChapterPointsConfigService,
           useValue: mockChapterPointsConfig,

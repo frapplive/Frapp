@@ -30,9 +30,8 @@ jest.mock('@sentry/nestjs', () => ({
 
 const captureException = jest.mocked(Sentry.captureException);
 
-// Moved out of `chat.service.spec.ts` with the methods (#1380). The fixture
-// wires the real `ChatService` beside this service, so the send-path cases
-// that cross both (`mint and send agree`, the delete purge) stay there.
+// The fixture wires the real send and edit services beside this one; the cases
+// that cross both (`mint and send agree`, the delete purge) are in their specs.
 describe('ChatAttachmentService', () => {
   let attachments: ChatAttachmentService;
   let mockChannelRepo: ChatServiceFixture['mockChannelRepo'];
@@ -1299,7 +1298,7 @@ describe('ChatAttachmentService', () => {
 
     /**
      * The verdicts these three pin are covered by the parity table too
-     * (`chat.service.spec.ts` § "mint and send agree").
+     * (`chat-send.service.spec.ts` § "mint and send agree").
      * What only they can assert is that the denial happens *before* the URL is
      * signed: parity compares thrown-or-not, so a mint reordered to sign first
      * and authorize second would still read `denied` and stay green while the

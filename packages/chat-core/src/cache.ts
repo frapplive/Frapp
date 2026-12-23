@@ -639,7 +639,7 @@ export function removeMessage(cache: ChannelCache, key: string): ChannelCache {
  * officer's report-scoped removal (#2311), whose response is the report and
  * never the message.
  *
- * The same tombstone the server writes (`ChatService` soft delete: the
+ * The same tombstone the server writes (`ChatEditService` soft delete: the
  * placeholder body, `is_deleted`, `metadata` wiped — so no attachment count),
  * merged through {@link mergeServerRow} so reactions and action rows carry
  * over exactly as they do for a delete echo. A no-op when the message is not

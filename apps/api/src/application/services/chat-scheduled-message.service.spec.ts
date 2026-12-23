@@ -12,7 +12,7 @@ import type {
 import type { IChapterRepository } from '#domain/repositories/chapter.repository.interface';
 import type { ChannelAccessService } from './channel-access.service';
 import type { ChatAttachmentService } from './chat-attachment.service';
-import type { ChatService } from './chat.service';
+import type { ChatSendService } from './chat-send.service';
 import type { NotificationService } from './notification.service';
 import {
   ConflictError,
@@ -121,7 +121,7 @@ describe('ChatScheduledMessageService', () => {
       chapterRepo as unknown as IChapterRepository,
       access as unknown as ChannelAccessService,
       attachmentService as unknown as ChatAttachmentService,
-      chat as unknown as ChatService,
+      chat as unknown as ChatSendService,
       notifications as unknown as NotificationService,
     );
   });
