@@ -13,8 +13,9 @@ import {
  * the form leaves is each app's own spec.
  */
 const update = vi.hoisted(() => vi.fn());
+const write = vi.hoisted(() => ({ pending: false }));
 vi.mock("./use-user", () => ({
-  useUpdateUser: () => ({ mutateAsync: update, isPending: false }),
+  useUpdateUser: () => ({ mutateAsync: update, isPending: write.pending }),
 }));
 
 const MAYA = {
@@ -43,6 +44,7 @@ beforeEach(() => {
   dropAllKeptDrafts();
   update.mockReset().mockResolvedValue({});
   toast.mockReset();
+  write.pending = false;
 });
 
 describe("useOwnProfileForm", () => {
@@ -143,6 +145,31 @@ describe("useOwnProfileForm", () => {
     expect(waiting()).toBe(false);
   });
 
+  it("saves and leaves once for two presses in the same moment", async () => {
+    update.mockRejectedValueOnce({ statusCode: 500, message: "No" });
+    const { result } = open();
+    act(() => result.current.set("major", "Economics"));
+    const send = vi.fn((patch) => result.current.save(patch, { failed }));
+    const failed = vi.fn();
+    const press = () => result.current.submit({ unchanged: vi.fn(), send });
+    await act(async () => {
+      press();
+      press();
+    });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenCalledTimes(1);
+    // A save that failed, or landed, can be followed by another.
+    await act(async () => press());
+    await act(async () => press());
+    expect(update).toHaveBeenCalledTimes(3);
+  });
+
+  it("says it is saving while the write is on its way", () => {
+    expect(open().result.current.saving).toBe(false);
+    write.pending = true;
+    expect(open().result.current.saving).toBe(true);
+  });
+
   it("says why a save failed, and keeps the draft though the form had left", async () => {
     let refuse: (error: unknown) => void = () => {};
     update.mockReturnValueOnce(new Promise((_, reject) => (refuse = reject)));
@@ -227,6 +254,15 @@ describe("the draft Edit profile keeps", () => {
     rerender({ on: profile({ bio: "Senior.", major: "Economics" }) });
     expect(result.current.draft.bio).toBe("Senior.");
     expect(result.current.unsaved).toBeUndefined();
+  });
+
+  it("follows a profile that changes twice while it is open", () => {
+    const { result, rerender } = open();
+    rerender({ on: profile({ major: "Biology" }) });
+    // A stray space on the second value is no change from it.
+    act(() => result.current.set("major", "Biology "));
+    rerender({ on: profile({ major: "Economics" }) });
+    expect(result.current.draft.major).toBe("Economics");
   });
 
   it("never holds a field that wasn't really changed at its old value", () => {

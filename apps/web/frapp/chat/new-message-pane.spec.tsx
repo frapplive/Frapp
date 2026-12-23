@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DM_SEARCH_CHECKING_BLOCK_LIST,
   dmSearchNoMatches,
+  NEW_MESSAGE_MAX_PEOPLE,
   NEW_MESSAGE_MEMBERS_FAILED,
 } from "@repo/hooks/dm-search";
 import { COMPOSER_WORDS, NEW_MESSAGE_WORDS } from "@repo/validation";
@@ -316,6 +317,67 @@ describe("who a new message is to", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it("Escape goes back to the list in a narrow window", async () => {
+    const onBack = vi.fn();
+    render(
+      <NewMessagePane
+        conversations={[]}
+        previewOf={() => ""}
+        onOpen={onOpen}
+        onClose={onClose}
+        back={{ to: "Messages", onBack }}
+      />,
+    );
+    await userEvent.type(to(), "{Escape}");
+    expect(onBack).toHaveBeenCalledOnce();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("walks what a name found with the arrows, round both ends, and says how many", async () => {
+    open([]);
+    const on = () =>
+      screen.getByRole("option", { selected: true }).textContent ?? "";
+    await userEvent.type(to(), "ra");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      NEW_MESSAGE_WORDS.resultCount(2),
+    );
+    expect(on()).toContain("Ravi Shah");
+    await userEvent.keyboard("{ArrowDown}");
+    expect(on()).toContain("Brandon Yee");
+    await userEvent.keyboard("{ArrowDown}");
+    expect(on()).toContain("Ravi Shah");
+    await userEvent.keyboard("{ArrowUp}");
+    expect(on()).toContain("Brandon Yee");
+    await userEvent.keyboard("{Enter}");
+    expect(
+      screen.getByRole("button", {
+        name: NEW_MESSAGE_WORDS.remove("Brandon Yee"),
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows it is loading while the members are on their way", () => {
+    page.roster = { data: undefined, isError: false, isFetching: true };
+    open([]);
+    expect(
+      screen.getByLabelText(NEW_MESSAGE_WORDS.loading),
+    ).toBeInTheDocument();
+  });
+
+  it("says To is full at the most a group may hold", () => {
+    const many = Array.from(
+      { length: NEW_MESSAGE_MAX_PEOPLE },
+      (_, i) => `p${i}`,
+    );
+    page.roster.data = many.map((user_id) => ({
+      user_id,
+      display_name: `Person ${user_id}`,
+    }));
+    keepNewMessageDraft("me", "chapter", { to: many, text: "" });
+    open([]);
+    expect(screen.getByText(NEW_MESSAGE_WORDS.full)).toBeInTheDocument();
+  });
+
   it("offers nobody until the block list is read, and says so", async () => {
     page.blockStatus = "pending";
     open();
@@ -453,6 +515,12 @@ describe("sending a new message", () => {
     await userEvent.type(to(), "ra{Enter}");
     await userEvent.type(box(), "are you around{Enter}");
     await vi.waitFor(() => expect(toasts.toast).toHaveBeenCalledOnce());
+    expect(toasts.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: expect.stringContaining(NEW_MESSAGE_WORDS.startFailed),
+        track: "new-message-pane: error copy",
+      }),
+    );
     expect(box()).toHaveValue("are you around");
     expect(box()).not.toHaveAttribute("readonly");
     expect(onOpen).not.toHaveBeenCalled();

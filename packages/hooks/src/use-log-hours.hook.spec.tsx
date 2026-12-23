@@ -253,6 +253,53 @@ describe("useLogHoursForm's Send", () => {
     expect(log.current.open).toBe(false);
   });
 
+  it("logs the hours once for two presses in the same moment", async () => {
+    const log = form();
+    fill(log);
+    await act(async () => {
+      log.current.send();
+      log.current.send();
+    });
+    expect(api.create).toHaveBeenCalledTimes(1);
+    // The next hours can still be sent.
+    fill(log);
+    await press(log);
+    expect(api.create).toHaveBeenCalledTimes(2);
+  });
+
+  it("never brings back a proof let go while it went up", async () => {
+    let land: (put: { path: string }) => void = () => {};
+    upload.mockReturnValueOnce(
+      new Promise<{ path: string }>((resolve) => (land = resolve)),
+    );
+    api.create.mockRejectedValueOnce(refusal());
+    const log = form();
+    fill(log);
+    act(() => log.current.addProof("photo"));
+    await press(log);
+    act(() => log.current.empty());
+    await act(async () => land({ path: "proof/1" }));
+    expect(log.current.proof).toBeNull();
+  });
+
+  it("says why it failed, afresh each time", async () => {
+    api.create.mockRejectedValueOnce({ statusCode: 500, message: "No" });
+    const log = form();
+    fill(log);
+    await press(log);
+    expect(log.current.failure).toMatchObject({
+      line: expect.stringContaining(PROFILE_RECORDS_WORDS.sendFailed),
+    });
+    let refuse: (error: unknown) => void = () => {};
+    api.create.mockReturnValueOnce(
+      new Promise((_, reject) => (refuse = reject)),
+    );
+    await press(log);
+    expect(log.current.failure).toBeNull();
+    await act(async () => refuse({ statusCode: 500, message: "No" }));
+    expect(log.current.failure).not.toBeNull();
+  });
+
   it("drops an old failure when something is typed or the form closes", async () => {
     api.create.mockRejectedValue({ statusCode: 500, message: "No" });
     const log = form();

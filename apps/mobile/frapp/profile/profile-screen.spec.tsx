@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   me: undefined as Record<string, unknown> | undefined,
   member: undefined as Record<string, unknown> | undefined,
   save: vi.fn(),
+  saving: false,
   settings: vi.fn(),
   signOut: vi.fn(),
   settingsData: { status: "online" } as Record<string, unknown>,
@@ -113,7 +114,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 // Edit profile's save, mocked where the shared `useOwnProfileForm` reads it.
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useUpdateUser: () => ({ mutateAsync: state.save, isPending: false }),
+  useUpdateUser: () => ({ mutateAsync: state.save, isPending: state.saving }),
 }));
 
 // Your nickname's row (#8231), off unless a test turns the chapter's on.
@@ -150,6 +151,7 @@ import { useRouter } from "expo-router";
 import { FrappClientProvider } from "@repo/hooks";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
+import { birthdayDraftProblem } from "@repo/validation";
 import { EditProfileScreen } from "@/frapp/profile/edit-profile-screen";
 import {
   ProfileScreen,
@@ -263,6 +265,7 @@ beforeEach(() => {
   state.fields = undefined;
   state.nickname = { shown: false, value: null };
   state.save.mockResolvedValue({});
+  state.saving = false;
   state.settings.mockResolvedValue({});
   dropAllKeptDrafts();
 });
@@ -693,6 +696,97 @@ describe("Edit profile on the phone", () => {
     expect(state.save).toHaveBeenCalledWith({ major: "Economics" });
     // Back at once, without waiting for the save.
     expect(useRouter().back).toHaveBeenCalledTimes(1);
+  });
+
+  it("says it saved, and shows Save busy meanwhile", async () => {
+    await draw(
+      <>
+        <EditProfileScreen focus={null} />
+        <Toaster />
+      </>,
+    );
+    expect(text()).not.toContain("Draft restored");
+    await type("Major", "Economics");
+    await press("Save");
+    expect(text()).toContain(OWN_PROFILE_WORDS.saved);
+    act(() => tree!.unmount());
+    state.saving = true;
+    await draw(<EditProfileScreen focus={null} />);
+    const save = pressables().find(
+      (node) => node.props.accessibilityLabel === "Save",
+    )!;
+    expect(save.props.accessibilityState.busy).toBe(true);
+  });
+
+  it("saves and goes back once for two presses in the same moment", async () => {
+    await draw(<EditProfileScreen focus={null} />);
+    await type("Major", "Economics");
+    const save = pressables().find(
+      (node) => node.props.accessibilityLabel === "Save",
+    )!;
+    await act(async () => {
+      save.props.onPress();
+      save.props.onPress();
+    });
+    expect(state.save).toHaveBeenCalledTimes(1);
+    expect(useRouter().back).toHaveBeenCalledTimes(1);
+  });
+
+  it("goes nowhere when there is nothing to go back to", async () => {
+    vi.mocked(useRouter().canGoBack).mockReturnValue(false);
+    await draw(<EditProfileScreen focus={null} />);
+    await press("Save");
+    expect(useRouter().back).not.toHaveBeenCalled();
+  });
+
+  it("sends each field as itself", async () => {
+    state.me = { ...MAYA, graduation_year: 2020, birthday_year: 2002 };
+    await draw(<EditProfileScreen focus={null} />);
+    await type("First name", "May");
+    await type("Last name", "Kimura");
+    await type("Phone", "5185550199");
+    // Written the way it reads as it is typed.
+    expect(field("Phone").props.value).toBe("(518) 555-0199");
+    await type("Major", "Economics");
+    await type("Graduating", "2021");
+    await type("Day", "9");
+    await type("Year, optional", "2001");
+    const share = tree!.root.findAll(
+      (node) =>
+        node.props.accessibilityLabel === OWN_PROFILE_WORDS.shareBirthday &&
+        typeof node.props.onValueChange === "function",
+    )[0]!;
+    await act(async () => share.props.onValueChange(true));
+    await type("Bio", "Hello.");
+    await type("Pronouns", "she/her");
+    await type("City", "Troy");
+    await type("Company", "Acme");
+    await press("Save");
+    expect(state.save).toHaveBeenCalledWith({
+      first_name: "May",
+      last_name: "Kimura",
+      phone: "+15185550199",
+      major: "Economics",
+      graduation_year: 2021,
+      birthday_month: 3,
+      birthday_day: 9,
+      birthday_year: 2001,
+      birthday_visibility: "chapter",
+      bio: "Hello.",
+      pronouns: "she/her",
+      current_city: "Troy",
+      current_company: "Acme",
+    });
+  });
+
+  it("says a wrong birthday under Birthday once Save is pressed", async () => {
+    await draw(<EditProfileScreen focus={null} />);
+    await type("Day", "45");
+    const problem = birthdayDraftProblem(3, 45, null);
+    expect(text()).not.toContain(problem!.message);
+    await press("Save");
+    expect(state.save).not.toHaveBeenCalled();
+    expect(text()).toContain(problem!.message);
   });
 
   it("Save with nothing changed just goes back", async () => {

@@ -1,10 +1,14 @@
+import { StrictMode } from "react";
 import { act, renderHook } from "@testing-library/react";
 import {
   keepNewMessageDraft,
   readNewMessageDraft,
   takeFirstMessage,
 } from "@repo/chat-core/first-message";
+import { NEW_MESSAGE_WORDS } from "@repo/validation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { newGroupFailedBody } from "./dm-search";
+import { failureLine } from "./error-copy";
 import { useNewMessage, useNewMessageDraftKept } from "./use-new-message";
 
 /**
@@ -258,6 +262,39 @@ describe("starting it", () => {
     expect(openConversation).toHaveBeenCalledWith("dm-new");
   });
 
+  it("says one person's failure and a group's each in its own words", async () => {
+    const refused = { statusCode: 404, message: "No" };
+    const words = NEW_MESSAGE_WORDS.startFailed;
+    page.startDm.mockRejectedValueOnce(refused);
+    page.startGroup.mockRejectedValueOnce(refused);
+    const { result } = start({ conversations: [] });
+    act(() => result.current.pick("devin"));
+    await act(async () => result.current.send("Hi"));
+    expect(failed).toHaveBeenLastCalledWith(failureLine(refused, words));
+    act(() => result.current.pick("ravi"));
+    await act(async () => result.current.send("Hi"));
+    expect(failed).toHaveBeenLastCalledWith(newGroupFailedBody(refused, words));
+    expect(failureLine(refused, words)).not.toBe(
+      newGroupFailedBody(refused, words),
+    );
+  });
+
+  it("still opens it where React mounts twice in development", async () => {
+    const { result } = renderHook(
+      () =>
+        useNewMessage({
+          conversations: [dm("dm-sam", "sam")],
+          draftOwner: "me",
+          openConversation,
+          failed,
+        }),
+      { wrapper: StrictMode },
+    );
+    act(() => result.current.pick("sam"));
+    await act(async () => result.current.send("Hi"));
+    expect(openConversation).toHaveBeenCalledWith("dm-sam");
+  });
+
   it.each([
     ["starts", (go: (v: unknown) => void) => go({ id: "dm-new" })],
     [
@@ -308,6 +345,16 @@ describe("what a close keeps", () => {
     expect(result.current.picked).toEqual(["devin"]);
   });
 
+  it("keeps its people while the members are still loading", () => {
+    keepNewMessageDraft("me", "chapter", { to: ["sam"], text: "" });
+    page.members = undefined;
+    const { result, rerender } = start();
+    expect(result.current.picked).toEqual(["sam"]);
+    page.members = ["me", "sam"];
+    rerender({ draftOwner: "me" });
+    expect(result.current.picked).toEqual(["sam"]);
+  });
+
   it("comes back once who is signed in is known, unless something was written", () => {
     keepNewMessageDraft("me", "chapter", { to: ["sam"], text: "Hi" });
     const waiting = start({ owner: null });
@@ -321,6 +368,11 @@ describe("what a close keeps", () => {
     written.rerender({ draftOwner: "me" });
     expect(written.result.current.text).toBe("Hello");
     expect(written.result.current.picked).toEqual([]);
+
+    const picked = start({ owner: null });
+    act(() => picked.result.current.pick("devin"));
+    picked.rerender({ draftOwner: "me" });
+    expect(picked.result.current.picked).toEqual(["devin"]);
   });
 
   it("is never kept under nobody", () => {

@@ -11,6 +11,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { FrappClientProvider } from "@repo/hooks";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
+import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
+import { birthdayDraftProblem } from "@repo/validation";
 import { Toaster } from "../ui/toast";
 import { ProfilePane } from "./profile-pane";
 
@@ -25,6 +27,7 @@ const state = vi.hoisted(() => ({
   me: undefined as Record<string, unknown> | undefined,
   member: undefined as Record<string, unknown> | undefined,
   save: vi.fn(),
+  saving: false,
   settings: vi.fn(),
   settingsData: { status: "online" } as Record<string, unknown>,
   requestPhotoUrl: vi.fn(),
@@ -104,7 +107,7 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   usePermissionList: () => ["members:view"],
-  useUpdateUser: () => ({ mutateAsync: state.save, isPending: false }),
+  useUpdateUser: () => ({ mutateAsync: state.save, isPending: state.saving }),
 }));
 vi.mock("@repo/hooks/use-nickname", () => ({
   useOwnNicknameRow: () => ({
@@ -186,6 +189,7 @@ beforeEach(() => {
     is_alumni: false,
   };
   state.save.mockReset().mockResolvedValue({});
+  state.saving = false;
   state.settings.mockReset().mockResolvedValue({});
   state.settingsData = { status: "online" };
   state.requestPhotoUrl.mockReset().mockResolvedValue({
@@ -557,6 +561,83 @@ describe("Edit profile", () => {
         screen.queryByRole("heading", { name: "Edit profile" }),
       ).toBeNull(),
     );
+  });
+
+  it("says it saved, and offers no Try again for a save that can't win", async () => {
+    state.save.mockRejectedValueOnce({ statusCode: 403, message: "No" });
+    const { user } = await edit();
+    render(<Toaster />);
+    // Opened fresh: no draft came back.
+    expect(screen.queryByText("Draft restored")).toBeNull();
+    await user.type(screen.getByLabelText("Major"), "s");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(
+      await screen.findByText(new RegExp(OWN_PROFILE_WORDS.saveFailed)),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(OWN_PROFILE_WORDS.saved)).toBeTruthy();
+  });
+
+  it("shows Save busy while it saves", async () => {
+    state.saving = true;
+    await edit();
+    expect(screen.getByRole("button", { name: "Save" })).toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
+  });
+
+  it("sends each field as itself", async () => {
+    state.me = { ...MAYA, graduation_year: 2020, birthday_year: 2002 };
+    const { user } = await edit();
+    const fill = async (label: string, value: string) => {
+      await user.clear(screen.getByLabelText(label));
+      await user.type(screen.getByLabelText(label), value);
+    };
+    await fill("First name", "May");
+    await fill("Last name", "Kimura");
+    await fill("Phone", "5185550199");
+    // Written the way it reads as it is typed.
+    expect(screen.getByLabelText("Phone")).toHaveValue("(518) 555-0199");
+    await fill("Major", "Economics");
+    await fill("Graduating", "2021");
+    await fill("Day", "9");
+    await fill("Year, optional", "2001");
+    await user.click(
+      screen.getByRole("switch", { name: OWN_PROFILE_WORDS.shareBirthday }),
+    );
+    await fill("Bio", "Hello.");
+    await fill("Pronouns", "she/her");
+    await fill("City", "Troy");
+    await fill("Company", "Acme");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(state.save).toHaveBeenCalledWith({
+      first_name: "May",
+      last_name: "Kimura",
+      phone: "+15185550199",
+      major: "Economics",
+      graduation_year: 2021,
+      birthday_month: 3,
+      birthday_day: 9,
+      birthday_year: 2001,
+      birthday_visibility: "chapter",
+      bio: "Hello.",
+      pronouns: "she/her",
+      current_city: "Troy",
+      current_company: "Acme",
+    });
+  });
+
+  it("says a wrong birthday under Birthday once Save is pressed", async () => {
+    const { user } = await edit();
+    await user.clear(screen.getByLabelText("Day"));
+    await user.type(screen.getByLabelText("Day"), "45");
+    const problem = birthdayDraftProblem(3, 45, null);
+    expect(screen.queryByText(problem!.message)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(state.save).not.toHaveBeenCalled();
+    expect(screen.getByText(problem!.message)).toBeTruthy();
   });
 
   it("a restored draft put back as it was just closes on Save", async () => {

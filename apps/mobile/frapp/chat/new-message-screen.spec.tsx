@@ -165,6 +165,7 @@ import {
 import {
   DM_SEARCH_CHECKING_BLOCK_LIST,
   dmSearchNoMatches,
+  NEW_MESSAGE_MAX_PEOPLE,
   NEW_MESSAGE_MEMBERS_FAILED,
   NEW_MESSAGE_TITLE,
 } from "@repo/hooks/dm-search";
@@ -385,6 +386,50 @@ describe("a new message on the phone", () => {
       expect(chips()).toEqual([NEW_MESSAGE_WORDS.remove("Maya Chen")]);
     });
 
+    it("takes nobody on return while no name is typed", async () => {
+      await draw();
+      await act(async () => to().props.onSubmitEditing());
+      expect(chips()).toEqual([]);
+      expect(router.replace).not.toHaveBeenCalled();
+    });
+
+    it("says how many a name found to a screen reader", async () => {
+      await draw();
+      await type("maya");
+      expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith(
+        NEW_MESSAGE_WORDS.resultCount(1),
+      );
+    });
+
+    it("shows it is loading while the members are on their way", async () => {
+      state.roster = {
+        data: undefined,
+        isError: false,
+        isFetching: true,
+        fetchStatus: "fetching",
+      };
+      await draw();
+      expect(
+        tree!.root.findAll(
+          (node) => node.props.accessibilityLabel === NEW_MESSAGE_WORDS.loading,
+        ).length,
+      ).toBeGreaterThan(0);
+    });
+
+    it("says To is full at the most a group may hold", async () => {
+      const many = Array.from(
+        { length: NEW_MESSAGE_MAX_PEOPLE },
+        (_, i) => `p${i}`,
+      );
+      state.roster.data = many.map((user_id) => ({
+        user_id,
+        display_name: `Person ${user_id}`,
+      }));
+      keepNewMessageDraft("me", "chapter", { to: many, text: "" });
+      await draw();
+      expect(screenText(tree!)).toContain(NEW_MESSAGE_WORDS.full);
+    });
+
     it("says nobody matches in one line", async () => {
       await draw();
       await type("zzz");
@@ -563,7 +608,9 @@ describe("a new message on the phone", () => {
       await press("Ava Stone");
       await write("Rides at six?");
       await press(COMPOSER_WORDS.send);
-      expect(state.toasts).toHaveLength(1);
+      expect(state.toasts).toEqual([
+        expect.stringContaining(NEW_MESSAGE_WORDS.startFailed),
+      ]);
       expect(router.replace).not.toHaveBeenCalled();
       expect(box().props.value).toBe("Rides at six?");
       expect(box().props.editable).toBe(true);

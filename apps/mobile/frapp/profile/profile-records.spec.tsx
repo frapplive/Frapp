@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
   proofUrl: vi.fn(),
   pick: vi.fn(),
   upload: vi.fn(),
+  request: vi.fn(),
 }));
 
 // The chapter's word for points (#7551): "points" unless a test sets its own.
@@ -113,7 +114,7 @@ vi.mock("@repo/hooks/use-org-config", async (importOriginal) => ({
 vi.mock("@repo/hooks/use-service-entries", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useCreateServiceEntry: () => ({ mutateAsync: state.create }),
-  useRequestServiceProofUploadUrl: () => ({ mutateAsync: vi.fn() }),
+  useRequestServiceProofUploadUrl: () => ({ mutateAsync: state.request }),
 }));
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -131,7 +132,11 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
 
 import { useRouter } from "expo-router";
 import { serviceEntriesFixture } from "@repo/hooks/profile-records-fixtures";
-import { profileOpening } from "@repo/hooks/profile-records";
+import {
+  PROFILE_RECORDS_WORDS,
+  profileOpening,
+} from "@repo/hooks/profile-records";
+import { DateField } from "@/frapp/ui/date-field";
 import { ProfileScreen } from "@/frapp/profile/profile-screen";
 import { ServiceEntryScreen } from "@/frapp/profile/service-entry-screen";
 import { color } from "@/frapp/theme";
@@ -548,4 +553,59 @@ describe("Log hours", () => {
       expect(state.upload).toHaveBeenCalledTimes(tries);
     },
   );
+
+  const choose = async (label: string) => {
+    const option = tree!.root
+      .findAll(
+        (node) =>
+          node.props.accessibilityRole === "radio" &&
+          typeof node.props.onPress === "function" &&
+          node.props.accessibilityLabel === label,
+      )
+      .at(0)!;
+    await act(async () => option.props.onPress());
+  };
+
+  it("sends the day, the hours and the minutes picked, and says they were sent", async () => {
+    await start();
+    await act(async () =>
+      tree!.root.findByType(DateField).props.onChange("2026-11-30"),
+    );
+    await press(/^Hours, /);
+    await choose("3 hours");
+    await press(/^Minutes, /);
+    await choose("15 minutes");
+    await press("Send for approval");
+    expect(state.create).toHaveBeenCalledWith({
+      date: "2026-11-30",
+      duration_minutes: 195,
+      description: "Food bank",
+    });
+    expect(text()).toContain(PROFILE_RECORDS_WORDS.sent);
+  });
+
+  it("puts the picked photo itself up, with the API's own request", async () => {
+    await start();
+    await press("Add a photo");
+    await press("Send for approval");
+    const [image, request] = state.upload.mock.calls[0]!;
+    expect(image).toMatchObject({ uri: "file:///slip.jpg" });
+    request({ filename: "slip.jpg" });
+    expect(state.request).toHaveBeenCalledWith({ filename: "slip.jpg" });
+  });
+
+  it("holds still while it sends: it can't close, and the photo stays", async () => {
+    let land = () => {};
+    state.create.mockReturnValueOnce(
+      new Promise<void>((resolve) => (land = resolve)),
+    );
+    await start();
+    await press("Add a photo");
+    expect(labels()).toContain(PROFILE_RECORDS_WORDS.removeProof);
+    await press("Send for approval");
+    expect(find("Send for approval").props.accessibilityState.busy).toBe(true);
+    expect(labels()).not.toContain(PROFILE_RECORDS_WORDS.removeProof);
+    await act(async () => land());
+    expect(() => field("What you did")).toThrow();
+  });
 });

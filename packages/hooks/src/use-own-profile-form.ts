@@ -85,6 +85,9 @@ export function useOwnProfileForm(
     },
   );
   const [tried, setTried] = useState(false);
+  // Claimed in the press: a second press landing before the next draw would
+  // save again, and on the phone go back twice.
+  const savingNow = useRef(false);
   const result = profilePatch(base, draft);
 
   const set = (field: ProfileDraftField, value: string) =>
@@ -142,6 +145,7 @@ export function useOwnProfileForm(
       unchanged: () => void;
       send: (patch: ProfilePatch) => void;
     }) => {
+      if (savingNow.current) return;
       setTried(true);
       if (!result.ok) return;
       if (!hasChanges(result.patch)) {
@@ -159,14 +163,17 @@ export function useOwnProfileForm(
         failed: (error: unknown, line: string) => void;
       },
     ) => {
+      savingNow.current = true;
       kept.hold();
       update.mutateAsync(patch).then(
         () => {
+          savingNow.current = false;
           kept.drop();
           toast({ line: WORDS.saved });
           then.saved?.();
         },
         (error: unknown) => {
+          savingNow.current = false;
           kept.release();
           then.failed(error, failureLine(error, WORDS.saveFailed));
         },

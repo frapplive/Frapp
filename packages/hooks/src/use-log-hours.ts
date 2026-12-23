@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { can } from "@repo/validation";
 import { failureLine } from "./error-copy";
 import {
@@ -74,6 +74,9 @@ export function useLogHoursForm<F>({
   const [refusedForProof, setRefusedForProof] = useState(false);
   const [failure, setFailure] = useState<ActionFailure | string | null>(null);
   const [sending, setSending] = useState(false);
+  // Claimed in the press: a second press landing before the next draw would
+  // still read `sending` as false, and log the hours twice.
+  const sendingNow = useRef(false);
 
   const required = proofRequired({
     workflows: config.data?.workflows,
@@ -94,9 +97,15 @@ export function useLogHoursForm<F>({
   };
 
   const send = async () => {
-    if (unmet || sending) return;
+    if (unmet || sendingNow.current) return;
+    sendingNow.current = true;
     setSending(true);
     setFailure(null);
+    // Only onto the proof still picked: one let go meanwhile stays gone.
+    const wentTo = (path: string | null) =>
+      setProof((now) =>
+        now !== null && now.file === proof?.file ? { ...now, path } : now,
+      );
     try {
       let path = proof?.path ?? null;
       if (proof && !path) {
@@ -106,7 +115,7 @@ export function useLogHoursForm<F>({
           return;
         }
         path = put.path;
-        setProof({ ...proof, path });
+        wentTo(path);
       }
       await create.mutateAsync(logHoursBody(draft, path));
       toast({ line: WORDS.sent });
@@ -119,11 +128,11 @@ export function useLogHoursForm<F>({
         setFailure(`${WORDS.sendFailed}. ${WORDS.unmetProof}.`);
       } else {
         // The next Send puts the proof up afresh.
-        if (proof && proofPathRefusedOf(error))
-          setProof({ ...proof, path: null });
+        if (proofPathRefusedOf(error)) wentTo(null);
         setFailure(actionFailure(error, failureLine(error, WORDS.sendFailed)));
       }
     } finally {
+      sendingNow.current = false;
       setSending(false);
     }
   };

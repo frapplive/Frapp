@@ -1,9 +1,19 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import { serviceEntriesFixture } from "@repo/hooks/profile-records-fixtures";
-import { profileOpening } from "@repo/hooks/profile-records";
+import {
+  PROFILE_RECORDS_WORDS,
+  profileOpening,
+} from "@repo/hooks/profile-records";
 import { Toaster } from "../ui/toast";
 import { ProfilePane } from "./profile-pane";
 
@@ -566,5 +576,97 @@ describe("Log hours", () => {
     expect(within(form()).getByText("slip.jpg")).toBeInTheDocument();
     await user.click(within(form()).getByRole("button", { name: /^Remove/ }));
     expect(within(form()).queryByText("slip.jpg")).toBeNull();
+  });
+
+  const sendIn = (form: () => HTMLElement) =>
+    within(form()).getByRole("button", { name: "Send for approval" });
+  const add = (form: () => HTMLElement, file: File) =>
+    // As the browser hands it over: the input's own filter is only a hint.
+    fireEvent.change(within(form()).getByLabelText("Add a photo or a file"), {
+      target: { files: [file] },
+    });
+
+  it("sends the day, the hours and the minutes picked, and says they were sent", async () => {
+    const { user, form } = await start();
+    await user.click(within(form()).getByRole("button", { name: /^Day, / }));
+    const picked = screen
+      .getAllByRole("gridcell")
+      .find((cell) => cell.getAttribute("aria-selected") !== "true")!;
+    const day = picked.dataset.day;
+    await user.click(picked);
+    await user.click(within(form()).getByRole("button", { name: /^Hours, / }));
+    await user.click(screen.getByRole("option", { name: "3 hours" }));
+    await user.click(
+      within(form()).getByRole("button", { name: /^Minutes, / }),
+    );
+    await user.click(screen.getByRole("option", { name: "15 minutes" }));
+    await user.click(sendIn(form));
+    expect(state.create).toHaveBeenCalledWith({
+      date: day,
+      duration_minutes: 195,
+      description: "Food bank",
+    });
+    expect(screen.getByText(PROFILE_RECORDS_WORDS.sent)).toBeInTheDocument();
+  });
+
+  it("puts the picked file itself up, where the API said", async () => {
+    const { user, form } = await start();
+    const file = new File(["x"], "slip.jpg", { type: "image/jpeg" });
+    add(form, file);
+    await user.click(sendIn(form));
+    expect(state.put).toHaveBeenCalledWith({
+      signedUrl: "https://upload.test/x",
+      body: expect.any(File),
+      contentType: "image/jpeg",
+    });
+    // Two files compare equal, so the very one is asked for.
+    expect(state.put.mock.calls[0]![0].body).toBe(file);
+  });
+
+  it("says why a file can't be proof: its kind, or its size", async () => {
+    const { form } = await start();
+    add(form, new File(["x"], "notes.txt", { type: "text/plain" }));
+    expect(
+      await screen.findByText(PROFILE_RECORDS_WORDS.proofWrongType),
+    ).toBeInTheDocument();
+    const large = new File(["x"], "slip.jpg", { type: "image/jpeg" });
+    Object.defineProperty(large, "size", { value: 1024 ** 3 });
+    add(form, large);
+    expect(
+      await screen.findByText(
+        new RegExp(`^${PROFILE_RECORDS_WORDS.proofTooLarge}\\. `),
+      ),
+    ).toBeInTheDocument();
+    expect(within(form()).queryByText("slip.jpg")).toBeNull();
+  });
+
+  it("Cancel with nothing typed just closes", async () => {
+    const { user, form } = await start();
+    await user.clear(within(form()).getByLabelText("What you did"));
+    await user.click(within(form()).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("holds still while it sends: no Cancel, no Escape, and the file stays", async () => {
+    let land = () => {};
+    state.create.mockReturnValueOnce(
+      new Promise<void>((resolve) => (land = resolve)),
+    );
+    const { user, form } = await start();
+    add(form, new File(["x"], "slip.jpg", { type: "image/jpeg" }));
+    const remove = { name: PROFILE_RECORDS_WORDS.removeProof };
+    expect(within(form()).getByRole("button", remove)).toBeTruthy();
+    await user.click(sendIn(form));
+    expect(within(form()).queryByRole("button", remove)).toBeNull();
+    expect(
+      within(form()).getByRole("button", { name: "Cancel" }),
+    ).toBeDisabled();
+    expect(sendIn(form)).toHaveAttribute("aria-busy", "true");
+    await user.keyboard("{Escape}");
+    expect(form()).toBeInTheDocument();
+    await act(async () => land());
+    expect(
+      screen.queryByRole("dialog", { name: "Log service hours" }),
+    ).toBeNull();
   });
 });
