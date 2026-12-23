@@ -1,9 +1,6 @@
 import type { SendWaitlistJoinedEmailParams } from '#domain/adapters/email.interface';
 import { emailFooter, type EmailContent } from '../layout/email-layout';
 
-/** Where a reply to the waitlist mail goes; replying takes a chapter off the list. */
-export const WAITLIST_REPLY_TO = 'team@frapp.live';
-
 const WAITLIST_JOINED_SUBJECT = 'You are on the Frapp waitlist';
 
 /** The marketing site's waitlist confirmation (#7520). No chapter sends it. */

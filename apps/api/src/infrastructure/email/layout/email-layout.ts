@@ -30,6 +30,8 @@ type EmailBlock =
   | { kind: 'line'; text: string }
   /** A one-time code, large enough to read off a phone, after the line that says what it's for. */
   | { kind: 'code'; lead: string; code: string }
+  /** What there is to know, one line each: "Started by  Jordan Reyes". */
+  | { kind: 'facts'; rows: { label: string; value: string }[] }
   /** The email's one button. */
   | { kind: 'button'; label: string; url: string }
   /** A link in the body, as its own paragraph ("Withdraw or delete my info"). */
@@ -131,6 +133,18 @@ function blockHtml(block: EmailBlock): string {
         `<p class="fr-text" style="margin:0 0 12px;font-size:16px;line-height:24px;color:${L.text}">${escapeHtml(block.lead)}</p>` +
         `<p class="fr-text" style="margin:0 0 24px;font-size:32px;line-height:40px;font-weight:700;letter-spacing:6px;color:${L.text}">${escapeHtml(block.code)}</p>`
       );
+    case 'facts':
+      return (
+        `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px">` +
+        block.rows
+          .map(
+            (row) =>
+              `<tr><td class="fr-muted" valign="top" style="padding:6px 16px 6px 0;font-size:14px;line-height:20px;white-space:nowrap;color:${L.textMuted}">${escapeHtml(row.label)}</td>` +
+              `<td class="fr-text" valign="top" width="100%" style="padding:6px 0;font-size:14px;line-height:20px;word-break:break-word;color:${L.text}">${escapeHtml(row.value)}</td></tr>`,
+          )
+          .join('') +
+        `</table>`
+      );
     case 'button':
       return buttonHtml(block.label, block.url);
     case 'link':
@@ -176,6 +190,8 @@ function blockText(block: EmailBlock): string {
       return block.text;
     case 'code':
       return `${block.lead} ${block.code}`;
+    case 'facts':
+      return block.rows.map((row) => `${row.label}: ${row.value}`).join('\n');
     case 'button':
     case 'link':
       return `${block.label}: ${block.url}`;

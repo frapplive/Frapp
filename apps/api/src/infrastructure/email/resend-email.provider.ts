@@ -7,9 +7,12 @@ import type {
   SendInviteEmailParams,
   SendBidConfirmEmailParams,
   SendBidEmailParams,
+  SendCouncilDecisionEmailParams,
+  SendCouncilWaitingEmailParams,
   SendSchoolCodeEmailParams,
   SendWaitlistJoinedEmailParams,
 } from '#domain/adapters/email.interface';
+import { FRAPP_TEAM_EMAIL } from '@repo/validation';
 import { logThrowable } from '../observability/log-throwable';
 import { drawHousePicture } from './house/house-picture';
 import {
@@ -24,15 +27,16 @@ import {
   bidEmail,
   type BidEmailPicture,
 } from './templates/bid.email';
+import {
+  councilDecisionEmail,
+  councilWaitingEmail,
+} from './templates/council-review.email';
 import { interestFormCodeEmail } from './templates/interest-form-code.email';
 import { interestFormPushedUpEmail } from './templates/interest-form-pushed-up.email';
 import { interestFormReceiptEmail } from './templates/interest-form-receipt.email';
 import { inviteEmail } from './templates/invite.email';
 import { schoolCodeEmail } from './templates/school-code.email';
-import {
-  WAITLIST_REPLY_TO,
-  waitlistJoinedEmail,
-} from './templates/waitlist.email';
+import { waitlistJoinedEmail } from './templates/waitlist.email';
 
 /** A file sent with an email; with `content_id`, a picture its HTML shows. */
 type ResendAttachment = {
@@ -49,7 +53,7 @@ type ResendMessage = {
   subject: string;
   html: string;
   text: string;
-  /** Resend's field name; only the waitlist mail sets one. */
+  /** Resend's field name; the waitlist mail and a council's answer set one. */
   reply_to?: string;
   attachments?: ResendAttachment[];
 };
@@ -200,12 +204,30 @@ export class ResendEmailProvider implements IEmailProvider {
     }
   }
 
+  sendCouncilWaitingEmail(
+    params: SendCouncilWaitingEmailParams,
+  ): Promise<boolean> {
+    return this.send('council waiting', () =>
+      message(FRAPP_TEAM_EMAIL, councilWaitingEmail(params)),
+    );
+  }
+
+  /** A reply reaches the team, so a council can answer from its inbox too. */
+  sendCouncilDecisionEmail(
+    params: SendCouncilDecisionEmailParams,
+  ): Promise<boolean> {
+    return this.send('council decision', () => ({
+      ...message(params.to, councilDecisionEmail(params)),
+      reply_to: FRAPP_TEAM_EMAIL,
+    }));
+  }
+
   sendWaitlistJoinedEmail(
     params: SendWaitlistJoinedEmailParams,
   ): Promise<boolean> {
     return this.send('waitlist', () => ({
       ...message(params.to, waitlistJoinedEmail(params)),
-      reply_to: WAITLIST_REPLY_TO,
+      reply_to: FRAPP_TEAM_EMAIL,
     }));
   }
 

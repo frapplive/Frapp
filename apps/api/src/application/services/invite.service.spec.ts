@@ -223,6 +223,8 @@ describe('InviteService', () => {
       sendBidConfirmEmail: jest.fn().mockResolvedValue(true),
       sendBidEmail: jest.fn().mockResolvedValue(true),
       sendWaitlistJoinedEmail: jest.fn().mockResolvedValue(true),
+      sendCouncilWaitingEmail: jest.fn().mockResolvedValue(true),
+      sendCouncilDecisionEmail: jest.fn().mockResolvedValue(true),
       sendInterestFormCodeEmail: jest.fn().mockResolvedValue(true),
       sendInterestFormReceiptEmail: jest.fn().mockResolvedValue(true),
       sendInterestFormPushedUpEmail: jest.fn().mockResolvedValue(true),

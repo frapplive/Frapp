@@ -879,9 +879,21 @@ Winston: any IFC member can create the council, the creator picks their own role
 4. **Who may create.**
    - The creator needs a verified `school_members` row at that school.
    - The school must have no council of that type yet.
-   - The council starts **unverified**. It can propose links to chapters and set itself up (`@FreeTier` routes, § 1). It sees nothing until links are accepted, and can't import grades, collect releases or grant eligibility officers until staff, or later the school's FSL office, set `council_verified_at` (ADR-27). How the real IFC proves itself is ⚑ [Q4](#8-open-questions-for-paul).
+   - The council starts **unverified**. It can propose links to chapters and set itself up (`@FreeTier` routes, § 1). It sees nothing until links are accepted, and can't import grades, collect releases or grant eligibility officers until Frapp staff approve it ([who checks a council](#who-checks-a-council)), which sets `council_verified_at` (ADR-27).
 
-_(Built 2026-11-24, #5933.)_ `POST /v1/councils` (`CouncilService`) does this, through the same `ChapterService.create` a chapter's onboarding uses rather than a `create_council` function: one seeding path, so a later fix lands once. The packs are `COUNCIL_PROFILES` in `@repo/validation` (rule 1), and each also seeds an Everyone role, as a chapter's does since 2026-11-21. The founder holds Council admin and their pick; "Something else" names a new role in the Executive board, and a name matching a seeded title picks that title. The founder accepts the Terms for the council as a chapter's founder does, and starting a council counts against the same daily ceiling as starting a chapter. A council's `enabled_modules` lists every chapter module as off but chat, members, announcements, the audit log and settings (`COUNCIL_MODULES_ON`), so each client's module gates hide chapter features; the routes' kinds are what lock them. Billing: a council starts `active` while chapter billing is off for the beta (`CHAPTER_BILLING_BETA_OFF`), which covers Q3's free pilot; when billing comes back, the council routes it needs are marked `@FreeTier` (`CouncilController` is). Rule 4's "the school must have no council of that type yet" is the unique index (§ 2.3). Who verifies a council is still ⚑ Q4: nothing in this slice reads `council_verified_at`.
+_(Built 2026-11-24, #5933.)_ `POST /v1/councils` (`CouncilService`) does this, through the same `ChapterService.create` a chapter's onboarding uses rather than a `create_council` function: one seeding path, so a later fix lands once. The packs are `COUNCIL_PROFILES` in `@repo/validation` (rule 1), and each also seeds an Everyone role, as a chapter's does since 2026-11-21. The founder holds Council admin and their pick; "Something else" names a new role in the Executive board, and a name matching a seeded title picks that title. The founder accepts the Terms for the council as a chapter's founder does, and starting a council counts against the same daily ceiling as starting a chapter. A council's `enabled_modules` lists every chapter module as off but chat, members, announcements, the audit log and settings (`COUNCIL_MODULES_ON`), so each client's module gates hide chapter features; the routes' kinds are what lock them. Billing: a council starts `active` while chapter billing is off for the beta (`CHAPTER_BILLING_BETA_OFF`), which covers Q3's free pilot; when billing comes back, the council routes it needs are marked `@FreeTier` (`CouncilController` is). Rule 4's "the school must have no council of that type yet" is the unique index (§ 2.3).
+
+#### Who checks a council
+
+Frapp staff do, by hand, one council at a time (Paul, 2026-12-22, which settles Q4). _(Built 2026-12-22, #8756.)_
+
+- **Starting one** writes a `council_reviews` row in the same call and emails the Frapp team who started it, their title and school email, and the website or Instagram they gave. A mail that doesn't go out stays owed and a sweep sends it again: the team's until it goes, the founder's up to six times. A council nobody has answered is mailed to the team again every three days.
+- **The link in that email** opens `/council-review`. It works for 30 days, only for someone signed in, and never for a member of that council, who can't open it or answer it. The database keeps the token's hash, never the token. A new email that goes out replaces the last one's link.
+- **Approve** sets `council_verified_at` and `council_verified_by` in one transaction. After it, the form PNMs of every chapter whose link is already accepted are pushed up, then the founder is emailed; the sweep finishes either if it was cut short.
+- **Ask for more** emails the founder. Their answer (the council's page, or an advisor's email) sends the team a fresh link.
+- **While it waits,** the council sets itself up as usual and every member sees that it is pending. An invite it sends is held, listed there as Waiting to go out: the chapter sees the council with no invite until it is approved. A chapter that asks to join a council holding an invite for it joins.
+- **In PostHog,** keyed by the council: `council-started`, `council-review-emailed` (which status, whether it went, which try), `council-review-decided` and `council-review-answered`.
+- **Not built:** turning a council down.
 
 ## 6. Risks
 
@@ -947,9 +959,7 @@ Nothing any chapter can do changes. No `chapters`, `members` or `roles` value is
 **Still open:**
 1. **Q1b ⚑ Secrets.** The MVP still encrypts school-supplied student IDs (`restricted.pnm_student_ids`). May `ACADEMIC_RECORDS_ENCRYPTION_KEYS` and `ACADEMIC_RECORDS_HMAC_KEY` live at their own Infisical path, `/academic-records`, with one new sync to the API's Render service only?
 2. **Q2 ⚑ The FERPA notice, Privacy Policy and release text.** Paul approves the wording before any form goes live. Even a verdict makes `legal.md`'s "does not access student education records" untrue.
-3. **Q4 ⚑ Who creates a school, and who verifies a council?** This gates grade import.
-   - **Proposed:** any verified student creates an unverified council. Staff, or later the school's FSL office, verify it.
-   - **What proof counts?** The FSL office confirming, or a national umbrella such as NIC for an IFC.
+3. **Q4 ⚑ Who creates a school?** Who verifies a council was settled 2026-12-22: Frapp staff, by hand ([§ 5.3](#who-checks-a-council)).
 4. **Q6 ⚑ Self-reported GPA:** allow it as a fallback, or refuse it? It's also lawyer question 6.
 5. **Q7 Bids pushed up.** The recruitment doc sends bid events to the council (`pnm_recruitment_events`), shown as counts while the season is open. Decision 11 allows a push, never a read.
 6. **Q8 School office staff and approving council officers** ([§ 5.2](#52-school-level-roles)). The compliance draft's DPA clause has the school approve council officers, which a council role can't do.

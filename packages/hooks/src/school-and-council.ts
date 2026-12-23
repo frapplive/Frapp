@@ -76,14 +76,14 @@ export function schoolAndCouncilLists(data: ChapterAffiliations | undefined): {
   };
 }
 
-/** A council row's muted line: its type, unverified, and where its link stands. */
+/** A council row's muted line: its type, pending approval, and where its link stands. */
 export function councilRowMeta(row: ChapterCouncilRow): string {
   const link = councilRowStep(row) === "ask" ? null : row.link;
   return [
     row.council.council_type
       ? COUNCIL_PROFILES[row.council.council_type].label
       : null,
-    row.council.verified ? null : COUNCIL_HOME_COPY.unverified,
+    row.council.verified ? null : COUNCIL_HOME_COPY.pending,
     link ? councilLinkLabel(link.status, link.proposed_by_side) : null,
   ]
     .filter(Boolean)

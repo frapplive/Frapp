@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { COUNCIL_PROFILES } from '@repo/validation';
 import { CouncilService, councilSeed } from './council.service';
+import type { CouncilReviewService } from './council-review.service';
 import type { ChapterService, TenantSeed } from './chapter.service';
 import type { ChapterOnboardingService } from './chapter-onboarding.service';
 import type { LegalAcceptanceService } from './legal-acceptance.service';
@@ -43,12 +44,17 @@ function setup() {
     }),
     findLiveMembership: jest.fn().mockResolvedValue({ id: 'sm-1' }),
   };
+  const reviews = {
+    started: jest.fn().mockResolvedValue(undefined),
+    stateFor: jest.fn().mockResolvedValue(null),
+  };
   const service = new CouncilService(
     chapterService as unknown as ChapterService,
     onboarding as unknown as ChapterOnboardingService,
     legal as unknown as LegalAcceptanceService,
     chapterRepo as unknown as IChapterRepository,
     schoolRepo as unknown as ISchoolRepository,
+    reviews as unknown as CouncilReviewService,
   );
   return {
     service,
@@ -57,6 +63,7 @@ function setup() {
     legal,
     chapterRepo,
     schoolRepo,
+    reviews,
   };
 }
 
@@ -100,6 +107,25 @@ describe('CouncilService.create', () => {
       },
     });
     expect(legal.requireOrAccept).toHaveBeenCalledWith(USER, true);
+  });
+
+  it('tells the Frapp team who started it and what to check it by (#8756)', async () => {
+    const { service, reviews } = setup();
+
+    await service.create(USER, input({ reference: ' @rpiifc ' }));
+
+    expect(reviews.started).toHaveBeenCalledWith('council-1', {
+      title: 'VP Recruitment',
+      reference: '@rpiifc',
+    });
+  });
+
+  it('tells nobody about a council that was refused', async () => {
+    const { service, chapterService, reviews } = setup();
+    chapterService.create.mockRejectedValue(new Error('no'));
+
+    await expect(service.create(USER, input())).rejects.toThrow('no');
+    expect(reviews.started).not.toHaveBeenCalled();
   });
 
   it('seeds the IFC pack, and the founder holds Council admin and their title', async () => {
