@@ -29,6 +29,7 @@ import {
   workflowJobs,
   workflowSteps,
 } from "./helpers/workflow-yaml.mjs";
+import { FAILED_RESULTS } from "../lib/alert-issue.mjs";
 import { latestReleaseTag } from "../lib/release-tag.mjs";
 import { parseEasCliPin } from "../../eas.mjs";
 
@@ -136,7 +137,7 @@ describe("the app jobs act only after a live, tagged full ship, for a value name
     for (const mobile_build of MODES)
       for (const dry_run_only of [true, false])
         for (const scope of ["full", "migrations-only"])
-          for (const [deploy, release] of [["success", "success"], ["failure", "skipped"], ["success", "failure"], ["success", "cancelled"]])
+          for (const [deploy, release] of [["success", "success"], ["failure", "skipped"], ["failure", "success"], ["success", "failure"], ["success", "cancelled"]])
             for (const plan of RESULTS)
               for (const out of PLAN_VALUES) {
                 const ctx = {
@@ -245,7 +246,8 @@ describe("the app jobs act only after a live, tagged full ship, for a value name
     });
 
     it("run when an app job failed or never got a machine, or a phone waits for a store build", () => {
-      for (const result of ["failure", "cancelled"]) {
+      // The results the alert script calls a failure: one missing here is an alert nobody gets.
+      for (const result of FAILED_RESULTS) {
         for (const job of ["mobile-plan", "walk", "mobile", "ota"]) assert.equal(starts("mobile-outcome", outcome({}, { [job]: result })), true, `${job} ${result}`);
         assert.equal(starts("desktop-outcome", outcome({}, { desktop: result })), true, result);
       }
@@ -280,6 +282,7 @@ describe("the app jobs act only after a live, tagged full ship, for a value name
     const check = stepNamed(CALLER, "app-review-seed", "Check the commit is still what production serves");
     assert.ok(names.indexOf(check.name) < names.indexOf("Inject production secrets from Infisical"));
     assert.equal(check.if, null);
+    assert.doesNotMatch(check.body, /continue-on-error/);
     assert.equal(check.env.get("DEPLOY_SHA"), VALIDATED_SHA);
     assert.match(scriptOf(check), /^set -euo pipefail\ngit fetch .*refs\/tags\/v\*:refs\/tags\/v\*'\nnode scripts\/ci\/check-latest-tag\.mjs$/);
   });
@@ -676,6 +679,8 @@ describe("the latest-tag check, before the build and again before the upload", (
     const all = BUILD_JOBS.flatMap((id) => [TAG_STEPS.build, TAG_STEPS.upload].map((n) => stepNamed(CALLED, id, n)));
     for (const step of all) {
       assert.equal(scriptOf(step), scriptOf(all[0]), `${step.jobId}: ${step.name}`);
+      // Nothing earlier refuses a commit production has moved off (#8841).
+      assert.doesNotMatch(step.body, /continue-on-error/, `${step.jobId}: ${step.name}`);
       assert.deepEqual(Object.fromEntries(step.stepEnv), {
         GH_TOKEN: "${{ github.token }}",
         REPO: "${{ github.repository }}",

@@ -1,11 +1,14 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { latestTagProblem, main } from "../check-latest-tag.mjs";
+
+const SCRIPT = fileURLToPath(new URL("../check-latest-tag.mjs", import.meta.url));
 
 /** A real repository: two commits, the first tagged v0.9.0 and v0.10.0's place taken by `tags`. */
 function repo(tags) {
@@ -35,6 +38,19 @@ describe("check-latest-tag", () => {
     }
   });
 
+  it("fails the step it runs in, not only its own return value", () => {
+    const { dir, first, second } = repo(({ second }) => ({ "v0.10.0": second }));
+    const run = (sha) => spawnSync(process.execPath, [SCRIPT], { cwd: dir, encoding: "utf8", env: { ...process.env, DEPLOY_SHA: sha } });
+    try {
+      assert.equal(run(second).status, 0);
+      const refused = run(first);
+      assert.equal(refused.status, 1);
+      assert.match(refused.stdout, /^::error::The latest tag, v0\.10\.0/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("refuses when it can't tell: no tag, a tag that isn't a release, or git failing", () => {
     const none = repo(() => ({}));
     const rc = repo(({ second }) => ({ "v0.10.0": second, "v1.0.0-rc1": second }));
@@ -45,7 +61,7 @@ describe("check-latest-tag", () => {
         if (args[0] === "tag") return "v0.10.0\n";
         throw new Error("bad object");
       };
-      assert.match(latestTagProblem({ sha: rc.second, git }), /Can't read the commit v0\.10\.0 is on: bad object/);
+      assert.match(latestTagProblem({ sha: rc.second, git }), /Can't tell what production serves: v0\.10\.0 does not name a commit here: bad object/);
     } finally {
       for (const { dir } of [none, rc]) rmSync(dir, { recursive: true, force: true });
     }

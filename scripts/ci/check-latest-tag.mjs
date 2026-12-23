@@ -13,19 +13,13 @@ import { execFileSync } from "node:child_process";
 
 import { requireEnv } from "./lib/env.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
-import { latestReleaseTag } from "./lib/release-tag.mjs";
+import { releaseFloor } from "./resolve-deploy-sha.mjs";
 
 /** What stops `sha` being production's commit, or null when it is. */
 export function latestTagProblem({ sha, git }) {
-  const latest = latestReleaseTag({ git });
-  if (!latest.ok) return `Can't tell what production serves: ${latest.error}.`;
-  let tagged;
-  try {
-    tagged = git(["rev-parse", `${latest.tag}^{commit}`]).trim();
-  } catch (error) {
-    return `Can't read the commit ${latest.tag} is on: ${error.message}`;
-  }
-  return tagged === sha ? null : `The latest tag, ${latest.tag}, is on ${tagged}, not ${sha}: production has shipped another commit since this run.`;
+  const live = releaseFloor({ git });
+  if (live.error) return `Can't tell what production serves: ${live.error}`;
+  return live.sha === sha ? null : `The latest tag, ${live.tag}, is on ${live.sha}, not ${sha}: production has shipped another commit since this run.`;
 }
 
 export function main({ env = process.env, git = (args) => execFileSync("git", args, { encoding: "utf8" }), log = console.log } = {}) {

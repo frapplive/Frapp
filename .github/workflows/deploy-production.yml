@@ -638,15 +638,16 @@ jobs:
   # would close an open alert.
   #
   # Skipped too when there is nothing to say (#8841), because the next deploy after a
-  # merge waits for this run to end: every job did its work, no phone is waiting for a
-  # store build (`held`), and no app alert was open when `validate` looked. On a re-run
+  # merge waits for this run to end: every job did its work (no `FAILED_RESULTS` result,
+  # scripts/ci/lib/alert-issue.mjs), no phone is waiting for a store build (`held`), and
+  # no app alert was open when `validate` looked. On a re-run
   # that look is the first attempt's, from before this run raised its own alert, so a
   # re-run always comes here. An alert another run raises after the look stays open
   # until the next deploy, which finds it.
   mobile-outcome:
     name: Email the owner if the app release failed
     needs: [validate, release, mobile-plan, walk, mobile, ota]
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.release.result == 'success' && needs.mobile-plan.result != 'skipped' && (needs.validate.outputs.app_alerts != 'none' || github.run_attempt != '1' || needs.mobile-plan.outputs.held != 'none' || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.release.result == 'success' && needs.mobile-plan.result != 'skipped' && (needs.validate.outputs.app_alerts != 'none' || github.run_attempt != '1' || needs.mobile-plan.outputs.held != 'none' || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'timed_out') || contains(needs.*.result, 'abandoned')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

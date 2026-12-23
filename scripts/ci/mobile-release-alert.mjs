@@ -66,8 +66,9 @@ export const PRODUCTION_MOBILE_CONFIG = {
   name: "production-mobile",
   workflowLabel: "Deploy production",
   workflowFile: ".github/workflows/deploy-production.yml",
-  // Skipped when nothing shipped, or `mobile_build` was `none`. Deploy
-  // production's own alert covers a failed ship.
+  // Skipped when `mobile_build` was `none`, or the owner didn't approve the run. It runs
+  // beside the deploy, so it can pass when nothing shipped: the workflow starts this
+  // alert only after a tagged ship. Deploy production's own alert covers a failed one.
   gateJob: "mobile-plan",
   jobs: {
     "mobile-plan": "decide the app release (OTA update or store build)",
