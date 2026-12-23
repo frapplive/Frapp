@@ -8,18 +8,18 @@
  *     sender filed under its `client_message_id` (`heavy-command-notices.ts`,
  *     #1909). Also, per channel, Broadcast for typing and Realtime Presence
  *     (`track`) for presence (ADR-10).
- *   - One global Postgres Changes subscription on `chat_message_actions` (no
- *     `channel_id` column on that table to filter by) — events are dispatched
- *     to whichever subscribed channel cache holds the message. Reactions on
- *     not-yet-loaded messages are intentionally dropped. Nothing here reads
- *     back the actions written while this subscription was down: the
- *     backfill reads message rows only (#3039).
- *   - One global Postgres Changes subscription on `chat_messages`
- *     (`INBOX_TOPIC`, #3698), RLS-scoped to what the viewer may read, which
- *     reports every new message, and every edit or delete (#4442), to
+ *   - One private Broadcast topic per member (`inboxTopic`, #5754) that the
+ *     database sends to: every new, edited or deleted message in a channel
+ *     the member may read, as ids and times, and every reaction and vote,
+ *     as rows. Who gets a signal is decided as the row is written, so there
+ *     is nothing to filter here. Messages are reported to
  *     `ctx.onMessageActivity` so the client can keep unread badges, the
- *     Messages order and its latest lines live. Its rejoins, and
- *     `resume()` (the app back in the foreground), report a `resync`.
+ *     Messages order and its latest lines live; its rejoins, and `resume()`
+ *     (the app back in the foreground), report a `resync`. Actions go to the
+ *     caches of the channel they are in, if it is subscribed; one on a
+ *     message no cache holds is intentionally dropped. Nothing here reads
+ *     back the actions written while the topic was down: the backfill reads
+ *     message rows only (#3039).
  *   - Aggregates per-channel subscribe status into `"live" | "polling" |
  *     "reconnecting" | "offline"` for the UI "Reconnecting…" pill, with
  *     exponential backoff (1→2→4→8→16→30s capped) on
@@ -110,6 +110,14 @@ import {
 } from "./join-denied";
 import { realtimeAuthPending } from "./realtime-auth";
 import { compareInstants } from "./instant-order";
+import {
+  CHAT_ACTION_EVENT,
+  CHAT_MESSAGE_EVENT,
+  inboxTopic,
+  type ChatActionSignal,
+  type ChatMessageSignal,
+  type SignalledMessage,
+} from "./change-topics";
 
 export type ConnectionStatus = "live" | "polling" | "reconnecting" | "offline";
 
@@ -254,44 +262,45 @@ export const RESUME_PROBE_MS = 4_000;
 export const RESUME_PROBE_LOOKS = 3;
 
 /**
- * The one topic carrying every new message the viewer may read, whichever
- * channel it is in (#3698). Unfiltered: `chat_messages` has no chapter column
- * to filter on, and Realtime runs the `chat_messages_select` RLS policy per
- * subscriber for every row, so a member receives exactly the rows a REST read
- * would return them (archive imports excluded) — the same arrangement as the
- * actions topic. Public, like that one: a `postgres_changes`-only channel is
- * authorised row by row, not at the join.
+ * How long a message the inbox reported is given to arrive on its own
+ * thread's subscription before the thread reads it (`healSkippedBackfill`).
+ * The two travel by different roads, and the inbox's is the faster one.
  */
-export const INBOX_TOPIC = "chat:inbox:global";
+export const HEAL_GRACE_MS = 2_000;
 
 /**
- * Holds a channel's `SUBSCRIBED` until the server says its `postgres_changes`
+ * How long a reaction or vote on a message no cache holds is kept, in case it
+ * overtook its message on the way (`applyAction`).
+ */
+export const EARLY_ACTION_MS = 10_000;
+
+/**
+ * Holds a thread's `SUBSCRIBED` until the server says its `postgres_changes`
  * are streaming (#5022). Without it Realtime reports `SUBSCRIBED` once the
  * channel itself has joined, which can come before the replication behind it
  * is live, and a row written in between reaches no one: the thread's
- * gap-recovery read has already run on that `SUBSCRIBED`, and the inbox has
- * already reported `joined`. Both treat `SUBSCRIBED` as "every row from here
- * on arrives", so this is what makes that true. Against local Realtime
- * (v2.130.0), the first join after a restart missed a row written straight
- * after its `SUBSCRIBED` in three tries out of three without this and in
- * none of two with it, which held that `SUBSCRIBED` back 200–350 ms.
+ * gap-recovery read has already run on that `SUBSCRIBED`, which it treats as
+ * "every row from here on arrives", so this is what makes that true. Against
+ * local Realtime (v2.130.0), the first join after a restart missed a row
+ * written straight after its `SUBSCRIBED` in three tries out of three without
+ * this and in none of two with it, which held that `SUBSCRIBED` back
+ * 200–350 ms.
  *
  * If the stream can't be set up, the join fails with `CHANNEL_ERROR` instead
  * (`PostgresChangesSubscribeTimeout`). That lands about 20 s in: the server's
  * wait (15 s by default) plus the few seconds it pauses before refusing, and
  * realtime-js stretches the join's own timeout to 25 s to outlast it. A
  * thread then goes to the reconnect backoff and, past
- * `POLL_DEGRADE_AFTER_MS`, the polling fallback, as with any failed join. The
- * inbox is never polled: it has its backoff, and the `resync` its next join
- * reports, so badges are stale until a join succeeds, as they were (silently)
- * when a stream died behind an early `SUBSCRIBED`. A thread's typing and presence ride the same
- * join, so they go down with it; a member not receiving the channel live then
- * gets its pushes, which is right. A server too old to know the option
- * ignores it and reports `SUBSCRIBED` early, as before.
+ * `POLL_DEGRADE_AFTER_MS`, the polling fallback, as with any failed join. A
+ * thread's typing and presence ride the same join, so they go down with it; a
+ * member not receiving the channel live then gets its pushes, which is right.
+ * A server too old to know the option ignores it and reports `SUBSCRIBED`
+ * early, as before.
  *
- * The actions channel goes without: it has no status handling of its own and
- * nothing reads back what it missed (#3039), so a failed join there would
- * cost more than the window does.
+ * The inbox binds no `postgres_changes`, so it has nothing to wait for. After
+ * a Realtime restart it can miss what is written in the first instant after
+ * its `SUBSCRIBED` (measured 2026-12-23: a write at once was lost, one 30 ms
+ * later was not), which the read its `joined` or `resync` leads to covers.
  */
 const STREAMING_JOIN = { wait: true } as const;
 
@@ -363,7 +372,7 @@ interface PerChannelState {
   initialJoin: boolean;
   /**
    * True after an initial `SUBSCRIBED` skipped its backfill based on
-   * `INBOX_TOPIC` continuity. Because the channel and inbox topics are
+   * the inbox's continuity. Because the channel and inbox topics are
    * independent `postgres_changes` streams, an inbox event for a commit in the
    * open gap can arrive after `SUBSCRIBED`; while this is true, an inbox
    * INSERT/UPDATE whose row the channel cache does not hold (or holds older)
@@ -494,26 +503,34 @@ function patchThreadParent(
   return parent ? { ...read, root_actions: parent.actions } : read;
 }
 
+interface EarlyAction {
+  channelId: string;
+  op: "INSERT" | "UPDATE";
+  action: RawChatMessageAction;
+  timer: ReturnType<typeof setTimeout>;
+}
+
 class ChatRealtimeManager {
   /** Thread reply listeners, per channel (#3785). See `onThreadReply`. */
   private threadReplyListeners = new Map<string, Set<ThreadReplyListener>>();
   private ctx: ManagerContext | null = null;
   private channels = new Map<string, PerChannelState>();
-  private actionsChannel: RealtimeChannel | null = null;
-  /** `attachSeq`'s equivalent for the single global actions channel. */
-  private actionsAttachSeq = 0;
-  /** The global new-message channel (`INBOX_TOPIC`, #3698). */
+  /** The member's own signal channel (`inboxTopic`, #3698, #5754). */
   private inboxChannel: RealtimeChannel | null = null;
+  /** The topic the inbox last attached to; `null` with no viewer. */
+  private inboxTopic: string | null = null;
   private inboxAttachSeq = 0;
+  /** Reactions and votes waiting for their message, by action id. */
+  private earlyActions = new Map<string, EarlyAction>();
   private inboxLive = false;
   /**
-   * Increments whenever `INBOX_TOPIC` disconnects, reopens, rejoins, or
+   * Increments whenever the inbox disconnects, reopens, rejoins, or
    * `resume()` runs, invalidating any zero-gap witness captured before that.
    */
   private inboxEpoch = 0;
   /**
    * Per-channel counter incremented on every non-imported `INSERT` or `UPDATE`
-   * handled by `INBOX_TOPIC`.
+   * the inbox reports.
    */
   private channelActivityEpoch = new Map<string, number>();
   /** In-flight or just-completed newest-page reads, keyed by channel id. */
@@ -528,12 +545,10 @@ class ChatRealtimeManager {
    * every SUBSCRIBED after either follows a gap and owes a resync.
    */
   private inboxOwesResync = false;
-  /**
-   * Whether any `configure` since the last `destroy()` named a viewer. The
-   * first viewer to resolve is the one whose session already joined, so it
-   * owes the inbox no rejoin (#4961); any later change does.
-   */
-  private viewerBound = false;
+  /** When Realtime first refused the inbox since it last let it join (#5765). */
+  private inboxFirstRefusedAt: number | null = null;
+  /** Refused for good: waits for another token (rule 8, #5765). */
+  private inboxRefused = false;
   /** The page is hidden: see `setViewerAway`. */
   private viewerAway = false;
   private inboxBackoffStep = 0;
@@ -580,8 +595,7 @@ class ChatRealtimeManager {
   configure(ctx: ManagerContext): void {
     const previous = this.ctx;
     this.ctx = ctx;
-    this.ensureActionsChannel();
-    this.ensureInboxChannel();
+    this.syncInbox();
     this.ensureTypingTick();
     this.bindAuth(ctx.supabase);
     this.watchChannelList(ctx.queryClient);
@@ -622,22 +636,6 @@ class ChatRealtimeManager {
     */
     const before = previous ? (previous.viewerId ?? null) : null;
     const after = ctx.viewerId ?? null;
-    const firstViewer = !this.viewerBound && after !== null;
-    if (after !== null) this.viewerBound = true;
-    // The inbox's rows are filtered by RLS against the session that joined.
-    // A viewer changing usually means a new session (a sign-out rebinds with
-    // `null`, a sign-in with the member), so rejoin rather than trust the
-    // token refresh to re-scope a subscription made under the old one.
-    //
-    // The first viewer to resolve is the exception (#4961). Web configures at
-    // mount, before `GET /v1/users/me` answers, and that read is answered for
-    // the very session the inbox joined with: nothing to re-scope. Rejoining
-    // there cost a read stamp and an unread re-read on every cold open,
-    // through the rejoin's resync. A viewer who resolves after another was
-    // bound (sign-out through `null`, then a sign-in) still rejoins.
-    if (previous !== null && before !== after && !firstViewer) {
-      this.reopenInbox();
-    }
     for (const state of this.channels.values()) {
       if (state.attachSeq === 0) {
         this.reopenChannel(state);
@@ -662,10 +660,6 @@ class ChatRealtimeManager {
       this.dropChannel(state);
     }
     this.channels.clear();
-    if (this.actionsChannel) {
-      void this.ctx?.supabase.removeChannel(this.actionsChannel);
-      this.actionsChannel = null;
-    }
     if (this.inboxRetryTimer) clearTimeout(this.inboxRetryTimer);
     this.inboxRetryTimer = null;
     if (this.probeTimer) clearTimeout(this.probeTimer);
@@ -674,6 +668,12 @@ class ChatRealtimeManager {
       void this.ctx?.supabase.removeChannel(this.inboxChannel);
       this.inboxChannel = null;
     }
+    this.inboxTopic = null;
+    // An attach still waiting must not install against the next `configure`.
+    this.inboxAttachSeq += 1;
+    this.inboxFirstRefusedAt = null;
+    this.inboxRefused = false;
+    this.dropEarlyActions();
     this.inboxLive = false;
     this.inboxEpoch = 0;
     this.channelActivityEpoch.clear();
@@ -681,7 +681,6 @@ class ChatRealtimeManager {
     this.cleanExitWitnesses.clear();
     this.liveLastSeen.clear();
     this.inboxOwesResync = false;
-    this.viewerBound = false;
     this.inboxBackoffStep = 0;
     if (this.typingTickHandle) clearInterval(this.typingTickHandle);
     this.typingTickHandle = null;
@@ -735,7 +734,7 @@ class ChatRealtimeManager {
   /**
    * Coordinates an opening newest-page read (`pager.readNewest`) with the
    * channel's initial `SUBSCRIBED` event so a cold open that stays gap-free
-   * under a continuously live `INBOX_TOPIC` skips the redundant REST backfill.
+   * under a continuously live inbox skips the redundant REST backfill.
    */
   beginNewestRead(channelId: string): NewestReadHandle {
     this.cleanExitWitnesses.delete(channelId);
@@ -1344,6 +1343,7 @@ class ChatRealtimeManager {
             payload.eventType === "UPDATE"
           ) {
             this.dispatchThreadReply(state.channelId, next, payload.eventType);
+            this.applyEarlyActions(next.id);
           }
           return;
         }
@@ -1385,6 +1385,7 @@ class ChatRealtimeManager {
           if (!isUpdate) {
             this.liveLastSeen.set(state.channelId, next.id);
             this.writeLastSeen(state.channelId, next.id);
+            this.applyEarlyActions(next.id);
           }
           return;
         }
@@ -1548,7 +1549,7 @@ class ChatRealtimeManager {
   }
 
   /**
-   * Asks again for refused channels each time the session's token becomes a
+   * Asks again for refused channels, the inbox included, each time the session's token becomes a
    * different one (`onAccessTokenChange`): a new token can carry access the
    * old one didn't, or belong to another member.
    */
@@ -1556,9 +1557,10 @@ class ChatRealtimeManager {
     if (this.authClient === supabase && this.authUnsub) return;
     this.unbindAuth();
     this.authClient = supabase;
-    this.authUnsub = onAccessTokenChange(supabase, () =>
-      this.retryUnavailable(),
-    );
+    this.authUnsub = onAccessTokenChange(supabase, () => {
+      this.retryUnavailable();
+      if (this.inboxRefused) this.reopenInbox();
+    });
   }
 
   private unbindAuth(): void {
@@ -1677,94 +1679,27 @@ class ChatRealtimeManager {
     }, delay);
   }
 
+  // ─── inbox: every signal the member may have (#3698, #5754) ─────────────
+
   /**
-   * `destroy()` removes the actions channel fire-and-forget and `configure()`
-   * re-creates it on the same topic immediately after, so a remount races its
-   * own teardown exactly like `openChannel` did. On web a `DashboardShell`
-   * remount does this (`useChatRealtimeBinding`, which moved there from
-   * `ChatProvider` in #3745, so a trip in or out of `/chat` no longer does),
-   * StrictMode's simulated one included; a re-auth re-configures without a
-   * `destroy()` since #3002, and keeps the channel it has.
+   * Brings the inbox in line with the viewer `configure` named: joined for a
+   * viewer, left for none, moved for another. The topic names the member, so
+   * there is nothing to join before they are known. The first join reports
+   * `joined`, and the client then checks what landed before it (#4961); a
+   * join for a viewer who comes later reports a `resync`.
    */
-  private ensureActionsChannel(): void {
-    if (!this.ctx) return;
-    if (this.actionsChannel) return;
-    void this.attachActionsChannel();
-  }
-
-  private async attachActionsChannel(): Promise<void> {
-    if (!this.ctx) return;
-    const topic = "chat:actions:global";
-    const seq = (this.actionsAttachSeq += 1);
-    try {
-      if (this.isTopicOccupied(topic)) {
-        await this.releaseTopic(topic);
-        if (!this.ctx || this.actionsAttachSeq !== seq) return;
-      }
-      this.installActionsChannel(topic);
-    } catch {
-      // Live reactions and votes stop until the next attach; nothing else
-      // brings them back (#3039). One feature degrades, and it must never
-      // propagate out of `configure()`.
-      this.actionsChannel = null;
+  private syncInbox(): void {
+    const viewerId = this.ctx?.viewerId ?? null;
+    const topic = viewerId ? inboxTopic(viewerId) : null;
+    if (this.inboxTopic === topic && (this.inboxChannel || !topic)) return;
+    if (this.inboxTopic !== topic) {
+      // No refusal, backoff or held reaction is the next member's.
+      this.inboxFirstRefusedAt = null;
+      this.inboxRefused = false;
+      this.inboxBackoffStep = 0;
+      this.dropEarlyActions();
     }
-  }
-
-  private installActionsChannel(topic: string): void {
-    if (!this.ctx) return;
-    const channel = this.ctx.supabase.channel(topic);
-    channel.on(
-      "postgres_changes",
-      {
-        event: "INSERT",
-        schema: "public",
-        table: "chat_message_actions",
-      },
-      (payload: RealtimePostgresChangesPayload<RawChatMessageAction>) => {
-        const row = payload.new as RawChatMessageAction | undefined;
-        if (!row) return;
-        this.dispatchActionInsert(row);
-      },
-    );
-    // A changed vote is an UPDATE of the member's one vote row (ADR-07), and
-    // on a multi-choice poll (#3793) so is every pick after their first.
-    // Without this, only the voter's own client saw it, from its HTTP answer.
-    channel.on(
-      "postgres_changes",
-      {
-        event: "UPDATE",
-        schema: "public",
-        table: "chat_message_actions",
-      },
-      (payload: RealtimePostgresChangesPayload<RawChatMessageAction>) => {
-        const row = payload.new as RawChatMessageAction | undefined;
-        if (!row?.id) return;
-        this.dispatchActionUpdate(row);
-      },
-    );
-    channel.on(
-      "postgres_changes",
-      {
-        event: "DELETE",
-        schema: "public",
-        table: "chat_message_actions",
-      },
-      (payload: RealtimePostgresChangesPayload<RawChatMessageAction>) => {
-        const old = payload.old as { id?: string } | undefined;
-        if (!old?.id) return;
-        this.dispatchActionDelete(old.id);
-      },
-    );
-    this.actionsChannel = channel;
-    channel.subscribe();
-  }
-
-  // ─── inbox: every readable new message (#3698) ─────────────────────────
-
-  private ensureInboxChannel(): void {
-    if (!this.ctx) return;
-    if (this.inboxChannel) return;
-    void this.attachInboxChannel();
+    this.reopenInbox();
   }
 
   /** Rejoin the inbox now, cancelling any pending backoff. */
@@ -1832,15 +1767,15 @@ class ChatRealtimeManager {
 
   /**
    * Self-heals a skipped initial backfill when an inbox event for a commit in
-   * the open gap lands after `SUBSCRIBED`. Deferred by a microtask so a normal
-   * live frame delivered on the channel topic in the same turn lands first; if
+   * the open gap lands after `SUBSCRIBED`. Given `HEAL_GRACE_MS`, so the live
+   * frame that normally follows on the channel topic lands first; if
    * the channel cache still lacks the inserted row (or holds an older
    * edit/delete for an updated row), clears `skippedInitialBackfill` and runs
    * `runBackfill`.
    */
   private healSkippedBackfill(
     channelId: string,
-    row: RawChatMessage,
+    row: SignalledMessage,
     event: "INSERT" | "UPDATE",
   ): void {
     const state = this.channels.get(channelId);
@@ -1849,7 +1784,7 @@ class ChatRealtimeManager {
     }
     if (row.thread_root_id) return;
     const ctx = this.ctx;
-    queueMicrotask(() => {
+    setTimeout(() => {
       if (this.ctx !== ctx) return;
       const current = this.channels.get(channelId);
       if (
@@ -1881,21 +1816,33 @@ class ChatRealtimeManager {
       if (!rowAhead) return;
       current.skippedInitialBackfill = false;
       void this.runBackfill(channelId, { held: true });
-    });
+    }, HEAL_GRACE_MS);
   }
 
   private async attachInboxChannel(): Promise<void> {
     if (!this.ctx) return;
     const seq = (this.inboxAttachSeq += 1);
+    const previous = this.inboxTopic;
+    const viewerId = this.ctx.viewerId ?? null;
+    const topic = viewerId ? inboxTopic(viewerId) : null;
+    this.inboxTopic = topic;
     this.inboxChannel = null;
     this.inboxLive = false;
     this.inboxEpoch += 1;
     try {
-      if (this.isTopicOccupied(INBOX_TOPIC)) {
-        await this.releaseTopic(INBOX_TOPIC);
+      for (const taken of new Set([previous, topic])) {
+        if (!taken || !this.isTopicOccupied(taken)) continue;
+        await this.releaseTopic(taken);
         if (!this.ctx || this.inboxAttachSeq !== seq) return;
       }
-      this.installInboxChannel();
+      if (!topic) return;
+      // As for a thread: a join sent before the member's token is refused.
+      const authWait = realtimeAuthPending(this.ctx.supabase);
+      if (authWait) {
+        await authWait;
+        if (!this.ctx || this.inboxAttachSeq !== seq) return;
+      }
+      this.installInboxChannel(topic);
     } catch {
       if (!this.ctx || this.inboxAttachSeq !== seq) return;
       this.inboxChannel = null;
@@ -1903,62 +1850,131 @@ class ChatRealtimeManager {
     }
   }
 
-  private installInboxChannel(): void {
-    if (!this.ctx) return;
-    const channel = this.ctx.supabase.channel(INBOX_TOPIC, {
-      config: { postgres_changes_options: STREAMING_JOIN },
-    });
-    // INSERT and UPDATE only, one binding each, never `*`: Realtime does not
-    // apply RLS to a DELETE, so `*` would hand every client every chapter's
-    // hard-deleted message ids (a channel delete, an import purge).
-    channel.on(
-      "postgres_changes",
-      { event: "INSERT", schema: "public", table: "chat_messages" },
-      (payload: RealtimePostgresChangesPayload<RawChatMessage>) => {
-        const row = payload.new as RawChatMessage | undefined;
-        if (!row?.channel_id) return;
-        // RLS already keeps archive rows off the wire (see the per-channel
-        // handler); an import is not traffic anyone should be told about.
-        if (row.kind === "imported") return;
-        this.bumpChannelActivity(row.channel_id);
-        if (row.id) this.healSkippedBackfill(row.channel_id, row, "INSERT");
+  /** Reads the channel summaries again: signals may have been missed. */
+  private inboxMissed(): void {
+    this.inboxEpoch += 1;
+    this.reportActivity({ type: "resync" });
+  }
+
+  private onMessageSignal(signal: ChatMessageSignal): void {
+    // Too many rows to name (a bulk update): read again instead.
+    const channelId = signal.channel_id;
+    if (!signal.rows) {
+      this.bumpChannelActivity(channelId);
+      this.inboxMissed();
+      const state = this.channels.get(channelId);
+      if (state?.status === "live" && state.skippedInitialBackfill) {
+        state.skippedInitialBackfill = false;
+        void this.runBackfill(channelId, { held: true });
+      }
+      return;
+    }
+    for (const row of signal.rows) {
+      this.bumpChannelActivity(channelId);
+      this.healSkippedBackfill(channelId, row, signal.op);
+      if (signal.op === "INSERT") {
         this.reportActivity({
           type: "message",
-          channelId: row.channel_id,
-          senderId: row.sender_id ?? null,
+          channelId,
+          senderId: row.sender_id,
         });
-      },
+        continue;
+      }
+      // An edit or a soft delete can change a channel's latest line and its
+      // unread count (#4442). The signal doesn't say what changed: any UPDATE
+      // of an edited or deleted row counts (a later pin of an edited row
+      // re-reads too, harmlessly). A pin, flag or reply-count bump of an
+      // untouched row doesn't.
+      const deleted = row.is_deleted || row.deleted_at != null;
+      if (deleted || row.edited_at != null) {
+        this.reportActivity({
+          type: "changed",
+          channelId,
+          messageId: row.id,
+          deleted,
+        });
+      }
+    }
+  }
+
+  private onActionSignal(signal: ChatActionSignal): void {
+    // Unnamed rows (over 50 in one statement, which nothing writes today) wait
+    // for the thread's next page read, as missed ones do (#3039).
+    if (!signal.rows || !this.channels.has(signal.channel_id)) return;
+    for (const row of signal.rows) {
+      this.forgetEarlyAction(row.id);
+      if (signal.op === "DELETE") {
+        this.dispatchActionDelete(signal.channel_id, row.id);
+        continue;
+      }
+      this.applyAction(
+        signal.channel_id,
+        signal.op,
+        row as RawChatMessageAction,
+      );
+    }
+  }
+
+  /**
+   * Puts a reaction or vote on its message. It travels faster than a message
+   * does (that one comes on the thread's own subscription), so one made right
+   * after the message can get here first. It is kept for `EARLY_ACTION_MS` and
+   * put on when the message lands (`applyEarlyActions`), or tried once more
+   * when the time is up, for a message a read brought in.
+   */
+  private applyAction(
+    channelId: string,
+    op: "INSERT" | "UPDATE",
+    action: RawChatMessageAction,
+  ): void {
+    if (this.dispatchAction(channelId, op, action)) return;
+    const timer = setTimeout(() => {
+      this.earlyActions.delete(action.id);
+      this.dispatchAction(channelId, op, action);
+    }, EARLY_ACTION_MS);
+    this.earlyActions.set(action.id, { channelId, op, action, timer });
+  }
+
+  private forgetEarlyAction(actionId: string): void {
+    const early = this.earlyActions.get(actionId);
+    if (!early) return;
+    clearTimeout(early.timer);
+    this.earlyActions.delete(actionId);
+  }
+
+  private dropEarlyActions(): void {
+    for (const early of this.earlyActions.values()) clearTimeout(early.timer);
+    this.earlyActions.clear();
+  }
+
+  private applyEarlyActions(messageId: string): void {
+    for (const { channelId, op, action } of [...this.earlyActions.values()]) {
+      if (action.message_id !== messageId) continue;
+      if (this.dispatchAction(channelId, op, action)) {
+        this.forgetEarlyAction(action.id);
+      }
+    }
+  }
+
+  private installInboxChannel(topic: string): void {
+    if (!this.ctx) return;
+    const channel = this.ctx.supabase.channel(topic, {
+      config: { private: true },
+    });
+    channel.on("broadcast", { event: CHAT_MESSAGE_EVENT }, (msg) =>
+      this.onMessageSignal(msg.payload as ChatMessageSignal),
     );
-    channel.on(
-      "postgres_changes",
-      { event: "UPDATE", schema: "public", table: "chat_messages" },
-      (payload: RealtimePostgresChangesPayload<RawChatMessage>) => {
-        const row = payload.new as RawChatMessage | undefined;
-        if (!row?.channel_id || !row.id || row.kind === "imported") return;
-        this.bumpChannelActivity(row.channel_id);
-        this.healSkippedBackfill(row.channel_id, row, "UPDATE");
-        // An edit or a soft delete can change a channel's latest line and its
-        // unread count (#4442). Default replica identity sends no `old`, so an
-        // UPDATE can't say what changed: any UPDATE of an edited or deleted row
-        // counts (a later pin of an edited row re-reads too, harmlessly). A
-        // pin, flag or reply-count bump of an untouched row doesn't.
-        const deleted = Boolean(row.is_deleted) || row.deleted_at != null;
-        if (deleted || row.edited_at != null) {
-          this.reportActivity({
-            type: "changed",
-            channelId: row.channel_id,
-            messageId: row.id,
-            deleted,
-          });
-        }
-      },
+    channel.on("broadcast", { event: CHAT_ACTION_EVENT }, (msg) =>
+      this.onActionSignal(msg.payload as ChatActionSignal),
     );
     this.inboxChannel = channel;
-    channel.subscribe((status) => {
+    channel.subscribe((status, error) => {
       // A channel since replaced can still report its own teardown.
       if (this.inboxChannel !== channel) return;
       if (status === "SUBSCRIBED") {
         this.inboxLive = true;
+        this.inboxFirstRefusedAt = null;
+        this.inboxRefused = false;
         if (this.inboxOwesResync) this.inboxEpoch += 1;
         this.inboxBackoffStep = 0;
         if (this.inboxRetryTimer) {
@@ -1981,9 +1997,34 @@ class ChatRealtimeManager {
         this.inboxLive = false;
         this.inboxEpoch += 1;
         this.inboxOwesResync = true;
+        if (
+          status === "CHANNEL_ERROR" &&
+          isJoinDenied(error) &&
+          this.inboxRefusalHolds()
+        ) {
+          // Not a drop (rule 8, #5765): let the topic go, so phoenix stops
+          // asking on its own timer too, and wait for another token.
+          this.inboxRefused = true;
+          this.inboxChannel = null;
+          if (this.inboxRetryTimer) clearTimeout(this.inboxRetryTimer);
+          this.inboxRetryTimer = null;
+          console.warn(
+            "chat: inbox join refused; no live badges or reactions until the session's token changes",
+          );
+          void this.releaseTopic(topic);
+          return;
+        }
         this.scheduleInboxReconnect();
       }
     });
+  }
+
+  /** `refusalHolds` for the inbox. */
+  private inboxRefusalHolds(): boolean {
+    if (this.inboxRefused) return true;
+    const now = Date.now();
+    this.inboxFirstRefusedAt ??= now;
+    return now - this.inboxFirstRefusedAt >= REFUSAL_CONFIRM_MS;
   }
 
   private scheduleInboxReconnect(): void {
@@ -2027,49 +2068,48 @@ class ChatRealtimeManager {
     }
   }
 
-  private dispatchActionInsert(action: RawChatMessageAction): void {
-    for (const channelId of this.channels.keys()) {
-      this.patchActionCaches(channelId, (cache) =>
-        cache.byId[action.message_id]
-          ? applyReactionInsert(cache, action)
-          : cache,
-      );
-    }
-  }
-
   /**
-   * A vote row changed in place. A frame older than the row the cache holds is
-   * dropped: the voter's own client patches from its HTTP answer, and the echo
-   * of an earlier tap can arrive after the answer to a later one. An UPDATE
-   * for a row the cache never held (its INSERT was missed) is added.
+   * Puts a reaction or vote in every cache of the channel that holds its
+   * message, and says whether one did.
+   *
+   * A changed vote is an UPDATE of the member's one vote row (ADR-07), and on
+   * a multi-choice poll (#3793) so is every pick after their first. One older
+   * than the row the cache holds is dropped: the voter's own client patches
+   * from its HTTP answer, and the echo of an earlier tap can arrive after the
+   * answer to a later one. One the cache never held (its INSERT was missed)
+   * is added.
    */
-  private dispatchActionUpdate(action: RawChatMessageAction): void {
-    for (const channelId of this.channels.keys()) {
-      this.patchActionCaches(channelId, (cache) => {
-        const message = cache.byId[action.message_id];
-        if (!message) return cache;
-        const held = message.actions.find(
-          (each) =>
-            each.user_id === action.user_id &&
-            each.action_type === action.action_type,
-        );
-        if (!held) return applyReactionInsert(cache, action);
-        if (compareInstants(held.created_at, action.created_at) > 0) {
-          return cache;
-        }
-        return applyActionUpdate(cache, action);
-      });
-    }
+  private dispatchAction(
+    channelId: string,
+    op: "INSERT" | "UPDATE",
+    action: RawChatMessageAction,
+  ): boolean {
+    let found = false;
+    this.patchActionCaches(channelId, (cache) => {
+      const message = cache.byId[action.message_id];
+      if (!message) return cache;
+      found = true;
+      if (op === "INSERT") return applyReactionInsert(cache, action);
+      const held = message.actions.find(
+        (each) =>
+          each.user_id === action.user_id &&
+          each.action_type === action.action_type,
+      );
+      if (!held) return applyReactionInsert(cache, action);
+      if (compareInstants(held.created_at, action.created_at) > 0) {
+        return cache;
+      }
+      return applyActionUpdate(cache, action);
+    });
+    return found;
   }
 
-  private dispatchActionDelete(actionId: string): void {
-    for (const channelId of this.channels.keys()) {
-      this.patchActionCaches(channelId, (cache) =>
-        cache.actionIndex[actionId]
-          ? applyReactionDelete(cache, actionId)
-          : cache,
-      );
-    }
+  private dispatchActionDelete(channelId: string, actionId: string): void {
+    this.patchActionCaches(channelId, (cache) =>
+      cache.actionIndex[actionId]
+        ? applyReactionDelete(cache, actionId)
+        : cache,
+    );
   }
 
   // ─── polling fallback (spec/ui/resilience/message-delivery.md#receiving-messages-realtime) ──────────────────────
@@ -2449,8 +2489,7 @@ class ChatRealtimeManager {
   }
 
   /**
-   * A reaction or vote frame for `channelId` (`chat_message_actions` carries
-   * no channel): its timeline cache, every thread reply cache of that channel
+   * A reaction or vote for `channelId`: its timeline cache, every thread reply cache of that channel
    * a panel holds, since a thread's replies never sit in the timeline's, and
    * every open thread's parent (`chatThreadKey`), which a panel draws from
    * its own read while the timeline doesn't hold it (#4034). No cache is

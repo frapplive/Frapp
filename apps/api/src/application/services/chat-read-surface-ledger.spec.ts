@@ -631,10 +631,16 @@ const DIRECT_READ_LEDGER: Record<string, Entry & { creates: number }> = {
     // The third create (20261213172443_house_change_ping, #6562) re-creates
     // it whole with one arm more: `house:<chapter>`, a contentless
     // "members changed" ping, read by that chapter's members as `events:` is.
-    creates: 3,
+    //
+    // The fourth (chat_signals_broadcast, #5754) adds `inbox:<user>`, a
+    // member's own chat signals, joined by that member alone. The trigger
+    // picks who gets each one as the row is written: a message sends ids and
+    // times, and a reaction from somebody the reader blocked isn't sent to
+    // them. `scripts/pglite/tiers/chat-signals.mjs` proves both.
+    creates: 4,
     status: 'open',
     issues: [2725],
-    why: "Authorizes Broadcast and Presence on `chat:channel:<id>`. Neither carries message content, and no client renders chat-topic presence (the push worker reads it). The one thing drawn is the typing indicator, which names the typist from that `userId` (#4325), and both clients drop a blocked member's `typing` from it (`visibleTypingUsers`, #2496). Open because that rule trusts the payload's client-written `userId`, which the insert policy does not check: a modified client can put another id in it, and so another member's name on the line (#2725).",
+    why: "Authorizes a member's own `inbox:<user>`, which carries no message text and no blocked member's reaction, and Broadcast and Presence on `chat:channel:<id>`. Neither of those carries message content, and no client renders chat-topic presence (the push worker reads it). The one thing drawn is the typing indicator, which names the typist from that `userId` (#4325), and both clients drop a blocked member's `typing` from it (`visibleTypingUsers`, #2496). Open because that rule trusts the payload's client-written `userId`, which the insert policy does not check: a modified client can put another id in it, and so another member's name on the line (#2725).",
     proof: {
       clientSpec: 'packages/chat-core/src/realtime-manager.spec.ts',
       test: "a blocked member's typing broadcast leaves the indicator empty",
