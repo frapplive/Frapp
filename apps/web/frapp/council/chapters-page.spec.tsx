@@ -163,7 +163,17 @@ describe("a council's Chapters", () => {
     expect(standing.closest(".fr\\:text-warn")).not.toBeNull();
     expect(standing.closest("[role=listitem]")).toHaveTextContent("Theta Xi");
     expect(within(section(/^Invited$/)).getByText("Omega Pi")).toBeTruthy();
-    expect(screen.getByText(/isn't verified yet/)).toBeInTheDocument();
+  });
+
+  it("says a pending council's invites haven't gone out (#8756)", () => {
+    state.council = {
+      ...state.council,
+      review: { status: "waiting", decided_at: null, notify_email: null },
+    } as typeof state.council;
+    render(<ChaptersPage />);
+    expect(
+      within(section(/^Waiting to go out$/)).getByText("Omega Pi"),
+    ).toBeTruthy();
   });
 
   it("leads each chapter with its own letters on a neutral tile, else its initials (#6071)", () => {
@@ -389,7 +399,6 @@ describe("a council's Chapters", () => {
       screen.queryByRole("button", { name: "Invite a chapter" }),
     ).toBeNull();
     expect(screen.queryByRole("button", { name: /More for/ })).toBeNull();
-    expect(screen.queryByText(/isn't verified yet/)).toBeNull();
   });
 
   it("says when there are no chapters yet, and how they join", () => {

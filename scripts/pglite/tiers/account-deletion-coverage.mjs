@@ -60,6 +60,7 @@ const KEPT_TABLES = {
       "chapters",
       "chat_message_links",
       "council_chapters",
+      "council_reviews",
       "discord_connections",
       "discord_imports",
       "event_agenda_suggestion_runs",

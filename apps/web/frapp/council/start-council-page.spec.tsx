@@ -127,6 +127,10 @@ describe("Start a council", () => {
     await userEvent.click(startButton());
     expect(state.create).not.toHaveBeenCalled();
 
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Council's website or Instagram" }),
+      " @northfieldifc ",
+    );
     await userEvent.click(screen.getByRole("checkbox"));
     expect(startButton()).not.toHaveAttribute("aria-disabled");
     await userEvent.click(startButton());
@@ -135,6 +139,7 @@ describe("Start a council", () => {
       council_type: "ifc",
       name: "RPI IFC",
       title_key: "president",
+      reference: "@northfieldifc",
       accept_terms_privacy: true,
     });
     expect(state.select).toHaveBeenCalledWith("council-1");

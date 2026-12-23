@@ -8,7 +8,6 @@ import {
   useCheckoutReturn,
 } from "@repo/hooks/checkout-return";
 import {
-  FRAPP_TEAM_EMAIL,
   PLAN_BILLING_WORDS as WORDS,
   planMatrixModuleCount,
   planMatrixTitle,
@@ -18,7 +17,7 @@ import {
   useStripeHandoff,
   type PlanAction,
 } from "@repo/hooks/plan-billing-settings";
-import { OFFLINE_WORD } from "@repo/validation";
+import { FRAPP_TEAM_EMAIL, OFFLINE_WORD } from "@repo/validation";
 import { goWithinPage } from "@/lib/address/address";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";

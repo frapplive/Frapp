@@ -31,6 +31,7 @@ import { useChapterStore } from "@/lib/stores/chapter-store";
 import { activePreview } from "@repo/hooks/role-preview";
 import { useRolePreviewStore } from "@/lib/stores/role-preview-store";
 import { usePhonePlatform } from "@/lib/use-phone-platform";
+import { CouncilNoticeBar } from "../council/council-notice-bar";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
@@ -57,6 +58,7 @@ export function ShellNotices() {
   return (
     <>
       <RolePreviewBar />
+      <CouncilNoticeBar className={BAR_CLASS} />
       <PresidencyClaimBar />
       <GetTheDesktopAppBar />
       <GetTheAppBar />

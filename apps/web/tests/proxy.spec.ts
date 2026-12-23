@@ -213,13 +213,14 @@ describe("apps/web/proxy.ts", () => {
     // the bid confirmation with no account. Gating them would send every
     // prospect to sign-in instead of the form. The bid page (#6561) too:
     // the bid email opens it signed out, and the page asks for the sign-in
-    // itself. And the page a desktop app's sign-in ends on (#4841).
+    // itself; the Frapp team's council review (#8756) likewise. And the page a desktop app's sign-in ends on (#4841).
     const { PROTECTED_ROUTE_PREFIXES } = await import("../proxy");
     const open = [
       "/f/sigma-spring",
       "/withdraw",
       "/recruitment/confirm",
       "/bid",
+      "/council-review",
       "/desktop-sign-in",
     ];
     for (const route of open) {
