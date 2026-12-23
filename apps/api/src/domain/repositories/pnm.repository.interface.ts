@@ -1,9 +1,8 @@
 import type {
   CouncilRecruitmentSeason,
+  MasterList,
   Pnm,
-  PnmCouncilRegistration,
   PnmDuplicateDismissal,
-  PnmInterest,
   PnmMergeResult,
 } from '../entities/pnm.entity';
 
@@ -48,11 +47,12 @@ export interface PnmAccessLogEntry {
  * id alone finds nothing (§ 4.2 rule 4).
  */
 export interface IPnmRepository {
-  findSeasons(councilId: string): Promise<CouncilRecruitmentSeason[]>;
   findSeason(
     councilId: string,
     term: string,
   ): Promise<CouncilRecruitmentSeason | null>;
+  /** The season that opens last, over or not; null before the first. */
+  findLatestSeason(councilId: string): Promise<CouncilRecruitmentSeason | null>;
   /** Null when the council already has a season of that term. */
   createSeason(row: SeasonInsert): Promise<CouncilRecruitmentSeason | null>;
   updateSeason(
@@ -61,28 +61,23 @@ export interface IPnmRepository {
     patch: SeasonPatch,
   ): Promise<CouncilRecruitmentSeason | null>;
 
-  /** The council's live (not withdrawn) registrations for one term. */
-  findRegistrations(
+  /**
+   * The council's Recruitment page in one trip (`council_master_list`): its
+   * season (the one named, else the open one, the next, or the last), its
+   * chapters' counts and everyone on the list. Each person's read is logged
+   * for `actorUserId` before it answers. Null for a term it doesn't have.
+   */
+  readMasterList(
     councilId: string,
-    term: string,
-  ): Promise<PnmCouncilRegistration[]>;
+    term: string | null,
+    actorUserId: string,
+  ): Promise<MasterList | null>;
   /** The PNMs among these ids on the council's list (not withdrawn), any term. */
   findRegistrantIds(councilId: string, pnmIds: string[]): Promise<string[]>;
   /** Every PNM id on the council's list (not withdrawn), any term. */
   findAllRegistrantIds(councilId: string): Promise<string[]>;
   /** Live (unmerged) PNMs among these ids, at this school only. */
   findLivePnmsAtSchool(schoolId: string, pnmIds: string[]): Promise<Pnm[]>;
-  /**
-   * Live interests of these PNMs in these chapters only, shown at or before
-   * `createdBy` when given (a season's close: a later season's interest
-   * isn't this season's).
-   */
-  findInterests(
-    pnmIds: string[],
-    chapterIds: string[],
-    createdBy?: string,
-  ): Promise<PnmInterest[]>;
-
   /** Writes the council's reads to `council_pnm_access_log`. */
   logCouncilAccess(
     councilId: string,
@@ -109,6 +104,9 @@ export interface IPnmRepository {
   findLivePnm(pnmId: string): Promise<Pnm | null>;
   /** Whether the chapter holds a live interest from, or a candidate linked to, the PNM. */
   isLinkedToChapter(chapterId: string, pnmId: string): Promise<boolean>;
+
+  /** Opens and closes seasons on their dates; the councils with one open. */
+  advanceSeasons(now: Date): Promise<string[]>;
 
   /** The retention sweep: deletes expired records, returns how many. */
   purgeExpired(now: Date): Promise<number>;

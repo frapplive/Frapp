@@ -2405,10 +2405,8 @@ function toMeetingSummary(row: Meeting): MeetingSummary {
 
 /**
  * What a Documents row shows of posted minutes (#5949), from the row as read.
- * One builder for `readablePosted` and the one-trip Documents reads (#7606),
- * which read the same columns in their own query.
  */
-export function postedMinutesFacts(
+function postedMinutesFacts(
   row: Pick<
     MeetingSummary,
     | 'id'

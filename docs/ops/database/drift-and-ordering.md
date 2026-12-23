@@ -88,7 +88,7 @@ without merging.
 This holds inside a queue group too: each entry is built on the one ahead of it,
 so a group's second PR is compared with its first
 ([`github-branch-protection-runbook.md` § Merge queue](../github-branch-protection-runbook.md#merge-queue)).
-Two PRs with the same version aren't this check's to catch: `migration-safety`'s
+Two PRs with the same version aren't this check's to catch: `check:migration-safety`'s
 duplicate-version check refuses them.
 
 `migration-replay` in the queue applies the whole pending set, the PRs ahead

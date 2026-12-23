@@ -20,6 +20,7 @@ import {
   FORM_QUESTION_TYPES,
   INTEREST_FORM_BLURB_MAX_LENGTH,
   INTEREST_FORM_CODE_LENGTH,
+  INTEREST_FORM_CONSENT_VERSIONS,
   INTEREST_FORM_LABEL_MAX_LENGTH,
   INTEREST_FORM_NAME_MAX_LENGTH,
   INTEREST_FORM_PHONE_MAX_LENGTH,
@@ -208,6 +209,15 @@ export class SubmitInterestFormDto {
   @IsStrictBoolean()
   @Equals(true, { message: 'agree must be true' })
   agree: boolean;
+
+  @ApiPropertyOptional({
+    type: String,
+    description:
+      "The form's `consent.version`, as the page showed it: the words this person agreed to. Left out by a page opened before pages sent it, which is recorded under the first version.",
+  })
+  @IsOptional()
+  @IsIn(INTEREST_FORM_CONSENT_VERSIONS)
+  consent_version?: string;
 }
 
 export class InterestFormWithdrawTokenDto {

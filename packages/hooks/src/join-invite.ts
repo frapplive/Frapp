@@ -235,3 +235,64 @@ export function invitePanelLine(joinInvite: JoinInvite): string | null {
   const counts = joinInvite.house;
   return counts ? JOIN_WORDS.homeLine(counts.home, counts.total) : null;
 }
+
+/** What the heading over the house says (`InviteHeading` in both apps). */
+export type InviteHeadingWords = {
+  eyebrow: string;
+  title: string;
+  /** Your own house has no face beside its line: nobody saved you this seat. */
+  faced: boolean;
+  line: string;
+};
+
+/** The heading's words for each case, the same on web and the phone. */
+export function inviteHeadingWords(
+  invite: Pick<
+    InviteDetails,
+    "chapter_name" | "university" | "member_count" | "sent_at"
+  >,
+  joinInvite: JoinInvite,
+  firstName: string | null,
+): InviteHeadingWords {
+  const { chapter_name: chapter, member_count: members } = invite;
+  const eyebrow = JOIN_WORDS.eyebrow(chapter, invite.university);
+  const { sharer, sharerName, mine } = joinInvite;
+  switch (joinInvite.case) {
+    case "already-member":
+      return {
+        eyebrow,
+        title: JOIN_WORDS.memberTitle(firstName),
+        faced: false,
+        line: mine
+          ? JOIN_WORDS.memberLine(mine.joinedAt, mine.className)
+          : chapter,
+      };
+    case "expired":
+      return {
+        eyebrow,
+        title: JOIN_WORDS.expiredTitle,
+        faced: true,
+        line: sharerName
+          ? JOIN_WORDS.expiredSharerLine(sharerName, invite.sent_at)
+          : JOIN_WORDS.chapterLine(chapter, members),
+      };
+    case "no-sharer":
+      return {
+        eyebrow,
+        title: JOIN_WORDS.noSharerTitle,
+        faced: true,
+        line: JOIN_WORDS.chapterLine(chapter, members),
+      };
+    default:
+      return {
+        eyebrow,
+        title: JOIN_WORDS.liveTitle(sharerName ?? chapter),
+        faced: true,
+        line: JOIN_WORDS.sharerLine(
+          sharerName ?? chapter,
+          sharer?.role_title ?? null,
+          invite.sent_at,
+        ),
+      };
+  }
+}

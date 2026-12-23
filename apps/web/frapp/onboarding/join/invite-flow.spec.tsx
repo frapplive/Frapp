@@ -63,11 +63,23 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     refetch: vi.fn(),
   }),
   useCurrentUser: () => ({ data: state.me }),
-  useRedeemInvite: () => ({ mutateAsync: state.redeem }),
   useAskForNewLink: () => ({ mutateAsync: state.ask, isPending: false }),
   useInviteFunnel: () => state.record,
   useInviteCardViewed: () => undefined,
-  useActiveChapterId: () => state.activeChapter,
+}));
+vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useRedeemInvite: () => ({ mutateAsync: state.redeem }),
+}));
+vi.mock(
+  "../../../../../packages/hooks/src/use-frapp-client",
+  async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    useActiveChapterId: () => state.activeChapter,
+  }),
+);
+vi.mock("@repo/hooks/use-house", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   useHouse: (options?: { enabled?: boolean }) => ({
     data: options?.enabled === false ? undefined : state.ownHouse,
   }),

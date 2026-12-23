@@ -171,7 +171,7 @@ The hand reads taken from 2026-08-29 to 2026-09-07 are a dated entry in the
 
 - [ ] Migration filenames pass `npm run check:migration-safety`
 - [ ] Lock-safety advisory read: `npm run check:migration-lock-safety -- --all`
-      (or the `migration-lock-safety` job's summary on your PR). **Advisory, not
+      (or the `lint-and-typecheck` job's summary on your PR). **Advisory, not
       blocking** — see [`.squawk.toml`](../../../.squawk.toml) for the rules this
       repo excludes and why
 - [ ] PR includes migration SQL whose opening comment says what it changes,

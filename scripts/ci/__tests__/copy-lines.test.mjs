@@ -92,6 +92,17 @@ test("a signet- download name is copy, a design-system file name is not", () => 
   );
 });
 
+test("a markdown line that opens with bold or a list star is copy", () => {
+  assert.deepEqual(
+    hits([
+      { rel: "a.mdx", source: "**Signet** reads your calendar\n* Signet in a list\n// Signet\n" },
+      { rel: "b.md", source: "**Signet** is new\n" },
+      { rel: "c.mdx", source: "{/* Signet gold */}\n" },
+    ]),
+    ["a.mdx:1", "a.mdx:2", "a.mdx:3", "b.md:1"],
+  );
+});
+
 test("the blind spot: copy on a line that starts with comment punctuation", () => {
   // Pinned so that closing or widening it is a deliberate change.
   assert.deepEqual(

@@ -374,7 +374,7 @@ function MoveIn({ seat }: { seat: Seat }) {
           {BID_WORDS.confirmedTitle}
         </h1>
         <p className="fr:m-0 fr:text-meta fr:text-text-muted">
-          {BID_WORDS.confirmedLine}
+          {BID_WORDS.confirmedLine(seat.masked_email)}
         </p>
       </div>
       <div className="fr:flex fr:flex-col fr:gap-3">

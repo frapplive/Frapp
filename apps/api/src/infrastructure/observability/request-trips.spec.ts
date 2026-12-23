@@ -5,7 +5,6 @@ import {
   currentTrips,
   markChecksDone,
   noteHeldLookup,
-  noteReadPath,
   recordTrip,
   tripAttributes,
   tripKindOf,
@@ -79,20 +78,6 @@ describe('request trips (#7606)', () => {
       'storage.calls': 2,
       'other.calls': 0,
     });
-  });
-
-  it('names the way a one-trip read went, when one ran', async () => {
-    const { trips } = await countTrips(async () => {
-      noteReadPath('b');
-      await countedTrip('db', async () => 1);
-    });
-    expect(tripAttributes(trips)).toMatchObject({
-      'resources.read_path': 'b',
-      'db.trips': 1,
-    });
-    expect(
-      tripAttributes((await countTrips(async () => undefined)).trips),
-    ).not.toHaveProperty('resources.read_path');
   });
 });
 

@@ -5,9 +5,9 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CHANNEL_OPEN_HOLD_MS, createFrappClient } from "@repo/api-sdk";
 import type { OutboxStore } from "@repo/chat-core/adapters";
+import { inboxTopic } from "@repo/chat-core/change-topics";
 import {
   chatRealtime,
-  INBOX_TOPIC,
   type BackfillFetcher,
 } from "@repo/chat-core/realtime-manager";
 import {
@@ -587,9 +587,10 @@ describe("NewFrappLayout cold-load batching and fail-closed gates", () => {
       queryClient: currentQueryClient,
       supabase,
       backfill,
+      viewerId: "user-1",
     });
     // Inbox is already live (e.g. in-app navigation to /x/chat, #7745).
-    const inbox = channels.get(INBOX_TOPIC);
+    const inbox = channels.get(inboxTopic("user-1"));
     expect(inbox).toBeDefined();
     inbox?.trigger("SUBSCRIBED");
 

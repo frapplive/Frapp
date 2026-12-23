@@ -19,6 +19,22 @@ export const sharedReadKeys = {
   chapterEvents: (chapterId: string) => `events:chapter:${chapterId}`,
   firstFiles: (chapterId: string, limit: number) =>
     `chapter_documents:files:${chapterId}:${limit}`,
+  /** Every file, the rows that file minutes among them. */
+  everyFile: (chapterId: string) => `chapter_documents:chapter:${chapterId}`,
+  filesOpenPastFolder: (chapterId: string) =>
+    `chapter_documents:open_past_folder:${chapterId}`,
+  /** Covers folder names. */
+  filesByFolder: (chapterId: string) =>
+    `chapter_documents:by_folder:${chapterId}`,
+  /** Covers meeting ids. */
+  filesByMeeting: (chapterId: string) =>
+    `chapter_documents:by_meeting:${chapterId}`,
+  /** Covers meeting ids. */
+  postedMinutes: (chapterId: string) => `meetings:posted:${chapterId}`,
+  /** Covers event ids. */
+  eventsById: (chapterId: string) => `events:ids:${chapterId}`,
+  documentFolders: (chapterId: string) =>
+    `chapter_document_folders:chapter:${chapterId}`,
   restrictedFolders: (chapterId: string) =>
     `chapter_document_folders:restricted:${chapterId}`,
   newestNotices: (chapterId: string, userId: string, limit: number) =>
@@ -47,6 +63,8 @@ export const sharedReadKeys = {
   chapterRoles: (chapterId: string) => `roles:chapter:${chapterId}`,
   chapterTiers: (chapterId: string) => `role_tiers:chapter:${chapterId}`,
   chapterGroups: (chapterId: string) => `chapter_groups:chapter:${chapterId}`,
+  groupIdsOf: (chapterId: string, userId: string) =>
+    `chapter_group_memberships:user:${chapterId}:${userId}`,
   groupMemberships: (chapterId: string) =>
     `chapter_group_memberships:chapter:${chapterId}`,
   blockedUserIds: (chapterId: string, blockerUserId: string) =>

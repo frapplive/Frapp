@@ -734,8 +734,10 @@ export function giveRoleOutcomeWord(outcome: GiveRoleOutcome): string {
 export const DIRECTORY_WORDS = {
   title: "Directory",
   lists: "Lists",
-  actives: "Actives",
-  /** A council's one list, which has no actives or alumni (#5933). */
+  /**
+   * The list a chapter's Actives role names ("Brothers"), and its name when
+   * there is no such role, or for a council, which has no actives (#5933).
+   */
   members: "Members",
   newMembers: "New members",
   alumni: "Alumni",
@@ -780,8 +782,12 @@ export const DIRECTORY_WORDS = {
       : `Looked through ${members} members and ${alumni} alumni`,
   inviteSomeone: "Invite someone",
   invite: "Invite",
-  noActives: "No actives yet.",
-  noNewMembers: "No new members right now.",
+  /**
+   * An empty list. No role's name in it: a chapter types those singular or
+   * plural ("New Member", "Brothers"), so "No ... yet" can't be made of one.
+   */
+  emptyYet: "Nobody here yet.",
+  emptyNow: "Nobody here right now.",
   noAlumni: "No alumni yet. Graduated members show here.",
   noInvites: "Nobody is waiting to join.",
   noMatch: "Nobody matches these filters.",

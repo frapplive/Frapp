@@ -24,6 +24,7 @@ import {
 import { IN_NO_CATEGORY } from "./chapter-channels";
 import { useWhoChoices, type WhoChoice } from "./event-who-choices";
 import { onFirstTry } from "./first-try";
+import { useClassWords } from "./use-class-words";
 import { useHeldRowSaves } from "./held-row-saves";
 import { TASK_WHO_FINDER_WORDS } from "./task-who-finder";
 import {
@@ -416,7 +417,7 @@ export function useChannelAccessNames(
 
 /** Search/empty copy for a category access finder (no people offered). */
 export const CHANNEL_CATEGORY_FINDER_WORDS = {
-  search: "Find a tier, role or pledge class",
+  search: "Find a tier, role or class",
   none: TASK_WHO_FINDER_WORDS.none,
 } as const;
 
@@ -431,12 +432,16 @@ export function channelChoiceEntry(choice: WhoChoice): string {
  * The choices a channel (or category) access `WhoFinder` lists: non-hidden
  * tiers, roles, and pledge classes (each kind A–Z) with their reach, plus
  * chapter people from `useWhoChoices` (preserving its ordering and looks)
- * when `allowPeople` is true.
+ * when `allowPeople` is true. `classTerm` heads the classes in the chapter's
+ * own word.
  */
 export function channelWhoChoices(
   options: readonly ChannelAccessOption[],
   people: readonly WhoChoice[] = [],
-  { allowPeople = true }: { allowPeople?: boolean } = {},
+  {
+    allowPeople = true,
+    classTerm,
+  }: { allowPeople?: boolean; classTerm?: string } = {},
 ): WhoChoice[] {
   const sets: WhoChoice[] = options
     .filter((option) => !option.hidden)
@@ -453,7 +458,7 @@ export function channelWhoChoices(
         option.kind === "tier"
           ? TASK_WHO_FINDER_WORDS.tier(option.user_ids.length)
           : TASK_WHO_FINDER_WORDS.count(option.user_ids.length),
-      section: channelAccessKindHeading(option.kind),
+      section: channelAccessKindHeading(option.kind, classTerm),
       mark:
         option.kind === "tier"
           ? "tier"
@@ -514,13 +519,14 @@ export function useChannelAccessFinder(
   },
 ) {
   const [expanded, setExpanded] = useState(false);
+  const { classTerm } = useClassWords();
   const who = useWhoChoices({
     roles: false,
     enabled: allowPeople && Boolean(onChange),
   });
   const choices = useMemo(
-    () => channelWhoChoices(options, who.choices, { allowPeople }),
-    [options, who.choices, allowPeople],
+    () => channelWhoChoices(options, who.choices, { allowPeople, classTerm }),
+    [options, who.choices, allowPeople, classTerm],
   );
   const picked = (choice: WhoChoice) =>
     list !== null && list.includes(channelChoiceEntry(choice));

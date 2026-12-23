@@ -11,7 +11,7 @@ The old text is in Git history at `89bcc2a`.
 | ----- | ----- | --------------------------------------- |
 | `.githooks/pre-commit`, on `git commit` | Staged changes | Only warns. `--no-verify` skips it |
 | `npm run ci:local-gate` | The branch's commits | Only warns |
-| CI job `secret-scan` | Every commit in the pull request, queue entry or push | Fails. This is the required check |
+| CI job `ci-scripts-tests` | Every commit in the pull request, queue entry or push | Fails. This is the required check |
 
 GitHub's own secret scanning and push protection are available, because the repository is public again. Whether to add them, or switch to them, has not been decided ([ADR-17](../../spec/architecture/adr/adr-17.md)).
 
@@ -86,7 +86,7 @@ To run it again:
 
 ## Required check / branch protection
 
-`secret-scan` is in the required list, `scripts/ci/lib/required-checks.mjs`. That list takes effect only when an admin applies it by hand, which a session never does. How to read what is live: [`github-branch-protection-runbook.md`](../ops/github-branch-protection-runbook.md#required-status-checks).
+The scan is a step of `ci-scripts-tests`, which is in the required list, `scripts/ci/lib/required-checks.mjs`. The old name, `secret-scan`, is still in the list and always skips ([#8810](https://github.com/frapplive/Frapp/issues/8810)). That list takes effect only when an admin applies it by hand, which a session never does. How to read what is live: [`github-branch-protection-runbook.md`](../ops/github-branch-protection-runbook.md#required-status-checks).
 
 ## Bumping the pinned version
 

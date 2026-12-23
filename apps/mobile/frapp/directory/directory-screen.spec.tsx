@@ -274,9 +274,9 @@ describe("the Directory on the phone", () => {
     expect(labels()).toContain("Copied");
   });
 
-  it("opens on Actives, offers Alumni in the lists' dropdown, and Invited only to someone who can invite (#8315)", async () => {
+  it("opens on Members, offers Alumni in the lists' dropdown, and Invited only to someone who can invite (#8315)", async () => {
     await draw();
-    expect(text()).toContain(WORDS.actives);
+    expect(text()).toContain(WORDS.members);
     await openLists();
     const has = (name: string) =>
       listRows().some((label) => label.startsWith(name));
@@ -399,6 +399,12 @@ describe("the Directory on the phone", () => {
     expect(state.asked?.sort).toBeNull();
   });
 
+  it("says nobody is here for an empty list, naming no role (#8818)", async () => {
+    state.dir = directory({ rows: [], shown: 0, total: 0 });
+    await draw();
+    expect(text()).toContain("Nobody here yet.");
+  });
+
   it("shows a filter that is on as a chip, with how many are left", async () => {
     state.dir = directory({
       filters: [
@@ -472,7 +478,7 @@ describe("the Directory on the phone", () => {
     expect(text()).toContain(WORDS.inviteSomeone);
   });
 
-  it("lists a search in two sections, Actives then Alumni", async () => {
+  it("lists a search in two sections, Members then Alumni", async () => {
     state.dir = directory({
       search: {
         ...directory().search,
@@ -490,7 +496,7 @@ describe("the Directory on the phone", () => {
     });
     await draw();
     const shown = text();
-    expect(shown.indexOf(WORDS.actives)).toBeLessThan(shown.indexOf("Hartman"));
+    expect(shown.indexOf(WORDS.members)).toBeLessThan(shown.indexOf("Hartman"));
     expect(shown.indexOf("Hartman")).toBeLessThan(shown.indexOf("Baird"));
     expect(shown).toContain("Class of 2024 · Denver");
   });

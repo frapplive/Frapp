@@ -4,7 +4,7 @@ import { db, miss } from "../harness.mjs";
 
 // ─── Chapter directory seed load (#840) ─────────────────────────────────────
 // The loader's SQL runs against a real Postgres nowhere else in CI: no job here
-// stands up a database, so `chapter-directory-seed` can only validate the CSV
+// stands up a database, so `check:chapter-directory-seed` can only validate the CSV
 // statically. This is where the generated SQL actually executes.
 //
 // Two properties are asserted, and idempotency is the one that matters. The

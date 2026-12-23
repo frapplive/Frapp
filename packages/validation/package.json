@@ -24,6 +24,7 @@
     "./analytics": null,
     "./everyone-role": null,
     "./release-note-areas": null,
+    "./release-note-rules": null,
     "./release-notes": null,
     "./upload-allowlists": null
   },

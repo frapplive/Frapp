@@ -11,6 +11,7 @@ import {
   CHANGE_EVENT,
   CHANGE_TOPIC_BUILDERS,
   changeTopic,
+  inboxTopic,
   type ChangeTable,
 } from "@repo/chat-core/change-topics";
 import { chapterPresenceTopic } from "@repo/hooks/presence-topics";
@@ -19,7 +20,8 @@ import { chapterPresenceTopic } from "@repo/hooks/presence-topics";
  * Pins the database → client change-ping contract.
  *
  * The other half is SQL: four trigger functions build these same topics, twelve
- * statement-level triggers fire them, and `realtime_messages_scoped_select`
+ * statement-level triggers fire them (and two and five more the chat inbox's,
+ * whose contents `scripts/pglite/tiers/chat-signals.mjs` drives), and `realtime_messages_scoped_select`
  * authorises them by prefix. Drift between the halves does not fail loudly —
  * the channel still joins and still reports `SUBSCRIBED`, it simply never
  * receives anything, which is indistinguishable from "nothing has changed yet".
@@ -224,6 +226,11 @@ async function checkPingFunction(db: PGlite, table: ChangeTable) {
 }
 
 const TG = { ROW: 1, BEFORE: 2, INSERT: 4, DELETE: 8, UPDATE: 16, INSTEAD: 64 };
+/** The chat inbox's triggers: a message row deleted for good sends nothing. */
+const CHAT_TRIGGERS = [
+  ["chat_messages", "chat_messages", ["insert", "update"]],
+  ["chat_message_actions", "chat_actions", ["insert", "update", "delete"]],
+] as const;
 const OPS = [
   ["insert", TG.INSERT],
   ["update", TG.UPDATE],
@@ -282,13 +289,19 @@ async function checkPingTriggers(db: PGlite) {
       return `${r.table_schema}.${r.table_name} ${ops.join("|")} → ${r.fn_schema}.${r.fn_name} (${shape})`;
     })
     .sort();
+  const expected = [
+    ...TABLES.map((table) => [table, table, OPS.map(([op]) => op)] as const),
+    ...CHAT_TRIGGERS,
+  ];
   expect(found).toEqual(
-    TABLES.flatMap((table) =>
-      OPS.map(
-        ([op]) =>
-          `public.${table} ${op} → public.realtime_notify_${table} (statement after enabled always ${op === "delete" ? "old" : "new"}:changed)`,
-      ),
-    ).sort(),
+    expected
+      .flatMap(([table, fn, ops]) =>
+        ops.map(
+          (op) =>
+            `public.${table} ${op} → public.realtime_notify_${fn} (statement after enabled always ${op === "delete" ? "old" : "new"}:changed)`,
+        ),
+      )
+      .sort(),
   );
 }
 
@@ -311,6 +324,12 @@ const TOPIC_FAMILIES = [
     authorise: SCOPES[table].authorise,
     writes: [] as string[],
   })),
+  {
+    label: "chat inbox",
+    topic: inboxTopic,
+    authorise: "realtime_can_read_user_scope",
+    writes: [],
+  },
   {
     label: "Directory presence",
     topic: chapterPresenceTopic,

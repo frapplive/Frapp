@@ -11,7 +11,7 @@ import { dismissNewAppDialogs, signInAsDemoPresident } from "./demo-sign-in";
  * gate draws only an empty frame until the account's reads answer, so wait
  * on `window.__frappScreen` (`openScreen`), never on `main` or a heading.
  * The floor suites measure their pages signed in, on that stack, and skip in
- * the sessionless `web-responsive-floor` job.
+ * the sessionless `npm run test:floor`.
  */
 export const SIGNED_IN =
   process.env.APP_WALK === "1" || process.env.FLOOR_SIGN_IN === "1";

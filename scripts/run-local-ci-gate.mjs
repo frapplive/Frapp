@@ -43,7 +43,7 @@ function resolveDiffBase(baseRef) {
 
 function runSecretScan(baseSha, headSha) {
   // gitleaks over the branch's commit range (ADR-13 push-protection mitigation).
-  // --soft-missing keeps an offline dev unblocked; the CI secret-scan job is the hard gate.
+  // --soft-missing keeps an offline dev unblocked; the scan in CI's ci-scripts-tests job is the hard gate.
   runCommand(
     `node scripts/scan-secrets.mjs --base "${baseSha}" --head "${headSha}" --soft-missing`,
     "Run secret scan (gitleaks)",
