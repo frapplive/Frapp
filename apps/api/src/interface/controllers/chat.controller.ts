@@ -41,6 +41,7 @@ import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import { ReadsEarly } from '../decorators/reads-early.decorator';
+import { readChannelEarly } from '../../infrastructure/supabase/channel-early-read';
 import { readChannelOpenEarly } from '../../infrastructure/supabase/channel-open-early-read';
 import {
   FreeTier,
@@ -713,6 +714,7 @@ export class ChatController {
 
   @Post(':id/messages')
   @KeepsGuardReads()
+  @ReadsEarly(readChannelEarly)
   @ApiOperation({
     summary: 'Send a message (hot path; idempotent on client_message_id)',
   })
@@ -1346,6 +1348,7 @@ export class ChatController {
 
   @Post(':id/read')
   @KeepsGuardReads()
+  @ReadsEarly(readChannelEarly)
   @ApiOperation({ summary: 'Mark channel as read' })
   @ApiCreatedResponse({ type: ChannelReadStampDto })
   async markRead(

@@ -29,7 +29,9 @@ export class SupabaseUserRepository implements IUserRepository {
 
   /** Shared inside a bootstrap's sections (`readOnceShared`, #5755). */
   findById(id: string): Promise<User | null> {
-    return readOnceShared(`users:id:${id}`, () => this.findByIdQuery(id));
+    return readOnceShared(sharedReadKeys.user(id), () =>
+      this.findByIdQuery(id),
+    );
   }
 
   private async findByIdQuery(id: string): Promise<User | null> {

@@ -15,6 +15,7 @@ import { requestAppSeen, requestDevice } from '../http/request-app';
 import { rememberBounded } from '#domain/utils/bounded-memo';
 import { TIME_ZONE_HEADER } from '#domain/constants/time-zone-header';
 import { InFlightLookups } from '../../infrastructure/supabase/in-flight-lookups';
+import { forgetEarlyReads } from '../../infrastructure/supabase/request-reads';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import type { RequestContext } from '../types/request-context.types';
 
@@ -32,9 +33,13 @@ const REMEMBER_FOR_MS = 10 * 60 * 1000;
  * Process-wide, not per interceptor instance: six modules provide this
  * interceptor, Nest builds one per module, and one app open hits several of
  * their routes. Keyed by auth user id; the value is the session signature
- * (`signatureOf`) last synced and when.
+ * (`signatureOf`) last synced and when, and when a request last waited on a
+ * sync, which may have changed the row.
  */
-const synced = new Map<string, { signature: string; at: number }>();
+const synced = new Map<
+  string,
+  { signature: string; at: number; waitedAt?: number }
+>();
 
 /**
  * A sync the request waits on, shared by the requests of one burst that carry
@@ -111,13 +116,17 @@ export class AuthSyncInterceptor implements NestInterceptor {
       let id: string;
       if (resolved && !changed) {
         id = resolved;
+        // Another request of this burst may have just changed the row.
+        if (known?.waitedAt) forgetEarlyReads(known.waitedAt);
         request.appUser ??= { id };
         this.syncInBackground(authId, email, metadata, signature);
       } else {
+        // The sync may change the `users` row an early read already holds.
+        forgetEarlyReads();
         ({ id } = await waitedSyncs.run(`${authId}:${signature}`, () =>
           this.authService.syncUser(authId, email, metadata),
         ));
-        remember(authId, signature);
+        remember(authId, signature, Date.now());
         request.appUser ??= { id };
       }
       // Fire-and-forget: pushes name times in this zone, and the request
@@ -196,11 +205,15 @@ export function hasSyncedSession(authId: string): boolean {
   return synced.has(authId);
 }
 
-function remember(authId: string, signature: string): void {
+function remember(
+  authId: string,
+  signature: string,
+  waitedAt = synced.get(authId)?.waitedAt,
+): void {
   rememberBounded(
     synced,
     authId,
-    { signature, at: Date.now() },
+    { signature, at: Date.now(), waitedAt },
     REMEMBERED_SESSIONS,
   );
 }

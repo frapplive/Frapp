@@ -14,16 +14,21 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import {
+  BOOTSTRAP_SECTION_NAMES,
+  BOOTSTRAP_SECTION_PARTS,
   BootstrapService,
   LOCAL_SAFE_BOOTSTRAP_SECTION_SET,
   type BootstrapSections,
 } from '../../application/services/bootstrap.service';
+import type { EarlyRead } from '../../infrastructure/supabase/early-reads';
+import { readFirstScreenEarly } from '../../infrastructure/supabase/first-screen-early-read';
 import { SystemPermissions } from '#domain/constants/permissions';
 import {
   CurrentChapterId,
   CurrentUser,
 } from '../decorators/current-user.decorator';
 import { RequirePermissions } from '../decorators/permissions.decorator';
+import { ReadsEarly } from '../decorators/reads-early.decorator';
 import { VerifySessionLocallyWhen } from '../decorators/session-check.decorator';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
@@ -53,6 +58,20 @@ export function isLocalSafeBootstrapRequest(request: RequestContext): boolean {
     LOCAL_SAFE_BOOTSTRAP_SECTION_SET.has(section),
   );
 }
+
+/** The rows the sections in `include` read, or every section's without one. */
+const readSectionsEarly: EarlyRead = (supabase, request) => {
+  const { include } = request.query;
+  const sections =
+    include === undefined
+      ? BOOTSTRAP_SECTION_NAMES
+      : parseBootstrapInclude(include).sections;
+  return readFirstScreenEarly(
+    supabase,
+    request,
+    sections.flatMap((section) => BOOTSTRAP_SECTION_PARTS[section]),
+  );
+};
 
 /**
  * One request for a client's first screen (#4709). See `BootstrapService` for
@@ -87,6 +106,7 @@ export class BootstrapController {
 
   @Get()
   @VerifySessionLocallyWhen(isLocalSafeBootstrapRequest)
+  @ReadsEarly(readSectionsEarly)
   @ApiOperation({
     summary: "What a client's first screen reads, in one request",
     description:
