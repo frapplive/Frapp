@@ -125,14 +125,14 @@ describe("Plan and billing's rules", () => {
       kind: "checkout",
       label: WORDS.completeCheckout,
     });
-    expect(planAction("active", false)).toMatchObject({
+    expect(planAction("active", true)).toMatchObject({
       kind: "portal",
       label: WORDS.manage,
       ask: null,
     });
     // The Portal refuses a chapter with no customer, and an unknown status
     // is most likely a paying chapter: neither gets a button.
-    expect(planAction("active", true)).toBeNull();
+    expect(planAction("active", false)).toBeNull();
     expect(planAction(null, false)).toBeNull();
   });
 

@@ -18,6 +18,7 @@ Paul's picks of 2026-12-22 and 2026-12-23 (#8877). The price and the offer are i
 ## The chapter subscription
 
 - One Price, one line item, `quantity: 1`. A new `STRIPE_PRICE_ID` may change the amount and nothing else, because a per-seat or tiered Price would always bill its first tier against a quantity of 1.
+- Checkout still opens a 14-day trial (`TRIAL_PERIOD_DAYS`), from before chapters had a free period. It goes with the new prices (#8877), and nobody can reach it until then, because checkout refuses an `active` chapter. The next three lines hold while it lasts.
 - Set the trial when checkout is created. A Stripe Price cannot carry a trial, so if that argument is dropped the chapter is charged on day zero with no error.
 - `trialing` is stored as `active` on purpose. A chapter on trial is a full one to every gate, so there is no trial status to add.
 - A chapter gets one trial, ever, keyed on our own record that it once held a subscription. Don't key it on status or on what Stripe infers from the customer, because a chapter can return to `canceled` many times and each return would collect another free trial.

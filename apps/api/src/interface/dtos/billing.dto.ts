@@ -2,7 +2,7 @@ import { IsEmail, IsUrl } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import {
   CHAPTER_BILLING_STARTS,
-  FOUNDING_CHAPTERS,
+  FOUNDING_CHAPTER_COUNT,
   SUBSCRIPTION_STATUSES,
   type ChapterBillingStart,
   type SubscriptionStatus,
@@ -50,7 +50,7 @@ export class ChapterBillingStatusDto {
   @ApiProperty({
     type: Number,
     nullable: true,
-    description: `Which founding chapter this is, 1 to ${FOUNDING_CHAPTERS}. Null on every other chapter.`,
+    description: `Which founding chapter this is, 1 to ${FOUNDING_CHAPTER_COUNT}. Null on every other chapter.`,
   })
   founding_number: number | null;
 

@@ -55,7 +55,7 @@ _Changed 2026-12-23 (Paul): this section was "Free tier (the wedge)", a free pro
 
 One plan for the whole chapter, with everything in it, Frapp Intelligence included. It is called Frapp Pro so another tier can be added later (Paul, 2026-12-23).
 
-- **$39 a month, or $390 a year, per chapter, USD, flat.** One price however many members it has. The year costs ten months and covers all twelve, the summer included. A chapter paying monthly can take June and July off instead: no charge, chat only, and it comes back by itself on August 1. The site states the same numbers, and moving them means moving the site in the same change. _(Was $149 a month until 2026-12-22.)_
+- **$39 a month, or $390 a year, per chapter, USD, flat.** One price however many members it has. The year costs ten months and covers all twelve, the summer included. A chapter paying monthly can take June and July off instead: no charge, chat only, and it comes back by itself on August 1. The new site ([#8871](https://github.com/frapplive/Frapp/issues/8871)) states the same numbers, and moving them means moving the site in the same change. _(Was $149 a month until 2026-12-22.)_
 - Frapp Intelligence past everyday use is an optional top-up whose price isn't set.
 - The flatness is load-bearing in the code, not only in the positioning: per-seat billing, quantity tiers and per-chapter price variation are code changes, not a different Stripe Price. Why: [`billing.md` § The chapter subscription](../behavior/billing.md#the-chapter-subscription).
 - Disabling a paid module hides its slash commands and its dashboard page; data is preserved and restored on re-enable.

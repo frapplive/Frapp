@@ -4,7 +4,7 @@ import { MODULE_CATALOG } from "@repo/org-archetypes";
 import { formatDay, localIsoDate } from "@repo/formatting";
 import {
   can,
-  FOUNDING_CHAPTERS,
+  FOUNDING_CHAPTER_COUNT,
   isBetaOffModule,
   isSubscriptionStatus,
   type ChapterBillingStart,
@@ -49,11 +49,13 @@ export const PLAN_BILLING_WORDS = {
   loading: "Loading the plan",
   loadFailed: "The plan didn't load",
   pro: "Frapp Pro",
+  /** The phone names no plan: Apple was told so in review. */
+  proOnPhone: "Frapp",
   noSubscription: "No subscription",
   subscription: "Subscription",
   pastDueSince: (day: string) => `Past due since ${day}`,
   founding: (number: number) =>
-    `Founding chapter, ${number} of ${FOUNDING_CHAPTERS}`,
+    `Founding chapter, ${number} of ${FOUNDING_CHAPTER_COUNT}`,
   firstDays: "First 30 days",
   freeUntil: (day: string) => `Free until ${day}`,
   freeEnded: (day: string) => `Free period ended ${day}`,
@@ -224,24 +226,24 @@ export type PlanAction = {
 /**
  * The plan's one action, split by status (#929): past due goes to the
  * Portal (a second checkout would bill twice), canceled and incomplete to
- * checkout, active to the Portal unless it is free (the Portal refuses a
- * chapter with no customer). An unresolved status gets
- * none: it is most likely a paying chapter behind a slow read.
+ * checkout, active to the Portal once the billing read shows a subscription
+ * (the Portal refuses a chapter with no customer, and a free one has none).
+ * An unresolved status gets none: it is most likely a slow read.
  */
 export function planAction(
   status: SubscriptionStatus | null,
-  free: boolean,
+  subscribed: boolean,
 ): PlanAction | null {
   if (status === null) return null;
   if (status === "active") {
-    return free
-      ? null
-      : {
+    return subscribed
+      ? {
           kind: "portal",
           label: PLAN_BILLING_WORDS.manage,
           main: false,
           ask: null,
-        };
+        }
+      : null;
   }
   if (status === "past_due") {
     return {
@@ -396,8 +398,16 @@ export function usePlanBilling(isOffline: boolean) {
     status,
     shownStatus,
     onPaidPlan: status === "active" || status === "past_due",
-    /** Neither read has answered: the plan holds its shape. */
-    loading: chapterPending && billing.isPending && !billingPaused,
+    /**
+     * The plan holds its shape until something can be said. An `active`
+     * chapter waits for the billing read too, which says whether it is free
+     * or paying, so the row never names one and then the other.
+     */
+    loading:
+      (chapterPending && billing.isPending && !billingPaused) ||
+      (status === "active" &&
+        billing.isPending &&
+        billing.fetchStatus === "fetching"),
     /** Both reads failed with nothing to show. */
     failed: chapter.isError && !data && !billing.isSuccess && !billingPaused,
     retry: () => {
@@ -413,7 +423,7 @@ export function usePlanBilling(isOffline: boolean) {
     banner: lapseBanner(status),
     name: free?.name ?? planName(status),
     meta: free?.meta ?? planMeta({ status: shownStatus, pastDueSince }),
-    action: planAction(status, free !== null),
+    action: planAction(status, Boolean(billingData?.subscription_id)),
     cancel: cancelLine({
       status,
       subscriptionId: billingData?.subscription_id,

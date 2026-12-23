@@ -1,1 +1,1 @@
-Plan and billing says how long your chapter is free.
+Settings says how long your chapter is free, in Plan and billing.

@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { PlanTerms } from "@repo/hooks/plan-billing-settings";
 
 const state = vi.hoisted(() => ({
   chapter: {
@@ -15,7 +16,10 @@ const state = vi.hoisted(() => ({
   },
   billing: {
     data: { stripe_customer_id: "cus_1" } as
-      | { stripe_customer_id?: string | null; subscription_status?: string }
+      | ({
+          stripe_customer_id?: string | null;
+          subscription_status?: string;
+        } & PlanTerms)
       | undefined,
     isPending: false,
     isSuccess: true,
@@ -144,6 +148,26 @@ describe("Plan and billing", () => {
     render(<BillingPage />);
     expect(screen.getByLabelText("Loading the plan")).toBeInTheDocument();
     state.chapter.fetchStatus = "idle";
+  });
+
+  it("never calls a chapter a paying one before its terms are read", () => {
+    state.billing.data = undefined;
+    state.billing.isPending = true;
+    state.billing.isSuccess = false;
+    state.billing.fetchStatus = "fetching";
+    const slow = render(<BillingPage />);
+    expect(screen.getByLabelText("Loading the plan")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Manage in Stripe" }),
+    ).toBeNull();
+    slow.unmount();
+    state.billing.isPending = false;
+    state.billing.isError = true;
+    state.billing.fetchStatus = "idle";
+    render(<BillingPage />);
+    expect(
+      screen.queryByRole("button", { name: "Manage in Stripe" }),
+    ).toBeNull();
   });
 
   it("offers a retry when both reads failed", async () => {

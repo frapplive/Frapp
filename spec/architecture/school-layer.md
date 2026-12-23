@@ -83,7 +83,7 @@ Winston's words: a council "literally follows the same structure, just different
 
   Each gets a kind filter, or a recorded reason for not having one, in its existing tenant-scope spec. ADR-27 lists the same work.
 - **`GET /v1/chapters`** (`ChapterController.listForCurrentUser`, the switcher's list) returns councils too, with `kind`, per ADR-27 rollout step 1.
-- **New councils start with `subscription_status = 'incomplete'`** (the column default), and `ChapterGuard.enforceSubscription` blocks every write not marked `@FreeTier`. Every council route a council needs before it pays is marked `@FreeTier`: setup, chapter invitations, roles. For the free pilot, the build either marks the recruitment routes `@FreeTier` too or has staff set the pilot council's status; that's an implementation choice, not a pricing one.
+- **New councils start `active` and `on_us`**, like a chapter in its free period, so nothing is blocked and no route needs `@FreeTier` for a council ([`billing.md` § What a chapter pays](../behavior/billing.md#what-a-chapter-pays)). _(Corrected 2026-12-23: this said a council starts `incomplete`.)_
 
 ## 2. Tables
 

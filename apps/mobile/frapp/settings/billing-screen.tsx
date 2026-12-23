@@ -124,7 +124,7 @@ function PlanScreen({ plan, straight }: { plan: Plan; straight: boolean }) {
                     word={label}
                   />
                 }
-                title={plan.name}
+                title={plan.name === WORDS.pro ? WORDS.proOnPhone : plan.name}
                 meta={plan.meta}
               />
             </Group>

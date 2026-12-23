@@ -38,7 +38,9 @@ comment on column public.chapters.free_through is
 -- Outside sign-up is not open yet, so a chapter in real use is the only one
 -- there is to count. A made-up or abandoned one must not take a founding
 -- number, so a chapter needs five members to get one, and the most used comes
--- first. The rest keep what they have today: everything, with nothing to pay.
+-- first. The rest have nothing to pay. Free means everything works, so a
+-- status left from before (a checkout never finished, an old test plan) goes
+-- to `active`: otherwise the chapter stays locked and is asked for a card.
 
 with ranked as (
   select c.id,
@@ -55,18 +57,24 @@ with ranked as (
 update public.chapters c
    set billing_start = 'founding',
        founding_number = ranked.n,
-       free_through = date '2027-08-31'
+       free_through = date '2027-08-31',
+       subscription_status = 'active',
+       past_due_since = null
   from ranked
  where c.id = ranked.id
    and ranked.n <= 25;
 
 update public.chapters
-   set billing_start = 'on_us'
+   set billing_start = 'on_us',
+       subscription_status = 'active',
+       past_due_since = null
  where billing_start is null;
 
 -- No chapter has ever paid: the live Stripe account has no charge and no
 -- subscription that is still running. So any id stored here is a test one, or
--- one that ended, and it would draw a Stripe button that can only fail.
+-- one that ended, and it would draw a Stripe button that can only fail. None
+-- can start before this runs: checkout refuses an `active` chapter, and every
+-- chapter has started `active` since 2026-11-15.
 update public.chapters
    set stripe_customer_id = null,
        subscription_id = null

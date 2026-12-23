@@ -7,7 +7,7 @@ import { db, miss } from "../harness.mjs";
 // scenario catches:
 // - the first 25 get the numbers 1 to 25, once each, and the next gets none
 //   and 30 days, so the offer can't run past 25;
-// - the count here is the one the apps print (`FOUNDING_CHAPTERS`);
+// - the count here is the one the apps print (`FOUNDING_CHAPTER_COUNT`);
 // - a chapter whose start failed gives its number back;
 // - a council and a synthetic chapter take no number and have nothing to pay;
 // - terms that contradict themselves are refused;
@@ -58,7 +58,7 @@ const constants = readFileSync(
   ),
   "utf8",
 );
-const FOUNDING = Number(/FOUNDING_CHAPTERS = (\d+)/.exec(constants)?.[1]);
+const FOUNDING = Number(/FOUNDING_CHAPTER_COUNT = (\d+)/.exec(constants)?.[1]);
 
 await db.exec("begin");
 try {
@@ -166,6 +166,8 @@ try {
   });
   await db.exec(`
     update chapters set billing_start = null, founding_number = null, free_through = null,
+           subscription_status = case when id = '${madeUp.id}' then 'incomplete' else 'past_due' end,
+           past_due_since = case when id = '${used.id}' then now() end,
            created_at = case when id = '${madeUp.id}' then now() - interval '1 year' else created_at end
      where id in ('${madeUp.id}', '${used.id}');
     with people as (
@@ -181,12 +183,12 @@ try {
   const terms = async (id) =>
     (
       await rows(
-        `select ${TERMS}, stripe_customer_id, subscription_id from chapters where id = $1`,
+        `select ${TERMS}, stripe_customer_id, subscription_id, subscription_status, past_due_since from chapters where id = $1`,
         [id],
       )
     )[0];
   check(
-    "the backfill makes the chapter people use number 1, and clears its dead Stripe ids",
+    "the backfill makes the chapter people use number 1, clears its dead Stripe ids and unlocks it",
     await terms(used.id),
     {
       billing_start: "founding",
@@ -194,6 +196,8 @@ try {
       free_through: "2027-08-31",
       stripe_customer_id: null,
       subscription_id: null,
+      subscription_status: "active",
+      past_due_since: null,
     },
   );
   check(

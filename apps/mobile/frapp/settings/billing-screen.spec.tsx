@@ -144,7 +144,9 @@ describe("the phone's Plan and billing", () => {
   it("shows the plan and its status, and that plan changes are on the web", async () => {
     await draw();
     const text = said();
-    expect(text).toContain("Pro");
+    expect(text).toContain("Frapp");
+    // The phone names no plan: Apple was told so in review.
+    expect(text).not.toContain("Pro");
     expect(text).toContain("Active");
     expect(text).toContain("Plan changes are made on the web dashboard.");
     // A footnote, not a row that looks pressable and opens nothing (#7900).
