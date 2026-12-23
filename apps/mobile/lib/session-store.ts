@@ -18,7 +18,8 @@ import { reportAuthFailure } from "./sentry/auth-failures";
  * the app, the phone killing it) leaves the old value or the new one. The old
  * one is enough: Auth takes a refresh token again when it is the one just
  * before the newest. It is not enough two behind, when Auth ends the session,
- * which is why a save the keychain refused is tried again at the next opening.
+ * which is why a save the keychain refused is tried again at the next opening,
+ * and why the sign-in can be saved on a locked iPhone (`secure-store.ts`).
  *
  * **Older versions still read it.** What is under the key itself is laid out
  * as every build before this one wrote it, and a phone can run older
@@ -77,14 +78,25 @@ async function deletePieces(key: string, first: number): Promise<void> {
   }
 }
 
+/**
+ * Writes an entry afresh. An iPhone keeps an entry's old protection when it is
+ * written over, so one saved by a build before #8771 would go on refusing
+ * saves while the phone is locked.
+ */
+async function writeEntry(key: string, value: string): Promise<void> {
+  await Keychain.deleteItemAsync(key);
+  await Keychain.setItemAsync(key, value);
+}
+
 /** Not whole until the count lands, last. */
 async function writeCopy(key: string, value: string): Promise<void> {
   const pieces = toPieces(value);
+  // Written over, not afresh: a phone that refuses this has lost nothing.
   await Keychain.setItemAsync(key, "0");
   for (const [index, piece] of pieces.entries()) {
-    await Keychain.setItemAsync(`${key}.${index}`, piece);
+    await writeEntry(`${key}.${index}`, piece);
   }
-  await Keychain.setItemAsync(key, String(pieces.length));
+  await writeEntry(key, String(pieces.length));
   await deletePieces(key, pieces.length);
 }
 
@@ -96,12 +108,15 @@ async function deleteCopy(key: string): Promise<void> {
 const nextKey = (key: string) => `${key}.next`;
 
 /**
- * Whether a save was cut short while it was replacing the value: a count of 0.
- * Only then does the copy under `<key>.next` count. Beside a whole value, or
- * where an older version has since signed out, it is only a leftover.
+ * Whether a save was cut short while it was replacing the value: a count of 0,
+ * or pieces with no count, as the count is written afresh last. Only then does
+ * the copy under `<key>.next` count. Beside a whole value, or where an older
+ * version has since signed out and left no pieces, it is only a leftover.
  */
 async function isHalfReplaced(key: string): Promise<boolean> {
-  return (await Keychain.getItemAsync(key)) === "0";
+  const count = await Keychain.getItemAsync(key);
+  if (count !== null) return count === "0";
+  return (await Keychain.getItemAsync(`${key}.0`)) !== null;
 }
 
 /** Puts the copy under `<key>.next` in place. False when it isn't whole. */
@@ -115,8 +130,9 @@ async function putNextInPlace(key: string): Promise<boolean> {
 
 async function writeKept(key: string, value: string | null): Promise<void> {
   if (value === null) {
-    await deleteCopy(key);
+    // First, or a sign-out cut short would look like a save cut short.
     await deleteCopy(nextKey(key));
+    await deleteCopy(key);
     return;
   }
   // The only whole copy is then the one this save is about to write over. An
