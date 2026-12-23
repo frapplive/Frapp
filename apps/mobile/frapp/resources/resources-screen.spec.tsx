@@ -9,7 +9,7 @@ import type {
 } from "@repo/hooks";
 
 // Tuesday, December 8, at noon, built from local parts so the days hold in
-// any time zone (`mobile-tests-tokyo` too).
+// any time zone (CI runs them in Tokyo too).
 const NOW = new Date(2026, 11, 8, 12, 0);
 
 const state = vi.hoisted(() => ({

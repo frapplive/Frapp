@@ -12,7 +12,11 @@ import {
 } from "@tanstack/react-query";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { emptyCache, mergeServerRows } from "@repo/chat-core/cache";
+import {
+  applyReactionInsert,
+  emptyCache,
+  mergeServerRows,
+} from "@repo/chat-core/cache";
 import {
   FIRST_CHUNK_CHANNEL_LIMIT,
   FIRST_CHUNK_MAX_AGE_MS,
@@ -22,6 +26,7 @@ import {
   chatMessagesKey,
   type ChannelCache,
   type RawChatMessage,
+  type RawChatMessageAction,
 } from "@repo/chat-core/types";
 import { CHANNEL_LIST_KEY, chatBlockKeys } from "@repo/hooks";
 
@@ -39,8 +44,8 @@ vi.mock("@/lib/auth-session", () => ({
 
 /** The keychain: the session's chunked SecureStore adapter, in memory. */
 const keychain = vi.hoisted(() => new Map<string, string>());
-vi.mock("@/lib/supabase", () => ({
-  sessionStorageAdapter: {
+vi.mock("@/lib/session-store", () => ({
+  sessionStore: {
     getItem: async (key: string) => keychain.get(key) ?? null,
     setItem: async (key: string, value: string) => {
       keychain.set(key, value);
@@ -100,6 +105,14 @@ function row(id: string, channelId = "c1", minute = 0): RawChatMessage {
     created_at: new Date(Date.UTC(2026, 10, 20, 12, minute)).toISOString(),
   } as RawChatMessage;
 }
+
+const REACTION = {
+  id: "a1",
+  message_id: "m1",
+  user_id: "u2",
+  action_type: "reaction:👍",
+  created_at: "2026-12-19T12:00:00Z",
+};
 
 function tail(channelId: string, rows: RawChatMessage[] = []): KeptTail {
   return {
@@ -304,6 +317,18 @@ describe("seedFirstPaint", () => {
     expect(Object.keys(seeded?.byId ?? {})).toEqual(["m1"]);
   });
 
+  it("opens a kept row with its reactions (#7607)", () => {
+    const client = new QueryClient();
+    seedFirstPaint(client, {
+      ...NOTHING,
+      tails: [{ ...tail("c1", [row("m1")]), actions: [REACTION] }],
+    });
+    expect(
+      client.getQueryData<ChannelCache>(chatMessagesKey("c1"))!.byId["m1"]!
+        .reactions,
+    ).toEqual({ "reaction:👍": ["u2"] });
+  });
+
   it("keeps a seeded channel as long as a shown one, not five minutes (FRAPP-MOBILE-2C)", () => {
     vi.useFakeTimers();
     try {
@@ -420,10 +445,15 @@ describe("useFirstPaintCacheRuntime", () => {
     client: QueryClient,
     channelId: string,
     rows: RawChatMessage[],
+    actions: RawChatMessageAction[] = [],
   ) {
     const observer = new QueryObserver(client, {
       queryKey: chatMessagesKey(channelId),
-      queryFn: async () => mergeServerRows(emptyCache(), rows),
+      queryFn: async () =>
+        actions.reduce(
+          applyReactionInsert,
+          mergeServerRows(emptyCache(), rows),
+        ),
     });
     return observer.subscribe(() => undefined);
   }
@@ -585,7 +615,7 @@ describe("useFirstPaintCacheRuntime", () => {
 
     let stop = () => {};
     await act(async () => {
-      stop = watch(client, "c1", [row("m1")]);
+      stop = watch(client, "c1", [row("m1")], [REACTION]);
       await settled();
     });
     expect(store.has(firstPaintKey("auth-1", "chapter-1", "tails"))).toBe(
@@ -600,6 +630,8 @@ describe("useFirstPaintCacheRuntime", () => {
     const kept = await readFirstPaint("auth-1", "chapter-1");
     expect(kept.tails.map((t) => t.channelId)).toEqual(["c1"]);
     expect(kept.tails[0]?.rows.map((r) => r.id)).toEqual(["m1"]);
+    // Its reactions with it, so it opens at the height it had (#7607).
+    expect(kept.tails[0]?.actions).toEqual([REACTION]);
     stop();
   });
 

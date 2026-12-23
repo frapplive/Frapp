@@ -35,7 +35,7 @@
        - The invite email's From name, subject and body.
        - The OpenAPI title and descriptions, with the regenerated contract.
        - A new forward migration renaming the system actor `Signet System` → `Frapp System`.
-       - The conformance naming checks in `scripts/ci/staging-conformance.mjs`, which `production-auth-conformance.mjs` reuses:
+       - The conformance naming checks in `scripts/ci/staging-conformance.mjs`, which `production-auth-conformance.mjs` reuses (*Corrected 2026-12-22 ([#7643](https://github.com/frapplive/Frapp/issues/7643)): they are in `scripts/ci/lib/conformance-checks.mjs`, and only production is checked*):
          - the constants `AUTH_SMTP_SENDER_NAME` and `AUTH_MAGIC_LINK_SUBJECT`; *Corrected 2026-12-17 ([#6136](https://github.com/pdcarlson/Frapp/issues/6136)): the subject constant is now `AUTH_SIGN_IN_CODE_SUBJECT`, and the check `auth-magic-link` (`checkAuthMagicLink`) is `auth-email-code` (`checkAuthEmailCode`).*
          - the `auth-smtp` check labels that say "the sender is Signet";
          - the `leftoverFrappMailerSubjectKeys` guard. It fails any `mailer_subjects_*` containing "Frapp" before the subject is compared, so it inverts to catch leftover Signet, with its lock `signet-mailer-subjects.test.mjs`. *2026-09-24: done in step 3 ([#2578](https://github.com/pdcarlson/Frapp/issues/2578)): the guard is now `leftoverSignetMailerSubjectKeys` and its lock `frapp-mailer-subjects.test.mjs`.*

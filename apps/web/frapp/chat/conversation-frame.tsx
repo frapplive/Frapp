@@ -59,7 +59,7 @@ export function ConversationFrame({
           className="fr:max-narrow:hidden"
         >
           <PaneHeader compact title={SIDE_PANE_WORDS.members} />
-          <MembersSkeleton className={paneEdgeClass("side")} />
+          <MembersSkeleton searchable className={paneEdgeClass("side")} />
         </Pane>
       ) : null}
     </>

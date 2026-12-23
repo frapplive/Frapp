@@ -48,6 +48,7 @@ import { lastYearRows, type LastYearRow } from "./last-year-suggestions";
 import { useMemberDisplayNames } from "./use-members";
 import { useNow, useNowSelect } from "./use-now";
 import { usePointWords } from "./use-point-words";
+import { useShellLook } from "./shell-look";
 import { useOpenTasks, type OpenTask } from "./use-open-tasks";
 import { useOwnOpenTasks, useTasks } from "./use-tasks";
 import { useMyPermissions, useViewerUserId } from "./use-user";
@@ -889,6 +890,7 @@ export function useCalendarTaskView(
   const viewerId = useViewerUserId();
   const permissions = useMyPermissions().data?.permissions as
     readonly string[] | undefined;
+  const shownPermissions = useShellLook().access.permissions;
   const canManage = can("tasks:manage", permissions);
   // Suggestions from minutes are a task manager's (#7460); last year's
   // events are also for whoever may edit events (#7811, `ai.md` § Who
@@ -954,7 +956,9 @@ export function useCalendarTaskView(
   return {
     sections,
     canManage,
-    scopes: taskViewScopes(canManage),
+    // Named from what this device kept until the live ones land, so an
+    // officer's third view doesn't arrive late and push the last one.
+    scopes: taskViewScopes(can("tasks:manage", shownPermissions)),
     // An officer's view also waits for Suggested, which leads it, so the
     // rows under it don't move as it arrives.
     loading:

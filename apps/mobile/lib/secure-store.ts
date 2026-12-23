@@ -1,26 +1,35 @@
 import * as SecureStore from "expo-secure-store";
+import { Platform } from "react-native";
 
 /**
- * The one seam every SecureStore read and write in this app goes through.
+ * The seam the sign-in's SecureStore reads and writes go through.
  *
- * `auth-token.ts` and `lib/supabase.ts` are the only two callers, and both
- * import from here rather than from `expo-secure-store` directly, so that the
- * web build can substitute `secure-store.web.ts` by Metro's platform-extension
- * resolution. On native this file is a pass-through and adds no behaviour.
- *
- * The functions forward at call time rather than re-exporting the bindings.
- * `auth-session.spec.tsx` and `use-notification-preferences-sync.spec.tsx` both
- * `vi.mock("expo-secure-store")` and then swap implementations per test with
- * `mockImplementation`; forwarding keeps those swaps visible here, where a
- * captured `export const getItemAsync = SecureStore.getItemAsync` would freeze
- * whichever implementation existed at import.
+ * `session-store.ts` and `auth-token.ts` import from here rather than from
+ * `expo-secure-store` directly, so that the web build can substitute
+ * `secure-store.web.ts` by Metro's platform-extension resolution.
  */
 export function getItemAsync(key: string): Promise<string | null> {
   return SecureStore.getItemAsync(key);
 }
 
+/**
+ * Whether an iPhone lets `key` be saved and read while it is locked, once it
+ * has been unlocked since it was started. Only the sign-in, which supabase-js
+ * keeps under `sb-` (the owner, 2026-12-22, #8771): a long recording refreshes
+ * it with the phone locked, and two refreshes that aren't saved sign the member
+ * out. Anything else, such as the profile copy, needs the phone unlocked.
+ * Android has no such setting.
+ */
+export function savesWhileLocked(key: string): boolean {
+  return Platform.OS === "ios" && key.startsWith("sb-");
+}
+
 export function setItemAsync(key: string, value: string): Promise<void> {
-  return SecureStore.setItemAsync(key, value);
+  return SecureStore.setItemAsync(key, value, {
+    keychainAccessible: savesWhileLocked(key)
+      ? SecureStore.AFTER_FIRST_UNLOCK
+      : SecureStore.WHEN_UNLOCKED,
+  });
 }
 
 export function deleteItemAsync(key: string): Promise<void> {

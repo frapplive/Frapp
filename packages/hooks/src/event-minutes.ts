@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { statusOf } from "@repo/api-sdk";
 import { formatClockShort } from "@repo/formatting";
 import {
@@ -47,15 +47,13 @@ import { useMeetingsOn } from "./chapter-gates";
 import { useCurrentChapter } from "./use-chapters";
 import type { EventPage } from "./event-page";
 import { useComingUpTracking } from "./coming-up-tracking";
+import { onFirstTry } from "./first-try";
 import {
   minutesSaveLine,
   useMinutesEditorOver,
   type MinutesEditor,
 } from "./minutes-editor";
-import {
-  rollCallComparator,
-  type RollCallPerson,
-} from "./fraternal-order";
+import { rollCallComparator, type RollCallPerson } from "./fraternal-order";
 import { useMemberDisplayNames, useMembers } from "./use-members";
 import { usePledgeClasses } from "./use-pledge-classes";
 import {
@@ -233,7 +231,8 @@ export interface DraftMinutes {
 }
 
 export type EventMinutes =
-  | { status: "loading" }
+  /** `coming` on the first try only (`onFirstTry`). */
+  | { status: "loading"; coming: boolean }
   | { status: "none" }
   | {
       status: "error";
@@ -250,7 +249,9 @@ export type TabbedMinutes = PostedMinutes | DraftMinutes;
 /** A text section's lines as one list: a head kept before its words. */
 function sectionLines(text: string): string[] {
   return parseMinutesNotes(text, { outline: false }).map((line) =>
-    line.kind === "line" && line.head ? `${line.head}: ${line.text}` : line.text,
+    line.kind === "line" && line.head
+      ? `${line.head}: ${line.text}`
+      : line.text,
   );
 }
 
@@ -366,7 +367,9 @@ export function minutesTasksOf(parts: {
     (row): MinutesTaskRow => {
       const mark = marks?.get(row.index) ?? null;
       const item = row.item;
-      const dueLabel = item.due_date ? meetingDueLabel(item.due_date, now) : null;
+      const dueLabel = item.due_date
+        ? meetingDueLabel(item.due_date, now)
+        : null;
       if (!mark) {
         // Not a task (yet): whoever the minutes named, as the item names
         // them (one member, several, or everyone invited), and its day.
@@ -602,8 +605,7 @@ function usePostedMinutesAnswer(
   },
 ): PostedMinutes | null {
   const marks = useMeetingActionItemTasks(posted?.id ?? null, {
-    enabled:
-      withSummary && !!posted && posted.content.action_items.length > 0,
+    enabled: withSummary && !!posted && posted.content.action_items.length > 0,
   });
   const {
     isError: marksFailed,
@@ -611,8 +613,7 @@ function usePostedMinutesAnswer(
     isFetching: marksFetching,
     refetch: refetchMarks,
   } = marks;
-  const dates =
-    withSummary && posted ? posted.content.dates : NO_DATES;
+  const dates = withSummary && posted ? posted.content.dates : NO_DATES;
   const canMake = useCanManageTasks();
   const { tracking } = useComingUpTracking(dates);
 
@@ -643,14 +644,12 @@ function usePostedMinutesAnswer(
       },
     );
     const { inShort, notes } = minutesReadOf(posted, content, now);
-    const comingUp = content.dates.map(
-      (date, index): MinutesComingUpRow => ({
-        date: date.date,
-        day: meetingDueLabel(date.date, now),
-        text: date.text,
-        eventId: tracking[index]?.event?.id ?? null,
-      }),
-    );
+    const comingUp = content.dates.map((date, index): MinutesComingUpRow => ({
+      date: date.date,
+      day: meetingDueLabel(date.date, now),
+      text: date.text,
+      eventId: tracking[index]?.event?.id ?? null,
+    }));
     const postedBy = posted.posted_by ? nameFor(posted.posted_by) : null;
     return {
       meeting: posted,
@@ -789,14 +788,12 @@ export function useEventMinutes(
         inShort,
         comingUp: draftContent.dates
           .filter((date) => date.date && date.text.trim())
-          .map(
-            (date): MinutesComingUpRow => ({
-              date: date.date,
-              day: meetingDueLabel(date.date, now),
-              text: date.text,
-              eventId: null,
-            }),
-          ),
+          .map((date): MinutesComingUpRow => ({
+            date: date.date,
+            day: meetingDueLabel(date.date, now),
+            text: date.text,
+            eventId: null,
+          })),
       },
       notes,
       tasks: minutesDraftTasksOf(
@@ -819,7 +816,7 @@ export function useEventMinutes(
       retry: () => void list.refetch(),
     };
   }
-  if (!list.data) return { status: "loading" };
+  if (!list.data) return { status: "loading", coming: onFirstTry(list) };
   // Posted from this page: the minutes read posted before the list does.
   if (answer) return { status: "posted", ...answer };
   if (draftAnswer && editor) {
@@ -844,7 +841,26 @@ export function useEventMinutes(
       retry: () => void read.refetch(),
     };
   }
-  return { status: "loading" };
+  return { status: "loading", coming: onFirstTry(read) };
+}
+
+/**
+ * Whether an event that is over still waits to hear about its minutes, so
+ * its page holds the places they may take: the line naming who posted them,
+ * and the tabs, which posted minutes change. Only on the first try, and only
+ * until the tabs have been drawn: minutes posted while someone marks
+ * attendance never take the tabs from under them.
+ */
+export function useEventMinutesComing(
+  eventId: string,
+  phase: "upcoming" | "live" | "past",
+  minutes: EventMinutes,
+): boolean {
+  const coming =
+    phase === "past" && minutes.status === "loading" && minutes.coming;
+  const [drawnFor, setDrawnFor] = useState<string | null>(null);
+  if (!coming && drawnFor !== eventId) setDrawnFor(eventId);
+  return coming && drawnFor !== eventId;
 }
 
 /**
@@ -904,7 +920,11 @@ export function useMeetingMinutes(
   if (answer && posted) {
     return {
       status: "posted",
-      title: minutesPageTitle(posted.event_name, posted.event_start_time, nowMs),
+      title: minutesPageTitle(
+        posted.event_name,
+        posted.event_start_time,
+        nowMs,
+      ),
       ...answer,
     };
   }
@@ -1002,7 +1022,7 @@ export function useMeetingMinutesPart(
 
 /** A part's page from the minutes as read, by their event or their id. */
 function useMinutesPartOf(
-  minutes: EventMinutes,
+  minutes: EventMinutes | Exclude<MeetingMinutesView, { status: "elsewhere" }>,
   part: MinutesPart,
 ): MinutesPartPage {
   const { byId, avatarFor } = useMemberDisplayNames();
@@ -1039,7 +1059,10 @@ function useMinutesPartOf(
   const row = minutes.notes.parts.find((entry) => entry.part === part);
   if (!row) return { status: "gone" };
   const meeting = minutes.meeting;
-  const head = [meeting.event_name, meetingDayLabel(meeting.event_start_time, now)]
+  const head = [
+    meeting.event_name,
+    meetingDayLabel(meeting.event_start_time, now),
+  ]
     .filter(Boolean)
     .join(" · ");
   if (part === "transcript") {

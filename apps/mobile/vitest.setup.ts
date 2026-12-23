@@ -169,7 +169,7 @@ vi.mock("expo-file-system/legacy", () => {
 // `clearProductQueryCache` (the first-paint copy's profile lives there,
 // #5768), so every spec that loads the query client would otherwise fail on
 // the native module. Empty at the start of every spec file; a spec that cares
-// what is in it mocks this module or `lib/supabase` itself.
+// what is in it mocks this module or `lib/session-store` itself.
 vi.mock("expo-secure-store", () => {
   const items = new Map<string, string>();
   return {
@@ -180,6 +180,8 @@ vi.mock("expo-secure-store", () => {
     deleteItemAsync: vi.fn(async (key: string) => {
       items.delete(key);
     }),
+    AFTER_FIRST_UNLOCK: 0,
+    WHEN_UNLOCKED: 5,
   };
 });
 

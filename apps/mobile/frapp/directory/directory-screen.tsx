@@ -11,6 +11,7 @@ import {
   type DirectoryRow,
 } from "@repo/hooks";
 import {
+  directoryEmptyWords,
   directoryLookedThrough,
   directoryModulesOn,
   directoryRowFacts,
@@ -49,7 +50,7 @@ import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { ViewSwitch } from "../ui/segments";
 import { Sheet } from "../ui/sheet";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine, ErrorCard, SkeletonControl } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
 import {
@@ -57,6 +58,7 @@ import {
   useGiveRoleMode,
   type GiveRoleMode,
 } from "./give-role-mode";
+import { DirectoryBars } from "./directory-bars";
 import { InviteSheet } from "./invite-sheet";
 import { useMyLinkItem } from "./my-link";
 import { InvitedList } from "./invited-list";
@@ -179,6 +181,9 @@ export function DirectoryScreen({
   };
 
   const views = directoryViews(dir);
+  // The switch's row keeps its place while its lists aren't known.
+  const viewsComing =
+    dir.status === "loading" && !(dir.council && !dir.can.invite);
 
   const myLink = useMyLinkItem(dir.can.invite);
   const rowActions = useDirectoryRowActions(dir);
@@ -248,7 +253,9 @@ export function DirectoryScreen({
           }
           views={
             // A council that can't invite has the one list: no switch.
-            ordering || mode.on || views.length < 2 ? undefined : (
+            ordering || mode.on ? undefined : viewsComing ? (
+              <SkeletonControl />
+            ) : views.length < 2 ? undefined : (
               <ViewSwitch
                 label={WORDS.lists}
                 // Five lists fit a phone's width without their counts
@@ -431,7 +438,7 @@ function ListBody({
       </View>
     );
   } else if (dir.status === "loading") {
-    body = <ListSkeleton />;
+    body = <DirectoryBars />;
   } else if (dir.search.on) {
     body = (
       <SearchResults
@@ -444,13 +451,7 @@ function ListBody({
   } else if (dir.total === 0) {
     body = (
       <EmptyLine
-        line={
-          list === "alumni"
-            ? WORDS.noAlumni
-            : list === "new"
-              ? WORDS.noNewMembers
-              : WORDS.noActives
-        }
+        line={directoryEmptyWords(dir)}
         action={
           onInvite && (list === "actives" || list === "all") ? (
             <Button
@@ -474,7 +475,7 @@ function ListBody({
       </View>
     );
   } else if (dir.standing?.isLoading) {
-    body = <ListSkeleton />;
+    body = <DirectoryBars />;
   } else if (ordering) {
     body = <OrderEditor dir={dir} />;
   } else if (dir.sort === "office") {
@@ -712,7 +713,7 @@ function SearchResults({
     );
   }
   if (search.loading && search.actives.length + search.alumni.length === 0) {
-    return <ListSkeleton />;
+    return <DirectoryBars />;
   }
   if (search.actives.length + search.alumni.length === 0) {
     return (
@@ -736,10 +737,7 @@ function SearchResults({
     <>
       {search.actives.length > 0 ? (
         <View>
-          <SectionHeader
-            title={dir.split || dir.council ? WORDS.members : WORDS.actives}
-            count={search.actives.length}
-          />
+          <SectionHeader title={WORDS.members} count={search.actives.length} />
           <MemberRows
             rows={search.actives}
             onOpen={onOpen}
@@ -891,17 +889,6 @@ export function MemberRows({
         );
       })}
     </Group>
-  );
-}
-
-function ListSkeleton() {
-  return (
-    <Skeleton label={WORDS.loading}>
-      <SkeletonRow lead="person" />
-      <SkeletonRow lead="person" />
-      <SkeletonRow lead="person" />
-      <SkeletonRow lead="person" />
-    </Skeleton>
   );
 }
 

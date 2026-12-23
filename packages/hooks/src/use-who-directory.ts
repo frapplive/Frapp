@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useClassWords } from "./use-class-words";
 import { useGroups } from "./use-groups";
 import { useChapterRoster, useMembers } from "./use-members";
 import { useRoleTiers } from "./use-role-tiers";
@@ -59,6 +60,7 @@ export function useWhoDirectory(
     tiers: useRoleTiers({ enabled: withSets }),
     groups: useGroups({ enabled: withSets }),
     viewerUserId: useViewerUserId(),
+    classTerm: useClassWords().classTerm,
     withSets,
   });
 }
@@ -78,6 +80,8 @@ export interface WhoDirectoryReads {
   tiers: Read<unknown>;
   groups: Read<readonly WhoGroupSource[]>;
   viewerUserId: string | null;
+  /** The chapter's own word for a class, over the ones a task can be from. */
+  classTerm?: string;
   withSets: boolean;
 }
 
@@ -90,6 +94,7 @@ export interface WhoDirectoryReads {
 export function useWhoDirectoryOf(reads: WhoDirectoryReads): WhoDirectoryRead {
   const { members, roster, roles, tiers, groups, viewerUserId, withSets } =
     reads;
+  const { classTerm } = reads;
   const membersOut = members.isError && !members.data;
   // The roster's people, once the members read is out (see useWhoDirectory).
   const standIn = membersOut ? (roster.data ?? null) : null;
@@ -121,9 +126,10 @@ export function useWhoDirectoryOf(reads: WhoDirectoryReads): WhoDirectoryRead {
         ? followerChoices(directory, {
             roles: roles.data ?? undefined,
             groups: groups.data ?? null,
+            classTerm,
           })
         : [],
-    [withSets, directory, roles.data, groups.data],
+    [withSets, directory, roles.data, groups.data, classTerm],
   );
 
   const people: WhoReadState = members.data

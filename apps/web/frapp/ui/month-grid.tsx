@@ -4,6 +4,7 @@ import Link from "next/link";
 import { cn } from "./cn";
 import { EVENT_COLOR_CLASSES, type EventColor } from "./chip";
 import { ContextMenu, type MenuEntries } from "./menu";
+import { SkeletonLine } from "./states";
 import { S } from "./symbol";
 
 /**
@@ -63,12 +64,15 @@ export function MonthGrid({
   weekdays,
   weeks,
   label,
+  waiting = false,
 }: {
   /** "Sunday" … "Saturday", in the grid's order. */
   weekdays: readonly string[];
   weeks: readonly (readonly MonthGridCell[])[];
   /** "December". */
   label: string;
+  /** What is on each day isn't read yet: some days hold a bar, so the month doesn't read as empty. */
+  waiting?: boolean;
 }) {
   return (
     <div
@@ -97,7 +101,11 @@ export function MonthGrid({
           className="fr:grid fr:grid-cols-7 fr:border-t fr:border-line fr:first-of-type:border-t-0"
         >
           {week.map((cell) => (
-            <Cell key={cell.day} cell={cell} />
+            <Cell
+              key={cell.day}
+              cell={cell}
+              waiting={waiting && cell.inMonth && Number(cell.number) % 3 === 1}
+            />
           ))}
         </div>
       ))}
@@ -136,7 +144,9 @@ function renderChip(chip: MonthGridChip, inMonth: boolean) {
   );
   const chipClass = cn(
     "fr:relative fr:rounded-chip fr:py-1 fr:pr-1.5 fr:text-meta fr:font-semibold fr:text-text",
-    isTask ? "fr:flex fr:items-center fr:gap-1.5 fr:pl-1.5" : "fr:block fr:pl-2.5",
+    isTask
+      ? "fr:flex fr:items-center fr:gap-1.5 fr:pl-1.5"
+      : "fr:block fr:pl-2.5",
     chip.current ? "fr:bg-fill-active" : "fr:bg-fill-hover",
     !inMonth && "fr:opacity-disabled",
   );
@@ -175,7 +185,14 @@ function renderChip(chip: MonthGridChip, inMonth: boolean) {
 const COUNT_BUTTON_CLASS =
   "fr:inline-flex fr:cursor-pointer fr:items-center fr:gap-0.5 fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:text-meta fr:text-text-muted fr:transition-colors fr:hover:text-text";
 
-function Cell({ cell }: { cell: MonthGridCell }) {
+function Cell({
+  cell,
+  waiting,
+}: {
+  cell: MonthGridCell;
+  /** Hold a bar where its first chip may be. */
+  waiting: boolean;
+}) {
   const number = (
     <span
       className={cn(
@@ -218,6 +235,7 @@ function Cell({ cell }: { cell: MonthGridCell }) {
           {number}
         </span>
       )}
+      {waiting ? <SkeletonLine className="fr:mt-1" /> : null}
       {cell.chips.map((chip) => renderChip(chip, cell.inMonth))}
       {cell.hiddenEvents?.expanded
         ? cell.hiddenEvents.chips.map((chip) => renderChip(chip, cell.inMonth))
@@ -230,7 +248,10 @@ function Cell({ cell }: { cell: MonthGridCell }) {
               tabIndex={-1}
               aria-expanded={cell.hiddenEvents.expanded}
               onClick={cell.hiddenEvents.onToggle}
-              className={cn(COUNT_BUTTON_CLASS, "fr:pointer-coarse:min-h-touch")}
+              className={cn(
+                COUNT_BUTTON_CLASS,
+                "fr:pointer-coarse:min-h-touch",
+              )}
             >
               <span>{cell.hiddenEvents.label}</span>
               {cell.hiddenEvents.expanded ? (
@@ -246,7 +267,10 @@ function Cell({ cell }: { cell: MonthGridCell }) {
               tabIndex={-1}
               aria-expanded={cell.tasks.expanded}
               onClick={cell.tasks.onToggle}
-              className={cn(COUNT_BUTTON_CLASS, "fr:pointer-coarse:min-h-touch")}
+              className={cn(
+                COUNT_BUTTON_CLASS,
+                "fr:pointer-coarse:min-h-touch",
+              )}
             >
               <span>{cell.tasks.label}</span>
               {cell.tasks.expanded ? (

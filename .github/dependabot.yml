@@ -294,7 +294,7 @@ updates:
       # 0.7.1 arrives as a *minor* under 0.x semver, so it landed in the
       # grouped PR, and it changed `Coords` to `[number | null, ...]` for CSS
       # Color 4 `none` components. That broke `@repo/chapter-theme`'s build with
-      # 24 type errors and took `packages-build`, `clean-checkout-typecheck` and
+      # 24 type errors and took the package build, `clean-checkout-typecheck` and
       # `api-docker-build` down with it (PR #1003).
       #
       # That failure is the gate working, not a gate to route around: the

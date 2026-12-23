@@ -325,6 +325,8 @@ export function InviteFlow({ token }: { token: string }) {
 
   const signedInHere = useCallback(
     (next: JoinThen) => {
+      // Each way in taken carries on, even after an earlier one did (#8793).
+      acted.current = false;
       setLocalThen(next);
       if (next === "join") setBusy(true);
       session.recheck();

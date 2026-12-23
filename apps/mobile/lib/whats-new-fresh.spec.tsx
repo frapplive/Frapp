@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import React, { act } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { RELEASE_NOTES, releaseNoteGroups } from "@repo/validation";
 import {
   WHATS_NEW_SNAPSHOT_STORAGE_KEY,
@@ -9,6 +9,20 @@ import {
   startWhatsNewFresh,
   useFreshReleaseLines,
 } from "./whats-new-fresh";
+
+// Notes of this spec's own: CI doesn't run it when only the real list changes (#8814).
+const notes = vi.hoisted(() => [
+  {
+    date: "2026-12-03",
+    title: "Newest",
+    changes: ["Chat: a deleted message now disappears.", "Tasks can repeat every week."],
+    phone: ["Chat: long press a message to copy it."],
+  },
+]);
+vi.mock("@repo/validation", async () => ({
+  ...(await vi.importActual<typeof import("@repo/validation")>("@repo/validation")),
+  RELEASE_NOTES: Object.freeze(notes),
+}));
 
 function memory(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial));

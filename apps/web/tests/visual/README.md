@@ -1,19 +1,19 @@
 # Dashboard browser suite
 
 Playwright tests that drive the app's routes against a real server. The
-signed-out suites run in the **required** `web-responsive-floor` job; since the
+signed-out suites run as `npm run test:floor`, a step of the **required** `web-app-walk` job; since the
 flip (#6460), when every page past sign-in became the new Frapp, whose gate draws
 only an empty frame without a signed-in chapter, the layout floors run signed in with the app
-walk, in the **required** `web-app-walk` job (`signed-in.ts`), and skip in
-`web-responsive-floor`:
+walk, on that job's real stack (`signed-in.ts`), and skip in `test:floor`:
 
 | Suite | Covers |
 | --- | --- |
-| `pre-auth-floor.spec.ts` | every `PRE_AUTH_ROUTES` entry at 375px, plus one guard. `web-responsive-floor` |
-| `pre-auth-fit.spec.ts` | `/sign-in` fits a 1280×650 window without scrolling. `web-responsive-floor` |
+| `pre-auth-floor.spec.ts` | every `PRE_AUTH_ROUTES` entry at 375px, plus one guard. `test:floor` |
+| `pre-auth-fit.spec.ts` | `/sign-in` fits a 1280×650 window without scrolling. `test:floor` |
 | `responsive-floor.spec.ts` | every `DASHBOARD_ROUTES` entry at 375px, and a page header keeps its title at 375 and 390: the conversation, Recruitment and the Directory each show at least 64px of title (or all of it) and no header item overlaps another or runs past the edge (#6763). Signed in, `web-app-walk` |
 | `document-fit.spec.ts` | no `DASHBOARD_ROUTES` entry scrolls the document, or the window that holds the shell, at 1280×420 (#4000). Signed in, `web-app-walk` |
 | `nav-fit.spec.ts` | the sidebar's channel list keeps room for eight rows at 1024×768 (#5946). Signed in, `web-app-walk` |
+| `holds-still.spec.ts` | nothing already drawn moves while a page loads: twelve pages opened with their API reads landing apart, judged by the browser's own layout-shift score (#7607). Signed in, `web-app-walk` |
 | `composer-width.spec.ts` | the chat message box leaves the words at least 160px at 375 and in a thread's pane (#8151), and no line is cut off as the window changes width (#8605). Signed in, `web-app-walk` |
 | `menu-floor.spec.ts` | a submenu opens inside a 375px screen: the Filter menu on Directory (#6350) and the account menu's Status (#6363); a right-click menu does too, and still opens at the pointer at 1440 (#6398); signed in only, so CI skips it, and its header says how to run it against the demo seed |
 | `picker-scroll.spec.ts` | a picker's list takes the wheel in New event's pane and inside a dialog, where it opens above the dialog's scrim (#7685); signed in only, so CI skips it, and its header says how to run it against the demo seed |
@@ -33,7 +33,7 @@ The floor suites and `document-fit.spec.ts` read `routes.ts`. Add a screen
 there and those specs pick it up. `nav-fit.spec.ts` measures one route, because the sidebar is the
 same on every route, and `composer-width.spec.ts` measures one channel. Run the signed-in ones by hand on the cloud sandbox's stack
 (the demo seeded, the API and the web app up, as either walk's header says) with
-`PLAYWRIGHT_BASE_URL=http://localhost:3000 FLOOR_SIGN_IN=1 npx playwright test responsive-floor document-fit nav-fit composer-width`.
+`PLAYWRIGHT_BASE_URL=http://localhost:3000 FLOOR_SIGN_IN=1 npx playwright test responsive-floor document-fit nav-fit composer-width holds-still`.
 
 **Why a separate pre-auth floor suite and not one list.** The dashboard suite asserts each route did
 *not* end up on `/sign-in` — the guard that stops a regressed
@@ -148,7 +148,7 @@ config widens the inferred type past what the package exports. It is not in
 
 ## What the harness does and does not exercise
 
-`web-responsive-floor` runs with **no session and no active chapter**, so it
+`test:floor` runs with **no session and no active chapter**, so it
 measures only what a signed-out visitor sees: `/` and sign-in. Every other page
 is the new Frapp, whose gate holds the page until the account's reads answer, so
 signed out it draws nothing worth measuring. Until the flip (#6460) this job

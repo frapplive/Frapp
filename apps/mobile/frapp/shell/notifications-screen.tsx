@@ -1,31 +1,15 @@
-import { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import {
-  useMarkNotificationRead,
-  useMarkNotificationsRead,
-  useMemberDisplayNames,
-  useNotifications,
-} from "@repo/hooks";
-import { canTryAgain, failureLine } from "@repo/hooks/error-copy";
-import {
-  groupNotificationsBySource,
   notificationBadgeLook,
-  notificationChatTarget,
-  notificationItemTarget,
-  notificationKindLabel,
-  notificationLook,
   notificationNoticeGlyph,
-  notificationTarget,
-  notificationTitle,
-  notificationWhen,
-  splitNotificationsByDay,
-  type NotificationEntry,
-  type NotificationFilter,
   type NotificationBadgeGlyph,
   type NotificationKind,
   type NotificationNoticeGlyph,
-  suggestionsNoticeSource,
 } from "@repo/hooks/notification-rows";
+import {
+  useNotificationList,
+  type NotificationItem,
+} from "@repo/hooks/use-notification-list";
 import { NOTIFICATIONS_WORDS, SHELL_WORDS } from "@repo/validation";
 import { color, radius, size, space, text } from "../theme";
 import { Face } from "../ui/face";
@@ -37,37 +21,9 @@ import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
-import { CHAT_REPORTS_HOME } from "@repo/hooks/settings-old-links";
-import { minutesArrivalRoute } from "../resources/open-file";
-import {
-  CALENDAR_TASKS_PATH,
-  calendarPostingPath,
-  channelPath,
-  eventPath,
-  notificationTargetPath,
-  settingsPageRoute,
-  taskPath,
-} from "./places";
+import { notificationPath } from "./notification-path";
 import { useShellAccess } from "./use-shell-access";
 import { useShellNav } from "./use-shell-nav";
-import { usePointWords } from "@repo/hooks/use-point-words";
-
-/** Chapter › Chat's report queue, a screen of its own (3F7, #7449). */
-const REPORT_QUEUE_PATH = settingsPageRoute(
-  { id: CHAT_REPORTS_HOME.page },
-  { tab: CHAT_REPORTS_HOME.tab, view: CHAT_REPORTS_HOME.view },
-);
-
-type NotificationRow = {
-  id: string;
-  title: string;
-  body?: string | null;
-  data?: unknown;
-  /** The chat message a chat row is about, kept in its own column. */
-  chat_message_id?: string | null;
-  read_at?: string | null;
-  created_at: string;
-};
 
 /**
  * The phone's symbol for each glyph a notice can wear
@@ -115,7 +71,7 @@ function kindBadge(kind: NotificationKind) {
  * the press reads it, and a read one does nothing, so it is not drawn as a
  * door. That is one about something with no page of its own (billing, a
  * report, an import), and one whose place this member's shell doesn't have
- * (`notificationTargetPath`: the chapter turned Calendar off, say). A new
+ * (`notificationDestination`: the chapter turned Calendar off, say). A new
  * member's notice opens their page, and a points or service hours notice
  * your Profile on that tab (3D7, #7439).
  *
@@ -133,95 +89,25 @@ function kindBadge(kind: NotificationKind) {
  * has no slot for.
  */
 export function NotificationsScreen() {
-  const words = usePointWords();
   const open = useShellNav();
   const { places } = useShellAccess();
-  const [filter, setFilter] = useState<NotificationFilter>("all");
-  const notifications = useNotifications();
-  const markRead = useMarkNotificationRead();
-  const markAllRead = useMarkNotificationsRead();
-  const names = useMemberDisplayNames();
+  const list = useNotificationList({
+    hasPlace: (place) => places.includes(place),
+    toasts: { errorToast },
+  });
+  const { notifications, filter, setFilter, unreadCount } = list;
 
-  const rows = useMemo(
-    () => (notifications.data ?? []) as NotificationRow[],
-    [notifications.data],
-  );
-  const unreadCount = rows.filter((row) => !row.read_at).length;
-  const entries = useMemo(
-    () =>
-      groupNotificationsBySource(rows, {
-        isUnread: (row) => !row.read_at,
-        filter,
-      }),
-    [rows, filter],
-  );
-  const now = new Date();
-  const { today, earlier } = splitNotificationsByDay(entries, now);
-
-  const read = (entry: NotificationEntry<NotificationRow>) => {
-    if (entry.unreadIds.length === 1 && entry.unreadIds[0]) {
-      markRead.mutate(entry.unreadIds[0]);
-    } else if (entry.unreadIds.length > 1) {
-      markAllRead.mutate({ ids: entry.unreadIds });
-    }
-  };
-
-  const readAll = () =>
-    markAllRead.mutate(undefined, {
-      onError: (error) =>
-        errorToast({
-          line: failureLine(error, NOTIFICATIONS_WORDS.markAllReadFailed),
-          track: "notifications: mark all read failed",
-          retry: canTryAgain(error) ? readAll : undefined,
-        }),
-    });
-
-  const group = (label: string, list: NotificationEntry<NotificationRow>[]) =>
-    list.length === 0 ? null : (
+  const group = (label: string, items: NotificationItem[]) =>
+    items.length === 0 ? null : (
       <View>
         <SectionHeader title={label} />
         <Group>
-          {list.map((entry) => {
-            const row = entry.lead;
-            const look = notificationLook(row);
-            const person = look.personId ? names.nameFor(look.personId) : null;
-            const title = notificationTitle(row.title);
-            const when = notificationWhen(row.created_at, now);
-            const unread = entry.unreadIds.length > 0;
-            // A new report opens the report queue in Settings (3F10, #7452).
-            // Suggested tasks open their minutes, read first so they land
-            // where `minutesOpening` places them, or Calendar's Tasks for
-            // last year's (#7811), as the push and web's bell do.
-            const suggestions = suggestionsNoticeSource(row);
-            const page = notificationTargetPath(
-              notificationTarget(row, (id) => Object.hasOwn(names.byId, id)),
-              places,
-            );
-            const chat = page ? notificationChatTarget(row) : null;
-            const item = page ? notificationItemTarget(row) : null;
-            const path =
-              look.kind === "reports"
-                ? REPORT_QUEUE_PATH
-                : chat
-                  ? channelPath(
-                      chat.channelId,
-                      chat.threadRootId ?? chat.messageId ?? undefined,
-                    )
-                  : item
-                    ? item.kind === "event"
-                      ? eventPath(item.eventId)
-                      : item.kind === "task"
-                        ? taskPath(item.taskId)
-                        : calendarPostingPath(item.postingId)
-                    : suggestions && page
-                      ? suggestions.meetingId
-                        ? minutesArrivalRoute(suggestions.meetingId)
-                        : CALENDAR_TASKS_PATH
-                      : page;
-            const kind = notificationKindLabel(look.kind, words);
+          {items.map((item) => {
+            const { unread, person, time } = item;
+            const path = item.destination && notificationPath(item.destination);
             return (
               <Row
-                key={entry.key}
+                key={item.key}
                 size="large"
                 emphasis={unread ? "unread" : "read"}
                 lead={
@@ -229,13 +115,13 @@ export function NotificationsScreen() {
                     <View style={styles.dotSlot}>
                       {unread ? <View style={styles.dot} /> : null}
                     </View>
-                    {look.personId ? (
+                    {person ? (
                       <Face
-                        name={person}
-                        src={names.avatarFor(look.personId)}
-                        tint={names.avatarTintFor(look.personId)}
+                        name={person.name}
+                        src={person.src}
+                        tint={person.tint}
                         size="medium"
-                        badge={kindBadge(look.kind)}
+                        badge={kindBadge(item.kind)}
                       />
                     ) : (
                       <Face
@@ -243,32 +129,22 @@ export function NotificationsScreen() {
                         shape="notice"
                         size="medium"
                         symbol={
-                          NOTICE_SYMBOLS[notificationNoticeGlyph(look.kind)]
+                          NOTICE_SYMBOLS[notificationNoticeGlyph(item.kind)]
                         }
                       />
                     )}
                   </View>
                 }
-                title={title}
-                meta={row.body ?? undefined}
+                title={item.title}
+                meta={item.body ?? undefined}
                 trailing={
-                  when ? (
-                    <Text style={styles.when}>{when.time}</Text>
-                  ) : undefined
+                  time ? <Text style={styles.when}>{time}</Text> : undefined
                 }
-                label={[
-                  unread ? NOTIFICATIONS_WORDS.unread : null,
-                  kind,
-                  title,
-                  row.body,
-                  when?.time,
-                ]
-                  .filter(Boolean)
-                  .join(", ")}
+                label={item.label}
                 onOpen={
                   path || unread
                     ? () => {
-                        read(entry);
+                        item.read();
                         if (path) open(path);
                       }
                     : undefined
@@ -291,8 +167,8 @@ export function NotificationsScreen() {
           action={
             <LinkButton
               label={NOTIFICATIONS_WORDS.markAllRead}
-              disabled={unreadCount === 0 || markAllRead.isPending}
-              onPress={readAll}
+              disabled={list.readAllOff}
+              onPress={list.readAll}
             />
           }
           views={
@@ -328,7 +204,7 @@ export function NotificationsScreen() {
             <SkeletonRow lead="person" size="large" />
           </Skeleton>
         )
-      ) : rows.length === 0 ? (
+      ) : list.nothingYet ? (
         <View style={styles.nothing}>
           <Text style={styles.nothingTitle}>
             {NOTIFICATIONS_WORDS.nothingYet}
@@ -337,7 +213,7 @@ export function NotificationsScreen() {
             {NOTIFICATIONS_WORDS.nothingYetLine}
           </Text>
         </View>
-      ) : entries.length === 0 ? (
+      ) : list.nothingShown ? (
         <EmptyLine
           line={NOTIFICATIONS_WORDS.nothingUnread}
           action={
@@ -350,8 +226,8 @@ export function NotificationsScreen() {
         />
       ) : (
         <View style={styles.groups}>
-          {group(NOTIFICATIONS_WORDS.today, today)}
-          {group(NOTIFICATIONS_WORDS.earlier, earlier)}
+          {group(NOTIFICATIONS_WORDS.today, list.today)}
+          {group(NOTIFICATIONS_WORDS.earlier, list.earlier)}
         </View>
       )}
     </Screen>

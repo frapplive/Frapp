@@ -14,7 +14,7 @@ import { SIGNED_IN, openScreen, useDemoSession } from "./signed-in";
  *
  * **Since the flip (#6460)** it measures the new Frapp's sidebar, signed in
  * as the demo president on `web-app-walk`'s stack (`signed-in.ts`; it skips
- * in `web-responsive-floor`, whose sessionless pages draw nothing). It
+ * in `test:floor`, whose sessionless pages draw nothing). It
  * measures the room the list is given, from under More to the member at the
  * foot, against eight of the rows actually drawn (their step read from two
  * neighbouring channels) and one category heading, so a taller row or a

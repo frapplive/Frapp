@@ -1,4 +1,5 @@
 import { failureLine } from "@repo/hooks/error-copy";
+import { onFirstTry } from "@repo/hooks/first-try";
 import { useMemo, useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import {
@@ -63,6 +64,7 @@ import { emojiText } from "../ui/emoji";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
+import { Skeleton, SkeletonControl } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
@@ -162,6 +164,8 @@ export function ChannelDetails({
   );
   const categoryId = edit.shown("category_id");
   const categoryPicker = channelCategoryPicker(categoryRows, categoryId);
+  // The channel's category isn't read yet, so its two rows stand as bars.
+  const categoryComing = categoryId !== null && onFirstTry(categories);
   const category = categoryRows.find((entry) => entry.id === categoryId) as
     CategoryRow | undefined;
   const matches =
@@ -217,6 +221,7 @@ export function ChannelDetails({
           everyone={list === null}
           pills={pills}
           options={names.options}
+          coming={names.coming}
           disabled={edit.busy}
           summary={
             changesLists
@@ -299,6 +304,7 @@ export function ChannelDetails({
                 ? CHAPTER_CHAT_WORDS.openReports(reports.data.length)
                 : undefined
             }
+            metaComing={onFirstTry(reports)}
             trailing={
               <Symbol name="open" size="small" tint={color.textFaint} />
             }
@@ -318,6 +324,7 @@ export function ChannelDetails({
           size="base"
           title={SIDE_PANE_WORDS.notifications}
           meta={notify.shownLabel ?? undefined}
+          metaComing={notify.coming}
           onOpen={notify.known ? () => setNotifying(true) : undefined}
         />
         <NotificationSheet
@@ -349,7 +356,17 @@ export function ChannelDetails({
         <Group>
           {access("see")}
           {access("post")}
-          {editing ? (
+          {categoryComing ? (
+            <Fact
+              label={SIDE_PANE_WORDS.category}
+              spoken={CHANNEL_EDIT_WORDS.categoryLoading}
+              center
+            >
+              <Skeleton label={CHANNEL_EDIT_WORDS.categoryLoading}>
+                <SkeletonControl size="chip" />
+              </Skeleton>
+            </Fact>
+          ) : editing ? (
             <Fact label={SIDE_PANE_WORDS.category} center>
               <Picker<string>
                 size="chip"
@@ -368,7 +385,11 @@ export function ChannelDetails({
               value={category?.name ?? SIDE_PANE_WORDS.noCategory}
             />
           )}
-          {category && matches !== null ? (
+          {categoryComing && lists ? (
+            <Fact label={CHANNEL_SETTINGS_COPY.access} center>
+              <SkeletonControl size="chip" />
+            </Fact>
+          ) : category && matches !== null ? (
             <Fact label={CHANNEL_SETTINGS_COPY.access} center>
               <View style={styles.trailing}>
                 <StatusSymbol
@@ -507,30 +528,34 @@ function ChannelSettingsGroup({
             </WithAbout>
           }
         />
-        {album.shown ? (
+        {album.shown || album.coming ? (
           <Row
             size="base"
             title={CHANNEL_EDIT_WORDS.keepPhotoAlbum}
             trailing={
-              <WithAbout about={albumLine}>
-                <Switch
-                  label={CHANNEL_EDIT_WORDS.keepPhotoAlbum}
-                  checked={album.following}
-                  disabled={album.busy}
-                  onCheckedChange={(next) =>
-                    void album.set(next).then((error) => {
-                      if (error)
-                        errorToast({
-                          line: failureLine(
-                            error,
-                            CHANNEL_SETTINGS_COPY.photoAlbumFailed,
-                          ),
-                          track: "channel-details: photo album failed",
-                        });
-                    })
-                  }
-                />
-              </WithAbout>
+              album.coming ? (
+                <SkeletonControl size="chip" />
+              ) : (
+                <WithAbout about={albumLine}>
+                  <Switch
+                    label={CHANNEL_EDIT_WORDS.keepPhotoAlbum}
+                    checked={album.following}
+                    disabled={album.busy}
+                    onCheckedChange={(next) =>
+                      void album.set(next).then((error) => {
+                        if (error)
+                          errorToast({
+                            line: failureLine(
+                              error,
+                              CHANNEL_SETTINGS_COPY.photoAlbumFailed,
+                            ),
+                            track: "channel-details: photo album failed",
+                          });
+                      })
+                    }
+                  />
+                </WithAbout>
+              )
             }
           />
         ) : null}
@@ -675,15 +700,21 @@ function BackgroundRow({ channelId }: { channelId: string }) {
         title={CHANNEL_LOOK_WORDS.background}
         trailing={
           <WithAbout about={CHANNEL_LOOK_WORDS.backgroundLine}>
-            <Picker<string>
-              size="chip"
-              label={CHANNEL_LOOK_WORDS.background}
-              placeholder={CHANNEL_LOOK_WORDS.background}
-              disabled={isOffline || picking !== null || picker.value === null}
-              value={picking ?? picker.value}
-              options={picker.options}
-              onChange={(next) => void pick(next)}
-            />
+            {onFirstTry(read) || onFirstTry(chapterDefault) ? (
+              <SkeletonControl size="picker" />
+            ) : (
+              <Picker<string>
+                size="chip"
+                label={CHANNEL_LOOK_WORDS.background}
+                placeholder={CHANNEL_LOOK_WORDS.background}
+                disabled={
+                  isOffline || picking !== null || picker.value === null
+                }
+                value={picking ?? picker.value}
+                options={picker.options}
+                onChange={(next) => void pick(next)}
+              />
+            )}
           </WithAbout>
         }
       />

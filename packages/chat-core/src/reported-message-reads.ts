@@ -24,8 +24,7 @@ type ReportedMessageTimeline = {
 /**
  * The chat timeline's half of an officer's report-scoped removal (#2311):
  * `useRemoveReportedMessage` (`@repo/hooks`) hands it the outcome, and this
- * applies it to `@repo/chat-core`'s normalized cache, which the hooks package
- * does not depend on.
+ * applies it to this package's normalized cache.
  *
  * **Patch, don't refetch, when the channel is known.** `use-chat-channel.ts`
  * caches a timeline under `chatMessagesKey` with `staleTime: Infinity`, and its

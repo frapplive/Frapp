@@ -12,7 +12,6 @@ A line marked *(untested)* is built but no test pins it.
 **Enforcement layers:**
 
 - RLS is not a second defence for the API. The API holds a service-role client that bypasses it, so `ChapterGuard` and the query's own chapter filter are the only control on every REST path. RLS limits only clients that talk to Postgres directly.
-- With `RESOURCES_READ_PATH=b` (proof only, #7606) the two documents lists read through a second client whose policies let every row through, so the statement's own filter is still what scopes them.
 - The `x-chapter-id` header decides the chapter, and the token's `active_chapter_id` claim is only the default when no header is sent. Two tabs can sit in two chapters on one token (ADR-27).
 - A route serves only the tenant kinds it declares. The wrong kind gets the same answer as someone who isn't a member, so the answer doesn't show that the tenant exists.
 - Resolve permissions from the active chapter's roles only, because a member row can carry another chapter's role id.

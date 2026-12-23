@@ -163,7 +163,9 @@ function useTray({
     const reshaped = measuredShape.current !== shape;
     measuredShape.current = shape;
     const next = ((): readonly Step[] => {
-      if (!tight || reshaped) return [];
+      // With nothing folded there is nothing to give back, so a slot that
+      // came late is measured now: no later pass would.
+      if (!tight || (reshaped && steps.length > 0)) return [];
       const at = width ?? 0;
       const last = steps.at(-1);
       // Wider than where the last step was taken: give it back, and the

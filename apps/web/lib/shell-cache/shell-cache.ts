@@ -29,7 +29,7 @@
  * effect after hydration; and a clear is a loop over keys that can't be
  * blocked by a second tab.
  */
-import type { KeptMe } from "@repo/hooks/kept-shell";
+import { keptRowBuild, type KeptMe } from "@repo/hooks/kept-shell";
 import {
   KEPT_ROW_MAX_CHARS,
   usableKeptRow,
@@ -50,7 +50,8 @@ export { SHELL_CACHE_PREFIX, clearShellCache } from "./shell-cache-clear";
  * a deploy that changes an answer's shape never draws an old one (#6061 step
  * 4): the first visit after a deploy loads live, the next one paints. The
  * release is Vercel's commit SHA (`next.config` derives it); a local build
- * has none and keeps its own rows.
+ * has none and keeps its own rows. The sections' heights are the exception
+ * (`keptRowBuild`).
  */
 export const SHELL_CACHE_BUILD =
   process.env.NEXT_PUBLIC_SENTRY_RELEASE || "local";
@@ -129,7 +130,7 @@ export function readShellRows(
     const part = key.slice(mine.length);
     try {
       const row = JSON.parse(store.getItem(key) ?? "null") as unknown;
-      if (!usableKeptRow(row, SHELL_CACHE_BUILD, now)) {
+      if (!usableKeptRow(row, keptRowBuild(part, SHELL_CACHE_BUILD), now)) {
         removeShellKey(store, key);
         continue;
       }

@@ -23,6 +23,7 @@ import {
   type StatusSymbolName,
 } from "@repo/validation";
 import type { ActivityStanding } from "./activity-standing";
+import { onFirstTry } from "./first-try";
 import { isRecord, num, records, str } from "./narrow";
 
 export const PROFILE_RECORDS_WORDS = {
@@ -106,6 +107,34 @@ export interface ProfileFigure {
   label: string;
   /** "120 points", "6.5 service hours", for a screen reader. */
   spoken: string;
+}
+
+type FirstTry = Parameters<typeof onFirstTry>[0];
+
+/**
+ * Which parts of your own Profile are still on their way, on both apps. The
+ * numbers land together, and so do the card's rows, so none of them
+ * pushes the others down; a read that failed or can't be sent holds nothing.
+ */
+export function ownProfileComing(reads: {
+  /** The chapter's modules, which say whether each number is there. */
+  modules: string;
+  points: FirstTry;
+  standing: FirstTry;
+  directory: { coming: boolean };
+  member: FirstTry;
+  details: { coming: boolean };
+}): { figuresComing: boolean; cardComing: boolean } {
+  return {
+    figuresComing:
+      reads.modules === "loading" ||
+      onFirstTry(reads.points) ||
+      onFirstTry(reads.standing),
+    cardComing:
+      reads.directory.coming ||
+      onFirstTry(reads.member) ||
+      reads.details.coming,
+  };
 }
 
 /**

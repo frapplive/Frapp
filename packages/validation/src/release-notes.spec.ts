@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  RELEASE_NOTES,
   formatReleaseNoteDate,
   releaseNoteDay,
   releaseNoteText,
@@ -20,7 +19,8 @@ import {
   parseReleaseNoteSnapshot,
   freshReleaseNoteLines,
   type ReleaseNote,
-} from "./release-notes";
+} from "./release-note-rules";
+import { RELEASE_NOTES } from "./release-notes";
 import {
   allReleaseNoteChanges,
   freshReleaseLinesIn,

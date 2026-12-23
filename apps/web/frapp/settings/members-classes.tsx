@@ -32,12 +32,6 @@ import { Switch } from "../ui/switch";
 import { errorToast, tellAs } from "../ui/toast";
 import { BackLink, Footnote, opens, useRefuseOffline } from "./members-parts";
 
-/** This page's own words, until the phone's page says the same. */
-export const CLASS_SETTINGS_WORDS = {
-  /** The row that takes an officer to the order view. */
-  inTheDirectory: "Order and classes are in the Directory",
-} as const;
-
 /**
  * The Directory's order view (#6529): Actives sorted by the chapter's
  * word for its order, where the classes are added, renamed, ordered and
@@ -128,7 +122,7 @@ export function PledgeClassesView({
           <Group className="fr:mt-3">
             <Row
               size="compact"
-              title={CLASS_SETTINGS_WORDS.inTheDirectory}
+              title={PLEDGE_CLASS_SETTINGS_COPY.inTheDirectory(classTerm)}
               href={ORDER_VIEW_PATH}
               trailing={opens}
             />

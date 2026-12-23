@@ -20,12 +20,6 @@ import {
 
 const KEY = WEB_SECURE_STORE_ENV_KEY;
 
-vi.mock("expo-secure-store", () => ({
-  getItemAsync: vi.fn(async () => "from-native-module"),
-  setItemAsync: vi.fn(async () => undefined),
-  deleteItemAsync: vi.fn(async () => undefined),
-}));
-
 /** A minimal in-memory `Storage`, which is all this module touches. */
 function stubLocalStorage() {
   const map = new Map<string, string>();
@@ -55,32 +49,30 @@ afterEach(() => {
 });
 
 describe("with the flag unset — every shipped build", () => {
-  it("delegates to expo-secure-store rather than touching localStorage", async () => {
+  it("keeps nothing rather than touching localStorage", async () => {
     const map = stubLocalStorage();
 
-    await expect(getItemAsync("k")).resolves.toBe("from-native-module");
     await setItemAsync("k", "v");
+    await expect(getItemAsync("k")).resolves.toBeNull();
     await deleteItemAsync("k");
 
     // The stub is present and still untouched: the gate, not the absence of a
     // store, is what kept the value out of it.
     expect(map.size).toBe(0);
-
-    const SecureStore = await import("expo-secure-store");
-    expect(SecureStore.setItemAsync).toHaveBeenCalledWith("k", "v");
-    expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith("k");
   });
 
   it('opens for the exact string "1" and nothing else', async () => {
-    stubLocalStorage();
+    const map = stubLocalStorage();
 
     for (const off of ["", " ", "0", "true", "TRUE", "yes", "01", " 1 "]) {
       process.env[KEY] = off;
-      await expect(getItemAsync("k")).resolves.toBe("from-native-module");
+      await setItemAsync("k", "v");
+      expect(map.size).toBe(0);
     }
 
     process.env[KEY] = "1";
-    await expect(getItemAsync("k")).resolves.toBeNull();
+    await setItemAsync("k", "v");
+    await expect(getItemAsync("k")).resolves.toBe("v");
   });
 });
 
@@ -109,14 +101,14 @@ describe("with the flag on", () => {
     ]);
   });
 
-  it("falls back to the native module when there is no window at all", async () => {
+  it("keeps nothing when there is no window at all", async () => {
     // Expo prerenders these routes in Node (`output: "static"` in app.json),
     // where `window` is undefined. That has to read as "no store" rather than
     // throwing a ReferenceError out of module scope.
-    await expect(getItemAsync("k")).resolves.toBe("from-native-module");
+    await expect(getItemAsync("k")).resolves.toBeNull();
   });
 
-  it("falls back when the localStorage getter itself throws", async () => {
+  it("keeps nothing when the localStorage getter itself throws", async () => {
     // A browser with site data blocked throws on the *property access*, not on
     // the read, so the guard has to sit around the getter.
     Object.defineProperty(globalThis, "window", {
@@ -126,7 +118,7 @@ describe("with the flag on", () => {
       },
     });
 
-    await expect(getItemAsync("k")).resolves.toBe("from-native-module");
+    await expect(getItemAsync("k")).resolves.toBeNull();
 
     delete (globalThis as { window?: unknown }).window;
   });

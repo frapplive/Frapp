@@ -284,6 +284,28 @@ describe("useEventPage", () => {
     expect(ready().liveReading).toBe(false);
   });
 
+  it("holds the place of how many came until the roll is read, and not when it failed", () => {
+    state.now = END.getTime() + 60 * 60_000;
+    state.event = event({ can_take_attendance: true });
+    const roll = (over: object) => ({
+      data: undefined,
+      isError: false,
+      failureCount: 0,
+      fetchStatus: "fetching",
+      ...over,
+    });
+    state.roster = roll({});
+    expect(ready()).toMatchObject({ cameLine: null, cameReading: true });
+    state.roster = roll({
+      data: { rows: [rosterRow("a", "PRESENT")] },
+      fetchStatus: "idle",
+    });
+    expect(ready().cameReading).toBe(false);
+    expect(ready().cameLine).not.toBeNull();
+    state.roster = roll({ isError: true, failureCount: 1 });
+    expect(ready().cameReading).toBe(false);
+  });
+
   it("never tells a member they aren't marked when their mark couldn't be read", () => {
     state.now = DURING;
     expect(ready().live?.title).toBe("Not marked");

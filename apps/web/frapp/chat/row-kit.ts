@@ -72,6 +72,8 @@ export type RowKit = {
    * (`visibleReactions`, #2632): what its chips count and name.
    */
   reactionsOf: (message: ChatMessage) => ReactionState;
+  /** The chips that wait for the block list (`reactionChipsComing`). */
+  reactionsComing?: (message: ChatMessage) => number;
   /**
    * The quotes of the messages replies answer (`useReplyQuotes`, #8205),
    * each row reading its own; a thread's replies answer none, so it has none.

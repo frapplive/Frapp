@@ -51,18 +51,13 @@ import { Face } from "../ui/face";
 import { IconButton } from "../ui/icon-button";
 import { FactSymbol } from "../ui/fact-symbol";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { RecordBars } from "../ui/record-bars";
 import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody, usePaneWidth } from "../ui/pane";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { AddLine, Sortable, type SortableRow } from "../ui/sortable";
-import {
-  EmptyLine,
-  ErrorCard,
-  Skeleton,
-  SkeletonLine,
-  SkeletonRow,
-} from "../ui/states";
+import { EmptyLine, ErrorCard } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
 import { actionFailure, useFailureToast } from "../ui/failure-toast";
@@ -287,14 +282,7 @@ function TaskPageBody({
 }) {
   switch (page.status) {
     case "loading":
-      return (
-        <Skeleton label={TASK_PAGE_WORDS.loading}>
-          <SkeletonLine />
-          <SkeletonLine />
-          <SkeletonRow />
-          <SkeletonRow />
-        </Skeleton>
-      );
+      return <RecordBars label={TASK_PAGE_WORDS.loading} />;
     case "gone":
       return <EmptyLine>{TASK_PAGE_WORDS.gone}</EmptyLine>;
     case "error":

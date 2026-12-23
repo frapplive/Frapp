@@ -263,7 +263,7 @@ type Phase =
  *
  * - Open, signed out: "Leo, your room is ready.", who extended it and until
  *   when, the house with your room kept on the class's floor, and the ways
- *   in under "Sign in with your rush email, l•••@state.edu".
+ *   in under "Sign in with l•••@state.edu".
  * - Open, signed in: "You have a bid, Leo.", the class and the day, the
  *   house, the one-yes rule, Hold to accept and Say no under it.
  * - Joined: your window lights with a ring; "Welcome home,

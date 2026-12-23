@@ -14,7 +14,7 @@ import type { CalendarData, CalendarTask } from "@repo/hooks";
 const BUDGET_MS = 1_500;
 
 // Thursday, December 3, at noon, built from local parts so the days hold
-// in any time zone (`mobile-tests-tokyo` too).
+// in any time zone (CI runs them in Tokyo too).
 const NOW = new Date(2026, 11, 3, 12, 0);
 const at = (offset: number, hour: number) =>
   new Date(2026, 11, 3 + offset, hour, 0).toISOString();

@@ -6,14 +6,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { WORKFLOW_DIR, workflowJobs, workflowSteps } from "./helpers/workflow-yaml.mjs";
+import { WORKFLOW_DIR, evaluate, workflowJobs, workflowSteps } from "./helpers/workflow-yaml.mjs";
 import { CI_CHECKS } from "../lib/required-checks.mjs";
 
 // Pins `web-app-walk` (#8054): the one check that runs the web app for real
 // before a change merges. It is worth nothing the day it can't go red, and
 // there are three quiet ways to get there: the job made advisory, the walk
-// skipped (its spec runs only when APP_WALK is set), or the job no longer run
-// on the changes that can break what it walks.
+// skipped (its spec runs only when APP_WALK is set), or the walk no longer run
+// on the changes that can break it. The floor and the landing fold share its
+// machine (#8810); moved-checks.test.mjs holds those.
 
 const CI_YML = join(WORKFLOW_DIR, "ci.yml");
 const WALK = fileURLToPath(new URL("../web-walk.sh", import.meta.url));
@@ -36,17 +37,32 @@ describe(`${JOB}: the app walked on a real stack`, () => {
     assert.doesNotMatch(String(job.keys.get("continue-on-error") ?? ""), /true/);
     for (const [step, name] of [[stack, "brings up the stack"], [walk, "runs the walk"]]) {
       assert.equal(step.length, 1, `one step ${name}`);
-      assert.equal(step[0].if, null, `the step that ${name} runs whenever the job does`);
       assert.doesNotMatch(step[0].body, /continue-on-error/);
     }
     assert.ok(steps.indexOf(stack[0]) < steps.indexOf(walk[0]), "the stack comes first");
   });
 
-  it("runs on a web change and on an API change, the two halves of what it walks", () => {
+  it("walks on a push, a web change and an API change, whatever ran before it on the machine", () => {
     assert.equal(
       job.if,
-      "${{ needs.changes.outputs.skip_suite != 'true' && (github.event_name == 'push' || needs.changes.outputs.web == 'true' || needs.changes.outputs.api == 'true') }}",
+      "${{ needs.changes.outputs.skip_suite != 'true' && (github.event_name == 'push' || needs.changes.outputs.web == 'true' || needs.changes.outputs.api == 'true' || needs.changes.outputs.landing == 'true') }}",
     );
+    const brings = (event, changed) =>
+      evaluate(stack[0].if, {
+        cancelled: false,
+        github: { event_name: event },
+        needs: { changes: { outputs: Object.fromEntries(["web", "api", "landing"].map((path) => [path, String(changed === path)])) } },
+        steps: { ready: { outcome: "success" } },
+      });
+    for (const event of ["pull_request", "merge_group"]) {
+      assert.equal(brings(event, "web"), true, event);
+      assert.equal(brings(event, "api"), true, event);
+      assert.equal(brings(event, "landing"), false, `${event}: the landing site isn't on the stack`);
+    }
+    assert.equal(brings("push", null), true);
+    // A stack that failed is already red; the floor or the fold failing doesn't stop the walk.
+    assert.equal(walk[0].if, "${{ !cancelled() && steps.stack.outcome == 'success' }}");
+    assert.match(stack[0].body, /^\s*id: stack$/m);
   });
 
   // The counts still differ by one between runs (#7901), so they never
@@ -57,10 +73,14 @@ describe(`${JOB}: the app walked on a real stack`, () => {
     assert.ok(steps.indexOf(walk[0]) < steps.indexOf(budget[0]), "the walk that blocks comes first");
     assert.match(budget[0].body, /^\s+continue-on-error: true$/m);
     assert.match(budget[0].body, /^\s+timeout-minutes: \d+$/m, "a hang must not run out the job's own timeout");
-    assert.equal(budget[0].if, "github.event_name == 'push' || needs.changes.outputs.web == 'true'");
+    assert.equal(
+      budget[0].if,
+      "${{ !cancelled() && steps.walk.outcome == 'success' && (github.event_name == 'push' || needs.changes.outputs.web == 'true') }}",
+    );
+    assert.match(walk[0].body, /^\s*id: walk$/m);
     // A step's `continue-on-error` leaves the job green, so the miss is said out loud.
     const said = steps.find((step) => /::warning /.test(step.body));
-    assert.equal(said?.if, "steps.budget.outcome == 'failure'");
+    assert.equal(said?.if, "${{ !cancelled() && steps.budget.outcome == 'failure' }}");
     assert.match(budget[0].body, /^\s+id: budget$/m);
   });
 });
@@ -123,11 +143,11 @@ describe("web-walk.sh", () => {
   });
 
   // Since the flip (#6460) the layout floors run signed in, on this stack
-  // only: in `web-responsive-floor` they skip (`tests/visual/signed-in.ts`).
+  // only: in `npm run test:floor` they skip (`tests/visual/signed-in.ts`).
   it("runs the layout floors with the app walk", () => {
     assert.match(
       text,
-      /^if \[ "\$walk" = app-walk \]; then specs\+=\(responsive-floor document-fit nav-fit composer-width\); fi$/m,
+      /^if \[ "\$walk" = app-walk \]; then specs\+=\(responsive-floor document-fit nav-fit composer-width holds-still\); fi$/m,
     );
     assert.match(text, /npx playwright test "\$\{specs\[@\]\}"/);
   });

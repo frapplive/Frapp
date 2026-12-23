@@ -23,7 +23,7 @@ import { IconButton } from "../ui/button";
 import { Header } from "../ui/header";
 import { LongPress, type MenuEntry } from "../ui/menu";
 import { Screen } from "../ui/screen";
-import { EmptyLine, ErrorCard, Skeleton } from "../ui/states";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonWords } from "../ui/states";
 import { errorToast } from "../ui/toast";
 import {
   AlbumTitleDialog,
@@ -225,7 +225,10 @@ function AlbumsSkeleton() {
             {[0, 1].map((cell) => (
               <View key={cell} style={styles.cell}>
                 <View style={styles.square} />
-                <View style={styles.bar} />
+                <View style={styles.titleBar}>
+                  <SkeletonWords size="body" width="long" />
+                </View>
+                <SkeletonWords size="meta" width="short" />
               </View>
             ))}
           </View>
@@ -252,11 +255,5 @@ const styles = StyleSheet.create({
     borderRadius: radius.group,
     backgroundColor: color.fillActive,
   },
-  bar: {
-    width: "60%",
-    height: space[3],
-    marginTop: space[1.5],
-    borderRadius: radius.bar,
-    backgroundColor: color.fillActive,
-  },
+  titleBar: { marginTop: space[1] },
 });

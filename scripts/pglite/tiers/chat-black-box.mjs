@@ -9,7 +9,7 @@ import {
   setAuth,
   signedIn,
 } from "../probe.mjs";
-import { SERVER_ONLY_ROLES } from "../rls-smoke.mjs";
+import { AUTH_ADMIN_ONLY } from "../rls-smoke.mjs";
 import { readSeeded } from "../chat-read-enforcement.mjs";
 
 // ─── BLACK-BOX policy enforcement (FRA-38) ──────────────────────────────────
@@ -922,10 +922,9 @@ if (readSeeded) {
       // These tables are supposed to carry NO policy a client role can reach,
       // in any command shape, so assert exactly that from the catalog — it
       // covers INSERT/UPDATE/DELETE/ALL without needing a write probe per
-      // command. A policy bound to a server-only role is excluded
-      // (SERVER_ONLY_ROLES): `supabase_auth_admin` is a Supabase-internal role,
-      // not a client, and `members` legitimately carries one such policy, as it
-      // does one for `resources_reader` (#7606, PROOF ONLY).
+      // command. A policy bound to `supabase_auth_admin` alone is excluded
+      // (AUTH_ADMIN_ONLY): it is a Supabase-internal role, not a client, and
+      // `members` legitimately carries one such policy.
       // `permissive = 'PERMISSIVE'` is not optional, and every sibling policy
       // check in this gate filters it for the same reason: a RESTRICTIVE policy
       // can only ever NARROW access, so flagging one would fail CI on a
@@ -937,7 +936,7 @@ if (readSeeded) {
            from pg_policies
           where schemaname = 'public' and tablename = '${table}'
             and permissive = 'PERMISSIVE'
-            and roles::text not in (${[...SERVER_ONLY_ROLES].map((r) => `'${r}'`).join(", ")})`,
+            and roles::text <> '${AUTH_ADMIN_ONLY}'`,
       );
       const anyCmdName = `${table} carries no client-reachable policy of ANY command (covers the write path)`;
       if (clientPolicies.rows.length === 0) {

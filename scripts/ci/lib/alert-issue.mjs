@@ -308,7 +308,7 @@ export async function raiseAlert({
   // When true, an existing alert's BODY is rewritten to `buildIssueBody()` on
   // every raise, not just at creation. Opt-in, because it overwrites whatever
   // is there. Callers that encode machine-readable state in the body (see
-  // staging-conformance.mjs's failing-assertion marker) need the body to track
+  // production-auth-conformance.mjs's failing-assertion marker) need the body to track
   // the current failure set; deploy-alert.mjs does not and leaves this off.
   refreshBodyOnRaise = false,
   lookup,
@@ -360,7 +360,7 @@ export async function raiseAlert({
     patch.assignees = withOwnerAssigned(target);
   }
   // The previous body is handed to the builder so a caller can merge state it
-  // keeps there (see staging-conformance.mjs's failing-assertion marker)
+  // keeps there (see production-auth-conformance.mjs's failing-assertion marker)
   // instead of clobbering it with only what is true this run.
   //
   // On a REOPEN the previous body is deliberately withheld: the alert was

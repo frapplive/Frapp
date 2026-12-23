@@ -128,8 +128,8 @@ export interface PendingInvite extends InvitePreview {
  * `email_confirmed_at` is set by a confirmed sign-up or a sign-in code, or by an
  * OAuth provider that reports the address verified. Hosted projects require
  * confirmation (docs/ops/deployment/supabase.md#auth-settings-hosted-dashboard-or-management-api),
- * and `auth-email-confirm` in scripts/ci/staging-conformance.mjs asserts it
- * daily on both, because with autoconfirm on anyone could claim an invitee's
+ * and `auth-email-confirm` in scripts/ci/lib/conformance-checks.mjs asserts it
+ * daily on production, because with autoconfirm on anyone could claim an invitee's
  * address. A pending
  * email change sits in `new_email`, not `email`, until it is confirmed too.
  */
@@ -162,6 +162,13 @@ export function inviteStatus(invite: Invite, now = new Date()): InviteStatus {
  * the state, not a direction, as the profile's dashed chip says it.
  */
 export const NO_BASE_ROLE_JOIN_BODY = 'No base role yet';
+
+/**
+ * The same notice for everyone else. Not "New member": the person may be a
+ * senior or a grad only now getting on Frapp, and New Member is a role
+ * (#8818).
+ */
+export const JOIN_BODY = 'Now in the chapter on Frapp';
 
 /**
  * What the invite's sender is told when someone joins with it (#5625): their
@@ -1461,8 +1468,8 @@ export class InviteService {
     if (refusal) throw inviteRoleOutOfReach();
 
     // Last before the claim, so every refusal above answers with what is
-    // actually wrong, and a warning leaves the token for "Join as a new
-    // member" (#5775).
+    // actually wrong, and a warning leaves the token for "Join with
+    // this account" (#5775).
     if (existingMemberCheck) {
       const message = await this.possibleExistingMember(
         userId,
@@ -1563,7 +1570,9 @@ export class InviteService {
     invite: Invite,
     member: { id: string; order_number?: number | null },
   ): Promise<void> {
-    if (invite.reusable || !invite.email) return;
+    // Not told by its address: a seat loses that when the person deletes their
+    // account (#8769) and can still be redeemed.
+    if (invite.reusable) return;
     try {
       const bid = await this.bidRepo.findBySeatInvite(invite.id);
       if (!bid?.pledge_class_id || bid.chapter_id !== invite.chapter_id) return;
@@ -1772,10 +1781,8 @@ export class InviteService {
         );
         if (recipients.length === 0) return;
         await this.notificationService.notifyMembers(chapterId, recipients, {
-          title: name ? `${name} joined` : 'A new member joined',
-          body: needsBase
-            ? NO_BASE_ROLE_JOIN_BODY
-            : 'New member of the chapter',
+          title: name ? `${name} joined` : 'Someone joined',
+          body: needsBase ? NO_BASE_ROLE_JOIN_BODY : JOIN_BODY,
           priority: 'NORMAL',
           category: 'members',
           data,

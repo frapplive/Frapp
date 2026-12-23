@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { CI, REPO, changesStep, filterList, relativeReads, sourceFiles } from "./helpers/source-reads.mjs";
+import { CI, REPO, changesStep, filterList, relativeReads, rootReads, sourceFiles } from "./helpers/source-reads.mjs";
 import { workflowJobs } from "./helpers/workflow-yaml.mjs";
-import { CI_CHECKS } from "../lib/required-checks.mjs";
+import { CI_CHECKS, MOVED_CHECKS } from "../lib/required-checks.mjs";
 
 // A PR or merge queue entry that changes only docs/, spec/ and help/ skips the CI
 // suite (#5141): ci.yml's `changes` sets `skip_suite`, and every job but a few
@@ -20,17 +20,17 @@ import { CI_CHECKS } from "../lib/required-checks.mjs";
 //    `../` path, `${__dirname}/../` included, that resolves into docs/ or
 //    spec/, or a quoted literal starting `docs/` or `spec/`. Reads built
 //    any other way are invisible to it. scripts/ is not scanned: its checks
-//    that read docs run in the three DOC_READERS jobs (ci-scripts-tests runs
-//    every test under scripts/ci/__tests__, migration-safety reads the
-//    migration ledgers through scripts/ci/lib/ops-docs.mjs, secret-scan reads
-//    everything), and the scripts the skipping jobs run read none (checked
+//    that read docs run in the DOC_READERS job, ci-scripts-tests (every test
+//    under scripts/ci/__tests__; the migration check, which reads the
+//    migration ledgers through scripts/ci/lib/ops-docs.mjs; the secret scan,
+//    which reads everything), and the scripts the skipping jobs run read none (checked
 //    2026-11-16);
 //  - a filter that fails, or a PR past GitHub's 3000-file listing, never skips.
 
 /** Jobs that read docs, and so run on a docs-only change. */
-const DOC_READERS = ["ci-scripts-tests", "secret-scan", "migration-safety"];
-/** Jobs that never read the gate (queue-tested.test.mjs pins why). */
-const NOT_GATED = ["changes", "packages-build", "main-caches"];
+const DOC_READERS = ["ci-scripts-tests"];
+/** Jobs that never read the gate (queue-tested.test.mjs and moved-checks.test.mjs pin why). */
+const NOT_GATED = ["changes", "main-caches", ...Object.keys(MOVED_CHECKS)];
 
 const jobs = workflowJobs(CI);
 const byId = new Map(jobs.map((job) => [job.jobId, job]));
@@ -39,10 +39,7 @@ const IN_DOCS = /^(?:docs|spec|help)\//;
 
 /** Every docs/, spec/ or help/ path a source file names as a file to read. */
 function docReadsOf(file, text) {
-  const out = relativeReads(file, text).filter((path) => IN_DOCS.test(path));
-  // Only plain quotes: a backticked `spec/…` is how comments cite a doc.
-  for (const m of text.matchAll(/["']((?:docs|spec|help)\/[^"'\s$]*)["']/g)) out.push(m[1]);
-  return out;
+  return [...relativeReads(file, text), ...rootReads(text)].filter((path) => IN_DOCS.test(path));
 }
 
 describe("docs-only changes skip the CI suite (#5141)", () => {

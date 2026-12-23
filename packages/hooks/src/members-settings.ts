@@ -2,7 +2,6 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
-import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
 import {
   MEMBER_FIELDS_COPY,
   NICKNAME_COPY,
@@ -13,7 +12,6 @@ import {
 } from "@repo/validation";
 import { defaultInviteRoleChoices, parseChapterRoles } from "./chapter-roles";
 import { settingsOnPage, type SettingsPagesContext } from "./settings-pages";
-import { useCurrentChapter } from "./use-chapters";
 import { useCustomFields, useUpdateCustomField } from "./use-custom-fields";
 import { useActiveChapterId } from "./use-frapp-client";
 import {
@@ -36,6 +34,8 @@ import {
 } from "./use-org-config";
 import { useRoles } from "./use-roles";
 import type { Tell } from "./use-failure-line";
+
+export { useClassWords } from "./use-class-words";
 
 /**
  * Settings › Chapter › Members and invites (cutover 3F6, #7448;
@@ -168,18 +168,6 @@ export function movedList<T>(
   if (moved === undefined) return [...list];
   next.splice(to, 0, moved);
   return next;
-}
-
-/** The chapter's own words for a pledge class and a member's number. */
-export function useClassWords(): { classTerm: string; orderTerm: string } {
-  const chapter = useCurrentChapter().data;
-  return useMemo(() => {
-    const words = memberViewVocabulary(chapter);
-    return {
-      classTerm: vocab("class", words),
-      orderTerm: vocab("order", words),
-    };
-  }, [chapter]);
 }
 
 /**

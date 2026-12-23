@@ -110,7 +110,7 @@ npm run test:floor -w apps/web
 That runs every spec under `apps/web/tests/visual/`: signed out, the 375px floor
 of `/` and sign-in. The app's own pages are measured signed in with the app walk
 since the flip (#6460), so `responsive-floor.spec.ts`, `document-fit.spec.ts`,
-`nav-fit.spec.ts` and `composer-width.spec.ts` skip here ([`tests/visual/README.md`](../../../apps/web/tests/visual/README.md)). It stores no baseline and compares no pixels, so
+`nav-fit.spec.ts`, `composer-width.spec.ts` and `holds-still.spec.ts` skip here ([`tests/visual/README.md`](../../../apps/web/tests/visual/README.md)). It stores no baseline and compares no pixels, so
 there is no regeneration ritual and no browser-revision sensitivity: any
 Chromium Playwright will launch gives the same answer. Prefix with `CI=true` to
 match CI's `workers: 1` and `forbidOnly` exactly when reproducing a failure.
@@ -119,7 +119,7 @@ A failure names the offending route, the widest element inside `<main>`, its
 width against the budget, and its classes, so there is no artifact to download —
 the log is the diagnosis.
 
-The gate runs as **`web-responsive-floor`**, a required check. It is path-gated:
+The gate runs as a step of **`web-app-walk`**, a required check. It is path-gated:
 every push to `main` the queue didn't already test runs it, and a pull request or merge queue entry unless every file it changes is in an area web never reads
 (the other apps, `docs/`, `spec/`: the `web` filter in `ci.yml`'s `apps` step), so a docs- or
 API-only PR skips it, on its PR and in the queue.

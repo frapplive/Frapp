@@ -30,7 +30,7 @@ export class ReleaseRingController {
   @ApiOperation({
     summary: 'Get the caller’s release ring',
     description:
-      "The caller's own ring when an officer set one, else beta for an active member of a beta chapter, else stable. The apps read it with their first screen, as `GET /v1/bootstrap`'s `release_ring`.",
+      "The caller's own ring when an officer set one, else beta for a member of a beta chapter, else stable. The apps read it with their first screen, as `GET /v1/bootstrap`'s `release_ring`.",
   })
   @ApiOkResponse({ type: ReleaseRingDto })
   get(@CurrentUser('id') userId: string): Promise<ReleaseRingDto> {

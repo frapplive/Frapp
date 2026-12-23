@@ -119,6 +119,7 @@ import type {
   MeetingNoMinutes,
   MeetingNote,
   MeetingRecording,
+  MeetingSummary,
   MeetingTemplate,
   Member,
   MemberAppSeen,
@@ -166,8 +167,6 @@ import type {
   SemesterArchive,
   ServiceEntry,
   ServiceLeaderboardRow,
-  StagingAppBuild,
-  StagingAppRuntime,
   StripeWebhookEvent,
   StudyHourRequirement,
   StudyHoursEntry,
@@ -401,10 +400,6 @@ export interface Database {
       schools: TableDefinition<School>;
       semester_archives: TableDefinition<SemesterArchive>;
       service_entries: TableDefinition<ServiceEntry>;
-      /** `20261202205044` (#6487): Frapp Staging binaries a tester can install. */
-      staging_app_builds: TableDefinition<StagingAppBuild>;
-      /** `20261202205044` (#6487): the runtime staging last published an update for. */
-      staging_app_runtime: TableDefinition<StagingAppRuntime>;
       stripe_webhook_events: TableDefinition<StripeWebhookEvent>;
       study_hour_requirements: TableDefinition<StudyHourRequirement>;
       study_sessions: TableDefinition<StudySession>;
@@ -1116,30 +1111,6 @@ export interface Database {
         Args: { p_user_id: string; p_verification_id: string };
         Returns: undefined;
       };
-      /**
-       * `20261211033614` (#7606, PROOF ONLY) — the folders a member sees,
-       * each with their level, as `{row, my_level, my_can_add}[]` JSON
-       * (`readFoldersAnswer`).
-       */
-      document_folders_for: {
-        Args: { p_chapter_id: string; p_user_id: string };
-        Returns: unknown;
-      };
-      /**
-       * `20261211033614` (#7606, PROOF ONLY) — the documents a member sees,
-       * as `{documents, minutes}` JSON (`readDocumentsAnswer`).
-       */
-      documents_list_for: {
-        Args: {
-          p_chapter_id: string;
-          p_user_id: string;
-          p_by_folder: boolean;
-          p_folder: string | null;
-          p_title_pattern: string | null;
-          p_with_minutes: boolean;
-        };
-        Returns: unknown;
-      };
       /** `20261222211308` (#8758). Takes a member off the study list; false when they weren't on it. */
       end_study_hour_requirement: {
         Args: { p_chapter_id: string; p_user_id: string; p_week: string };
@@ -1748,6 +1719,28 @@ export interface Database {
                 chat_notices?: Notification[];
               })
           | null;
+      };
+      /**
+       * `20261223031801` (#7606). The files a Resources list needs, and the
+       * folders, minutes, events and groups that decide who sees each; null
+       * for a caller outside the chapter. Every row, with no access rule
+       * applied.
+       */
+      read_resources: {
+        Args: {
+          p_auth_id: string;
+          p_chapter_id: string;
+          p_every_file: boolean;
+        };
+        Returns: {
+          user_id: string;
+          chapter: Chapter;
+          memberships: ChapterGroupMembership[];
+          folders: ChapterDocumentFolder[];
+          files: ChapterDocument[];
+          minutes: MeetingSummary[];
+          events: Event[];
+        } | null;
       };
       /**
        * `20261205014255` (#6611). Records a member's use of an app today, or
