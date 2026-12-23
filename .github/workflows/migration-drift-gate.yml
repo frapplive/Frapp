@@ -188,7 +188,7 @@ jobs:
   # every migration to an EMPTY database, which proves the corpus is
   # self-consistent from zero and cannot prove an INCREMENTAL apply works —
   # production is not an empty database, and `supabase db push` only ever runs
-  # the tail. `migration-safety` and `migration-lock-safety` read the SQL
+  # the tail. `check:migration-safety` and `check:migration-lock-safety` read the SQL
   # without executing it. So the apply against production's real state has
   # never been rehearsed anywhere before it happened for real.
   #

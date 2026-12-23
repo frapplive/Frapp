@@ -52,7 +52,7 @@ export function parseRequiredEnvVars(source) {
   return names;
 }
 
-/** `api-docker-build` job body; next sibling job is `api-contract-check`. */
+/** One job's body, up to the next job. */
 function extractCiJob(yaml, jobId) {
   const lines = yaml.split("\n");
   const start = lines.findIndex((line) => line === `  ${jobId}:`);

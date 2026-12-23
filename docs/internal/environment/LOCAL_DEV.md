@@ -119,7 +119,7 @@ A failure names the offending route, the widest element inside `<main>`, its
 width against the budget, and its classes, so there is no artifact to download —
 the log is the diagnosis.
 
-The gate runs as **`web-responsive-floor`**, a required check. It is path-gated:
+The gate runs as a step of **`web-app-walk`**, a required check. It is path-gated:
 every push to `main` the queue didn't already test runs it, and a pull request or merge queue entry unless every file it changes is in an area web never reads
 (the other apps, `docs/`, `spec/`: the `web` filter in `ci.yml`'s `apps` step), so a docs- or
 API-only PR skips it, on its PR and in the queue.

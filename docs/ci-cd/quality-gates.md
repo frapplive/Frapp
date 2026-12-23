@@ -16,7 +16,7 @@ Advisory today, and what each waits for:
 | API against its database (`api-integration-tests`) and request budgets | Paul decides when each becomes required. |
 | The phone app's walk | It gates phone updates instead ([§ The emulator walk](#the-emulator-walk)). |
 | Android Kotlin compile ([`mobile-native-compile.yml`](../../.github/workflows/mobile-native-compile.yml)) | It has to move into `ci.yml` first (below). |
-| `migration-lock-safety` | Its findings need a baseline. |
+| Squawk over changed migrations (a step of `lint-and-typecheck`) | Its findings need a baseline. |
 | oasdiff against the pull request's base | The web app ships with the API change. |
 | `nestjs-typed` | It has a backlog and is set to `warn`. |
 | knip (`npm run check:knip`) | Local only until its backlog is cleared ([#4544](https://github.com/frapplive/Frapp/issues/4544)). |
@@ -26,11 +26,13 @@ Before you add or change a required check:
 
 - `CI_CHECKS` is also what Deploy production judges a commit by, so a check added there blocks production from that merge on.
 - A command runs in one job and not in two, because GitHub gives a free account 20 machines at once and each extra job waits for one. `ci-runs-once.test.mjs` holds it (#8636).
+- Add a short check as a step of a job that is already set up, not as a job of its own: setup costs a machine about 35 seconds. Give the step `if: ${{ !cancelled() && steps.ready.outcome == 'success' }}`, so a check that failed before it doesn't hide its result. Nine checks moved that way in #8810, and their old names still report, always skipped, until Paul applies a roster without them ([how](../ops/github-branch-protection-runbook.md#dropping-the-nine-moved-names)). `moved-checks.test.mjs` holds each to its new job.
 - A job skipped by its own `if:` counts as passed. A workflow skipped by `paths:` never reports, so a required check inside one waits forever. Put it in `ci.yml` behind the `changes` job.
 - A job that a required job `needs:` must be required too, or its failure skips the required one, which then passes.
 - Its workflow has to run on `merge_group`, or the queue waits forever.
-- A file a gated job reads from outside its own folders goes in that job's list in the `changes` job (`web_reads`, `api_reads`, `mobile_reads`, `docs_reads`). Without it, a change to that file skips the job.
-- A change that touches only `docs/`, `spec/` or `help/` skips every suite except `ci-scripts-tests`, `secret-scan` and `migration-safety`.
+- A file a gated job reads from outside its own folders goes in that job's list in the `changes` job (`web_reads`, `api_reads`, `mobile_reads`, `landing_reads`, `docs_reads`). Without it, a change to that file skips the job. `app-filter-coverage.test.mjs` fails and names the file when an app's job runs, imports or reads one that no list has. It reads paths from the source, so it can't see one put together from variables.
+- What no app's jobs read (docs, `.github/`, the console, CI's own scripts, What's new text) is the `app` list in the same job, and each area's list starts from it. Add a folder there only when nothing in the apps uses it, and prove that by running the suites under `strace -f -e trace=openat`: the first try missed three files that way (#8814). A spec that needs What's new notes writes its own, so a new note can't break it (#8814).
+- A change that touches only `docs/`, `spec/` or `help/` skips every suite except `ci-scripts-tests`, which holds the checks that read docs.
 - A push to `main` that the queue already tested skips the suites too, so read the queue run's results, not the skips. Re-running that push run tests in full.
 
 Traps in single checks:
