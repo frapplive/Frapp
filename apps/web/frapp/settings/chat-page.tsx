@@ -207,6 +207,10 @@ function BlockedMembers({ onBack }: { onBack: () => void }) {
   const { avatarFor, avatarTintFor } = useMemberDisplayNames();
   const [asking, setAsking] = useState<BlockedPerson | null>(null);
   const unblock = useUnblockPersonAsk(asking);
+  const note =
+    blocked.status === "unavailable" && people.length > 0
+      ? BLOCKED_MEMBERS_STALE
+      : blocked.scope;
 
   return (
     <section className="fr:flex fr:flex-col fr:gap-1">
@@ -270,11 +274,9 @@ function BlockedMembers({ onBack }: { onBack: () => void }) {
           ))}
         </Group>
       )}
-      <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
-        {blocked.status === "unavailable" && people.length > 0
-          ? BLOCKED_MEMBERS_STALE
-          : blocked.scope}
-      </p>
+      {note ? (
+        <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">{note}</p>
+      ) : null}
       <AskFirst
         open={asking !== null}
         onClose={() => setAsking(null)}

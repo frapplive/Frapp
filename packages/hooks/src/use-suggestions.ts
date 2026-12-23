@@ -594,6 +594,7 @@ function useSuggestionWrites() {
 export type SuggestionAsk =
   | { of: "delete"; id: string }
   | { of: "remove"; id: string }
+  | { of: "built"; id: string }
   | { of: "deleteComment"; id: string; commentId: string }
   | { of: "removeComment"; id: string; commentId: string }
   | { of: "merge"; id: string; into: Pick<SuggestionCard, "id" | "title"> }
@@ -622,6 +623,8 @@ export function useSuggestionAsk(
     if (ask.of === "delete" || ask.of === "remove") {
       await writes[ask.of](ask.id);
       onGone();
+    } else if (ask.of === "built") {
+      await writes.setState(ask.id, "built");
     } else if (ask.of === "merge") {
       onMerged(await writes.merge(ask.id, ask.into.id));
     } else if (ask.of === "block") {
@@ -657,6 +660,15 @@ export function useSuggestionAsk(
         danger: true,
         done: WORDS.commentRemoved,
         failed: WORDS.removeFailed,
+        run,
+      };
+    case "built":
+      return {
+        title: WORDS.builtTitle,
+        line: WORDS.builtBody,
+        commit: WORDS.menuBuilt,
+        done: WORDS.builtDone,
+        failed: WORDS.stateFailed,
         run,
       };
     case "merge":
@@ -713,7 +725,7 @@ export function suggestionAskFor(
     : { of: action, id: suggestion.id };
 }
 
-/** Building, Built, Open, Closed: Frapp's team, at once. */
+/** Building, Open, Closed: Frapp's team, at once. Built is asked first. */
 export function useSetSuggestionState(tell: Tell) {
   const writes = useSuggestionWrites();
   const set = useMutation({

@@ -31,19 +31,41 @@ export function SuggestionRow({
 }: {
   card: SuggestionCard;
   current: boolean;
-  /** A phone's window: no faces, and one mark under the comments. */
+  /** A phone's window: no faces and no day, and the marks under the name. */
   tight: boolean;
   menu: () => readonly MenuEntry[];
   onOpen: () => void;
   onUpvote: (card: SuggestionCard) => void;
 }) {
+  const comments = (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "fr:flex fr:items-center fr:gap-1.5 fr:text-meta fr:text-text-muted",
+        // Every row's symbol under the last one's, whatever the count.
+        !tight && "fr:w-10",
+      )}
+    >
+      <S.thread className="fr:size-icon-small fr:shrink-0" />
+      {card.comments.toLocaleString("en-US")}
+    </span>
+  );
   return (
     <Row
       lead={<UpvoteTile card={card} onUpvote={onUpvote} />}
       title={<EmojiText text={card.title} />}
       wrap={tight}
-      // The title keeps the room: a phone's window drops the day.
       meta={tight ? suggestionWho(card) : suggestionByline(card)}
+      detail={
+        // The title keeps the room beside the upvote to itself.
+        tight ? (
+          <span className="fr:flex fr:items-center fr:gap-2.5">
+            {comments}
+            <StateSymbol state={card.state} />
+            {card.answered ? <FrappFace size="tiny" /> : null}
+          </span>
+        ) : undefined
+      }
       label={suggestionLabel(card)}
       current={current}
       menu={menu}
@@ -51,37 +73,20 @@ export function SuggestionRow({
       track="Suggestion"
       onOpen={onOpen}
       trailing={
-        <div
-          data-marks=""
-          className={
-            tight
-              ? "fr:flex fr:flex-col-reverse fr:items-end fr:gap-1"
-              : "fr:flex fr:items-center fr:gap-3"
-          }
-        >
-          <StateSymbol state={card.state} />
-          {tight ? null : card.upvote_chapters === null ? (
-            <UpvoterFaces card={card} counted />
-          ) : (
-            <span className="fr:text-meta fr:whitespace-nowrap fr:text-text-muted">
-              {WORDS.chapters(card.upvote_chapters)}
-            </span>
-          )}
-          {card.answered && !(tight && card.state !== "open") ? (
-            <FrappFace />
-          ) : null}
-          <span
-            aria-hidden="true"
-            className={cn(
-              "fr:flex fr:items-center fr:gap-1.5 fr:text-meta fr:text-text-muted",
-              // Every row's symbol under the last one's, whatever the count.
-              !tight && "fr:w-10",
+        tight ? undefined : (
+          <div data-marks="" className="fr:flex fr:items-center fr:gap-3">
+            <StateSymbol state={card.state} />
+            {card.upvote_chapters === null ? (
+              <UpvoterFaces card={card} counted />
+            ) : (
+              <span className="fr:text-meta fr:whitespace-nowrap fr:text-text-muted">
+                {WORDS.chapters(card.upvote_chapters)}
+              </span>
             )}
-          >
-            <S.thread className="fr:size-icon-small fr:shrink-0" />
-            {card.comments.toLocaleString("en-US")}
-          </span>
-        </div>
+            {card.answered ? <FrappFace /> : null}
+            {comments}
+          </div>
+        )
       }
     />
   );
@@ -106,6 +111,9 @@ export function SuggestionMatchRow({
       label={suggestionLabel(card)}
       track="Suggestion match"
       onOpen={onOpen}
+      trailing={
+        card.state === "open" ? undefined : <StateSymbol state={card.state} />
+      }
     />
   );
 }

@@ -168,7 +168,7 @@ export function FaceStack({ children }: { children: ReactNode }) {
 
 const styles = StyleSheet.create({
   stack: { flexDirection: "row" },
-  stacked: { marginLeft: -space[1.5] },
+  stacked: { marginLeft: -space[1] },
   face: {
     flexShrink: 0,
     alignItems: "center",

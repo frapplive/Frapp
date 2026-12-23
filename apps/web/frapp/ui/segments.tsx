@@ -208,7 +208,8 @@ export function ViewSwitch<T extends string>({
   className,
 }: {
   views: readonly SegmentOption<T>[];
-  value: T;
+  /** `null` while the page shows none of them (a search): none is held. */
+  value: T | null;
   onChange: (value: T) => void;
   /** What the views are of, for a screen reader: "Calendar views". */
   label: string;
@@ -223,6 +224,7 @@ export function ViewSwitch<T extends string>({
     return (
       <Picker
         label={label}
+        placeholder={label}
         value={value}
         onChange={onChange}
         align="end"

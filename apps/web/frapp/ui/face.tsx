@@ -158,5 +158,5 @@ export function Face({
  * row's end (R2Tasks, R3EventPast). Pass small `Face`s.
  */
 export function FaceStack({ children }: { children: ReactNode }) {
-  return <span className="fr:flex fr:-space-x-1.5">{children}</span>;
+  return <span className="fr:flex fr:-space-x-1">{children}</span>;
 }

@@ -104,6 +104,20 @@ describe("the board's menus (#8869)", () => {
     expect(result.current.ask.open).toBe(false);
   });
 
+  it("asks before it marks one as built, which tells people", async () => {
+    const { server, result, press } = menus(true);
+    press(result.current.cardRows(card), "built");
+    expect(result.current.ask).toMatchObject({
+      open: true,
+      title: WORDS.builtTitle,
+    });
+    expect(server.writes()).toHaveLength(0);
+    await act(() => result.current.ask.run());
+    expect(server.row("1")?.state).toBe("built");
+    // It is still there to read.
+    expect(app.onGone).not.toHaveBeenCalled();
+  });
+
   it("merges in two steps: pick where, then say yes", async () => {
     const { result, press } = menus(true);
     press(result.current.cardRows(card), "merge");

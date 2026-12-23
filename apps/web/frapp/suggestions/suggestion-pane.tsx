@@ -131,7 +131,7 @@ function Ask({
 }) {
   return (
     <div className="fr:flex fr:flex-col fr:gap-3">
-      <h2 className="fr:m-0 fr:text-title fr:break-words">
+      <h2 className="fr:m-0 fr:text-display-small fr:break-words">
         <EmojiText text={card.title} />
       </h2>
       <div className="fr:flex fr:items-center fr:gap-2.5">

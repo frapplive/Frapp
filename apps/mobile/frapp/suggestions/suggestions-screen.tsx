@@ -94,7 +94,7 @@ export function SuggestionsScreen() {
         header={
           <Header
             lead="back"
-            title={WORDS.title}
+            title={WORDS.titleShort}
             onLead={typed === null ? undefined : shutSearch}
             field={
               typed === null ? undefined : (

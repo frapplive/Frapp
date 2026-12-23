@@ -39,7 +39,10 @@ import {
   suggestionPersonFixture,
   SUGGESTION_VIEWER,
 } from "@repo/hooks/suggestion-fixtures";
-import { SUGGESTION_WORDS as WORDS } from "@repo/validation";
+import {
+  SUGGESTION_TITLE_MAX,
+  SUGGESTION_WORDS as WORDS,
+} from "@repo/validation";
 import { SuggestionScreen } from "@/frapp/suggestions/suggestion-screen";
 import { SuggestionsScreen } from "@/frapp/suggestions/suggestions-screen";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -159,6 +162,9 @@ describe("the list (#8869)", () => {
     expect(find(/^Dark icons\. Another chapter/)).not.toHaveLength(0);
     expect(find(/^Carpool list\. You.*Building/)).not.toHaveLength(0);
     expect(text()).not.toContain(WORDS.views.unanswered);
+    // The whole name is cut on most iPhones.
+    expect(text()).not.toContain(WORDS.title);
+    expect(text()).toContain(WORDS.titleShort);
   });
 
   it("upvotes from the row without opening it, and opens it on a tap", async () => {
@@ -241,6 +247,17 @@ describe("New suggestion", () => {
     ]);
     expect(router.push).toHaveBeenCalledWith("/suggestion?id=made-1");
     expect(find(WORDS.titleLabel, "onChangeText")).toHaveLength(0);
+  });
+
+  it("wraps a long one so all of it can be read back, and stops at the most", async () => {
+    await open(board());
+    expect(field(WORDS.titleLabel).props).toMatchObject({
+      multiline: true,
+      maxLength: SUGGESTION_TITLE_MAX,
+      placeholder: WORDS.titlePlaceholder,
+    });
+    await type(WORDS.titleLabel, "Split the\ndues");
+    expect(field(WORDS.titleLabel).props.value).toBe("Split the dues");
   });
 
   it("shows the ones already asking for it, to upvote instead", async () => {

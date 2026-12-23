@@ -6,6 +6,8 @@ import {
   useSuggestionForm,
 } from "@repo/hooks/use-suggestions";
 import {
+  SUGGESTION_DETAILS_MAX,
+  SUGGESTION_TITLE_MAX,
   SUGGESTION_WORDS as WORDS,
   type Suggestion,
   type SuggestionCard,
@@ -67,6 +69,7 @@ export function SuggestionFormPane({
           data-grows
           rows={1}
           value={form.draft.title}
+          maxLength={SUGGESTION_TITLE_MAX}
           placeholder={WORDS.titlePlaceholder}
           aria-label={WORDS.titleLabel}
           onChange={(event) =>
@@ -99,6 +102,7 @@ export function SuggestionFormPane({
           <TextArea
             rows={5}
             value={form.draft.details}
+            maxLength={SUGGESTION_DETAILS_MAX}
             placeholder={WORDS.detailsPlaceholder}
             aria-label={WORDS.detailsLabel}
             onChange={(event) => form.set({ details: event.target.value })}

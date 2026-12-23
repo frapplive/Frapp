@@ -146,6 +146,8 @@ const plural = (count: number, one: string, many: string): string =>
 export const SUGGESTION_WORDS = {
   door: "Suggestions for Frapp",
   title: "Suggestions for Frapp",
+  /** The page's name where the whole of it doesn't fit: a phone's width. */
+  titleShort: "Suggestions",
   one: "Suggestion",
   add: "New suggestion",
   edit: "Edit suggestion",
@@ -241,12 +243,16 @@ export const SUGGESTION_WORDS = {
   block: "Block",
   blocked: "Blocked",
   someoneBlocked: "Someone at another chapter",
-  /** Under Blocked members once one of them is from the board. */
+  /** Under Blocked members when some are from the board and some aren't. */
   blocksScope: "Blocks on your chapter's members apply in this chapter only.",
   unblockTitle: "Unblock this person?",
   unblockBody: "You'll see their suggestions and comments again.",
   unblock: "Unblock",
   unblocked: "Unblocked",
+  builtTitle: "Mark this as built?",
+  builtBody:
+    "Whoever wrote it and everyone who upvoted it are told, the first time only.",
+  builtDone: "Marked as built",
   mergeTitle: "Merge into another",
   mergeConfirmTitle: "Merge these two?",
   mergeConfirmBody: (into: string) =>

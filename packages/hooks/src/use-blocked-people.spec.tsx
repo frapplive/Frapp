@@ -71,6 +71,15 @@ describe("Settings' Blocked members (#8869)", () => {
     expect(result.current.list.scope).toBe(BLOCKED_MEMBERS_SCOPE);
   });
 
+  it("says nothing about your chapter's members when none is on it", async () => {
+    const { result } = blocked({
+      blocks: [{ id: "b1", created_at: new Date().toISOString() }],
+    });
+    await waitFor(() => expect(result.current.list.people).toHaveLength(1));
+    expect(result.current.list.people[0]).toMatchObject({ when: "Today" });
+    expect(result.current.list.scope).toBeNull();
+  });
+
   it("never asks a council's space for the board's blocks", async () => {
     const { server, result } = blocked({ members: ["tess"], kind: "council" });
     await waitFor(() => expect(result.current.list.status).toBe("ready"));

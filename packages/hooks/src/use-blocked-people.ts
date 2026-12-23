@@ -1,5 +1,5 @@
 import { BLOCKED_MEMBERS_SCOPE } from "@repo/chat-core/block-copy";
-import { formatDay } from "@repo/formatting";
+import { formatChangedDay } from "@repo/formatting";
 import { SUGGESTION_WORDS, memberFallbackLabel } from "@repo/validation";
 import { useHeld, useUnblockAsk, type AskFirstWords } from "./ask-first";
 import { useMemberDisplayNames } from "./use-members";
@@ -49,18 +49,21 @@ export function useBlockedPeople() {
       from: "suggestions" as const,
       blockId: block.id,
       name: SUGGESTION_WORDS.someoneBlocked,
-      when: formatDay(block.created_at) ?? undefined,
+      when: formatChangedDay(block.created_at) ?? undefined,
     })),
   ];
+  const from = new Set(people.map((person) => person.from));
   const failed = members.status === "unavailable" || others.isError;
   const waiting =
     members.status === "loading" || (hasBoard && others.isPending);
   return {
     people,
-    /** How far these blocks reach: the board's own hold in every chapter. */
-    scope: people.some((person) => person.from === "suggestions")
-      ? SUGGESTION_WORDS.blocksScope
-      : BLOCKED_MEMBERS_SCOPE,
+    /** How far the blocks on your chapter's members reach, if any is listed. */
+    scope: !from.has("suggestions")
+      ? BLOCKED_MEMBERS_SCOPE
+      : from.has("chapter")
+        ? SUGGESTION_WORDS.blocksScope
+        : null,
     status: failed
       ? ("unavailable" as const)
       : waiting

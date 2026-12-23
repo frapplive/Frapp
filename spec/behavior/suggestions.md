@@ -36,7 +36,7 @@ One board, shared by every chapter: members suggest things for Frapp to build or
 - Merging moves the upvotes and comments to the one that stays, keeps the words as a comment, and can't be undone. An old link opens the one that stays.
 - Deleting your own never takes down what somebody else had merged into it. Theirs takes its place, with everyone's upvotes and comments.
 - Removed is for what shouldn't be there, and it is gone for everyone. Closed is for what won't be built, and it stays readable.
-- The writer hears when Frapp answers. The writer and everyone who upvoted hear when it is built, the first time only, and only in a chapter they are still in. Nobody is told that a suggestion was closed, merged or removed.
+- The writer hears when Frapp answers. The writer and everyone who upvoted hear when it is built, the first time only, and only in a chapter they are still in. Nobody is told that a suggestion was closed, merged or removed. Because telling people can't be taken back, marking one built asks first; the other states don't.
 
 ## Blocking and reporting
 

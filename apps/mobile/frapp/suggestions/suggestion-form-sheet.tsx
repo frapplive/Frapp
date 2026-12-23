@@ -10,9 +10,10 @@ import {
   type Suggestion,
   type SuggestionCard,
 } from "@repo/validation";
+import { FormTitle } from "../calendar/form-rows";
 import { color, space, text } from "../theme";
 import { useFailureToast } from "../ui/failure-toast";
-import { TextArea, TextField } from "../ui/field";
+import { TextArea } from "../ui/field";
 import { Group } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
@@ -66,13 +67,15 @@ export function SuggestionFormSheet({
     >
       <View style={styles.body}>
         {form.restored ? <DraftRestored onDiscard={form.discard} /> : null}
-        <TextField
+        <FormTitle
           autoFocus={!editing}
+          multiline
           value={form.draft.title}
+          label={WORDS.titleLabel}
           placeholder={WORDS.titlePlaceholder}
-          accessibilityLabel={WORDS.titleLabel}
           maxLength={SUGGESTION_TITLE_MAX}
-          onChangeText={(title) => form.set({ title })}
+          // One line, however many it wraps to.
+          onChange={(title) => form.set({ title: title.replace(/\n/g, " ") })}
         />
         {form.matches.length > 0 ? (
           <View>

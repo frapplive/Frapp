@@ -46,7 +46,8 @@ export function MergeDialog({
           onChange={setTyped}
           placeholder={WORDS.search(board.total)}
         />
-        <div className="fr:max-h-picker-list fr:overflow-y-auto">
+        {/* One height, so the search stays put as the list narrows. */}
+        <div className="fr:h-picker-list fr:overflow-y-auto">
           {board.read.isError && others.length === 0 ? (
             <ErrorCard
               title={WORDS.loadFailed}

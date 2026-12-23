@@ -14,7 +14,10 @@ import {
   suggestionPersonFixture,
   SUGGESTION_VIEWER,
 } from "@repo/hooks/suggestion-fixtures";
-import { SUGGESTION_WORDS as WORDS } from "@repo/validation";
+import {
+  SUGGESTION_TITLE_MAX,
+  SUGGESTION_WORDS as WORDS,
+} from "@repo/validation";
 import { setAddress } from "@/tests/address-search-params";
 
 /**
@@ -24,7 +27,7 @@ import { setAddress } from "@/tests/address-search-params";
  */
 
 const state = vi.hoisted(() => ({
-  form: "wide" as "wide" | "narrow",
+  form: "wide" as "wide" | "narrow" | "rail",
   toast: vi.fn(),
   copy: vi.fn(),
   push: vi.fn(),
@@ -195,6 +198,30 @@ describe("the board on the web (#8869)", () => {
     expect(await screen.findByText('Nothing for "zebra"')).toBeInTheDocument();
   });
 
+  it("holds no view during a search, and a view pressed ends it", async () => {
+    draw(board());
+    await row("Dark icons");
+    const search = screen.getByPlaceholderText("Search 2 suggestions");
+    const held = () => screen.queryByRole("tab", { selected: true });
+    expect(held()).toHaveAccessibleName(WORDS.views.top);
+    await userEvent.type(search, "zebra");
+    expect(await screen.findByText('Nothing for "zebra"')).toBeInTheDocument();
+    expect(held()).toBeNull();
+    await userEvent.click(screen.getByRole("tab", { name: WORDS.views.yours }));
+    expect(search).toHaveValue("");
+    expect(held()).toHaveAccessibleName(WORDS.views.yours);
+    expect(await row("Carpool list")).toBeInTheDocument();
+  });
+
+  it("goes by its short name in a phone's window", async () => {
+    state.form = "rail";
+    draw(board());
+    await row("Dark icons");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      new RegExp(`^${WORDS.titleShort}$`),
+    );
+  });
+
   it("offers the first one to a board with none, and nothing to sort", async () => {
     draw(board({ suggestions: [] }));
     await userEvent.click(
@@ -244,7 +271,7 @@ describe("writing on it", () => {
   });
 
   it("shows the ones already asking for it, to upvote instead", async () => {
-    const server = draw(board({ matches: ["1"] }));
+    const server = draw(board({ matches: ["1", "2"] }));
     await add();
     await userEvent.type(
       screen.getByRole("textbox", { name: WORDS.titleLabel }),
@@ -252,11 +279,23 @@ describe("writing on it", () => {
     );
     const heading = await screen.findByText(WORDS.matches);
     const section = heading.closest("section")!;
+    // One already under way says so.
+    expect(
+      within(section).getAllByRole("button", { name: WORDS.states.building }),
+    ).toHaveLength(1);
     await userEvent.click(
       within(section).getByRole("button", { name: "Upvote, 12 upvotes" }),
     );
     await waitFor(() => expect(server.row("1")?.upvoted).toBe(true));
     expect(param("panel")).toBe("new");
+  });
+
+  it("stops at the longest a suggestion can be, as the phone does", async () => {
+    draw(board());
+    await add();
+    expect(
+      screen.getByRole("textbox", { name: WORDS.titleLabel }),
+    ).toHaveAttribute("maxlength", String(SUGGESTION_TITLE_MAX));
   });
 
   it("asks before it drops what was typed", async () => {

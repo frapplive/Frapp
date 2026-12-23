@@ -82,6 +82,8 @@ export function useSuggestionActions({
     card: SuggestionCard,
     comment?: SuggestionComment,
   ) => {
+    // Built tells people, and telling them can't be taken back.
+    if (action === "built") return setAsk({ of: "built", id: card.id });
     const state = SUGGESTION_ACTION_STATE[action];
     if (state) return setState({ id: card.id, state });
     switch (action) {

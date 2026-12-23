@@ -193,6 +193,10 @@ export function BlockedMembersScreen() {
   const { avatarFor, avatarTintFor } = useMemberDisplayNames();
   const [asking, setAsking] = useState<BlockedPerson | null>(null);
   const unblock = useUnblockPersonAsk(asking);
+  const note =
+    blocked.status === "unavailable" && people.length > 0
+      ? BLOCKED_MEMBERS_STALE
+      : blocked.scope;
 
   return (
     <Screen
@@ -251,11 +255,7 @@ export function BlockedMembersScreen() {
             ))}
           </Group>
         )}
-        <GroupNote>
-          {blocked.status === "unavailable" && people.length > 0
-            ? BLOCKED_MEMBERS_STALE
-            : blocked.scope}
-        </GroupNote>
+        {note ? <GroupNote>{note}</GroupNote> : null}
       </View>
       {/* The same ask a member's page makes (`UnblockDialog`, #7529). */}
       <AskFirst

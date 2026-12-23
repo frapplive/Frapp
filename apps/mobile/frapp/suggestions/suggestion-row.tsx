@@ -53,7 +53,12 @@ export function SuggestionRow({
           {card.state !== "open" || card.answered ? (
             <View style={styles.came}>
               <StateSymbol state={card.state} />
-              {card.answered ? <FrappFace size="tiny" /> : null}
+              {card.answered ? (
+                // Its own box, so the mark lines up with the symbol's middle.
+                <View>
+                  <FrappFace size="tiny" />
+                </View>
+              ) : null}
             </View>
           ) : null}
         </View>
@@ -81,6 +86,9 @@ export function SuggestionMatchRow({
       label={suggestionLabel(card)}
       track="Suggestion match"
       onOpen={onOpen}
+      trailing={
+        card.state === "open" ? undefined : <StateSymbol state={card.state} />
+      }
     />
   );
 }

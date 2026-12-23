@@ -27,6 +27,7 @@ import { cn } from "../ui/cn";
 import { useElementWidth } from "../ui/element-width";
 import { SearchField } from "../ui/field";
 import { MoreSentinel } from "../ui/more-sentinel";
+import { PaneHeaderFoldContext } from "../ui/narrow";
 import { Pane, PaneBody, usePaneEdge } from "../ui/pane";
 import { NewButton, PANE_TIGHT_WIDTH, PaneHeader } from "../ui/pane-header";
 import { Group } from "../ui/row";
@@ -61,7 +62,8 @@ export function SuggestionsPage() {
   const router = useRouter();
   const returnTo = useReturnTo();
   const params = useSearchParams();
-  const single = useWindowForm() !== "wide";
+  const form = useWindowForm();
+  const single = form !== "wide";
   const [typed, setTyped] = useState("");
   const board = useSuggestionBoard(viewIn(params.get(PARAMS.view)), typed);
   const upvote = useSuggestionUpvote(tellAs("suggestions: upvote"));
@@ -147,7 +149,7 @@ export function SuggestionsPage() {
       {single && beside ? null : (
         <Pane>
           <PaneHeader
-            title={WORDS.title}
+            title={form === "rail" ? WORDS.titleShort : WORDS.title}
             action={<NewButton thing="suggestion" onClick={add} />}
             onClose={() => router.push(returnTo(CHAT_PATH))}
           />
@@ -206,15 +208,23 @@ function Board({
           bare && "fr:hidden",
         )}
       >
-        <ViewSwitch
-          label={WORDS.title}
-          track="Suggestion views"
-          views={views}
-          value={view}
-          onChange={(next) => replaceAddress({ [PARAMS.view]: next })}
+        <PaneHeaderFoldContext
           // Four views, for Frapp's team, are wider than a phone's window.
-          className="fr:max-w-full fr:shrink-0 fr:self-start fr:overflow-x-auto"
-        />
+          value={tight && views.length > 3 ? "narrow" : "wide"}
+        >
+          <ViewSwitch
+            label={WORDS.title}
+            track="Suggestion views"
+            views={views}
+            // A search is over all of them, so none is held; one pressed ends it.
+            value={typed.trim() ? null : view}
+            onChange={(next) => {
+              onType("");
+              replaceAddress({ [PARAMS.view]: next });
+            }}
+            className="fr:shrink-0 fr:self-start"
+          />
+        </PaneHeaderFoldContext>
         <SearchField
           size="base"
           value={typed}
