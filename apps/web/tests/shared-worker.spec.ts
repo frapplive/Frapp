@@ -57,18 +57,21 @@ it.each([
   },
 );
 
-it(
-  "names the file that left React waiting, in every file after it",
+it.each([
+  {
+    suite: "stuck",
+    problem: /^Not run: a test in (\S+) never finished its act/,
+  },
+  { suite: "fixed", problem: /^Not run: (\S+) defined leftBehind so that it/ },
+])(
+  "names the file that spoilt the process, in every file after it: $suite",
   { timeout: 60_000 },
-  async () => {
-    const files = await run("stuck", 1);
-    const [culprit, after] = files.sort(
-      (a, b) => a.message.length - b.message.length,
-    );
-    expect(culprit!.assertionResults[0]!.status).toBe("failed");
-    expect(after!.message).toMatch(
-      /^Not run: a test in stuck\/file-\d\.ts never finished its act\(\)/,
-    );
-    expect(culprit!.name).toContain(/stuck\S+/.exec(after!.message)![0]);
+  async ({ suite, problem }) => {
+    const files = await run(suite, 1);
+    const after = files.filter((file) => problem.test(file.message));
+    expect(after).toHaveLength(files.length - 1);
+    const [culprit] = files.filter((file) => !after.includes(file));
+    for (const { message } of after)
+      expect(culprit!.name).toContain(problem.exec(message)![1]);
   },
 );

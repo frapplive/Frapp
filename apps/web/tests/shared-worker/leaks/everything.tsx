@@ -2,10 +2,12 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterAll, expect, it, vi } from "vitest";
-import { greeting } from "./greeting";
 
 /** On `process`, the one thing the runner leaves alone. */
-const shared = process as typeof process & { heard: number };
+const shared = process as typeof process & {
+  heard: () => void;
+  slow?: "loading" | "loaded";
+};
 const { env } = process;
 const globals = globalThis as unknown as Record<string, unknown>;
 
@@ -24,14 +26,20 @@ function Counter({ name }: { name: string }) {
  */
 export function suite(name: string) {
   it(`starts clean in process ${process.pid}`, async () => {
-    shared.heard = 0;
+    expect(shared.slow).not.toBe("loading");
+    const heard = vi.fn();
+    shared.heard = heard;
     expect((await import("./counter")).call()).toBe(1);
-    expect(greeting).toBe("hello");
-    expect((await import("./greeting")).greeting).toBe("hello");
+    // No factory, so it makes its own mock and doesn't take another file's.
+    vi.doMock("./send");
+    expect((await import("./send")).send()).toBe(undefined);
+    expect(process.listenerCount("unhandledRejection")).toBe(1);
 
     expect(env.LEFT_BEHIND).toBe(undefined);
     expect(globals.leftBehind).toBe(undefined);
     expect(structuredClone({ a: 1 })).toEqual({ a: 1 });
+    expect([]).not.toHaveProperty("leftBehind");
+    expect(Math.random()).not.toBe(2);
     expect(vi.isFakeTimers()).toBe(false);
     // Another file's stubs would be undone over what this one set.
     env.STUBBED = globals.stubbed = name;
@@ -50,7 +58,7 @@ export function suite(name: string) {
     expect(new Request("https://a.test") instanceof Request).toBe(true);
     window.dispatchEvent(new Event("left-behind"));
     await new Promise((resolve) => setTimeout(resolve, 60));
-    expect(shared.heard).toBe(0);
+    expect(heard).not.toHaveBeenCalled();
     // jsdom schedules a frame with whatever `setTimeout` is at the time, so one
     // asked for under fake timers used to stop them all.
     await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -70,13 +78,17 @@ export function suite(name: string) {
   it("leaves everything behind", async () => {
     vi.resetModules();
     (await import("./counter")).call();
-    vi.doMock("./greeting", () => ({ greeting: "mocked" }));
+    vi.doMock("./send", () => ({ send: () => "mocked" }));
+    await import("./send");
 
-    const heard = () => void shared.heard++;
+    const heard = () => shared.heard();
+    process.on("unhandledRejection", heard);
     window.addEventListener("left-behind", heard);
     setInterval(heard, 10);
     globals.leftBehind = true;
     globals.structuredClone = () => "stubbed";
+    Object.assign(Array.prototype, { leftBehind: true });
+    Math.random = () => 2;
     env.LEFT_BEHIND = name;
     vi.stubGlobal("stubbed", "stub");
     vi.stubEnv("STUBBED", "stub");
@@ -93,5 +105,7 @@ export function suite(name: string) {
 
   afterAll(() => {
     document.body.append("left behind");
+    shared.slow = "loading";
+    void import("./slow");
   });
 }

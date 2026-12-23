@@ -11,6 +11,9 @@ export default defineConfig({
         // The browser database the chat cache specs fill, and its library.
         'dexie',
         'fake-indexeddb',
+        // Its build for older browsers fills in what JavaScript lacks as it
+        // loads, and that is taken away again after each file.
+        'pdfjs-dist',
         // Sentry's browser build and what it measures with, which
         // tests/inp-harness.ts runs for real.
         'web-vitals',
