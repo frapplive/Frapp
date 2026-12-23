@@ -126,7 +126,7 @@ export function Field({
 
 /** Every field's look but its corner and its size (`filled-field.ts`). */
 const FIELD_CLASS = cn(
-  "fr:w-full fr:min-w-0 fr:font-sans fr:text-ellipsis fr:text-text fr:outline-none fr:placeholder:text-text-faint fr:disabled:cursor-default fr:disabled:opacity-disabled",
+  "fr:w-full fr:min-w-0 fr:font-sans fr:text-text fr:outline-none fr:placeholder:text-text-faint fr:disabled:cursor-default fr:disabled:opacity-disabled",
   FIELD_REST_CLASS,
   FIELD_FOCUS_CLASS,
   FIELD_INVALID_CLASS,
@@ -169,6 +169,7 @@ export function TextField({
       aria-invalid={field?.invalid ? true : undefined}
       className={cn(
         FIELD_CLASS,
+        "fr:text-ellipsis",
         FIELD_LINE_CLASS,
         FIELD_SIZE_CLASSES[size],
         className,

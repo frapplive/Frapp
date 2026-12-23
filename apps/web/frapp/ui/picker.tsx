@@ -151,7 +151,7 @@ export function OptionSearch(
   props: Omit<ComponentProps<typeof Command.Input>, "className">,
 ) {
   return (
-    <div className="fr:shrink-0 fr:p-1.5 fr:pb-1">
+    <div className="fr:shrink-0 fr:px-1.5 fr:pt-1.5 fr:pb-1">
       <Command.Input
         {...props}
         className={cn(
