@@ -51,6 +51,10 @@ vi.mock("@/frapp/chat/chapter-modules", () => ({
     retry: vi.fn(),
   }),
 }));
+const space = vi.hoisted(() => ({ council: false }));
+vi.mock("@/frapp/shell/use-shell-access", () => ({
+  useShellAccess: () => space,
+}));
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({ signOut: state.signOut }),
 }));
@@ -319,10 +323,19 @@ describe("your Profile tab", () => {
       "Settings",
       "Appearance",
       "What's new",
+      "Suggestions for Frapp",
       "Gallery",
       "Glass test",
       "Sign out",
     ]);
+  });
+
+  it("has no Suggestions for Frapp in a council's space, which has no board (#8869)", async () => {
+    space.council = true;
+    await draw(<ProfileScreen />);
+    await press("Settings");
+    space.council = false;
+    expect(menuLabels()).not.toContain("Suggestions for Frapp");
   });
 
   it("keeps the test screens off a release build", () => {

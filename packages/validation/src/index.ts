@@ -401,6 +401,8 @@ export * from "./study-hours";
 // Client-side subscription write gate. Moved out of `apps/web/lib/subscription.ts`
 // so it sits next to `can` and `isModuleEnabled` as the third shared client gate.
 export * from "./subscription";
+// The suggestions board (#8869).
+export * from "./suggestions";
 // Tasks for everyone: one group task, a copy each (#4295 step 3).
 export * from "./task-audience";
 export * from "./task-due";

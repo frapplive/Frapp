@@ -67,7 +67,7 @@ export function Face({
   name: string | null | undefined;
   /** The photo, when there is one. */
   src?: string | null;
-  /** The fill and the letters' colour for a person with no photo. */
+  /** The fill, and the letters' or the symbol's colour, with no photo. */
   tint?: { fill: string; text: string } | null;
   shape?: FaceShape;
   size?: FaceSize;
@@ -76,17 +76,20 @@ export function Face({
   className?: string;
   /** The kind's mark or symbol on the face's corner, when there is one. */
   badge?: ReactNode;
-  /** A thing's symbol, shown when it has no picture. */
+  /**
+   * A thing's symbol, shown when it has no picture; or a person's, in their
+   * tint, for someone whose name isn't said.
+   */
   children?: ReactNode;
 }) {
   const initials = faceInitials(name);
-  const fill = tint && !children ? tint.fill : null;
+  const fill = tint?.fill ?? null;
   const face = (
     <Avatar.Root
       role="img"
       aria-label={faceLabel(name, away)}
       style={
-        tint && !children
+        tint
           ? away
             ? { color: tint.text }
             : { backgroundColor: tint.fill, color: tint.text }

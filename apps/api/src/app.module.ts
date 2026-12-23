@@ -56,6 +56,7 @@ import { ChatTimeoutModule } from './modules/chat-timeout/chat-timeout.module';
 import { RushModule } from './modules/rush/rush.module';
 import { NotificationModule } from './modules/notification/notification.module';
 import { StudyModule } from './modules/study/study.module';
+import { SuggestionModule } from './modules/suggestion/suggestion.module';
 import { ChapterDocumentModule } from './modules/chapter-document/chapter-document.module';
 import { PollModule } from './modules/poll/poll.module';
 import { PredictionModule } from './modules/prediction/prediction.module';
@@ -155,6 +156,7 @@ import { validateEnv } from './config/env.validation';
     WaitlistModule,
     NotificationModule,
     StudyModule,
+    SuggestionModule,
     ChapterDocumentModule,
     // Names the records tasks' and events' attachments point at.
     FrappLinkModule,

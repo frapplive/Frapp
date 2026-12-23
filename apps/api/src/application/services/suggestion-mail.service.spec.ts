@@ -1,0 +1,120 @@
+import type { ConfigService } from '@nestjs/config';
+import type { IEmailProvider } from '#domain/adapters/email.interface';
+import type { ClaimedSuggestionMail } from '#domain/entities/suggestion.entity';
+import type { ISuggestionRepository } from '#domain/repositories/suggestion.repository.interface';
+import { SuggestionEmailSweepService } from '../workers/suggestion-email-sweep.service';
+import type { AnalyticsService } from './analytics.service';
+import { SuggestionMailService } from './suggestion-mail.service';
+
+const owed = (
+  over: Partial<ClaimedSuggestionMail> = {},
+): ClaimedSuggestionMail => ({
+  kind: 'suggestion',
+  id: 'suggestion-1',
+  suggestion_id: 'suggestion-1',
+  attempts: 1,
+  title: 'Pin messages in a channel',
+  text: null,
+  reason: null,
+  note: null,
+  by: 'Jordan Ellis',
+  chapter_name: 'Northfield',
+  ...over,
+});
+
+function setup(claimed: ClaimedSuggestionMail[]) {
+  const repo = {
+    claimMail: jest.fn().mockResolvedValue(claimed),
+    markMailed: jest.fn().mockResolvedValue(undefined),
+  };
+  const email = { sendSuggestionEmail: jest.fn().mockResolvedValue(true) };
+  const analytics = { trackForChapter: jest.fn().mockResolvedValue(undefined) };
+  const config = {
+    get: (key: string) =>
+      key === 'APP_URL' ? 'https://app.example.com' : undefined,
+  };
+  const service = new SuggestionMailService(
+    repo as unknown as ISuggestionRepository,
+    email as unknown as IEmailProvider,
+    analytics as unknown as AnalyticsService,
+    config as unknown as ConfigService,
+  );
+  return { service, repo, email, analytics };
+}
+
+describe('SuggestionMailService', () => {
+  it('emails the one just written, with a link to it, and says it went', async () => {
+    const mail = owed();
+    const { service, repo, email, analytics } = setup([mail]);
+    await service.sendNew('suggestion-1', 'chapter-1');
+    expect(repo.claimMail).toHaveBeenCalledWith(1, 'suggestion-1');
+    expect(email.sendSuggestionEmail).toHaveBeenCalledWith({
+      mail,
+      url: 'https://app.example.com/suggestions?suggestion=suggestion-1',
+    });
+    expect(repo.markMailed).toHaveBeenCalledWith(mail);
+    expect(analytics.trackForChapter).toHaveBeenCalledWith(
+      'suggestion-emailed',
+      'chapter-1',
+      { sent: true },
+    );
+  });
+
+  it('leaves one that did not go owed, for the sweep', async () => {
+    const { service, repo, email, analytics } = setup([owed()]);
+    email.sendSuggestionEmail.mockResolvedValue(false);
+    await service.sendNew('suggestion-1', 'chapter-1');
+    expect(repo.markMailed).not.toHaveBeenCalled();
+    expect(analytics.trackForChapter).toHaveBeenCalledWith(
+      'suggestion-emailed',
+      'chapter-1',
+      { sent: false },
+    );
+  });
+
+  it('never fails the post it belongs to', async () => {
+    const { service, repo } = setup([]);
+    repo.claimMail.mockRejectedValue(new Error('down'));
+    await expect(
+      service.sendNew('suggestion-1', 'chapter-1'),
+    ).resolves.toBeUndefined();
+  });
+
+  it('one that throws does not stop the rest', async () => {
+    const report = owed({ kind: 'report', id: 'r1', suggestion_id: null });
+    const { service, repo, email } = setup([owed(), report]);
+    email.sendSuggestionEmail.mockRejectedValueOnce(new Error('refused'));
+    await expect(service.sendDue()).resolves.toEqual({ sent: 1, failed: 1 });
+    expect(email.sendSuggestionEmail).toHaveBeenLastCalledWith({
+      mail: report,
+      url: 'https://app.example.com/suggestions',
+    });
+    expect(repo.markMailed).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('SuggestionEmailSweepService', () => {
+  it('skips a tick while the last is still sending, and runs again after a failure', async () => {
+    let finish: (value: { sent: number; failed: number }) => void = () => {};
+    const sendDue = jest
+      .fn()
+      .mockImplementationOnce(
+        () => new Promise((resolve) => (finish = resolve)),
+      )
+      .mockRejectedValueOnce(new Error('down'))
+      .mockResolvedValue({ sent: 0, failed: 0 });
+    const sweep = new SuggestionEmailSweepService({
+      sendDue,
+    } as unknown as SuggestionMailService);
+
+    const first = sweep.handleSuggestionEmails();
+    await sweep.handleSuggestionEmails();
+    expect(sendDue).toHaveBeenCalledTimes(1);
+    finish({ sent: 1, failed: 0 });
+    await first;
+
+    await sweep.handleSuggestionEmails().catch(() => undefined);
+    await sweep.handleSuggestionEmails();
+    expect(sendDue).toHaveBeenCalledTimes(3);
+  });
+});

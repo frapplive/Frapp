@@ -277,6 +277,7 @@ export function AskFirst({
   title,
   line,
   commit,
+  danger = false,
   ...write
 }: AskFirstWords & {
   open: boolean;
@@ -304,7 +305,7 @@ export function AskFirst({
           />
           <Button
             track="moderation-sheets: commit"
-            variant="main"
+            variant={danger ? "danger" : "main"}
             size="base"
             label={commit}
             pending={ask.pending}

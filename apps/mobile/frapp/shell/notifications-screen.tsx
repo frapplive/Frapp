@@ -11,6 +11,7 @@ import {
   type NotificationItem,
 } from "@repo/hooks/use-notification-list";
 import { NOTIFICATIONS_WORDS, SHELL_WORDS } from "@repo/validation";
+import { FrappFace } from "../suggestions/parts";
 import { color, radius, size, space, text } from "../theme";
 import { Face } from "../ui/face";
 import { Header } from "../ui/header";
@@ -31,7 +32,10 @@ import { useShellNav } from "./use-shell-nav";
  * glyph a kind wears, and this says how the new tree draws it, the same
  * meanings as web's `NOTICE_SYMBOLS`, so a new glyph is added once (#6672).
  */
-const NOTICE_SYMBOLS: Record<NotificationNoticeGlyph, SymbolName> = {
+const NOTICE_SYMBOLS: Record<
+  Exclude<NotificationNoticeGlyph, "frapp">,
+  SymbolName
+> = {
   tasks: "task",
   events: "event",
   billing: "billing",
@@ -50,6 +54,21 @@ const BADGE_SYMBOLS: Record<NotificationBadgeGlyph, SymbolName> = {
   chat: "chat",
   announcement: "announcement",
 };
+
+/** The face of a notice no person is behind: its symbol, or Frapp's mark. */
+function NoticeFace({ kind }: { kind: NotificationKind }) {
+  const glyph = notificationNoticeGlyph(kind);
+  return glyph === "frapp" ? (
+    <FrappFace size="medium" />
+  ) : (
+    <Face
+      name={null}
+      shape="notice"
+      size="medium"
+      symbol={NOTICE_SYMBOLS[glyph]}
+    />
+  );
+}
 
 /** What a person's face wears on its corner for a kind, or nothing. */
 function kindBadge(kind: NotificationKind) {
@@ -124,14 +143,7 @@ export function NotificationsScreen() {
                         badge={kindBadge(item.kind)}
                       />
                     ) : (
-                      <Face
-                        name={null}
-                        shape="notice"
-                        size="medium"
-                        symbol={
-                          NOTICE_SYMBOLS[notificationNoticeGlyph(item.kind)]
-                        }
-                      />
+                      <NoticeFace kind={item.kind} />
                     )}
                   </View>
                 }

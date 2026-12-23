@@ -137,6 +137,11 @@ const ROUTES: Record<
     ...addressedScreen("/rush", WEB.rush.prospect),
     param: "candidateId",
   },
+  // Frapp answered or built a suggestion (#8869): that suggestion's screen.
+  suggestions: {
+    ...addressedScreen("/suggestions", WEB.suggestions.suggestion),
+    param: "suggestionId",
+  },
 };
 
 /**

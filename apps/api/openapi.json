@@ -20838,6 +20838,898 @@
         ]
       }
     },
+    "/v1/suggestions": {
+      "get": {
+        "operationId": "SuggestionController_list_v1",
+        "parameters": [
+          {
+            "name": "view",
+            "required": false,
+            "in": "query",
+            "description": "Without it, the view the board opens on: `unanswered` for Frapp's team, `top` for anyone else, for whom `unanswered` is empty. Ignored with `q`, which looks through all of them.",
+            "schema": {
+              "$ref": "#/components/schemas/SuggestionView"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "offset",
+            "required": false,
+            "in": "query",
+            "description": "The last page’s `next_offset`.",
+            "schema": {
+              "minimum": 0,
+              "default": 0,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionPageDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A page of the suggestions every chapter reads",
+        "tags": [
+          "Suggestions"
+        ]
+      },
+      "post": {
+        "description": "429 `suggestion.daily_limit` past ten in a day.",
+        "operationId": "SuggestionController_post_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteSuggestionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Post a suggestion, with your upvote on it",
+        "tags": [
+          "Suggestions"
+        ]
+      }
+    },
+    "/v1/suggestions/matches": {
+      "get": {
+        "operationId": "SuggestionController_matches_v1",
+        "parameters": [
+          {
+            "name": "text",
+            "required": true,
+            "in": "query",
+            "description": "What has been typed so far.",
+            "schema": {
+              "maxLength": 120,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SuggestionCardDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Up to three suggestions that already ask for what is typed",
+        "tags": [
+          "Suggestions"
+        ]
+      }
+    },
+    "/v1/suggestions/blocks": {
+      "get": {
+        "description": "Someone in your own chapter is in `GET /v1/chat/blocks` instead.",
+        "operationId": "SuggestionController_blocks_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SuggestionBlockDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "People at other chapters you blocked here, without who they are",
+        "tags": [
+          "Suggestions"
+        ]
+      }
+    },
+    "/v1/suggestions/blocks/{blockId}": {
+      "delete": {
+        "operationId": "SuggestionController_unblock_v1",
+        "parameters": [
+          {
+            "name": "blockId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Unblock someone at another chapter",
+        "tags": [
+          "Suggestions"
+        ]
+      }
+    },
+    "/v1/suggestions/{id}": {
+      "get": {
+        "description": "A merged one answers as the one it went into, under that id. 404 `suggestion.not_found`, also for one by someone you blocked.",
+        "operationId": "SuggestionController_read_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "One suggestion and its comments",
+        "tags": [
+          "Suggestions"
+        ]
+      },
+      "patch": {
+        "operationId": "SuggestionController_edit_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteSuggestionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change your own suggestion",
+        "tags": [
+          "Suggestions"
+        ]
+      },
+      "delete": {
+        "operationId": "SuggestionController_delete_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete your own suggestion, with its upvotes and comments",
+        "tags": [
+          "Suggestions"
+        ]
+      }
+    },
+    "/v1/suggestions/{id}/upvote": {
+      "put": {
+        "operationId": "SuggestionController_upvote_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Upvote it",
+        "tags": [
+          "Suggestions"
+        ]
+      },
+      "delete": {
+        "operationId": "SuggestionController_removeUpvote_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Take your upvote back",
+        "tags": [
+          "Suggestions"
+        ]
+      }
+    },
+    "/v1/suggestions/{id}/comments": {
+      "post": {
+        "operationId": "SuggestionController_comment_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteSuggestionCommentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Comment, to every chapter",
+        "tags": [
+          "Suggestions"
+        ]
+      }
+    },
+    "/v1/suggestions/{id}/comments/{commentId}": {
+      "delete": {
+        "operationId": "SuggestionController_deleteComment_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "commentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete your own comment, or anyone's as Frapp's team",
+        "tags": [
+          "Suggestions"
+        ]
+      }
+    },
+    "/v1/suggestions/{id}/reports": {
+      "post": {
+        "description": "Emailed to the team; the chapter's officers never see it.",
+        "operationId": "SuggestionController_report_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportSuggestionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Report a suggestion or a comment to Frapp's team",
+        "tags": [
+          "Suggestions"
+        ]
+      }
+    },
+    "/v1/suggestions/{id}/block": {
+      "post": {
+        "description": "Someone in your own chapter is blocked in chat too. Someone at another chapter is blocked here, and the answer never says who.",
+        "operationId": "SuggestionController_block_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockSuggestionPersonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Block whoever wrote a suggestion or a comment",
+        "tags": [
+          "Suggestions"
+        ]
+      }
+    },
+    "/v1/suggestions/{id}/team/answers": {
+      "post": {
+        "description": "Its writer is told. The answer never says who wrote it.",
+        "operationId": "SuggestionTeamController_answer_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteSuggestionCommentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Answer as Frapp",
+        "tags": [
+          "Suggestions"
+        ]
+      }
+    },
+    "/v1/suggestions/{id}/team/state": {
+      "patch": {
+        "description": "`built` tells its writer and everyone who upvoted it.",
+        "operationId": "SuggestionTeamController_setState_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSuggestionStateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Say where it stands",
+        "tags": [
+          "Suggestions"
+        ]
+      }
+    },
+    "/v1/suggestions/{id}/team/merge": {
+      "post": {
+        "description": "Its upvotes and comments move, and its words become its writer's comment there. It can't be undone. 409 `suggestion.merge_refused` when either is gone. Answers the one that stays.",
+        "operationId": "SuggestionTeamController_merge_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeSuggestionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Merge it into another that asks for the same thing",
+        "tags": [
+          "Suggestions"
+        ]
+      }
+    },
+    "/v1/suggestions/{id}/team": {
+      "delete": {
+        "operationId": "SuggestionTeamController_remove_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Take it off the board for every chapter",
+        "tags": [
+          "Suggestions"
+        ]
+      }
+    },
     "/v1/documents/upload-url": {
       "post": {
         "operationId": "ChapterDocumentController_requestUploadUrl_v1",
@@ -49774,6 +50666,465 @@
           "start_time",
           "end_time",
           "total_foreground_minutes"
+        ]
+      },
+      "SuggestionView": {
+        "type": "string",
+        "enum": [
+          "unanswered",
+          "top",
+          "new",
+          "yours"
+        ]
+      },
+      "SuggestionState": {
+        "type": "string",
+        "enum": [
+          "open",
+          "building",
+          "built",
+          "closed"
+        ]
+      },
+      "SuggestionPersonDto": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "avatar_url": {
+            "type": "string",
+            "nullable": true
+          },
+          "chapter_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null for anyone but Frapp's team."
+          }
+        },
+        "required": [
+          "user_id",
+          "name",
+          "avatar_url",
+          "chapter_name"
+        ]
+      },
+      "SuggestionCardDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SuggestionState"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "mine": {
+            "type": "boolean"
+          },
+          "author": {
+            "nullable": true,
+            "description": "Who suggested it, for their own chapter and Frapp's team; null for anyone else, with nothing else said about them.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SuggestionPersonDto"
+              }
+            ]
+          },
+          "upvotes": {
+            "type": "number"
+          },
+          "upvoted": {
+            "type": "boolean"
+          },
+          "own_chapter_upvotes": {
+            "type": "number",
+            "description": "How many upvotes are the caller's own chapter's."
+          },
+          "own_chapter_upvoters": {
+            "description": "Up to three of those, the caller first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuggestionPersonDto"
+            }
+          },
+          "upvote_chapters": {
+            "type": "number",
+            "nullable": true,
+            "description": "How many chapters upvoted it; null but for Frapp's team."
+          },
+          "comments": {
+            "type": "number"
+          },
+          "answered": {
+            "type": "boolean",
+            "description": "Whether Frapp has answered."
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "state",
+          "created_at",
+          "mine",
+          "author",
+          "upvotes",
+          "upvoted",
+          "own_chapter_upvotes",
+          "own_chapter_upvoters",
+          "upvote_chapters",
+          "comments",
+          "answered"
+        ]
+      },
+      "SuggestionPageDto": {
+        "type": "object",
+        "properties": {
+          "team": {
+            "type": "boolean",
+            "description": "Whether the caller is on Frapp's team."
+          },
+          "view": {
+            "description": "The view these are.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SuggestionView"
+              }
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuggestionCardDto"
+            }
+          },
+          "matching": {
+            "type": "number",
+            "description": "How many this view, or this search, holds."
+          },
+          "total": {
+            "type": "number",
+            "description": "How many there are in all."
+          },
+          "unanswered": {
+            "type": "number",
+            "nullable": true,
+            "description": "How many wait on an answer; null but for Frapp's team."
+          },
+          "next_offset": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "team",
+          "view",
+          "items",
+          "matching",
+          "total",
+          "unanswered",
+          "next_offset"
+        ]
+      },
+      "SuggestionBlockDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The block's own id. Who it is stays unsaid."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "created_at"
+        ]
+      },
+      "WriteSuggestionDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "example": "Pin messages in a channel"
+          },
+          "details": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "title",
+          "details"
+        ]
+      },
+      "SuggestionCommentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "body": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "mine": {
+            "type": "boolean"
+          },
+          "from_team": {
+            "type": "boolean",
+            "description": "Frapp's answer."
+          },
+          "person": {
+            "type": "number",
+            "nullable": true,
+            "description": "Tells unnamed people in one thread apart: 0 is who suggested it. Null on Frapp's answer."
+          },
+          "author": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SuggestionPersonDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "body",
+          "created_at",
+          "mine",
+          "from_team",
+          "person",
+          "author"
+        ]
+      },
+      "SuggestionChapterDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "upvotes": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "upvotes"
+        ]
+      },
+      "SuggestionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SuggestionState"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "mine": {
+            "type": "boolean"
+          },
+          "author": {
+            "nullable": true,
+            "description": "Who suggested it, for their own chapter and Frapp's team; null for anyone else, with nothing else said about them.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SuggestionPersonDto"
+              }
+            ]
+          },
+          "upvotes": {
+            "type": "number"
+          },
+          "upvoted": {
+            "type": "boolean"
+          },
+          "own_chapter_upvotes": {
+            "type": "number",
+            "description": "How many upvotes are the caller's own chapter's."
+          },
+          "own_chapter_upvoters": {
+            "description": "Up to three of those, the caller first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuggestionPersonDto"
+            }
+          },
+          "upvote_chapters": {
+            "type": "number",
+            "nullable": true,
+            "description": "How many chapters upvoted it; null but for Frapp's team."
+          },
+          "comments": {
+            "type": "number"
+          },
+          "answered": {
+            "type": "boolean",
+            "description": "Whether Frapp has answered."
+          },
+          "details": {
+            "type": "string",
+            "nullable": true
+          },
+          "edited_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "thread": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuggestionCommentDto"
+            }
+          },
+          "chapters": {
+            "nullable": true,
+            "description": "Upvotes from each chapter, most first; null but for Frapp's team.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuggestionChapterDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "state",
+          "created_at",
+          "mine",
+          "author",
+          "upvotes",
+          "upvoted",
+          "own_chapter_upvotes",
+          "own_chapter_upvoters",
+          "upvote_chapters",
+          "comments",
+          "answered",
+          "details",
+          "edited_at",
+          "thread",
+          "chapters"
+        ]
+      },
+      "WriteSuggestionCommentDto": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "body"
+        ]
+      },
+      "ReportSuggestionDto": {
+        "type": "object",
+        "properties": {
+          "comment_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The comment’s writer; without it, the suggestion’s."
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "spam",
+              "harassment",
+              "hate",
+              "violence",
+              "sexual",
+              "self_harm",
+              "other"
+            ]
+          },
+          "details": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "BlockSuggestionPersonDto": {
+        "type": "object",
+        "properties": {
+          "comment_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The comment’s writer; without it, the suggestion’s."
+          }
+        }
+      },
+      "SetSuggestionStateDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SuggestionState"
+              }
+            ]
+          }
+        },
+        "required": [
+          "state"
+        ]
+      },
+      "MergeSuggestionDto": {
+        "type": "object",
+        "properties": {
+          "into_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The one that stays."
+          }
+        },
+        "required": [
+          "into_id"
         ]
       },
       "RequestDocumentUploadUrlDto": {

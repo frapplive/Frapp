@@ -296,7 +296,7 @@ export function useBlockedUserIds(): BlockedUserIds {
  * before the re-read; the `seq` ordering keeps the change applied even if that
  * stale answer lands anyway.
  */
-async function applyConfirmedBlockChange(
+export async function applyConfirmedBlockChange(
   queryClient: QueryClient,
   chapterId: string,
   userId: string,

@@ -4,6 +4,9 @@ import { useRouter } from "expo-router";
 
 const state = vi.hoisted(() => ({
   blocked: new Set<string>(),
+  /** People at other chapters, blocked on the suggestions board (#8869). */
+  others: [] as { id: string; created_at: string }[],
+  unblockOther: vi.fn(),
   status: "ready" as "ready" | "loading" | "unavailable",
   receipts: { enabled: false, ready: true, pending: false, failed: false },
   setReceipts: vi.fn(),
@@ -15,6 +18,12 @@ const state = vi.hoisted(() => ({
   setDensity: vi.fn(),
 }));
 
+const names = vi.hoisted(() => () => ({
+  nameFor: (id: string) =>
+    ({ u1: "Devin Okafor", u2: "Sam Whitlock" })[id] ?? null,
+  avatarFor: (id: string) => (id === "u1" ? "https://x.test/u1.png" : null),
+  avatarTintFor: () => null,
+}));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -44,25 +53,12 @@ vi.mock("@repo/hooks", async () => {
       ...state.receipts,
       setEnabled: state.setReceipts,
     }),
-    memberFallbackLabel: (id: string) => `Member ${id.slice(0, 8)}`,
     useUserSettings: () => ({
       data: state.settingsFailed ? undefined : {},
       isError: state.settingsFailed,
       refetch: vi.fn(),
     }),
-    useBlockedUserIds: () => ({
-      ids: state.blocked,
-      isPaused: state.paused,
-      status: state.status,
-      retry: vi.fn(),
-      isRetrying: false,
-    }),
-    useMemberDisplayNames: () => ({
-      nameFor: (id: string) =>
-        ({ u1: "Devin Okafor", u2: "Sam Whitlock" })[id] ?? null,
-      avatarFor: (id: string) => (id === "u1" ? "https://x.test/u1.png" : null),
-      avatarTintFor: () => null,
-    }),
+    useMemberDisplayNames: names,
   };
 });
 // Unblock asks in the dialog a member's page uses (`UnblockDialog`).
@@ -81,6 +77,26 @@ vi.mock(
 vi.mock("@repo/hooks/use-chat-safety", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chat-safety")>()),
   useUnblockMember: () => ({ mutateAsync: state.unblock, isPending: false }),
+  useBlockedUserIds: () => ({
+    ids: state.blocked,
+    isPaused: state.paused,
+    status: state.status,
+    retry: vi.fn(),
+    isRetrying: false,
+  }),
+}));
+vi.mock("@repo/hooks/use-suggestions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-suggestions")>()),
+  useSuggestionBlocks: () => ({ data: state.others }),
+  useUnblockSuggestionPerson: () => ({ mutateAsync: state.unblockOther }),
+}));
+vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chapters")>()),
+  useCurrentChapter: () => ({ data: { kind: "chapter" } }),
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
+  useMemberDisplayNames: names,
 }));
 vi.mock("@repo/chat-core/blocks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/chat-core/blocks")>()),
@@ -102,6 +118,7 @@ describe("the phone's Chat settings", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     state.blocked = new Set(["u2", "u1"]);
+    state.others = [];
     state.status = "ready";
     state.paused = false;
     state.settingsFailed = false;
@@ -189,6 +206,19 @@ describe("the phone's Chat settings", () => {
     expect(state.unblock).toHaveBeenCalledWith("u2");
   });
 
+  it("lists someone blocked on the suggestions board without a name, and unblocks them", async () => {
+    state.blocked = new Set();
+    state.others = [{ id: "b1", created_at: "2026-12-19T15:00:00.000Z" }];
+    state.unblockOther.mockResolvedValue(undefined);
+    await draw(<BlockedMembersScreen />);
+    expect(screenText(tree!)).toContain("Someone at another chapter");
+    expect(screenText(tree!)).toContain("December 19");
+    await press("Unblock Someone at another chapter");
+    expect(screenText(tree!)).toContain("Unblock this person?");
+    await press("Unblock");
+    expect(state.unblockOther).toHaveBeenCalledWith("b1");
+  });
+
   it("leads each blocked member's row with their face", async () => {
     await draw(<BlockedMembersScreen />);
     const faces = tree!.root.findAll(
@@ -220,7 +250,7 @@ describe("the phone's Chat settings", () => {
   it("names a member the roster can't name as today's list does", async () => {
     state.blocked = new Set(["1a2b3c4d-0000"]);
     await draw(<BlockedMembersScreen />);
-    expect(screenText(tree!)).toContain("Member 1a2b3c4d");
+    expect(screenText(tree!)).toContain("Member 1a2b3c");
   });
 
   it("offers no retry while the first read waits for the network", async () => {

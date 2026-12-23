@@ -50,6 +50,28 @@ export function ProgressRing({
   );
 }
 
+/** A share of something as a plain bar, web's `ProgressBar`. Drawing only. */
+export function ProgressBar({
+  share,
+  fill,
+}: {
+  /** From 0 to 1. */
+  share: number;
+  fill: string;
+}) {
+  const percent = Math.min(1, share) * 100;
+  return (
+    <View style={styles.bar} testID="progress-bar">
+      <View
+        style={[
+          styles.barFill,
+          { width: `${percent}%`, backgroundColor: fill },
+        ]}
+      />
+    </View>
+  );
+}
+
 /** How many of a few things are done, as one bar in parts: a part for each. */
 export function ProgressParts({
   done,
@@ -71,6 +93,13 @@ export function ProgressParts({
 }
 
 const styles = StyleSheet.create({
+  bar: {
+    height: size.stepDashHeight,
+    borderRadius: radius.full,
+    backgroundColor: color.fillActive,
+    overflow: "hidden",
+  },
+  barFill: { height: "100%", borderRadius: radius.full },
   parts: { flexDirection: "row", gap: space[1] },
   part: {
     flex: 1,

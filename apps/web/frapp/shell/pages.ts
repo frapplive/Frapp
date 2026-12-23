@@ -4,6 +4,8 @@ import {
   ONE_SHOT_ADDRESS_PARAMS,
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
+  SUGGESTION_WORDS,
+  SUGGESTIONS_PATH,
   WEB_ADDRESS_PARAMS,
   type ShellPlace,
 } from "@repo/validation";
@@ -100,6 +102,8 @@ export const PAGE_PATHS = {
    */
   appearance: "/settings/appearance",
   whatsNew: "/whats-new",
+  /** The board where chapters suggest things for Frapp (#8869). */
+  suggestions: SUGGESTIONS_PATH,
   /**
    * A council's Chapters, its home (3H step 3, #7695), at today's address.
    * Not one of the shared places: the sidebar draws its row for a council
@@ -234,6 +238,12 @@ export const SHELL_PAGES: readonly ShellPage[] = [
   {
     path: PAGE_PATHS.whatsNew,
     title: SHELL_WORDS.whatsNew,
+    row: null,
+    closes: true,
+  },
+  {
+    path: PAGE_PATHS.suggestions,
+    title: SUGGESTION_WORDS.title,
     row: null,
     closes: true,
   },

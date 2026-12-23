@@ -16,7 +16,7 @@ type FaceProps = {
   /** A photo's address, or a bundled image (Frapp's crest, `require`). */
   src?: string | number | null;
   /**
-   * The fill and the letters' colour for a person with no photo: what
+   * The fill and the letters' (or the symbol's) colour with no photo: what
    * `useMemberDisplayNames().avatarTintFor(userId)` answers, which inside
    * the new tree is the member's stable slot in the `faceTint` tokens.
    */
@@ -40,9 +40,12 @@ type FaceProps = {
    * letters stay at full strength (#6680), and the word joins the name.
    */
   away?: string | null;
-  /** A thing's symbol, shown when it has no picture. */
+  /**
+   * A thing's symbol, shown when it has no picture; or a person's, in their
+   * tint, for someone whose name isn't said.
+   */
   symbol?: SymbolName;
-  /** The symbol's colour (a role's own); muted when not given. */
+  /** The symbol's colour (a role's own); the tint's, else muted. */
   symbolTint?: string | null;
   /**
    * The kind's mark or symbol on the face's lower right (R10Phones' `.kb2`),
@@ -79,7 +82,7 @@ export function Face({
   badge,
 }: FaceProps) {
   const initials = faceInitials(name);
-  const painted = tint && !symbol && !src;
+  const painted = tint && !src && (!symbol || shape === "person");
   const fill = painted ? tint.fill : color.fillActive;
   const face = (
     <View
@@ -103,7 +106,7 @@ export function Face({
       ) : null}
       {src ? (
         <Image
-          source={typeof src === "number" ? src : { uri: src }}
+          source={typeof src === "string" ? { uri: src } : src}
           style={[styles.photo, away && styles.away]}
           contentFit="cover"
           accessibilityElementsHidden
@@ -113,7 +116,7 @@ export function Face({
         <Symbol
           name={symbol}
           size={step === "small" || step === "base" ? "small" : "regular"}
-          tint={symbolTint ?? color.textMuted}
+          tint={symbolTint ?? (painted ? tint.text : color.textMuted)}
         />
       ) : initials && step !== "tiny" ? (
         <Text

@@ -10,6 +10,7 @@ import type {
   SendCouncilFormReceiptEmailParams,
   SendCouncilWaitingEmailParams,
   SendSchoolCodeEmailParams,
+  SendSuggestionEmailParams,
   SendWaitlistJoinedEmailParams,
 } from '#domain/adapters/email.interface';
 
@@ -109,6 +110,13 @@ export class NoopEmailProvider implements IEmailProvider {
   ): Promise<boolean> {
     this.logger.debug(
       `email(noop${this.reportDeliveryFailure ? ',undelivered' : ''}) school share from ${params.councilName}`,
+    );
+    return Promise.resolve(!this.reportDeliveryFailure);
+  }
+
+  sendSuggestionEmail(params: SendSuggestionEmailParams): Promise<boolean> {
+    this.logger.debug(
+      `email(noop${this.reportDeliveryFailure ? ',undelivered' : ''}) ${params.mail.kind} on the suggestions board`,
     );
     return Promise.resolve(!this.reportDeliveryFailure);
   }

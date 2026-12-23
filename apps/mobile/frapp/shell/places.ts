@@ -174,6 +174,10 @@ export const SHELL_PATHS = {
   /** The officer setup checklist (#6563), pushed from its row atop Chat. */
   setup: "/setup",
   whatsNew: "/whats-new",
+  /** Suggestions for Frapp (#8869), pushed from your own menu. */
+  suggestions: "/suggestions",
+  /** One suggestion, pushed over that list: `suggestionScreenPath`. */
+  suggestion: "/suggestion",
   /** New minutes: pick the meeting, then Write minutes (#8191): `SHELL_PATHS.minutesNew`. */
   minutesNew: "/minutes-new",
   gallery: "/gallery",
@@ -276,6 +280,21 @@ export function editProfilePath(focus: string | null = null): string {
   return focus
     ? `${SHELL_PATHS.editProfile}?${FOCUS_PARAM}=${encodeURIComponent(focus)}`
     : SHELL_PATHS.editProfile;
+}
+
+/** Which suggestion a suggestion's screen shows. */
+export const SUGGESTION_ID_PARAM = "id";
+
+/** One suggestion, `/suggestion?id=<id>` (#8869), as web's `?suggestion=`. */
+export function suggestionScreenPath(id: string): string {
+  return `${SHELL_PATHS.suggestion}?${SUGGESTION_ID_PARAM}=${encodeURIComponent(id)}`;
+}
+
+/** Whether it opens into Edit: `edit=1`, from its row's menu. */
+export const SUGGESTION_EDIT_PARAM = "edit";
+
+export function editSuggestionPath(id: string): string {
+  return `${suggestionScreenPath(id)}&${SUGGESTION_EDIT_PARAM}=1`;
 }
 
 /** A service entry's page's name for which entry it is. */

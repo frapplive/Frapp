@@ -263,6 +263,20 @@ describe("a face", () => {
     expect(drawnSymbol(thing).name).toBe("channel");
   });
 
+  it("draws a person whose name isn't said as a symbol in their tint (#8869)", async () => {
+    await draw(
+      <Face name="Another chapter" symbol="person" tint={faceTint[1]} />,
+    );
+    const face = tree!.root.findByProps({
+      accessibilityLabel: "Another chapter",
+    });
+    expect(flat(face.props.style).backgroundColor).toBe(faceTint[1].fill);
+    expect(drawnSymbol(face)).toMatchObject({
+      name: "person",
+      color: faceTint[1].text,
+    });
+  });
+
   it("away fades the fill, never the letters, and says the word (#6680)", async () => {
     await draw(<Face name="Elias Brandt" tint={faceTint[2]} away="Idle" />);
     const face = tree!.root.findByProps({

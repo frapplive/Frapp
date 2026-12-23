@@ -47,6 +47,7 @@ export type NotificationKind =
   | "reports"
   | "import"
   | "recap"
+  | "suggestions"
   | "other";
 
 /** A kind drawn as a tile: no person is behind the notice. */
@@ -70,6 +71,7 @@ export const NOTIFICATION_TILE_HUE: Record<NotificationTileKind, RoleColorHex> =
     reports: roleColor("rose"),
     import: roleColor("slate"),
     recap: roleColor("violet"),
+    suggestions: roleColor("sand"),
     other: roleColor("slate"),
   };
 
@@ -88,6 +90,9 @@ export const NOTIFICATION_TILE_GLYPH = {
   import: "folder",
   // The weekly recap push (#4985) opens Activity.
   recap: "activity",
+  // Frapp answered or built a suggestion (#8869): Frapp's own mark, in gold,
+  // not a symbol.
+  suggestions: "frapp",
   other: "activity",
 } as const satisfies Record<NotificationTileKind, string>;
 
@@ -180,6 +185,7 @@ export const NOTIFICATION_KIND_LABEL: Record<NotificationKind, string> = {
   reports: "Report",
   import: "Discord import",
   recap: "Weekly recap",
+  suggestions: "Suggestion",
   other: "Notice",
 };
 
@@ -239,6 +245,8 @@ const SCREEN_TILES: Record<string, NotificationTileKind> = {
   discord_import: "import",
   // The weekly recap push (#4985).
   activity: "recap",
+  // Frapp answered or built a suggestion (#8869).
+  suggestions: "suggestions",
 };
 
 const CHAT_KINDS = new Set(["dm", "group", "announcement", "channel"]);
@@ -502,7 +510,7 @@ export function notificationChatTarget(row: {
 }
 
 /**
- * The event, task, or open-task posting a notification names in `data.target`,
+ * The event, task, open-task posting or suggestion a notification names in `data.target`,
  * or `null` when it names none (or is about chat or another screen). Both
  * web's bell and the phone's notifications screen read it to open the item
  * itself instead of the bare tab (#8376).
@@ -510,7 +518,8 @@ export function notificationChatTarget(row: {
 export type NotificationItemTarget =
   | { kind: "event"; eventId: string }
   | { kind: "task"; taskId: string }
-  | { kind: "posting"; postingId: string };
+  | { kind: "posting"; postingId: string }
+  | { kind: "suggestion"; suggestionId: string };
 
 export function notificationItemTarget(row: {
   data?: unknown;
@@ -528,6 +537,10 @@ export function notificationItemTarget(row: {
     if (taskId) return { kind: "task", taskId };
     const postingId = stringAt(target, "openTaskId");
     if (postingId) return { kind: "posting", postingId };
+  }
+  if (screen === "suggestions") {
+    const suggestionId = stringAt(target, "suggestionId");
+    return suggestionId ? { kind: "suggestion", suggestionId } : null;
   }
   return null;
 }
@@ -657,6 +670,7 @@ export const NOTIFICATION_PLACE: Record<
   billing: null,
   reports: null,
   import: null,
+  suggestions: null,
   other: null,
 };
 
@@ -754,6 +768,8 @@ export type NotificationDestination =
     }
   /** Chapter › Chat's report queue in Settings (3F10, #7452). */
   | { to: "reports" }
+  /** The suggestions board, on the one Frapp answered or built (#8869). */
+  | { to: "suggestion"; suggestionId: string }
   | { to: "event"; eventId: string }
   | { to: "task"; taskId: string }
   | { to: "posting"; postingId: string }
@@ -795,9 +811,12 @@ export function notificationDestination(
   const chat = notificationChatTarget(row);
   if (chat) return { to: "chat", ...chat, inShell };
   if (notificationLook(row).kind === "reports") return { to: "reports" };
+  const item = notificationItemTarget(row);
+  if (item?.kind === "suggestion") {
+    return { to: "suggestion", suggestionId: item.suggestionId };
+  }
   if (!target || !inShell) return null;
 
-  const item = notificationItemTarget(row);
   if (item?.kind === "event") return { to: "event", eventId: item.eventId };
   if (item?.kind === "task") return { to: "task", taskId: item.taskId };
   if (item) return { to: "posting", postingId: item.postingId };

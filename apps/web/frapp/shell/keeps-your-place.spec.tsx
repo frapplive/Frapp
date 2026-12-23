@@ -705,6 +705,7 @@ describe("which addresses are gone back to", () => {
     ["/settings", "", true],
     ["/settings/chapter", "", true],
     ["/whats-new", "", true],
+    ["/suggestions", "suggestion=s1", true],
     ["/chat", "channel=c1", false],
   ])("%s?%s is only passed through: %s", (path, query, passing) => {
     expect(isPassing(path, new URLSearchParams(query))).toBe(passing);

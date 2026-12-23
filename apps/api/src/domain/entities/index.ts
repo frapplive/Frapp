@@ -80,6 +80,7 @@ export * from './service-entry.entity';
 export * from './stripe-webhook-event.entity';
 export * from './study-hour-requirement.entity';
 export * from './study.entity';
+export * from './suggestion.entity';
 export * from './task-extension-request.entity';
 export * from './task-reminder.entity';
 export * from './task.entity';

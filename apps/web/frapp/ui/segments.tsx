@@ -16,8 +16,9 @@ import { rovingTarget } from "./roving";
  * a view is not a selection of a thing (Paul, 2026-12-01, #6445).
  *
  * - `ViewSwitch`: a page's views (Schedule, Month, Tasks; Mine, Whole
- *   chapter). It lives in the page header and nowhere
- *   else: a switcher sitting over a list stays banned.
+ *   chapter). It lives in the page header (on the suggestions board, on the
+ *   header's second line) and nowhere else: a switcher sitting over a list
+ *   stays banned.
  * - `Tabs`: sections inside one page, across the body at the page's width.
  * - `Choice`: two to four short answers that stay visible in a form or a row
  *   (Proof: None, Photo, Link; attendance: Here, Late, Excused).

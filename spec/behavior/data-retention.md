@@ -38,6 +38,7 @@ A line marked *(untested)* is built but no test pins it.
   - nudge cards and the nudge switch, and the Activity card arrangement
   - drafted minutes the member asked for or whose notes fed them, and their own meeting notes
   - requests for more time on a task, and asks for a meeting's minutes
+  - their upvotes on the suggestions board, and whom they blocked there
   - custom-field values, snoozed Activity rows and scheduled messages, which go with the `members` row
 - Deleting an account counts as saying No to AI. The member's passages leave the chat index, and answers in other members' Ask chats that read their messages are taken out, at the next hourly pass rather than at once.
 - An invite sent to the person's current address, or that their membership says they joined with, loses its address and stays as the chapter's record. One still waiting keeps working as a one-use link, but isn't offered at sign-in any more. An address they used before can stay, because nothing ties it to them. The Discord name and account number saved when they connected a server are cleared too. Accounts deleted before this rule (2026-12-23) keep them.
@@ -50,7 +51,7 @@ A line marked *(untested)* is built but no test pins it.
 
 ### What stays, on purpose
 
-- History stays under "Deleted User": points, attendance and excuses, messages, service entries, poll votes, reactions and invoices. Only points and messages are tested.
+- History stays under "Deleted User": points, attendance and excuses, messages, service entries, poll votes, reactions, invoices, and suggestions with their comments. Only points and messages are tested.
 - Moderation reports stay, both those the person filed and those about them, with the reported words. Otherwise anyone could clear a report by deleting their account. Reports of AI answers are different: those the person made or is quoted in are deleted.
 - Blocks other members placed on the person stay, and only the person's own block list goes. Their messages stay too, so dropping those blocks would show them again to the people who blocked them.
 - A reported message's files are kept, even after the sender deletes the message, until every report on it resolves.

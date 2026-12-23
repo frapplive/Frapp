@@ -40,6 +40,7 @@ import { PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Picker } from "../ui/picker";
 import { Choice } from "../ui/segments";
+import { MoreSentinel } from "../ui/more-sentinel";
 import { EmptyLine, Skeleton, SkeletonLine } from "../ui/states";
 import { S } from "../ui/symbol";
 import {
@@ -374,24 +375,6 @@ function ChannelPicks({
       ) : null}
     </div>
   );
-}
-
-/** Calls `onReach` as the foot of the list comes near the window. */
-function MoreSentinel({ onReach }: { onReach: () => void }) {
-  const foot = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const target = foot.current;
-    if (!target || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) onReach();
-      },
-      { rootMargin: "240px" },
-    );
-    observer.observe(target);
-    return () => observer.disconnect();
-  }, [onReach]);
-  return <div ref={foot} aria-hidden="true" className="fr:h-px" />;
 }
 
 function ChannelPhotoGrid({

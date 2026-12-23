@@ -18,6 +18,7 @@ describe("notificationScreensForPath", () => {
     expect(notificationScreensForPath("/meetings/abc")).toEqual([
       "ai_suggestions",
     ]);
+    expect(notificationScreensForPath("/suggestions")).toEqual(["suggestions"]);
   });
 
   it("leaves chat to the channel read, and matches whole segments only", () => {

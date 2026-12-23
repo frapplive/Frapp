@@ -318,6 +318,7 @@ Web and the phone draw the same parts, lines and words (`apps/web/frapp/ui/messa
 A page's views (Schedule, Month, Tasks), in the page's header and nowhere else.
 The current view sits on the held grey, never the chapter's colour.
 A page with one view draws none, and nothing sits over a list to change what it lists (Paul, 2026-12-01, [#6445](https://github.com/frapplive/Frapp/issues/6445#issuecomment-7301924377)).
+The suggestions board's header has a second line, which holds its views and its search, as its drawing does (Paul, 2026-12-23, [#8869](https://github.com/frapplive/Frapp/issues/8869)).
 
 ### Tabs
 
