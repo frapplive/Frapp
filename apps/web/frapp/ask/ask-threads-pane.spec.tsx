@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AskThreadRow } from "@repo/hooks";
+import { WEB_PRESS_NAME_ATTRIBUTE } from "@repo/observability";
 
 const state = vi.hoisted(() => ({
   rows: [] as AskThreadRow[],
@@ -105,6 +106,16 @@ describe("All threads on the web (R11History, #7369, #8548)", () => {
       screen.getByRole("button", { name: "Close All threads" }),
     );
     expect(props.onClose).toHaveBeenCalled();
+  });
+
+  it("records a row under a fixed name, never its thread's title", () => {
+    state.rows = [row("c1", "who still owes service hours", today(9, 12))];
+    const { container } = draw();
+    const names = [
+      ...container.querySelectorAll(`[${WEB_PRESS_NAME_ATTRIBUTE}]`),
+    ].map((element) => element.getAttribute(WEB_PRESS_NAME_ATTRIBUTE));
+    expect(names).toContain("All threads row");
+    expect(names.join()).not.toMatch(/service hours/);
   });
 
   it("has back as its one way out in a window too narrow for both", () => {

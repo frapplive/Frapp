@@ -5,10 +5,15 @@ import type { AskAccess } from "@repo/validation";
 const state = vi.hoisted(() => ({
   askAccess: "yes" as AskAccess,
   previewing: false,
+  space: "chapter" as "chapter" | "council",
 }));
 
 vi.mock("@repo/hooks/use-ai-surfaces", () => ({
-  useAiSurfaces: () => ({ askAccess: state.askAccess, askReads: "coming" }),
+  // A council's answer is the shared hook's own, once it is told.
+  useAiSurfaces: ({ council }: { council: boolean }) => ({
+    askAccess: council ? "no" : state.askAccess,
+    askReads: "coming",
+  }),
 }));
 vi.mock("@repo/hooks", () => ({
   AskThreadsProvider: ({ children }: { children: React.ReactNode }) => children,
@@ -19,7 +24,7 @@ vi.mock("./ask-in-channel", () => ({
   AskInChannelBridge: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock("../shell/use-shell-access", () => ({
-  useShellAccess: () => ({ access: { kind: "chapter" } }),
+  useShellAccess: () => ({ access: { kind: state.space } }),
 }));
 vi.mock("@/lib/stores/role-preview-store", () => ({
   useIsRolePreviewActive: () => state.previewing,
@@ -41,6 +46,7 @@ describe("AskHost", () => {
   beforeEach(() => {
     state.askAccess = "yes";
     state.previewing = false;
+    state.space = "chapter";
   });
 
   it("passes on the server's answer", () => {
@@ -50,6 +56,16 @@ describe("AskHost", () => {
       </AskHost>,
     );
     expect(screen.getByTestId("access")).toHaveTextContent("yes, coming");
+  });
+
+  it("says no in a council's space, which has none yet (#5933)", () => {
+    state.space = "council";
+    render(
+      <AskHost>
+        <Probe />
+      </AskHost>,
+    );
+    expect(screen.getByTestId("access")).toHaveTextContent("no, coming");
   });
 
   it("says no to an officer viewing the chapter as a role, whose questions the preview refuses", () => {

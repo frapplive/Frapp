@@ -54,6 +54,7 @@ import {
   SYSTEM_SENDER_ID,
   ALBUM_OFFER_WORDS,
   albumMadeLine,
+  ASK_COPY,
   CHANNEL_VIEW_WORDS,
   CONTROL_WORDS,
   COMPOSER_WORDS,
@@ -678,6 +679,28 @@ vi.mock("./composer-mentions", () => ({
 vi.mock("./scheduled", () => ({
   ScheduledLine: () => null,
 }));
+// Who has Frapp Intelligence, and what the row does, is `ask-from.spec.tsx`'s.
+const askRow = vi.hoisted(() => ({
+  shown: false,
+  start: vi.fn<(kind: string, id: string) => void>(),
+}));
+vi.mock("../ask/ask-from", () => ({
+  useAskAboutRow: (kind: string, id: string | null) =>
+    askRow.shown && id
+      ? { label: ASK_COPY.ask_here, onSelect: () => askRow.start(kind, id) }
+      : null,
+}));
+// `@Frapp` in the composer; asking itself is `ask-in-channel.spec.tsx`'s.
+const channelAsk = vi.hoisted(() => ({
+  value: null as {
+    busy: boolean;
+    send: (asked: Record<string, unknown>) => void;
+  } | null,
+}));
+vi.mock("../ask/ask-in-channel", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../ask/ask-in-channel")>()),
+  useChannelAsk: () => channelAsk.value,
+}));
 vi.mock("./composer", () => ({
   // Kept so a test can play the composer: what the conversation does with
   // a send, a GIF and a drop is its own wiring.
@@ -890,6 +913,8 @@ const openChannelDetails = async (heading = "# general") => {
 };
 
 beforeEach(() => {
+  askRow.shown = false;
+  channelAsk.value = null;
   page.hold = null;
   page.heldBox = null;
   page.composer = null;
@@ -1159,6 +1184,18 @@ describe("a channel's three dots (#7899)", () => {
     expect(menuEntries(await open())).toEqual(MEMBER_ROWS);
   });
 
+  it("starts with Ask Frapp Intelligence for a member who has it, about this channel (#8548)", async () => {
+    askRow.shown = true;
+    page.permissions = [];
+    render(<Conversation channel={CHANNEL} />);
+    const menu = await open();
+    expect(menuEntries(menu)).toEqual([ASK_COPY.ask_here, "—", ...MEMBER_ROWS]);
+    await userEvent.click(
+      within(menu).getByRole("menuitem", { name: ASK_COPY.ask_here }),
+    );
+    expect(askRow.start).toHaveBeenCalledWith("channel", "c1");
+  });
+
   it("gives a chair who may make channels but not manage them a member's rows", async () => {
     page.permissions = ["channels:create", "messages:pin"];
     render(<Conversation channel={CHANNEL} />);
@@ -1345,6 +1382,28 @@ describe("a direct conversation's three dots (R15Messages)", () => {
     expect(
       within(menu).getByRole("menuitem", { name: /Notifications/ }),
     ).toHaveTextContent("Every message");
+  });
+
+  it("has no Ask Frapp Intelligence, and names no one in a question asked there (#8548)", async () => {
+    askRow.shown = true;
+    const send = vi.fn();
+    channelAsk.value = { busy: false, send };
+    render(<Conversation channel={DIRECT} />);
+    expect(rows(await open())).not.toContain(ASK_COPY.ask_here);
+    const ask = page.composer!.ask as { send: (question: string) => void };
+    ask.send("When is formal?");
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        channelName: null,
+        question: "When is formal?",
+      }),
+    );
+    cleanup();
+    render(<Conversation channel={CHANNEL} />);
+    (page.composer!.ask as typeof ask).send("When is formal?");
+    expect(send).toHaveBeenLastCalledWith(
+      expect.objectContaining({ channelName: "general" }),
+    );
   });
 
   it("offers Mark as read while it is unread", async () => {

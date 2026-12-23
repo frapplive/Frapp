@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { WEB_PRESS_NAME_ATTRIBUTE } from "@repo/observability";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const announcements = { id: "ch1", name: "announcements", type: "text" };
@@ -251,11 +252,12 @@ describe("the search dialog", () => {
     state.askAccess = "yes";
     const { user, field, onNavigate } = draw();
     await user.type(field, "banquet");
-    await user.click(
-      await screen.findByRole("option", {
-        name: 'Ask Frapp Intelligence about "banquet"',
-      }),
-    );
+    const row = await screen.findByRole("option", {
+      name: 'Ask Frapp Intelligence about "banquet"',
+    });
+    // Recorded under a fixed name, never with the words searched for.
+    expect(row).toHaveAttribute(WEB_PRESS_NAME_ATTRIBUTE, "Ask about a search");
+    await user.click(row);
     // A new thread beside the page, with the words in its field (#7427).
     expect(state.startThread).toHaveBeenCalledWith({ words: "banquet" });
     expect(onNavigate).not.toHaveBeenCalled();

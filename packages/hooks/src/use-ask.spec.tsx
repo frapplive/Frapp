@@ -767,13 +767,19 @@ describe("the Ask hooks", () => {
       const POST = vi
         .fn()
         .mockResolvedValueOnce(refusedWith({ statusCode: 500 }))
-        .mockImplementation(() =>
-          Promise.resolve(
-            streamed([
-              { v, type: "conversation", id: "chat-1", title: "Q" },
-              { v, type: "done", answer: ANSWER },
-            ]),
-          ),
+        // As the server does, it names the chat only for an answer it keeps.
+        .mockImplementation(
+          (_path: string, { body }: { body: Record<string, unknown> }) =>
+            Promise.resolve(
+              streamed(
+                body.save_history || body.conversation_id
+                  ? [
+                      { v, type: "conversation", id: "chat-1", title: "Q" },
+                      { v, type: "done", answer: ANSWER },
+                    ]
+                  : [{ v, type: "done", answer: ANSWER }],
+              ),
+            ),
         );
       const { result } = renderHook(() => useAsk("t1"), {
         wrapper: wrapper({ POST }),
@@ -802,6 +808,11 @@ describe("the Ask hooks", () => {
         expect(call[1].body).not.toHaveProperty("conversation_id");
       }
       expect(POST).toHaveBeenCalledTimes(5);
+      // Still that chat's answer, so opening the thread still checks it.
+      expect(result.current.exchanges.map(({ savedIn }) => savedIn)).toEqual([
+        "chat-1",
+        "chat-1",
+      ]);
     });
   });
 

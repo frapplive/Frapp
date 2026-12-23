@@ -109,8 +109,43 @@ describe("a blank thread", () => {
     const search = store.start({ words: "quorum" });
     expect(search).not.toBe(first);
     expect(store.draft(search)).toBe("quorum");
+    expect(store.draft(first)).toBe("What did we");
+  });
+
+  // No list shows a thread nothing was asked in, so New thread is the only
+  // way back to either one.
+  it("gives each one with unsent words back in turn, newest first", () => {
+    const store = createAskThreadStore();
+    const first = store.start();
+    store.keepDraft(first, "What did we");
+    const search = store.start({ words: "quorum" });
+    store.keepDraft(search, "quorum at the last meeting");
+    expect(store.start()).toBe(search);
+    expect(store.draft(search)).toBe("quorum at the last meeting");
+    asking(store, search, "quorum at the last meeting");
     expect(store.start()).toBe(first);
     expect(store.draft(first)).toBe("What did we");
+  });
+
+  it("gives back the one with unsent words before one emptied since", () => {
+    const store = createAskThreadStore();
+    const first = store.start();
+    store.keepDraft(first, "What did we");
+    store.keepDraft(store.start({ words: "quorum" }), "");
+    expect(store.start()).toBe(first);
+  });
+
+  it("brings a record back after its X when it is started from again", () => {
+    const store = createAskThreadStore();
+    const from = { kind: "event" as const, id: "e1" };
+    const key = store.start({ from });
+    store.field(key).set((now) => ({ ...now, dropped: "event:e1" }));
+    // New thread is the same thread as it was left; the event's row asks
+    // for the event.
+    store.start();
+    expect(store.field(key).get().dropped).toBe("event:e1");
+    expect(store.start({ from })).toBe(key);
+    expect(store.field(key).get().dropped).toBeNull();
   });
 
   it("keeps what is attached to it, words or none", () => {
@@ -118,7 +153,8 @@ describe("a blank thread", () => {
     const first = store.start();
     const general = { kind: "channel" as const, id: "c1", name: "general" };
     store.field(first).set((now) => ({ ...now, picked: [general] }));
-    store.start({ words: "quorum" });
+    const search = store.start({ words: "quorum" });
+    asking(store, search, "quorum");
     expect(store.start()).toBe(first);
     expect(store.field(first).get().picked).toEqual([general]);
   });
@@ -332,6 +368,35 @@ describe("opening a thread asked in since the app started", () => {
     expect(after[0]).toMatchObject({ id: first!.id, removed: true });
     expect(after[1]).toBe(second);
     expect(store.channelTurns()).toEqual([second]);
+  });
+
+  it("passes over a question that was never kept, so the one after it is still checked", () => {
+    const store = createAskThreadStore();
+    const key = store.start();
+    const ask = (question: string, keep: boolean) => {
+      const asked = asking(
+        store,
+        key,
+        question,
+        keep ? { savedIn: "chat-1" } : {},
+      );
+      if (keep) asked.kept("chat-1");
+      asked.finish();
+    };
+    ask("What is quorum?", true);
+    ask("It failed?", false);
+    ask("And to expel a member?", true);
+    store.open(row("chat-1"));
+    store.opened(key, store.opening(key)!.abort, kept(QUESTIONS, [1]));
+    expect(
+      store
+        .get(key)
+        .exchanges.map(({ question, removed }) => [question, removed ?? false]),
+    ).toEqual([
+      ["What is quorum?", false],
+      ["It failed?", false],
+      ["And to expel a member?", true],
+    ]);
   });
 
   it("adds what was asked in it on another device", () => {

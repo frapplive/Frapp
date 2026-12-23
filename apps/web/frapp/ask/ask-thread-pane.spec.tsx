@@ -1,7 +1,11 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { AskExchange, AskThreadReading } from "@repo/hooks";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type {
+  AskExchange,
+  AskThreadPlace,
+  AskThreadReading,
+} from "@repo/hooks";
 import {
   createAskFieldStore,
   type AskFieldStore,
@@ -47,6 +51,7 @@ const state = vi.hoisted(() => ({
   field: null as AskFieldStore | null,
   keepDraft: vi.fn<(words: string) => void>(),
   from: null as { kind: "channel" | "event" | "task"; id: string } | null,
+  place: null as AskThreadPlace | null,
 }));
 const toast = vi.hoisted(() => vi.fn());
 const copyText = vi.hoisted(() => vi.fn());
@@ -116,8 +121,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     draft: () => state.draft,
     field: state.field,
     keepDraft: state.keepDraft,
-    place: () => null,
-    keepPlace: () => undefined,
+    place: () => state.place,
+    keepPlace: (place: AskThreadPlace) => {
+      state.place = place;
+    },
   }),
   // The shared rule names the record (`useAskOpenedRecord`, its own spec).
   useAskOpenedRecord: (opened: { kind: string; id: string } | null) =>
@@ -233,6 +240,7 @@ describe("a thread with Frapp Intelligence (3E4, #8548)", () => {
     state.draft = "";
     state.field = createAskFieldStore();
     state.from = null;
+    state.place = null;
     for (const mock of [
       state.ask,
       state.retry,
@@ -986,6 +994,54 @@ describe("a thread with Frapp Intelligence (3E4, #8548)", () => {
       expect(screen.getByRole("list", { name: "Attached" })).toHaveTextContent(
         "Formal",
       );
+    });
+  });
+
+  describe("where it opens (#8548)", () => {
+    const VIEW_CLASS = ".fr\\:overflow-y-auto";
+    const view = (container: HTMLElement) =>
+      container.querySelector<HTMLElement>(VIEW_CLASS)!;
+    /** A turn of 2,000 in a view of 500, which moves up as the view scrolls. */
+    const tall = () => {
+      vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(2000);
+      vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(500);
+      vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+        function (this: Element) {
+          const scrolled = this.closest(VIEW_CLASS);
+          const inside = scrolled !== null && scrolled !== this;
+          return new DOMRect(0, inside ? -scrolled.scrollTop : 0, 0, 0);
+        },
+      );
+    };
+    const scrollTo = (element: HTMLElement, top: number) => {
+      element.scrollTop = top;
+      fireEvent.scroll(element);
+    };
+    afterEach(() => vi.restoreAllMocks());
+
+    it("is the place the member left it, and a new question takes it from there", () => {
+      state.exchanges = [turn()];
+      const first = render(pane());
+      scrollTo(view(first.container), 900);
+      // Up is the member's own move, so it lets go of the newest words.
+      scrollTo(view(first.container), 420);
+      expect(state.place).toEqual({ top: 420, atEnd: false });
+      first.unmount();
+
+      const again = render(pane());
+      expect(view(again.container).scrollTop).toBe(420);
+      tall();
+      state.exchanges = [turn(), turn({ id: "t2", question: "and then?" })];
+      again.rerender(pane());
+      expect(view(again.container).scrollTop).toBe(1500);
+    });
+
+    it("is its newest words when that is where it was left", () => {
+      tall();
+      state.exchanges = [turn()];
+      state.place = { top: 300, atEnd: true };
+      const { container } = render(pane());
+      expect(view(container).scrollTop).toBe(1500);
     });
   });
 

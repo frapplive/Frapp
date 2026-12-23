@@ -50,6 +50,7 @@ import { EmojiText } from "../ui/emoji";
 import { useLayerHost } from "../ui/layer-host";
 import { OPTION_ROW_CLASS } from "../ui/picker";
 import { FLOAT_ENTER_CLASS } from "../ui/popover";
+import { pressAttributes } from "../ui/press-name";
 import { ErrorCard } from "../ui/states";
 import { useAskHost } from "../ask/ask-host";
 import { WithMark } from "../ask/wordmark";
@@ -523,6 +524,7 @@ export function FindDialog({
               {mayAsk && mode !== "lists" ? (
                 <Command.Item
                   value="ask-frapp-intelligence"
+                  {...pressAttributes("Ask about a search")}
                   onSelect={() => {
                     close();
                     // The words go with the row: a new thread beside the

@@ -153,8 +153,8 @@ export function createAskThreadStore() {
   const keys = new Map<string, string>();
   /** Keys whose thread was dropped: a screen closing after can't revive one. */
   const dropped = new Set<string>();
-  /** The one thread nothing has been asked in yet, which New thread reuses. */
-  let blank: string | null = null;
+  /** Threads nothing has been asked in yet, newest last: New thread's. */
+  let blanks: readonly string[] = [];
 
   let held: readonly AskHeldThread[] = [];
   let channelTurns: readonly AskExchange[] = [];
@@ -188,7 +188,7 @@ export function createAskThreadStore() {
     thread.opening?.abort();
     threads.delete(thread.key);
     dropped.add(thread.key);
-    if (blank === thread.key) blank = null;
+    blanks = blanks.filter((key) => key !== thread.key);
     for (const [id, key] of keys) if (key === thread.key) keys.delete(id);
   };
 
@@ -298,23 +298,26 @@ export function createAskThreadStore() {
     /**
      * Starts a thread and answers its key. With no words it is the blank one
      * already held, its draft with it, so pressing New thread again piles up
-     * nothing. With words it is another, and the blank one stays for New
-     * thread while a member has something unsent in it.
+     * nothing. With words it is another. No list shows a thread nothing was
+     * asked in, so each one with something unsent in it waits its turn here:
+     * New thread opens the newest, and the one before it once that is sent.
      */
     start: ({ from = null, words = "" }: AskThreadStart = {}): string => {
-      const waiting = blank ? threads.get(blank) : undefined;
-      if (waiting && !words.trim()) {
-        if (!sameFrom(waiting.state.from, from)) {
-          set(waiting, { from });
+      const waiting = blanks.flatMap((key) => threads.get(key) ?? []);
+      if (waiting.length > 0 && !words.trim()) {
+        const thread = waiting.filter(isUnsent).at(-1) ?? waiting.at(-1)!;
+        // Asked for by name again, a record comes back after its X.
+        if (from) thread.field.set((now) => ({ ...now, dropped: null }));
+        if (!sameFrom(thread.state.from, from)) {
+          set(thread, { from });
           changed();
         }
-        return waiting.key;
+        return thread.key;
       }
       const thread = add(newKey(), { from });
       thread.draft = words;
-      if (waiting && isUnsent(waiting)) return thread.key;
-      if (waiting) drop(waiting);
-      blank = thread.key;
+      waiting.filter((held) => !isUnsent(held)).forEach(drop);
+      blanks = [...blanks, thread.key];
       return thread.key;
     },
 
@@ -437,7 +440,7 @@ export function createAskThreadStore() {
         },
         begin: () => {
           if (thread.asking || thread.state.reading !== "ready") return null;
-          if (blank === thread.key) blank = null;
+          blanks = blanks.filter((held) => held !== thread.key);
           thread.asking = new AbortController();
           thread.askedAt = Date.now();
           return thread.asking;

@@ -2,6 +2,7 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AskExchange, AskPostStage } from "@repo/hooks";
 import { ASK_COPY, ASK_POST_COPY } from "@repo/validation";
+import { rolePreviewStore } from "@/lib/role-preview-store";
 
 const state = vi.hoisted(() => ({
   access: "yes" as "yes" | "no" | "unknown",
@@ -203,6 +204,7 @@ describe("an answer asked from a channel, on the phone", () => {
   afterEach(() => {
     act(() => tree?.unmount());
     tree = null;
+    rolePreviewStore.stop();
   });
 
   it("draws the turn under the message newest when it was asked, for its asker alone", async () => {
@@ -273,6 +275,19 @@ describe("an answer asked from a channel, on the phone", () => {
 
   it("draws nothing and asks nothing without Ask", async () => {
     state.access = "no";
+    await draw();
+    expect(seen!.send).toBeNull();
+    expect(screenText(tree!)).not.toContain(ASK_COPY.only_you);
+  });
+
+  it("draws nothing and asks nothing while an officer views the chapter as a role", async () => {
+    rolePreviewStore.start({
+      chapterId: "ch-1",
+      roleId: "r1",
+      roleName: "Social chair",
+      permissions: ["ai:use"],
+      returnTo: "/settings-page?page=roles",
+    });
     await draw();
     expect(seen!.send).toBeNull();
     expect(screenText(tree!)).not.toContain(ASK_COPY.only_you);
