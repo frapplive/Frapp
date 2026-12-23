@@ -75,6 +75,7 @@ function build(
     scope as never,
     events as never,
     tasks as never,
+    tasks as never,
   );
   return { service, scope, events, tasks };
 }

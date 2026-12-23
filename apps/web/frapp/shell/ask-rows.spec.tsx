@@ -2,10 +2,16 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AskThreadRow } from "@repo/hooks";
+import type { ReadsState } from "@repo/hooks/first-try";
+import { HomePlacesProvider } from "@repo/hooks/home-places";
 import type { ShellPanelView } from "./shell-panel";
 
 const state = vi.hoisted(() => ({
   access: "yes" as "yes" | "no" | "unknown",
+  /** Where the reads behind `access` stand, and the threads'. */
+  accessReads: "in" as ReadsState,
+  reads: "in" as ReadsState,
+  chapter: { name: "Demo" } as object | null,
   rows: [] as AskThreadRow[],
   view: null as ShellPanelView | null,
   read: vi.fn(),
@@ -14,16 +20,19 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("../ask/ask-host", () => ({
-  useAskHost: () => ({ access: state.access }),
+  useAskHost: () => ({ access: state.access, reads: state.accessReads }),
 }));
 vi.mock("./shell-panel", () => ({
   useShellPanel: () => state,
   useShellPanelView: () => state.view,
 }));
+vi.mock("@repo/hooks/shell-look", () => ({
+  useShellLook: () => ({ chapter: state.chapter }),
+}));
 vi.mock("@repo/hooks", () => ({
   useAskThreadRows: () => {
     state.read();
-    return { rows: state.rows };
+    return { rows: state.rows, reads: state.reads };
   },
 }));
 
@@ -54,6 +63,9 @@ const lit = () =>
 describe("AskRows", () => {
   beforeEach(() => {
     state.access = "yes";
+    state.accessReads = "in";
+    state.reads = "in";
+    state.chapter = { name: "Demo" };
     state.view = null;
     state.rows = [
       thread("c1", "who still owes hours"),
@@ -70,10 +82,52 @@ describe("AskRows", () => {
     for (const access of ["no", "unknown"] as const) {
       state.access = access;
       const { container, unmount } = render(<AskRows />);
-      expect(container).toBeEmptyDOMElement();
+      expect(container.firstChild).toBeEmptyDOMElement();
       unmount();
     }
     expect(state.read).not.toHaveBeenCalled();
+  });
+
+  // The review of #8548: with no place held, the channels jumped as it came.
+  it("holds the room it had last time until its reads are in, and lets a first visit's channels go once they are", () => {
+    const landed = vi.fn();
+    const draw = () => {
+      const { container, unmount } = render(
+        <HomePlacesProvider
+          value={{
+            held: { ask: 120 },
+            settled: () => undefined,
+            waiting: false,
+            landed,
+          }}
+        >
+          <AskRows />
+        </HomePlacesProvider>,
+      );
+      const room = (container.firstChild as HTMLElement).style.minHeight;
+      unmount();
+      return room;
+    };
+    state.access = "unknown";
+    state.accessReads = "coming";
+    expect(draw()).toBe("120px");
+    state.access = "yes";
+    state.reads = "coming";
+    expect(draw()).toBe("120px");
+    // Which chapter this is isn't known yet, so nothing was asked.
+    state.access = "unknown";
+    state.accessReads = "missing";
+    state.chapter = null;
+    expect(draw()).toBe("120px");
+    expect(landed).not.toHaveBeenCalled();
+    // A read that failed holds nothing back.
+    state.chapter = { name: "Demo" };
+    expect(draw()).toBe("");
+    expect(landed).toHaveBeenLastCalledWith("ask");
+    state.access = "no";
+    state.accessReads = "in";
+    expect(draw()).toBe("");
+    expect(landed).toHaveBeenCalledTimes(2);
   });
 
   it("starts a thread from its mark, with the newest three under it", async () => {

@@ -229,7 +229,7 @@ export class EventAnnouncementService {
   /**
    * Post an existing event's card into a channel (#8187): the composer's card
    * for an event the member can already read, as a task's is linked
-   * (`TaskService.shareToChat`). The same card `/event` posts, sent as the
+   * (`TaskCardService.shareToChat`). The same card `/event` posts, sent as the
    * member who shared it. The caller has checked the member may read the
    * event (`EventService.shareToChat`); channel access is re-checked by
    * `ChatService.sendMessage`, and a retry with the same `client_message_id`

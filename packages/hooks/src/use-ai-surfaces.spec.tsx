@@ -7,12 +7,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * it did before any of this. Nothing shows on a guess while a read is out.
  * One answer for web and the phone (#6455).
  */
+/** What says whether a read is out for the first time (`first-try.ts`). */
+interface Trying {
+  fetchStatus?: string;
+  failureCount?: number;
+}
 const state = vi.hoisted(() => ({
-  consent: { data: undefined as unknown, isError: false },
-  settings: {
-    data: undefined as unknown,
-    isPending: true,
-  },
+  consent: { data: undefined, isError: false } as {
+    data: unknown;
+    isError: boolean;
+  } & Trying,
+  settings: { data: undefined, isPending: true } as {
+    data: unknown;
+    isPending: boolean;
+  } & Trying,
   settingsEnabled: undefined as boolean | undefined,
   permissions: { data: undefined as unknown, isPending: true },
   actEnabled: undefined as boolean | undefined,
@@ -85,6 +93,7 @@ describe("useAiSurfaces", () => {
       available: false,
       ask: false,
       askAccess: "no",
+      askReads: "in",
       catchUp: false,
       meetingNotes: false,
       ready: true,
@@ -98,6 +107,7 @@ describe("useAiSurfaces", () => {
       available: false,
       ask: false,
       askAccess: "no",
+      askReads: "in",
       catchUp: false,
       meetingNotes: false,
       ready: true,
@@ -128,6 +138,26 @@ describe("useAiSurfaces", () => {
     };
     state.permissions = { data: undefined, isPending: true };
     expect(read().askAccess).toBe("unknown");
+  });
+
+  // The review of #8548: the phone's chat list held a place for it offline.
+  it("says a read is on its way only the first time, so nothing waits on one that failed", () => {
+    const out = { data: undefined, fetchStatus: "fetching", failureCount: 0 };
+    expect(read().askReads).toBe("in");
+    state.consent = { ...out, isError: false };
+    state.settings = { data: undefined, isPending: true };
+    expect(read()).toMatchObject({ askAccess: "unknown", askReads: "coming" });
+    // Tried again, offline, and failed.
+    state.consent = { ...out, failureCount: 1, isError: false };
+    expect(read().askReads).toBe("missing");
+    state.consent = { ...out, fetchStatus: "paused", isError: false };
+    expect(read().askReads).toBe("missing");
+    state.consent = { data: undefined, isError: true };
+    expect(read().askReads).toBe("missing");
+    // Its switch is asked for once there is AI at all.
+    state.consent = { data: CONSENT, isError: false };
+    state.settings = { ...out, isPending: true };
+    expect(read().askReads).toBe("coming");
   });
 
   it("knows a member has no Ask as soon as one read rules it out", () => {

@@ -8,7 +8,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("@repo/hooks/use-ai-surfaces", () => ({
-  useAiSurfaces: () => ({ askAccess: state.askAccess }),
+  useAiSurfaces: () => ({ askAccess: state.askAccess, askReads: "coming" }),
 }));
 vi.mock("@repo/hooks", () => ({
   AskThreadsProvider: ({ children }: { children: React.ReactNode }) => children,
@@ -29,7 +29,11 @@ import { AskHost, useAskHost } from "./ask-host";
 
 function Probe() {
   const host = useAskHost();
-  return <p data-testid="access">{host?.access ?? "none"}</p>;
+  return (
+    <p data-testid="access">
+      {host ? `${host.access}, ${host.reads}` : "none"}
+    </p>
+  );
 }
 
 /** Who has Frapp Intelligence in the new app, held above every page (3E4). */
@@ -45,7 +49,7 @@ describe("AskHost", () => {
         <Probe />
       </AskHost>,
     );
-    expect(screen.getByTestId("access")).toHaveTextContent("yes");
+    expect(screen.getByTestId("access")).toHaveTextContent("yes, coming");
   });
 
   it("says no to an officer viewing the chapter as a role, whose questions the preview refuses", () => {
@@ -55,6 +59,6 @@ describe("AskHost", () => {
         <Probe />
       </AskHost>,
     );
-    expect(screen.getByTestId("access")).toHaveTextContent("no");
+    expect(screen.getByTestId("access")).toHaveTextContent("no, in");
   });
 });

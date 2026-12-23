@@ -35,7 +35,10 @@ const state = vi.hoisted(() => ({
 
 const FORM = {
   slug: "k3mz8qpt2a",
+  kind: "chapter",
   is_open: true,
+  opens_at: null,
+  chapters: [],
   chapter: {
     name: "Phi Gamma Delta",
     university: "RPI",
@@ -106,6 +109,7 @@ function verify() {
     options.onSuccess({
       email: "pat@rpi.edu",
       proof: "proof",
+      chapter_ids: [],
       prefill: null,
     }),
   );
@@ -366,7 +370,7 @@ describe("the public interest form in the new look", () => {
     ).toBeTruthy();
 
     state.submitMutate.mockImplementation((_body, options) =>
-      options.onSuccess(),
+      options.onSuccess({ chapter_name: "Phi Gamma Delta", chapters: [] }),
     );
     fireEvent.click(screen.getByLabelText("I agree, and I'm 18 or older"));
     fireEvent.click(send);
@@ -419,6 +423,7 @@ describe("the public interest form in the new look", () => {
       options.onSuccess({
         email: "pat@rpi.edu",
         proof: "proof-2",
+        chapter_ids: [],
         prefill: {
           first_name: "Different",
           last_name: "Prefill",
@@ -464,7 +469,7 @@ describe("the public interest form in the new look", () => {
 
     state.submitMutate.mockReset();
     state.submitMutate.mockImplementation((_body, options) =>
-      options.onSuccess(),
+      options.onSuccess({ chapter_name: "Phi Gamma Delta", chapters: [] }),
     );
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(screen.getByText("You're on the list")).toBeTruthy();
@@ -501,6 +506,7 @@ describe("the public interest form in the new look", () => {
       options.onSuccess({
         email: "alex@rpi.edu",
         proof: "proof-other",
+        chapter_ids: [],
         prefill: null,
       }),
     );
@@ -542,5 +548,134 @@ describe("the public interest form in the new look", () => {
     render(<InterestFormPage slug="k3mz8qpt2a" src={null} />);
     expect(screen.getByText("Recruitment isn't open")).toBeTruthy();
     expect(screen.queryByLabelText("School email")).toBeNull();
+  });
+});
+
+/** A council's form (#8802): the same page, with its chapters to tick. */
+const COUNCIL = {
+  ...FORM,
+  kind: "council",
+  chapter: { ...FORM.chapter, name: "Interfraternity Council" },
+  chapters: [
+    { id: "dr", name: "Delta Rho", mark_text: null },
+    { id: "lm", name: "Lambda Mu", mark_text: null },
+    { id: "zl", name: "Zeta Lambda", mark_text: null },
+  ],
+  questions: [],
+  ask_referrer: false,
+};
+const tick = (name: string) =>
+  screen.getByRole("checkbox", { name: new RegExp(name) }) as HTMLInputElement;
+
+describe("a council's sign-up form", () => {
+  const open = (data: object, chapterIds: string[] = []) => {
+    state.form = { ...state.form, isError: false, error: undefined, data };
+    state.verifyMutate.mockImplementation((_body, options) =>
+      options.onSuccess({
+        email: "pat@rpi.edu",
+        proof: "proof",
+        chapter_ids: chapterIds,
+        prefill: null,
+      }),
+    );
+    sendCode();
+    fireEvent.paste(screen.getByLabelText("Code, digit 1 of 6"), {
+      clipboardData: { getData: () => "123456" },
+    });
+    fireEvent.change(screen.getByLabelText("First name"), {
+      target: { value: "Pat" },
+    });
+    fireEvent.change(screen.getByLabelText("Last name"), {
+      target: { value: "Smith" },
+    });
+  };
+  const send = () => {
+    fireEvent.click(screen.getByLabelText("I agree, and I'm 18 or older"));
+    fireEvent.click(screen.getByRole("button", { name: "Sign up" }));
+  };
+
+  beforeEach(() => {
+    state.submitMutate.mockReset();
+    state.refetch.mockReset();
+  });
+
+  it("sends the chapters ticked, and names them once signed up", () => {
+    state.submitMutate.mockImplementation((_body, options) =>
+      options.onSuccess({
+        chapter_name: "Interfraternity Council",
+        chapters: ["Delta Rho", "Zeta Lambda"],
+      }),
+    );
+    open(COUNCIL);
+    fireEvent.click(tick("Delta Rho"));
+    fireEvent.click(tick("Zeta Lambda"));
+    expect(screen.getByText("2 picked")).toBeTruthy();
+    send();
+    expect(state.submitMutate.mock.calls[0]![0]).toMatchObject({
+      chapter_ids: ["dr", "zl"],
+    });
+    expect(screen.getByText("You're signed up")).toBeTruthy();
+    expect(screen.getByText("Zeta Lambda")).toBeTruthy();
+  });
+
+  it("starts from what they picked before, less a chapter that left the form", () => {
+    open(COUNCIL, ["lm", "gone"]);
+    expect(tick("Lambda Mu").checked).toBe(true);
+    expect(tick("Delta Rho").checked).toBe(false);
+    fireEvent.click(tick("Lambda Mu"));
+    send();
+    expect(state.submitMutate.mock.calls[0]![0]).toMatchObject({
+      chapter_ids: [],
+      left_chapter_ids: ["lm"],
+    });
+  });
+
+  it("goes to the first field that stopped it", () => {
+    open(COUNCIL);
+    const last = screen.getByLabelText("Last name");
+    const first = screen.getByLabelText("First name");
+    fireEvent.change(first, { target: { value: "" } });
+    send();
+    expect(state.submitMutate).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(first);
+    fireEvent.change(first, { target: { value: "Pat" } });
+    fireEvent.click(screen.getByLabelText("I agree, and I'm 18 or older"));
+    last.focus();
+    fireEvent.click(screen.getByRole("button", { name: "Sign up" }));
+    expect(document.activeElement).toBe(
+      screen.getByLabelText("I agree, and I'm 18 or older"),
+    );
+  });
+
+  it("reads the chapters again when one left meanwhile, and keeps the answers", () => {
+    state.submitMutate.mockImplementation((_body, options) =>
+      options.onError({
+        status: 409,
+        code: "interest_form.chapters.changed",
+        message: "The chapters on this form changed.",
+      }),
+    );
+    open(COUNCIL);
+    fireEvent.click(tick("Delta Rho"));
+    send();
+    expect(state.refetch).toHaveBeenCalled();
+    expect(
+      (screen.getByLabelText("First name") as HTMLInputElement).value,
+    ).toBe("Pat");
+    expect(tick("Delta Rho").checked).toBe(true);
+  });
+
+  it("says the day its season opens while it isn't open", () => {
+    state.form = {
+      ...state.form,
+      data: {
+        ...COUNCIL,
+        is_open: false,
+        opens_at: "2099-01-11T15:00:00.000Z",
+      },
+    };
+    render(<InterestFormPage slug="k3mz8qpt2a" src={null} />);
+    expect(screen.getByText("Sign-ups aren't open")).toBeTruthy();
+    expect(screen.getByText(/They open .*January 11/)).toBeTruthy();
   });
 });

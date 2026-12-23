@@ -7,7 +7,7 @@ import { MEMBER_STATUS_LABEL } from "@repo/hooks/member-status";
 import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
 import { SHELL_WORDS, TERMS_PROMPT_COPY } from "@repo/validation";
 import { signOutCurrentSession } from "@/lib/auth/session";
-import { useWhatsNewUnread } from "@/lib/whats-new";
+import { useWhatsNewUnread } from "@/lib/whats-new-unread";
 import { StatusDialog } from "../profile/status-dialog";
 import { SIGN_IN_PATH } from "../routes";
 import { cn } from "../ui/cn";

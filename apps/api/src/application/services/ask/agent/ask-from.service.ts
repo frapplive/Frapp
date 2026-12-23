@@ -12,7 +12,8 @@ import type { LanguageModelSource } from '#domain/adapters/language-model.interf
 import { SystemPermissions, WILDCARD } from '#domain/constants/permissions';
 import type { AskGivenRef } from '#domain/utils/ai-report-receipt';
 import { EventService } from '../../event.service';
-import { TaskService } from '../../task.service';
+import { TaskReadService } from '../../task-read.service';
+import { TaskAudienceService } from '../../task-audience.service';
 import { channelRead, type AskHistoryRead } from '../ask-history-reads';
 import { oneLine } from '../ask-lines';
 import type { AgentToolContext } from './agent-tool';
@@ -132,7 +133,8 @@ export class AskFromService {
   constructor(
     private readonly scope: ConversationScope,
     private readonly events: EventService,
-    private readonly tasks: TaskService,
+    private readonly taskReads: TaskReadService,
+    private readonly taskAudiences: TaskAudienceService,
   ) {}
 
   async read(
@@ -266,11 +268,11 @@ export class AskFromService {
     wanted: AskFromWanted,
     context: AgentToolContext,
   ): Promise<AskFromPart | null> {
-    const task = await this.tasks.findById(wanted.id, context.chapterId);
+    const task = await this.taskReads.findById(wanted.id, context.chapterId);
     const held = context.permissions;
     // The one rule for who reads a task (#5473), the task page's: a
     // follower reads it too, so a followed task the + listed is read.
-    const readable = await this.tasks.mayRead(
+    const readable = await this.taskAudiences.mayRead(
       task,
       context.chapterId,
       context.userId,

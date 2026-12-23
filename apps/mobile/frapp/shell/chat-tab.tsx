@@ -69,7 +69,9 @@ export function ChatTab() {
   const holding = useLaunchChannel((channelId) =>
     open(channelPath(channelId, undefined, { landing: true })),
   );
-  const homePlaces = useKeptHomePlaces(useKeepHomeHeights());
+  const homePlaces = useKeptHomePlaces(useKeepHomeHeights(), {
+    mounted: !holding,
+  });
   const { reduceMotion } = useUi();
   const swipe = useSwipeToLast(
     useCallback(
@@ -144,30 +146,32 @@ export function ChatTab() {
     >
       {/* Not while the launch may still open the last channel over the
           list: the list holds back for it, so the cards do too. */}
-      {holding ? null : (
-        <HomePlacesProvider value={homePlaces}>
-          <CouncilNotice />
-          <SetupRow onOpenPath={open} />
-          <AwayCard onOpenPath={open} />
-          <NotificationsCard />
-          <NowOrNext onOpenPath={open} />
-          <NeedsYou onOpenPath={open} />
-          <AskRows onOpenPath={open} />
-        </HomePlacesProvider>
-      )}
-      <ChannelList
-        holding={holding}
-        onOpen={(channelId) => open(channelPath(channelId))}
-        onArrange={
-          arranges ? () => open(SHELL_PATHS.arrangeChannels) : undefined
-        }
-        returnTo={swipe.returnTo}
-        unreadJump={{
-          onTargets: setTargets,
-          refFor: unread.refFor,
-          litKey: unread.litKey,
-        }}
-      />
+      <HomePlacesProvider value={homePlaces}>
+        {holding ? null : (
+          <>
+            <CouncilNotice />
+            <SetupRow onOpenPath={open} />
+            <AwayCard onOpenPath={open} />
+            <NotificationsCard />
+            <NowOrNext onOpenPath={open} />
+            <NeedsYou onOpenPath={open} />
+            <AskRows onOpenPath={open} />
+          </>
+        )}
+        <ChannelList
+          holding={holding}
+          onOpen={(channelId) => open(channelPath(channelId))}
+          onArrange={
+            arranges ? () => open(SHELL_PATHS.arrangeChannels) : undefined
+          }
+          returnTo={swipe.returnTo}
+          unreadJump={{
+            onTargets: setTargets,
+            refFor: unread.refFor,
+            litKey: unread.litKey,
+          }}
+        />
+      </HomePlacesProvider>
     </Screen>,
   );
 }

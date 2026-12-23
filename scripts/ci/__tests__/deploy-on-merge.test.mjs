@@ -111,14 +111,14 @@ describe("main", () => {
   }
   const go = (gh, over) => main({ env, fetchImpl: gh.fetchImpl, ships: () => true, isAncestor: () => false, sleep: async () => {}, log: () => {}, ...over });
 
-  it("dispatches the picked commit once, confirmed, with no store build", async () => {
+  it("dispatches the picked commit once, with no store build", async () => {
     const gh = github();
     assert.equal(await go(gh, { resolve: picked }), 0);
     assert.deepEqual(gh.calls, [
       {
         method: "POST",
         path: `/repos/o/r/actions/workflows/${DEPLOY_WORKFLOW}/dispatches`,
-        sent: { ref: "main", inputs: { sha: SHA, confirm: "DEPLOY TO PRODUCTION", mobile_build: "update", merge_run: "99" } },
+        sent: { ref: "main", inputs: { sha: SHA, mobile_build: "update", merge_run: "99" } },
       },
     ]);
     // The run it started is listed, so the next pass waits for it.
@@ -175,7 +175,6 @@ describe("the two workflows it joins", () => {
 
   it("Deploy production takes what it sends, under the title it looks for", () => {
     assert.match(deploy, /^run-name: "\$\{\{ inputs\.dry_run_only == true && 'DRY RUN · ' \|\| '' \}\}\$\{\{ inputs\.scope \}\} \$\{\{ inputs\.sha \|\| /m);
-    assert.match(deploy, /if \[ "\$CONFIRM" != "DEPLOY TO PRODUCTION" \]/);
     assert.match(deploy, /^ {8}options: \[none, ios, android, all, auto, update\]$/m);
     assert.match(deploy, /^ {8}default: full$/m);
     assert.match(deploy, /^ {6}merge_run:$/m);

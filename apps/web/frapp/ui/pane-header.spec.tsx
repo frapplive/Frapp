@@ -25,8 +25,11 @@ vi.mock("./element-width", () => ({
 
 /** Whether the controls crowd the title, as the browser would measure it. */
 const crowded = vi.hoisted(() => ({ current: false }));
+/** Whether they run past its edge, the same way. */
+const overflows = vi.hoisted(() => ({ current: false }));
 vi.mock("./header-fit", () => ({
   titleCrowded: () => crowded.current,
+  rowOverflows: () => overflows.current,
 }));
 
 /**
@@ -117,9 +120,9 @@ describe("a pane header folded tight", () => {
   it("keeps the words and the switch in a wide header", () => {
     width.current = 1000;
     render(header());
-    expect(screen.getByRole("button", { name: "New prospect" })).not.toHaveClass(
-      "fr:size-control",
-    );
+    expect(
+      screen.getByRole("button", { name: "New prospect" }),
+    ).not.toHaveClass("fr:size-control");
     expect(screen.queryByTestId("glyph")).toBeNull();
     expect(screen.getByRole("tablist", { name: "Lists" })).toBeInTheDocument();
   });
@@ -283,14 +286,15 @@ describe("a pane header at a phone's width", () => {
   it("gives the title a floor of its own, and keeps the face its size", () => {
     width.current = 390;
     render(conversation());
-    const heading = screen.getByRole("heading", { level: 1, name: "# general" });
+    const heading = screen.getByRole("heading", {
+      level: 1,
+      name: "# general",
+    });
     // The floor sits on the title's own box, a header item beside the face.
     const titleBox = heading.parentElement!;
     expect(titleBox).toHaveClass("fr:min-w-pane-title-floor", "fr:flex-1");
     expect(titleBox.parentElement).toBe(screen.getByRole("banner"));
-    expect(screen.getByTestId("lead").parentElement).toHaveClass(
-      "fr:shrink-0",
-    );
+    expect(screen.getByTestId("lead").parentElement).toHaveClass("fr:shrink-0");
   });
 
   it("leaves out the line under a face's title when tight", () => {
@@ -303,12 +307,14 @@ describe("a pane header at a phone's width", () => {
     expect(screen.getByText("26 members")).toBeInTheDocument();
   });
 
-  it("moves the panes and the views behind one \"...\" when they crowd the title, and keeps Filter, the main action and Close", () => {
+  it('moves the panes and the views behind one "..." when they crowd the title, and keeps Filter, the main action and Close', () => {
     width.current = 390;
     crowded.current = true;
     render(conversation({ more: [{ label: "Mute" }] }));
     const header = screen.getByRole("banner");
-    expect(within(header).queryByRole("button", { name: "Members" })).toBeNull();
+    expect(
+      within(header).queryByRole("button", { name: "Members" }),
+    ).toBeNull();
     expect(within(header).queryByRole("button", { name: /Lists/ })).toBeNull();
     // The page's own "..." goes in with them: one "..." in the row.
     expect(
@@ -362,7 +368,9 @@ describe("a pane header at a phone's width", () => {
     crowded.current = false;
     render(conversation({ more: [{ label: "Mute" }] }));
     const header = screen.getByRole("banner");
-    expect(within(header).getByRole("button", { name: "Members" })).toBeInTheDocument();
+    expect(
+      within(header).getByRole("button", { name: "Members" }),
+    ).toBeInTheDocument();
     expect(
       within(header).getByRole("button", { name: "More for # general" }),
     ).toBeInTheDocument();
@@ -378,7 +386,9 @@ describe("a pane header at a phone's width", () => {
     crowded.current = true;
     render(conversation({ more: [{ label: "Mute" }] }));
     const header = screen.getByRole("banner");
-    expect(within(header).getByRole("button", { name: "Members" })).toBeInTheDocument();
+    expect(
+      within(header).getByRole("button", { name: "Members" }),
+    ).toBeInTheDocument();
     expect(
       within(header).queryByRole("button", {
         name: "More controls for # general",
@@ -386,7 +396,31 @@ describe("a pane header at a phone's width", () => {
     ).toBeNull();
   });
 
-  it("never draws a \"...\" with nothing in it: a slot that draws nothing stays", () => {
+  it("folds them while narrow once they run past the edge, also late", () => {
+    width.current = 570;
+    overflows.current = false;
+    const header = (action?: ReactNode) => (
+      <HoverWords>
+        <PaneHeader
+          title="Recruitment"
+          views={twoViews()}
+          action={action}
+          onClose={() => {}}
+        />
+      </HoverWords>
+    );
+    const { rerender } = render(header());
+    const more = () =>
+      screen.queryByRole("button", { name: "More controls for Recruitment" });
+    expect(more()).toBeNull();
+    // The page's action comes with its data, after the first draw.
+    overflows.current = true;
+    rerender(header(<button type="button">Share form</button>));
+    expect(more()).not.toBeNull();
+    overflows.current = false;
+  });
+
+  it('never draws a "..." with nothing in it: a slot that draws nothing stays', () => {
     // Resources' panes for a member who can't manage: an element that
     // renders nothing, and one view, which draws no switch.
     function Nothing() {
@@ -435,13 +469,15 @@ describe("a pane header at a phone's width", () => {
         }
       />,
     );
-    expect(screen.getByRole("button", { name: "Draft kept" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Draft kept" }),
+    ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "More controls for Messages" }),
     ).toBeNull();
   });
 
-  it("wears the on colour on its \"...\" once a control behind it is on", async () => {
+  it('wears the on colour on its "..." once a control behind it is on', async () => {
     function Keep() {
       const [on, setOn] = useState(false);
       return (
@@ -489,7 +525,7 @@ describe("a pane header at a phone's width", () => {
     );
   });
 
-  it("closes once a row of the page's own \"...\" is picked", async () => {
+  it('closes once a row of the page\'s own "..." is picked', async () => {
     const user = userEvent.setup();
     const onMute = vi.fn();
     width.current = 390;
@@ -508,7 +544,7 @@ describe("a pane header at a phone's width", () => {
     );
   });
 
-  it("keeps the page's own \"...\" in the row when there is nothing to fold", () => {
+  it('keeps the page\'s own "..." in the row when there is nothing to fold', () => {
     width.current = 390;
     crowded.current = true;
     render(

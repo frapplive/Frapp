@@ -1,9 +1,9 @@
 import { Pressable, StyleSheet, View } from "react-native";
 import { useAskThreadRows, useAskThreads } from "@repo/hooks";
-import type { ReadsState } from "@repo/hooks/first-try";
+import { useShellLook } from "@repo/hooks/shell-look";
 import { ASK_THREADS_COPY } from "@repo/validation";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
-import { useMayAsk } from "../ask/ask-access";
+import { useMayAsk, useMayAskReads } from "../ask/ask-access";
 import { FrappIntelligenceMark } from "../ask/wordmark";
 import { HomePlace } from "../chat/home-place";
 import { ElbowRow } from "../chat/thread-rows";
@@ -30,27 +30,18 @@ export function AskRows({
 }: {
   onOpenPath: (path: string) => void;
 }) {
+  const { chapter } = useShellLook();
   const access = useMayAsk();
+  const accessReads = useMayAskReads();
   const { startThread, openThread } = useAskThreads();
-  const { rows, isPending, isError } = useAskThreadRows({
-    enabled: access === "yes",
-  });
+  const { rows, reads } = useAskThreadRows({ enabled: access === "yes" });
   const start = useGuardedBySwipe(() =>
     onOpenPath(askThreadPath(startThread())),
   );
   const latest = rows.slice(0, LATEST);
-  // The channels under it wait for how many threads there are, at the height
-  // these rows had last time.
-  const state: ReadsState =
-    access === "no"
-      ? "in"
-      : access === "unknown" || isPending
-        ? "coming"
-        : isError
-          ? "missing"
-          : "in";
+  const known = access === "yes" ? reads : accessReads;
   return (
-    <HomePlace part="ask" state={state}>
+    <HomePlace part="ask" state={chapter ? known : "coming"}>
       {access === "yes" ? (
         <View style={styles.rows}>
           <Group look="bare">

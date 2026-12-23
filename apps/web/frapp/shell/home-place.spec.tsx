@@ -1,4 +1,5 @@
 import { render } from "@testing-library/react";
+import { useEffect, useState, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   HomePlacesProvider,
@@ -33,6 +34,15 @@ function Places({
       </HomePlace>
     </HomePlacesProvider>
   );
+}
+
+/** A first visit whose channels are in. */
+function First({ children }: { children: ReactNode }) {
+  const [keep] = useState(() => vi.fn());
+  const places = useKeptHomePlaces(keep);
+  const { landed } = places;
+  useEffect(() => landed("channels"), [landed]);
+  return <HomePlacesProvider value={places}>{children}</HomePlacesProvider>;
 }
 
 const lastVisit = (home: HomeHeights | undefined) =>
@@ -75,7 +85,15 @@ describe("HomePlace (#7607)", () => {
   it("keeps the height it settled at, but not one the member unfolded", () => {
     vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(64);
     const keep = vi.fn();
-    const { rerender } = render(<Places keep={keep} state="coming" />);
+    const kept = lastVisit({ setup: 0 });
+    const Kept = ({ children }: { children: ReactNode }) => (
+      <KeptShellContextProvider value={kept}>
+        {children}
+      </KeptShellContextProvider>
+    );
+    const { rerender } = render(<Places keep={keep} state="coming" />, {
+      wrapper: Kept,
+    });
     expect(keep).not.toHaveBeenCalled();
     rerender(
       <Places keep={keep} state="in" asLoaded={false}>
@@ -88,6 +106,29 @@ describe("HomePlace (#7607)", () => {
         Chapter meeting
       </Places>,
     );
-    expect(keep).toHaveBeenCalledExactlyOnceWith({ now: 64 });
+    expect(keep).toHaveBeenCalledExactlyOnceWith({ setup: 0, now: 64 });
+  });
+
+  it("draws nothing on a first visit until every section is in", () => {
+    const at = (needsYou: ReadsState) => (
+      <First>
+        <HomePlace part="setup" state="missing">
+          {null}
+        </HomePlace>
+        <HomePlace part="now" state="in">
+          Chapter meeting
+        </HomePlace>
+        <HomePlace part="needs-you" state={needsYou}>
+          {null}
+        </HomePlace>
+        <HomePlace part="ask" state="in">
+          {null}
+        </HomePlace>
+      </First>
+    );
+    const { container, rerender } = render(at("coming"));
+    expect(container).toHaveTextContent("");
+    rerender(at("in"));
+    expect(container).toHaveTextContent("Chapter meeting");
   });
 });

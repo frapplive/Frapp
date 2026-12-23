@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { InterestFormService } from '../../application/services/interest-form.service';
 import { InterestFormEmailSweepService } from '../../application/workers/interest-form-email-sweep.service';
 import {
+  CouncilFormController,
   InterestFormController,
   PublicInterestFormController,
 } from '../../interface/controllers/interest-form.controller';
@@ -33,7 +34,11 @@ import { RushModule } from '../rush/rush.module';
     RbacModule,
     RushModule,
   ],
-  controllers: [InterestFormController, PublicInterestFormController],
+  controllers: [
+    InterestFormController,
+    CouncilFormController,
+    PublicInterestFormController,
+  ],
   providers: [
     InterestFormService,
     InterestFormEmailSweepService,

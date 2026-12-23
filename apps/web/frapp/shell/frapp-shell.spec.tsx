@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 interface PaneProps {
@@ -177,15 +177,17 @@ describe("FrappShell", () => {
       expect(page()).toBeInTheDocument();
     });
 
-    it("opens nothing by itself until the check passes", () => {
+    it("opens nothing by itself until the check passes", async () => {
       const alone = () => [
         screen.queryByRole("region", { name: "What's new" }),
         screen.queryByRole("region", { name: "Shell notices" }),
       ];
       const { rerender } = render(drawAt("/chat", false));
+      // What's new is fetched once it is asked for: give a fetch time to land.
+      await act(() => vi.dynamicImportSettled());
       expect(alone()).toEqual([null, null]);
       rerender(drawAt("/chat", true));
-      expect(alone()).not.toContain(null);
+      await waitFor(() => expect(alone()).not.toContain(null));
     });
   });
 

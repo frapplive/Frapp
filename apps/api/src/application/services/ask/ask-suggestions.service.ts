@@ -18,7 +18,7 @@ import { EventService } from '../event.service';
 import { MeetingService } from '../meeting.service';
 import { PointsService } from '../points.service';
 import { RbacService } from '../rbac.service';
-import { TaskService } from '../task.service';
+import { TaskReadService } from '../task-read.service';
 import { AGENT_READ_TOOLS, type AgentReadTool } from './agent/agent-tool';
 import { toolsMemberMayUse } from './ask-tool';
 
@@ -139,7 +139,7 @@ export class AskSuggestionsService {
   constructor(
     private readonly rbac: RbacService,
     private readonly events: EventService,
-    private readonly tasks: TaskService,
+    private readonly taskReads: TaskReadService,
     private readonly points: PointsService,
     private readonly meetings: MeetingService,
     private readonly corpus: CorpusRetrievalService,
@@ -239,7 +239,7 @@ export class AskSuggestionsService {
   /** The member's own unfinished tasks: one by name, several by count. */
   private async myTasks(input: AskSuggestionsInput): Promise<string | null> {
     const open = (
-      await this.tasks.list(input.chapterId, input.userId, false, {
+      await this.taskReads.list(input.chapterId, input.userId, false, {
         confirmed: false,
         limit: TASKS_READ,
       })

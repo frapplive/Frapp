@@ -5,6 +5,7 @@
     "ts"
   ],
   "rootDir": ".",
+  "runtime": "<rootDir>/jest-runtime.js",
   "testEnvironment": "node",
   "testRegex": ".e2e-spec.ts$",
   "setupFiles": [

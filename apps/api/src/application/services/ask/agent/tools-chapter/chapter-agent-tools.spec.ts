@@ -192,7 +192,7 @@ const READS = new Set([
   'service.findByChapterFiltered',
   'service.leaderboard',
   'standing.getStanding',
-  'tasks.list',
+  'taskReads.list',
 ]);
 
 /** Modules that write: a tool file must not even import one. */

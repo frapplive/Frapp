@@ -46,6 +46,7 @@ import {
   useSidebarThreads,
   filtersWait,
 } from "@repo/hooks";
+import { useChannelsLand, useKeptHomePlaces } from "@repo/hooks/home-places";
 import { useKeptShell, useWhileOut } from "@repo/hooks/kept-shell";
 import { onFirstTry } from "@repo/hooks/first-try";
 import {
@@ -56,6 +57,7 @@ import {
   UNREAD_JUMP_WORDS,
   showAllLabel,
 } from "@repo/validation";
+import { useKeepHomeHeights } from "@/lib/shell-cache/use-kept-copy";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
 import { FOCUS_CLASS } from "../ui/focus";
@@ -71,7 +73,6 @@ import {
   CHANNEL_ROW_BASE_CLASS,
   ChannelListSkeleton,
 } from "./channel-list-skeleton";
-import { AskRows } from "./ask-rows";
 import { HomeSections } from "./home-sections";
 import { ListHeading } from "./list-heading";
 import {
@@ -151,8 +152,9 @@ const CHANNEL_ROW_CLASSES = {
  * reads the server's counts.
  * Direct messages are not here; they are the Messages page.
  *
- * Over the channels, in the same scroll, is what is on or next and what
- * waits on the member (`HomeSections`, #8304, #8301).
+ * Over the channels, in the same scroll, is what is on or next, what waits
+ * on the member, and Frapp Intelligence (`HomeSections`, #8304, #8301,
+ * #8548).
  *
  * Unread only, Hide muted and Fold all are under the filter symbol at the
  * right end of the line over the channels, and a right click on the list's
@@ -183,6 +185,7 @@ export function ChannelList({
   // With none kept, the channels wait for their headings: drawn without them,
   // every row would move as they came.
   const headsComing = sectionHeads === undefined && onFirstTry(categoriesQuery);
+  const places = useKeptHomePlaces(useKeepHomeHeights());
   // The chapter's chat background, read with the list (in the app's first
   // batch where the list opens first), so a channel that follows it opens
   // on it rather than plain while its messages load (#8028).
@@ -200,6 +203,11 @@ export function ChannelList({
     return (channelId: string) => quietsPlainUnread(stylingMuted, channelId);
   }, [levels.data]);
   const preferences = useSidebarPreferences();
+  const filtersComing = filtersWait(preferences.filters, {
+    counts: unreadCounts,
+    levels,
+  });
+  useChannelsLand(places.landed, channelsQuery, headsComing || filtersComing);
   const setFilter = useSetSidebarFilter(SAVE_FAILED);
   const setCollapsed = useSetSidebarSectionCollapsed(SAVE_FAILED);
 
@@ -336,28 +344,38 @@ export function ChannelList({
     </div>
   );
 
+  // One place for the sections, loading or not: mounted anew, they would drop
+  // the reads they have out and start them again.
+  const listOver = (body: ReactNode) => (
+    <>
+      {menus.dialogs}
+      <ChannelScroller menu={listMenu} label={CHANNEL_LIST_WORDS.list}>
+        <HomeSections places={places} />
+        {/* The line under the sections would move as they land. */}
+        {places.waiting ? null : head}
+        {body}
+      </ChannelScroller>
+    </>
+  );
+
   if (
     channelsQuery.data === undefined ||
     headsComing ||
-    filtersWait(preferences.filters, { counts: unreadCounts, levels })
+    filtersComing ||
+    places.waiting
   ) {
-    const body = channelsQuery.isError ? (
-      <ErrorCard
-        title={CHANNEL_LIST_WORDS.failed}
-        error={channelsQuery.error}
-        retrying={channelsQuery.isFetching}
-        onRetry={() => void channelsQuery.refetch()}
-        className="fr:mx-1 fr:mt-2"
-      />
-    ) : (
-      <ChannelListSkeleton />
-    );
-    return (
-      <>
-        {head}
-        {menus.dialogs}
-        {body}
-      </>
+    return listOver(
+      channelsQuery.isError ? (
+        <ErrorCard
+          title={CHANNEL_LIST_WORDS.failed}
+          error={channelsQuery.error}
+          retrying={channelsQuery.isFetching}
+          onRetry={() => void channelsQuery.refetch()}
+          className="fr:mx-1 fr:mt-2"
+        />
+      ) : (
+        <ChannelListSkeleton />
+      ),
     );
   }
 
@@ -483,22 +501,16 @@ export function ChannelList({
     }
   }
 
-  return (
+  return listOver(
     <>
-      {menus.dialogs}
-      <ChannelScroller menu={listMenu} label={CHANNEL_LIST_WORDS.list}>
-        <HomeSections />
-        <AskRows />
-        {head}
-        {rows}
-        {drag.live}
-        {listed.length === 0 ? (
-          <EmptyLine>{CHANNEL_LIST_WORDS.none}</EmptyLine>
-        ) : arranged.emptiedByFilters ? (
-          <EmptyLine>{NO_MATCHING_CHANNELS}</EmptyLine>
-        ) : null}
-      </ChannelScroller>
-    </>
+      {rows}
+      {drag.live}
+      {listed.length === 0 ? (
+        <EmptyLine>{CHANNEL_LIST_WORDS.none}</EmptyLine>
+      ) : arranged.emptiedByFilters ? (
+        <EmptyLine>{NO_MATCHING_CHANNELS}</EmptyLine>
+      ) : null}
+    </>,
   );
 }
 

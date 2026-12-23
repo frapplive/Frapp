@@ -6,8 +6,10 @@ import type { ReadsState } from "@repo/hooks/first-try";
 const state = vi.hoisted(() => ({
   access: "yes" as "yes" | "no" | "unknown",
   rows: [] as AskThreadRow[],
-  isPending: false,
-  isError: false,
+  /** Where the reads behind `access` stand, and the threads'. */
+  accessReads: "in" as ReadsState,
+  reads: "in" as ReadsState,
+  chapter: { name: "Demo" } as object | null,
   /** Whether the list was asked for. */
   enabled: [] as boolean[],
   startThread: vi.fn(() => "t-new"),
@@ -15,7 +17,13 @@ const state = vi.hoisted(() => ({
   place: null as { part: string; state: ReadsState } | null,
 }));
 
-vi.mock("../ask/ask-access", () => ({ useMayAsk: () => state.access }));
+vi.mock("../ask/ask-access", () => ({
+  useMayAsk: () => state.access,
+  useMayAskReads: () => state.accessReads,
+}));
+vi.mock("@repo/hooks/shell-look", () => ({
+  useShellLook: () => ({ chapter: state.chapter }),
+}));
 // The height it holds while it is on its way has its own spec (`home-place`).
 vi.mock("../chat/home-place", () => ({
   HomePlace: ({
@@ -42,8 +50,7 @@ vi.mock("@repo/hooks", () => ({
     state.enabled.push(enabled);
     return {
       rows: enabled ? state.rows : [],
-      isPending: state.isPending,
-      isError: state.isError,
+      reads: state.reads,
     };
   },
 }));
@@ -77,8 +84,9 @@ describe("Frapp Intelligence in the chat list on the phone", () => {
       row("t2", "the van"),
       row("t1", "service hours"),
     ];
-    state.isPending = false;
-    state.isError = false;
+    state.accessReads = "in";
+    state.reads = "in";
+    state.chapter = { name: "Demo" };
     state.enabled = [];
     state.place = null;
   });
@@ -155,20 +163,36 @@ describe("Frapp Intelligence in the chat list on the phone", () => {
 
   it("holds its place until it is known whether the member has it, and what threads", async () => {
     state.access = "unknown";
+    state.accessReads = "coming";
     await draw();
     expect(screenText(tree!)).toBe("");
     expect(state.place?.state).toBe("coming");
     act(() => tree!.unmount());
     state.access = "yes";
     state.rows = [];
-    state.isPending = true;
+    state.reads = "coming";
+    await draw();
+    expect(state.place?.state).toBe("coming");
+    act(() => tree!.unmount());
+    // Which chapter this is isn't known yet, so nothing was asked.
+    state.access = "unknown";
+    state.accessReads = "missing";
+    state.chapter = null;
     await draw();
     expect(state.place?.state).toBe("coming");
   });
 
+  // The review of #8548: offline, its bars never went.
+  it("holds nothing back when a read behind it failed", async () => {
+    state.access = "unknown";
+    state.accessReads = "missing";
+    await draw();
+    expect(state.place?.state).toBe("missing");
+  });
+
   it("keeps its row when the threads couldn't be read", async () => {
     state.rows = [];
-    state.isError = true;
+    state.reads = "missing";
     await draw();
     expect(presses()).toHaveLength(1);
     expect(state.place?.state).toBe("missing");

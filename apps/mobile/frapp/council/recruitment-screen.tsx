@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { COUNCIL_FORM_WORDS } from "@repo/hooks/council-form";
 import {
   COUNCIL_RECRUITMENT_VIEWS as VIEWS,
   COUNCIL_RECRUITMENT_WORDS as WORDS,
   councilDuplicatesLine,
+  councilSeasonOpen,
   councilSeasonStanding,
   councilStats,
   type CouncilSeason,
@@ -14,10 +16,12 @@ import { WarnStrip } from "../recruitment/warn-strip";
 import {
   councilCandidatePath,
   councilRecruitmentChapterPath,
+  SHELL_PATHS,
 } from "../shell/places";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, size, space, text } from "../theme";
+import { ActionBar } from "../ui/action-bar";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button, NewButton } from "../ui/button";
 import { SearchField } from "../ui/field";
@@ -41,7 +45,8 @@ import { CouncilCompareSheet, SeasonSheet } from "./recruitment-sheets";
  * screen.
  *
  * Several hundred rows are drawn a screenful or so at a time as the member
- * scrolls. The list as a spreadsheet stays on web, where one is opened.
+ * scrolls. The list as a spreadsheet stays on web, where one is opened. While
+ * a season is open, Share form floats at the foot (`form-screen.tsx`).
  */
 export function CouncilRecruitmentScreen() {
   const nav = useShellNav();
@@ -53,7 +58,16 @@ export function CouncilRecruitmentScreen() {
   const rows = useDrawnRows("council-recruitment");
 
   const people = data !== undefined && data.candidates.length > 0;
+  const open = season !== null && councilSeasonOpen(season);
+  const openForm = () => nav(SHELL_PATHS.councilForm);
   const more: MenuEntry[] = [];
+  if (data && page.allowed && !open) {
+    more.push({
+      label: COUNCIL_FORM_WORDS.title,
+      icon: "qrCode",
+      onSelect: openForm,
+    });
+  }
   if (data && manage && season) {
     more.push(
       {
@@ -144,6 +158,17 @@ export function CouncilRecruitmentScreen() {
       keep={`council-recruitment:${view}`}
       onScroll={(at) =>
         rows.grow(at, view === "candidates" ? page.shown.length : 0)
+      }
+      bar={
+        data && open ? (
+          <ActionBar
+            main={{
+              label: COUNCIL_FORM_WORDS.shareForm,
+              symbol: "qrCode",
+              onPress: openForm,
+            }}
+          />
+        ) : undefined
       }
       header={
         <Header

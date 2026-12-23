@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
-import { TaskService } from '../src/application/services/task.service';
+import { TaskCreateService } from '../src/application/services/task-create.service';
 import { RbacService } from '../src/application/services/rbac.service';
 import { SupabaseAuthGuard } from '../src/interface/guards/supabase-auth.guard';
 import { ChapterGuard } from '../src/interface/guards/chapter.guard';
@@ -26,10 +26,10 @@ const { AuthGuardStub, ChapterGuardStub } = createGuardStubs({
 
 /**
  * Verifies the `/task` slash command's server entry point: the controller
- * forwards `channel_id` / `client_message_id` into `TaskService.create` (which
+ * forwards `channel_id` / `client_message_id` into `TaskCreateService.create` (which
  * posts the server-originated card), and the new UUID fields are validated by
  * the global pipe. The card-posting + forgery-guard behaviour itself is
- * unit-tested in `task.service.spec.ts` / `chat.service.spec.ts`.
+ * unit-tested in `task-card.service.spec.ts` / `chat.service.spec.ts`.
  */
 describe('Task chat card — create endpoint wiring (e2e)', () => {
   let app: INestApplication;
@@ -68,7 +68,7 @@ describe('Task chat card — create endpoint wiring (e2e)', () => {
     })
       .overrideProvider('SUPABASE_CLIENT')
       .useValue(createSupabaseMock())
-      .overrideProvider(TaskService)
+      .overrideProvider(TaskCreateService)
       .useValue(taskServiceMock)
       .overrideProvider(RbacService)
       .useValue(rbacServiceMock)

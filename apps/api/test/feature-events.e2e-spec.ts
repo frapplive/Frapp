@@ -8,7 +8,7 @@ import {
   hashUserIdForAnalytics,
 } from '#domain/utils/analytics-keying';
 import { AppModule } from '../src/app.module';
-import { TaskService } from '../src/application/services/task.service';
+import { TaskCompletionService } from '../src/application/services/task-completion.service';
 import { ChapterConfigService } from '../src/application/services/chapter-config.service';
 import { SupabaseAuthGuard } from '../src/interface/guards/supabase-auth.guard';
 import { ChapterGuard } from '../src/interface/guards/chapter.guard';
@@ -57,7 +57,7 @@ describe('Feature events (e2e)', () => {
       .useValue({ capture, shutdown: jest.fn() })
       .overrideProvider(CHAPTER_REPOSITORY)
       .useValue({ isAnalyticsOptedOut })
-      .overrideProvider(TaskService)
+      .overrideProvider(TaskCompletionService)
       .useValue({ updateStatus })
       .overrideProvider(ChapterConfigService)
       .useValue({ patchConfig })

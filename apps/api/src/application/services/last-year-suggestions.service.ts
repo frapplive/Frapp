@@ -55,7 +55,7 @@ import {
 import { EventService } from './event.service';
 import { NotificationService } from './notification.service';
 import { RbacService } from './rbac.service';
-import { TaskService } from './task.service';
+import { TaskReadService } from './task-read.service';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 
 export const LAST_YEAR_RUN_KIND = 'last_year_sweep';
@@ -136,7 +136,7 @@ export class LastYearSuggestionsService implements AiRunHandler, OnModuleInit {
     private readonly suggestions: AiSuggestionService,
     private readonly consent: AiConsentService,
     private readonly events: EventService,
-    private readonly tasks: TaskService,
+    private readonly taskReads: TaskReadService,
     private readonly rbac: RbacService,
     private readonly notifications: NotificationService,
     private readonly runs: AiRunService,
@@ -249,7 +249,7 @@ export class LastYearSuggestionsService implements AiRunHandler, OnModuleInit {
       }),
       // Whole, like this year's events, and only as far back as the year
       // before last year's stretch (what tells a chore from a yearly task).
-      this.tasks.listSince(chapterId, {
+      this.taskReads.listSince(chapterId, {
         dueFrom: new Date(windows.lastYear.to.getTime() - 366 * DAY_MS)
           .toISOString()
           .slice(0, 10),
@@ -350,7 +350,7 @@ export class LastYearSuggestionsService implements AiRunHandler, OnModuleInit {
   ): Promise<LastYearThing> {
     if (thing.type !== 'task') return thing;
     try {
-      const task = await this.tasks.findById(thing.sourceId, chapterId);
+      const task = await this.taskReads.findById(thing.sourceId, chapterId);
       return {
         ...thing,
         subtasks: (task.subtasks ?? []).map((subtask) => subtask.title),

@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { AskThreadsProvider, useActiveChapterId } from "@repo/hooks";
+import type { ReadsState } from "@repo/hooks/first-try";
 import { useAiSurfaces } from "@repo/hooks/use-ai-surfaces";
 import type { AskAccess } from "@repo/validation";
 import { useIsRolePreviewActive } from "@/lib/stores/role-preview-store";
@@ -26,6 +27,8 @@ import { AskInChannelBridge } from "./ask-in-channel";
 export interface AskHostValue {
   /** `unknown` while the reads behind the answer are out, or one failed. */
   access: AskAccess;
+  /** Where those reads stand, for the chat list's place (`HomePlace`). */
+  reads: ReadsState;
 }
 
 const AskHostContext = createContext<AskHostValue | null>(null);
@@ -37,11 +40,12 @@ export function useAskHost(): AskHostValue | null {
 
 export function AskHost({ children }: { children: ReactNode }) {
   const council = useShellAccess().access.kind === "council";
-  const surfaces = useAiSurfaces({ council });
+  const { askAccess, askReads } = useAiSurfaces({ council });
   const previewing = useIsRolePreviewActive();
   const chapterId = useActiveChapterId();
-  const access: AskAccess = previewing ? "no" : surfaces.askAccess;
-  const value = useMemo(() => ({ access }), [access]);
+  const access: AskAccess = previewing ? "no" : askAccess;
+  const reads: ReadsState = previewing ? "in" : askReads;
+  const value = useMemo(() => ({ access, reads }), [access, reads]);
   return (
     <AskThreadsProvider scope={chapterId}>
       <AskHostContext value={value}>

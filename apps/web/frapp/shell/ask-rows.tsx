@@ -1,6 +1,7 @@
 "use client";
 
 import { useAskThreadRows } from "@repo/hooks";
+import { useShellLook } from "@repo/hooks/shell-look";
 import { ASK_THREADS_COPY } from "@repo/validation";
 import { useAskHost } from "../ask/ask-host";
 import { FrappIntelligenceMark } from "../ask/wordmark";
@@ -8,6 +9,7 @@ import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
 import { FOCUS_CLASS } from "../ui/focus";
 import { pressAttributes } from "../ui/press-name";
+import { HomePlace } from "./home-place";
 import {
   useShellPanel,
   useShellPanelView,
@@ -19,9 +21,10 @@ import { ElbowRow } from "./thread-rows";
 const SHOWN = 3;
 
 /**
- * Frapp Intelligence in the chat list, over the channels (#8548): its mark,
- * which starts a new thread, and the member's latest threads under it, drawn
- * as a channel's threads are. A member without it has none of this.
+ * Frapp Intelligence in the chat list (#8548): its mark, which starts a new
+ * thread, and the member's latest threads under it, drawn as a channel's
+ * threads are. Last over the channels, so their + and filter still read as
+ * theirs. A member without it has none of this.
  *
  * What the panel beside the page shows is held in grey, never the chapter's
  * colour, which stays on the page's own row: a thread's row for that thread,
@@ -31,14 +34,22 @@ const SHOWN = 3;
  * a fixed one.
  */
 export function AskRows() {
+  const { chapter } = useShellLook();
+  const host = useAskHost();
   const panel = useShellPanel();
-  if (useAskHost()?.access !== "yes" || !panel) return null;
-  return <Rows panel={panel} />;
+  if (host?.access === "yes" && panel) return <Rows panel={panel} />;
+  // With no host or panel (a page drawn on its own) there is nothing to wait for.
+  const state = !host || !panel ? "in" : chapter ? host.reads : "coming";
+  return (
+    <HomePlace part="ask" state={state}>
+      {null}
+    </HomePlace>
+  );
 }
 
 function Rows({ panel }: { panel: ShellPanel }) {
   const view = useShellPanelView();
-  const { rows } = useAskThreadRows({ enabled: true });
+  const { rows, reads } = useAskThreadRows({ enabled: true });
   const threads = rows.slice(0, SHOWN);
   const lit = view?.kind === "thread" ? view.key : null;
   const markHeld =
@@ -46,11 +57,7 @@ function Rows({ panel }: { panel: ShellPanel }) {
     view.kind !== "new" &&
     !threads.some((thread) => thread.key === lit);
   return (
-    <div
-      className="fr:flex fr:shrink-0 fr:flex-col fr:pb-1"
-      // A right click here isn't the channel list's (its filters).
-      onContextMenu={(event) => event.stopPropagation()}
-    >
+    <HomePlace part="ask" state={reads}>
       <button
         type="button"
         aria-label={ASK_THREADS_COPY.row}
@@ -87,6 +94,6 @@ function Rows({ panel }: { panel: ShellPanel }) {
           ))}
         </ul>
       ) : null}
-    </div>
+    </HomePlace>
   );
 }

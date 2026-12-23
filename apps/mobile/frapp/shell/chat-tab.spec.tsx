@@ -69,8 +69,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useAskThreads: () => ({ startThread: vi.fn(), openThread: vi.fn() }),
     useAskThreadRows: () => ({
       rows: askRows.rows,
-      isPending: false,
-      isError: false,
+      reads: "in",
     }),
   };
 });
@@ -105,7 +104,10 @@ const askRows = vi.hoisted(() => ({
   access: "no" as "yes" | "no",
   rows: [] as { key: string; title: string }[],
 }));
-vi.mock("../ask/ask-access", () => ({ useMayAsk: () => askRows.access }));
+vi.mock("../ask/ask-access", () => ({
+  useMayAsk: () => askRows.access,
+  useMayAskReads: () => "in",
+}));
 
 const reminder = vi.hoisted(() => ({
   show: false,

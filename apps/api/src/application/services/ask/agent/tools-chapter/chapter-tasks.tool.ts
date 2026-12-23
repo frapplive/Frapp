@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { TaskStatus, type TaskView } from '#domain/entities/task.entity';
 import { MemberService } from '../../../member.service';
-import { TaskService } from '../../../task.service';
+import { TaskReadService } from '../../../task-read.service';
 import type {
   AgentReadTool,
   AgentToolContext,
@@ -76,7 +76,7 @@ export class ChapterTasksAgentTool implements AgentReadTool<Args> {
   readonly reading = "Reading the chapter's tasks";
 
   constructor(
-    private readonly tasks: TaskService,
+    private readonly taskReads: TaskReadService,
     private readonly members: MemberService,
   ) {}
 
@@ -89,7 +89,7 @@ export class ChapterTasksAgentTool implements AgentReadTool<Args> {
     }
     const done = args.status === 'done';
     const [all, roster] = await Promise.all([
-      this.tasks.list(chapterId, userId, true, {
+      this.taskReads.list(chapterId, userId, true, {
         confirmed: done,
         limit: done ? DONE_LIMIT : READ_LIMIT,
       }),
@@ -182,7 +182,7 @@ export class ChapterTasksAgentTool implements AgentReadTool<Args> {
     );
     const pastDue = kept.filter(isPastDue);
     const waiting = kept.filter(awaitsConfirm);
-    // Nobody confirms their own task (`TaskService.confirmCompletion`), so
+    // Nobody confirms their own task (`TaskCompletionService.confirmCompletion`), so
     // what waits on the asker is everyone's but theirs.
     const forAsker = waiting.filter((task) => task.assignee_id !== userId);
     const summary = [

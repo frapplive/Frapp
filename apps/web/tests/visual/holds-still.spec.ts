@@ -1,4 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { FRAME_STORAGE_KEY } from "../../lib/shell-cache/frame-copy";
+import { SHELL_CACHE_ROOT } from "../../lib/shell-cache/shell-cache-clear";
 import { watchApi } from "./moves";
 import { SIGNED_IN, openScreen, useDemoSession } from "./signed-in";
 
@@ -13,7 +15,9 @@ import { SIGNED_IN, openScreen, useDemoSession } from "./signed-in";
  * delays are the test's own: fixed per read, so a failure repeats.
  *
  * The browser has opened the app once before, as a member's has: the
- * sidebar's sections hold the height that visit kept (`home-places.ts`).
+ * sidebar's sections hold the height that visit kept (`home-places.ts`). A
+ * browser that kept none draws them with the channels, which has a test of
+ * its own.
  *
  * To fix a failure: the pieces named in it moved, so what landed above them
  * has to hold its place while its read is out, with bars of its own shape or
@@ -46,6 +50,16 @@ const PAGES = [
  * than 0.004: what moves is a small part of the window.
  */
 const MOST_SHIFT = 0.001;
+
+/** Lands each API read at a time of its own, `share` of the whole delay. */
+async function landApart(context: BrowserContext, share = 1): Promise<void> {
+  await context.route("**/v1/**", async (route) => {
+    const { pathname } = new URL(route.request().url());
+    await new Promise((land) => setTimeout(land, delayOf(pathname) * share));
+    // The page may have gone while its read waited.
+    await route.continue().catch(() => {});
+  });
+}
 
 /** When a read lands: 100 to 800 ms, by its path, the same every run. */
 function delayOf(pathname: string): number {
@@ -110,6 +124,23 @@ async function shiftsOf(
   };
 }
 
+/** Opens every page, so many at a time. */
+async function everyPageHoldsStill(
+  context: BrowserContext,
+  atOnce: number,
+): Promise<void> {
+  const left = [...PAGES];
+  const lane = async () => {
+    for (let path = left.shift(); path; path = left.shift()) {
+      const { total, told } = await shiftsOf(context, path);
+      expect
+        .soft(total, `${path} moved while it loaded:\n${told}`)
+        .toBeLessThan(MOST_SHIFT);
+    }
+  };
+  await Promise.all(Array.from({ length: atOnce }, lane));
+}
+
 test.describe("a page holds still while it loads", () => {
   test.skip(
     !SIGNED_IN,
@@ -124,22 +155,24 @@ test.describe("a page holds still while it loads", () => {
     await expect.poll(watchApi(first).idleFor).toBeGreaterThan(1_000);
     await first.close();
 
-    await context.route("**/v1/**", async (route) => {
-      const { pathname } = new URL(route.request().url());
-      await new Promise((land) => setTimeout(land, delayOf(pathname)));
-      // The page may have gone while its read waited.
-      await route.continue().catch(() => {});
-    });
+    await landApart(context);
+    await everyPageHoldsStill(context, 3);
+  });
 
-    const left = [...PAGES];
-    const lane = async () => {
-      for (let path = left.shift(); path; path = left.shift()) {
-        const { total, told } = await shiftsOf(context, path);
-        expect
-          .soft(total, `${path} moved while it loaded:\n${told}`)
-          .toBeLessThan(MOST_SHIFT);
-      }
-    };
-    await Promise.all([lane(), lane(), lane()]);
+  test("nor on a browser's first visit", async ({ context }) => {
+    // Signing in opened the app once, which kept a copy: forget it.
+    await context.addInitScript(
+      (kept) => {
+        for (const key of Object.keys(localStorage))
+          if (kept.some((start) => key.startsWith(start)))
+            localStorage.removeItem(key);
+      },
+      [SHELL_CACHE_ROOT, FRAME_STORAGE_KEY],
+    );
+    // Within the second the channels wait for the sections over them
+    // (`FIRST_VISIT_WAIT_MS`), and one page at a time: beside another, a page
+    // would find what that one just kept.
+    await landApart(context, 0.5);
+    await everyPageHoldsStill(context, 1);
   });
 });

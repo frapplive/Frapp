@@ -1,3 +1,4 @@
+import type { ReadsState } from "@repo/hooks/first-try";
 import type { AskAccess } from "@repo/validation";
 import { useAiSurfaces } from "@/lib/ai/availability";
 import { useRolePreview } from "@/lib/role-preview-store";
@@ -16,4 +17,11 @@ export function useMayAsk(): AskAccess {
   const previewing = useRolePreview() !== null;
   const surfaces = useAiSurfaces().askAccess;
   return previewing ? "no" : surfaces;
+}
+
+/** Where the reads behind {@link useMayAsk} stand, for the chat list's place. */
+export function useMayAskReads(): ReadsState {
+  const previewing = useRolePreview() !== null;
+  const reads = useAiSurfaces().askReads;
+  return previewing ? "in" : reads;
 }

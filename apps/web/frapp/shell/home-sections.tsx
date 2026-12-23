@@ -15,14 +15,13 @@ import {
   useSidebarPreferences,
   type NeedsYouRow,
 } from "@repo/hooks";
-import { HomePlacesProvider, useKeptHomePlaces } from "@repo/hooks/home-places";
+import { HomePlacesProvider, type HomePlaces } from "@repo/hooks/home-places";
 import { useShellLook } from "@repo/hooks/shell-look";
 import {
   CHANNELS_HOME_WORDS,
   channelsHomeReads,
   eventWebHref,
 } from "@repo/validation";
-import { useKeepHomeHeights } from "@/lib/shell-cache/use-kept-copy";
 import { chatDeepLink } from "@/lib/chat/chat-links";
 import { RemindDialog } from "../chat/remind-dialog";
 import { remindEntry } from "../chat/remind-entry";
@@ -35,6 +34,7 @@ import { ContextMenu, type MenuEntry } from "../ui/menu";
 import { pressAttributes } from "../ui/press-name";
 import { S, type SymbolIcon } from "../ui/symbol";
 import { errorToast, tellNoticeAs } from "../ui/toast";
+import { AskRows } from "./ask-rows";
 import { AwayCard } from "./away-card";
 import { HomePlace } from "./home-place";
 import { HOME_ROW_CLASS, HOME_ROW_SYMBOL_CLASS, QuietLine } from "./home-row";
@@ -74,12 +74,12 @@ const TICK_CLASS =
 /**
  * What the sidebar shows over the channels (#8304, #8301): a new chapter's
  * setup (#6563), then While you were away (#8298), then Now, or Up next, then
- * Needs you, the same rows and rules as the phone's Channels tab. They scroll
+ * Needs you, then Frapp Intelligence with the member's latest threads
+ * (#8548), the same rows and rules as the phone's Channels tab. They scroll
  * with the list, and each is not there at all while it has nothing. While its
  * reads are out it holds the room it took last time (`HomePlace`).
  */
-export function HomeSections() {
-  const places = useKeptHomePlaces(useKeepHomeHeights());
+export function HomeSections({ places }: { places: HomePlaces }) {
   return (
     // Their rows' menus are their own: a right click here isn't the
     // list's, which opens its filters.
@@ -89,9 +89,10 @@ export function HomeSections() {
     >
       <HomePlacesProvider value={places}>
         <SetupRow />
-        <AwayCard />
+        {places.waiting ? null : <AwayCard />}
         <NowOrNext />
         <NeedsYou />
+        <AskRows />
       </HomePlacesProvider>
     </div>
   );

@@ -45,7 +45,7 @@ import { Sidebar } from "./sidebar";
 import { PanelBesideContext, useWindowForm } from "./use-window-form";
 import { KeepFrame } from "./keep-frame";
 import { WarmAhead } from "./warm-ahead";
-import { WhatsNewHost } from "./whats-new-host";
+import { WhatsNewLater } from "./whats-new-later";
 
 /**
  * The new Frapp's web shell (Stage 1.4, #6447): the window, the glass
@@ -200,7 +200,7 @@ function ShellBody({ children }: { children: ReactNode }) {
           }
         />
       ) : null}
-      {checked ? <WhatsNewHost /> : null}
+      {checked ? <WhatsNewLater /> : null}
       {checked ? <WarmAhead /> : null}
     </>
   );

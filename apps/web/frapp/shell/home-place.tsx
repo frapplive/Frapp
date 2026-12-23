@@ -9,7 +9,8 @@ import { LIST_HEADING_CLASS } from "./list-heading";
 /**
  * One section's place over the sidebar's channels: while its reads are out
  * it is as tall as it was last time (`home-places.ts`), so nothing under it
- * moves when it lands.
+ * moves when it lands. On a first visit it draws nothing until every section
+ * can be drawn with the channels.
  */
 export function HomePlace({
   part,
@@ -24,11 +25,15 @@ export function HomePlace({
   /** The section, or `null` while it has nothing to show. */
   children: ReactNode;
 }) {
-  const { held, settled } = useHomePlaces();
+  const { held, settled, waiting, landed } = useHomePlaces();
   const place = useRef<HTMLDivElement>(null);
   const coming = state === "coming";
+  // Before paint, so a list opened again never flashes its bars.
   useLayoutEffect(() => {
-    if (state !== "in" || !asLoaded || !place.current) return;
+    if (!coming) landed(part);
+  }, [coming, landed, part]);
+  useLayoutEffect(() => {
+    if (waiting || state !== "in" || !asLoaded || !place.current) return;
     settled(part, place.current.offsetHeight);
   });
   return (
@@ -37,7 +42,9 @@ export function HomePlace({
       style={coming ? { minHeight: held[part] } : undefined}
       className="fr:shrink-0"
     >
-      {children ?? (coming && held[part] ? <PlaceBars /> : null)}
+      {waiting
+        ? null
+        : (children ?? (coming && held[part] ? <PlaceBars /> : null))}
     </div>
   );
 }

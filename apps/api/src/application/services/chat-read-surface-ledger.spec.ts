@@ -972,7 +972,7 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
   },
   // Tasks up for grabs (2026-11-18): "Up for grabs" to everyone it is open
   // to, "<name> claimed" to whoever posted it, and an officer's hand-off
-  // through TaskService's assignment push. Each names the task as an officer
+  // through TaskNoticeService's assignment push. Each names the task as an officer
   // titled it, and the claimer's name. +1 for changing who may claim it
   // (#6302): the same "Up for grabs" to whoever newly may.
   'application/services/open-task.service.ts': {
@@ -1026,21 +1026,38 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
     calls: 1,
     entries: [MEMBER_TEXT],
   },
-  // The one `notifyUser` behind TaskService's and OpenTaskService's pushes
+  // The one `notifyUser` behind TaskNoticeService's and OpenTaskService's pushes
   // (`notifyQuietly`, 2026-11-18); its callers above say what each push
   // names: the task as an officer titled it, and a member's name.
   'application/services/task-push.ts': {
     calls: 1,
     entries: [MEMBER_TEXT],
   },
-  'application/services/task.service.ts': {
-    // +1 for a task for everyone (#4295 step 3): each copy's assignment push.
-    // +3 for a following group (#5473): "finished" to its members, the
-    // review push to one who can confirm, as the creator's names the task.
-    // +2 for Add people (#5905): a group's assignment pushes go through
-    // `notifyEachAssigned`, called once from a new group and once for
-    // members added later; the same push each copy always got.
-    calls: 14,
+  // Every push about a task is written here (#8763): given, done, confirmed
+  // and sent back, to its assignee, its creator and the group following it
+  // (#5473). Each names the task as an officer titled it. The files below
+  // only say when one goes out, so their counts are calls into this one.
+  'application/services/task-notice.service.ts': {
+    calls: 9,
+    entries: [MEMBER_TEXT],
+  },
+  'application/services/task-create.service.ts': {
+    calls: 1,
+    entries: [MEMBER_TEXT],
+  },
+  'application/services/task-edit.service.ts': {
+    calls: 1,
+    entries: [MEMBER_TEXT],
+  },
+  // Marked done, confirmed, sent back.
+  'application/services/task-completion.service.ts': {
+    calls: 3,
+    entries: [MEMBER_TEXT],
+  },
+  // Each copy's assignment push: a new group (#4295 step 3), and members
+  // added to one later (#5905).
+  'application/services/task-group.service.ts': {
+    calls: 2,
     entries: [MEMBER_TEXT],
   },
   'application/workers/scheduled-jobs.service.ts': {

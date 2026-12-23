@@ -219,7 +219,7 @@ export function assertProductionWebPublicEnv(input = {}) {
   if (input.vercelEnv !== "production") return;
   // Every variable is checked before anything throws, because the cost of a
   // failed production deploy is not the build minute — it is a human
-  // re-typing `DEPLOY TO PRODUCTION` and a reviewer clicking Approve again
+  // starting it over and a reviewer clicking Approve again
   // (deploy-production.yml, and the three 2026-09-14 attempts that each burned
   // an approval). Throwing on the first failure turns a Production scope
   // missing three variables into three of those cycles instead of one.

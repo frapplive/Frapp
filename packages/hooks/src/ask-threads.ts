@@ -24,6 +24,7 @@ import {
   type AskThreadStore,
 } from "./ask-thread-store";
 import type { AskFieldStore } from "./ask-attach";
+import { readsState, type ReadsState } from "./first-try";
 import { AskThreadMemoryContext } from "./ask-threads-context";
 import {
   askAgainInThread,
@@ -243,18 +244,13 @@ export function useAskThreadRows({ enabled }: { enabled: boolean }): {
   error: unknown;
   isFetching: boolean;
   refetch: () => void;
+  /** Where the list's read stands, for the place the chat list holds. */
+  reads: ReadsState;
 } {
   const { store } = useAskThreadsHeld();
   const held = useSyncExternalStore(store.subscribe, store.held, store.held);
-  const {
-    data,
-    dataUpdatedAt,
-    isPending,
-    isError,
-    error,
-    isFetching,
-    refetch,
-  } = useAskConversations({ enabled });
+  const list = useAskConversations({ enabled });
+  const { data, dataUpdatedAt, refetch } = list;
   const rows = useMemo(
     () =>
       enabled
@@ -264,11 +260,12 @@ export function useAskThreadRows({ enabled }: { enabled: boolean }): {
   );
   return {
     rows,
-    isPending,
-    isError,
-    error,
-    isFetching,
+    isPending: list.isPending,
+    isError: list.isError,
+    error: list.error,
+    isFetching: list.isFetching,
     refetch: useCallback(() => void refetch(), [refetch]),
+    reads: readsState([list]),
   };
 }
 
