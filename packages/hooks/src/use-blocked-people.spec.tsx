@@ -47,7 +47,7 @@ function blocked({
   return { server, result };
 }
 
-const elsewhere = { id: "b1", created_at: "2026-12-01T17:00:00.000Z" };
+const elsewhere = { id: "b1", created_at: "2026-12-01T12:00:00.000Z" };
 
 describe("Settings' Blocked members (#8869)", () => {
   it("names your chapter's, and says only when for another chapter's", async () => {

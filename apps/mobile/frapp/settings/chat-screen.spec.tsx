@@ -208,7 +208,7 @@ describe("the phone's Chat settings", () => {
 
   it("lists someone blocked on the suggestions board without a name, and unblocks them", async () => {
     state.blocked = new Set();
-    state.others = [{ id: "b1", created_at: "2026-12-19T15:00:00.000Z" }];
+    state.others = [{ id: "b1", created_at: "2026-12-19T12:00:00.000Z" }];
     state.unblockOther.mockResolvedValue(undefined);
     await draw(<BlockedMembersScreen />);
     expect(screenText(tree!)).toContain("Someone at another chapter");

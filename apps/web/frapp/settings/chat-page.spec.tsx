@@ -211,7 +211,7 @@ describe("Chat", () => {
   });
 
   it("lists someone blocked on the suggestions board without a name, and unblocks them", async () => {
-    state.others = [{ id: "b1", created_at: "2026-12-19T15:00:00.000Z" }];
+    state.others = [{ id: "b1", created_at: "2026-12-19T12:00:00.000Z" }];
     render(<ChatPage view="blocked" />);
     expect(screen.getByText("Someone at another chapter")).toBeInTheDocument();
     expect(screen.getByText(/^December 19/)).toBeInTheDocument();
@@ -225,7 +225,7 @@ describe("Chat", () => {
   });
 
   it("counts them with the chapter's own", () => {
-    state.others = [{ id: "b1", created_at: "2026-12-19T15:00:00.000Z" }];
+    state.others = [{ id: "b1", created_at: "2026-12-19T12:00:00.000Z" }];
     render(<ChatPage />);
     expect(screen.getByText("3 members")).toBeInTheDocument();
   });
