@@ -20,16 +20,9 @@ import {
   type RushSignupCode,
 } from "@repo/hooks/rush-signups";
 import { rushMayBeDuplicate } from "@repo/hooks/rush-work";
-import {
-  CONTROL_WORDS,
-  INTEREST_FORM_LABEL_MAX_LENGTH,
-  INTEREST_FORM_LABELS_MAX,
-} from "@repo/validation";
-import { Button } from "../ui/button";
-import { Dialog } from "../ui/dialog";
+import { INTEREST_FORM_LABELS_MAX } from "@repo/validation";
 import { Face } from "../ui/face";
 import { useFailureToast } from "../ui/failure-toast";
-import { Field, TextField } from "../ui/field";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
@@ -37,6 +30,7 @@ import { StatusSymbol } from "../ui/status-symbol";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
+import { CodeNameDialog } from "./code-name-dialog";
 
 /** How many of today's sign-ups show before "Show all". */
 const TODAY_SHOWN = 3;
@@ -249,7 +243,7 @@ export function RecruitmentSignups({
   );
 }
 
-/** New code: one name, in a centred dialog; the API folds it to a slug. */
+/** New code: one name; the API folds it to a slug. */
 function NewCodeDialog({
   open,
   onOpenChange,
@@ -284,52 +278,24 @@ function NewCodeDialog({
   });
 
   return (
-    <Dialog
+    <CodeNameDialog
       open={open}
-      onOpenChange={(next) => {
-        if (!next && add.isPending) return;
+      onClose={() => {
         clear();
-        onOpenChange(next);
+        onOpenChange(false);
       }}
       title={WORDS.newCode}
       line={WORDS.newCodeHint}
-      actions={
-        <>
-          <Button variant="quiet" onClick={() => onOpenChange(false)}>
-            {CONTROL_WORDS.cancel}
-          </Button>
-          <Button
-            type="submit"
-            form="recruitment-new-code"
-            variant="main"
-            pending={add.isPending}
-            unmet={typed ? null : WORDS.newCodeField}
-          >
-            {WORDS.addCode}
-          </Button>
-        </>
-      }
-    >
-      <form
-        id="recruitment-new-code"
-        onSubmit={(event) => {
-          event.preventDefault();
-          submit();
-        }}
-      >
-        <Field label={WORDS.newCodeField} error={problem}>
-          <TextField
-            value={label}
-            autoFocus
-            autoComplete="off"
-            maxLength={INTEREST_FORM_LABEL_MAX_LENGTH}
-            onChange={(event) => {
-              setLabel(event.target.value);
-              clear();
-            }}
-          />
-        </Field>
-      </form>
-    </Dialog>
+      field={WORDS.newCodeField}
+      action={WORDS.addCode}
+      value={label}
+      onChange={(next) => {
+        setLabel(next);
+        clear();
+      }}
+      problem={problem}
+      pending={add.isPending}
+      onSave={submit}
+    />
   );
 }

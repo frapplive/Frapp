@@ -245,6 +245,8 @@ export function ConfirmDelete({
   words,
   onConfirm,
   unmet,
+  pending = false,
+  track,
 }: {
   open: boolean;
   onClose: () => void;
@@ -252,26 +254,34 @@ export function ConfirmDelete({
   onConfirm: () => void;
   /** Holds the answer while it can't be done (offline), as web's. */
   unmet?: string | null;
+  /** The answer is on its way: the question stays up until it lands. */
+  pending?: boolean;
+  /** What is asked, in the record, as web's. */
+  track?: string;
 }) {
+  const close = () => {
+    if (!pending) onClose();
+  };
   return (
     <Dialog
-      track="roles-parts: words title"
+      track={track ?? "roles-parts: words title"}
       open={open}
       title={words.title}
       line={words.body}
-      onClose={onClose}
+      onClose={close}
       actions={
         <>
           <Button
             label={CONTROL_WORDS.cancel}
             variant="quiet"
             size="base"
-            onPress={onClose}
+            onPress={close}
           />
           <Button
-            track="roles-parts: words action"
+            track={track ? `${track}, confirmed` : "roles-parts: words action"}
             label={words.action}
             variant="danger"
+            pending={pending}
             size="base"
             unmet={unmet}
             onPress={onConfirm}

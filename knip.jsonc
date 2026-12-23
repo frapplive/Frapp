@@ -31,9 +31,15 @@
         "src/interface/dtos/service-input-coverage.type-check.ts",
       ],
       "project": ["src/**/*.ts", "test/**/*.ts"],
-      // Transitive packages of @supabase/supabase-js, imported for a type and
-      // a spec.
-      "ignoreDependencies": ["@supabase/realtime-js", "@supabase/storage-js"],
+      "ignoreDependencies": [
+        // Transitive packages of @supabase/supabase-js, imported for a type and
+        // a spec.
+        "@supabase/realtime-js",
+        "@supabase/storage-js",
+        // test/jest-runtime.js wraps the copy that came with `jest`, on purpose.
+        "@jest/core",
+        "jest-runtime",
+      ],
     },
     "apps/desktop": {
       // The preload, which Electron loads by path (package.json `main` covers the rest).

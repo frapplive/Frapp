@@ -22,6 +22,8 @@ export type InterestFormUpdate = components["schemas"]["UpdateInterestFormDto"];
 export type PublicInterestForm = components["schemas"]["PublicInterestFormDto"];
 export type InterestFormVerified =
   components["schemas"]["InterestFormVerifiedDto"];
+export type InterestFormSubmitted =
+  components["schemas"]["InterestFormSubmittedDto"];
 export type InterestFormSubmission =
   components["schemas"]["SubmitInterestFormDto"];
 

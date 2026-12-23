@@ -3,6 +3,7 @@
  * forms; `20261125005308_chapter_interest_forms.sql`). Every table is RLS on
  * with no policies, reached only through the service-role client.
  */
+import type { TenantKind } from '@repo/validation';
 import type { FormQuestion } from '../utils/form-card-rules';
 
 /** A row of `chapter_interest_forms`. */
@@ -116,10 +117,55 @@ export interface SubmitInterestFormResult {
   pnm_id?: string | null;
   candidate_id?: string;
   candidate_created?: boolean;
+  /** They had withdrawn, and signing up again put them back in New (#8610). */
+  candidate_reopened?: boolean;
   pushed_up?: boolean;
   council_id?: string | null;
   email?: string;
   display_name?: string;
+}
+
+/**
+ * What `council_interest_form_state` answers: everything about a council's
+ * form (#8802) but the form itself.
+ */
+export interface CouncilInterestFormState {
+  approved: boolean;
+  /** Approved, recruiting, and in an open season. */
+  takes_signups: boolean;
+  /** When the next season opens, while none is open. */
+  opens_at: string | null;
+  school: { id: string; name: string; domains: string[] } | null;
+  /** The chapters it lists, by name. */
+  chapters: {
+    id: string;
+    name: string;
+    branding: Record<string, unknown> | null;
+    accent_color: string | null;
+  }[];
+  /** Accepted chapters it can't list, by name: Recruitment is off there. */
+  left_off: string[];
+}
+
+/** One ticked chapter in `submit_council_interest_form`'s answer. */
+export interface CouncilInterestFormPick {
+  chapter_id: string;
+  candidate_id: string;
+  /** New to the chapter: made now, or back after withdrawing. */
+  new: boolean;
+  /** The first submission the chapter holds for them. */
+  first: boolean;
+  display_name: string;
+}
+
+/** What `submit_council_interest_form` answers. */
+export interface SubmitCouncilInterestFormResult {
+  ok: boolean;
+  reason?: string;
+  pnm_id?: string;
+  email?: string;
+  submitted_at?: string;
+  picks?: CouncilInterestFormPick[];
 }
 
 /** One PNM `push_up_chapter_form_interests` added to a master list. */
@@ -171,6 +217,7 @@ export interface PushUpChapterFormResult {
 export interface InterestFormWithdrawalPreview {
   ok: boolean;
   reason?: 'bad_token';
+  kind?: TenantKind;
   chapter_name?: string;
   /** Whether the address has a school-wide record "everywhere" deletes. */
   at_school?: boolean;

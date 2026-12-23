@@ -21,7 +21,7 @@ export function interestFormCodeEmail(
     blocks: [
       {
         kind: 'code',
-        lead: 'Your code to check your email on the interest form:',
+        lead: 'Your code to check your email:',
         code: params.code,
       },
       {
