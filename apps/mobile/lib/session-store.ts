@@ -166,7 +166,7 @@ type Entry = {
    * The next save writes every entry afresh. An iPhone keeps an entry's old
    * protection when it is written over, so what an older build saved would go
    * on refusing saves while the phone is locked (#8771). Done once, at the
-   * first launch that finds such a sign-in.
+   * first launch that finds such a sign-in, and again after a refused save.
    */
   moving: boolean;
   /** An open app has already waited for this key and got no answer. */
@@ -272,6 +272,9 @@ function save(key: string, entry: Entry): void {
       // A locked phone refuses, which is no fault and lands at the next
       // opening. Refused in an open app, the app still works until it closes.
       if (isOpen()) report("session_save_failed", error);
+      // A locked phone takes entries that have been moved, so one hasn't:
+      // older JavaScript has run here since and added its own.
+      else entry.moving = Keychain.savesWhileLocked(key);
       if (entry.retryingAtNextOpening) return;
       entry.retryingAtNextOpening = true;
       void nextOpening().then(() => {

@@ -90,6 +90,6 @@ export async function deleteItemAsync(key: string): Promise<void> {
 }
 
 /** A browser has no lock to save past. */
-export function savesWhileLocked(_key: string): boolean {
+export function savesWhileLocked(): boolean {
   return false;
 }

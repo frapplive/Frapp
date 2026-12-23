@@ -142,13 +142,14 @@ const THIRD = `third ${"c".repeat(700)}`;
 const olderBuild = {
   write(value: string) {
     const count = Math.ceil(value.length / 600);
+    const put = (key: string, entry: string) => {
+      if (!phone.keychain.has(key)) phone.openWhileLocked.delete(key);
+      phone.keychain.set(key, entry);
+    };
     for (let index = 0; index < count; index += 1) {
-      phone.keychain.set(
-        `${KEY}.${index}`,
-        value.slice(index * 600, (index + 1) * 600),
-      );
+      put(`${KEY}.${index}`, value.slice(index * 600, (index + 1) * 600));
     }
-    phone.keychain.set(KEY, String(count));
+    put(KEY, String(count));
   },
   read(): string | null {
     const count = Number.parseInt(phone.keychain.get(KEY) ?? "", 10);
@@ -171,6 +172,8 @@ const olderBuild = {
 };
 
 beforeEach(() => {
+  // The last test's app is dead, whatever it was still saving.
+  phone.app += 1;
   phone.keychain.clear();
   phone.openWhileLocked.clear();
   phone.locked = false;
@@ -459,6 +462,32 @@ describe("a locked iPhone (#8771)", () => {
     await settle();
     // The app dies without having been opened, and starts again still locked.
     expect(await (await launch()).getItem(KEY)).toBe(THIRD);
+    expect(olderBuild.read()).toBe(THIRD);
+  });
+
+  it("moves a sign-in an older version made later, once a save shows it", async () => {
+    olderBuild.write(FIRST);
+    await (await launch()).getItem(KEY);
+    await settle();
+    // The phone goes back to an older version, and forward again.
+    olderBuild.remove();
+    olderBuild.write(FIRST);
+    const store = await launch();
+    await store.getItem(KEY);
+
+    phone.locked = true;
+    setAppState("background");
+    store.setItem(KEY, SECOND);
+    await settle();
+    expect(olderBuild.read()).toBe(FIRST);
+    phone.locked = false;
+    setAppState("active");
+    await settle();
+
+    phone.locked = true;
+    setAppState("background");
+    store.setItem(KEY, THIRD);
+    await settle();
     expect(olderBuild.read()).toBe(THIRD);
   });
 
