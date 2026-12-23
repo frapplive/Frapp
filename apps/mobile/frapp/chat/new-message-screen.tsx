@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import {
   AccessibilityInfo,
   ScrollView,
@@ -9,32 +9,13 @@ import {
 import { useRouter } from "expo-router";
 import { useAiSurfaces } from "@/lib/ai/availability";
 import {
-  keepNewMessageDraft,
-  readNewMessageDraft,
-  stageFirstMessage,
-} from "@repo/chat-core/first-message";
-import {
-  conversationTitle,
-  dmChannelIdOf,
   dmSearchNoMatches,
-  memberLabel,
   memberTitle,
-  messageableMembers,
-  newMessagePeopleNote,
   NEW_MESSAGE_TITLE,
-  newGroupFailedBody,
   otherMemberId,
-  searchNewMessage,
-  useActiveChapterId,
-  useBlockedUserIds,
-  useChapterRoster,
-  useCreateGroupDm,
-  useGetOrCreateDm,
-  useMemberDisplayNames,
   useViewerUserId,
-  type DmSearchMember,
 } from "@repo/hooks";
-import { failureLine } from "@repo/hooks/error-copy";
+import { useNewMessage } from "@repo/hooks/use-new-message";
 import {
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
@@ -52,15 +33,12 @@ import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
 import { errorToast } from "../ui/toast";
-import { Composer, type ComposerSend } from "./composer";
+import { Composer } from "./composer";
 import {
   type ListedConversation,
   useListedConversations,
 } from "./messages-list";
 import { ConversationFrame, InRoom } from "./screen-channel";
-
-/** How many conversations sit over the people: they come first, not instead. */
-const CONVERSATIONS_SHOWN = 3;
 
 /** Dictation in a new message: words for a direct conversation, never tidied. */
 const NEW_MESSAGE_DICTATION = { key: "new-message", tidy: false } as const;
@@ -75,21 +53,12 @@ const NEW_MESSAGE_DICTATION = { key: "new-message", tidy: false } as const;
  * of one goes into it, never into a second conversation with the same
  * people.
  *
- * Who is offered, and what a name finds, are the shared rules
- * (`messageableMembers`, `searchNewMessage` in `@repo/hooks/dm-search`):
- * never yourself, the system or a member you blocked, and nobody until the
- * block list has been read, which the list says in words.
- *
- * Send makes the conversation and opens it in this screen's place, so Back
- * from it leads where New message was opened from (Messages under its
- * pencil; whichever tab the plus sheet's Message tile was pressed on); the
- * words go with it and are sent there,
- * through the outbox every send goes through (`stageFirstMessage`). Until
- * the conversation has queued them the box keeps them, dimmed while it starts, and
- * they stay the kept draft. Leaving keeps the people and the words for the
- * pencil to bring back, and a start that answers after the
- * screen closed sends nothing. Starting a conversation needs the
- * connection: offline, Send waits and the line says why.
+ * Who is offered, what a name finds, starting the conversation and the draft
+ * a close keeps are `useNewMessage`'s, shared with web. The conversation
+ * opens in this screen's place, so Back from it leads where New message was
+ * opened from (Messages under its pencil; whichever tab the plus sheet's
+ * Message tile was pressed on). Starting one needs the connection: offline,
+ * Send waits and the line says why.
  */
 export function NewMessageScreen() {
   const router = useRouter();
@@ -98,105 +67,28 @@ export function NewMessageScreen() {
     () => ({ access: askAccess, busy: false, where: "new" as const }),
     [askAccess],
   );
-  const viewerId = useViewerUserId();
-  const chapterId = useActiveChapterId();
-  const roster = useChapterRoster();
-  const blockList = useBlockedUserIds();
-  const { byId, avatarFor, avatarTintFor } = useMemberDisplayNames();
   const { isOffline } = useConnection();
-  const startDm = useGetOrCreateDm({ awaitRefetch: false }).mutateAsync;
-  const startGroup = useCreateGroupDm().mutateAsync;
-  const { ordered: conversations, previewOf } = useListedConversations();
-
-  // Opens on what was left the last time, kept under the member the pencil
-  // reads it by. Nothing is kept or read until who is signed in is known:
-  // a draft kept under nobody would be the next member's to find.
-  const [kept] = useState(() => readNewMessageDraft(viewerId, chapterId));
-  const [picked, setPicked] = useState<readonly string[]>(kept.to);
-  const [words, setWords] = useState(kept.text);
-  // Who is signed in became known after the screen opened: what they kept
-  // comes back, unless something has been written here since.
-  const [keptFor, setKeptFor] = useState(viewerId);
-  if (keptFor !== viewerId) {
-    setKeptFor(viewerId);
-    const theirs = readNewMessageDraft(viewerId, chapterId);
-    if (picked.length === 0 && words === "") {
-      setPicked(theirs.to);
-      setWords(theirs.text);
-    }
-  }
-  const [query, setQuery] = useState("");
-  const [starting, setStarting] = useState(false);
-  // Claimed in the press: a second tap landing before the next draw would
-  // still read `starting` as false, and a group is made anew each time.
-  const startingNow = useRef(false);
+  const { ordered, previewOf } = useListedConversations();
+  // In this screen's place, so Back from the conversation is where New
+  // message was opened from.
+  const openConversation = (channelId: string) =>
+    router.replace(channelPath(channelId));
+  const form = useNewMessage({
+    conversations: ordered,
+    draftOwner: useViewerUserId(),
+    openConversation,
+    failed: (line) =>
+      errorToast({ line, track: "new-message-screen: error copy" }),
+  });
+  const { viewerId, picked, query, searching, note, nameOf } = form;
+  const { conversations: found, people, avatarFor, avatarTintFor } = form;
+  const count = found.length + people.length;
   const input = useRef<TextInput>(null);
-  // Whether the screen is still open when a start it sent answers.
-  const open = useRef(true);
-  useEffect(() => {
-    open.current = true;
-    return () => {
-      open.current = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (viewerId === null) return;
-    keepNewMessageDraft(viewerId, chapterId, { to: picked, text: words });
-  }, [viewerId, chapterId, picked, words]);
-
-  const blockListReady = blockList.status === "ready";
-  const people = useMemo(
-    () =>
-      messageableMembers({
-        roster: (roster.data ?? []) as DmSearchMember[],
-        viewerId,
-        blockedIds: blockList.ids,
-        blockListReady,
-      }),
-    [roster.data, viewerId, blockList.ids, blockListReady],
-  );
-  // Someone kept from last time who can't be messaged anymore (blocked
-  // since, or gone from the chapter) leaves the field once that is known.
-  if (
-    roster.data !== undefined &&
-    blockListReady &&
-    viewerId !== null &&
-    picked.some((id) => !people.some((member) => member.user_id === id))
-  ) {
-    setPicked(
-      picked.filter((id) => people.some((member) => member.user_id === id)),
-    );
-  }
-  const result = useMemo(
-    () =>
-      searchNewMessage({
-        query,
-        pickedIds: picked,
-        conversations,
-        titleOf: (channel) => conversationTitle(channel, viewerId, byId),
-        people,
-        names: byId,
-        viewerId,
-      }),
-    [query, picked, conversations, people, byId, viewerId],
-  );
-  const found = result.conversations.slice(0, CONVERSATIONS_SHOWN);
-  const count = found.length + result.people.length;
-  const searching = query.trim().length > 0;
-  const nameOf = (userId: string) => memberLabel(byId[userId], userId);
-
-  // Why nobody is listed, so an empty list never reads as "nobody matches".
-  const {
-    ready: peopleReady,
-    loading,
-    note,
-  } = newMessagePeopleNote({ viewerId, roster, blockList });
 
   // Says what the name found to a screen reader, by hand: iOS has no live
   // region (as the search inside a conversation does).
   const counted =
-    searching && peopleReady
+    searching && form.ready
       ? count === 0
         ? dmSearchNoMatches(query)
         : NEW_MESSAGE_WORDS.resultCount(count)
@@ -205,81 +97,22 @@ export function NewMessageScreen() {
     if (counted) AccessibilityInfo.announceForAccessibility(counted);
   }, [counted]);
 
-  // In this screen's place, so Back from the conversation is where New
-  // message was opened from.
-  const openConversation = (channelId: string) =>
-    router.replace(channelPath(channelId));
-  const pick = (member: DmSearchMember) => {
-    setPicked((now) =>
-      now.includes(member.user_id) ? now : [...now, member.user_id],
-    );
-    setQuery("");
+  const pick = (userId: string) => {
+    form.pick(userId);
     input.current?.focus();
   };
   const remove = (userId: string) => {
-    setPicked((now) => now.filter((id) => id !== userId));
+    form.remove(userId);
     input.current?.focus();
   };
   // The keyboard's return takes the first thing the name found.
   const takeFirst = () => {
     if (!searching) return;
     const conversation = found[0];
-    const member = result.people[0];
+    const member = people[0];
     if (conversation) openConversation(conversation.id);
-    else if (member) pick(member);
+    else if (member) pick(member.user_id);
   };
-
-  // The words stay in the box, dimmed, until the conversation has them:
-  // nothing typed is ever cleared on a promise.
-  const send = ({ body }: ComposerSend) => {
-    if (startingNow.current || picked.length === 0) return;
-    startingNow.current = true;
-    setStarting(true);
-    void (async () => {
-      try {
-        const existing = result.exact?.id ?? null;
-        const made =
-          existing ??
-          dmChannelIdOf(
-            picked.length === 1
-              ? await startDm({ member_id: picked[0]! })
-              : await startGroup({ member_ids: [...picked] }),
-          );
-        if (!made) throw new Error("No conversation came back");
-        // Closed while it was starting: nothing is sent and nobody is
-        // moved. The draft is still kept.
-        if (!open.current) return;
-        stageFirstMessage(
-          made,
-          body,
-          () => keepNewMessageDraft(viewerId, chapterId, { to: [], text: "" }),
-          viewerId,
-        );
-        openConversation(made);
-      } catch (error) {
-        if (!open.current) return;
-        // The words are still in the box: nothing was sent.
-        startingNow.current = false;
-        setStarting(false);
-        errorToast({
-          line:
-            picked.length === 1
-              ? failureLine(error, NEW_MESSAGE_WORDS.startFailed)
-              : newGroupFailedBody(error, NEW_MESSAGE_WORDS.startFailed),
-          track: "new-message-screen: error copy",
-        });
-      }
-    })();
-  };
-
-  const toNames =
-    picked.length === 1
-      ? nameOf(picked[0]!)
-      : conversationTitle(
-          { name: "", type: "GROUP_DM", member_ids: [...picked] },
-          viewerId,
-          byId,
-        );
   const faceOf = (channel: ListedConversation) =>
     channel.type === "DM" ? otherMemberId(channel, viewerId) : null;
 
@@ -320,10 +153,10 @@ export function NewMessageScreen() {
                 />
               ))}
               value={query}
-              onChangeText={setQuery}
+              onChangeText={form.setQuery}
               // Backspace in an empty box takes the last person back.
               onBackspaceEmpty={() => {
-                if (picked.length > 0) setPicked(picked.slice(0, -1));
+                if (picked.length > 0) form.removeLast();
               }}
               onSubmitEditing={takeFirst}
               submitBehavior="submit"
@@ -350,7 +183,7 @@ export function NewMessageScreen() {
                 <SectionHeader title={NEW_MESSAGE_WORDS.haveAlready} />
                 <Group>
                   {found.map((channel) => {
-                    const title = conversationTitle(channel, viewerId, byId);
+                    const title = form.titleOf(channel);
                     const other = faceOf(channel);
                     return (
                       <Row
@@ -372,11 +205,11 @@ export function NewMessageScreen() {
                 </Group>
               </View>
             ) : null}
-            {result.people.length > 0 ? (
+            {people.length > 0 ? (
               <View style={styles.section}>
                 <SectionHeader title={NEW_MESSAGE_WORDS.people} />
                 <Group>
-                  {result.people.map((member) => {
+                  {people.map((member) => {
                     const name = nameOf(member.user_id);
                     // Their title under the name, as R15Messages draws
                     // "Events Chair"; the name alone when they have none.
@@ -395,14 +228,14 @@ export function NewMessageScreen() {
                         }
                         title={name}
                         meta={role ?? undefined}
-                        onOpen={() => pick(member)}
+                        onOpen={() => pick(member.user_id)}
                       />
                     );
                   })}
                 </Group>
               </View>
             ) : null}
-            {loading ? (
+            {form.loading ? (
               <Skeleton label={NEW_MESSAGE_WORDS.loading}>
                 <SkeletonRow lead="person" />
                 <SkeletonRow lead="person" width="long" />
@@ -420,7 +253,7 @@ export function NewMessageScreen() {
                   ) : undefined
                 }
               />
-            ) : result.full ? (
+            ) : form.full ? (
               <EmptyLine line={NEW_MESSAGE_WORDS.full} />
             ) : searching && count === 0 ? (
               <EmptyLine line={dmSearchNoMatches(query)} />
@@ -431,18 +264,18 @@ export function NewMessageScreen() {
             ask={askHere}
             placeholder={
               picked.length > 0
-                ? COMPOSER_WORDS.personPlaceholder(toNames)
+                ? COMPOSER_WORDS.personPlaceholder(form.toNames)
                 : NEW_MESSAGE_WORDS.placeholder
             }
-            draft={words}
-            onDraft={setWords}
-            onSend={send}
+            draft={form.text}
+            onDraft={form.setText}
+            onSend={({ body }) => form.send(body)}
             canSend
             error={null}
             mentions={null}
             hold={isOffline ? NEW_MESSAGE_WORDS.offline : null}
             needs={picked.length === 0 ? NEW_MESSAGE_WORDS.needsSomeone : null}
-            busy={starting}
+            busy={form.starting}
             // A new message starts a direct conversation, whose words Frapp
             // Intelligence never reads: dictated, never tidied (#5826).
             dictation={NEW_MESSAGE_DICTATION}

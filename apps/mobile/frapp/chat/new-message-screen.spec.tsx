@@ -35,6 +35,13 @@ const state = vi.hoisted(() => ({
   toasts: [] as string[],
 }));
 
+const memberDisplayNames = vi.hoisted(() => () => ({
+  byId: NAMES,
+  nameFor: (id: string) => NAMES[id] ?? null,
+  avatarFor: () => null,
+  avatarTintFor: () => null,
+}));
+
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -81,22 +88,7 @@ vi.mock("@repo/hooks", async () => {
     useChannelUnreadCounts: () => ({ data: [], isError: false }),
     useSidebarPreferences: () => ({ pinnedIds: new Set<string>() }),
     useReopenConversation: () => vi.fn(),
-    useChapterRoster: () => ({ ...state.roster, refetch: state.refetchRoster }),
-    useBlockedUserIds: () => ({
-      ids: state.blocked,
-      status: state.blockStatus,
-      isRetrying: false,
-      isPaused: false,
-      retry: vi.fn(),
-    }),
-    useMemberDisplayNames: () => ({
-      byId: NAMES,
-      nameFor: (id: string) => NAMES[id] ?? null,
-      avatarFor: () => null,
-      avatarTintFor: () => null,
-    }),
-    useGetOrCreateDm: () => ({ mutateAsync: state.startDm }),
-    useCreateGroupDm: () => ({ mutateAsync: state.startGroup }),
+    useMemberDisplayNames: memberDisplayNames,
     // The composer's `@` and `+` list, closed here.
     useNowDate: () => new Date("2026-12-05T12:00:00Z"),
     useRecordMentionsOn: () => ({
@@ -109,6 +101,38 @@ vi.mock("@repo/hooks", async () => {
     useGifAvailability: () => ({ available: false, provider: "" }),
   };
 });
+// What the shared `useNewMessage` reads, mocked where each one lives.
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useViewerUserId: () => state.viewerId,
+}));
+vi.mock(
+  "../../../../packages/hooks/src/use-frapp-client",
+  async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    useActiveChapterId: () => "chapter",
+  }),
+);
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useChapterRoster: () => ({ ...state.roster, refetch: state.refetchRoster }),
+  useMemberDisplayNames: memberDisplayNames,
+}));
+vi.mock("@repo/hooks/use-chat-safety", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useBlockedUserIds: () => ({
+    ids: state.blocked,
+    status: state.blockStatus,
+    isRetrying: false,
+    isPaused: false,
+    retry: vi.fn(),
+  }),
+}));
+vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useGetOrCreateDm: () => ({ mutateAsync: state.startDm }),
+  useCreateGroupDm: () => ({ mutateAsync: state.startGroup }),
+}));
 // An edit's `+` links read as the label a pick writes (#6990).
 vi.mock("@repo/hooks/record-mentions", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -130,6 +154,7 @@ vi.mock("@/frapp/ui/toast", async () => ({
   toast: (message: { line: string }) => state.toasts.push(message.line),
 }));
 
+import { AccessibilityInfo } from "react-native";
 import { useRouter } from "expo-router";
 import {
   hasNewMessageDraft,
@@ -140,6 +165,7 @@ import {
 import {
   DM_SEARCH_CHECKING_BLOCK_LIST,
   dmSearchNoMatches,
+  NEW_MESSAGE_MAX_PEOPLE,
   NEW_MESSAGE_MEMBERS_FAILED,
   NEW_MESSAGE_TITLE,
 } from "@repo/hooks/dm-search";
@@ -349,9 +375,59 @@ describe("a new message on the phone", () => {
 
     it("takes the first thing a name found on the keyboard's return", async () => {
       await draw();
+      // A conversation you have comes before the person.
+      await type("jordan");
+      await act(async () => to().props.onSubmitEditing());
+      expect(router.replace).toHaveBeenCalledWith(channelPath("dm-u1"));
+      expect(chips()).toEqual([]);
+
       await type("maya");
       await act(async () => to().props.onSubmitEditing());
       expect(chips()).toEqual([NEW_MESSAGE_WORDS.remove("Maya Chen")]);
+    });
+
+    it("takes nobody on return while no name is typed", async () => {
+      await draw();
+      await act(async () => to().props.onSubmitEditing());
+      expect(chips()).toEqual([]);
+      expect(router.replace).not.toHaveBeenCalled();
+    });
+
+    it("says how many a name found to a screen reader", async () => {
+      await draw();
+      await type("maya");
+      expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith(
+        NEW_MESSAGE_WORDS.resultCount(1),
+      );
+    });
+
+    it("shows it is loading while the members are on their way", async () => {
+      state.roster = {
+        data: undefined,
+        isError: false,
+        isFetching: true,
+        fetchStatus: "fetching",
+      };
+      await draw();
+      expect(
+        tree!.root.findAll(
+          (node) => node.props.accessibilityLabel === NEW_MESSAGE_WORDS.loading,
+        ).length,
+      ).toBeGreaterThan(0);
+    });
+
+    it("says To is full at the most a group may hold", async () => {
+      const many = Array.from(
+        { length: NEW_MESSAGE_MAX_PEOPLE },
+        (_, i) => `p${i}`,
+      );
+      state.roster.data = many.map((user_id) => ({
+        user_id,
+        display_name: `Person ${user_id}`,
+      }));
+      keepNewMessageDraft("me", "chapter", { to: many, text: "" });
+      await draw();
+      expect(screenText(tree!)).toContain(NEW_MESSAGE_WORDS.full);
     });
 
     it("says nobody matches in one line", async () => {
@@ -366,6 +442,12 @@ describe("a new message on the phone", () => {
       await draw();
       expect(rows()).toEqual([]);
       expect(screenText(tree!)).toContain(DM_SEARCH_CHECKING_BLOCK_LIST);
+      // Nobody is listed yet, which isn't nobody matching.
+      const announce = vi.mocked(AccessibilityInfo.announceForAccessibility);
+      announce.mockClear();
+      await type("zzz");
+      expect(screenText(tree!)).not.toContain(dmSearchNoMatches("zzz"));
+      expect(announce).not.toHaveBeenCalledWith(dmSearchNoMatches("zzz"));
     });
 
     it("never offers a member you blocked", async () => {
@@ -526,7 +608,9 @@ describe("a new message on the phone", () => {
       await press("Ava Stone");
       await write("Rides at six?");
       await press(COMPOSER_WORDS.send);
-      expect(state.toasts).toHaveLength(1);
+      expect(state.toasts).toEqual([
+        expect.stringContaining(NEW_MESSAGE_WORDS.startFailed),
+      ]);
       expect(router.replace).not.toHaveBeenCalled();
       expect(box().props.value).toBe("Rides at six?");
       expect(box().props.editable).toBe(true);
