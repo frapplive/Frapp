@@ -48,7 +48,7 @@ description: >
 # It deliberately does not wait for a deploy still in progress. With Deploy on
 # merge switched on, production deploys much of the day, so a wait for "none in
 # progress" never ends. That is what #2832 was: until 2026-12-23 this step waited
-# while any staging deploy was in progress, and on an evening of merges minutes
+# while any deploy to the old staging was in progress, and on an evening of merges minutes
 # apart it spent the whole budget and failed PRs it had not tested. An answer
 # from just before a deploy costs a late failure, not a bad migration: Deploy
 # production rehearses the pending set against production's live state before it
@@ -133,8 +133,8 @@ runs:
         # Returns 1, with the reason in LOOKUP_ERROR, when that cannot be read.
         #
         # Looks at the last 100 runs, not only the newest: the list is ordered
-        # by creation, and a re-run of an older run can finish last (Deploy staging
-        # run 31318329969 was re-run a day after it was created). A run's
+        # by creation, and a re-run of an older run can finish last (one
+        # deploy, run 31318329969, was re-run a day after it was created). A run's
         # `updated_at` is only a first filter: it can trail the run's last job
         # by minutes (run 35876748928: last job 14:48:06Z, updated_at
         # 14:53:24Z), which would reject the very publish that run triggered.

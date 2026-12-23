@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 
-// Decide what the staging deploy job (`_deploy.yml`, called by
-// `deploy-staging.yml`) ships for this run's commit:
+// Nothing calls this since staging stopped being deployed (#7643): it is deleted
+// with `_deploy.yml`'s staging steps, once its path lists have moved out.
+//
+// Decide what the staging deploy job (`_deploy.yml`) ships for this run's commit:
 // whether it deploys the API, by comparing the commit with the one
 // `frapp-api-staging` serves now (#2505), and whether it uploads web and
 // landing, by comparing it with the commits the two staging hostnames serve
@@ -75,8 +77,7 @@
 // the served commit, as for `current`, before the upload.
 //
 // The path gate exists for Vercel's storage (#2865): every upload is a new
-// deployment of both projects, kept until `prune-vercel-staging.mjs` deletes
-// it, and most merges (docs, the API, mobile) change neither app. Web and
+// deployment of both projects, and most merges (docs, the API, mobile) change neither app. Web and
 // landing still upload as a pair, since the alias step points both hosts.
 //
 // Outputs (GITHUB_OUTPUT): `plan` (deploy|current|forward|stale), `deploy`

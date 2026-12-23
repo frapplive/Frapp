@@ -17,7 +17,7 @@ How each platform is run: `frapp-internal/releases/overview.mdx`. Which checks b
 
 Each environment has its own Supabase project, and nothing is shared between them. Never copy production members' data into staging.
 
-- Staging: a green CI run on `main` starts `deploy-staging.yml`.
+- Staging: nothing deploys to it any more. It is being deleted, and the beta ring replaces it (Paul, 2026-12-21, #7643).
 - Production: `deploy-production.yml` ships one commit, and refuses one that isn't on `main` with green CI. While the repository variable `PRODUCTION_AUTO_DEPLOY` is `on`, each merge starts it and merging is the approval. A person can also start it, from the GitHub phone app too, and that run waits for the owner's click in the `promote` environment (Paul, 2026-12-21, #7341).
 
 There is no `production` branch.
@@ -40,7 +40,7 @@ Required checks are the arrays in [`required-checks.mjs`](../../scripts/ci/lib/r
 
 - Never write one of those ids into a workflow or an action. A test fails on it.
 - `scripts/run-migration.mjs` refuses to run when the project it was handed isn't the one this file names for that environment.
-- `check-migration-drift.yml` reads its project refs from Infisical on purpose. Don't move it to this file.
+- `check-migration-drift.yml` reads its project ref from Infisical on purpose. Don't move it to this file.
 - When a project is replaced, change its id here first. A new Supabase project also changes every other file that names the old ref (`frapp-internal/database/backups.mdx` § Backup reality).
 
 ### Key Design Decisions

@@ -441,7 +441,7 @@ function stepName(lines, stepStart, stepEnd, keyIndent) {
  * A step's `if:` expression, including the block-scalar forms.
  *
  * `if: >-` and `if: |` put the condition on the FOLLOWING lines, and this repo
- * already writes conditions that way (`deploy-staging.yml`). Returning
+ * already writes conditions that way (`desktop-release.yml`). Returning
  * the indicator (`">-"`) instead of the expression is fail-open for a
  * `doesNotMatch` assertion: a step re-gated on `dry_run_only` in block form
  * would read as ungated and the guard would stay green.
@@ -553,7 +553,7 @@ export function stepsRunning(script, dir = WORKFLOW_DIR) {
  *
  * `env` resolves workflow → job → step, innermost winning, which is not a
  * nicety: `deploy-vercel-staging.yml` supplied three of its required variables
- * from a JOB-level block (until #2803 merged it into `deploy-staging.yml`), and
+ * from a JOB-level block (until #2803), and
  * `deploy-production.yml` declared the same three at WORKFLOW level (until
  * #2805 moved its steps into `_deploy.yml`). A reader that saw only a step's
  * own `env:` would have reported a bug neither file had, and the usual fix for
