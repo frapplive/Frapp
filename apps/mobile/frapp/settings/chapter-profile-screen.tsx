@@ -42,7 +42,7 @@ import {
   VocabularyScreen,
 } from "./chapter-profile-about";
 import { ConfigGate, ReadOnlyLine } from "./chapter-profile-field";
-import { SavedField, savedOrSaid } from "./saved-field";
+import { SavedField } from "./saved-field";
 import {
   AccentScreen,
   BackgroundScreen,
@@ -177,7 +177,7 @@ function ProfileFields({
   const { isOffline } = useConnection();
   const disabled = isOffline;
   const locked = !settings.canEditProfile;
-  const save = chapterProfileFieldSave(profile, update, savedOrSaid);
+  const save = chapterProfileFieldSave(profile, update);
   return (
     <View style={styles.fields}>
       <View testID={settingTestId("chapter-name")}>

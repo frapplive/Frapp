@@ -28,6 +28,7 @@ import {
 } from "./chapter-goals";
 import { toRoleOptions, type RoleOption } from "./chapter-roles";
 import { failureLine } from "./error-copy";
+import { savedOrSaid } from "./saved-or-said";
 import { goalToStored, goalToTyped, goalTypedMax } from "./module-settings";
 import type { SettingsPageView, SettingsTabId } from "./settings-search";
 import {
@@ -283,17 +284,8 @@ export function usePointsHoursRules() {
   const query = useOrgConfig({ enabled: access.reads });
   const patch = usePatchOrgConfig();
   const rules = rulesOf(query.data);
-  const send = async (
-    diff: PatchChapterConfig,
-    failed: string,
-  ): Promise<true | string> => {
-    try {
-      await patch.mutateAsync(diff);
-      return true;
-    } catch (error) {
-      return failureLine(error, failed);
-    }
-  };
+  const send = (diff: PatchChapterConfig, failed: string) =>
+    savedOrSaid(() => patch.mutateAsync(diff), failed);
   return {
     access,
     term,

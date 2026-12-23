@@ -91,6 +91,7 @@ import { resolveDeploymentByHost } from "./deploy-vercel.mjs";
 import { requireEnv } from "./lib/env.mjs";
 import { resilientFetch } from "./lib/http.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
+import { isAncestor as isAncestorCommit } from "./lib/release-rings.mjs";
 
 /**
  * Everything the API image is built from: the sources `apps/api/Dockerfile`
@@ -306,17 +307,6 @@ export async function readStagingFrontends(hosts, { apiKey, teamId, fetchImpl = 
   );
 }
 
-/** `a` is `b` or an ancestor of it. Throws when git can't answer (an unknown commit). */
-export function gitIsAncestor(a, b, { exec = execFileSync } = {}) {
-  try {
-    exec("git", ["merge-base", "--is-ancestor", a, b], { stdio: "ignore" });
-    return true;
-  } catch (error) {
-    if (error?.status === 1) return false;
-    throw error;
-  }
-}
-
 /**
  * Both sides of a rename, as literal paths. `--no-renames` lists a file moved
  * out of `apps/api/` under its old path too (with renames on, only the new
@@ -382,7 +372,7 @@ async function main() {
   // `origin/main` as the checkout fetched it (full history). TIP_REF exists for
   // the tests, which run on branches whose `origin/main` is elsewhere.
   const tip = gitResolve(process.env.TIP_REF || "origin/main");
-  const isAncestor = (a, b) => gitIsAncestor(a, b);
+  const isAncestor = (sha, of) => isAncestorCommit({ sha, of });
   const plan = planStagingDeploy({
     head,
     served,

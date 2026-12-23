@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   CHANNEL_LIST_KEY,
+  startFailureOf,
   useActiveChapterId,
   useChannels,
   useConfirmChapterLogo,
@@ -10,6 +11,7 @@ import {
   useHouse,
   useOnboardChapter,
   useRequestChapterLogoUploadUrl,
+  useStartFunnel,
 } from "@repo/hooks";
 import { announcementsChannelOf } from "@repo/hooks/chapter-chat-model";
 import { failureLine } from "@repo/hooks/error-copy";
@@ -31,12 +33,14 @@ import type { PickedImage } from "@/lib/chat/attachment-upload";
 import { useAuthSession } from "@/lib/auth-session";
 import { useHoldSwipeBack } from "@/lib/back-target";
 import { useBackToClose } from "@/lib/back-to-close";
+import { useConnection } from "@/lib/connection/use-connection";
 import { onboardedChapterId } from "@/lib/onboarding/chapter-wizard/invite-link";
 import {
   pickChapterLogo,
   setPickedChapterLogo,
 } from "@/lib/onboarding/chapter-wizard/chapter-logo";
 import { useSelectChapter } from "@/lib/select-chapter";
+import { isFirebaseTestLab } from "@/lib/test-lab";
 import { landInApp } from "../../shell/land-in-app";
 import { channelPath } from "../../shell/places";
 import {
@@ -81,6 +85,9 @@ const SIGN_IN_PATH = "/sign-in";
  * exist a moment later. Once the chapter exists there is no before to go back to, so back
  * goes into the app at it, as Later does; with Bring them in up, back
  * closes the sheet (the sheet's own).
+ *
+ * It records the start funnel's steps from the look to opening the chapter
+ * (#8874); finding it is Find your chapter's.
  */
 export function FoundFlow() {
   const router = useRouter();
@@ -92,6 +99,11 @@ export function FoundFlow() {
   const confirmLogo = useConfirmChapterLogo();
   const activeChapterId = useActiveChapterId();
   const me = useCurrentUser({ enabled: status === "authenticated" });
+  const { isOffline } = useConnection();
+  const record = useStartFunnel({
+    app: "mobile",
+    enabled: status === "authenticated" && !isFirebaseTestLab(),
+  });
 
   const [step, setStep] = useState<FoundStep>("colour");
   const [choice, setChoice] = useState<FoundingChoice | null>(
@@ -101,6 +113,9 @@ export function FoundFlow() {
   // Why the chapter didn't open: the founder stays on the colour step to
   // try again, or goes back to finding it when someone else opened it first.
   const [failure, setFailure] = useState<ActionFailure | null>(null);
+  // Open has been pressed once: a try that failed comes back to the colour
+  // step with the look already chosen, which the start funnel counts once.
+  const [tried, setTried] = useState(false);
   const [chapterId, setChapterId] = useState<string | null>(null);
   const [openedAt, setOpenedAt] = useState<string | null>(null);
   // Whether a link has gone out: closing the sheet then goes back to
@@ -200,10 +215,18 @@ export function FoundFlow() {
 
   const openChapter = async () => {
     if (!choice || opening || !foundingChoiceIsComplete(choice)) return;
+    // After a failure the look is already chosen: only the asking is again.
+    if (!tried) record({ step: "choose-look", outcome: "finished" });
+    setTried(true);
+    record({ step: "open-chapter", outcome: "reached" });
     setStep("setup");
     setFailure(null);
+    let exists = false;
     try {
       const made = await onboard.mutateAsync(foundChapterBody(choice));
+      // The chapter exists from here, whether or not it opens.
+      exists = true;
+      record({ step: "open-chapter", outcome: "finished" });
       // The chapter is made: the next visit to Find starts clean.
       holdFoundingChoice(null);
       const id = onboardedChapterId(made);
@@ -232,6 +255,13 @@ export function FoundFlow() {
           });
       }
     } catch (caught) {
+      if (!exists) {
+        record({
+          step: "open-chapter",
+          outcome: "failed",
+          reason: startFailureOf(caught, isOffline),
+        });
+      }
       if (isAlreadyOnFrapp(caught)) {
         // Someone founded this row while the founder picked a colour: back
         // to Find, where its row now leads to joining once the search is
@@ -268,6 +298,8 @@ export function FoundFlow() {
     return (
       <ColourStep
         choice={choice}
+        record={record}
+        again={tried}
         logoUri={logo?.uri ?? null}
         onPick={(hex) =>
           setChoice({

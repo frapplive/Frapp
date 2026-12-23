@@ -323,11 +323,11 @@ describe("the start card", () => {
     expect(state.pushHref).toHaveBeenCalledWith("/events?minutes=m9");
   });
 
-  it("offers Upload a meeting transcript, and names the note-takers", () => {
+  it("offers Upload a transcript, and names the note-takers", () => {
     state.card = card({ noteTakersLine: "You and Tess Vaughn" });
     showOpened(start);
     expect(
-      screen.getByRole("button", { name: "Upload a meeting transcript" }),
+      screen.getByRole("button", { name: "Upload a transcript" }),
     ).toBeTruthy();
     expect(
       screen.queryByRole("button", { name: "Upload a recording" }),
@@ -426,7 +426,7 @@ describe("the start card", () => {
       screen.queryByRole("button", { name: "Draft the minutes" }),
     ).toBeNull();
     expect(
-      screen.queryByRole("button", { name: "Upload a meeting transcript" }),
+      screen.queryByRole("button", { name: "Upload a transcript" }),
     ).toBeNull();
     expect(screen.queryByText("Note-takers")).toBeNull();
   });

@@ -51,7 +51,7 @@ describe("useAskStarter", () => {
     await waitFor(() => expect(view.result.current.mode).toBe("greeting"));
   });
 
-  it("stays the starter through the rest of the open, and doesn't come back after New conversation", async () => {
+  it("stays the starter through the rest of the open, and doesn't come back after New thread", async () => {
     const { store } = memory();
     const view = mount({ store });
     await waitFor(() => expect(view.result.current.mode).toBe("starter"));

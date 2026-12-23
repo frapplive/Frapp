@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import type { RecordStartStep } from "@repo/hooks";
 import {
   extractInviteToken,
   FIND_CHAPTER_WORDS,
@@ -20,14 +21,21 @@ import { Field, TextField } from "../../ui/field";
  * your chapter's Paste an invite link, #8311) pass `onClose`: the field is
  * the dialog's size and the buttons are a dialog's, Close then Open, compact
  * at the trailing edge.
+ *
+ * With `record` it is a way in on the start funnel (#8874), which hears that
+ * a link was opened, or refused as not an invite, and never the link.
  */
 export function OtherLinkForm({
   autoFocus = false,
   onClose,
+  record,
+  hasChapter,
 }: {
   autoFocus?: boolean;
   /** In a dialog: closes it. */
   onClose?: () => void;
+  record?: RecordStartStep;
+  hasChapter?: boolean;
 }) {
   const router = useRouter();
   const [value, setValue] = useState("");
@@ -41,8 +49,20 @@ export function OtherLinkForm({
         const token = extractInviteToken(value);
         if (!token) {
           setError(JOIN_WORDS.pasteWrong);
+          record?.({
+            step: "choose-way-in",
+            outcome: "failed",
+            reason: "wrong_link",
+            has_chapter: hasChapter,
+          });
           return;
         }
+        record?.({
+          step: "choose-way-in",
+          outcome: "finished",
+          way: "paste-link",
+          has_chapter: hasChapter,
+        });
         router.replace(`${JOIN_PATH}?token=${encodeURIComponent(token)}`);
       }}
     >

@@ -37,6 +37,9 @@ export const MESSAGE_REMINDER_MAX_AHEAD_DAYS = 365;
 /** The hour of day "Tomorrow" and "Next week" land on, as Slack's do. */
 const REMINDER_MORNING_HOUR = 9;
 
+/** That hour as a time field holds it: what a picked day opens on. */
+export const REMINDER_MORNING_TIME = `${String(REMINDER_MORNING_HOUR).padStart(2, "0")}:00`;
+
 /**
  * When a preset reminds, in the member's own time zone: "Tomorrow" is 9:00
  * AM tomorrow, "Next week" 9:00 AM next Monday.
@@ -121,11 +124,12 @@ export function customReminderProblem(at: Date, now: Date): string | null {
  * words, while the field keeps the sentence.
  */
 export function customReminderWord(at: Date, now: Date): string | null {
-  return pickedTimeWord(at, now, {
-    needs: REMINDER_WORDS.needsBoth,
-    aheadMs: MESSAGE_REMINDER_MAX_AHEAD_DAYS * 24 * 60 * 60 * 1000,
-    over: "Over a year away",
-  });
+  return pickedTimeWord(
+    at,
+    now,
+    { days: MESSAGE_REMINDER_MAX_AHEAD_DAYS },
+    { missing: REMINDER_WORDS.needsBoth, far: "Over a year away" },
+  );
 }
 
 /**

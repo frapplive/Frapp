@@ -42,7 +42,7 @@ import { SETTINGS_LIST_TITLES } from "./settings-list";
  * same rows in the same order and words as web's. Off, it is one row: the
  * switch, which opens Meet Frapp Intelligence, the one place it is turned
  * on (`spec/behavior/ai.md` § Consent). On, the switch turns it off at
- * once, and Delete your History asks, then deletes every chat kept in this
+ * once, and Delete your threads asks, then deletes every chat kept in this
  * chapter. Whoever can change the chapter's switches (`chapter-ai`'s
  * `requires`, the president) also has the door to them under the chapter's
  * name, whatever their own answer. Where the server has no AI the page has

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useContext } from "react";
 import {
   useMutation,
   useQuery,
@@ -9,6 +9,8 @@ import {
 } from "@tanstack/react-query";
 import { codeOf, throwUnlessOk, type components } from "@repo/api-sdk";
 import { can, type AskAccess } from "@repo/validation";
+import { AskThreadMemoryContext } from "./ask-threads-context";
+import { askHistoryKeys } from "./use-ask-history";
 import {
   useActiveChapterId,
   useFrappClient,
@@ -117,6 +119,7 @@ export function askAccessFrom(reads: {
  * refetched so the member reads the new one before answering again.
  */
 export function useAnswerAiConsent() {
+  const threads = useContext(AskThreadMemoryContext);
   const client = useFrappClient();
   const queryClient = useQueryClient();
   return useMutation({
@@ -134,6 +137,12 @@ export function useAnswerAiConsent() {
     },
     onSuccess: (state) => {
       queryClient.setQueryData(aiConsentKey, state);
+      // A No deletes every kept chat (`ai.md` § Threads). Their list may be
+      // on screen beside the switch, and one of them in a channel.
+      if (state.answer === "no") {
+        threads?.forgetAnswered();
+        void queryClient.invalidateQueries({ queryKey: askHistoryKeys.all });
+      }
     },
     onError: (error) => {
       if (codeOf(error) === "ai.consent.stale_sheet") {

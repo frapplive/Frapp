@@ -4,6 +4,8 @@ import {
   ONE_SHOT_ADDRESS_PARAMS,
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
+  SUGGESTION_WORDS,
+  SUGGESTIONS_PATH,
   WEB_ADDRESS_PARAMS,
   type ShellPlace,
 } from "@repo/validation";
@@ -91,7 +93,6 @@ export const PLACE_PATHS = {
  * Chapter (`PLACE_PATHS.chapterSettings`).
  */
 export const PAGE_PATHS = {
-  ask: "/ask",
   profile: "/profile",
   settings: "/settings",
   /**
@@ -100,6 +101,8 @@ export const PAGE_PATHS = {
    */
   appearance: "/settings/appearance",
   whatsNew: "/whats-new",
+  /** The board where chapters suggest things for Frapp (#8869). */
+  suggestions: SUGGESTIONS_PATH,
   /**
    * A council's Chapters, its home (3H step 3, #7695), at today's address.
    * Not one of the shared places: the sidebar draws its row for a council
@@ -131,6 +134,23 @@ export function profilePath(door: ProfileDoor): string {
  */
 export function memberAddress(userId: string): string {
   return `${PLACE_PATHS.directory}?${WEB_ADDRESS_PARAMS.members.member}=${encodeURIComponent(userId)}`;
+}
+
+/**
+ * A prospect beside Recruitment's list, `/rush?prospect=<id>`: the bell's
+ * notice about them.
+ */
+export function prospectAddress(candidateId: string): string {
+  return `${PLACE_PATHS.recruitment}?${WEB_ADDRESS_PARAMS.rush.prospect}=${encodeURIComponent(candidateId)}`;
+}
+
+/**
+ * A vote on bids, `/rush?vote=<id>` (#7674): its notice, Needs you, and
+ * Recruitment itself. Whoever votes can open it, with or without the page
+ * it is under.
+ */
+export function bidVoteAddress(voteId: string): string {
+  return `${PLACE_PATHS.recruitment}?${WEB_ADDRESS_PARAMS.rush.vote}=${encodeURIComponent(voteId)}`;
 }
 
 /** Each page's title is the shared word the phone shows for it too (#6671). */
@@ -192,7 +212,6 @@ export const SHELL_PAGES: readonly ShellPage[] = [
     row: "more",
     closes: true,
   },
-  { path: PAGE_PATHS.ask, title: SHELL_WORDS.ask, row: null, closes: true },
   {
     path: PAGE_PATHS.profile,
     title: SHELL_WORDS.profile,
@@ -234,6 +253,12 @@ export const SHELL_PAGES: readonly ShellPage[] = [
   {
     path: PAGE_PATHS.whatsNew,
     title: SHELL_WORDS.whatsNew,
+    row: null,
+    closes: true,
+  },
+  {
+    path: PAGE_PATHS.suggestions,
+    title: SUGGESTION_WORDS.title,
     row: null,
     closes: true,
   },

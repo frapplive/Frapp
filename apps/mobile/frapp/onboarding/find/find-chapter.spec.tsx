@@ -5,6 +5,7 @@ import {
   type ReactTestRenderer,
 } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as ExpoRouter from "expo-router";
 import { useRouter } from "expo-router";
 import { NavigationContext } from "expo-router/react-navigation";
 import * as WebBrowser from "expo-web-browser";
@@ -30,6 +31,7 @@ type Search = {
 
 const state = vi.hoisted(() => ({
   status: "authenticated" as string,
+  testLab: false,
   email: "jordan@state.edu" as string | null,
   chapters: undefined as unknown,
   offers: undefined as unknown,
@@ -85,13 +87,18 @@ vi.mock("@/lib/auth-session", () => ({
     signOut: state.signOut,
   }),
 }));
+vi.mock("@/lib/test-lab", () => ({ isFirebaseTestLab: () => state.testLab }));
 vi.mock("../../chat/system-avatar", () => ({ systemAvatar: () => 1 }));
 vi.mock("../../ui/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
 }));
 
-import { ACCOUNT_PAGE_WORDS, SIGN_IN_WORDS } from "@repo/hooks";
+import {
+  ACCOUNT_PAGE_WORDS,
+  FrappClientProvider,
+  SIGN_IN_WORDS,
+} from "@repo/hooks";
 import {
   choiceByHand,
   choiceFromDirectoryRow,
@@ -99,6 +106,7 @@ import {
   heldFoundingChoice,
   holdFoundingChoice,
 } from "@repo/hooks/founding";
+import { fakeStartFunnel } from "@repo/hooks/test-start-funnel";
 import {
   CONTROL_WORDS,
   DELETE_ACCOUNT_WORDS,
@@ -207,6 +215,7 @@ describe("the phone's Find your chapter", () => {
     vi.clearAllMocks();
     vi.useFakeTimers();
     state.status = "authenticated";
+    state.testLab = false;
     state.email = "jordan@state.edu";
     state.chapters = read([]);
     state.offers = read([]);
@@ -1262,6 +1271,285 @@ describe("the phone's Find your chapter", () => {
       expect(search()).toBe(field);
       expect(drawn()).toEqual(focused);
       expect(scrolls(search())).toBe(false);
+    });
+  });
+
+  // The screen is two of the funnel's steps: arriving is the way in, and
+  // searching is finding the chapter. Add your chapter is describing it.
+  describe("the start funnel (#8874)", () => {
+    const { __blur, __refocus } = ExpoRouter as unknown as {
+      __blur: () => void;
+      __refocus: () => void;
+    };
+    const funnelled = () => {
+      const funnel = fakeStartFunnel();
+      const drawn = () => (
+        <FrappClientProvider client={funnel.client}>{page()}</FrappClientProvider>
+      );
+      act(() => {
+        tree = create(drawn());
+      });
+      return { ...funnel, rerender: () => act(() => tree!.update(drawn())) };
+    };
+    const arrived = [
+      "start-choose-way-in",
+      { outcome: "reached", has_chapter: false },
+    ];
+    const refused = [
+      "start-choose-way-in",
+      { outcome: "failed", reason: "wrong_link", has_chapter: false },
+    ];
+    const went = (way: string) => [
+      "start-choose-way-in",
+      { outcome: "finished", way, has_chapter: false },
+    ];
+    const reached = (step: string) => [`start-${step}`, { outcome: "reached" }];
+    const finished = (step: string) => [
+      `start-${step}`,
+      { outcome: "finished" },
+    ];
+    const picked = (how: string) => [
+      "start-find-chapter",
+      { outcome: "finished", how },
+    ];
+    const onFrapp = [
+      "start-find-chapter",
+      { outcome: "failed", reason: "already_on_frapp" },
+    ];
+    // Nothing typed, picked or read may leave the device.
+    const names =
+      /kappa|tau|gamma|northfield|lakeview|westbrook|cyprus|rhodes|cru|marcus|jordan|rusty/i;
+    const paste = async (link: string) => {
+      const [box] = tree!.root.findAll(
+        (node) =>
+          isHost(node, "TextInput") &&
+          node.props.onChangeText !== undefined &&
+          node.props.accessibilityLabel !== FIND_CHAPTER_WORDS.searchLabel,
+      );
+      await act(async () => box!.props.onChangeText(link));
+      await press.press(JOIN_WORDS.pasteOpen);
+    };
+
+    it("counts arriving once the page is read, and once however often it draws", () => {
+      state.chapters = read(undefined);
+      const funnel = funnelled();
+      expect(funnel.events()).toEqual([]);
+
+      state.chapters = read([]);
+      funnel.rerender();
+      funnel.rerender();
+      expect(funnel.events()).toEqual([arrived]);
+    });
+
+    it("counts an invite taken, never whose or where", async () => {
+      state.offers = read([INVITE]);
+      const funnel = funnelled();
+      await press.press(JOIN_WORDS.joinInvite);
+      expect(funnel.events()).toEqual([arrived, went("invite")]);
+      expect(funnel.sent()).not.toMatch(/tok-north|ch-north/);
+      expect(funnel.sent()).not.toMatch(names);
+    });
+
+    it("counts Start a council as it opens the browser", async () => {
+      const funnel = funnelled();
+      await press.press(COUNCIL_ROW);
+      expect(WebBrowser.openBrowserAsync).toHaveBeenCalledTimes(1);
+      expect(funnel.events()).toEqual([arrived, went("start-council")]);
+    });
+
+    it("counts a pasted link when it opens and when it is refused, not the box", async () => {
+      const funnel = funnelled();
+      await press.press(FIND_CHAPTER_WORDS.pasteLink);
+      await paste("https://example.com/rusty");
+      expect(funnel.events()).toEqual([arrived, refused]);
+
+      await paste("https://app.frapp.live/join?token=rusty123");
+      expect(funnel.events()).toEqual([arrived, refused, went("paste-link")]);
+      expect(funnel.sent()).not.toMatch(names);
+    });
+
+    it("says a member here for another chapter already has one", () => {
+      state.chapters = read([
+        { chapter_id: "ch1", chapter: { name: "Kappa Tau Gamma" } },
+      ]);
+      const funnel = funnelled();
+      expect(funnel.events()).toEqual([
+        ["start-choose-way-in", { outcome: "reached", has_chapter: true }],
+      ]);
+      expect(funnel.sent()).not.toMatch(names);
+    });
+
+    it("counts a failed read of their chapters once, with the reason, and no arrival at ways in it can't offer", () => {
+      state.chapters = read(undefined, {
+        statusCode: 503,
+        message: "Jordan's chapters",
+      });
+      const funnel = funnelled();
+      funnel.rerender();
+      expect(funnel.events()).toEqual([
+        ["start-choose-way-in", { outcome: "failed", reason: "server" }],
+      ]);
+      expect(funnel.sent()).not.toMatch(names);
+    });
+
+    it.each([
+      ["signed out", () => (state.status = "unauthenticated")],
+      ["from a Test Lab device", () => (state.testLab = true)],
+    ])("sends nothing %s", async (_, set) => {
+      set();
+      state.search = answer([NORTHFIELD]);
+      const funnel = funnelled();
+      if (state.testLab) {
+        await look("Kappa");
+        await press.press(FIND_CHAPTER_WORDS.start);
+        expect(router.push).toHaveBeenCalledWith("/found");
+      }
+      expect(funnel.events()).toEqual([]);
+    });
+
+    it("counts the search as reached once enough is typed to ask, however much more is", async () => {
+      const funnel = funnelled();
+      await look("K");
+      expect(funnel.events()).toEqual([arrived]);
+      await look("Kappa Tau");
+      await look("");
+      await look("Kappa");
+      expect(funnel.events()).toEqual([arrived, reached("find-chapter")]);
+      expect(funnel.sent()).not.toMatch(names);
+    });
+
+    it("counts a listed chapter's Start as the way in taken and the chapter found, and sends none of its words", async () => {
+      state.search = answer([NORTHFIELD, LAKEVIEW]);
+      const funnel = funnelled();
+      await look("Kappa");
+      await press.press(FIND_CHAPTER_WORDS.start);
+      expect(router.push).toHaveBeenCalledWith("/found");
+      expect(funnel.events()).toEqual([
+        arrived,
+        reached("find-chapter"),
+        went("start-chapter"),
+        picked("directory"),
+      ]);
+      expect(funnel.sent()).not.toMatch(names);
+    });
+
+    it("counts a chapter added by hand as its own step, finished at Continue", async () => {
+      const funnel = funnelled();
+      await look("Kappa Tau Gamma");
+      await press.press(FIND_CHAPTER_WORDS.add("Kappa Tau Gamma"));
+      const added = [
+        arrived,
+        reached("find-chapter"),
+        went("start-chapter"),
+        picked("by-hand"),
+        reached("describe-chapter"),
+      ];
+      expect(funnel.events()).toEqual(added);
+
+      const [school] = tree!.root.findAll(
+        (node) =>
+          isHost(node, "TextInput") &&
+          node.props.accessibilityLabel === FIND_CHAPTER_WORDS.school,
+      );
+      await act(async () =>
+        school!.props.onChangeText("Cyprus-Rhodes University"),
+      );
+      await press.press(
+        `${FIND_CHAPTER_WORDS.kind}, ${FIND_CHAPTER_WORDS.kindExample}`,
+      );
+      await press.press("IFC Fraternity");
+      await press.press(FIND_CHAPTER_WORDS.next);
+      expect(router.push).toHaveBeenCalledWith("/found");
+      expect(funnel.events()).toEqual([...added, finished("describe-chapter")]);
+      expect(funnel.sent()).not.toMatch(names);
+    });
+
+    it("counts Back from Add your chapter as at the search again, not at the ways in again", async () => {
+      const funnel = funnelled();
+      await look("Kappa Tau");
+      await press.press(FIND_CHAPTER_WORDS.add("Kappa Tau"));
+      await pressBack();
+      expect(funnel.events().slice(-2)).toEqual([
+        reached("describe-chapter"),
+        reached("find-chapter"),
+      ]);
+      expect(
+        funnel.events().filter(([name]) => name === "start-choose-way-in"),
+      ).toEqual([arrived, went("start-chapter")]);
+    });
+
+    it("back from the founder's path, counts where it comes back to: the search of a listed chapter, the form of one added", async () => {
+      state.search = answer([NORTHFIELD]);
+      const funnel = funnelled();
+      await look("Kappa");
+      await press.press(FIND_CHAPTER_WORDS.start);
+      // `/found` is pushed over this screen, which stays mounted under it.
+      act(() => __blur());
+      const before = funnel.events().length;
+      act(() => __refocus());
+      expect(funnel.events().slice(before)).toEqual([
+        arrived,
+        reached("find-chapter"),
+      ]);
+
+      await press.press(FIND_CHAPTER_WORDS.add("Kappa"));
+      act(() => __blur());
+      const added = funnel.events().length;
+      act(() => __refocus());
+      // On the form: not at the ways in until Back shows them.
+      expect(funnel.events().slice(added)).toEqual([
+        reached("describe-chapter"),
+      ]);
+      await pressBack();
+      expect(funnel.events().slice(added)).toEqual([
+        reached("describe-chapter"),
+        arrived,
+        reached("find-chapter"),
+      ]);
+      expect(funnel.sent()).not.toMatch(names);
+    });
+
+    it("counts a searched chapter already on Frapp as a stop, and the link pasted from its card as a way in", async () => {
+      state.search = answer([LAKEVIEW]);
+      const funnel = funnelled();
+      await look("Lake");
+      await press.press(LAKEVIEW_ROW);
+      await press.press(FIND_CHAPTER_WORDS.pasteLink);
+      await paste("https://app.frapp.live/join?token=rusty123");
+      expect(funnel.events()).toEqual([
+        arrived,
+        reached("find-chapter"),
+        onFrapp,
+        went("paste-link"),
+      ]);
+      expect(funnel.sent()).not.toMatch(names);
+    });
+
+    it("counts no stop for a chapter at their school: nobody searched for it", async () => {
+      state.school = read([WESTBROOK]);
+      const funnel = funnelled();
+      await press.press(WESTBROOK_ROW);
+      expect(sheets("Westbrook")).toHaveLength(1);
+      expect(funnel.events()).toEqual([arrived]);
+    });
+
+    it("counts a search that fails once, not once a render", async () => {
+      state.search = {
+        ...answer([]),
+        data: undefined,
+        isError: true,
+        error: { statusCode: 503 },
+      };
+      const funnel = funnelled();
+      await look("Kappa");
+      await look("Kappa ");
+      funnel.rerender();
+      expect(funnel.events()).toEqual([
+        arrived,
+        reached("find-chapter"),
+        ["start-find-chapter", { outcome: "failed", reason: "server" }],
+      ]);
+      expect(funnel.sent()).not.toMatch(names);
     });
   });
 });

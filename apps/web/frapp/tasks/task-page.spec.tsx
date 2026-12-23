@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openedFrom } from "@/tests/opened-from";
 import { localIsoDate } from "@repo/formatting";
 import { TASK_PAGE_WORDS } from "@repo/hooks/use-task-page";
+import { ASK_COPY } from "@repo/validation";
 import { TaskPage } from "./task-page";
 
 /**
@@ -47,6 +48,18 @@ const state = vi.hoisted(() => ({
   ask: vi.fn(() =>
     Promise.resolve({ extension: { status: "pending" }, now_blocked: false }),
   ),
+}));
+
+// Who has Frapp Intelligence, and what the row does, is `ask-from.spec.tsx`'s.
+const askRow = vi.hoisted(() => ({
+  shown: false,
+  start: vi.fn<(kind: string, id: string) => void>(),
+}));
+vi.mock("../ask/ask-from", () => ({
+  useAskAboutRow: (kind: string, id: string | null) =>
+    askRow.shown && id
+      ? { label: ASK_COPY.ask_here, onSelect: () => askRow.start(kind, id) }
+      : null,
 }));
 
 // The chapter's word for points (#7551): "points" unless a test sets its own.
@@ -188,6 +201,7 @@ function taskRead(extra: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   held.row = undefined;
+  askRow.shown = false;
   state.task = taskRead();
   state.taskError = null;
   state.tasks = [];
@@ -801,6 +815,30 @@ describe("an officer's task given to many", () => {
     ]);
     await userEvent.click(screen.getByRole("menuitem", { name: "Duplicate" }));
     expect(state.push).toHaveBeenCalledWith("/events?new=task&duplicate=t-1");
+  });
+
+  it("asks Frapp Intelligence about the task, before the deletes, for a member who has it (#8548)", async () => {
+    askRow.shown = true;
+    draw();
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: "More for Submit your spring housing form",
+      }),
+    );
+    expect(
+      screen.getAllByRole("menuitem").map((item) => item.textContent),
+    ).toEqual([
+      "Duplicate",
+      "Copy link",
+      "Send in chat",
+      ASK_COPY.ask_here,
+      "Delete task",
+      "Delete for everyone",
+    ]);
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: ASK_COPY.ask_here }),
+    );
+    expect(askRow.start).toHaveBeenCalledWith("task", "t-1");
   });
 
   it("deletes one person's part, or the task for everyone, from More", async () => {

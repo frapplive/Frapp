@@ -45,7 +45,7 @@ export function SlashList({
 
 /**
  * The prospects a command named (#5985, `ifc-recruitment.md` § Name lookup):
- * `/rush vote Jake Smith` matching two opens them in the `/` list's place,
+ * `/rush bid Jake Smith` matching two opens them in the `/` list's place,
  * under its heading, each with what tells it apart, as Slack asks which
  * person a name meant. Picking one runs the same command for it; Escape
  * leaves the words in the box. Only Enter or a click picks: Tab closes it.

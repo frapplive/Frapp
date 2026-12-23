@@ -24,20 +24,16 @@ import { DraftRestored, type useUnsavedGuard } from "./unsaved-guard";
  * (R15Calendar, #7008).
  */
 
+/** The borderless title's look, for one that grows (New suggestion's). */
+export const FORM_TITLE_CLASS =
+  "fr:w-full fr:border-0 fr:bg-transparent fr:p-0 fr:font-sans fr:text-title fr:font-semibold fr:text-text fr:outline-none fr:placeholder:text-text-faint";
+
 /** The borderless title: the form's first and largest field. */
 export function FormTitle({
   className,
   ...props
 }: Omit<ComponentPropsWithRef<"input">, "size">) {
-  return (
-    <input
-      {...props}
-      className={cn(
-        "fr:w-full fr:border-0 fr:bg-transparent fr:p-0 fr:font-sans fr:text-title fr:font-semibold fr:text-text fr:outline-none fr:placeholder:text-text-faint",
-        className,
-      )}
-    />
-  );
+  return <input {...props} className={cn(FORM_TITLE_CLASS, className)} />;
 }
 
 /** Puts the cursor in the form's title as it opens. */
@@ -151,7 +147,8 @@ export function FormPane({
   /** Why the last press of the main button failed, said in an error toast. */
   failure: ActionFailure | null;
   title: ReactNode;
-  children: ReactNode;
+  /** Its property rows. A form of words alone (New suggestion) has none. */
+  children?: ReactNode;
   after?: ReactNode;
   guard: ReturnType<typeof useUnsavedGuard>;
   /** Beside a conversation it is the side pane; in Calendar, the page. */
@@ -225,7 +222,7 @@ export function FormPane({
       <PaneBody className="fr:gap-4">
         {restored ? <DraftRestored onDiscard={onDiscard} /> : null}
         {title}
-        <Group>{children}</Group>
+        {children ? <Group>{children}</Group> : null}
         {after}
       </PaneBody>
       {/* The main button's reason, read with it whether or not its word shows. */}

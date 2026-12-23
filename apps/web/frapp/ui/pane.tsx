@@ -125,9 +125,18 @@ export function Pane({
 export function PaneBody({
   className,
   keep,
+  tight = false,
   ...props
-}: ComponentPropsWithoutRef<"div"> & { keep?: string }) {
-  const edgeClass = usePaneEdge();
+}: ComponentPropsWithoutRef<"div"> & {
+  keep?: string;
+  /**
+   * Its rows need the room, in a pane too narrow for its own edge: they take
+   * a side pane's, where a header folded tight starts too.
+   */
+  tight?: boolean;
+}) {
+  const own = usePaneEdge();
+  const edgeClass = tight ? PANE_EDGE_CLASSES.side : own;
   const box = useRef<HTMLDivElement>(null);
   useKeptScroll(box, keep);
   return (

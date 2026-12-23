@@ -85,13 +85,14 @@ it('setOwner requires rush:add or rush:manage (#5934)', () => {
 });
 
 describe('RushPipelineController permission reads', () => {
-  const build = (held: boolean) => {
+  const build = (held: boolean, permissions: string[] = []) => {
     const pipelineService = {
       getPipeline: jest.fn().mockResolvedValue({}),
       deleteNote: jest.fn().mockResolvedValue(undefined),
     };
     const rbacService = {
       memberHasAnyPermission: jest.fn().mockResolvedValue(held),
+      getEffectivePermissions: jest.fn().mockResolvedValue(permissions),
     };
     const controller = new RushPipelineController(
       pipelineService as unknown as RushPipelineService,
@@ -101,22 +102,32 @@ describe('RushPipelineController permission reads', () => {
     return { controller, pipelineService, rbacService };
   };
 
-  it.each([true, false])(
-    "pipeline passes the viewer's rush:view_results (%s) through",
-    async (held) => {
-      const { controller, pipelineService, rbacService } = build(held);
+  it.each([
+    [SystemPermissions.RUSH_VIEW, [true, false, false]],
+    [SystemPermissions.RUSH_VIEW_RESULTS, [false, true, false]],
+    [SystemPermissions.RUSH_RUN_VOTE, [false, false, true]],
+    ['*', [true, true, true]],
+  ])(
+    'pipeline passes on what a viewer holding %s may read',
+    async (permission, [seesProspects, seesRatings, runsVotes]) => {
+      const { controller, pipelineService, rbacService } = build(false, [
+        SystemPermissions.MEMBERS_VIEW,
+        permission,
+      ]);
 
       await controller.pipeline('ch-1', 'user-1');
 
-      expect(rbacService.memberHasAnyPermission).toHaveBeenCalledWith(
-        'ch-1',
-        'user-1',
-        [SystemPermissions.RUSH_VIEW_RESULTS],
-      );
+      expect(rbacService.getEffectivePermissions.mock.calls).toEqual([
+        ['ch-1', 'user-1'],
+      ]);
       const [chapterId, viewer] = pipelineService.getPipeline.mock.calls[0];
       expect(chapterId).toBe('ch-1');
       expect(viewer.id).toBe('user-1');
-      await expect(viewer.canViewResults).resolves.toBe(held);
+      await expect(viewer.rights).resolves.toEqual({
+        seesProspects,
+        seesRatings,
+        runsVotes,
+      });
     },
   );
 
@@ -131,7 +142,7 @@ describe('RushPipelineController permission reads', () => {
         pipelineService as unknown as RushPipelineService,
         {} as RushSettingsService,
         {
-          memberHasAnyPermission: jest
+          getEffectivePermissions: jest
             .fn()
             .mockRejectedValue(new Error('roles read failed')),
         } as unknown as RbacService,

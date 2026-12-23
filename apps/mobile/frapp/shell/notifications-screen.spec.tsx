@@ -44,6 +44,7 @@ vi.mock("@repo/hooks/use-point-words", () => ({
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
+vi.mock("@/frapp/chat/system-avatar", () => ({ systemAvatar: () => 1 }));
 vi.mock("@repo/hooks", () => ({
   useChapterAccent: () => null,
   useCurrentChapter: () => ({
@@ -207,6 +208,25 @@ describe("the phone's notifications", () => {
     // All and Unread are the page's views, and Unread says how many.
     expect(named("Unread, 1")).toBeDefined();
     expect(named(NOTIFICATIONS_WORDS.markAllRead)!.props.disabled).toBe(false);
+  });
+
+  it("draws Frapp's mark on what Frapp answered, and opens it there (#8869)", async () => {
+    await draw([
+      row("a", {
+        title: "Frapp answered your suggestion",
+        data: { target: { screen: "suggestions", suggestionId: "s1" } },
+      }),
+    ]);
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          (node.type as unknown) === "View" &&
+          node.props.accessibilityRole === "image" &&
+          node.props.accessibilityLabel === "Frapp",
+      ),
+    ).toHaveLength(1);
+    await open("Frapp answered your suggestion");
+    expect(router.push).toHaveBeenCalledWith("/suggestion?id=s1");
   });
 
   it("marks a notification read and opens the place it belongs to", async () => {

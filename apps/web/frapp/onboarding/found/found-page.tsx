@@ -13,11 +13,13 @@ import { useQuery } from "@tanstack/react-query";
 import {
   houseKey,
   houseQuery,
+  startFailureOf,
   useChannels,
   useChapterAccent,
   useCurrentUser,
   useFrappClient,
   useOnboardChapter,
+  useStartFunnel,
   useUploadChapterLogo,
   type ChapterLogoUpload,
 } from "@repo/hooks";
@@ -39,7 +41,9 @@ import { FOUND_WORDS } from "@repo/validation";
 import { seatCounts } from "@repo/validation/house";
 import { announcementsChannelOf } from "@repo/hooks/chapter-chat-model";
 import { useSelectChapter } from "@/lib/auth/select-chapter";
+import { useAuthUserId } from "@/lib/auth/use-auth-user-id";
 import { downscaleImage } from "@/lib/downscale-image";
+import { useNetwork } from "@/lib/providers/network-provider";
 import { useRealtimeTable } from "@/lib/realtime/use-realtime-table";
 import { JOIN_PATH } from "../../routes";
 import { chatAddress } from "../../shell/open-channel";
@@ -83,6 +87,9 @@ type Channel = {
  * is being made and shown set up there is nothing to press: it may exist a
  * moment later, and the page moves on by itself (`useFoundingSetup`).
  *
+ * It records the start funnel's steps from finding the chapter to opening
+ * it (#8874).
+ *
  * The officer checklist that follows founding is #6563's, not built yet.
  */
 export function FoundPage() {
@@ -92,6 +99,11 @@ export function FoundPage() {
   const selectChapter = useSelectChapter();
   const uploadLogo = useUploadChapterLogo();
   const client = useFrappClient();
+  const { isOffline } = useNetwork();
+  const record = useStartFunnel({
+    app: "web",
+    enabled: useAuthUserId() !== null,
+  });
 
   const [step, setStep] = useState<FoundStep>("colour");
   const [choice, setChoice] = useState<FoundingChoice | null>(
@@ -102,6 +114,9 @@ export function FoundPage() {
   // Why the chapter didn't open: the founder stays on the colour step to
   // try again, or goes back to finding it when someone else opened it first.
   const [failure, setFailure] = useState<ActionFailure | null>(null);
+  // Open has been pressed once: a try that failed comes back to the colour
+  // step with the look already chosen, which the start funnel counts once.
+  const [tried, setTried] = useState(false);
   const [chapterId, setChapterId] = useState<string | null>(null);
   const [openedAt, setOpenedAt] = useState<string | null>(null);
   // Whether Bring them in has been through once: the sheet then stands
@@ -174,12 +189,21 @@ export function FoundPage() {
   const open = async () => {
     if (!choice || !foundingChoiceIsComplete(choice) || step !== "colour")
       return;
+    // After a failure the look is already chosen: only the asking is again.
+    if (!tried) record({ step: "choose-look", outcome: "finished" });
+    setTried(true);
+    record({ step: "open-chapter", outcome: "reached" });
     setStep("setup");
     setFailure(null);
     let id: string;
     try {
       id = (await onboard.mutateAsync(foundChapterBody(choice))).id;
     } catch (error) {
+      record({
+        step: "open-chapter",
+        outcome: "failed",
+        reason: startFailureOf(error, isOffline),
+      });
       // Back to the colour step, which keeps the colour and the logo.
       setStep("colour");
       if (isAlreadyOnFrapp(error)) {
@@ -199,6 +223,7 @@ export function FoundPage() {
       );
       return;
     }
+    record({ step: "open-chapter", outcome: "finished" });
     // The chapter is made: the next visit to Find starts clean.
     holdFoundingChoice(null);
     // The chapter exists either way. If it couldn't be made the active one,
@@ -244,6 +269,8 @@ export function FoundPage() {
     return (
       <ColourStep
         choice={choice}
+        record={record}
+        again={tried}
         logo={logo}
         logoUrl={logoUrl}
         accent={accent}

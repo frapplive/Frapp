@@ -1,24 +1,25 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useContext } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { codeOf, type components } from "@repo/api-sdk";
+import type { components } from "@repo/api-sdk";
 import {
   formatPastDayHeading,
   formatTimeOfDay,
   localIsoDate,
 } from "@repo/formatting";
-import { ASK_HISTORY_COPY } from "@repo/validation";
+import { ASK_THREADS_COPY } from "@repo/validation";
+import { AskThreadMemoryContext } from "./ask-threads-context";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 
-/** One row of History: the chat, its count of questions, what it made. */
+/** One kept chat: its name, its count of questions, what it made. */
 export type AskConversationRow =
   components["schemas"]["AskConversationListItemDto"];
 export type AskConversationRead = components["schemas"]["AskConversationDto"];
 
 /**
- * Ask History's keys (#7363): the list is `askHistoryKeys.list(chapterId)`,
+ * The kept chats' keys (#7363): the list is `askHistoryKeys.list(chapterId)`,
  * one chat `askHistoryKeys.detail(chapterId, id)`. A turn saved by an ask
  * (the stream's `conversation` event) changes both; the ask's caller
  * invalidates `askHistoryKeys.chapter(chapterId)`.
@@ -27,8 +28,9 @@ export const askHistoryKeys = createChapterQueryKeys("ask-history");
 
 /**
  * The member's kept chats with Frapp in this chapter, newest opened first
- * (`GET /v1/ai/ask/conversations`; `spec/behavior/ai.md` § One
- * conversation). Only their own. Search over it is the client's.
+ * (`GET /v1/ai/ask/conversations`; `spec/behavior/ai.md` § Threads). Only
+ * their own, and every one of them, so ordering them another way here
+ * (`useAskThreadRows`) misses none.
  */
 export function useAskConversations(options: { enabled?: boolean } = {}) {
   const client = useFrappClient();
@@ -47,96 +49,9 @@ export function useAskConversations(options: { enabled?: boolean } = {}) {
 }
 
 /** The server's code for a chat deleted or swept since the list was read. */
-const ASK_CONVERSATION_GONE = "ai.ask.conversation.not_found";
+export const ASK_CONVERSATION_GONE = "ai.ask.conversation.not_found";
 
-/** Why a kept chat did not open: gone (deleted elsewhere) or a failed read. */
-export type AskOpenFailure = { id: string; gone: boolean };
-
-/**
- * Opens kept chats for History's rows (#7369), the one way web and the phone
- * do it: `start(id)` reads the chat (`GET /v1/ai/ask/conversations/{id}`,
- * never from a cache, since a kept answer is checked again on every open)
- * and hands it to `onOpened`. Reading it restarts its 90 days, so the list
- * is read again for its new order; a chat that is gone is dropped from it.
- *
- * Only the latest press opens: a row pressed while another loads wins, and
- * `cancel` (Back, compose, leaving the screen) drops a read in flight, so a
- * late answer never swaps a chat in over the one the member moved on to.
- * The screen calls `cancel` when it unmounts.
- */
-export function useOpenAskConversation(
-  onOpened: (chat: AskConversationRead) => void,
-) {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  const queryClient = useQueryClient();
-  const [opening, setOpening] = useState<string | null>(null);
-  const [failure, setFailure] = useState<AskOpenFailure | null>(null);
-  const latest = useRef<{ id: string; abort: AbortController } | null>(null);
-  const opened = useRef(onOpened);
-  useEffect(() => {
-    opened.current = onOpened;
-  }, [onOpened]);
-
-  const cancel = useCallback(() => {
-    latest.current?.abort.abort();
-    latest.current = null;
-    setOpening(null);
-  }, []);
-
-  useEffect(() => cancel, [cancel]);
-
-  const start = useCallback(
-    async (id: string) => {
-      latest.current?.abort.abort();
-      const mine = { id, abort: new AbortController() };
-      latest.current = mine;
-      setOpening(id);
-      setFailure(null);
-      const relist = () => {
-        if (!chapterId) return;
-        void queryClient.invalidateQueries({
-          queryKey: askHistoryKeys.lists(chapterId),
-        });
-      };
-      try {
-        const { data, error } = await client.GET(
-          "/v1/ai/ask/conversations/{id}",
-          { params: { path: { id } }, signal: mine.abort.signal },
-        );
-        if (latest.current !== mine) return;
-        latest.current = null;
-        setOpening(null);
-        if (error || !data) {
-          const gone = codeOf(error) === ASK_CONVERSATION_GONE;
-          setFailure({ id, gone });
-          if (gone) relist();
-          return;
-        }
-        relist();
-        opened.current(data);
-      } catch {
-        if (latest.current !== mine) return;
-        latest.current = null;
-        setOpening(null);
-        setFailure({ id, gone: false });
-      }
-    },
-    [client, chapterId, queryClient],
-  );
-
-  return {
-    start,
-    cancel,
-    /** The chat being read, or null. */
-    opening,
-    /** Why the last press did not open, or null. */
-    failure,
-    clearFailure: useCallback(() => setFailure(null), []),
-  };
-}
-
-/** One day of History: its heading and its chats, in order. */
+/** One day of All threads: its heading and its rows, in order. */
 export interface AskHistoryDay<T> {
   /** The local day, `YYYY-MM-DD`: a list key. */
   key: string;
@@ -146,17 +61,17 @@ export interface AskHistoryDay<T> {
 }
 
 /**
- * History's rows grouped by the local day each was last opened, newest
- * first (R11History): the headings are `formatPastDayHeading`'s. Rows keep
- * their order.
+ * All threads' rows grouped by the local day each was last asked in, newest
+ * first (R11History, #8548): the headings are `formatPastDayHeading`'s. Rows
+ * keep their order.
  */
-export function groupAskHistory<T extends { last_opened_at: string }>(
+export function groupAskHistory<T extends { updatedAt: string }>(
   rows: readonly T[],
   now: Date = new Date(),
 ): AskHistoryDay<T>[] {
   const days: AskHistoryDay<T>[] = [];
   for (const row of rows) {
-    const at = new Date(row.last_opened_at);
+    const at = new Date(row.updatedAt);
     const key = localIsoDate(at);
     const last = days.at(-1);
     if (last && last.key === key) {
@@ -172,16 +87,20 @@ export function groupAskHistory<T extends { last_opened_at: string }>(
   return days;
 }
 
-/** A History row's second line: "9:34 PM · 6 questions". */
-export function askHistoryRowMeta(row: AskConversationRow): string {
-  return ASK_HISTORY_COPY.rowMeta(
-    formatTimeOfDay(row.last_opened_at),
+/** An All threads row's second line: "9:34 PM · 6 questions". */
+export function askHistoryRowMeta(row: {
+  updatedAt: string;
+  questions: number;
+}): string {
+  return ASK_THREADS_COPY.rowMeta(
+    formatTimeOfDay(row.updatedAt),
     row.questions,
   );
 }
 
-/** Renames a kept chat. The list and the chat are read again. */
+/** Renames a kept chat, and its thread if it is open. The list is read again. */
 export function useRenameAskConversation() {
+  const threads = useContext(AskThreadMemoryContext);
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   const queryClient = useQueryClient();
@@ -195,6 +114,8 @@ export function useRenameAskConversation() {
       if (error) throw error;
       return data;
     },
+    onSuccess: (data, { id, title }) =>
+      threads?.rename(id, data?.title ?? title),
     onSettled: () => {
       if (!chapterId) return;
       void queryClient.invalidateQueries({
@@ -204,8 +125,9 @@ export function useRenameAskConversation() {
   });
 }
 
-/** Deletes one kept chat. */
+/** Deletes one kept chat, and drops its thread. */
 export function useDeleteAskConversation() {
+  const threads = useContext(AskThreadMemoryContext);
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   const queryClient = useQueryClient();
@@ -218,6 +140,7 @@ export function useDeleteAskConversation() {
       if (error) throw error;
     },
     onSuccess: (_data, id) => {
+      threads?.forget(id);
       if (!chapterId) return;
       queryClient.removeQueries({
         queryKey: askHistoryKeys.detail(chapterId, id),
@@ -232,8 +155,9 @@ export function useDeleteAskConversation() {
   });
 }
 
-/** Deletes all of the member's kept chats in this chapter. */
+/** Deletes all of the member's kept chats in this chapter, and drops their threads. */
 export function useDeleteAllAskConversations() {
+  const threads = useContext(AskThreadMemoryContext);
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   const queryClient = useQueryClient();
@@ -247,6 +171,7 @@ export function useDeleteAllAskConversations() {
       if (error) throw error;
       return data?.deleted ?? 0;
     },
+    onSuccess: () => threads?.forgetSaved(),
     onSettled: () => {
       if (!chapterId) return;
       void queryClient.removeQueries({

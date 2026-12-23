@@ -67,7 +67,7 @@ export type SettingsPageSymbol =
   | "chat"
   | "appearance"
   | "link"
-  | "ask"
+  | "thread"
   | "profile"
   | "phoneApp"
   | "home"
@@ -159,8 +159,8 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     slug: "intelligence",
     title: "Frapp Intelligence",
     cluster: 0,
-    symbol: "ask",
-    keywords: ["ai", "assistant", "ask", "history"],
+    symbol: "thread",
+    keywords: ["ai", "assistant", "ask", "threads", "history"],
   },
   {
     id: "account",
@@ -337,7 +337,7 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     // Beside your own Frapp Intelligence, as Chapter chat is (#7573).
     title: "Chapter Intelligence",
     cluster: 2,
-    symbol: "ask",
+    symbol: "thread",
     keywords: ["ai", "assistant"],
   },
   {

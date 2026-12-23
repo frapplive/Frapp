@@ -1,12 +1,5 @@
 import { failureLine } from "@repo/hooks/error-copy";
-import {
-  Fragment,
-  useCallback,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { Fragment, useCallback, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   channelPreviewLine,
@@ -15,10 +8,7 @@ import {
   NO_MESSAGES_PREVIEW,
   type ChannelLatestMessage,
 } from "@repo/chat-core/channel-preview";
-import {
-  hasNewMessageDraft,
-  subscribeNewMessageDrafts,
-} from "@repo/chat-core/first-message";
+import { useNewMessageDraftKept } from "@repo/hooks/use-new-message";
 import {
   conversationTitle,
   countsLookUnread,
@@ -103,11 +93,7 @@ export function MessagesTab() {
   const open = useShellNav();
   const viewerId = useViewerUserId();
   const chapterId = useActiveChapterId();
-  const draftKept = useSyncExternalStore(
-    subscribeNewMessageDrafts,
-    () => hasNewMessageDraft(viewerId, chapterId),
-    () => false,
-  );
+  const draftKept = useNewMessageDraftKept(viewerId, chapterId);
   const startNew = () => open(SHELL_PATHS.newMessage);
   const { reduceMotion } = useUi();
   const [searchFocused, setSearchFocused] = useState(false);

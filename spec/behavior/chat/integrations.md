@@ -61,7 +61,7 @@ What someone changing a slash command, a chat card or the plus menu has to know 
 
 ## Rich-message renderer registry
 - A task, event, hours or recruitment card is a snapshot from when it was made and is never rewritten. Its live state is read from the record.
-- Draw no status and no button until that read lands, because the snapshot's status is always its first one. Someone who can't read the record sees the snapshot alone, never a made-up "0 votes".
+- Draw no status and no button until that read lands, because the snapshot's status is always its first one. Someone who can't read the record sees the snapshot alone, never a made-up status.
 - A card button isn't optimistic and `actOnCard` doesn't drop a second tap, so a new card guards against one itself (#1499).
 - An announcement card draws the message's text, not its payload, because the text is what the push showed.
 

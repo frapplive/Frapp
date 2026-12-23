@@ -636,7 +636,13 @@ const DIRECT_READ_LEDGER: Record<string, Entry & { creates: number }> = {
     // picks who gets each one as the row is written: a message sends ids and
     // times, and a reaction from somebody the reader blocked isn't sent to
     // them. `scripts/pglite/tiers/chat-signals.mjs` proves both.
-    creates: 4,
+    //
+    // The fifth (20261223155246_bid_votes, #7674) adds `bid-vote:<chapter>`,
+    // an empty "the vote changed" ping read by that chapter's members, and
+    // `bid-vote-count:<vote>`, how many have voted on a name, read by that
+    // vote's voters and whoever runs votes. No answer and no member is in
+    // either, which `scripts/pglite/tiers/rush-bid-votes.mjs` proves.
+    creates: 5,
     status: 'open',
     issues: [2725],
     why: "Authorizes a member's own `inbox:<user>`, which carries no message text and no blocked member's reaction, and Broadcast and Presence on `chat:channel:<id>`. Neither of those carries message content, and no client renders chat-topic presence (the push worker reads it). The one thing drawn is the typing indicator, which names the typist from that `userId` (#4325), and both clients drop a blocked member's `typing` from it (`visibleTypingUsers`, #2496). Open because that rule trusts the payload's client-written `userId`, which the insert policy does not check: a modified client can put another id in it, and so another member's name on the line (#2725).",
@@ -819,6 +825,15 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
       {
         status: 'not-hidden',
         why: 'A new interest-form submission, to rush:manage and the recruitment contacts (#5977). It names a prospect, never a member, so a block has nothing to hide.',
+      },
+    ],
+  },
+  'application/services/rush-bid-vote.service.ts': {
+    calls: 3,
+    entries: [
+      {
+        status: 'no-foreign-content',
+        why: 'Fixed text about a vote on bids (#7674): how many names, when voting closes, and how many were short of quorum. It names no prospect and no member, and says no result.',
       },
     ],
   },
@@ -1047,6 +1062,20 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
   'application/services/task-edit.service.ts': {
     calls: 1,
     entries: [MEMBER_TEXT],
+  },
+  // The suggestions board (#8869): "Frapp answered" to a suggestion's writer
+  // and "built" to its upvoters too, over the title its writer gave it. The
+  // board has blocks of its own, and an upvoter who hid the writer isn't told.
+  'application/services/suggestion-team.service.ts': {
+    calls: 1,
+    entries: [
+      {
+        status: 'masked',
+        proof: {
+          pglite: "tells no upvoter who hid its writer that it's built",
+        },
+      },
+    ],
   },
   // Marked done, confirmed, sent back.
   'application/services/task-completion.service.ts': {

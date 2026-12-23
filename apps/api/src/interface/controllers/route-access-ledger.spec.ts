@@ -211,6 +211,39 @@ const MEMBERSHIP_ONLY_ROUTES: Record<string, string> = {
     "The caller's own photo, stored under the active chapter.",
   'UserController.confirmAvatarUpload':
     "The caller's own photo, stored under the active chapter.",
+  'SuggestionController.list':
+    'The suggestions board (#8869): one board every member of every chapter reads. The database gives names only for the caller’s own chapter.',
+  'SuggestionController.matches':
+    'The same board, looked through while a member types a new suggestion.',
+  'SuggestionController.read':
+    'One suggestion on it, with the same names left out.',
+  'SuggestionController.post':
+    'Any member may suggest something, up to a daily limit.',
+  'SuggestionController.edit':
+    'The caller’s own; the update is keyed by its writer, and answers 404 otherwise.',
+  'SuggestionController.delete':
+    'The caller’s own; the delete is keyed by its writer, and answers 404 otherwise.',
+  'SuggestionController.upvote': 'The caller’s own upvote.',
+  'SuggestionController.removeUpvote': 'The caller’s own upvote.',
+  'SuggestionController.comment': 'Any member may comment.',
+  'SuggestionController.deleteComment':
+    'The caller’s own, or anyone’s for Frapp’s team; the service answers 404 otherwise.',
+  'SuggestionController.report':
+    'Any member may report what another wrote; it goes to Frapp’s team, never to officers.',
+  'SuggestionController.block':
+    'Any member may block whoever wrote something here.',
+  'SuggestionController.blocks':
+    'The caller’s own blocks, which never say who is blocked.',
+  'SuggestionController.unblock':
+    'The caller’s own block; the delete is keyed by the caller.',
+  'SuggestionTeamController.answer':
+    'Frapp’s team, which is no chapter’s permission: SuggestionTeamService refuses any verified address outside FRAPP_TEAM_EMAILS.',
+  'SuggestionTeamController.setState':
+    'Frapp’s team only, by the same check in SuggestionTeamService.',
+  'SuggestionTeamController.merge':
+    'Frapp’s team only, by the same check in SuggestionTeamService.',
+  'SuggestionTeamController.remove':
+    'Frapp’s team only, by the same check in SuggestionTeamService.',
 };
 
 /** Parameter decorators whose value only `ChapterGuard` sets. */

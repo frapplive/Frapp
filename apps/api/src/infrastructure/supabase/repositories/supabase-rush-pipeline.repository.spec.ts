@@ -68,12 +68,6 @@ const rating = (id: string, candidate_id: string) => ({
   created_at: AT,
   updated_at: AT,
 });
-const vote = (id: string, candidate_id: string) => ({
-  id,
-  candidate_id,
-  voter_id: USER_SHARED,
-  created_at: AT,
-});
 const note = (id: string, candidate_id: string) => ({
   id,
   candidate_id,
@@ -144,10 +138,6 @@ const seed = () => ({
     inA(rating('rating-a', CANDIDATE_A)),
     inB(rating('rating-b', CANDIDATE_B)),
   ],
-  rush_candidate_votes: [
-    inA(vote('0a000000-0000-4000-8000-000000005929', CANDIDATE_A)),
-    inB(vote('0b000000-0000-4000-8000-000000005929', CANDIDATE_B)),
-  ],
   rush_candidate_notes: [
     inA(note(NOTE_A, CANDIDATE_A)),
     inB(note(NOTE_B, CANDIDATE_B)),
@@ -165,7 +155,6 @@ const seed = () => ({
 const collisionExempt = {
   rush_candidate_tags: ['candidate_id', 'tag_id'],
   rush_candidate_ratings: ['candidate_id'],
-  rush_candidate_votes: ['candidate_id'],
   rush_candidate_notes: ['candidate_id'],
   interest_form_submissions: ['candidate_id', 'link_candidate_id'],
   invites: ['rush_candidate_id'],
@@ -212,11 +201,21 @@ describe('SupabaseRushPipelineRepository — tenant scope', () => {
       expect(rows.map((r) => r.candidate_id)).toEqual([CANDIDATE_B]);
     });
 
-    it('listVotes', async () => {
-      const rows = await harness.expectTenantScoped(CHAPTER_B, () =>
-        repo.listVotes(CHAPTER_B),
-      );
-      expect(rows.map((r) => r.candidate_id)).toEqual([CANDIDATE_B]);
+    it('reads only the prospects asked for', async () => {
+      const read = (ids: string[]) =>
+        harness.expectTenantScoped(CHAPTER_B, () =>
+          Promise.all([
+            repo.listCandidates(CHAPTER_B, ids),
+            repo.listRatings(CHAPTER_B, ids),
+            repo.listFormSubmissions(CHAPTER_B, ids),
+          ]),
+        );
+      const [candidates, ratings, submissions] = await read([CANDIDATE_B]);
+      expect(candidates.map((row) => row.id)).toEqual([CANDIDATE_B]);
+      expect(ratings.map((row) => row.candidate_id)).toEqual([CANDIDATE_B]);
+      expect(submissions.length).toBeGreaterThan(0);
+      // Another chapter's prospect, asked for by id.
+      await expect(read([CANDIDATE_A])).resolves.toEqual([[], [], []]);
     });
 
     it('listFormSubmissions, those with a prospect, newest first', async () => {
@@ -498,13 +497,6 @@ describe('SupabaseRushPipelineRepository — chapter-wide board reads across pag
           }),
           'ascending',
         ),
-        rush_candidate_votes: pagedRows(
-          (n) => ({
-            candidate_id: candidate(n),
-            voter_id: other(n),
-          }),
-          'ascending',
-        ),
       },
       maxRows: 2,
     });
@@ -531,16 +523,6 @@ describe('SupabaseRushPipelineRepository — chapter-wide board reads across pag
       new SupabaseRushPipelineRepository(h.client).listRatings(CHAPTER_A),
     );
     expect(rows.map((r) => r.rater_id)).toEqual(
-      pagedNs('ascending').map(other),
-    );
-  });
-
-  it('listVotes reads every vote', async () => {
-    const h = harness();
-    const rows = await h.expectTenantScoped(CHAPTER_A, () =>
-      new SupabaseRushPipelineRepository(h.client).listVotes(CHAPTER_A),
-    );
-    expect(rows.map((r) => r.voter_id)).toEqual(
       pagedNs('ascending').map(other),
     );
   });

@@ -44,6 +44,7 @@ The old text is in Git history at `d12b766`.
 - Success, warning, danger and info.
 - Backgrounds, borders and the neutral text colours. A chapter's colour reaches a surface only through an accent role.
 - Frapp's mark. The one exception, Paul's, is the one-colour crest on Frapp Intelligence (#4702).
+  Changed in #8548 by Paul, 2026-12-22: nothing uses that exception now ([`brand-identity.md`](../brand-identity.md)).
 
 ## 7. Open decision
 

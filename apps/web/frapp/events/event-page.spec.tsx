@@ -1,4 +1,4 @@
-import { MINUTES_PAGE_COPY } from "@repo/validation";
+import { ASK_COPY, MINUTES_PAGE_COPY } from "@repo/validation";
 import {
   cleanup,
   render,
@@ -51,6 +51,17 @@ const state = vi.hoisted(() => ({
   hold: null as string | null,
 }));
 
+// Who has Frapp Intelligence, and what the row does, is `ask-from.spec.tsx`'s.
+const askRow = vi.hoisted(() => ({
+  shown: false,
+  start: vi.fn<(kind: string, id: string) => void>(),
+}));
+vi.mock("../ask/ask-from", () => ({
+  useAskAboutRow: (kind: string, id: string | null) =>
+    askRow.shown && id
+      ? { label: ASK_COPY.ask_here, onSelect: () => askRow.start(kind, id) }
+      : null,
+}));
 // Start minutes is `minutes-start.spec.tsx`'s; it doesn't show here.
 vi.mock("./minutes-start", () => ({
   useMinutesStartButton: () => state.minutesStart,
@@ -927,6 +938,34 @@ describe("the event's ⋯ (#7897)", () => {
     ]);
     await userEvent.click(screen.getByRole("menuitem", { name: "Duplicate" }));
     expect(state.push).toHaveBeenCalledWith("/events?new=1&duplicate=e1");
+  });
+
+  it("asks Frapp Intelligence about the event, before the deletes, for a member who has it (#8548)", async () => {
+    askRow.shown = true;
+    eventMenuState.permissions = ["*"];
+    state.page = ready({
+      canEdit: true,
+      event: {
+        id: "e1",
+        name: "Chapter",
+        start_time: "2030-12-06T23:48:00Z",
+      } as Ready["event"],
+    });
+    render(<EventPage eventId="e1" />);
+    await userEvent.click(screen.getByRole("button", { name: /^More/ }));
+    expect(rowsOf()).toEqual([
+      "Edit event",
+      "Duplicate",
+      "Copy link",
+      "Send in chat",
+      ASK_COPY.ask_here,
+      "Delete event",
+    ]);
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: ASK_COPY.ask_here }),
+    );
+    expect(askRow.start).toHaveBeenCalledWith("event", "e1");
+    askRow.shown = false;
   });
 
   it("asks which events before deleting one of a series", async () => {

@@ -28,8 +28,7 @@ const state = vi.hoisted(() => ({
   asked: [] as string[],
   /** Resources' library, once Find reads it. */
   resources: { index: null, loading: false } as unknown,
-  /** What was handed to Ask's field (#7427). */
-  keptDraft: null as string | null,
+  startThread: vi.fn(() => "t-new"),
 }));
 
 vi.mock("@/frapp/face-paint", () => ({
@@ -61,6 +60,7 @@ vi.mock("@repo/hooks", async () => {
     ...pages,
     ...browse,
     RESOURCES_WORDS,
+    useAskThreads: () => ({ startThread: state.startThread }),
     useFindDocuments: (query: string, enabled: boolean) => {
       const index = (state.resources as { index: never }).index;
       return {
@@ -123,12 +123,6 @@ vi.mock("@/frapp/ask/ask-access", () => ({
     state.chapter.kind !== "council"
       ? "yes"
       : "no",
-  useKeptAskDraft: () => ({
-    keptDraft: () => state.keptDraft ?? "",
-    keepDraft: (words: string) => {
-      state.keptDraft = words;
-    },
-  }),
 }));
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({ chapterId: "c1" }),
@@ -140,7 +134,9 @@ vi.mock("@/lib/chat/last-channel", () => ({
 import { SEARCH_WORDS } from "@repo/validation";
 import { SearchScreen } from "@/frapp/shell/search-screen";
 import { FrappUi } from "@/frapp/ui/provider";
+import { pressNames } from "@/test/press-names";
 import { screenText } from "@/test/screen-text";
+import { askThreadPath } from "./places";
 
 const CHANNELS: Channel[] = [
   { id: "ch1", name: "general", category: "Chapter" },
@@ -177,7 +173,6 @@ describe("the phone's search", () => {
       refetch: vi.fn(async () => undefined),
     };
     state.asked = [];
-    state.keptDraft = null;
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -422,9 +417,13 @@ describe("the phone's search", () => {
       "Looked in channels, settings, messages, people, events and documents",
     );
     await press('Ask Frapp Intelligence about "zzzz"');
-    expect(vi.mocked(router.replace).mock.calls).toEqual([["/ask"]]);
-    // The words go with it, into Ask's field (#7427).
-    expect(state.keptDraft).toBe("zzzz");
+    expect(vi.mocked(router.replace).mock.calls).toEqual([
+      [askThreadPath("t-new")],
+    ]);
+    // The words go with it, into the new thread's field (#7427).
+    expect(state.startThread).toHaveBeenCalledWith({ words: "zzzz" });
+    // PostHog never gets the words.
+    expect(pressNames(tree!.root).join()).not.toContain("zzzz");
   });
 
   it("offers no question when Frapp Intelligence is off for the member, whatever their role holds (#7427)", async () => {

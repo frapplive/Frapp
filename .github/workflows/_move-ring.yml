@@ -1,0 +1,132 @@
+name: Move a release ring
+
+# Put a release ring's web app and phones on a commit Deploy production already shipped (#7341,
+# spec/behavior/release-rings.md § Releasing). Called by `promote.yml` and `roll-back.yml`, after
+# each has planned the move and the owner has approved it. Nothing is built: the web app is a
+# pointer to an upload Vercel has, and the phones get an update they were already sent. A re-run
+# asks nobody: it finishes the move the owner approved.
+#
+# Everything runs from `main`, never from the commit being moved to, in the `automation`
+# environment, whose secrets only `main` reaches. No install script runs beside `EXPO_TOKEN`.
+
+on:
+  workflow_call:
+    inputs:
+      ring:
+        description: "beta or stable"
+        required: true
+        type: string
+      sha:
+        description: "The release's full commit, from plan-release-move.mjs"
+        required: true
+        type: string
+      tag:
+        description: "The release's tag, like v0.51.0"
+        required: true
+        type: string
+      promote:
+        description: "Promote only: the phones get beta's updates, and not the ring's own earlier ones"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: Web app
+    runs-on: ubuntu-latest
+    environment:
+      name: automation
+      deployment: false
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: ./.github/actions/node-setup
+        with:
+          install: none
+
+      - name: Read production's provider ids
+        id: ids
+        env:
+          TARGET_ENVIRONMENT: production
+        run: node scripts/ci/provider-ids.mjs
+
+      - name: Move the web app
+        env:
+          RING: ${{ inputs.ring }}
+          SHA: ${{ inputs.sha }}
+          VERCEL_API_KEY: ${{ secrets.VERCEL_API_KEY }}
+          VERCEL_TEAM_ID: ${{ steps.ids.outputs.vercel_team_id }}
+          VERCEL_WEB_PROJECT_ID: ${{ steps.ids.outputs.vercel_web_project_id }}
+          VERCEL_LANDING_PROJECT_ID: ${{ steps.ids.outputs.vercel_landing_project_id }}
+        run: node scripts/ci/move-web-ring.mjs
+
+  phones:
+    name: Phones
+    runs-on: ubuntu-latest
+    environment:
+      name: automation
+      deployment: false
+    timeout-minutes: 30
+    steps:
+      # The history, to tell which updates the commit includes.
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # eas-cli evaluates app.config.js through the installed `expo`.
+      - name: Setup Node
+        uses: ./.github/actions/node-setup
+        with:
+          install: no-scripts
+
+      # Before EXPO_TOKEN is in any step's environment.
+      - name: Install the pinned EAS CLI
+        run: node scripts/eas.mjs --version
+
+      - name: Move the phones
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          FROM: ${{ (inputs.promote || inputs.ring == 'beta') && 'beta' || 'production' }}
+          TO: ${{ inputs.ring == 'beta' && 'beta' || 'production' }}
+          SHA: ${{ inputs.sha }}
+          CI: "1"
+          EXPO_NO_TELEMETRY: "1"
+        run: node scripts/ci/move-phone-ring.mjs
+
+  # What `check:api-breaking:shipped` protects and what Roll back goes back to, so a rollback writes
+  # it too. After the web app and not the phones: once the web app has moved, stable members call
+  # the API as this release does.
+  tag:
+    name: Record what stable runs
+    needs: web
+    if: inputs.ring == 'stable'
+    runs-on: ubuntu-latest
+    environment:
+      name: automation
+      deployment: false
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/node-setup
+        with:
+          install: none
+      - name: Tag the release as stable's
+        env:
+          KIND: stable
+          RELEASES: '[{"tag":"${{ inputs.tag }}","sha":"${{ inputs.sha }}"}]'
+          GITHUB_TOKEN: ${{ secrets.RELEASE_GITHUB_TOKEN || secrets.GITHUB_TOKEN }}
+        run: node scripts/ci/record-release-move.mjs

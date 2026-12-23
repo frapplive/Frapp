@@ -8,6 +8,7 @@ import { validateAiEnv } from './ai-config';
 import { validateAiSpendEnv } from './ai-spend-config';
 import { validateAiStoredTextEnv } from './ai-stored-text-config';
 import { validateCalendarFeedEnv } from './calendar-feed-config';
+import { validateFrappTeamEnv } from './frapp-team-config';
 import { validateGoogleCalendarEnv } from './google-calendar-config';
 import { validateGoogleDriveEnv } from './google-drive-config';
 import { classifySupabaseKey } from './supabase-key';
@@ -113,6 +114,11 @@ const REQUIRED_ENV_VARS = [
 //   - GOOGLE_CALENDAR_TOKEN_KEY  seals members' Google refresh tokens,
 //                        "<key id>:<base64 of 32 bytes>"
 //
+// Optional, who answers the suggestions board as Frapp (#8869;
+// config/frapp-team-config.ts). Unset, nobody does and the board has no team
+// view:
+//   - FRAPP_TEAM_EMAILS  sign-in addresses, separated by commas; checked at boot
+//
 // Also optional (#4631): GIFs in chat. Unset, GET /v1/gifs/availability says
 // off and both clients hide the GIF picker. Not checked at boot.
 //   - KLIPY_API_KEY      the KLIPY app key (infrastructure/gifs/)
@@ -163,6 +169,11 @@ export function validateEnv(config: Record<string, unknown>) {
   const calendarFeedProblems = validateCalendarFeedEnv(config);
   if (calendarFeedProblems.length > 0) {
     throw new Error(calendarFeedProblems.join(' '));
+  }
+
+  const frappTeamProblems = validateFrappTeamEnv(config);
+  if (frappTeamProblems.length > 0) {
+    throw new Error(frappTeamProblems.join(' '));
   }
 
   const googleCalendarProblems = validateGoogleCalendarEnv(config);

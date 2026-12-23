@@ -157,42 +157,123 @@ describe('SupabaseChapterDirectoryRepository — findOrgNameById', () => {
 });
 
 describe('SupabaseChapterDirectoryRepository — findLinkedIds', () => {
-  // Crosses chapters by design (is anyone already here?), so a recording
-  // client pins that only `directory_id` is read, never a chapter's id or name.
-  function linkingClient(rows: { directory_id: string | null }[]) {
-    const builder: Record<string, jest.Mock> = {};
-    builder.select = jest.fn(() => builder);
-    builder.in = jest.fn(() => builder);
-    builder.eq = jest.fn(() => Promise.resolve({ data: rows, error: null }));
-    const client = { from: jest.fn(() => builder) };
-    const repo = new SupabaseChapterDirectoryRepository(
-      client as unknown as ConstructorParameters<
-        typeof SupabaseChapterDirectoryRepository
-      >[0],
+  const HOUR = 3_600_000;
+  const except = {
+    startedBy: 'casey',
+    since: new Date(Date.now() - 24 * HOUR),
+  };
+  type Linking = {
+    id: string;
+    directory_id: string;
+    legal_accepted_by: string;
+    created_at: string;
+    members: { user_id: string }[];
+  };
+  const chapter = (over: Partial<Linking> = {}): Linking => ({
+    id: 'ch-1',
+    directory_id: 'dir-2',
+    legal_accepted_by: 'ashleigh',
+    created_at: new Date(Date.now() - HOUR).toISOString(),
+    members: [{ user_id: 'ashleigh' }],
+    ...over,
+  });
+
+  /** `usedIn` names a table that has a row for a chapter with no members. */
+  function linkingClient(chapters: Linking[], usedIn: string | null = null) {
+    const chaptersQuery: Record<string, jest.Mock> = {};
+    chaptersQuery.select = jest.fn(() => chaptersQuery);
+    chaptersQuery.limit = jest.fn(() => chaptersQuery);
+    chaptersQuery.in = jest.fn(() => chaptersQuery);
+    chaptersQuery.eq = jest.fn(() =>
+      Promise.resolve({ data: chapters, error: null }),
     );
-    return { client, builder, repo };
+    const from = jest.fn((table: string) => {
+      if (table === 'chapters') return chaptersQuery;
+      const query: Record<string, jest.Mock> = {};
+      query.select = jest.fn(() => query);
+      query.eq = jest.fn(() => query);
+      query.limit = jest.fn(() =>
+        Promise.resolve({
+          data: table === usedIn ? [{ id: 'x' }] : [],
+          error: null,
+        }),
+      );
+      return query;
+    });
+    const repo = new SupabaseChapterDirectoryRepository({
+      from,
+    } as unknown as ConstructorParameters<
+      typeof SupabaseChapterDirectoryRepository
+    >[0]);
+    return { from, chaptersQuery, repo };
   }
 
   it('answers the directory ids a chapter links, and nothing else (#6562)', async () => {
-    const { client, builder, repo } = linkingClient([
-      { directory_id: 'dir-2' },
-      { directory_id: 'dir-2' },
-    ]);
+    const { from, chaptersQuery, repo } = linkingClient([chapter()]);
 
     await expect(
-      repo.findLinkedIds(['dir-1', 'dir-2', 'dir-1']),
+      repo.findLinkedIds(['dir-1', 'dir-2', 'dir-1'], except),
     ).resolves.toEqual(new Set(['dir-2']));
-    expect(client.from).toHaveBeenCalledWith('chapters');
-    expect(builder.select).toHaveBeenCalledWith('directory_id');
-    expect(builder.in).toHaveBeenCalledWith('directory_id', ['dir-1', 'dir-2']);
+    expect(chaptersQuery.in).toHaveBeenCalledWith('directory_id', [
+      'dir-1',
+      'dir-2',
+    ]);
     // The walk chapter (#7640) never makes a real row read as taken.
-    expect(builder.eq).toHaveBeenCalledWith('synthetic', false);
+    expect(chaptersQuery.eq).toHaveBeenCalledWith('synthetic', false);
+    // A chapter with people in it is one read, however many rows match.
+    expect(from).toHaveBeenCalledTimes(1);
+  });
+
+  // The two that picking the row can still open (#8873), and what is close
+  // to one of them and isn't.
+  const own = {
+    legal_accepted_by: 'casey',
+    members: [{ user_id: 'casey' }],
+  };
+  it.each<[string, boolean, Partial<Linking>, string | null]>([
+    ['one nobody ever got into', false, { members: [] }, null],
+    [
+      'one whose last member left, with messages',
+      true,
+      { members: [] },
+      'chat_messages',
+    ],
+    [
+      'one whose last member left, with no messages',
+      true,
+      { members: [] },
+      'chapter_activation_milestones',
+    ],
+    ['the one they just started, alone in it', false, own, null],
+    [
+      'the one they started once others are in it',
+      true,
+      { ...own, members: [{ user_id: 'casey' }, { user_id: 'rusty' }] },
+      null,
+    ],
+    [
+      'the one they started days ago',
+      true,
+      { ...own, created_at: new Date(Date.now() - 25 * HOUR).toISOString() },
+      null,
+    ],
+    [
+      'one somebody else started that they are alone in',
+      true,
+      { members: [{ user_id: 'casey' }] },
+      null,
+    ],
+  ])('%s: linked is %s', async (_what, linked, over, usedIn) => {
+    const { repo } = linkingClient([chapter(over)], usedIn);
+    await expect(repo.findLinkedIds(['dir-2'], except)).resolves.toEqual(
+      new Set(linked ? ['dir-2'] : []),
+    );
   });
 
   it('reads nothing for no ids', async () => {
-    const { client, repo } = linkingClient([]);
+    const { from, repo } = linkingClient([]);
 
-    await expect(repo.findLinkedIds([])).resolves.toEqual(new Set());
-    expect(client.from).not.toHaveBeenCalled();
+    await expect(repo.findLinkedIds([], except)).resolves.toEqual(new Set());
+    expect(from).not.toHaveBeenCalled();
   });
 });

@@ -7,6 +7,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const state = vi.hoisted(() => ({
   active: null as string | null,
+  status: "authenticated",
+  testLab: false,
   onboard: vi.fn<(body: unknown) => Promise<unknown>>(async () => ({
     id: "ch-north",
   })),
@@ -74,8 +76,9 @@ vi.mock("@/lib/onboarding/chapter-wizard/invite-link", async () => {
   };
 });
 vi.mock("@/lib/auth-session", () => ({
-  useAuthSession: () => ({ status: "authenticated" }),
+  useAuthSession: () => ({ status: state.status }),
 }));
+vi.mock("@/lib/test-lab", () => ({ isFirebaseTestLab: () => state.testLab }));
 vi.mock("@/lib/select-chapter", () => ({
   useSelectChapter: () => async (id: string) => {
     const ok = await state.select(id);
@@ -98,6 +101,8 @@ import {
 } from "@repo/hooks/founding";
 import { FOUNDING_SETUP_PACE } from "@repo/hooks/founding-setup";
 import * as Clipboard from "expo-clipboard";
+import { FrappClientProvider } from "@repo/hooks";
+import { fakeStartFunnel } from "@repo/hooks/test-start-funnel";
 import { CONTROL_WORDS, FOUND_WORDS, JOIN_WORDS } from "@repo/validation";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
@@ -164,6 +169,8 @@ describe("the phone's founder's path", () => {
     // The chapter being set up draws its rows, and leaves, on a clock.
     vi.useFakeTimers();
     state.active = null;
+    state.status = "authenticated";
+    state.testLab = false;
     state.house = undefined;
     state.channels = [];
     state.link = { token: "tok-marcus", state: "ready" };
@@ -190,15 +197,13 @@ describe("the phone's founder's path", () => {
   };
   /** The drawn flow's query cache. */
   let client: QueryClient;
-  function draw() {
+  function draw(flow = <FoundFlow />) {
     client = new QueryClient();
     act(() => {
       tree = create(
         <NavigationContext.Provider value={navigation as never}>
           <QueryClientProvider client={client}>
-            <FrappUi>
-              <FoundFlow />
-            </FrappUi>
+            <FrappUi>{flow}</FrappUi>
           </QueryClientProvider>
         </NavigationContext.Provider>,
       );
@@ -837,5 +842,107 @@ describe("the phone's founder's path", () => {
     expect(words()).not.toContain(FOUND_WORDS.linkFailed);
     await press.press(FOUND_WORDS.share);
     expect(Share.share).not.toHaveBeenCalled();
+  });
+
+  describe("the start funnel (#8874)", () => {
+    // The steps before this flow (the way in, the search, Add your chapter)
+    // are Find your chapter's: `find/find-chapter.spec.tsx`.
+    const KTG = {
+      ...NORTHFIELD,
+      org_letters: "ΚΤΓ",
+      org_name: "Kappa Tau Gamma",
+      chapter_designation: "Cyprus",
+      university: "Cyprus-Rhodes University",
+      university_short: "CRU",
+    };
+    const typed = /Kappa|Cyprus|Rhodes|CRU|rusty/i;
+    const reached = (step: string) => [`start-${step}`, { outcome: "reached" }];
+    const finished = (step: string) => [
+      `start-${step}`,
+      { outcome: "finished" },
+    ];
+    const failed = (step: string, reason: string) => [
+      `start-${step}`,
+      { outcome: "failed", reason },
+    ];
+    /** As Find your chapter leaves it: a listed chapter's Start. */
+    const funnelled = () => {
+      holdFoundingChoice(choiceFromDirectoryRow(KTG as never, null));
+      const funnel = fakeStartFunnel();
+      draw(
+        <FrappClientProvider client={funnel.client}>
+          <FoundFlow />
+        </FrappClientProvider>,
+      );
+      return funnel;
+    };
+    const pressOpen = () => press.press(FOUND_WORDS.open("Cyprus"));
+
+    it("follows the chapter picked on Find to an open one, and sends none of its words", async () => {
+      const funnel = funnelled();
+      await open("Cyprus");
+      expect(words()).toContain(FOUND_WORDS.openTitle("Cyprus"));
+      expect(funnel.events()).toEqual([
+        reached("choose-look"),
+        finished("choose-look"),
+        reached("open-chapter"),
+        finished("open-chapter"),
+      ]);
+      expect(funnel.sent()).not.toMatch(typed);
+    });
+
+    it("counts a retry as another attempt at opening, not a second look", async () => {
+      state.onboard.mockRejectedValueOnce({ statusCode: 429 });
+      const funnel = funnelled();
+      await pressOpen();
+      // Back on the colour step, which the chapter being set up had replaced.
+      expect(words()).toContain(FOUND_WORDS.colourTitle("Cyprus"));
+      await pressOpen();
+      expect(funnel.events()).toEqual([
+        reached("choose-look"),
+        finished("choose-look"),
+        reached("open-chapter"),
+        failed("open-chapter", "rate_limited"),
+        reached("open-chapter"),
+        finished("open-chapter"),
+      ]);
+    });
+
+    it("counts a row founded meanwhile, and leaves for Find without a second look", async () => {
+      state.onboard.mockRejectedValueOnce({
+        statusCode: 409,
+        code: "chapter.already_on_frapp",
+      });
+      const funnel = funnelled();
+      await pressOpen();
+      expect(router.replace).toHaveBeenCalledWith("/join");
+      expect(funnel.events()).toEqual([
+        reached("choose-look"),
+        finished("choose-look"),
+        reached("open-chapter"),
+        failed("open-chapter", "already_on_frapp"),
+      ]);
+    });
+
+    it("counts a chapter made but not switched into as opened, and only that", async () => {
+      state.select.mockImplementation(async () => false);
+      const funnel = funnelled();
+      await pressOpen();
+      expect(funnel.events().slice(-2)).toEqual([
+        reached("open-chapter"),
+        finished("open-chapter"),
+      ]);
+    });
+
+    it.each([
+      ["signed out", () => (state.status = "unauthenticated")],
+      ["from a Test Lab device", () => (state.testLab = true)],
+    ])("sends nothing %s", async (_, set) => {
+      set();
+      const funnel = funnelled();
+      await pressOpen();
+      expect(state.onboard).toHaveBeenCalledTimes(1);
+      expect(funnel.events()).toEqual([]);
+    });
   });
 });

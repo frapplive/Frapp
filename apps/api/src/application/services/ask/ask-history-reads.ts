@@ -7,8 +7,8 @@ import type {
 /**
  * One thing an answer was given to write from, kept sealed on its saved turn
  * so each later open can ask again whether its member may still open it
- * (#7425, Paul's pick of 2026-12-11; `spec/behavior/ai.md` § One
- * conversation). Ids only: the words are the answer's own.
+ * (#7425, Paul's pick of 2026-12-11; `spec/behavior/ai.md` §
+ * Threads). Ids only: the words are the answer's own.
  *
  * - `message`: a channel message, or a channel alone (a stretch of chat with
  *   no message to point at, a channel the answer names, or the channel the
@@ -37,13 +37,28 @@ export interface AskSourcesRead {
   authorIds: readonly string[];
   /** Every source given to the model, cited or not, and the live reads. */
   reads: readonly AskHistoryRead[];
-  /** The records the member attached, as History shows them with the question. */
+  /** The records attached, or the channel asked from, as chips on the question. */
   attached?: readonly AskAttachedShown[];
 }
 
 /** A channel alone: passes while the member can open the channel. */
 export function channelRead(channelId: string): AskHistoryRead {
   return { type: 'message', channel_id: channelId, message_id: null };
+}
+
+/** An attached record as a read: its name shows while its member can open it. */
+export function readOfAttached({
+  kind,
+  id,
+}: Pick<AskAttachedShown, 'kind' | 'id'>): AskHistoryRead {
+  switch (kind) {
+    case 'channel':
+      return channelRead(id);
+    case 'event':
+      return { type: 'event', event_id: id };
+    case 'task':
+      return { type: 'task', task_id: id };
+  }
 }
 
 /** A read no check passes: a source whose record is not known. */

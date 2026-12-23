@@ -84,8 +84,8 @@ export function ToField({
 }
 
 const styles = StyleSheet.create({
-  // A text field's fill, grown to hold the chips: several lines are a box,
-  // not a stretched capsule, as a text area is.
+  // A text field's fill and, on one line, its pill; the corner holds as the
+  // chips wrap, so several lines are a box, not a stretched capsule.
   to: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -94,7 +94,7 @@ const styles = StyleSheet.create({
     minHeight: size.controlLarge,
     paddingHorizontal: size.controlInset,
     paddingVertical: space[1.5],
-    borderRadius: radius.control,
+    borderRadius: radius.fieldGrows,
     borderWidth: 1,
     borderColor: color.clear,
     backgroundColor: color.fillControl,

@@ -218,9 +218,8 @@ export interface HoursPayload {
  * so the card can never assert a candidate that does not exist. The adder's
  * display name is embedded at write time.
  *
- * Live vote count, `viewer_has_voted`, and bid status are read back through
- * `GET /v1/rush/candidates/:id` — the chat message row is never mutated, and
- * voter names are never on the wire. Server-originated: a client cannot forge
+ * The live bid is read back through `GET /v1/rush/candidates/:id` — the chat
+ * message row is never mutated. Server-originated: a client cannot forge
  * `kind:"rush"` (see `SERVER_ONLY_KINDS` in chat-send.service.ts).
  */
 export interface RushPayload {

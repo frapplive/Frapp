@@ -6,9 +6,9 @@ import {
   screen,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createRef } from "react";
+import { createRef, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { useAskPhotos } from "@repo/hooks";
+import { createAskFieldStore, useAskPhotos } from "@repo/hooks";
 import { ASK_ATTACH_COPY, ASK_COPY } from "@repo/validation";
 import { AskField } from "./ask-field";
 
@@ -188,7 +188,8 @@ describe("Ask's field", () => {
 // Paul, 2026-12-19: "let user send images" (#8327).
 describe("Ask's field with photos", () => {
   function Field() {
-    const photos = useAskPhotos();
+    const [held] = useState(createAskFieldStore);
+    const photos = useAskPhotos(held);
     return (
       <AskField
         field={createRef()}

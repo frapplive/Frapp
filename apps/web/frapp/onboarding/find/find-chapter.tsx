@@ -11,7 +11,9 @@ import {
   useMyPermissions,
   useMySchoolChapters,
   usePendingInvites,
+  useStartFunnel,
   type ChapterDirectoryResult,
+  type RecordStartStep,
 } from "@repo/hooks";
 import {
   addChapterDraft,
@@ -19,6 +21,7 @@ import {
   findChapterPage,
   findChapterWaiting,
   useDirectoryAnswer,
+  useFindChapterFunnel,
   useFindOver,
   type AddChapterDraft,
   type DirectoryAnswer,
@@ -44,6 +47,7 @@ import {
   isJoinSkipCandidate,
   shouldSkipJoinForMember,
 } from "@/lib/auth/join-visit";
+import { useNetwork } from "@/lib/providers/network-provider";
 import { useLeaveAccount } from "../../gate/use-leave-account";
 import {
   FOUND_PATH,
@@ -298,6 +302,21 @@ export function FindChapter() {
   const search = useChapterDirectorySearch(asked, { enabled: searching });
   const answer = useDirectoryAnswer({ on: searching, typed, asked, search });
 
+  // The start funnel (#8874): this page is its way in and its search.
+  const record = useStartFunnel({ app: "web", enabled: signedIn });
+  const { isOffline } = useNetwork();
+  const hasChapter = chapters.data ? memberships.length > 0 : undefined;
+  const funnel = useFindChapterFunnel({
+    record,
+    ready,
+    hasChapter,
+    looking: searching,
+    adding: adding && draft !== null,
+    chaptersError: signedIn && chapters.isError ? chapters.error : null,
+    searchError: searching && search.isError ? search.error : null,
+    offline: isOffline,
+  });
+
   // Signing out ends on a full page load (`useLeaveAccount`), which takes
   // the chapter picked to start with it.
   const more: MenuEntry[] = [
@@ -323,7 +342,10 @@ export function FindChapter() {
         draft={draft}
         onChange={setDraft}
         onBack={closeAdd}
-        onChoose={found}
+        onChoose={(choice) => {
+          funnel.described();
+          found(choice);
+        }}
       />
     );
   }
@@ -357,7 +379,12 @@ export function FindChapter() {
       more={more}
       layers={
         <>
-          <LinkDialog over={over} onClose={() => setOver(null)} />
+          <LinkDialog
+            over={over}
+            onClose={() => setOver(null)}
+            record={record}
+            hasChapter={hasChapter}
+          />
           {leave.confirmDialog}
         </>
       }
@@ -391,15 +418,20 @@ export function FindChapter() {
           failure={search.error}
           retrying={search.isFetching}
           onRetry={() => void search.refetch()}
-          onJoin={(row) =>
+          onJoin={(row) => {
+            funnel.onFrapp();
             setOver({
               chapter: { name: directoryRowName(row), school: row.university },
-            })
-          }
-          onStart={(row) =>
-            found(choiceFromDirectoryRow(row, heldFoundingChoice()))
-          }
-          onAdd={openAdd}
+            });
+          }}
+          onStart={(row) => {
+            funnel.start();
+            found(choiceFromDirectoryRow(row, heldFoundingChoice()));
+          }}
+          onAdd={() => {
+            funnel.add();
+            openAdd();
+          }}
         />
       ) : (
         <>
@@ -449,11 +481,12 @@ export function FindChapter() {
                     <Button
                       size="small"
                       variant="main"
-                      onClick={() =>
+                      onClick={() => {
+                        funnel.goBy("invite");
                         router.push(
                           `${JOIN_PATH}?token=${encodeURIComponent(offer.token)}`,
-                        )
-                      }
+                        );
+                      }}
                     >
                       {JOIN_WORDS.joinInvite}
                     </Button>
@@ -498,6 +531,7 @@ export function FindChapter() {
                 trailing={<S.open aria-hidden="true" className={OPEN_CLASS} />}
                 track="find-chapter: start a council"
                 href={START_COUNCIL_PATH}
+                onFollow={() => funnel.goBy("start-council")}
               />
             )}
           </Group>
@@ -662,9 +696,13 @@ function Results({
 function LinkDialog({
   over,
   onClose,
+  record,
+  hasChapter,
 }: {
   over: FindOver | null;
   onClose: () => void;
+  record: RecordStartStep;
+  hasChapter: boolean | undefined;
 }) {
   const { chapter, paste } = useFindOver(over);
   return (
@@ -696,7 +734,12 @@ function LinkDialog({
           {FIND_CHAPTER_WORDS.onFrappLine}
         </p>
       ) : (
-        <OtherLinkForm autoFocus onClose={onClose} />
+        <OtherLinkForm
+          autoFocus
+          onClose={onClose}
+          record={record}
+          hasChapter={hasChapter}
+        />
       )}
     </Dialog>
   );

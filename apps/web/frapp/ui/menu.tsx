@@ -175,6 +175,8 @@ type MenuKind = keyof typeof MENU_PARTS;
  * the row does until the menu has closed, and `onCloseAutoFocus` does it
  * then. The focus stays where the row put it; a row that put it nowhere (the
  * thread it opens is open already) leaves it to the menu, as any other row.
+ * The row runs with the focus on the menu's button, so what it opens can give
+ * the focus back there when it closes (`shell/shell-panel.tsx`).
  */
 function useFocusMoved() {
   const waiting = useRef<(() => void) | null>(null);
@@ -186,6 +188,10 @@ function useFocusMoved() {
       const run = waiting.current;
       waiting.current = null;
       if (!run) return;
+      const menu = event.target as HTMLElement;
+      document
+        .getElementById(menu.getAttribute("aria-labelledby") ?? "")
+        ?.focus({ preventScroll: true });
       const was = document.activeElement;
       // Drawn at once, so what it opened has the focus by the next line.
       flushSync(run);

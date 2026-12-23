@@ -13,7 +13,7 @@
 
 import { useState } from "react";
 import type { ArchetypeKey } from "@repo/org-archetypes";
-import { FIND_CHAPTER_WORDS } from "@repo/validation";
+import { FIND_CHAPTER_WORDS, type StartWay } from "@repo/validation";
 import { CHAPTER_TYPE_OPTIONS } from "./chapter-profile-model";
 import {
   choiceByHand,
@@ -26,6 +26,11 @@ import {
   DIRECTORY_MIN_QUERY_LENGTH,
   type ChapterDirectoryResult,
 } from "./use-chapter-directory";
+import {
+  useStartStepFailed,
+  useStartStepReached,
+  type RecordStartStep,
+} from "./use-start-funnel";
 
 /** A read as TanStack reports it: only what these rules look at. */
 type Read<T> = { isPending: boolean; isError: boolean; data?: T | null };
@@ -280,5 +285,104 @@ export function addChapterChoice(draft: AddChapterDraft): {
   return {
     choice,
     complete: draft.kind !== null && foundingChoiceIsComplete(choice),
+  };
+}
+
+/**
+ * What Find your chapter tells the start funnel (#8874), the same on web and
+ * the phone. The page is two of the funnel's steps on one screen: arriving
+ * is `choose-way-in`, and typing in its search is `find-chapter`. Add your
+ * chapter is `describe-chapter`.
+ *
+ * A way in is recorded when it is taken, never guessed from typing: someone
+ * searching may be looking for a chapter to join. So Start and Add, the two
+ * presses only starting a chapter takes, finish both steps at once.
+ *
+ * - `ready`: the page's reads are in and it is this account's to use.
+ * - `hasChapter`: already in a chapter, here for another; undefined while
+ *   that isn't known.
+ * - `looking`: enough is typed in the search to ask the directory.
+ * - `adding`: Add your chapter is open over the search.
+ * - `inFront`: the phone's, false while another screen is over this one, so
+ *   coming back from the founder's path counts as arriving again.
+ */
+export function useFindChapterFunnel({
+  record,
+  ready,
+  hasChapter,
+  looking,
+  adding,
+  chaptersError,
+  searchError,
+  offline,
+  inFront = true,
+}: {
+  record: RecordStartStep;
+  ready: boolean;
+  hasChapter: boolean | undefined;
+  looking: boolean;
+  adding: boolean;
+  /** The account's chapters' read, while it is failing. */
+  chaptersError: unknown;
+  /** The directory's read for what is typed, while it is failing. */
+  searchError: unknown;
+  offline: boolean;
+  inFront?: boolean;
+}) {
+  // Add your chapter is over the page: coming back to it from the founder's
+  // path is not at the ways in again.
+  useStartStepReached(
+    record,
+    ready && !adding
+      ? { step: "choose-way-in", has_chapter: hasChapter }
+      : null,
+    inFront,
+  );
+  // One arrival between them: back from Add your chapter to the search is
+  // at the search again.
+  useStartStepReached(
+    record,
+    adding
+      ? { step: "describe-chapter" }
+      : ready && looking
+        ? { step: "find-chapter" }
+        : null,
+    inFront,
+  );
+  useStartStepFailed(record, "choose-way-in", chaptersError, offline);
+  useStartStepFailed(record, "find-chapter", searchError, offline);
+
+  const goBy = (way: StartWay) =>
+    record({
+      step: "choose-way-in",
+      outcome: "finished",
+      way,
+      has_chapter: hasChapter,
+    });
+  return {
+    /** An invite's Join, and Start a council. */
+    goBy,
+    /** A searched chapter's Start: the directory had it. */
+    start: () => {
+      goBy("start-chapter");
+      record({ step: "find-chapter", outcome: "finished", how: "directory" });
+    },
+    /** Add "<what was typed>": the directory didn't. */
+    add: () => {
+      goBy("start-chapter");
+      record({ step: "find-chapter", outcome: "finished", how: "by-hand" });
+    },
+    /** A searched chapter that is already on Frapp: the search stops there. */
+    onFrapp: () => {
+      record({
+        step: "find-chapter",
+        outcome: "failed",
+        reason: "already_on_frapp",
+      });
+    },
+    /** Add your chapter's Continue. */
+    described: () => {
+      record({ step: "describe-chapter", outcome: "finished" });
+    },
   };
 }

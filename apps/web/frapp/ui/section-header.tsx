@@ -1,10 +1,12 @@
 "use client";
 
-import type { ComponentPropsWithRef, ReactNode } from "react";
+import { useId, type ComponentPropsWithRef, type ReactNode } from "react";
 import { cn } from "./cn";
 import { FOCUS_CLASS, REACH_CLASS } from "./focus";
+import { HoverWord } from "./hover-word";
 import { pressAttributes, wordsOf } from "./press-name";
 import { S } from "./symbol";
+import { useGreyedReason } from "./use-greyed-reason";
 
 /**
  * A section's title: small, muted, in sentence case, never bold capitals. A
@@ -74,33 +76,84 @@ export function SectionHeader({
   );
 }
 
+const LINK_TONE_CLASSES = {
+  plain: "fr:text-accent-text fr:hover:underline",
+  quiet: "fr:text-text-muted fr:hover:text-text",
+} as const;
+
 /**
  * The quiet worded action a section header or an empty line carries: a link
- * in the chapter's colour, which is what the colour is for.
+ * in the chapter's colour, which is what the colour is for. `quiet` is the
+ * grey one, for the lesser way beside a main button.
+ *
+ * `unmet` greys it and says why on hover, on focus and on a press, as a
+ * `Button`'s does; pass `null` once it is met.
  */
 export function LinkButton({
   size = "label",
+  tone = "plain",
+  unmet,
   track,
   className,
+  onClick,
+  onPointerDown,
   ...props
 }: ComponentPropsWithRef<"button"> & {
   /** The type role of the line it sits in. */
   size?: "label" | "meta";
+  tone?: keyof typeof LINK_TONE_CLASSES;
+  /** Why it can't be pressed yet. */
+  unmet?: string | null;
   /** Its recorded name when its words are built at runtime (`press-name.ts`). */
   track?: string;
 }) {
+  const reasonId = useId();
+  const saying = useGreyedReason(unmet);
   return (
-    <button
-      {...pressAttributes(track ?? wordsOf(props.children))}
-      type="button"
-      className={cn(
-        "fr:cursor-pointer fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:font-semibold fr:text-accent-text fr:hover:underline fr:disabled:cursor-default fr:disabled:text-text-off fr:disabled:no-underline",
-        size === "label" ? "fr:text-label" : "fr:text-meta",
-        FOCUS_CLASS,
-        REACH_CLASS,
-        className,
-      )}
-      {...props}
-    />
+    <>
+      <HoverWord
+        word={unmet}
+        open={saying.open}
+        onOpenChange={saying.onOpenChange}
+        steady={unmet !== undefined}
+      >
+        <button
+          {...pressAttributes(
+            track ?? wordsOf(props.children),
+            unmet ? "greyed" : undefined,
+          )}
+          type="button"
+          aria-disabled={unmet ? true : undefined}
+          aria-describedby={unmet && !saying.open ? reasonId : undefined}
+          className={cn(
+            "fr:cursor-pointer fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:font-semibold fr:disabled:cursor-default fr:disabled:text-text-off fr:disabled:no-underline fr:aria-disabled:cursor-default fr:aria-disabled:text-text-off fr:aria-disabled:no-underline",
+            LINK_TONE_CLASSES[tone],
+            size === "label" ? "fr:text-label" : "fr:text-meta",
+            FOCUS_CLASS,
+            REACH_CLASS,
+            className,
+          )}
+          onPointerDown={(event) => {
+            onPointerDown?.(event);
+            saying.pressed();
+          }}
+          onClick={(event) => {
+            if (unmet) {
+              event.preventDefault();
+              saying.say();
+              return;
+            }
+            onClick?.(event);
+          }}
+          {...props}
+        />
+      </HoverWord>
+      {unmet ? (
+        // Hidden, and still read as the description it is named by.
+        <span id={reasonId} hidden>
+          {unmet}
+        </span>
+      ) : null}
+    </>
   );
 }

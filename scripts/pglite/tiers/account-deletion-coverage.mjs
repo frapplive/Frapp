@@ -37,6 +37,8 @@ const KEPT_TABLES = {
       "rush_candidate_contacts",
       "rush_candidate_notes",
       "service_entries",
+      "suggestion_comments",
+      "suggestions",
       "task_reminders",
       "tasks",
     ],
@@ -44,6 +46,7 @@ const KEPT_TABLES = {
     "chapter_audit_log",
     "chat_message_reports",
     "council_pnm_access_log",
+    "suggestion_reports",
   ],
   "the chapter's or school's own record: it names who made, changed or decided it, by id only":
     [
@@ -78,6 +81,7 @@ const KEPT_TABLES = {
       "open_tasks",
       "photo_album_photos",
       "photo_albums",
+      "rush_bid_votes",
       "rush_candidates",
       "school_chapters",
       "school_email_domains",

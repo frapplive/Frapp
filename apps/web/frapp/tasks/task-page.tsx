@@ -10,6 +10,7 @@ import {
   useTaskAddPeople,
 } from "@repo/hooks/task-add-people";
 import { useUploadTaskPhotos } from "@repo/hooks/task-photo-upload";
+import { beforeTheLine } from "@repo/hooks/task-row-menu";
 import {
   TASK_PAGE_WORDS,
   useTaskPage,
@@ -41,6 +42,7 @@ import {
   TASK_NUDGE_WORDS,
   TASK_SUBTASK_TITLE_MAX_LENGTH,
 } from "@repo/validation";
+import { useAskAboutRow } from "../ask/ask-from";
 import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
@@ -156,9 +158,14 @@ export function TaskPage({
   // the phone's task screen draws too. What each row does is the task's one
   // menu (#8003), the same a Calendar row's right click runs.
   const menu = useTaskMenu({ onGone: back });
+  // Ask with this task attached (#8548) ends the first part.
+  const askRow = useAskAboutRow("task", ready?.task.id ?? null);
   const more: MenuEntry[] = ready
-    ? taskPageMenuEntries(taskPageMenuKeys(ready.controls), (key) =>
-        menu.entryFor(key, ready.task),
+    ? beforeTheLine(
+        taskPageMenuEntries(taskPageMenuKeys(ready.controls), (key) =>
+          menu.entryFor(key, ready.task),
+        ),
+        askRow,
       )
     : [];
   // A ⋯ of one row (a member's Copy link) is that row's own icon button.

@@ -51,6 +51,7 @@ import {
   isNewerReleaseNoteVersion,
 } from "../../packages/validation/src/release-note-rules.ts";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
+import { isAncestor } from "./lib/release-rings.mjs";
 import { latestReleaseTag } from "./lib/release-tag.mjs";
 
 export const RELEASE_NOTES_PATH = "packages/validation/src/release-notes.ts";
@@ -214,28 +215,13 @@ function fileAt(git, ref, path) {
   }
 }
 
-/**
- * Whether `ancestor` is an ancestor of (or is) `commit`. `git merge-base
- * --is-ancestor` exits 1 for "no" and something else (128) when it can't
- * tell, which throws here.
- */
-function isAncestor(git, ancestor, commit) {
-  try {
-    git(["merge-base", "--is-ancestor", ancestor, commit]);
-    return true;
-  } catch (error) {
-    if (error?.status === 1) return false;
-    throw error;
-  }
-}
-
 /** Never throws: `{stale, message}`, or `{stale: false, skipped: reason}`. */
 export function checkReleaseNotes({ sha, git = defaultGit }) {
   const latest = latestReleaseTag({ git });
   if (!latest.ok) return { stale: false, skipped: `production's release tag is unknown (${latest.error})` };
   const tagCommit = `${latest.tag}^{commit}`;
   try {
-    if (!isAncestor(git, tagCommit, sha)) {
+    if (!isAncestor({ git, sha: tagCommit, of: sha })) {
       return { stale: false, skipped: `${sha} is not ahead of production's ${latest.tag} (a rollback ships nothing new to write about)` };
     }
     const changedFiles = git(["diff", "--name-only", tagCommit, sha])

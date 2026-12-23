@@ -43,7 +43,7 @@ import { Symbol } from "../ui/symbol";
 import { errorToast, tellAs } from "../ui/toast";
 import { Choices, ConfigGate, ReadOnlyLine } from "./chapter-profile-field";
 import { ConfirmDelete } from "./roles-parts";
-import { SavedField, savedOrSaid } from "./saved-field";
+import { SavedField } from "./saved-field";
 
 /**
  * Chapter profile's Look screens on the phone (3F4, #7446), mirroring
@@ -65,7 +65,6 @@ export function MarkScreen({ settings }: { settings: ChapterProfileSettings }) {
     patch: usePatchOrgConfig(),
     isOffline: useConnection().isOffline,
     lettersPending: usePendingConfigKeys().has("branding"),
-    savedOrSaid,
     say,
   });
   // The mark draws through `chapterMarkFor`, which keeps an organization's
@@ -204,7 +203,6 @@ export function AccentScreen({
     settings,
     update: useUpdateChapter(),
     isOffline: useConnection().isOffline,
-    savedOrSaid,
     say,
   });
 

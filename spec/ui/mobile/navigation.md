@@ -24,6 +24,7 @@ This page replaced a 22,415-word spec of the old look in December 2026 (#8487). 
 ## Global entries outside the tab bar
 - Whether a member has Ask is the server's answer, not the build's (`useAiSurfaces`), so web and the phone can't disagree. Without it there is no Ask surface anywhere, and the `ask` route goes to Chat home.
 - Ask is a global entry, not a tab; it must not become a fifth tab.
+- The `ask` route's `thread` is a key made on the device for this run of the app, never the thread's name, because a name is the member's own question. A key it doesn't know opens a blank thread.
 
 ## Going back
 - Every pushed screen goes back by the platform's gesture. No route turns the gesture off (`lib/routes.spec.ts` fails if one does); a screen may only hold it for a moment with `useHoldSwipeBack`, where the swipe would lose something of its own.

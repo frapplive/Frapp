@@ -15,11 +15,11 @@ function bucket(objects) {
   };
 }
 
-test("an OS is up to date when latest's kept record names this wrapper", async () => {
+test("an OS is up to date when beta's kept record names this wrapper", async () => {
   const gcloud = bucket({
-    "desktop/latest.yml": feed("0.1.2900"),
+    "desktop/beta.yml": feed("0.1.2900"),
     "desktop/feeds/0.1.2900/wrapper.json": JSON.stringify({ fingerprint: FP }),
-    "desktop/latest-mac.yml": feed("0.1.2800"),
+    "desktop/beta-mac.yml": feed("0.1.2800"),
     "desktop/feeds/0.1.2800/wrapper.json": JSON.stringify({ fingerprint: "ffffffffffffffff" }),
   });
   assert.deepEqual(await outdated({ gcloud, bucket: "b", fingerprint: FP }), [
@@ -27,7 +27,7 @@ test("an OS is up to date when latest's kept record names this wrapper", async (
     { os: "linux", version: null },
   ]);
   // Nothing published yet, or published by hand before records existed.
-  assert.deepEqual(await outdated({ gcloud: bucket({ "desktop/latest.yml": feed("0.1.0") }), bucket: "b", fingerprint: FP }), [
+  assert.deepEqual(await outdated({ gcloud: bucket({ "desktop/beta.yml": feed("0.1.0") }), bucket: "b", fingerprint: FP }), [
     { os: "mac", version: null },
     { os: "windows", version: "0.1.0" },
     { os: "linux", version: null },
@@ -74,7 +74,7 @@ function deps(over = {}) {
   };
 }
 
-test("a changed wrapper is published from its kept signed build, to beta and latest", async () => {
+test("a changed wrapper is published from its kept signed build, to beta only", async () => {
   const { options, published, fetched } = deps();
   assert.equal(await ship(options), 0);
   assert.deepEqual(fetched.map(([name]) => name), [
@@ -82,12 +82,12 @@ test("a changed wrapper is published from its kept signed build, to beta and lat
     `desktop-production-signed-windows-${FP}`,
     `desktop-production-signed-linux-${FP}`,
   ]);
-  assert.deepEqual(published, [["mac", "beta,latest"], ["windows", "beta,latest"], ["linux", "beta,latest"]]);
+  assert.deepEqual(published, [["mac", "beta"], ["windows", "beta"], ["linux", "beta"]]);
 });
 
 test("an unchanged wrapper publishes nothing", async () => {
   const objects = {};
-  for (const [file, version] of [["latest.yml", "0.1.1"], ["latest-mac.yml", "0.1.1"], ["latest-linux.yml", "0.1.1"]]) {
+  for (const [file, version] of [["beta.yml", "0.1.1"], ["beta-mac.yml", "0.1.1"], ["beta-linux.yml", "0.1.1"]]) {
     objects[`desktop/${file}`] = feed(version);
   }
   objects["desktop/feeds/0.1.1/wrapper.json"] = JSON.stringify({ fingerprint: FP });
@@ -103,7 +103,7 @@ test("a wrapper with no kept build, and nothing left to sign it, fails for that 
   const { options, published, outputs } = deps({ find: noMac, log: (line) => logs.push(line) });
   assert.equal(await ship(options), 1);
   assert.deepEqual(outputs, []);
-  assert.deepEqual(published, [["windows", "beta,latest"], ["linux", "beta,latest"]]);
+  assert.deepEqual(published, [["windows", "beta"], ["linux", "beta"]]);
   assert.match(logs.join("\n"), /::error::No signed Frapp build .* for mac .*re-run the failed jobs of the last Desktop release that failed/);
 });
 
@@ -112,7 +112,7 @@ test("a build that is still being signed is late, not lost: a warning, and the o
   const logs = [];
   const { options, published, outputs } = deps({ find: noMac, underWay: async () => "https://github.com/o/r/actions/runs/9", log: (line) => logs.push(line) });
   assert.equal(await ship(options), 0);
-  assert.deepEqual(published, [["windows", "beta,latest"], ["linux", "beta,latest"]]);
+  assert.deepEqual(published, [["windows", "beta"], ["linux", "beta"]]);
   assert.match(logs.join("\n"), /::warning::No signed Frapp build .* for mac .*runs\/9 hasn't finished.*next Deploy production publishes/);
   assert.deepEqual(outputs, ["late=true"]);
   assert.doesNotMatch(logs.join("\n"), /::error::/);
@@ -156,18 +156,18 @@ test("signing is under way while a Desktop release, or the staging deploy before
   );
 });
 
-// Production's latest offers 0.1.2900 of another wrapper on every OS.
+// Production's beta offers 0.1.2900 of another wrapper on every OS.
 const OTHER = "ffffffffffffffff";
 const offering = (extra = {}) =>
   bucket({
-    "desktop/latest.yml": feed("0.1.2900"),
-    "desktop/latest-mac.yml": feed("0.1.2900"),
-    "desktop/latest-linux.yml": feed("0.1.2900"),
+    "desktop/beta.yml": feed("0.1.2900"),
+    "desktop/beta-mac.yml": feed("0.1.2900"),
+    "desktop/beta-linux.yml": feed("0.1.2900"),
     "desktop/feeds/0.1.2900/wrapper.json": JSON.stringify({ fingerprint: OTHER }),
     ...extra,
   });
 
-test("a rollback to a commit older than latest's version publishes nothing, and passes", async () => {
+test("a rollback to a commit older than beta's version publishes nothing, and passes", async () => {
   const logs = [];
   const { options, published } = deps({ makeGcloud: () => offering(), count: async () => 2500, log: (line) => logs.push(line) });
   assert.equal(await ship(options), 0);
@@ -186,9 +186,9 @@ test("a wrapper pulled back by hand stays off Frapp", async () => {
   assert.equal(other.published.length, 3);
 });
 
-// A kept build older than what latest offers can't reach anyone: release() leaves latest on
+// A kept build older than what beta offers can't reach anyone: release() leaves beta on
 // the newer version, and the job must say so rather than pass.
-test("a kept build that latest is already past fails for that OS", async () => {
+test("a kept build that beta is already past fails for that OS", async () => {
   const logs = [];
   const { options } = deps({
     makeGcloud: () => offering(),
@@ -196,11 +196,11 @@ test("a kept build that latest is already past fails for that OS", async () => {
     publish: async ({ platforms }) => ({
       version: "0.1.2000",
       released: [],
-      skipped: [{ feed: { mac: "latest-mac.yml", windows: "latest.yml", linux: "latest-linux.yml" }[platforms], channel: "latest", offered: "0.1.2900" }],
+      skipped: [{ feed: { mac: "latest-mac.yml", windows: "latest.yml", linux: "latest-linux.yml" }[platforms], channel: "beta", offered: "0.1.2900" }],
     }),
   });
   assert.equal(await ship(options), 1);
-  assert.match(logs.join("\n"), /older than what latest offers/);
+  assert.match(logs.join("\n"), /older than what beta offers/);
 });
 
 test("one OS throwing still ships the others", async () => {
@@ -210,5 +210,5 @@ test("one OS throwing still ships the others", async () => {
     },
   });
   assert.equal(await ship(options), 1);
-  assert.deepEqual(published, [["windows", "beta,latest"], ["linux", "beta,latest"]]);
+  assert.deepEqual(published, [["windows", "beta"], ["linux", "beta"]]);
 });

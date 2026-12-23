@@ -52,6 +52,7 @@ import { useRouter } from "expo-router";
 import { FORM_RESPONSES_WORDS } from "@repo/chat-core/form-responses";
 import { FORM_PAGE_WORDS } from "@repo/chat-core/forms";
 import { FrappClientProvider } from "@repo/hooks";
+import { ProgressBar } from "@/frapp/ui/progress";
 import { screenText } from "@/test/screen-text";
 import { rememberFormRow } from "./form-rows";
 import { FormScreen } from "./form-screen";
@@ -341,6 +342,9 @@ describe("a form's responses", () => {
     expect(text()).toContain("1. Name");
     expect(text()).toContain("Jordan");
     expect(text()).toContain("1 · 100%");
+    expect(
+      tree!.root.findAllByType(ProgressBar).map(({ props }) => props.share),
+    ).toEqual([1, 0]);
     expect(text()).toContain("Not answered yet (1)");
     // An unnamed member reads as everywhere else, never as one who left.
     expect(text()).toContain("Member 3f9a1c");

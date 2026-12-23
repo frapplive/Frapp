@@ -32,6 +32,7 @@ import {
 } from "@repo/hooks/rush-list";
 import { size } from "@repo/theme/tokens";
 import { formatRushDay, formatRushRatingAverage } from "@repo/validation";
+import { StarFigure } from "../ui/stars";
 import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
 import { cn } from "../ui/cn";
@@ -350,17 +351,10 @@ export function ProspectList({
                 {showRating ? (
                   <TableCell muted>
                     {rating ? (
-                      <span
-                        aria-label={RUSH_BOARD_WORDS.rating(rating)}
-                        className="fr:flex fr:items-center fr:gap-0.5 fr:tabular-nums"
-                      >
-                        <S.star
-                          aria-hidden="true"
-                          fill="currentColor"
-                          className="fr:size-icon-small"
-                        />
-                        {rating}
-                      </span>
+                      <StarFigure
+                        average={rating}
+                        label={RUSH_BOARD_WORDS.rating(rating)}
+                      />
                     ) : (
                       <TableNothing label={RUSH_LIST_WORDS.none} />
                     )}

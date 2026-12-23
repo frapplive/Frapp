@@ -458,6 +458,7 @@ function ListBody({
       {dir.sortOptions.length > 1 && !dir.search.on ? (
         <Picker
           label={WORDS.sortBy}
+          size="base"
           value={dir.sort}
           onChange={onSort}
           options={dir.sortOptions.map((option) => ({
@@ -472,7 +473,7 @@ function ListBody({
         />
       ) : null}
       {dir.filters.length > 0 && !dir.search.on ? (
-        <FilterButton count={dir.filterCount} folded={stacked}>
+        <FilterButton size="base" count={dir.filterCount} folded={stacked}>
           <FilterRowsBody filters={dir.filters} />
           <div className="fr:mt-3 fr:flex fr:items-center fr:justify-between fr:border-t fr:border-line fr:pt-3 fr:text-meta fr:text-text-muted">
             <span>{WORDS.shownOf(dir.shown, dir.total)}</span>

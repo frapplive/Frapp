@@ -9,6 +9,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   accentSwatchGroups,
+  FrappClientProvider,
   houseKey,
   type ChapterDirectoryResult,
 } from "@repo/hooks";
@@ -19,6 +20,7 @@ import {
   heldFoundingChoice,
   holdFoundingChoice,
 } from "@repo/hooks/founding";
+import { fakeStartFunnel } from "@repo/hooks/test-start-funnel";
 import { FOUND_WORDS } from "@repo/validation";
 
 /**
@@ -45,6 +47,7 @@ const row = (over: Record<string, unknown> = {}) =>
   }) as ChapterDirectoryResult;
 
 const state = vi.hoisted(() => ({
+  userId: "u1" as string | null,
   onboard: vi.fn<(body: unknown) => Promise<{ id: string }>>(async () => ({
     id: "c1",
   })),
@@ -126,6 +129,9 @@ vi.mock("@repo/hooks/founding-setup", async (importOriginal) => {
 vi.mock("@/lib/auth/select-chapter", () => ({
   useSelectChapter: () => state.select,
 }));
+vi.mock("@/lib/auth/use-auth-user-id", () => ({
+  useAuthUserId: () => state.userId,
+}));
 vi.mock("@/lib/downscale-image", () => ({
   downscaleImage: async (image: unknown) => image,
 }));
@@ -155,6 +161,7 @@ const founderHouse = (extra: unknown[] = []) => ({
 beforeEach(() => {
   vi.clearAllMocks();
   holdFoundingChoice(null);
+  state.userId = "u1";
   state.house = undefined;
   state.channels = [
     { id: "ch-ann", name: "announcements", type: "PUBLIC", is_read_only: true },
@@ -582,5 +589,109 @@ describe("Bring them in, and the rooms lighting", () => {
       screen.getByRole("button", { name: FOUND_WORDS.later }),
     );
     expect(state.replace).toHaveBeenCalledWith("/chat?channel=ch-ann");
+  });
+});
+
+describe("the start funnel (#8874)", () => {
+  // The steps before this page (the way in, the search, Add your chapter)
+  // are Find your chapter's: `find-chapter.spec.tsx`.
+  const KTG = {
+    org_letters: "ΚΤΓ",
+    org_name: "Kappa Tau Gamma",
+    chapter_designation: "Cyprus",
+    university: "Cyprus-Rhodes University",
+    university_short: "CRU",
+  };
+  const reached = (step: string) => [`start-${step}`, { outcome: "reached" }];
+  const finished = (step: string) => [`start-${step}`, { outcome: "finished" }];
+  const failed = (step: string, reason: string) => [
+    `start-${step}`,
+    { outcome: "failed", reason },
+  ];
+
+  /** As Find your chapter leaves it: a listed chapter's Start. */
+  const funnelled = () => {
+    holdFoundingChoice(choiceFromDirectoryRow(row(KTG), null));
+    const funnel = fakeStartFunnel();
+    render(
+      <FrappClientProvider client={funnel.client}>
+        <FoundPage />
+      </FrappClientProvider>,
+    );
+    return funnel;
+  };
+  const pressOpen = () =>
+    userEvent.click(
+      screen.getByRole("button", { name: FOUND_WORDS.open("Cyprus") }),
+    );
+  const typed = /Kappa|Cyprus|Rhodes|CRU|Casey|Rusty/;
+
+  it("follows the chapter picked on Find to an open one, and sends none of its words", async () => {
+    const funnel = funnelled();
+    await pressOpen();
+    await screen.findByRole("heading", {
+      name: FOUND_WORDS.openTitle("Cyprus"),
+    });
+    expect(funnel.events()).toEqual([
+      reached("choose-look"),
+      finished("choose-look"),
+      reached("open-chapter"),
+      finished("open-chapter"),
+    ]);
+    expect(funnel.sent()).not.toMatch(typed);
+  });
+
+  it("counts a retry as another attempt at opening, not a second look", async () => {
+    state.onboard.mockRejectedValueOnce({ statusCode: 429 });
+    const funnel = funnelled();
+    await pressOpen();
+    await vi.waitFor(() => expect(said.toast).toHaveBeenCalled());
+    // Back on the colour step, which the chapter being set up had replaced.
+    await pressOpen();
+    await screen.findByRole("heading", {
+      name: FOUND_WORDS.openTitle("Cyprus"),
+    });
+    expect(funnel.events()).toEqual([
+      reached("choose-look"),
+      finished("choose-look"),
+      reached("open-chapter"),
+      failed("open-chapter", "rate_limited"),
+      reached("open-chapter"),
+      finished("open-chapter"),
+    ]);
+  });
+
+  it("counts a row founded meanwhile, and leaves for Find without a second look", async () => {
+    state.onboard.mockRejectedValueOnce({
+      statusCode: 409,
+      code: "chapter.already_on_frapp",
+    });
+    const history = historyOf(3);
+    const funnel = funnelled();
+    await pressOpen();
+    await vi.waitFor(() => expect(state.back).toHaveBeenCalledTimes(1));
+    expect(funnel.events()).toEqual([
+      reached("choose-look"),
+      finished("choose-look"),
+      reached("open-chapter"),
+      failed("open-chapter", "already_on_frapp"),
+    ]);
+    history.mockRestore();
+  });
+
+  it("counts a chapter made but not switched into as opened", async () => {
+    state.select.mockResolvedValueOnce(false);
+    const funnel = funnelled();
+    await pressOpen();
+    await vi.waitFor(() => expect(state.select).toHaveBeenCalled());
+    expect(funnel.events().at(-1)).toEqual(finished("open-chapter"));
+  });
+
+  it("sends nothing signed out", async () => {
+    state.userId = null;
+    const funnel = funnelled();
+    await pressOpen();
+    await vi.waitFor(() => expect(state.onboard).toHaveBeenCalled());
+    expect(funnel.events()).toEqual([]);
   });
 });

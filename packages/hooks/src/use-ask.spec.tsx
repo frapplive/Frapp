@@ -13,14 +13,13 @@ import {
 } from "@repo/validation";
 import {
   ASK_TURNS_ABOVE_ALL,
-  AskConversationProvider,
   applyAskEvent,
   askTurnsInChannel,
   placeAskTurns,
-  useAsk,
   useAskSuggestions,
   type AskExchange,
 } from "./use-ask";
+import { AskThreadsProvider, useAsk } from "./ask-threads";
 import { FrappClientProvider } from "./use-frapp-client";
 
 const v = ASK_STREAM_VERSION;
@@ -270,7 +269,7 @@ describe("the Ask hooks", () => {
         chapterId="chapter-1"
       >
         <QueryClientProvider client={queryClient}>
-          {children}
+          <AskThreadsProvider>{children}</AskThreadsProvider>
         </QueryClientProvider>
       </FrappClientProvider>
     );
@@ -287,7 +286,7 @@ describe("the Ask hooks", () => {
         { v, type: "done", answer: ANSWER },
       ]),
     );
-    const { result } = renderHook(() => useAsk(), {
+    const { result } = renderHook(() => useAsk("t1"), {
       wrapper: wrapper({ POST }),
     });
     await act(() => result.current.ask("  What is quorum?  "));
@@ -319,7 +318,7 @@ describe("the Ask hooks", () => {
 
     it("keeps every turn, and sends the turns before a question with it", async () => {
       const POST = answering();
-      const { result } = renderHook(() => useAsk(), {
+      const { result } = renderHook(() => useAsk("t1"), {
         wrapper: wrapper({ POST }),
       });
       await act(() => result.current.ask("What is quorum?"));
@@ -353,7 +352,7 @@ describe("the Ask hooks", () => {
         .mockImplementation(() =>
           Promise.resolve(streamed([{ v, type: "done", answer: fromChat }])),
         );
-      const { result } = renderHook(() => useAsk(), {
+      const { result } = renderHook(() => useAsk("t1"), {
         wrapper: wrapper({ POST }),
       });
       await act(() => result.current.ask("Who is driving Saturday?"));
@@ -367,7 +366,7 @@ describe("the Ask hooks", () => {
       const POST = vi
         .fn()
         .mockResolvedValue(streamed([{ v, type: "proposal", act: UNCLEAR }]));
-      const { result } = renderHook(() => useAsk(), {
+      const { result } = renderHook(() => useAsk("t1"), {
         wrapper: wrapper({ POST }),
       });
       await act(() =>
@@ -415,7 +414,7 @@ describe("the Ask hooks", () => {
             { v, type: "done", answer: { ...ANSWER, proposals: ["s1", "s2"] } },
           ]),
         );
-      const { result } = renderHook(() => useAsk(), {
+      const { result } = renderHook(() => useAsk("t1"), {
         wrapper: wrapper({ POST }),
       });
       await act(() =>
@@ -443,7 +442,7 @@ describe("the Ask hooks", () => {
 
     it("never asks for a card with a tapped suggestion, and marks its turn in what later questions carry", async () => {
       const POST = answering();
-      const { result } = renderHook(() => useAsk(), {
+      const { result } = renderHook(() => useAsk("t1"), {
         wrapper: wrapper({ POST }),
       });
       await act(() =>
@@ -486,7 +485,7 @@ describe("the Ask hooks", () => {
           ]),
         )
         .mockResolvedValue(streamed([{ v, type: "done", answer: ANSWER }]));
-      const { result } = renderHook(() => useAsk(), {
+      const { result } = renderHook(() => useAsk("t1"), {
         wrapper: wrapper({ POST }),
       });
       await act(() =>
@@ -509,7 +508,7 @@ describe("the Ask hooks", () => {
       const POST = vi
         .fn()
         .mockResolvedValue(streamed([{ v, type: "proposal", act: UNCLEAR }]));
-      const { result } = renderHook(() => useAsk(), {
+      const { result } = renderHook(() => useAsk("t1"), {
         wrapper: wrapper({ POST }),
       });
       await act(() => result.current.ask("Give points", { actions: true }));
@@ -530,7 +529,7 @@ describe("the Ask hooks", () => {
         .mockImplementation(() =>
           Promise.resolve(streamed([{ v, type: "done", answer: ANSWER }])),
         );
-      const { result } = renderHook(() => useAsk(), {
+      const { result } = renderHook(() => useAsk("t1"), {
         wrapper: wrapper({ POST }),
       });
       await act(() => result.current.ask("What is quorum?"));
@@ -551,7 +550,7 @@ describe("the Ask hooks", () => {
         .fn()
         .mockResolvedValueOnce(streamed([{ v, type: "text", delta: "Quor" }]))
         .mockImplementationOnce(() => new Promise(() => undefined));
-      const { result } = renderHook(() => useAsk(), {
+      const { result } = renderHook(() => useAsk("t1"), {
         wrapper: wrapper({ POST }),
       });
       await act(() => result.current.ask("What is quorum?"));
@@ -571,7 +570,7 @@ describe("the Ask hooks", () => {
 
     it("shows the question at once, then ends the turn without a request when the gate says no", async () => {
       const POST = answering();
-      const { result } = renderHook(() => useAsk(), {
+      const { result } = renderHook(() => useAsk("t1"), {
         wrapper: wrapper({ POST }),
       });
       let release: (agreed: boolean) => void = () => undefined;
@@ -606,7 +605,7 @@ describe("the Ask hooks", () => {
     it("says it is searching once the gate says yes and the question is sent, and at once with no gate", async () => {
       // A request that never comes back, so the turn stays as it was sent.
       const POST = vi.fn(() => new Promise<never>(() => undefined));
-      const { result } = renderHook(() => useAsk(), {
+      const { result } = renderHook(() => useAsk("t1"), {
         wrapper: wrapper({ POST }),
       });
       act(() => {
@@ -618,10 +617,13 @@ describe("the Ask hooks", () => {
         step: "searching",
         startedAt: expect.any(Number),
       });
-      act(() => {
-        void result.current.ask("And to expel a member?");
+      const other = renderHook(() => useAsk("t2"), {
+        wrapper: wrapper({ POST }),
       });
-      expect(result.current.exchanges.at(-1)).toMatchObject({
+      act(() => {
+        void other.result.current.ask("And to expel a member?");
+      });
+      expect(other.result.current.exchanges.at(-1)).toMatchObject({
         phase: "working",
         step: "searching",
         startedAt: expect.any(Number),
@@ -630,7 +632,7 @@ describe("the Ask hooks", () => {
 
     it("fails the turn in words when the gate itself breaks", async () => {
       const POST = answering();
-      const { result } = renderHook(() => useAsk(), {
+      const { result } = renderHook(() => useAsk("t1"), {
         wrapper: wrapper({ POST }),
       });
       await act(() =>
@@ -642,23 +644,25 @@ describe("the Ask hooks", () => {
       expect(result.current.exchanges[0]!.phase).toBe("failed");
     });
 
-    it("stop takes the waiting turn away and keeps the rest; reset starts over", async () => {
-      const POST = answering();
-      const { result } = renderHook(() => useAsk(), {
+    it("does nothing with a second question while the first is being answered", async () => {
+      let finish: (value: unknown) => void = () => undefined;
+      const POST = vi.fn(() => new Promise((resolve) => (finish = resolve)));
+      const { result } = renderHook(() => useAsk("t1"), {
         wrapper: wrapper({ POST }),
       });
-      await act(() => result.current.ask("What is quorum?"));
-      POST.mockImplementationOnce(() => new Promise(() => undefined));
+      let first: Promise<void> = Promise.resolve();
       act(() => {
-        void result.current.ask("And to expel a member?");
+        first = result.current.ask("What is quorum?");
       });
-      expect(result.current.exchanges).toHaveLength(2);
-      act(() => result.current.stop());
-      expect(result.current.exchanges.map((turn) => turn.question)).toEqual([
-        "What is quorum?",
-      ]);
-      act(() => result.current.reset());
-      expect(result.current.exchanges).toEqual([]);
+      await act(() => result.current.ask("And to expel a member?"));
+      expect(POST).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        finish(streamed([{ v, type: "done", answer: ANSWER }]));
+        await first;
+      });
+      expect(
+        result.current.exchanges.map((turn) => [turn.question, turn.phase]),
+      ).toEqual([["What is quorum?", "done"]]);
     });
   });
 
@@ -672,7 +676,7 @@ describe("the Ask hooks", () => {
       const POST = vi
         .fn()
         .mockResolvedValue(refusedWith({ statusCode: 403, code }));
-      const { result } = renderHook(() => useAsk(), {
+      const { result } = renderHook(() => useAsk("t1"), {
         wrapper: wrapper({ POST }),
       });
       await act(() => result.current.ask("Anything?"));
@@ -689,7 +693,7 @@ describe("the Ask hooks", () => {
     const POST = vi
       .fn()
       .mockResolvedValue(streamed([{ v, type: "text", delta: "Quor" }]));
-    const { result } = renderHook(() => useAsk(), {
+    const { result } = renderHook(() => useAsk("t1"), {
       wrapper: wrapper({ POST }),
     });
     await act(() => result.current.ask("What is quorum?"));
@@ -703,7 +707,7 @@ describe("the Ask hooks", () => {
 
   it("fails in words when the request never connects", async () => {
     const POST = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
-    const { result } = renderHook(() => useAsk(), {
+    const { result } = renderHook(() => useAsk("t1"), {
       wrapper: wrapper({ POST }),
     });
     await act(() => result.current.ask("What is quorum?"));
@@ -711,7 +715,7 @@ describe("the Ask hooks", () => {
     expect(result.current.exchanges[0]?.steps).toEqual([]);
   });
 
-  describe("kept in History (#7369)", () => {
+  describe("kept on the server (#7369)", () => {
     const keptIn = (id: string) =>
       vi.fn().mockImplementation(() =>
         Promise.resolve(
@@ -724,7 +728,7 @@ describe("the Ask hooks", () => {
 
     it("the first question starts a chat, and the next goes into it", async () => {
       const POST = keptIn("chat-1");
-      const { result } = renderHook(() => useAsk(), {
+      const { result } = renderHook(() => useAsk("t1"), {
         wrapper: wrapper({ POST }),
       });
       await act(() => result.current.ask("What is quorum?", { save: true }));
@@ -738,9 +742,9 @@ describe("the Ask hooks", () => {
       expect(POST.mock.calls[1]![1].body).not.toHaveProperty("save_history");
     });
 
-    it("a question from a channel is never kept, and a screen that didn't ask sends nothing", async () => {
+    it("a question from a channel is kept too, and a screen that didn't ask sends nothing", async () => {
       const POST = keptIn("chat-1");
-      const { result } = renderHook(() => useAsk(), {
+      const { result } = renderHook(() => useAsk("t1"), {
         wrapper: wrapper({ POST }),
       });
       await act(() =>
@@ -749,29 +753,35 @@ describe("the Ask hooks", () => {
           channelId: "ch-1",
         }),
       );
+      expect(POST.mock.calls[0]![1].body).toMatchObject({
+        door: "chat_private",
+        from: { channel_id: "ch-1" },
+        save_history: true,
+      });
       await act(() => result.current.ask("What is quorum?"));
-      for (const call of POST.mock.calls as unknown as [
-        string,
-        { body: object },
-      ][]) {
-        expect(call[1].body).not.toHaveProperty("save_history");
-        expect(call[1].body).not.toHaveProperty("conversation_id");
-      }
+      expect(POST.mock.calls[1]![1].body).not.toHaveProperty("save_history");
+      expect(POST.mock.calls[1]![1].body).not.toHaveProperty("conversation_id");
     });
 
     it("a turn asked again is kept only when it is last and was never kept", async () => {
       const POST = vi
         .fn()
         .mockResolvedValueOnce(refusedWith({ statusCode: 500 }))
-        .mockImplementation(() =>
-          Promise.resolve(
-            streamed([
-              { v, type: "conversation", id: "chat-1", title: "Q" },
-              { v, type: "done", answer: ANSWER },
-            ]),
-          ),
+        // As the server does, it names the chat only for an answer it keeps.
+        .mockImplementation(
+          (_path: string, { body }: { body: Record<string, unknown> }) =>
+            Promise.resolve(
+              streamed(
+                body.save_history || body.conversation_id
+                  ? [
+                      { v, type: "conversation", id: "chat-1", title: "Q" },
+                      { v, type: "done", answer: ANSWER },
+                    ]
+                  : [{ v, type: "done", answer: ANSWER }],
+              ),
+            ),
         );
-      const { result } = renderHook(() => useAsk(), {
+      const { result } = renderHook(() => useAsk("t1"), {
         wrapper: wrapper({ POST }),
       });
       // The first try failed, so it was never kept: Try again keeps it.
@@ -798,85 +808,10 @@ describe("the Ask hooks", () => {
         expect(call[1].body).not.toHaveProperty("conversation_id");
       }
       expect(POST).toHaveBeenCalledTimes(5);
-    });
-
-    it("a new conversation starts a new chat", async () => {
-      const POST = keptIn("chat-1");
-      const { result } = renderHook(() => useAsk(), {
-        wrapper: wrapper({ POST }),
-      });
-      await act(() => result.current.ask("What is quorum?", { save: true }));
-      act(() => result.current.reset());
-      expect(result.current.conversationId).toBeNull();
-      await act(() => result.current.ask("Dues?", { save: true }));
-      expect(POST.mock.calls[1]![1].body).toMatchObject({ save_history: true });
-    });
-
-    it("opens a kept chat in place of the conversation, and carries on in it", async () => {
-      const POST = keptIn("chat-9");
-      const { result } = renderHook(() => useAsk(), {
-        wrapper: wrapper({ POST }),
-      });
-      act(() =>
-        result.current.open({
-          id: "chat-9",
-          title: "What is quorum?",
-          created_at: "2026-12-01T10:00:00Z",
-          updated_at: "2026-12-01T10:00:00Z",
-          last_opened_at: "2026-12-01T10:00:00Z",
-          turns: [
-            {
-              position: 0,
-              question: "What is quorum?",
-              answer: ANSWER,
-              card: null,
-              removed: false,
-              created_at: "2026-12-01T10:00:00Z",
-            },
-            {
-              position: 1,
-              question: "What did the exec channel say?",
-              answer: { ...ANSWER, text: "", citations: [], sources: [] },
-              card: null,
-              removed: true,
-              created_at: "2026-12-01T10:01:00Z",
-            },
-            {
-              position: 2,
-              question: "Make a task for Jordan",
-              answer: null,
-              card: { status: "proposed", suggestion_id: "sg-1" },
-              removed: false,
-              created_at: "2026-12-01T10:02:00Z",
-            },
-          ],
-        } as never),
-      );
-      expect(result.current.conversationId).toBe("chat-9");
-      expect(result.current.exchanges).toEqual([
-        expect.objectContaining({
-          question: "What is quorum?",
-          phase: "done",
-          answer: ANSWER,
-          kept: true,
-        }),
-        expect.objectContaining({ removed: true, kept: true }),
-        expect.objectContaining({
-          answer: null,
-          keptCard: { suggestionId: "sg-1" },
-        }),
-      ]);
-      await act(() =>
-        result.current.ask("And quorum for bylaws?", { save: true }),
-      );
-      const body = POST.mock.calls[0]![1].body;
-      expect(body.conversation_id).toBe("chat-9");
-      // The earlier turns go as the conversation so far; the one taken out
-      // and the card go as their questions only.
-      expect(body.history).toEqual([
-        { question: "What is quorum?", answer: ANSWER.text },
-        { question: "What did the exec channel say?", answer: "" },
-        { question: "Make a task for Jordan", answer: "" },
+      // Still that chat's answer, so opening the thread still checks it.
+      expect(result.current.exchanges.map(({ savedIn }) => savedIn)).toEqual([
+        "chat-1",
+        "chat-1",
       ]);
     });
   });
@@ -894,7 +829,7 @@ describe("the Ask hooks", () => {
 
     it("asks the same question again in its place with more effort, and counts the tap", async () => {
       const POST = answering();
-      const { result } = renderHook(() => useAsk(), {
+      const { result } = renderHook(() => useAsk("t1"), {
         wrapper: wrapper({ POST }),
       });
       await act(() => result.current.ask("What is quorum?"));
@@ -917,7 +852,7 @@ describe("the Ask hooks", () => {
 
     it("answers an older turn where it stands, with only the turns before it as history", async () => {
       const POST = answering();
-      const { result } = renderHook(() => useAsk(), {
+      const { result } = renderHook(() => useAsk("t1"), {
         wrapper: wrapper({ POST }),
       });
       await act(() => result.current.ask("First?", { channelId: "c1" }));
@@ -943,7 +878,7 @@ describe("the Ask hooks", () => {
 
     it("counts nothing when the member declines the AI question", async () => {
       const POST = answering();
-      const { result } = renderHook(() => useAsk(), {
+      const { result } = renderHook(() => useAsk("t1"), {
         wrapper: wrapper({ POST }),
       });
       await act(() => result.current.ask("What is quorum?"));
@@ -960,7 +895,7 @@ describe("the Ask hooks", () => {
 
     it("keeps the effort when the harder turn is asked again, without counting twice", async () => {
       const POST = answering();
-      const { result } = renderHook(() => useAsk(), {
+      const { result } = renderHook(() => useAsk("t1"), {
         wrapper: wrapper({ POST }),
       });
       await act(() => result.current.ask("What is quorum?"));
@@ -985,7 +920,7 @@ describe("the Ask hooks", () => {
         .mockImplementation(() =>
           Promise.resolve(streamed([{ v, type: "done", answer: ANSWER }])),
         );
-      const { result } = renderHook(() => useAsk(), {
+      const { result } = renderHook(() => useAsk("t1"), {
         wrapper: wrapper({ POST }),
       });
       const attached = [{ kind: "event" as const, id: "e1", name: "Formal" }];
@@ -1011,7 +946,7 @@ describe("the Ask hooks", () => {
         .mockImplementation(() =>
           Promise.resolve(streamed([{ v, type: "done", answer: ANSWER }])),
         );
-      const { result } = renderHook(() => useAsk(), {
+      const { result } = renderHook(() => useAsk("t1"), {
         wrapper: wrapper({ POST }),
       });
       const photos = [{ url: "blob:one", storagePath: "c/u/one.jpg" }];
@@ -1029,7 +964,7 @@ describe("the Ask hooks", () => {
         .mockImplementation(() =>
           Promise.resolve(streamed([{ v, type: "done", answer: ANSWER }])),
         );
-      const { result } = renderHook(() => useAsk(), {
+      const { result } = renderHook(() => useAsk("t1"), {
         wrapper: wrapper({ POST }),
       });
       await act(() =>
@@ -1053,7 +988,7 @@ describe("the Ask hooks", () => {
 
     it("names the chat door, and only then", async () => {
       const POST = answering();
-      const { result } = renderHook(() => useAsk(), {
+      const { result } = renderHook(() => useAsk("t1"), {
         wrapper: wrapper({ POST }),
       });
       await act(() => result.current.ask("From the screen?"));
@@ -1072,7 +1007,7 @@ describe("the Ask hooks", () => {
 
     it("keeps where the turn was asked, and lists it for that channel only", async () => {
       const POST = answering();
-      const { result } = renderHook(() => useAsk(), {
+      const { result } = renderHook(() => useAsk("t1"), {
         wrapper: wrapper({ POST }),
       });
       await act(() => result.current.ask("From the screen?"));
@@ -1098,21 +1033,30 @@ describe("the Ask hooks", () => {
       expect(askTurnsInChannel(exchanges, null)).toEqual([]);
     });
 
-    it("dismisses a turn from its channel and keeps it in the conversation", async () => {
+    it("carries the channel as its chip, drawn and never sent (#8548)", async () => {
       const POST = answering();
-      const { result } = renderHook(() => useAsk(), {
+      const { result } = renderHook(() => useAsk("t1"), {
         wrapper: wrapper({ POST }),
       });
-      await act(() => result.current.ask("In general?", { channelId: "c1" }));
-      const id = result.current.exchanges[0]!.id;
-      act(() => result.current.dismissFromChannel(id));
-      expect(askTurnsInChannel(result.current.exchanges, "c1")).toEqual([]);
-      expect(result.current.exchanges).toHaveLength(1);
-      // The next question still leans on it.
-      await act(() => result.current.ask("And then?"));
-      expect(POST.mock.calls[1]![1].body.history).toEqual([
-        { question: "In general?", answer: ANSWER.text },
+      await act(() =>
+        result.current.ask("In general?", {
+          channelId: "c1",
+          channelName: "general",
+        }),
+      );
+      await act(() => result.current.retry(result.current.exchanges[0]!.id));
+      expect(result.current.exchanges[0]!.attached).toEqual([
+        { kind: "channel", id: "c1", name: "general" },
       ]);
+      for (const [, init] of POST.mock.calls) {
+        expect(init.body).not.toHaveProperty("attached");
+        expect(JSON.stringify(init.body)).not.toContain('"general"');
+      }
+      // A direct conversation has no name to carry.
+      await act(() =>
+        result.current.ask("In a DM?", { channelId: "d1", channelName: null }),
+      );
+      expect(result.current.exchanges[1]!.attached).toBeUndefined();
     });
 
     it("asks a failed turn again in the place it was first asked", async () => {
@@ -1120,7 +1064,7 @@ describe("the Ask hooks", () => {
         .fn()
         .mockResolvedValueOnce(streamed([{ v, type: "text", delta: "Quor" }]))
         .mockResolvedValueOnce(streamed([{ v, type: "done", answer: ANSWER }]));
-      const { result } = renderHook(() => useAsk(), {
+      const { result } = renderHook(() => useAsk("t1"), {
         wrapper: wrapper({ POST }),
       });
       await act(() => result.current.ask("In general?", { channelId: "c1" }));
@@ -1188,77 +1132,9 @@ describe("the Ask hooks", () => {
     });
   });
 
-  describe("AskConversationProvider (#4713)", () => {
-    it("starts over when the member or the chapter changes", async () => {
-      const POST = vi
-        .fn()
-        .mockImplementation(() =>
-          Promise.resolve(streamed([{ v, type: "done", answer: ANSWER }])),
-        );
-      const Outer = wrapper({ POST });
-      let scope = "user-1:chapter-1";
-      const Shared = ({ children }: { children: React.ReactNode }) => (
-        <Outer>
-          <AskConversationProvider scope={scope}>
-            {children}
-          </AskConversationProvider>
-        </Outer>
-      );
-      const { result, rerender } = renderHook(() => useAsk(), {
-        wrapper: Shared,
-      });
-      await act(() => result.current.ask("Mine?"));
-      rerender();
-      expect(result.current.exchanges).toHaveLength(1);
-      scope = "user-1:chapter-2";
-      rerender();
-      await waitFor(() => expect(result.current.exchanges).toEqual([]));
-    });
-
-    it("is one conversation for every caller under it", async () => {
-      const POST = vi
-        .fn()
-        .mockImplementation(() =>
-          Promise.resolve(streamed([{ v, type: "done", answer: ANSWER }])),
-        );
-      const Outer = wrapper({ POST });
-      const Shared = ({ children }: { children: React.ReactNode }) => (
-        <Outer>
-          <AskConversationProvider>{children}</AskConversationProvider>
-        </Outer>
-      );
-      const { result } = renderHook(
-        () => ({ screen: useAsk(), channel: useAsk() }),
-        { wrapper: Shared },
-      );
-      await act(() =>
-        result.current.channel.ask("In general?", { channelId: "c1" }),
-      );
-      expect(
-        result.current.screen.exchanges.map((turn) => turn.question),
-      ).toEqual(["In general?"]);
-      act(() => result.current.screen.reset());
-      expect(result.current.channel.exchanges).toEqual([]);
-    });
-
-    it("with no provider, each caller holds its own, as before", async () => {
-      const POST = vi
-        .fn()
-        .mockImplementation(() =>
-          Promise.resolve(streamed([{ v, type: "done", answer: ANSWER }])),
-        );
-      const { result } = renderHook(() => ({ one: useAsk(), two: useAsk() }), {
-        wrapper: wrapper({ POST }),
-      });
-      await act(() => result.current.one.ask("Mine?"));
-      expect(result.current.one.exchanges).toHaveLength(1);
-      expect(result.current.two.exchanges).toEqual([]);
-    });
-  });
-
   it("asks nothing for an empty question", async () => {
     const POST = vi.fn();
-    const { result } = renderHook(() => useAsk(), {
+    const { result } = renderHook(() => useAsk("t1"), {
       wrapper: wrapper({ POST }),
     });
     await act(() => result.current.ask("   "));

@@ -21,7 +21,7 @@ import { AnalyticsContext } from "@/lib/providers/analytics-provider";
 import { useIsRolePreviewActive } from "@/lib/stores/role-preview-store";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_INSIDE_CLASS } from "../ui/focus";
 import { IconButton } from "../ui/icon-button";
 import { ContextMenu, type MenuEntry } from "../ui/menu";
 import { pressAttributes } from "../ui/press-name";
@@ -158,7 +158,7 @@ function Lines({
               type="button"
               {...pressAttributes("While you were away line")}
               onClick={() => onOpen(line)}
-              className={cn(HOME_ROW_CLASS, LINE_CLASS, FOCUS_CLASS)}
+              className={cn(HOME_ROW_CLASS, LINE_CLASS, FOCUS_INSIDE_CLASS)}
             >
               <LineSymbol icon={Icon} forYou={line.kind === "for_you"} />
               <span className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col">
@@ -208,7 +208,7 @@ function Channels({
       type="button"
       {...pressAttributes("While you were away channel")}
       onClick={() => onOpen(chatDeepLink({ channelId: row.channelId }))}
-      className={cn(HOME_ROW_CLASS, LINE_CLASS, FOCUS_CLASS)}
+      className={cn(HOME_ROW_CLASS, LINE_CLASS, FOCUS_INSIDE_CLASS)}
     >
       <LineSymbol icon={ROW_SYMBOL[row.kind]} forYou={row.kind === "mention"} />
       <span className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col">

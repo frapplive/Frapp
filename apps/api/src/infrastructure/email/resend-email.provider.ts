@@ -10,6 +10,7 @@ import type {
   SendCouncilFormReceiptEmailParams,
   SendCouncilWaitingEmailParams,
   SendSchoolCodeEmailParams,
+  SendSuggestionEmailParams,
   SendWaitlistJoinedEmailParams,
 } from '#domain/adapters/email.interface';
 import { FRAPP_TEAM_EMAIL } from '@repo/validation';
@@ -26,6 +27,7 @@ import { interestFormPushedUpEmail } from './templates/interest-form-pushed-up.e
 import { interestFormReceiptEmail } from './templates/interest-form-receipt.email';
 import { inviteEmail } from './templates/invite.email';
 import { schoolCodeEmail } from './templates/school-code.email';
+import { suggestionEmail } from './templates/suggestion.email';
 import { waitlistJoinedEmail } from './templates/waitlist.email';
 
 /** What one send posts, besides who it's from. */
@@ -160,6 +162,12 @@ export class ResendEmailProvider implements IEmailProvider {
   ): Promise<boolean> {
     return this.send('council school share', () =>
       message(params.to, councilSchoolShareEmail(params)),
+    );
+  }
+
+  sendSuggestionEmail(params: SendSuggestionEmailParams): Promise<boolean> {
+    return this.send('suggestion', () =>
+      message(FRAPP_TEAM_EMAIL, suggestionEmail(params)),
     );
   }
 

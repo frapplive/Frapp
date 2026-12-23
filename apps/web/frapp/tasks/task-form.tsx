@@ -44,6 +44,7 @@ import {
   type TaskFormModel,
 } from "@repo/hooks/use-task-form";
 import {
+  POINTS_ADJUSTMENT_MAX,
   TASK_SUBTASK_TITLE_MAX_LENGTH,
   TASK_SUBTASKS_MAX,
   TASK_TITLE_MAX_LENGTH,
@@ -57,6 +58,7 @@ import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { DateField } from "../ui/date-field";
 import { TextArea, TextField } from "../ui/field";
+import { NumberField } from "../ui/number-field";
 import { Face } from "../ui/face";
 import {
   FormPane,
@@ -430,16 +432,12 @@ function TaskFormFrame({
           label={TASK_FORM_LABELS.points(words)}
           problem={problemOf("points")}
         >
-          <TextField
-            size="base"
-            inputMode="numeric"
-            aria-label={TASK_FORM_LABELS.points(words)}
+          <NumberField
+            label={TASK_FORM_LABELS.points(words)}
+            max={POINTS_ADJUSTMENT_MAX}
             placeholder="0"
             value={draft.pointsInput}
-            onChange={(event) =>
-              update({ ...draft, pointsInput: event.target.value })
-            }
-            className="fr:w-16 fr:text-right"
+            onChange={(pointsInput) => update({ ...draft, pointsInput })}
           />
         </PropertyRow>
       ) : null}

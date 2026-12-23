@@ -68,14 +68,12 @@ const CANDIDATES = [
     owner_id: "me",
     rating_average: 4.5,
     rating_count: 2,
-    vote_count: 3,
   }),
   prospect("ben", {
     stage: "met",
     last_contact_on: "2026-11-01",
     rating_average: 3,
     rating_count: 1,
-    vote_count: 0,
   }),
   prospect("cal", {
     stage: "met",
@@ -107,7 +105,6 @@ const CANDIDATES = [
     owner_id: "me",
     rating_average: 5,
     rating_count: 4,
-    vote_count: 9,
   }),
 ];
 
@@ -153,15 +150,11 @@ describe("rushDashboard (#5973)", () => {
     });
   });
 
-  it("ranks the open prospects by average and by votes", () => {
+  it("ranks the open prospects by average, never a closed one", () => {
     const { results } = rushDashboard(STAGES, CANDIDATES, options);
     expect(results?.topRated.map((r) => [r.id, r.value, r.count])).toEqual([
       ["ana", 4.5, 2],
       ["ben", 3, 1],
-    ]);
-    // A prospect with no votes isn't ranked; a closed one never is.
-    expect(results?.mostVotes.map((r) => [r.id, r.value])).toEqual([
-      ["ana", 3],
     ]);
   });
 
@@ -174,7 +167,6 @@ describe("rushDashboard (#5973)", () => {
       const rest: Partial<RushPipelineCandidate> = { ...candidate };
       delete rest.rating_average;
       delete rest.rating_count;
-      delete rest.vote_count;
       return rest as RushPipelineCandidate;
     });
     expect(rushDashboard(STAGES, blind, options).results).toBeNull();

@@ -179,15 +179,18 @@ export class RushCandidateViewDto implements RushCandidateView {
   created_at: string;
 
   @ApiPropertyOptional({
-    description:
-      'Ballot count. Voter names are never returned. Absent when the caller lacks `rush:view_results` (#4084); a client shows no count then, never 0.',
+    type: Number,
+    deprecated: true,
+    description: 'Never sent.',
   })
-  vote_count?: number;
+  vote_count?: never;
 
   @ApiProperty({
-    description: 'Whether the authenticated caller has already voted.',
+    type: Boolean,
+    deprecated: true,
+    description: 'Always false: phones up to 0.20 require the field.',
   })
-  viewer_has_voted: boolean;
+  viewer_has_voted: false;
 }
 
 /** @driftguard */

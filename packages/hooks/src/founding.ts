@@ -15,7 +15,10 @@ import {
   orgDefaultAccent,
   orgHidesGreekLetters,
 } from "@repo/org-archetypes";
-import { isDirectChannel } from "@repo/validation";
+import {
+  CHAPTER_ALREADY_ON_FRAPP_CODE,
+  isDirectChannel,
+} from "@repo/validation";
 import {
   EMPTY_CHAPTER_IDENTITY,
   chapterIdentityBranding,
@@ -83,13 +86,10 @@ export function organizationFromSearch(typed: string): string {
 }
 
 /**
- * The API's refusal to found a chapter whose directory row a chapter on
- * Frapp already links (`CHAPTER_ALREADY_ON_FRAPP_CODE` in
- * `chapter-onboarding.service.ts`).
+ * Whether an onboarding error is the API's refusal to found a chapter whose
+ * directory row a chapter on Frapp already links: the founder goes back to
+ * Find.
  */
-export const CHAPTER_ALREADY_ON_FRAPP_CODE = "chapter.already_on_frapp";
-
-/** Whether an onboarding error is that refusal: the founder goes back to Find. */
 export function isAlreadyOnFrapp(error: unknown): boolean {
   return codeOf(error) === CHAPTER_ALREADY_ON_FRAPP_CODE;
 }

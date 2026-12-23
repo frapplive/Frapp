@@ -304,6 +304,40 @@ describe('ResendEmailProvider', () => {
     });
   });
 
+  it("sends a suggestion or a report to Frapp's team and nobody else (#8869)", async () => {
+    const fetchMock = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValue(new Response(null, { status: 200 }));
+    const provider = new ResendEmailProvider({
+      apiKey: 're_test',
+      fromAddress: 'Frapp <invites@mail.frapp.live>',
+    });
+
+    await expect(
+      provider.sendSuggestionEmail({
+        mail: {
+          kind: 'report',
+          id: 'report-1',
+          suggestion_id: 'suggestion-1',
+          attempts: 1,
+          title: 'Pin messages',
+          text: 'What was said',
+          reason: 'spam',
+          note: null,
+          by: 'Jordan Ellis',
+          chapter_id: 'chapter-1',
+          chapter_name: 'Northfield',
+        },
+        url: 'https://app.example.com/suggestions?suggestion=suggestion-1',
+      }),
+    ).resolves.toBe(true);
+
+    const body = JSON.parse((fetchMock.mock.calls[0][1] as any).body);
+    expect(body.to).toBe('team@frapp.live');
+    expect(body.cc ?? body.bcc).toBeUndefined();
+    expect(body.text).toContain('What was said');
+  });
+
   it('sends the waitlist confirmation with the founding offer and a reply-to (#7520)', async () => {
     const fetchMock = jest
       .spyOn(global, 'fetch')

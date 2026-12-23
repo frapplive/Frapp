@@ -9,6 +9,7 @@ import {
   formatRushDay,
   formatRushPastDay,
   formatRushRatingAverage,
+  formatRushRatingCount,
   isRushCandidateStale,
   isRushContactKind,
   isRushFollowUpDue,
@@ -17,6 +18,7 @@ import {
   rushBidGivenStage,
   rushDaysBetween,
   rushLegacyBidStatus,
+  rushRatingStars,
   rushReopenStage,
   rushStaleOn,
   shiftRushDayKey,
@@ -189,6 +191,30 @@ describe("formatRushRatingAverage", () => {
     [1.5, "1.5"],
   ])("%s → %s", (average, expected) => {
     expect(formatRushRatingAverage(average)).toBe(expected);
+  });
+});
+
+describe("rushRatingStars", () => {
+  it.each([
+    [4.96, "5", 5],
+    [3.97, "4", 4],
+    [4.94, "4.9", 4],
+    [4.5, "4.5", 4],
+    [3, "3", 3],
+    [0.4, "0.4", 0],
+  ])("lights the stars the figure of %s says", (average, figure, lit) => {
+    expect(formatRushRatingAverage(average)).toBe(figure);
+    expect(rushRatingStars(average)).toBe(lit);
+  });
+});
+
+describe("formatRushRatingCount", () => {
+  it("counts one rating, and any other number", () => {
+    expect([0, 1, 6].map(formatRushRatingCount)).toEqual([
+      "0 ratings",
+      "1 rating",
+      "6 ratings",
+    ]);
   });
 });
 

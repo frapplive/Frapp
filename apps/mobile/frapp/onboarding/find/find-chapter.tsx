@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useIsFocused, useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import {
   ACCOUNT_PAGE_WORDS,
@@ -10,13 +10,16 @@ import {
   useListChapters,
   useMySchoolChapters,
   usePendingInvites,
+  useStartFunnel,
   type ChapterDirectoryResult,
+  type RecordStartStep,
 } from "@repo/hooks";
 import {
   addChapterDraft,
   findChapterPage,
   findChapterWaiting,
   useDirectoryAnswer,
+  useFindChapterFunnel,
   useFindOver,
   type AddChapterDraft,
   type DirectoryAnswer,
@@ -41,7 +44,9 @@ import { useAuthSession } from "@/lib/auth-session";
 import { useHoldSwipeBack } from "@/lib/back-target";
 import { consumeRememberedInviteToken } from "@/lib/onboarding/invite-token";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
+import { isFirebaseTestLab } from "@/lib/test-lab";
 import { useBackToClose } from "@/lib/back-to-close";
+import { useConnection } from "@/lib/connection/use-connection";
 import { useDeleteAccountDialog } from "../../settings/delete-account-dialog";
 import { HOME_PATH } from "../../shell/places";
 import { color, opacity, radius, size, space, text, timing } from "../../theme";
@@ -144,6 +149,26 @@ export function FindChapter() {
   const search = useChapterDirectorySearch(asked, { enabled: searching });
   const answer = useDirectoryAnswer({ on: searching, typed, asked, search });
 
+  // The start funnel (#8874): this screen is its way in and its search. It
+  // stays mounted under the founder's path, so coming back arrives again.
+  const record = useStartFunnel({
+    app: "mobile",
+    enabled: signedIn && !isFirebaseTestLab(),
+  });
+  const { isOffline } = useConnection();
+  const hasChapter = chapters.data ? memberships.length > 0 : undefined;
+  const funnel = useFindChapterFunnel({
+    record,
+    ready: settled,
+    hasChapter,
+    looking: searching,
+    adding: adding && draft !== null,
+    chaptersError: signedIn && chapters.isError ? chapters.error : null,
+    searchError: searching && search.isError ? search.error : null,
+    offline: isOffline,
+    inFront: useIsFocused(),
+  });
+
   // The remembered invite was this account's, not the next one's. (The
   // chapter picked to start goes with every sign-out:
   // `clearProductQueryCache`.)
@@ -203,7 +228,10 @@ export function FindChapter() {
         draft={draft}
         onChange={setDraft}
         onBack={closeAdd}
-        onChoose={found}
+        onChoose={(choice) => {
+          funnel.described();
+          found(choice);
+        }}
       />
     );
   }
@@ -262,18 +290,21 @@ export function FindChapter() {
             failure={search.error}
             retrying={search.isFetching}
             onRetry={() => void search.refetch()}
-            onJoin={(row) =>
+            onJoin={(row) => {
+              funnel.onFrapp();
               setOver({
                 chapter: {
                   name: directoryRowName(row),
                   school: row.university,
                 },
-              })
-            }
-            onStart={(row) =>
-              found(choiceFromDirectoryRow(row, heldFoundingChoice()))
-            }
+              });
+            }}
+            onStart={(row) => {
+              funnel.start();
+              found(choiceFromDirectoryRow(row, heldFoundingChoice()));
+            }}
             onAdd={() => {
+              funnel.add();
               setDraft(addChapterDraft(typed, draft));
               setAdding(true);
             }}
@@ -335,7 +366,10 @@ export function FindChapter() {
                           size="small"
                           variant="main"
                           label={JOIN_WORDS.joinInvite}
-                          onPress={() => router.push(joinFlowPath(offer.token))}
+                          onPress={() => {
+                            funnel.goBy("invite");
+                            router.push(joinFlowPath(offer.token));
+                          }}
                         />
                       }
                     />
@@ -389,6 +423,7 @@ export function FindChapter() {
                   }
                   track="find-chapter: start a council"
                   onOpen={() => {
+                    funnel.goBy("start-council");
                     void WebBrowser.openBrowserAsync(startCouncilUrl());
                   }}
                 />
@@ -397,7 +432,12 @@ export function FindChapter() {
           </>
         )}
       </OnboardingFrame>
-      <LinkSheet over={over} onClose={() => setOver(null)} />
+      <LinkSheet
+        over={over}
+        onClose={() => setOver(null)}
+        record={record}
+        hasChapter={hasChapter}
+      />
       {deleting.dialog}
     </>
   );
@@ -543,9 +583,13 @@ function Results({
 function LinkSheet({
   over,
   onClose,
+  record,
+  hasChapter,
 }: {
   over: FindOver | null;
   onClose: () => void;
+  record: RecordStartStep;
+  hasChapter: boolean | undefined;
 }) {
   const { chapter, paste } = useFindOver(over);
   return (
@@ -569,7 +613,7 @@ function LinkSheet({
           />
         </View>
       ) : (
-        <OtherLinkForm autoFocus />
+        <OtherLinkForm autoFocus record={record} hasChapter={hasChapter} />
       )}
     </Sheet>
   );

@@ -20,7 +20,7 @@ The decision and its rejected alternatives are [ADR-22](../architecture/adr/adr-
 - A route view carries the route's template, never an id from the address.
 - `capture_pageview` stays false, because the SDK's own page view reads the real address and fires before the opt-out is known.
 - On the phone, the same screen with new params is a new visit. On web, a changed query string is not.
-- The first launch events of a cold start usually go unrecorded, because nothing is sent before the chapter's opt-out is known. That loss is accepted.
+- The first launch events of a cold start usually go unrecorded, because an app's own SDK sends nothing before the chapter's opt-out is known. That loss is accepted.
 
 ### Interaction events
 - Every interaction is recorded with its context (Paul, 2026-12-19: "every event should be collected"), so a report like "Copy link did nothing" can be read from the data.
@@ -188,6 +188,21 @@ The decision and its rejected alternatives are [ADR-22](../architecture/adr/adr-
 - Steps are keyed by a random visit, not a person, and carry no chapter group, because either would make people out of visitors.
 - Joining sends nothing for analytics with it, because an API rolled back to an older version would refuse the unknown field and the join with it.
 
+## Start Funnel
+- It follows someone who is signed in until they have a chapter. Someone who came by an invite link is in the invite card funnel instead.
+- Nothing is recorded before sign-in, for the same reason sign-in failures aren't ([§ Signed-out auth failures](#signed-out-auth-failures)).
+- The events name no chapter, so the API applies the opt-out across every chapter the person is in ([`data-retention.md`](data-retention.md#analytics-events-pseudonymous)). They don't go through the apps' `track`, because it sends nothing until a chapter allows it and these people have none.
+- They are keyed by the person, as `chapter-onboarded` is, so that event ends the funnel. Starting a council has no such event, so that branch ends at `start-open-council` with `outcome` `finished`.
+- A step is named by what the person is doing, never by its screen, because a rebuilt screen would otherwise start its history over.
+- Each step is one event with what happened in `outcome`, so a funnel over the names alone reads as who got to each step. Leave `start-describe-chapter` out of one, because someone who picks a listed chapter never gets there.
+- Find your chapter is two steps on one page (#8311): arriving is `start-choose-way-in`, and `start-find-chapter` is reached once enough is typed to ask the directory. Someone searching may be looking for a chapter to join, so starting a chapter is the way in only once a listed chapter's Start or Add is pressed, which finishes both steps at once.
+- `start-find-chapter` fails as `already_on_frapp` for a chapter the search found, never for one listed at the person's school, because nobody searched for that one.
+- A try at opening that fails comes back to the colour, which isn't a second `start-choose-look`: the look was already chosen.
+- It carries values from closed sets only. Never a chapter, a school, an address or a search, nor the length of one.
+- A pasted link that isn't an invite counts as a failure (`wrong_link`) of the screen it was pasted on, though nothing was asked of the server, because the person is just as stuck.
+- An event taken while offline is lost, so `offline` is counted too low.
+- The phone opens the web app to start a council, so those steps carry `app` `web` whichever app the person came from.
+
 ## Feature Events
 - Each main thing a member can do in a module is recorded by the API once it has succeeded.
 
@@ -298,13 +313,18 @@ Properties are listed without `feature`, which every event carries. "Counts requ
 | Event                          | Recorded when                                                                                                                                      | Properties                           |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
 | `rush-candidate-added`         | A member adds a candidate. No name is sent                                                                                                         | `is_existing_user`, `posted_to_chat` |
-| `rush-candidate-voted`         | A member votes for a candidate. A repeat vote succeeds again and is recorded again, though the tally doesn't move                                  | —                                    |
 | `rush-candidate-bid`           | A member marks a bid given (`rush:bid`, [`rush.md` § Bids](rush.md#bids)). A repeat of this or any mark below succeeds again and is recorded again | —                                    |
 | `rush-candidate-bid-undone`    | A member marks a bid not given                                                                                                                     | —                                    |
 | `rush-candidate-said-no`       | A member marks that a prospect said no to a bid                                                                                                    | —                                    |
 | `rush-candidate-said-no-undone` | A member marks that a prospect didn't say no | — |
 | `rush-candidate-joined`        | A prospect is marked joined: by a member, or by redeeming an invite sent from their prospect                                                       | `by_hand`                            |
 | `rush-candidate-joined-undone` | A member marks a prospect not joined                                                                                                               | —                                    |
+| `rush-bid-vote-started` | A member starts a vote on bids. `mode` is `room` or `until` here, and `outside` for entered results. No event about a vote carries a result, a name or an answer | `mode`, `name_count` |
+| `rush-bid-vote-results-entered` | A member enters the results of a vote held elsewhere | `mode`, `name_count` |
+| `rush-bid-vote-ballot-cast` | A member answers on a name, or changes their answer. Which answer is never sent | `mode` |
+| `rush-bid-vote-closed` | A member closes voting on one name in the room, or on a whole day vote before its time. A day vote that closes at its time is not recorded, because nobody pressed anything. Both counts are what this one close did, so a repeated close sends 0 and 0 | `mode`, `settled_count`, `short_count` |
+| `rush-bid-vote-extended` | A member keeps a day vote's names that were short of quorum open another day | `mode`, `name_count` |
+| `rush-bid-vote-ended` | A member ends a vote | `mode`, `name_count`, `settled_count` |
 
 **Reports (`reports`)**
 

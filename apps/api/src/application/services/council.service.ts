@@ -358,6 +358,5 @@ export function councilSeed(
     roles,
     channels: COUNCIL_CHANNELS,
     founderAlsoHolds: holdsTitle,
-    deleteOnFailure: true,
   };
 }

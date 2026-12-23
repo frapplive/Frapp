@@ -4,11 +4,14 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   SCHOOL_SEARCH_MIN_LENGTH,
   schoolStepErrorCopy,
+  startFailureOf,
   useConfirmSchoolVerification,
   useDebouncedValue,
   useSchoolSearch,
   useSendAgainCountdown,
   useStartSchoolVerification,
+  useStartStepFailed,
+  type RecordStartStep,
   type SchoolSummary,
 } from "@repo/hooks";
 import { canTryAgain } from "@repo/hooks/error-copy";
@@ -24,6 +27,7 @@ import {
   schoolVerifiedLine,
   toastLine,
 } from "@repo/validation";
+import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
 import { CodeBoxes } from "../ui/code-boxes";
 import {
@@ -40,6 +44,20 @@ type Stage =
   | { kind: "code"; school: SchoolSummary; sentTo: string; wait: number }
   | { kind: "done"; school: SchoolSummary };
 
+/** What `SchoolVerify` records to on a page outside the start funnel. */
+const UNCOUNTED: RecordStartStep = () => false;
+
+/** Records why a call of the school check failed. */
+function useCheckFailed(record: RecordStartStep) {
+  const { isOffline } = useNetwork();
+  return (error: unknown) =>
+    record({
+      step: "verify-school",
+      outcome: "failed",
+      reason: startFailureOf(error, isOffline),
+    });
+}
+
 /**
  * Proving a school email in the new look (#8150): pick the school, type an
  * address on its own domain, type the six-digit code sent to it, and
@@ -55,8 +73,18 @@ type Stage =
  * around it has those. Confirming refreshes the caller's schools
  * (`useConfirmSchoolVerification`), so a page reading `useMySchools` moves
  * on by itself; the done stage holds the verified line until it does.
+ *
+ * On the way to starting a council the page passes the start funnel's
+ * `record`, and how the check goes is its `verify-school` (#8874). Anywhere
+ * else nothing is counted.
  */
-export function SchoolVerify({ onDone }: { onDone: () => void }) {
+export function SchoolVerify({
+  record = UNCOUNTED,
+  onDone,
+}: {
+  record?: RecordStartStep;
+  onDone: () => void;
+}) {
   const [stage, setStage] = useState<Stage>({ kind: "pick" });
   // Kept here, not in each stage, so Change and Use another email come back
   // to what was typed.
@@ -81,6 +109,7 @@ export function SchoolVerify({ onDone }: { onDone: () => void }) {
     return (
       <PickSchool
         query={query}
+        record={record}
         onQuery={setQuery}
         onPick={(school) => setStage({ kind: "email", school })}
       />
@@ -93,6 +122,7 @@ export function SchoolVerify({ onDone }: { onDone: () => void }) {
       {stage.kind === "email" ? (
         <SchoolEmail
           school={stage.school}
+          record={record}
           email={email}
           onEmail={setEmail}
           onSent={(sentTo, wait) =>
@@ -104,6 +134,7 @@ export function SchoolVerify({ onDone }: { onDone: () => void }) {
           // A new send starts the boxes and the wait over.
           key={`${stage.sentTo}:${stage.wait}`}
           school={stage.school}
+          record={record}
           sentTo={stage.sentTo}
           wait={stage.wait}
           onVerified={() => setStage({ kind: "done", school: stage.school })}
@@ -122,10 +153,12 @@ export function SchoolVerify({ onDone }: { onDone: () => void }) {
  */
 function PickSchool({
   query,
+  record,
   onQuery,
   onPick,
 }: {
   query: string;
+  record: RecordStartStep;
   onQuery: (query: string) => void;
   onPick: (school: SchoolSummary) => void;
 }) {
@@ -135,6 +168,13 @@ function PickSchool({
   const trimmed = debounced.trim();
   const asked = trimmed.length >= SCHOOL_SEARCH_MIN_LENGTH;
   const rows = Array.isArray(search.data) ? search.data : [];
+  const { isOffline } = useNetwork();
+  useStartStepFailed(
+    record,
+    "verify-school",
+    asked && search.isError ? search.error : null,
+    isOffline,
+  );
 
   let results: React.ReactNode = null;
   if (asked && search.isError) {
@@ -176,8 +216,16 @@ function PickSchool({
               type="button"
               aria-current={unready?.id === row.id || undefined}
               onClick={() => {
-                if (row.verifiable) onPick(row);
-                else setUnready(row);
+                if (row.verifiable) {
+                  onPick(row);
+                  return;
+                }
+                record({
+                  step: "verify-school",
+                  outcome: "failed",
+                  reason: "not_set_up",
+                });
+                setUnready(row);
               }}
               className="fr:flex fr:w-full fr:cursor-pointer fr:flex-col fr:bg-transparent fr:p-3 fr:text-left fr:transition-colors fr:hover:bg-fill-hover fr:focus-visible:bg-fill-hover fr:focus-visible:outline-none"
             >
@@ -248,16 +296,19 @@ function ChosenSchool({
 /** The school address, and Send code. */
 function SchoolEmail({
   school,
+  record,
   email,
   onEmail,
   onSent,
 }: {
   school: SchoolSummary;
+  record: RecordStartStep;
   email: string;
   onEmail: (email: string) => void;
   onSent: (sentTo: string, wait: number) => void;
 }) {
   const start = useStartSchoolVerification();
+  const failed = useCheckFailed(record);
   const { error, failure, refuse, say, clear } = useFieldFailure();
   const field = useRef<HTMLInputElement>(null);
   // Sending holds the field, which lets go of the focus; a send that failed
@@ -285,6 +336,7 @@ function SchoolEmail({
         sent.resend_after_seconds ?? SCHOOL_CODE_RESEND_SECONDS,
       );
     } catch (caught) {
+      failed(caught);
       say(
         caught,
         schoolStepErrorCopy(caught, WORDS.sendFailed),
@@ -336,12 +388,14 @@ function SchoolEmail({
  */
 function SchoolCode({
   school,
+  record,
   sentTo,
   wait: initialWait,
   onVerified,
   onAnotherEmail,
 }: {
   school: SchoolSummary;
+  record: RecordStartStep;
   sentTo: string;
   wait: number;
   onVerified: () => void;
@@ -350,6 +404,7 @@ function SchoolCode({
   const start = useStartSchoolVerification();
   const confirm = useConfirmSchoolVerification();
   const wait = useSendAgainCountdown(initialWait);
+  const failed = useCheckFailed(record);
   const [code, setCode] = useState("");
   // What the code itself got wrong, said under its boxes; anything else
   // that failed is a toast, with what to do again.
@@ -371,8 +426,10 @@ function SchoolCode({
     setFailure(null);
     try {
       await confirm.mutateAsync({ schoolId: school.id, code: value });
+      record({ step: "verify-school", outcome: "finished" });
       onVerified();
     } catch (caught) {
+      failed(caught);
       lastTried.current = null;
       const line = schoolStepErrorCopy(caught, WORDS.verifyFailed);
       if (canTryAgain(caught)) {
@@ -404,6 +461,7 @@ function SchoolCode({
       lastTried.current = null;
       wait.restart(sent.resend_after_seconds ?? SCHOOL_CODE_RESEND_SECONDS);
     } catch (caught) {
+      failed(caught);
       setFailure({
         ...actionFailure(
           caught,

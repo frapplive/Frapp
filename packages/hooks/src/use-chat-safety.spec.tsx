@@ -257,6 +257,8 @@ describe("useBlockMember / useUnblockMember", () => {
     expect(invalidate).toHaveBeenCalledWith({
       queryKey: notificationKeys.lists(CHAPTER),
     });
+    // The suggestions board leaves out what they posted (#8869).
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["suggestions"] });
     expect(invalidate).toHaveBeenCalledWith({
       queryKey: needsYouKeys.chapter(CHAPTER),
     });

@@ -239,6 +239,9 @@ export function Choice<T extends string>({
 /**
  * Sections inside one page: a full-width segment across the body, and the
  * section it shows under it. Only the shown section is mounted.
+ *
+ * `fills`: the section takes the height that is left and scrolls by itself,
+ * so the segment stays put over a long list (a sheet's).
  */
 export function Tabs<T extends string>({
   tabs,
@@ -246,6 +249,7 @@ export function Tabs<T extends string>({
   onChange,
   label,
   track,
+  fills = false,
 }: {
   tabs: readonly (SegmentOption<T> & { content: ReactNode })[];
   value: T;
@@ -254,10 +258,11 @@ export function Tabs<T extends string>({
   label: string;
   /** Its recorded name when the label is built at runtime (`press-name.ts`). */
   track?: string;
+  fills?: boolean;
 }) {
   const shown = tabs.find((tab) => tab.value === value);
   return (
-    <View style={styles.tabs}>
+    <View style={[styles.tabs, fills && styles.fills]}>
       <View style={styles.tabsTrack}>
         <Segments
           role="tablist"
@@ -270,7 +275,9 @@ export function Tabs<T extends string>({
           stretch
         />
       </View>
-      {shown ? <View>{shown.content}</View> : null}
+      {shown ? (
+        <View style={fills && styles.fills}>{shown.content}</View>
+      ) : null}
     </View>
   );
 }
@@ -308,5 +315,6 @@ const styles = StyleSheet.create({
   labelSmall: { ...text("meta", "semibold") },
   count: { fontVariant: ["tabular-nums"] },
   tabs: { gap: space[4] },
+  fills: { flex: 1 },
   tabsTrack: { paddingHorizontal: size.screenInset },
 });

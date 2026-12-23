@@ -102,7 +102,8 @@ export const WEB_ADDRESS_PARAMS = {
     extension: "extension",
   },
   members: { tab: "tab", member: "member", sort: "sort" },
-  rush: { view: "view", prospect: "prospect" },
+  // `vote` is a vote on bids, in the page's place (#7674).
+  rush: { view: "view", prospect: "prospect", vote: "vote" },
   // A council's Recruitment (#8788): the candidate or the chapter beside it.
   // `season` is the season it is read in, once one is picked by name, and
   // `form=1` is the council's own sign-up form (#8802), in the list's place.
@@ -115,6 +116,14 @@ export const WEB_ADDRESS_PARAMS = {
   // Photos (#6263): the album open in place of the grid, and its Add photos
   // view in the album's panel (`panel=add`, `DOCKED_PANELS.photos`).
   photos: { album: "album", panel: "panel" },
+  // The suggestions board (#8869): its list, the suggestion beside it, that
+  // one's Edit (`edit=1`), and New suggestion (`panel=new`).
+  suggestions: {
+    view: "view",
+    suggestion: "suggestion",
+    edit: "edit",
+    panel: "panel",
+  },
   profile: { open: "open" },
   preferences: { section: "section" },
   settings: {
@@ -145,6 +154,7 @@ export const DOCKED_PANELS = {
   documents: { upload: "upload", import: "import" },
   backwork: { upload: "upload", cleanup: "cleanup" },
   photos: { add: "add" },
+  suggestions: { new: "new" },
 } as const;
 
 /**
@@ -261,6 +271,16 @@ const SETTINGS_IDS = [
   P.settings.member,
   P.settings.class,
   P.settings.field,
+];
+
+/** One suggestion (#8869), whichever list it was opened from. */
+const SUGGESTION_SCREENS: readonly FrappAddress[] = [
+  {
+    when: [P.suggestions.suggestion],
+    pathname: "/suggestion",
+    params: { [P.suggestions.suggestion]: "id" },
+    implied: [P.suggestions.view],
+  },
 ];
 
 /**
@@ -593,13 +613,18 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   {
     path: "/rush",
     params: Object.values(P.rush),
-    ids: [P.rush.prospect],
-    // One prospect (3G8, #7501).
+    ids: [P.rush.prospect, P.rush.vote],
+    // One prospect (3G8, #7501), and one vote on bids (#7674).
     frapp: [
       {
         when: [P.rush.prospect],
         pathname: "/prospect",
         params: { [P.rush.prospect]: "prospect" },
+      },
+      {
+        when: [P.rush.vote],
+        pathname: "/bid-vote",
+        params: { [P.rush.vote]: "vote" },
       },
     ],
     phone: [
@@ -607,6 +632,11 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
         when: [P.rush.prospect],
         pathname: "/rush-prospect",
         params: { [P.rush.prospect]: "candidateId" },
+      },
+      {
+        when: [P.rush.vote],
+        pathname: "/bid-vote",
+        params: { [P.rush.vote]: "vote" },
       },
       { pathname: "/rush" },
     ],
@@ -714,10 +744,23 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
       { pathname: "/chapter-settings" },
     ],
   },
-  // Pages with no address of their own below the path yet. Frapp
-  // Intelligence (`/ask`) gets one when its conversations get ids (#4704).
+  // Pages with no address of their own below the path. Frapp Intelligence's
+  // threads have none on purpose (`spec/ui/web-dashboard/README.md`
+  // § Addresses): on the web they are beside the page, and `/ask` is an old
+  // link.
   { path: "/ask", params: [], phone: [{ pathname: "/ask" }] },
   { path: "/whats-new", params: [], phone: [{ pathname: "/whats-new" }] },
+  {
+    path: "/suggestions",
+    params: Object.values(P.suggestions),
+    ids: [P.suggestions.suggestion],
+    frapp: SUGGESTION_SCREENS,
+    // Its form is opened from the list, so a link to it lands there.
+    phone: [
+      ...SUGGESTION_SCREENS,
+      { pathname: "/suggestions", implied: [P.suggestions.panel] },
+    ],
+  },
   { path: "/setup", params: [], phone: [{ pathname: "/setup" }] },
   { path: "/meetings/[id]", params: [], phone: null },
   { path: "/meetings/[id]/notes", params: [], phone: null },

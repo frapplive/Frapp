@@ -429,7 +429,7 @@ describe("a meeting with no minutes yet, on the phone", () => {
     expect(state.card.addTranscript).toHaveBeenCalledTimes(1);
   });
 
-  it("holds Upload a meeting transcript grey with Draft's word when drafting is off", async () => {
+  it("holds Upload a transcript grey with Draft's word when drafting is off", async () => {
     state.slot = {
       status: "start",
       meetingId: "m1",
