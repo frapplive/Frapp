@@ -2,13 +2,12 @@
 
 import { useState } from "react";
 import { memberLabel, openTaskWhoEdit, type TaskWho } from "@repo/validation";
-import { claimProblem, TASK_VIEW_WORDS } from "./calendar-task-view";
-import { claimedTaskId } from "./open-task-lines";
 import { useOpenTaskOfficer } from "./open-task-officer";
 import { POSTING_PAGE_WORDS } from "./posting-page";
 import { useMemberDisplayNames } from "./use-members";
-import { useClaimOpenTask, type OpenTask } from "./use-open-tasks";
+import { useClaimPosting } from "./use-claim-posting";
 import type { Tell } from "./use-failure-line";
+import type { OpenTask } from "./use-open-tasks";
 
 /**
  * Everything a posting's page does (#7840), on web's pane and the phone's
@@ -23,7 +22,7 @@ export function usePostingMoves(go: {
   leave: () => void;
 }) {
   const { say, openTask, leave } = go;
-  const claim = useClaimOpenTask();
+  const { claim, claiming } = useClaimPosting({ say, openTask });
   const { nameFor } = useMemberDisplayNames();
   const [askingTakeDown, setAskingTakeDown] = useState(false);
   const officer = useOpenTaskOfficer({
@@ -46,15 +45,8 @@ export function usePostingMoves(go: {
   });
 
   return {
-    claim: (posting: OpenTask) =>
-      claim.mutate(posting.id, {
-        onSuccess: (data) => {
-          say(TASK_VIEW_WORDS.claimed);
-          openTask(claimedTaskId(data));
-        },
-        onError: (error) => say(claimProblem(error), "failed"),
-      }),
-    claiming: claim.isPending,
+    claim: (posting: OpenTask) => claim(posting.id),
+    claiming,
     /** Who can claim's pick, sent only when it changes anything. */
     changeWho: (posting: OpenTask, who: TaskWho | null) => {
       const edit = openTaskWhoEdit(posting, who);
