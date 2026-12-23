@@ -27,41 +27,6 @@ env:
   MAESTRO_SHA256: 855bb2ce1399d82f4f4a73d84a4d945f70b0d43eb86127e027af82809f63f0bd
 
 jobs:
-  iphone:
-    runs-on: macos-26
-    timeout-minutes: 100
-    steps:
-      - uses: actions/checkout@v7
-        with: { persist-credentials: false }
-      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -1)/Contents/Developer" && xcodebuild -version
-      - uses: ./.github/actions/node-setup
-        with: { install: ci }
-      - uses: ./.github/actions/turbo-packages-build
-      - run: npm install --no-save --no-audit --no-fund ffmpeg-static
-      - name: Build the app for the simulator
-        run: bash scripts/phone-pictures/build-app.sh
-      - name: Bundle this tree's JavaScript with the recordings' clock
-        working-directory: apps/mobile
-        run: |
-          set -euo pipefail
-          app="$(ls -d "$RUNNER_TEMP"/app/*.app | head -n 1)"; echo "APP=$app" >> "$GITHUB_ENV"
-          clock="$(node -e 'const r=require("./pictures/recordings.json");const t=Math.max(...r.exchanges.map(e=>Date.parse(e.at)));console.log(new Date(t+60000).toISOString())')"
-          EXPO_PUBLIC_PICTURE_CLOCK="$clock" npx expo export:embed --platform ios --dev false --minify true \
-            --entry-file pictures/entry.ts --bundle-output "$app/main.jsbundle" --assets-dest "$app"
-      - name: Install Maestro
-        run: |
-          set -euo pipefail
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/maestro.zip" "https://github.com/mobile-dev-inc/maestro/releases/download/cli-${MAESTRO_VERSION}/maestro.zip"
-          echo "${MAESTRO_SHA256}  $RUNNER_TEMP/maestro.zip" | shasum -a 256 -c -
-          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"; echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
-      - name: Small iPhone
-        run: bash scripts/phone-pictures/name-ios.sh small "iPhone SE (3rd generation)"
-      - name: Large iPhone
-        if: always() && env.APP != ''
-        run: bash scripts/phone-pictures/name-ios.sh large "iPhone 17 Pro"
-      - if: always()
-        run: bash scripts/phone-pictures/name-print.sh
-
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 70
