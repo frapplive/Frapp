@@ -107,6 +107,25 @@ const submissions = (side: 'a' | 'b', newest: string) => [
   submission(`sub-${side}-gone`, null, null, LATER),
 ];
 
+const invite = (id: string, over: object = {}) => ({
+  id,
+  created_by: USER_SHARED,
+  created_at: AT,
+  used_at: null,
+  expires_at: LATER,
+  revoked_at: null,
+  email_failed_at: null,
+  ...over,
+});
+/** Two sent from the chapter's prospect, and three the board never shows. */
+const invites = (side: 'a' | 'b', rush_candidate_id: string) => [
+  invite(`invite-${side}-older`, { rush_candidate_id, used_at: AT }),
+  invite(`invite-${side}`, { rush_candidate_id, created_at: LATER }),
+  invite(`invite-${side}-off`, { rush_candidate_id, revoked_at: AT }),
+  invite(`invite-${side}-lost`, { rush_candidate_id, email_failed_at: AT }),
+  invite(`invite-${side}-plain`, { rush_candidate_id: null }),
+];
+
 /**
  * Twins in every pipeline table. The child tables point at their own
  * chapter's candidate and tag, so those columns are exempt from collision;
@@ -137,6 +156,10 @@ const seed = () => ({
     ...submissions('a', CANDIDATE_A).map(inA),
     ...submissions('b', CANDIDATE_B).map(inB),
   ],
+  invites: [
+    ...invites('a', CANDIDATE_A).map(inA),
+    ...invites('b', CANDIDATE_B).map(inB),
+  ],
 });
 
 const collisionExempt = {
@@ -145,6 +168,7 @@ const collisionExempt = {
   rush_candidate_votes: ['candidate_id'],
   rush_candidate_notes: ['candidate_id'],
   interest_form_submissions: ['candidate_id', 'link_candidate_id'],
+  invites: ['rush_candidate_id'],
 };
 
 describe('SupabaseRushPipelineRepository — tenant scope', () => {
@@ -208,6 +232,18 @@ describe('SupabaseRushPipelineRepository — tenant scope', () => {
         referrer_text: 'Finn',
         created_at: LATER,
       });
+    });
+
+    it('listProspectInvites, those still on and sent from a prospect, newest first', async () => {
+      const rows = await harness.expectTenantScoped(CHAPTER_B, () =>
+        repo.listProspectInvites(CHAPTER_B),
+      );
+      expect(
+        rows.map((r) => [r.rush_candidate_id, r.created_at, r.used_at]),
+      ).toEqual([
+        [CANDIDATE_B, LATER, null],
+        [CANDIDATE_B, AT, AT],
+      ]);
     });
 
     it("listNotes, and none for another chapter's candidate", async () => {

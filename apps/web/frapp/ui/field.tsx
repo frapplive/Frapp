@@ -314,7 +314,7 @@ export function SearchField({
         placeholder={placeholder ?? label}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={onKeyDown}
-        className="fr:h-full fr:min-w-0 fr:flex-1 fr:border-0 fr:bg-transparent fr:p-0 fr:font-sans fr:text-text fr:outline-none fr:placeholder:text-text-faint"
+        className="fr:h-full fr:min-w-0 fr:flex-1 fr:border-0 fr:bg-transparent fr:p-0 fr:font-sans fr:text-ellipsis fr:text-text fr:outline-none fr:placeholder:text-text-faint"
       />
       {value ? (
         <button

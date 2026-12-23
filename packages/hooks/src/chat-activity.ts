@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { MessageActivity } from "@repo/chat-core/realtime-manager";
 import { useFrappClient } from "./use-frapp-client";
+import { chatFeedDown, chatFeedUp, noteChatArrival } from "./chat-feed";
 import { isChannelHeldUnread, trackActivityStamping } from "./read-cursor";
 import { isChannelGone } from "./gone-record";
 import {
@@ -57,24 +58,43 @@ export const CHAT_READ_STAMP_INTERVAL_MS = 8_000;
   it is the active channel (web), and releases it on blur. A newer claim wins,
   and a stale release can't clear it.
 */
-let viewedChannel: { channelId: string; token: symbol } | null = null;
+let viewedChannel: {
+  channelId: string;
+  token: symbol;
+  settled: boolean;
+} | null = null;
 
 /**
  * Says `channelId` is the thread on screen until the returned release runs.
- * Call it where the thread stamps its read cursor on focus, and release where
- * it stamps again on blur.
+ * Call it as the thread comes on screen, and release where it stamps on blur.
+ *
+ * `settled: false` is a thread that may only be passed through (#8804): what
+ * lands in it isn't read until {@link settleViewedChannel}.
  */
-export function claimViewedChannel(channelId: string): () => void {
+export function claimViewedChannel(
+  channelId: string,
+  { settled = true }: { settled?: boolean } = {},
+): () => void {
   const token = Symbol(channelId);
-  viewedChannel = { channelId, token };
+  viewedChannel = { channelId, token, settled };
   return () => {
     if (viewedChannel?.token === token) viewedChannel = null;
   };
 }
 
+/** Says the member stayed on `channelId`, so what lands there now is read. */
+export function settleViewedChannel(channelId: string): void {
+  if (viewedChannel?.channelId === channelId) viewedChannel.settled = true;
+}
+
 /** The channel a thread screen has claimed, or `null`. */
 export function viewedChannelId(): string | null {
   return viewedChannel?.channelId ?? null;
+}
+
+/** The claimed channel once the member has stayed on it, or `null`. */
+export function readingChannelId(): string | null {
+  return viewedChannel?.settled ? viewedChannel.channelId : null;
 }
 
 export interface ChatActivityHandlerOptions {
@@ -95,8 +115,8 @@ export interface ChatActivityHandlerOptions {
   /** {@link CHAT_READ_STAMP_INTERVAL_MS}, overridable for tests. */
   stampIntervalMs?: number;
   /**
-   * The channel a thread has claimed, whether or not the app is in front
-   * ({@link viewedChannelId}, the default). A held stamp is sent on the way out
+   * The channel the member stayed on, whether or not the app is in front
+   * ({@link readingChannelId}, the default). A held stamp is sent on the way out
    * of view only for the channel still claimed: one the member already left
    * was stamped as they left it.
    */
@@ -147,6 +167,8 @@ export interface ChatActivityHandler {
  *   until the member leaves it; it is on screen, and its rail row shows no
  *   badge while it is the active channel.
  *
+ * - A `dropped` reads and stamps nothing: it is `chat-feed.ts`'s, which keeps
+ *   what the feed can vouch for.
  * - An `unavailable` (Realtime refused a channel the member may no longer
  *   read, #5765) reads the channel list again at once, with everything under
  *   it except that channel's own reads (`forgetChannel`, #5936): a deleted
@@ -176,7 +198,7 @@ export function createChatActivityHandler(
   let disposed = false;
   const stampIntervalMs =
     options.stampIntervalMs ?? CHAT_READ_STAMP_INTERVAL_MS;
-  const claimed = options.claimed ?? viewedChannelId;
+  const claimed = options.claimed ?? readingChannelId;
   /** When each channel's latest stamp was queued, for the throttle. */
   const lastStampAt = new Map<string, number>();
   /** Stamps the throttle is holding, each sent when its window ends. */
@@ -354,6 +376,7 @@ export function createChatActivityHandler(
       forgetChannel(options.queryClient, activity.channelId);
       return;
     }
+    if (activity.type === "dropped") return;
     if (activity.type === "joined") {
       checkJoin();
       return;
@@ -394,6 +417,23 @@ export function createChatActivityHandler(
   return { handle, flushStamps, dispose };
 }
 
+/** Keeps what the feed can vouch for (`chat-feed.ts`). `viewerId` is the signed-in member. */
+export function trackChatFeed(
+  activity: ChatActivity,
+  viewerId: string | null,
+): void {
+  if (activity.type === "dropped") chatFeedDown();
+  else if (activity.type === "joined" || activity.type === "resync") {
+    chatFeedUp();
+  } else if (
+    activity.type === "message" &&
+    // One with no sender (an archive or system line) counts as unread too.
+    (activity.senderId === null || activity.senderId !== viewerId)
+  ) {
+    noteChatArrival(activity.channelId);
+  }
+}
+
 /** The handlers `useChatActivityHandler` has bound, for {@link flushChatReadStamps}. */
 const boundHandlers = new Set<ChatActivityHandler>();
 
@@ -411,8 +451,8 @@ export function flushChatReadStamps(): void {
  * {@link createChatActivityHandler} bound to the app's query and API clients,
  * as the `onMessageActivity` both clients configure the realtime manager with.
  * The member is viewing a channel when its thread has claimed it
- * ({@link claimViewedChannel}) and `isForeground()` says the app or tab is in
- * front of them.
+ * ({@link claimViewedChannel}), the member has stayed on it, and
+ * `isForeground()` says the app or tab is in front of them.
  *
  * The returned function keeps its identity for the life of the component, so
  * a `configure` effect keyed on it doesn't re-run per render; the viewer and
@@ -436,7 +476,7 @@ export function useChatActivityHandler(
     const handler = createChatActivityHandler({
       queryClient,
       viewerId: () => viewerRef.current,
-      viewing: () => (foregroundRef.current() ? viewedChannelId() : null),
+      viewing: () => (foregroundRef.current() ? readingChannelId() : null),
       markRead: async (id) => {
         // A channel seen to go gets no stamp (#5936).
         if (isChannelGone(id)) return;
@@ -456,8 +496,10 @@ export function useChatActivityHandler(
   }, [queryClient, client]);
   // Activity reported before the effect above has run is dropped: the
   // summaries it would refresh are being read for the first time anyway.
-  return useCallback(
-    (activity: ChatActivity) => handlerRef.current?.handle(activity),
-    [],
-  );
+  // The feed's own state is kept all the same: it outlives any one handler,
+  // and the manager reports its last drop as the shell unmounts.
+  return useCallback((activity: ChatActivity) => {
+    trackChatFeed(activity, viewerRef.current);
+    handlerRef.current?.handle(activity);
+  }, []);
 }

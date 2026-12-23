@@ -7,6 +7,10 @@ import {
   type useInviteRoleChoices,
 } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
+import {
+  RUSH_INVITE_ADDRESS_HINT,
+  type RushInviteProspect,
+} from "@repo/hooks/rush-invite";
 import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { color, space, text } from "../theme";
 import { IconButton } from "../ui/button";
@@ -39,18 +43,27 @@ import { RoleTicks, roleTicksFind } from "./role-ticks";
  *   link when no link grants them, which copies the link it makes. The button
  *   itself says Copied or Couldn't copy (#8554). Nobody is ever handed a
  *   token (rulebook § 4).
+ *
+ * Asked for from a prospect, it opens with their address and the chapter's
+ * new-member role, and goes to that one address. Its link is a single-use one
+ * of theirs, and the line over the buttons says so, so either way the join
+ * marks them.
  */
 export function InviteSheet({
   open,
   onClose,
   chapterName,
+  prospect,
 }: {
   open: boolean;
   onClose: () => void;
   chapterName: string | null;
+  /** Who it is for, when it was asked for from their page. */
+  prospect?: RushInviteProspect;
 }) {
   const draft = useInviteDraft({
     open,
+    prospect,
     copying: useCopying(open),
     mint: webJoinUrl,
     onMakeFailed: (error) =>
@@ -169,8 +182,15 @@ export function InviteSheet({
                 />
               ))}
               placeholder={
-                draft.emails.length === 0 ? WORDS.inviteAddressesHint : ""
+                draft.emails.length > 0
+                  ? ""
+                  : prospect
+                    ? RUSH_INVITE_ADDRESS_HINT
+                    : WORDS.inviteAddressesHint
               }
+              // A prospect's invite goes to one address: once it has one,
+              // there is nothing left to type.
+              editable={draft.takesMore}
               value={draft.typed}
               onChangeText={onType}
               onBackspaceEmpty={draft.dropLast}
@@ -201,13 +221,10 @@ export function InviteSheet({
               />
             </Group>
           </View>
-          {draft.linkLine ? (
-            <Text style={styles.link}>{WORDS.aboutLink(draft.linkLine)}</Text>
+          {draft.aboutLink ? (
+            <Text style={styles.link}>{draft.aboutLink}</Text>
           ) : draft.linkFailed ? (
-            <Text
-              style={[styles.link, styles.bad]}
-              accessibilityRole="alert"
-            >
+            <Text style={[styles.link, styles.bad]} accessibilityRole="alert">
               {WORDS.linkLoadFailed}
             </Text>
           ) : null}
@@ -232,10 +249,7 @@ function JoinsAsList({
   return (
     <>
       {roles.bases.length > 0 ? (
-        <View
-          accessibilityRole="radiogroup"
-          accessibilityLabel={WORDS.joinsAs}
-        >
+        <View accessibilityRole="radiogroup" accessibilityLabel={WORDS.joinsAs}>
           {roles.bases.map((choice) => (
             <Radio
               key={choice.id}

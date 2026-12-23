@@ -21,11 +21,15 @@ const scheduledMessageKeys = createChapterQueryKeys("scheduled-messages");
  */
 const REFETCH_MS = 60_000;
 
+/** How old the read may be and still answer the next chat opened. */
+const STALE_MS = 2 * 60_000;
+
 /**
  * The member's pending and failed scheduled messages in one channel, or with
- * `threadRootId`, only the replies scheduled into that thread (#5005). The
- * thread's list is a view of the channel's read, so the two share one cache
- * and one re-read, and a row scheduled in either shows in both.
+ * `threadRootId`, only the replies scheduled into that thread (#5005). Each
+ * is a view of the one read of the chapter's, so opening another chat asks
+ * nothing (#8804), and a row scheduled in a channel or its thread shows in
+ * both.
  */
 export function useScheduledMessages(
   channelId: string | null | undefined,
@@ -35,17 +39,18 @@ export function useScheduledMessages(
   const chapterId = useActiveChapterId();
   const select = useCallback(
     (rows: ScheduledMessage[]) =>
-      threadRootId
-        ? rows.filter((row) => row.thread_root_id === threadRootId)
-        : rows,
-    [threadRootId],
+      rows.filter(
+        (row) =>
+          row.channel_id === channelId &&
+          (!threadRootId || row.thread_root_id === threadRootId),
+      ),
+    [channelId, threadRootId],
   );
   return useQuery({
-    queryKey: [...scheduledMessageKeys.list(chapterId!), channelId ?? ""],
+    queryKey: scheduledMessageKeys.list(chapterId!),
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/scheduled-messages", {
         signal,
-        params: { query: { channel_id: channelId! } },
       });
       if (error) throw error;
       return data;
@@ -54,7 +59,19 @@ export function useScheduledMessages(
     enabled: !!chapterId && !!channelId,
     // Only while there is something to watch: most members have nothing
     // scheduled, and a row scheduled here invalidates the read itself.
-    refetchInterval: (query) => (query.state.data?.length ? REFETCH_MS : false),
+    refetchInterval: (query) =>
+      query.state.data?.some((row) => row.channel_id === channelId)
+        ? REFETCH_MS
+        : false,
+    // A write re-reads it; this is for one scheduled on another device, and
+    // for one whose time has come, which the sweep has likely posted.
+    staleTime: (query) =>
+      query.state.data?.some(
+        (row) =>
+          row.status === "pending" && Date.parse(row.send_at) <= Date.now(),
+      )
+        ? 0
+        : STALE_MS,
   });
 }
 

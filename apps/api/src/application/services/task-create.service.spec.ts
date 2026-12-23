@@ -1,4 +1,3 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
 import { CreateKeyTakenError } from '#domain/repositories/create-key-taken.error';
 import { TASK_REPEAT_NEEDS_DUE_DATE } from '@repo/validation';
 import { TaskStatus } from '#domain/entities/task.entity';
@@ -18,6 +17,7 @@ import {
   taskServices,
   type TaskServices,
 } from '#test/helpers/task-services.fixture';
+import { ConflictError, InvalidInputError } from '#domain/errors/domain-error';
 
 describe('TaskCreateService', () => {
   let linkRepos: TaskServices['linkRepos'];
@@ -125,7 +125,7 @@ describe('TaskCreateService', () => {
           recurrence_rule:
             'FREQ=WEEKLY;INTERVAL=1;BYDAY=MO;UNTIL=20261120;TZID=America/New_York',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockTaskRepo.createSeries).not.toHaveBeenCalled();
     });
 
@@ -148,7 +148,7 @@ describe('TaskCreateService', () => {
 
     it('refuses a rule it cannot read, writing nothing', async () => {
       await expect(create({ recurrence_rule: 'WEEKLY' })).rejects.toThrow(
-        BadRequestException,
+        InvalidInputError,
       );
       expect(mockTaskRepo.createSeries).not.toHaveBeenCalled();
     });
@@ -245,7 +245,7 @@ describe('TaskCreateService', () => {
           created_by: 'admin-1',
           attachments: [{ id: 'a', kind: 'document', document_id: DOC }],
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockTaskRepo.create).not.toHaveBeenCalled();
     });
 
@@ -383,7 +383,7 @@ describe('TaskCreateService', () => {
 
       await expect(
         taskCreates.create({ ...keyedInput, audience: 'everyone' }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockTaskRepo.findByClientMessageId).not.toHaveBeenCalled();
     });
 
@@ -395,7 +395,7 @@ describe('TaskCreateService', () => {
       });
 
       await expect(taskCreates.create(keyedInput)).rejects.toThrow(
-        ConflictException,
+        ConflictError,
       );
       expect(mockTaskRepo.create).not.toHaveBeenCalled();
     });
@@ -623,7 +623,7 @@ describe('TaskCreateService', () => {
           created_by: 'admin-1',
           due_date: '2099-03-15',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       await expect(
         taskCreates.create({
           chapter_id: 'ch-1',
@@ -648,7 +648,7 @@ describe('TaskCreateService', () => {
           created_by: 'admin-1',
           due_date: 'invalid-date',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockTaskRepo.create).not.toHaveBeenCalled();
     });
 
@@ -1015,7 +1015,7 @@ describe('TaskCreateService', () => {
         uploaded(...objects);
         await expect(
           createWith({ reference_photo_paths: [path] }),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
         expect(mockTaskRepo.create).not.toHaveBeenCalled();
       });
 

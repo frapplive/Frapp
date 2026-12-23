@@ -1,4 +1,3 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import type { RbacService } from './rbac.service';
 import type { Role, RoleTier } from '#domain/entities/role.entity';
 import {
@@ -13,6 +12,10 @@ import {
   TIER,
   USER,
 } from '#test/helpers/tiered-chapter.fixture';
+import {
+  InvalidInputError,
+  NotAllowedError,
+} from '#domain/errors/domain-error';
 
 /**
  * The rank rules on `POST`, `PATCH` and `DELETE /v1/roles` (#4071), walked as
@@ -43,7 +46,7 @@ describe('RbacService rank rules (#4071)', () => {
             'chapter-config:manage',
           ],
         }),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(roleRepo.update).not.toHaveBeenCalled();
     });
 
@@ -52,7 +55,7 @@ describe('RbacService rank rules (#4071)', () => {
         service.updateAsMember(ROLE.riskChair, CHAPTER_ID, USER.riskChair, {
           tier_id: TIER.board,
         }),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
     });
 
     it("cannot edit another chair's role, which ranks level with theirs", async () => {
@@ -60,7 +63,7 @@ describe('RbacService rank rules (#4071)', () => {
         service.updateAsMember(ROLE.socialChair, CHAPTER_ID, USER.riskChair, {
           name: 'Party chair',
         }),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
     });
 
     it('cannot move a role below them up into their own tier', async () => {
@@ -68,7 +71,7 @@ describe('RbacService rank rules (#4071)', () => {
         service.updateAsMember(ROLE.brother, CHAPTER_ID, USER.riskChair, {
           tier_id: TIER.chairs,
         }),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
     });
 
     it('edits a role below them with permissions they hold', async () => {
@@ -94,7 +97,7 @@ describe('RbacService rank rules (#4071)', () => {
         service.updateAsMember(ROLE.brother, CHAPTER_ID, USER.riskChair, {
           permission_overrides: { 'billing:manage': true },
         }),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
     });
 
     it('cannot switch on an override for a permission they lack, even one the tier already grants', async () => {
@@ -131,13 +134,13 @@ describe('RbacService rank rules (#4071)', () => {
           permissions: [],
           tier_id: TIER.chairs,
         }),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       await expect(
         service.createAsMember(CHAPTER_ID, USER.riskChair, {
           name: 'Bookkeeper',
           permissions: ['billing:view'],
         }),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       await service.createAsMember(CHAPTER_ID, USER.riskChair, {
         name: 'House manager',
         permissions: [],
@@ -151,7 +154,7 @@ describe('RbacService rank rules (#4071)', () => {
     it('deletes only roles below them', async () => {
       await expect(
         service.deleteAsMember(ROLE.socialChair, CHAPTER_ID, USER.riskChair),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       await service.deleteAsMember(ROLE.pledge, CHAPTER_ID, USER.riskChair);
       expect(roleRepo.delete).toHaveBeenCalledWith(CHAPTER_ID, ROLE.pledge);
     });
@@ -164,7 +167,7 @@ describe('RbacService rank rules (#4071)', () => {
           service.updateAsMember(roleId, CHAPTER_ID, USER.vicePresident, {
             color: null,
           }),
-        ).rejects.toBeInstanceOf(ForbiddenException);
+        ).rejects.toBeInstanceOf(NotAllowedError);
       }
     });
 
@@ -194,7 +197,7 @@ describe('RbacService rank rules (#4071)', () => {
           USER.vicePresident,
           { tier_id: TIER.board },
         ),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
     });
   });
 
@@ -216,12 +219,12 @@ describe('RbacService rank rules (#4071)', () => {
         service.updateAsMember(ROLE.president, CHAPTER_ID, USER.president, {
           permission_overrides: { '*': null },
         }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       await expect(
         service.updateAsMember(ROLE.vicePresident, CHAPTER_ID, USER.president, {
           permission_overrides: { '*': true },
         }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
     });
   });
 
@@ -253,7 +256,7 @@ describe('RbacService rank rules (#4071)', () => {
         name: 'Alumni board',
         permissions: [],
       }),
-    ).rejects.toBeInstanceOf(ForbiddenException);
+    ).rejects.toBeInstanceOf(NotAllowedError);
     expect(roleRepo.create).not.toHaveBeenCalled();
   });
 
@@ -263,7 +266,7 @@ describe('RbacService rank rules (#4071)', () => {
         permissions: ['members:view'],
         tier_id: TIER.pledges,
       }),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toBeInstanceOf(InvalidInputError);
   });
 
   it("refuses another chapter's tier and an override that is not a switch", async () => {
@@ -271,12 +274,12 @@ describe('RbacService rank rules (#4071)', () => {
       service.updateAsMember(ROLE.brother, CHAPTER_ID, USER.president, {
         tier_id: 'tier-of-another-chapter',
       }),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toBeInstanceOf(InvalidInputError);
     await expect(
       service.updateAsMember(ROLE.brother, CHAPTER_ID, USER.president, {
         permission_overrides: { 'tasks:manage': 'yes' as unknown as boolean },
       }),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toBeInstanceOf(InvalidInputError);
   });
 
   it('refuses a member with no role in the chapter', async () => {
@@ -284,7 +287,7 @@ describe('RbacService rank rules (#4071)', () => {
       service.updateAsMember(ROLE.pledge, CHAPTER_ID, 'user-stranger', {
         name: 'x',
       }),
-    ).rejects.toBeInstanceOf(ForbiddenException);
+    ).rejects.toBeInstanceOf(NotAllowedError);
   });
 
   // #5820: every member holds Everyone, so its members:view is the floor a
@@ -319,7 +322,7 @@ describe('RbacService rank rules (#4071)', () => {
           permissions: ['service:log'],
         }),
       ).rejects.toMatchObject({
-        response: expect.objectContaining({ code: 'role.everyone_fixed' }),
+        body: expect.objectContaining({ code: 'role.everyone_fixed' }),
       });
       expect(roleRepo.update).not.toHaveBeenCalled();
     });
@@ -331,14 +334,14 @@ describe('RbacService rank rules (#4071)', () => {
           permission_overrides: { 'members:view': false },
         }),
       ).rejects.toMatchObject({
-        response: expect.objectContaining({ code: 'role.everyone_fixed' }),
+        body: expect.objectContaining({ code: 'role.everyone_fixed' }),
       });
       await expect(
         service.updateAsMember(EVERYONE, CHAPTER_ID, USER.president, {
           permission_overrides: { 'members:view': null },
         }),
       ).rejects.toMatchObject({
-        response: expect.objectContaining({ code: 'role.everyone_fixed' }),
+        body: expect.objectContaining({ code: 'role.everyone_fixed' }),
       });
       expect(roleRepo.update).not.toHaveBeenCalled();
     });

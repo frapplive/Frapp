@@ -7,6 +7,7 @@ import {
   queryOptions,
 } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
+import { firstVisibleRushStage, rushBidGivenStage } from "@repo/validation";
 import {
   useActiveChapterId,
   useFrappClient,
@@ -121,6 +122,14 @@ export function useSaveRushStages() {
   });
 }
 
+/** A prospect's follow-up, cleared. */
+const NO_FOLLOW_UP = {
+  follow_up_on: null,
+  follow_up_note: null,
+  follow_up_user_id: null,
+  follow_up_user_name: null,
+} satisfies Partial<RushPipelineCandidate>;
+
 /**
  * Patch one prospect in the cached pipeline, for an optimistic write; the
  * returned function puts the old pipeline back.
@@ -130,7 +139,10 @@ function useOptimisticCandidate() {
   const chapterId = useActiveChapterId();
   return async (
     candidateId: string,
-    patch: (candidate: RushPipelineCandidate) => RushPipelineCandidate,
+    patch: (
+      candidate: RushPipelineCandidate,
+      stages: readonly RushStage[],
+    ) => RushPipelineCandidate,
   ) => {
     const key = rushPipelineKeys.pipeline(chapterId);
     await queryClient.cancelQueries({ queryKey: key });
@@ -139,7 +151,9 @@ function useOptimisticCandidate() {
       queryClient.setQueryData<RushPipeline>(key, {
         ...previous,
         candidates: previous.candidates.map((candidate) =>
-          candidate.id === candidateId ? patch(candidate) : candidate,
+          candidate.id === candidateId
+            ? patch(candidate, previous.stages)
+            : candidate,
         ),
       });
     }
@@ -509,10 +523,7 @@ export function useLogRushContact() {
                 input.byName ?? candidate.last_contact_by_name,
             }
           : {}),
-        follow_up_on: null,
-        follow_up_note: null,
-        follow_up_user_id: null,
-        follow_up_user_name: null,
+        ...NO_FOLLOW_UP,
       })),
     onError: (_error, _input, rollback) => rollback?.(),
     onSettled: (_data, _error, input) => {
@@ -629,10 +640,7 @@ export function useClearRushFollowUp() {
     onMutate: (candidateId) =>
       optimistic(candidateId, (candidate) => ({
         ...candidate,
-        follow_up_on: null,
-        follow_up_note: null,
-        follow_up_user_id: null,
-        follow_up_user_name: null,
+        ...NO_FOLLOW_UP,
       })),
     onError: (_error, _candidateId, rollback) => rollback?.(),
     onSettled: invalidate,
@@ -696,116 +704,149 @@ export function useSaveRushSettings() {
   });
 }
 
-// ── Bids (#5973) ─────────────────────────────────────────────────────────────
+// ── Marks: bid given, said no, joined ────────────────────────────────────────
 
-export type RushBid = components["schemas"]["RushBidDto"];
-export type RushBidConfirmationPreview =
-  components["schemas"]["RushBidConfirmationPreviewDto"];
+/** One mark on a prospect, or the undo of one (`rush:bid`). */
+export type RushMark =
+  "bidGiven" | "bidNotGiven" | "saidNo" | "notSaidNo" | "joined" | "notJoined";
 
-type BidAnswer = "decline" | "accept" | "confirm" | "rescind";
+export type RushMarkInput = {
+  candidateId: string;
+  /** The viewer's name, for the optimistic history line. */
+  byName?: string | null;
+};
+
+const NO_ANSWER = {
+  bid_answered_at: null,
+  bid_answered_by_name: null,
+  bid_answered_via: null,
+} satisfies Partial<RushPipelineCandidate>;
+
+const NO_BID = {
+  bid_extended_at: null,
+  bid_extended_by_name: null,
+} satisfies Partial<RushPipelineCandidate>;
 
 /**
- * One bid answer on a prospect: record a decline or an acceptance
- * (`rush:bid`), confirm a recorded acceptance or rescind (`rush:manage`).
- * Each refreshes the pipeline and the chat card's read, which shows the bid.
- * A 409 says, in words, why the bid can't take it now. Extend is
- * `useBidRushCandidate`, the chat card's write.
+ * A prospect as `mark` leaves them, so the cache shows it before the answer:
+ * the API's own moves (`RushMarkService`). A no closes them; a bid given, or
+ * a no taken back, brings a closed prospect back to the working stages.
  */
-function useRushBidAnswer<V>(
-  answer: BidAnswer,
-  body: (vars: V) => Record<string, unknown> | undefined,
-) {
+function rushMarked(
+  candidate: RushPipelineCandidate,
+  mark: RushMark,
+  stages: readonly RushStage[],
+  byName: string | null,
+): RushPipelineCandidate {
+  const at = new Date().toISOString();
+  const answer = {
+    bid_answered_at: at,
+    bid_answered_by_name: byName,
+    bid_answered_via: "member" as const,
+  };
+  const closed =
+    stages.find((stage) => stage.key === candidate.stage)?.category ===
+    "closed";
+  const back = closed ? rushBidGivenStage(stages) : undefined;
+  const reopened = back ? { stage: back.key, closed_reason: null } : {};
+  switch (mark) {
+    case "bidGiven":
+      return {
+        ...candidate,
+        ...NO_ANSWER,
+        ...reopened,
+        bid_state: "extended",
+        bid_extended_at: at,
+        bid_extended_by_name: byName,
+      };
+    case "bidNotGiven":
+      return { ...candidate, ...NO_BID, ...NO_ANSWER, bid_state: "none" };
+    case "saidNo": {
+      const into = firstVisibleRushStage(stages, "closed");
+      return {
+        ...candidate,
+        ...answer,
+        ...NO_FOLLOW_UP,
+        bid_state: "declined",
+        ...(into ? { stage: into.key, closed_reason: "not_interested" } : {}),
+      };
+    }
+    case "notSaidNo":
+      return {
+        ...candidate,
+        ...NO_ANSWER,
+        ...reopened,
+        bid_state: "extended",
+      };
+    case "joined":
+      return {
+        ...candidate,
+        ...answer,
+        ...(candidate.bid_state === "none" ? NO_BID : {}),
+        bid_state: "accepted",
+      };
+    case "notJoined":
+      return {
+        ...candidate,
+        ...NO_ANSWER,
+        bid_state: candidate.bid_extended_at === null ? "none" : "extended",
+      };
+  }
+}
+
+function sendRushMark(client: FrappClient, mark: RushMark, id: string) {
+  const params = { path: { id } };
+  switch (mark) {
+    case "bidGiven":
+      return client.POST("/v1/rush/candidates/{id}/bid", { params });
+    case "bidNotGiven":
+      return client.DELETE("/v1/rush/candidates/{id}/bid", { params });
+    case "saidNo":
+      return client.POST("/v1/rush/candidates/{id}/bid/decline", { params });
+    case "notSaidNo":
+      return client.DELETE("/v1/rush/candidates/{id}/bid/decline", { params });
+    case "joined":
+      return client.POST("/v1/rush/candidates/{id}/joined", { params });
+    case "notJoined":
+      return client.DELETE("/v1/rush/candidates/{id}/joined", { params });
+  }
+}
+
+/**
+ * Mark a prospect (`rush:bid`): bid given, said no or joined, or undo one.
+ * The pipeline shows it at once and puts it back if the server refuses, which
+ * it does in words for a member (someone else marked them first). The answer
+ * carries no stage, so the pipeline is read again, and so is the chat card's
+ * read, whose badge shows the same mark. A mark and its undo pressed one
+ * after the other go in that order, and are read again after the last, as
+ * {@link useSetRushCandidateTags} does.
+ */
+export function useRushMark(mark: RushMark) {
   const client = useFrappClient();
+  const queryClient = useQueryClient();
   const chapterId = useActiveChapterId();
-  const queryClient = useQueryClient();
+  const invalidate = useRushInvalidate();
+  const optimistic = useOptimisticCandidate();
   return useMutation({
-    mutationKey: ["rush", "bid", answer],
-    mutationFn: async (vars: V & { candidateId: string }) => {
-      const path = `/v1/rush/candidates/{id}/bid/${answer}` as const;
-      const { data, error } = await client.POST(path, {
-        params: { path: { id: vars.candidateId } },
-        // Each route types its own body; this one helper sends all four.
-        body: body(vars) as never,
+    mutationKey: ["rush", "mark", mark],
+    scope: { id: "rush-mark" },
+    mutationFn: async ({ candidateId }: RushMarkInput) => {
+      const { error } = await sendRushMark(client, mark, candidateId);
+      if (error) throw error;
+    },
+    onMutate: ({ candidateId, byName }) =>
+      optimistic(candidateId, (candidate, stages) =>
+        rushMarked(candidate, mark, stages, byName ?? null),
+      ),
+    onError: (_error, _input, rollback) => rollback?.(),
+    onSettled: (_data, _error, { candidateId }) => {
+      void queryClient.invalidateQueries({
+        queryKey: rushKeys.detail(chapterId, candidateId),
       });
-      if (error) throw error;
-      return data as RushBid;
-    },
-    onSettled: (_data, _error, vars) =>
-      Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: rushPipelineKeys.pipeline(chapterId),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: rushKeys.detail(chapterId, vars.candidateId),
-        }),
-      ]),
-  });
-}
-
-/** Record a decline the PNM gave on paper or aloud (`rush:bid`). */
-export function useRecordRushDecline() {
-  return useRushBidAnswer<object>("decline", () => undefined);
-}
-
-/**
- * Record an acceptance (`rush:bid`): it waits, "Waiting to confirm", and
- * the PNM is emailed a one-tap link at once when there is an email.
- */
-export function useRecordRushAcceptance() {
-  return useRushBidAnswer<{ email: string | null }>("accept", (vars) => ({
-    email: vars.email,
-  }));
-}
-
-/** Confirm a recorded acceptance (`rush:manage`); the PNM is invited. */
-export function useConfirmRushAcceptance() {
-  return useRushBidAnswer<object>("confirm", () => undefined);
-}
-
-/** Take back an open bid, with a reason (`rush:manage`). */
-export function useRescindRushBid() {
-  return useRushBidAnswer<{ reason: string }>("rescind", (vars) => ({
-    reason: vars.reason,
-  }));
-}
-
-/**
- * The PNM's one-tap page (#5973): what the emailed link's token shows, with
- * no account. A 404 means the link no longer confirms anything.
- */
-export function useRushBidConfirmationPreview(token: string | null) {
-  const client = useFrappClient();
-  return useQuery({
-    queryKey: ["rush", "bid-confirmation", token],
-    queryFn: async ({ signal }) => {
-      const { data, error } = await client.POST(
-        "/v1/rush/bid-confirmations/preview",
-        { body: { token: token! }, signal },
-      );
-      if (error) throw error;
-      return data;
-    },
-    enabled: !!token,
-    retry: false,
-  });
-}
-
-/** The PNM's tap: confirms the acceptance a member recorded. */
-export function useConfirmRushBidByToken() {
-  const client = useFrappClient();
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationKey: ["rush", "bid-confirmation", "confirm"],
-    mutationFn: async (token: string) => {
-      const { data, error } = await client.POST(
-        "/v1/rush/bid-confirmations/confirm",
-        { body: { token } },
-      );
-      if (error) throw error;
-      return data;
-    },
-    onSuccess: (preview, token) => {
-      queryClient.setQueryData(["rush", "bid-confirmation", token], preview);
+      // This mark still counts as running here.
+      if (queryClient.isMutating({ mutationKey: ["rush", "mark"] }) <= 1) {
+        void invalidate();
+      }
     },
   });
 }

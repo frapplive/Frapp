@@ -1,4 +1,3 @@
-import { BadRequestException } from '@nestjs/common';
 import { TestingModule } from '@nestjs/testing';
 import { createUnguardedTestingModule } from '#test/helpers/guard-stubs.factory';
 import type { Response } from 'express';
@@ -8,6 +7,7 @@ import {
   type SearchResult,
 } from '../../application/services/search.service';
 import type { Event } from '#domain/entities/event.entity';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 describe('SearchController', () => {
   let controller: SearchController;
@@ -238,7 +238,7 @@ describe('SearchController', () => {
       async (_, filters) => {
         await expect(
           run(...(filters as unknown as [unknown])),
-        ).rejects.toBeInstanceOf(BadRequestException);
+        ).rejects.toBeInstanceOf(InvalidInputError);
         expect(searchService.searchWithinBudget).not.toHaveBeenCalled();
       },
     );

@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { Logger, NotFoundException } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import {
   REPORTS_BUCKET,
   REPORT_URL_TTL_SECONDS,
@@ -9,6 +9,7 @@ import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.inte
 import { STORAGE_PROVIDER } from '#domain/adapters/storage.interface';
 import { REPORT_PDF_RENDERER } from '#domain/adapters/pdf.interface';
 import { ROSTER_COLUMNS } from '#domain/constants/report-columns';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 describe('ReportExportService', () => {
   let service: ReportExportService;
@@ -206,7 +207,7 @@ describe('ReportExportService', () => {
 
     await expect(
       service.exportPdf('missing', 'roster', ROSTER_COLUMNS, rows),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    ).rejects.toBeInstanceOf(NotFoundError);
 
     expect(renderer.render).not.toHaveBeenCalled();
     expect(storage.uploadFile).not.toHaveBeenCalled();

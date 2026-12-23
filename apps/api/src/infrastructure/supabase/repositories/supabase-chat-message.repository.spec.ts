@@ -280,7 +280,7 @@ describe('SupabaseChatMessageRepository — tenant scope', () => {
   });
 
   it('findById filters on the message id alone', async () => {
-    // Characterisation. `ChatService.assertMessageAccess` loads the message,
+    // Characterisation. `ChannelAccessService.assertMessageAccess` loads the message,
     // then runs `assertChannelAccess(message.channel_id, chapterId, …)` and
     // rewrites a cross-chapter miss as 404.
     const foreign = await repo.findById(POLL_A);

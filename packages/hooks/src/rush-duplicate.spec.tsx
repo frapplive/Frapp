@@ -212,10 +212,10 @@ describe("rushCompareRows", () => {
   it("crosses out a bid on the sign-up, which a merge doesn't carry over", () => {
     expect(rows()("bid")).toBeUndefined();
     expect(rows({ form: { bid_state: "declined" } })("bid")).toEqual({
-      form: { text: "Declined", kept: false },
+      form: { text: "Said no", kept: false },
       added: { text: null, kept: true },
     });
-    expect(rows({ added: { bid_state: "expired" } })("bid")?.added.kept).toBe(
+    expect(rows({ added: { bid_state: "extended" } })("bid")?.added.kept).toBe(
       true,
     );
   });
@@ -473,8 +473,8 @@ describe("useRushCompare", () => {
   });
 
   it.each([
-    ["extended", "Rescind the bid first"],
-    ["accepted", "Rescind the bid first"],
+    ["extended", "Undo the bid first"],
+    ["accepted", "Undo that they joined first"],
     ["declined", null],
   ] as const)("with the sign-up's bid %s, Merge waits on: %s", (bid, unmet) => {
     const { result } = compare(

@@ -17,7 +17,7 @@
  *     silently lost.
  *
  * `clientId` (a UUID generated client-side and persisted here) doubles as the
- * `chat_messages.client_message_id`, which `ChatService.sendMessage` dedupes on — so
+ * `chat_messages.client_message_id`, which `ChatSendService.sendMessage` dedupes on — so
  * retries are idempotent end-to-end.
  *
  * ## Every row is scoped, and the scope is the primary key (#2226)
@@ -56,7 +56,7 @@
  * thread a chapter it never otherwise needs.
  *
  * The outbox is different, because a flush is a *send* and sends carry the
- * active chapter in a header. `ChatService.sendMessage` runs
+ * active chapter in a header. `ChatSendService.sendMessage` runs
  * `assertChannelAccess(channel_id, chapter_id, …)`, so a row queued in chapter 1
  * and flushed while the client is on chapter 2 is rejected 4xx, marked `failed`,
  * and shown to the member as a message that would not send — a legitimate
@@ -318,7 +318,7 @@ export type ChatOutbox = OutboxStore & {
  * `!ctx.userId` before it ever reaches `enqueue`. What is left is a member with
  * **no active chapter** who still has a channel id — a deep link, since a
  * channel list needs the chapter — and such a send cannot succeed anyway:
- * `ChatService.sendMessage` checks the chapter header against the channel, so
+ * `ChatSendService.sendMessage` checks the chapter header against the channel, so
  * there is nothing here to lose by refusing loudly.
  */
 const INERT_OUTBOX: ChatOutbox = {

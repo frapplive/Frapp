@@ -33,10 +33,10 @@ export const CHAT_MESSAGE_KINDS = [
   'find_time',
   // Posted minutes sent to a channel (#7285): a link with the meeting's
   // name and day, never the minutes' words. Written only by
-  // `POST /v1/meetings/{id}/send` (`ChatService.sendMinutesCard`).
+  // `POST /v1/meetings/{id}/send` (`ChatCardService.sendMinutesCard`).
   'minutes',
-  // A prospect's yes to a bid in the # Rush channel (#6561). Written only by
-  // `BidWelcomeService`; a build that doesn't know it shows `content`.
+  // A prospect's yes to a bid, on old messages (#6561), which read as their
+  // `content`. Nothing writes it.
   'bid_accepted',
   // The day's sign-ups in the recruitment card channel (#5985): the day, and
   // nobody's name. Written only by `RushSignupsCardService`,
@@ -129,7 +129,7 @@ export interface ChatChannel {
    * Always formal (#3787): every member sees this channel in the formal
    * (cozy) display, whatever display they picked, and can't override it
    * here. Set by the channel's creator or a `channels:manage` holder
-   * (`ChatService.setDisplayLock`); never on a DM or group DM.
+   * (`ChatChannelService.setDisplayLock`); never on a DM or group DM.
    * `spec/behavior/chat/README.md` § Always formal.
    */
   display_locked: boolean;
@@ -423,7 +423,7 @@ export interface ChatForwardedGif {
 
 /**
  * What a forward holds of the message it copies (#4864). Built by
- * `ChatService.forwardMessage`, never taken from a client.
+ * `ChatForwardService.forwardMessage`, never taken from a client.
  */
 export interface ChatForwardedMessage {
   /** The original message. */

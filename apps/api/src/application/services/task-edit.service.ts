@@ -1,11 +1,4 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { TASK_REPOSITORY } from '#domain/repositories/task.repository.interface';
 import type { ITaskRepository } from '#domain/repositories/task.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
@@ -47,6 +40,11 @@ import { type UpdateTaskInput } from './task-inputs';
 import { TaskViewService } from './task-view.service';
 import { TaskPhotoService } from './task-photo.service';
 import { TaskNoticeService } from './task-notice.service';
+import {
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 /** Changes to one task after it is made: its fields, its subtasks, its removal. */
 @Injectable()
@@ -95,14 +93,14 @@ export class TaskEditService {
     done: boolean,
   ): Promise<TaskSubtask> {
     const task = await this.taskRepo.findById(taskId, chapterId);
-    if (!task) throw new NotFoundException('Task not found');
+    if (!task) throw new NotFoundError('Task not found');
     if (task.assignee_id !== userId && !isAdmin) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'Only the assignee or an admin can check off subtasks',
       );
     }
     if (task.points_awarded) {
-      throw new BadRequestException('This task is already confirmed');
+      throw new InvalidInputError('This task is already confirmed');
     }
     const updated = await this.taskRepo.setSubtaskDone(
       chapterId,
@@ -110,7 +108,7 @@ export class TaskEditService {
       subtaskId,
       done ? new Date().toISOString() : null,
     );
-    if (!updated) throw new NotFoundException('Subtask not found');
+    if (!updated) throw new NotFoundError('Subtask not found');
     return updated;
   }
 
@@ -121,14 +119,14 @@ export class TaskEditService {
     title: string,
   ): Promise<TaskSubtask> {
     const task = await this.taskRepo.findById(taskId, chapterId);
-    if (!task) throw new NotFoundException('Task not found');
+    if (!task) throw new NotFoundError('Task not found');
     if (task.points_awarded) {
-      throw new BadRequestException('This task is already confirmed');
+      throw new InvalidInputError('This task is already confirmed');
     }
     const [clean] = checkedSubtaskTitles([title]);
     const existing = await this.taskRepo.findSubtasks(chapterId, [taskId]);
     if (existing.length >= TASK_SUBTASKS_MAX) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `A task can have up to ${TASK_SUBTASKS_MAX} subtasks`,
       );
     }
@@ -150,16 +148,16 @@ export class TaskEditService {
     chapterId: string,
   ): Promise<void> {
     const task = await this.taskRepo.findById(taskId, chapterId);
-    if (!task) throw new NotFoundException('Task not found');
+    if (!task) throw new NotFoundError('Task not found');
     if (task.points_awarded) {
-      throw new BadRequestException('This task is already confirmed');
+      throw new InvalidInputError('This task is already confirmed');
     }
     const removed = await this.taskRepo.deleteSubtask(
       chapterId,
       taskId,
       subtaskId,
     );
-    if (!removed) throw new NotFoundException('Subtask not found');
+    if (!removed) throw new NotFoundError('Subtask not found');
   }
 
   /**
@@ -186,11 +184,11 @@ export class TaskEditService {
     checkedLinks?: FrappLink[],
   ): Promise<TaskView> {
     const task = await this.taskRepo.findById(id, chapterId);
-    if (!task) throw new NotFoundException('Task not found');
+    if (!task) throw new NotFoundError('Task not found');
     // A group follows as one task (#5473): who it is from changes on every
     // copy with `scope: "group"`, never on one member's copy.
     if (task.group_id && input.followed_by !== undefined) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Change who a group task is from on every copy, with scope "group"',
       );
     }
@@ -219,7 +217,7 @@ export class TaskEditService {
   ): Promise<Task> {
     const id = task.id;
     if (task.points_awarded) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'This task is already confirmed, so it can no longer change',
       );
     }
@@ -228,7 +226,7 @@ export class TaskEditService {
 
     if (input.title !== undefined) {
       const title = input.title?.trim();
-      if (!title) throw new BadRequestException('A task needs a title');
+      if (!title) throw new InvalidInputError('A task needs a title');
       if (title !== task.title) patch.title = title;
     }
 
@@ -245,7 +243,7 @@ export class TaskEditService {
     if (input.due_date !== undefined || input.due_at !== undefined) {
       // Null takes the due date off (#5761); a repeating copy keeps its day.
       if (input.due_date === null && task.series_id !== null) {
-        throw new BadRequestException(TASK_REPEAT_NEEDS_DUE_DATE);
+        throw new InvalidInputError(TASK_REPEAT_NEEDS_DUE_DATE);
       }
       const dueDate = checkedDueDate(
         (input.due_date === undefined ? task.due_date : input.due_date)?.slice(
@@ -333,16 +331,14 @@ export class TaskEditService {
 
     if (reassigned) {
       if (!input.assignee_id) {
-        throw new BadRequestException('A task needs an assignee');
+        throw new InvalidInputError('A task needs an assignee');
       }
       const member = await this.memberRepo.findByUserAndChapter(
         input.assignee_id,
         chapterId,
       );
       if (!member) {
-        throw new BadRequestException(
-          'Assignee must be a member of the chapter',
-        );
+        throw new InvalidInputError('Assignee must be a member of the chapter');
       }
       patch.assignee_id = input.assignee_id;
       patch.status = TaskStatus.TODO;
@@ -382,7 +378,7 @@ export class TaskEditService {
       Object.keys(patch).length > 0 ? patch : { title: task.title },
     );
     if (!updated) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'This task was confirmed while you were editing it, so it can no longer change',
       );
     }
@@ -462,7 +458,7 @@ export class TaskEditService {
   async delete(id: string, chapterId: string): Promise<void> {
     const task = await this.taskRepo.findById(id, chapterId);
     if (!task) {
-      throw new NotFoundException('Task not found');
+      throw new NotFoundError('Task not found');
     }
     const photos = await this.taskRepo.findPhotos(chapterId, [id]);
     // The rows go with the task (on delete cascade); the objects after.

@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -41,6 +42,8 @@ const state = vi.hoisted(() => ({
   pipeline: undefined as unknown,
   hold: null as string | null,
   move: vi.fn(),
+  mark: vi.fn(),
+  toast: vi.fn(),
   layout: "grid" as "grid" | "list",
   vocabulary: undefined as Record<string, string> | undefined,
   params: new URLSearchParams(),
@@ -55,6 +58,10 @@ const state = vi.hoisted(() => ({
   updateForm: vi.fn(),
 }));
 
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
+}));
 vi.mock("@/lib/address/address", () => ({
   pushAddress: (changes: unknown) => state.pushAddress(changes),
   replaceAddress: (changes: unknown) => state.replaceAddress(changes),
@@ -134,16 +141,29 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     refetch: () => Promise.resolve(),
   }),
   useViewerUserId: () => "me",
+}));
+// The marks, the move and the add are read inside `@repo/hooks`, past a
+// barrel mock.
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  useViewerUserId: () => "me",
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
   useMemberDisplayNames: () => ({
-    nameFor: (id: string) => id,
+    nameFor: (id: string) => (id === "me" ? "Finn Gallagher" : id),
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
 }));
-// The move and the add are read inside `@repo/hooks`, past a barrel mock.
 vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-rush-pipeline")>()),
   useMoveRushStage: () => ({ mutate: state.move }),
+  useRushMark: (mark: string) => ({
+    mutateAsync: async (input: unknown) => state.mark(mark, input),
+    isPending: false,
+  }),
+  useSetRushFollowUp: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useAddRushProspect: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("@repo/hooks/list-layout", () => ({
@@ -251,6 +271,8 @@ beforeEach(() => {
   state.pipeline = bigPipeline();
   state.hold = null;
   state.move = vi.fn();
+  state.mark = vi.fn(async () => ({}));
+  state.toast.mockReset();
   state.layout = "grid";
   state.vocabulary = undefined;
   state.params = new URLSearchParams();
@@ -312,15 +334,13 @@ describe("Recruitment's board (R14Board)", () => {
     );
   });
 
-  it("gives a card one symbol, due before quiet before waiting, and stars only with results", () => {
+  it("gives a card one symbol, due before quiet, and stars only with results", () => {
     state.pipeline = {
       ...bigPipeline(),
       candidates: [
         prospect("due", {
           display_name: "Owen Tran",
           follow_up_on: TODAY,
-          bid_state: "extended",
-          bid_acceptance_recorded_at: new Date().toISOString(),
           rating_average: 4.25,
           rating_count: 4,
         }),
@@ -333,7 +353,7 @@ describe("Recruitment's board (R14Board)", () => {
     render(<RecruitmentPage />);
     const owen = screen.getByText("Owen Tran").closest("li")!;
     const symbols = within(owen).getAllByRole("button", {
-      name: /Follow-up|Waiting|Needs/,
+      name: /Follow-up|Needs/,
     });
     expect(symbols).toHaveLength(1);
     expect(symbols[0]).toHaveAccessibleName("Follow-up today");
@@ -429,6 +449,117 @@ describe("Recruitment's board (R14Board)", () => {
     );
   });
 
+  it("draws Bid given while someone is in it, whose card's ring marks them joined", async () => {
+    const user = userEvent.setup();
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    state.permissions = [...EXEC, "rush:bid"];
+    state.pipeline = {
+      ...bigPipeline(),
+      candidates: [
+        prospect("oscar", {
+          display_name: "Oscar Lindgren",
+          stage: "bid_ready",
+          bid_state: "extended",
+          bid_extended_at: yesterday.toISOString(),
+          rating_average: 4.6,
+          rating_count: 5,
+        }),
+        prospect("owen", { display_name: "Owen Tran" }),
+        prospect("nolan", {
+          display_name: "Nolan Fitch",
+          stage: "bid_ready",
+          bid_state: "accepted",
+        }),
+      ],
+    };
+    render(<RecruitmentPage />);
+    const given = within(column("Bid given"));
+    expect(given.getAllByRole("listitem")).toHaveLength(1);
+    expect(given.getByText("Bid given yesterday")).toBeInTheDocument();
+    expect(given.queryByLabelText(/^Rated/)).toBeNull();
+    expect(given.getByRole("listitem")).toHaveAttribute("draggable", "false");
+    expect(within(column("Bid ready")).getByText("0")).toBeInTheDocument();
+    // Joined people are behind their count, and nobody is closed.
+    expect(screen.queryByText("Nolan Fitch")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "1 joined" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /closed$/ })).toBeNull();
+
+    // One ring on the board: nobody else was given a bid.
+    await user.click(screen.getByRole("button", { name: /^Mark joined/ }));
+    expect(state.mark).toHaveBeenCalledExactlyOnceWith("joined", {
+      candidateId: "oscar",
+      byName: "Finn Gallagher",
+    });
+    // The press is the ring's, not the card's.
+    expect(state.pushAddress).not.toHaveBeenCalled();
+    await waitFor(() => expect(state.toast).toHaveBeenCalledOnce());
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Marked Oscar joined",
+        action: expect.objectContaining({ label: "Undo" }),
+      }),
+    );
+    state.toast.mock.calls[0]![0].action.onAction();
+    await waitFor(() =>
+      expect(state.mark).toHaveBeenLastCalledWith(
+        "notJoined",
+        expect.objectContaining({ candidateId: "oscar" }),
+      ),
+    );
+    cleanup();
+
+    state.mark = vi.fn().mockRejectedValue({ statusCode: 409 });
+    render(<RecruitmentPage />);
+    await user.click(screen.getByRole("button", { name: /^Mark joined/ }));
+    await waitFor(() =>
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({ line: "Couldn't mark them joined." }),
+      ),
+    );
+  });
+
+  it("moves the keyboard to the next card when a ring takes one away", async () => {
+    const user = userEvent.setup();
+    state.permissions = [...EXEC, "rush:bid"];
+    const given = { stage: "bid_ready", bid_state: "extended" } as const;
+    state.pipeline = {
+      ...bigPipeline(),
+      candidates: [
+        prospect("a", { display_name: "Ada Lane", ...given }),
+        prospect("b", { display_name: "Ben Ortiz", ...given }),
+      ],
+    };
+    render(<RecruitmentPage />);
+    const ring = (name: string) =>
+      screen.getByRole("button", { name: `Mark joined: ${name}` });
+    ring("Ada Lane").focus();
+    await user.keyboard("{Enter}");
+    expect(document.activeElement).toHaveTextContent("Ben Ortiz");
+    ring("Ben Ortiz").focus();
+    await user.keyboard("{Enter}");
+    expect(document.activeElement).toHaveTextContent("Ada Lane");
+  });
+
+  it("draws no ring without rush:bid, or while paid writes are held", () => {
+    state.pipeline = {
+      ...bigPipeline(),
+      candidates: [
+        prospect("oscar", { stage: "bid_ready", bid_state: "extended" }),
+      ],
+    };
+    render(<RecruitmentPage />);
+    expect(column("Bid given")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Mark joined/ })).toBeNull();
+    cleanup();
+    state.permissions = [...EXEC, "rush:bid"];
+    state.hold = "Payment past due";
+    render(<RecruitmentPage />);
+    expect(screen.queryByRole("button", { name: /^Mark joined/ })).toBeNull();
+  });
+
   it("lets nobody drag while the chapter's paid writes are held", () => {
     state.hold = "Payment past due";
     render(<RecruitmentPage />);
@@ -521,14 +652,15 @@ describe("Recruitment's Summary and Sign-ups (3G6, #7499)", () => {
     pipeline.candidates[1] = prospect("out", {
       stage: "bid_ready",
       bid_state: "extended",
+      bid_extended_at: new Date().toISOString(),
     });
     state.pipeline = pipeline;
     render(<RecruitmentPage />);
     await userEvent.click(screen.getByRole("tab", { name: "Summary" }));
     expect(within(tile("open")).getByText("Open")).toBeInTheDocument();
     expect(within(tile("open")).getByText("63")).toBeInTheDocument();
-    expect(within(tile("bidsOut")).getByText("1")).toBeInTheDocument();
-    expect(within(tile("accepted")).getByText("1")).toBeInTheDocument();
+    expect(within(tile("bidsGiven")).getByText("1")).toBeInTheDocument();
+    expect(within(tile("joined")).getByText("1")).toBeInTheDocument();
     expect(screen.getByLabelText("New: 18")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Filter" })).toBeNull();
     expect(screen.queryByRole("searchbox")).toBeNull();
@@ -853,6 +985,29 @@ describe("Recruitment's List (3G2, #7473)", () => {
     render(<RecruitmentPage />);
     await userEvent.click(screen.getByRole("button", { name: "3 closed" }));
     expect(state.setLayout).toHaveBeenCalledWith("list");
+  });
+
+  it("opens the ones who joined as a list from the header's count", async () => {
+    state.layout = "list";
+    state.pipeline = {
+      ...bigPipeline(),
+      candidates: [
+        prospect("a", { display_name: "Owen Tran" }),
+        prospect("b", {
+          display_name: "Nolan Fitch",
+          stage: "bid_ready",
+          bid_state: "accepted",
+        }),
+      ],
+    };
+    render(<RecruitmentPage />);
+    const list = screen.getByRole("list", { name: "List stand-in" });
+    expect(within(list).queryByText("Nolan Fitch")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "1 joined" }));
+    const names = within(
+      screen.getByRole("list", { name: "List stand-in" }),
+    ).getAllByRole("listitem");
+    expect(names.map((item) => item.textContent)).toEqual(["Nolan Fitch"]);
   });
 
   it("shows the closed list with its reasons once Stage is Closed", async () => {

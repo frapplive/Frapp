@@ -30,17 +30,15 @@ export type YourRoomAccount = {
 /**
  * Your room's real first and last name (#8209), one rule for the web's
  * dialog and the phone's screen: the boxes start from the account's own
- * name, else the offered one (`realNameStart`); a locked name shows
- * read-only; Continue is ready once both parts are a name
- * (`realNameReady`); a part's line shows once the member has left its box; and
- * `save` sends both parts every time, changed or not, through the screen's
- * `useUpdateUser`, since that is what confirms the name. Called before the
- * account has answered too (hooks can't wait), when it reads as an empty,
- * unlocked name.
+ * name (`realNameStart`); a locked name shows read-only; Continue is ready
+ * once both parts are a name (`realNameReady`); a part's line shows once the
+ * member has left its box; and `save` sends both parts every time, changed or
+ * not, through the screen's `useUpdateUser`, since that is what confirms the
+ * name. Called before the account has answered too (hooks can't wait), when it
+ * reads as an empty, unlocked name.
  */
 export function useYourRoomName(
   me: YourRoomAccount | undefined,
-  offered: NameParts | null,
   /**
    * The chapter's nicknames as `useOwnNickname` reads them (#8231): whether
    * they show, and the member's own. Absent until read, when nothing is
@@ -57,7 +55,7 @@ export function useYourRoomName(
   const [keep, setKeep] = useState(true);
 
   const locked = isDisplayNameLocked(me);
-  const start = realNameStart(me ?? {}, offered);
+  const start = realNameStart(me ?? {});
   const name = locked ? start : (draft ?? start);
   const ready = locked || realNameReady(name);
   // The old name a member chose, offered as their nickname (Paul's pick

@@ -26,7 +26,7 @@ export interface RushCandidateLike {
   id: string;
   stage: string;
   closed_reason?: RushClosedReason | null;
-  /** The bid's full state (#5973), which places a card past its stage. */
+  /** Bid given and joined place a prospect past their stage. */
   bid_state?: RushBidState;
   created_at: string;
 }
@@ -49,8 +49,10 @@ export interface RushPipelineAccess {
   readNotes: boolean;
   /** Vote and rate (`rush:vote`). */
   vote: boolean;
-  /** Extend a bid, record a decline or an acceptance (`rush:bid`). */
+  /** Mark a bid given, said no or joined, and undo a mark (`rush:bid`). */
   bid: boolean;
+  /** Invite a prospect to the chapter on Frapp (`members:invite`). */
+  invite: boolean;
   /** See vote counts and rating averages (`rush:view_results`). */
   viewResults: boolean;
   /** Edit stages and tags; delete anyone's note (`rush:manage`). */
@@ -71,92 +73,143 @@ export function rushPipelineAccess(
     readNotes: may("rush:read_notes"),
     vote: may("rush:vote"),
     bid: may("rush:bid"),
+    invite: may("members:invite"),
     viewResults: may("rush:view_results"),
     manage: may("rush:manage"),
   };
 }
 
-/** One column of the board. Closed stages fold into one column. */
-export interface RushBoardColumn<S extends RushStageView = RushStageView> {
-  /**
-   * A stage key, `"closed"` for the folded column, or
-   * {@link RUSH_BID_COLUMN} for the open bids.
-   */
-  id: string;
-  label: string;
+/** Stages a prospect can be counted against: `category` and `key`. */
+interface RushStageKeyLike {
+  key: string;
   category: RushStageCategory;
-  /**
-   * The stages the column holds: one, or every Closed stage. None for the
-   * Bid extended column, which nothing is dropped into.
-   */
-  stages: S[];
-  /** The Bid extended column (#5973). */
-  bid?: boolean;
 }
 
-/** The Bid extended column's id; no stage key can be it (keys are slugs). */
-export const RUSH_BID_COLUMN = "bid-extended";
+/** Every Closed stage as one group, whatever a chapter calls them. */
+export const RUSH_CLOSED_LABEL = "Closed";
+
+/** What each bid state says, wherever a screen names it. */
+export const RUSH_BID_STATE_WORDS = {
+  extended: "Bid given",
+  accepted: "Joined",
+  declined: "Said no",
+} as const satisfies Record<Exclude<RushBidState, "none">, string>;
 
 /**
- * A card with an open bid or an accepted one sits in the Bid extended or the
- * Closed column whatever its stage, because only a bid action moves it there
- * (#5973, Winston's UI design v8 § 3b); so it isn't dragged between columns.
- * Its stage still changes from the prospect's panel.
+ * Where a prospect stands, which is where every screen puts them: joined,
+ * else closed, else given a bid, else open in their stage. Joined people are
+ * not closed, whatever stage they were in. Closed comes before a bid given,
+ * so closing a prospect takes them off the board.
  */
-export function rushPlacedByBid(candidate: RushCandidateLike): boolean {
+export type RushStanding = "open" | "given" | "joined" | "closed";
+
+export function rushStanding(
+  candidate: Pick<RushCandidateLike, "stage" | "bid_state">,
+  stages: readonly RushStageKeyLike[],
+): RushStanding {
+  if (candidate.bid_state === "accepted") return "joined";
+  const stage = stages.find((each) => each.key === candidate.stage);
+  if (stage?.category === "closed") return "closed";
+  return candidate.bid_state === "extended" ? "given" : "open";
+}
+
+/**
+ * Whether they joined the chapter on Frapp from an invite, which marks them
+ * joined with nobody's name. A join with no account linked is an older record
+ * of an answer by email, not of someone on Frapp.
+ */
+export function rushJoinedByInvite(candidate: {
+  bid_answered_via: "member" | "pnm" | "system" | null;
+  user_id: string | null;
+}): boolean {
+  return candidate.bid_answered_via === "pnm" && candidate.user_id !== null;
+}
+
+/** One column of the pipeline: a working stage, or a group of prospects. */
+export interface RushBoardColumn<S extends RushStageView = RushStageView> {
+  /** A stage's key, or the group's own id, which no stage's key can be. */
+  id: string;
+  label: string;
+  /** `stage` is one working stage; the rest are {@link RushStanding}s. */
+  kind: "stage" | Exclude<RushStanding, "open">;
+  /**
+   * The stages the column holds: its own, or every Closed one. None for Bid
+   * given and Joined, which only a mark puts anyone in.
+   */
+  stages: S[];
+}
+
+/**
+ * Whether a mark placed this prospect past their stage, so a card isn't
+ * dragged between columns. Their stage still changes from their page.
+ */
+export function rushPlacedByBid(
+  candidate: Pick<RushCandidateLike, "bid_state">,
+): boolean {
   return (
     candidate.bid_state === "extended" || candidate.bid_state === "accepted"
   );
 }
 
 /**
- * The board's columns, in order: each visible working stage, then **Bid
- * extended** while anyone has an open bid (#5973), then one Closed column that
- * holds every Closed stage and every accepted prospect, so the board fits a
- * laptop window however many ways a chapter closes a prospect. A hidden stage
- * that still holds prospects keeps its column, so nobody goes missing; an
- * empty hidden one is left out.
+ * The pipeline's columns, in order: each visible working stage, then Bid
+ * given and Joined while anyone is in them, then one Closed column for every
+ * Closed stage. A hidden stage that still holds prospects keeps its column,
+ * so nobody goes missing; an empty hidden one is left out. The phone's stage
+ * chips are all of them; web's board and the Summary draw
+ * {@link rushOpenColumns}.
  */
 export function rushBoardColumns<S extends RushStageView>(
   stages: readonly S[],
   candidates: readonly RushCandidateLike[],
 ): RushBoardColumn<S>[] {
-  const occupied = new Set(
-    candidates.filter((c) => !rushPlacedByBid(c)).map((c) => c.stage),
-  );
+  const occupied = new Set<string>();
+  const standings = new Set<RushStanding>();
+  for (const candidate of candidates) {
+    const standing = rushStanding(candidate, stages);
+    standings.add(standing);
+    if (standing === "open" || standing === "closed") {
+      occupied.add(candidate.stage);
+    }
+  }
   const shown = stages.filter(
     (stage) => !stage.hidden || occupied.has(stage.key),
   );
-  const working = shown
-    .filter((stage) => stage.category !== "closed")
-    .map((stage) => ({
-      id: stage.key,
-      label: stage.label,
-      category: stage.category,
-      stages: [stage],
-    }));
-  const bids: RushBoardColumn<S>[] = candidates.some(
-    (c) => c.bid_state === "extended",
-  )
-    ? [
-        {
-          id: RUSH_BID_COLUMN,
-          label: "Bid extended",
-          category: "bid_ready",
-          stages: [],
-          bid: true,
-        },
-      ]
-    : [];
   const closed = shown.filter((stage) => stage.category === "closed");
-  const accepted = candidates.some((c) => c.bid_state === "accepted");
-  return closed.length === 0 && !accepted
-    ? [...working, ...bids]
-    : [
-        ...working,
-        ...bids,
-        { id: "closed", label: "Closed", category: "closed", stages: closed },
-      ];
+  const group = (
+    kind: "given" | "joined" | "closed",
+    id: string,
+    label: string,
+    held: S[] = [],
+  ): RushBoardColumn<S> => ({ id, label, kind, stages: held });
+  return [
+    ...shown
+      .filter((stage) => stage.category !== "closed")
+      .map((stage): RushBoardColumn<S> => ({
+        id: stage.key,
+        label: stage.label,
+        kind: "stage",
+        stages: [stage],
+      })),
+    ...(standings.has("given")
+      ? [group("given", "bid-given", RUSH_BID_STATE_WORDS.extended)]
+      : []),
+    ...(standings.has("joined")
+      ? [group("joined", "bid-joined", RUSH_BID_STATE_WORDS.accepted)]
+      : []),
+    ...(closed.length > 0
+      ? [group("closed", "closed", RUSH_CLOSED_LABEL, closed)]
+      : []),
+  ];
+}
+
+/** The columns of prospects still in play: the working stages and Bid given. */
+export function rushOpenColumns<S extends RushStageView>(
+  columns: readonly RushBoardColumn<S>[],
+): RushBoardColumn<S>[] {
+  return columns.filter(
+    (column) => column.kind === "stage" || column.kind === "given",
+  );
 }
 
 /** Stages a prospect can be moved into by hand: every visible one. */
@@ -167,51 +220,96 @@ export function rushMovableStages<S extends RushStageView>(
 }
 
 /**
- * The prospects in each column, newest first, keyed by column id. A
- * prospect whose stage the chapter no longer has (it can't happen through
- * the API, which never deletes a stage) lands in the first column rather
- * than vanishing.
+ * The prospects in each column, newest first, keyed by column id. Pass every
+ * column of {@link rushBoardColumns}: a prospect whose stage none of them
+ * holds (it can't happen through the API, which never deletes a stage) lands
+ * in the first one rather than vanishing.
  */
 export function rushCandidatesByColumn<C extends RushCandidateLike>(
   columns: readonly RushBoardColumn[],
   candidates: readonly C[],
 ): Map<string, C[]> {
+  const stages = columns.flatMap((column) => column.stages);
   const columnOf = new Map<string, string>();
+  const groupOf = new Map<string, string>();
   for (const column of columns) {
     for (const stage of column.stages) columnOf.set(stage.key, column.id);
+    if (column.kind !== "stage") groupOf.set(column.kind, column.id);
   }
   const fallback = columns[0]?.id;
   const out = new Map<string, C[]>(columns.map((column) => [column.id, []]));
   const sorted = [...candidates].sort((a, b) =>
     b.created_at.localeCompare(a.created_at),
   );
-  const byBid = (candidate: C): string | undefined => {
-    if (candidate.bid_state === "extended" && out.has(RUSH_BID_COLUMN)) {
-      return RUSH_BID_COLUMN;
-    }
-    if (candidate.bid_state === "accepted" && out.has("closed")) {
-      return "closed";
-    }
-    return undefined;
-  };
   for (const candidate of sorted) {
-    const id = byBid(candidate) ?? columnOf.get(candidate.stage) ?? fallback;
+    const id =
+      groupOf.get(rushStanding(candidate, stages)) ??
+      columnOf.get(candidate.stage) ??
+      fallback;
     if (id) out.get(id)?.push(candidate);
   }
   return out;
 }
 
+/** How many prospects are still in play, joined and closed. */
+export function rushProspectCounts(
+  stages: readonly RushStageKeyLike[],
+  candidates: readonly Pick<RushCandidateLike, "stage" | "bid_state">[],
+): { open: number; joined: number; closed: number } {
+  const counts = { open: 0, joined: 0, closed: 0 };
+  for (const candidate of candidates) {
+    const standing = rushStanding(candidate, stages);
+    counts[standing === "given" ? "open" : standing] += 1;
+  }
+  return counts;
+}
+
+/**
+ * Why a closed prospect is closed: "Said no to a bid" for one who did, in
+ * place of the reason that mark gave them; otherwise the reason itself, which
+ * a later one (they withdrew) also is. `null` with none.
+ */
+export function rushClosedReasonLabel(
+  candidate: Pick<RushCandidateLike, "closed_reason" | "bid_state">,
+): string | null {
+  const reason = candidate.closed_reason ?? null;
+  if (
+    candidate.bid_state === "declined" &&
+    (reason === null || reason === "not_interested")
+  ) {
+    return "Said no to a bid";
+  }
+  return reason === null ? null : RUSH_CLOSED_REASON_LABELS[reason];
+}
+
 /** A stage's name for a prospect, with the reason when it is Closed. */
 export function rushStageLabel(
   stages: readonly RushStageView[],
-  candidate: Pick<RushCandidateLike, "stage" | "closed_reason">,
+  candidate: Pick<RushCandidateLike, "stage" | "closed_reason" | "bid_state">,
 ): string {
   const stage = stages.find((s) => s.key === candidate.stage);
   const label = stage?.label ?? "Unknown stage";
-  if (stage?.category === "closed" && candidate.closed_reason) {
-    return `${label} · ${RUSH_CLOSED_REASON_LABELS[candidate.closed_reason]}`;
+  const reason =
+    stage?.category === "closed" ? rushClosedReasonLabel(candidate) : null;
+  return reason ? `${label} · ${reason}` : label;
+}
+
+/**
+ * Where a prospect is on the board, in words: "Bid given" and "Joined" for
+ * someone a mark placed there, else their stage (`rushStageLabel`).
+ */
+export function rushStandingLabel(
+  stages: readonly RushStageView[],
+  candidate: Pick<RushCandidateLike, "stage" | "closed_reason" | "bid_state">,
+): string {
+  switch (rushStanding(candidate, stages)) {
+    case "given":
+      return RUSH_BID_STATE_WORDS.extended;
+    case "joined":
+      return RUSH_BID_STATE_WORDS.accepted;
+    default:
+      return rushStageLabel(stages, candidate);
   }
-  return label;
 }
 
 /**
@@ -231,31 +329,6 @@ export function rushRatingSummary(candidate: {
   return `★ ${formatRushRatingAverage(candidate.rating_average)} · ${count} ${
     count === 1 ? "rating" : "ratings"
   }`;
-}
-
-/** Stages a prospect can be counted against: `category` and `key`. */
-interface RushStageKeyLike {
-  key: string;
-  category: RushStageCategory;
-}
-
-/**
- * The prospects still in play: everyone not in a Closed stage. The header's
- * count on web and on the phone.
- */
-export function rushOpenProspectCount(
-  stages: readonly RushStageKeyLike[],
-  candidates: readonly Pick<RushCandidateLike, "stage" | "bid_state">[],
-): number {
-  const closed = new Set(
-    stages.filter((stage) => stage.category === "closed").map((s) => s.key),
-  );
-  // An accepted prospect folds into Closed on the board (#5973), so the
-  // count leaves them out too, whatever their stage.
-  return candidates.filter(
-    (candidate) =>
-      !closed.has(candidate.stage) && candidate.bid_state !== "accepted",
-  ).length;
 }
 
 /**

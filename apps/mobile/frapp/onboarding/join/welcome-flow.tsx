@@ -13,7 +13,7 @@ import {
 import { currentUserIdOf } from "@repo/hooks/use-user";
 import { useAuthSession } from "@/lib/auth-session";
 import { HOME_PATH } from "../../shell/places";
-import { JOIN_WORDS, type NameParts } from "@repo/validation";
+import { JOIN_WORDS } from "@repo/validation";
 import { Skeleton, SkeletonLine } from "../../ui/states";
 import { FrontDoor } from "./front-door";
 import { NotificationsStep } from "./notifications-step";
@@ -40,25 +40,15 @@ function questionsOf(steps: readonly JoinStep[]): JoinStep[] {
  * sends an account that hasn't finished joining, so a member who left
  * halfway comes back here. Replaces today's `/welcome` for a previewer.
  *
- * A yes to a bid walks the same steps on its own route (Cutover 4.3,
- * #6561): it passes the name from the rush sign-up (`prefill`) and ends
- * in the class's channel instead of home (`onChapter`).
- *
  * A member already set up who owes only their real first and last name
  * (#8209) is sent to `/welcome?only=name` (`nameOnly`): Your room alone,
  * then home.
  */
 export function WelcomeFlow({
-  prefill = null,
   nameOnly = false,
-  onChapter,
 }: {
-  /** The name Your room starts from when sign-in carried none. */
-  prefill?: NameParts | null;
   /** Your room alone, for a member who owes only their real name. */
   nameOnly?: boolean;
-  /** Where the flow ends; home when left out. */
-  onChapter?: () => void;
 } = {}) {
   const router = useRouter();
   const { status } = useAuthSession();
@@ -95,16 +85,12 @@ export function WelcomeFlow({
   const goTo = useCallback(
     (next: JoinStep) => {
       if (next === "chapter") {
-        if (onChapter) {
-          onChapter();
-          return;
-        }
         router.replace(HOME_PATH);
         return;
       }
       setStep(next);
     },
-    [onChapter, router],
+    [router],
   );
 
   const onOpen = useCallback(() => markSeen.mutate(), [markSeen]);
@@ -165,7 +151,6 @@ export function WelcomeFlow({
       step={number("your-room")}
       of={questions.length}
       finishes={finishesOnboarding(steps, "your-room")}
-      prefill={prefill}
       joining={!nameOnly}
       onDone={() => goTo(nextJoinStep(steps, "your-room"))}
     />

@@ -1,10 +1,4 @@
-import {
-  HttpException,
-  HttpStatus,
-  Inject,
-  Injectable,
-  Logger,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { buildChapterConfigFromArchetype } from '@repo/org-archetypes';
 import type { CustomFieldEntry } from '@repo/org-archetypes';
 import {
@@ -50,6 +44,7 @@ import {
   type IChapterDirectoryRepository,
   type NewChapterDirectoryRequest,
 } from '#domain/repositories/chapter-directory.repository.interface';
+import { ConflictError, RateLimitedError } from '#domain/errors/domain-error';
 
 type Branding = Record<string, unknown>;
 
@@ -71,15 +66,12 @@ export const CHAPTER_ALREADY_ON_FRAPP_CODE = 'chapter.already_on_frapp';
  */
 const CHAPTERS_DIRECTORY_ID_UNIQUE = 'chapters_directory_id_unique';
 
-function alreadyOnFrapp(): HttpException {
-  return new HttpException(
-    {
-      code: CHAPTER_ALREADY_ON_FRAPP_CODE,
-      message:
-        'This chapter is already on Frapp. Ask a member for their link to join it.',
-    },
-    HttpStatus.CONFLICT,
-  );
+function alreadyOnFrapp(): ConflictError {
+  return new ConflictError({
+    code: CHAPTER_ALREADY_ON_FRAPP_CODE,
+    message:
+      'This chapter is already on Frapp. Ask a member for their link to join it.',
+  });
 }
 
 /**
@@ -331,11 +323,11 @@ export class ChapterOnboardingService {
     }
     return (
       (await this.chapterStartRefusal(userId)) ??
-      this.startLimitException(new Date(Date.now() + 60_000), new Date())
+      this.startLimitError(new Date(Date.now() + 60_000), new Date())
     );
   }
 
-  async chapterStartRefusal(userId: string): Promise<HttpException | null> {
+  async chapterStartRefusal(userId: string): Promise<RateLimitedError | null> {
     const now = new Date();
     const started = await this.chapterRepo.findStartedAtByUserSince(
       userId,
@@ -348,17 +340,14 @@ export class ChapterOnboardingService {
       now,
       DAILY_LIMIT_WINDOW_MS,
     );
-    return roomAt ? this.startLimitException(roomAt, now) : null;
+    return roomAt ? this.startLimitError(roomAt, now) : null;
   }
 
-  private startLimitException(roomAt: Date, now: Date): HttpException {
-    return new HttpException(
-      {
-        code: CHAPTER_START_LIMIT_CODE,
-        message: `You've started ${CHAPTERS_STARTED_PER_USER_PER_DAY} chapters in the last 24 hours, the most allowed. You can start another in ${waitPhrase(roomAt, now)}.`,
-      },
-      HttpStatus.TOO_MANY_REQUESTS,
-    );
+  private startLimitError(roomAt: Date, now: Date): RateLimitedError {
+    return new RateLimitedError({
+      code: CHAPTER_START_LIMIT_CODE,
+      message: `You've started ${CHAPTERS_STARTED_PER_USER_PER_DAY} chapters in the last 24 hours, the most allowed. You can start another in ${waitPhrase(roomAt, now)}.`,
+    });
   }
 
   private normalizeBranding(

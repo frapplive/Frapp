@@ -119,7 +119,6 @@ vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
   useRushSettings: () =>
     query({
       stale_days: 7,
-      bid_expiry_days: 3,
       new_member_role_id: null,
       default_new_member_role_id: "pledge",
       contacts_group_id: null,
@@ -168,9 +167,11 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   useChannels: () => query([{ id: "ch1", name: "recruitment" }]),
 }));
 
+import { RECRUITMENT_WORDS } from "@repo/hooks/recruitment-settings";
 import { InterestFormScreen } from "@/frapp/settings/recruitment-form";
 import { StagesScreen, TagsScreen } from "@/frapp/settings/recruitment-lists";
 import { RecruitmentScreen } from "@/frapp/settings/recruitment-screen";
+import { AboutMark } from "@/frapp/ui/about-mark";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -221,13 +222,13 @@ describe("the phone's Chapter › Recruitment", () => {
     expect(screenText(tree!)).not.toContain("Stages");
   });
 
-  it("reads the days to a role that can't change them", async () => {
+  it("reads the rules to a role that can't change them", async () => {
     state.permissions = ["members:view", "rush:view"];
     await draw(<RecruitmentScreen />);
     // Each is a fact, its value and a lock whose word says why.
     const said = screenText(tree!);
-    expect(said).toContain("Bids expire after");
-    expect(said).toContain("3 days");
+    expect(said).toContain("Needs follow-up after");
+    expect(said).toContain("7 days");
     expect(
       tree!.root.findAll(
         (node) =>
@@ -235,6 +236,16 @@ describe("the phone's Chapter › Recruitment", () => {
           node.props.accessibilityLabel === "Locked for your role",
       ).length,
     ).toBeGreaterThanOrEqual(2);
+  });
+
+  it("asks for the role a prospect is invited to, and no bid rules", async () => {
+    await draw(<RecruitmentScreen />);
+    const said = screenText(tree!);
+    expect(said).toContain(RECRUITMENT_WORDS.joining.label);
+    expect(said).not.toMatch(/bid|class/i);
+    expect(
+      tree!.root.findAllByType(AboutMark).map((mark) => mark.props.word),
+    ).toContain(RECRUITMENT_WORDS.joining.footnote);
   });
 
   it("says a failed read", async () => {

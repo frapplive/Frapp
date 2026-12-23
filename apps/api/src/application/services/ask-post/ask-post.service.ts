@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import {
   ASK_ANSWER_KIND,
   ASK_POST_MAX_AGE_MS,
@@ -30,6 +30,7 @@ import { MeetingService } from '../meeting.service';
 import { EventService } from '../event.service';
 import { ChapterDocumentService } from '../chapter-document.service';
 import type { ChapterMemberAccess } from '../rbac.service';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 /**
  * Posts a Frapp Intelligence answer to a channel (#4713, `spec/behavior/ai.md`
@@ -347,8 +348,8 @@ export class AskPostService {
   }
 }
 
-function refusal(code: AskPostRefusalCode): BadRequestException {
-  return new BadRequestException({ code, message: ASK_POST_REFUSALS[code] });
+function refusal(code: AskPostRefusalCode): InvalidInputError {
+  return new InvalidInputError({ code, message: ASK_POST_REFUSALS[code] });
 }
 
 /** A handed source's key: the same for every passage of one document. */

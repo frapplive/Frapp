@@ -1,6 +1,8 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
+import { CHAT_FILE_LIMIT } from "@repo/chat-core/attachments";
+import type { MintChatUpload } from "@/lib/chat/chat-upload";
 import {
   COMPOSER_WORDS,
   MAX_UPLOAD_BYTES,
@@ -442,5 +444,160 @@ describe("useStagedFiles video path", () => {
         ].join(". "),
       }),
     );
+  });
+});
+
+describe("useStagedFiles, what leaves the box (#8742)", () => {
+  const photo = (name: string) => makeFile(name, "image/png", 1000);
+  const previews = () => {
+    let made = 0;
+    URL.createObjectURL = vi.fn(() => `blob:${++made}`);
+    return vi.mocked(URL.revokeObjectURL);
+  };
+
+  it("lets a preview go with its file, and keeps it for one that may come back", async () => {
+    const revoked = previews();
+    mocks.uploadChatFile.mockResolvedValue(makeAttachment());
+    const { result } = renderHook(() => useStagedFiles("c1"));
+    act(() => result.current.add([photo("a.png"), photo("b.png")]));
+    await waitFor(() => expect(result.current.ready).toHaveLength(2));
+    act(() => result.current.remove(result.current.files[0]!.key));
+    expect(revoked.mock.calls).toEqual([["blob:1"]]);
+
+    let taken: ReturnType<typeof result.current.take> = [];
+    act(() => {
+      taken = result.current.take();
+    });
+    expect(result.current.files).toEqual([]);
+    expect(revoked).toHaveBeenCalledTimes(1);
+    act(() => {
+      expect(result.current.putBack(taken)).toBe(true);
+    });
+    expect(result.current.files).toEqual(taken);
+    act(() => result.current.clear());
+    expect(result.current.files).toEqual([]);
+    expect(revoked).toHaveBeenLastCalledWith("blob:2");
+  });
+
+  it("puts nothing back over files staged since", async () => {
+    const revoked = previews();
+    mocks.uploadChatFile.mockResolvedValue(makeAttachment());
+    const { result } = renderHook(() => useStagedFiles("c1"));
+    act(() => result.current.add([photo("a.png")]));
+    await waitFor(() => expect(result.current.ready).toHaveLength(1));
+    let taken: ReturnType<typeof result.current.take> = [];
+    act(() => {
+      taken = result.current.take();
+    });
+    act(() => result.current.add([photo("newer.png")]));
+    act(() => {
+      expect(result.current.putBack(taken)).toBe(false);
+    });
+    expect(result.current.files.map(({ filename }) => filename)).toEqual([
+      "newer.png",
+    ]);
+    expect(revoked.mock.calls).toEqual([["blob:1"]]);
+  });
+
+  it("counts what already waits against the limit", () => {
+    mocks.uploadChatFile.mockReturnValue(new Promise(() => undefined));
+    const { result } = renderHook(() => useStagedFiles("c1"));
+    const pick = (count: number) =>
+      Array.from({ length: count }, (_, index) => photo(`${index}.png`));
+    act(() => result.current.add(pick(CHAT_FILE_LIMIT - 1)));
+    expect(mocks.toast).not.toHaveBeenCalled();
+    act(() => result.current.add(pick(2)));
+    expect(result.current.files).toHaveLength(CHAT_FILE_LIMIT);
+    expect(mocks.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: COMPOSER_WORDS.tooMany(CHAT_FILE_LIMIT),
+      }),
+    );
+  });
+
+  it("no longer reads as going up once it failed", async () => {
+    mocks.uploadChatFile.mockRejectedValue(new TypeError("Failed to fetch"));
+    const { result } = renderHook(() => useStagedFiles("c1"));
+    act(() => result.current.add([photo("a.png")]));
+    expect(result.current.uploading).toBe(true);
+    await waitFor(() => expect(result.current.failed).toHaveLength(1));
+    expect(result.current.uploading).toBe(false);
+  });
+
+  it("keeps a video's poster and length through a Try again, and lets the poster go with it", async () => {
+    const revoked = previews();
+    mocks.prepareChatVideo.mockResolvedValue(makePrepared());
+    mocks.uploadChatVideo.mockRejectedValueOnce(
+      new TypeError("Failed to fetch"),
+    );
+    const { result } = renderHook(() => useStagedFiles("c1"));
+    act(() => result.current.add([makeFile("a.mp4", "video/mp4", 1000)]));
+    await waitFor(() => expect(result.current.failed).toHaveLength(1));
+    mocks.uploadChatVideo.mockResolvedValue(makeAttachment());
+    act(() => result.current.retry(result.current.files[0]!.key));
+    await waitFor(() => expect(result.current.ready).toHaveLength(1));
+    expect(result.current.files[0]).toMatchObject({
+      previewUrl: "blob:1",
+      seconds: 42,
+    });
+    expect(revoked).not.toHaveBeenCalled();
+    act(() => result.current.remove(result.current.files[0]!.key));
+    expect(revoked.mock.calls).toEqual([["blob:1"]]);
+  });
+
+  it("shows no preview for a video that gave no poster", async () => {
+    previews();
+    mocks.prepareChatVideo.mockResolvedValue(makePrepared({ poster: null }));
+    mocks.uploadChatVideo.mockResolvedValue(makeAttachment());
+    const { result } = renderHook(() => useStagedFiles("c1"));
+    act(() => result.current.add([makeFile("a.mp4", "video/mp4", 1000)]));
+    await waitFor(() => expect(result.current.ready).toHaveLength(1));
+    expect(result.current.files[0]).toMatchObject({
+      previewUrl: null,
+      seconds: 42,
+    });
+  });
+
+  it("uploads nothing for a video removed while it was being prepared, and records no failure", async () => {
+    let made: (video: PreparedVideo) => void = () => undefined;
+    mocks.prepareChatVideo.mockReturnValue(
+      new Promise<PreparedVideo>((resolve) => (made = resolve)),
+    );
+    mocks.captureUiEvent.mockClear();
+    const { result } = renderHook(() => useStagedFiles("c1"));
+    act(() => result.current.add([makeFile("a.mp4", "video/mp4", 1000)]));
+    act(() => result.current.remove(result.current.files[0]!.key));
+    await act(async () => made(makePrepared()));
+    expect(mocks.uploadChatVideo).not.toHaveBeenCalled();
+    expect(mocks.captureUiEvent).not.toHaveBeenCalled();
+  });
+
+  it("records no failure for a file removed before its upload gave up", async () => {
+    let fail: (error: Error) => void = () => undefined;
+    mocks.uploadChatFile.mockReturnValue(
+      new Promise((_, reject) => (fail = reject)),
+    );
+    mocks.captureUiEvent.mockClear();
+    const { result } = renderHook(() => useStagedFiles("c1"));
+    act(() => result.current.add([photo("a.png")]));
+    act(() => result.current.remove(result.current.files[0]!.key));
+    await act(async () => fail(new TypeError("Failed to fetch")));
+    expect(mocks.captureUiEvent).not.toHaveBeenCalled();
+    expect(mocks.toast).not.toHaveBeenCalled();
+  });
+
+  it("asks for the rest of a pick's links when one file fails before asking (#8530)", async () => {
+    mocks.mint.mockResolvedValue({ tickets: [{}] });
+    mocks.uploadChatFile.mockImplementation(
+      async ({ file, mint }: { file: File; mint: MintChatUpload }) => {
+        if (file.name === "bad.png") throw new TypeError("Failed to fetch");
+        await mint({ id: "c1", body: { filename: file.name } as never });
+        return makeAttachment();
+      },
+    );
+    const { result } = renderHook(() => useStagedFiles("c1"));
+    act(() => result.current.add([photo("bad.png"), photo("good.png")]));
+    await waitFor(() => expect(result.current.ready).toHaveLength(1));
+    expect(mocks.mint).toHaveBeenCalledOnce();
   });
 });

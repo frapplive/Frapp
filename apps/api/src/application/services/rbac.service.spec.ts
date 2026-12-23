@@ -1,11 +1,5 @@
 import { EMPTY_ACCESS_HOLDER } from '#domain/utils/channel-access';
 import { Test, TestingModule } from '@nestjs/testing';
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
 import { RbacService } from './rbac.service';
 import { CHAPTER_GROUP_REPOSITORY } from '#domain/repositories/chapter-group.repository.interface';
 import {
@@ -47,6 +41,12 @@ import {
   memberFixture,
   roleFixture,
 } from '#test/helpers/entity-fixtures';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const ACTOR = 'user-actor';
 
@@ -284,7 +284,7 @@ describe('RbacService', () => {
         name: 'Shadow President',
         permissions: ['*', 'members:view'],
       }),
-    ).rejects.toThrow(BadRequestException);
+    ).rejects.toThrow(InvalidInputError);
     expect(mockRoleRepo.create).not.toHaveBeenCalled();
   });
 
@@ -299,7 +299,7 @@ describe('RbacService', () => {
 
     await expect(
       service.update('role-plain', 'ch-1', ACTOR, { permissions: ['*'] }),
-    ).rejects.toThrow(BadRequestException);
+    ).rejects.toThrow(InvalidInputError);
     expect(mockRoleRepo.update).not.toHaveBeenCalled();
 
     // The President role already carries `*` — re-sending it is not an
@@ -338,7 +338,7 @@ describe('RbacService', () => {
       service.update('role-president', 'ch-1', ACTOR, {
         permissions: ['events:create'],
       }),
-    ).rejects.toThrow(BadRequestException);
+    ).rejects.toThrow(InvalidInputError);
     expect(mockRoleRepo.update).not.toHaveBeenCalled();
 
     // A legacy non-system role carrying a pre-validation `*` must stay
@@ -369,7 +369,7 @@ describe('RbacService', () => {
 
     await expect(
       service.create('ch-1', ACTOR, { name: 'Custom', permissions: [] }),
-    ).rejects.toThrow(ConflictException);
+    ).rejects.toThrow(ConflictError);
     await expect(
       service.create('ch-1', ACTOR, { name: 'Custom', permissions: [] }),
     ).rejects.toThrow('Role name already exists in this chapter');
@@ -505,7 +505,7 @@ describe('RbacService', () => {
         service.update('role-1', 'ch-1', ACTOR, {
           permissions: ['*'],
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockRoleRepo.update).not.toHaveBeenCalled();
       expect(mockChapterAuditLogService.record).not.toHaveBeenCalled();
     });
@@ -521,7 +521,7 @@ describe('RbacService', () => {
 
     await expect(
       service.update('role-1', 'ch-1', ACTOR, { name: 'Hijacked' }),
-    ).rejects.toThrow(ForbiddenException);
+    ).rejects.toThrow(NotAllowedError);
     await expect(
       service.update('role-1', 'ch-1', ACTOR, { name: 'Hijacked' }),
     ).rejects.toThrow('Role not in current chapter');
@@ -549,13 +549,13 @@ describe('RbacService', () => {
       await expect(
         service.create('ch-1', ACTOR, { name: 'every-one', permissions: [] }),
       ).rejects.toMatchObject({
-        response: expect.objectContaining({ code: 'role.everyone_name' }),
+        body: expect.objectContaining({ code: 'role.everyone_name' }),
       });
       mockRoleRepo.findById.mockResolvedValue(roleFixture());
       await expect(
         service.update('role-1', 'ch-1', ACTOR, { name: 'EVERYONE' }),
       ).rejects.toMatchObject({
-        response: expect.objectContaining({ code: 'role.everyone_name' }),
+        body: expect.objectContaining({ code: 'role.everyone_name' }),
       });
       expect(mockRoleRepo.update).not.toHaveBeenCalled();
     });
@@ -565,7 +565,7 @@ describe('RbacService', () => {
       await expect(
         service.create('ch-1', ACTOR, { name: 'Here', permissions: [] }),
       ).rejects.toMatchObject({
-        response: expect.objectContaining({
+        body: expect.objectContaining({
           code: 'role.everyone_name',
           message: '"Here" is what @here reads as. Pick another name.',
         }),
@@ -577,7 +577,7 @@ describe('RbacService', () => {
       await expect(
         service.create('ch-1', ACTOR, { name: 'Frapp Team', permissions: [] }),
       ).rejects.toMatchObject({
-        response: expect.objectContaining({
+        body: expect.objectContaining({
           code: 'role.everyone_name',
           message:
             '"Frapp Team" starts with @Frapp, which is kept for asking Frapp, so nobody could mention it. Pick another name.',
@@ -587,7 +587,7 @@ describe('RbacService', () => {
       await expect(
         service.update('role-1', 'ch-1', ACTOR, { name: 'FRAPP' }),
       ).rejects.toMatchObject({
-        response: expect.objectContaining({ code: 'role.everyone_name' }),
+        body: expect.objectContaining({ code: 'role.everyone_name' }),
       });
       expect(mockRoleRepo.update).not.toHaveBeenCalled();
     });
@@ -597,12 +597,12 @@ describe('RbacService', () => {
       await expect(
         service.update('role-everyone', 'ch-1', ACTOR, { name: 'Members' }),
       ).rejects.toMatchObject({
-        response: expect.objectContaining({ code: 'role.everyone_fixed' }),
+        body: expect.objectContaining({ code: 'role.everyone_fixed' }),
       });
       await expect(
         service.update('role-everyone', 'ch-1', ACTOR, { tier_id: 'tier-3' }),
       ).rejects.toMatchObject({
-        response: expect.objectContaining({ code: 'role.everyone_fixed' }),
+        body: expect.objectContaining({ code: 'role.everyone_fixed' }),
       });
       expect(mockRoleRepo.update).not.toHaveBeenCalled();
     });
@@ -621,7 +621,7 @@ describe('RbacService', () => {
       await expect(
         service.update('role-actives', 'ch-1', ACTOR, { tier_id: null }),
       ).rejects.toMatchObject({
-        response: expect.objectContaining({ code: 'role.everyone_fixed' }),
+        body: expect.objectContaining({ code: 'role.everyone_fixed' }),
       });
     });
 
@@ -662,7 +662,7 @@ describe('RbacService', () => {
         await expect(
           service.update('role-keyed', 'ch-1', ACTOR, { tier_id: 'tier-2' }),
         ).rejects.toMatchObject({
-          response: expect.objectContaining({ code: 'role.below_everyone' }),
+          body: expect.objectContaining({ code: 'role.below_everyone' }),
         });
         expect(mockRoleRepo.update).not.toHaveBeenCalled();
 
@@ -697,7 +697,7 @@ describe('RbacService', () => {
 
     await expect(
       service.update('role-1', 'ch-1', ACTOR, { name: 'Other' }),
-    ).rejects.toThrow(ConflictException);
+    ).rejects.toThrow(ConflictError);
     await expect(
       service.update('role-1', 'ch-1', ACTOR, { name: 'Other' }),
     ).rejects.toThrow('Role name already exists in this chapter');
@@ -752,7 +752,7 @@ describe('RbacService', () => {
     mockRoleRepo.delete.mockResolvedValue(null);
 
     await expect(service.delete('role-1', 'ch-1', ACTOR)).rejects.toThrow(
-      NotFoundException,
+      NotFoundError,
     );
     expect(mockChapterAuditLogService.record).not.toHaveBeenCalled();
   });
@@ -764,7 +764,7 @@ describe('RbacService', () => {
     mockRoleRepo.findById.mockResolvedValue(role);
 
     await expect(service.delete('role-1', 'ch-1', ACTOR)).rejects.toThrow(
-      ForbiddenException,
+      NotAllowedError,
     );
     await expect(service.delete('role-1', 'ch-1', ACTOR)).rejects.toThrow(
       'Role not in current chapter',
@@ -783,7 +783,7 @@ describe('RbacService', () => {
     mockRoleRepo.findById.mockResolvedValue(role);
 
     await expect(service.delete('role-1', 'ch-1', ACTOR)).rejects.toThrow(
-      ForbiddenException,
+      NotAllowedError,
     );
     await expect(service.delete('role-1', 'ch-1', ACTOR)).rejects.toThrow(
       'Cannot delete system roles',
@@ -875,7 +875,7 @@ describe('RbacService', () => {
     it('rejects a self-transfer (current === target) as a bad request', async () => {
       await expect(
         service.transferPresidency('ch-1', 'member-1', 'member-1'),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockMemberRepo.findById).not.toHaveBeenCalled();
       expect(mockMemberRepo.transferPresidencyAtomic).not.toHaveBeenCalled();
     });
@@ -900,7 +900,7 @@ describe('RbacService', () => {
 
       await expect(
         service.transferPresidency('ch-1', 'member-1', 'member-2'),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       await expect(
         service.transferPresidency('ch-1', 'member-1', 'member-2'),
       ).rejects.toThrow('Only the current President can transfer presidency');
@@ -919,7 +919,7 @@ describe('RbacService', () => {
 
       await expect(
         service.transferPresidency('ch-1', 'member-1', 'missing'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockMemberRepo.transferPresidencyAtomic).not.toHaveBeenCalled();
     });
 
@@ -940,7 +940,7 @@ describe('RbacService', () => {
 
       await expect(
         service.transferPresidency('ch-1', 'member-1', 'member-2'),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockMemberRepo.transferPresidencyAtomic).not.toHaveBeenCalled();
     });
 
@@ -967,7 +967,7 @@ describe('RbacService', () => {
 
       await expect(
         service.transferPresidency('ch-1', 'member-1', 'member-2'),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       await expect(
         service.transferPresidency('ch-1', 'member-1', 'member-2'),
       ).rejects.toThrow('Current member is not in this chapter');
@@ -1222,7 +1222,7 @@ describe('RbacService', () => {
 
         await expect(
           service.getPresidencyClaimStatus('ch-1', 'member-1'),
-        ).rejects.toThrow(NotFoundException);
+        ).rejects.toThrow(NotFoundError);
       });
 
       it('short-circuits when the chapter does not need a new President', async () => {
@@ -1467,7 +1467,7 @@ describe('RbacService', () => {
 
         await expect(
           service.claimPresidency('ch-1', 'member-1'),
-        ).rejects.toThrow(NotFoundException);
+        ).rejects.toThrow(NotFoundError);
         expect(mockMemberRepo.claimPresidencyAtomic).not.toHaveBeenCalled();
       });
 
@@ -1478,7 +1478,7 @@ describe('RbacService', () => {
 
         await expect(
           service.claimPresidency('ch-1', 'member-1'),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
         expect(mockMemberRepo.claimPresidencyAtomic).not.toHaveBeenCalled();
       });
 
@@ -1490,7 +1490,7 @@ describe('RbacService', () => {
 
         await expect(
           service.claimPresidency('ch-1', 'member-1'),
-        ).rejects.toThrow(NotFoundException);
+        ).rejects.toThrow(NotFoundError);
       });
 
       it('throws Forbidden when the claiming member does not hold the eligible role', async () => {
@@ -1513,7 +1513,7 @@ describe('RbacService', () => {
 
         await expect(
           service.claimPresidency('ch-1', 'member-2'),
-        ).rejects.toThrow(ForbiddenException);
+        ).rejects.toThrow(NotAllowedError);
         expect(mockMemberRepo.claimPresidencyAtomic).not.toHaveBeenCalled();
       });
 
@@ -1529,7 +1529,7 @@ describe('RbacService', () => {
 
         await expect(
           service.claimPresidency('ch-1', 'member-1'),
-        ).rejects.toThrow(ForbiddenException);
+        ).rejects.toThrow(NotAllowedError);
         expect(mockMemberRepo.claimPresidencyAtomic).not.toHaveBeenCalled();
       });
 
@@ -1598,7 +1598,7 @@ describe('RbacService', () => {
 
         await expect(
           service.claimPresidency('ch-1', 'member-1'),
-        ).rejects.toThrow(ConflictException);
+        ).rejects.toThrow(ConflictError);
         expect(mockChapterAuditLogService.record).not.toHaveBeenCalled();
       });
 
@@ -1685,8 +1685,8 @@ describe('RbacService', () => {
         chapterFixture({ id: 'chapter-1', kind: 'chapter' }),
       );
     const expectReserved = (error: unknown) => {
-      expect(error).toBeInstanceOf(BadRequestException);
-      expect((error as BadRequestException).getResponse()).toMatchObject({
+      expect(error).toBeInstanceOf(InvalidInputError);
+      expect((error as InvalidInputError).getResponse()).toMatchObject({
         code: 'roles.permission.reserved',
       });
     };
@@ -1787,8 +1787,8 @@ describe('RbacService', () => {
           permissions: ['members:view', 'council:recruitment_view'],
         })
         .catch((e: unknown) => e);
-      expect(error).toBeInstanceOf(BadRequestException);
-      expect((error as BadRequestException).getResponse()).toMatchObject({
+      expect(error).toBeInstanceOf(InvalidInputError);
+      expect((error as InvalidInputError).getResponse()).toMatchObject({
         code: 'roles.permission.reserved',
       });
       expect(mockRoleRepo.create).not.toHaveBeenCalled();

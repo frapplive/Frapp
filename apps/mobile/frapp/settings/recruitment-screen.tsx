@@ -1,17 +1,15 @@
 import { StyleSheet, View } from "react-native";
 import {
-  RECRUITMENT_DAYS,
   RECRUITMENT_WORDS as WORDS,
-  daysProblem,
   interestFormStatus,
   shownStageCount,
+  staleDaysProblem,
   useRecruitmentAccess,
   useRecruitmentSettings,
-  type RecruitmentDays,
   type RecruitmentOption,
 } from "@repo/hooks/recruitment-settings";
 import type { SettingsPageView } from "@repo/hooks";
-import { LOCKED_WORDS } from "@repo/validation";
+import { LOCKED_WORDS, RUSH_STALE_DAYS_MAX } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
@@ -34,7 +32,7 @@ import { settingId } from "@repo/hooks/settings-search";
  * Settings › Chapter › Recruitment on the phone (3F9, #7451; R12Phones):
  * the same sections, words and order as web's
  * `apps/web/frapp/settings/recruitment-page.tsx`. Its switch, then Rules
- * (the follow-up and bid days, the three picks), Tools (the interest form,
+ * (the follow-up days, the three picks), Tools (the interest form,
  * the stages and the tags, each its own screen: `&view=interest-form`,
  * `stages`, `tags`; one question `&item=`), and Who can.
  */
@@ -71,12 +69,6 @@ export function RecruitmentViewScreen({
 
 const tell = tellAs("recruitment-screen: line");
 
-/** Each days rule's Settings entry (`Row`'s `setting`). */
-const DAYS_MARK: Readonly<Record<RecruitmentDays, string>> = {
-  stale: settingId("follow-up-days"),
-  bid: settingId("bid-expiry"),
-};
-
 function Rules() {
   const { isOffline } = useConnection();
   const page = useRecruitmentSettings({ tell });
@@ -96,30 +88,23 @@ function Rules() {
   if (pipeline.isPending || settings.isPending) return null;
   // A role that can't change them reads each as a fact with a lock.
   const locked = access.manage ? false : WORDS.cantChange;
-  const days = (kind: RecruitmentDays) => {
-    const stored = page.days(kind) ?? 0;
-    const rule = RECRUITMENT_DAYS[kind];
-    return (
-      <SavedNumberRow
-        setting={DAYS_MARK[kind]}
-        title={rule.label}
-        meta={rule.hint}
-        value={String(stored)}
-        unit={stored === 1 ? WORDS.daySuffix : WORDS.daysSuffix}
-        max={rule.max}
-        required
-        check={(next) => daysProblem(kind, next)}
-        disabled={isOffline}
-        locked={locked}
-        onSave={(next) => page.saveDays(kind, next)}
-      />
-    );
-  };
+  const staleDays = page.staleDays ?? 0;
   return (
     <View style={styles.stack}>
       <Group>
-        {days("stale")}
-        {days("bid")}
+        <SavedNumberRow
+          setting={settingId("follow-up-days")}
+          title={WORDS.staleDays.label}
+          meta={WORDS.staleDays.hint}
+          value={String(staleDays)}
+          unit={staleDays === 1 ? WORDS.daySuffix : WORDS.daysSuffix}
+          max={RUSH_STALE_DAYS_MAX}
+          required
+          check={staleDaysProblem}
+          disabled={isOffline}
+          locked={locked}
+          onSave={page.saveStaleDays}
+        />
       </Group>
       {picks ? (
         <>

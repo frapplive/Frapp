@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  Inject,
-  Injectable,
-  Logger,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { TASK_REPOSITORY } from '#domain/repositories/task.repository.interface';
 import type { ITaskRepository } from '#domain/repositories/task.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
@@ -31,6 +26,7 @@ import { TaskGroupService } from './task-group.service';
 import { TaskPhotoService } from './task-photo.service';
 import { TaskNoticeService } from './task-notice.service';
 import { TaskCardService } from './task-card.service';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 /** Makes a task: for one member, repeating, or handed to {@link TaskGroupService} for many. */
 @Injectable()
@@ -57,7 +53,7 @@ export class TaskCreateService {
       !!input.audience,
     ].filter(Boolean).length;
     if (answers > 1) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Send one of assignee_id, assignee_ids or audience',
       );
     }
@@ -67,17 +63,17 @@ export class TaskCreateService {
       input.audience_tier_id,
     ].filter(Boolean).length;
     if (narrowed > 0 && !input.audience) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'audience_role_id, audience_group_id and audience_tier_id go with audience',
       );
     }
     if (narrowed > 1) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Send one of audience_role_id, audience_group_id and audience_tier_id',
       );
     }
     if (input.followed_by && input.recurrence_rule != null) {
-      throw new BadRequestException(TASK_FOLLOWER_COPY.noRepeat);
+      throw new InvalidInputError(TASK_FOLLOWER_COPY.noRepeat);
     }
     const followedBy = input.followed_by
       ? await this.audiences.checkedFollower(
@@ -124,7 +120,7 @@ export class TaskCreateService {
 
     const assigneeId = input.assignee_id ?? people[0];
     if (!assigneeId) {
-      throw new BadRequestException('A task needs an assignee');
+      throw new InvalidInputError('A task needs an assignee');
     }
     // A list of one is that person's task, held to the list's rule: active
     // members only, as two or more are (`TaskAudienceReader.resolve`).
@@ -148,7 +144,7 @@ export class TaskCreateService {
       input.chapter_id,
     );
     if (!assignee) {
-      throw new BadRequestException('Assignee must be a member of the chapter');
+      throw new InvalidInputError('Assignee must be a member of the chapter');
     }
 
     const repeat = this.checkedRepeat(input, dueDate, dueAt);
@@ -262,7 +258,7 @@ export class TaskCreateService {
 
     // The `/task` slash command asks us to surface an interactive assignment
     // card in chat. The card is server-originated (a client cannot forge
-    // `kind:"task"` — see ChatService.SERVER_ONLY_KINDS) and best-effort: the
+    // `kind:"task"` — see `SERVER_ONLY_KINDS` in chat-send.service.ts) and best-effort: the
     // task row is the source of truth, so a failed post is logged and never
     // rolls the task back — but the outcome is now REPORTED rather than
     // swallowed. The client renders an optimistic `loading` placeholder keyed
@@ -306,14 +302,14 @@ export class TaskCreateService {
     if (input.recurrence_rule == null) return null;
     // A repeat counts from the task's day (#5761).
     if (dueDate === null) {
-      throw new BadRequestException(TASK_REPEAT_NEEDS_DUE_DATE);
+      throw new InvalidInputError(TASK_REPEAT_NEEDS_DUE_DATE);
     }
     const rule = readTaskRule(input.recurrence_rule);
-    if (!rule) throw new BadRequestException("That repeat rule can't be read");
+    if (!rule) throw new InvalidInputError("That repeat rule can't be read");
     const firstDueDate = dueDate.slice(0, 10);
     const start = planSeriesStart(rule, firstDueDate, dueAt);
     if (!start) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'The end date leaves no task after the first. Choose a later end date',
       );
     }

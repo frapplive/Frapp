@@ -32,7 +32,6 @@ function live(overrides: Partial<LiveRushCandidate> = {}): LiveRushCandidate {
     display_name: "Jordan Reyes",
     vote_count: 3,
     viewer_has_voted: false,
-    bid_extended: false,
     bid_state: "none",
     ...overrides,
   };
@@ -49,20 +48,19 @@ describe("readLiveRushCandidate", () => {
       }),
     ).toEqual(
       live({
-        bid_extended: true,
         bid_state: "extended",
         viewer_has_voted: true,
       }),
     );
-    // The full state when the API sends it (#5973): an acceptance reads as
-    // extended in `bid_status`, for shipped cards.
+    // The full state when the API sends it: a join reads as extended in
+    // `bid_status`, for shipped cards.
     expect(
       readLiveRushCandidate({
         ...VIEW,
         bid_status: "extended",
         bid_state: "accepted",
       }),
-    ).toMatchObject({ bid_extended: true, bid_state: "accepted" });
+    ).toMatchObject({ bid_state: "accepted" });
   });
 
   it("is null before the read lands, after a 403 or 404, or for a shape it can't draw", () => {
@@ -91,7 +89,7 @@ describe("readLiveRushCandidate", () => {
       bid_status: "EXTENDED",
     });
     expect(read?.viewer_has_voted).toBe(false);
-    expect(read?.bid_extended).toBe(false);
+    expect(read?.bid_state).toBe("none");
   });
 });
 
@@ -136,40 +134,26 @@ describe("rushCardControls", () => {
     expect(controls({ recruitmentOff: true })).toEqual([]);
   });
 
-  it("offers Vote and Extend bid to a member who hasn't voted, on an open candidate", () => {
-    expect(controls()).toEqual(["vote", "bid"]);
-    expect(controls({ permissions: ["*"] })).toEqual(["vote", "bid"]);
+  it("offers Vote, and only Vote, to a member who hasn't voted", () => {
+    expect(controls()).toEqual(["vote"]);
+    expect(controls({ permissions: ["*"] })).toEqual(["vote"]);
   });
 
   it("swaps Vote for the Voted indicator once the viewer has voted", () => {
     expect(controls({ live: live({ viewer_has_voted: true }) })).toEqual([
       "voted",
-      "bid",
     ]);
   });
 
-  it("drops Extend bid once a bid is out, answered or rescinded, not once it expired (#5973)", () => {
-    for (const state of [
-      "extended",
-      "accepted",
-      "declined",
-      "rescinded",
-    ] as const) {
+  it("keeps Vote whatever the bid's state", () => {
+    for (const state of ["extended", "accepted", "declined"] as const) {
       expect(controls({ live: live({ bid_state: state }) })).toEqual(["vote"]);
     }
-    expect(controls({ live: live({ bid_state: "expired" }) })).toEqual([
-      "vote",
-      "bid",
-    ]);
   });
 
   // #4084: a role without the key isn't offered what the server refuses.
   it("leaves Vote out for a role without rush:vote", () => {
-    expect(controls({ permissions: without("rush:vote") })).toEqual(["bid"]);
-  });
-
-  it("leaves Extend bid out for a role without rush:bid", () => {
-    expect(controls({ permissions: without("rush:bid") })).toEqual(["vote"]);
+    expect(controls({ permissions: without("rush:vote") })).toEqual([]);
   });
 
   it("still shows Voted to a viewer who voted and has since lost rush:vote", () => {
@@ -178,26 +162,22 @@ describe("rushCardControls", () => {
         live: live({ viewer_has_voted: true }),
         permissions: without("rush:vote"),
       }),
-    ).toEqual(["voted", "bid"]);
+    ).toEqual(["voted"]);
   });
 
-  it("offers both while permissions are unknown; the server is the gate", () => {
-    expect(controls({ permissions: undefined })).toEqual(["vote", "bid"]);
+  it("offers Vote while permissions are unknown; the server is the gate", () => {
+    expect(controls({ permissions: undefined })).toEqual(["vote"]);
   });
 });
 
 describe("rushCardBadgeLabel", () => {
-  it("says where the bid stands", () => {
-    expect(rushCardBadgeLabel(live())).toBe("Open");
-    expect(
-      rushCardBadgeLabel(live({ bid_extended: true, bid_state: "extended" })),
-    ).toBe("Bid extended");
-    expect(rushCardBadgeLabel(live({ bid_state: "accepted" }))).toBe(
-      "Accepted",
-    );
-    expect(rushCardBadgeLabel(live({ bid_state: "declined" }))).toBe(
-      "Declined",
-    );
+  it.each([
+    ["none", "Open"],
+    ["extended", "Bid given"],
+    ["accepted", "Joined"],
+    ["declined", "Said no"],
+  ] as const)("says %s as %s", (bid_state, label) => {
+    expect(rushCardBadgeLabel(live({ bid_state }))).toBe(label);
   });
 });
 

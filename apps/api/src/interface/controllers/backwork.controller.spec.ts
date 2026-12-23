@@ -1,6 +1,5 @@
 import { TestingModule } from '@nestjs/testing';
 import { createUnguardedTestingModule } from '#test/helpers/guard-stubs.factory';
-import { InternalServerErrorException } from '@nestjs/common';
 import { BackworkController } from './backwork.controller';
 import { BackworkService } from '../../application/services/backwork.service';
 import { RbacService } from '../../application/services/rbac.service';
@@ -13,6 +12,7 @@ import {
   UpdateProfessorDto,
   MergeBackworkTaxonomyDto,
 } from '../dtos/backwork.dto';
+import { InternalFaultError } from '#domain/errors/domain-error';
 
 describe('BackworkController', () => {
   let controller: BackworkController;
@@ -102,7 +102,7 @@ describe('BackworkController', () => {
 
       await expect(
         controller.requestUploadUrl(chapterId, dto),
-      ).rejects.toBeInstanceOf(InternalServerErrorException);
+      ).rejects.toBeInstanceOf(InternalFaultError);
     });
 
     it('fails closed when the service omits the storage path', async () => {
@@ -114,7 +114,7 @@ describe('BackworkController', () => {
 
       await expect(
         controller.requestUploadUrl(chapterId, dto),
-      ).rejects.toBeInstanceOf(InternalServerErrorException);
+      ).rejects.toBeInstanceOf(InternalFaultError);
     });
   });
 

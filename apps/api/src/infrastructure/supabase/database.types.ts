@@ -79,6 +79,7 @@ import type {
   ChatSidebarPreferences,
   ChatThreadFollow,
   ClaimedCouncilReviewMail,
+  ClaimedCouncilSchoolMail,
   ClassMemberOrder,
   CorpusCandidate,
   CorpusSource,
@@ -87,6 +88,7 @@ import type {
   CouncilRecruitmentSeason,
   CouncilReview,
   CouncilReviewFacts,
+  CouncilSchoolShareRow,
   DecideCouncilReviewResult,
   DiscordAuthorLink,
   DiscordOAuthState,
@@ -203,7 +205,6 @@ import type { RushCandidateTableRow } from '#domain/entities/rush-candidate.enti
 import type { ActivityMemberReads } from '#domain/repositories/activity-item-read.repository.interface';
 import type { ActivityEventReads } from '#domain/repositories/event.repository.interface';
 import type { ActivityMinutesReadRows } from '#domain/repositories/meeting.repository.interface';
-import type { RushBidConfirmation } from '#domain/repositories/rush-bid.repository.interface';
 import type { StripeWebhookClaimOutcome } from '#domain/repositories/stripe-webhook-event.repository.interface';
 
 /**
@@ -322,6 +323,7 @@ export interface Database {
       council_pnm_access_log: TableDefinition<CouncilPnmAccessLogRow>;
       council_recruitment_seasons: TableDefinition<CouncilRecruitmentSeason>;
       council_reviews: TableDefinition<CouncilReview>;
+      council_school_shares: TableDefinition<CouncilSchoolShareRow>;
       discord_author_links: TableDefinition<DiscordAuthorLink>;
       discord_oauth_states: TableDefinition<DiscordOAuthState>;
       event_agenda_suggestion_runs: TableDefinition<EventAgendaSuggestionRun>;
@@ -381,7 +383,6 @@ export interface Database {
       push_tokens: TableDefinition<PushToken>;
       role_tiers: TableDefinition<RoleTier>;
       roles: TableDefinition<Role>;
-      rush_bid_confirmations: TableDefinition<RushBidConfirmation>;
       rush_candidate_contacts: TableDefinition<RushCandidateContact>;
       rush_candidate_notes: TableDefinition<RushCandidateNote>;
       rush_candidate_ratings: TableDefinition<RushCandidateRating>;
@@ -804,6 +805,10 @@ export interface Database {
         Args: { p_limit: number; p_council_id?: string };
         Returns: ClaimedCouncilReviewMail[];
       };
+      claim_council_school_mail: {
+        Args: { p_limit: number; p_share_id?: string };
+        Returns: ClaimedCouncilSchoolMail[];
+      };
       /**
        * `20261113040008` (#3322) — Google Calendar connections to sync or
        * clean up next, each leased; `returns setof google_calendar_connections`.
@@ -961,6 +966,14 @@ export interface Database {
         Args: { p_council_id: string };
         Returns: CouncilReviewFacts | null;
       };
+      council_school_list: {
+        Args: {
+          p_council_id: string;
+          p_actor_user_id: string;
+          p_fields: string[];
+        };
+        Returns: Json;
+      };
       /**
        * `20261202161540` (#6449) — `returns jsonb`. Makes a folder inside
        * another, named under it and starting with its three lists, under the
@@ -986,10 +999,12 @@ export interface Database {
             role: string;
             /** Since `20261210215141` (#7613). */
             role_id: string | null;
-            /** Since `20261223051603` (#8315); `{}` when left out. */
+            /** Since `20261223083347` (#8315); `{}` when left out. */
             extra_role_ids?: string[];
             expires_at: string;
             email: string;
+            /** Since `20261223054924`. */
+            rush_candidate_id: string | null;
           }[];
           p_since: string;
           p_chapter_limit: number;
@@ -1159,11 +1174,6 @@ export interface Database {
       /** `20261112165020` (#714) — expires unsettled holds; returns the count. */
       expire_ai_spend_holds: {
         Args: { p_older_than: string };
-        Returns: number;
-      };
-      /** `20261124214736` (#5973) — expires open bids past their day; returns the count. */
-      expire_rush_bids: {
-        Args: { p_now: string };
         Returns: number;
       };
       /**

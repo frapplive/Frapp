@@ -1,8 +1,8 @@
-import { NotFoundException } from '@nestjs/common';
 import { SystemPermissions } from '#domain/constants/permissions';
 import type { AgentToolContext } from './agent-tool';
 import { ASK_FROM_SOURCE_TITLE } from './ask-agent-prompt';
 import { AskFromService } from './ask-from.service';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 const CHAPTER = 'chapter-a';
 const USER = 'user-1';
@@ -168,7 +168,7 @@ describe('AskFromService (where the member asked from, #4899)', () => {
   });
 
   it('drops an event the asker cannot open, and one whose read fails', async () => {
-    for (const failure of [new NotFoundException(), new Error('database')]) {
+    for (const failure of [new NotFoundError(), new Error('database')]) {
       const { service } = build({ event: () => Promise.reject(failure) });
       await expect(
         service.read({ event_id: EVENT }, context()),

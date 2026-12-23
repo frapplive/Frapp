@@ -1,12 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  NotFoundException,
-  ServiceUnavailableException,
-} from '@nestjs/common';
-import {
   AttendanceService,
   CHECK_IN_NEEDS_CODE,
   CHECK_IN_NEEDS_LOCATION,
@@ -33,6 +26,13 @@ import type { EventAttendance } from '#domain/entities/event-attendance.entity';
 import type { Member } from '#domain/entities/member.entity';
 import { memberFixture } from '#test/helpers/entity-fixtures';
 import { enqueueSanitizedLog } from '../../infrastructure/analytics/posthog-runtime';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+  UnavailableError,
+} from '#domain/errors/domain-error';
 
 jest.mock('../../infrastructure/analytics/posthog-runtime', () => ({
   enqueueSanitizedLog: jest.fn(),
@@ -218,7 +218,7 @@ describe('AttendanceService', () => {
       mockAttendanceRepo.findByEventAndUser.mockResolvedValue(null);
 
       await expect(service.checkIn('evt-1', 'user-1', 'ch-1')).rejects.toThrow(
-        ForbiddenException,
+        NotAllowedError,
       );
 
       expect(mockRbac.isAlumni).toHaveBeenCalledWith('ch-1', 'user-1');
@@ -594,7 +594,7 @@ describe('AttendanceService', () => {
       mockMemberRepo.findByUserAndChapter.mockResolvedValue(member);
 
       await expect(service.checkIn('evt-1', 'user-1', 'ch-1')).rejects.toThrow(
-        ForbiddenException,
+        NotAllowedError,
       );
       expect(mockAttendanceRepo.checkInAtomic).not.toHaveBeenCalled();
       jest.useRealTimers();
@@ -612,7 +612,7 @@ describe('AttendanceService', () => {
       );
 
       await expect(service.checkIn('evt-1', 'user-1', 'ch-1')).rejects.toThrow(
-        ForbiddenException,
+        NotAllowedError,
       );
       expect(mockAttendanceRepo.checkInAtomic).not.toHaveBeenCalled();
       jest.useRealTimers();
@@ -630,7 +630,7 @@ describe('AttendanceService', () => {
       mockAttendanceRepo.checkInAtomic.mockResolvedValue(null);
 
       await expect(service.checkIn('evt-1', 'user-1', 'ch-1')).rejects.toThrow(
-        ConflictException,
+        ConflictError,
       );
       await expect(service.checkIn('evt-1', 'user-1', 'ch-1')).rejects.toThrow(
         'Already checked in for this event',
@@ -665,7 +665,7 @@ describe('AttendanceService', () => {
       mockEventRepo.findById.mockResolvedValue(null);
 
       await expect(service.checkIn('evt-1', 'user-1', 'ch-1')).rejects.toThrow(
-        NotFoundException,
+        NotFoundError,
       );
       await expect(service.checkIn('evt-1', 'user-1', 'ch-1')).rejects.toThrow(
         'Event not found',
@@ -684,7 +684,7 @@ describe('AttendanceService', () => {
       mockAttendanceRepo.findByEventAndUser.mockResolvedValue(null);
 
       await expect(service.checkIn('evt-1', 'user-1', 'ch-1')).rejects.toThrow(
-        BadRequestException,
+        InvalidInputError,
       );
       await expect(service.checkIn('evt-1', 'user-1', 'ch-1')).rejects.toThrow(
         'Check-in is only allowed during the event time window',
@@ -710,9 +710,9 @@ describe('AttendanceService', () => {
       ).toBe('attendance.calendar_only');
       await expect(
         service.markByHand('evt-1', 'ch-1', ['user-1'], 'PRESENT', 'officer'),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
       await expect(service.mintCheckInToken('evt-1', 'ch-1')).rejects.toThrow(
-        ConflictException,
+        ConflictError,
       );
       await expect(
         service.reportCheckInScreen('evt-1', 'ch-1', 'officer-1', {
@@ -720,7 +720,7 @@ describe('AttendanceService', () => {
           lng: 1,
           accuracy: 5,
         } as never),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
       await expect(
         service.updateStatus(
           'evt-1',
@@ -730,7 +730,7 @@ describe('AttendanceService', () => {
           null,
           'officer',
         ),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
       expect(mockAttendanceRepo.checkInAtomic).not.toHaveBeenCalled();
     });
 
@@ -764,7 +764,7 @@ describe('AttendanceService', () => {
       mockAttendanceRepo.findByEventAndUser.mockResolvedValue(baseAttendance);
 
       await expect(service.checkIn('evt-1', 'user-1', 'ch-1')).rejects.toThrow(
-        ConflictException,
+        ConflictError,
       );
       // The code keeps a second scan out of the clients' Sentry reports.
       expect(
@@ -821,7 +821,7 @@ describe('AttendanceService', () => {
 
       await expect(
         service.getAttendanceFor('evt-1', 'ch-1', 'user-1'),
-      ).rejects.toThrow(new NotFoundException('Event not found'));
+      ).rejects.toThrow(new NotFoundError('Event not found'));
       expect(mockAttendanceRepo.findByEvent).not.toHaveBeenCalled();
     });
 
@@ -830,7 +830,7 @@ describe('AttendanceService', () => {
 
       await expect(
         service.getAttendanceFor('evt-1', 'ch-1', 'user-1'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockAttendanceRepo.findByEvent).not.toHaveBeenCalled();
     });
   });
@@ -876,7 +876,7 @@ describe('AttendanceService', () => {
 
         await expect(
           service.getMyAttendance('evt-1', 'user-1', 'ch-1'),
-        ).rejects.toThrow(new NotFoundException('Event not found'));
+        ).rejects.toThrow(new NotFoundError('Event not found'));
         expect(mockAttendanceRepo.findByEventAndUser).not.toHaveBeenCalled();
       });
 
@@ -909,7 +909,7 @@ describe('AttendanceService', () => {
 
       await expect(
         service.getMyAttendance('evt-1', 'user-1', 'ch-1'),
-      ).rejects.toThrow(new NotFoundException('Event not found'));
+      ).rejects.toThrow(new NotFoundError('Event not found'));
       expect(mockAttendanceRepo.findByEventAndUser).not.toHaveBeenCalled();
     });
   });
@@ -971,7 +971,7 @@ describe('AttendanceService', () => {
       mockEventRepo.findById.mockResolvedValue(null);
 
       await expect(service.getAttendance('evt-1', 'ch-1')).rejects.toThrow(
-        new NotFoundException('Event not found'),
+        new NotFoundError('Event not found'),
       );
       expect(mockAttendanceRepo.findByEvent).not.toHaveBeenCalled();
     });
@@ -1049,7 +1049,7 @@ describe('AttendanceService', () => {
       await expect(
         service.rollCallCheckIn('evt-1', 'ch-1', 'u-1', 'admin-1'),
       ).rejects.toMatchObject({
-        response: { code: 'attendance.roll_call.has_row' },
+        body: { code: 'attendance.roll_call.has_row' },
       });
       expect(mockAttendanceRepo.rollCallCheckInAtomic).not.toHaveBeenCalled();
     });
@@ -1059,7 +1059,7 @@ describe('AttendanceService', () => {
       await expect(
         service.rollCallCheckIn('evt-1', 'ch-1', 'u-1', 'admin-1'),
       ).rejects.toMatchObject({
-        response: { code: 'attendance.roll_call.not_open' },
+        body: { code: 'attendance.roll_call.not_open' },
       });
       expect(mockAttendanceRepo.rollCallCheckInAtomic).not.toHaveBeenCalled();
     });
@@ -1068,7 +1068,7 @@ describe('AttendanceService', () => {
       await expect(
         service.rollCallCheckIn('evt-1', 'ch-1', 'admin-1', 'admin-1'),
       ).rejects.toMatchObject({
-        response: { code: 'attendance.roll_call.self' },
+        body: { code: 'attendance.roll_call.self' },
       });
       expect(mockAttendanceRepo.rollCallCheckInAtomic).not.toHaveBeenCalled();
     });
@@ -1085,7 +1085,7 @@ describe('AttendanceService', () => {
       } as never);
       await expect(
         service.rollCallCheckIn('evt-1', 'ch-1', 'u-1', 'admin-1'),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
 
       mockEventRepo.findById.mockResolvedValue(baseEvent);
       mockRbac.getAlumniRoleId.mockResolvedValue('role-alumni');
@@ -1096,7 +1096,7 @@ describe('AttendanceService', () => {
       await expect(
         service.rollCallCheckIn('evt-1', 'ch-1', 'u-1', 'admin-1'),
       ).rejects.toMatchObject({
-        response: { code: 'attendance.roll_call.not_invited' },
+        body: { code: 'attendance.roll_call.not_invited' },
       });
       expect(mockAttendanceRepo.rollCallCheckInAtomic).not.toHaveBeenCalled();
     });
@@ -1105,7 +1105,7 @@ describe('AttendanceService', () => {
       mockAttendanceRepo.findByEventAndUser.mockResolvedValue(baseAttendance);
       await expect(
         service.rollCallCheckIn('evt-1', 'ch-1', 'u-1', 'admin-1'),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
       expect(mockAttendanceRepo.rollCallCheckInAtomic).not.toHaveBeenCalled();
 
       mockAttendanceRepo.findByEventAndUser.mockResolvedValue(null);
@@ -1113,7 +1113,7 @@ describe('AttendanceService', () => {
       await expect(
         service.rollCallCheckIn('evt-1', 'ch-1', 'u-1', 'admin-1'),
       ).rejects.toMatchObject({
-        response: { code: 'attendance.already_checked_in' },
+        body: { code: 'attendance.already_checked_in' },
       });
     });
 
@@ -1125,7 +1125,7 @@ describe('AttendanceService', () => {
       await expect(
         service.rollCallCheckIn('evt-1', 'ch-1', 'u-1', 'admin-1'),
       ).rejects.toMatchObject({
-        response: { code: 'attendance.calendar_only' },
+        body: { code: 'attendance.calendar_only' },
       });
     });
   });
@@ -1166,7 +1166,7 @@ describe('AttendanceService', () => {
       await expect(
         service.undoRollCallCheckIn('evt-1', 'ch-1', 'u-1'),
       ).rejects.toMatchObject({
-        response: { code: 'attendance.roll_call.closed' },
+        body: { code: 'attendance.roll_call.closed' },
       });
       expect(mockAttendanceRepo.undoRollCallCheckIn).not.toHaveBeenCalled();
     });
@@ -1182,7 +1182,7 @@ describe('AttendanceService', () => {
       await expect(
         service.undoRollCallCheckIn('evt-1', 'ch-1', 'u-1'),
       ).rejects.toMatchObject({
-        response: { code: 'attendance.roll_call.not_undoable' },
+        body: { code: 'attendance.roll_call.not_undoable' },
       });
       expect(mockAttendanceRepo.undoRollCallCheckIn).not.toHaveBeenCalled();
     });
@@ -1191,7 +1191,7 @@ describe('AttendanceService', () => {
       mockAttendanceRepo.undoRollCallCheckIn.mockResolvedValue(false);
       await expect(
         service.undoRollCallCheckIn('evt-1', 'ch-1', 'u-1'),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
     });
   });
 
@@ -1322,7 +1322,7 @@ describe('AttendanceService', () => {
       mockEventRepo.findById.mockResolvedValue(null);
       await expect(
         service.markByHand('evt-1', 'ch-1', ['u-1'], 'PRESENT', 'admin-1'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockAttendanceRepo.createMany).not.toHaveBeenCalled();
     });
   });
@@ -1401,7 +1401,7 @@ describe('AttendanceService', () => {
           null,
           'admin-1',
         ),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockAttendanceRepo.update).not.toHaveBeenCalled();
     });
 
@@ -1418,7 +1418,7 @@ describe('AttendanceService', () => {
           null,
           'admin-1',
         ),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockAttendanceRepo.update).not.toHaveBeenCalled();
     });
   });
@@ -1595,7 +1595,7 @@ describe('AttendanceService', () => {
       mockEventRepo.findById.mockResolvedValue(futureEvent);
 
       await expect(service.markAutoAbsent('evt-1', 'ch-1')).rejects.toThrow(
-        BadRequestException,
+        InvalidInputError,
       );
     });
 
@@ -1711,7 +1711,7 @@ describe('AttendanceService', () => {
 
       await expect(
         service.checkIn('evt-1', 'user-1', 'ch-1', { token }),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockAttendanceRepo.checkInAtomic).not.toHaveBeenCalled();
     });
 
@@ -1725,13 +1725,13 @@ describe('AttendanceService', () => {
 
       await expect(
         service.checkIn('evt-1', 'user-1', 'ch-1', { token }),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
     });
 
     it('rejects garbage in the token field rather than ignoring it', async () => {
       await expect(
         service.checkIn('evt-1', 'user-1', 'ch-1', { token: 'nonsense' }),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockAttendanceRepo.checkInAtomic).not.toHaveBeenCalled();
     });
 
@@ -1748,7 +1748,7 @@ describe('AttendanceService', () => {
       delete process.env.EVENT_CHECK_IN_TOKEN_SECRET;
 
       await expect(service.mintCheckInToken('evt-1', 'ch-1')).rejects.toThrow(
-        ServiceUnavailableException,
+        UnavailableError,
       );
     });
 
@@ -1765,7 +1765,7 @@ describe('AttendanceService', () => {
 
       await expect(
         service.checkIn('evt-1', 'user-1', 'ch-1', { token }),
-      ).rejects.toThrow(ServiceUnavailableException);
+      ).rejects.toThrow(UnavailableError);
       expect(mockAttendanceRepo.checkInAtomic).not.toHaveBeenCalled();
     });
 
@@ -1773,7 +1773,7 @@ describe('AttendanceService', () => {
       mockEventRepo.findById.mockResolvedValue(null);
 
       await expect(service.mintCheckInToken('evt-1', 'ch-1')).rejects.toThrow(
-        NotFoundException,
+        NotFoundError,
       );
     });
   });
@@ -1829,7 +1829,7 @@ describe('AttendanceService', () => {
           lat: 42.731,
           lng: -73.678,
         }),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockAttendanceRepo.checkInAtomic).not.toHaveBeenCalled();
     });
 
@@ -1849,13 +1849,13 @@ describe('AttendanceService', () => {
 
       await expect(
         service.checkIn('evt-1', 'user-1', 'ch-1', { lat: 42.7298 }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       await expect(
         service.checkIn('evt-1', 'user-1', 'ch-1', {
           lat: Number.NaN,
           lng: -73.678,
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
     });
 
     // A corrupted zone must fail closed. Treating it as "no zone" would let a
@@ -1871,7 +1871,7 @@ describe('AttendanceService', () => {
           lat: 42.7298,
           lng: -73.678,
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockAttendanceRepo.checkInAtomic).not.toHaveBeenCalled();
     });
 
@@ -2057,7 +2057,7 @@ describe('AttendanceService', () => {
       mockScreenRepo.findLive.mockResolvedValue([unlocatedScreen]);
       await expect(
         service.checkIn('evt-1', 'user-1', 'ch-1', { token: scannedEarlier }),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockAttendanceRepo.checkInAtomic).not.toHaveBeenCalled();
     });
 
@@ -2210,7 +2210,7 @@ describe('AttendanceService', () => {
       mockAttendanceRepo.findByEventAndUser.mockResolvedValue(baseAttendance);
 
       await expect(service.checkIn('evt-1', 'user-1', 'ch-1')).rejects.toThrow(
-        ConflictException,
+        ConflictError,
       );
     });
 
@@ -2415,7 +2415,7 @@ describe('AttendanceService', () => {
 
         await expect(
           service.reportCheckInScreen('evt-1', 'ch-1', 'officer-1', {}),
-        ).rejects.toThrow(NotFoundException);
+        ).rejects.toThrow(NotFoundError);
       });
     });
   });
@@ -2468,7 +2468,7 @@ describe('AttendanceService', () => {
       );
 
       await expect(service.checkIn('evt-1', 'user-1', 'ch-1')).rejects.toThrow(
-        ForbiddenException,
+        NotAllowedError,
       );
       expect(mockAttendanceRepo.checkInAtomic).not.toHaveBeenCalled();
     });

@@ -173,7 +173,7 @@ export function isObjectKeySegment(segment: string): boolean {
  * is untouched either way. (Profile photos no longer use this: their key is a
  * server-minted uuid, `UserService.requestAvatarUploadUrl`.)
  *
- * A `.` or `..` result is left for `assertSafeObjectPath` to refuse, and every
+ * A `.` or `..` result is left for `assertSafeStoragePath` to refuse, and every
  * caller's extension allowlist rejects those first anyway. Only new keys are
  * built this way: an existing row keeps the key it was confirmed with.
  */

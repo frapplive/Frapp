@@ -1,14 +1,20 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DIRECTORY_WORDS as WORDS } from "./directory-page";
 import { grantsSameRoles } from "./invite-role-choices";
+import type { RushInviteProspect } from "./rush-invite";
 import {
   NothingToCopy,
   type CopyShown,
   type CopyState,
 } from "./use-copy-state";
-import type { useChapterLinks, useCreateChapterLink } from "./use-invites";
-
-type LinksRead = ReturnType<typeof useChapterLinks>;
+import {
+  useChapterLinks,
+  useCreateChapterLink,
+  useCreateProspectLink,
+  type ChapterLink,
+  type ChapterLinkView,
+  type InviteListItem,
+} from "./use-invites";
 
 /** The roles an invite joins with: the API's `role` and `extra_roles`. */
 export type InviteLinkRoles = { role: string; extraRoles: readonly string[] };
@@ -16,6 +22,74 @@ export type InviteLinkRoles = { role: string; extraRoles: readonly string[] };
 /** One key per set of roles, for the copy state and the stale check. */
 const keyOf = (pick: InviteLinkRoles) =>
   [pick.role, ...[...pick.extraRoles].sort()].join("\n");
+
+/** The links an invite's row can copy, by set of roles, and how it makes one. */
+export type InviteLinks = {
+  read: {
+    data: ChapterLinkView | undefined;
+    isError: boolean;
+    isFetching: boolean;
+    refetch: () => unknown;
+  };
+  create: {
+    mutateAsync: (input: {
+      role: string;
+      extraRoles: string[];
+    }) => Promise<InviteListItem>;
+    isPending: boolean;
+  };
+};
+
+/**
+ * Where an invite's link row gets its links. The app's own invite shares the
+ * chapter's link for each set of roles (#8315). One opened from a prospect
+ * makes a single-use link of theirs, since only that marks them joined; it
+ * lists the ones made while it is open.
+ */
+export function useInviteLinks({
+  open,
+  prospect,
+}: {
+  open: boolean;
+  prospect: Pick<RushInviteProspect, "candidateId"> | undefined;
+}): InviteLinks {
+  const chapterRead = useChapterLinks({ enabled: open && !prospect });
+  const chapterLink = useCreateChapterLink();
+  const ownLink = useCreateProspectLink();
+  const [made, setMade] = useState<
+    { candidateId: string; link: ChapterLink }[]
+  >([]);
+  if (!prospect) return { read: chapterRead, create: chapterLink };
+  const { candidateId } = prospect;
+  return {
+    read: {
+      data: {
+        links: made
+          .filter((one) => one.candidateId === candidateId)
+          .map((one) => one.link),
+        defaultRole: null,
+      },
+      isError: false,
+      isFetching: false,
+      refetch: () => undefined,
+    },
+    create: {
+      mutateAsync: async ({ role, extraRoles }) => {
+        const link = await ownLink.mutateAsync({
+          role,
+          extraRoles,
+          rushCandidateId: candidateId,
+        });
+        setMade((before) => [
+          { candidateId, link: { ...link, extraRoles: [...extraRoles] } },
+          ...before,
+        ]);
+        return link;
+      },
+      isPending: ownLink.isPending,
+    },
+  };
+}
 
 /**
  * The invite's link row, on web and the phone alike (#8554): the live link
@@ -42,16 +116,11 @@ export function useInviteLink({
   open: boolean;
   /** The roles the invite is set to; null while there is no role to send. */
   pick: InviteLinkRoles | null;
-  read: Pick<LinksRead, "data" | "isError" | "isFetching" | "refetch">;
-  create: Pick<
-    ReturnType<typeof useCreateChapterLink>,
-    "mutateAsync" | "isPending"
-  >;
   copying: CopyState;
   /** Each app's join address for a token. Throws where it can't make one. */
   mint: (token: string) => string;
   onMakeFailed: (error: unknown) => void;
-}) {
+} & InviteLinks) {
   const key = pick ? keyOf(pick) : null;
   const now = useRef({ open, key });
   useEffect(() => {

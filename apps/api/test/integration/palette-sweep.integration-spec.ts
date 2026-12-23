@@ -11,7 +11,8 @@
 // current, where no later tick would look again.
 //
 // Run: `npm run test:integration -w apps/api` (needs a local Supabase stack
-// with `20260923170000` applied; skips cleanly without a stack). CI runs it in the advisory `api-integration-tests` job (docs/guides/testing.md §6a).
+// with `20260923170000` applied; skips cleanly without a stack). CI runs it on every API change
+// (docs/guides/testing.md §6a).
 //
 // The full-sweep case recomputes every stale chapter in the local database,
 // not only this file's fixtures. That is the sweep's job and harmless on a dev

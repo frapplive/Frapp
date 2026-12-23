@@ -6,8 +6,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * The `(auth)` layout's routing: the screens before the app (sign-in, the
- * Terms prompt, joining, a bid, founding, the chapter list, Welcome back)
- * by what the auth gate answers. Tested here because a spec under `app/`
+ * Terms prompt, joining, founding, the chapter list, Welcome back) by what
+ * the auth gate answers. Tested here because a spec under `app/`
  * ships as a route module.
  */
 
@@ -74,9 +74,10 @@ describe("(auth) layout", () => {
     act(() => tree.unmount());
   });
 
-  // Unmounting drops the route and its params, so the bid was lost (#8621).
+  // Unmounting drops the route and its params, and with them the invite someone
+  // signs in on (#8621).
   it.each([
-    ["/bid", "join"],
+    ["/join", "join"],
     ["/found", "join"],
     ["/chapters", "tabs"],
     ["/welcome-back", "tabs"],
@@ -96,7 +97,7 @@ describe("(auth) layout", () => {
     act(() => tree.unmount());
   });
 
-  it.each(["/sign-in", "/join", "/bid", "/terms", "/welcome"])(
+  it.each(["/sign-in", "/join", "/terms", "/welcome"])(
     "lets a signed-out phone stand on %s",
     (path) => {
       expect(landing("sign-in", path)).toBeNull();
@@ -105,8 +106,6 @@ describe("(auth) layout", () => {
 
   it.each([
     ["/join", null],
-    ["/bid", null],
-    ["/bid-confirm", null],
     ["/found", null],
     ["/chapters", null],
     ["/welcome-back", null],
@@ -130,7 +129,6 @@ describe("(auth) layout", () => {
   it.each([
     ["/join", null],
     ["/welcome", null],
-    ["/bid", null],
     ["/sign-in", "/welcome"],
     ["/chapters", "/welcome"],
   ])("plays the welcome: %s goes to %s", (path, to) => {
@@ -140,7 +138,6 @@ describe("(auth) layout", () => {
   it.each([
     ["/join", null],
     ["/welcome", null],
-    ["/bid", null],
     ["/found", null],
     ["/chapters", null],
     ["/welcome-back", null],

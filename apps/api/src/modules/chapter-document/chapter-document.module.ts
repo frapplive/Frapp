@@ -36,7 +36,7 @@ import { DocumentChannelService } from '../../application/services/document-chan
   // MeetingModule imports nothing of Documents, so there is no cycle.
   // EventModule → EventService: whoever an event invites opens a file
   // uploaded to it (#7974). It imports nothing of Documents either.
-  // ChatModule → ChatService and ChannelAccessModule → ChannelAccessService:
+  // ChatModule → ChatCardService and ChannelAccessModule → ChannelAccessService:
   // a file is sent to a channel as a message, and its reach counts the
   // channel's readers (#8187). Neither imports anything of Documents.
   imports: [

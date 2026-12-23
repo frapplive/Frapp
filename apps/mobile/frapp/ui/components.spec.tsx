@@ -2070,6 +2070,28 @@ describe("the header", () => {
     ]);
   });
 
+  it("on a person's own page, puts their face before the name and a line under it", async () => {
+    await draw(
+      <Header
+        lead="back"
+        backTo="Recruitment"
+        title="Oscar Lindgren"
+        titleIcon={<Face size="medium" name="Oscar Lindgren" />}
+        titleLine="Bid given yesterday"
+        more={[{ label: "Said no", icon: "close", onSelect: vi.fn() }]}
+      />,
+    );
+    // The line opens nothing, so the buttons are the way back and More.
+    expect(order()).toEqual(["Back to Recruitment", "More for Oscar Lindgren"]);
+    const words = tree!.root.findAllByType(Text);
+    const heading = words.find(
+      (node) => node.props.accessibilityRole === "header",
+    )!;
+    expect(heading.props.accessibilityLabel).toBe("Oscar Lindgren");
+    expect(flat(heading.props.style).fontSize).toBe(text("title").fontSize);
+    expect(texts()).toContain("Bid given yesterday");
+  });
+
   it("floating, is three pieces of glass: a round way back, the title's pill, a round More (#7834)", async () => {
     const onTitle = vi.fn();
     await draw(

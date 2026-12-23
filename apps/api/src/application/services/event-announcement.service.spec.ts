@@ -1,4 +1,4 @@
-import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
 import { Event } from '#domain/entities/event.entity';
 import { eventChangeOf } from './event-announcement.service';
@@ -7,6 +7,7 @@ import {
   createEventServiceFixture,
   type EventServiceFixture,
 } from '#test/helpers/event-service.fixture';
+import { InvalidInputError, NotFoundError } from '#domain/errors/domain-error';
 
 jest.mock('@sentry/nestjs', () => ({
   captureException: jest.fn(() => 'event-exception'),
@@ -863,7 +864,7 @@ describe('EventAnnouncementService', () => {
       mockEventRepo.findById.mockResolvedValue(null);
       await expect(
         service.shareToChat('evt-1', 'ch-1', 'user-1', card),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockChatService.sendMessage).not.toHaveBeenCalled();
     });
 
@@ -878,7 +879,7 @@ describe('EventAnnouncementService', () => {
         mockRbacService.memberHasAnyPermission.mockResolvedValue(true);
         await expect(
           service.shareToChat('evt-1', 'ch-1', 'user-1', card),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
         expect(mockChatService.sendMessage).not.toHaveBeenCalled();
         expect(mockChatService.sendRecordMention).not.toHaveBeenCalled();
       },

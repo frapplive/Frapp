@@ -1,11 +1,4 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  NotFoundException,
-  Logger,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { NOTIFICATION_REPOSITORY } from '#domain/repositories/notification.repository.interface';
 import type { INotificationRepository } from '#domain/repositories/notification.repository.interface';
 import { PUSH_TOKEN_REPOSITORY } from '#domain/repositories/notification.repository.interface';
@@ -45,6 +38,11 @@ import {
   withoutObjectReplacement,
 } from '@repo/validation';
 import { ChatBlockService } from './chat-block.service';
+import {
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 /**
  * How long after a push its receipt is read: Expo has most within 15 minutes.
@@ -149,7 +147,7 @@ function assertFutureExpiry(
   // than rolling it forward to one Postgres would then reject as a 500.
   const at = parseIsoInstant(value);
   if (at === null || at <= now.getTime()) {
-    throw new BadRequestException(`${field} must be a time in the future`);
+    throw new InvalidInputError(`${field} must be a time in the future`);
   }
 }
 
@@ -602,7 +600,7 @@ export class NotificationService {
   /**
    * Notify every member of a chapter.
    *
-   * There is no audience filter. Its one caller, `ChatService`'s announcement
+   * There is no audience filter. Its one caller, chat's announcement
    * fan-out, dropped blockers through one; that path was deleted when the chat
    * push worker became the only chat push path (#2771), and the worker applies
    * `ChatBlockService.filterOutBlockers` itself. A caller whose audience
@@ -1313,7 +1311,7 @@ export class NotificationService {
   ): Promise<Notification> {
     const existing = await this.notificationRepo.findById(id, chapterId);
     if (!existing || existing.user_id !== userId) {
-      throw new NotFoundException('Notification not found');
+      throw new NotFoundError('Notification not found');
     }
     // A client can still hold the id of a chat row the list now withholds (it
     // was read before the block), and marking it read must not hand its text
@@ -1527,7 +1525,7 @@ export class NotificationService {
   async removePushToken(id: string, userId: string): Promise<void> {
     const existing = await this.pushTokenRepo.findById(id);
     if (!existing || existing.user_id !== userId) {
-      throw new NotFoundException('Push token not found');
+      throw new NotFoundError('Push token not found');
     }
     await this.pushTokenRepo.delete(id, userId);
   }
@@ -1576,7 +1574,7 @@ export class NotificationService {
       chapterId,
     );
     if (!member) {
-      throw new ForbiddenException('You are not a member of this chapter');
+      throw new NotAllowedError('You are not a member of this chapter');
     }
   }
 
@@ -1659,7 +1657,7 @@ export class NotificationService {
         data.desktop_app_version == null ||
         data.desktop_app_platform == null
       ) {
-        throw new BadRequestException(
+        throw new InvalidInputError(
           'desktop_app_version and desktop_app_platform are accepted only together',
         );
       }
@@ -1680,7 +1678,7 @@ export class NotificationService {
         data.status === 'online' ? null : (data.status_expires_at ?? null);
       assertFutureExpiry('status_expires_at', write.status_expires_at, now);
     } else if (data.status_expires_at != null) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'status_expires_at is accepted only together with status',
       );
     }
@@ -1697,7 +1695,7 @@ export class NotificationService {
         now,
       );
     } else if (data.custom_status_expires_at != null) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'custom_status_expires_at is accepted only together with custom_status',
       );
     }

@@ -624,7 +624,7 @@ describe("deploy-staging.yml: the rest of the repo keys on it", () => {
   it("is what migration-snapshot.yml triggers on, by name", () => {
     // `workflow_run.workflows` matches workflow NAMES. A rename here with no
     // matching edit there stops the snapshot refreshing after staging
-    // migrates, and the drift gate then waits on a stale one.
+    // migrates, and `migration-order` then judges staging from a stale one.
     const snapshot = readFileSync(join(WORKFLOW_DIR, "migration-snapshot.yml"), "utf8");
     const list = snapshot.match(/^\s+workflows:\s*\[([^\]]*)\]/m);
     assert.ok(list, "migration-snapshot.yml has no workflow_run list");

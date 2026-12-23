@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Get,
@@ -31,6 +30,7 @@ import {
   TrackEventDto,
   TrackEventResponseDto,
 } from '../dtos/analytics.dto';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 @ApiTags('Analytics')
 @ApiBearerAuth()
@@ -88,11 +88,10 @@ export class AnalyticsController {
     } catch (error) {
       // Only a content/PII payload, or one setting a reserved key, is a caller
       // error → 400. A non-member attributing to a foreign chapter raises
-      // ForbiddenException, which (being an HttpException) propagates
-      // untouched → 403. Anything else is an unexpected server fault; rethrow
+      // NotAllowedError, which propagates untouched → 403. Anything else is an unexpected server fault; rethrow
       // so Nest maps it to 500 rather than masking it as a client mistake.
       if (error instanceof ContentFreePropertyError) {
-        throw new BadRequestException(error.message);
+        throw new InvalidInputError(error.message);
       }
       throw error;
     }

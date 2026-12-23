@@ -1,16 +1,17 @@
 import { Injectable } from '@nestjs/common';
-import { ChatService } from './chat.service';
+import { ChatChannelListService } from './chat-channel-list.service';
 
 /**
- * The two reads of `ChatService` that Ask's conversation tools need
- * (#4900), and nothing else of it.
+ * The two channel reads Ask's conversation tools need (#4900), and nothing
+ * else of chat.
  *
- * `ChatService` also sends messages and marks channels read, and a tool
- * that answers a question must do neither (`spec/behavior/ai.md` § Asking
- * from a channel). The tools' own spec refuses an import of `ChatService`
- * in their folder (`ask/agent/tools-conversations/conversation-tools.spec.ts`).
- * A tool holds this class instead, so the only things it can ask chat for
- * are the member's channels and their unread counts.
+ * A tool that answers a question must not send a message or mark a channel
+ * read (`spec/behavior/ai.md` § Asking from a channel), and the tools' own
+ * spec refuses an import of a chat service that can
+ * (`test/helpers/chat-writers.ts`). A tool holds this class rather than
+ * `ChatChannelListService`, which also serves each channel's latest message, so
+ * the only things it can ask chat for are the member's channels and their
+ * unread counts.
  *
  * `unreadCounts` is the method `GET /v1/channels/unread` calls. `list` is
  * `getChannels`, which `GET /v1/channels` does not call: the route calls
@@ -20,21 +21,21 @@ import { ChatService } from './chat.service';
  */
 @Injectable()
 export class ChatChannelReadsService {
-  constructor(private readonly chat: ChatService) {}
+  constructor(private readonly channels: ChatChannelListService) {}
 
   /** The channels this member can open, as their channel list has them. */
   list(
     chapterId: string,
     userId: string,
-  ): ReturnType<ChatService['getChannels']> {
-    return this.chat.getChannels(chapterId, userId);
+  ): ReturnType<ChatChannelListService['getChannels']> {
+    return this.channels.getChannels(chapterId, userId);
   }
 
   /** This member's unread counts, per channel. Marks nothing read. */
   unreadCounts(
     chapterId: string,
     userId: string,
-  ): ReturnType<ChatService['getUnreadCounts']> {
-    return this.chat.getUnreadCounts(chapterId, userId);
+  ): ReturnType<ChatChannelListService['getUnreadCounts']> {
+    return this.channels.getUnreadCounts(chapterId, userId);
   }
 }

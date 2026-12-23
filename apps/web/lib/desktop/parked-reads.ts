@@ -1,5 +1,9 @@
 import { cancelUnloadedReads } from "@repo/hooks";
-import { focusManager, type QueryClient } from "@tanstack/react-query";
+import {
+  focusManager,
+  type QueryClient,
+  type QueryKey,
+} from "@tanstack/react-query";
 
 /**
  * Starts over every read on screen that is parked with nothing loaded
@@ -24,4 +28,23 @@ export async function restartParkedReads(
   void queryClient.refetchQueries({
     predicate: (query) => parked.includes(query),
   });
+}
+
+/**
+ * Whether every read on screen that `include` names has answered and nothing
+ * has asked for it again since: not failed, not parked, not on its way.
+ */
+export function readsLanded(
+  queryClient: QueryClient,
+  include: (queryKey: QueryKey) => boolean,
+): boolean {
+  return queryClient
+    .getQueryCache()
+    .findAll({ type: "active", predicate: (query) => include(query.queryKey) })
+    .every(
+      ({ state }) =>
+        state.status === "success" &&
+        state.fetchStatus === "idle" &&
+        !state.isInvalidated,
+    );
 }

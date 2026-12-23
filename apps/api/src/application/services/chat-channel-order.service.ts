@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { isDirectChannel } from '@repo/validation';
 import {
   CHAT_CATEGORY_REPOSITORY,
@@ -11,6 +6,7 @@ import {
   type IChatCategoryRepository,
   type IChatChannelRepository,
 } from '#domain/repositories/chat.repository.interface';
+import { InvalidInputError, NotFoundError } from '#domain/errors/domain-error';
 
 /**
  * The chapter's order for its channel list (owner, 2026-11-11): an officer
@@ -50,17 +46,17 @@ export class ChatChannelOrderService {
         : Promise.resolve(null),
     ]);
     if (categoryId && !category) {
-      throw new NotFoundException('Category not found');
+      throw new NotFoundError('Category not found');
     }
     if (channels.length !== channelIds.length) {
-      throw new NotFoundException('Channel not found');
+      throw new NotFoundError('Channel not found');
     }
     if (
       channels.some(
         (channel) => isDirectChannel(channel) || channel.is_audit_log,
       )
     ) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Direct messages and the audit log have no place in the channel order',
       );
     }
@@ -75,7 +71,7 @@ export class ChatChannelOrderService {
     const categories = await this.categoryRepo.findByChapter(chapterId);
     const known = new Set(categories.map((category) => category.id));
     if (categoryIds.some((id) => !known.has(id))) {
-      throw new NotFoundException('Category not found');
+      throw new NotFoundError('Category not found');
     }
     await this.categoryRepo.reorder(chapterId, categoryIds);
   }

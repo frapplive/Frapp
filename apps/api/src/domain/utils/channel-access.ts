@@ -6,7 +6,7 @@ import type { Role } from '../entities/role.entity';
 /**
  * The chat channel-access predicate, shared by every chat and search path in
  * the API: cold reads, the hot-path send and react controllers
- * (`ChatService.sendMessage`, `ChatReactionService.recordMessageAction`), and
+ * (`ChatSendService.sendMessage`, `ChatReactionService.recordMessageAction`), and
  * search. Pure: no I/O, no framework imports. Callers perform their own TRUSTED
  * database lookups (channel record, the caller's chapter membership, and what
  * the caller holds, which every channel needs) and feed them in here. Centralizing the rule prevents the layers from drifting apart,

@@ -1,4 +1,3 @@
-import { BadRequestException } from '@nestjs/common';
 import { Task, TaskStatus } from '#domain/entities/task.entity';
 import { memberFixture } from '#test/helpers/entity-fixtures';
 import type { CreateTaskInput } from './task-inputs';
@@ -9,6 +8,7 @@ import {
   taskServices,
   type TaskServices,
 } from '#test/helpers/task-services.fixture';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 describe('TaskGroupService', () => {
   let mockTaskRepo: TaskServices['mockTaskRepo'];
@@ -140,9 +140,7 @@ describe('TaskGroupService', () => {
       ['posts to chat', { channel_id: 'c-1', client_message_id: 'm-1' }],
       ['also names an assignee', { assignee_id: 'user-1' }],
     ])('refuses one that %s, writing nothing', async (_label, extra) => {
-      await expect(createForEveryone(extra)).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(createForEveryone(extra)).rejects.toThrow(InvalidInputError);
       expect(mockTaskRepo.createGroup).not.toHaveBeenCalled();
     });
 
@@ -690,7 +688,7 @@ describe('TaskGroupService', () => {
       ])('refuses %s for everyone at once', async (_label, input) => {
         await expect(
           taskGroups.updateGroup('copy-user-1', 'ch-1', 'admin-1', input),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
         expect(mockTaskRepo.updateUnconfirmed).not.toHaveBeenCalled();
       });
 

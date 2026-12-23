@@ -16,7 +16,8 @@ import {
 import { typedCardNote } from '#domain/utils/card-note';
 import { NotificationService } from './notification.service';
 import type { NotifyPayload, NotifyRecipient } from './notification.service';
-import { ChatService } from './chat.service';
+import { ChatSendService } from './chat-send.service';
+import { ChatCardService } from './chat-card.service';
 import { RbacService } from './rbac.service';
 import { memberAttendance } from './event-role-targeting';
 import type { EventAttendanceStatus as EventAttendance } from '@repo/validation';
@@ -137,7 +138,8 @@ export class EventAnnouncementService {
     @Inject(USER_REPOSITORY) private readonly userRepo: IUserRepository,
     @Inject(MEMBER_REPOSITORY) private readonly memberRepo: IMemberRepository,
     private readonly notificationService: NotificationService,
-    private readonly chatService: ChatService,
+    private readonly chatSends: ChatSendService,
+    private readonly chatCards: ChatCardService,
     private readonly rbac: RbacService,
   ) {}
 
@@ -232,7 +234,7 @@ export class EventAnnouncementService {
    * (`TaskCardService.shareToChat`). The same card `/event` posts, sent as the
    * member who shared it. The caller has checked the member may read the
    * event (`EventService.shareToChat`); channel access is re-checked by
-   * `ChatService.sendMessage`, and a retry with the same `client_message_id`
+   * `ChatSendService.sendMessage`, and a retry with the same `client_message_id`
    * posts nothing new.
    */
   async shareEventCard(event: Event, card: EventCardSend): Promise<void> {
@@ -248,7 +250,7 @@ export class EventAnnouncementService {
    *   so the snapshot stays a correct record even if the event is later
    *   edited; each reader's client brings it up to date from its own read.
    * - An event that leaves anyone out posts its record mention instead: the
-   *   event's token, then the note (`ChatService.sendRecordMention`), as a
+   *   event's token, then the note (`ChatCardService.sendRecordMention`), as a
    *   document sent with Send in chat goes. The row carries no name, time or
    *   place, so the message, its push, a notification row and a search over
    *   it never tell a member the event leaves out what it is. Each reader's
@@ -264,7 +266,7 @@ export class EventAnnouncementService {
     card: EventCardSend & { linked?: boolean },
   ): Promise<void> {
     if (eventLimitsAudience(event)) {
-      await this.chatService.sendRecordMention({
+      await this.chatCards.sendRecordMention({
         record: { kind: 'event', id: event.id },
         chapter_id: card.chapter_id,
         channel_id: card.channel_id,
@@ -299,7 +301,7 @@ export class EventAnnouncementService {
       content_is_label: note === null,
     };
 
-    await this.chatService.sendMessage({
+    await this.chatSends.sendMessage({
       chapter_id: card.chapter_id,
       channel_id: card.channel_id,
       sender_id: card.sender_id,
@@ -335,7 +337,7 @@ export class EventAnnouncementService {
     if (events[0] && eventLimitsAudience(events[0])) ids.push(...replacedIds);
     if (ids.length === 0) return;
     try {
-      await this.chatService.privatizeEventCards(chapterId, ids);
+      await this.chatCards.privatizeEventCards(chapterId, ids);
     } catch (error) {
       reportCaughtFailure(this.logger, {
         level: 'error',

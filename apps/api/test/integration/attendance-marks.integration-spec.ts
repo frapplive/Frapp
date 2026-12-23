@@ -9,7 +9,8 @@
 // same moment. Only two real connections can, and that is this file.
 //
 // Run: `npm run test:integration -w apps/api` (needs a local Supabase stack;
-// skips cleanly without one). CI runs it in the advisory `api-integration-tests` job (docs/guides/testing.md §6a).
+// skips cleanly without one). CI runs it on every API change
+// (docs/guides/testing.md §6a).
 
 import { randomUUID } from 'node:crypto';
 import { SupabaseAttendanceRepository } from '../../src/infrastructure/supabase/repositories/supabase-attendance.repository';

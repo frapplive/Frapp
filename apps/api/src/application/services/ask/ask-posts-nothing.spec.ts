@@ -1,5 +1,9 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import {
+  CHAT_WRITER_FILES,
+  CHAT_WRITER_IMPORTS,
+} from '#test/helpers/chat-writers';
 
 /**
  * A question asked from a chat composer is answered to the asker alone
@@ -47,10 +51,7 @@ const CONTROLLERS = join(
 
 /** The modules that can create, edit or delete a chat message, or notify. */
 const WRITERS = [
-  /\/chat\.service'/,
-  /\/chat-thread\.service'/,
-  /\/chat-form\.service'/,
-  /\/chat-reaction\.service'/,
+  ...CHAT_WRITER_IMPORTS,
   /chat\.repository\.interface'/,
   /chat-thread\.repository\.interface'/,
   /chat-push-dispatch\.repository\.interface'/,
@@ -276,6 +277,14 @@ describe('Asking never posts to a channel or notifies (#4713)', () => {
     join(CONTROLLERS, 'ask.controller.ts'),
   ];
   const named = sources.map((path) => path.slice(path.lastIndexOf('/') + 1));
+
+  it('names only chat services that exist', () => {
+    expect(
+      CHAT_WRITER_FILES.filter(
+        (name) => !existsSync(join(SERVICES, `${name}.ts`)),
+      ),
+    ).toEqual([]);
+  });
 
   it('has sources to read', () => {
     expect(named).toContain('ask.service.ts');

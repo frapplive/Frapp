@@ -1,0 +1,411 @@
+import { useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import {
+  CONTROL_WORDS,
+  schoolPiecesLine,
+  type SchoolPage,
+} from "@repo/validation";
+import {
+  COUNCIL_RECRUITMENT_WORDS as RECRUITMENT,
+  councilCandidateName,
+} from "@repo/hooks/council-recruitment";
+import {
+  COUNCIL_SCHOOL_WORDS as WORDS,
+  SCHOOL_PAGE_WORDS,
+  schoolCandidateLines,
+  schoolChapterLine,
+  schoolPageStats,
+  schoolShareName,
+  schoolSharePlaceholder,
+  schoolShareStanding,
+  type CouncilSchool,
+  type SchoolShare,
+} from "@repo/hooks/council-school";
+import {
+  canShareWithSchool,
+  useSchoolPageView,
+  useSchoolShareForm,
+  useSchoolShares,
+  useStopSharing,
+} from "@repo/hooks/use-council-school";
+import { ChapterMark } from "../shell/chapter-mark";
+import { useShellAccess } from "../shell/use-shell-access";
+import { color, radius, size, space, text } from "../theme";
+import { Button } from "../ui/button";
+import { Checkbox } from "../ui/checkbox";
+import { Dialog } from "../ui/dialog";
+import { Face } from "../ui/face";
+import { useFailureToast } from "../ui/failure-toast";
+import { Field, TextField } from "../ui/field";
+import { type MenuEntry } from "../ui/menu";
+import { Group, GroupNote, Row } from "../ui/row";
+import { LinkButton, SectionHeader } from "../ui/section-header";
+import { ViewSwitch } from "../ui/segments";
+import { Sheet } from "../ui/sheet";
+import {
+  EmptyLine,
+  ErrorCard,
+  Skeleton,
+  SkeletonHeading,
+  SkeletonRow,
+} from "../ui/states";
+import { Symbol } from "../ui/symbol";
+import { tellAs } from "../ui/toast";
+import { Stats } from "./recruitment-rows";
+
+/**
+ * "The school" on a council's People, on the phone (#8827, boards sc-p1 and
+ * sc-p2): web's `frapp/council/school-section.tsx` on the same hooks. The
+ * school addresses the council shares with, what each sees and whether they
+ * have opened it; a row opens its ticks, and its "..." stops sharing.
+ */
+export function SchoolSection() {
+  const { access } = useShellAccess();
+  const allowed = canShareWithSchool(access);
+  const school = useSchoolShares({ enabled: allowed });
+  const stop = useStopSharing(tellAs("School section"));
+  const [editing, setEditing] = useState<SchoolShare | "new" | null>(null);
+  if (!allowed) return null;
+  if (!school.data) {
+    return school.isError ? (
+      <View style={styles.inset}>
+        <ErrorCard
+          title={WORDS.cantLoad}
+          error={school.error}
+          onRetry={() => void school.refetch()}
+        />
+      </View>
+    ) : (
+      <Skeleton label={WORDS.loading}>
+        <SkeletonHeading over="section" />
+        <Group>
+          <SkeletonRow />
+        </Group>
+      </Skeleton>
+    );
+  }
+  const { shares } = school.data;
+  const entriesOf = (share: SchoolShare): MenuEntry[] => [
+    {
+      label: WORDS.change,
+      icon: "edit",
+      onSelect: () => setEditing(share),
+    },
+    {
+      label: WORDS.stop,
+      icon: "close",
+      danger: true,
+      onSelect: () => stop.ask(share),
+    },
+  ];
+  return (
+    <View>
+      <SectionHeader
+        title={WORDS.section}
+        count={shares.length > 0 ? shares.length : undefined}
+        action={
+          <LinkButton label={WORDS.add} onPress={() => setEditing("new")} />
+        }
+      />
+      {shares.length === 0 ? (
+        <EmptyLine line={WORDS.none} />
+      ) : (
+        <Group>
+          {shares.map((share) => (
+            <Row
+              key={share.id}
+              lead={
+                <View style={styles.tile}>
+                  <Symbol name="school" size="regular" tint={color.text} />
+                </View>
+              }
+              title={schoolShareName(share)}
+              meta={schoolPiecesLine(share.pieces)}
+              detail={schoolShareStanding(share)}
+              track="Open school address"
+              onOpen={() => setEditing(share)}
+              menu={entriesOf(share)}
+              more
+            />
+          ))}
+        </Group>
+      )}
+      {editing ? (
+        <ShareSheet
+          key={editing === "new" ? "new" : editing.id}
+          share={editing === "new" ? null : editing}
+          school={school.data}
+          onClose={() => setEditing(null)}
+        />
+      ) : null}
+      <Dialog
+        track="Stop sharing with a school address"
+        open={stop.asking}
+        onClose={stop.cancel}
+        title={stop.title}
+        line={WORDS.stopLine}
+        actions={
+          <>
+            <Button
+              variant="quiet"
+              label={CONTROL_WORDS.cancel}
+              onPress={stop.cancel}
+            />
+            <Button
+              variant="danger"
+              label={WORDS.stop}
+              pending={stop.pending}
+              onPress={stop.confirm}
+            />
+          </>
+        }
+      />
+    </View>
+  );
+}
+
+/**
+ * Add a school address, or change what one sees. See their page draws the
+ * page those ticks make in the sheet's place, with the way back to them.
+ */
+function ShareSheet({
+  share,
+  school,
+  onClose,
+}: {
+  share: SchoolShare | null;
+  school: CouncilSchool;
+  onClose: () => void;
+}) {
+  /** On their page, or `null` before the first look at it. */
+  const [look, setLook] = useState<boolean | null>(null);
+  const looking = look === true;
+  const form = useSchoolShareForm({
+    share,
+    school,
+    previewing: looking,
+    onSaved: onClose,
+  });
+  useFailureToast(form.failure, {
+    track: "school-section: not saved",
+    retry: form.save,
+  });
+  const { page, failed, error, retry } = form.preview;
+  return (
+    <Sheet
+      open
+      track={share ? WORDS.change : WORDS.addTitle}
+      onClose={() => {
+        if (!form.pending) onClose();
+      }}
+      title={
+        looking
+          ? WORDS.preview
+          : share
+            ? schoolShareName(share)
+            : WORDS.addTitle
+      }
+      height={looking ? "tall" : "fit"}
+      onStepBack={looking ? () => setLook(false) : undefined}
+      cancel={!looking}
+      changed={form.changed}
+      commit={
+        looking
+          ? undefined
+          : {
+              label: share ? WORDS.save : WORDS.add,
+              pending: form.pending,
+              unmet: form.unmet,
+              onPress: form.save,
+            }
+      }
+      options={
+        looking ? undefined : (
+          <Button
+            variant="quiet"
+            symbol="viewAs"
+            label={WORDS.seePage}
+            onPress={() => setLook(true)}
+          />
+        )
+      }
+    >
+      {looking ? (
+        page ? (
+          <Preview page={page} />
+        ) : failed ? (
+          <ErrorCard
+            title={WORDS.previewFailed}
+            error={error}
+            onRetry={retry}
+          />
+        ) : (
+          <Skeleton label={WORDS.preview}>
+            <Group>
+              <SkeletonRow />
+              <SkeletonRow />
+              <SkeletonRow />
+            </Group>
+          </Skeleton>
+        )
+      ) : (
+        <View style={styles.form}>
+          {share ? null : (
+            <Field label={WORDS.address} error={form.problem}>
+              <TextField
+                value={form.email}
+                // Not on the way back from their page: the keyboard would
+                // cover the ticks.
+                autoFocus={look === null}
+                maxLength={320}
+                placeholder={schoolSharePlaceholder(school.domains)}
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="off"
+                keyboardType="email-address"
+                onChangeText={form.setEmail}
+                onBlur={() => form.checkAddress()}
+              />
+            </Field>
+          )}
+          {form.groups.map((group) => (
+            <View key={group.title}>
+              <SectionHeader title={group.title} />
+              <Group>
+                {group.pieces.map(({ piece, label, column }) => (
+                  <View
+                    key={piece}
+                    style={[styles.tick, column && styles.column]}
+                  >
+                    <Checkbox
+                      track={`Share with school: ${piece}`}
+                      checked={form.isTicked(piece)}
+                      onCheckedChange={(on) => form.toggle(piece, on)}
+                    >
+                      {label}
+                    </Checkbox>
+                  </View>
+                ))}
+              </Group>
+            </View>
+          ))}
+          {share && form.problem ? (
+            <GroupNote tone="bad" alert>
+              {form.problem}
+            </GroupNote>
+          ) : null}
+        </View>
+      )}
+    </Sheet>
+  );
+}
+
+/** How many people or chapters the preview draws of each list. */
+const PREVIEW_ROWS = 20;
+
+/** The school's page on a phone, from what the council's preview read. */
+function Preview({ page }: { page: SchoolPage }) {
+  const { views, view, setView } = useSchoolPageView(page);
+  const stats = schoolPageStats(page);
+  const candidates = page.candidates ?? [];
+  const chapters = page.chapters ?? [];
+  const officers = page.officers ?? [];
+  const list = { candidates, chapters, officers };
+  const total = view ? list[view].length : 0;
+  if (stats.length === 0 && !view) {
+    return <EmptyLine line={SCHOOL_PAGE_WORDS.nothing} />;
+  }
+  return (
+    <View style={styles.form}>
+      {stats.length > 0 ? <Stats stats={stats} /> : null}
+      {view && views.length > 1 ? (
+        <ViewSwitch
+          label={SCHOOL_PAGE_WORDS.views}
+          views={views}
+          value={view}
+          onChange={setView}
+        />
+      ) : null}
+      {view && total === 0 ? (
+        <EmptyLine
+          line={
+            view === "candidates"
+              ? RECRUITMENT.noneYet
+              : view === "chapters"
+                ? RECRUITMENT.noChapters
+                : RECRUITMENT.nonePicked
+          }
+        />
+      ) : null}
+      {total > 0 ? (
+        <Group>
+          {view === "candidates"
+            ? candidates.slice(0, PREVIEW_ROWS).map((person) => {
+                const name = councilCandidateName(person);
+                const lines = schoolCandidateLines(person);
+                return (
+                  <Row
+                    key={person.id}
+                    lead={<Face name={name} />}
+                    title={name}
+                    meta={
+                      [lines.meta, lines.contact].filter(Boolean).join(" · ") ||
+                      undefined
+                    }
+                    detail={lines.picks || undefined}
+                    wrap
+                  />
+                );
+              })
+            : view === "chapters"
+              ? chapters
+                  .slice(0, PREVIEW_ROWS)
+                  .map((chapter) => (
+                    <Row
+                      key={chapter.id}
+                      lead={
+                        <ChapterMark
+                          name={chapter.name}
+                          text={chapter.mark_text}
+                          size="wide"
+                          tone="neutral"
+                        />
+                      }
+                      title={chapter.name}
+                      meta={schoolChapterLine(chapter)}
+                    />
+                  ))
+              : officers.map((officer, at) => (
+                  <Row
+                    key={at}
+                    lead={<Face name={officer.name} />}
+                    title={officer.name}
+                    meta={officer.title ?? undefined}
+                  />
+                ))}
+        </Group>
+      ) : null}
+      {view !== "officers" && total > PREVIEW_ROWS ? (
+        <Text style={styles.rest}>
+          {SCHOOL_PAGE_WORDS.more(total - PREVIEW_ROWS)}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  inset: { paddingHorizontal: size.screenInset },
+  form: { gap: space[4] },
+  tile: {
+    width: size.face,
+    height: size.face,
+    borderRadius: radius.full,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: color.fillActive,
+  },
+  tick: { paddingHorizontal: space[3.5] },
+  column: { paddingLeft: space[10] },
+  rest: { ...text("meta"), color: color.textMuted },
+});

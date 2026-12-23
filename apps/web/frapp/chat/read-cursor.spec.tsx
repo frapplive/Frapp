@@ -1,14 +1,24 @@
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, render, renderHook, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChannelLatestMessage } from "@repo/chat-core/channel-preview";
 import { ReadCheck, ReadLine } from "./read-check";
-import { receiptFor } from "./read-cursor";
+import { receiptFor, useReceipt } from "./read-cursor";
 
 /**
  * The read line, as today's chat has it (`spec/behavior/chat/README.md`
  * § Read Receipts): which message carries "Sent" or "Read". The read
  * cursor itself is `@repo/hooks`' (`conversation-read-cursor.spec.tsx`).
  */
+
+const latestRead = vi.hoisted(() =>
+  vi.fn<(options: { enabled: boolean }) => { data: unknown }>(() => ({
+    data: undefined,
+  })),
+);
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useChannelLatestMessages: latestRead,
+}));
 
 afterEach(() => cleanup());
 
@@ -31,6 +41,22 @@ function latest(
     ...overrides,
   };
 }
+
+describe("useReceipt (#8804)", () => {
+  it.each([
+    ["DM", true],
+    ["GROUP_DM", false],
+    ["PUBLIC", false],
+  ] as const)("opening a %s reads the latest messages: %s", (type, enabled) => {
+    renderHook(() =>
+      useReceipt(
+        { id: "c-1", type } as Parameters<typeof useReceipt>[0],
+        VIEWER,
+      ),
+    );
+    expect(latestRead).toHaveBeenLastCalledWith({ enabled });
+  });
+});
 
 describe("receiptFor", () => {
   const dm = { id: "dm-1", type: "DM" as const };

@@ -21,9 +21,9 @@ function share(count: number, most: number): number {
 /**
  * Recruitment's Summary (R14Summary, #6457 step 3G6): the pipeline in
  * numbers, worked out from the same read the board draws (`rushDashboard`),
- * so every number is a count of cards the board shows.
+ * so every number is a count of its prospects.
  *
- * - Five tiles: Open, Need a follow-up, Follow-ups due, Bids out, Accepted.
+ * - Five tiles: Open, Need a follow-up, Follow-ups due, Bids given, Joined.
  * - By stage: the board's columns in the chapter's order, each with a bar
  *   against the fullest.
  * - Top rated, only with `rush:view_results`, the only read that carries
@@ -57,14 +57,14 @@ export function RecruitmentSummary({
     viewResults,
   });
   const stats = rushSummaryStats(dashboard);
-  const funnel = dashboard.funnel.filter((row) => row.category !== "closed");
+  const { funnel } = dashboard;
   const most = Math.max(1, ...funnel.map((row) => row.count));
   const topRated = dashboard.results?.topRated ?? [];
   const byId = new Map(candidates.map((c) => [c.id, c]));
 
   return (
     <div className="fr:flex fr:flex-col fr:gap-6 fr:pb-6">
-      <dl className="fr:m-0 fr:grid fr:grid-cols-5 fr:gap-2">
+      <dl className="fr:m-0 fr:grid fr:grid-cols-5 fr:gap-2 fr:max-rail:grid-cols-2">
         {stats.map((stat) => (
           <div
             key={stat.key}
@@ -89,7 +89,7 @@ export function RecruitmentSummary({
               aria-label={`${row.label}: ${row.count}`}
               className="fr:flex fr:min-h-row-compact fr:items-center fr:gap-4 fr:border-b fr:border-line fr:px-4 fr:py-2 fr:last:border-b-0"
             >
-              <span className="fr:w-board-column fr:shrink-0 fr:truncate fr:text-label fr:text-text">
+              <span className="fr:w-board-column fr:min-w-0 fr:truncate fr:text-label fr:text-text">
                 {row.label}
               </span>
               <span

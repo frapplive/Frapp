@@ -1,9 +1,4 @@
-import {
-  ForbiddenException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { isDirectChannel } from '@repo/validation';
 import {
   CHAT_CATCH_UP_REPOSITORY,
@@ -429,23 +424,12 @@ export class ChatCatchUpService {
     reader: ChatReader,
     channelId: string,
   ): Promise<ChatChannel | null> {
-    let channel: ChatChannel;
-    try {
-      channel = await this.channels.assertChannelAccess(
-        channelId,
-        reader.chapterId,
-        reader.userId,
-        'read',
-      );
-    } catch (error) {
-      if (
-        error instanceof NotFoundException ||
-        error instanceof ForbiddenException
-      ) {
-        return null;
-      }
-      throw error;
-    }
+    const channel = await this.channels.readable(
+      channelId,
+      reader.chapterId,
+      reader.userId,
+    );
+    if (!channel) return null;
     return isDirectChannel(channel) || channel.is_audit_log ? null : channel;
   }
 

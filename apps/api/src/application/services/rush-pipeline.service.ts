@@ -1,11 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import {
   DEFAULT_RUSH_STAGES,
@@ -50,27 +43,27 @@ import type {
   RushNoteView,
   RushPipeline,
   RushPipelineCandidate,
+  RushProspectInviteRow,
   RushStage,
   RushTag,
 } from '#domain/entities/rush-pipeline.entity';
 import { RbacService } from './rbac.service';
-import { rushBidPeople, rushBidView } from './rush-bid.service';
-import { RUSH_BID_REPOSITORY } from '#domain/repositories/rush-bid.repository.interface';
-import type { IRushBidRepository } from '#domain/repositories/rush-bid.repository.interface';
+import { rushBidPeople, rushBidView } from './rush-bid-view';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 /**
- * Who is reading the pipeline. The two permission reads are promises so the
- * controller can start them alongside the service's own reads (as
- * `RushViewer` does for the card).
+ * Who is reading the pipeline. The permission read is a promise so the
+ * controller can start it alongside the service's own reads (as `RushViewer`
+ * does for the card).
  */
 export interface RushPipelineViewer {
   id: string;
   canViewResults: Promise<boolean>;
-  /**
-   * Holds `rush:manage` (#6561): the prospects' decline notes are theirs to
-   * read. Left out, nobody's are shown.
-   */
-  canManage?: Promise<boolean>;
 }
 
 export interface RushStageInput {
@@ -94,7 +87,6 @@ export class RushPipelineService {
     private readonly candidateRepo: IRushCandidateRepository,
     @Inject(USER_REPOSITORY) private readonly userRepo: IUserRepository,
     private readonly rbac: RbacService,
-    @Inject(RUSH_BID_REPOSITORY) private readonly bidRepo: IRushBidRepository,
   ) {}
 
   /**
@@ -137,7 +129,7 @@ export class RushPipelineService {
     input: readonly RushStageInput[],
   ): Promise<RushStage[]> {
     const problem = rushStagesProblem(input);
-    if (problem) throw new BadRequestException(problem);
+    if (problem) throw new InvalidInputError(problem);
 
     const existing = await this.listStages(chapterId);
     const byId = new Map(existing.map((stage) => [stage.id, stage]));
@@ -146,22 +138,22 @@ export class RushPipelineService {
       if (!stage.id) continue;
       const current = byId.get(stage.id);
       if (!current) {
-        throw new BadRequestException(
+        throw new InvalidInputError(
           'A stage in the list is not this chapter’s',
         );
       }
       if (kept.has(stage.id)) {
-        throw new BadRequestException('A stage is in the list twice');
+        throw new InvalidInputError('A stage is in the list twice');
       }
       if (current.category !== stage.category) {
-        throw new BadRequestException(
+        throw new InvalidInputError(
           `"${current.label}" can't move to another category`,
         );
       }
       kept.add(stage.id);
     }
     if (kept.size !== existing.length) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Stages can be hidden but not removed. Send every existing stage.',
       );
     }
@@ -195,9 +187,8 @@ export class RushPipelineService {
       votes,
       results,
       staleDays,
-      emailed,
-      manager,
       submissions,
+      sentInvites,
     ] = await Promise.all([
       this.listStages(chapterId),
       this.pipelineRepo.listTags(chapterId),
@@ -207,12 +198,12 @@ export class RushPipelineService {
       this.pipelineRepo.listVotes(chapterId),
       viewer.canViewResults,
       this.staleDays(chapterId),
-      this.bidRepo.candidatesWithConfirmationEmail(chapterId),
-      viewer.canManage ?? Promise.resolve(false),
       this.pipelineRepo.listFormSubmissions(chapterId),
+      this.pipelineRepo.listProspectInvites(chapterId),
     ]);
 
     const signUps = signUpsByCandidate(submissions);
+    const invites = newestInvites(sentInvites);
     const names = await this.userNames([
       ...candidates.flatMap((candidate) => [
         candidate.created_by,
@@ -222,6 +213,7 @@ export class RushPipelineService {
         ...rushBidPeople(candidate),
       ]),
       ...[...signUps.values()].map(({ newest }) => newest.referrer_user_id),
+      ...[...invites.values()].map((invite) => invite.created_by),
     ]);
     const nameOf = (id: string | null) =>
       id === null ? null : memberLabel(names.get(id), id);
@@ -230,6 +222,7 @@ export class RushPipelineService {
     const ratingsBy = groupBy(ratings, (row) => row.candidate_id);
     const votesBy = groupBy(votes, (row) => row.candidate_id);
     const duplicates = possibleDuplicates(candidates, submissions);
+    const now = Date.now();
 
     return {
       stages,
@@ -239,13 +232,13 @@ export class RushPipelineService {
         const own = ratingsBy.get(candidate.id) ?? [];
         const ballots = votesBy.get(candidate.id) ?? [];
         const signUp = signUps.get(candidate.id);
+        const invite = invites.get(candidate.id);
         const average =
           own.length === 0
             ? null
             : own.reduce((sum, row) => sum + row.rating, 0) / own.length;
         return {
-          ...rushBidView(candidate, names, emailed.has(candidate.id), manager),
-          id: candidate.id,
+          ...rushBidView(candidate, names),
           display_name: candidate.display_name,
           user_id: candidate.user_id,
           stage: candidate.stage,
@@ -288,6 +281,19 @@ export class RushPipelineService {
                   signUp.newest.referrer_text,
               }
             : null,
+          withdrew: candidate.withdrew_at !== null,
+          invite: invite
+            ? {
+                sent_at: invite.created_at,
+                sent_by_name: memberLabel(
+                  names.get(invite.created_by),
+                  invite.created_by,
+                ),
+                pending:
+                  invite.used_at === null &&
+                  new Date(invite.expires_at).getTime() > now,
+              }
+            : null,
         };
       }),
     };
@@ -306,21 +312,21 @@ export class RushPipelineService {
     const candidate = await this.requireRow(candidateId, chapterId);
     const stages = await this.listStages(chapterId);
     const target = stages.find((stage) => stage.key === stageKey);
-    if (!target) throw new BadRequestException('Unknown stage');
+    if (!target) throw new InvalidInputError('Unknown stage');
     if (target.hidden && candidate.stage !== target.key) {
-      throw new BadRequestException(`"${target.label}" is hidden`);
+      throw new InvalidInputError(`"${target.label}" is hidden`);
     }
     let reason = null;
     if (target.category === 'closed') {
       if (!isRushManualClosedReason(closedReason)) {
-        throw new BadRequestException(
+        throw new InvalidInputError(
           'Closing a prospect needs a reason: not_interested, not_eligible, chapter_passed or no_response',
         );
       }
       reason = closedReason;
     } else if (closedReason != null) {
       // `null` is "no reason", as the response types it.
-      throw new BadRequestException('Only a Closed stage takes a reason');
+      throw new InvalidInputError('Only a Closed stage takes a reason');
     }
     const moved = await this.pipelineRepo.setCandidateStage(
       candidateId,
@@ -341,7 +347,7 @@ export class RushPipelineService {
     const clean = this.tagLabel(label);
     const existing = await this.pipelineRepo.listTags(chapterId);
     if (existing.length >= RUSH_TAGS_MAX) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `A chapter can have up to ${RUSH_TAGS_MAX} tags`,
       );
     }
@@ -349,7 +355,7 @@ export class RushPipelineService {
       return await this.pipelineRepo.createTag(chapterId, clean);
     } catch (error) {
       if (isUniqueViolation(error)) {
-        throw new ConflictException(`There's already a "${clean}" tag`);
+        throw new ConflictError(`There's already a "${clean}" tag`);
       }
       throw error;
     }
@@ -362,13 +368,13 @@ export class RushPipelineService {
   ): Promise<RushTag> {
     const clean = this.tagLabel(label);
     if (!(await this.pipelineRepo.findTag(tagId, chapterId))) {
-      throw new NotFoundException('Tag not found');
+      throw new NotFoundError('Tag not found');
     }
     try {
       return await this.pipelineRepo.renameTag(tagId, chapterId, clean);
     } catch (error) {
       if (isUniqueViolation(error)) {
-        throw new ConflictException(`There's already a "${clean}" tag`);
+        throw new ConflictError(`There's already a "${clean}" tag`);
       }
       throw error;
     }
@@ -376,7 +382,7 @@ export class RushPipelineService {
 
   async deleteTag(tagId: string, chapterId: string): Promise<void> {
     if (!(await this.pipelineRepo.findTag(tagId, chapterId))) {
-      throw new NotFoundException('Tag not found');
+      throw new NotFoundError('Tag not found');
     }
     await this.pipelineRepo.deleteTag(tagId, chapterId);
   }
@@ -391,7 +397,7 @@ export class RushPipelineService {
     const tags = await this.pipelineRepo.listTags(chapterId);
     const known = new Set(tags.map((tag) => tag.id));
     if (unique.some((id) => !known.has(id))) {
-      throw new BadRequestException('A tag in the list is not this chapter’s');
+      throw new InvalidInputError('A tag in the list is not this chapter’s');
     }
     await this.pipelineRepo.setCandidateTags(candidateId, chapterId, unique);
     return unique;
@@ -408,7 +414,7 @@ export class RushPipelineService {
       rating < RUSH_RATING_MIN ||
       rating > RUSH_RATING_MAX
     ) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `A rating is a whole number from ${RUSH_RATING_MIN} to ${RUSH_RATING_MAX}`,
       );
     }
@@ -477,9 +483,9 @@ export class RushPipelineService {
       candidateId,
       chapterId,
     );
-    if (!note) throw new NotFoundException('Note not found');
+    if (!note) throw new NotFoundError('Note not found');
     if (note.author_id !== editorId) {
-      throw new ForbiddenException('Only its author can edit a note');
+      throw new NotAllowedError('Only its author can edit a note');
     }
     return this.noteView(
       await this.pipelineRepo.updateNote(
@@ -505,9 +511,9 @@ export class RushPipelineService {
       candidateId,
       chapterId,
     );
-    if (!note) throw new NotFoundException('Note not found');
+    if (!note) throw new NotFoundError('Note not found');
     if (note.author_id !== viewerId && !canManage) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'Only its author or someone who manages recruitment can delete a note',
       );
     }
@@ -568,7 +574,7 @@ export class RushPipelineService {
     now: Date = new Date(),
   ): Promise<RushContactView> {
     if (!isRushContactKind(input.kind)) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'kind is one of text, call, in_person, social_dm, email, event',
       );
     }
@@ -583,7 +589,7 @@ export class RushPipelineService {
       // side of the server's UTC date, and the clients count from their own.
       day < shiftRushDayKey(today, -(RUSH_CONTACT_LOOKBACK_DAYS + 1))
     ) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `contacted_on is a real day, not in the future and within ${RUSH_CONTACT_LOOKBACK_DAYS} days`,
       );
     }
@@ -594,7 +600,7 @@ export class RushPipelineService {
     );
     const candidate = await this.requireRow(candidateId, chapterId);
     if (candidate.user_id === userId) {
-      throw new ForbiddenException("You can't log a contact with yourself");
+      throw new NotAllowedError("You can't log a contact with yourself");
     }
 
     const contact = await this.pipelineRepo.createContact({
@@ -654,7 +660,7 @@ export class RushPipelineService {
   }> {
     const candidate = await this.requireRow(candidateId, chapterId);
     if (ownerId !== null && ownerId === candidate.user_id) {
-      throw new BadRequestException('Nobody owns themself as a prospect');
+      throw new InvalidInputError('Nobody owns themself as a prospect');
     }
     if (ownerId !== null) await this.requireWorker(chapterId, ownerId);
 
@@ -666,7 +672,7 @@ export class RushPipelineService {
       if (candidate.owner_id === ownerId) saved = candidate;
       else if (candidate.owner_id !== null && claims) saved = null;
       else if (candidate.owner_id !== null) {
-        throw new ForbiddenException(
+        throw new NotAllowedError(
           'Someone already owns this prospect. Someone who manages recruitment can reassign them.',
         );
       } else {
@@ -685,12 +691,12 @@ export class RushPipelineService {
         actorId,
       );
     } else {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'Only someone who manages recruitment can assign a prospect to someone else',
       );
     }
     if (!saved) {
-      throw new ConflictException('Someone else just claimed this prospect');
+      throw new ConflictError('Someone else just claimed this prospect');
     }
     // A follow-up that was the old owner's goes with the prospect to the new
     // one, so the push reaches whoever owns them now (#5934's "a push to
@@ -738,7 +744,7 @@ export class RushPipelineService {
       day < shiftRushDayKey(today, -1) ||
       day > shiftRushDayKey(today, RUSH_FOLLOW_UP_AHEAD_DAYS + 1)
     ) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `due_on is a real day, from today to ${RUSH_FOLLOW_UP_AHEAD_DAYS} days ahead`,
       );
     }
@@ -750,7 +756,7 @@ export class RushPipelineService {
     const candidate = await this.requireRow(candidateId, chapterId);
     this.refuseSelfFollowUp(candidate, actorId);
     if (candidate.closed_reason !== null) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'This prospect is closed. Move them back to an open stage first.',
       );
     }
@@ -777,7 +783,7 @@ export class RushPipelineService {
           : actorId;
     }
     if (candidate.user_id === forUser) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         "A follow-up can't be for the prospect themself",
       );
     }
@@ -845,7 +851,7 @@ export class RushPipelineService {
     userId: string,
   ): void {
     if (candidate.user_id === userId) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         "You can't set or clear a follow-up about yourself",
       );
     }
@@ -864,7 +870,7 @@ export class RushPipelineService {
   ): Promise<void> {
     const ok = await this.canWork(chapterId, userId);
     if (!ok) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         "That member can't work prospects. Their role needs “Add and work prospects”.",
       );
     }
@@ -878,7 +884,7 @@ export class RushPipelineService {
       candidateId,
       chapterId,
     );
-    if (!candidate) throw new NotFoundException('Candidate not found');
+    if (!candidate) throw new NotFoundError('Candidate not found');
     return candidate;
   }
 
@@ -890,7 +896,7 @@ export class RushPipelineService {
     const clean = (value ?? '').trim();
     if (clean.length === 0) return null;
     if (clean.length > max) {
-      throw new BadRequestException(`${what} can be up to ${max} characters`);
+      throw new InvalidInputError(`${what} can be up to ${max} characters`);
     }
     return clean;
   }
@@ -900,24 +906,22 @@ export class RushPipelineService {
     chapterId: string,
   ): Promise<RushCandidate> {
     const candidate = await this.candidateRepo.findById(candidateId, chapterId);
-    if (!candidate) throw new NotFoundException('Candidate not found');
+    if (!candidate) throw new NotFoundError('Candidate not found');
     return candidate;
   }
 
   /** Notes about yourself are off limits, to read or to write. */
   private refuseSelf(candidate: RushCandidate, userId: string): void {
     if (candidate.user_id === userId) {
-      throw new ForbiddenException(
-        "You can't see or write notes about yourself",
-      );
+      throw new NotAllowedError("You can't see or write notes about yourself");
     }
   }
 
   private tagLabel(label: string): string {
     const clean = (label ?? '').trim();
-    if (clean.length === 0) throw new BadRequestException('Name the tag');
+    if (clean.length === 0) throw new InvalidInputError('Name the tag');
     if (clean.length > RUSH_TAG_LABEL_MAX) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `Tag names can be up to ${RUSH_TAG_LABEL_MAX} characters`,
       );
     }
@@ -926,9 +930,9 @@ export class RushPipelineService {
 
   private noteBody(body: string): string {
     const clean = (body ?? '').trim();
-    if (clean.length === 0) throw new BadRequestException('Write the note');
+    if (clean.length === 0) throw new InvalidInputError('Write the note');
     if (clean.length > RUSH_NOTE_MAX) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `A note can be up to ${RUSH_NOTE_MAX} characters`,
       );
     }
@@ -1003,6 +1007,19 @@ function signUpsByCandidate(
   for (const row of submissions) {
     const newest = out.get(row.candidate_id)?.newest ?? row;
     out.set(row.candidate_id, { newest, at: row.created_at });
+  }
+  return out;
+}
+
+/** The newest invite sent from each prospect, by their id. */
+function newestInvites(
+  sent: readonly RushProspectInviteRow[],
+): Map<string, RushProspectInviteRow> {
+  const out = new Map<string, RushProspectInviteRow>();
+  for (const invite of sent) {
+    if (!out.has(invite.rush_candidate_id)) {
+      out.set(invite.rush_candidate_id, invite);
+    }
   }
   return out;
 }

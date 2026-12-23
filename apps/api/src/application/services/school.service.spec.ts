@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import { HttpException } from '@nestjs/common';
 import {
   SCHOOL_CODE_LENGTH,
   SCHOOL_CODE_MAX_ATTEMPTS,
@@ -22,6 +21,7 @@ import {
   hashSchoolCode,
   hashSchoolCodeIp,
 } from './school.service';
+import { DomainError } from '#domain/errors/domain-error';
 
 const SCHOOL_ID = '9dbf89e9-f9eb-4705-8f12-4b24b5577b80';
 const USER_ID = 'user-1';
@@ -65,8 +65,8 @@ async function refusal(promise: Promise<unknown>) {
     },
     (e: unknown) => e,
   );
-  expect(error).toBeInstanceOf(HttpException);
-  const http = error as HttpException;
+  expect(error).toBeInstanceOf(DomainError);
+  const http = error as DomainError;
   return {
     status: http.getStatus(),
     body: http.getResponse() as {
@@ -119,11 +119,10 @@ describe('SchoolService', () => {
     email = {
       sendInviteEmail: jest.fn().mockResolvedValue(true),
       sendSchoolCodeEmail: jest.fn().mockResolvedValue(true),
-      sendBidEmail: jest.fn(),
-      sendBidConfirmEmail: jest.fn().mockResolvedValue(true),
       sendWaitlistJoinedEmail: jest.fn().mockResolvedValue(true),
       sendCouncilWaitingEmail: jest.fn().mockResolvedValue(true),
       sendCouncilDecisionEmail: jest.fn().mockResolvedValue(true),
+      sendCouncilSchoolShareEmail: jest.fn().mockResolvedValue(true),
       sendInterestFormCodeEmail: jest.fn().mockResolvedValue(true),
       sendInterestFormReceiptEmail: jest.fn().mockResolvedValue(true),
       sendCouncilFormReceiptEmail: jest.fn().mockResolvedValue(true),

@@ -1,12 +1,4 @@
-import {
-  Inject,
-  Injectable,
-  NotFoundException,
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Logger,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   EVENT_CHECK_IN_SCREEN_REPOSITORY,
   type IEventCheckInScreenRepository,
@@ -35,7 +27,13 @@ import {
   type EventCardSend,
 } from './event-announcement.service';
 import { assertCardNoteHasChannel } from '#domain/utils/card-note';
-import { isRefusal } from '#domain/errors/domain-error';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+  isRefusal,
+} from '#domain/errors/domain-error';
 import { SystemPermissions } from '#domain/constants/permissions';
 import {
   actingCreatorOf,
@@ -397,7 +395,7 @@ export class EventService {
       !event ||
       (viewerId && !(await this.isVisibleToViewer(event, chapterId, viewerId)))
     ) {
-      throw new NotFoundException('Event not found');
+      throw new NotFoundError('Event not found');
     }
     return event;
   }
@@ -419,7 +417,7 @@ export class EventService {
   ): Promise<void> {
     const event = await this.findById(id, chapterId, senderId);
     if (eventIsDated(event) || event.calendar_only) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         "An all-day, time-TBD or calendar-only event can't be posted in chat yet.",
       );
     }
@@ -546,9 +544,7 @@ export class EventService {
     assertModuleEnabled(enabledModules, 'events');
     const held = await this.rbac.getEffectivePermissions(chapterId, userId);
     if (!canAll(EVENT_CREATE_PERMISSIONS, held)) {
-      throw new ForbiddenException(
-        'You do not have permission to create events.',
-      );
+      throw new NotAllowedError('You do not have permission to create events.');
     }
   }
 
@@ -693,7 +689,7 @@ export class EventService {
     const when = resolveCreateTiming(rawInput, requestZone);
     const start = new Date(when.start_time);
     if (when.timing !== 'timed' && rawInput.recurrence_rule) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         "A repeating event needs a time for now; make it timed, or add each day's event on its own.",
       );
     }
@@ -708,7 +704,7 @@ export class EventService {
     // the start, so it is checked here, before anything is written.
     if (input.recurrence_rule) {
       const problem = checkSeriesLength(input.recurrence_rule, start);
-      if (problem) throw new BadRequestException(problem);
+      if (problem) throw new InvalidInputError(problem);
     }
 
     // An event that leaves anyone out posts its record mention rather than
@@ -726,7 +722,7 @@ export class EventService {
       (when.timing !== 'timed' || input.calendar_only) &&
       (input.channel_id || input.client_message_id)
     ) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'An all-day, time-TBD or calendar-only event cannot post a chat card yet. Create it without channel_id/client_message_id.',
       );
     }
@@ -854,7 +850,7 @@ export class EventService {
 
     // The `/event` slash command asks us to surface an interactive event card
     // in chat. The card is server-originated (a client cannot forge
-    // `kind:"event"` — see ChatService.SERVER_ONLY_KINDS) and best-effort: the
+    // `kind:"event"` — see `SERVER_ONLY_KINDS` in chat-send.service.ts) and best-effort: the
     // event row is the source of truth, so a failed post is logged and never
     // rolls the event back — but the outcome is now REPORTED rather than
     // swallowed (#1717). `undefined` means no card was attempted (a dashboard
@@ -925,7 +921,7 @@ export class EventService {
       ),
     );
     if (named.some((id) => !members.has(id))) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'required_user_ids, optional_user_ids and excluded_user_ids may name only members of this chapter.',
       );
     }
@@ -1214,7 +1210,7 @@ export class EventService {
             ? rawInput.recurrence_rule
             : existing.recurrence_rule);
         if (when.timing !== 'timed' && repeats) {
-          throw new BadRequestException(
+          throw new InvalidInputError(
             'A repeating event needs a time for now; change this one event, or make it timed.',
           );
         }
@@ -1232,7 +1228,7 @@ export class EventService {
     if (rawInput.recurrence_rule && input === rawInput) {
       existing ??= await this.findById(id, chapterId);
       if (eventIsDated(existing) && rawInput.timing === undefined) {
-        throw new BadRequestException(
+        throw new InvalidInputError(
           'A repeating event needs a time for now; make it timed first.',
         );
       }
@@ -1247,7 +1243,7 @@ export class EventService {
         rawInput.calendar_only !== existing.calendar_only &&
         (existing.parent_event_id !== null || !!existing.recurrence_rule)
       ) {
-        throw new BadRequestException(
+        throw new InvalidInputError(
           'Put a repeating event on the calendar only for all upcoming events, not for one of them.',
         );
       }
@@ -1285,7 +1281,7 @@ export class EventService {
               ? input.optional_user_ids
               : existing.optional_user_ids,
         });
-        if (problem) throw new BadRequestException(problem);
+        if (problem) throw new InvalidInputError(problem);
         input = { ...input, point_value: 0, is_mandatory: false };
       }
     }
@@ -1466,7 +1462,7 @@ export class EventService {
         rule,
         input.start_time ?? row.start_time,
       );
-      if (problem) throw new BadRequestException(problem);
+      if (problem) throw new InvalidInputError(problem);
     }
 
     const updated = await write({
@@ -1511,7 +1507,7 @@ export class EventService {
         assertAgendaOpen(event.start_time, now);
       }
       if (agenda.length >= EVENT_AGENDA_MAX) {
-        throw new ConflictException(
+        throw new ConflictError(
           `An agenda holds at most ${EVENT_AGENDA_MAX} items.`,
         );
       }
@@ -1645,8 +1641,8 @@ const AGENDA_REWRITE_ATTEMPTS = 3;
  * list whole would drop what it added or marked. The editor reads the event
  * again, re-applies its own change and saves with the new revision.
  */
-function agendaStale(): ConflictException {
-  return new ConflictException({
+function agendaStale(): ConflictError {
+  return new ConflictError({
     code: 'event.agenda_stale',
     message: AGENDA_STALE_COPY,
   });
@@ -1665,7 +1661,7 @@ function assertAgendaCurrent(sent: number, stored: number): void {
  */
 export function assertAgendaOpen(start: string, now: Date = new Date()): void {
   if (!agendaCheckOffOpen(start, now)) return;
-  throw new ConflictException({
+  throw new ConflictError({
     code: 'event.agenda_locked',
     message: AGENDA_LOCKED_COPY,
   });

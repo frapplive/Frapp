@@ -1,15 +1,15 @@
 import {
-  ForbiddenException,
-  HttpException,
-  NotFoundException,
-} from '@nestjs/common';
-import {
   POINTS_SUGGESTION_MAX_MEMBERS,
   PointsSuggestionKind,
   pointsSuggestionKey,
   readPointsPayload,
 } from './ai-suggestion-points-kind';
 import type { PointsService } from './points.service';
+import {
+  NotAllowedError,
+  NotFoundError,
+  RateLimitedError,
+} from '#domain/errors/domain-error';
 
 const CHAPTER = '11111111-1111-4111-8111-111111111111';
 const OFFICER = '22222222-2222-4222-8222-222222222222';
@@ -139,7 +139,7 @@ describe('PointsSuggestionKind', () => {
     const { kind } = build();
     expect(() => kind.assertAcceptable(payload([]))).toThrow(
       expect.objectContaining({
-        response: expect.objectContaining({ code: 'ai.suggestion.incomplete' }),
+        body: expect.objectContaining({ code: 'ai.suggestion.incomplete' }),
       }),
     );
     expect(() => kind.assertAcceptable(payload([A]))).not.toThrow();
@@ -177,10 +177,10 @@ describe('PointsSuggestionKind', () => {
     it('refuses the whole change, before any write, when it is over the hourly limit', async () => {
       const { kind, points } = build(2, 48);
       const refused = commit(kind, [A, B, C]);
-      await expect(refused).rejects.toBeInstanceOf(HttpException);
+      await expect(refused).rejects.toBeInstanceOf(RateLimitedError);
       await expect(refused).rejects.toMatchObject({
         status: 429,
-        response: { code: 'ai.suggestion.points.over_limit' },
+        body: { code: 'ai.suggestion.points.over_limit' },
       });
       expect(points.adjustPoints).not.toHaveBeenCalled();
     });
@@ -201,8 +201,8 @@ describe('PointsSuggestionKind', () => {
       const { kind, points } = build();
       points.adjustPoints.mockImplementation(
         async (input: { targetUserId: string }) => {
-          if (input.targetUserId === B) throw new NotFoundException();
-          if (input.targetUserId === C) throw new ForbiddenException();
+          if (input.targetUserId === B) throw new NotFoundError();
+          if (input.targetUserId === C) throw new NotAllowedError();
           return { id: 'txn-a' };
         },
       );
@@ -228,7 +228,7 @@ describe('PointsSuggestionKind', () => {
           payload: payload([A, B, C]),
         }),
       ).rejects.toMatchObject({
-        response: { code: 'ai.suggestion.points.partial' },
+        body: { code: 'ai.suggestion.points.partial' },
       });
       // Every member was still tried: the retry has less left to do.
       expect(points.adjustPoints).toHaveBeenCalledTimes(3);
@@ -250,9 +250,9 @@ describe('PointsSuggestionKind', () => {
 
     it('fails, so the card goes back to waiting, when nothing landed', async () => {
       const gone = build();
-      gone.points.adjustPoints.mockRejectedValue(new NotFoundException());
+      gone.points.adjustPoints.mockRejectedValue(new NotFoundError());
       await expect(commit(gone.kind, [A, B])).rejects.toMatchObject({
-        response: { code: 'ai.suggestion.points.no_members' },
+        body: { code: 'ai.suggestion.points.no_members' },
       });
 
       const down = build();
@@ -263,7 +263,7 @@ describe('PointsSuggestionKind', () => {
     it('refuses a change with nobody but the officer on it', async () => {
       const { kind, points } = build();
       await expect(commit(kind, [OFFICER])).rejects.toMatchObject({
-        response: { code: 'ai.suggestion.incomplete' },
+        body: { code: 'ai.suggestion.incomplete' },
       });
       expect(points.adjustmentBudget).not.toHaveBeenCalled();
     });

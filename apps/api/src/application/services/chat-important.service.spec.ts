@@ -1,4 +1,3 @@
-import { NotFoundException } from '@nestjs/common';
 import {
   ChatImportantService,
   IMPORTANT_LIST_LIMIT,
@@ -10,6 +9,7 @@ import type { ChatBlockService } from './chat-block.service';
 import type { IChatMessageRepository } from '#domain/repositories/chat.repository.interface';
 import type { IChatImportantSeenRepository } from '#domain/repositories/chat-important.repository.interface';
 import type { ChatMessage } from '#domain/entities';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 const CHAPTER = 'chap-1';
 const CHANNEL = 'chan-1';
@@ -83,12 +83,12 @@ describe('ChatImportantService', () => {
   describe('listUnseen', () => {
     it('authorizes the channel before reading anything', async () => {
       channelAccess.assertChannelAccess.mockRejectedValue(
-        new NotFoundException('Channel not found'),
+        new NotFoundError('Channel not found'),
       );
 
       await expect(
         service.listUnseen(CHANNEL, CHAPTER, ME, NOW),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       expect(channelAccess.assertChannelAccess).toHaveBeenCalledWith(
         CHANNEL,
         CHAPTER,
@@ -322,12 +322,12 @@ describe('ChatImportantService', () => {
 
     it('authorizes the channel before writing', async () => {
       channelAccess.assertChannelAccess.mockRejectedValue(
-        new NotFoundException('Channel not found'),
+        new NotFoundError('Channel not found'),
       );
 
       await expect(
         service.markSeen(CHANNEL, CHAPTER, ME, ['a'], NOW),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       expect(seenRepo.markSeen).not.toHaveBeenCalled();
     });
   });
@@ -352,12 +352,12 @@ describe('ChatImportantService', () => {
 
     it('authorizes the channel before writing', async () => {
       channelAccess.assertChannelAccess.mockRejectedValue(
-        new NotFoundException('Channel not found'),
+        new NotFoundError('Channel not found'),
       );
 
       await expect(
         service.dismissAll(CHANNEL, CHAPTER, ME, NOW),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       expect(seenRepo.markSeen).not.toHaveBeenCalled();
     });
   });

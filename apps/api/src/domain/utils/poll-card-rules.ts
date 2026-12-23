@@ -8,7 +8,7 @@ import { normalizeClosesAt } from './card-closing';
 
 /**
  * Rules for a poll card in chat (`kind: 'poll'`), checked and rebuilt on send
- * as the sign-up, form and role picker cards are (`ChatService.sendMessage`).
+ * as the sign-up, form and role picker cards are (`ChatSendService.sendMessage`).
  *
  * The card is what the apps build (`buildPollMessage` in `@repo/chat-core`):
  * a question, 2 to {@link POLL_OPTIONS_MAX} options each with an id a vote

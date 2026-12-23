@@ -6,7 +6,7 @@
 // `migration-drift-gate.yml` runs on `pull_request`, and for a same-repository
 // PR GitHub runs the workflow definition from the PR's own head. So whatever
 // credential a PR job can read, any branch can read, by editing the workflow or
-// adding a new one. The three migration gates used to inject Infisical `prod`
+// adding a new one. The migration gates used to inject Infisical `prod`
 // for one thing: `GET /v1/projects/{ref}/database/migrations`. The account-level
 // Supabase token that answered it then also drove production.
 //
@@ -43,18 +43,16 @@ export const SNAPSHOT_WORKFLOW = ".github/workflows/migration-snapshot.yml";
  * main freshness rule.
  *
  * The main rule lives in `.github/actions/download-migration-snapshot`: the
- * snapshot must have been read after the latest completed `Deploy staging` or
- * `Deploy production` run on `main`, the only workflows that apply migrations.
- * Each of them triggers a publish. Off `main` the download action waits for a
- * lagging one (its header sets the budget), then fails the gates, naming the
- * publisher. Runs
- * on `main` take the newest snapshot as it is. The drift job's `stale` verdict
- * catches a stuck publisher once a Deploy staging run has overtaken the snapshot and a
- * migration outlives its grace window. This limit covers the rest: an apply
- * made outside those workflows, when nothing deploys for a day and the 4-hourly
- * schedule is also failing. Scheduled runs here start hours
- * late (the 06:30 `db-backup.yml` cron started at 11:52Z on 2026-09-23), so 24
- * hours spans a missed day of schedule.
+ * snapshot must have been read after the latest finished `Deploy production` run
+ * on `main`, which triggers a publish. Off `main` the download action waits for
+ * a lagging one (its header sets the budget), then fails the gates, naming the
+ * publisher. Runs on `main` take the newest snapshot as it is.
+ *
+ * This limit is the only guard on everything else: a publisher that has been
+ * failing since the last Deploy production run, staging's half, which nothing
+ * waits for (the action's header says why), and an apply made by hand. Scheduled
+ * runs here start hours late (the 06:30 `db-backup.yml` cron started at 11:52Z
+ * on 2026-09-23), so 24 hours spans a missed day of the 4-hourly schedule.
  */
 export const DEFAULT_MAX_AGE_HOURS = 24;
 
@@ -218,10 +216,8 @@ export function loadSnapshot(
 
 /**
  * `loadSnapshot` for the named environments of `.github/environments.json`,
- * which is what every gate wants: their refs, the snapshot's fetch stand-in, a
- * log line, and `capturedMs`, the moment the state was read. The drift gate's
- * grace clock runs from now, and `capturedMs` only words its report: whether a
- * Deploy staging run has overtaken the snapshot comes from the download action.
+ * which is what every gate wants: their refs, the snapshot's fetch stand-in and
+ * a log line.
  */
 export function openSnapshot(path, names, { nowMs = Date.now(), environments, readFile } = {}) {
   const refs = {};
@@ -238,7 +234,6 @@ export function openSnapshot(path, names, { nowMs = Date.now(), environments, re
   return {
     ...loaded,
     refs,
-    capturedMs: Date.parse(loaded.snapshot.capturedAt),
     description: describeSnapshot(loaded.snapshot, loaded.ageHours),
   };
 }

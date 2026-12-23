@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { claimViewedChannel } from "./chat-activity";
+import { useQueryClient } from "@tanstack/react-query";
+import { claimViewedChannel, settleViewedChannel } from "./chat-activity";
+import { chatQuietSince } from "./chat-feed";
 import {
   adoptStampArrival,
   newMessagesMark,
@@ -18,13 +20,30 @@ import {
   useMarkChannelRead,
   useMarkMessageUnread,
 } from "./use-chat";
+import { hasUnreadChannelNotifications } from "./use-notifications";
+
+/**
+ * How long a conversation is in front before it counts as read (#8804). One
+ * passed through on the way to another is not read, and costs no request.
+ */
+export const READ_SETTLE_MS = 500;
+
+/**
+ * How far before the last stamp an arrival still has leaving stamp again. The
+ * push worker writes a message's notification a moment after the message, so
+ * the stamp that read the message can land before the row it should clear.
+ */
+const ARRIVAL_SLACK_MS = 10_000;
 
 /**
  * The read cursor of one open conversation, as both apps' new chat moves it
- * (`spec/behavior/chat/README.md` § Read Receipts): opening it stamps it
- * read, a message landing while it is on screen is stamped by the app-wide
- * realtime binding (`claimViewedChannel`), and leaving stamps it again. Mark
- * unread holds the channel so nothing stamps it until it is opened again.
+ * (`spec/behavior/chat/README.md` § Read receipts): staying on it for
+ * {@link READ_SETTLE_MS} stamps it read, a message landing after that is
+ * stamped by the app-wide realtime binding (`claimViewedChannel`), and leaving
+ * stamps it again unless there is nothing left to clear: the live feed vouches
+ * that no message arrived since (`chatQuietSince`), and the bell holds no
+ * unread row for it, such as a reaction's. Mark unread holds the channel so
+ * nothing stamps it until it is opened again.
  *
  * The opening stamp asks what it replaced (`previous`, #6081): `stamped` is
  * that answer, the arrival the server counted before this visit, which
@@ -49,6 +68,7 @@ export function useConversationReadCursor(
   const stamp = markReadMutation.mutate;
   const stampAsync = markReadMutation.mutateAsync;
   const unread = useMarkMessageUnread();
+  const queryClient = useQueryClient();
   const release = useRef<(() => void) | null>(null);
   const [stamped, setStamped] = useState<{
     channelId: string;
@@ -57,27 +77,47 @@ export function useConversationReadCursor(
   useEffect(() => {
     if (!active) return;
     let current = true;
+    /** When this visit's stamp went out, once it has landed. */
+    let stampedAt: number | null = null;
+    let settled = false;
     releaseChannelUnread(channelId);
-    stampAsync({ id: channelId, previous: true })
-      .then((answer) => {
-        if (current) {
-          setStamped({
-            channelId,
-            arrival: readStampArrival(answer, channelId),
-          });
-        }
-      })
-      // A failed stamp is the mutation's to report; the visit keeps its counts.
-      .catch(() => undefined);
-    const releaseViewed = claimViewedChannel(channelId);
+    const settle = setTimeout(() => {
+      settled = true;
+      if (isChannelHeldUnread(channelId)) return;
+      settleViewedChannel(channelId);
+      const sentAt = Date.now();
+      stampAsync({ id: channelId, previous: true })
+        .then((answer) => {
+          stampedAt = sentAt;
+          if (current) {
+            setStamped({
+              channelId,
+              arrival: readStampArrival(answer, channelId),
+            });
+          }
+        })
+        // A failed stamp is the mutation's to report; the visit keeps its
+        // counts, and leaving tries again.
+        .catch(() => {});
+    }, READ_SETTLE_MS);
+    const releaseViewed = claimViewedChannel(channelId, { settled: false });
     release.current = releaseViewed;
     return () => {
       current = false;
+      clearTimeout(settle);
       releaseViewed();
       release.current = null;
-      if (!isChannelHeldUnread(channelId)) stamp(channelId);
+      if (!settled || isChannelHeldUnread(channelId)) return;
+      if (
+        stampedAt !== null &&
+        chatQuietSince(channelId, stampedAt - ARRIVAL_SLACK_MS) &&
+        !hasUnreadChannelNotifications(queryClient, channelId)
+      ) {
+        return;
+      }
+      stamp(channelId);
     };
-  }, [channelId, active, stamp, stampAsync]);
+  }, [channelId, active, stamp, stampAsync, queryClient]);
   const markRead = useCallback(() => {
     releaseChannelUnread(channelId);
     stamp(channelId);

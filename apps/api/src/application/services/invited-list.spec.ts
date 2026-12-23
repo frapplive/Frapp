@@ -31,6 +31,7 @@ const invite = (overrides: Partial<ListedInvite> = {}): ListedInvite => ({
   revoked_at: null,
   email_failed_at: null,
   reusable: false,
+  rush_candidate_id: null,
   ...overrides,
 });
 

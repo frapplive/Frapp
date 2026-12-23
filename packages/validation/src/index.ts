@@ -52,8 +52,6 @@ export * from "./backwork";
 // ── Backwork course names and nicknames (#3848) ──
 export * from "./backwork-courses";
 export * from "./beta-off-modules";
-// A yes to a bid, in the house (Cutover 4.3, #6561): its words.
-export * from "./bid-words";
 // A member's birthday (#4959): its rules, its words, and where it falls.
 export * from "./birthday";
 export * from "./channel-access-lists";
@@ -102,6 +100,7 @@ export * from "./council";
 // Affiliations and PNM records (#5974): link states, offers, codes, copy.
 export * from "./council-chapters";
 export * from "./council-review";
+export * from "./council-school";
 export * from "./council-start";
 // A member's own custom-field values (#581): the rule the API and both forms check.
 export * from "./custom-field-key";

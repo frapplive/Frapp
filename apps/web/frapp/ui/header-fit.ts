@@ -28,3 +28,17 @@ export function rowOverflows(title: HTMLElement): boolean {
   const row = title.parentElement;
   return row !== null && row.scrollWidth > row.clientWidth + 1;
 }
+
+/**
+ * Whether a header has no room for its meta line's words and links: the
+ * count is cut, or the search, which narrows for them first, has less room
+ * for its own words than a title's floor.
+ */
+export function metaLineCrowded(line: HTMLElement): boolean {
+  const count = line.querySelector("p");
+  if (count && count.scrollWidth > count.clientWidth + 1) return true;
+  const search = line
+    .closest("header")
+    ?.querySelector<HTMLElement>('[role="searchbox"]');
+  return Boolean(search && search.clientWidth < size.paneTitleFloor);
+}

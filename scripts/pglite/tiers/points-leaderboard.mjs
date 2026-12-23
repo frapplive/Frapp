@@ -11,8 +11,7 @@ import { db, miss } from "../harness.mjs";
 // The unit suite cannot cover it either: it swaps the repository for a
 // TypeScript transcription of the SQL, so flipping `>` to `>=` here leaves it
 // green. `apps/api/test/integration/points-leaderboard.integration-spec.ts`
-// does execute the real function, but `test:integration` runs in no CI job
-// (#1568) — so without this section a boundary regression merges green.
+// also executes the real function, but needs Docker; this section doesn't.
 //
 // Deliberately minimal: one row sits exactly ON the shared bound instant, and
 // that same instant is passed as `p_since` in one call and `p_until` in the

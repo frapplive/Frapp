@@ -1,8 +1,3 @@
-import {
-  ConflictException,
-  NotFoundException,
-  ServiceUnavailableException,
-} from '@nestjs/common';
 import type { Event } from '#domain/entities/event.entity';
 import type { Meeting } from '#domain/entities/meeting.entity';
 import type {
@@ -19,6 +14,11 @@ import {
   MeetingMinutesRequestService,
   minutesRequestedBody,
 } from './meeting-minutes-request.service';
+import {
+  ConflictError,
+  NotFoundError,
+  UnavailableError,
+} from '#domain/errors/domain-error';
 
 const CHAPTER = 'chapter-1';
 const ASKER = 'asker';
@@ -103,7 +103,7 @@ function setup(
     noteTakingView: jest.fn(() =>
       row
         ? Promise.resolve({ meeting: row })
-        : Promise.reject(new NotFoundException('Minutes not found')),
+        : Promise.reject(new NotFoundError('Minutes not found')),
     ),
     eventShowsTo: jest.fn((_c: string, _m: Meeting, userId: string) =>
       Promise.resolve(seenBy(userId)),
@@ -239,7 +239,7 @@ describe('MeetingMinutesRequestService (#5471)', () => {
       });
       await expect(
         service.request(CHAPTER, 'meeting-1', ASKER),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
       expect(notifications.notifyMembers).not.toHaveBeenCalled();
     });
 
@@ -247,7 +247,7 @@ describe('MeetingMinutesRequestService (#5471)', () => {
       const { service, requests } = setup({ notifyFails: true });
       await expect(
         service.request(CHAPTER, 'meeting-1', ASKER),
-      ).rejects.toBeInstanceOf(ServiceUnavailableException);
+      ).rejects.toBeInstanceOf(UnavailableError);
       expect(requests.release).toHaveBeenCalledWith(
         CHAPTER,
         'meeting-1',
@@ -313,7 +313,7 @@ describe('MeetingMinutesRequestService (#5471)', () => {
       const { service, requests } = setup();
       await expect(
         service.request(CHAPTER, 'meeting-1', OUTSIDER),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       expect(requests.request).not.toHaveBeenCalled();
     });
 
@@ -321,13 +321,13 @@ describe('MeetingMinutesRequestService (#5471)', () => {
       const posted = setup({ meeting: meeting({ status: 'posted' }) });
       await expect(
         posted.service.request(CHAPTER, 'meeting-1', ASKER),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
       const ongoing = setup({
         event: event({ end_time: '2999-01-01T00:00:00.000Z' }),
       });
       await expect(
         ongoing.service.request(CHAPTER, 'meeting-1', ASKER),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
       expect(ongoing.requests.request).not.toHaveBeenCalled();
     });
   });

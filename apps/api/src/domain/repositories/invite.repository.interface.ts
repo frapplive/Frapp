@@ -13,6 +13,8 @@ export interface EmailedInviteBatch {
     extra_role_ids: string[];
     expires_at: string;
     email: string;
+    /** The prospect it is sent from, whom redeeming it marks joined. */
+    rush_candidate_id: string | null;
   }[];
   since: Date;
   chapterLimit: number;

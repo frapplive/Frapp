@@ -1,12 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   COUNCIL_RECRUITMENT_OFF_CODE,
   COUNCIL_SEASON_EXISTS_CODE,
@@ -42,6 +34,12 @@ import { chapterCardMarkText } from '#domain/utils/chapter-card-mark';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { pushUpAcceptedChapters } from './council-push-up';
 import { InterestFormService } from './interest-form.service';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 /** The fields a suggested duplicate shows, as logged (`council_pnm_access_log.fields`). */
 const LIST_FIELDS = ['name', 'school_email', 'class_year'];
@@ -167,7 +165,7 @@ export class PnmService {
         input.pnm_retention_days ?? PNM_RETENTION_DEFAULT_DAYS,
     });
     if (!created) {
-      throw new ConflictException({
+      throw new ConflictError({
         code: COUNCIL_SEASON_EXISTS_CODE,
         message: `Your council already has a ${term} season.`,
       });
@@ -359,7 +357,7 @@ export class PnmService {
     const council = await this.recruitingCouncil(councilId);
     if (!council.council_verified_at) throw pnmNotFound();
     if (survivorId === loserId) {
-      throw new BadRequestException('Pick two different records to merge.');
+      throw new InvalidInputError('Pick two different records to merge.');
     }
     const result = await this.pnms.merge(
       councilId,
@@ -375,18 +373,18 @@ export class PnmService {
     }
     switch (result.reason) {
       case 'already_merged':
-        throw new ConflictException({
+        throw new ConflictError({
           code: PNM_ALREADY_MERGED_CODE,
           message: 'One of these records was already merged.',
         });
       case 'two_accounts':
-        throw new ConflictException({
+        throw new ConflictError({
           code: PNM_TWO_ACCOUNTS_CODE,
           message:
             'These records belong to two different Frapp accounts, so they are two people.',
         });
       case 'same_record':
-        throw new BadRequestException('Pick two different records to merge.');
+        throw new InvalidInputError('Pick two different records to merge.');
       default:
         throw pnmNotFound();
     }
@@ -419,7 +417,7 @@ export class PnmService {
       throw pnmNotFound();
     }
     if (council.recruitment_model === 'none' || !council.recruitment_model) {
-      throw new ForbiddenException({
+      throw new NotAllowedError({
         code: COUNCIL_RECRUITMENT_OFF_CODE,
         message: "Your council doesn't run recruitment on Frapp.",
       });
@@ -532,21 +530,19 @@ function checkDates(
   end: string | null | undefined,
 ): void {
   if (start && end && new Date(end).getTime() <= new Date(start).getTime()) {
-    throw new BadRequestException(
-      'A season or bid window ends after it opens.',
-    );
+    throw new InvalidInputError('A season or bid window ends after it opens.');
   }
 }
 
-function pnmNotFound(): NotFoundException {
-  return new NotFoundException({
+function pnmNotFound(): NotFoundError {
+  return new NotFoundError({
     code: PNM_NOT_FOUND_CODE,
     message: "That record isn't there.",
   });
 }
 
-function seasonNotFound(): NotFoundException {
-  return new NotFoundException({
+function seasonNotFound(): NotFoundError {
+  return new NotFoundError({
     code: COUNCIL_SEASON_NOT_FOUND_CODE,
     message: "That season isn't there.",
   });

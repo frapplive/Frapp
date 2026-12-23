@@ -1,7 +1,7 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { MeetingDateReminderService } from './meeting-date-reminder.service';
 import type { MeetingDateReminder } from '#domain/repositories/meeting-date-reminder.repository.interface';
 import type { MeetingService } from './meeting.service';
+import { InvalidInputError, NotFoundError } from '#domain/errors/domain-error';
 
 const CHAPTER = 'chap-1';
 const USER = 'user-1';
@@ -52,7 +52,7 @@ function build(options: { readable?: boolean } = {}) {
               ],
             },
           })
-        : Promise.reject(new NotFoundException('Minutes not found')),
+        : Promise.reject(new NotFoundError('Minutes not found')),
     ),
   };
   const service = new MeetingDateReminderService(
@@ -103,7 +103,7 @@ describe('MeetingDateReminderService', () => {
         },
         NOW,
       ),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    ).rejects.toBeInstanceOf(NotFoundError);
     expect(reminders.upsert).not.toHaveBeenCalled();
   });
 
@@ -121,9 +121,9 @@ describe('MeetingDateReminderService', () => {
         },
         NOW,
       ),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    ).rejects.toBeInstanceOf(NotFoundError);
     await expect(service.list(CHAPTER, USER, MEETING)).rejects.toBeInstanceOf(
-      NotFoundException,
+      NotFoundError,
     );
     expect(reminders.upsert).not.toHaveBeenCalled();
     expect(reminders.findByUserAndMeeting).not.toHaveBeenCalled();
@@ -143,7 +143,7 @@ describe('MeetingDateReminderService', () => {
         { date: '2026-12-04', text: 'Winter formal', remindAt },
         NOW,
       ),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toBeInstanceOf(InvalidInputError);
     expect(meetings.get).not.toHaveBeenCalled();
   });
 

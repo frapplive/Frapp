@@ -1,5 +1,9 @@
 import { useState } from "react";
-import type { RushStageView } from "./rush-pipeline";
+import {
+  rushMovableStages,
+  rushStanding,
+  type RushStageView,
+} from "./rush-pipeline";
 import {
   useMoveRushStage,
   type RushManualClosedReason,
@@ -84,6 +88,23 @@ export function rushMoveTargets<S extends RushStageView>(
   movable: readonly S[],
 ): S[] {
   return movable.filter((stage) => stage.key !== candidate.stage);
+}
+
+/**
+ * What a card's or a row's Move to offers. A mark's own place hides a
+ * stage, so someone given a bid can only be closed from here, and someone
+ * who joined goes nowhere; the page's Stage row still changes theirs.
+ */
+export function rushCardMoves<S extends RushStageView>(
+  candidate: Pick<RushPipelineCandidate, "stage" | "bid_state">,
+  stages: readonly S[],
+): S[] {
+  const standing = rushStanding(candidate, stages);
+  if (standing === "joined") return [];
+  const targets = rushMoveTargets(candidate, rushMovableStages(stages));
+  return standing === "given"
+    ? targets.filter((stage) => stage.category === "closed")
+    : targets;
 }
 
 /** The closed-reason question's words, on both web boards (the phone's come with 3G8). */

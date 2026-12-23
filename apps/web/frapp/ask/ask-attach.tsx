@@ -96,8 +96,7 @@ export function AskFieldPhotos({
         filename: ASK_ATTACH_COPY.photoName.toLowerCase(),
         previewUrl: chip.url,
         progress: 0,
-        attachment: chip.status === "ready" ? chip.storagePath : null,
-        failed: chip.status === "failed",
+        status: chip.status,
       }))}
       onRemove={photos.remove}
     />

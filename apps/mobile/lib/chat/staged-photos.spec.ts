@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AttachmentPickResult } from "./attachment-upload";
 import {
+  beginPhotoPick,
   dropAllStagedPhotos,
+  isPickingPhotos,
   putBackPhotos,
   removeStagedPhotos,
   retryStagedPhoto,
@@ -9,6 +11,7 @@ import {
   stagedPhotosIn,
   stagedPhotosScope,
   stagePhotos,
+  subscribeStagedPhotos,
   takeReadyPhotos,
   type NewStagedPhoto,
 } from "./staged-photos";
@@ -125,5 +128,32 @@ describe("photos waiting to send, outside the screen (#8182)", () => {
     expect(stagedPhotosIn(GENERAL)).toMatchObject([
       { status: "ready", progress: 1, reason: null },
     ]);
+  });
+
+  it("takes only the photos already in for a send, and leaves the rest going up", async () => {
+    const [done, going] = ["done", "going"].map(photo);
+    stage(GENERAL, done!, going!);
+    await done!.settle(attached("done"));
+    const taken = takeReadyPhotos(GENERAL);
+    expect(taken.map(({ previewUri }) => previewUri)).toEqual(["done"]);
+    expect(stagedPhotosIn(GENERAL)).toMatchObject([
+      { previewUri: "going", status: "uploading" },
+    ]);
+    expect(going!.aborted()).toBe(false);
+  });
+
+  it("holds a place for the newest pick only, and says so", () => {
+    const heard = vi.fn();
+    const stop = subscribeStagedPhotos(heard);
+    const first = beginPhotoPick(GENERAL);
+    expect(heard).toHaveBeenCalledWith(GENERAL);
+    const second = beginPhotoPick(GENERAL);
+    first();
+    expect(isPickingPhotos(GENERAL)).toBe(true);
+    heard.mockClear();
+    second();
+    expect(heard).toHaveBeenCalledWith(GENERAL);
+    expect(isPickingPhotos(GENERAL)).toBe(false);
+    stop();
   });
 });

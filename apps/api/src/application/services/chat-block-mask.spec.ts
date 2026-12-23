@@ -3,6 +3,7 @@ import {
   DELETED_MESSAGE_CONTENT,
   maskBlockedMessages,
   maskBlockedReminderMessage,
+  tombstoneMetadata,
 } from './chat-block-mask';
 import {
   CHAT_MESSAGE_KINDS,
@@ -642,5 +643,35 @@ describe('maskBlockedReminderMessage', () => {
     );
     expect(masked.sender_blocked).toBe(false);
     expect(JSON.stringify(masked)).not.toContain('the original words');
+  });
+});
+
+describe('tombstoneMetadata (#2878)', () => {
+  it('keeps only the import id on an imported row', () => {
+    expect(
+      tombstoneMetadata({
+        kind: 'imported',
+        metadata: { discord_import_id: 'imp-1', attachment_count: 3 },
+      }),
+    ).toEqual({ discord_import_id: 'imp-1' });
+  });
+
+  it('wipes everything on any other row, even one carrying the key', () => {
+    expect(
+      tombstoneMetadata({
+        kind: 'text',
+        metadata: { discord_import_id: 'imp-1', poll: true },
+      }),
+    ).toEqual({});
+  });
+
+  it('keeps nothing when the imported row has no string import id', () => {
+    expect(tombstoneMetadata({ kind: 'imported', metadata: {} })).toEqual({});
+    expect(
+      tombstoneMetadata({
+        kind: 'imported',
+        metadata: { discord_import_id: 7 },
+      }),
+    ).toEqual({});
   });
 });

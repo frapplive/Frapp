@@ -2254,7 +2254,7 @@ describe('ChatPushWorkerService', () => {
     });
 
     it('treats a public read-only channel named like announcements as one', async () => {
-      // `ChatService` used to fan these out itself. The worker now owns them,
+      // The send used to fan these out itself. The worker now owns them,
       // so the announcement test has to cover them or they go silent.
       service.__setChannelForTest({
         ...CHANNEL,
@@ -2850,7 +2850,7 @@ describe('ChatPushWorkerService', () => {
       });
 
       // While that read is in flight, simulate the concurrent
-      // ChatService.updateChannel this issue is about: nothing is cached yet
+      // ChatChannelService.updateChannel this issue is about: nothing is cached yet
       // (invalidate is a no-op on the map), but it bumps the epoch.
       await started;
       channelCache.invalidate(CHANNEL.id);

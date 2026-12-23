@@ -1,4 +1,3 @@
-import { ForbiddenException } from '@nestjs/common';
 import type { IRoleTierRepository } from '#domain/repositories/role-tier.repository.interface';
 import type { IChapterGroupRepository } from '#domain/repositories/chapter-group.repository.interface';
 import type {
@@ -28,6 +27,7 @@ import {
   ChannelAccessService,
   type ChannelAccessFields,
 } from './channel-access.service';
+import { NotAllowedError } from '#domain/errors/domain-error';
 
 /** The channel a message is sent in; who reads it is `readersStub`'s answer. */
 const CHANNEL: ChannelAccessFields = {
@@ -1967,13 +1967,13 @@ describe('ChatMentionService shared chapter reads (#6795)', () => {
       assertAccess: jest
         .fn()
         .mockRejectedValue(
-          new ForbiddenException('You do not have access to this channel'),
+          new NotAllowedError('You do not have access to this channel'),
         ),
     });
 
     await expect(
       harness.mentions.listMentionRolesScoped('ch-1', 'u2', harness.channel.id),
-    ).rejects.toThrow(ForbiddenException);
+    ).rejects.toThrow(NotAllowedError);
 
     expect(harness.rawIdentities).not.toHaveBeenCalled();
     expect(harness.rawFindByChapter).not.toHaveBeenCalled();

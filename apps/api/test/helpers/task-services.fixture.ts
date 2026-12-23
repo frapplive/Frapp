@@ -1,5 +1,4 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException } from '@nestjs/common';
 import { TASK_REPOSITORY } from '#domain/repositories/task.repository.interface';
 import type { ITaskRepository } from '#domain/repositories/task.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
@@ -15,7 +14,7 @@ import {
 } from '#domain/entities/task.entity';
 import type { Member } from '#domain/entities/member.entity';
 import { NotificationService } from '../../src/application/services/notification.service';
-import { ChatService } from '../../src/application/services/chat.service';
+import { ChatSendService } from '../../src/application/services/chat-send.service';
 import { RbacService } from '../../src/application/services/rbac.service';
 import { TaskAudienceService } from '../../src/application/services/task-audience.service';
 import { ROLE_REPOSITORY } from '#domain/repositories/role.repository.interface';
@@ -44,6 +43,7 @@ import { TaskCreateService } from '../../src/application/services/task-create.se
 import { TaskEditService } from '../../src/application/services/task-edit.service';
 import { TaskCompletionService } from '../../src/application/services/task-completion.service';
 import { TaskGroupService } from '../../src/application/services/task-group.service';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 /** What `task_read_details` returns for tasks with nothing attached (#5746). */
 export function noDetails(
@@ -143,8 +143,8 @@ export const inProgress = (overrides: Partial<Task> = {}): Task => ({
 /** The body a refused (400) write answers with. */
 export const refusalOf = async (promise: Promise<unknown>) => {
   const error = await promise.catch((caught: unknown) => caught);
-  expect(error).toBeInstanceOf(BadRequestException);
-  return (error as BadRequestException).getResponse();
+  expect(error).toBeInstanceOf(InvalidInputError);
+  return (error as InvalidInputError).getResponse();
 };
 
 /**
@@ -298,7 +298,7 @@ export async function taskServices() {
     uploadFile: jest.fn().mockResolvedValue(undefined),
   };
 
-  const mockChatService: jest.Mocked<Pick<ChatService, 'sendMessage'>> = {
+  const mockChatService: jest.Mocked<Pick<ChatSendService, 'sendMessage'>> = {
     sendMessage: jest.fn().mockResolvedValue({
       message: { id: 'msg-1' },
       deduplicated: false,
@@ -326,7 +326,7 @@ export async function taskServices() {
       { provide: MEMBER_REPOSITORY, useValue: mockMemberRepo },
       { provide: USER_REPOSITORY, useValue: mockUserRepo },
       { provide: NotificationService, useValue: mockNotificationService },
-      { provide: ChatService, useValue: mockChatService },
+      { provide: ChatSendService, useValue: mockChatService },
       { provide: STORAGE_PROVIDER, useValue: mockStorage },
       { provide: RbacService, useValue: mockRbac },
       TaskAudienceService,

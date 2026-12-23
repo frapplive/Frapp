@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { AiSuggestionSourceType } from '#domain/entities/ai-suggestion.entity';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { ChannelAccessService } from './channel-access.service';
@@ -6,6 +6,7 @@ import { EventService } from './event.service';
 import { MeetingService } from './meeting.service';
 import { RbacService } from './rbac.service';
 import { TaskReadService } from './task-read.service';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 /**
  * Who may see a suggestion, by what it was drawn from (#4309,
@@ -50,7 +51,7 @@ export class EventSuggestionSource implements AiSuggestionSourceAccess {
           openable.add(eventId);
         } catch (error) {
           // Missing and hidden read the same, as they do on the event route.
-          if (!(error instanceof NotFoundException)) throw error;
+          if (!(error instanceof NotFoundError)) throw error;
         }
       }),
     );
@@ -154,7 +155,7 @@ export class TaskSuggestionSource implements AiSuggestionSourceAccess {
           const task = await this.taskReads.findById(id, chapterId);
           if (managesAll || task.assignee_id === userId) openable.add(id);
         } catch (error) {
-          if (!(error instanceof NotFoundException)) throw error;
+          if (!(error instanceof NotFoundError)) throw error;
         }
       }),
     );

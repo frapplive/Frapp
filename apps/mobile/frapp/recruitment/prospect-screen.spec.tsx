@@ -7,11 +7,11 @@ import type { RushPipelineAccess } from "@repo/hooks/rush-pipeline";
 /**
  * One prospect on the phone (#7501, 3G8; R14Prospect, R15Recruit), web's
  * `prospect-pane.spec.tsx` and `prospect-side.spec.tsx` as a screen: the
- * header's one main move, the quick-log chips and the Log a contact sheet,
- * the note composer and its gate, Close and Reopen, the paid-write hold,
- * the Details sheet's gates, and the recheck before "gone". The bid's
- * states are `bid-strip.spec.tsx`'s. The reads are stand-ins; the rules are
- * `@repo/hooks`' own.
+ * one main button for each place a prospect can be, the marks made by hand,
+ * the invite it opens, the quick-log chips and the Log a contact sheet, the
+ * note composer and its gate, Close and Reopen, the paid-write hold, the
+ * Details sheet's gates, and the recheck before "gone". The reads are
+ * stand-ins; the rules are `@repo/hooks`' own.
  */
 const { state, mutation } = vi.hoisted(() => {
   const state = {
@@ -23,6 +23,7 @@ const { state, mutation } = vi.hoisted(() => {
     form: null as unknown,
     formError: null as Error | null,
     onLinked: undefined as ((remainingId: string) => void) | undefined,
+    toast: vi.fn(),
     calls: {} as Record<string, ReturnType<typeof vi.fn>>,
   };
   /** A write's stand-in, its calls kept under its name. */
@@ -51,12 +52,52 @@ vi.mock("react-native", async () => {
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
+}));
 vi.mock("@/frapp/chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useChapterAccent: () => null,
+  useCurrentChapter: () => ({ data: { id: "c1", name: "Northfield" } }),
+}));
+// Where the invite's draft reads them (#8315).
+vi.mock("@repo/hooks/invite-role-choices", async (importOriginal) => {
+  const M = { id: "m", name: "Member", label: "Member" };
+  const NM = { id: "nm", name: "New Member", label: "New Member" };
+  return {
+    ...(await importOriginal<
+      typeof import("@repo/hooks/invite-role-choices")
+    >()),
+    useInviteRoleChoices: () => ({
+      choices: [M, NM],
+      defaultRole: "Member",
+      everyone: null,
+      bases: [M, NM],
+      extras: [],
+    }),
+  };
+});
+vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-invites")>()),
+  useEmailInvites: mutation("invite"),
+  useCreateProspectLink: mutation("ownLink"),
+  useChapterLinks: () => ({ data: { links: [] } }),
+  useCreateChapterLink: mutation("chapterLink"),
+  useInvitableRoleIds: () => ({ data: ["m", "nm"], isPending: false }),
+}));
+vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-roles")>()),
+  useRoles: () => ({
+    data: [
+      { id: "m", name: "Member", permissions: [] },
+      { id: "nm", name: "New Member", permissions: [] },
+    ],
+    isPending: false,
+  }),
 }));
 // Subpath imports escape a barrel mock: each read is mocked at its own path.
 vi.mock("@repo/hooks/rush-entry", async (importOriginal) => ({
@@ -83,15 +124,15 @@ vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
   useRateRushCandidate: mutation("rate"),
   useSetRushCandidateTags: mutation("tags"),
   useCreateRushTag: mutation("createTag"),
-  useRecordRushDecline: mutation("decline"),
-  useRecordRushAcceptance: mutation("accept"),
-  useConfirmRushAcceptance: mutation("confirm"),
-  useRescindRushBid: mutation("rescind"),
+  useRushMark: (mark: string) => mutation(mark)(),
+  useRushSettings: () => ({
+    data: { new_member_role_id: "nm", default_new_member_role_id: null },
+    isPending: false,
+  }),
 }));
 vi.mock("@repo/hooks/use-rush", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-rush")>()),
   useVoteRushCandidate: mutation("vote"),
-  useBidRushCandidate: mutation("extend"),
 }));
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
@@ -105,6 +146,7 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   useMemberDisplayNames: () => ({
     avatarFor: () => null,
     avatarTintFor: () => null,
+    nameFor: () => "Cole Hartman",
   }),
 }));
 vi.mock("@repo/hooks/use-interest-form", () => ({
@@ -129,7 +171,7 @@ vi.mock("@repo/hooks/use-interest-form", () => ({
 }));
 
 import {
-  RUSH_BID_STRIP_WORDS as STRIP,
+  DIRECTORY_WORDS,
   RUSH_BOARD_WORDS,
   RUSH_MOVE_WORDS,
 } from "@repo/hooks";
@@ -140,14 +182,18 @@ import {
 } from "@repo/hooks/rush-fixtures";
 import { rushPipelineAccess } from "@repo/hooks/rush-pipeline";
 import { RUSH_PROSPECT_WORDS as WORDS } from "@repo/hooks/rush-prospect";
-import { RUSH_CONTACT_KIND_PAST } from "@repo/validation";
+import {
+  RUSH_ACTION_WORDS as ACTIONS,
+  RUSH_MARK_FAILED,
+} from "@repo/hooks/rush-prospect-actions";
+import { RUSH_CONTACT_KIND_PAST, TOAST_UNDO_WORD } from "@repo/validation";
 import {
   PROSPECT_PHONE_WORDS,
   ProspectScreen,
 } from "@/frapp/recruitment/prospect-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { pressByLabel } from "@/test/press-by-label";
-import { screenText } from "@/test/screen-text";
+import { drawnText, screenText } from "@/test/screen-text";
 
 /** Today on this phone, in whatever time zone the run is in. */
 const TODAY = "2026-12-10";
@@ -209,6 +255,14 @@ const text = () => screenText(tree!);
 const { find, press } = pressByLabel(() => tree!);
 const labels = () =>
   find(/./).map((node) => node.props.accessibilityLabel as string);
+/** The closed strip's words, or `null` when there is none. */
+const strip = () => {
+  const [node] = tree!.root.findAll(
+    (each) =>
+      typeof each.type === "string" && each.props.testID === "closed-strip",
+  );
+  return node ? drawnText(node) : null;
+};
 const type = async (label: string, value: string) => {
   const [node] = find(label, "onChangeText");
   if (!node) throw new Error(`No field named ${label}`);
@@ -346,7 +400,7 @@ describe("a prospect on the phone", () => {
   it("closes from the ..., asking which closed stage and why", async () => {
     await draw();
     await press("More for Owen Bradley");
-    await press(STRIP.close);
+    await press(ACTIONS.close);
     expect(text()).toContain(RUSH_MOVE_WORDS.pickStage);
     expect(state.calls.move).not.toHaveBeenCalled();
   });
@@ -356,37 +410,15 @@ describe("a prospect on the phone", () => {
       candidate({ stage: "passed", closed_reason: "not_interested" }),
     ]);
     await draw();
-    expect(
-      tree!.root.findAll((n) => n.props.testID === "bid-strip").length,
-    ).toBe(1);
+    expect(strip()).toContain("Passed · Not interested");
     // Notes still work; no logged contact (R15Recruit).
     expect(labels()).not.toContain(RUSH_CONTACT_KIND_PAST.call);
     expect(labels()).not.toContain(WORDS.moreKinds);
-    await press(STRIP.reopen);
+    await press(ACTIONS.reopen);
     expect(state.calls.move).toHaveBeenCalledWith(
       { candidateId: "p1", stage: "new", closedReason: undefined },
       expect.anything(),
     );
-  });
-
-  it("draws an accepted bid's lines and offers no Log a contact (R15Recruit)", async () => {
-    state.pipeline = pipeline([
-      candidate({
-        bid_state: "accepted",
-        bid_extended_at: new Date(2026, 11, 8, 20).toISOString(),
-        bid_extended_by_name: "Dana Reyes",
-        bid_answered_at: new Date(2026, 11, 10, 9).toISOString(),
-        bid_answered_via: "pnm",
-        bid_invite_sent: true,
-      }),
-    ]);
-    await draw();
-    expect(text()).toContain("Accepted today");
-    expect(text()).toContain("extended a bid");
-    expect(text()).toContain("confirmed from the email");
-    expect(text()).toContain("was invited to join");
-    expect(labels()).not.toContain(RUSH_CONTACT_KIND_PAST.call);
-    expect(labels()).not.toContain(WORDS.moreKinds);
   });
 
   it("reads the pipeline again once before saying the prospect is gone", async () => {
@@ -410,6 +442,158 @@ describe("a prospect on the phone", () => {
     state.entry = { ...entry(["members:view"]), show: false };
     await draw();
     expect(text()).toContain(RUSH_BOARD_WORDS.cantSee("Recruitment"));
+  });
+});
+
+describe("a prospect's bid, marked by hand", () => {
+  const CHAIR = [...MEMBER, "rush:bid", "members:invite"];
+  const given: Partial<RushPipelineCandidate> = {
+    stage: "bid_ready",
+    bid_state: "extended",
+    bid_extended_at: new Date(2026, 11, 9, 20).toISOString(),
+    bid_extended_by_name: "Dana Reyes",
+  };
+  const joined: Partial<RushPipelineCandidate> = {
+    ...given,
+    bid_state: "accepted",
+    bid_answered_at: new Date(2026, 11, 10, 9).toISOString(),
+    bid_answered_by_name: "Dana Reyes",
+    bid_answered_via: "member",
+  };
+  const show = async (
+    extra: Partial<RushPipelineCandidate>,
+    permissions = CHAIR,
+  ) => {
+    state.entry = entry(permissions);
+    state.pipeline = pipeline([candidate(extra)]);
+    await draw();
+  };
+
+  it("reads Bid given in the details, with no stage to pick", async () => {
+    await show(given);
+    await press(PROSPECT_PHONE_WORDS.details);
+    expect(labels().filter((label) => /^Stage of/.test(label))).toEqual([]);
+    expect(text()).toMatch(/Stage\W*Bid given/);
+  });
+  const openMore = () => press("More for Owen Bradley");
+  const byMe = { candidateId: "p1", byName: "Cole Hartman" };
+
+  it("marks a bid given from Bid ready in one press", async () => {
+    await show({ stage: "bid_ready" });
+    await press(ACTIONS.bidGiven);
+    expect(state.calls.bidGivenAsync).toHaveBeenCalledWith(byMe);
+  });
+
+  it("says a bid was given in the header, not in a strip, and marks them joined", async () => {
+    await show(given);
+    expect(text()).toContain("Bid given yesterday");
+    expect(text()).toContain("gave Owen a bid");
+    expect(strip()).toBeNull();
+    await press(ACTIONS.joined);
+    expect(state.calls.joinedAsync).toHaveBeenCalledWith(byMe);
+  });
+
+  it("keeps Said no and Bid not given behind the dots, and asks nothing", async () => {
+    await show(given);
+    expect(labels()).not.toContain(ACTIONS.saidNo);
+    await openMore();
+    await press(ACTIONS.saidNo);
+    expect(state.calls.saidNoAsync).toHaveBeenCalledWith(byMe);
+    await openMore();
+    await press(ACTIONS.bidNotGiven);
+    expect(state.calls.bidNotGivenAsync).toHaveBeenCalledWith(byMe);
+  });
+
+  it("offers Undo for a mark that takes them off the board", async () => {
+    await show(given);
+    await press(ACTIONS.joined);
+    const [notice] = state.toast.mock.calls.at(-1)!;
+    expect(notice).toMatchObject({
+      line: "Marked Owen joined",
+      action: { label: TOAST_UNDO_WORD },
+    });
+    await act(async () => notice.action.onAction());
+    expect(state.calls.notJoinedAsync).toHaveBeenCalledWith(byMe);
+  });
+
+  it("says who invited them, and then offers to invite again", async () => {
+    await show({
+      ...joined,
+      invite: {
+        pending: true,
+        sent_at: new Date(2026, 11, 10, 10).toISOString(),
+        sent_by_name: "Dana Reyes",
+      },
+    });
+    expect(text()).toContain("invited Owen to Frapp");
+    await openMore();
+    expect(labels()).toContain(ACTIONS.inviteAgain);
+  });
+
+  it("invites someone who joined, with their address, the role and their id", async () => {
+    state.form = { answers: [], email: "owen@example.edu" };
+    await show({ ...joined, origin: "pnm" });
+    expect(text()).toContain("Joined today");
+    expect(text()).toContain("marked Owen joined");
+    expect(labels()).not.toContain(RUSH_CONTACT_KIND_PAST.call);
+    expect(labels()).not.toContain(WORDS.moreKinds);
+    await press(ACTIONS.invite);
+    expect(text()).toContain(DIRECTORY_WORDS.inviteTo("Northfield"));
+    await press(DIRECTORY_WORDS.send);
+    expect(state.calls.invite).toHaveBeenCalledWith(
+      {
+        role: "New Member",
+        extraRoles: [],
+        emails: ["owen@example.edu"],
+        rushCandidateId: "p1",
+      },
+      expect.anything(),
+    );
+  });
+
+  it("offers no invite to a role that can't send one, and takes a join back", async () => {
+    await show(joined, [...MEMBER, "rush:bid"]);
+    expect(labels()).not.toContain(ACTIONS.invite);
+    await openMore();
+    expect(labels()).not.toContain(ACTIONS.invite);
+    await press(ACTIONS.notJoined);
+    expect(state.calls.notJoinedAsync).toHaveBeenCalledWith(byMe);
+  });
+
+  it("says why someone who said no is closed, and gives them a bid again", async () => {
+    await show({
+      ...given,
+      stage: "passed",
+      closed_reason: "not_interested",
+      bid_state: "declined",
+      bid_answered_at: new Date(2026, 11, 10, 9).toISOString(),
+      bid_answered_by_name: "Dana Reyes",
+      bid_answered_via: "member",
+    });
+    expect(strip()).toContain("Passed · Said no to a bid");
+    expect(text()).toContain("marked that Owen said no");
+    await openMore();
+    await press(ACTIONS.bidGiven);
+    expect(state.calls.bidGivenAsync).toHaveBeenCalledWith(byMe);
+  });
+
+  it("says a refused mark, with the API's reason", async () => {
+    state.calls.joinedAsync = vi.fn(() =>
+      Promise.reject({ statusCode: 409, message: "They already said no." }),
+    );
+    await show(given);
+    await press(ACTIONS.joined);
+    expect(JSON.stringify(state.toast.mock.calls)).toContain(
+      `${RUSH_MARK_FAILED.joined}. They already said no.`,
+    );
+  });
+
+  it("marks nothing for a role without rush:bid", async () => {
+    await show(given, MEMBER);
+    expect(labels()).not.toContain(ACTIONS.joined);
+    await openMore();
+    expect(labels()).not.toContain(ACTIONS.saidNo);
+    expect(labels()).not.toContain(ACTIONS.bidNotGiven);
   });
 });
 

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { rushAppliedTags, rushOpenProspectCount } from "./rush-pipeline";
+import { rushAppliedTags } from "./rush-pipeline";
 import { rushCandidateFixture, rushStageFixture } from "./rush-fixtures";
 import type { RushStage } from "./use-rush-pipeline";
-import { RUSH_FOLLOW_UP_TAB, rushListTabs, rushStageTabs } from "./rush-entry";
+import { rushStageTabs } from "./rush-entry";
 
 /**
- * The recruitment list's chips (#5924): the board's columns, one stage at a
+ * The stage board's chips (#5924): the board's columns, one stage at a
  * time, with every Closed stage folded into one chip.
  */
 
@@ -64,23 +64,25 @@ describe("rushStageTabs", () => {
     ]);
   });
 
-  it("marks the New stage as the one adds land in", () => {
-    const tabs = rushStageTabs(STAGES, []);
-    expect(tabs.filter((tab) => tab.receivesAdds).map((t) => t.id)).toEqual([
-      "new",
+  it("gives everyone with a bid, and everyone who joined, a chip of their own", () => {
+    const tabs = rushStageTabs(STAGES, [
+      { ...candidate("a", "met", 1), bid_state: "extended" },
+      { ...candidate("b", "passed", 2), bid_state: "accepted" },
+      candidate("c", "passed", 3),
     ]);
-  });
-});
-
-describe("rushOpenProspectCount", () => {
-  it("counts everyone not in a Closed stage", () => {
     expect(
-      rushOpenProspectCount(STAGES, [
-        candidate("a", "passed", 1),
-        candidate("b", "new", 1),
-        candidate("c", "old-met", 1),
+      tabs.map((tab) => [
+        tab.label,
+        tab.closed,
+        tab.candidates.map((c) => c.id),
       ]),
-    ).toBe(2);
+    ).toEqual([
+      ["NEW", false, []],
+      ["MET", false, []],
+      ["Bid given", false, ["a"]],
+      ["Joined", false, ["b"]],
+      ["Closed", true, ["c"]],
+    ]);
   });
 });
 
@@ -96,55 +98,5 @@ describe("a row's tags", () => {
     expect(
       rushAppliedTags(["t3", "gone", "t1"], tags).map((t) => t.label),
     ).toEqual(["Tag 1", "Tag 3"]);
-  });
-});
-
-describe("rushListTabs (#5934)", () => {
-  const work = (canWork: boolean, viewerId: string | null = "me") => ({
-    canWork,
-    viewerId,
-    staleDays: 7,
-    today: "2026-11-24",
-  });
-
-  it("puts Follow up first for a role that works prospects, with the viewer's work in it", () => {
-    const due = {
-      ...candidate("due", "met", 20),
-      follow_up_on: "2026-11-24",
-      follow_up_user_id: "me",
-    };
-    const someoneElses = {
-      ...candidate("theirs", "met", 20),
-      follow_up_on: "2026-11-23",
-      follow_up_user_id: "other",
-    };
-    const staleOwned = {
-      ...candidate("stale", "new", 1),
-      owner_id: "me",
-    };
-    const tabs = rushListTabs(
-      STAGES,
-      [due, someoneElses, staleOwned],
-      work(true),
-    );
-    expect(tabs[0]).toMatchObject({
-      id: RUSH_FOLLOW_UP_TAB,
-      label: "Follow up",
-      followUp: true,
-    });
-    // Due follow-ups first, then stale prospects the viewer owns.
-    expect(tabs[0]!.candidates.map((c) => c.id)).toEqual(["due", "stale"]);
-    expect(tabs.slice(1).map((t) => t.id)).toEqual(["new", "met", "closed"]);
-  });
-
-  it("draws no Follow up chip for a role that can't work prospects", () => {
-    const tabs = rushListTabs(STAGES, [], work(false));
-    expect(tabs.map((t) => t.id)).toEqual(["new", "met", "closed"]);
-  });
-
-  it("holds nobody under Follow up while the viewer's id is unknown", () => {
-    const owned = { ...candidate("a", "new", 1), owner_id: "me" };
-    const tabs = rushListTabs(STAGES, [owned], work(true, null));
-    expect(tabs[0]!.candidates).toEqual([]);
   });
 });

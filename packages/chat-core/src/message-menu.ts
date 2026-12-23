@@ -341,7 +341,7 @@ const CLOSE_CARD_ROW: Record<ClosableCardKind, MessageMenuRowId> = {
  * sign-up, form or Find a time on the server, which they posted or whose
  * channel they manage (`canCloseCard`, today's rule on both apps), else
  * `null`. A poll has its own row (`canClosePoll`). The API enforces it
- * (`ChatService.closeCard`); this only keeps the menu honest.
+ * (`ChatCardService.closeCard`); this only keeps the menu honest.
  */
 export function closableCardKind(
   message: ChatMessage,

@@ -1,12 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   EVENT_EXCUSE_LATE_HOURS,
   EXCUSE_PUSH_CATEGORY_ID,
@@ -35,6 +27,12 @@ import {
   eventOrganizerRole,
   visibleEventOrNotFound,
 } from './event-role-targeting';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 /** Who an excuse goes to, as the member sees it ("Excuse sent to Jake"). */
 export interface ExcuseReceiver {
@@ -173,7 +171,7 @@ export class EventExcuseService {
 
   private assertExcuseWindowOpen(event: Event, now = new Date()): void {
     if (now > eventExcuseClosesAt(new Date(event.end_time))) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `Excuses for this event closed ${EVENT_EXCUSE_LATE_HOURS} hours after it ended`,
       );
     }
@@ -202,7 +200,7 @@ export class EventExcuseService {
         userId,
       ))
     ) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'You can only send an excuse for an event you are required to attend',
       );
     }
@@ -212,15 +210,15 @@ export class EventExcuseService {
       userId,
     );
     if (existing?.status === 'PRESENT' || existing?.status === 'LATE') {
-      throw new ConflictException('You already checked in to this event');
+      throw new ConflictError('You already checked in to this event');
     }
     if (existing?.status === 'EXCUSED') {
-      throw new ConflictException('You are already excused from this event');
+      throw new ConflictError('You are already excused from this event');
     }
     if (existing?.status === 'ABSENT' && existing.marked_by) {
       // An officer's decision, not the sweep's: an approval may not reverse
       // it (`decide_event_excuse`), so an excuse would ask for nothing.
-      throw new ConflictException(
+      throw new ConflictError(
         'An officer marked you absent from this event; ask them to change it',
       );
     }
@@ -243,7 +241,7 @@ export class EventExcuseService {
       reason: reason.trim(),
     });
     if (!excuse) {
-      throw new ConflictException('You already sent an excuse for this event');
+      throw new ConflictError('You already sent an excuse for this event');
     }
 
     await this.notifyReceivers(event, chapterId, excuse);
@@ -314,10 +312,10 @@ export class EventExcuseService {
       userId,
     );
     if (!excuse) {
-      throw new NotFoundException('You have no excuse for this event');
+      throw new NotFoundError('You have no excuse for this event');
     }
     if (excuse.status === 'APPROVED') {
-      throw new ConflictException(
+      throw new ConflictError(
         'An approved excuse cannot be edited; withdraw it and send a new one',
       );
     }
@@ -332,7 +330,7 @@ export class EventExcuseService {
         event.check_in_opens_minutes,
       );
       if (now > closesAt) {
-        throw new ConflictException(
+        throw new ConflictError(
           'This event is over, so a declined excuse can no longer be sent again',
         );
       }
@@ -349,7 +347,7 @@ export class EventExcuseService {
       reason.trim(),
     );
     if (!edited) {
-      throw new ConflictException(
+      throw new ConflictError(
         'This excuse was decided or withdrawn in the meantime',
       );
     }
@@ -378,10 +376,10 @@ export class EventExcuseService {
       userId,
     );
     if (!excuse) {
-      throw new NotFoundException('You have no excuse for this event');
+      throw new NotFoundError('You have no excuse for this event');
     }
     if (excuse.status === 'DECLINED') {
-      throw new ConflictException('A declined excuse cannot be withdrawn');
+      throw new ConflictError('A declined excuse cannot be withdrawn');
     }
 
     const { closesAt } = checkInWindowBounds(
@@ -390,7 +388,7 @@ export class EventExcuseService {
       event.check_in_opens_minutes,
     );
     if (new Date() > closesAt) {
-      throw new ConflictException(
+      throw new ConflictError(
         'This event is over, so the excuse can no longer be withdrawn',
       );
     }
@@ -401,7 +399,7 @@ export class EventExcuseService {
       userId,
     );
     if (!withdrawn) {
-      throw new ConflictException(
+      throw new ConflictError(
         'This excuse was decided or withdrawn in the meantime',
       );
     }
@@ -435,7 +433,7 @@ export class EventExcuseService {
   ): Promise<EventExcuseWithMember[]> {
     const event = await this.visibleEvent(eventId, chapterId, callerId);
     if (!(await this.canDecide(event, chapterId, callerId))) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'Only the event creator or an officer who can edit events sees its excuses',
       );
     }
@@ -471,7 +469,7 @@ export class EventExcuseService {
   ): Promise<EventExcuse> {
     const event = await this.visibleEvent(eventId, chapterId, deciderId);
     if (!(await this.canDecide(event, chapterId, deciderId, excuseUserId))) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'Only the event creator or an officer who can edit events decides its excuses',
       );
     }
@@ -482,10 +480,10 @@ export class EventExcuseService {
       excuseUserId,
     );
     if (!excuse) {
-      throw new NotFoundException('Excuse not found');
+      throw new NotFoundError('Excuse not found');
     }
     if (excuse.status !== 'PENDING') {
-      throw new ConflictException('This excuse has already been decided');
+      throw new ConflictError('This excuse has already been decided');
     }
 
     const sender = await this.memberRepo.findByUserAndChapter(
@@ -493,7 +491,7 @@ export class EventExcuseService {
       chapterId,
     );
     if (!sender) {
-      throw new ConflictException('This member is no longer in the chapter');
+      throw new ConflictError('This member is no longer in the chapter');
     }
     const attendance = await this.attendanceRepo.findByEventAndUser(
       eventId,
@@ -501,14 +499,14 @@ export class EventExcuseService {
     );
     if (attendance?.status === 'PRESENT' || attendance?.status === 'LATE') {
       // Check-in drops a pending excuse; this is the race with it.
-      throw new ConflictException('This member checked in to the event');
+      throw new ConflictError('This member checked in to the event');
     }
     if (
       decision === 'APPROVED' &&
       attendance?.status === 'ABSENT' &&
       attendance.marked_by
     ) {
-      throw new ConflictException(
+      throw new ConflictError(
         'An officer marked this member absent; change their attendance instead',
       );
     }
@@ -540,7 +538,7 @@ export class EventExcuseService {
       markAbsent,
     );
     if (!decided) {
-      throw new ConflictException(
+      throw new ConflictError(
         'This excuse was decided or withdrawn in the meantime',
       );
     }

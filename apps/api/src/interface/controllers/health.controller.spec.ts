@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { Logger, ServiceUnavailableException } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import {
   HealthController,
   LIVENESS_PROBE_TTL_MS,
@@ -10,6 +10,7 @@ import { SUPABASE_CLIENT } from '../../infrastructure/supabase/supabase.provider
 import { AllExceptionsFilter } from '../filters/all-exceptions.filter';
 import { StripePriceConsistencyService } from '../../infrastructure/billing/stripe-price-consistency.service';
 import { StripePriceAccountMismatchError } from '../../infrastructure/billing/stripe-price-consistency';
+import { UnavailableError } from '#domain/errors/domain-error';
 
 jest.mock('@sentry/nestjs', () => ({
   captureException: jest.fn(),
@@ -234,7 +235,7 @@ describe('HealthController', () => {
       }
     });
 
-    it('throws ServiceUnavailableException when the configured Stripe Price is missing', async () => {
+    it('throws UnavailableError when the configured Stripe Price is missing', async () => {
       const mismatch = new StripePriceAccountMismatchError(
         'price_missing',
         'resource_missing: No such price',
@@ -245,10 +246,10 @@ describe('HealthController', () => {
         await controller.ready();
         throw new Error('expected ready() to throw');
       } catch (err) {
-        expect(err).toBeInstanceOf(ServiceUnavailableException);
+        expect(err).toBeInstanceOf(UnavailableError);
         // Sentry reads the mismatch off `cause` (#2131).
         expect((err as Error).cause).toBe(mismatch);
-        const response = (err as ServiceUnavailableException).getResponse();
+        const response = (err as UnavailableError).getResponse();
         expect(response).toMatchObject({
           code: 'DEGRADED',
         });
@@ -281,10 +282,8 @@ describe('HealthController', () => {
         },
         (thrown: unknown) => thrown,
       );
-      expect(err).toBeInstanceOf(ServiceUnavailableException);
-      const body = JSON.stringify(
-        (err as ServiceUnavailableException).getResponse(),
-      );
+      expect(err).toBeInstanceOf(UnavailableError);
+      const body = JSON.stringify((err as UnavailableError).getResponse());
       expect(body).not.toContain('price_1SecretConfiguredId');
       expect(body).not.toContain('sk_live');
       expect(body).not.toContain('abcd');
@@ -305,7 +304,7 @@ describe('HealthController', () => {
       );
 
       await expect(controller.ready()).rejects.toMatchObject({
-        response: {
+        body: {
           code: 'DEGRADED',
           message:
             'database: connected, storage: connected, billing: price_inactive',
@@ -313,12 +312,10 @@ describe('HealthController', () => {
       });
     });
 
-    it('throws ServiceUnavailableException when the database is unreachable', async () => {
+    it('throws UnavailableError when the database is unreachable', async () => {
       dbError = { message: 'connection refused' };
 
-      await expect(controller.ready()).rejects.toThrow(
-        ServiceUnavailableException,
-      );
+      await expect(controller.ready()).rejects.toThrow(UnavailableError);
     });
 
     // The deploy gate reads this path, so a healthy /health result cached a
@@ -327,9 +324,7 @@ describe('HealthController', () => {
       await controller.check();
       dbError = { message: 'connection refused' };
 
-      await expect(controller.ready()).rejects.toThrow(
-        ServiceUnavailableException,
-      );
+      await expect(controller.ready()).rejects.toThrow(UnavailableError);
       // One liveness probe, then readiness's probe and its confirming one.
       expect(supabase.from).toHaveBeenCalledTimes(3);
     });
@@ -360,9 +355,7 @@ describe('HealthController', () => {
           })),
         }));
         const answer = controller.ready();
-        const settled = expect(answer).rejects.toThrow(
-          ServiceUnavailableException,
-        );
+        const settled = expect(answer).rejects.toThrow(UnavailableError);
         await jest.advanceTimersByTimeAsync(4500);
         await settled;
       } finally {
@@ -410,17 +403,13 @@ describe('HealthController', () => {
         expect(supabase.from).toHaveBeenCalledTimes(1);
 
         jest.advanceTimersByTime(1000);
-        await expect(controller.ready()).rejects.toThrow(
-          ServiceUnavailableException,
-        );
+        await expect(controller.ready()).rejects.toThrow(UnavailableError);
         expect(supabase.from).toHaveBeenCalledTimes(3);
       });
 
       it('keeps a degraded probe only as long, so a recovery shows within the TTL', async () => {
         dbError = { message: 'connection refused' };
-        await expect(controller.ready()).rejects.toThrow(
-          ServiceUnavailableException,
-        );
+        await expect(controller.ready()).rejects.toThrow(UnavailableError);
         dbError = null;
         jest.advanceTimersByTime(READINESS_PROBE_TTL_MS);
         await expect(controller.ready()).resolves.toMatchObject({
@@ -437,9 +426,7 @@ describe('HealthController', () => {
         stripePriceConsistency.assertConfiguredPrice.mockRejectedValue(
           mismatch,
         );
-        await expect(controller.ready()).rejects.toThrow(
-          ServiceUnavailableException,
-        );
+        await expect(controller.ready()).rejects.toThrow(UnavailableError);
         jest.advanceTimersByTime(STRIPE_CHECK_TTL_MS - 1000);
         stripePriceConsistency.assertConfiguredPrice.mockResolvedValue(
           undefined,
@@ -486,12 +473,10 @@ describe('HealthController', () => {
       });
     });
 
-    it('throws ServiceUnavailableException when storage is unreachable', async () => {
+    it('throws UnavailableError when storage is unreachable', async () => {
       storageError = { message: 'bucket list failed' };
 
-      await expect(controller.ready()).rejects.toThrow(
-        ServiceUnavailableException,
-      );
+      await expect(controller.ready()).rejects.toThrow(UnavailableError);
     });
 
     it('carries a string `message` naming the degraded dependency, matching the exception-response shape the global filter reads', async () => {
@@ -501,8 +486,8 @@ describe('HealthController', () => {
         await controller.ready();
         throw new Error('expected ready() to throw');
       } catch (err) {
-        expect(err).toBeInstanceOf(ServiceUnavailableException);
-        const response = (err as ServiceUnavailableException).getResponse();
+        expect(err).toBeInstanceOf(UnavailableError);
+        const response = (err as UnavailableError).getResponse();
         // AllExceptionsFilter's extractMessage() only reads a `message` key
         // (string or string[]) off the exception response — see the
         // "goes through the real global filter" test below for the proof.
@@ -514,7 +499,7 @@ describe('HealthController', () => {
     });
 
     // health.controller.ts's own comment records why this matters: throwing
-    // ServiceUnavailableException({status, database, storage, uptime}) (an
+    // UnavailableError({status, database, storage, uptime}) (an
     // earlier version of this route) reads fine from a unit test that inspects
     // getResponse() directly, but AllExceptionsFilter drops every key except
     // `message` — so the diagnostic payload silently never reached a real

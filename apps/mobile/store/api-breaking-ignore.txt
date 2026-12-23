@@ -322,3 +322,26 @@ GET /v1/council/recruitment/pnms removed the required property 'season/pnm_reten
 GET /v1/council/recruitment/pnms removed the required property 'season/status' from the response with the '200' status
 GET /v1/council/recruitment/pnms removed the required property 'season/term' from the response with the '200' status
 GET /v1/council/recruitment/pnms the response property 'season' became nullable for the status '200'
+
+# #8823: a bid is given and answered outside Frapp, so the page a bid link opened, the one-tap confirmation of a
+# recorded acceptance and the bid-night screen are gone. The 26 listed SHAs, checked 2026-12-23 with `git grep`:
+# - /v1/bids/*: only 204eacc9, 2b0cf29e and 1a3082e3 have it. Its callers under apps/mobile are
+#   frapp/onboarding/bid/bid-flow.tsx and bid-confirm.tsx, on the routes /bid and /bid-confirm (/x/... at 204eacc9).
+#   Nothing in the app opens those routes: `bidPathForLink` is read only where the operating system hands the app a
+#   link, and app.json's intentFilters and web's association files hand it /join and /check-in alone. No email
+#   carries a bid link any more, and an old one opens in the browser.
+# - /v1/rush/bid-confirmations/*: the same bid-confirm.tsx at those three. At fdab1ebf, cfc2b102, 25d36ef5 and
+#   659bd723 the hooks in packages/hooks/src/use-rush-pipeline.ts have no caller under apps/mobile.
+# - /v1/rush/bid-night: `git grep -w useBidNight <sha> -- apps/mobile` finds nothing.
+POST /v1/bids/accept api path removed without deprecation
+POST /v1/bids/decline api path removed without deprecation
+GET /v1/bids/mine api path removed without deprecation
+POST /v1/bids/mine/decline api path removed without deprecation
+POST /v1/bids/preview api path removed without deprecation
+POST /v1/rush/bid-confirmations/confirm api path removed without deprecation
+POST /v1/rush/bid-confirmations/disown api path removed without deprecation
+POST /v1/rush/bid-confirmations/preview api path removed without deprecation
+GET /v1/rush/bid-night api path removed without deprecation
+# These two stay as 410s with the same answer shape. A listed build still sends the body; nothing reads it.
+POST /v1/rush/candidates/{id}/bid/accept removed the request body
+POST /v1/rush/candidates/{id}/bid/rescind removed the request body

@@ -100,7 +100,7 @@ import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
  * unmatched before #2505.
  */
 export const API_IMAGE_PATHS =
-  /^(apps\/api\/|help\/|packages\/(validation|org-archetypes|chapter-theme|color|formatting|observability|typescript-config)\/|packages\/theme\/fonts\/(Figtree-Bold\.ttf|OFL-Figtree\.txt)$|package\.json$|package-lock\.json$|\.dockerignore$)/;
+  /^(apps\/api\/|help\/|packages\/(validation|org-archetypes|chapter-theme|color|formatting|observability|typescript-config)\/|package\.json$|package-lock\.json$|\.dockerignore$)/;
 
 /**
  * Everything web and landing are built from: both apps, every workspace

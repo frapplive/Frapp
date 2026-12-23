@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  Logger,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   chatTimeoutDuration,
   isChatTimeoutActive,
@@ -24,6 +18,10 @@ import {
   moderatorName,
   pushModeration,
 } from './chat-moderation';
+import {
+  InvalidInputError,
+  NotAllowedError,
+} from '#domain/errors/domain-error';
 
 /** What a member's own timeout reads as (`GET /v1/chat/timeout`). */
 export interface ChatTimeoutState {
@@ -96,7 +94,7 @@ export class ChatTimeoutService {
     now?: number;
   }): Promise<MemberChatTimeout> {
     const duration = chatTimeoutDuration(input.duration);
-    if (!duration) throw new BadRequestException('Pick how long');
+    if (!duration) throw new InvalidInputError('Pick how long');
     const member = await moderatedMember(
       this.memberRepo,
       input.memberId,
@@ -221,7 +219,7 @@ export class ChatTimeoutService {
     actorUserId: string,
   ): Promise<void> {
     const refusal = await this.refusalFor(member, chapterId, actorUserId);
-    if (refusal) throw new ForbiddenException(refusal);
+    if (refusal) throw new NotAllowedError(refusal);
   }
 
   private nameOf(userId: string): Promise<string> {

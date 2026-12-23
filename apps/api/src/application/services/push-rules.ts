@@ -24,7 +24,7 @@ import type { ChatNotificationPreferenceRow } from '#domain/repositories/chat-no
 
 /**
  * The parts of a `chat_channels` row the rules read. Structural, so both the
- * worker's cached row and `ChatService`'s `ChatChannel` satisfy it unmapped.
+ * worker's cached row and the chat services' `ChatChannel` satisfy it unmapped.
  */
 export interface PushRuleChannel {
   id: string;
@@ -220,7 +220,7 @@ const LOUDNESS: Record<ChatNotificationLevel, number> = {
  *    `rush_signups` #5985.
  * 2. A DM or group DM is `all`. Its messages are addressed to its members, as
  *    Discord's and every messenger's DMs are, and it has no officer to choose
- *    otherwise. Until #2771 this came from a second push path in `ChatService`
+ *    otherwise. Until #2771 this came from a second push path in the send
  *    that ignored the member's own mute; now a DM mute holds.
  * 3. The officer-set channel default, when one is stored.
  * 4. The built-in default (`builtInChannelDefault` in `@repo/validation`,
