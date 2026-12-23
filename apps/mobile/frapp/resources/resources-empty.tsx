@@ -58,7 +58,7 @@ export function ResourcesEmpty({
                 title={RESOURCES_WORDS.drive}
                 meta={RESOURCES_WORDS.driveLine}
                 trailing={
-                  <Button size="base" label={RESOURCES_WORDS.connect}
+                  <Button size="small" label={RESOURCES_WORDS.connect}
                     onPress={() => setConnecting(true)}
                   />
                 }
@@ -70,7 +70,7 @@ export function ResourcesEmpty({
                 title={RESOURCES_WORDS.computer}
                 meta={RESOURCES_WORDS.computerLine}
                 trailing={
-                  <Button size="base" label={RESOURCES_WORDS.upload}
+                  <Button size="small" label={RESOURCES_WORDS.upload}
                     onPress={() => router.push(asRoute(resourceUploadPath(null)))}
                   />
                 }
@@ -81,7 +81,7 @@ export function ResourcesEmpty({
                 lead={<Face name={null} shape="thing" size="medium" symbol="folder" />}
                 title={RESOURCES_WORDS.frappFolder}
                 trailing={
-                  <Button size="base" label={RESOURCES_WORDS.newFolder}
+                  <Button size="small" label={RESOURCES_WORDS.newFolder}
                     onPress={() => menu.newFolder(null)}
                   />
                 }

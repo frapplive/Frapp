@@ -35,6 +35,15 @@ describe("directoryViews", () => {
     ]);
   });
 
+  test("says what All and Invited hold (#8315)", () => {
+    const details = Object.fromEntries(
+      directoryViews(dir()).map((v) => [v.value, v.detail]),
+    );
+    expect(details.all).toBe("Brothers and new members");
+    expect(details.invited).toBe("Waiting to join");
+    expect(details.actives).toBeUndefined();
+  });
+
   test("drops New members while there are none, unless it is open", () => {
     const none = {
       counts: { actives: 18, newMembers: 0, alumni: 3, all: 25, invited: 0 },

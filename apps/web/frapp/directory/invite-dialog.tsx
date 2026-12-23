@@ -1,30 +1,21 @@
 "use client";
 
-import { useState, type KeyboardEvent } from "react";
+import { useId, useState, type KeyboardEvent } from "react";
 import {
-  chapterLinkExpiryLabel,
   DIRECTORY_WORDS as WORDS,
-  useChapterLinkPicker,
-  useEmailInvites,
-  useInviteLink,
-  useInviteLinks,
-  useInviteRoleChoices,
+  useInviteDraft,
+  type useInviteJoinsAs,
+  type useInviteRoleChoices,
 } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
 import {
   RUSH_INVITE_ADDRESS_HINT,
   RUSH_INVITE_LINK_TITLE,
-  RUSH_INVITE_ONE_ADDRESS,
   type RushInviteProspect,
 } from "@repo/hooks/rush-invite";
-import {
-  dedupeEmails,
-  isInviteEmail,
-  MAX_INVITE_EMAILS,
-  mintJoinUrl,
-  splitAddresses,
-} from "@repo/validation";
+import { mintJoinUrl, splitAddresses } from "@repo/validation";
 import { Button } from "../ui/button";
+import { Radio } from "../ui/checkbox";
 import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
 import { useCopying } from "../ui/copy";
@@ -35,21 +26,33 @@ import {
   FILLED_FOCUS_WITHIN_CLASS,
   FILLED_HOVER_WITHIN_CLASS,
 } from "../ui/filled-field";
-import { Picker } from "../ui/picker";
+import { PickerPill } from "../ui/picker";
 import { errorToast, toast } from "../ui/toast";
+import { RoleToggleList } from "./member-roles";
+
+/** Ticking a role here saves nothing until Send, so no row waits. */
+const NONE_PENDING: ReadonlySet<string> = new Set();
 
 /**
- * Inviting (R15Directory's "Inviting"; R8Exec's Invite in the header): a
- * short dialog. Addresses become chips as they are typed or pasted; one that
- * is not an address turns red and Send waits, saying why. The role it joins
- * at sits beside Send ("As New Member"), from the roles the viewer may
- * invite into. Under it, the other way in: the chapter's link for that
- * role, with when it stops working and Copy link, or Make a link when the
- * role has none. Nobody is ever handed a token.
+ * Inviting (#8315; the phone's `directory/invite-sheet.tsx` as a dialog).
+ * Three things, top to bottom, as Slack's and Notion's invite dialogs lay
+ * them out:
+ *
+ * - To: addresses become chips as they are typed or pasted; one that is
+ *   not an address turns red and Send waits, saying why.
+ * - Joins as: a dropdown drawn as a button, which opens the roles in the
+ *   dialog's place: one base role or none, and any other roles as ticks
+ *   (Paul, 2026-12-19: "select multiple roles if desired").
+ * - Or share a link: the chapter's link that grants those same roles, with
+ *   when it stops working and Copy link, or Make a link when no link grants
+ *   them, which copies the link it makes. The button itself says Copied or
+ *   Couldn't copy (#8554). Nobody is ever handed a token (rulebook § 4).
+ *
+ * Send is the dialog's one commit, saying how many go ("Send 3 invites").
  *
  * Opened from a prospect (`prospect`), it starts with the address they signed
- * up with and the chapter's new-member role, and goes to one address. Its
- * link is a single-use one of theirs, so either way the join marks them.
+ * up with and the chapter's new-member role, and goes to that one address.
+ * Its link is a single-use one of theirs, so either way the join marks them.
  */
 export function InviteDialog({
   open,
@@ -60,234 +63,254 @@ export function InviteDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   chapterName: string | null;
-  /** Read once, when the dialog mounts. */
+  /** Who it is for, when it was opened from their page. */
   prospect?: RushInviteProspect;
 }) {
-  const [emails, setEmails] = useState<string[]>(
-    prospect?.email ? [prospect.email] : [],
-  );
-  const [typed, setTyped] = useState("");
-  const roles = useInviteRoleChoices();
-  const [role, setRole] = useState<string | null>(prospect?.role ?? null);
-  const picked =
-    role && roles.choices.some((choice) => choice.name === role)
-      ? role
-      : (roles.defaultRole ?? null);
-  const send = useEmailInvites();
-  const source = useInviteLinks({ open, prospect });
-  const links = useChapterLinkPicker(source.read.data, roles);
-  const { link, failed, button } = useInviteLink({
+  const draft = useInviteDraft({
     open,
-    role: picked,
-    ...source,
+    prospect,
     copying: useCopying(open),
     mint: (token) => mintJoinUrl(window.location.origin, token),
     onMakeFailed: (error) =>
       errorToast({ line: failureLine(error, WORDS.makeLinkFailed) }),
   });
+  const [pickingRoles, setPickingRoles] = useState(false);
+  const { joinsAs } = draft;
+  const toId = useId();
+  const title = WORDS.inviteTo(chapterName ?? WORDS.title);
 
-  const take = (text: string) => {
-    const parts = splitAddresses(text);
-    if (parts.length === 0) return;
-    setEmails((current) =>
-      // Kept whole, never cut: past the cap Send waits and says so.
-      dedupeEmails([...current, ...parts]),
-    );
-  };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Enter" || event.key === "," || event.key === " ") {
-      if (typed.trim()) {
+      if (draft.typed.trim()) {
         event.preventDefault();
-        take(typed);
-        setTyped("");
+        draft.takeTyped();
       } else if (event.key === "Enter") {
         event.preventDefault();
       }
-    } else if (event.key === "Backspace" && !typed && emails.length > 0) {
-      setEmails((current) => current.slice(0, -1));
+    } else if (
+      event.key === "Backspace" &&
+      !draft.typed &&
+      draft.emails.length > 0
+    ) {
+      draft.dropLast();
     }
   };
-
-  const all = typed.trim()
-    ? dedupeEmails([...emails, ...splitAddresses(typed)])
-    : emails;
-  const bad = all.filter((email) => !isInviteEmail(email));
-  const unmet =
-    all.length === 0
-      ? WORDS.addAddressFirst
-      : bad.length === 1
-        ? WORDS.notAnAddress
-        : bad.length > 1
-          ? WORDS.notAddresses(bad.length)
-          : all.length > MAX_INVITE_EMAILS
-            ? WORDS.tooManyAddresses(MAX_INVITE_EMAILS)
-            : prospect && all.length > 1
-              ? RUSH_INVITE_ONE_ADDRESS
-              : null;
-  // What Send waits for that is worth saying out loud: anything but an
-  // empty field.
-  const loud = all.length > 0 && unmet !== null;
-  const roleLabel = picked ? links.label(picked) : "";
-
+  // From the roles view, Escape and a click away step back to the invite.
+  // Closing it asks "Discard your changes?" first when addresses are typed
+  // (the Dialog's own guard, `changed`), and empties it only then.
   const close = (next: boolean) => {
-    if (!next) {
-      setEmails([]);
-      setTyped("");
+    if (!next && pickingRoles) {
+      setPickingRoles(false);
+      return;
     }
+    if (!next) draft.reset();
     onOpenChange(next);
   };
-  const submit = () => {
-    if (unmet || !picked) return;
-    send.mutate(
-      {
-        role: picked,
-        emails: all,
-        ...(prospect ? { rush_candidate_id: prospect.candidateId } : {}),
+  const submit = () =>
+    draft.send(
+      (line) => {
+        toast({ line, track: "invite-dialog: sent" });
+        setPickingRoles(false);
+        draft.reset();
+        onOpenChange(false);
       },
-      {
-        onSuccess: (answer) => {
-          const missed = answer.failed.length;
-          const made = all.length - missed;
-          toast({
-            line:
-              missed > 0
-                ? `${WORDS.sent(made)}. ${WORDS.someNotSent(missed)}`
-                : WORDS.sent(made),
-            track: "invite-dialog: sent",
-          });
-          close(false);
-        },
-        onError: (error) =>
-          errorToast({ line: failureLine(error, WORDS.sendFailed) }),
-      },
+      (error) => errorToast({ line: failureLine(error, WORDS.sendFailed) }),
     );
-  };
 
   return (
     <Dialog
       track="invite-dialog: invite to"
       open={open}
       onOpenChange={close}
-      changed={
-        emails.some((email) => email !== prospect?.email) || typed.trim() !== ""
-      }
-      busy={send.isPending}
+      changed={draft.changed}
+      busy={draft.sending}
       size="wide"
-      title={WORDS.inviteTo(chapterName ?? WORDS.title)}
-    >
-      <div className="fr:flex fr:flex-col fr:gap-4">
-        <div
-          className={cn(
-            "fr:flex fr:min-h-control-large fr:flex-wrap fr:items-center fr:gap-1.5 fr:pointer-coarse:gap-x-2 fr:pointer-coarse:gap-y-4.5 fr:px-control-inset fr:py-1.5",
-            FILLED_FIELD_CLASS,
-            FILLED_HOVER_WITHIN_CLASS,
-            FILLED_FOCUS_WITHIN_CLASS,
-          )}
-        >
-          {emails.map((email) => {
-            const wrong = !isInviteEmail(email);
-            return (
-              <Chip
-                key={email}
-                wrong={wrong}
-                onRemove={() =>
-                  setEmails((current) => current.filter((e) => e !== email))
-                }
-                removeLabel={WORDS.removeAddress(email)}
-              >
-                {email}
-              </Chip>
-            );
-          })}
-          <input
-            type="email"
-            aria-label={WORDS.inviteAddresses}
-            placeholder={
-              emails.length > 0
-                ? ""
-                : prospect
-                  ? RUSH_INVITE_ADDRESS_HINT
-                  : WORDS.inviteAddressesHint
-            }
-            value={typed}
-            onChange={(event) => setTyped(event.target.value)}
-            onKeyDown={onKeyDown}
-            onBlur={() => {
-              if (typed.trim()) {
-                take(typed);
-                setTyped("");
-              }
-            }}
-            onPaste={(event) => {
-              const text = event.clipboardData.getData("text");
-              if (splitAddresses(text).length > 1) {
-                event.preventDefault();
-                take(`${typed} ${text}`);
-                setTyped("");
-              }
-            }}
-            className={cn(
-              "fr:min-w-0 fr:flex-1 fr:basis-1/3 fr:border-0 fr:bg-transparent fr:p-0 fr:font-sans fr:text-body fr:text-text fr:outline-none fr:placeholder:text-text-faint",
-            )}
-          />
-        </div>
-        <div className="fr:flex fr:items-center fr:gap-2.5">
-          <span
-            className={cn(
-              "fr:min-w-0 fr:flex-1 fr:truncate fr:text-meta",
-              loud ? "fr:text-bad" : "fr:text-text-muted",
-            )}
-            role={loud ? "alert" : undefined}
-          >
-            {loud ? unmet : ""}
-          </span>
-          <Picker
-            label={WORDS.asRole(roleLabel)}
-            value={picked}
-            onChange={setRole}
-            options={roles.choices.map((choice) => ({
-              value: choice.name,
-              label: choice.label,
-            }))}
-            says={(option) => WORDS.asRole(option.label)}
-            align="end"
-          />
+      title={pickingRoles ? WORDS.joinsAs : title}
+      actions={
+        pickingRoles ? (
+          <Button onClick={() => setPickingRoles(false)}>{WORDS.done}</Button>
+        ) : (
           <Button
             track="invite-dialog: send"
             variant="main"
-            size="small"
-            unmet={unmet}
-            pending={send.isPending}
+            unmet={draft.unmet}
+            pending={draft.sending}
             onClick={submit}
           >
-            {WORDS.send(bad.length === 0 ? all.length : 0)}
+            {draft.sendLabel}
           </Button>
-        </div>
-        <div className="fr:flex fr:items-center fr:gap-3 fr:border-t fr:border-line fr:pt-4">
-          <div className="fr:min-w-0 fr:flex-1">
-            <p className="fr:m-0 fr:text-label fr:font-semibold fr:text-text">
-              {prospect ? RUSH_INVITE_LINK_TITLE : WORDS.linkTitle}
-            </p>
-            {link ? (
-              <p className="fr:m-0 fr:truncate fr:text-meta fr:text-text-muted">
-                {WORDS.linkLine(roleLabel, chapterLinkExpiryLabel(link))}
-              </p>
-            ) : failed ? (
-              <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-                {WORDS.linkLoadFailed}
-              </p>
+        )
+      }
+    >
+      {pickingRoles ? (
+        <JoinsAsList roles={draft.roles} joinsAs={joinsAs} />
+      ) : (
+        <div className="fr:flex fr:flex-col fr:gap-5">
+          <div className="fr:flex fr:flex-col fr:gap-1.5">
+            <span id={toId} className="fr:text-meta fr:text-text-muted">
+              {WORDS.to}
+            </span>
+            <div
+              className={cn(
+                "fr:flex fr:min-h-control-large fr:flex-wrap fr:items-center fr:gap-1.5 fr:pointer-coarse:gap-x-2 fr:pointer-coarse:gap-y-4.5 fr:px-control-inset fr:py-1.5",
+                FILLED_FIELD_CLASS,
+                FILLED_HOVER_WITHIN_CLASS,
+                FILLED_FOCUS_WITHIN_CLASS,
+              )}
+            >
+              {draft.emails.map((email) => (
+                <Chip
+                  key={email}
+                  wrong={draft.wrong(email)}
+                  onRemove={() => draft.remove(email)}
+                  removeLabel={WORDS.removeAddress(email)}
+                >
+                  {email}
+                </Chip>
+              ))}
+              <input
+                type="email"
+                aria-label={WORDS.inviteAddresses}
+                aria-describedby={toId}
+                placeholder={
+                  draft.emails.length > 0
+                    ? ""
+                    : prospect
+                      ? RUSH_INVITE_ADDRESS_HINT
+                      : WORDS.inviteAddressesHint
+                }
+                value={draft.typed}
+                onChange={(event) => draft.setTyped(event.target.value)}
+                onKeyDown={onKeyDown}
+                onBlur={draft.takeTyped}
+                onPaste={(event) => {
+                  const pasted = event.clipboardData.getData("text");
+                  if (splitAddresses(pasted).length > 1) {
+                    event.preventDefault();
+                    draft.take(`${draft.typed} ${pasted}`);
+                    draft.setTyped("");
+                  }
+                }}
+                className="fr:min-w-0 fr:flex-1 fr:basis-1/3 fr:border-0 fr:bg-transparent fr:p-0 fr:font-sans fr:text-body fr:text-text fr:outline-none fr:placeholder:text-text-faint"
+              />
+            </div>
+            {draft.loud ? (
+              <span role="alert" className="fr:text-meta fr:text-bad">
+                {draft.loud}
+              </span>
             ) : null}
           </div>
-          <CopyWordsButton
-            label={button.label}
-            track={button.label}
-            shown={button.shown}
-            pending={button.pending}
-            unmet={button.unmet}
-            onCopy={button.press}
+          <div className="fr:flex fr:flex-col fr:items-start fr:gap-1.5">
+            <span className="fr:text-meta fr:text-text-muted">
+              {WORDS.joinsAs}
+            </span>
+            <PickerPill
+              size="base"
+              shown={joinsAs.summary}
+              label={WORDS.joinsAs}
+              onClick={() => setPickingRoles(true)}
+            />
+          </div>
+          <div className="fr:flex fr:flex-col fr:gap-3 fr:border-t fr:border-line fr:pt-4">
+            <p className="fr:m-0 fr:text-label fr:font-semibold fr:text-text-muted">
+              {WORDS.orShareLink}
+            </p>
+            <div className="fr:flex fr:items-center fr:gap-2">
+              <div className="fr:min-w-0 fr:flex-1">
+                <p className="fr:m-0 fr:text-label fr:font-semibold fr:text-text">
+                  {prospect ? RUSH_INVITE_LINK_TITLE : WORDS.linkTitle}
+                </p>
+                {draft.linkLine ? (
+                  <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+                    {draft.linkLine}
+                  </p>
+                ) : draft.linkFailed ? (
+                  <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
+                    {WORDS.linkLoadFailed}
+                  </p>
+                ) : null}
+              </div>
+              <CopyWordsButton
+                label={draft.linkButton.label}
+                track={draft.linkButton.label}
+                shown={draft.linkButton.shown}
+                pending={draft.linkButton.pending}
+                unmet={draft.linkButton.unmet}
+                onCopy={draft.linkButton.press}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+    </Dialog>
+  );
+}
+
+/**
+ * The roles a new member joins with: the base role as one answer of several
+ * (or none), then every other role the viewer may invite into as a tick.
+ */
+function JoinsAsList({
+  roles,
+  joinsAs,
+}: {
+  roles: ReturnType<typeof useInviteRoleChoices>;
+  joinsAs: ReturnType<typeof useInviteJoinsAs>;
+}) {
+  const group = useId();
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-5">
+      {roles.bases.length > 0 ? (
+        <div
+          role="radiogroup"
+          aria-label={WORDS.baseRole}
+          className="fr:flex fr:flex-col fr:gap-3"
+        >
+          <p className="fr:m-0 fr:text-label fr:font-semibold fr:text-text-muted">
+            {WORDS.baseRole}
+          </p>
+          {roles.bases.map((choice) => (
+            <Radio
+              key={choice.id}
+              name={group}
+              checked={joinsAs.base === choice.name}
+              onPick={() => joinsAs.setBase(choice.name)}
+            >
+              {choice.label}
+            </Radio>
+          ))}
+          <Radio
+            name={group}
+            checked={joinsAs.base === null}
+            onPick={() => joinsAs.setBase(null)}
+          >
+            {WORDS.noBaseRole}
+          </Radio>
+        </div>
+      ) : null}
+      {roles.extras.length > 0 ? (
+        <div className="fr:flex fr:flex-col fr:gap-3">
+          <p className="fr:m-0 fr:text-label fr:font-semibold fr:text-text-muted">
+            {WORDS.inviteRoles}
+          </p>
+          {/* The same list as a member's Roles: a find line past eight. */}
+          <RoleToggleList
+            label={WORDS.inviteRoles}
+            pending={NONE_PENDING}
+            rows={roles.extras.map((choice) => ({
+              id: choice.id,
+              name: choice.label,
+              held: joinsAs.extras.includes(choice.name),
+            }))}
+            onToggle={(id) => {
+              const choice = roles.extras.find((each) => each.id === id);
+              if (choice) {
+                joinsAs.toggle(choice.name, !joinsAs.extras.includes(choice.name));
+              }
+            }}
           />
         </div>
-      </div>
-    </Dialog>
+      ) : null}
+    </div>
   );
 }

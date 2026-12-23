@@ -139,7 +139,7 @@ function UnavailableNotice({
         line={line}
         action={
           <Button
-            size="base"
+            size="small"
             variant="main"
             label={ASK_COPY.consent_action}
             pending={busy}
@@ -156,7 +156,7 @@ function UnavailableNotice({
         line={line}
         action={
           <Button
-            size="base"
+            size="small"
             label={ASK_COPY.try_again}
             pending={busy}
             onPress={onRetry}
@@ -248,7 +248,7 @@ export function AskTurn({
               action={
                 exchange.failure.retryable ? (
                   <Button
-                    size="base"
+                    size="small"
                     label={ASK_COPY.try_again}
                     pending={busy}
                     onPress={onRetry}
@@ -405,7 +405,6 @@ function AnswerBody({
         <Notes answer={answer} />
         {onThinkHarder ? (
           <Button
-            size="base"
             label={ASK_EFFORT_COPY.action}
             pending={busy}
             onPress={onThinkHarder}
@@ -575,7 +574,7 @@ function ContactLine({
       </Text>
       <IconButton
         track="ask-answer: Copy"
-        size="base"
+        size="small"
         symbol="copy"
         label={`Copy ${label.toLowerCase()}`}
         onPress={() =>
@@ -639,7 +638,6 @@ function AnswerActions({
       <View style={styles.actionRow}>
         {answer.status === "answered" && answer.text ? (
           <IconButton
-            size="base"
             symbol="copy"
             label={ASK_COPY.copy_answer}
             onPress={() =>
@@ -654,14 +652,12 @@ function AnswerActions({
         {answer.ask_id ? (
           <>
             <IconButton
-              size="base"
               symbol="thumbsUp"
               label={ASK_FEEDBACK_COPY.up}
               tone={rating === "up" ? "on" : "plain"}
               onPress={row.rateUp}
             />
             <IconButton
-              size="base"
               symbol="thumbsDown"
               label={ASK_FEEDBACK_COPY.down}
               tone={rating === "down" ? "on" : "plain"}
@@ -669,7 +665,7 @@ function AnswerActions({
             />
           </>
         ) : null}
-        <MoreMenu label={moreLabel(ANSWER_NAME)} size="base" entries={more} />
+        <MoreMenu label={moreLabel(ANSWER_NAME)} entries={more} />
         {sources.length > 0 ? (
           <View style={styles.sourcesButton}>
             <AskSourcesButton
@@ -706,12 +702,10 @@ function AnswerActions({
               <Text style={styles.meta}>{ASK_FEEDBACK_COPY.send.line}</Text>
               <View style={styles.sendButtons}>
                 <Button
-                  size="base"
                   label={ASK_FEEDBACK_COPY.send.action}
                   onPress={row.reportFromOffer}
                 />
                 <Button
-                  size="base"
                   label={ASK_FEEDBACK_COPY.send.dismiss}
                   onPress={row.dismissOffer}
                 />

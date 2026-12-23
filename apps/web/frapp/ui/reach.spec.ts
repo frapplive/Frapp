@@ -138,7 +138,7 @@ describe("every control in the new web tree answers a finger across 44 (#6940)",
     expect(stale).toEqual([]);
   });
 
-  it("finds the controls it is meant to: Button, the switch, the checkbox", () => {
+  it("finds the controls it is meant to: Button, the switch, the checkbox and the radio", () => {
     const read = (file: string) => readFileSync(join(UI, file), "utf8");
     // Button draws `<Element>` (a button, or the Slot of `asChild`), which
     // the scan above can't tell from any other component: checked here.
@@ -146,7 +146,8 @@ describe("every control in the new web tree answers a finger across 44 (#6940)",
     const element = button.slice(button.indexOf("<Element"));
     expect(element.slice(0, element.indexOf(">"))).toContain("REACH_CLASS");
     expect(controls(read("switch.tsx"))).toHaveLength(1);
-    expect(controls(read("checkbox.tsx"))).toHaveLength(1);
+    // The checkbox and the radio (#8315).
+    expect(controls(read("checkbox.tsx"))).toHaveLength(2);
     expect(reachNames(read("icon-button.tsx"))).toContain("iconButtonClass");
   });
 });

@@ -61,7 +61,7 @@ export function CouncilNotice() {
         </View>
         {notice.answers ? (
           <Button
-            size="base"
+            size="small"
             variant="main"
             label={WORDS.answer}
             onPress={() => setAnswering(true)}

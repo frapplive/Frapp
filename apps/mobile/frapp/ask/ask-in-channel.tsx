@@ -254,7 +254,6 @@ function TurnActions({
           </Text>
         ) : state.kind === "post" && stage ? (
           <Button
-            size="base"
             label={ASK_POST_COPY.action}
             onPress={() => stage.stage(exchange.id)}
           />

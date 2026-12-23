@@ -238,10 +238,10 @@ export function SignupCard({
               aria-label={MORE_CARD_WORDS.noteLabel}
               className="fr:min-w-0 fr:flex-1"
             />
-            <Button type="submit" size="small" variant="main">
+            <Button type="submit" variant="main">
               {MORE_CARD_WORDS.saveNote}
             </Button>
-            <Button size="small" onClick={() => setNoteDraft(null)}>
+            <Button onClick={() => setNoteDraft(null)}>
               {MORE_CARD_WORDS.cancel}
             </Button>
           </form>

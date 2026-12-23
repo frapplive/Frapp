@@ -260,7 +260,6 @@ export function EmojiGrid({ onPick }: { onPick: (emoji: string) => void }) {
           className="fr:flex-1"
         />
         <IconButton
-          size="small"
           label={CHAT_PICKER_WORDS.skinToneNamed(
             CHAT_PICKER_WORDS.skinTones[tone],
           )}

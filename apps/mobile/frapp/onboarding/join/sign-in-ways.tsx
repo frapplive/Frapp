@@ -204,7 +204,6 @@ export function SignInWays({
         <View style={styles.quietRow}>
           {tucked && !moreOpen ? (
             <Button
-              size="base"
               variant="plain"
               label={SIGN_IN_WORDS.otherWays}
               pending={held}
@@ -212,7 +211,6 @@ export function SignInWays({
             />
           ) : null}
           <Button
-            size="base"
             variant="plain"
             label={SIGN_IN_WORDS.havePassword}
             pending={held}
@@ -604,7 +602,6 @@ function CodeStep({
       {failure?.of === "verify" && !busy ? (
         <View style={styles.quietRow}>
           <Button
-            size="base"
             label={SIGN_IN_WORDS.tryAgain}
             onPress={() => void verify(code)}
           />
@@ -617,7 +614,6 @@ function CodeStep({
       ) : (
         <View style={styles.quietRow}>
           <Button
-            size="base"
             label={SIGN_IN_WORDS.sendAgain}
             pending={busy}
             onPress={() => void sendAgain()}

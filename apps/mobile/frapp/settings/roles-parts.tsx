@@ -119,7 +119,7 @@ export function RoleRow({
           <>
             {value ? <RowValue>{value}</RowValue> : null}
             <MoreMenu
-              size="base"
+              size="small"
               label={ROLES_PAGE_WORDS.moreFor(role.name)}
               entries={entries}
             />
@@ -274,7 +274,6 @@ export function ConfirmDelete({
           <Button
             label={CONTROL_WORDS.cancel}
             variant="quiet"
-            size="base"
             onPress={close}
           />
           <Button
@@ -282,7 +281,6 @@ export function ConfirmDelete({
             label={words.action}
             variant="danger"
             pending={pending}
-            size="base"
             unmet={unmet}
             onPress={onConfirm}
           />
@@ -321,13 +319,11 @@ export function NameDialog({
           <Button
             label={CONTROL_WORDS.cancel}
             variant="quiet"
-            size="base"
             onPress={close}
           />
           <Button
             label={ROLES_PAGE_WORDS.add}
             variant="main"
-            size="base"
             pending={entry.pending}
             unmet={entry.unmet}
             onPress={entry.submit}
@@ -337,7 +333,6 @@ export function NameDialog({
     >
       <Field label={ROLES_PAGE_WORDS.name}>
         <TextField
-          size="base"
           autoFocus
           value={entry.name}
           maxLength={maxLength}

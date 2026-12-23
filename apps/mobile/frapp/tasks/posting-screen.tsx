@@ -88,7 +88,6 @@ export function PostingScreen({ postingId }: { postingId: string }) {
               <View style={styles.actions}>
                 {ready.canClaim ? (
                   <Button
-                    size="base"
                     variant={ready.canManage ? "quiet" : "main"}
                     label={POSTING_PAGE_WORDS.claim}
                     unmet={hold.hold}
@@ -98,7 +97,6 @@ export function PostingScreen({ postingId }: { postingId: string }) {
                 ) : null}
                 {ready.canManage ? (
                   <Button
-                    size="base"
                     label={POSTING_PAGE_WORDS.edit}
                     unmet={hold.hold}
                     onPress={() =>

@@ -73,7 +73,6 @@ export function LogsScreen({
         {logs.hasMore ? (
           <View style={styles.more}>
             <Button
-              size="base"
               label={WORDS.more}
               pending={logs.loadingMore}
               onPress={logs.more}

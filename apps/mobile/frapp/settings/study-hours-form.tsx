@@ -126,7 +126,6 @@ function Who({ form }: { form: Form }) {
   return (
     <>
       <SearchField
-        size="base"
         placeholder={WORDS.find}
         value={form.find}
         onChange={form.setFind}

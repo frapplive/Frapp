@@ -17,6 +17,7 @@ const LIVE: InviteDetails = {
   accent_color: "#8B8CF6",
   invited_by: "Paul Carlson",
   role: null,
+  extra_roles: [],
   expires_at: "2027-01-01T00:00:00.000Z",
   sharer: {
     first_name: "Marcus",

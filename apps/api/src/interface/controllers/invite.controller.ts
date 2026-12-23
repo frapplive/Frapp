@@ -93,6 +93,7 @@ export class InviteController {
       chapterId,
       userId,
       dto.role,
+      dto.extra_roles,
       prospectOf(dto, enabledModules),
     );
   }
@@ -170,7 +171,12 @@ export class InviteController {
     @CurrentUser('id') userId: string,
     @Body() body: CreateChapterLinkDto = {},
   ): Promise<InviteListItemDto> {
-    return this.inviteService.createChapterLink(chapterId, userId, body?.role);
+    return this.inviteService.createChapterLink(
+      chapterId,
+      userId,
+      body?.role,
+      body?.extra_roles,
+    );
   }
 
   @Post('email')
@@ -203,6 +209,7 @@ export class InviteController {
       userId,
       dto.role,
       dto.emails,
+      dto.extra_roles,
       prospectOf(dto, enabledModules),
     );
   }

@@ -341,7 +341,6 @@ export function MessagesList({
   const field = (
     <View style={styles.search}>
       <SearchField
-        size="base"
         value={search}
         onChange={setSearch}
         placeholder={MESSAGES_PAGE_WORDS.search}

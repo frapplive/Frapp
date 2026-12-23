@@ -304,6 +304,7 @@ describe("the phone's Members and invites", () => {
       {
         id: "l1",
         role: "Alumni",
+        extraRoles: [],
         token: "tok-alumni",
         status: "pending",
         expires_at: "2026-12-28T17:00:00Z",

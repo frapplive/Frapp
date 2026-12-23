@@ -489,6 +489,7 @@ function QuestionStep({
           {(role ? [] : question.options).map((option, at) => (
             <div key={option.id} className="fr:flex fr:items-center fr:gap-2">
               <TextField
+                size="base"
                 aria-label={WORDS.option(at + 1)}
                 placeholder={WORDS.option(at + 1)}
                 value={option.label}
@@ -501,7 +502,6 @@ function QuestionStep({
               />
               <IconButton
                 track="recruitment-form: remove option"
-                size="small"
                 label={WORDS.removeOption(at + 1)}
                 disabled={locked || question.options.length <= 1}
                 onClick={() => question.removeOption(option.id)}

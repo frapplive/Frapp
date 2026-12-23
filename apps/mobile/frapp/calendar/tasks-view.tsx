@@ -369,6 +369,7 @@ function OpenRow({ row, held = false }: { row: OpenTaskRow; held?: boolean }) {
       trailing={
         row.canClaim ? (
           <Button
+            size="small"
             label={TASK_VIEW_WORDS.claim}
             pending={claiming}
             onPress={() => claim(row.openTaskId)}

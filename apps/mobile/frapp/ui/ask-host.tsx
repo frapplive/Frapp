@@ -54,7 +54,6 @@ export function AskHost() {
       actions={asked.buttons.map((button, index) => (
         <Button
           key={`${asked.id}-${index}`}
-          size="base"
           variant={
             button.style === "destructive"
               ? "danger"

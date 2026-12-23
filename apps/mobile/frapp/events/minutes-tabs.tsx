@@ -612,7 +612,7 @@ function DraftTaskRow({
             onChange={(who) => onChange(withActionItemWho(item, who))}
           />
           <DateField
-            size="chip"
+            size="small"
             label={MINUTES_DRAFT_COPY.due(row.title)}
             placeholder={MINUTES_DRAFT_COPY.addDate}
             value={row.due}
@@ -622,7 +622,7 @@ function DraftTaskRow({
       </View>
       <MoreMenu
         label={MINUTES_DRAFT_COPY.more(row.title)}
-        size="base"
+        size="small"
         entries={[
           ...(row.due
             ? [
@@ -678,7 +678,7 @@ function DraftTellRow({
       </View>
       <MoreMenu
         label={MINUTES_DRAFT_COPY.more(row.message)}
-        size="base"
+        size="small"
         entries={[
           {
             label: MINUTES_DRAFT_COPY.editMessage,
@@ -879,7 +879,7 @@ function MakeableTaskRow({
           <IconButton
             track="minutes-tabs: make task of"
             symbol="task"
-            size="base"
+            size="small"
             label={copy.makeTaskOf(row.title)}
             onPress={onMakeTask}
           />

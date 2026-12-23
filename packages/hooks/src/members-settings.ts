@@ -20,7 +20,7 @@ import {
   useInvitableRoleIds,
   useRevokeInvite,
   type ChapterLinkView,
-  type InviteListItem,
+  type ChapterLink,
 } from "./use-invites";
 import {
   useReorderPledgeClasses,
@@ -146,7 +146,7 @@ export function membersPageRows(ctx: SettingsPagesContext): MembersPageRows {
 /** The join link's links that still work: live, not expired or turned off. */
 export function liveChapterLinks(
   view: ChapterLinkView | undefined,
-): InviteListItem[] {
+): ChapterLink[] {
   return (view?.links ?? []).filter((link) => link.status === "pending");
 }
 

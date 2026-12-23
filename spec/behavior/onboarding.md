@@ -15,10 +15,10 @@ What someone changing founding, invites, joining or signed-in devices has to kno
 
 ## Invite Token Rules
 - An invite lasts 7 days (Paul, 2026-11-19), because a link sent on a Friday night was dead by Sunday at 24 hours.
-- An invite works once. The chapter link is the exception: anyone with it can join until it expires, with no approval. A chapter has one per role, and the officer picks the role (Paul, 2026-11-19).
+- An invite works once. The chapter link is the exception: anyone with it can join until it expires, with no approval. A chapter has one per set of roles, and the officer picks them (Paul, 2026-11-19; other roles beside the link's own since #8315, [`members.md` § Several roles on one invite](members.md#extra-roles)), so making a link never turns off one for other roles that may already be posted.
 - Only `members:invite` can make an invite. An invite never makes anyone President and only gives a role ranked below its sender.
 - That rank rule is checked again when the invite is used, against the sender's roles at that moment. A sender who was demoted, left or lost the permission can't let anyone in.
-- Any member may pass on their own copy of the chapter link. A copy is the same link under another token: it gives the link's role, is checked against the officer who made the link and never against the member who shared it, and dies with the link.
+- Any member may pass on their own copy of the chapter link. A copy is the same link under another token: it gives the link's role (only the default role's link with no other roles is ever copied, #8315), is checked against the officer who made the link and never against the member who shared it, and dies with the link.
 - When a member leaves, their copies keep working and lose their name.
 - Joining gives the invite's role and Everyone, and nothing else (Paul, 2026-11-21). No base role is added, so a new member sees only the open channels until an officer gives them one.
 - A deleted role falls back to Everyone. The invite never fails for it.

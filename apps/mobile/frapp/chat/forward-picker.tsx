@@ -117,7 +117,6 @@ function Destinations({
           value={query}
           onChange={setQuery}
           placeholder={FORWARD_SEARCH_PLACEHOLDER}
-          size="base"
         />
       </View>
       {/* The list keeps its height as the search narrows it, so the sheet

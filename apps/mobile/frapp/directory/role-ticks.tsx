@@ -60,7 +60,6 @@ export function RoleTicks({
           value={query}
           onChange={setQuery}
           placeholder={MEMBER_ROLES_WORDS.find}
-          size="base"
         />
       ) : null}
       {shown.length === 0 && query ? (

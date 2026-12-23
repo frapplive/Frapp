@@ -33,7 +33,7 @@ export function RolePreviewBar() {
         {` · ${ROLE_PREVIEW_WORDS.previewLine}`}
       </Text>
       <Button
-        size="base"
+        size="small"
         label={ROLE_PREVIEW_WORDS.exitPreview}
         onPress={() => {
           rolePreviewStore.stop();
