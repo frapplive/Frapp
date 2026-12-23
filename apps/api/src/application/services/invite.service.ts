@@ -1570,7 +1570,9 @@ export class InviteService {
     invite: Invite,
     member: { id: string; order_number?: number | null },
   ): Promise<void> {
-    if (invite.reusable || !invite.email) return;
+    // Not told by its address: a seat loses that when the person deletes their
+    // account (#8769) and can still be redeemed.
+    if (invite.reusable) return;
     try {
       const bid = await this.bidRepo.findBySeatInvite(invite.id);
       if (!bid?.pledge_class_id || bid.chapter_id !== invite.chapter_id) return;

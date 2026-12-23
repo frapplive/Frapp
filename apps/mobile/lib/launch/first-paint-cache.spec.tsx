@@ -39,8 +39,8 @@ vi.mock("@/lib/auth-session", () => ({
 
 /** The keychain: the session's chunked SecureStore adapter, in memory. */
 const keychain = vi.hoisted(() => new Map<string, string>());
-vi.mock("@/lib/supabase", () => ({
-  sessionStorageAdapter: {
+vi.mock("@/lib/session-store", () => ({
+  sessionStore: {
     getItem: async (key: string) => keychain.get(key) ?? null,
     setItem: async (key: string, value: string) => {
       keychain.set(key, value);

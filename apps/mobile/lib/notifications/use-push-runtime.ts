@@ -35,8 +35,8 @@
  * ## The token lifecycle
  *
  * The signal is `lib/auth-token.ts`'s pub/sub, not the Supabase auth event:
- * `auth-session.tsx` discards the event name, but `writeAuthToken` and
- * `clearAuthToken` both notify, so the SecureStore mirror *is* the sign-in /
+ * `auth-session.tsx` discards the event name, but `setAuthToken`
+ * notifies, so the token held in memory *is* the sign-in /
  * sign-out edge. `useIsApiAuthenticated()` already reads it that way.
  *
  * Expo can also rotate the token while the member stays signed in. That is
@@ -530,15 +530,15 @@ export function usePushRuntime(): void {
     },
   };
 
-  // Token lifecycle. Keyed on `isAuthenticated`, which is the SecureStore
-  // mirror — the same edge `useIsApiAuthenticated` reports.
+  // Token lifecycle. Keyed on `isAuthenticated`, which is the token
+  // held in memory — the same edge `useIsApiAuthenticated` reports.
   useEffect(() => {
     let cancelled = false;
     const isCancelled = () => cancelled;
 
     // Both conditions, deliberately. `signOut` sets `status` synchronously while
-    // `isAuthenticated` only flips once `clearAuthToken()` has round-tripped
-    // through SecureStore, so there is a committed render carrying
+    // `isAuthenticated` only flips once its own read of the token has answered,
+    // so there is a committed render carrying
     // `(isAuthenticated: true, status: "unauthenticated")`. Keying register on
     // `isAuthenticated` alone re-registers a token *during* sign-out, creating a
     // row the deregister that follows can no longer see — the "a token MUST NOT
