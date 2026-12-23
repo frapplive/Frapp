@@ -207,7 +207,7 @@ export * from "./meeting-draft";
 export * from "./meeting-recording";
 // Which meeting new minutes start on: web's New minutes and the phone's + (#5287).
 export * from "./meeting-start";
-// Upload a meeting transcript: a caption or text file read as notes (#8045).
+// Upload a transcript: a caption or text file read as notes (#8045).
 export * from "./meeting-transcript-file";
 // ── Meeting minutes (#4312) ──────────────────────────────────────────────────
 export * from "./meetings";

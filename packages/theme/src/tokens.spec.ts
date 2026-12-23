@@ -449,12 +449,12 @@ function hex({ r, g, b }: Rgb): string {
 /**
  * WCAG 1.4.11: the edge that shows where a control is clears 3:1 against what
  * sits next to it (#6684, and foundations.md § A control's edge clears 3:1).
- * A field's fill paints under its border, so the edge is measured as it lands
- * on the filled field: against the ground outside it and the fill inside it.
+ * A composer's fill paints under its border, so the edge is measured as it
+ * lands on the filled box: against the ground outside it and the fill inside it.
  */
 const NON_TEXT = 3;
 
-describe("contrast: a field's edge clears 3:1 where it sits", () => {
+describe("contrast: a composer's edge clears 3:1 where it sits", () => {
   const grounds = [
     ["ground", color.ground],
     ["pane", color.pane],
@@ -463,15 +463,15 @@ describe("contrast: a field's edge clears 3:1 where it sits", () => {
   ] as const;
 
   it.each(grounds)(
-    "a text field's resting edge, over its fill, on %s",
+    "its resting edge, over its fill, on %s",
     (_name, surface) => {
       const filled = hex(over(color.fillField, surface));
       const edge = over(color.fieldEdge, filled);
-      // Outside: the field's edge against the surface it sits on.
+      // Outside: the box's edge against the surface it sits on.
       expect(contrastRatio(edge, parse(surface).rgb)).toBeGreaterThanOrEqual(
         NON_TEXT,
       );
-      // Inside: the edge against the field's own fill.
+      // Inside: the edge against its own fill.
       expect(contrastRatio(edge, parse(filled).rgb)).toBeGreaterThanOrEqual(
         NON_TEXT,
       );
@@ -479,7 +479,7 @@ describe("contrast: a field's edge clears 3:1 where it sits", () => {
   );
 
   it.each(grounds)(
-    "a field under the pointer, and an empty check's ring, on %s",
+    "held over by a file, and an empty check's ring, on %s",
     (_name, surface) => {
       const filled = hex(over(color.fillField, surface));
       expect(ratio(color.controlMark, filled)).toBeGreaterThanOrEqual(NON_TEXT);

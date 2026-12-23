@@ -75,6 +75,7 @@ export function CopyButton({
 export function CopyWordsButton({
   label,
   track,
+  size = "small",
   shown,
   onCopy,
   pending,
@@ -84,6 +85,8 @@ export function CopyWordsButton({
   label: string;
   /** Its recorded name when the label is built at runtime (`press-name.ts`). */
   track?: string;
+  /** `small` in a row; the size of the button it stands beside elsewhere. */
+  size?: ButtonProps["size"];
   shown: CopyShown | null;
   onCopy: () => void;
   /** What it copies is still being made or read. */
@@ -93,7 +96,7 @@ export function CopyWordsButton({
   return (
     <>
       <Button
-        size="small"
+        size={size}
         pending={pending}
         unmet={unmet}
         variant={shown === "failed" ? "quietDanger" : "quiet"}

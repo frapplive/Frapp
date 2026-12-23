@@ -6,8 +6,8 @@ import { InviteDialog } from "./invite-dialog";
 /**
  * Inviting (R15Directory, #6454 3D4; #8315): addresses become chips, a bad
  * one holds Send and says why, Send names how many, Joins as picks a base
- * role and other roles, and the chapter's link that grants those roles is
- * the other way in.
+ * role and other roles, and the chapter's link that grants those roles sits
+ * across from Send.
  */
 
 const state = vi.hoisted(() => ({
@@ -121,10 +121,11 @@ describe("InviteDialog", () => {
 
   it("holds Send while one address is not finished, and says so", async () => {
     open();
-    await userEvent.type(
-      screen.getByRole("textbox", { name: "Email addresses" }),
-      "owen@example.edu liam.ortiz@ ",
-    );
+    const line = screen.getByRole("textbox", { name: "Email addresses" });
+    await userEvent.type(line, "owen@example.edu liam.ortiz@");
+    // Still being typed: Send waits, and nothing is said in red yet.
+    expect(screen.queryByRole("alert")).toBeNull();
+    await userEvent.type(line, " ");
     expect(screen.getByRole("alert")).toHaveTextContent("Address unfinished");
     await userEvent.click(screen.getByRole("button", { name: /^Send/ }));
     expect(state.send).not.toHaveBeenCalled();
@@ -163,7 +164,7 @@ describe("InviteDialog", () => {
       screen.getByRole("button", { name: "Copy the link" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Joins as New Member · Works until/),
+      screen.getByText(/^Works until /),
     ).toBeInTheDocument();
   });
 

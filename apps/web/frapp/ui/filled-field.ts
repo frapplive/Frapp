@@ -1,50 +1,41 @@
 /**
- * The filled field: how every text field in the new tree draws, Material 3's
- * filled text field (Paul, 2026-12-16: "a material 3 style UI where clicking
- * on it shows the box in a different tint and a line under it in the
- * chapter's accent"; then "Yes, every field"). A tint with rounded top
- * corners and a line under it, never an outline or a ring:
+ * The filled field: how every field a person types in draws, as the phone's
+ * do (`apps/mobile/frapp/ui/field.tsx`) and as the buttons and pickers beside
+ * it do (`frapp-ui.md` § Three looks): round, in the controls' one grey fill,
+ * with no outline at rest. Typing in it draws its edge in the chapter's
+ * colour, and an error draws it in the bad one. The edge is always there and
+ * clear at rest, so drawing one moves no word.
  *
- * - at rest, the faint tint and a line at `field-edge`, which clears 3:1
- *   (`foundations.md` § 3), so a resting field is still easy to find;
- * - on hover, a little more tint and a stronger line;
- * - typing in it, the held tint and the line in the chapter's colour;
- * - wrong, the line in the bad colour.
+ * The pointer changes nothing but the cursor: the faint words of an empty
+ * field clear 4.5:1 only on the resting fill.
  *
- * The search field draws the same way, so a keyboard sees where it is.
+ * Paul, 2026-12-22: "Round and filled on both", for the phone and the web.
+ * From 2026-12-16 until then it was a tint with a line under it (#8139).
+ *
+ * `cn` doesn't merge, so a field takes exactly one of the three corners.
  */
+
+/** One line: a pill, as a button is. */
+export const FIELD_LINE_CLASS = "fr:rounded-field fr:border";
+
+/** Several lines: a box, not a stretched capsule. */
+export const FIELD_BOX_CLASS = "fr:rounded-control fr:border";
 
 /**
- * The shape alone: rounded top corners and a line under it. The event page's
- * in-place lines (`in-place.tsx`) use it bare, since they rest untinted and
- * take the tint only when pointed at or typed in.
+ * Chips and what is typed after them, growing a line at a time (a To): the
+ * one-line pill's corner, held as it grows.
  */
-export const FILLED_SHAPE_CLASS =
-  "fr:rounded-t-chip fr:border-0 fr:border-b-2";
+export const FIELD_GROWS_CLASS = "fr:rounded-field-grows fr:border";
 
-/** The field at rest: the faint tint and the field's edge under it. */
-export const FILLED_FIELD_CLASS = `${FILLED_SHAPE_CLASS} fr:border-field-edge fr:bg-fill-field fr:transition-colors`;
+/** At rest: the fill, and an edge that isn't drawn. */
+export const FIELD_REST_CLASS =
+  "fr:border-transparent fr:bg-fill-control fr:transition-colors";
 
-/** A little more tint and a stronger line under the pointer. */
-export const FILLED_HOVER_CLASS =
-  "fr:hover:border-control-mark fr:hover:bg-fill-hover";
+/** Typing in it: the chapter's colour on its edge. */
+export const FIELD_FOCUS_CLASS = "fr:focus:border-accent-text";
 
-/** Typing in it: the held tint and the chapter's colour under it. */
-export const FILLED_FOCUS_CLASS =
-  "fr:focus:border-accent-primary fr:focus:bg-fill-active";
-
-/**
- * Under the pointer, for a box whose field is inside it. The stylesheet puts
- * `hover` after `focus-within`, so a plain hover would hide the chapter's
- * line while the pointer rests on a box being typed in; this one stands
- * aside while the focus is inside.
- */
-export const FILLED_HOVER_WITHIN_CLASS =
-  "fr:not-focus-within:hover:border-control-mark fr:not-focus-within:hover:bg-fill-hover";
-
-/** The same, for a box whose field is inside it (a recipients box). */
-export const FILLED_FOCUS_WITHIN_CLASS =
-  "fr:focus-within:border-accent-primary fr:focus-within:bg-fill-active";
+/** The same, for a box whose field is inside it (a search, a To). */
+export const FIELD_FOCUS_WITHIN_CLASS = "fr:focus-within:border-accent-text";
 
 /** Something is wrong with what is in it. */
-export const FILLED_INVALID_CLASS = "fr:aria-invalid:border-bad-edge";
+export const FIELD_INVALID_CLASS = "fr:aria-invalid:border-bad-edge";

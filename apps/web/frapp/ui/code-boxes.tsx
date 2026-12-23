@@ -8,24 +8,24 @@ import {
 } from "react";
 import { cn } from "./cn";
 import {
-  FILLED_FIELD_CLASS,
-  FILLED_FOCUS_CLASS,
-  FILLED_HOVER_CLASS,
-  FILLED_INVALID_CLASS,
+  FIELD_BOX_CLASS,
+  FIELD_FOCUS_CLASS,
+  FIELD_INVALID_CLASS,
+  FIELD_REST_CLASS,
 } from "./filled-field";
 
-/** Each box is a filled field (`filled-field.ts`), one digit wide. */
+/** Each box is a filled field (`filled-field.ts`), one digit wide and square. */
 const BOX_CLASS = cn(
   "fr:size-control-large fr:min-w-0 fr:text-center fr:font-sans fr:text-body-large fr:font-bold fr:text-text fr:outline-none fr:disabled:opacity-disabled",
-  FILLED_FIELD_CLASS,
-  FILLED_INVALID_CLASS,
+  FIELD_BOX_CLASS,
+  FIELD_INVALID_CLASS,
 );
 
-/** A box at rest: it answers the pointer, and the focus is the accent's line. */
-const BOX_PLAIN_CLASS = cn(FILLED_HOVER_CLASS, FILLED_FOCUS_CLASS);
+/** A box that isn't the lit one: the field's fill, and the accent's edge typed in. */
+const BOX_PLAIN_CLASS = cn(FIELD_REST_CLASS, FIELD_FOCUS_CLASS);
 
-/** The last filled box in Frapp's gold: its line and a gold tint. */
-const GOLD_GLOW_CLASS = "fr:border-house-gold fr:bg-house-gold-wash";
+/** The last filled box in Frapp's gold: its edge and a gold tint. */
+const GOLD_GLOW_CLASS = "fr:border-house-gold fr:bg-house-gold-wash fr:transition-colors";
 
 /** Only the digits, at most `length` of them. */
 export function codeDigits(text: string, length: number): string {

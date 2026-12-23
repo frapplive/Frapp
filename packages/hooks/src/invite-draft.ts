@@ -42,8 +42,7 @@ const has = (list: readonly InviteRoleChoice[], name: string | null) =>
  *   those (the roles are still loading, or the caller can't invite into
  *   Everyone and ticked nothing), and then nothing is sent.
  * - `extraRoles` are the rest, for the API's `extra_roles`.
- * - `summary` is what the row and the link's line say: "Alumni, Social
- *   Chair", or "No role".
+ * - `summary` is what the row says: "Alumni, Social Chair", or "No role".
  */
 export function useInviteJoinsAs(roles: Roles) {
   const [chosen, setChosen] = useState<Pick_ | null>(null);
@@ -174,17 +173,23 @@ export function useInviteDraft({
     /** Whether an address is one an invite can go to. */
     wrong: (email: string) => !isInviteEmail(email),
     unmet,
-    /** What Send waits for that is worth saying: an unfinished address, or too many. */
-    loud: bad.length > 0 || all.length > MAX_INVITE_EMAILS ? unmet : null,
+    /**
+     * What Send waits for that is worth saying in red: a taken address that
+     * isn't one, or too many. Never one still being typed.
+     */
+    loud:
+      emails.some((email) => !isInviteEmail(email)) ||
+      all.length > MAX_INVITE_EMAILS
+        ? unmet
+        : null,
     sendLabel: WORDS.send(bad.length === 0 ? all.length : 0),
     changed: emails.length > 0 || typed.trim().length > 0,
     reset,
     roles,
     joinsAs,
     link,
-    linkLine: link
-      ? WORDS.linkLine(joinsAs.summary, chapterLinkExpiryLabel(link))
-      : null,
+    /** When the link stops working: "Works until Wednesday, January 6". */
+    linkLine: link ? chapterLinkExpiryLabel(link) : null,
     sending: sending.isPending,
     /** Sends the invites; `done` hears the toast's line, `failed` the error. */
     send: (done: (line: string) => void, failed: (error: unknown) => void) => {
@@ -210,7 +215,7 @@ export function useInviteDraft({
         },
       );
     },
-    /** The link row's one button: Copy link, Make a link, or Try again. */
+    /** The link's one button: Copy the link, Make a link, or Try again. */
     linkButton,
     /** The links couldn't be read, so the button offers Try again. */
     linkFailed,

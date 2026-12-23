@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type KeyboardEvent } from "react";
+import { useId, useRef, useState, type KeyboardEvent } from "react";
 import {
   DIRECTORY_WORDS as WORDS,
   useInviteDraft,
@@ -12,15 +12,10 @@ import { mintJoinUrl, splitAddresses } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Radio } from "../ui/checkbox";
 import { Chip } from "../ui/chip";
-import { cn } from "../ui/cn";
+import { ChipField } from "../ui/chip-field";
 import { useCopying } from "../ui/copy";
 import { CopyWordsButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
-import {
-  FILLED_FIELD_CLASS,
-  FILLED_FOCUS_WITHIN_CLASS,
-  FILLED_HOVER_WITHIN_CLASS,
-} from "../ui/filled-field";
 import { PickerPill } from "../ui/picker";
 import { errorToast, toast } from "../ui/toast";
 import { RoleToggleList } from "./member-roles";
@@ -30,20 +25,20 @@ const NONE_PENDING: ReadonlySet<string> = new Set();
 
 /**
  * Inviting (#8315; the phone's `directory/invite-sheet.tsx` as a dialog).
- * Three things, top to bottom, as Slack's and Notion's invite dialogs lay
- * them out:
+ * Two things to fill in, and two ways to send them, as Slack's invite dialog
+ * lays them out:
  *
  * - To: addresses become chips as they are typed or pasted; one that is
  *   not an address turns red and Send waits, saying why.
  * - Joins as: a dropdown drawn as a button, which opens the roles in the
  *   dialog's place: one base role or none, and any other roles as ticks
  *   (Paul, 2026-12-19: "select multiple roles if desired").
- * - Or share a link: the chapter's link that grants those same roles, with
- *   when it stops working and Copy link, or Make a link when no link grants
- *   them, which copies the link it makes. The button itself says Copied or
- *   Couldn't copy (#8554). Nobody is ever handed a token (rulebook § 4).
- *
- * Send is the dialog's one commit, saying how many go ("Send 3 invites").
+ * - At the foot, Send, the dialog's one commit, saying how many go ("Send 3
+ *   invites"), and across from it the chapter's link that grants those same
+ *   roles: Copy the link with when it stops working, or Make a link when no
+ *   link grants them, which copies the link it makes. The button itself says
+ *   Copied or Couldn't copy (#8554). Nobody is ever handed a token
+ *   (rulebook § 4).
  */
 export function InviteDialog({
   open,
@@ -64,6 +59,7 @@ export function InviteDialog({
   const [pickingRoles, setPickingRoles] = useState(false);
   const { joinsAs } = draft;
   const toId = useId();
+  const address = useRef<HTMLInputElement>(null);
   const title = WORDS.inviteTo(chapterName ?? WORDS.title);
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -117,15 +113,37 @@ export function InviteDialog({
         pickingRoles ? (
           <Button onClick={() => setPickingRoles(false)}>{WORDS.done}</Button>
         ) : (
-          <Button
-            track="invite-dialog: send"
-            variant="main"
-            unmet={draft.unmet}
-            pending={draft.sending}
-            onClick={submit}
-          >
-            {draft.sendLabel}
-          </Button>
+          <>
+            <div className="fr:mr-auto fr:flex fr:items-center fr:gap-2.5">
+              <CopyWordsButton
+                size="base"
+                label={draft.linkButton.label}
+                track={draft.linkButton.label}
+                shown={draft.linkButton.shown}
+                pending={draft.linkButton.pending}
+                unmet={draft.linkButton.unmet}
+                onCopy={draft.linkButton.press}
+              />
+              {draft.linkLine ? (
+                <span className="fr:text-meta fr:text-text-muted">
+                  {draft.linkLine}
+                </span>
+              ) : draft.linkFailed ? (
+                <span role="alert" className="fr:text-meta fr:text-bad">
+                  {WORDS.linkLoadFailed}
+                </span>
+              ) : null}
+            </div>
+            <Button
+              track="invite-dialog: send"
+              variant="main"
+              unmet={draft.unmet}
+              pending={draft.sending}
+              onClick={submit}
+            >
+              {draft.sendLabel}
+            </Button>
+          </>
         )
       }
     >
@@ -137,14 +155,7 @@ export function InviteDialog({
             <span id={toId} className="fr:text-meta fr:text-text-muted">
               {WORDS.to}
             </span>
-            <div
-              className={cn(
-                "fr:flex fr:min-h-control-large fr:flex-wrap fr:items-center fr:gap-1.5 fr:pointer-coarse:gap-x-2 fr:pointer-coarse:gap-y-4.5 fr:px-control-inset fr:py-1.5",
-                FILLED_FIELD_CLASS,
-                FILLED_HOVER_WITHIN_CLASS,
-                FILLED_FOCUS_WITHIN_CLASS,
-              )}
-            >
+            <ChipField inputRef={address}>
               {draft.emails.map((email) => (
                 <Chip
                   key={email}
@@ -156,6 +167,7 @@ export function InviteDialog({
                 </Chip>
               ))}
               <input
+                ref={address}
                 type="email"
                 aria-label={WORDS.inviteAddresses}
                 aria-describedby={toId}
@@ -176,7 +188,7 @@ export function InviteDialog({
                 }}
                 className="fr:min-w-0 fr:flex-1 fr:basis-1/3 fr:border-0 fr:bg-transparent fr:p-0 fr:font-sans fr:text-body fr:text-text fr:outline-none fr:placeholder:text-text-faint"
               />
-            </div>
+            </ChipField>
             {draft.loud ? (
               <span role="alert" className="fr:text-meta fr:text-bad">
                 {draft.loud}
@@ -193,35 +205,6 @@ export function InviteDialog({
               label={WORDS.joinsAs}
               onClick={() => setPickingRoles(true)}
             />
-          </div>
-          <div className="fr:flex fr:flex-col fr:gap-3 fr:border-t fr:border-line fr:pt-4">
-            <p className="fr:m-0 fr:text-label fr:font-semibold fr:text-text-muted">
-              {WORDS.orShareLink}
-            </p>
-            <div className="fr:flex fr:items-center fr:gap-2">
-              <div className="fr:min-w-0 fr:flex-1">
-                <p className="fr:m-0 fr:text-label fr:font-semibold fr:text-text">
-                  {WORDS.linkTitle}
-                </p>
-                {draft.linkLine ? (
-                  <p className="fr:m-0 fr:text-meta fr:text-text-muted">
-                    {draft.linkLine}
-                  </p>
-                ) : draft.linkFailed ? (
-                  <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-                    {WORDS.linkLoadFailed}
-                  </p>
-                ) : null}
-              </div>
-              <CopyWordsButton
-                label={draft.linkButton.label}
-                track={draft.linkButton.label}
-                shown={draft.linkButton.shown}
-                pending={draft.linkButton.pending}
-                unmet={draft.linkButton.unmet}
-                onCopy={draft.linkButton.press}
-              />
-            </div>
           </div>
         </div>
       )}
@@ -246,12 +229,9 @@ function JoinsAsList({
       {roles.bases.length > 0 ? (
         <div
           role="radiogroup"
-          aria-label={WORDS.baseRole}
+          aria-label={WORDS.joinsAs}
           className="fr:flex fr:flex-col fr:gap-3"
         >
-          <p className="fr:m-0 fr:text-label fr:font-semibold fr:text-text-muted">
-            {WORDS.baseRole}
-          </p>
           {roles.bases.map((choice) => (
             <Radio
               key={choice.id}
@@ -267,18 +247,20 @@ function JoinsAsList({
             checked={joinsAs.base === null}
             onPick={() => joinsAs.setBase(null)}
           >
-            {WORDS.noBaseRole}
+            {WORDS.noneOfThese}
           </Radio>
         </div>
       ) : null}
       {roles.extras.length > 0 ? (
         <div className="fr:flex fr:flex-col fr:gap-3">
-          <p className="fr:m-0 fr:text-label fr:font-semibold fr:text-text-muted">
-            {WORDS.inviteRoles}
-          </p>
+          {roles.bases.length > 0 ? (
+            <p className="fr:m-0 fr:text-label fr:font-semibold fr:text-text-muted">
+              {WORDS.otherRoles}
+            </p>
+          ) : null}
           {/* The same list as a member's Roles: a find line past eight. */}
           <RoleToggleList
-            label={WORDS.inviteRoles}
+            label={WORDS.otherRoles}
             pending={NONE_PENDING}
             rows={roles.extras.map((choice) => ({
               id: choice.id,

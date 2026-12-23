@@ -2,7 +2,12 @@
 
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { responseStatusOf, statusOf } from "@repo/api-sdk";
-import { can, MEETING_RECORDER_COPY, TOAST_UNDO_WORD } from "@repo/validation";
+import {
+  can,
+  MEETING_RECORDER_COPY,
+  MINUTES_NOT_YET_COPY,
+  TOAST_UNDO_WORD,
+} from "@repo/validation";
 import type { EventPage } from "./event-page";
 import { useMeetingsOn } from "./chapter-gates";
 import { canTryAgain, errorCopy } from "./error-copy";
@@ -35,9 +40,9 @@ export const MINUTES_BAR_WORDS = {
   /** Under Record: the recorder bar's pencil takes notes as it records (Paul, 2026-12-15). */
   recordDetail: "Add your own notes",
   /** The one-page editor, no recording (was "Write by hand"; Paul, 2026-12-15). */
-  ownNotes: "Own notes only",
+  ownNotes: MINUTES_NOT_YET_COPY.byHand,
   /** A transcript a video call exported, drafted from (#8045 step 5). */
-  uploadTranscript: "Upload a meeting transcript",
+  uploadTranscript: MINUTES_NOT_YET_COPY.uploadTranscript,
 } as const;
 
 export const RECORDING_SCREEN_WORDS = {

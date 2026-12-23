@@ -380,11 +380,10 @@ function ListBody({
   // Sort lives in the Filter sheet (#8315), so a sort other than A to Z
   // leaves a chip beside the filters' chips: the list says why its order
   // changed, and the X puts it back.
-  const sortLabel =
+  const sorted =
     dir.sort !== DIRECTORY_DEFAULT_LIST_SORT
-      ? (dir.sortOptions.find((option) => option.value === dir.sort)?.label ??
-        null)
-      : null;
+      ? dir.sortOptions.find((option) => option.value === dir.sort)
+      : undefined;
   // Sort is the Filter sheet's first row (#8315), so the row under the search
   // holds the list, Filter and Edit order, one height (`frapp/controls-share-a-size`).
   const sheet = dir.sortOptions.length > 1 || dir.filters.length > 0;
@@ -409,13 +408,13 @@ function ListBody({
           ) : null}
         </View>
       ) : null}
-      {!dir.search.on && (on.length > 0 || sortLabel) ? (
+      {!dir.search.on && (on.length > 0 || sorted) ? (
         <View style={styles.pills}>
-          {sortLabel ? (
+          {sorted ? (
             <Chip
-              label={WORDS.sortedBy(sortLabel)}
+              label={sorted.says}
               onRemove={() => onSort(DIRECTORY_DEFAULT_LIST_SORT)}
-              removeLabel={WORDS.clearSort(sortLabel)}
+              removeLabel={WORDS.clearSort(sorted.label)}
             />
           ) : null}
           {on.map((filter) => (

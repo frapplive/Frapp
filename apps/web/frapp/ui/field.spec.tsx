@@ -11,7 +11,7 @@ import { Field, SearchField, TextArea, TextField } from "./field";
  * the way people expect.
  */
 describe("Field", () => {
-  it("edges every field at rest with field-edge, which clears 3:1 (#6684)", () => {
+  it("draws every field round, in the buttons' fill, with no outline at rest (Paul, 2026-12-22)", () => {
     render(
       <>
         <TextField aria-label="One" />
@@ -20,14 +20,22 @@ describe("Field", () => {
         <SearchField label="Held" value="mar" onChange={vi.fn()} />
       </>,
     );
-    expect(screen.getByLabelText("One")).toHaveClass("fr:border-field-edge");
-    expect(screen.getByLabelText("Two")).toHaveClass("fr:border-field-edge");
-    expect(screen.getByLabelText("Empty").closest("div")).toHaveClass(
-      "fr:border-field-edge",
+    const rest = ["fr:border-transparent", "fr:bg-fill-control"];
+    expect(screen.getByLabelText("One")).toHaveClass(
+      "fr:rounded-field",
+      ...rest,
     );
-    expect(screen.getByLabelText("Held").closest("div")).toHaveClass(
-      "fr:border-control-mark",
+    // Several lines are a box, not a stretched capsule.
+    expect(screen.getByLabelText("Two")).toHaveClass(
+      "fr:rounded-control",
+      ...rest,
     );
+    for (const search of ["Empty", "Held"]) {
+      expect(screen.getByLabelText(search).closest("div")).toHaveClass(
+        "fr:rounded-field",
+        ...rest,
+      );
+    }
   });
 
   it("names its control with its label", () => {

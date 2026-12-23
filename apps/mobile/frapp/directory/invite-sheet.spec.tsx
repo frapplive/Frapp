@@ -71,6 +71,7 @@ import { Share } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { DIRECTORY_WORDS as WORDS, type Directory } from "@repo/hooks";
 import { COPY_STATE_WORDS } from "@repo/hooks/use-copy-state";
+import { CONTROL_WORDS } from "@repo/validation";
 import { InviteSheet } from "@/frapp/directory/invite-sheet";
 import { InvitedList } from "@/frapp/directory/invited-list";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -120,6 +121,9 @@ describe("inviting on the phone", () => {
     await draw(<InviteSheet open onClose={vi.fn()} chapterName="Northfield" />);
     expect(text()).toContain(WORDS.inviteTo("Northfield"));
     await act(async () => field().props.onChangeText("owen@example.edu "));
+    await act(async () => field().props.onChangeText("liam.ortiz@"));
+    // Still being typed: nothing is said in red yet.
+    expect(text()).not.toContain(WORDS.notAnAddress);
     await act(async () => field().props.onChangeText("liam.ortiz@ "));
     expect(text()).toContain("owen@example.edu");
     expect(text()).toContain(WORDS.notAnAddress);
@@ -139,14 +143,14 @@ describe("inviting on the phone", () => {
     await draw(<InviteSheet open onClose={vi.fn()} chapterName="Northfield" />);
     expect(tree!.root.findByType(Sheet).props.cancel).toBe(true);
     await press(/^New Member/);
-    expect(text()).toContain(WORDS.baseRole);
-    expect(text()).toContain(WORDS.inviteRoles);
-    // The roles are a step inside the invite: its way back is the link
-    // under the title, so the head draws no Cancel that would close it all.
+    expect(text()).toContain(WORDS.noneOfThese);
+    expect(text()).toContain(WORDS.otherRoles);
+    // The roles are a step inside the invite: the head's arrow and Done lead
+    // back to it, so it draws no Cancel that would close it all.
     expect(tree!.root.findByType(Sheet).props.cancel).toBe(false);
     await press("Alumni");
     await press("Social Chair");
-    await press(WORDS.inviteTo("Northfield"));
+    await press(WORDS.done);
     expect(text()).toContain("Alumni, Social Chair");
     await act(async () => field().props.onChangeText("owen@example.edu "));
     await press(WORDS.send(1));
@@ -163,9 +167,9 @@ describe("inviting on the phone", () => {
   it("joins with no base role as the roles ticked, Everyone beside them", async () => {
     await draw(<InviteSheet open onClose={vi.fn()} chapterName="Northfield" />);
     await press(/^New Member/);
-    await press(WORDS.noBaseRole);
+    await press(WORDS.noneOfThese);
     await press("Social Chair");
-    await press(WORDS.inviteTo("Northfield"));
+    await press(CONTROL_WORDS.back);
     expect(text()).toContain("Social Chair");
     await act(async () => field().props.onChangeText("owen@example.edu "));
     await press(WORDS.send(1));
@@ -221,6 +225,7 @@ describe("inviting on the phone", () => {
     expect(Clipboard.setStringAsync).toHaveBeenCalledWith(
       expect.stringContaining("secret-token"),
     );
+    expect(text()).toMatch(/The link works until /);
     // The button itself says so, not only a toast (#8554).
     expect(find(COPY_STATE_WORDS.copied)).toBeTruthy();
   });

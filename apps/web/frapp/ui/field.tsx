@@ -14,13 +14,12 @@ import { CONTROL_WORDS } from "@repo/validation";
 import { cn } from "./cn";
 import type { ControlSize } from "./control-size";
 import {
-  FILLED_FIELD_CLASS,
-  FILLED_FOCUS_CLASS,
-  FILLED_FOCUS_WITHIN_CLASS,
-  FILLED_HOVER_CLASS,
-  FILLED_HOVER_WITHIN_CLASS,
-  FILLED_INVALID_CLASS,
-  FILLED_SHAPE_CLASS,
+  FIELD_BOX_CLASS,
+  FIELD_FOCUS_CLASS,
+  FIELD_FOCUS_WITHIN_CLASS,
+  FIELD_INVALID_CLASS,
+  FIELD_LINE_CLASS,
+  FIELD_REST_CLASS,
 } from "./filled-field";
 import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { S } from "./symbol";
@@ -38,10 +37,9 @@ import { S } from "./symbol";
  * hears it once as it appears, and again on landing on the control. There is no
  * helper sentence: a label that needs one is the wrong label.
  *
- * A field is a filled field (`filled-field.ts`): a tint with a line under
- * it, the line in the chapter's colour while it is typed in, not the white
- * ring a button draws. Changed 2026-12-16 by Paul: it was an outlined box
- * whose edge turned the chapter's colour, with a glow.
+ * A field is round and filled (`filled-field.ts`): the buttons' grey fill
+ * with no outline, and its edge in the chapter's colour while it is typed in,
+ * not the white ring a button draws.
  */
 type FieldControl = {
   /** The control's id, which the label points at. */
@@ -126,14 +124,12 @@ export function Field({
   );
 }
 
-/** Every field's look but its size (`filled-field.ts`). */
+/** Every field's look but its corner and its size (`filled-field.ts`). */
 const FIELD_CLASS = cn(
   "fr:w-full fr:min-w-0 fr:font-sans fr:text-text fr:outline-none fr:placeholder:text-text-faint fr:disabled:cursor-default fr:disabled:opacity-disabled",
-  FILLED_FIELD_CLASS,
-  FILLED_HOVER_CLASS,
-  FILLED_FOCUS_CLASS,
-  FILLED_INVALID_CLASS,
-  "fr:disabled:hover:border-field-edge fr:disabled:hover:bg-fill-field",
+  FIELD_REST_CLASS,
+  FIELD_FOCUS_CLASS,
+  FIELD_INVALID_CLASS,
 );
 
 /**
@@ -170,6 +166,7 @@ export function TextField({
       aria-invalid={field?.invalid ? true : undefined}
       className={cn(
         FIELD_CLASS,
+        FIELD_LINE_CLASS,
         FIELD_SIZE_CLASSES[size],
         className,
       )}
@@ -194,6 +191,7 @@ export function TextArea({
       aria-invalid={field?.invalid ? true : undefined}
       className={cn(
         FIELD_CLASS,
+        FIELD_BOX_CLASS,
         "fr:block fr:min-h-field-area fr:resize-none fr:px-control-inset fr:py-2.5 fr:text-body",
         className,
       )}
@@ -281,12 +279,9 @@ export function SearchField({
     <div
       className={cn(
         "fr:flex fr:min-w-0 fr:items-center fr:gap-2.5 fr:pr-1.5 fr:has-[:disabled]:opacity-disabled",
-        FILLED_SHAPE_CLASS,
-        "fr:bg-fill-field fr:transition-colors",
-        FILLED_HOVER_WITHIN_CLASS,
-        FILLED_FOCUS_WITHIN_CLASS,
-        // A search that holds words keeps the stronger line.
-        value ? "fr:border-control-mark" : "fr:border-field-edge",
+        FIELD_LINE_CLASS,
+        FIELD_REST_CLASS,
+        FIELD_FOCUS_WITHIN_CLASS,
         SEARCH_SIZE_CLASSES[size],
         className,
       )}

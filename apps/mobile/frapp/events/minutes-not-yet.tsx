@@ -43,7 +43,7 @@ import { pickTranscriptText } from "../minutes/pick-transcript";
  * (`@repo/hooks/minutes-not-yet`), which web reads too.
  *
  * The phone's start card offers Record where a recording made now could be
- * written out, which web can't yet (#8011); both offer Upload a meeting
+ * written out, which web can't yet (#8011); both offer Upload a
  * transcript and Own notes only (Paul, 2026-12-15, #8045).
  *
  * `onUnsavedNotes` tells the screen while notes typed in the start card wait
@@ -236,7 +236,7 @@ function DraftingCard() {
 /**
  * The start card (R15Meetings, "The same meeting, for whoever takes the
  * minutes"): the notes box, Draft the minutes (grey until there are notes),
- * Record, Upload a meeting transcript (it goes under the notes and drafts,
+ * Record, Upload a transcript (it goes under the notes and drafts,
  * #8045), Own notes only, and the note-takers. A note-taker someone
  * added gets the notes box only.
  */

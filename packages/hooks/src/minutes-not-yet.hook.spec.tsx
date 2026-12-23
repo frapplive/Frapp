@@ -283,7 +283,7 @@ describe("useMinutesStartCard, starting the minutes", () => {
   });
 });
 
-describe("useMinutesStartCard, Upload a meeting transcript (#8045 step 5)", () => {
+describe("useMinutesStartCard, Upload a transcript (#8045 step 5)", () => {
   const mount = (meetingId: string | null = null) =>
     renderHook(() =>
       useMinutesStartCard({

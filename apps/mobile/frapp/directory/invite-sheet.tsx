@@ -13,7 +13,7 @@ import { IconButton } from "../ui/button";
 import { Radio } from "../ui/checkbox";
 import { Chip } from "../ui/chip";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
 import { Symbol } from "../ui/symbol";
 import { useCopying } from "../ui/copy";
@@ -24,8 +24,8 @@ import { RoleTicks, roleTicksFind } from "./role-ticks";
 
 /**
  * Inviting, on the phone (#8315; web's `frapp/directory/invite-dialog.tsx`
- * in a sheet). Three things, top to bottom, as Slack's and Notion's invite
- * sheets lay them out:
+ * in a sheet). Two things to fill in, and two ways to send them, as Slack's
+ * invite lays them out:
  *
  * - To: addresses become chips as they are typed or pasted (a space, a comma
  *   or Return ends one); one that is not an address turns red and Send
@@ -33,13 +33,12 @@ import { RoleTicks, roleTicksFind } from "./role-ticks";
  * - Joins as: a dropdown drawn as a button, which opens the roles in the
  *   sheet's place: one base role or none, and any other roles as ticks
  *   (Paul, 2026-12-19: "select multiple roles if desired").
- * - Or share a link: the chapter's link that grants those same roles, with
- *   when it stops working, Copy link and Share, or Make a link when no link
- *   grants them, which copies the link it makes. The button itself says
- *   Copied or Couldn't copy (#8554). Nobody is ever handed a token
- *   (rulebook § 4).
- *
- * Send is the sheet's one commit, saying how many go ("Send 3 invites").
+ * - At the foot, Send, the sheet's one commit, saying how many go ("Send 3
+ *   invites"), and beside it the chapter's link that grants those same roles:
+ *   Copy the link and Share, with when it stops working over them, or Make a
+ *   link when no link grants them, which copies the link it makes. The button
+ *   itself says Copied or Couldn't copy (#8554). Nobody is ever handed a
+ *   token (rulebook § 4).
  */
 export function InviteSheet({
   open,
@@ -98,13 +97,41 @@ export function InviteSheet({
       open={open}
       onClose={close}
       changed={draft.changed}
-      // Picking the roles is a step inside the invite: its way back is the
-      // link under the title, and a Cancel there would read as leaving the
-      // step while closing the whole invite.
+      // Picking the roles is a step inside the invite: the arrow in the head
+      // and Done lead back to it, and a Cancel there would read as leaving
+      // the step while closing the whole invite.
       cancel={!pickingRoles}
+      onStepBack={pickingRoles ? () => setPickingRoles(false) : undefined}
+      options={
+        pickingRoles ? undefined : (
+          <>
+            <CopyWordsButton
+              size="large"
+              label={draft.linkButton.label}
+              track={draft.linkButton.label}
+              shown={draft.linkButton.shown}
+              pending={draft.linkButton.pending}
+              unmet={draft.linkButton.unmet}
+              onCopy={draft.linkButton.press}
+            />
+            {link ? (
+              <IconButton
+                surface="filled"
+                symbol="share"
+                label={WORDS.share}
+                onPress={shareLink}
+              />
+            ) : null}
+          </>
+        )
+      }
       commit={
         pickingRoles
-          ? undefined
+          ? {
+              label: WORDS.done,
+              track: "invite-sheet: roles done",
+              onPress: () => setPickingRoles(false),
+            }
           : {
               label: draft.sendLabel,
               track: "invite-sheet: send",
@@ -124,12 +151,6 @@ export function InviteSheet({
     >
       {pickingRoles ? (
         <View style={styles.body}>
-          <LinkButton
-            track="invite-sheet: invite to"
-            size="meta"
-            label={title}
-            onPress={() => setPickingRoles(false)}
-          />
           <JoinsAsList roles={draft.roles} joinsAs={joinsAs} />
         </View>
       ) : (
@@ -180,40 +201,16 @@ export function InviteSheet({
               />
             </Group>
           </View>
-          <View style={styles.section}>
-            <SectionHeader title={WORDS.orShareLink} />
-            <Group>
-              <Row
-                title={WORDS.linkTitle}
-                meta={
-                  draft.linkLine ??
-                  (draft.linkFailed ? WORDS.linkLoadFailed : undefined)
-                }
-                wrap
-                trailing={
-                  <View style={styles.linkButtons}>
-                    <CopyWordsButton
-                      label={draft.linkButton.label}
-                      track={draft.linkButton.label}
-                      shown={draft.linkButton.shown}
-                      pending={draft.linkButton.pending}
-                      unmet={draft.linkButton.unmet}
-                      onCopy={draft.linkButton.press}
-                    />
-                    {link ? (
-                      <IconButton
-                        size="small"
-                        surface="filled"
-                        symbol="share"
-                        label={WORDS.share}
-                        onPress={shareLink}
-                      />
-                    ) : null}
-                  </View>
-                }
-              />
-            </Group>
-          </View>
+          {draft.linkLine ? (
+            <Text style={styles.link}>{WORDS.aboutLink(draft.linkLine)}</Text>
+          ) : draft.linkFailed ? (
+            <Text
+              style={[styles.link, styles.bad]}
+              accessibilityRole="alert"
+            >
+              {WORDS.linkLoadFailed}
+            </Text>
+          ) : null}
         </View>
       )}
     </Sheet>
@@ -235,33 +232,32 @@ function JoinsAsList({
   return (
     <>
       {roles.bases.length > 0 ? (
-        <View style={styles.group}>
-          <SectionHeader title={WORDS.baseRole} />
-          <View
-            accessibilityRole="radiogroup"
-            accessibilityLabel={WORDS.baseRole}
-          >
-            {roles.bases.map((choice) => (
-              <Radio
-                key={choice.id}
-                checked={joinsAs.base === choice.name}
-                onPick={() => joinsAs.setBase(choice.name)}
-              >
-                {choice.label}
-              </Radio>
-            ))}
+        <View
+          accessibilityRole="radiogroup"
+          accessibilityLabel={WORDS.joinsAs}
+        >
+          {roles.bases.map((choice) => (
             <Radio
-              checked={joinsAs.base === null}
-              onPick={() => joinsAs.setBase(null)}
+              key={choice.id}
+              checked={joinsAs.base === choice.name}
+              onPick={() => joinsAs.setBase(choice.name)}
             >
-              {WORDS.noBaseRole}
+              {choice.label}
             </Radio>
-          </View>
+          ))}
+          <Radio
+            checked={joinsAs.base === null}
+            onPick={() => joinsAs.setBase(null)}
+          >
+            {WORDS.noneOfThese}
+          </Radio>
         </View>
       ) : null}
       {roles.extras.length > 0 ? (
         <View style={styles.group}>
-          <SectionHeader title={WORDS.inviteRoles} />
+          {roles.bases.length > 0 ? (
+            <SectionHeader title={WORDS.otherRoles} />
+          ) : null}
           <RoleTicks
             rows={roles.extras.map((choice) => ({
               id: choice.id,
@@ -286,5 +282,6 @@ const styles = StyleSheet.create({
   bad: { ...text("meta"), color: color.bad },
   section: { gap: space[1] },
   group: { gap: space[1] },
-  linkButtons: { flexDirection: "row", gap: space[2] },
+  // Centred, as the buttons right under it are.
+  link: { ...text("meta"), color: color.textMuted, textAlign: "center" },
 });

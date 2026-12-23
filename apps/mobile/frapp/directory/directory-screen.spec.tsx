@@ -376,12 +376,20 @@ describe("the Directory on the phone", () => {
       sort: "year",
       sortOptions: [
         { value: "name:asc", label: "Name", says: "Sorted by name" },
-        { value: "year", label: "Graduation year", says: "Sorted by year" },
-        { value: "points:desc", label: "Most points", says: "Sorted by points" },
+        {
+          value: "year",
+          label: "Graduation year",
+          says: "Sorted by graduation year",
+        },
+        {
+          value: "points:desc",
+          label: "Most points",
+          says: "Sorted by most points",
+        },
       ],
     });
     await draw();
-    expect(text()).toContain(WORDS.sortedBy("Graduation year"));
+    expect(text()).toContain("Sorted by graduation year");
     // Picked in the Filter sheet, then taken off by the chip's X.
     await press(/^Filter/);
     await press(new RegExp(`^${WORDS.sortBy}`));

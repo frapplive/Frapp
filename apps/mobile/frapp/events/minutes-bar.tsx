@@ -45,7 +45,7 @@ export interface MinutesStart {
  *   meeting's page, handed the minutes while they start, so its notice never
  *   waits; the recorder bar's pencil takes the notes.
  * - Own notes only: the one-page editor (3B6, #7288; 3B12, #7290).
- * - Upload a meeting transcript: a file a video call exported, drafted from
+ * - Upload a transcript: a file a video call exported, drafted from
  *   as the officer's notes (`useSendMeetingTranscript`).
  *
  * Each starts the minutes on this meeting, or opens the draft already on it

@@ -36,8 +36,9 @@ export const MINUTES_NOT_YET_COPY = {
   notesPlaceholder: "Paste or type your notes from the meeting",
   notesLabel: "Your notes from the meeting",
   draft: "Draft the minutes",
-  /** A transcript a video call exported, drafted from (#8045 step 5; Paul, 2026-12-15). */
-  uploadTranscript: "Upload a meeting transcript",
+  /** A transcript a video call exported, drafted from (#8045 step 5; Paul, 2026-12-15).
+   * "Meeting" went on 2026-12-22, so Own notes only fits beside it on a phone. */
+  uploadTranscript: "Upload a transcript",
   record: "Record",
   /** The one-page editor, no recording (was "Write them by hand"; Paul, 2026-12-15). */
   byHand: "Own notes only",
