@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { StyleSheet, View } from "react-native";
 import { useMemberDisplayNames } from "@repo/hooks";
 import type {
   RushBidVoteNamesTab,
@@ -7,6 +8,7 @@ import type {
 import { RUSH_BID_VOTE_WORDS as WORDS } from "@repo/hooks/rush-bid-vote-words";
 import { useRushBidVoteNames } from "@repo/hooks/use-rush-bid-vote";
 import type { RushBidVoteAnswer } from "@repo/validation";
+import { space } from "../theme";
 import { Face } from "../ui/face";
 import { Row } from "../ui/row";
 import { Tabs } from "../ui/segments";
@@ -57,17 +59,19 @@ function Names({ nameId }: { nameId: string | null }) {
     );
   }
   return (
-    <Tabs
-      fills
-      label={WORDS.whoVoted}
-      tabs={names.tabs.map((tab) => ({
-        value: tab.answer,
-        label: tab.label,
-        content: <People people={tab.people} />,
-      }))}
-      value={answer}
-      onChange={setAnswer}
-    />
+    <View style={styles.names}>
+      <Tabs
+        fills
+        label={WORDS.whoVoted}
+        tabs={names.tabs.map((tab) => ({
+          value: tab.answer,
+          label: tab.label,
+          content: <People people={tab.people} />,
+        }))}
+        value={answer}
+        onChange={setAnswer}
+      />
+    </View>
   );
 }
 
@@ -94,3 +98,8 @@ function People({ people }: { people: RushBidVoteNamesTab["people"] }) {
     </SheetList>
   );
 }
+
+const styles = StyleSheet.create({
+  // Off the head's lines, as far as the list is off the tabs.
+  names: { flex: 1, paddingTop: space[2] },
+});

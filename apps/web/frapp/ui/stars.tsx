@@ -71,6 +71,7 @@ export function StarFigure({
       <S.star
         aria-hidden="true"
         fill="currentColor"
+        strokeWidth={0}
         className="fr:size-icon-small"
       />
       {average}

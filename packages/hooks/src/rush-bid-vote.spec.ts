@@ -636,9 +636,9 @@ describe("a vote over a day", () => {
     expect(runner.names[1]).toMatchObject({
       phase: "short",
       outcome: "Too few voted",
-      line: "19 of 47 voted",
+      line: "Too few voted",
       pills: null,
-      turnout: { tone: "warn", quorum: "Quorum 24" },
+      turnout: { tone: "warn", quorum: "Quorum 24", line: "19 of 47 voted" },
     });
     expect(runner.headerAction).toBeNull();
     expect(runner.actions).toMatchObject([
@@ -653,7 +653,10 @@ describe("a vote over a day", () => {
       },
     ]);
     const voter = see(day(short));
-    expect(voter.names[1]?.line).toBe("19 of 47 voted");
+    expect(voter.names[1]).toMatchObject({
+      line: "Too few voted",
+      turnout: { line: "19 of 47 voted" },
+    });
     expect(voter.actions).toEqual([]);
   });
 });
@@ -830,10 +833,10 @@ describe("the way in", () => {
       detail: "Voting now",
     });
     expect(detail(day(namesOf({}, {}, {})))).toBe(
-      "3 left · Closes tomorrow at 8:00 PM",
+      "3 left · Until 8:00 PM tomorrow",
     );
     expect(detail(day(namesOf({ viewer_answer: "yes" })))).toBe(
-      "Closes tomorrow at 8:00 PM",
+      "Until 8:00 PM tomorrow",
     );
     expect(detail(day(namesOf({})), new Date(2026, 10, 5, 20, 1))).toBe(
       "Voting closed",

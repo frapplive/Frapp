@@ -60,10 +60,15 @@ export function BidVoteNames({
           }))}
         />
       ) : (
+        // As tall as a full list under its tabs, so a popover opens on the
+        // side of its button that has the room.
         <Skeleton label={WORDS.whoVoted}>
           <SkeletonRow size="compact" />
-          <SkeletonRow size="compact" width="short" />
-          <SkeletonRow size="compact" />
+          <div className="fr:min-h-picker-list">
+            {Array.from({ length: PEOPLE_SHOWN }, (_, at) => (
+              <SkeletonRow key={at} size="compact" />
+            ))}
+          </div>
         </Skeleton>
       )}
     </div>
@@ -122,7 +127,7 @@ export function BidVoteNamesPopover({
 }: {
   nameId: string;
   trigger: ReactNode;
-  align?: "start" | "end";
+  align?: "start" | "center" | "end";
 }) {
   return (
     <Popover

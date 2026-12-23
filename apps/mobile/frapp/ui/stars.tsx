@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from "react-native";
 import { RUSH_RATING_MAX } from "@repo/validation";
-import { color, opacity, space, text } from "../theme";
+import { color, space, text } from "../theme";
 import { Symbol } from "./symbol";
 
 /**
@@ -31,11 +31,12 @@ export function Stars({
     >
       <View style={styles.row}>
         {Array.from({ length: RUSH_RATING_MAX }, (_, at) => (
-          // Dimmed whole: a filled star is a line over a fill, and a tint with
-          // transparency in it would show the line twice as strong.
-          <View key={at} style={at < lit ? null : styles.unlit}>
-            <Symbol name="starred" size="small" />
-          </View>
+          <Symbol
+            key={at}
+            name="starred"
+            size="small"
+            tint={at < lit ? color.text : color.textOff}
+          />
         ))}
       </View>
       <Text style={styles.average}>{average}</Text>
@@ -65,7 +66,6 @@ export function StarFigure({
 const styles = StyleSheet.create({
   stars: { flexDirection: "row", alignItems: "center", gap: space[2] },
   row: { flexDirection: "row", gap: space[0.5] },
-  unlit: { opacity: opacity.disabled },
   average: { ...text("body", "bold"), color: color.text },
   ratings: { ...text("body"), color: color.textMuted },
   figure: { flexDirection: "row", alignItems: "center", gap: space[1] },

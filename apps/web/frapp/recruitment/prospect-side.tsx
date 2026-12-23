@@ -127,7 +127,7 @@ function PropertyRow({
       <dt className="fr:w-time-column fr:shrink-0 fr:pt-1.5 fr:break-words fr:text-meta fr:text-text-muted">
         {label}
       </dt>
-      <dd className="fr:m-0 fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:justify-center fr:gap-1 fr:self-center">
+      <dd className="fr:m-0 fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:items-start fr:justify-center fr:gap-1 fr:self-center">
         {children}
       </dd>
     </div>

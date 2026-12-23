@@ -101,25 +101,22 @@ function Rules() {
   const staleDays = page.staleDays ?? 0;
   return (
     <View style={styles.stack}>
+      <Group>
+        <SavedNumberRow
+          setting={settingId("follow-up-days")}
+          title={WORDS.staleDays.label}
+          meta={WORDS.staleDays.hint}
+          value={String(staleDays)}
+          unit={staleDays === 1 ? WORDS.daySuffix : WORDS.daysSuffix}
+          max={RUSH_STALE_DAYS_MAX}
+          required
+          check={staleDaysProblem}
+          disabled={isOffline}
+          locked={locked}
+          onSave={page.saveStaleDays}
+        />
+      </Group>
       <VotingOnBids />
-      <View>
-        <SectionHeader title={WORDS.staleDays.heading} />
-        <Group>
-          <SavedNumberRow
-            setting={settingId("follow-up-days")}
-            title={WORDS.staleDays.label}
-            meta={WORDS.staleDays.hint}
-            value={String(staleDays)}
-            unit={staleDays === 1 ? WORDS.daySuffix : WORDS.daysSuffix}
-            max={RUSH_STALE_DAYS_MAX}
-            required
-            check={staleDaysProblem}
-            disabled={isOffline}
-            locked={locked}
-            onSave={page.saveStaleDays}
-          />
-        </Group>
-      </View>
       {picks ? (
         <>
           <View>

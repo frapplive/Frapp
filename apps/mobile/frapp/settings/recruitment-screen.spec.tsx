@@ -298,10 +298,11 @@ describe("the phone's Chapter › Recruitment", () => {
     const VOTING = RECRUITMENT_WORDS.voting;
     const { press } = pressByLabel(() => tree!);
 
-    it("comes first, each rule with what it is now", async () => {
+    it("sits under its own heading, each rule with what it is now", async () => {
       await draw(<RecruitmentScreen />);
       const said = screenText(tree!);
       const at = [
+        "Needs follow-up after",
         VOTING.heading,
         VOTING.who,
         "Actives",
@@ -311,7 +312,6 @@ describe("the phone's Chapter › Recruitment", () => {
         VOTING.abstain,
         VOTING.namesSeenBy,
         VOTING.namesSeenByOptions.runner,
-        "Needs follow-up after",
       ].map((words) => said.indexOf(words));
       expect(at).not.toContain(-1);
       expect(at).toEqual([...at].sort((a, b) => a - b));

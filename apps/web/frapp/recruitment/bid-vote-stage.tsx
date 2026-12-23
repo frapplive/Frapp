@@ -23,7 +23,7 @@ import { LinkButton } from "../ui/section-header";
 import { Stars } from "../ui/stars";
 import { StatusGlyph } from "../ui/status-symbol";
 import { S, type SymbolIcon } from "../ui/symbol";
-import { BidVoteNames } from "./bid-vote-names";
+import { BidVoteNames, BidVoteNamesPopover } from "./bid-vote-names";
 
 /** In a narrow page a name longer than this is drawn a step smaller. */
 const LONG_NAME = 32;
@@ -100,33 +100,25 @@ export function BidVoteActionButton({
 export function HushedToggle({
   shown,
   onChange,
-  names = false,
 }: {
   shown: boolean;
   onChange: (shown: boolean) => void;
-  /** It holds who gave each answer, not the count alone. */
-  names?: boolean;
 }) {
-  const words = names
-    ? shown
-      ? WORDS.hideWhoVoted
-      : WORDS.showWhoVoted
-    : shown
-      ? WORDS.hideCount
-      : WORDS.showCount;
   return (
     <LinkButton
       tone="quiet"
       track="Bid vote: show the count"
       aria-expanded={shown}
       onClick={() => onChange(!shown)}
-      className="fr:inline-flex fr:items-center fr:gap-2"
+      className={HUSHED_CLASS}
     >
       <S.lock aria-hidden="true" className="fr:size-icon-small" />
-      {words}
+      {shown ? WORDS.hideCount : WORDS.showCount}
     </LinkButton>
   );
 }
+
+const HUSHED_CLASS = "fr:inline-flex fr:items-center fr:gap-2";
 
 /**
  * One name, on the page's own (#7674): the face, the name large, what they
@@ -139,6 +131,7 @@ export function BidVoteStage({
   name,
   large,
   chips,
+  steady,
   hold,
   onAnswer,
   onTake,
@@ -149,6 +142,8 @@ export function BidVoteStage({
   large: boolean;
   /** The rules are drawn here, where the header has no room for them. */
   chips: boolean;
+  /** Centred in the pane: as tall while they vote as once it is over, so nobody on the page moves. */
+  steady: boolean;
   hold: string | null;
   onAnswer: (answer: RushBidVoteAnswer) => void;
   onTake: TakeBidVoteAction;
@@ -184,8 +179,12 @@ export function BidVoteStage({
         </div>
       ) : null}
 
-      {/* As tall while they vote as once it is over, so nobody on the page moves. */}
-      <div className="fr:flex fr:min-h-stage-foot fr:w-full fr:flex-col fr:items-center">
+      <div
+        className={cn(
+          "fr:flex fr:w-full fr:flex-col fr:items-center",
+          steady && "fr:min-h-stage-foot",
+        )}
+      >
         {/* Always here, so a screen reader hears the outcome as it lands. */}
         <div role="status">
           {name.outcome ? (
@@ -252,34 +251,51 @@ export function BidVoteStage({
   );
 }
 
-/** How a settled name was voted on, for whoever may read it. */
+/**
+ * How a settled name was voted on, for whoever may read it: who gave each
+ * answer, or the count alone. What the room may not read opens from a link,
+ * and nothing on the page moves as it does.
+ */
 function Count({ name }: { name: RushBidVoteNameView }) {
   const [asked, setAsked] = useState(false);
-  if (!name.count && !name.opensNames) return null;
-  const shown = asked || !name.hushed;
+  if (name.opensNames) {
+    return name.hushed ? (
+      <div className="fr:mt-5">
+        <BidVoteNamesPopover
+          nameId={name.nameId}
+          align="center"
+          trigger={
+            <LinkButton
+              tone="quiet"
+              track="Bid vote: show who voted"
+              className={HUSHED_CLASS}
+            >
+              <S.lock aria-hidden="true" className="fr:size-icon-small" />
+              {WORDS.showWhoVoted}
+            </LinkButton>
+          }
+        />
+      </div>
+    ) : (
+      // Each tab has its count.
+      <BidVoteNames
+        nameId={name.nameId}
+        className="fr:mt-8 fr:w-member-card fr:max-w-full fr:overflow-hidden fr:rounded-group fr:border fr:border-line fr:bg-raised"
+      />
+    );
+  }
+  if (!name.count) return null;
   return (
     <>
       {name.hushed ? (
         <div className="fr:mt-5">
-          <HushedToggle
-            shown={asked}
-            onChange={setAsked}
-            names={name.opensNames}
-          />
+          <HushedToggle shown={asked} onChange={setAsked} />
         </div>
       ) : null}
-      {!name.opensNames ? (
-        // Its line's room is kept, so showing it moves nothing on the page.
-        <p className="fr:mx-0 fr:mt-2 fr:mb-0 fr:min-h-6 fr:text-body fr:tabular-nums">
-          {shown ? name.count?.line : null}
-        </p>
-      ) : shown ? (
-        // Each tab has its count.
-        <BidVoteNames
-          nameId={name.nameId}
-          className="fr:mt-8 fr:w-member-card fr:max-w-full fr:overflow-hidden fr:rounded-group fr:border fr:border-line fr:bg-raised"
-        />
-      ) : null}
+      {/* Its line's room is kept, so showing it moves nothing on the page. */}
+      <p className="fr:mx-0 fr:mt-2 fr:mb-0 fr:min-h-6 fr:text-body fr:tabular-nums">
+        {asked || !name.hushed ? name.count.line : null}
+      </p>
     </>
   );
 }

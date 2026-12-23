@@ -248,6 +248,7 @@ function Vote({
               name={stage}
               large={stageWidth === null || stageWidth >= size.paneNarrow}
               chips={!rulesUp}
+              steady={!(stacked && view.rail)}
               hold={hold}
               onAnswer={(answer) => page.answer(stage, answer)}
               onTake={ask}

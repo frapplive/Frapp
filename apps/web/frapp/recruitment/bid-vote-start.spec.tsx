@@ -238,9 +238,9 @@ describe("The row at the top of Recruitment", () => {
           ],
         }),
       ),
-    ).toHaveTextContent(/1 left · Closes /);
+    ).toHaveTextContent(/1 left · Until /);
     // On a second line in a narrow window, never cut short.
-    expect(screen.getByText(/1 left · Closes /).className).not.toContain(
+    expect(screen.getByText(/1 left · Until /).className).not.toContain(
       "truncate",
     );
   });

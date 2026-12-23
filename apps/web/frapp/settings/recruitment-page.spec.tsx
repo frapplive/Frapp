@@ -414,12 +414,12 @@ describe("Settings › Chapter › Recruitment", () => {
       .getAllByRole("button", { name: "Locked for your role" })
       .map((lock) => lock.parentElement?.textContent);
     expect(values).toEqual([
+      "7 days",
       "Member",
       "50%",
       "67%",
       "On",
       "Nobody",
-      "7 days",
       "New member (default)",
       "No role",
       "No card",
@@ -429,17 +429,17 @@ describe("Settings › Chapter › Recruitment", () => {
   describe("Voting on bids (#7674)", () => {
     const pill = () => screen.getByRole("button", { name: /^Who votes/ });
 
-    it("comes first in Rules, one control for each rule", () => {
+    it("sits under its own heading, one control for each rule", () => {
       render(<RecruitmentPage />);
-      // Each card under its own heading, so none reads as part of another.
+      // The days come first, under Rules itself; the cards after say what they are.
       const headings = screen
         .getAllByRole("heading", { level: 2 })
         .map((heading) => heading.textContent);
-      const first = headings.indexOf("Voting on bids");
+      const first = headings.indexOf("Rules");
       expect(first).toBeGreaterThan(-1);
       expect(headings.slice(first, first + 3)).toEqual([
+        "Rules",
         "Voting on bids",
-        "Follow-ups",
         "Joining",
       ]);
       expect(pill()).toHaveAccessibleName("Who votes, Member");

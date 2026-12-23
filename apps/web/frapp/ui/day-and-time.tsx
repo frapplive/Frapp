@@ -48,7 +48,13 @@ export function DayAndTime({
         className="fr:w-min fr:grow"
         error={date && time ? problem : null}
       >
-        <TimeField value={time || null} onChange={onTime} anchor={anchor} />
+        <TimeField
+          value={time || null}
+          onChange={onTime}
+          anchor={anchor}
+          // As wide as the time, not as the room kept for what is wrong.
+          className="fr:self-start"
+        />
       </Field>
     </div>
   );

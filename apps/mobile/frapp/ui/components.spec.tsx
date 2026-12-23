@@ -1050,18 +1050,14 @@ describe("a bar", () => {
 });
 
 describe("a rating to read (#7674)", () => {
-  const unlit = () =>
-    tree!.root.findAll(
-      (node) =>
-        typeof node.type === "string" &&
-        flat(node.props.style).opacity === opacity.disabled,
-    ).length;
-
   it("lights as many stars as it is given, and says the rest in figures", async () => {
     await draw(
       <Stars lit={4} average="4.5" count="14 ratings" label="Rated 4.5 of 5" />,
     );
-    expect(unlit()).toBe(1);
+    expect(drawnSymbols(tree!.root).map((star) => star.color)).toEqual([
+      ...Array.from({ length: 4 }, () => color.text),
+      color.textOff,
+    ]);
     expect(texts()).toEqual(["4.5", "14 ratings"]);
     expect(
       tree!.root.findAllByProps({

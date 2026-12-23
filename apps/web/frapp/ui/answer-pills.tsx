@@ -53,7 +53,9 @@ export function AnswerPills<T extends string>({
             if (!picked) onPick(answer);
           }}
           // One width where there is room for it, else each its own words'.
-          className={stage ? "fr:max-w-pane-title-floor fr:grow" : undefined}
+          className={
+            stage ? "fr:max-w-pane-title-floor fr:grow fr:basis-0" : undefined
+          }
         >
           {words}
         </Button>

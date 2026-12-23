@@ -375,24 +375,28 @@ export function RecruitmentListScreen() {
       }
     >
       <View style={styles.body}>
-        {banner ? (
-          <Group>
-            <Row
-              track="Bid vote: open from the top row"
-              lead={<Symbol name="vote" tint={color.textMuted} />}
-              title={banner.title}
-              meta={banner.detail}
-              trailing={
-                <Symbol name="open" size="small" tint={color.textMuted} />
-              }
-              onOpen={() => openVote(banner.voteId)}
-            />
-          </Group>
-        ) : null}
         {/* Its place stands while the list loads, so the rows land on their bars. */}
-        {working || data === undefined ? (
-          <View style={styles.inset}>
-            <ActiveFilterChips filters={filters} />
+        {banner || working || data === undefined ? (
+          <View style={styles.top}>
+            {banner ? (
+              <Group>
+                <Row
+                  track="Bid vote: open from the top row"
+                  lead={<Symbol name="vote" tint={color.textMuted} />}
+                  title={banner.title}
+                  meta={banner.detail}
+                  trailing={
+                    <Symbol name="open" size="small" tint={color.textMuted} />
+                  }
+                  onOpen={() => openVote(banner.voteId)}
+                />
+              </Group>
+            ) : null}
+            {filterCount > 0 ? (
+              <View style={styles.inset}>
+                <ActiveFilterChips filters={filters} />
+              </View>
+            ) : null}
           </View>
         ) : null}
         {body}
@@ -439,6 +443,7 @@ function ListSkeleton({ board }: { board: boolean }) {
 
 const styles = StyleSheet.create({
   body: { gap: space[4] },
+  top: { gap: space[4] },
   inset: { paddingHorizontal: size.screenInset },
   // As `StageBoard` spaces its chips.
   stages: {

@@ -431,12 +431,14 @@ export function Symbol({
     );
   }
   const Icon = ICON[name];
+  const filled = FILLED_SYMBOLS.includes(name);
   return (
     <Icon
       size={SIZE[step]}
       color={tint}
-      strokeWidth={STROKE}
-      fill={FILLED_SYMBOLS.includes(name) ? tint : "none"}
+      // A line over the fill would show twice as strong in a see-through tint.
+      strokeWidth={filled ? 0 : STROKE}
+      fill={filled ? tint : "none"}
       accessibilityElementsHidden
       importantForAccessibility="no"
     />

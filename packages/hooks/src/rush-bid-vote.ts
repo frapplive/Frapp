@@ -10,7 +10,6 @@ import {
 } from "@repo/validation";
 import {
   RUSH_BID_VOTE_WORDS as WORDS,
-  bidVoteClosesWords,
   bidVoteUntilWords,
 } from "./rush-bid-vote-words";
 
@@ -120,8 +119,8 @@ export interface RushBidVoteNameView {
   pills: RushBidVotePill[] | null;
   /**
    * What its row in a list says: "31 of 47 voted" while voting is open, then
-   * what came of it. A row with `pills` has it too when the viewer runs the
-   * vote, so draw both.
+   * what came of it, "Too few voted" with the `turnout` it had. A row with
+   * `pills` has it too when the viewer runs the vote, so draw both.
    */
   line: string | null;
   /** The quorum bar: while voting is open, and when too few voted. */
@@ -428,7 +427,7 @@ function nameView(
   const turnout = turnoutOf(name, phase);
   const counts = settled ? bidVoteCounts(name) : null;
   const row =
-    turnout && name.eligible !== null
+    phase === "voting" && name.eligible !== null
       ? WORDS.voted(name.voted, name.eligible)
       : outcome;
   const answers =
@@ -727,7 +726,7 @@ export function bidVoteNamesTabs(
 
 // ── The way in ──────────────────────────────────────────────────────────────
 
-/** The row at the top of Recruitment while a vote runs: "3 left · Closes tomorrow at 8:00 PM". */
+/** The row at the top of Recruitment while a vote runs: "3 left · Until 8:00 PM tomorrow". */
 export function bidVoteBanner(
   vote: RushBidVote,
   now: Date,
@@ -740,7 +739,7 @@ export function bidVoteBanner(
       ? WORDS.votingNow
       : !open || !closes || timeIsUp(vote, now)
         ? WORDS.votingClosed
-        : [left > 0 ? WORDS.left(left) : null, bidVoteClosesWords(closes, now)]
+        : [left > 0 ? WORDS.left(left) : null, bidVoteUntilWords(closes, now)]
             .filter(Boolean)
             .join(" · ");
   return { voteId: vote.id, title: WORDS.title, detail };

@@ -25,7 +25,6 @@ import type { RushBidVoteStartMode } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { useWindowForm } from "../shell/use-window-form";
 import { Button } from "../ui/button";
-import { cn } from "../ui/cn";
 import { DayAndTime } from "../ui/day-and-time";
 import { Dialog, DialogCancel } from "../ui/dialog";
 import { Face } from "../ui/face";
@@ -167,7 +166,7 @@ function StartVote({
   onStarted,
   onEnterResult,
 }: {
-  /** A phone's window: the closing time takes the room of the insets. */
+  /** A phone's window: the closing time goes under its choice, never cut. */
   tight: boolean;
   ready: number;
   hold: string | null;
@@ -182,6 +181,31 @@ function StartVote({
   const set = (change: Partial<typeof draft>) =>
     setDraft((current) => ({ ...current, ...change }));
   const why = hold ?? vote.why;
+  const closes = (
+    <Popover
+      label={WORDS.until}
+      align={tight ? "center" : "end"}
+      width="memberCard"
+      onOpenChange={(open) => open && set({ mode: "until" })}
+      trigger={
+        <PickerPill
+          shown={vote.untilLabel}
+          placeholder={WORDS.date}
+          label={WORDS.until}
+        />
+      }
+    >
+      <DayAndTime
+        labels={WORDS}
+        date={draft.date}
+        time={draft.time}
+        days={vote.days}
+        onDate={(date) => set({ date })}
+        onTime={(time) => set({ time })}
+        problem={vote.timeProblem}
+      />
+    </Popover>
+  );
 
   return (
     <>
@@ -190,7 +214,7 @@ function StartVote({
         label={WORDS.title}
         value={draft.mode}
         onChange={(mode) => set({ mode })}
-        className={cn("fr:pt-1.5", !tight && "fr:px-1.5")}
+        className="fr:px-1.5 fr:pt-1.5"
       >
         <RadioRow
           value="room"
@@ -203,39 +227,11 @@ function StartVote({
           size="compact"
           lead={<S.time aria-hidden="true" className="fr:size-icon" />}
           title={WORDS.until}
-          control={
-            <Popover
-              label={WORDS.until}
-              align="end"
-              width="memberCard"
-              onOpenChange={(open) => open && set({ mode: "until" })}
-              trigger={
-                <PickerPill
-                  shown={vote.untilLabel}
-                  placeholder={WORDS.date}
-                  label={WORDS.until}
-                />
-              }
-            >
-              <DayAndTime
-                labels={WORDS}
-                date={draft.date}
-                time={draft.time}
-                days={vote.days}
-                onDate={(date) => set({ date })}
-                onTime={(time) => set({ time })}
-                problem={vote.timeProblem}
-              />
-            </Popover>
-          }
+          {...(tight ? { under: closes } : { control: closes })}
         />
       </RadioGroup>
       <div className="fr:mx-3.5 fr:mt-1.5 fr:flex fr:items-center fr:justify-between fr:border-t fr:border-line fr:py-3">
-        <LinkButton
-          tone="quiet"
-          className={tight ? undefined : "fr:pl-1.5"}
-          onClick={onEnterResult}
-        >
+        <LinkButton tone="quiet" className="fr:pl-1.5" onClick={onEnterResult}>
           {WORDS.enterResult}
         </LinkButton>
         <Button
@@ -317,7 +313,7 @@ function EnterResultDialog({
         </>
       }
     >
-      <Group className="fr:max-h-picker-list fr:overflow-y-auto">
+      <Group className="fr:max-h-search-list fr:overflow-y-auto">
         {results.rows.map(({ candidate, passed }) => (
           <Row
             key={candidate.id}

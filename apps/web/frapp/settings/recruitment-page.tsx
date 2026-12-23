@@ -137,26 +137,23 @@ function Rules() {
   const staleDays = page.staleDays ?? 0;
   return (
     <div className="fr:flex fr:flex-col fr:gap-4">
+      <Group>
+        <SavedNumberRow
+          setting={settingId("follow-up-days")}
+          title={WORDS.staleDays.label}
+          meta={WORDS.staleDays.hint}
+          value={String(staleDays)}
+          unit={staleDays === 1 ? WORDS.daySuffix : WORDS.daysSuffix}
+          min={RUSH_STALE_DAYS_MIN}
+          max={RUSH_STALE_DAYS_MAX}
+          required
+          check={staleDaysProblem}
+          disabled={isOffline}
+          locked={locked}
+          onSave={page.saveStaleDays}
+        />
+      </Group>
       <VotingOnBids />
-      <div className="fr:flex fr:flex-col fr:gap-1">
-        <SectionHeader title={WORDS.staleDays.heading} />
-        <Group>
-          <SavedNumberRow
-            setting={settingId("follow-up-days")}
-            title={WORDS.staleDays.label}
-            meta={WORDS.staleDays.hint}
-            value={String(staleDays)}
-            unit={staleDays === 1 ? WORDS.daySuffix : WORDS.daysSuffix}
-            min={RUSH_STALE_DAYS_MIN}
-            max={RUSH_STALE_DAYS_MAX}
-            required
-            check={staleDaysProblem}
-            disabled={isOffline}
-            locked={locked}
-            onSave={page.saveStaleDays}
-          />
-        </Group>
-      </div>
       {picks ? (
         <>
           <div className="fr:flex fr:flex-col fr:gap-1">

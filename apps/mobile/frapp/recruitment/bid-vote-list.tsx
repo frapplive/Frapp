@@ -38,8 +38,8 @@ export function BidVoteList({
   onNames: (nameId: string) => void;
 }) {
   if (view.names.length === 0) return <EmptyLine line={WORDS.noNames} />;
-  // A result entered from a vote held somewhere else has neither.
-  const chips = [view.chips.seenBy, view.chips.until ?? view.chips.pass];
+  // A result entered from a vote held somewhere else has none.
+  const chips = [view.chips.seenBy, view.chips.pass, view.chips.until];
   return (
     <View style={styles.list}>
       {chips.some((chip) => chip !== null) ? (
@@ -105,7 +105,11 @@ function Result({
             <Text style={styles.word}>{name.line}</Text>
           </View>
         ) : null}
-        <BidVoteCountLine name={name} inRow />
+        {name.phase === "short" && name.turnout ? (
+          <Text style={styles.turnout}>{name.turnout.line}</Text>
+        ) : (
+          <BidVoteCountLine name={name} inRow />
+        )}
       </View>
       {name.opensNames ? (
         <LinkButton label={WORDS.whoVoted} onPress={onNames} />
@@ -127,4 +131,5 @@ const styles = StyleSheet.create({
   },
   line: { flexDirection: "row", alignItems: "center", gap: space[1.5] },
   word: { ...text("label"), color: color.text },
+  turnout: { ...text("label"), color: color.textMuted },
 });

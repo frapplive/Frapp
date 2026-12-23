@@ -12,6 +12,7 @@ import {
 } from "@repo/hooks/rush-bid-vote-words";
 import type { RushBidVoteAnswer } from "@repo/validation";
 import { AnswerPills } from "../ui/answer-pills";
+import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
 import { IconButton } from "../ui/icon-button";
 import { Group, Row } from "../ui/row";
@@ -49,12 +50,15 @@ export function BidVoteList({
 }) {
   const [asked, setAsked] = useState(false);
   if (view.names.length === 0) return <EmptyLine>{WORDS.noNames}</EmptyLine>;
+  // Beside the name every row draws the same columns, so each one lines up.
+  const rated = view.names.some((name) => name.rating);
+  const answering = view.names.some((name) => name.pills);
   return (
     <div className="fr:mx-auto fr:flex fr:w-full fr:max-w-dialog-split fr:flex-col fr:gap-4">
       <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
         <BidVoteChips chips={view.chips} />
         {view.names.some((name) => name.count && name.hushed) ? (
-          <span className="fr:ml-auto fr:flex">
+          <span className={cn("fr:flex", !stacked && "fr:ml-auto")}>
             <HushedToggle shown={asked} onChange={setAsked} />
           </span>
         ) : null}
@@ -87,7 +91,29 @@ export function BidVoteList({
                 {name.line}
               </span>
             ) : null;
-          const voted = <Voted name={name} counted={asked || !name.hushed} />;
+          // How it was voted on, for whoever may read it, or how few did.
+          const told =
+            name.phase === "short"
+              ? name.turnout
+              : asked || !name.hushed
+                ? name.count
+                : null;
+          const count = told ? (
+            <span className="fr:text-label fr:text-text-muted fr:tabular-nums">
+              {told.line}
+            </span>
+          ) : null;
+          const people = name.opensNames ? (
+            <BidVoteNamesPopover
+              nameId={name.nameId}
+              align="end"
+              trigger={
+                <IconButton size="small" label={WORDS.whoVoted}>
+                  <S.people aria-hidden="true" />
+                </IconButton>
+              }
+            />
+          ) : null;
           return (
             <Row
               key={name.nameId}
@@ -95,12 +121,16 @@ export function BidVoteList({
               title={name.name}
               meta={name.meta.join(" · ") || undefined}
               wrap={stacked}
+              underLead
               under={
                 stacked ? (
-                  <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-x-3 fr:gap-y-1">
-                    {answer}
-                    {turnout}
-                    {voted}
+                  <div className="fr:flex fr:items-center fr:gap-3">
+                    <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-wrap fr:items-center fr:gap-x-3 fr:gap-y-1">
+                      {answer}
+                      {turnout}
+                      {count}
+                    </div>
+                    {people}
                   </div>
                 ) : undefined
               }
@@ -109,11 +139,26 @@ export function BidVoteList({
                   rating
                 ) : (
                   <span className="fr:flex fr:items-center fr:gap-4">
-                    {voted}
+                    {count || people ? (
+                      <span className="fr:flex fr:items-center fr:gap-1.5">
+                        {count}
+                        {people}
+                      </span>
+                    ) : null}
                     {turnout}
-                    {rating}
-                    {/* A column, so the ratings before it line up. */}
-                    <span className="fr:flex fr:min-w-progress-figure fr:justify-end">
+                    {rated ? (
+                      <span className="fr:flex fr:min-w-10 fr:justify-end">
+                        {rating}
+                      </span>
+                    ) : null}
+                    <span
+                      className={cn(
+                        "fr:flex fr:justify-end",
+                        answering
+                          ? "fr:min-w-day-column"
+                          : "fr:min-w-progress-figure",
+                      )}
+                    >
                       {answer}
                     </span>
                   </span>
@@ -124,7 +169,8 @@ export function BidVoteList({
         })}
       </Group>
       {view.actions.length > 0 ? (
-        <div className="fr:flex fr:flex-wrap fr:justify-end fr:gap-2">
+        // Where they don't fit on one line, the main one is on top.
+        <div className="fr:flex fr:flex-wrap-reverse fr:justify-end fr:gap-2">
           {[...view.actions].reverse().map((action) => (
             <BidVoteActionButton
               key={action.key}
@@ -149,35 +195,4 @@ function Result({ name }: { name: RushBidVoteNameView }) {
       {glyph ? <StatusGlyph status={glyph} /> : null}
     </span>
   ) : null;
-}
-
-/** How a settled name was voted on, for whoever may read it. */
-function Voted({
-  name,
-  counted,
-}: {
-  name: RushBidVoteNameView;
-  /** Its count is shown, to a viewer who has one. */
-  counted: boolean;
-}) {
-  const count = counted ? name.count : null;
-  if (!count && !name.opensNames) return null;
-  return (
-    <span className="fr:flex fr:items-center fr:gap-1.5 fr:text-label">
-      {count ? (
-        <span className="fr:text-text-muted fr:tabular-nums">{count.line}</span>
-      ) : null}
-      {name.opensNames ? (
-        <BidVoteNamesPopover
-          nameId={name.nameId}
-          align="end"
-          trigger={
-            <IconButton size="small" label={WORDS.whoVoted}>
-              <S.people aria-hidden="true" />
-            </IconButton>
-          }
-        />
-      ) : null}
-    </span>
-  );
 }

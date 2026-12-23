@@ -93,6 +93,7 @@ function RowFrame({
   detail,
   trailing,
   under,
+  underLead = false,
   size,
   pressable,
   current,
@@ -116,6 +117,8 @@ function RowFrame({
   trailing?: ReactNode;
   /** Controls or a line of their own under the title (`Row`'s `under`). */
   under?: ReactNode;
+  /** `under` starts under the lead (`Row`'s `underLead`). */
+  underLead?: boolean;
   size: RowSize;
   /** A press anywhere on the row does something, so it shows hover and press. */
   pressable: boolean;
@@ -182,6 +185,9 @@ function RowFrame({
       ) : null}
     </>
   );
+  const leading = lead ? (
+    <div className="fr:flex fr:shrink-0 fr:items-center">{lead}</div>
+  ) : null;
   const frame = (
     <div
       role="listitem"
@@ -203,12 +209,13 @@ function RowFrame({
         className,
       )}
     >
-      {lead ? (
-        <div className="fr:flex fr:shrink-0 fr:items-center">{lead}</div>
-      ) : null}
+      {under && underLead ? null : leading}
       {under ? (
         <div className="fr:min-w-0 fr:flex-1">
-          <div className="fr:flex fr:items-center fr:gap-x-3.5">{words}</div>
+          <div className="fr:flex fr:items-center fr:gap-x-3.5">
+            {underLead ? leading : null}
+            {words}
+          </div>
           <div className="fr:pt-1.5 fr:pb-0.5">{under}</div>
         </div>
       ) : (
@@ -234,6 +241,7 @@ export function Row({
   detail,
   trailing,
   under,
+  underLead = false,
   size = "base",
   emphasis = "normal",
   onOpen,
@@ -267,6 +275,8 @@ export function Row({
    * for a row that opens nothing.
    */
   under?: ReactNode;
+  /** `under` starts under the lead: what it holds needs the row's whole width. */
+  underLead?: boolean;
   size?: RowSize;
   emphasis?: RowEmphasis;
   /** Opens the row's thing. The whole row takes the press. */
@@ -333,6 +343,7 @@ export function Row({
       detail={detail}
       trailing={trailing}
       under={under}
+      underLead={underLead}
       size={size}
       pressable={Boolean(onOpen ?? href)}
       current={current}
@@ -486,6 +497,7 @@ export function RadioRow({
   meta,
   lead,
   control,
+  under,
   size = "base",
 }: {
   value: string;
@@ -496,6 +508,8 @@ export function RadioRow({
   lead?: ReactNode;
   /** What the choice holds, set in its row: the time "Open until" is until. */
   control?: ReactNode;
+  /** The same under its title, in a window with no room for it beside that. */
+  under?: ReactNode;
   size?: RowSize;
 }) {
   const group = useContext(RadioGroupContext);
@@ -507,6 +521,12 @@ export function RadioRow({
       lead={lead}
       meta={meta}
       metaId={meta ? metaId : undefined}
+      under={
+        under ? (
+          // Over the row's own press, and no wider than what it holds.
+          <div className="fr:relative fr:w-fit fr:max-w-full">{under}</div>
+        ) : undefined
+      }
       size={size}
       pressable={!checked && !group.disabled}
       current={checked}

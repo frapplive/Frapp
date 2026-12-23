@@ -84,7 +84,6 @@ export const RUSH_BID_VOTE_WORDS = {
   hideCount: "Hide the count",
   whoVoted: "Who voted",
   showWhoVoted: "Show who voted",
-  hideWhoVoted: "Hide who voted",
   /** The names' three tabs, with how many are under each. */
   tabs: { yes: "Yes", no: "No", abstain: "Abstained" } satisfies Record<
     RushBidVoteAnswer,

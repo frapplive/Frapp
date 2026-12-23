@@ -679,7 +679,8 @@ describe("A vote that stays open", () => {
         ],
       }),
     );
-    expect(screen.getByText("12 of 47 voted")).toBeInTheDocument();
+    const [owens] = screen.getAllByRole("listitem");
+    expect(owens).toHaveTextContent(/12 of 47 voted.*Too few voted/);
     await press("Keep open another day");
     expect(state.run).toHaveBeenCalledWith({ do: "extend", voteId: "v1" });
     await press("End without a result");
