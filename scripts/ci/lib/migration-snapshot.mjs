@@ -43,18 +43,16 @@ export const SNAPSHOT_WORKFLOW = ".github/workflows/migration-snapshot.yml";
  * main freshness rule.
  *
  * The main rule lives in `.github/actions/download-migration-snapshot`: the
- * snapshot must have been read after the latest completed `Deploy staging` or
- * `Deploy production` run on `main`, the only workflows that apply migrations.
- * Each of them triggers a publish. Off `main` the download action waits for a
- * lagging one (its header sets the budget), then fails the gates, naming the
- * publisher. Runs
- * on `main` take the newest snapshot as it is. The drift job's `stale` verdict
- * catches a stuck publisher once a Deploy staging run has overtaken the snapshot and a
- * migration outlives its grace window. This limit covers the rest: an apply
- * made outside those workflows, when nothing deploys for a day and the 4-hourly
- * schedule is also failing. Scheduled runs here start hours
- * late (the 06:30 `db-backup.yml` cron started at 11:52Z on 2026-09-23), so 24
- * hours spans a missed day of schedule.
+ * snapshot must have been read after the latest finished `Deploy production` run
+ * on `main`, which triggers a publish. Off `main` the download action waits for
+ * a lagging one (its header sets the budget), then fails the gates, naming the
+ * publisher. Runs on `main` take the newest snapshot as it is.
+ *
+ * This limit is the only guard on everything else: a publisher that has been
+ * failing since the last Deploy production run, staging's half, which nothing
+ * waits for (the action's header says why), and an apply made by hand. Scheduled
+ * runs here start hours late (the 06:30 `db-backup.yml` cron started at 11:52Z
+ * on 2026-09-23), so 24 hours spans a missed day of the 4-hourly schedule.
  */
 export const DEFAULT_MAX_AGE_HOURS = 24;
 

@@ -722,6 +722,16 @@ function fetchFromFile(path) {
   });
 }
 
+/**
+ * What the CLI hands `runOrderGate` for its database read. Exported so the
+ * wiring is tested: a live read passes no `fetchImpl`, because one named here
+ * overrides the gate's `resilientFetch` default, as plain `fetch` once did.
+ */
+export function orderSource(appliedFrom) {
+  // A recorded state is offline, so it needs no credentials.
+  return appliedFrom ? { fetchImpl: fetchFromFile(appliedFrom), accessToken: "offline" } : {};
+}
+
 if (isInvokedDirectly(import.meta.url)) {
   const appliedFrom = getArg("--applied-from");
   if (appliedFrom && getArg("--snapshot")) {
@@ -734,8 +744,7 @@ if (isInvokedDirectly(import.meta.url)) {
     await runOrderGate({
       baseRef: getArg("--base") ?? process.env.ORDER_GATE_BASE_REF,
       snapshotPath: getArg("--snapshot"),
-      fetchImpl: appliedFrom ? fetchFromFile(appliedFrom) : fetch,
-      ...(appliedFrom ? { accessToken: "offline" } : {}),
+      ...orderSource(appliedFrom),
     }),
   );
 }

@@ -12,9 +12,10 @@
 // jobs read state that is fresh at run time: the published migration snapshot
 // (staging's and production's applied migrations). They still measure the PR
 // against its frozen base, so a gate red because that base is stale needs
-// `npm run merge:main`, not a re-run. When a
-// deploy is stuck (a migration-order race, #4795, #5958), the gate goes red on
-// every PR and stays red after the deploy recovers, until each PR pushes again.
+// `npm run merge:main`, not a re-run. When a deploy is stuck (a migration-order
+// race, #4795, #5958), the gate goes red on the PRs that touch migrations and
+// stays red after the deploy recovers, until each of them pushes again. (Until
+// 2026-12-23 it went red on every PR, through the `migration-drift` job.)
 //
 // The rule, per PR. Its newest `pull_request` gate run on its head (from this
 // repo, never a fork's run at the same SHA) is re-run, failed jobs only, when:

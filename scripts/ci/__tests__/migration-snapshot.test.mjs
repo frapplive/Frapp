@@ -14,7 +14,7 @@ import {
   snapshotFetch,
 } from "../lib/migration-snapshot.mjs";
 import { publishSnapshot } from "../publish-migration-snapshot.mjs";
-import { makeFetchMock } from "./helpers.mjs";
+import { failsOnceThenAnswers, makeFetchMock } from "./helpers.mjs";
 
 // The published migration snapshot (#2518): a `main`-only job reads both
 // projects' applied-migration history and PR jobs read the file, so no PR job
@@ -222,6 +222,22 @@ test("the publisher writes nothing when either project cannot be read", async ()
   });
   assert.equal(code, 1);
   assert.equal(wrote, false);
+});
+
+test("the publisher's live read retries a transient error, so one 503 doesn't cost a publish", async (t) => {
+  // No `fetchImpl` passed, as the CLI runs it. A publish lost after a Deploy
+  // production run leaves every PR with a migration waiting for the next one.
+  const calls = failsOnceThenAnswers(t, { migrations: PRODUCTION_APPLIED });
+  const code = await publishSnapshot({
+    accessToken: "token",
+    outPath: "/out/migration-snapshot.json",
+    environments: ENVIRONMENTS,
+    nowMs: NOW,
+    writeFile: () => {},
+    ...quiet,
+  });
+  assert.equal(code, 0);
+  assert.equal(calls.length, 3, "one failed read, its retry, and the second project's read");
 });
 
 test("the publisher refuses an empty history unless the environment allows one", async () => {

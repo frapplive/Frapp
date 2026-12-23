@@ -61,9 +61,11 @@ description: >
 #   staging's. `migration-order` reads both, but staging applies only what
 #   `main` carries, and in the merge queue that gate already requires every new
 #   migration to sort after everything on `main` and everything queued ahead. An
-#   older staging row can therefore hide only one thing: a PR that removes a
-#   migration `main` carries, judged while staging is applying that same one.
-#   `check:migration-safety` refuses such a removal without a reviewed exception.
+#   older staging row can therefore hide only one thing: that staging has already
+#   applied a migration the PR removes or renames. `check:migration-safety`
+#   refuses that without a reviewed exception, and the last rename was on
+#   2026-11-24, before the queue closed the race that called for them (#4795). If
+#   one still gets through, staging's next deploy stops and names the version.
 #
 # Runs on `main` (a push, or a dispatch there) pass `on-stale: use` and take the
 # newest trusted snapshot as it is. On a push the migration has already merged,

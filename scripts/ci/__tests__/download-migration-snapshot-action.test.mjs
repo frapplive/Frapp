@@ -12,6 +12,8 @@
 //   - that `wait` does wait for the publish a finished Deploy production run
 //     triggers, and fails, naming the publisher, when that never lands;
 //   - that `use` looks at no deploy at all;
+//   - that a snapshot from anywhere but `main`, its forks included, is passed
+//     over: anyone who can push a branch could forge one (#2518, #2583);
 //   - that a deploy list or a jobs list it cannot read is an error in `wait`,
 //     never "no deploy since";
 //   - that every Actions API read retries a transient error, so one blip does
@@ -314,6 +316,33 @@ fi
     assert.match(r.stdout, /predates a Deploy production run that finished at 2026-09-23T12:08:00Z/);
   });
 
+  it("wait: looks past the newest run, because a re-run of an older one can finish last", () => {
+    // Run 31's `updated_at` passed the snapshot minutes after its last job, which
+    // ended before it. Run 30, created earlier and re-run, finished after.
+    const r = run({
+      onStale: "wait",
+      fixtures: {
+        ...PUBLISHER,
+        "prod.json": {
+          workflow_runs: [deployRun(31, "2026-09-23T12:12:00Z"), deployRun(30, "2026-09-23T12:10:00Z")],
+        },
+        "jobs-31.json": jobs("2026-09-23T11:58:00Z"),
+        "jobs-30.json": jobs("2026-09-23T12:09:00Z"),
+        "published.json": { workflow_runs: [publisherRun(7002, "2026-09-23T12:09:05Z")] },
+      },
+      routes: [
+        ...PUBLISHER_ROUTES,
+        ["/deploy-production\\.yml/runs", "prod.json"],
+        ["/runs/31/jobs", "jobs-31.json"],
+        ["/runs/30/jobs", "jobs-30.json"],
+      ],
+      publishAt: 45,
+    });
+    assert.equal(r.status, 0, r.stderr + r.stdout);
+    assert.deepEqual(r.sleeps, ["45"]);
+    assert.match(r.output, /run-id=7002/);
+  });
+
   it("wait: fails after 25 minutes, naming the publisher, when that publish never lands", () => {
     const r = run({ onStale: "wait", ...deployedSince });
     assert.equal(r.status, 1);
@@ -417,6 +446,33 @@ fi
     assert.equal(r.calls.filter((path) => path.endsWith("/git/ref/heads/main")).length, 2);
     assert.deepEqual(r.sleeps, ["1"]);
   });
+
+  // Each of these is newer than the trusted run, so only the check named keeps it
+  // out. A forged snapshot would answer both required checks for its author.
+  const newer = publisherRun(7009, "2026-09-23T12:30:00Z");
+  for (const [what, untrusted, compare] of [
+    ["from another repository", { ...newer, head_repository: { full_name: "fork/repo" } }],
+    ["from another branch", { ...newer, head_branch: "feature" }],
+    ["started by an event the publisher doesn't have", { ...newer, event: "pull_request" }],
+    ["from a tag named main whose commit left main's history", { ...newer, head_sha: "forged" }, "diverged"],
+    ["from a tag named main whose commit isn't on main yet", { ...newer, head_sha: "forged" }, "behind"],
+  ]) {
+    it(`passes over a snapshot ${what}`, () => {
+      const r = run({
+        onStale: "use",
+        fixtures: {
+          ...PUBLISHER,
+          "publisher.json": { workflow_runs: [untrusted, publisherRun(7001, RUN_STARTED)] },
+          "forged.json": { status: compare ?? "ahead" },
+        },
+        routes: [...PUBLISHER_ROUTES, ["/compare/forged\\.\\.\\.mainsha$", "forged.json"]],
+      });
+      assert.equal(r.status, 0, r.stderr + r.stdout);
+      assert.match(r.output, /run-id=7001/);
+      const asked = r.calls.filter((path) => path.includes("/migration-snapshot.yml/runs"));
+      assert.ok(asked.length > 0 && asked.every((path) => path.includes("status=success")), asked.join("\n"));
+    });
+  }
 
   it("fails when no publisher run on main exists at all", () => {
     const r = run({
