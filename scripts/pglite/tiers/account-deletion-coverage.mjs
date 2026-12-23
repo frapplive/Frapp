@@ -101,35 +101,26 @@ const KEPT_TABLES = {
     ["meeting_live_recordings"],
   "marked for disconnection, then deleted within three days (data-retention.md § What goes)":
     ["google_calendar_connections"],
-  "an applicant's form, which goes with their own `pnms` row; it names the member who referred them":
-    ["interest_form_submissions"],
   "the deploy walk's own two accounts, not a member's": [
     "deploy_walk_accounts",
   ],
 };
 
 // Contact details that stay in a table the deletion doesn't remove.
-const OPEN = "left behind today; clearing or keeping it waits on #8769";
 const SWEPT =
   "goes with the row, which a sweep deletes once the sign-in is over";
-const APPLICANT = "goes with the applicant's `pnms` row";
 const CODE =
   "a one-time code's row, a day old at most when the next code is asked for";
 const KEPT_DETAILS = {
-  "discord_connections.connected_discord_user_id": OPEN,
   "discord_oauth_states.pending_discord_user_id": SWEPT,
   "discord_oauth_states.pending_discord_username": SWEPT,
   "google_calendar_connections.google_email":
     "goes with the row, within three days",
-  "interest_form_submissions.email": APPLICANT,
-  "interest_form_submissions.first_name": APPLICANT,
-  "interest_form_submissions.last_name": APPLICANT,
-  "interest_form_submissions.phone": APPLICANT,
-  "interest_form_submissions.preferred_name": APPLICANT,
   "interest_form_verifications.email": CODE,
   "interest_form_verifications.ip_hash": CODE,
   "rush_bid_confirmations.email": "goes when the bid is answered or expires",
-  "rush_candidates.display_name": OPEN,
+  "rush_candidates.display_name":
+    "a name the person's own form gave is replaced; one a member typed stays (ifc-recruitment.md)",
   "waitlist_signups.email":
     "left on the marketing site, with nothing tying it to an account",
 };

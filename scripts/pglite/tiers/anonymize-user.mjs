@@ -24,6 +24,11 @@ console.log("\n=== Functional smoke: anonymize_user ===");
   const INVITE_OWN = "12121212-1212-1212-1212-121212121201"; // sent to the doomed user
   const INVITE_JOINED = "12121212-1212-1212-1212-121212121202"; // they joined with it
   const INVITE_THEIRS = "12121212-1212-1212-1212-121212121203"; // they sent it to someone else
+  const SCHOOL = "13131313-1313-1313-1313-131313131300";
+  const PNM = "13131313-1313-1313-1313-131313131301"; // their recruitment record
+  const PNM_OLD = "13131313-1313-1313-1313-131313131302"; // merged into it
+  const PNM_OTHER = "13131313-1313-1313-1313-131313131303"; // somebody else's
+  const LONE = "13131313-1313-1313-1313-131313131304"; // a form with no school behind it
   const CAND = "88888888-8888-8888-8888-888888888888"; // rush candidate the doomed user voted on
 
   // ─── change-ping tables stay writable without a `realtime` schema ──────────
@@ -194,9 +199,29 @@ console.log("\n=== Functional smoke: anonymize_user ===");
              ('${INVITE_THEIRS}', 'theirs', '${C}', 'member', now() + interval '1 day', '${U}', 'friend@example.com');
       update members set joined_via_invite_id = '${INVITE_JOINED}' where user_id = '${U}';
       insert into chapters (id, name, university) values ('${C2}', 'Smoke 2', 'RPI');
-      insert into discord_connections (chapter_id, guild_id, guild_name, connected_by, connected_discord_username)
-      values ('${C}', '1', 'Ours', '${U}', 'doomed.discord'),
-             ('${C2}', '2', 'Theirs', '${OTHER}', 'other.discord');
+      insert into discord_connections (chapter_id, guild_id, guild_name, connected_by, connected_discord_username, connected_discord_user_id)
+      values ('${C}', '1', 'Ours', '${U}', 'doomed.discord', '111'),
+             ('${C2}', '2', 'Theirs', '${OTHER}', 'other.discord', '222');
+      -- #8769: the member was once a recruit. Their record (with an older one
+      -- merged into it) and a form at a chapter with no school, each with a
+      -- card; one card a member typed; one whose record is long gone; and
+      -- somebody else's.
+      insert into schools (id, name, short_name, status) values ('${SCHOOL}', 'Smoke School', 'SS', 'verified');
+      insert into pnms (id, school_id, school_email, first_name, last_name, created_via, user_id, merged_into_id)
+      values ('${PNM}', '${SCHOOL}', 'doomed@smoke.edu', 'Doomed', 'User', 'interest_form', '${U}', null),
+             ('${PNM_OLD}', '${SCHOOL}', 'du@smoke.edu', 'Doomed', 'User', 'interest_form', null, '${PNM}'),
+             ('${PNM_OTHER}', '${SCHOOL}', 'other@smoke.edu', 'Other', 'Recruit', 'interest_form', null, null);
+      insert into rush_candidates (id, chapter_id, display_name, origin, pnm_id, user_id, created_by)
+      values ('${PNM}', '${C}', 'Doomed User', 'pnm', '${PNM}', null, null),
+             ('${PNM_OLD}', '${C}', 'Doomed U', 'pnm', '${PNM_OLD}', null, null),
+             ('${PNM_OTHER}', '${C}', 'Other Recruit', 'pnm', '${PNM_OTHER}', null, null),
+             (gen_random_uuid(), '${C2}', 'Typed Name', 'manual', '${PNM}', null, '${OTHER}'),
+             (gen_random_uuid(), '${C2}', 'Doomed Joined', 'pnm', null, '${U}', null),
+             ('${LONE}', '${C2}', 'Doomed Lone', 'pnm', null, null, null);
+      insert into chapter_interest_forms (id, chapter_id, slug) values ('${LONE}', '${C2}', 'smokeform');
+      insert into interest_form_submissions (form_id, chapter_id, pnm_id, candidate_id, email, first_name, last_name, consent_version, consent_boxes)
+      values ('${LONE}', '${C2}', null, '${LONE}', 'doomed@example.com', 'Doomed', 'User', '1', '{agree_18}'),
+             ('${LONE}', '${C2}', '${PNM_OTHER}', '${PNM_OTHER}', 'other@smoke.edu', 'Other', 'Recruit', '1', '{agree_18}');
       -- Rename before deletion: the content rewrite must key on the card's own
       -- payload snapshot ('Doomed User'), not the live display name.
       update users set display_name = 'D' where id = '${U}';
@@ -288,9 +313,9 @@ console.log("\n=== Functional smoke: anonymize_user ===");
       {
         // #8769. `users_clear_contact_copies`, in both directions: the rows
         // stay, and nobody else's address or name goes with them.
-        name: "contact copies cleared: the member's address on invites and their connected Discord name, and only theirs",
+        name: "contact copies cleared: the member's address on invites and their connected Discord name and number, and only theirs",
         sql: `select (select json_object_agg(token, email order by token) from invites) as invites,
-                     (select json_object_agg(guild_name, connected_discord_username order by guild_name) from discord_connections) as discord`,
+                     (select json_object_agg(guild_name, connected_discord_username || ' ' || connected_discord_user_id order by guild_name) from discord_connections) as discord`,
         ok: (rows) =>
           JSON.stringify(rows[0]?.invites) ===
             JSON.stringify({
@@ -299,7 +324,27 @@ console.log("\n=== Functional smoke: anonymize_user ===");
               theirs: "friend@example.com",
             }) &&
           JSON.stringify(rows[0]?.discord) ===
-            JSON.stringify({ Ours: null, Theirs: "other.discord" }),
+            JSON.stringify({ Ours: null, Theirs: "other.discord 222" }),
+      },
+      {
+        // #8769, ifc-recruitment.md "Delete my recruitment information".
+        name: "recruitment information deleted: their records and forms go, their cards close without a name they gave",
+        sql: `select (select json_agg(school_email) from pnms where school_id = '${SCHOOL}') as records,
+                     (select json_agg(email) from interest_form_submissions where form_id = '${LONE}') as forms,
+                     (select json_agg(display_name || ':' || stage || ':' || coalesce(closed_reason, '') || ':' || (pnm_id is null)
+                                      order by display_name)
+                        from rush_candidates where id <> '${CAND}') as cards`,
+        ok: (rows) =>
+          JSON.stringify(rows[0]) ===
+          JSON.stringify({
+            records: ["other@smoke.edu"],
+            forms: ["other@smoke.edu"],
+            cards: [
+              "Other Recruit:new::false",
+              "Typed Name:closed:deleted_info:true",
+              ...Array(4).fill("Withdrawn prospect:closed:deleted_info:true"),
+            ],
+          }),
       },
       {
         // #3785. The fifth hand copy of the delete block (20261110220000).
