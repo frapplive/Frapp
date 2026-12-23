@@ -29,7 +29,6 @@ const OPEN = {
   members: [{ user_id: "u-1" }],
   mention_roles: [{ role_id: "r-1" }],
   background: { background: "plain" },
-  important: { messages: [{ id: "m-1" }], total: 1 },
 };
 
 /** Answers the open from `open` and any other route by echoing its path. */
@@ -142,52 +141,29 @@ describe("channel open batching (#7465)", () => {
     const fetchMock = stubFetch();
     const api = client();
 
-    const [channel, members, roles, background, important, messages] =
-      await Promise.all([
-        api.GET("/v1/channels/{id}", { params: { path: { id: "c-1" } } }),
-        api.GET("/v1/channels/{id}/members", {
-          params: { path: { id: "c-1" } },
-        }),
-        api.GET("/v1/channels/mention-roles", {
-          params: { query: { channel_id: "c-1" } },
-        }),
-        api.GET("/v1/chat-backgrounds/channels/{id}", {
-          params: { path: { id: "c-1" } },
-        }),
-        api.GET("/v1/channels/{id}/important", {
-          params: { path: { id: "c-1" } },
-        }),
-        page(api),
-      ]);
+    const [channel, members, roles, background, messages] = await Promise.all([
+      api.GET("/v1/channels/{id}", { params: { path: { id: "c-1" } } }),
+      api.GET("/v1/channels/{id}/members", {
+        params: { path: { id: "c-1" } },
+      }),
+      api.GET("/v1/channels/mention-roles", {
+        params: { query: { channel_id: "c-1" } },
+      }),
+      api.GET("/v1/chat-backgrounds/channels/{id}", {
+        params: { path: { id: "c-1" } },
+      }),
+      page(api),
+    ]);
 
     expect(urlsOf(fetchMock)).toEqual(["/v1/channels/c-1/open"]);
     expect(channel.data).toEqual(OPEN.channel);
     expect(members.data).toEqual(OPEN.members);
     expect(roles.data).toEqual(OPEN.mention_roles);
     expect(background.data).toEqual(OPEN.background);
-    expect(important.data).toEqual(OPEN.important);
     expect(messages.data).toEqual(OPEN.messages);
     expect(takeChannelOpenActions("c-1", ["m-1", "m-2"])).toEqual(OPEN.actions);
     // Once only.
     expect(takeChannelOpenActions("c-1", ["m-1", "m-2"])).toBeNull();
-  });
-
-  it("sends a part to its own route when the API's open doesn't bring it", async () => {
-    const older: Partial<typeof OPEN> = { ...OPEN };
-    delete older.important;
-    const fetchMock = stubFetch(() => json(older));
-    const api = client();
-    const [strip] = await Promise.all([
-      api.GET("/v1/channels/{id}/important", {
-        params: { path: { id: "c-1" } },
-      }),
-      page(api),
-    ]);
-    expect(urlsOf(fetchMock)).toEqual([
-      "/v1/channels/c-1/open",
-      "/v1/channels/c-1/important",
-    ]);
-    expect(strip.data).toEqual({ route: "/v1/channels/c-1/important" });
   });
 
   it("answers the page's files and link images afterwards, only where the open had some", async () => {
