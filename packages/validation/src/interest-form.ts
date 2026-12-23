@@ -68,7 +68,7 @@ export const INTEREST_FORM_AGREE_BOX = "agree_18";
  * change to {@link interestFormConsentText}'s words: the stored version
  * must name the words the person saw.
  */
-export const INTEREST_FORM_CONSENT_VERSION = "2026-12-22";
+export const INTEREST_FORM_CONSENT_VERSION = "2026-12-23";
 
 /**
  * Every version a person can have read, oldest first. A submission sends back
@@ -78,6 +78,7 @@ export const INTEREST_FORM_CONSENT_VERSION = "2026-12-22";
  */
 export const INTEREST_FORM_CONSENT_VERSIONS = [
   "2026-11-24",
+  "2026-12-22",
   INTEREST_FORM_CONSENT_VERSION,
 ] as const;
 
@@ -103,7 +104,8 @@ export interface ConsentNames {
  * The consent and privacy text above the submit button
  * (`ifc-recruitment.md` § Consent and privacy text), approved by Paul on
  * #5932 (2026-11-24), with what the council sees and shares reworded on
- * 2026-12-22 (#8788). Legal copy: don't reword it here, change the spec
+ * 2026-12-22 (#8788) and how long the emailed link works on 2026-12-23
+ * (#8925). Legal copy: don't reword it here, change the spec
  * first and bump {@link INTEREST_FORM_CONSENT_VERSION}.
  *
  * How the draft's placeholders fill:
@@ -139,7 +141,7 @@ export function interestFormConsentText(names: ConsentNames): ConsentRun[] {
     });
   }
   runs.push({
-    text: " Frapp stores this for them. You can withdraw from this chapter, or delete your recruitment information entirely, at any time from the link we email you. We don't ask for your grades here.",
+    text: " Frapp stores this for them. You can withdraw from this chapter, or delete your recruitment information entirely, from the link we email you. It works once and for a year, and after that you can write to team@frapp.live. We don't ask for your grades here.",
   });
   if (names.school) {
     runs.push({
@@ -163,7 +165,7 @@ export function councilFormConsentText(names: {
     { text: "By signing up, you share this information with " },
     { text: names.council, strong: true },
     {
-      text: ` at ${names.school} and the chapters you pick, so they can contact you about joining. Chapters don't see who else you picked. The council sees which chapters you picked, and which one you join. It can share these details with staff at ${names.school}. Frapp stores this for them. You can change your chapters, withdraw, or delete your recruitment information entirely, at any time from the links we email you. We don't ask for your grades here. If the council checks eligibility, you'll be asked to sign a separate release in Frapp, unless you've already signed one with ${names.school}. Either way, we'll tell you when your eligibility is checked, and you can revoke at any time.`,
+      text: ` at ${names.school} and the chapters you pick, so they can contact you about joining. Chapters don't see who else you picked. The council sees which chapters you picked, and which one you join. It can share these details with staff at ${names.school}. Frapp stores this for them. You can change your chapters, withdraw, or delete your recruitment information entirely, from the links we email you. The one that withdraws or deletes works once and for a year, and after that you can write to team@frapp.live. We don't ask for your grades here. If the council checks eligibility, you'll be asked to sign a separate release in Frapp, unless you've already signed one with ${names.school}. Either way, we'll tell you when your eligibility is checked, and you can revoke at any time.`,
     },
   ];
 }

@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  councilFormConsentText,
   INTEREST_FORM_AGREE_LABEL,
+  INTEREST_FORM_CONSENT_VERSION,
+  INTEREST_FORM_CONSENT_VERSIONS,
   interestFormConsentPlain,
   interestFormConsentText,
   interestFormSensitiveTopic,
@@ -25,7 +28,7 @@ describe("the interest form's consent text", () => {
       "By submitting, you share this information with Phi Gamma Delta at RPI so they can contact you about joining. " +
         "Your name, email, class year and phone also go to RPI IFC, the council Phi Gamma Delta belongs to on Frapp, which keeps one recruitment list for RPI. " +
         "The council sees which chapters you picked, and which one you join. It can share these details with staff at RPI. Other chapters don't see that you signed up here. " +
-        "Frapp stores this for them. You can withdraw from this chapter, or delete your recruitment information entirely, at any time from the link we email you. We don't ask for your grades here. " +
+        "Frapp stores this for them. You can withdraw from this chapter, or delete your recruitment information entirely, from the link we email you. It works once and for a year, and after that you can write to team@frapp.live. We don't ask for your grades here. " +
         "If the council checks eligibility, you'll be asked to sign a separate release in Frapp, unless you've already signed one with RPI. Either way, we'll tell you when your eligibility is checked, and you can revoke at any time.",
     );
   });
@@ -62,7 +65,31 @@ describe("the interest form's consent text", () => {
       }),
     ).toBe(
       "By submitting, you share this information with Phi Gamma Delta so they can contact you about joining. " +
-        "Frapp stores this for them. You can withdraw from this chapter, or delete your recruitment information entirely, at any time from the link we email you. We don't ask for your grades here.",
+        "Frapp stores this for them. You can withdraw from this chapter, or delete your recruitment information entirely, from the link we email you. It works once and for a year, and after that you can write to team@frapp.live. We don't ask for your grades here.",
+    );
+  });
+
+  it("is the council's own text on a council's form", () => {
+    expect(
+      councilFormConsentText({ council: "RPI IFC", school: "RPI" })
+        .map((run) => run.text)
+        .join(""),
+    ).toBe(
+      "By signing up, you share this information with RPI IFC at RPI and the chapters you pick, so they can contact you about joining. Chapters don't see who else you picked. " +
+        "The council sees which chapters you picked, and which one you join. It can share these details with staff at RPI. " +
+        "Frapp stores this for them. You can change your chapters, withdraw, or delete your recruitment information entirely, from the links we email you. The one that withdraws or deletes works once and for a year, and after that you can write to team@frapp.live. We don't ask for your grades here. " +
+        "If the council checks eligibility, you'll be asked to sign a separate release in Frapp, unless you've already signed one with RPI. Either way, we'll tell you when your eligibility is checked, and you can revoke at any time.",
+    );
+  });
+
+  it("keeps every version a person can have read, the newest last", () => {
+    expect(INTEREST_FORM_CONSENT_VERSIONS).toEqual([
+      "2026-11-24",
+      "2026-12-22",
+      "2026-12-23",
+    ]);
+    expect(INTEREST_FORM_CONSENT_VERSIONS.at(-1)).toBe(
+      INTEREST_FORM_CONSENT_VERSION,
     );
   });
 
