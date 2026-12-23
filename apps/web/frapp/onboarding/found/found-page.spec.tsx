@@ -7,8 +7,9 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { accentSwatchGroups, houseKey } from "@repo/hooks";
+import { accentSwatchGroups, FrappClientProvider, houseKey } from "@repo/hooks";
 import { FOUNDING_HOUSE_REREAD_MS } from "@repo/hooks/founding";
+import { fakeStartFunnel } from "@repo/hooks/test-start-funnel";
 import { FOUND_WORDS } from "@repo/validation";
 
 /**
@@ -36,6 +37,9 @@ const row = (over: Record<string, unknown> = {}) => ({
 const state = vi.hoisted(() => ({
   rows: [] as unknown[],
   searchError: false,
+  // One object until the next failure, as react-query keeps it.
+  searchFailure: Object.assign(new Error("down"), { statusCode: 503 }),
+  userId: "u1" as string | null,
   // No answer yet, or an earlier query's answer kept while this one's is out.
   searchPending: false,
   searchStale: false,
@@ -86,7 +90,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     isPending: state.searchPending,
     isFetching: state.searchPending || state.searchStale,
     isPlaceholderData: state.searchStale,
-    error: state.searchError ? new Error("down") : null,
+    error: state.searchError ? state.searchFailure : null,
     refetch: state.refetch,
   }),
   useCurrentUser: () => ({ data: { display_name: "Marcus Hale" } }),
@@ -104,6 +108,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 }));
 vi.mock("@/lib/auth/select-chapter", () => ({
   useSelectChapter: () => state.select,
+}));
+vi.mock("@/lib/auth/use-auth-user-id", () => ({
+  useAuthUserId: () => state.userId,
 }));
 vi.mock("@/lib/downscale-image", () => ({
   downscaleImage: async (image: unknown) => image,
@@ -135,6 +142,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   state.rows = [row()];
   state.searchError = false;
+  state.userId = "u1";
   state.searchPending = false;
   state.searchStale = false;
   state.house = undefined;
@@ -478,5 +486,175 @@ describe("Bring them in, and the rooms lighting", () => {
       screen.getByRole("button", { name: FOUND_WORDS.later }),
     );
     expect(state.replace).toHaveBeenCalledWith("/chat?channel=ch-ann");
+  });
+});
+
+describe("the start funnel (#8874)", () => {
+  const KTG = {
+    org_letters: "ΚΤΓ",
+    org_name: "Kappa Tau Gamma",
+    chapter_designation: "Cyprus",
+    university: "Cyprus-Rhodes University",
+    university_short: "CRU",
+  };
+  const ROW = /Kappa Tau Gamma · Cyprus/;
+  const reached = (step: string) => [`start-${step}`, { outcome: "reached" }];
+  const finished = (step: string) => [`start-${step}`, { outcome: "finished" }];
+  const failed = (step: string, reason: string) => [
+    `start-${step}`,
+    { outcome: "failed", reason },
+  ];
+  const picked = (how: string) => [
+    "start-find-chapter",
+    { outcome: "finished", how },
+  ];
+
+  const funnelled = () => {
+    const funnel = fakeStartFunnel();
+    const page = () => (
+      <FrappClientProvider client={funnel.client}>
+        <FoundPage />
+      </FrappClientProvider>
+    );
+    const { rerender } = render(page());
+    return { ...funnel, rerender: () => rerender(page()) };
+  };
+  const pickRow = async () => {
+    await search("Cyprus");
+    await userEvent.click(screen.getByRole("button", { name: ROW }));
+  };
+  const pressOpen = () =>
+    userEvent.click(
+      screen.getByRole("button", { name: FOUND_WORDS.open("Cyprus") }),
+    );
+  const typed = /Kappa|Cyprus|Rhodes|CRU|Casey|Rusty/;
+
+  beforeEach(() => {
+    state.rows = [row(KTG)];
+  });
+
+  it("follows a listed chapter to an open one, and sends none of its words", async () => {
+    const funnel = funnelled();
+    await pickRow();
+    await pressOpen();
+    await screen.findByRole("heading", {
+      name: FOUND_WORDS.openTitle("Cyprus"),
+    });
+    expect(funnel.events()).toEqual([
+      reached("find-chapter"),
+      picked("directory"),
+      reached("choose-look"),
+      finished("choose-look"),
+      reached("open-chapter"),
+      finished("open-chapter"),
+    ]);
+    expect(funnel.sent()).not.toMatch(typed);
+  });
+
+  it("counts a chapter typed in by hand as its own step", async () => {
+    const funnel = funnelled();
+    await userEvent.click(
+      screen.getByRole("button", { name: FOUND_WORDS.notListed }),
+    );
+    for (const [label, words] of [
+      [FOUND_WORDS.orgLabel, "Kappa Tau Gamma"],
+      [FOUND_WORDS.chapterLabel, "Rusty"],
+      [FOUND_WORDS.schoolLabel, "Cyprus-Rhodes University"],
+    ] as const) {
+      await userEvent.type(screen.getByRole("textbox", { name: label }), words);
+    }
+    await userEvent.click(
+      screen.getByRole("button", { name: FOUND_WORDS.next }),
+    );
+    expect(funnel.events()).toEqual([
+      reached("find-chapter"),
+      picked("by-hand"),
+      reached("describe-chapter"),
+      finished("describe-chapter"),
+      reached("choose-look"),
+    ]);
+    expect(funnel.sent()).not.toMatch(typed);
+  });
+
+  it("counts a chapter already on Frapp as a stop, and the link pasted from there as a way in", async () => {
+    state.rows = [row({ ...KTG, on_frapp: true })];
+    const funnel = funnelled();
+    await pickRow();
+    await userEvent.click(
+      screen.getByRole("button", { name: FOUND_WORDS.pasteLink }),
+    );
+    await userEvent.type(
+      screen.getByRole("textbox"),
+      "https://app.frapp.live/join?token=rusty123{Enter}",
+    );
+    expect(funnel.events()).toEqual([
+      reached("find-chapter"),
+      failed("find-chapter", "already_on_frapp"),
+      ["start-choose-way-in", { outcome: "finished", way: "paste-link" }],
+    ]);
+    expect(funnel.sent()).not.toMatch(/rusty/i);
+  });
+
+  it("counts a search that fails once, not once a render", async () => {
+    state.searchError = true;
+    const funnel = funnelled();
+    await search("Cyprus");
+    funnel.rerender();
+    expect(funnel.events()).toEqual([
+      reached("find-chapter"),
+      failed("find-chapter", "server"),
+    ]);
+    expect(funnel.sent()).not.toMatch(typed);
+  });
+
+  it("counts a retry as another attempt at opening, not a second look", async () => {
+    state.onboard.mockRejectedValueOnce({ statusCode: 429 });
+    const funnel = funnelled();
+    await pickRow();
+    await pressOpen();
+    await vi.waitFor(() => expect(said.toast).toHaveBeenCalled());
+    await pressOpen();
+    await screen.findByRole("heading", {
+      name: FOUND_WORDS.openTitle("Cyprus"),
+    });
+    expect(funnel.events().slice(3)).toEqual([
+      finished("choose-look"),
+      reached("open-chapter"),
+      failed("open-chapter", "rate_limited"),
+      reached("open-chapter"),
+      finished("open-chapter"),
+    ]);
+  });
+
+  it("counts a row founded meanwhile, and Find as reached again", async () => {
+    state.onboard.mockRejectedValueOnce({
+      statusCode: 409,
+      code: "chapter.already_on_frapp",
+    });
+    const funnel = funnelled();
+    await pickRow();
+    await pressOpen();
+    await screen.findByRole("heading", { name: FOUND_WORDS.findTitle });
+    expect(funnel.events().slice(-2)).toEqual([
+      failed("open-chapter", "already_on_frapp"),
+      reached("find-chapter"),
+    ]);
+  });
+
+  it("counts a chapter made but not switched into as opened", async () => {
+    state.select.mockResolvedValueOnce(false);
+    const funnel = funnelled();
+    await pickRow();
+    await pressOpen();
+    await vi.waitFor(() => expect(state.select).toHaveBeenCalled());
+    expect(funnel.events().at(-1)).toEqual(finished("open-chapter"));
+  });
+
+  it("sends nothing signed out", async () => {
+    state.userId = null;
+    const funnel = funnelled();
+    await pickRow();
+    await pressOpen();
+    expect(funnel.events()).toEqual([]);
   });
 });

@@ -155,6 +155,9 @@ export const SYMBOLS = {
   indent: "list-indent-increase",
   outdent: "list-indent-decrease",
   merge: "merge",
+  // The suggestions board (#8869): its door, and one Frapp is building.
+  suggestions: "message-square-plus",
+  building: "hammer",
   scan: "scan-search",
   // Status
   done: "circle-check",

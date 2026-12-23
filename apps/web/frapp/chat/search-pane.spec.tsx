@@ -2,8 +2,9 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SEARCH_MIN_QUERY_LENGTH, type SearchFilters } from "@repo/hooks";
+import { matchWords } from "@repo/hooks/lit-words";
 import { SIDE_PANE_WORDS, closeLabel } from "@repo/validation";
-import { lit, matchWords, SearchPane } from "./search-pane";
+import { lit, SearchPane } from "./search-pane";
 import { emojiSources, notoPath } from "@/tests/emoji";
 
 /**
@@ -23,18 +24,24 @@ const search = vi.hoisted(() => ({
   answer: {} as Answer,
 }));
 
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
+vi.mock("@repo/hooks/use-search", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-search")>()),
   useSearch: (query: string, filters?: SearchFilters) => {
     search.asked.push({ query, filters });
     return search.answer;
   },
+}));
+vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
   useChannels: () => ({
     data: [
       { id: "c1", name: "Brothers", type: "PUBLIC" },
       { id: "c2", name: "Cabinet", type: "PUBLIC" },
     ],
   }),
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
   useMemberDisplayNames: () => ({
     byId: { u1: "Elias Brandt", u2: "Ravi Shah", u3: "Sam 🏈" },
     nameFor: (id: string) =>

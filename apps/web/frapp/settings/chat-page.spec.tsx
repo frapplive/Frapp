@@ -1,9 +1,12 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   blocked: new Set<string>(),
+  /** People at other chapters, blocked on the suggestions board (#8869). */
+  others: [] as { id: string; created_at: string }[],
+  unblockOther: vi.fn(),
   status: "ready" as "ready" | "loading" | "unavailable",
   gifs: { enabled: true, ready: true, pending: false, failed: false },
   receipts: { enabled: false, ready: true, pending: false, failed: false },
@@ -35,6 +38,33 @@ vi.mock(
 vi.mock("@repo/hooks/use-chat-safety", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chat-safety")>()),
   useUnblockMember: () => ({ mutateAsync: state.unblock, isPending: false }),
+  useBlockedUserIds: () => ({
+    ids: state.blocked,
+    unblocked: new Set(),
+    isPaused: state.paused,
+    status: state.status,
+    retry: state.retry,
+    isRetrying: false,
+  }),
+}));
+vi.mock("@repo/hooks/use-suggestions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-suggestions")>()),
+  useSuggestionBlocks: () => ({ data: state.others }),
+  useUnblockSuggestionPerson: () => ({ mutateAsync: state.unblockOther }),
+}));
+vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chapters")>()),
+  useCurrentChapter: () => ({ data: { kind: "chapter" } }),
+}));
+const names = vi.hoisted(() => () => ({
+  nameFor: (id: string) =>
+    ({ u1: "Devin Okafor", u2: "Sam Whitlock" })[id] ?? null,
+  avatarFor: () => null,
+  avatarTintFor: () => null,
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
+  useMemberDisplayNames: names,
 }));
 vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({}) }));
 vi.mock("@/lib/providers/network-provider", () => ({
@@ -58,20 +88,7 @@ vi.mock("@repo/hooks", async () => {
       isError: state.settingsFailed,
       refetch: state.refetchSettings,
     }),
-    useBlockedUserIds: () => ({
-      ids: state.blocked,
-      unblocked: new Set(),
-      isPaused: state.paused,
-      status: state.status,
-      retry: state.retry,
-      isRetrying: false,
-    }),
-    useMemberDisplayNames: () => ({
-      nameFor: (id: string) =>
-        ({ u1: "Devin Okafor", u2: "Sam Whitlock" })[id] ?? null,
-      avatarFor: () => null,
-      avatarTintFor: () => null,
-    }),
+    useMemberDisplayNames: names,
     useUnblockMember: () => ({
       mutateAsync: state.unblock,
       isPending: false,
@@ -88,6 +105,7 @@ import { ChatPage } from "./chat-page";
 describe("Chat", () => {
   beforeEach(() => {
     state.blocked = new Set(["u2", "u1"]);
+    state.others = [];
     state.status = "ready";
     state.paused = false;
     state.settingsFailed = false;
@@ -102,12 +120,14 @@ describe("Chat", () => {
       state.setGifs,
       state.setReceipts,
       state.unblock,
+      state.unblockOther,
       toast,
       refreshMaskedCopies,
     ]) {
       fn.mockReset();
     }
     state.unblock.mockResolvedValue(undefined);
+    state.unblockOther.mockResolvedValue(undefined);
     window.localStorage.clear();
     resetChatDensityForTests();
   });
@@ -188,6 +208,26 @@ describe("Chat", () => {
       )!,
     );
     expect(state.unblock).toHaveBeenCalledWith("u1");
+  });
+
+  it("lists someone blocked on the suggestions board without a name, and unblocks them", async () => {
+    state.others = [{ id: "b1", created_at: "2026-12-19T12:00:00.000Z" }];
+    render(<ChatPage view="blocked" />);
+    expect(screen.getByText("Someone at another chapter")).toBeInTheDocument();
+    expect(screen.getByText(/^December 19/)).toBeInTheDocument();
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "Unblock" }).at(-1)!,
+    );
+    const ask = screen.getByRole("dialog", { name: "Unblock this person?" });
+    await userEvent.click(within(ask).getByRole("button", { name: "Unblock" }));
+    expect(state.unblockOther).toHaveBeenCalledWith("b1");
+    expect(state.unblock).not.toHaveBeenCalled();
+  });
+
+  it("counts them with the chapter's own", () => {
+    state.others = [{ id: "b1", created_at: "2026-12-19T12:00:00.000Z" }];
+    render(<ChatPage />);
+    expect(screen.getByText("3 members")).toBeInTheDocument();
   });
 
   it("says so with nobody blocked", async () => {

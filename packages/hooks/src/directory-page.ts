@@ -142,17 +142,6 @@ export function offeredSort(
   );
 }
 
-/**
- * The typed words to light in a name: lower-cased, each once, longest first,
- * since where two words match at one place the first in the list wins (as
- * search's `matchWords` orders them).
- */
-export function searchWords(typed: string): string[] {
-  return [...new Set(typed.toLowerCase().split(/\s+/))]
-    .filter((word) => word.length > 0)
-    .sort((a, b) => b.length - a.length);
-}
-
 /** The sort as the address writes it: today's short value where it has one. */
 export function sortAddressValue(sort: string): string {
   return (

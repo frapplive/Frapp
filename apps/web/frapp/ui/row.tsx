@@ -67,7 +67,7 @@ export type RowEmphasis = keyof typeof ROW_TITLE_CLASSES;
 const rowTitleClass = (emphasis: RowEmphasis, wrap = false) =>
   cn(
     "fr:block fr:text-left fr:text-body",
-    wrap ? "fr:line-clamp-2" : "fr:truncate",
+    !wrap && "fr:truncate",
     ROW_TITLE_CLASSES[emphasis],
   );
 
@@ -173,10 +173,11 @@ function RowFrame({
         ) : null}
       </div>
       {trailing ? (
-        // A mark alone is part of the row: a press on it opens the row.
+        // A mark alone is part of the row, as marks and counts in one
+        // `data-marks` are: a press on them opens the row.
         <div
           className={cn(
-            "fr:relative fr:ml-auto fr:flex fr:items-center fr:gap-2 fr:has-[>svg:only-child]:pointer-events-none",
+            "fr:relative fr:ml-auto fr:flex fr:items-center fr:gap-2 fr:has-[>[data-marks]:only-child]:pointer-events-none fr:has-[>svg:only-child]:pointer-events-none",
             trailingGives ? "fr:min-w-0" : "fr:shrink-0",
           )}
         >
@@ -338,6 +339,12 @@ export function Row({
 }) {
   const targetClass = rowTargetClass(emphasis, wrap);
   const recorded = pressAttributes(track ?? setting);
+  // Cut to two lines by a box of its own: a button never clamps its own words.
+  const words = wrap ? (
+    <span className="fr:line-clamp-2 fr:break-words">{title}</span>
+  ) : (
+    title
+  );
   return (
     <RowFrame
       menu={menu ? { entries: menu, label: menuLabel ?? "" } : undefined}
@@ -365,7 +372,7 @@ export function Row({
             aria-label={label}
             className={targetClass}
           >
-            {title}
+            {words}
           </a>
         ) : href ? (
           // A client navigation, as the sidebar's rows are: the window, the
@@ -377,7 +384,7 @@ export function Row({
             aria-label={label}
             className={targetClass}
           >
-            {title}
+            {words}
           </Link>
         ) : onOpen ? (
           <button
@@ -387,10 +394,10 @@ export function Row({
             aria-label={label}
             className={targetClass}
           >
-            {title}
+            {words}
           </button>
         ) : (
-          <div className={rowTitleClass(emphasis, wrap)}>{title}</div>
+          <div className={rowTitleClass(emphasis, wrap)}>{words}</div>
         )
       }
     />

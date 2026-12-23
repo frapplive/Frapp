@@ -18,12 +18,16 @@ import {
   ApiTags,
   ApiOperation,
   ApiOkResponse,
+  ApiServiceUnavailableResponse,
 } from '@nestjs/swagger';
 import {
   ChapterService,
   AUDITED_PROFILE_FIELDS,
 } from '../../application/services/chapter.service';
-import { ChapterOnboardingService } from '../../application/services/chapter-onboarding.service';
+import {
+  ChapterOnboardingService,
+  type OnboardedChapter,
+} from '../../application/services/chapter-onboarding.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
@@ -51,7 +55,6 @@ import { toChapterMemberView } from '../../application/services/chapter-member-v
 import { SystemPermissions } from '#domain/constants/permissions';
 import { CHAPTER_PROFILE_PERMISSIONS } from '@repo/validation';
 import { ARCHETYPES } from '@repo/org-archetypes';
-import type { Chapter } from '#domain/entities/chapter.entity';
 import {
   FeatureEvent,
   type FeatureEventInput,
@@ -94,10 +97,17 @@ export class ChapterController {
     summary:
       'Create and configure a chapter from the onboarding wizard (archetype, branding, default channels, welcome message)',
   })
-  @ApiCreatedResponse({ description: 'The chapter, created and configured.' })
+  @ApiCreatedResponse({
+    description:
+      "The chapter, created and configured. `already_started` is true when the founder's earlier try at the same chapter made it, and nothing was made this time (#8873).",
+  })
   @ApiConflictResponse({
     description:
       '`chapter.already_on_frapp`: a chapter on Frapp already links `directory_id`, so a second copy is refused (#6562).',
+  })
+  @ApiServiceUnavailableResponse({
+    description:
+      "`chapter.still_opening`: another try at the same chapter, the caller's own or not, is still setting it up. Try again in a moment.",
   })
   @FeatureEvent(
     'chapter-onboarded',
@@ -105,21 +115,29 @@ export class ChapterController {
       body,
       result,
       signInMethod,
-    }: FeatureEventInput<ChapterOnboardingDto, Chapter>) => ({
-      // The stored key, not the body's unvalidated string: onboarding resolves
-      // it through `getArchetype`, which falls back to `ifc`.
-      archetype:
-        result.org_archetype &&
-        Object.prototype.hasOwnProperty.call(ARCHETYPES, result.org_archetype)
-          ? result.org_archetype
-          : null,
-      from_directory: !!body.directory_id,
-      sign_in_method: signInMethod ?? null,
-    }),
+    }: FeatureEventInput<ChapterOnboardingDto, OnboardedChapter>) =>
+      // The try that made the chapter already sent it.
+      result.already_started
+        ? null
+        : {
+            // The stored key, not the body's unvalidated string: onboarding
+            // resolves it through `getArchetype`, which falls back to `ifc`.
+            archetype:
+              result.org_archetype &&
+              Object.prototype.hasOwnProperty.call(
+                ARCHETYPES,
+                result.org_archetype,
+              )
+                ? result.org_archetype
+                : null,
+            from_directory: !!body.directory_id,
+            sign_in_method: signInMethod ?? null,
+          },
     {
       chapterId: ({
         result,
-      }: FeatureEventInput<ChapterOnboardingDto, Chapter>) => result.id,
+      }: FeatureEventInput<ChapterOnboardingDto, OnboardedChapter>) =>
+        result.id,
     },
   )
   async onboard(

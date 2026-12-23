@@ -28,7 +28,12 @@ import {
 } from "@repo/hooks/profile-records";
 import { useProfileOpening } from "@repo/hooks/use-profile-opening";
 import { formatPhone } from "@repo/formatting";
-import { PREVIEW_WORDS, SHELL_WORDS, pointsTitle } from "@repo/validation";
+import {
+  PREVIEW_WORDS,
+  SHELL_WORDS,
+  SUGGESTION_WORDS,
+  pointsTitle,
+} from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { useChapterModules } from "../chat/chapter-modules";
 import { MemberRolesSheet } from "../directory/member-roles-sheet";
@@ -37,6 +42,7 @@ import {
   editProfilePath,
   settingsPageRoute,
 } from "../shell/places";
+import { useShellAccess } from "../shell/use-shell-access";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, space, text } from "../theme";
 import { CardBars, ProfileBars } from "./profile-bars";
@@ -76,7 +82,8 @@ import { usePointWords } from "@repo/hooks/use-point-words";
  *
  * The round gear in the corner holds the options, your profile's first
  * (Edit profile, Set a status, Pick your roles while there is one to
- * pick), then the app's (Settings, Appearance, What's new), the preview's
+ * pick), then the app's (Settings, Appearance, What's new, Suggestions for
+ * Frapp), the preview's
  * test screens on a build for development or a tester's account only, then
  * Leave preview and Sign out. The photo's own rows open from the photo.
  *
@@ -102,6 +109,7 @@ export function ProfileScreen({
   const words = usePointWords();
   const router = useRouter();
   const open = useShellNav();
+  const { council } = useShellAccess();
   const { signOut } = useAuthSession();
   const me = useCurrentUser();
   const profile = ownProfileOf(me.data);
@@ -206,6 +214,16 @@ export function ProfileScreen({
       icon: "news",
       onSelect: () => open(SHELL_PATHS.whatsNew),
     },
+    // A council's space has no board: the API serves it to chapters (#8869).
+    ...(council
+      ? []
+      : [
+          {
+            label: SUGGESTION_WORDS.door,
+            icon: "suggestions" as const,
+            onSelect: () => open(SHELL_PATHS.suggestions),
+          },
+        ]),
     ...testScreenEntries(__DEV__, open),
     "separator",
     {

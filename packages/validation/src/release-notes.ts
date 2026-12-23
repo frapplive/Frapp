@@ -76,6 +76,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "An invite's link now sits beside Send, with the day it stops working.",
       "A question you ask @Frapp in a channel is now kept as a thread you can come back to.",
       "Frapp Intelligence is now in your chat list, with your latest threads right under it.",
+      "Recruitment has a vote on bids by your chapter's own rules, in place of the old Vote button.",
+      "New Suggestions page: say what you'd like in Frapp, and upvote and comment on other chapters' ideas.",
     ],
     web: [
       "Text boxes on the web are now round and filled, like the ones on your phone.",

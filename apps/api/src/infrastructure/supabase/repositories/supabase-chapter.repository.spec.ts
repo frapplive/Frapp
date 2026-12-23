@@ -329,7 +329,7 @@ describe('SupabaseChapterRepository — tenant scope', () => {
     });
 
     // The daily ceiling on starting chapters counts an account's, wherever.
-    it('findStartedAtByUserSince lists the chapters one account started in the window', async () => {
+    it('findStartedByUserSince lists the chapters one account started in the window', async () => {
       const starter = '0c000000-0000-4000-8000-0000000000aa';
       const started = createTenantHarness({
         tables: {
@@ -359,13 +359,13 @@ describe('SupabaseChapterRepository — tenant scope', () => {
       const repoFor = new SupabaseChapterRepository(started.client);
 
       await expect(
-        repoFor.findStartedAtByUserSince(
+        repoFor.findStartedByUserSince(
           starter,
           new Date('2026-11-16T12:00:00.000Z'),
         ),
-      ).resolves.toEqual(['2026-11-17T09:00:00.000Z']);
+      ).resolves.toEqual([expect.objectContaining({ id: CHAPTER_A })]);
       await expect(
-        repoFor.findStartedAtByUserSince(
+        repoFor.findStartedByUserSince(
           starter,
           new Date('2026-11-17T10:00:00.000Z'),
         ),

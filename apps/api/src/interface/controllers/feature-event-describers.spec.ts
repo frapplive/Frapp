@@ -292,6 +292,11 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
         { body: {}, result: { id: 'c9', org_archetype: 'toString' } },
         { archetype: null, from_directory: false, sign_in_method: null },
       ],
+      [
+        'a second try at a chapter the first one made (#8873)',
+        { body: {}, result: { id: 'c9', already_started: true } },
+        null,
+      ],
     ],
   },
   'ChatReportController.fileReport': {

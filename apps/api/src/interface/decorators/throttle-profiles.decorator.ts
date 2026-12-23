@@ -117,3 +117,12 @@ export const ThrottlePublicSignUp = () =>
  */
 export const ThrottleSchoolShare = () =>
   Throttle({ write: { limit: 20, ttl: 60 * MINUTE_MS } });
+
+/**
+ * 20 a day: a write that emails Frapp's team each time, a suggestion or a
+ * report of one (#8869). The board counts ten suggestions a day by the rows it
+ * holds, so posting and deleting over and over passes that; this counts the
+ * asking.
+ */
+export const ThrottleTeamMail = () =>
+  Throttle({ write: { limit: 20, ttl: 24 * 60 * MINUTE_MS } });

@@ -1063,6 +1063,20 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
     calls: 1,
     entries: [MEMBER_TEXT],
   },
+  // The suggestions board (#8869): "Frapp answered" to a suggestion's writer
+  // and "built" to its upvoters too, over the title its writer gave it. The
+  // board has blocks of its own, and an upvoter who hid the writer isn't told.
+  'application/services/suggestion-team.service.ts': {
+    calls: 1,
+    entries: [
+      {
+        status: 'masked',
+        proof: {
+          pglite: "tells no upvoter who hid its writer that it's built",
+        },
+      },
+    ],
+  },
   // Marked done, confirmed, sent back.
   'application/services/task-completion.service.ts': {
     calls: 3,

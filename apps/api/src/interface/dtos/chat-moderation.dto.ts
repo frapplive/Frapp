@@ -1,5 +1,6 @@
 import { IsIn, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { REPORT_DETAILS_MAX_LENGTH } from '@repo/validation';
 import {
   CHAT_REPORT_REASONS,
   CHAT_REPORT_RESOLUTION_STATUSES,
@@ -10,13 +11,6 @@ import type {
   ChatReportResolutionStatus,
   ChatReportStatus,
 } from '#domain/entities/chat-moderation.entity';
-
-/**
- * Matches `chat_message_reports_details_len`. A cap rather than an unbounded
- * text field so a report cannot be used as a storage channel; exceeding it is a
- * 400 here instead of a 23514 surfacing as a 500.
- */
-const REPORT_DETAILS_MAX_LENGTH = 1000;
 
 export class CreateChatReportDto {
   @ApiProperty({

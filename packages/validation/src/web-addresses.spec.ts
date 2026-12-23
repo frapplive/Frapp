@@ -195,6 +195,7 @@ describe("new-look phone screens (#7609)", () => {
     "/preferences": ["section"],
     "/settings": ["tab", "page", "tool", "groups", "from", "focus"],
     "/backwork": ["panel"],
+    "/suggestions": ["view", "edit", "panel"],
   };
 
   it("names every parameter as a record's id or not", () => {

@@ -38,6 +38,7 @@ A line marked *(untested)* is built but no test pins it.
   - nudge cards and the nudge switch, and the Activity card arrangement
   - drafted minutes the member asked for or whose notes fed them, and their own meeting notes
   - requests for more time on a task, and asks for a meeting's minutes
+  - their upvotes on the suggestions board, and whom they blocked there
   - custom-field values, snoozed Activity rows and scheduled messages, which go with the `members` row
 - Their answers in votes on bids, and their places among a name's voters, go. The totals of a name already settled don't change, because they were stored when it was. A name still being voted on loses the answer and keeps its quorum.
 - Deleting an account counts as saying No to AI. The member's passages leave the chat index, and answers in other members' Ask chats that read their messages are taken out, at the next hourly pass rather than at once.
@@ -51,7 +52,7 @@ A line marked *(untested)* is built but no test pins it.
 
 ### What stays, on purpose
 
-- History stays under "Deleted User": points, attendance and excuses, messages, service entries, poll votes, reactions and invoices. Only points and messages are tested.
+- History stays under "Deleted User": points, attendance and excuses, messages, service entries, poll votes, reactions, invoices, and suggestions with their comments. Only points, messages and suggestions are tested.
 - Moderation reports stay, both those the person filed and those about them, with the reported words. Otherwise anyone could clear a report by deleting their account. Reports of AI answers are different: those the person made or is quoted in are deleted.
 - Blocks other members placed on the person stay, and only the person's own block list goes. Their messages stay too, so dropping those blocks would show them again to the people who blocked them.
 - A reported message's files are kept, even after the sender deletes the message, until every report on it resolves.
@@ -104,7 +105,7 @@ A line marked *(untested)* is built but no test pins it.
 - An event that names no chapter is dropped only when every chapter the person is in has opted out. It is sent when one of them hasn't, or when they are in none, because there is no single chapter to check.
 - The identity endpoint still answers for an opted-out chapter, because Sentry uses the same ids. The opt-out stops events, not identity.
 - Events say what someone did, never what they wrote: no message, document or transcript text and no personal details.
-- The deletion workflow in PostHog finds people, not hashes, so events from an account that never got a person profile are not deleted. The API can confirm only that the forget was delivered. An end-to-end deletion is still unproven (#709).
+- The deletion workflow in PostHog finds people, not hashes, so events from an account that never got a person profile are not deleted. Anyone who stops before having a chapter is in that group, with what the [start funnel](observability.md#start-funnel) recorded. The API can confirm only that the forget was delivered. An end-to-end deletion is still unproven (#709).
 
 ### Replay, dual-capture, and production ingest
 

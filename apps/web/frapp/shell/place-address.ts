@@ -17,8 +17,8 @@ import { PAGE_PATHS, PLACE_PATHS, shellPageFor } from "./pages";
  * - **A sidebar row** opens its place at the address it was left at
  *   (`usePlaceLink`). Pressed while the place is open, it goes to the place
  *   itself, as a phone's tab does, so there is always a way out of a folder.
- * - **Closing a form, Settings or What's new** goes back to the page it was
- *   opened over (`useReturnTo`), not to a fixed address.
+ * - **Closing a form, Settings, What's new or Suggestions** goes back to the
+ *   page it was opened over (`useReturnTo`), not to a fixed address.
  * - **A record's back arrow or X** (a file, minutes, an event, a member)
  *   goes back to where the record was opened from (`useOpenedFrom`), however
  *   the member got back to the record itself. One open beside its place's
@@ -82,6 +82,7 @@ const CALENDAR_VIEWS: readonly string[] = ["calendar:view", "calendar:tasks"];
 const WINDOW_PATHS: readonly string[] = [
   PAGE_PATHS.settings,
   PAGE_PATHS.whatsNew,
+  PAGE_PATHS.suggestions,
   "/backwork/upload",
 ];
 

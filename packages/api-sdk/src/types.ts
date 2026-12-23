@@ -6623,6 +6623,275 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A page of the suggestions every chapter reads */
+        get: operations["SuggestionController_list_v1"];
+        put?: never;
+        /**
+         * Post a suggestion, with your upvote on it
+         * @description 429 `suggestion.daily_limit` past ten in a day.
+         */
+        post: operations["SuggestionController_post_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/suggestions/matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Up to three suggestions that already ask for what is typed */
+        get: operations["SuggestionController_matches_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/suggestions/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * People at other chapters you blocked here, without who they are
+         * @description Someone in your own chapter is in `GET /v1/chat/blocks` instead.
+         */
+        get: operations["SuggestionController_blocks_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/suggestions/blocks/{blockId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Unblock someone at another chapter */
+        delete: operations["SuggestionController_unblock_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/suggestions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One suggestion and its comments
+         * @description A merged one answers as the one it went into, under that id. 404 `suggestion.not_found`, also for one by someone you blocked.
+         */
+        get: operations["SuggestionController_read_v1"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete your own suggestion, with its upvotes and comments
+         * @description When someone else's was merged into it, theirs takes its place, with the other upvotes and comments.
+         */
+        delete: operations["SuggestionController_delete_v1"];
+        options?: never;
+        head?: never;
+        /** Change your own suggestion */
+        patch: operations["SuggestionController_edit_v1"];
+        trace?: never;
+    };
+    "/v1/suggestions/{id}/upvote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Upvote it */
+        put: operations["SuggestionController_upvote_v1"];
+        post?: never;
+        /** Take your upvote back */
+        delete: operations["SuggestionController_removeUpvote_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/suggestions/{id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Comment, to every chapter */
+        post: operations["SuggestionController_comment_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/suggestions/{id}/comments/{commentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete your own comment, or anyone's as Frapp's team */
+        delete: operations["SuggestionController_deleteComment_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/suggestions/{id}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report a suggestion or a comment to Frapp's team
+         * @description Emailed to the team; the chapter's officers never see it. The same words reported again by the same person change nothing.
+         */
+        post: operations["SuggestionController_report_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/suggestions/{id}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Block whoever wrote a suggestion or a comment
+         * @description Someone in your own chapter is blocked in chat too. Someone at another chapter is blocked here, and the answer never says who.
+         */
+        post: operations["SuggestionController_block_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/suggestions/{id}/team/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer as Frapp
+         * @description Its writer is told. The answer never says who wrote it.
+         */
+        post: operations["SuggestionTeamController_answer_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/suggestions/{id}/team/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Say where it stands
+         * @description `built` tells its writer and everyone who upvoted it.
+         */
+        patch: operations["SuggestionTeamController_setState_v1"];
+        trace?: never;
+    };
+    "/v1/suggestions/{id}/team/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge it into another that asks for the same thing
+         * @description Its upvotes and comments move, and its words become its writer's comment there. It can't be undone. 409 `suggestion.merge_refused` when either is gone. Answers the one that stays.
+         */
+        post: operations["SuggestionTeamController_merge_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/suggestions/{id}/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Take it off the board for every chapter */
+        delete: operations["SuggestionTeamController_remove_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/documents/upload-url": {
         parameters: {
             query?: never;
@@ -16999,6 +17268,143 @@ export interface components {
             /** @description The minutes it counts for once stopped. */
             total_foreground_minutes: number;
         };
+        /** @enum {string} */
+        SuggestionView: "unanswered" | "top" | "new" | "yours";
+        /** @enum {string} */
+        SuggestionState: "open" | "building" | "built" | "closed";
+        SuggestionPersonDto: {
+            /** Format: uuid */
+            user_id: string;
+            name: string;
+            avatar_url: string | null;
+            /** @description Null for anyone but Frapp's team. */
+            chapter_name: string | null;
+        };
+        SuggestionCardDto: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            state: components["schemas"]["SuggestionState"];
+            /** Format: date-time */
+            created_at: string;
+            mine: boolean;
+            /** @description Who suggested it, for their own chapter and Frapp's team; null for anyone else, with nothing else said about them. */
+            author: components["schemas"]["SuggestionPersonDto"] | null;
+            upvotes: number;
+            upvoted: boolean;
+            /** @description How many upvotes are the caller's own chapter's. */
+            own_chapter_upvotes: number;
+            /** @description Up to three of those, the caller first. */
+            own_chapter_upvoters: components["schemas"]["SuggestionPersonDto"][];
+            /** @description How many chapters upvoted it; null but for Frapp's team. */
+            upvote_chapters: number | null;
+            comments: number;
+            /** @description Whether Frapp has answered. */
+            answered: boolean;
+        };
+        SuggestionPageDto: {
+            /** @description Whether the caller is on Frapp's team. */
+            team: boolean;
+            /** @description The view these are. */
+            view: components["schemas"]["SuggestionView"];
+            items: components["schemas"]["SuggestionCardDto"][];
+            /** @description How many this view, or this search, holds. */
+            matching: number;
+            /** @description How many there are in all. */
+            total: number;
+            /** @description How many wait on an answer; null but for Frapp's team. */
+            unanswered: number | null;
+            next_offset: number | null;
+        };
+        SuggestionBlockDto: {
+            /**
+             * Format: uuid
+             * @description The block's own id. Who it is stays unsaid.
+             */
+            id: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        WriteSuggestionDto: {
+            /** @example Pin messages in a channel */
+            title: string;
+            details: string | null;
+        };
+        SuggestionCommentDto: {
+            /** Format: uuid */
+            id: string;
+            body: string;
+            /** Format: date-time */
+            created_at: string;
+            mine: boolean;
+            /** @description Frapp's answer. */
+            from_team: boolean;
+            /** @description Tells unnamed people in one thread apart: 0 is who suggested it. Null on Frapp's answer. */
+            person: number | null;
+            author: components["schemas"]["SuggestionPersonDto"] | null;
+        };
+        SuggestionChapterDto: {
+            name: string;
+            upvotes: number;
+        };
+        SuggestionDto: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            state: components["schemas"]["SuggestionState"];
+            /** Format: date-time */
+            created_at: string;
+            mine: boolean;
+            /** @description Who suggested it, for their own chapter and Frapp's team; null for anyone else, with nothing else said about them. */
+            author: components["schemas"]["SuggestionPersonDto"] | null;
+            upvotes: number;
+            upvoted: boolean;
+            /** @description How many upvotes are the caller's own chapter's. */
+            own_chapter_upvotes: number;
+            /** @description Up to three of those, the caller first. */
+            own_chapter_upvoters: components["schemas"]["SuggestionPersonDto"][];
+            /** @description How many chapters upvoted it; null but for Frapp's team. */
+            upvote_chapters: number | null;
+            comments: number;
+            /** @description Whether Frapp has answered. */
+            answered: boolean;
+            details: string | null;
+            /** Format: date-time */
+            edited_at: string | null;
+            thread: components["schemas"]["SuggestionCommentDto"][];
+            /** @description Upvotes from each chapter, most first; null but for Frapp's team. */
+            chapters: components["schemas"]["SuggestionChapterDto"][] | null;
+        };
+        WriteSuggestionCommentDto: {
+            body: string;
+        };
+        ReportSuggestionDto: {
+            /**
+             * Format: uuid
+             * @description The comment’s writer; without it, the suggestion’s.
+             */
+            comment_id?: string;
+            /** @enum {string} */
+            reason: "spam" | "harassment" | "hate" | "violence" | "sexual" | "self_harm" | "other";
+            details?: string;
+        };
+        BlockSuggestionPersonDto: {
+            /**
+             * Format: uuid
+             * @description The comment’s writer; without it, the suggestion’s.
+             */
+            comment_id?: string;
+        };
+        SetSuggestionStateDto: {
+            state: components["schemas"]["SuggestionState"];
+        };
+        MergeSuggestionDto: {
+            /**
+             * Format: uuid
+             * @description The one that stays.
+             */
+            into_id: string;
+        };
         RequestDocumentUploadUrlDto: {
             /** @description Original filename */
             filename: string;
@@ -21103,7 +21509,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The chapter, created and configured. */
+            /** @description The chapter, created and configured. `already_started` is true when the founder's earlier try at the same chapter made it, and nothing was made this time (#8873). */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -21112,6 +21518,13 @@ export interface operations {
             };
             /** @description `chapter.already_on_frapp`: a chapter on Frapp already links `directory_id`, so a second copy is refused (#6562). */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `chapter.still_opening`: another try at the same chapter, the caller's own or not, is still setting it up. Try again in a moment. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -34919,6 +35332,570 @@ export interface operations {
                 content: {
                     "application/json": Record<string, never>[];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SuggestionController_list_v1: {
+        parameters: {
+            query?: {
+                /** @description Without it, the view the board opens on: `unanswered` for Frapp's team, `top` for anyone else, for whom `unanswered` is empty. Ignored with `q`, which looks through all of them. */
+                view?: components["schemas"]["SuggestionView"];
+                q?: string;
+                /** @description The last page’s `next_offset`. */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionPageDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SuggestionController_post_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WriteSuggestionDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SuggestionController_matches_v1: {
+        parameters: {
+            query: {
+                /** @description What has been typed so far. */
+                text: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionCardDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SuggestionController_blocks_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionBlockDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SuggestionController_unblock_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                blockId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SuggestionController_read_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SuggestionController_delete_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SuggestionController_edit_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WriteSuggestionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SuggestionController_upvote_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SuggestionController_removeUpvote_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SuggestionController_comment_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WriteSuggestionCommentDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SuggestionController_deleteComment_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SuggestionController_report_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportSuggestionDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SuggestionController_block_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlockSuggestionPersonDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SuggestionTeamController_answer_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WriteSuggestionCommentDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SuggestionTeamController_setState_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetSuggestionStateDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SuggestionTeamController_merge_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergeSuggestionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SuggestionTeamController_remove_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

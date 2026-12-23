@@ -45,6 +45,7 @@ describe("notificationScreensForPathname", () => {
       taskId: "t-1",
       candidateId: "c-1",
       voteId: "v-1",
+      suggestionId: "s-1",
     };
     for (const screen of [
       "events",
@@ -58,6 +59,7 @@ describe("notificationScreensForPathname", () => {
       "rush",
       "bid_vote",
       "ai_suggestions",
+      "suggestions",
       // The weekly recap push (#4985).
       "activity",
     ]) {
