@@ -46,6 +46,7 @@ import { matchesWordStarts } from "@repo/hooks/fuzzy-match";
 import { useKeptView } from "@repo/hooks/kept-view";
 import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
 import type { RushSignupCode } from "@repo/hooks/rush-signups";
+import { useRunningRushBidVote } from "@repo/hooks/use-rush-bid-vote";
 import { WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { useChapterModules, usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
@@ -62,6 +63,8 @@ import { LinkButton } from "../ui/section-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard } from "../ui/states";
+import { BidVotePage } from "./bid-vote-page";
+import { BidVoteBanner, BidVoteLink } from "./bid-vote-start";
 import { Board } from "./board";
 import { CodeCard } from "./code-card";
 import { AddProspectDialog, ClosedReasonDialog } from "./dialogs";
@@ -73,6 +76,7 @@ import { RecruitmentSummary } from "./summary";
 
 const PROSPECT_PARAM = WEB_ADDRESS_PARAMS.rush.prospect;
 const VIEW_PARAM = WEB_ADDRESS_PARAMS.rush.view;
+const VOTE_PARAM = WEB_ADDRESS_PARAMS.rush.vote;
 /**
  * Today's Follow up view, `/rush?view=follow-up` (#7713): in the new look
  * the Follow-up filter, on when the page first reads the address. Today's
@@ -89,6 +93,15 @@ const VIEWS = [
   { value: "summary", label: RUSH_BOARD_WORDS.summary },
   { value: "signups", label: RUSH_BOARD_WORDS.signups },
 ] as const satisfies readonly { value: View; label: string }[];
+
+/**
+ * Recruitment, or at `?vote=<id>` the chapter's vote on bids (#7674), which
+ * a voter opens with or without the page it is under.
+ */
+export function RecruitmentPage() {
+  const voteId = useSearchParams().get(VOTE_PARAM);
+  return voteId ? <BidVotePage voteId={voteId} /> : <Pipeline />;
+}
 
 /**
  * Recruitment in the new look (#6457, step 3G1 #7360): under More on web,
@@ -126,8 +139,12 @@ const VIEWS = [
  * The page's reads need the `rush` module on, plus `members:view` and
  * `rush:view`, the same rule that draws More's row (`shellPlaces`); without
  * them the page says why in one line.
+ *
+ * While the chapter votes on bids, a row over every view opens the vote for
+ * whoever has a part in it; whoever runs votes starts one from Bid ready on
+ * the board (#7674).
  */
-export function RecruitmentPage() {
+function Pipeline() {
   const router = useRouter();
   const params = useSearchParams();
   const single = useWindowForm() !== "wide";
@@ -140,6 +157,9 @@ export function RecruitmentPage() {
   const modules = useChapterModules();
   const moduleOn = modules.status === "ready" && modules.isEnabled("rush");
   const pipeline = useRushPipeline({ enabled: access.view && moduleOn });
+  const runningVote = useRunningRushBidVote({
+    enabled: access.view && moduleOn,
+  }).data?.vote;
   const hold = usePaidWriteHold();
   const [layout, setLayout] = useListLayout("rush");
   // A link's ask wins over how the page was left.
@@ -187,6 +207,8 @@ export function RecruitmentPage() {
     if (openId) replaceAddress(changes);
     else pushAddress(changes);
   };
+  const openVote = (voteId: string) =>
+    pushAddress({ [VOTE_PARAM]: voteId, [PROSPECT_PARAM]: null });
   const prospectBack = useRecordBack({
     to: term,
     onBack: () => closeAddress([PROSPECT_PARAM]),
@@ -473,6 +495,9 @@ export function RecruitmentPage() {
           onClose={page.closes ? onClose : undefined}
         />
         <PaneBody keep={`recruitment:${view}`}>
+          {working && runningVote ? (
+            <BidVoteBanner vote={runningVote} onOpen={openVote} />
+          ) : null}
           {narrows ? <ActiveFilterChips filters={filters} /> : null}
           {body ??
             (data && view === "summary" ? (
@@ -563,6 +588,16 @@ export function RecruitmentPage() {
                     }
                     onMarkJoined={(candidate) =>
                       marks.mark("joined", candidate)
+                    }
+                    bidReadyAction={
+                      <BidVoteLink
+                        runs={access.runVote}
+                        running={runningVote}
+                        candidates={candidates}
+                        stages={data.stages}
+                        hold={hold.hold}
+                        onOpen={openVote}
+                      />
                     }
                     empty={candidates.length === 0 ? noneYet : undefined}
                   />

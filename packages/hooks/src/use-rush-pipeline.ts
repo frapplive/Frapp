@@ -690,6 +690,8 @@ export function useSaveRushSettings() {
   const invalidate = useRushInvalidate();
   return useMutation({
     mutationKey: ["rush", "save-settings"],
+    // One at a time, so of two quick changes the later one is what stays.
+    scope: { id: "rush-save-settings" },
     mutationFn: async (patch: RushSettingsPatch) => {
       const { data, error } = await client.PUT("/v1/rush/settings", {
         body: patch,

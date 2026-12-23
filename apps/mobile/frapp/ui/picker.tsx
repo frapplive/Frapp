@@ -113,6 +113,15 @@ export type PickerOption<T extends string> = {
   detail?: string;
   /** A dot, a face, a symbol. */
   lead?: ReactNode;
+  /** A quiet figure at the row's end: how many hold a role. */
+  end?: string;
+  /** All of the row for a screen reader, when its label and figure aren't. */
+  spoken?: string;
+  /**
+   * Why picking it does nothing now (the last role a `MultiPicker` keeps).
+   * Said under the option once it is pressed.
+   */
+  held?: string;
   /**
    * The heading of the run of options it starts or continues: Ask's event
    * list reads "Coming up", then "Earlier", as web's does.
@@ -176,49 +185,119 @@ export function Picker<T extends string>({
   disabled = false,
   says,
 }: PickerProps<T>) {
-  const [open, setOpen] = useState(false);
-  const pill = useRef<View>(null);
-  const [beside, setBeside] = useState<Box | null>(null);
-  const short = options.length <= PICKER_SEARCH_PAST;
   const current = options.find((option) => option.value === value) ?? null;
-  const pick = (next: T) => {
+  return (
+    <PillAndList
+      label={label}
+      pill={{
+        shown: current ? (says?.(current) ?? current.label) : null,
+        placeholder,
+        size: step,
+        lead: current?.lead,
+        disabled,
+      }}
+      short={options.length <= PICKER_SEARCH_PAST}
+      list={(beside, close) => (
+        <PickerList
+          value={value}
+          options={options}
+          beside={beside}
+          onPick={(next) => {
+            close();
+            if (next !== value) onChange(next);
+          }}
+        />
+      )}
+    />
+  );
+}
+
+/**
+ * Picks several values from a list, which stays open and ticks each one as it
+ * is pressed; every press is its own commit. `shown` is what the pill says of
+ * them: the one picked by name, or how many. Otherwise it is a `Picker`, and
+ * the twin of web's.
+ */
+export function MultiPicker<T extends string>({
+  shown,
+  picked,
+  onToggle,
+  options,
+  placeholder,
+  label,
+  disabled = false,
+}: Pick<PickerProps<T>, "options" | "placeholder" | "label" | "disabled"> & {
+  shown: string | null;
+  picked: (value: T) => boolean;
+  onToggle: (value: T) => void;
+}) {
+  return (
+    <PillAndList
+      label={label}
+      pill={{ shown, placeholder, disabled }}
+      short={options.length <= PICKER_SEARCH_PAST}
+      list={(beside) => (
+        <PickerList
+          value={null}
+          options={options}
+          checked={picked}
+          beside={beside}
+          onPick={onToggle}
+        />
+      )}
+    />
+  );
+}
+
+/** A picker's pill and the list it opens: beside it, or in a sheet. */
+function PillAndList({
+  label,
+  pill,
+  short,
+  list,
+}: {
+  label: string;
+  pill: Omit<PickerPillProps, "label" | "held" | "onPress">;
+  /** Few enough choices to open beside the pill. */
+  short: boolean;
+  list: (beside: boolean, close: () => void) => ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<View>(null);
+  const [beside, setBeside] = useState<Box | null>(null);
+  const close = () => {
     setOpen(false);
     setBeside(null);
-    if (next !== value) onChange(next);
   };
   return (
     <>
-      <View ref={pill} collapsable={false} style={styles.anchor}>
+      <View ref={anchor} collapsable={false} style={styles.anchor}>
         <PickerPill
-          shown={current ? (says?.(current) ?? current.label) : null}
-          placeholder={placeholder}
+          {...pill}
           label={label}
-          size={step}
-          lead={current?.lead}
           held={open || beside !== null}
-          disabled={disabled}
           onPress={() =>
-            short ? openBeside(pill.current, setBeside) : setOpen(true)
+            short ? openBeside(anchor.current, setBeside) : setOpen(true)
           }
         />
       </View>
       <Beside
         at={beside}
         label={label}
-        onClose={() => setBeside(null)}
+        onClose={close}
         style={styles.besideList}
       >
-        <PickerList value={value} options={options} onPick={pick} beside />
+        {list(true, close)}
       </Beside>
       <Sheet
         track="picker: label"
         scrolls={false}
         edge="flush"
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={close}
         title={label}
       >
-        <PickerList value={value} options={options} onPick={pick} />
+        {list(false, close)}
       </Sheet>
     </>
   );
@@ -262,6 +341,10 @@ export function PickerList<T extends string>({
   inline?: boolean;
 }) {
   const [query, setQuery] = useState("");
+  // The held option that was pressed, which then says why it is held.
+  const [asked, setAsked] = useState<T | null>(null);
+  // The figures line up whether or not their rows are ticked.
+  const figures = options.some((option) => option.end !== undefined);
   const searches = search !== undefined || options.length > PICKER_SEARCH_PAST;
   const shown = useMemo(
     () => matchingOptions(options, query),
@@ -284,15 +367,21 @@ export function PickerList<T extends string>({
   }, [shown]);
   const row = (item: PickerOption<T>) => {
     const picked = checked ? checked(item.value) : item.value === value;
+    const detail = item.held && asked === item.value ? item.held : item.detail;
     return (
       <Pressable
         key={item.value}
-        accessibilityRole="radio"
-        accessibilityLabel={
-          item.detail ? `${item.label}. ${item.detail}` : item.label
-        }
+        accessibilityRole={checked ? "checkbox" : "radio"}
+        accessibilityLabel={[
+          item.spoken ?? item.label,
+          item.held ?? item.detail,
+        ]
+          .filter(Boolean)
+          .join(". ")}
         accessibilityState={{ checked: picked }}
         onPress={() => {
+          setAsked(item.held ? item.value : null);
+          if (item.held) return;
           selectionHaptic();
           onPick(item.value);
         }}
@@ -310,13 +399,18 @@ export function PickerList<T extends string>({
           >
             {item.label}
           </Text>
-          {item.detail ? (
+          {detail ? (
             <Text numberOfLines={1} style={styles.optionDetail}>
-              {item.detail}
+              {detail}
             </Text>
           ) : null}
         </View>
-        {picked ? <Symbol name="check" size="small" tint={color.text} /> : null}
+        {item.end ? <Text style={styles.optionEnd}>{item.end}</Text> : null}
+        {picked ? (
+          <Symbol name="check" size="small" tint={color.text} />
+        ) : figures ? (
+          <View style={styles.noCheck} />
+        ) : null}
       </Pressable>
     );
   };
@@ -441,6 +535,12 @@ const styles = StyleSheet.create({
   optionLabel: { ...text("bodyLarge", "medium"), color: color.text },
   optionPicked: { ...text("bodyLarge", "semibold"), color: color.text },
   optionDetail: { ...text("meta"), color: color.textMuted },
+  optionEnd: {
+    ...text("bodyLarge"),
+    color: color.textMuted,
+    fontVariant: ["tabular-nums"],
+  },
+  noCheck: { width: size.iconSmall },
   // A run's heading, as a sheet's section heading reads.
   heading: {
     ...text("meta", "semibold"),

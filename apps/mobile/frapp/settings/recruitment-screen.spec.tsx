@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   on: true,
   offline: false,
   pipelineFailed: false,
+  voteRoles: ["actives"] as string[],
   settingsSave: vi.fn(),
   formUpdate: vi.fn(),
   stagesSave: vi.fn(),
@@ -126,6 +127,12 @@ vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
       contacts_role_id: null,
       contacts_role_skipped: [],
       card_channel_id: null,
+      vote_role_ids: state.voteRoles,
+      vote_member_count: 3,
+      vote_quorum_percent: 50,
+      vote_pass_percent: 60,
+      vote_can_abstain: true,
+      vote_names_seen_by: "runner",
     }),
   useSaveRushSettings: () => mutation(state.settingsSave),
   useSaveRushStages: () => mutation(state.stagesSave),
@@ -160,7 +167,19 @@ vi.mock("@repo/hooks/use-interest-form", async (importOriginal) => ({
 vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useRoles: () =>
-    query([{ id: "pledge", name: "New member", permissions: [] }]),
+    query([
+      { id: "actives", name: "Actives", permissions: [] },
+      { id: "pledge", name: "New member", permissions: [] },
+    ]),
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useMembers: () =>
+    query([
+      { role_ids: ["actives"] },
+      { role_ids: ["actives"] },
+      { role_ids: ["actives", "pledge"] },
+    ]),
 }));
 vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -173,6 +192,7 @@ import { StagesScreen, TagsScreen } from "@/frapp/settings/recruitment-lists";
 import { RecruitmentScreen } from "@/frapp/settings/recruitment-screen";
 import { AboutMark } from "@/frapp/ui/about-mark";
 import { FrappUi } from "@/frapp/ui/provider";
+import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 
 /** Settings › Chapter › Recruitment on the phone (3F9, #7451). */
@@ -184,6 +204,7 @@ describe("the phone's Chapter › Recruitment", () => {
     state.on = true;
     state.offline = false;
     state.pipelineFailed = false;
+    state.voteRoles = ["actives"];
     for (const fn of [state.settingsSave, state.formUpdate, state.createTag]) {
       fn.mockResolvedValue({});
     }
@@ -238,14 +259,122 @@ describe("the phone's Chapter › Recruitment", () => {
     ).toBeGreaterThanOrEqual(2);
   });
 
-  it("asks for the role a prospect is invited to, and no bid rules", async () => {
+  it("asks for the role a prospect is invited to, and for no class", async () => {
     await draw(<RecruitmentScreen />);
     const said = screenText(tree!);
     expect(said).toContain(RECRUITMENT_WORDS.joining.label);
-    expect(said).not.toMatch(/bid|class/i);
+    expect(said).not.toMatch(/class/i);
     expect(
       tree!.root.findAllByType(AboutMark).map((mark) => mark.props.word),
     ).toContain(RECRUITMENT_WORDS.joining.footnote);
+  });
+
+  describe("Voting on bids (#7674)", () => {
+    const VOTING = RECRUITMENT_WORDS.voting;
+    const { press } = pressByLabel(() => tree!);
+
+    it("comes first, each rule with what it is now", async () => {
+      await draw(<RecruitmentScreen />);
+      const said = screenText(tree!);
+      const at = [
+        VOTING.heading,
+        VOTING.who,
+        "Actives",
+        VOTING.quorum,
+        VOTING.quorumOf(2, 3),
+        VOTING.pass,
+        VOTING.abstain,
+        VOTING.namesSeenBy,
+        VOTING.namesSeenByOptions.runner,
+        "Needs follow-up after",
+      ].map((words) => said.indexOf(words));
+      expect(at).not.toContain(-1);
+      expect(at).toEqual([...at].sort((a, b) => a - b));
+      expect(named("Quorum (%)", "onChangeText").props.value).toBe("50");
+      expect(named(`${VOTING.pass} (%)`, "onChangeText").props.value).toBe(
+        "60",
+      );
+    });
+
+    it("adds a voting role, and keeps the last one", async () => {
+      await draw(<RecruitmentScreen />);
+      await press(`${VOTING.who}, Actives`);
+      await press("Actives, 3 people. One role has to vote");
+      expect(state.settingsSave).not.toHaveBeenCalled();
+      expect(screenText(tree!)).toContain(VOTING.whoLast);
+      await press("New member, 1 person");
+      expect(state.settingsSave).toHaveBeenCalledWith({
+        vote_role_ids: ["actives", "pledge"],
+      });
+    });
+
+    it("counts the roles once there are two", async () => {
+      state.voteRoles = ["actives", "pledge"];
+      await draw(<RecruitmentScreen />);
+      expect(screenText(tree!)).toContain("2 roles");
+    });
+
+    it("saves a quorum, and says one that is out of range", async () => {
+      await draw(<RecruitmentScreen />);
+      const box = () =>
+        tree!.root.find(
+          (node) =>
+            typeof node.props.onChangeText === "function" &&
+            String(node.props.accessibilityLabel).startsWith("Quorum (%)"),
+        );
+      await act(async () => box().props.onChangeText("0"));
+      await act(async () => box().props.onSubmitEditing());
+      expect(state.settingsSave).not.toHaveBeenCalled();
+      expect(screenText(tree!)).toContain("Pick from 1 to 100 percent.");
+      await act(async () => box().props.onChangeText("40"));
+      await act(async () => box().props.onSubmitEditing());
+      expect(state.settingsSave).toHaveBeenCalledWith({
+        vote_quorum_percent: 40,
+      });
+    });
+
+    it("saves abstaining and who can see who voted, and says a failure", async () => {
+      await draw(<RecruitmentScreen />);
+      await act(async () =>
+        named(VOTING.abstain, "onValueChange").props.onValueChange(false),
+      );
+      expect(state.settingsSave).toHaveBeenLastCalledWith({
+        vote_can_abstain: false,
+      });
+      state.settingsSave.mockRejectedValue(new Error("boom"));
+      await press(`${VOTING.namesSeenBy}, ${VOTING.namesSeenByOptions.runner}`);
+      await press(VOTING.namesSeenByOptions.everyone);
+      expect(state.settingsSave).toHaveBeenLastCalledWith({
+        vote_names_seen_by: "everyone",
+      });
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: expect.stringContaining(VOTING.failed.namesSeenBy),
+        }),
+      );
+    });
+
+    it("is read, not changed, by a role that can't", async () => {
+      state.permissions = ["members:view", "rush:view"];
+      await draw(<RecruitmentScreen />);
+      const said = screenText(tree!);
+      expect(said).toContain("Actives");
+      expect(said).toContain("50%");
+      expect(said).toContain("60%");
+      expect(said).toContain(VOTING.namesSeenByOptions.runner);
+      expect(
+        tree!.root.findAll(
+          (node) => typeof node.props.onChangeText === "function",
+        ),
+      ).toEqual([]);
+    });
+
+    it("holds every rule offline", async () => {
+      state.offline = true;
+      await draw(<RecruitmentScreen />);
+      expect(named("Quorum (%)", "onChangeText").props.editable).toBe(false);
+      expect(named(VOTING.abstain, "onValueChange").props.disabled).toBe(true);
+    });
   });
 
   it("says a failed read", async () => {

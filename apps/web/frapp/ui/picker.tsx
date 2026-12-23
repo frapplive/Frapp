@@ -151,6 +151,15 @@ export type PickerOption<T extends string> = {
   detail?: string;
   /** A dot, a face, a symbol. */
   lead?: ReactNode;
+  /** A quiet figure at the row's end: how many hold a role. */
+  end?: string;
+  /** All of the row for a screen reader, when its label and figure aren't. */
+  spoken?: string;
+  /**
+   * Why picking it does nothing now (the last role a `MultiPicker` keeps).
+   * Said under the option once it is pressed.
+   */
+  held?: string;
   /**
    * The heading of the run of options it starts or continues: Ask's event
    * list reads "Coming up", then "Earlier".
@@ -237,6 +246,61 @@ export function Picker<T extends string>({
 }
 
 /**
+ * Picks several values from a list, which stays open and ticks each one as it
+ * is pressed; every press is its own commit. `shown` is what the pill says of
+ * them: the one picked by name, or how many. Otherwise it is a `Picker`.
+ */
+export function MultiPicker<T extends string>({
+  shown,
+  picked,
+  onToggle,
+  options,
+  placeholder,
+  label,
+  disabled = false,
+  align = "start",
+}: {
+  shown: string | null;
+  picked: (value: T) => boolean;
+  onToggle: (value: T) => void;
+  options: readonly PickerOption<T>[];
+  placeholder?: string;
+  label?: string;
+  disabled?: boolean;
+  align?: "start" | "center" | "end";
+}) {
+  const field = useFieldControl();
+  const name = label ?? field?.label;
+  return (
+    <Popover
+      track="picker: name"
+      align={align}
+      width="content"
+      padded={false}
+      label={name}
+      className="fr:min-w-menu"
+      trigger={
+        <PickerPill
+          shown={shown}
+          placeholder={placeholder}
+          label={name}
+          disabled={disabled}
+          aria-haspopup="listbox"
+        />
+      }
+    >
+      <PickerList
+        value={null}
+        options={options}
+        label={name}
+        checked={picked}
+        onPick={onToggle}
+      />
+    </Popover>
+  );
+}
+
+/**
  * A picker's list: the options, a check on the picked one, and the search
  * line past eight. Also the list a field's plus opens over it (Ask's
  * attach), which ticks every option already on the field, searches
@@ -268,6 +332,8 @@ export function PickerList<T extends string>({
   const searchable =
     search !== undefined || options.length > PICKER_SEARCH_PAST;
   const [query, setQuery] = useState("");
+  // The held option that was pressed, which then says why it is held.
+  const [asked, setAsked] = useState<T | null>(null);
   const root = useFocusOnOpen<HTMLDivElement>(!searchable);
   // The match is ours, not cmdk's: its scorer finds letters in order anywhere
   // and re-sorts by its score. `optionMatchesSearch` is what the phone's
@@ -277,30 +343,51 @@ export function PickerList<T extends string>({
   const isChecked = checked ?? ((option: T) => option === value);
   const emptyLine =
     query.trim() || empty === undefined ? nothingMatchesLine(query) : empty;
-  const row = (option: PickerOption<T>) => (
-    <Command.Item
-      key={option.value}
-      value={option.value}
-      onSelect={() => onPick(option.value)}
-      className={OPTION_ROW_CLASS}
-    >
-      {option.lead}
-      <span className="fr:min-w-0 fr:flex-1">
-        <span className="fr:block fr:truncate">{option.label}</span>
-        {option.detail ? (
-          <span className="fr:block fr:truncate fr:text-small fr:font-regular fr:text-text-faint">
-            {option.detail}
+  // The figures line up whether or not their rows are ticked.
+  const figures = options.some((option) => option.end !== undefined);
+  const row = (option: PickerOption<T>) => {
+    const detail =
+      option.held && asked === option.value ? option.held : option.detail;
+    return (
+      <Command.Item
+        key={option.value}
+        value={option.value}
+        aria-label={
+          option.spoken &&
+          [option.spoken, option.held].filter(Boolean).join(". ")
+        }
+        aria-checked={checked ? isChecked(option.value) : undefined}
+        onSelect={() => {
+          setAsked(option.held ? option.value : null);
+          if (!option.held) onPick(option.value);
+        }}
+        className={OPTION_ROW_CLASS}
+      >
+        {option.lead}
+        <span className="fr:min-w-0 fr:flex-1">
+          <span className="fr:block fr:truncate">{option.label}</span>
+          {detail ? (
+            <span className="fr:block fr:truncate fr:text-small fr:font-regular fr:text-text-faint">
+              {detail}
+            </span>
+          ) : null}
+        </span>
+        {option.end ? (
+          <span className="fr:shrink-0 fr:font-regular fr:text-text-muted">
+            {option.end}
           </span>
         ) : null}
-      </span>
-      {isChecked(option.value) ? (
-        <S.check
-          aria-hidden="true"
-          className="fr:size-icon-small fr:shrink-0"
-        />
-      ) : null}
-    </Command.Item>
-  );
+        {isChecked(option.value) ? (
+          <S.check
+            aria-hidden="true"
+            className="fr:size-icon-small fr:shrink-0"
+          />
+        ) : figures ? (
+          <span className="fr:size-icon-small fr:shrink-0" />
+        ) : null}
+      </Command.Item>
+    );
+  };
   return (
     <Command
       ref={root}

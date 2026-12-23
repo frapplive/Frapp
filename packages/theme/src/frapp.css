@@ -202,6 +202,7 @@
   --spacing-face-large: 2.5rem;
   --spacing-face-portrait: 8rem;
   --spacing-face-card: 4rem;
+  --spacing-face-stage: 5.25rem;
   --spacing-card-band: 56px;
   --spacing-mark: 1.875rem;
   --spacing-mark-wide: 2.75rem;
@@ -296,6 +297,10 @@
   --text-timer--line-height: 4rem;
   --text-timer--font-weight: 300;
   --text-timer--letter-spacing: -0.03em;
+  --text-display-stage: 3.5rem;
+  --text-display-stage--line-height: 4rem;
+  --text-display-stage--font-weight: 300;
+  --text-display-stage--letter-spacing: -0.03em;
   --text-display-large: 2rem;
   --text-display-large--line-height: 2.5rem;
   --text-display-large--font-weight: 300;

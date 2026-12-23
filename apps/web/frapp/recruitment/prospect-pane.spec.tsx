@@ -111,6 +111,20 @@ vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
   }),
   useRushSettings: () => query({ new_member_role_id: "r-new" }),
 }));
+vi.mock("@repo/hooks/use-rush-bid-vote", () => ({
+  useRushBidVoteNames: () => ({
+    tabs: [
+      {
+        answer: "yes",
+        label: "Yes 1",
+        people: [{ user_id: "u2", display_name: "Cole Hartman" }],
+      },
+      { answer: "no", label: "No 0", people: [] },
+    ],
+    failed: false,
+    tryAgain: vi.fn(),
+  }),
+}));
 vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-invites")>()),
   useInvitableRoleIds: () => query(["r-new"]),
@@ -281,6 +295,48 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("ProspectPane", () => {
+  it("says how the chapter voted, and opens who voted where they may be seen (#7674)", async () => {
+    const voted = (over: object) =>
+      prospect({
+        bid_votes: [
+          {
+            name_id: "n1",
+            result: "passed",
+            closed_at: daysAgo(1, 20).toISOString(),
+            viewer_sees_names: false,
+            ...over,
+          },
+        ],
+      });
+    const line = /The chapter voted to give Owen a bid/;
+    const { unmount } = renderPane(ALL, voted({}));
+    expect(screen.getByText(line)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: line })).toBeNull();
+    unmount();
+
+    renderPane(
+      ALL,
+      voted({
+        yes_count: 39,
+        no_count: 4,
+        abstain_count: 0,
+        viewer_sees_names: true,
+      }),
+    );
+    const opens = screen.getByRole("button", { name: line });
+    expect(opens).toHaveTextContent("39 yes, 4 no");
+    // The line holds a prospect's name, so its press is recorded without it.
+    expect(
+      [...opens.attributes].map(({ value }) => value).join(" "),
+    ).not.toContain("Owen");
+    await userEvent.click(opens);
+    expect(
+      within(screen.getByRole("dialog", { name: "Who voted" })).getByText(
+        "Cole Hartman",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("merges the thread by time, oldest first, under a divider per day", () => {
     state.contacts = [
       contact("c2", daysAgo(1, 15, 30), "in_person"),

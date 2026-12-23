@@ -17,6 +17,7 @@ import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import type { RushPipelineCandidate, RushStage } from "@repo/hooks";
 import {
   RUSH_NO_RESULTS,
+  rushBidVoteFixture,
   rushCandidateFixture,
   rushPipelineFixture,
   RUSH_STAGE_STAMP,
@@ -56,6 +57,8 @@ const state = vi.hoisted(() => ({
   closeAddress: vi.fn(),
   settings: undefined as unknown,
   updateForm: vi.fn(),
+  running: undefined as unknown,
+  readsVote: vi.fn(),
 }));
 
 vi.mock("../ui/toast", async (importOriginal) => ({
@@ -75,6 +78,26 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("../shell/use-window-form", () => ({
   useWindowForm: () => state.windowForm,
+}));
+vi.mock("./bid-vote-page", () => ({
+  BidVotePage: (props: { voteId: string }) => (
+    <section aria-label={`Vote ${props.voteId}`} />
+  ),
+}));
+vi.mock("@repo/hooks/use-rush-bid-vote", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useRunningRushBidVote: (options: { enabled: boolean }) => {
+    state.readsVote(options.enabled);
+    return {
+      data: options.enabled ? { vote: state.running ?? null } : undefined,
+    };
+  },
+  useRushBidVoteRunner: () => ({
+    run: vi.fn(),
+    start: vi.fn(),
+    enterResults: vi.fn(),
+    busy: false,
+  }),
 }));
 vi.mock("./list", () => ({
   ProspectList: (props: {
@@ -210,7 +233,7 @@ const STAGES = [
   stage("contacted", "Contacted", 1),
   stage("met", "Met", 2),
   stage("engaged", "Engaged", 3),
-  stage("bid_ready", "Bid ready", 4),
+  stage("bid_ready", "Bid ready", 4, "bid_ready"),
   stage("closed", "Closed", 5, "closed"),
 ];
 
@@ -300,6 +323,8 @@ beforeEach(() => {
     ],
   };
   state.updateForm = vi.fn();
+  state.running = null;
+  state.readsVote = vi.fn();
 });
 afterEach(cleanup);
 
@@ -1126,5 +1151,73 @@ describe("A prospect beside the list (3G3 and 3G4, #7474 and #7475)", () => {
     expect(
       await screen.findByText("This prospect isn't on the list any more."),
     ).toBeInTheDocument();
+  });
+});
+
+describe("The vote on bids' ways in (#7674)", () => {
+  const RUNS = [...EXEC, "rush:run_vote"];
+  const ready = () => within(column("Bid ready"));
+
+  it("opens the vote its address names, for a voter Recruitment is shut to", () => {
+    state.permissions = [];
+    state.params = new URLSearchParams("vote=v1");
+    render(<RecruitmentPage />);
+    expect(screen.getByRole("region", { name: "Vote v1" })).toBeInTheDocument();
+    expect(state.readsVote).not.toHaveBeenCalled();
+  });
+
+  it("offers Start a vote beside Bid ready alone, to whoever runs votes", () => {
+    state.permissions = RUNS;
+    const { unmount } = render(<RecruitmentPage />);
+    // One in the page, and it is in Bid ready's column.
+    expect(
+      screen.getAllByRole("button", { name: "Start a vote" }),
+    ).toHaveLength(1);
+    expect(
+      ready().getByRole("button", { name: "Start a vote" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Bid vote")).toBeNull();
+    unmount();
+
+    state.permissions = EXEC;
+    render(<RecruitmentPage />);
+    expect(screen.queryByRole("button", { name: "Start a vote" })).toBeNull();
+  });
+
+  it("has two ways to a vote that is running: the row over the page, and Bid ready's link", async () => {
+    state.running = rushBidVoteFixture();
+    render(<RecruitmentPage />);
+    expect(screen.queryByRole("button", { name: "Start a vote" })).toBeNull();
+    await userEvent.click(ready().getByRole("button", { name: "Bid vote" }));
+    // The prospect beside the list doesn't stay in the vote's address.
+    const address = { vote: "v1", prospect: null };
+    expect(state.pushAddress).toHaveBeenCalledWith(address);
+
+    state.pushAddress.mockClear();
+    await userEvent.click(
+      screen
+        .getAllByRole("button", { name: /^Bid vote/ })
+        .find((button) => !column("Bid ready").contains(button))!,
+    );
+    expect(state.pushAddress).toHaveBeenCalledWith(address);
+  });
+
+  it("keeps the row over the List too", () => {
+    state.running = rushBidVoteFixture();
+    state.layout = "list";
+    render(<RecruitmentPage />);
+    expect(
+      screen.getByRole("button", { name: /^Bid vote/ }),
+    ).toBeInTheDocument();
+  });
+
+  it("doesn't ask for a vote without the page's own access, or with Recruitment off", () => {
+    state.permissions = ["rush:run_vote"];
+    render(<RecruitmentPage />);
+    cleanup();
+    state.permissions = RUNS;
+    state.rushOn = false;
+    render(<RecruitmentPage />);
+    expect(state.readsVote).not.toHaveBeenCalledWith(true);
   });
 });

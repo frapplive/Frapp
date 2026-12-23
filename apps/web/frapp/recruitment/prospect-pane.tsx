@@ -54,15 +54,18 @@ import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
 import { Field, TextArea } from "../ui/field";
 import { useElementWidth } from "../ui/element-width";
+import { FOCUS_CLASS } from "../ui/focus";
 import { growField } from "../ui/grow-field";
 import { IconButton } from "../ui/icon-button";
 import { Menu, MoreMenu, type MenuEntry } from "../ui/menu";
 import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Picker } from "../ui/picker";
+import { pressAttributes } from "../ui/press-name";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
+import { BidVoteNamesPopover } from "./bid-vote-names";
 import { failed, MARK_SAYS } from "./failed";
 import { DuplicateStrip } from "./duplicate";
 import { ProspectSide } from "./prospect-side";
@@ -85,6 +88,8 @@ const BID_ICONS: Record<RushBidEvent, ReactNode> = {
   joined: <S.done aria-hidden="true" />,
   saidNo: <S.close aria-hidden="true" />,
   invited: <S.invite aria-hidden="true" />,
+  voted: <S.thumbsUp aria-hidden="true" />,
+  votedAgainst: <S.thumbsDown aria-hidden="true" />,
 };
 
 const ACTION_ICONS: Record<RushProspectActionKind, ReactNode> = {
@@ -479,7 +484,9 @@ function ThreadLine({
         icon={BID_ICONS[item.event]}
         time={formatTimeOfDay(new Date(item.at).toISOString())}
       >
-        {item.who ? (
+        {item.vote ? (
+          <VoteLine what={item.what} vote={item.vote} />
+        ) : item.who ? (
           <>
             <span className="fr:font-semibold">{item.who}</span> {item.what}
           </>
@@ -498,6 +505,54 @@ function ThreadLine({
     >
       <span className="fr:font-semibold">{words.who}</span> {words.what}
     </EventLine>
+  );
+}
+
+/**
+ * What the chapter voted, with the count for whoever may read it, behind a
+ * lock. Where the names may be read too, the line opens them.
+ */
+function VoteLine({
+  what,
+  vote,
+}: {
+  what: ReactNode;
+  vote: NonNullable<
+    Extract<RushThreadLineProps["item"], { kind: "bid" }>["vote"]
+  >;
+}) {
+  const line = (
+    <>
+      {what}
+      {vote.count ? (
+        <span className="fr:text-text-muted">
+          {" · "}
+          {vote.count}
+          <S.lock
+            aria-hidden="true"
+            className="fr:ml-1.5 fr:inline fr:size-icon-small fr:align-text-bottom"
+          />
+        </span>
+      ) : null}
+    </>
+  );
+  if (!vote.opensNames) return line;
+  return (
+    <BidVoteNamesPopover
+      nameId={vote.nameId}
+      trigger={
+        <button
+          {...pressAttributes("Bid vote: who voted")}
+          type="button"
+          className={cn(
+            "fr:cursor-pointer fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:font-sans fr:text-label fr:text-text fr:hover:underline",
+            FOCUS_CLASS,
+          )}
+        >
+          {line}
+        </button>
+      }
+    />
   );
 }
 

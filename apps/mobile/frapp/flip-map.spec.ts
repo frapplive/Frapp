@@ -316,6 +316,7 @@ describe("every push lands on a screen", () => {
     ],
     ["the weekly recap", { target: { screen: "activity" } }],
     ["a prospect", { target: { screen: "rush", candidateId: "cand-1" } }],
+    ["a vote on bids", { target: { screen: "bid_vote", voteId: "v-1" } }],
     ["a chat report", { target: { screen: "chat_reports" } }],
     ["one this build doesn't know", { target: { screen: "nope" } }],
     ["no target", {}],

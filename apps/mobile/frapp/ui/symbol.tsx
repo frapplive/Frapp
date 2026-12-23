@@ -163,6 +163,7 @@ import UserMinus from "lucide-react-native/icons/user-minus";
 import UserPlus from "lucide-react-native/icons/user-plus";
 import Users from "lucide-react-native/icons/users";
 import Volleyball from "lucide-react-native/icons/volleyball";
+import Vote from "lucide-react-native/icons/vote";
 import Wallet from "lucide-react-native/icons/wallet";
 import WifiOff from "lucide-react-native/icons/wifi-off";
 import Wrench from "lucide-react-native/icons/wrench";
@@ -292,6 +293,7 @@ const ICON: Record<IconName, LucideIcon> = {
   star: Star,
   unstar: StarOff,
   poll: ChartNoAxesColumn,
+  vote: Vote,
   signup: ClipboardList,
   thumbsUp: ThumbsUp,
   thumbsDown: ThumbsDown,

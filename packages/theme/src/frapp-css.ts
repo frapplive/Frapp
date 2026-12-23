@@ -59,7 +59,8 @@ export function tokenName(key: string | number): string {
 
 const px = (value: number): string => (value === 0 ? "0px" : `${value}px`);
 
-const rem = (value: number): string => (value === 0 ? "0rem" : `${value / 16}rem`);
+const rem = (value: number): string =>
+  value === 0 ? "0rem" : `${value / 16}rem`;
 
 /**
  * Text-bearing size and height tokens emitted in `rem` so controls, rows,
@@ -85,6 +86,7 @@ const REM_SIZES: ReadonlySet<SizeToken> = new Set([
   "faceMedium",
   "faceLarge",
   "faceCard",
+  "faceStage",
   "facePortrait",
   "mark",
   "markWide",
@@ -306,23 +308,22 @@ export function frappThemeVars(): readonly (readonly [
     ],
     [
       "Shadows: only a layer above the page casts one",
-      Object.entries(shadow).map(
-        ([key, value]) =>
-          [
-            `--shadow-${tokenName(key)}`,
-            shadowCss(value),
-          ] as const,
-      ).concat(
-        // A lifted layer's shadow: its light along the top edge, then the
-        // shadow its level casts.
-        Object.entries(lift).map(
-          ([key, level]) =>
-            [
-              `--shadow-lift-${tokenName(key)}`,
-              `inset 0 1px 0 ${liftShine}, ${shadowCss(shadow[level.shadow])}`,
-            ] as const,
+      Object.entries(shadow)
+        .map(
+          ([key, value]) =>
+            [`--shadow-${tokenName(key)}`, shadowCss(value)] as const,
+        )
+        .concat(
+          // A lifted layer's shadow: its light along the top edge, then the
+          // shadow its level casts.
+          Object.entries(lift).map(
+            ([key, level]) =>
+              [
+                `--shadow-lift-${tokenName(key)}`,
+                `inset 0 1px 0 ${liftShine}, ${shadowCss(shadow[level.shadow])}`,
+              ] as const,
+          ),
         ),
-      ),
     ],
     [
       "Layers",
@@ -363,7 +364,10 @@ export function frappThemeVars(): readonly (readonly [
           "--default-transition-timing-function",
           `cubic-bezier(${curve[motion.micro.curve].join(", ")})`,
         ] as const,
-        ["--animate-spin", `frapp-spin ${timing.spin}ms linear infinite`] as const,
+        [
+          "--animate-spin",
+          `frapp-spin ${timing.spin}ms linear infinite`,
+        ] as const,
       ],
     ],
   ];

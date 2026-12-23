@@ -39,6 +39,7 @@ import { HomePlace } from "./home-place";
 import { HOME_ROW_CLASS, HOME_ROW_SYMBOL_CLASS, QuietLine } from "./home-row";
 import { LIST_HEADING_CLASS, ListHeading } from "./list-heading";
 import { useGoToConversation } from "./open-channel";
+import { bidVoteAddress } from "./pages";
 import { SetupRow } from "./setup-row";
 import { warmsAddress } from "./warms-address";
 
@@ -49,6 +50,7 @@ const KIND: Record<NeedsYouRow["kind"], { icon: SymbolIcon; track: string }> = {
   signup: { icon: S.signup, track: "Needs you sign-up" },
   headcount: { icon: S.signup, track: "Needs you headcount" },
   form: { icon: S.signup, track: "Needs you form" },
+  "bid-vote": { icon: S.vote, track: "Needs you bid vote" },
   reminder: { icon: S.remind, track: "Needs you reminder" },
 };
 
@@ -180,8 +182,9 @@ export function OnDot({ className }: { className?: string }) {
 }
 
 /**
- * The member's tasks that are due, the cards in chat they haven't answered
- * and their reminders, soonest first (`useNeedsYou`), three until Show more.
+ * The member's tasks that are due, the cards in chat they haven't answered,
+ * the vote on bids waiting on them and their reminders, soonest first
+ * (`useNeedsYou`), three until Show more.
  * A right click hides a card or moves a reminder; pointing at a due reminder
  * puts its tick where the day was.
  */
@@ -221,13 +224,20 @@ function NeedsYou() {
     );
   }
 
-  const addressOf = (row: NeedsYouRow) =>
-    row.kind === "task" ? taskPagePath(row.taskId) : chatDeepLink(row);
+  const addressOf = (row: NeedsYouRow) => {
+    if (row.kind === "task") return taskPagePath(row.taskId);
+    return row.kind === "bid-vote"
+      ? bidVoteAddress(row.voteId)
+      : chatDeepLink(row);
+  };
   const open = (row: NeedsYouRow) =>
-    row.kind === "task" ? router.push(addressOf(row)) : go(addressOf(row));
+    row.kind === "task" || row.kind === "bid-vote"
+      ? router.push(addressOf(row))
+      : go(addressOf(row));
 
   const menuOf = (row: NeedsYouRow, due: boolean): MenuEntry[] => {
-    if (row.kind === "task") return [];
+    // Neither can be put away: each leaves once it is done.
+    if (row.kind === "task" || row.kind === "bid-vote") return [];
     if (row.kind !== "reminder") {
       return [
         {

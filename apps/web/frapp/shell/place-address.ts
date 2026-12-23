@@ -56,6 +56,7 @@ const COVER_PARAMS: readonly string[] = [
   events.meeting,
   events.minutes,
   documents.document,
+  rush.vote,
   councilRecruitment.form,
 ];
 

@@ -20,6 +20,8 @@ const { state, mutation } = vi.hoisted(() => {
     hold: null as string | null,
     contacts: [] as unknown[],
     notes: [] as unknown[],
+    names: null as unknown,
+    namesOf: null as string | null,
     form: null as unknown,
     formError: null as Error | null,
     onLinked: undefined as ((remainingId: string) => void) | undefined,
@@ -135,6 +137,13 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
     nameFor: () => "Cole Hartman",
   }),
 }));
+vi.mock("@repo/hooks/use-rush-bid-vote", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-rush-bid-vote")>()),
+  useRushBidVoteNames: (nameId: string | null) => {
+    state.namesOf = nameId;
+    return { tabs: state.names, failed: false, tryAgain: vi.fn() };
+  },
+}));
 vi.mock("@repo/hooks/use-interest-form", () => ({
   useCandidateForm: () => ({
     data: state.form,
@@ -166,6 +175,7 @@ import {
   rushPipelineFixture,
   rushStageFixture,
 } from "@repo/hooks/rush-fixtures";
+import { RUSH_BID_VOTE_WORDS as BID_VOTE } from "@repo/hooks/rush-bid-vote-words";
 import { rushPipelineAccess } from "@repo/hooks/rush-pipeline";
 import { RUSH_PROSPECT_WORDS as WORDS } from "@repo/hooks/rush-prospect";
 import {
@@ -178,6 +188,7 @@ import {
   ProspectScreen,
 } from "@/frapp/recruitment/prospect-screen";
 import { FrappUi } from "@/frapp/ui/provider";
+import { Symbol } from "@/frapp/ui/symbol";
 import { pressByLabel } from "@/test/press-by-label";
 import { drawnText, screenText } from "@/test/screen-text";
 
@@ -264,6 +275,8 @@ beforeEach(() => {
   state.hold = null;
   state.contacts = [];
   state.notes = [];
+  state.names = null;
+  state.namesOf = null;
   state.form = null;
   state.formError = null;
   state.entry = entry(MEMBER);
@@ -579,6 +592,66 @@ describe("a prospect's bid, marked by hand", () => {
     await openMore();
     expect(labels()).not.toContain(ACTIONS.saidNo);
     expect(labels()).not.toContain(ACTIONS.bidNotGiven);
+  });
+});
+
+describe("how the chapter voted on a prospect (#7674)", () => {
+  const vote = {
+    name_id: "n1",
+    result: "not_passed" as const,
+    closed_at: new Date(2026, 11, 9, 19).toISOString(),
+    viewer_sees_names: false,
+  };
+  const show = async (
+    bidVote: RushPipelineCandidate["bid_votes"][number] = vote,
+  ) => {
+    state.pipeline = pipeline([
+      candidate({ stage: "bid_ready", bid_votes: [bidVote] }),
+    ]);
+    await draw();
+  };
+  const doors = () =>
+    tree!.root.findAll(
+      (node) =>
+        node.props.accessibilityHint === BID_VOTE.showWhoVoted &&
+        typeof node.props.onPress === "function",
+    );
+  const locks = () =>
+    tree!.root.findAll(
+      (node) => node.type === Symbol && node.props.name === "lock",
+    );
+  const LINE = "The chapter voted not to give Owen a bid";
+
+  it("draws the count with a lock, and opens who gave each answer", async () => {
+    await show({
+      ...vote,
+      yes_count: 12,
+      no_count: 31,
+      abstain_count: 2,
+      viewer_sees_names: true,
+    });
+    expect(text().replace(/\u00a0/g, " ")).toContain(`${LINE} · 12 yes, 31 no`);
+    expect(locks()).toHaveLength(1);
+    expect(state.namesOf).toBeNull();
+    state.names = [
+      {
+        answer: "yes",
+        label: "Yes 1",
+        people: [{ user_id: "u1", display_name: "Dana Reyes" }],
+      },
+    ];
+    await act(async () => doors()[0]!.props.onPress());
+    expect(state.namesOf).toBe("n1");
+    expect(text()).toContain("Yes 1");
+    expect(text()).toContain("Dana Reyes");
+  });
+
+  it("is the result alone, with nothing to press, for everybody else", async () => {
+    await show();
+    expect(text()).toContain(LINE);
+    expect(text()).not.toMatch(/\d+ yes/);
+    expect(locks()).toEqual([]);
+    expect(doors()).toEqual([]);
   });
 });
 

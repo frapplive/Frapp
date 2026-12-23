@@ -51,6 +51,8 @@ export interface RushPipelineAccess {
   rate: boolean;
   /** Mark a bid given, said no or joined, and undo a mark (`rush:bid`). */
   bid: boolean;
+  /** Run a vote on bids and see its counts (`rush:run_vote`). */
+  runVote: boolean;
   /** Invite a prospect to the chapter on Frapp (`members:invite`). */
   invite: boolean;
   /** See rating averages (`rush:view_results`). */
@@ -73,6 +75,7 @@ export function rushPipelineAccess(
     readNotes: may("rush:read_notes"),
     rate: may("rush:vote"),
     bid: may("rush:bid"),
+    runVote: may("rush:run_vote"),
     invite: may("members:invite"),
     viewResults: may("rush:view_results"),
     manage: may("rush:manage"),

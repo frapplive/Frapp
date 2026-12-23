@@ -66,6 +66,26 @@ export function inboxTopic(userId: string): string {
   return `inbox:${userId}`;
 }
 
+/**
+ * A chapter's running vote on bids: `bid-vote:<chapters.id>`, private, sent to
+ * by `rush_bid_vote_signal`. Any member of the chapter may listen, so it
+ * carries how many have voted and never how anyone did. A change to the vote
+ * itself is a {@link CHANGE_EVENT}, with nothing in it.
+ */
+export function bidVoteTopic(chapterId: string): string {
+  return `bid-vote:${chapterId}`;
+}
+
+/** Somebody voted for the first time on a name: {@link BidVoteCountSignal}. */
+export const BID_VOTE_COUNT_EVENT = "count";
+
+/** How many have voted on a name, in one round of it. */
+export interface BidVoteCountSignal {
+  name_id: string;
+  round: number;
+  voted: number;
+}
+
 /** A message was written or changed: {@link ChatMessageSignal}. */
 export const CHAT_MESSAGE_EVENT = "message";
 

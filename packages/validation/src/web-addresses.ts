@@ -102,7 +102,8 @@ export const WEB_ADDRESS_PARAMS = {
     extension: "extension",
   },
   members: { tab: "tab", member: "member", sort: "sort" },
-  rush: { view: "view", prospect: "prospect" },
+  // `vote` is a vote on bids, in the page's place (#7674).
+  rush: { view: "view", prospect: "prospect", vote: "vote" },
   // A council's Recruitment (#8788): the candidate or the chapter beside it.
   // `season` is the season it is read in, once one is picked by name, and
   // `form=1` is the council's own sign-up form (#8802), in the list's place.
@@ -593,13 +594,18 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   {
     path: "/rush",
     params: Object.values(P.rush),
-    ids: [P.rush.prospect],
-    // One prospect (3G8, #7501).
+    ids: [P.rush.prospect, P.rush.vote],
+    // One prospect (3G8, #7501), and one vote on bids (#7674).
     frapp: [
       {
         when: [P.rush.prospect],
         pathname: "/prospect",
         params: { [P.rush.prospect]: "prospect" },
+      },
+      {
+        when: [P.rush.vote],
+        pathname: "/bid-vote",
+        params: { [P.rush.vote]: "vote" },
       },
     ],
     phone: [
@@ -607,6 +613,11 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
         when: [P.rush.prospect],
         pathname: "/rush-prospect",
         params: { [P.rush.prospect]: "candidateId" },
+      },
+      {
+        when: [P.rush.vote],
+        pathname: "/bid-vote",
+        params: { [P.rush.vote]: "vote" },
       },
       { pathname: "/rush" },
     ],

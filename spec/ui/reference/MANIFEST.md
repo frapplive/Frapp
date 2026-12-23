@@ -70,7 +70,9 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 
 ### Recruitment
 
-- Planned: during a bid vote the room sees only how many have voted. Afterwards only the chair sees the count (2026-11-30).
+- During a bid vote the room sees only how many have voted. Afterwards only the chair sees the count (2026-11-30).
+  - _Changed in #7674 by pdcarlson, 2026-12-22:_ afterwards the count is for whoever the chapter lets run a vote or see who voted.
+- A chapter votes on bids by its own rules, in the room or over a day, and the one-tap vote is gone (2026-12-22, #7674; [`rush.md` § Voting on bids](../../behavior/rush.md#voting-on-bids)). This replaces the votes counted on R14Board, R14Prospect, R14Phones and R15Recruit. What Start a vote opens, a vote over a day and the settings are on no board; Paul approved drawings of them that day, which aren't exported.
 - Frapp sends no bid and takes no answer to one. A member marks a prospect Bid given, Said no or Joined, and invites them with the normal invite (2026-12-22, #8823; [`rush.md` § Bids](../../behavior/rush.md#bids)). This replaces Bid extended, Bids out and Accepted on R14Board, R14List, R14Prospect, R14Summary, R14Phones and R15Empty, Bids expire after on R12Chair and R12Phones, Send bids on R15Settings, and the path of someone who gets a bid on O-Paths.
 - What a member sees first is still open. The board is today's default. Paul said he will raise it, so don't ask (2026-11-30).
 
@@ -228,9 +230,9 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 | [R14Prospect](app/R14Prospect.html) · [PNG](app/R14Prospect.png) | A prospect beside the list | picked |
 | [R14Summary](app/R14Summary.html) · [PNG](app/R14Summary.png) | The summary | picked |
 | [R14Signups](app/R14Signups.html) · [PNG](app/R14Signups.png) | Sign-ups, the form and its codes | picked |
-| [R14Phones](app/R14Phones.html) · [PNG](app/R14Phones.png) | Recruitment on the phone | picked; the vote and Prospects on attendance (4 and 5) are **planned** (#7674) |
-| [R15Recruit](app/R15Recruit.html) · [PNG](app/R15Recruit.png) | Bids out, accepted, expired, closing | closing is picked; the bids are superseded (#8823); the vote's result line is **planned** (#7674) |
-| [R14Vote](app/R14Vote.html) · [PNG](app/R14Vote.png) | The bid vote, on the chair's screen | **planned** (#7674) |
+| [R14Phones](app/R14Phones.html) · [PNG](app/R14Phones.png) | Recruitment on the phone | picked; the vote (4) differs as R14Vote does; Prospects on attendance (5) is **planned** (#7674) |
+| [R15Recruit](app/R15Recruit.html) · [PNG](app/R15Recruit.png) | Bids out, accepted, expired, closing | closing and the vote's result line are picked, the line in new words: "voted to give Oscar a bid" or "voted not to" (#7674); the bids are superseded (#8823) |
+| [R14Vote](app/R14Vote.html) · [PNG](app/R14Vote.png) | The bid vote, on the chair's screen | picked; the chips say the chapter's own rules, such as "67% to pass" and "Anonymous", the bar marks the quorum, and a name has no count of events, because attendance isn't recorded for prospects (#7674) |
 | [R14Attend](app/R14Attend.html) · [PNG](app/R14Attend.png) | Prospects on an event's attendance | **planned** (#7674) |
 | [R14Council](app/R14Council.html) · [PNG](app/R14Council.png) | A council's view of every student | **planned** (#7674) |
 | [R13Study](app/R13Study.html) · [PNG](app/R13Study.png) | A study, no drawings | context |

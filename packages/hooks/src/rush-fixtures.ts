@@ -1,3 +1,4 @@
+import type { RushBidVote, RushBidVoteName } from "./rush-bid-vote";
 import type {
   RushPipeline,
   RushPipelineCandidate,
@@ -119,6 +120,7 @@ export function rushCandidateFixture(
     sign_up: null,
     withdrew: false,
     invite: null,
+    bid_votes: [],
     ...RUSH_NO_BID,
     ...over,
   };
@@ -129,4 +131,69 @@ export function rushPipelineFixture(
   over: Partial<RushPipeline> = {},
 ): RushPipeline {
   return { stages: [], tags: [], candidates: [], stale_days: 7, ...over };
+}
+
+/** A name voting is open on, 50% of 47 for quorum, anonymous, unanswered. */
+export function rushBidVoteNameFixture(
+  over: Partial<RushBidVoteName> = {},
+): RushBidVoteName {
+  return {
+    id: "n1",
+    candidate_id: "p1",
+    position: 1,
+    round: 1,
+    status: "open",
+    display_name: "Owen Bradley",
+    class_year: null,
+    owner_id: null,
+    owner_name: null,
+    eligible: 47,
+    quorum_needed: 24,
+    pass_percent: 67,
+    can_abstain: true,
+    names_seen_by: "nobody",
+    voted: 0,
+    viewer_can_answer: true,
+    viewer_answer: null,
+    viewer_sees_names: false,
+    result: null,
+    closed_at: null,
+    ...over,
+  };
+}
+
+/** The fixture's name at another status: what the API sends differently. */
+export const RUSH_BID_VOTE_NAME_AT = {
+  waiting: {
+    status: "waiting",
+    eligible: null,
+    quorum_needed: null,
+    pass_percent: null,
+    can_abstain: null,
+    names_seen_by: null,
+    viewer_can_answer: false,
+  },
+  closed: {
+    status: "closed",
+    result: "passed",
+    closed_at: "2026-11-05T01:10:00Z",
+    viewer_can_answer: false,
+  },
+  short: { status: "too_few", viewer_can_answer: false },
+} satisfies Record<string, Partial<RushBidVoteName>>;
+
+/** A vote in the room, running, with the names given, seen by a voter. */
+export function rushBidVoteFixture(
+  over: Partial<RushBidVote> = {},
+): RushBidVote {
+  return {
+    id: "v1",
+    mode: "room",
+    status: "open",
+    closes_at: null,
+    started_at: "2026-11-05T01:00:00Z",
+    viewer_runs: false,
+    names: [rushBidVoteNameFixture()],
+    ...over,
+  };
 }

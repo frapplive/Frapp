@@ -80,6 +80,23 @@ describe("Row", () => {
   });
 });
 
+describe("Row's under", () => {
+  it("puts its controls on a line of their own, across the row (#7674)", () => {
+    render(
+      <Group>
+        <Row title="Owen" under={<button>Yes</button>} />
+        <Row title="Nico" />
+      </Group>,
+    );
+    const [owen, nico] = screen.getAllByRole("listitem");
+    expect(owen!.className).toContain("fr:flex-wrap");
+    expect(
+      within(owen!).getByRole("button", { name: "Yes" }).parentElement,
+    ).toHaveClass("fr:basis-full");
+    expect(nico!.className).not.toContain("fr:flex-wrap");
+  });
+});
+
 describe("RadioGroup and RadioRow", () => {
   it("is one named radio group of rows, each radio named by its title and described by its line", () => {
     render(<Which />);
@@ -148,6 +165,32 @@ describe("RadioGroup and RadioRow", () => {
     expect(onChange).not.toHaveBeenCalled();
     await user.keyboard(" ");
     expect(onChange).toHaveBeenCalledWith("upcoming");
+  });
+
+  it("holds a control in its row, whose press is its own, and keeps the check's room (#7674)", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const onTime = vi.fn();
+    const { container } = render(
+      <RadioGroup label="Start a vote" plain value="room" onChange={onChange}>
+        <RadioRow value="room" title="In the room" />
+        <RadioRow
+          value="until"
+          title="Open until"
+          control={<button onClick={onTime}>8:00 PM</button>}
+        />
+      </RadioGroup>,
+    );
+    // Neither boxed nor ruled: the popover round it is the box.
+    for (const row of screen.getAllByRole("listitem")) {
+      expect(row.className).not.toContain("fr:border-t");
+    }
+    expect(container.querySelector(".fr\\:rounded-group")).toBeNull();
+    const time = screen.getByRole("button", { name: "8:00 PM" });
+    expect(time.parentElement!.nextElementSibling).toHaveClass("fr:size-icon");
+    await user.click(time);
+    expect(onTime).toHaveBeenCalledTimes(1);
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("leaves a key held with a modifier to the browser", async () => {

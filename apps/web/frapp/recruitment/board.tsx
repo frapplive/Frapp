@@ -23,6 +23,7 @@ import { CircleButton } from "../ui/day-list";
 import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
 import { ContextMenu, MoreMenu, type MenuEntry } from "../ui/menu";
+import { StarFigure } from "../ui/stars";
 import { StatusSymbol } from "../ui/status-symbol";
 import { useKeptScroll } from "../ui/use-kept-scroll";
 
@@ -49,6 +50,8 @@ export type BoardProps = {
   /** Whether this card carries the ring that marks its prospect joined. */
   canMarkJoined: (candidate: RushPipelineCandidate) => boolean;
   onMarkJoined: (candidate: RushPipelineCandidate) => void;
+  /** Beside the first Bid ready column's name: the vote on bids' link. */
+  bidReadyAction?: ReactNode;
   /** Drawn in New when the chapter has nobody yet (R15Empty). */
   empty?: ReactNode;
 };
@@ -79,6 +82,7 @@ export function Board({
   onMove,
   canMarkJoined,
   onMarkJoined,
+  bidReadyAction,
   empty,
 }: BoardProps) {
   // Grouped with every column, so a joined or closed prospect is in one that
@@ -86,6 +90,9 @@ export function Board({
   const everyColumn = rushBoardColumns(stages, all);
   const byColumn = rushCandidatesByColumn(everyColumn, shown);
   const columns = rushOpenColumns(everyColumn);
+  const bidReadyId = columns.find(({ stages: [stage] }) =>
+    Boolean(stage && stage.category === "bid_ready" && !stage.hidden),
+  )?.id;
   const faces = useMemberDisplayNames();
   // Held in a ref as well as state: a drop reads it in the same tick.
   const held = useRef<RushPipelineCandidate | null>(null);
@@ -167,17 +174,20 @@ export function Board({
               onMove(candidate, landingsOf(column.id));
             }}
           >
-            <h2
-              id={labelId}
-              className="fr:m-0 fr:flex fr:items-baseline fr:gap-2 fr:px-1 fr:text-label"
-            >
-              <span className="fr:truncate fr:font-semibold">
-                {column.label}
-              </span>
-              <span className="fr:text-text-muted fr:tabular-nums">
-                {cards.length}
-              </span>
-            </h2>
+            <div className="fr:flex fr:items-baseline fr:justify-between fr:gap-2 fr:px-1">
+              <h2
+                id={labelId}
+                className="fr:m-0 fr:flex fr:min-w-0 fr:items-baseline fr:gap-2 fr:text-label"
+              >
+                <span className="fr:truncate fr:font-semibold">
+                  {column.label}
+                </span>
+                <span className="fr:text-text-muted fr:tabular-nums">
+                  {cards.length}
+                </span>
+              </h2>
+              {column.id === bidReadyId ? bidReadyAction : null}
+            </div>
             {index === 0 && empty ? empty : null}
             <ul className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-2 fr:p-0">
               {cards.map((candidate) => {
@@ -354,17 +364,10 @@ function Card({
           {rushCardLine(candidate, today)}
         </span>
         {rating ? (
-          <span
-            aria-label={RUSH_BOARD_WORDS.rating(rating)}
-            className="fr:flex fr:shrink-0 fr:items-center fr:gap-0.5 fr:tabular-nums"
-          >
-            <S.star
-              aria-hidden="true"
-              fill="currentColor"
-              className="fr:size-icon-small"
-            />
-            {rating}
-          </span>
+          <StarFigure
+            average={rating}
+            label={RUSH_BOARD_WORDS.rating(rating)}
+          />
         ) : null}
         {mark ? (
           <StatusSymbol

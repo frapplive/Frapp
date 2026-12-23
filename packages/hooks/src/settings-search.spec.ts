@@ -114,6 +114,12 @@ describe("settings search", () => {
     const chair = fresh(["members:view", "rush:view", "rush:manage"]);
     for (const [query, id] of [
       ["interest form", "interest-form"],
+      ["who votes", "bid-vote-voters"],
+      ["quorum", "bid-vote-quorum"],
+      ["yes votes", "bid-vote-pass"],
+      ["abstain", "bid-vote-abstain"],
+      ["who can see who voted", "bid-vote-names"],
+      ["anonymous", "bid-vote-names"],
       ["follow up", "follow-up-days"],
       ["new member role", "joining-role"],
       ["recruitment contacts", "signup-contacts"],

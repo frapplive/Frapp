@@ -172,6 +172,12 @@ type RowProps = {
    */
   trailing?: ReactNode;
   /**
+   * Controls or a line of their own under the words, on the words' edge: a
+   * vote's answers (#7674). The lead and the trailing thing then stand at the
+   * row's top. Only for a row that opens nothing and has no menu.
+   */
+  under?: ReactNode;
+  /**
    * `large` (60) is the phone's own list row, a title over a meta line.
    * `base` (52) and `compact` (44) are web's two, for a row that is only a
    * title and for a long plain list.
@@ -275,6 +281,7 @@ function RowView({
   detail,
   wrap = false,
   trailing,
+  under,
   size: step = "large",
   emphasis = "normal",
   onOpen,
@@ -318,42 +325,46 @@ function RowView({
         )}
       </Text>
     ) : null;
+  const leading = lead ? <View style={styles.lead}>{lead}</View> : null;
+  const lines = (
+    <>
+      <Text
+        // An emoji in the title is an image, so the words name themselves
+        // where no row around them does (the head of a sheet).
+        accessibilityLabel={title}
+        numberOfLines={wrap ? 2 : 1}
+        style={[
+          styles.title,
+          emphasis === "unread" && styles.titleUnread,
+          emphasis === "read" && styles.titleRead,
+          danger && styles.titleDanger,
+        ]}
+      >
+        {lit && lit.length > 0 ? (
+          <LitWords text={title} words={lit} role="bodyLarge" />
+        ) : (
+          emojiText(title, "bodyLarge")
+        )}
+      </Text>
+      {metaSymbol && metaLine ? (
+        <View style={styles.standing}>
+          <Symbol name={metaSymbol} size="small" tint={META_TINT[metaTone]} />
+          {metaLine}
+        </View>
+      ) : (
+        metaLine
+      )}
+      {detail ? (
+        <Text numberOfLines={1} style={styles.meta}>
+          {detail}
+        </Text>
+      ) : null}
+    </>
+  );
   const words = (
     <>
-      {lead ? <View style={styles.lead}>{lead}</View> : null}
-      <View style={styles.words}>
-        <Text
-          // An emoji in the title is an image, so the words name themselves
-          // where no row around them does (the head of a sheet).
-          accessibilityLabel={title}
-          numberOfLines={wrap ? 2 : 1}
-          style={[
-            styles.title,
-            emphasis === "unread" && styles.titleUnread,
-            emphasis === "read" && styles.titleRead,
-            danger && styles.titleDanger,
-          ]}
-        >
-          {lit && lit.length > 0 ? (
-            <LitWords text={title} words={lit} role="bodyLarge" />
-          ) : (
-            emojiText(title, "bodyLarge")
-          )}
-        </Text>
-        {metaSymbol && metaLine ? (
-          <View style={styles.standing}>
-            <Symbol name={metaSymbol} size="small" tint={META_TINT[metaTone]} />
-            {metaLine}
-          </View>
-        ) : (
-          metaLine
-        )}
-        {detail ? (
-          <Text numberOfLines={1} style={styles.meta}>
-            {detail}
-          </Text>
-        ) : null}
-      </View>
+      {leading}
+      <View style={styles.words}>{lines}</View>
     </>
   );
   const box = useRef<View>(null);
@@ -394,6 +405,25 @@ function RowView({
     onPressOut: () => setPressed(false),
     onLongPress: thing.onLongPress ?? onHold,
   };
+  if (under) {
+    return (
+      <View
+        testID={setting ? settingTestId(setting) : undefined}
+        style={[styles.row, bare && styles.rowBare, styles.rowTop]}
+      >
+        {leading}
+        <View style={styles.column}>
+          <View style={styles.top}>
+            <View accessible accessibilityLabel={named} style={styles.words}>
+              {lines}
+            </View>
+            {trailing ? <View style={styles.beside}>{trailing}</View> : null}
+          </View>
+          {under}
+        </View>
+      </View>
+    );
+  }
   return (
     <View
       ref={box}
@@ -632,6 +662,20 @@ const styles = StyleSheet.create({
     paddingLeft: size.controlInset,
     paddingRight: space[3],
     paddingVertical: space[1.5],
+  },
+  // A row with something under its words: all of it starts at the row's top.
+  rowTop: {
+    alignItems: "flex-start",
+    gap: space[3],
+    paddingHorizontal: size.controlInset,
+    paddingVertical: space[3],
+  },
+  column: { flex: 1, gap: space[2] },
+  top: { flexDirection: "row", alignItems: "flex-start", gap: space[2] },
+  // Level with the title's first line, however far it wraps.
+  beside: {
+    minHeight: text("bodyLarge").lineHeight,
+    justifyContent: "center",
   },
   head: { flexDirection: "row", alignItems: "center", gap: space[3] },
   lead: { flexShrink: 0, alignItems: "center", justifyContent: "center" },

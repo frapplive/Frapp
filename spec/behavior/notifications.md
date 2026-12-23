@@ -36,6 +36,7 @@ What someone changing a push, the notification list or a notification setting ha
 - Every push carries its `chapterId`, because a phone's token belongs to the person, not to a chapter.
 - A tap on another chapter's push switches to that chapter first, and only then marks the row read and opens it (Paul, 2026-11-09). A refused switch marks nothing and opens the list.
 - A target that a phone doesn't know, or that lacks its id, opens the list. It never guesses.
+- A vote on bids opens from its notice even for a member with no Recruitment, because a chapter can let a role vote that can't open Recruitment (#7674).
 - On a row that opens chat, `senderId` is the person whose message or reaction it is, because the list hides the row when that person is blocked. Name anyone else on such a row under another key, as the join row does with `memberUserId`.
 
 ## Priority Levels
@@ -112,6 +113,7 @@ What someone changing a push, the notification list or a notification setting ha
 - Times are in the reader's own zone. When that zone is a guess, the time carries the zone's name, so a guess never passes for their clock.
 - "Required" means what attendance will enforce for that reader.
 - Nobody is told about their own action.
+- A notice about a vote on bids names no prospect and never says how a vote went, because only some of the chapter may see a result ([`rush.md` § Voting on bids](rush.md#voting-on-bids)).
 - An edit to an event is announced only when its time or place really changes, because the apps send the whole event back on every save.
 - Every sender writes its own title and body. The provider's fallback text is a safety net and is reported when it is used.
 

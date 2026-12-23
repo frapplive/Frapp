@@ -18,7 +18,8 @@ import { rovingTarget } from "./roving";
  * - `ViewSwitch`: a page's views (Schedule, Month, Tasks; Mine, Whole
  *   chapter). It lives in the page header and nowhere
  *   else: a switcher sitting over a list stays banned.
- * - `Tabs`: sections inside one page, across the body at the page's width.
+ * - `Tabs`: sections inside one page, across the body at the page's width,
+ *   or inside one card.
  * - `Choice`: two to four short answers that stay visible in a form or a row
  *   (Proof: None, Photo, Link; attendance: Here, Late, Excused).
  */
@@ -305,6 +306,7 @@ export function Tabs<T extends string>({
   onChange,
   label,
   track,
+  stretch = true,
   className,
 }: {
   tabs: readonly (SegmentOption<T> & { content: ReactNode })[];
@@ -314,17 +316,28 @@ export function Tabs<T extends string>({
   label: string;
   /** Its recorded name when the label is built at runtime (`press-name.ts`). */
   track?: string;
+  /**
+   * Off in a small card or a popover: the track is as wide as its words and
+   * centred, and its section sits close under it.
+   */
+  stretch?: boolean;
   className?: string;
 }) {
+  const gapClass = stretch ? "fr:gap-5" : "fr:gap-2";
   return (
     <RadixTabs.Root
       value={value}
       onValueChange={(next) => onChange(next as T)}
-      className={cn("fr:flex fr:flex-col fr:gap-5", className)}
+      className={cn("fr:flex fr:flex-col", gapClass, className)}
     >
       <RadixTabs.List
         aria-label={label}
-        className={cn(TRACK_CLASS, TRACK_SIZE_CLASSES.base, "fr:flex")}
+        className={cn(
+          TRACK_CLASS,
+          TRACK_SIZE_CLASSES.base,
+          "fr:flex",
+          !stretch && "fr:shrink-0 fr:self-center",
+        )}
       >
         {tabs.map((tab) => (
           <RadixTabs.Trigger
@@ -339,7 +352,8 @@ export function Tabs<T extends string>({
             className={cn(
               SEGMENT_CLASS,
               SEGMENT_SIZE_CLASSES.base,
-              "fr:min-w-0 fr:flex-1 fr:bg-transparent fr:text-text-muted fr:hover:text-text fr:data-[state=active]:bg-held fr:data-[state=active]:text-text",
+              stretch && "fr:min-w-0 fr:flex-1",
+              "fr:bg-transparent fr:text-text-muted fr:hover:text-text fr:data-[state=active]:bg-held fr:data-[state=active]:text-text",
               FOCUS_CLASS,
               REACH_CLASS,
             )}
@@ -362,7 +376,7 @@ export function Tabs<T extends string>({
         <RadixTabs.Content
           key={tab.value}
           value={tab.value}
-          className={cn("fr:flex fr:flex-col fr:gap-5", FOCUS_CLASS)}
+          className={cn("fr:flex fr:flex-col", gapClass, FOCUS_CLASS)}
         >
           {tab.content}
         </RadixTabs.Content>

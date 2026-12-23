@@ -8,11 +8,13 @@ import {
   CALENDAR_TASKS_PATH,
   PLACE_PATHS,
   TABS,
+  bidVotePath,
   calendarPostingPath,
   channelPath,
   eventPath,
   memberPath,
   profilePath,
+  prospectPath,
   serviceReviewPath,
   settingsPageRoute,
   taskPath,
@@ -31,6 +33,7 @@ const PLACE_PATH: Record<NotificationPlace, string> = {
   directory: PLACE_PATHS.directory,
   calendar: TABS.calendar.path,
   profile: TABS.profile.path,
+  recruitment: PLACE_PATHS.recruitment,
 };
 
 /**
@@ -75,6 +78,10 @@ export function notificationPath(
       return profilePath(opens.door);
     case "service-review":
       return serviceReviewPath();
+    case "bid-vote":
+      return bidVotePath(opens.voteId);
+    case "prospect":
+      return prospectPath(opens.candidateId);
     case "place":
       return PLACE_PATH[opens.place];
   }

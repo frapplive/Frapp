@@ -8,8 +8,10 @@ import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
 import { vector } from "@electric-sql/pglite-pgvector";
 import {
+  BID_VOTE_COUNT_EVENT,
   CHANGE_EVENT,
   CHANGE_TOPIC_BUILDERS,
+  bidVoteTopic,
   changeTopic,
   inboxTopic,
   type ChangeTable,
@@ -337,6 +339,12 @@ const TOPIC_FAMILIES = [
     writes: ["presence"],
   },
   {
+    label: "bid vote",
+    topic: bidVoteTopic,
+    authorise: "realtime_can_read_chapter_scope",
+    writes: [],
+  },
+  {
     label: "chat channel",
     topic: (id: string) => `chat:channel:${id}`,
     authorise: "can_read_chat_channel",
@@ -514,6 +522,75 @@ async function checkChangePolicy(db: PGlite) {
 }
 
 /**
+ * A running bid vote sends `count` for a first answer on a name, with how many
+ * have voted and nothing else, no signal for a changed answer, and an empty
+ * `change` when a name closes. Driven on one open name with two voters, with
+ * the foreign keys to chapters, prospects and members off.
+ */
+async function checkBidVoteSignals(db: PGlite) {
+  const [chapter, vote, name, candidate, first, second] = Array.from(
+    { length: 6 },
+    () => randomUUID(),
+  ) as [string, string, string, string, string, string];
+  await db.exec("set local session_replication_role = replica");
+  await db.query(
+    `insert into public.rush_bid_votes (id, chapter_id, mode) values ($1, $2, 'room')`,
+    [vote, chapter],
+  );
+  await db.query(
+    `insert into public.rush_bid_vote_names
+       (id, vote_id, chapter_id, candidate_id, position, round, status, opened_at,
+        eligible, quorum_needed, pass_percent, can_abstain, names_seen_by)
+     values ($1, $2, $3, $4, 1, 2, 'open', now(), 2, 1, 67, true, 'nobody')`,
+    [name, vote, chapter, candidate],
+  );
+  await db.query(
+    `insert into public.rush_bid_vote_voters (name_id, user_id) values ($1, $2), ($1, $3)`,
+    [name, first, second],
+  );
+  const after = async (sql: string, params: unknown[]) => {
+    await db.exec("delete from realtime.sent");
+    const answer = await db.query<{ ok: boolean }>(
+      `select (${sql} ->> 'ok')::boolean as ok`,
+      params,
+    );
+    expect(answer.rows, sql).toEqual([{ ok: true }]);
+    return (await db.query(`select * from realtime.sent`)).rows;
+  };
+  const cast = (user: string, answer: string) =>
+    after(`public.cast_rush_bid_vote($1, $2, $3, $4)`, [
+      chapter,
+      name,
+      user,
+      answer,
+    ]);
+  const count = (voted: number) => [
+    {
+      payload: { name_id: name, round: 2, voted },
+      event: BID_VOTE_COUNT_EVENT,
+      topic: bidVoteTopic(chapter),
+      private: true,
+    },
+  ];
+  expect(await cast(first, "yes"), "a first answer").toEqual(count(1));
+  expect(await cast(first, "no"), "a changed answer").toEqual([]);
+  expect(await cast(second, "abstain"), "another first answer").toEqual(
+    count(2),
+  );
+  expect(
+    await after(`public.close_rush_bid_vote($1, null, $2)`, [chapter, name]),
+    "the name closed",
+  ).toEqual([
+    {
+      payload: {},
+      event: CHANGE_EVENT,
+      topic: bidVoteTopic(chapter),
+      private: true,
+    },
+  ]);
+}
+
+/**
  * Chat is the opposite case: its subscriber consumes `payload.new`, so its two
  * tables need real replication plus a row-level policy, not a ping.
  * `chapter_audit_log` was the sixth dead subscription, and the only one outside
@@ -596,6 +673,11 @@ describe("change-ping topic contract", () => {
     expect(CHANGE_EVENT).toBe("change");
   });
 
+  test("a bid vote's topic and count event", () => {
+    expect(bidVoteTopic("c1")).toBe("bid-vote:c1");
+    expect(BID_VOTE_COUNT_EVENT).toBe("count");
+  });
+
   test("every table has exactly one builder and no extras creep in", () => {
     expect(Object.keys(CHANGE_TOPIC_BUILDERS).sort()).toEqual([
       "event_attendance",
@@ -619,6 +701,9 @@ describe("change-ping topic contract", () => {
 
     test("the RLS policy admits each change topic only through its own scope check", () =>
       rolledBack(db, () => checkChangePolicy(db)));
+
+    test("a bid vote says how many have voted, and never how", () =>
+      rolledBack(db, () => checkBidVoteSignals(db)));
 
     test("chat and the audit log are published, and chat rows stay RLS-gated", () =>
       rolledBack(db, () => checkPublication(db)));

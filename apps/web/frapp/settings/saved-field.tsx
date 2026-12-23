@@ -307,7 +307,8 @@ export function SavedNumberRow({
   if (locked) {
     const words = value.trim()
       ? unit
-        ? `${value.trim()} ${unit}`
+        ? // "50%", and "7 days".
+          `${value.trim()}${unit === "%" ? "" : " "}${unit}`
         : value.trim()
       : (placeholder ?? LOCKED_WORDS.notSet);
     return (

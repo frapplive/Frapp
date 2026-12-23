@@ -4,22 +4,31 @@ import {
   interestFormStatus,
   shownStageCount,
   staleDaysProblem,
+  useBidVoteSettings,
   useRecruitmentAccess,
   useRecruitmentSettings,
+  votePassProblem,
+  voteQuorumProblem,
   type RecruitmentOption,
 } from "@repo/hooks/recruitment-settings";
 import type { SettingsPageView } from "@repo/hooks";
-import { LOCKED_WORDS, RUSH_STALE_DAYS_MAX } from "@repo/validation";
+import {
+  LOCKED_WORDS,
+  RUSH_BID_VOTE_PASS_MAX,
+  RUSH_BID_VOTE_QUORUM_MAX,
+  RUSH_STALE_DAYS_MAX,
+} from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, space } from "../theme";
 import { AboutMark } from "../ui/about-mark";
 import { LockedValue } from "../ui/locked";
-import { Picker } from "../ui/picker";
+import { MultiPicker, Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard } from "../ui/states";
+import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
 import { tellAs } from "../ui/toast";
 import { FeaturePageScreen } from "./feature-page-screen";
@@ -32,7 +41,7 @@ import { settingId } from "@repo/hooks/settings-search";
  * Settings › Chapter › Recruitment on the phone (3F9, #7451; R12Phones):
  * the same sections, words and order as web's
  * `apps/web/frapp/settings/recruitment-page.tsx`. Its switch, then Rules
- * (the follow-up days, the three picks), Tools (the interest form,
+ * (voting on bids, the follow-up days, the three picks), Tools (the interest form,
  * the stages and the tags, each its own screen: `&view=interest-form`,
  * `stages`, `tags`; one question `&item=`), and Who can.
  */
@@ -85,12 +94,15 @@ function Rules() {
       />
     );
   }
-  if (pipeline.isPending || settings.isPending) return null;
+  if (pipeline.isPending || settings.isPending || page.roles.isPending) {
+    return null;
+  }
   // A role that can't change them reads each as a fact with a lock.
   const locked = access.manage ? false : WORDS.cantChange;
   const staleDays = page.staleDays ?? 0;
   return (
     <View style={styles.stack}>
+      <VotingOnBids />
       <Group>
         <SavedNumberRow
           setting={settingId("follow-up-days")}
@@ -173,7 +185,110 @@ function Rules() {
   );
 }
 
-function PickRow({
+/** How the chapter votes on bids (#7674): one control for each rule. */
+function VotingOnBids() {
+  const { isOffline } = useConnection();
+  const page = useBidVoteSettings({ tell });
+  const { access, roles, vote } = page;
+  if (!vote) return null;
+  const words = WORDS.voting;
+  const locked = access.manage ? false : WORDS.cantChange;
+  const { who, quorum, pass, namesSeenBy } = vote;
+  return (
+    <View>
+      <SectionHeader title={words.heading} />
+      <Group>
+        <Row
+          setting={settingId("bid-vote-voters")}
+          size="base"
+          title={words.who}
+          trailing={
+            locked ? (
+              <LockedValue why={locked}>
+                {who.value ??
+                  (roles.isError
+                    ? WORDS.joining.rolesFailed
+                    : LOCKED_WORDS.notSet)}
+              </LockedValue>
+            ) : (
+              <MultiPicker<string>
+                label={words.who}
+                shown={who.value}
+                placeholder={
+                  roles.isError ? WORDS.joining.rolesFailed : WORDS.joining.pick
+                }
+                disabled={isOffline || !roles.isSuccess}
+                options={who.options.map((role) => ({
+                  value: role.id,
+                  label: role.label,
+                  end: role.people === null ? undefined : String(role.people),
+                  spoken: role.spoken,
+                  held: role.held ?? undefined,
+                }))}
+                picked={(id) =>
+                  who.options.some((role) => role.id === id && role.picked)
+                }
+                onToggle={page.toggleRole}
+              />
+            )
+          }
+        />
+        <SavedNumberRow
+          setting={settingId("bid-vote-quorum")}
+          title={words.quorum}
+          meta={quorum.of ?? undefined}
+          value={String(quorum.percent)}
+          unit={words.percent}
+          max={RUSH_BID_VOTE_QUORUM_MAX}
+          required
+          check={voteQuorumProblem}
+          disabled={isOffline}
+          locked={locked}
+          onSave={page.saveQuorum}
+        />
+        <SavedNumberRow
+          setting={settingId("bid-vote-pass")}
+          title={words.pass}
+          value={String(pass.percent)}
+          unit={words.percent}
+          max={RUSH_BID_VOTE_PASS_MAX}
+          required
+          check={votePassProblem}
+          disabled={isOffline}
+          locked={locked}
+          onSave={page.savePass}
+        />
+        <Row
+          setting={settingId("bid-vote-abstain")}
+          size="base"
+          title={words.abstain}
+          trailing={
+            <Switch
+              label={words.abstain}
+              track="Bid vote: members can abstain"
+              checked={vote.abstain}
+              disabled={isOffline}
+              locked={locked}
+              onCheckedChange={page.setAbstain}
+            />
+          }
+        />
+        <PickRow
+          settingId="bid-vote-names"
+          title={words.namesSeenBy}
+          value={namesSeenBy.value}
+          options={namesSeenBy.options}
+          placeholder={namesSeenBy.label}
+          disabled={isOffline}
+          locked={locked}
+          onPick={page.pickNamesSeenBy}
+        />
+      </Group>
+    </View>
+  );
+}
+
+function PickRow<T extends string>({
   settingId,
   title,
   meta,
@@ -189,8 +304,8 @@ function PickRow({
   settingId: string;
   title: string;
   meta?: string;
-  value: string | null;
-  options: readonly RecruitmentOption[];
+  value: T | null;
+  options: readonly (RecruitmentOption & { value: T })[];
   placeholder: string;
   disabled: boolean;
   /** The viewer's role can't change it: the pick as a fact, with a lock. */
@@ -200,7 +315,7 @@ function PickRow({
    * place of "Not set", which would be a false fact.
    */
   unread?: string;
-  onPick: (value: string) => void;
+  onPick: (value: T) => void;
 }) {
   return (
     <Row
@@ -216,7 +331,7 @@ function PickRow({
               LOCKED_WORDS.notSet}
           </LockedValue>
         ) : (
-          <Picker<string>
+          <Picker<T>
             label={title}
             value={value}
             options={options}
