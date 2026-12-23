@@ -1542,12 +1542,12 @@ export interface Database {
         Returns: boolean;
       };
       /**
-       * `20261222233411` (#8788) — `returns jsonb`. A council's Recruitment
+       * `20261223034859` (#8788) — `returns jsonb`. A council's Recruitment
        * page in one trip, each person's read logged first. A null term is
        * the current season.
        */
       /**
-       * `20261222233411` (#8788) — `returns setof uuid`. Seasons open and
+       * `20261223034859` (#8788) — `returns setof uuid`. Seasons open and
        * close on their dates; the councils whose season just opened.
        */
       /** `20261124223705` (#5974) — `returns jsonb`: `PnmMergeResult`. */

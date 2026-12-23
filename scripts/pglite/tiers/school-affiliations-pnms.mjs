@@ -254,7 +254,7 @@ try {
     [keepS, CH_A],
   );
 
-  // ── The council's master list (20261222233411, #8788) ──
+  // ── The council's master list (20261223034859, #8788) ──
   const list = (council, term = null, actor = USER) =>
     fn(`select public.council_master_list($1, $2, $3)`, [council, term, actor]);
   const reads = async () =>
