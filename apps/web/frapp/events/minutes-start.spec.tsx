@@ -11,7 +11,7 @@ import type { EventPage } from "@repo/hooks/event-page";
 
 /**
  * Start minutes at the head's right while a meeting is on, the phone's
- * `minutes-bar.tsx`: Own notes only and Upload a meeting transcript (Paul,
+ * `minutes-bar.tsx`: Own notes only and Upload a transcript (Paul,
  * 2026-12-15, #8045; Record waits for #8011 on the web). When it shows is `useMinutesBar`'s, specified
  * where it lives; these pin the button, its menu and what each row does.
  */
@@ -94,7 +94,7 @@ describe("Start minutes on the web", () => {
     expect(screen.queryByRole("button", { name: "Start minutes" })).toBeNull();
   });
 
-  it("asks Own notes only or Upload a meeting transcript, and starts the minutes for Own notes only", async () => {
+  it("asks Own notes only or Upload a transcript, and starts the minutes for Own notes only", async () => {
     state.bar = { line: null, draftId: null };
     state.start.mockResolvedValue({
       id: "m9",
@@ -106,7 +106,7 @@ describe("Start minutes on the web", () => {
     expect(screen.queryByText("Nobody yet")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Start minutes" }));
     expect(await screen.findAllByRole("menuitem")).toHaveLength(2);
-    screen.getByRole("menuitem", { name: "Upload a meeting transcript" });
+    screen.getByRole("menuitem", { name: "Upload a transcript" });
     expect(
       screen.queryByRole("menuitem", { name: "Upload a recording" }),
     ).toBeNull();

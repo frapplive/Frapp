@@ -37,7 +37,7 @@ export function meetingDraftRefusal(error: unknown): string {
 export type TranscriptSent = { ok: true } | { ok: false; problem: string };
 
 /**
- * Upload a meeting transcript from a Start minutes menu (#8045 step 5): the
+ * Upload a transcript from a Start minutes menu (#8045 step 5): the
  * transcript goes under the officer's own notes, after a blank line, and the
  * minutes are drafted from them. No endpoint of its own: the drafter reads
  * the officer's notes, and a long transcript reads as one there.

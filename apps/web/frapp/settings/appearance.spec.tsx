@@ -159,10 +159,10 @@ describe("Appearance", () => {
         preview.querySelector<HTMLElement>('[data-part="button"]')!.style
           .borderRadius,
       ).toBe(`${radius.button}px`);
-      // The field is drawn as every web field is, filled (2026-12-16).
+      // The field is drawn as every field is, round and filled (2026-12-22).
       expect(
         preview.querySelector<HTMLElement>('[data-part="field"]'),
-      ).toHaveClass("fr:rounded-t-chip", "fr:border-b-2");
+      ).toHaveClass("fr:rounded-field", "fr:bg-fill-control");
       // A drawing, not content: the row's words say it.
       expect(preview.closest('[aria-hidden="true"]')).not.toBeNull();
     }

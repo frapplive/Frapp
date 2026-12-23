@@ -3,7 +3,13 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { CONTROL_WORDS } from "@repo/validation";
+import { BulletBox } from "./bullet-box";
+import { ChipField } from "./chip-field";
+import { CodeBoxes } from "./code-boxes";
 import { Field, SearchField, TextArea, TextField } from "./field";
+import { InPlaceText } from "./in-place";
+import { NumberField } from "./number-field";
+import { Picker, PICKER_SEARCH_PAST } from "./picker";
 
 /**
  * The field set (#6445): a field's label and error reach the control, the
@@ -11,7 +17,7 @@ import { Field, SearchField, TextArea, TextField } from "./field";
  * the way people expect.
  */
 describe("Field", () => {
-  it("edges every field at rest with field-edge, which clears 3:1 (#6684)", () => {
+  it("draws every field round, in the buttons' fill, with no outline at rest (Paul, 2026-12-22)", () => {
     render(
       <>
         <TextField aria-label="One" />
@@ -20,14 +26,81 @@ describe("Field", () => {
         <SearchField label="Held" value="mar" onChange={vi.fn()} />
       </>,
     );
-    expect(screen.getByLabelText("One")).toHaveClass("fr:border-field-edge");
-    expect(screen.getByLabelText("Two")).toHaveClass("fr:border-field-edge");
-    expect(screen.getByLabelText("Empty").closest("div")).toHaveClass(
-      "fr:border-field-edge",
+    const rest = ["fr:border-transparent", "fr:bg-fill-control"];
+    expect(screen.getByLabelText("One")).toHaveClass(
+      "fr:rounded-field",
+      ...rest,
     );
-    expect(screen.getByLabelText("Held").closest("div")).toHaveClass(
-      "fr:border-control-mark",
+    // Several lines are a box, not a stretched capsule.
+    expect(screen.getByLabelText("Two")).toHaveClass(
+      "fr:rounded-control",
+      ...rest,
     );
+    for (const search of ["Empty", "Held"]) {
+      expect(screen.getByLabelText(search).closest("div")).toHaveClass(
+        "fr:rounded-field",
+        ...rest,
+      );
+    }
+  });
+
+  it("draws no line under anything typed in, and squares no corner", async () => {
+    const user = userEvent.setup();
+    const typed = { current: null };
+    render(
+      <>
+        <ChipField inputRef={typed}>
+          <input ref={typed} aria-label="To" />
+        </ChipField>
+        <NumberField label="Points" value="5" onChange={vi.fn()} min={0} max={99} />
+        <CodeBoxes label="Code" length={1} value="" onChange={vi.fn()} />
+        <BulletBox label="In short" value="One" onChange={vi.fn()} />
+        <InPlaceText
+          label="Rename"
+          value="Chapter"
+          textClassName="fr:text-body"
+          onCommit={async () => true}
+        />
+        <Picker
+          label="Role"
+          placeholder="Add a role"
+          value={null}
+          options={Array.from({ length: PICKER_SEARCH_PAST + 1 }, (_, at) => ({
+            value: `${at}`,
+            label: `Role ${at}`,
+          }))}
+          onChange={vi.fn()}
+        />
+      </>,
+    );
+    await user.click(screen.getByRole("button", { name: /^Rename/ }));
+    const inPlace = screen.getByLabelText("Rename");
+    const box = (field: HTMLElement) =>
+      field.closest<HTMLElement>('[class*="fr:rounded-"]');
+    const drawn = [
+      box(screen.getByLabelText("To")),
+      box(screen.getByRole("textbox", { name: /^Points/ })),
+      box(screen.getByRole("textbox", { name: /^Code/ })),
+      box(screen.getByDisplayValue("One")),
+      box(inPlace),
+    ];
+    await user.click(screen.getByRole("button", { name: /^Role/ }));
+    drawn.push(box(screen.getByPlaceholderText(CONTROL_WORDS.search)));
+    for (const [at, each] of drawn.entries()) {
+      const classes = each!.className.split(" ");
+      expect(classes, `${at}`).toContain("fr:border");
+      expect(classes, `${at}`).toContain("fr:bg-fill-control");
+      expect(
+        classes.filter((name) =>
+          /^fr:rounded-(field|field-grows|control)$/.test(name),
+        ),
+        `${at}`,
+      ).toHaveLength(1);
+      expect(
+        classes.filter((name) => /^fr:(border-[tbxy](-|$)|rounded-[tb]-)/.test(name)),
+        `${at}`,
+      ).toEqual([]);
+    }
   });
 
   it("names its control with its label", () => {
