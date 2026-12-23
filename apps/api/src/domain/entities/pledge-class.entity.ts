@@ -15,15 +15,6 @@ export interface PledgeClass {
   updated_at: string;
 }
 
-/**
- * A `chapter_pledge_classes` row as the table holds it: the class and a
- * channel of its own (#6561), which nothing writes. Kept off
- * {@link PledgeClass}, which the class routes return.
- */
-export type PledgeClassRow = PledgeClass & {
-  channel_id: string | null;
-};
-
 /** One member's class and order number, as an officer sets them together. */
 export type PledgeClassAssignment = {
   member_id: string;
