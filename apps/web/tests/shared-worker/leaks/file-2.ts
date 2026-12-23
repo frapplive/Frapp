@@ -1,2 +1,2 @@
 import { suite } from "./everything";
-suite("second");
+suite("file 2");

@@ -29,6 +29,7 @@ const require = createRequire(import.meta.url);
 
 /** What Vitest keeps between isolated files. */
 const KEPT_MODULES = /\/vitest\/dist\/|vitest-virtual-\w+\/dist|@vitest\/dist/;
+const REACT = /\/node_modules\/react\/index\.js$/;
 const isVitestGlobal = (key) => String(key).startsWith("__vitest");
 
 /** Globals (with no page open) and environment, as the first file found them. */
@@ -94,9 +95,10 @@ async function dropModules() {
  * name of the one to fix, not with a page of missing elements.
  */
 function assertReactIsIdle() {
-  const react = require.cache[require.resolve("react")]?.exports;
+  const react = Object.keys(require.cache).find((file) => REACT.test(file));
   const internals =
-    react?.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
+    require.cache[react]?.exports
+      .__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
   if (internals?.actQueue)
     throw new Error(
       `Not run: a test in ${previousFile} never finished its act(), and React draws nothing more in this process. Fix that one first.`,

@@ -5,13 +5,8 @@
 */
 import { hash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { BaseSequencer } from "vitest/node";
-
-const here = import.meta.dirname;
-const require = createRequire(import.meta.url);
-const packageDir = (name) => dirname(require.resolve(`${name}/package.json`));
 
 /**
  * These hold on to the page they loaded in, so they load again with each new
@@ -19,10 +14,10 @@ const packageDir = (name) => dirname(require.resolve(`${name}/package.json`));
  * own files through Node, which keeps them.
  */
 const TESTING_LIBRARY = /\/@testing-library\/(dom|react|user-event)\//;
-const TESTING_LIBRARY_ESM = {
-  "@testing-library/dom": "dist/@testing-library/dom.esm.js",
-  "@testing-library/react": "dist/@testing-library/react.esm.js",
-};
+const TESTING_LIBRARY_ESM = ["dom", "react"].map((name) => ({
+  find: new RegExp(`^@testing-library/${name}$`),
+  replacement: `@testing-library/${name}/dist/@testing-library/${name}.esm.js`,
+}));
 
 /** The file's own `@vitest-environment` comment, or the suite's setting. */
 const environmentOf = ({ moduleId, project }) =>
@@ -53,17 +48,15 @@ export function sharedWorker({ inline = [] } = {}) {
   return {
     name: "frapp:shared-worker",
     config: () => ({
-      resolve: {
-        alias: Object.entries(TESTING_LIBRARY_ESM).map(([name, file]) => ({
-          find: new RegExp(`^${name}$`),
-          replacement: join(packageDir(name), file),
-        })),
-      },
+      resolve: { alias: TESTING_LIBRARY_ESM },
       test: {
         isolate: false,
         sequence: { sequencer: SharedWorkerSequencer },
-        execArgv: ["--import", join(here, "shared-worker-page.mjs")],
-        runner: join(here, "shared-worker-runner.mjs"),
+        execArgv: [
+          "--import",
+          join(import.meta.dirname, "shared-worker-page.mjs"),
+        ],
+        runner: join(import.meta.dirname, "shared-worker-runner.mjs"),
         server: {
           deps: {
             inline: [TESTING_LIBRARY, ...inline],
