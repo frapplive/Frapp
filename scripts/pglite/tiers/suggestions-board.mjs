@@ -1,13 +1,13 @@
 import { db, miss } from "../harness.mjs";
 
-// ─── Functional: the suggestions board (20261223152616, #8869) ──────────────
+// ─── Functional: the suggestions board (20261223174453, #8869) ──────────────
 //
 // `spec/behavior/suggestions.md`, on the functions the API calls. The one that
 // matters most: what another chapter reads holds no name, no chapter and no
 // user id, whoever wrote, commented or upvoted. The rest is what each view
 // holds, blocking, merging, the matches, the emails owed, and what a deleted
 // account leaves.
-console.log("\n=== Functional: the suggestions board (20261223152616) ===");
+console.log("\n=== Functional: the suggestions board (20261223174453) ===");
 try {
   const P = "c8869000-0000-4000-8000-0000000000";
   const [NORTH, SOUTH] = [`${P}c1`, `${P}c2`];

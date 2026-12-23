@@ -915,7 +915,7 @@ export interface Database {
           claim_attempts: number;
         }[];
       };
-      /** `20261223152616` (#8869). New suggestions and reports to email Frapp's team about, each once a try. */
+      /** `20261223174453` (#8869). New suggestions and reports to email Frapp's team about, each once a try. */
       claim_suggestion_mail: {
         Args: { p_limit: number; p_id?: string };
         Returns: ClaimedSuggestionMail[];
@@ -2605,12 +2605,12 @@ export interface Database {
         };
         Returns: Json;
       };
-      /** `20261223152616` (#8869). Who hears about a suggestion, by chapter. */
+      /** `20261223174453` (#8869). Who hears about a suggestion, by chapter. */
       suggestion_audience: {
         Args: { p_id: string; p_upvoters: boolean; p_except_id: string };
         Returns: SuggestionAudience[];
       };
-      /** `20261223152616` (#8869). Null past the day's limit. */
+      /** `20261223174453` (#8869). Null past the day's limit. */
       suggestion_create: {
         Args: {
           p_chapter_id: string;
@@ -2621,12 +2621,12 @@ export interface Database {
         };
         Returns: string | null;
       };
-      /** `20261223152616` (#8869). False when it isn't this writer's. */
+      /** `20261223174453` (#8869). False when it isn't this writer's. */
       suggestion_delete: {
         Args: { p_id: string; p_author_id: string };
         Returns: boolean;
       };
-      /** `20261223152616` (#8869). One page of the board as this viewer may see it. */
+      /** `20261223174453` (#8869). One page of the board as this viewer may see it. */
       suggestion_list: {
         Args: {
           p_chapter_id: string;
@@ -2639,7 +2639,7 @@ export interface Database {
         };
         Returns: SuggestionListResult;
       };
-      /** `20261223152616` (#8869). What already asks for the same thing. */
+      /** `20261223174453` (#8869). What already asks for the same thing. */
       suggestion_matches: {
         Args: {
           p_chapter_id: string;
@@ -2650,12 +2650,12 @@ export interface Database {
         };
         Returns: SuggestionCard[];
       };
-      /** `20261223152616` (#8869). False when either is gone or already merged. */
+      /** `20261223174453` (#8869). False when either is gone or already merged. */
       suggestion_merge: {
         Args: { p_id: string; p_into_id: string };
         Returns: boolean;
       };
-      /** `20261223152616` (#8869). One suggestion and its comments as this viewer may see them. */
+      /** `20261223174453` (#8869). One suggestion and its comments as this viewer may see them. */
       suggestion_read: {
         Args: {
           p_chapter_id: string;
