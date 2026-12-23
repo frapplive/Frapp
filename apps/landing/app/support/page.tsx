@@ -39,7 +39,7 @@ const sections = [
     heading: "4. Deleting your account",
     paragraphs: [
       "Signed-in members delete their Frapp account themselves. On the web, choose your name at the foot of the sidebar, then Settings. On your phone, open the Profile tab, tap the gear, then Settings. In Settings, open Account and choose Delete account. If you have not joined a chapter yet, Delete account is on the join screen in the phone app, or you can email team@frapp.live from the address on the account and we will delete it for you. If the app is asking you to accept updated Terms, Delete account is on that screen too. Deletion is irreversible.",
-      "We remove your profile and personal information; records a chapter is required to keep for its own compliance obligations (for example dues ledgers and audit history) are retained in anonymized form, as described in the Privacy Policy.",
+      "That removes your profile, contact details and sign-in. What you added to your chapter stays as long as the chapter's data does, without your name on it. The Privacy Policy says what that covers.",
       "If you cannot sign in, email team@frapp.live from the address on the account and we will complete the same deletion.",
     ],
   },

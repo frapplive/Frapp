@@ -353,7 +353,7 @@ export const INTEREST_FORM_WITHDRAW_COPY = {
     `Takes you off ${council}'s list and out of every chapter on it, except one you've joined.`,
   everywhere: "Delete my information everywhere",
   everywhereLine:
-    "Deletes your recruitment record, your interest in every chapter and every form answer. Chapters keep only a name a member typed.",
+    "Deletes your recruitment record, your interest in every chapter and every form answer. Chapters keep their own record of you, such as your name and their notes.",
   everywhereLineNoSchool: (chapter: string) =>
     `Deletes every form answer you gave on Frapp, starting with ${chapter}'s.`,
   continue: "Continue",

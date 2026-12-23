@@ -169,7 +169,7 @@ export const ASK_THREADS_COPY = {
   /** The threads under that row, spoken as a group. */
   rowsLabel: "Your latest threads",
   /** Under the list, and under the empty state. */
-  kept: "Kept for 90 days. Only you can see these.",
+  kept: "Kept for 90 days. Nobody in your chapter can see these.",
   empty: "No threads yet",
   rename: "Rename",
   delete: "Delete thread",

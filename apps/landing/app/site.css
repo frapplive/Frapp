@@ -1899,6 +1899,10 @@ button {
   line-height: 27px;
   color: rgba(255, 255, 255, 0.74);
 }
+.prose-body strong {
+  font-weight: 600;
+  color: #ffffff;
+}
 .prose-body a {
   color: #ffffff;
   text-underline-offset: 4px;

@@ -1,7 +1,8 @@
 /**
  * The Terms of Service and Privacy Policy version the API enforces. Bump it
- * whenever either page changes materially; spec/behavior/legal.md § Acceptance
- * record says to what, and `scripts/ci/__tests__/legal-policy-version.test.mjs`
+ * whenever either page changes materially, once the changed page is live and
+ * never in the same change; spec/behavior/legal.md § Changing a page says to
+ * what and why, and `scripts/ci/__tests__/legal-policy-version.test.mjs`
  * enforces it against the pages.
  *
  * Only the API reads it, so it lives here rather than in `@repo/validation`

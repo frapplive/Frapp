@@ -129,7 +129,9 @@ describe("All threads on the web (R11History, #7369, #8548)", () => {
     draw();
     expect(screen.getByText("No threads yet")).toBeInTheDocument();
     expect(
-      screen.getByText("Kept for 90 days. Only you can see these."),
+      screen.getByText(
+        "Kept for 90 days. Nobody in your chapter can see these.",
+      ),
     ).toBeInTheDocument();
   });
 

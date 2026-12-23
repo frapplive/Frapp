@@ -615,12 +615,14 @@ what still has to change where.
 | Identifiers → Device ID | App Functionality | Yes | No |
 | Usage Data → Product Interaction | **Analytics** | Yes | No |
 | User Content → Audio Data § | App Functionality | Yes | No |
+| Search History ¶ | App Functionality | Yes | No |
+| Other Data → Other Data Types ¶ | App Functionality | Yes | No |
 | Diagnostics → Crash Data ‡ | App Functionality | No | No |
 | Diagnostics → Performance Data ‡ | App Functionality | No | No |
 
 Declared **not** collected: all Financial Info (including Payment Info),
 Purchases, Sensitive Info, Contacts, Health & Fitness, Emails or Text Messages,
-Advertising Data, Browsing History, Search History.
+Advertising Data, Browsing History.
 
 > **Precise Location: to review with the first build after 0.20.0 (pending Paul,
 > [#8758](https://github.com/frapplive/Frapp/issues/8758), 2026-12-22).** Study hours no longer
@@ -637,6 +639,20 @@ Advertising Data, Browsing History, Search History.
 > 30-day limit (https://frapp.live/privacy, Frapp Intelligence). Dictation (the mic in the
 > message field and in Ask) is the phone's own speech recogniser (`expo-speech-recognition`),
 > so it adds no row. Once the console carries it, drop "to add" from this note.
+
+> ¶ **To add in App Store Connect with the December 2026 Privacy Policy (owner action,
+> 2026-12-23).** Three answers, none in the 2026-09-14 declaration:
+>
+> - **Search History**: App Functionality, linked, no tracking. The words a member searches for
+>   sit in our servers' request log, with their account, for about 30 days
+>   ([#8911](https://github.com/frapplive/Frapp/issues/8911)).
+> - **Other Data Types**: App Functionality, linked, no tracking. The profile's birthday, pronouns,
+>   major and city.
+> - **Product Interaction** gains **App Functionality** beside Analytics: officers who can invite
+>   members or manage roles see the day a member last opened the app
+>   ([#5622](https://github.com/frapplive/Frapp/issues/5622)).
+>
+> Once the console carries them, drop "to add" from this note.
 
 > † **Withdrawn, then reinstated — verify the console still carries it before
 > submitting (owner action).** This row has been right, wrong, and right again, and
@@ -730,7 +746,7 @@ Advertising Data, Browsing History, Search History.
 > edit here. Nothing in CI can see the console, so this footnote is the only reminder.
 >
 > **Done: the console reads Linked: Yes on both (checked 2026-11-05).** The owner's
-> screenshots of App Privacy that day show all eleven data types in the table above, each
+> screenshots of App Privacy that day show all eleven data types then in the table above, each
 > linked to the user, and its product page preview has only a "Data Linked to You" section,
 > so nothing is declared as tracking. Crash Data and Performance Data are both
 > App Functionality, linked. Photos or Videos (†) is still declared.
@@ -771,8 +787,8 @@ Where each answer comes from:
   shape and states that clients never compute it — this file used to cite it as the
   implementation, which it is not. Pseudonymous, but we hold the salt, so Apple counts
   it as linked.
-- **Product Interaction is Analytics only**, not App Functionality — nothing in the
-  product depends on it. Be precise about what emits it, because "it is PostHog" was
+- **Product Interaction is Analytics**, and App Functionality for one thing: the day a member
+  last opened the app, which officers see (¶ above). Nothing else in the product depends on it. Be precise about what emits it, because "it is PostHog" was
   wrong on both halves: the client path is `POST /v1/analytics/events` via
   `lib/analytics-provider.tsx`. Since 2026-11-06 (#3164) the client sends named
   events through it from these places: chat's outbox lifecycle (`outbox-*`, attempt
@@ -814,22 +830,20 @@ Where each answer comes from:
   § Identity's Price row). A build that adds a payment screen back makes this row false: declare Financial Info → Payment Info in the
   same sitting. *(Before #7928 this row rested on no Stripe key in EAS `production`, per
   #2415, while PaymentSheet was wired end to end.)*
-- **Search History is declared not collected, which turns on a retention question
-  nobody has answered.** Two free-text boxes in the binary send the typed query to our
-  own API — the directory (`GET /v1/members/search`) and the chapter finder
-  (`GET /v1/chapter-directory/search`). Neither reaches PostHog (no client capture at all)
-  or Sentry: query strings are cut from request breadcrumbs as they are recorded, so a
-  native crash report, which never passes the JS scrubber, doesn't carry them either
+- **Search History is collected** (corrected 2026-12-23). The directory (`GET /v1/members/search`)
+  and the chapter finder (`GET /v1/chapter-directory/search`) send the typed words to our own API in
+  the address, and Google Cloud's request log keeps the address for about 30 days
+  ([#8911](https://github.com/frapplive/Frapp/issues/8911)). They reach neither PostHog nor Sentry:
+  query strings are cut from request breadcrumbs as they are recorded
   ([`observability.md` § Error Tracking](../../../spec/behavior/observability.md#error-tracking),
-  #3104). So the only way this becomes "collected" is if the API retains query strings in
-  access logs. Confirm that it does not, or declare the row.
+  #3104). If the words stop reaching that log, this row and Play's change back together.
 - **Purchases is declared not collected.** Since #7928 the app has no invoice ledger or
   payment history screen. The only invoice data left on the phone is a "New Invoice"
   notification the API still sends a member when their invoice opens: a real-world chapter
   dues notice, not purchase-history data about a purchase made in the app. **This row and
   Payment Info above change together:** if a payment screen comes back, revisit both in the
   same sitting.
-- **Tracking is No on all eleven.** Apple's definition is linking app data with
+- **Tracking is No on every row.** Apple's definition is linking app data with
   third-party data for targeted advertising or measurement, or sharing with a data
   broker. There are no ad SDKs, and PostHog and Sentry are first-party processors,
   not brokers. A single Yes would require an ATT prompt, which the app does not
@@ -853,8 +867,7 @@ Two of Play's definitions differ from Apple's, and they change answers:
 
 - **Anything sent off the device counts as collected**, even if it's never stored. Play then asks
   whether it's *processed ephemerally* (held in memory only for the request) *(rule unverified)*.
-  So search queries are collected here, though the App Store table declares Search History not
-  collected.
+  Search queries are collected under both stores' rules, because our request log keeps them.
 - **Transfers to a service provider are not *sharing*** *(rule unverified)*. Supabase, Render,
   Sentry, PostHog, and Expo's push service with Firebase Cloud Messaging process data for us. What a
   member posts reaching other members of their chapter is a transfer the member starts, which Play
@@ -869,11 +882,12 @@ Two of Play's definitions differ from Apple's, and they change answers:
 | Personal info → Name | Yes | No | Required | App functionality, Account management | Scrubbed | The member profile |
 | Personal info → Email address | Yes | No | Required | App functionality, Account management | Scrubbed | Sign-in |
 | Personal info → Phone number | Yes | No | Optional | App functionality | Deleted | A chapter's `phone` member field, as in the App Store row |
+| Personal info → Other info | Yes | No | Optional | App functionality | Deleted | The profile's birthday, pronouns, major and city. **To add in Play Console (owner action, 2026-12-23)** |
 | Personal info → User IDs | Yes | No | Required | App functionality, Analytics | Kept as an anonymous tombstone; the analytics id is forgotten | Member and account ids; the pseudonymous analytics `distinct_id` (see *User ID carries Analytics* above) |
 | Messages → Other in-app messages | Yes | No | Optional | App functionality | **Kept, anonymised** | Chat channels and DMs |
 | Photos and videos → Photos | Yes | No | Optional | App functionality | **Mixed**: chat photos and service-hour proof photos are kept, anonymised, with their messages and entries; the profile photo is deleted; a chapter logo and document photos stay with the chapter | Chat photo attachments (`lib/chat/attachment-upload.ts`), kept with their messages; a photo a member attaches as proof to a service-hour entry (s20, `lib/more/service-proof.ts`), kept in the private service bucket with its entry: deleting a pending entry deletes its photo, but account deletion keeps the entry, anonymised, and its photo with it, since the deletion purge reaches only profile photos and generated reports ([`data-retention.md`](../../../spec/behavior/data-retention.md#individual-account-deletion); whether it should reach proof is [#3425](https://github.com/pdcarlson/Frapp/issues/3425)) (a photo uploaded for an entry that never saved stays unclaimed until [#2197](https://github.com/pdcarlson/Frapp/issues/2197)'s sweep); the chapter logo an officer adds in chapter setup (`lib/onboarding/chapter-wizard/chapter-logo.ts`, #3351), which belongs to the chapter and stays until an officer replaces or removes it; a photo a member holding `chapter_docs:upload` adds to the chapter's documents (`lib/more/document-upload.ts`, #3399), which is filed in the chapter's library and stays, attributed to "Deleted User" after its uploader's account is deleted, until an officer deletes the document; a photo an officer adds to a task, or an assignee adds as proof they finished it (`lib/tasks/task-photos.ts`, #4565), kept in the private tasks bucket with the task (#4611 named it in the privacy policy, 2026-11-16); and the member's profile photo (`lib/more/profile-photo.ts`, #2897), deleted when it is replaced or removed (best effort: a failed delete there is logged, not retried), when the member leaves the chapter, and on account deletion ([`data-retention.md`](../../../spec/behavior/data-retention.md#individual-account-deletion)). The owner entered this row in Play's Data safety form as written here, profile photo included, on 2026-11-05 (#2720, #2895). The camera takes a photo the member chooses to send in chat, add to an album or use as their profile photo (#6464, 2026-12-01), which then is a chat, album or profile photo like any other, so the answer to enter is unchanged. *2026-12-18:* the new look has no route to the in-app Scan code check-in scanner, so this row no longer names it (the 0.20.0 camera permission text dropped it, #8227); the answer to enter never changed |
-| App activity → App interactions | Yes | No | Required | Analytics | Forgotten (the analytics forget) | The server-side product events behind the App Store *Product Interaction* row, the client's named `outbox-*` and `push-prompt-answered` events (#3164), plus the SDK's `$screen` route views and app lifecycle events (#3382), and presses, sheets, toasts, copies and failed requests (#8313). Required because the only opt-out is a chapter setting, not the member's choice |
-| App activity → In-app search history | Yes | **Yes** | Optional | App functionality | Nothing stored to delete | The directory and chapter-finder queries (`GET /v1/members/search`, `GET /v1/chapter-directory/search`). Ephemeral only while the App Store table's open question holds: if the API keeps query strings in its access logs, this answer is No |
+| App activity → App interactions | Yes | No | Required | Analytics, App functionality (**to add in Play Console, owner action, 2026-12-23**: officers see the day a member last opened the app) | Forgotten (the analytics forget) | The server-side product events behind the App Store *Product Interaction* row, the client's named `outbox-*` and `push-prompt-answered` events (#3164), plus the SDK's `$screen` route views and app lifecycle events (#3382), and presses, sheets, toasts, copies and failed requests (#8313). Required because the only opt-out is a chapter setting, not the member's choice |
+| App activity → In-app search history | Yes | No | Optional | App functionality | Not deleted with the account; gone when the request log ages out, about 30 days | The directory and chapter-finder queries (`GET /v1/members/search`, `GET /v1/chapter-directory/search`). Answered as ephemeral until 2026-12-23, which was wrong: Google Cloud's request log keeps the words ([#8911](https://github.com/frapplive/Frapp/issues/8911)). **To change in Play Console (owner action)** |
 | App activity → Other user-generated content | Yes | No | Optional | App functionality | **Kept, anonymised** | Free text a member writes outside chat: service-hour entries, tasks they create, the details of a report they file (kept whole, as moderation history), and a chapter they create |
 | App activity → Other actions | Yes | No | Optional | App functionality | **Mixed**: event check-ins, task completions, poll votes and reactions are kept, anonymised; the Terms acceptance stays on the anonymised account record; study sessions, settings, notification preferences, read markers and the member's own blocks are deleted | Event check-ins (`event_attendance`), study sessions (`study_sessions`), task completions, poll votes, reactions, blocks, settings and notification preferences, read markers, and the Terms acceptance |
 | Audio → Voice or sound recordings | Yes | No | Optional | App functionality | Deleted when the minutes are posted, and never kept longer than 30 days | A meeting recording an officer with `meetings:record` makes for its minutes (`lib/minutes/recorder/controller.ts`), sent to AssemblyAI to transcribe; the transcript is kept with the posted minutes as *Other user-generated content*. Added 2026-12-18 to match the App Store's Audio Data row (owner's answer that day); **not yet entered in Play Console**, whose 2026-11-05 answers declared Audio not collected. Dictation stays on the device and adds nothing |
@@ -910,7 +924,7 @@ Contacts, Installed apps, Web browsing, and the remaining Personal info types.
 | Question | Answer |
 | --- | --- |
 | Is all user data encrypted in transit? | **Yes.** Every endpoint the binary calls is HTTPS: `api.frapp.live`, Supabase, Sentry, PostHog and Expo |
-| Do you provide a way for users to request that their data is deleted? | **Yes.** In the app: You → Settings → Delete account, or Delete account in the join screen's Account menu or on the Terms prompt. On the web dashboard: My Profile → Delete account. Anyone who can't sign in can email team@frapp.live. What deletion keeps, anonymised, is in the table's *On account deletion* column |
+| Do you provide a way for users to request that their data is deleted? | **Yes.** In the app: Settings → Account → Delete account, on the phone and on the web, or Delete account on the phone's join screen and on the Terms prompt. Anyone who can't sign in can email team@frapp.live. What deletion keeps, anonymised, is in the table's *On account deletion* column |
 | Delete account URL | `https://frapp.live/support`; § 4 of that page describes all three routes. Play wants this page to name the app as the listing does *(rule unverified)*. It says Frapp on `main` since ADR-25 step 5 ([#2580](https://github.com/pdcarlson/Frapp/issues/2580)); enter this URL only after that's live on production |
 | Independent security review | No |
 | Families policy | Not applicable. The app isn't in the Families program, and its target audience is adults (§ Android-specific) |
