@@ -177,11 +177,26 @@ export function messageMenu(input: MessageMenuInput): MenuEntry[] {
     const label = MESSAGE_MENU_ROW_LABELS[id];
     switch (id) {
       case "edit":
-        return { label, icon: <S.edit />, onSelect: on.edit };
+        return {
+          label,
+          icon: <S.edit />,
+          onSelect: on.edit,
+          movesFocus: true,
+        };
       case "reply":
-        return { label, icon: <S.reply />, onSelect: on.reply };
+        return {
+          label,
+          icon: <S.reply />,
+          onSelect: on.reply,
+          movesFocus: true,
+        };
       case "replyInThread":
-        return { label, icon: <S.thread />, onSelect: on.thread };
+        return {
+          label,
+          icon: <S.thread />,
+          onSelect: on.thread,
+          movesFocus: true,
+        };
       case "copyText":
         return { label, icon: <S.copy />, onSelect: on.copyText };
       case "copyImage":

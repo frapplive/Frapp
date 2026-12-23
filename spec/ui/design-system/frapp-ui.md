@@ -140,7 +140,8 @@ Its narrow width is the page beside chat.
 ### Glass
 
 Chrome only: the sidebar, bars, headers, the phone's tab bar, and the phone's composer box.
-Never under something that is read, and never inside content: what is read over the composer (a reply's strip, a status line) sits on a solid card above its glass.
+Never under something that is read, and never inside content: what is read over the composer (a status line) sits on a solid card above its glass.
+What is being replied to, changed or forwarded sits inside the composer's box, at its top (#8755): on the sent quote's fill on web, and on a solid surface over the phone's glass, as a waiting card does.
 Where nothing can blur, or the person asked their device for less transparency, it is near solid.
 On an iPhone that has the system's own glass, it is that glass.
 On Android it blurs from Android 12, only the target it is handed (`useBlurTarget`, `BlurTarget`), which `Screen` and a conversation give the chrome outside their content; glass with no target, such as the tab bar, or on an older Android, is near solid (#7834).
@@ -251,7 +252,7 @@ The badge is decorative: the row says the kind in words.
 The boards draw every tile neutral, so the legacy hues in `NOTIFICATION_TILE_HUE` are not drawn.
 It draws a photo, else the person's initials on their own tint, else a thing's symbol.
 With neither a name nor a picture it draws the bare shape, never a made-up identity.
-At `tiny` (16, `faceTiny`), the size a reply's quote and the composer's reply strip draw beside a name (#8205), it draws the photo or the tint without initials, which can't be read that small; the name beside it says who.
+At `tiny` (16, `faceTiny`), the size a reply's quote, sent or waiting in the composer, draws beside a name (#8205), it draws the photo or the tint without initials, which can't be read that small; the name beside it says who.
 A person who is not around is away (#6680): `away` takes the shared word (`awayWordFor`: Idle, Do Not Disturb, Invisible or Offline; Online and presence not yet loaded are not away).
 Their fill and photo fade at `opacity.away`, their initials stay at full strength so they still read at 4.5:1 on every surface a face sits on (the contrast list measures each), and the word joins the name a screen reader hears ("Maya Kim, Idle").
 No board draws another member's away face, so the fade is ours. Your own row at the foot of the sidebar keeps a full-strength face with your status in a word under your name, as R10MenuB and R9bStatus draw it (away, the word comes before your own line: "Idle · At practice"); only the collapsed rail, which has no room for the word, dims your face. Both forms put the word in the button's name ("Jordan Hale, Idle, your menu"), since a button's name replaces what is inside it.

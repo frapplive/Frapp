@@ -92,6 +92,8 @@ export type IconButtonProps = Omit<
    * two to four words (`frapp-ui.md` § HoverWord). Left out, the label.
    */
   word?: string;
+  /** Which side its word shows on: `top` where a press sits right under it. */
+  wordSide?: "top" | "bottom";
   size?: IconButtonSize;
   tone?: keyof typeof ICON_BUTTON_TONE_CLASSES;
   /** Don't show the word on hover: for a control whose word is beside it. */
@@ -109,6 +111,7 @@ export type IconButtonProps = Omit<
 export function IconButton({
   label,
   word,
+  wordSide,
   track,
   size = "base",
   tone = "plain",
@@ -125,7 +128,7 @@ export function IconButton({
   // from the reach.
   const drawn = usePaneHeaderFold() === "tight" ? "small" : size;
   return (
-    <HoverWord word={quietLabel ? null : (word ?? label)}>
+    <HoverWord word={quietLabel ? null : (word ?? label)} side={wordSide}>
       <button
         {...pressAttributes(track ?? word ?? label)}
         type={type ?? "button"}
