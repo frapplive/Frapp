@@ -9,7 +9,7 @@ import { isSupportedTimeZone, MAX_TIME_ZONE_LENGTH } from "@repo/validation";
 
 const mockState = vi.hoisted(() => ({
   asyncStorageMap: new Map<string, string>(),
-  secureStoreToken: null as string | null,
+  authToken: null as string | null,
 }));
 
 vi.mock("@react-native-async-storage/async-storage", () => ({
@@ -26,14 +26,9 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
   },
 }));
 
-vi.mock("expo-secure-store", () => ({
-  getItemAsync: vi.fn(async () => mockState.secureStoreToken),
-  setItemAsync: vi.fn(async (_key: string, value: string) => {
-    mockState.secureStoreToken = value;
-  }),
-  deleteItemAsync: vi.fn(async () => {
-    mockState.secureStoreToken = null;
-  }),
+vi.mock("./auth-token", () => ({
+  readAuthToken: async () => mockState.authToken,
+  subscribeToAuthToken: () => () => {},
 }));
 
 import {
@@ -178,7 +173,7 @@ function persistedPreferences() {
 describe("useNotificationPreferencesSync", () => {
   beforeEach(() => {
     mockState.asyncStorageMap.clear();
-    mockState.secureStoreToken = null;
+    mockState.authToken = null;
   });
 
   afterEach(() => {
@@ -212,7 +207,7 @@ describe("useNotificationPreferencesSync", () => {
   });
 
   it("prefers server settings over AsyncStorage when both are available", async () => {
-    mockState.secureStoreToken = "test-token";
+    mockState.authToken = "test-token";
     mockState.asyncStorageMap.set(
       PREFERENCE_STORAGE_KEY,
       JSON.stringify({
@@ -288,7 +283,7 @@ describe("useNotificationPreferencesSync", () => {
     }
 
     it("shows quiet hours off, the server's default, and calls the read loading, not saving", async () => {
-      mockState.secureStoreToken = "test-token";
+      mockState.authToken = "test-token";
       const { client, release } = heldReads();
 
       const { result } = renderHook(() => useNotificationPreferencesSync(), {
@@ -314,7 +309,7 @@ describe("useNotificationPreferencesSync", () => {
     });
 
     it("still lets a cached blob win until the server answers", async () => {
-      mockState.secureStoreToken = "test-token";
+      mockState.authToken = "test-token";
       mockState.asyncStorageMap.set(
         PREFERENCE_STORAGE_KEY,
         JSON.stringify({ quietHoursEnabled: true, categories: {} }),
@@ -339,7 +334,7 @@ describe("useNotificationPreferencesSync", () => {
     });
 
     it("says pending, not loading, once a write is in flight before the read lands", async () => {
-      mockState.secureStoreToken = "test-token";
+      mockState.authToken = "test-token";
       const { client } = heldReads();
       const { patch } = deferredPatch("success");
       client.PATCH = patch;
@@ -371,7 +366,7 @@ describe("useNotificationPreferencesSync", () => {
   // server", neither of which was true: the server stored no window and
   // enforced none. Off and synced is what the server actually holds.
   it("shows quiet hours off and synced for a member with no settings row", async () => {
-    mockState.secureStoreToken = "test-token";
+    mockState.authToken = "test-token";
 
     const client = createMockClient({
       GET: vi.fn(async (path: string) => {
@@ -415,7 +410,7 @@ describe("useNotificationPreferencesSync", () => {
   // treats an absent row as enabled — so its answer has to be read as complete,
   // not as a patch over whatever this device last cached.
   it("reads an absent server row as enabled, overriding a stale cached false", async () => {
-    mockState.secureStoreToken = "test-token";
+    mockState.authToken = "test-token";
     mockState.asyncStorageMap.set(
       PREFERENCE_STORAGE_KEY,
       JSON.stringify({
@@ -449,7 +444,7 @@ describe("useNotificationPreferencesSync", () => {
   });
 
   it("PATCHes the category when a switch is toggled with auth + chapter", async () => {
-    mockState.secureStoreToken = "test-token";
+    mockState.authToken = "test-token";
 
     const { client, patch } = createStatefulPreferencesClient();
 
@@ -490,7 +485,7 @@ describe("useNotificationPreferencesSync", () => {
   });
 
   it("PATCHes quiet-hour defaults when the member has never had a window", async () => {
-    mockState.secureStoreToken = "test-token";
+    mockState.authToken = "test-token";
 
     const patch = vi
       .fn()
@@ -531,7 +526,7 @@ describe("useNotificationPreferencesSync", () => {
   });
 
   it("restores the member's custom window on re-enable instead of the defaults", async () => {
-    mockState.secureStoreToken = "test-token";
+    mockState.authToken = "test-token";
 
     // Window configured on web: 9:00 PM - 7:00 AM, Chicago.
     const { client, patch, settings } = createStatefulClient({
@@ -589,7 +584,7 @@ describe("useNotificationPreferencesSync", () => {
   // negatives for zones the server accepted (`Europe/Kyiv` on a build that only
   // knows `Europe/Kiev`). Only device-independent defects may be repaired.
   it("preserves a stored zone this device cannot resolve, rather than overwriting it", async () => {
-    mockState.secureStoreToken = "test-token";
+    mockState.authToken = "test-token";
 
     // Stands in for any zone newer than this runtime's tzdata. It is well
     // formed and within length, so only the server may judge it.
@@ -635,7 +630,7 @@ describe("useNotificationPreferencesSync", () => {
   });
 
   it("repairs a blank stored zone, which no device can mistake for valid", async () => {
-    mockState.secureStoreToken = "test-token";
+    mockState.authToken = "test-token";
 
     const { client } = createStatefulClient({
       quiet_hours_start: "21:00:00",
@@ -659,7 +654,7 @@ describe("useNotificationPreferencesSync", () => {
   // The server rejects an offset by pattern on every runtime (#2361), so no
   // device can be wrong about it: replaying one would 400 on every toggle.
   it("repairs a stored UTC offset rather than replaying it into the PATCH", async () => {
-    mockState.secureStoreToken = "test-token";
+    mockState.authToken = "test-token";
 
     const { client, patch, settings } = createStatefulClient({
       quiet_hours_start: "21:00:00",
@@ -696,7 +691,7 @@ describe("useNotificationPreferencesSync", () => {
   });
 
   it("repairs an over-length cached zone the column could never hold", async () => {
-    mockState.secureStoreToken = null;
+    mockState.authToken = null;
     mockState.asyncStorageMap.set(
       QUIET_HOURS_WINDOW_STORAGE_KEY,
       JSON.stringify({
@@ -724,7 +719,7 @@ describe("useNotificationPreferencesSync", () => {
   });
 
   it("reads a window whose Postgres time carries fractional seconds", async () => {
-    mockState.secureStoreToken = "test-token";
+    mockState.authToken = "test-token";
 
     const { client } = createStatefulClient({
       quiet_hours_start: "21:30:00.5",
@@ -749,7 +744,7 @@ describe("useNotificationPreferencesSync", () => {
   });
 
   it("treats an out-of-range stored time as no window", async () => {
-    mockState.secureStoreToken = "test-token";
+    mockState.authToken = "test-token";
 
     const { client } = createStatefulClient({
       quiet_hours_start: "24:00:00",
@@ -777,7 +772,7 @@ describe("useNotificationPreferencesSync", () => {
   });
 
   it("restores a window cached from a previous app run when the server has none", async () => {
-    mockState.secureStoreToken = "test-token";
+    mockState.authToken = "test-token";
     mockState.asyncStorageMap.set(
       PREFERENCE_STORAGE_KEY,
       JSON.stringify({ quietHoursEnabled: false, categories: {} }),
@@ -819,7 +814,7 @@ describe("useNotificationPreferencesSync", () => {
   });
 
   it("remembers the window locally after disabling so it survives a restart", async () => {
-    mockState.secureStoreToken = "test-token";
+    mockState.authToken = "test-token";
 
     const { client } = createStatefulClient({
       quiet_hours_start: "21:00:00",
@@ -865,7 +860,7 @@ describe("useNotificationPreferencesSync", () => {
   });
 
   it("PATCHes an edited window while quiet hours are on", async () => {
-    mockState.secureStoreToken = "test-token";
+    mockState.authToken = "test-token";
 
     const { client, patch } = createStatefulClient({
       quiet_hours_start: "22:00:00",
@@ -906,7 +901,7 @@ describe("useNotificationPreferencesSync", () => {
   });
 
   it("does not PATCH an edited window while quiet hours are off", async () => {
-    mockState.secureStoreToken = "test-token";
+    mockState.authToken = "test-token";
     mockState.asyncStorageMap.set(
       PREFERENCE_STORAGE_KEY,
       JSON.stringify({ quietHoursEnabled: false, categories: {} }),
@@ -947,7 +942,7 @@ describe("useNotificationPreferencesSync", () => {
   });
 
   it("ignores an invalid window edit", async () => {
-    mockState.secureStoreToken = "test-token";
+    mockState.authToken = "test-token";
 
     const { client, patch } = createStatefulClient({
       quiet_hours_start: "21:00:00",
@@ -979,7 +974,7 @@ describe("useNotificationPreferencesSync", () => {
   });
 
   it("says each change that didn't save, and does it again", async () => {
-    mockState.secureStoreToken = "test-token";
+    mockState.authToken = "test-token";
 
     const patch = vi.fn().mockResolvedValue({
       data: null,
@@ -1027,7 +1022,7 @@ describe("useNotificationPreferencesSync", () => {
   });
 
   it("holds the category switches while signed in with no chapter (#5104)", async () => {
-    mockState.secureStoreToken = "test-token";
+    mockState.authToken = "test-token";
     const patch = vi
       .fn()
       .mockResolvedValue({ data: { ok: true }, error: null });
@@ -1087,7 +1082,7 @@ describe("useNotificationPreferencesSync", () => {
   });
 
   it("PATCHes /v1/settings with nulls when disabling quiet hours", async () => {
-    mockState.secureStoreToken = "test-token";
+    mockState.authToken = "test-token";
 
     const patch = vi
       .fn()
@@ -1206,7 +1201,7 @@ describe("useNotificationPreferencesSync", () => {
 describe("useNotificationPreferencesSync — server reconciliation (#312)", () => {
   beforeEach(() => {
     mockState.asyncStorageMap.clear();
-    mockState.secureStoreToken = "test-token";
+    mockState.authToken = "test-token";
   });
 
   afterEach(() => {

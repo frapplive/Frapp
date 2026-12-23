@@ -34,8 +34,8 @@ const session = vi.hoisted(() => ({
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => session.value,
 }));
-vi.mock("@/lib/supabase", () => ({
-  sessionStorageAdapter: {
+vi.mock("@/lib/session-store", () => ({
+  sessionStore: {
     getItem: async () => null,
     setItem: async () => undefined,
     removeItem: async () => undefined,

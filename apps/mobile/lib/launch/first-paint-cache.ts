@@ -23,7 +23,7 @@ import {
   keptChatBackgroundEntries,
   type KeptChatBackground,
 } from "@repo/hooks/kept-chat-backgrounds";
-import { sessionStorageAdapter } from "@/lib/supabase";
+import { sessionStore } from "@/lib/session-store";
 import { CHANNEL_MESSAGES_GC_TIME } from "@repo/chat-core/channel-cache-life";
 import { holdBlockFloor } from "./kept-block-floor";
 
@@ -52,7 +52,7 @@ import { holdBlockFloor } from "./kept-block-floor";
  * ## What it holds
  *
  * - **`/v1/users/me`, whole, in the keychain** (SecureStore, through the
- *   session's own chunked adapter). Web keeps only the viewer's `users.id`
+ *   session's own store, `lib/session-store.ts`). Web keeps only the viewer's `users.id`
  *   and never seeds `["user","me"]`, because a partial profile there would be
  *   a worse bug than a slow one; the phone's chat runtime, chat home's launch
  *   jump and the thread all read `users.id` through `["user","me"]`
@@ -255,7 +255,7 @@ export async function readFirstPaint(
   try {
     const parts: ScopedPart[] = ["channels", "blocks", "tails", "backgrounds"];
     const [me, rows] = await Promise.all([
-      sessionStorageAdapter.getItem(ME_KEY),
+      sessionStore.getItem(ME_KEY),
       AsyncStorage.multiGet(
         parts.map((part) => firstPaintKey(userId, chapterId, part)),
       ),
@@ -309,7 +309,7 @@ export function writeKeptMe(
   cachedAt: number,
 ): void {
   write(writeGeneration, async () =>
-    sessionStorageAdapter.setItem(
+    sessionStore.setItem(
       ME_KEY,
       JSON.stringify({
         format: FIRST_PAINT_FORMAT,
@@ -476,7 +476,7 @@ export function forgetFirstPaint(): void {
   holdBlockFloor(null);
   forgetKeptChatBackgrounds();
   void Promise.resolve()
-    .then(() => sessionStorageAdapter.removeItem(ME_KEY))
+    .then(() => sessionStore.removeItem(ME_KEY))
     .catch(() => undefined);
   void Promise.resolve()
     .then(() => AsyncStorage.getAllKeys())
