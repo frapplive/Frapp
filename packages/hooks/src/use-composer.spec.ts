@@ -9,7 +9,11 @@ import {
 import { ASK_COPY, COMPOSER_WORDS, type DraftPicks } from "@repo/validation";
 import type { ComposerSendLater } from "./composer-send-later";
 import { SCHEDULE_COPY } from "./scheduled-message-times";
-import { useComposerSend, useComposerState } from "./use-composer";
+import {
+  type ComposerToasts,
+  useComposerSend,
+  useComposerState,
+} from "./use-composer";
 
 const mentions = vi.hoisted(() => ({ refreshed: [] as string[] }));
 vi.mock("./record-mentions", async (importOriginal) => ({
@@ -47,8 +51,8 @@ const editOf = (messageId: string, text: string): ComposerTarget => ({
 const ALICE = { user_id: "u-alice", display_name: "Alice Park" };
 
 const toasts = {
-  show: vi.fn((_line: string, _track: string, _retry?: () => void) => 7),
-  dismiss: vi.fn((_id: number) => true),
+  show: vi.fn<ComposerToasts["show"]>(() => 7),
+  dismiss: vi.fn<ComposerToasts["dismiss"]>(() => true),
   schedule: vi.fn(),
 };
 

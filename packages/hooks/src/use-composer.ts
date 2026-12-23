@@ -159,10 +159,10 @@ export function useComposerState({
   // An edit, forward or card that didn't go says so once in an error toast
   // (#8544), with Try again where trying again can work. Try again presses
   // Send, and only while the same thing still waits.
-  const sendNow = useRef<() => void>(() => undefined);
+  const sendNowRef = useRef<() => void>(() => undefined);
   const failedSend = useRef<FailedSendNotice | null>(null);
   useEffect(() => {
-    const notice = failedSendNotice(toasts, () => sendNow.current());
+    const notice = failedSendNotice(toasts, () => sendNowRef.current());
     // Kept after it closes: an answer may still come, to be said without
     // Try again.
     failedSend.current = notice;
@@ -223,7 +223,7 @@ export function useComposerState({
     onDraft,
     refreshTaskMentions,
     toasts,
-    refs: { sendNow, failedSend, waitingKey },
+    refs: { sendNowRef, failedSend, waitingKey },
   };
 }
 
@@ -329,7 +329,7 @@ export function useComposerSend<Taken>(
 ) {
   const { target, targetKey, text, hold, say, onDraft, refreshTaskMentions } =
     state;
-  const { sendNow, failedSend, waitingKey } = state.refs;
+  const { sendNowRef, failedSend, waitingKey } = state.refs;
 
   /** One thing on its way that can fail and stay in the box. */
   const go = (
@@ -491,7 +491,7 @@ export function useComposerSend<Taken>(
     }
   };
   useEffect(() => {
-    sendNow.current = send;
+    sendNowRef.current = send;
   });
 
   const scheduling = useRef(false);
