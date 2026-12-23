@@ -2,7 +2,6 @@ import { ChapterSetupService } from './chapter-setup.service';
 import type { ChapterDocumentService } from './chapter-document.service';
 import type { EventService } from './event.service';
 import type { RbacService } from './rbac.service';
-import type { StudyService } from './study.service';
 import type { IInviteRepository } from '#domain/repositories/invite.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import type { IRoleRepository } from '#domain/repositories/role.repository.interface';
@@ -59,7 +58,6 @@ function setup() {
       .mockResolvedValue([{ id: 'tier-exec', name: 'Exec', position: 0 }]),
     events: jest.fn().mockResolvedValue([]),
     title: jest.fn().mockResolvedValue(null),
-    zones: jest.fn().mockResolvedValue([]),
   };
   const service = new ChapterSetupService(
     { getEffectivePermissions: mocks.permissions } as unknown as RbacService,
@@ -72,7 +70,6 @@ function setup() {
     { findByChapter: mocks.tiers } as unknown as IRoleTierRepository,
     { findByChapter: mocks.events } as unknown as EventService,
     { firstVisibleTitle: mocks.title } as unknown as ChapterDocumentService,
-    { listGeofences: mocks.zones } as unknown as StudyService,
   );
   const line = async (key: string) =>
     (await service.read(CHAPTER, ME, null, NOW)).lines.find(
@@ -92,24 +89,25 @@ describe('ChapterSetupService (#6563)', () => {
       ['roles', false],
       ['event', false],
       ['document', false],
-      ['study-zone', false],
     ]);
     expect(lines[1]).toMatchObject({ count: 1, only_you: true });
   });
 
   it('reads only for the lines the caller can do', async () => {
     const { service, mocks } = setup();
-    mocks.permissions.mockResolvedValue(['members:view', 'geofences:manage']);
+    mocks.permissions.mockResolvedValue([
+      'members:view',
+      'chapter_docs:upload',
+    ]);
 
     const { lines } = await service.read(CHAPTER, ME, null, NOW);
 
-    expect(lines.map((line) => line.key)).toEqual(['study-zone']);
+    expect(lines.map((line) => line.key)).toEqual(['document']);
     for (const read of [
       mocks.countByChapter,
       mocks.invites,
       mocks.members,
       mocks.events,
-      mocks.title,
     ]) {
       expect(read).not.toHaveBeenCalled();
     }
@@ -130,11 +128,15 @@ describe('ChapterSetupService (#6563)', () => {
     const { lines } = await service.read(
       CHAPTER,
       ME,
-      { geofences: false },
+      { documents: false },
       NOW,
     );
 
-    expect(lines.map((line) => line.key)).not.toContain('study-zone');
+    expect(lines.map((line) => line.key)).toEqual([
+      'members',
+      'roles',
+      'event',
+    ]);
   });
 
   it('counts personal invites that wait, not the chapter link or spent ones', async () => {
@@ -194,26 +196,18 @@ describe('ChapterSetupService (#6563)', () => {
     }
   });
 
-  it('names a document, and only an active zone', async () => {
+  it('names a document', async () => {
     const { mocks, line } = setup();
     mocks.title.mockResolvedValue('Bylaws 2026');
-    mocks.zones.mockResolvedValue([{ name: 'Old library', is_active: false }]);
     expect(await line('document')).toMatchObject({
       done: true,
       name: 'Bylaws 2026',
-    });
-    expect(await line('study-zone')).toMatchObject({ done: false, name: null });
-
-    mocks.zones.mockResolvedValue([{ name: 'Library', is_active: true }]);
-    expect(await line('study-zone')).toMatchObject({
-      done: true,
-      name: 'Library',
     });
   });
 
   it('fails whole when one read fails', async () => {
     const { service, mocks } = setup();
-    mocks.zones.mockRejectedValue(new Error('down'));
+    mocks.title.mockRejectedValue(new Error('down'));
 
     await expect(service.read(CHAPTER, ME, null, NOW)).rejects.toThrow('down');
   });

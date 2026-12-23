@@ -10,6 +10,8 @@ import {
 } from '../decorators/permissions.decorator';
 import { SystemPermissions } from '#domain/constants/permissions';
 
+const MODULES = { hours: true };
+
 describe('AttendanceController', () => {
   let controller: AttendanceController;
   let attendanceService: jest.Mocked<
@@ -321,28 +323,42 @@ describe('AttendanceController', () => {
       marks.getRoster.mockResolvedValue(roster as any);
 
       await expect(
-        controller.roster('event-1', 'chapter-1', 'user-1'),
+        controller.roster('event-1', 'chapter-1', 'user-1', MODULES),
       ).resolves.toBe(roster);
       expect(marks.getRoster).toHaveBeenCalledWith(
         'event-1',
         'chapter-1',
         'user-1',
+        MODULES,
       );
     });
 
     it('passes a mark, and a clear, with who is marking', async () => {
       marks.setMark.mockResolvedValue({ user_id: 'member-1' } as any);
 
-      await controller.setMark('event-1', 'member-1', 'chapter-1', 'user-1', {
-        status: 'LATE',
-      });
-      await controller.setMark('event-1', 'member-1', 'chapter-1', 'user-1', {
-        status: null,
-      });
+      const mark = (dto: { status: 'LATE' | null; study_minutes?: number }) =>
+        controller.setMark(
+          'event-1',
+          'member-1',
+          'chapter-1',
+          'user-1',
+          dto,
+          MODULES,
+        );
+      await mark({ status: 'LATE', study_minutes: 45 });
+      await mark({ status: null });
 
       expect(marks.setMark.mock.calls).toEqual([
-        ['event-1', 'chapter-1', 'member-1', 'LATE', 'user-1'],
-        ['event-1', 'chapter-1', 'member-1', null, 'user-1'],
+        ['event-1', 'chapter-1', 'member-1', 'LATE', 'user-1', 45, MODULES],
+        [
+          'event-1',
+          'chapter-1',
+          'member-1',
+          null,
+          'user-1',
+          undefined,
+          MODULES,
+        ],
       ]);
     });
 
@@ -351,15 +367,20 @@ describe('AttendanceController', () => {
       marks.markAllHere.mockResolvedValue(result);
 
       await expect(
-        controller.markAllHere('event-1', 'chapter-1', 'user-1', {
-          user_ids: ['a'],
-        }),
+        controller.markAllHere(
+          'event-1',
+          'chapter-1',
+          'user-1',
+          { user_ids: ['a'] },
+          MODULES,
+        ),
       ).resolves.toBe(result);
       expect(marks.markAllHere).toHaveBeenCalledWith(
         'event-1',
         'chapter-1',
         ['a'],
         'user-1',
+        MODULES,
       );
     });
 

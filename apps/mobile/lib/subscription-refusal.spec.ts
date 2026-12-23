@@ -120,7 +120,7 @@ const PURCHASE_PATH = new RegExp(
 );
 
 // Deliberately NOT banned: `plan`, `card`, `paid`. Each is an ordinary state
-// word here ("you can't plan study time", "this card is read-only", "dues
+// word here ("you can't plan an event", "this card is read-only", "dues
 // can't be paid") and banning them blocks correct copy without catching a
 // purchase path, which is what the patterns above are for.
 
@@ -176,7 +176,7 @@ describe("the copy guard itself", () => {
     expect("Your session is still running.").not.toMatch(INVITES_RETRY);
     // The words the guard must NOT claim, or it blocks correct copy.
     for (const fine of [
-      "so you can't plan new study time",
+      "so you can't plan a new event",
       "so this card is read-only",
       "so dues can't be paid right now",
     ]) {
@@ -216,24 +216,8 @@ describe("SUBSCRIPTION_REFUSAL_COPY", () => {
   it("names the blocked action per surface rather than sharing one string", () => {
     expect(SUBSCRIPTION_REFUSAL_COPY.task).toMatch(/task/i);
     expect(SUBSCRIPTION_REFUSAL_COPY.checkIn).toMatch(/check-in/i);
-    expect(SUBSCRIPTION_REFUSAL_COPY.study).toMatch(/study/i);
     expect(SUBSCRIPTION_REFUSAL_COPY.serviceHours).toMatch(/service hours/i);
     expect(SUBSCRIPTION_REFUSAL_COPY.document).toMatch(/documents/i);
-    // The in-session variant has to hold a narrow line, and it has been wrong
-    // in both directions. It must not claim the time was lost (the session is
-    // still live server-side and quick resolution credits it in full), and it
-    // must not promise the time is safe (`stop` is paid-ops too, so the member
-    // cannot bank it, and a session stale past HEARTBEAT_STALE_MINUTES is
-    // closed EXPIRED awarding nothing).
-    expect(SUBSCRIPTION_REFUSAL_COPY.studySession).not.toMatch(
-      /can't be recorded|wasn't saved|nothing was saved/i,
-    );
-    expect(SUBSCRIPTION_REFUSAL_COPY.studySession).not.toMatch(
-      /is safe|are safe|won't be lost|will be credited\b/i,
-    );
-    expect(SUBSCRIPTION_REFUSAL_COPY.studySession).toMatch(
-      /may not be credited/i,
-    );
     expect(new Set(all).size).toBe(all.length);
   });
 });

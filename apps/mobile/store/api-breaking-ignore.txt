@@ -294,3 +294,15 @@ POST /v1/discord/connect/confirm api path removed without deprecation
 PUT /v1/discord-imports/{id}/channels api path removed without deprecation
 PUT /v1/discord-imports/{id}/discovered-channels api path removed without deprecation
 PUT /v1/discord-imports/{id}/roles api path removed without deprecation
+
+# #8758 (2026-12-22): study zones were taken out when study hours were rebuilt (Paul's pick). GET /v1/geofences stays and
+# answers an empty list. No listed build ever adds a zone (the phone's Study zones screen says an outline is drawn on the
+# web; `useStudyZoneEditor` is read by none of the four listed SHAs' apps/mobile), and the change and remove calls hang off
+# a row of that list, which is now always empty.
+POST /v1/geofences api removed without deprecation
+PATCH /v1/geofences/{id} api path removed without deprecation
+DELETE /v1/geofences/{id} api path removed without deprecation
+# The timer no longer reads where the phone is. A listed build still sends the body; nothing validates or reads it, and the
+# answer has the same shape as before.
+POST /v1/study-sessions/heartbeat removed the request body
+POST /v1/study-sessions/resume removed the request body

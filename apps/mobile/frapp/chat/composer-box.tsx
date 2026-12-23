@@ -52,18 +52,21 @@ export function ComposerFoot({
  * The words row is the same element in both shapes and the field keeps its
  * key in it, so the field is never moved or remounted and keeps its focus (a
  * focused field taken out of its parent loses it on iOS). What waits to be
- * sent sits over the words (#8179, #8187) in places of its own, so it comes
- * and goes without moving that row.
+ * sent sits over the words (#8179, #8187, #8755) in places of its own, so it
+ * comes and goes without moving that row.
  */
 export function ComposerBox({
   model,
   parts,
+  quote,
   card,
   uploads,
 }: {
   model: ComposerModel;
   /** Each part the model may name, keyed by its name. */
   parts: Record<ComposerBoxPart, ReactNode>;
+  /** What is being replied to, changed, forwarded or posted, or `null`. */
+  quote: ReactNode;
   /** The card waiting to be sent, or `null`. */
   card: ReactNode;
   /** The photos waiting to be sent, or `null`. */
@@ -89,6 +92,7 @@ export function ComposerBox({
             the messages pass under it. Behind everything in it, and the
             shape's corner clips its blur. */}
         <Glass style={styles.glass} />
+        {quote}
         {card}
         {uploads}
         <View style={styles.row} testID="composer-row">

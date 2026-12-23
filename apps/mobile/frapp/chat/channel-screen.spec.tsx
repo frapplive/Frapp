@@ -2565,7 +2565,7 @@ describe("a channel on the phone", () => {
       };
     });
 
-    it("stages a reply to a reply, sends it to that reply, and closes the strip (#8205)", async () => {
+    it("stages a reply to a reply, sends it to that reply, and takes it out of the box (#8205)", async () => {
       const messages = state.chat.messages as ChatMessage[];
       // A reply to a reply quotes the reply it answers, not its thread's root.
       const answered = message("u1", "Me too", "2026-12-04T18:06:00Z", {
@@ -2726,7 +2726,7 @@ describe("a channel on the phone", () => {
       }
     });
 
-    it("closes the strip when its message is deleted underneath it", async () => {
+    it("drops a reply when its message is deleted underneath it", async () => {
       await draw();
       await holdOn("Who's driving Friday?");
       await press(MESSAGE_MENU_WORDS.reply);
@@ -2756,7 +2756,7 @@ describe("a channel on the phone", () => {
       expect(state.toasts).toContain("Couldn't check who can see it");
     });
 
-    it("waits in the composer's strip, Send posts it, and its remove gives it up", async () => {
+    it("waits in the composer, Send posts it, and its remove gives it up", async () => {
       const post = vi.fn();
       askWire.askPost = {
         lines: ["Not everyone here can open: Cabinet."],

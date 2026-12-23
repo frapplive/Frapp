@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from "react";
-import { useRouter } from "expo-router";
 import {
   DIRECTORY_WORDS as WORDS,
   type Directory,
@@ -7,24 +6,14 @@ import {
 } from "@repo/hooks";
 import { useUnblockAsk } from "@repo/hooks/ask-first";
 import { directoryRowMenu } from "@repo/hooks/directory-page";
-import { dmChannelIdOf } from "@repo/hooks/dm-search";
-import { failureLine } from "@repo/hooks/error-copy";
-import { useGetOrCreateDm } from "@repo/hooks/use-chat";
-import { useBlockedUserIds } from "@repo/hooks/use-chat-safety";
 import {
   blockActionLabel,
   unblockActionLabel,
 } from "@repo/chat-core/block-copy";
-import {
-  messageRowState,
-  otherRealMemberId,
-  startDmFailedTitle,
-} from "@repo/chat-core/message-member";
 import { AskFirst, BlockDialog } from "../chat/moderation-sheets";
-import { channelPath } from "../shell/places";
 import type { MenuEntry } from "../ui/menu";
-import { errorToast } from "../ui/toast";
 import { MemberRolesSheet } from "./member-roles-sheet";
+import { useMessageMember } from "./message-member";
 
 /**
  * A Directory row's long press (#7898 row 7), web's row right-click
@@ -37,9 +26,7 @@ export function useDirectoryRowActions(dir: Directory): {
   menuFor: (row: DirectoryRow) => MenuEntry[];
   node: ReactNode;
 } {
-  const router = useRouter();
-  const blockList = useBlockedUserIds();
-  const dm = useGetOrCreateDm({ awaitRefetch: false });
+  const { blockList, canMessage, message } = useMessageMember(dir.viewerId);
   const [roles, setRoles] = useState<DirectoryRow | null>(null);
   const [blocking, setBlocking] = useState<DirectoryRow | null>(null);
   const [unblocking, setUnblocking] = useState<DirectoryRow | null>(null);
@@ -49,37 +36,12 @@ export function useDirectoryRowActions(dir: Directory): {
       : null,
   );
 
-  const message = (row: DirectoryRow) =>
-    dm.mutate(
-      { member_id: row.member.user_id },
-      {
-        onSuccess: (data) => {
-          const channelId = dmChannelIdOf(data);
-          if (channelId) router.push(channelPath(channelId));
-          else
-            errorToast({
-              line: startDmFailedTitle(row.name),
-              track: "row-actions: start dm failed title",
-            });
-        },
-        onError: (error) =>
-          errorToast({
-            line: failureLine(error, startDmFailedTitle(row.name)),
-            track: "row-actions: toast line",
-          }),
-      },
-    );
-
   const menuFor = (row: DirectoryRow): MenuEntry[] => {
     const userId = row.member.user_id;
     const self = userId === dir.viewerId;
     const actions = directoryRowMenu({
       self,
-      canMessage:
-        messageRowState({
-          memberId: otherRealMemberId(userId, dir.viewerId),
-          blockList,
-        }).kind === "ready",
+      canMessage: canMessage(userId),
       // A cheap check per row; the Roles list itself applies the rank rules
       // and locks what the viewer can't change, as web's row menu does.
       canSetRoles: dir.can.giveRole && dir.givableRoles.length > 0,
@@ -93,7 +55,7 @@ export function useDirectoryRowActions(dir: Directory): {
           return {
             label: WORDS.message,
             icon: "message",
-            onSelect: () => message(row),
+            onSelect: () => message({ userId, name: row.name }),
           };
         case "roles":
           return {

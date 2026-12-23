@@ -9,20 +9,20 @@ import type {
   AgentToolContext,
   AgentToolResult,
 } from '../agent-tool';
+import { durationWords } from '#domain/utils/duration-words';
 import {
   count,
   dayArg,
-  duration,
   fitRows,
   found,
   listSourceId,
   liveSource,
-  localWeekStart,
   longDay,
   nothing,
   quoted,
 } from './chapter-tool-kit';
 import { serviceDays } from './service-days';
+import { studyLines } from './study-lines';
 
 const ENTRIES_LIMIT = 40;
 
@@ -44,17 +44,14 @@ type Args = z.infer<typeof input>;
  * The asker's own hours: the service they logged (`GET /v1/service-entries`
  * as a member reads it) and, from their standing (`GET
  * /v1/activity/standing`), their semester's service against its goal and
- * this week's study time.
- *
- * Study sessions are not listed one by one. The route that lists them
- * (`GET /v1/study-sessions`) also settles a session whose pause ran out,
- * which is a write, and a tool changes nothing.
+ * their study hours against what they owe. Study sessions are not listed one
+ * by one.
  */
 @Injectable()
 export class MyHoursAgentTool implements AgentReadTool<Args> {
   readonly name = 'my_hours';
   readonly description =
-    "The asking member's own hours: the service they logged in a range of days, each entry with its length and whether it was approved, the totals, their service goal this semester and how far they are from it, and their study time this week against its goal.";
+    "The asking member's own hours: the service they logged in a range of days, each entry with its length and whether it was approved, the totals, their service goal this semester and how far they are from it, and their study time this week and this semester, with the study hours they owe and how many are left.";
   readonly permission = SystemPermissions.MEMBERS_VIEW;
   readonly module = 'hours';
   readonly effect = 'read' as const;
@@ -83,7 +80,7 @@ export class MyHoursAgentTool implements AgentReadTool<Args> {
         chapterId,
         userId,
         { ...context.enabledModules, points: false, events: false },
-        { now, weekStart: localWeekStart(context) },
+        { now, timeZone },
       ),
     ]);
     const minutesOf = (status: ServiceEntryStatus) =>
@@ -93,34 +90,24 @@ export class MyHoursAgentTool implements AgentReadTool<Args> {
     const range = `from ${longDay(days.from, timeZone)} to ${longDay(days.to, timeZone)}`;
     const summary = [
       `Service entries you logged ${range}: ${entries.length}.`,
-      `Approved service in that range: ${duration(minutesOf('APPROVED'))}.`,
-      `Service waiting for approval in that range: ${duration(minutesOf('PENDING'))}.`,
+      `Approved service in that range: ${durationWords(minutesOf('APPROVED'))}.`,
+      `Service waiting for approval in that range: ${durationWords(minutesOf('PENDING'))}.`,
     ];
     const { service, study } = standing;
     if (service) {
       summary.push(
-        `Your approved service time this semester: ${duration(service.approved_minutes)}.`,
+        `Your approved service time this semester: ${durationWords(service.approved_minutes)}.`,
       );
       if (service.goal_minutes !== null) {
         summary.push(
-          `Your service goal this semester: ${duration(service.goal_minutes)}.`,
+          `Your service goal this semester: ${durationWords(service.goal_minutes)}.`,
           service.approved_minutes >= service.goal_minutes
             ? 'You have reached your service goal.'
-            : `You need ${duration(service.goal_minutes - service.approved_minutes)} more of approved service to reach your goal.`,
+            : `You need ${durationWords(service.goal_minutes - service.approved_minutes)} more of approved service to reach your goal.`,
         );
       }
     }
-    if (study) {
-      summary.push(`Your study time this week: ${duration(study.minutes)}.`);
-      if (study.goal_minutes !== null) {
-        summary.push(
-          `Your study goal for the week: ${duration(study.goal_minutes)}.`,
-          study.minutes >= study.goal_minutes
-            ? 'You have reached your study goal for the week.'
-            : `You need ${duration(study.goal_minutes - study.minutes)} more of study this week to reach your goal.`,
-        );
-      }
-    }
+    if (study) summary.push(...studyLines(study, { now, timeZone }));
     if (entries.length === 0 && !service && !study) {
       return nothing(context, 'This member has no hours in that range.');
     }
@@ -128,7 +115,7 @@ export class MyHoursAgentTool implements AgentReadTool<Args> {
       .sort((a, b) => b.date.localeCompare(a.date))
       .map(
         (entry) =>
-          `${longDay(entry.date, timeZone)}: ${duration(entry.duration_minutes)} of service, ${STATUS_WORDS[entry.status]}${entry.description ? `, ${quoted(entry.description)}` : ''}.`,
+          `${longDay(entry.date, timeZone)}: ${durationWords(entry.duration_minutes)} of service, ${STATUS_WORDS[entry.status]}${entry.description ? `, ${quoted(entry.description)}` : ''}.`,
       );
     const shown = fitRows(summary, rows, ENTRIES_LIMIT);
     const cut = rows.length - shown.length;

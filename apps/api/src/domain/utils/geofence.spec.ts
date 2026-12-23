@@ -1,10 +1,5 @@
 import { isValidZone, pointInPolygon } from './geofence';
 
-/**
- * These `pointInPolygon` cases moved here from `study.service.spec.ts` with #994,
- * when event check-in became the function's second consumer and it moved out of
- * the study service into `domain/utils`.
- */
 describe('pointInPolygon', () => {
   const square: { lat: number; lng: number }[] = [
     { lat: 0, lng: 0 },

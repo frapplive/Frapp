@@ -1,3 +1,8 @@
+import type { CouncilReviewFacts } from '#domain/entities/council-review.entity';
+import {
+  councilDecisionEmail,
+  councilWaitingEmail,
+} from './council-review.email';
 import { renderEmail } from '../layout/email-layout';
 import { bidConfirmEmail } from './bid-confirm.email';
 import { bidEmail } from './bid.email';
@@ -20,6 +25,34 @@ const bid = {
 };
 
 /** Every email, with the chapter that sends it (null: none does). */
+const reviewUrl = 'https://app.frapp.live/council-review#tok';
+const councilReview: CouncilReviewFacts = {
+  council_id: 'council-1',
+  council_name: 'Interfraternity Council',
+  council_type: 'ifc',
+  school_name: 'Northfield University',
+  status: 'waiting',
+  started_at: '2026-12-22T18:40:00Z',
+  started_by_name: 'Jordan Reyes',
+  started_by_email: 'jreyes@northfield.edu',
+  started_title: 'President',
+  reference: '@northfieldifc',
+  proof: null,
+  decided_at: null,
+  decided_by_name: null,
+  chapters_on_frapp: 3,
+  invites_waiting: 21,
+  other_councils: [],
+};
+const decision = {
+  to,
+  decision: 'approve' as const,
+  councilName: 'Interfraternity Council',
+  schoolName: 'Northfield University',
+  invitesSent: 21,
+  councilUrl: 'https://app.frapp.live',
+};
+
 const emails = [
   [
     'invite',
@@ -85,6 +118,12 @@ const emails = [
   ],
   ['bid', bidEmail(bid, null), 'Northfield'],
   ['waitlist', waitlistJoinedEmail({ to, foundingCount: 25 }), null],
+  [
+    'council waiting',
+    councilWaitingEmail({ review: councilReview, reviewUrl }),
+    null,
+  ],
+  ['council approved', councilDecisionEmail(decision), null],
 ] as const;
 
 describe('the onboarding emails in the new look (#6566)', () => {
@@ -231,5 +270,62 @@ describe('the onboarding emails in the new look (#6566)', () => {
         'Sent by Frapp for FIJI',
       ].join('\n\n'),
     );
+  });
+
+  it('tells the team what there is to check a council by (#8756)', () => {
+    const { subject, text } = renderEmail(
+      councilWaitingEmail({ review: councilReview, reviewUrl }),
+    );
+    expect(subject).toBe(
+      'A new council is waiting: Interfraternity Council, Northfield University',
+    );
+    expect(text).toContain(
+      [
+        'Started by: Jordan Reyes, President',
+        'School email: jreyes@northfield.edu',
+        'To check: @northfieldifc',
+        'Chapters on Frapp: 3',
+      ].join('\n'),
+    );
+    expect(text).toContain(`Review: ${reviewUrl}`);
+  });
+
+  it('leads with what a council sent after Ask for more', () => {
+    const { subject, text } = renderEmail(
+      councilWaitingEmail({
+        review: { ...councilReview, proof: 'advisor@northfield.edu' },
+        reviewUrl,
+      }),
+    );
+    expect(subject).toMatch(/^A council sent more: /);
+    expect(text).toContain('Sent since: advisor@northfield.edu');
+  });
+
+  it('escapes what a council typed', () => {
+    const { html } = renderEmail(
+      councilWaitingEmail({
+        review: { ...councilReview, reference: '<img src=x>' },
+        reviewUrl,
+      }),
+    );
+    expect(html).toContain('&lt;img src=x&gt;');
+    expect(html).not.toContain('<img src=x>');
+  });
+
+  it('tells the person who started it the answer', () => {
+    expect(renderEmail(councilDecisionEmail(decision)).text).toContain(
+      'Interfraternity Council at Northfield University is ready. The 21 chapter invites you set up have gone out.',
+    );
+    expect(
+      renderEmail(councilDecisionEmail({ ...decision, invitesSent: 1 })).text,
+    ).toContain('The 1 chapter invite you set up has gone out.');
+    expect(
+      renderEmail(councilDecisionEmail({ ...decision, invitesSent: 0 })).text,
+    ).not.toContain('gone out');
+    const asked = renderEmail(
+      councilDecisionEmail({ ...decision, decision: 'ask', invitesSent: 0 }),
+    );
+    expect(asked.subject).toBe("We couldn't confirm your council");
+    expect(asked.text).toContain('is still pending. Send us');
   });
 });

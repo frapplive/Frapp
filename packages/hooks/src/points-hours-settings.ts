@@ -40,9 +40,8 @@ import { useRoles } from "./use-roles";
 import { useMyPermissions } from "./use-user";
 
 /**
- * Settings › Chapter › Points and hours (3F9, #7451; R12Chapter): three tabs,
- * Points, Service hours and Study hours, each with its module's switch, then
- * Rules and Goal. Web's `apps/web/frapp/settings/points-page.tsx` and the
+ * Settings › Chapter › Points and hours (3F9, #7451; R12Chapter): two tabs,
+ * Points and Hours, each with its module's switch, then Rules and Goal. Web's `apps/web/frapp/settings/points-page.tsx` and the
  * phone's `apps/mobile/frapp/settings/points-screen.tsx` both draw this
  * model, so the two say the same words in the same order.
  *
@@ -77,7 +76,7 @@ export const POINTS_HOURS_WORDS = {
   pointsLead: (term: PointWords) =>
     `Limits on ${term.points} added or taken by hand; ${term.points} from events, tasks and service aren't limited.`,
   limitsFailed: "Couldn't save the limit.",
-  /** Service hours › Rules. */
+  /** Hours › Rules. */
   rateLabel: (term: PointWords) => `Minutes of service per ${term.point}`,
   /** The rate's example, worked for a real member (today's line). */
   rateLine: (minutesPerPoint: number, term: PointWords) => {
@@ -133,11 +132,10 @@ export function rulesFootnote(lead?: string): string {
 
 // ── Tabs, goals and views ─────────────────────────────────────────────────
 
-/** Each tab's goal: Points' points, Service's service, Study's study. */
+/** Each tab's goal: Points' points, Hours' service hours. */
 export const TAB_GOAL: Readonly<Partial<Record<SettingsTabId, GoalMetric>>> = {
   points: "points",
-  service: "service",
-  study: "study",
+  hours: "service",
 };
 
 /** The `?view=` a goal opens as: `goal-points`. */
@@ -149,12 +147,11 @@ export function goalView(metric: GoalMetric): SettingsPageView {
 export function goalOfView(view: string | null | undefined): GoalMetric | null {
   if (view === "goal-points") return "points";
   if (view === "goal-service") return "service";
-  if (view === "goal-study") return "study";
   return null;
 }
 
 /**
- * A goal row's value: "No goal", "120 merits", "4 hours a week", and how
+ * A goal row's value: "No goal", "120 merits", "20 hours", and how
  * many roles differ ("20 hours, 2 roles differ"), in the chapter's word.
  */
 export function goalValue(
@@ -168,11 +165,7 @@ export function goalValue(
   if (typed !== null) {
     if (metric === "points") base = pointsCountOf(typed, term);
     else {
-      const amount = typed.toLocaleString("en-US");
-      base =
-        metric === "service"
-          ? `${amount} ${typed === 1 ? "hour" : "hours"}`
-          : `${amount} ${typed === 1 ? "hour a week" : "hours a week"}`;
+      base = `${typed.toLocaleString("en-US")} ${typed === 1 ? "hour" : "hours"}`;
     }
   }
   if (differ === 0) return base;

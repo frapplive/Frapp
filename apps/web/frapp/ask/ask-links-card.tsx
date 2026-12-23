@@ -96,9 +96,6 @@ function LinkItem({
   const item = useAskLinkActions(row, task, toast);
   const [filing, setFiling] = useState(false);
   const [sending, setSending] = useState(false);
-  // Add to Documents in the dots' menu: its picker opens once the menu has
-  // closed, so the focus isn't sent back to the dots over it.
-  const filingNext = useRef(false);
   const dots = useRef<HTMLSpanElement>(null);
 
   const own = ownPath(row.link.url);
@@ -108,9 +105,9 @@ function LinkItem({
         return {
           label: ASK_LINK_WORDS.addToDocuments,
           icon: <S.newFolder />,
-          onSelect: () => {
-            filingNext.current = true;
-          },
+          // Its folder picker takes the focus.
+          movesFocus: true,
+          onSelect: () => setFiling(true),
         };
       case "in-documents":
         return {
@@ -176,12 +173,6 @@ function LinkItem({
       label={moreLabel(row.name)}
       size="small"
       entries={menu.map(entryOf)}
-      onCloseAutoFocus={(event) => {
-        if (!filingNext.current) return;
-        filingNext.current = false;
-        event.preventDefault();
-        setFiling(true);
-      }}
     />
   );
   const panel = (

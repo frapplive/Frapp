@@ -508,11 +508,6 @@ jobs:
       - name: Brand assets (icon sync)
         run: npm run check:brand-assets
 
-      # Deno, so nothing above reads them (#2848, ADR-26). `deno test` runs with no
-      # permissions, so a test that reaches the network fails.
-      - name: Edge Functions (Deno fmt, lint, check, test)
-        run: npm run check:edge-functions
-
       # ── Clean-checkout guard (fresh-install path) ───────────────────────────
   # The one job that type-checks and lints every workspace.
   # `npm ci && check-types && lint` with no prebuilt packages/*/dist, so reverting

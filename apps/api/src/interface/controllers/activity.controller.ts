@@ -4,6 +4,7 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   HttpCode,
   Param,
   ParseUUIDPipe,
@@ -22,6 +23,8 @@ import {
   ApiBadRequestResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import { isSupportedTimeZone } from '@repo/validation';
+import { TIME_ZONE_HEADER } from '#domain/constants/time-zone-header';
 import { ActivityService } from '../../application/services/activity.service';
 import { ActivityNeedsYouService } from '../../application/services/activity-needs-you.service';
 import type { NeedsYou } from '../../application/services/activity-needs-you.service';
@@ -61,7 +64,7 @@ import {
   ActivityTaskItemGroupDto,
   ActivityTaskItemTaskDto,
   ActivityQueryDto,
-  ActivityWeekQueryDto,
+  StandingQueryDto,
   ChannelLinkDto,
   ChannelLinksQueryDto,
   MarkActivityReadDto,
@@ -74,10 +77,13 @@ import { TenantKinds } from '../decorators/tenant-kinds.decorator';
 import { FreeTier } from '../decorators/subscription.decorator';
 
 /**
- * The week a client named for the standing, refused when it names anything
- * but this week. The page's own read does not refuse it (`getActivity`).
+ * The week a client named for the recap, refused when it names anything but
+ * this week. The page's own read does not refuse it (`getActivity`).
  */
-function weekStartOf(query: ActivityWeekQueryDto, now: Date): Date | undefined {
+function weekStartOf(
+  query: ActivityRecapQueryDto,
+  now: Date,
+): Date | undefined {
   const weekStart = query.week_start ? new Date(query.week_start) : undefined;
   if (weekStart && !acceptableWeekStart(weekStart, now)) {
     throw new BadRequestException(
@@ -202,22 +208,21 @@ export class ActivityController {
   @ApiOperation({
     summary: 'Get how the caller is doing this semester',
     description:
-      'The standing at the top of the Activity page (`spec/behavior/activity.md` § Standing): the caller’s points this semester and their place on the board, the required events they attended, their approved and pending service hours this semester, and their study time this week. Each part is the caller’s own, read through the module that owns it; a module the chapter has off is served null, and a part that fails is served null and named in `unavailable`.',
+      'The standing at the top of the Activity page (`spec/behavior/activity.md` § Standing): the caller’s points this semester and their place on the board, the required events they attended, their approved and pending service hours this semester, and their study hours this week, this semester and against what they owe (a week is Sunday to Saturday where they are, `X-Time-Zone`). Each part is the caller’s own, read through the module that owns it; a module the chapter has off is served null, and a part that fails is served null and named in `unavailable`.',
   })
   @ApiOkResponse({ type: ActivityStandingDto })
-  @ApiBadRequestResponse({
-    description: '`week_start` is more than eight days back or a day ahead.',
-  })
   async getStanding(
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
     @CurrentEnabledModules() enabledModules: Record<string, boolean> | null,
-    @Query() query: ActivityWeekQueryDto,
+    @Headers(TIME_ZONE_HEADER) timeZone: string | undefined,
+    // Read by nothing: it takes what builds from before 2026-12-22 send.
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    @Query() _query: StandingQueryDto,
   ): Promise<ActivityStanding> {
-    const now = new Date();
     return this.standingService.getStanding(chapterId, userId, enabledModules, {
-      weekStart: weekStartOf(query, now),
-      now,
+      now: new Date(),
+      timeZone: isSupportedTimeZone(timeZone) ? timeZone : undefined,
     });
   }
 
@@ -255,6 +260,7 @@ export class ActivityController {
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
     @CurrentEnabledModules() enabledModules: Record<string, boolean> | null,
+    @Headers(TIME_ZONE_HEADER) timeZone: string | undefined,
     @Query() query: ActivityRecapQueryDto,
   ): Promise<ActivityRecap> {
     const now = new Date();
@@ -264,6 +270,7 @@ export class ActivityController {
         ? new Date(query.last_week_start)
         : undefined,
       firstDay: query.first_day,
+      timeZone: isSupportedTimeZone(timeZone) ? timeZone : undefined,
       now,
     });
   }

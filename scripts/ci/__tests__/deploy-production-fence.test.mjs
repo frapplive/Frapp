@@ -862,7 +862,7 @@ describe("installs run before any secret, and the trust split holds", () => {
     assert.ok(seen.size > 2);
   });
 
-  // #3113: CORS, the minimum app version and the copy function, asked of the
+  // #3113: CORS and the minimum app version, asked of the
   // live API right after it is verified. Before any upload, so a failure ships
   // no frontend behind an API its clients can't use; under the verify step's
   // own condition, so it runs whenever that does.

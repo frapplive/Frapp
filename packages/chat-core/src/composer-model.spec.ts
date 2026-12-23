@@ -16,6 +16,7 @@ describe.each(["web", "phone"] as const satisfies readonly ComposerSurface[])(
       (_name, s) => {
         const model = composerModel(inputFor(s, surface));
         expect(model.parts).toEqual(s.expect.parts);
+        expect(model.quote).toBe(s.expect.quote ?? false);
         expect(model.uploads).toBe(s.expect.uploads ?? false);
         expect(model.card).toBe(s.expect.card ?? false);
         expect(model.box).toEqual(s.expect.box[surface]);
@@ -223,7 +224,20 @@ describe("the composer model", () => {
       held: "h",
       adds: { photos: true, gif: false, forms: 0 },
     });
-    expect(model.parts).toEqual(["drop", "target", "status", "box"]);
+    expect(model.parts).toEqual(["drop", "status", "box"]);
+  });
+
+  it("draws what is replied to, changed, forwarded or posted inside the box, never as a part over it (Paul, 2026-12-22, #8755)", () => {
+    for (const target of ["reply", "edit", "forward", "ask"] as const) {
+      expect(at({ target }).quote, target).toBe(true);
+      expect(at({ target }).parts, target).toEqual(["box"]);
+    }
+    expect(at({}).quote).toBe(false);
+    // A card waits as itself (#8187).
+    expect(at({ target: "card" }).quote).toBe(false);
+    // A reply's photos wait under it, in the same box.
+    const both = at({ target: "reply", files: 1 });
+    expect([both.quote, both.uploads]).toEqual([true, true]);
   });
 
   it("draws the photos waiting inside the box, never as a part over it (Paul, 2026-12-17)", () => {

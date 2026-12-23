@@ -513,7 +513,7 @@ describe("a message waiting to be forwarded (#6524)", () => {
     expect(rows(menu()).join()).not.toContain(MESSAGE_MENU_WORDS.forward);
   });
 
-  it("waits above the field naming who wrote it, and goes with no note at all", async () => {
+  it("waits in the box over the field naming who wrote it, and goes with no note at all", async () => {
     const user = userEvent.setup();
     const onForward = vi.fn(async () => undefined);
     const onSend = vi.fn();
@@ -526,9 +526,9 @@ describe("a message waiting to be forwarded (#6524)", () => {
         onCancelTarget={onCancelTarget}
       />,
     );
-    expect(
-      screen.getByText(COMPOSER_WORDS.forwardingFrom, { exact: false }),
-    ).toHaveTextContent("Elias Brandt");
+    expect(document.querySelector('[data-part="quote"]')).toHaveTextContent(
+      `${COMPOSER_WORDS.forwardingFrom}Elias Brandt`,
+    );
     expect(screen.getByText("the van leaves at six")).toBeInTheDocument();
     expect(screen.getByRole("textbox")).toHaveFocus();
     const send = screen.getByRole("button", { name: COMPOSER_WORDS.send });
@@ -664,9 +664,11 @@ describe("a message waiting to be forwarded (#6524)", () => {
     const box = screen.getByRole("textbox");
     await user.type(box, "fyi{Enter}");
     expect(box).toHaveAttribute("readonly");
-    await user.click(
-      screen.getByRole("button", { name: COMPOSER_WORDS.stopForwarding }),
-    );
+    const remove = screen.getByRole("button", {
+      name: COMPOSER_WORDS.stopForwarding,
+    });
+    expect(remove).toHaveAttribute("aria-disabled", "true");
+    await user.click(remove);
     await user.keyboard("{Escape}");
     expect(onCancelTarget).not.toHaveBeenCalled();
     await act(async () => land());
@@ -785,22 +787,95 @@ describe("the composer", () => {
         onCancelTarget={onCancelTarget}
       />,
     );
-    expect(
-      screen.getByText(COMPOSER_WORDS.replyingTo, { exact: false }),
-    ).toHaveTextContent("Elias Brandt");
+    const waiting = document.querySelector('[data-part="quote"]');
+    expect(waiting).toHaveTextContent(
+      `${COMPOSER_WORDS.replyingTo}Elias Brandt`,
+    );
     // The quoted line draws its emoji as Noto's, keeping the words (#6735).
     const quoted = screen.getByText("bring chairs", { exact: false });
     expect(quoted).toHaveTextContent("bring chairs 🎉");
     expect(quoted.querySelector("img")?.getAttribute("src")).toBe(
       "/emoji/16.0.0/1f389.png",
     );
-    // The box takes the cursor as the strip opens.
+    // The box takes the cursor as the reply starts.
     expect(screen.getByRole("textbox")).toHaveFocus();
     await user.keyboard("{Escape}");
     expect(onCancelTarget).toHaveBeenCalledOnce();
   });
 
-  it("a reply's strip draws its author as their quote will: small face, role colour (#8205)", () => {
+  it("Reply picked again on the message already waiting puts the cursor back in the box (#8755)", () => {
+    const reply = (): ComposerTarget => ({
+      kind: "reply",
+      messageId: "m1",
+      name: "Elias Brandt",
+      text: "bring chairs",
+    });
+    const waiting = reply();
+    const { rerender } = render(<Harness target={waiting} />);
+    const box = screen.getByRole("textbox");
+    act(() => box.blur());
+    // Drawn again with nothing picked: the focus stays where it went.
+    rerender(<Harness target={waiting} />);
+    expect(box).not.toHaveFocus();
+    rerender(<Harness target={reply()} />);
+    expect(box).toHaveFocus();
+  });
+
+  it("keeps the same field and its cursor as a reply comes and goes (#8755)", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<Harness />);
+    const box = screen.getByRole<HTMLTextAreaElement>("textbox");
+    await user.type(box, "bring chairs");
+    box.setSelectionRange(5, 5);
+    rerender(
+      <Harness
+        target={{ kind: "reply", messageId: "m1", name: "Elias", text: "ok" }}
+      />,
+    );
+    expect(document.querySelector('[data-part="quote"]')).not.toBeNull();
+    expect(screen.getByRole("textbox")).toBe(box);
+    expect(box.selectionStart).toBe(5);
+    rerender(<Harness />);
+    expect(document.querySelector('[data-part="quote"]')).toBeNull();
+    expect(screen.getByRole("textbox")).toBe(box);
+    expect(box.selectionStart).toBe(5);
+  });
+
+  it("a save that lands after another message was picked leaves that one waiting (#8755)", async () => {
+    const user = userEvent.setup();
+    const onCancelTarget = vi.fn();
+    let saved = () => {};
+    const onSaveEdit = vi.fn(
+      () => new Promise<void>((done) => (saved = () => done())),
+    );
+    const harness = (target: ComposerTarget) => (
+      <Harness
+        target={target}
+        onSaveEdit={onSaveEdit}
+        onCancelTarget={onCancelTarget}
+      />
+    );
+    const { rerender } = render(
+      harness({ kind: "edit", messageId: "m2", text: "works for me" }),
+    );
+    await user.type(screen.getByRole("textbox"), " too");
+    await user.click(
+      screen.getByRole("button", { name: COMPOSER_WORDS.saveEdit }),
+    );
+    expect(onSaveEdit).toHaveBeenCalledOnce();
+    rerender(
+      harness({
+        kind: "reply",
+        messageId: "m1",
+        name: "Elias Brandt",
+        text: "bring chairs",
+      }),
+    );
+    await act(async () => saved());
+    expect(onCancelTarget).not.toHaveBeenCalled();
+  });
+
+  it("a reply waiting in the box draws its author as their quote will: small face, role colour (#8205)", () => {
     render(
       <Harness
         target={{
@@ -816,8 +891,10 @@ describe("the composer", () => {
         }}
       />,
     );
-    const line = screen.getByText(COMPOSER_WORDS.replyingTo, { exact: false });
-    expect(line.querySelector('[class~="fr:size-face-tiny"]')).not.toBeNull();
+    const waiting = document.querySelector('[data-part="quote"]');
+    expect(
+      waiting?.querySelector('[class~="fr:size-face-tiny"]'),
+    ).toBeInTheDocument();
     expect(screen.getByText("Elias Brandt").closest("span[style]")).toHaveStyle(
       {
         color: "#f0739a",

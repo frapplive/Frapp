@@ -11,8 +11,8 @@
 // latest release tag and the commit being deployed, while What's new gained
 // neither a newer entry nor new lines in the newest one? "Could notice" is the
 // apps (mobile, web and the API), the shared packages they bundle, and the
-// parts of `supabase/` that reach a hosted project (migrations, data fixes,
-// edge functions); not tests, test helpers, tool config, docs, local seed data,
+// parts of `supabase/` that reach a hosted project (migrations, data
+// fixes); not tests, test helpers, tool config, docs, local seed data,
 // the shipped-builds registry, or the release notes themselves. "New lines"
 // counts: dates are unique, so a second release on one day adds lines to that
 // day's entry, and mobile shows it again then and only then (`releaseNoteVersion`
@@ -63,7 +63,6 @@ export const MEMBER_FACING_DIRS = [
   "packages/",
   "supabase/migrations/",
   "supabase/data-fixes/",
-  "supabase/functions/",
 ];
 /** Packages that only configure tools; nothing in them reaches a member. */
 const TOOLING_PACKAGES = ["packages/eslint-config/", "packages/typescript-config/"];

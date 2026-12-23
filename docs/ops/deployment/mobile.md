@@ -219,7 +219,7 @@ Supabase):
    seed's chapter name is in Greek letters, which the store set doesn't show (the owner's rule), and
    December's Santa hats would date the set:
    `update public.chapters set name = 'Westfield Chapter', chat_background_holiday = false where id = 'c0ffee00-0000-4000-8000-000000000001';`
-   (`psql` on the `DB_URL` from `npm run -s supabase -- status -o env`). A re-seed restores both. Chat and study
+   (`psql` on the `DB_URL` from `npm run -s supabase -- status -o env`). A re-seed restores both. Chat
    times are minutes before the seed ran and render in UTC, so a seed in the small hours stamps the
    thread "3:00 AM". The run warns when it starts before 13:00 UTC, but it can't see when the seed
    ran, so seeding late is on you. Seeding in the evening instead, set `STORE_TZ=America/New_York`

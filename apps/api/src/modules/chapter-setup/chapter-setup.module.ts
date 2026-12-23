@@ -13,21 +13,14 @@ import { ChapterModule } from '../chapter/chapter.module';
 import { ChapterDocumentModule } from '../chapter-document/chapter-document.module';
 import { EventModule } from '../event/event.module';
 import { RbacModule } from '../rbac/rbac.module';
-import { StudyModule } from '../study/study.module';
 
 /**
  * The officer setup checklist's read (#6563). The four repositories are
- * stateless counts; events, documents and zones go through their services, so
+ * stateless counts; events and documents go through their services, so
  * their own access rules decide what a line may name.
  */
 @Module({
-  imports: [
-    RbacModule,
-    ChapterModule,
-    ChapterDocumentModule,
-    EventModule,
-    StudyModule,
-  ],
+  imports: [RbacModule, ChapterModule, ChapterDocumentModule, EventModule],
   controllers: [ChapterSetupController],
   providers: [
     ChapterSetupService,

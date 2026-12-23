@@ -32,9 +32,6 @@ export function useActivityStanding(options: { enabled?: boolean } = {}) {
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/activity/standing", {
         signal,
-        params: {
-          query: { week_start: localWeekStart().toISOString() },
-        },
       });
       if (error) throw error;
       return data;

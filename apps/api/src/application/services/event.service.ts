@@ -12,6 +12,10 @@ import {
   type IEventCheckInScreenRepository,
 } from '#domain/repositories/event-check-in-screen.repository.interface';
 import { screensRequireCode } from '#domain/utils/check-in-screen';
+import {
+  ATTENDANCE_REPOSITORY,
+  type IAttendanceRepository,
+} from '#domain/repositories/attendance.repository.interface';
 import { EVENT_REPOSITORY } from '#domain/repositories/event.repository.interface';
 import type {
   ActivityEventReads,
@@ -77,6 +81,7 @@ import { resolveCreateTiming, resolveUpdateTiming } from './event-timing-input';
 import {
   creatorEditRefusal,
   editMovesSeries,
+  editMovesStudyHours,
   eventEditRefusal,
 } from './event-edit-access';
 import {
@@ -161,6 +166,8 @@ export class EventService {
     @Inject(EVENT_CHECK_IN_SCREEN_REPOSITORY)
     private readonly screenRepo: IEventCheckInScreenRepository,
     private readonly links: FrappLinkChecker,
+    @Inject(ATTENDANCE_REPOSITORY)
+    private readonly attendanceRepo: IAttendanceRepository,
   ) {}
 
   /**
@@ -305,22 +312,39 @@ export class EventService {
    * `visibleEventWithOrganizerRole` would save that read but let a failed
    * role lookup fail the whole read, so they stay apart. The chapter-wide
    * holders read runs only for a creator without `events:update` on a
-   * points event, which a member's own event never is (#3709).
+   * points event, which a member's own event never is (#3709), or on a study
+   * event (#8758).
    */
   async organizerPowers(
     event: Event,
     chapterId: string,
     viewerId: string,
+    modules: Record<string, boolean> | null = null,
   ): Promise<{ can_take_attendance: boolean; can_decide_excuses: boolean }> {
     try {
-      const role = await eventOrganizerRole(event, chapterId, viewerId, {
-        rbac: this.rbac,
-        memberRepo: this.memberRepo,
-      });
+      const [role, countsStudyHours] = await Promise.all([
+        eventOrganizerRole(event, chapterId, viewerId, {
+          rbac: this.rbac,
+          memberRepo: this.memberRepo,
+        }),
+        this.eventTypes.countsStudyHours(
+          event.event_type_id,
+          chapterId,
+          modules,
+        ),
+      ]);
       return {
         can_take_attendance:
           eventTakesAttendance(event) &&
-          (await organizerTakesAttendance(event, role, chapterId, this.rbac)),
+          (await organizerTakesAttendance(
+            {
+              point_value: event.point_value,
+              counts_study_hours: countsStudyHours,
+            },
+            { role, userId: viewerId },
+            chapterId,
+            this.rbac,
+          )),
         can_decide_excuses: role !== null,
       };
     } catch (error) {
@@ -944,6 +968,9 @@ export class EventService {
    * (`EventSeriesService.updateSeries`), so each of those rows is checked,
    * and one that moves the series' times, which rebuilds its upcoming
    * meetings, is refused while any of them carries an officer's settings.
+   * Once attendance at a row has given study hours, moving or retyping it is
+   * refused too (403 `event.study_hours_locked`), unless the creator manages
+   * those (`editMovesStudyHours`).
    */
   async assertMayUpdate(
     id: string,
@@ -977,6 +1004,28 @@ export class EventService {
     ) {
       throw eventEditRefusal('officerSet');
     }
+    const moved = rows.filter((row) => editMovesStudyHours(patch, row, scope));
+    if (await this.holdsStudyHours(moved, chapterId, actorId)) {
+      throw eventEditRefusal('gaveHours');
+    }
+  }
+
+  /**
+   * Whether a mark at any of `events` gave study hours that `actorId`, who
+   * made them, doesn't manage (#8758).
+   */
+  private async holdsStudyHours(
+    events: readonly Event[],
+    chapterId: string,
+    actorId: string,
+  ): Promise<boolean> {
+    if (events.length === 0) return false;
+    return (
+      (await this.attendanceRepo.anyStudyMinutes(events.map(({ id }) => id))) &&
+      !(await this.rbac.memberHasAnyPermission(chapterId, actorId, [
+        SystemPermissions.STUDY_HOURS_MANAGE,
+      ]))
+    );
   }
 
   /**
@@ -985,7 +1034,9 @@ export class EventService {
    * {@link assertMayUpdate} does for an edit. The creator can't delete an
    * event an officer gave points or made people required (403
    * `event.delete_officers_only`), since deleting it erases its attendance;
-   * for `scope` series, no row the delete removes may carry them. An
+   * for `scope` series, no row the delete removes may carry them. The same
+   * goes for one whose attendance gave study hours, unless the creator manages
+   * those (403 `event.delete_study_hours_locked`). An
    * `events:delete` holder deleting an id that isn't there still gets the
    * no-op success.
    */
@@ -1011,6 +1062,9 @@ export class EventService {
     if (!rows) throw eventEditRefusal('deleteNotYours');
     if (rows.some(eventCarriesOfficerSettings)) {
       throw eventEditRefusal('deleteOfficerSet');
+    }
+    if (await this.holdsStudyHours(rows, chapterId, actorId)) {
+      throw eventEditRefusal('deleteGaveHours');
     }
   }
 

@@ -14,7 +14,6 @@ export type FirstScreenPart =
   | 'unread'
   | 'blocks'
   | 'events'
-  | 'geofences'
   | 'files'
   | 'notices';
 
@@ -67,7 +66,6 @@ function firstScreenReads(
     [sharedReadKeys.unreadCounts(chapterId, userId), rows.unread],
     [sharedReadKeys.blockedUserIds(chapterId, userId), rows.blocked_user_ids],
     [sharedReadKeys.chapterEvents(chapterId), rows.events],
-    [sharedReadKeys.geofences(chapterId), rows.geofences],
     [sharedReadKeys.firstFiles(chapterId, FIRST_FILES_PAGE), rows.files],
     [sharedReadKeys.restrictedFolders(chapterId), rows.restricted_folders],
     [

@@ -308,9 +308,8 @@ function classify(
   const status = statusOf(error);
   if (status !== undefined) {
     if (AUTH_FLOW_STATUSES.has(status)) return null;
-    // The API naming a refusal a member meets in normal use (outside the
-    // study zone, check-in not open yet): the screen words it, and Sentry
-    // has nothing to fix. A 5xx is reported whatever its code.
+    // The API naming a refusal a member meets in normal use (check-in not
+    // open yet): the screen words it, and Sentry has nothing to fix. A 5xx is reported whatever its code.
     if (
       httpStatusClass(status) === "4xx" &&
       isUnreportedRefusalCode(codeOf(error))

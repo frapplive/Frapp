@@ -480,16 +480,12 @@ export const size = {
    */
   numberField: 72,
   /**
-   * The map a study zone is drawn on (#7713): tall enough to see a building,
-   * its doors and the street round it at the zoom a place search flies to.
+   * How far along someone is, at the end of their row (Study hours, #8758):
+   * the bar, then "12.5 of 15 hours" right-aligned, so the bars and the
+   * figures of a list each line up.
    */
-  zoneMap: 440,
-  /**
-   * On that map: a corner or the edge's dot an officer drags, and the pin
-   * at a circle's middle, a step larger so it reads as the one to move.
-   */
-  mapHandle: 14,
-  mapPin: 16,
+  progressBar: 96,
+  progressFigure: 116,
 
   /**
    * The phone's one left edge (Paul, 2026-12-03, #6706): the screen's
@@ -1022,8 +1018,16 @@ export const composerAnatomy = {
    */
   stopMark: 12,
   stopApart: space[2],
-  /** Between the parts over the box: a strip, a line. */
+  /** Between the lines over the box. */
   lines: space[2],
+  /**
+   * What is replied to, changed or forwarded, at the box's top (#8755): its
+   * corner by radius name, from its edge to its words (the field's own
+   * start, where the words have a row to themselves), and above and below.
+   */
+  quoteCorner: "group",
+  quoteX: space[3.5],
+  quoteY: space[1],
   /**
    * A photo or file waiting in the box, square, in a row over the words
    * (Paul, 2026-12-17, after ChatGPT's and Gemini's composers).
@@ -1084,7 +1088,7 @@ export const composerAnatomy = {
     /** The phone's dictation (#7628): start it, stop it, keep the words. */
     mic: "mic",
     stop: "close",
-    /** Taking something back off the composer: the reply or edit strip, a staged file. */
+    /** Taking something back off the composer: a reply, an edit, a staged file. */
     remove: "close",
     /** The phone's camera beside the mic while the field is empty (#6503). */
     camera: "camera",
@@ -1092,6 +1096,7 @@ export const composerAnatomy = {
 } as const satisfies Record<string, unknown> & {
   field: TypeRoleName;
   corner: keyof typeof radius;
+  quoteCorner: keyof typeof radius;
   sendCorner: keyof typeof radius;
   send: Record<string, ColorToken>;
 };
