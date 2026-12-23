@@ -249,7 +249,6 @@ jobs:
               - 'packages/chat-core/src/realtime-manager.spec.ts'
               - 'scripts/pglite/**'
               - 'packages/hooks/src/presence-topics.ts'
-              - 'packages/theme/fonts/**'
               - 'scripts/ci/api-integration-stack.sh'
               - 'scripts/ci/disposable-stack-env.sh'
               - 'scripts/ci/lib/shipped-builds-registry.mjs'
