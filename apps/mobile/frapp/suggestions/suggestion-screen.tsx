@@ -4,13 +4,12 @@ import { useRouter } from "expo-router";
 import { formatMessageTime } from "@repo/formatting";
 import {
   suggestionChapterBars,
-  suggestionUpvoters,
   suggestionWhen,
   suggestionWho,
 } from "@repo/hooks/suggestions-board";
 import {
   useSuggestion,
-  useSuggestionChapterName,
+  useSuggestionUpvoters,
   useSuggestionUpvote,
 } from "@repo/hooks/use-suggestions";
 import {
@@ -233,9 +232,7 @@ function Ask({
         <Text style={styles.byline}>
           <Text style={styles.who}>{suggestionWho(card)}</Text>
           {" · "}
-          {suggestion
-            ? suggestionWhen(suggestion)
-            : formatMessageTime(card.created_at)}
+          {suggestionWhen(suggestion ?? card)}
         </Text>
         <StateSymbol state={card.state} worded />
       </View>
@@ -256,7 +253,7 @@ function Upvotes({
   card: SuggestionCard;
   onUpvote: (card: SuggestionCard) => void;
 }) {
-  const who = suggestionUpvoters(card, useSuggestionChapterName());
+  const who = useSuggestionUpvoters(card);
   return (
     <View style={styles.upvotes}>
       <UpvoteButton card={card} onUpvote={onUpvote} />

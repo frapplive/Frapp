@@ -88,7 +88,11 @@ export function SuggestionsPage() {
   const menus = useSuggestionMenus({
     team: board.team,
     onEdit: (id) =>
-      pushAddress({ [PARAMS.suggestion]: id, [PARAMS.edit]: "1" }),
+      pushAddress({
+        ...NOTHING_BESIDE,
+        [PARAMS.suggestion]: id,
+        [PARAMS.edit]: "1",
+      }),
     onGone: (id) => {
       if (id === openId) close();
     },

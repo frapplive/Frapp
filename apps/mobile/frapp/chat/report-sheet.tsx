@@ -12,7 +12,8 @@ import {
   REPORT_SENT_BODY,
   REPORT_SENT_TITLE,
 } from "@repo/chat-core/report-copy";
-import { CHAT_REPORT_DETAILS_MAX_LENGTH, useReportMessage } from "@repo/hooks";
+import { useReportMessage } from "@repo/hooks";
+import { REPORT_DETAILS_MAX_LENGTH } from "@repo/validation";
 import { color, size, space, text } from "../theme";
 import { TextArea } from "../ui/field";
 import { Sheet } from "../ui/sheet";
@@ -134,7 +135,7 @@ export function ReportForm({
         </View>
         <TextArea
           value={details}
-          maxLength={CHAT_REPORT_DETAILS_MAX_LENGTH}
+          maxLength={REPORT_DETAILS_MAX_LENGTH}
           onChangeText={setDetails}
         />
       </View>

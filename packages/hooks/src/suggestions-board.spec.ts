@@ -64,6 +64,8 @@ describe("a row's words", () => {
   it("says when it was edited beside when it was posted", () => {
     const card = suggestionFixture("1", { created_at: at(4) });
     expect(suggestionWhen(card, NOW)).not.toContain("Edited");
+    // One piece, so a narrow pane never breaks a time across lines.
+    expect(suggestionWhen(card, NOW)).not.toMatch(/ /);
     expect(suggestionWhen({ ...card, edited_at: at(4, 10) }, NOW)).toMatch(
       / · Edited$/,
     );
@@ -92,7 +94,7 @@ describe("your chapter's upvoters", () => {
   });
 
   it("names three and counts the rest", () => {
-    expect(suggestionUpvoters(card, "Northfield")).toBe(
+    expect(suggestionUpvoters(card, "Northfield", "me")).toBe(
       "You, Devin, Tess and 9 more in Northfield",
     );
     expect(suggestionFaces(card).more).toBe(9);
@@ -107,9 +109,23 @@ describe("your chapter's upvoters", () => {
           own_chapter_upvoters: [SUGGESTION_VIEWER],
         },
         "Northfield",
+        "me",
       ),
     ).toBe("You");
-    expect(suggestionUpvoters(suggestionFixture("2"), "Northfield")).toBeNull();
+    expect(
+      suggestionUpvoters(suggestionFixture("2"), "Northfield", "me"),
+    ).toBeNull();
+  });
+
+  it("never calls somebody else You, when yours came from another chapter", () => {
+    const elsewhere = {
+      ...card,
+      own_chapter_upvotes: 1,
+      own_chapter_upvoters: [devin],
+    };
+    expect(suggestionUpvoters(elsewhere, "Northfield", "me")).toBe(
+      "Devin in Northfield",
+    );
   });
 });
 
@@ -203,6 +219,14 @@ describe("an upvote before the server answers", () => {
       own_chapter_upvoters: [SUGGESTION_VIEWER, devin],
     });
     expect(withUpvote(on, false, SUGGESTION_VIEWER)).toEqual(card);
+  });
+
+  it("takes back one given from another chapter without touching this one's", () => {
+    const elsewhere = { ...card, upvoted: true };
+    expect(withUpvote(elsewhere, false, SUGGESTION_VIEWER)).toEqual({
+      ...card,
+      upvotes: 4,
+    });
   });
 
   it("does nothing when it is already so", () => {

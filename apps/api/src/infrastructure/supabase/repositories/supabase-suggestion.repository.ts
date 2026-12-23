@@ -14,13 +14,14 @@ import type {
   SuggestionRow,
   SuggestionViewer,
 } from '#domain/entities/suggestion.entity';
+import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
 import type { ISuggestionRepository } from '#domain/repositories/suggestion.repository.interface';
 import { SUPABASE_CLIENT } from '../supabase.provider';
 import type { FrappSupabaseClient } from '../database.types';
 import { SupabaseQueryError } from '../supabase-query-error';
 
 const COLUMNS =
-  'id, chapter_id, author_id, title, details, state, state_at, merged_into_id, edited_at, mail_due_at, mail_attempts, created_at';
+  'id, chapter_id, author_id, title, details, state, state_at, built_told_at, merged_into_id, edited_at, mail_due_at, mail_attempts, created_at';
 const COMMENT_COLUMNS =
   'id, suggestion_id, chapter_id, author_id, from_team, body, created_at';
 
@@ -90,19 +91,11 @@ export class SupabaseSuggestionRepository implements ISuggestionRepository {
   }
 
   async find(id: string): Promise<SuggestionRow | null> {
-    const row = await this.row(id);
-    // One step only: `suggestion_merge` points earlier merges at the last one.
-    const shown = row?.merged_into_id
-      ? await this.row(row.merged_into_id)
-      : row;
-    return shown && shown.state !== 'removed' ? shown : null;
-  }
-
-  private async row(id: string): Promise<SuggestionRow | null> {
     const { data, error } = await this.supabase
       .from('suggestions')
       .select(COLUMNS)
       .eq('id', id)
+      .neq('state', 'removed')
       .maybeSingle();
     if (error) throw new SupabaseQueryError(error);
     return data;
@@ -134,20 +127,20 @@ export class SupabaseSuggestionRepository implements ISuggestionRepository {
       .update({ ...input, edited_at: new Date().toISOString() })
       .eq('id', id)
       .eq('author_id', authorId)
+      .neq('state', 'merged')
+      .neq('state', 'removed')
       .select('id');
     if (error) throw new SupabaseQueryError(error);
     return (data ?? []).length > 0;
   }
 
   async delete(id: string, authorId: string): Promise<boolean> {
-    const { data, error } = await this.supabase
-      .from('suggestions')
-      .delete()
-      .eq('id', id)
-      .eq('author_id', authorId)
-      .select('id');
+    const { data, error } = await this.supabase.rpc('suggestion_delete', {
+      p_id: id,
+      p_author_id: authorId,
+    });
     if (error) throw new SupabaseQueryError(error);
-    return (data ?? []).length > 0;
+    return data;
   }
 
   async setState(
@@ -160,6 +153,17 @@ export class SupabaseSuggestionRepository implements ISuggestionRepository {
       .eq('id', id)
       .neq('state', 'merged');
     if (error) throw new SupabaseQueryError(error);
+  }
+
+  async claimBuiltNotice(id: string): Promise<boolean> {
+    const { data, error } = await this.supabase
+      .from('suggestions')
+      .update({ built_told_at: new Date().toISOString() })
+      .eq('id', id)
+      .is('built_told_at', null)
+      .select('id');
+    if (error) throw new SupabaseQueryError(error);
+    return (data ?? []).length > 0;
   }
 
   async merge(id: string, intoId: string): Promise<boolean> {
@@ -239,21 +243,30 @@ export class SupabaseSuggestionRepository implements ISuggestionRepository {
 
   async report(
     row: Parameters<ISuggestionRepository['report']>[0],
-  ): Promise<string> {
+  ): Promise<string | null> {
     const { data, error } = await this.supabase
       .from('suggestion_reports')
       .insert(row)
       .select('id')
       .single();
+    // `suggestion_reports_once`: the same person, about the same words.
+    if (error?.code === PG_UNIQUE_VIOLATION) return null;
     if (error) throw new SupabaseQueryError(error);
     return data.id;
   }
 
-  async block(blockerId: string, blockedId: string): Promise<void> {
+  async block(
+    blockerId: string,
+    blocked: { userId: string; chapterId: string },
+  ): Promise<void> {
     const { error } = await this.supabase.from('suggestion_blocks').upsert(
-      { blocker_user_id: blockerId, blocked_user_id: blockedId },
       {
-        onConflict: 'blocker_user_id,blocked_user_id',
+        blocker_user_id: blockerId,
+        blocked_user_id: blocked.userId,
+        chapter_id: blocked.chapterId,
+      },
+      {
+        onConflict: 'blocker_user_id,blocked_user_id,chapter_id',
         ignoreDuplicates: true,
       },
     );

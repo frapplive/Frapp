@@ -42,13 +42,12 @@ export class SuggestionMailService {
   /** The first try, for the suggestion or report just written. Never throws. */
   async sendNew(id: string, chapterId: string): Promise<void> {
     try {
-      const went = await this.sendClaimed(
-        await this.suggestions.claimMail(1, id),
-      );
-      await this.analytics.trackForChapter('suggestion-emailed', chapterId, {
-        sent: went.every(Boolean),
-      });
+      await this.sendClaimed(await this.suggestions.claimMail(1, id));
     } catch (error) {
+      await this.analytics.trackForChapter('suggestion-emailed', chapterId, {
+        sent: false,
+        attempt: 0,
+      });
       reportCaughtFailure(this.logger, {
         level: 'warning',
         site: 'suggestion-send',
@@ -92,6 +91,11 @@ export class SuggestionMailService {
           tags: { kind: mail.kind },
         });
       }
+      await this.analytics.trackForChapter(
+        'suggestion-emailed',
+        mail.chapter_id,
+        { of: mail.kind, sent, attempt: mail.attempts },
+      );
       return sent;
     });
   }

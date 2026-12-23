@@ -2538,6 +2538,11 @@ export interface Database {
         };
         Returns: string | null;
       };
+      /** `20261223152616` (#8869). False when it isn't this writer's. */
+      suggestion_delete: {
+        Args: { p_id: string; p_author_id: string };
+        Returns: boolean;
+      };
       /** `20261223152616` (#8869). One page of the board as this viewer may see it. */
       suggestion_list: {
         Args: {

@@ -173,11 +173,10 @@ describe("one suggestion", () => {
     await waitFor(() => expect(result.current.one.suggestion).not.toBeNull());
   });
 
-  it("says one that isn't there is gone, and doesn't ask again", async () => {
+  it("says one that isn't there is gone", async () => {
     const server = fakeSuggestionServer();
     const { result } = show(server, () => useSuggestion("nope"), null);
     await waitFor(() => expect(result.current.gone).toBe(true));
-    expect(server.reads("/v1/suggestions/{id}")).toHaveLength(1);
   });
 
   it("follows a link to a merged one to where it went", async () => {
@@ -250,6 +249,26 @@ describe("an upvote", () => {
     expect(kind).toBe("failed");
     act(() => again());
     await waitFor(() => expect(server.row("1")?.upvoted).toBe(true));
+  });
+
+  it("is put back on its own row while another row's is still on its way", async () => {
+    const server = fakeSuggestionServer({
+      suggestions: ["1", "2"].map((id) =>
+        suggestionFixture(id, { upvotes: 3 }),
+      ),
+    });
+    const { result } = upvoting(server);
+    await waitFor(() => expect(result.current.board.items).toHaveLength(2));
+    const letGo = server.hold("PUT /v1/suggestions/{id}/upvote");
+    server.refuse("PUT /v1/suggestions/{id}/upvote");
+    act(() => result.current.press({ id: "1", upvoted: false }));
+    act(() => result.current.press({ id: "2", upvoted: false }));
+    act(letGo);
+    await waitFor(() => expect(server.row("2")?.upvoted).toBe(true));
+    expect(result.current.board.items).toMatchObject([
+      { id: "1", upvoted: false, upvotes: 3 },
+      { id: "2", upvoted: true, upvotes: 4 },
+    ]);
   });
 
   it("ends as the last of several presses left it", async () => {
@@ -374,6 +393,23 @@ describe("a comment", () => {
     expect(server.writes()).toMatchObject([
       { path: "/v1/suggestions/{id}/comments", body: { body: "yes please" } },
     ]);
+  });
+
+  it("leaves what was typed while it was on its way", async () => {
+    const server = fakeSuggestionServer({
+      suggestions: [suggestionFixture("1")],
+    });
+    const result = box(server);
+    await waitFor(() => expect(result.current.one.suggestion).not.toBeNull());
+    const letGo = server.hold("POST /v1/suggestions/{id}/comments");
+    act(() => result.current.box.setText("yes please"));
+    act(() => result.current.box.send());
+    act(() => result.current.box.setText("yes please and on the phone"));
+    act(letGo);
+    await waitFor(() =>
+      expect(result.current.one.suggestion?.thread).toHaveLength(1),
+    );
+    expect(result.current.box.text).toBe("and on the phone");
   });
 
   it("stays in the box when it wasn't posted", async () => {

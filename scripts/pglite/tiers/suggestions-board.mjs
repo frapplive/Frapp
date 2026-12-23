@@ -112,11 +112,16 @@ try {
     empty: (await matches(DEE, "the")).length,
   };
 
-  // Dee hides Cam's posts through the board; Bo hides Ana's through chat.
-  await db.query(
-    `insert into suggestion_blocks (blocker_user_id, blocked_user_id) values ($1, $2)`,
-    [ANA, CAM],
-  );
+  const foundRows = await matches(DEE, "Let us pin a message to the channel");
+  const searchRows = await list(DEE, { query: "pin" });
+
+  const hide = (who, person, from) =>
+    db.query(
+      `insert into suggestion_blocks (blocker_user_id, blocked_user_id, chapter_id) values ($1, $2, $3)`,
+      [who, person, from],
+    );
+  // Ana hides Cam's posts through the board; Bo hides Ana's through chat.
+  await hide(ANA, CAM, SOUTH);
   await db.query(
     `insert into chat_member_blocks (chapter_id, blocker_user_id, blocked_user_id) values ($1, $2, $3)`,
     [NORTH, BO, ANA],
@@ -152,11 +157,21 @@ try {
   ]);
   const removed = [await read(CAM, dark), (await list(CAM)).total];
 
-  await db.query(
-    `insert into suggestion_reports (suggestion_id, chapter_id, reporter_user_id, reported_user_id, reported_text, reason)
-     values ($1, $2, $3, $4, 'Pin messages in a channel', 'spam')`,
-    [pin, SOUTH, CAM, ANA],
-  );
+  const report = (text) =>
+    db
+      .query(
+        `insert into suggestion_reports (suggestion_id, about_id, chapter_id, reporter_user_id, reported_user_id, reported_text, reason)
+         values ($1, $1, $2, $3, $4, $5, 'spam')`,
+        [pin, SOUTH, CAM, ANA, text],
+      )
+      .then(
+        () => "kept",
+        (error) => error.code,
+      );
+  const reports = [
+    await report("Pin messages in a channel"),
+    await report("Pin messages in a channel"),
+  ];
   const claim = () =>
     fn(`select public.claim_suggestion_mail(10, null)`, []).then((mail) =>
       mail.map((m) => [m.kind, m.title, m.by, m.chapter_name, m.attempts]),
@@ -180,11 +195,65 @@ try {
   };
 
   const limited = await post(CAM, "One too many", null, 1);
-  // Dee hides Ana's posts too, and Ana still hides Cam's.
+
+  // Eve is in both chapters. Cam knows her at South and hides her in chat
+  // there; what she posts from North, unnamed, is somebody else's to Cam.
+  const EVE = `${P}e5`;
   await db.query(
-    `insert into suggestion_blocks (blocker_user_id, blocked_user_id) values ($1, $2)`,
-    [DEE, ANA],
+    `insert into users (id, email, display_name, supabase_auth_id)
+     values ($1, 'sb-5@example.com', 'Eve Tier', gen_random_uuid())`,
+    [EVE],
   );
+  await db.query(
+    `insert into members (user_id, chapter_id) values ($1, $2), ($1, $3)`,
+    [EVE, NORTH, SOUTH],
+  );
+  const from = (chapter, title) => {
+    HOME[EVE] = chapter;
+    return post(EVE, title);
+  };
+  const eveNorth = await from(NORTH, "Agenda templates");
+  const eveSouth = await from(SOUTH, "Louder reminders");
+  await say(EVE, eveNorth, "From the other chapter", "1 minute");
+  const numbers = (await read(CAM, eveNorth)).thread.map((said) => said.person);
+  await db.query(
+    `insert into chat_member_blocks (chapter_id, blocker_user_id, blocked_user_id) values ($1, $2, $3)`,
+    [SOUTH, CAM, EVE],
+  );
+  const twoChapters = {
+    numbers,
+    south: await read(CAM, eveSouth),
+    north: (await read(CAM, eveNorth))?.title,
+    northName: (await read(CAM, eveNorth))?.author,
+    thread: (await read(CAM, eveNorth))?.thread.length,
+  };
+
+  // Bo's takes in Dee's, which had taken in Cam's. Bo then deletes it.
+  const first = await post(BO, "Export the calendar");
+  const second = await post(DEE, "Calendar export", "As a file");
+  const third = await post(CAM, "Save the calendar");
+  await say(ANA, first, "Yes to this", "1 minute");
+  await db.query(`select public.suggestion_merge($1, $2)`, [third, second]);
+  await db.query(`select public.suggestion_merge($1, $2)`, [second, first]);
+  const remove = (who, id) =>
+    fn(`select public.suggestion_delete($1, $2)`, [id, who]);
+  const notTheirs = await remove(DEE, first);
+  const notMerged = await remove(DEE, second);
+  const deletes = await remove(BO, first);
+  const kept = await read(DEE, second);
+  const deleted = {
+    answers: [notTheirs, notMerged, deletes],
+    old: await read(BO, first),
+    title: kept.title,
+    state: kept.state,
+    upvotes: kept.upvotes,
+    thread: kept.thread.map((said) => said.body),
+    link: (await read(CAM, third))?.id === second,
+    alone: [await remove(DEE, second), (await read(CAM, third))?.title],
+  };
+
+  // Dee hides Ana's posts too, and Ana still hides Cam's.
+  await hide(DEE, ANA, NORTH);
   await db.query(
     `update users set deleted_at = now(), display_name = 'Deleted User' where id = $1`,
     [ANA],
@@ -223,7 +292,7 @@ try {
     {
       name: "another chapter gets no name, no chapter and no user id",
       got: [
-        northIn([other, otherList]),
+        northIn([other, otherList, foundRows, searchRows]),
         other.author,
         other.own_chapter_upvoters.map((person) => person.name),
         other.thread.map((said) => said.author?.name ?? null),
@@ -345,6 +414,36 @@ try {
       want: { writer: [[NORTH, [ANA]]], all: [[NORTH, [ANA, BO]]], self: [] },
     },
     { name: "the daily limit refuses the next one", got: limited, want: null },
+    {
+      name: "the same words are reported once by the same person",
+      got: reports,
+      want: ["kept", "23505"],
+    },
+    {
+      name: "someone in two chapters is two people, to a number and to a block",
+      got: twoChapters,
+      want: {
+        numbers: [1],
+        south: null,
+        north: "Agenda templates",
+        northName: null,
+        thread: 0,
+      },
+    },
+    {
+      name: "deleting one leaves what others had merged into it, with every upvote and comment",
+      got: deleted,
+      want: {
+        answers: [false, false, true],
+        old: null,
+        title: "Calendar export",
+        state: "open",
+        upvotes: 2,
+        thread: ["Save the calendar", "Yes to this"],
+        link: true,
+        alone: [true, "Save the calendar"],
+      },
+    },
     {
       name: "a deleted account leaves its words, unnamed, and the blocks on it, and no upvote or block of its own",
       got: gone,

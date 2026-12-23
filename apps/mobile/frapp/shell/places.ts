@@ -777,6 +777,8 @@ export const CHAPTER_ONLY_PATHS: readonly string[] = [
   PLACE_PATHS.photos,
   SHELL_PATHS.photoAlbum,
   SHELL_PATHS.setup,
+  SHELL_PATHS.suggestions,
+  SHELL_PATHS.suggestion,
 ];
 
 /**

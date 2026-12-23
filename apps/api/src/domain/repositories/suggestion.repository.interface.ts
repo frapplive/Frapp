@@ -38,7 +38,7 @@ export interface ISuggestionRepository {
     text: string,
     limit: number,
   ): Promise<SuggestionCard[]>;
-  /** The row itself, or what it was merged into. Null once removed. */
+  /** The row itself, merged or not. Null once removed. */
   find(id: string): Promise<SuggestionRow | null>;
 
   /** Null when they posted `dailyLimit` in the last day already. */
@@ -53,9 +53,11 @@ export interface ISuggestionRepository {
     authorId: string,
     input: { title: string; details: string | null },
   ): Promise<boolean>;
-  /** False when it isn't theirs. */
+  /** False when it isn't theirs. What others merged into it stays up. */
   delete(id: string, authorId: string): Promise<boolean>;
   setState(id: string, state: SuggestionState | 'removed'): Promise<void>;
+  /** True the first time only: its people hear that it was built once. */
+  claimBuiltNotice(id: string): Promise<boolean>;
   /** False when either is gone or already merged. */
   merge(id: string, intoId: string): Promise<boolean>;
 
@@ -80,11 +82,13 @@ export interface ISuggestionRepository {
     exceptId: string,
   ): Promise<SuggestionAudience[]>;
 
+  /** Null when this person reported the same words already. */
   report(
     row: Pick<
       SuggestionReportRow,
       | 'suggestion_id'
       | 'comment_id'
+      | 'about_id'
       | 'chapter_id'
       | 'reporter_user_id'
       | 'reported_user_id'
@@ -92,8 +96,12 @@ export interface ISuggestionRepository {
       | 'reason'
       | 'details'
     >,
-  ): Promise<string>;
-  block(blockerId: string, blockedId: string): Promise<void>;
+  ): Promise<string | null>;
+  /** Hides what `blocked` posts from `chapterId`, and nothing from another. */
+  block(
+    blockerId: string,
+    blocked: { userId: string; chapterId: string },
+  ): Promise<void>;
   /** Never who: only that there is one, and since when. */
   findBlocks(
     blockerId: string,

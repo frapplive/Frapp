@@ -136,11 +136,18 @@ export class SuggestionService {
     );
   }
 
-  /** The row a write is about: what `id` was merged into, if it was. */
-  async target(id: string): Promise<SuggestionRow> {
+  /** The row itself, for what is about its own words or its own writer. */
+  async itself(id: string): Promise<SuggestionRow> {
     const row = await this.suggestions.find(id);
     if (!row) throw gone();
     return row;
+  }
+
+  /** What an upvote, a comment or an answer lands on: where `id` went, if it was merged. */
+  async target(id: string): Promise<SuggestionRow> {
+    const row = await this.itself(id);
+    // One step only: `suggestion_merge` points earlier merges at the last one.
+    return row.merged_into_id ? this.itself(row.merged_into_id) : row;
   }
 
   // Writing --------------------------------------------------------------------
@@ -181,7 +188,7 @@ export class SuggestionService {
     return this.read(viewer, id);
   }
 
-  /** The writer's own goes for good, with its upvotes and comments. */
+  /** The writer's own goes for good. What others had merged into it stays up. */
   async delete(viewer: SuggestionViewer, id: string): Promise<void> {
     if (!(await this.suggestions.delete(id, viewer.userId))) throw gone();
     this.record('suggestion-deleted', viewer);
@@ -238,7 +245,7 @@ export class SuggestionService {
 
   // Safety ---------------------------------------------------------------------
 
-  /** To Frapp's team, by email, with the words as they are now. */
+  /** To Frapp's team, by email, with the words as they are now: once for the same words. */
   async report(
     viewer: SuggestionViewer,
     id: string,
@@ -252,6 +259,7 @@ export class SuggestionService {
     const reportId = await this.suggestions.report({
       suggestion_id: about.suggestionId,
       comment_id: input.comment_id,
+      about_id: input.comment_id ?? about.suggestionId,
       chapter_id: viewer.chapterId,
       reporter_user_id: viewer.userId,
       reported_user_id: about.authorId,
@@ -262,14 +270,16 @@ export class SuggestionService {
     this.record('suggestion-reported', viewer, {
       of: input.comment_id ? 'comment' : 'suggestion',
       reason: input.reason,
+      again: reportId === null,
     });
-    void this.mail.sendNew(reportId, viewer.chapterId);
+    if (reportId) void this.mail.sendNew(reportId, viewer.chapterId);
   }
 
   /**
-   * Hides everything a person posts here. Someone in the caller's own chapter
-   * is blocked in chat too, the block the app already has; someone at another
-   * chapter is blocked here alone, and the caller is never told who it was.
+   * Hides what a person posts from the chapter this came from. Someone in the
+   * caller's own chapter is blocked in chat too, the block the app already
+   * has; someone at another chapter is blocked here alone, and the caller is
+   * never told who it was.
    */
   async block(
     viewer: SuggestionViewer,
@@ -298,7 +308,10 @@ export class SuggestionService {
         about.authorId,
       );
     } else {
-      await this.suggestions.block(viewer.userId, about.authorId);
+      await this.suggestions.block(viewer.userId, {
+        userId: about.authorId,
+        chapterId: about.chapterId,
+      });
     }
     this.record('suggestion-person-blocked', viewer, {
       own_chapter: ownChapter,
@@ -327,18 +340,23 @@ export class SuggestionService {
     void this.analytics.trackForChapter(name, viewer.chapterId, properties);
   }
 
-  /** What a report or a block is about: the suggestion, or a comment on it. */
+  /**
+   * What a report or a block is about: the suggestion, or a comment on it.
+   * One merged since it was drawn is still about its own writer, never the
+   * writer of the one it went into. Its comments did move there.
+   */
   private async about(id: string, commentId: string | null) {
-    const target = await this.target(id);
     if (!commentId) {
+      const own = await this.itself(id);
       return {
-        suggestionId: target.id,
-        authorId: target.author_id,
-        chapterId: target.chapter_id,
+        suggestionId: own.id,
+        authorId: own.author_id,
+        chapterId: own.chapter_id,
         fromTeam: false,
-        text: [target.title, target.details].filter(Boolean).join('\n\n'),
+        text: [own.title, own.details].filter(Boolean).join('\n\n'),
       };
     }
+    const target = await this.target(id);
     const comment = await this.suggestions.findComment(target.id, commentId);
     if (!comment) throw gone();
     return {

@@ -30,7 +30,7 @@ import {
 import { FreeTier } from '../decorators/subscription.decorator';
 import {
   ThrottleExpensiveWrite,
-  ThrottleFanOutWrite,
+  ThrottleTeamMail,
 } from '../decorators/throttle-profiles.decorator';
 import {
   BlockSuggestionPersonDto,
@@ -127,7 +127,7 @@ export class SuggestionController {
   }
 
   @Post()
-  @ThrottleFanOutWrite()
+  @ThrottleTeamMail()
   @ApiOperation({
     summary: 'Post a suggestion, with your upvote on it',
     description: '429 `suggestion.daily_limit` past ten in a day.',
@@ -181,6 +181,8 @@ export class SuggestionController {
   @HttpCode(204)
   @ApiOperation({
     summary: 'Delete your own suggestion, with its upvotes and comments',
+    description:
+      "When someone else's was merged into it, theirs takes its place, with the other upvotes and comments.",
   })
   @ApiNoContentResponse()
   delete(
@@ -256,10 +258,11 @@ export class SuggestionController {
 
   @Post(':id/reports')
   @HttpCode(204)
-  @ThrottleFanOutWrite()
+  @ThrottleTeamMail()
   @ApiOperation({
     summary: "Report a suggestion or a comment to Frapp's team",
-    description: "Emailed to the team; the chapter's officers never see it.",
+    description:
+      "Emailed to the team; the chapter's officers never see it. The same words reported again by the same person change nothing.",
   })
   @ApiNoContentResponse()
   report(

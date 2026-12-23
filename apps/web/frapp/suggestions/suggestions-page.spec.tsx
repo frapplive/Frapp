@@ -327,6 +327,22 @@ describe("writing on it", () => {
     );
   });
 
+  it("edits one from its row while the New form is open", async () => {
+    setAddress("/suggestions?panel=new");
+    draw(board());
+    await userEvent.pointer({
+      keys: "[MouseRight]",
+      target: await row("Carpool list"),
+    });
+    await choose(await screen.findByRole("menu"), WORDS.menuEdit);
+    await waitFor(() =>
+      expect(
+        screen.getByRole("textbox", { name: WORDS.titleLabel }),
+      ).toHaveValue("Carpool list"),
+    );
+    expect(param("panel")).toBeNull();
+  });
+
   it("sends a report to Frapp once a reason is picked", async () => {
     setAddress("/suggestions?suggestion=1");
     const server = draw(board());

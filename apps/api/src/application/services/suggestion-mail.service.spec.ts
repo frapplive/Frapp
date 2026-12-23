@@ -18,6 +18,7 @@ const owed = (
   reason: null,
   note: null,
   by: 'Jordan Ellis',
+  chapter_id: 'chapter-1',
   chapter_name: 'Northfield',
   ...over,
 });
@@ -56,7 +57,7 @@ describe('SuggestionMailService', () => {
     expect(analytics.trackForChapter).toHaveBeenCalledWith(
       'suggestion-emailed',
       'chapter-1',
-      { sent: true },
+      { of: 'suggestion', sent: true, attempt: 1 },
     );
   });
 
@@ -68,21 +69,32 @@ describe('SuggestionMailService', () => {
     expect(analytics.trackForChapter).toHaveBeenCalledWith(
       'suggestion-emailed',
       'chapter-1',
-      { sent: false },
+      { of: 'suggestion', sent: false, attempt: 1 },
     );
   });
 
-  it('never fails the post it belongs to', async () => {
-    const { service, repo } = setup([]);
+  it('never fails the post it belongs to, and records that nothing went', async () => {
+    const { service, repo, analytics } = setup([]);
     repo.claimMail.mockRejectedValue(new Error('down'));
     await expect(
       service.sendNew('suggestion-1', 'chapter-1'),
     ).resolves.toBeUndefined();
+    expect(analytics.trackForChapter).toHaveBeenCalledWith(
+      'suggestion-emailed',
+      'chapter-1',
+      { sent: false, attempt: 0 },
+    );
   });
 
   it('one that throws does not stop the rest', async () => {
-    const report = owed({ kind: 'report', id: 'r1', suggestion_id: null });
-    const { service, repo, email } = setup([owed(), report]);
+    const report = owed({
+      kind: 'report',
+      id: 'r1',
+      suggestion_id: null,
+      attempts: 6,
+      chapter_id: 'chapter-2',
+    });
+    const { service, repo, email, analytics } = setup([owed(), report]);
     email.sendSuggestionEmail.mockRejectedValueOnce(new Error('refused'));
     await expect(service.sendDue()).resolves.toEqual({ sent: 1, failed: 1 });
     expect(email.sendSuggestionEmail).toHaveBeenLastCalledWith({
@@ -90,6 +102,21 @@ describe('SuggestionMailService', () => {
       url: 'https://app.example.com/suggestions',
     });
     expect(repo.markMailed).toHaveBeenCalledTimes(1);
+    // Each try is recorded, the sweep's as much as the first.
+    expect(analytics.trackForChapter.mock.calls).toEqual(
+      expect.arrayContaining([
+        [
+          'suggestion-emailed',
+          'chapter-1',
+          { of: 'suggestion', sent: false, attempt: 1 },
+        ],
+        [
+          'suggestion-emailed',
+          'chapter-2',
+          { of: 'report', sent: true, attempt: 6 },
+        ],
+      ]),
+    );
   });
 });
 

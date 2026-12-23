@@ -7,7 +7,8 @@
 --   only inside that chapter.
 -- * `suggestion_blocks`: someone at another chapter whose posts a person hid.
 --   A person in their own chapter is hidden by the chat block they already
---   have (`chat_member_blocks`).
+--   have (`chat_member_blocks`). Either one hides what that person posts from
+--   that chapter: `suggestion_poster` says why.
 -- * `suggestion_reports`: what was reported, with its words as they were.
 --   Reports go to Frapp's team, never to a chapter's officers.
 -- * The email telling the team of a new suggestion or a report is owed on the
@@ -28,11 +29,13 @@
 -- claim_suggestion_mail(integer, uuid), suggestion_merge(uuid, uuid),
 -- suggestion_audience(uuid, boolean, uuid),
 -- suggestion_create(uuid, uuid, text, text, integer),
+-- suggestion_delete(uuid, uuid),
 -- suggestion_matches(uuid, uuid, boolean, text, integer),
 -- suggestion_read(uuid, uuid, uuid, boolean),
 -- suggestion_list(uuid, uuid, boolean, text, text, integer, integer),
--- suggestion_cards(uuid[], uuid, uuid, boolean, uuid[]),
--- suggestion_hidden(uuid, uuid, boolean),
+-- suggestion_cards(uuid[], uuid, uuid, boolean, text[]),
+-- suggestion_hidden(uuid, boolean),
+-- suggestion_poster(uuid, uuid),
 -- suggestion_person(uuid, uuid, uuid, uuid, boolean) and
 -- suggestion_words(text), then the five tables, reports first, once no
 -- deployed API reads them. What people wrote goes with the tables.
@@ -51,6 +54,8 @@ create table if not exists public.suggestions (
                  constraint suggestions_state_check
                  check (state in ('open', 'building', 'built', 'closed', 'merged', 'removed')),
   state_at       timestamptz,
+  -- When its people heard it was built, so reopening one never tells them twice.
+  built_told_at  timestamptz,
   merged_into_id uuid references public.suggestions(id) on delete cascade,
   edited_at      timestamptz,
   mail_due_at    timestamptz default now(),
@@ -108,18 +113,23 @@ create table if not exists public.suggestion_blocks (
   id              uuid primary key default gen_random_uuid(),
   blocker_user_id uuid not null references public.users(id),
   blocked_user_id uuid not null references public.users(id),
+  -- The chapter they posted from.
+  chapter_id      uuid not null references public.chapters(id) on delete cascade,
   created_at      timestamptz not null default now(),
   constraint suggestion_blocks_not_self check (blocker_user_id <> blocked_user_id),
-  constraint suggestion_blocks_pair_key unique (blocker_user_id, blocked_user_id)
+  constraint suggestion_blocks_poster_key unique (blocker_user_id, blocked_user_id, chapter_id)
 );
 
 create index if not exists idx_suggestion_blocks_blocked on public.suggestion_blocks (blocked_user_id);
+create index if not exists idx_suggestion_blocks_chapter on public.suggestion_blocks (chapter_id);
 
 create table if not exists public.suggestion_reports (
   id               uuid primary key default gen_random_uuid(),
   -- Null once what was reported is deleted; `reported_text` keeps its words.
   suggestion_id    uuid references public.suggestions(id) on delete set null,
   comment_id       uuid references public.suggestion_comments(id) on delete set null,
+  -- The id of what was reported, which stays when the two above go.
+  about_id         uuid not null,
   chapter_id       uuid not null references public.chapters(id) on delete cascade,
   reporter_user_id uuid not null references public.users(id),
   reported_user_id uuid not null references public.users(id),
@@ -138,7 +148,10 @@ create table if not exists public.suggestion_reports (
 create index if not exists idx_suggestion_reports_suggestion on public.suggestion_reports (suggestion_id);
 create index if not exists idx_suggestion_reports_comment on public.suggestion_reports (comment_id);
 create index if not exists idx_suggestion_reports_chapter on public.suggestion_reports (chapter_id);
-create index if not exists idx_suggestion_reports_reporter on public.suggestion_reports (reporter_user_id);
+-- One report of the same words by the same person, however often it is sent:
+-- each one emails the team. Words edited since can be reported again.
+create unique index if not exists suggestion_reports_once
+  on public.suggestion_reports (reporter_user_id, about_id, md5(reported_text));
 create index if not exists idx_suggestion_reports_reported on public.suggestion_reports (reported_user_id);
 create index if not exists idx_suggestion_reports_mail_due
   on public.suggestion_reports (mail_due_at) where mail_due_at is not null;
@@ -156,7 +169,7 @@ comment on table public.suggestions is
 comment on column public.suggestions.chapter_id is
   'The chapter it was posted from: the only one that sees the name.';
 comment on table public.suggestion_blocks is
-  'Someone at another chapter whose suggestions and comments a person hid. The blocker is never told who it is.';
+  'Someone at another chapter whose suggestions and comments from there a person hid. The blocker is never told who it is.';
 comment on column public.suggestion_reports.reported_text is
   'The reported words as they were, kept if they are edited or deleted.';
 
@@ -190,25 +203,37 @@ as $$
      and (p_team or p_from_chapter = p_viewer_chapter or p_person_id = p_viewer_id);
 $$;
 
+-- One person posting from one chapter. The board treats the same person at
+-- another chapter as somebody else, because their name shows at one and not at
+-- the other: a block or a number that followed them across would say who the
+-- unnamed one is.
+create or replace function public.suggestion_poster(p_person_id uuid, p_from_chapter uuid)
+returns text
+language sql
+immutable
+set search_path = public, pg_temp
+as $$
+  select p_person_id::text || '@' || p_from_chapter::text;
+$$;
+
 -- Whose posts a viewer hid. Frapp's team sees everything it has to answer.
 create or replace function public.suggestion_hidden(
-  p_chapter_id uuid,
-  p_user_id    uuid,
-  p_team       boolean
+  p_user_id uuid,
+  p_team    boolean
 )
-returns uuid[]
+returns text[]
 language sql
 stable
 security definer
 set search_path = public, pg_temp
 as $$
-  select coalesce(array_agg(blocked), '{}')
+  select coalesce(array_agg(public.suggestion_poster(blocked_user_id, chapter_id)), '{}')
     from (
-      select blocked_user_id as blocked from public.suggestion_blocks
+      select blocked_user_id, chapter_id from public.suggestion_blocks
        where blocker_user_id = p_user_id
       union
-      select blocked_user_id from public.chat_member_blocks
-       where chapter_id = p_chapter_id and blocker_user_id = p_user_id
+      select blocked_user_id, chapter_id from public.chat_member_blocks
+       where blocker_user_id = p_user_id
     ) hid
    where not p_team;
 $$;
@@ -233,7 +258,7 @@ create or replace function public.suggestion_cards(
   p_chapter_id uuid,
   p_user_id    uuid,
   p_team       boolean,
-  p_hidden     uuid[]
+  p_hidden     text[]
 )
 returns jsonb
 language sql
@@ -269,7 +294,8 @@ as $$
     cross join lateral (
       select count(*)::int as total, coalesce(bool_or(c.from_team), false) as answered
         from public.suggestion_comments c
-       where c.suggestion_id = s.id and (c.from_team or c.author_id <> all (p_hidden))
+       where c.suggestion_id = s.id and (c.from_team
+                                      or public.suggestion_poster(c.author_id, c.chapter_id) <> all (p_hidden))
     ) said
     cross join lateral (
       select coalesce(jsonb_agg(public.suggestion_person(
@@ -299,7 +325,7 @@ security definer
 set search_path = public, pg_temp
 as $$
 declare
-  v_hidden uuid[] := public.suggestion_hidden(p_chapter_id, p_user_id, p_team);
+  v_hidden text[] := public.suggestion_hidden(p_user_id, p_team);
   v_text text := nullif(btrim(coalesce(p_query, '')), '');
   v_words tsquery := public.suggestion_words(p_query);
   v_total integer;
@@ -313,21 +339,23 @@ begin
             where c.suggestion_id = s.id and c.from_team))
     into v_total, v_unanswered
     from public.suggestions s
-   where s.state not in ('merged', 'removed') and s.author_id <> all (v_hidden);
+   where s.state not in ('merged', 'removed')
+     and public.suggestion_poster(s.author_id, s.chapter_id) <> all (v_hidden);
 
   with found as (
     select s.id, s.created_at,
            (select count(*) from public.suggestion_upvotes v where v.suggestion_id = s.id) as upvotes
       from public.suggestions s
      where s.state not in ('merged', 'removed')
-       and s.author_id <> all (v_hidden)
+       and public.suggestion_poster(s.author_id, s.chapter_id) <> all (v_hidden)
        and case
              when v_text is not null then
                position(lower(v_text) in lower(s.title)) > 0
                or s.search @@ v_words
                or exists (select 1 from public.suggestion_comments c
                            where c.suggestion_id = s.id and c.search @@ v_words
-                             and (c.from_team or c.author_id <> all (v_hidden)))
+                             and (c.from_team
+                                  or public.suggestion_poster(c.author_id, c.chapter_id) <> all (v_hidden)))
              when p_view = 'yours' then
                s.author_id = p_user_id
                or exists (select 1 from public.suggestion_upvotes v
@@ -373,7 +401,7 @@ security definer
 set search_path = public, pg_temp
 as $$
 declare
-  v_hidden uuid[] := public.suggestion_hidden(p_chapter_id, p_user_id, p_team);
+  v_hidden text[] := public.suggestion_hidden(p_user_id, p_team);
   v_suggestion public.suggestions;
   v_comments jsonb;
   v_chapters jsonb;
@@ -383,18 +411,19 @@ begin
     join public.suggestions target on target.id = coalesce(asked.merged_into_id, asked.id)
    where asked.id = p_id;
   if v_suggestion.id is null or v_suggestion.state in ('merged', 'removed')
-     or v_suggestion.author_id = any (v_hidden) then
+     or public.suggestion_poster(v_suggestion.author_id, v_suggestion.chapter_id) = any (v_hidden) then
     return null;
   end if;
 
   -- `person` tells two unnamed people in one thread apart and says nothing
   -- else: 0 is who suggested it, then each in the order they first spoke.
   with spoke as (
-    select author_id, row_number() over (order by min(created_at), author_id) as place
+    select author_id, chapter_id,
+           row_number() over (order by min(created_at), author_id, chapter_id) as place
       from public.suggestion_comments
      where suggestion_id = v_suggestion.id and not from_team
-       and author_id <> v_suggestion.author_id
-     group by author_id
+       and (author_id, chapter_id) <> (v_suggestion.author_id, v_suggestion.chapter_id)
+     group by author_id, chapter_id
   )
   select coalesce(jsonb_agg(jsonb_build_object(
            'id', c.id,
@@ -403,17 +432,16 @@ begin
            'mine', c.author_id = p_user_id and (p_team or not c.from_team),
            'from_team', c.from_team,
            'person', case when c.from_team then null
-                          when c.author_id = v_suggestion.author_id then 0
-                          else spoke.place end,
+                          else coalesce(spoke.place, 0) end,
            'author', case when c.from_team and not p_team then null
                           else public.suggestion_person(
                             c.author_id, c.chapter_id, p_chapter_id, p_user_id, p_team) end
          ) order by c.created_at, c.id), '[]'::jsonb)
     into v_comments
     from public.suggestion_comments c
-    left join spoke on spoke.author_id = c.author_id
+    left join spoke on spoke.author_id = c.author_id and spoke.chapter_id = c.chapter_id
    where c.suggestion_id = v_suggestion.id
-     and (c.from_team or c.author_id <> all (v_hidden));
+     and (c.from_team or public.suggestion_poster(c.author_id, c.chapter_id) <> all (v_hidden));
 
   if p_team then
     select coalesce(jsonb_agg(jsonb_build_object('name', n.name, 'upvotes', n.upvotes)
@@ -452,7 +480,7 @@ security definer
 set search_path = public, pg_temp
 as $$
 declare
-  v_hidden uuid[] := public.suggestion_hidden(p_chapter_id, p_user_id, p_team);
+  v_hidden text[] := public.suggestion_hidden(p_user_id, p_team);
   v_words text[];
   v_ids uuid[];
 begin
@@ -473,7 +501,7 @@ begin
             from unnest(v_words) word
         ) hit
        where s.state in ('open', 'building', 'built')
-         and s.author_id <> all (v_hidden)
+         and public.suggestion_poster(s.author_id, s.chapter_id) <> all (v_hidden)
          and hit.hits >= least(2, cardinality(v_words))
        order by in_title desc, hits desc, upvotes desc, id
        limit least(greatest(p_limit, 0), 10)
@@ -554,6 +582,53 @@ begin
 end;
 $$;
 
+-- Deletes a writer's own. What other people had merged into it is theirs, so
+-- the first of those takes its place: open where it stood, with everyone's
+-- upvotes and comments but the writer's own upvote, and its own words back as
+-- its own instead of as a comment. False when it isn't theirs to delete.
+create or replace function public.suggestion_delete(p_id uuid, p_author_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_gone public.suggestions;
+  v_next public.suggestions;
+begin
+  perform 1 from public.suggestions
+    where id = p_id or merged_into_id = p_id order by id for update;
+  select * into v_gone from public.suggestions
+   where id = p_id and author_id = p_author_id and state not in ('merged', 'removed');
+  if v_gone.id is null then
+    return false;
+  end if;
+
+  select * into v_next from public.suggestions
+   where merged_into_id = p_id and author_id <> p_author_id
+   order by created_at, id limit 1;
+  if v_next.id is not null then
+    update public.suggestions
+       set state = v_gone.state, state_at = v_gone.state_at,
+           built_told_at = v_gone.built_told_at, merged_into_id = null
+     where id = v_next.id;
+    update public.suggestions set merged_into_id = v_next.id
+     where merged_into_id = p_id and author_id <> p_author_id;
+    insert into public.suggestion_upvotes (suggestion_id, user_id, chapter_id, created_at)
+    select v_next.id, user_id, chapter_id, created_at
+      from public.suggestion_upvotes where suggestion_id = p_id and user_id <> p_author_id;
+    -- The comment `suggestion_merge` made of its words, by the time it kept.
+    delete from public.suggestion_comments
+     where suggestion_id = p_id and author_id = v_next.author_id
+       and chapter_id = v_next.chapter_id and created_at = v_next.created_at;
+    update public.suggestion_comments set suggestion_id = v_next.id where suggestion_id = p_id;
+  end if;
+
+  delete from public.suggestions where id = p_id;
+  return true;
+end;
+$$;
+
 -- Who hears that Frapp answered (its writer) or built it (upvoters too), by
 -- the chapter their notice belongs to. Someone who left that chapter since
 -- hears nothing, and neither does whoever did it.
@@ -618,7 +693,7 @@ begin
   select coalesce(jsonb_agg(jsonb_build_object(
            'kind', 'suggestion', 'id', b.id, 'suggestion_id', b.id, 'attempts', b.mail_attempts,
            'title', b.title, 'text', b.details, 'reason', null, 'note', null,
-           'by', u.display_name, 'chapter_name', c.name)), '[]'::jsonb)
+           'by', u.display_name, 'chapter_id', c.id, 'chapter_name', c.name)), '[]'::jsonb)
     into v_suggestions
     from bumped b
     join public.users u on u.id = b.author_id
@@ -640,7 +715,7 @@ begin
   select coalesce(jsonb_agg(jsonb_build_object(
            'kind', 'report', 'id', b.id, 'suggestion_id', b.suggestion_id, 'attempts', b.mail_attempts,
            'title', s.title, 'text', b.reported_text, 'reason', b.reason, 'note', b.details,
-           'by', u.display_name, 'chapter_name', c.name)), '[]'::jsonb)
+           'by', u.display_name, 'chapter_id', c.id, 'chapter_name', c.name)), '[]'::jsonb)
     into v_reports
     from bumped b
     join public.users u on u.id = b.reporter_user_id
@@ -651,16 +726,18 @@ begin
 end;
 $$;
 
--- Only the API calls these, and three of them only through the others.
+-- Only the API calls these, and some of them only through the others.
 revoke all on function
   public.suggestion_person(uuid, uuid, uuid, uuid, boolean),
-  public.suggestion_hidden(uuid, uuid, boolean),
+  public.suggestion_poster(uuid, uuid),
+  public.suggestion_hidden(uuid, boolean),
   public.suggestion_words(text),
-  public.suggestion_cards(uuid[], uuid, uuid, boolean, uuid[]),
+  public.suggestion_cards(uuid[], uuid, uuid, boolean, text[]),
   public.suggestion_list(uuid, uuid, boolean, text, text, integer, integer),
   public.suggestion_read(uuid, uuid, uuid, boolean),
   public.suggestion_matches(uuid, uuid, boolean, text, integer),
   public.suggestion_create(uuid, uuid, text, text, integer),
+  public.suggestion_delete(uuid, uuid),
   public.suggestion_merge(uuid, uuid),
   public.suggestion_audience(uuid, boolean, uuid),
   public.claim_suggestion_mail(integer, uuid)
@@ -670,6 +747,7 @@ grant execute on function
   public.suggestion_read(uuid, uuid, uuid, boolean),
   public.suggestion_matches(uuid, uuid, boolean, text, integer),
   public.suggestion_create(uuid, uuid, text, text, integer),
+  public.suggestion_delete(uuid, uuid),
   public.suggestion_merge(uuid, uuid),
   public.suggestion_audience(uuid, boolean, uuid),
   public.claim_suggestion_mail(integer, uuid)

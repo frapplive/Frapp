@@ -10,12 +10,19 @@ import {
   type SuggestionState,
   type SuggestionView,
 } from "@repo/validation";
+import { createChapterQueryKeys } from "./chapter-query-keys";
 
 /**
  * What the suggestions board shows (#8869; `spec/behavior/suggestions.md`),
  * worked out once for web and the phone: whose name a row says, what its
  * menu holds, and what an upvote does to it before the server answers.
  */
+
+/**
+ * One board for every chapter, but cached by chapter: which names it holds
+ * depends on the chapter it was read in.
+ */
+export const suggestionKeys = createChapterQueryKeys("suggestions");
 
 /** Up to this many of your own chapter's faces on a row. */
 const FACES_SHOWN = 3;
@@ -61,9 +68,18 @@ export function suggestionByline(card: SuggestionCard, now?: Date): string {
   return `${suggestionWho(card)} · ${day.startsWith("at ") ? "today" : day}`;
 }
 
-/** When an open suggestion was posted: "Monday at 4:12 PM · Edited". */
-export function suggestionWhen(suggestion: Suggestion, now?: Date): string {
-  const when = formatMessageTime(suggestion.created_at, now);
+/**
+ * When an open suggestion was posted: "Monday at 4:12 PM · Edited". The time
+ * stays on one line, whatever name comes before it.
+ */
+export function suggestionWhen(
+  suggestion: SuggestionCard & { edited_at?: string | null },
+  now?: Date,
+): string {
+  const when = formatMessageTime(suggestion.created_at, now).replaceAll(
+    " ",
+    "\u00a0",
+  );
   return suggestion.edited_at ? `${when} · ${WORDS.edited}` : when;
 }
 
@@ -78,18 +94,22 @@ export function suggestionFaces(card: SuggestionCard): {
 
 /**
  * Who in your chapter upvoted it: "You, Devin, Tess and 9 more in
- * Northfield". Only you is "You" alone, and nobody is nothing.
+ * Northfield". Only you is "You" alone, and nobody is nothing. You are told by
+ * who you are, not by `upvoted`: your upvote may have come from another
+ * chapter you are in, and then this one's first name is somebody else's.
  */
 export function suggestionUpvoters(
   card: SuggestionCard,
   chapter: string,
+  viewerId: string | null,
 ): string | null {
   const { people, more } = suggestionFaces(card);
   if (people.length === 0) return null;
-  if (card.upvoted && card.own_chapter_upvotes === 1) return WORDS.you;
+  const isYou = ({ user_id }: SuggestionPerson) => user_id === viewerId;
+  if (people.every(isYou) && more === 0) return WORDS.you;
   const names = people
-    .map(({ name }, at) =>
-      at === 0 && card.upvoted ? WORDS.you : (firstNameOf(name) ?? name),
+    .map((person) =>
+      isYou(person) ? WORDS.you : (firstNameOf(person.name) ?? person.name),
     )
     .join(", ");
   return more > 0
@@ -233,15 +253,17 @@ export function withUpvote<T extends SuggestionCard>(
   me: SuggestionPerson | null,
 ): T {
   if (card.upvoted === on) return card;
-  const step = on ? 1 : -1;
   const others = card.own_chapter_upvoters.filter(
     ({ user_id }) => user_id !== me?.user_id,
   );
+  // One taken back may have been given from another chapter you are in, and
+  // then it was never among this one's.
+  const wasHere = others.length < card.own_chapter_upvoters.length;
   return {
     ...card,
     upvoted: on,
-    upvotes: card.upvotes + step,
-    own_chapter_upvotes: card.own_chapter_upvotes + step,
+    upvotes: card.upvotes + (on ? 1 : -1),
+    own_chapter_upvotes: card.own_chapter_upvotes + (on ? 1 : wasHere ? -1 : 0),
     own_chapter_upvoters:
       on && me ? [me, ...others].slice(0, FACES_SHOWN) : others,
   };

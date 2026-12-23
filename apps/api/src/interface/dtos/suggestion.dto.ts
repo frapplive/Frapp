@@ -13,6 +13,7 @@ import {
   ValidateIf,
 } from 'class-validator';
 import {
+  REPORT_DETAILS_MAX_LENGTH,
   SUGGESTION_COMMENT_MAX,
   SUGGESTION_DETAILS_MAX,
   SUGGESTION_SEARCH_MAX,
@@ -31,8 +32,6 @@ import {
   type ChatReportReason,
 } from '#domain/entities/chat-moderation.entity';
 import type { SuggestionPage } from '../../application/services/suggestion.service';
-
-const REPORT_DETAILS_MAX = 1000;
 
 export class ListSuggestionsQueryDto {
   @ApiPropertyOptional({
@@ -119,10 +118,10 @@ export class ReportSuggestionDto extends BlockSuggestionPersonDto {
   @IsIn(CHAT_REPORT_REASONS)
   reason: ChatReportReason;
 
-  @ApiPropertyOptional({ maxLength: REPORT_DETAILS_MAX })
+  @ApiPropertyOptional({ maxLength: REPORT_DETAILS_MAX_LENGTH })
   @IsOptional()
   @IsString()
-  @MaxLength(REPORT_DETAILS_MAX)
+  @MaxLength(REPORT_DETAILS_MAX_LENGTH)
   details?: string;
 }
 

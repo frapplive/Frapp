@@ -20,16 +20,19 @@ const target = {
   author_id: 'writer',
   title: 'Pin messages in a channel',
   state: 'open',
+  merged_into_id: null,
 } as SuggestionRow;
 
 function setup(state: SuggestionRow['state'] = 'open') {
   const repo = {
     addComment: jest.fn().mockResolvedValue(undefined),
     setState: jest.fn().mockResolvedValue(undefined),
+    claimBuiltNotice: jest.fn().mockResolvedValue(true),
     merge: jest.fn().mockResolvedValue(true),
     audience: jest.fn().mockResolvedValue([]),
   };
   const board = {
+    itself: jest.fn().mockResolvedValue({ ...target, state }),
     target: jest.fn().mockResolvedValue({ ...target, state }),
     read: jest.fn().mockResolvedValue({ id: 'suggestion-1' }),
     record: jest.fn(),
@@ -71,6 +74,7 @@ describe('SuggestionTeamService', () => {
       body: { code: 'suggestion.team_only' },
     });
     expect(board.target).not.toHaveBeenCalled();
+    expect(board.itself).not.toHaveBeenCalled();
     for (const write of [repo.addComment, repo.setState, repo.merge]) {
       expect(write).not.toHaveBeenCalled();
     }
@@ -139,7 +143,7 @@ describe('SuggestionTeamService', () => {
     },
   );
 
-  it('says built once: a second tap changes and tells nothing', async () => {
+  it('a second tap on built changes and tells nothing', async () => {
     const { service, repo } = setup('built');
     await service.setState(team, 'suggestion-1', 'built');
     await settled();
@@ -147,13 +151,62 @@ describe('SuggestionTeamService', () => {
     expect(repo.audience).not.toHaveBeenCalled();
   });
 
-  it('keeps the answer when the notice fails', async () => {
-    const { service, repo } = setup();
+  it('says built once: reopened and built again, it tells nobody', async () => {
+    const { service, repo } = setup('open');
+    repo.claimBuiltNotice.mockResolvedValue(false);
+    await service.setState(team, 'suggestion-1', 'built');
+    await settled();
+    expect(repo.setState).toHaveBeenCalledWith('suggestion-1', 'built');
+    expect(repo.audience).not.toHaveBeenCalled();
+  });
+
+  it('keeps the answer when the notice fails, and records that it did', async () => {
+    const { service, repo, board } = setup();
     repo.audience.mockRejectedValue(new Error('down'));
     await expect(service.answer(team, 'suggestion-1', 'Soon')).resolves.toEqual(
       { id: 'suggestion-1' },
     );
     await settled();
+    expect(board.record).toHaveBeenCalledWith('suggestion-notified', team, {
+      what: 'answered',
+      sent: false,
+    });
+  });
+
+  it('removes only the one picked, never what it was merged into', async () => {
+    const { service, repo, board } = setup();
+    await service.remove(team, 'suggestion-1');
+    expect(repo.setState).toHaveBeenCalledWith('suggestion-1', 'removed');
+    repo.setState.mockClear();
+    board.itself.mockResolvedValue({
+      ...target,
+      state: 'merged',
+      merged_into_id: 'kept',
+    });
+    await expect(service.remove(team, 'suggestion-1')).rejects.toMatchObject({
+      body: { code: 'suggestion.not_found' },
+    });
+    expect(repo.setState).not.toHaveBeenCalled();
+  });
+
+  it('records each thing the team did', async () => {
+    const { service, board } = setup();
+    await service.answer(team, 'suggestion-1', 'Soon');
+    await service.setState(team, 'suggestion-1', 'built');
+    await service.merge(team, 'double', 'kept');
+    await service.remove(team, 'suggestion-1');
+    await settled();
+    const recorded = board.record.mock.calls as [string, unknown, unknown?][];
+    expect(recorded.map(([name, , properties]) => [name, properties])).toEqual(
+      expect.arrayContaining([
+        ['suggestion-commented', { as_frapp: true }],
+        ['suggestion-notified', { what: 'answered', sent: true }],
+        ['suggestion-state-set', { state: 'built' }],
+        ['suggestion-notified', { what: 'built', sent: true }],
+        ['suggestion-merged', undefined],
+        ['suggestion-removed', undefined],
+      ]),
+    );
   });
 
   it('merging answers the one that stays, or says why not', async () => {

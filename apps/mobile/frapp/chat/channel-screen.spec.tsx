@@ -430,7 +430,6 @@ vi.mock("@repo/hooks", async () => {
       enabled: boolean,
     ) => ({ data: enabled ? state.attachments[messageId] : undefined }),
     useReportMessage: () => ({ mutate: state.report, isPending: false }),
-    CHAT_REPORT_DETAILS_MAX_LENGTH: 500,
     useCurrentChapter: () => ({ data: undefined }),
     // Imported authors' own pictures (#1231): none here.
     useAuthorAvatars: () => ({ data: undefined }),

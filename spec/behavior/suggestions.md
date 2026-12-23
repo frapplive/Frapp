@@ -16,7 +16,8 @@ One board, shared by every chapter: members suggest things for Frapp to build or
 - A name, a face and a chapter's name show only inside the chapter the person posted or upvoted from, and to Frapp's team (Paul's pick, 2026-12-23: "Names stay in your chapter"). Everyone else reads "Another chapter".
 - `suggestion_person` in the database is the only place that decides it. A new read goes through it, and never returns a user id, a chapter id or a photo beside it, because each of those is a name to somebody.
 - The privacy page says this in Paul's words. A change to who sees what changes that page first, and that is his ([`legal.md` § Changing a page](legal.md#changing-a-page)).
-- People in one thread are numbered so a reader can tell two of them apart. The number means nothing outside that thread, so nobody can be followed from one suggestion to the next.
+- People in one thread are numbered so a reader can tell two of them apart. The number means nothing outside that thread.
+- Someone in two chapters is two people to the board, one for each chapter they post from. Otherwise a number or a block they share would put the name shown in one chapter on what they posted, unnamed, from the other.
 - Never tell someone who their block or report was about, for the same reason.
 
 ## Frapp's team
@@ -26,20 +27,23 @@ One board, shared by every chapter: members suggest things for Frapp to build or
 - The team sees every name with its chapter, and each chapter's upvotes. What it reads is not hidden by its members' own blocks, since it has to answer everything.
 - An answer shows as Frapp. Only the team is told which of them wrote it.
 - The team's tools are on the board itself, in the app, and don't depend on the developer console reading the production database.
+- Posting is limited by the day twice over: by the suggestions the board holds, and by the times asked, since one posted and deleted has still sent its email. Reports are limited by the times asked.
 - A new suggestion and a report each owe the team an email. What is owed is kept on the row and sent again if it fails, and never holds up the member's post.
 
 ## What happens to a suggestion
 
 - It is open, being built, built or closed. Built and closed ones leave Top and New, and stay in search and in Yours.
 - Merging moves the upvotes and comments to the one that stays, keeps the words as a comment, and can't be undone. An old link opens the one that stays.
+- Deleting your own never takes down what somebody else had merged into it. Theirs takes its place, with everyone's upvotes and comments.
 - Removed is for what shouldn't be there, and it is gone for everyone. Closed is for what won't be built, and it stays readable.
 - The writer hears when Frapp answers. The writer and everyone who upvoted hear when it is built, the first time only, and only in a chapter they are still in. Nobody is told that a suggestion was closed, merged or removed.
 
 ## Blocking and reporting
 
-- Blocking someone in your own chapter is the block chat already has, so it hides them in both places. Anyone else is hidden by a block of the board's own, which holds wherever the blocker is signed in.
+- Blocking someone in your own chapter is the block chat already has, so it hides them in both places. Anyone else is hidden by a block of the board's own. Either one hides what that person posts from that chapter, whichever chapter the blocker is in at the time.
+- A block hides every post of one unnamed person at once, so somebody who blocks and unblocks can tell which posts are by the same person. That comes with blocking a person instead of a post, and it still gives no name and no chapter.
 - Both are undone in Settings, under Blocked members. A person from another chapter is listed there without a name.
-- Reports go to Frapp's team and never to a chapter's officers, because the person reported can be in another chapter.
+- Reports go to Frapp's team and never to a chapter's officers, because the person reported can be in another chapter. Reporting the same words twice sends one email.
 
 ## Deletion
 

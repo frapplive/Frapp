@@ -34,6 +34,7 @@ const row = (over: Partial<SuggestionRow> = {}): SuggestionRow => ({
   details: 'They scroll away.',
   state: 'open',
   state_at: null,
+  built_told_at: null,
   merged_into_id: null,
   edited_at: null,
   mail_due_at: null,
@@ -138,6 +139,22 @@ function setup() {
 }
 
 const gone = { body: { code: 'suggestion.not_found' } };
+
+/** `double` was merged into `kept`: two people's, from two chapters. */
+const merged = (id: string) =>
+  Promise.resolve(
+    id === 'double'
+      ? row({
+          id,
+          author_id: 'user-double',
+          chapter_id: 'chapter-double',
+          title: 'Keep a message at the top',
+          details: null,
+          state: 'merged',
+          merged_into_id: 'kept',
+        })
+      : row({ id }),
+  );
 
 describe('SuggestionService', () => {
   describe('who is on the team', () => {
@@ -330,9 +347,9 @@ describe('SuggestionService', () => {
 
   it('puts an upvote or a comment on what a merged one went into', async () => {
     const { service, repo } = setup();
-    repo.find.mockResolvedValue(row({ id: 'kept' }));
-    await service.upvote(viewer, 'merged');
-    await service.comment(viewer, 'merged', ' Yes ');
+    repo.find.mockImplementation(merged);
+    await service.upvote(viewer, 'double');
+    await service.comment(viewer, 'double', ' Yes ');
     expect(repo.addUpvote).toHaveBeenCalledWith('kept', viewer);
     expect(repo.addComment).toHaveBeenCalledWith({
       suggestion_id: 'kept',
@@ -342,6 +359,75 @@ describe('SuggestionService', () => {
       body: 'Yes',
     });
     expect(repo.read).toHaveBeenLastCalledWith(viewer, 'kept');
+  });
+
+  it('answers what a removed one took with it as gone', async () => {
+    const { service, repo } = setup();
+    repo.find.mockImplementation((id: string) =>
+      id === 'double' ? merged(id) : Promise.resolve(null),
+    );
+    await expect(service.upvote(viewer, 'double')).rejects.toMatchObject(gone);
+    expect(repo.addUpvote).not.toHaveBeenCalled();
+  });
+
+  it.each<
+    [
+      string,
+      (s: SuggestionService) => Promise<unknown>,
+      AnalyticsProperties | undefined,
+    ]
+  >([
+    [
+      'suggestion-edited',
+      (s) => s.edit(viewer, 'suggestion-1', { title: 'Pins', details: '' }),
+      undefined,
+    ],
+    ['suggestion-deleted', (s) => s.delete(viewer, 'suggestion-1'), undefined],
+    ['suggestion-upvoted', (s) => s.upvote(viewer, 'suggestion-1'), undefined],
+    [
+      'suggestion-upvote-removed',
+      (s) => s.removeUpvote(viewer, 'suggestion-1'),
+      undefined,
+    ],
+    [
+      'suggestion-commented',
+      (s) => s.comment(viewer, 'suggestion-1', 'Yes'),
+      { as_frapp: false },
+    ],
+    [
+      'suggestion-comment-deleted',
+      (s) => s.deleteComment(team, 'suggestion-1', 'comment-1'),
+      { own: false },
+    ],
+    [
+      'suggestion-reported',
+      (s) =>
+        s.report(viewer, 'suggestion-1', {
+          comment_id: 'comment-1',
+          reason: 'spam',
+          details: null,
+        }),
+      { of: 'comment', reason: 'spam', again: false },
+    ],
+    [
+      'suggestion-person-blocked',
+      (s) => s.block(viewer, 'suggestion-1', null),
+      { own_chapter: false },
+    ],
+    [
+      'suggestion-person-unblocked',
+      (s) => s.unblock(viewer, 'block-1'),
+      undefined,
+    ],
+  ])('records %s', async (name, act, properties) => {
+    const { service, analytics } = setup();
+    await act(service);
+    expect(analytics.trackForChapter).toHaveBeenCalledTimes(1);
+    expect(analytics.trackForChapter).toHaveBeenCalledWith(
+      name,
+      OWN,
+      properties,
+    );
   });
 
   describe('taking a comment back', () => {
@@ -377,6 +463,7 @@ describe('SuggestionService', () => {
       expect(repo.report).toHaveBeenCalledWith({
         suggestion_id: 'suggestion-1',
         comment_id: null,
+        about_id: 'suggestion-1',
         chapter_id: OWN,
         reporter_user_id: ME,
         reported_user_id: WRITER,
@@ -398,9 +485,43 @@ describe('SuggestionService', () => {
       expect(repo.report).toHaveBeenCalledWith(
         expect.objectContaining({
           comment_id: 'comment-1',
+          about_id: 'comment-1',
           reported_user_id: 'someone',
           reported_text: 'Yes please',
           details: 'Rude',
+        }),
+      );
+    });
+
+    it('emails nobody about the same words again', async () => {
+      const { service, repo, mail, analytics } = setup();
+      repo.report.mockResolvedValue(null);
+      await service.report(viewer, 'suggestion-1', {
+        comment_id: null,
+        reason: 'spam',
+        details: null,
+      });
+      expect(mail.sendNew).not.toHaveBeenCalled();
+      expect(analytics.trackForChapter).toHaveBeenCalledWith(
+        'suggestion-reported',
+        OWN,
+        { of: 'suggestion', reason: 'spam', again: true },
+      );
+    });
+
+    it('of one merged since is about its own words, not the one it went into', async () => {
+      const { service, repo } = setup();
+      repo.find.mockImplementation(merged);
+      await service.report(viewer, 'double', {
+        comment_id: null,
+        reason: 'spam',
+        details: null,
+      });
+      expect(repo.report).toHaveBeenCalledWith(
+        expect.objectContaining({
+          suggestion_id: 'double',
+          reported_user_id: 'user-double',
+          reported_text: 'Keep a message at the top',
         }),
       );
     });
@@ -436,8 +557,21 @@ describe('SuggestionService', () => {
       const { service, repo, chatBlocks } = setup();
       repo.find.mockResolvedValue(row({ chapter_id: chapterId }));
       await service.block(viewer, 'suggestion-1', null);
-      expect(repo.block).toHaveBeenCalledWith(ME, WRITER);
+      expect(repo.block).toHaveBeenCalledWith(ME, {
+        userId: WRITER,
+        chapterId,
+      });
       expect(chatBlocks.blockMember).not.toHaveBeenCalled();
+    });
+
+    it('blocks who wrote one merged since, not who wrote the one it went into', async () => {
+      const { service, repo } = setup();
+      repo.find.mockImplementation(merged);
+      await service.block(viewer, 'double', null);
+      expect(repo.block).toHaveBeenCalledWith(ME, {
+        userId: 'user-double',
+        chapterId: 'chapter-double',
+      });
     });
 
     it.each([

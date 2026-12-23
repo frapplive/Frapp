@@ -17,7 +17,7 @@ import {
 } from '#domain/repositories/suggestion.repository.interface';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { NotificationService } from './notification.service';
-import { SuggestionService } from './suggestion.service';
+import { gone, SuggestionService } from './suggestion.service';
 
 /**
  * What only Frapp's team does on the suggestions board (#8869): answer as
@@ -66,15 +66,22 @@ export class SuggestionTeamService {
     if (target.state !== state) {
       await this.suggestions.setState(target.id, state);
       this.board.record('suggestion-state-set', viewer, { state });
-      if (state === 'built') void this.tell(viewer, target, 'built');
+      if (
+        state === 'built' &&
+        (await this.suggestions.claimBuiltNotice(target.id))
+      ) {
+        void this.tell(viewer, target, 'built');
+      }
     }
     return this.board.read(viewer, target.id);
   }
 
+  /** Never the one it was merged into: that isn't what was picked. */
   async remove(viewer: SuggestionViewer, id: string): Promise<void> {
     teamOnly(viewer);
-    const target = await this.board.target(id);
-    await this.suggestions.setState(target.id, 'removed');
+    const own = await this.board.itself(id);
+    if (own.merged_into_id) throw gone();
+    await this.suggestions.setState(own.id, 'removed');
     this.board.record('suggestion-removed', viewer);
   }
 
@@ -101,6 +108,7 @@ export class SuggestionTeamService {
     suggestion: SuggestionRow,
     what: 'answered' | 'built',
   ): Promise<void> {
+    let sent = false;
     try {
       const audience = await this.suggestions.audience(
         suggestion.id,
@@ -123,6 +131,7 @@ export class SuggestionTeamService {
           SUGGESTION_NOTICE.builtUpvoted,
         );
       }
+      sent = true;
     } catch (error) {
       reportCaughtFailure(this.logger, {
         level: 'warning',
@@ -131,6 +140,7 @@ export class SuggestionTeamService {
         error,
       });
     }
+    this.board.record('suggestion-notified', viewer, { what, sent });
   }
 
   private async send(

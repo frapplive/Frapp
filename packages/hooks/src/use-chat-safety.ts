@@ -22,6 +22,7 @@ import {
   type FrappClient,
 } from "./use-frapp-client";
 import { needsYouKeys } from "./needs-you";
+import { suggestionKeys } from "./suggestions-board";
 import { notificationKeys } from "./use-notifications";
 
 // ── Report and block (#2257) ────────────────────────────────────────────────
@@ -346,6 +347,9 @@ export async function applyConfirmedBlockChange(
   void queryClient.invalidateQueries({
     queryKey: needsYouKeys.chapter(chapterId),
   });
+  // And the suggestions board, which leaves out what they posted from this
+  // chapter (#8869), whichever chapter it is read in.
+  void queryClient.invalidateQueries({ queryKey: suggestionKeys.all });
 }
 
 /**
@@ -412,9 +416,6 @@ export interface ReportMessageResult {
    */
   alreadyReported: boolean;
 }
-
-/** The API's `details` cap (`chat_message_reports_details_len`). */
-export const CHAT_REPORT_DETAILS_MAX_LENGTH = 1000;
 
 /** Report ids `POST /v1/chat/reports` has handed this client this session. */
 const reportIdsSeen = new Set<string>();

@@ -3,13 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import {
   suggestionChapterBars,
-  suggestionUpvoters,
   suggestionWhen,
   suggestionWho,
 } from "@repo/hooks/suggestions-board";
 import {
   useSuggestion,
-  useSuggestionChapterName,
+  useSuggestionUpvoters,
 } from "@repo/hooks/use-suggestions";
 import { formatMessageTime } from "@repo/formatting";
 import {
@@ -142,9 +141,7 @@ function Ask({
             {suggestionWho(card)}
           </span>
           {" · "}
-          {suggestion
-            ? suggestionWhen(suggestion)
-            : formatMessageTime(card.created_at)}
+          {suggestionWhen(suggestion ?? card)}
         </p>
         <StateSymbol state={card.state} worded />
       </div>
@@ -165,7 +162,7 @@ function Upvotes({
   card: SuggestionCard;
   onUpvote: (card: SuggestionCard) => void;
 }) {
-  const who = suggestionUpvoters(card, useSuggestionChapterName());
+  const who = useSuggestionUpvoters(card);
   return (
     <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-3">
       <UpvoteButton card={card} onUpvote={onUpvote} />

@@ -14,6 +14,8 @@ export interface SuggestionRow {
   details: string | null;
   state: SuggestionState | 'merged' | 'removed';
   state_at: string | null;
+  /** When its people heard it was built, so they hear once. */
+  built_told_at: string | null;
   merged_into_id: string | null;
   edited_at: string | null;
   mail_due_at: string | null;
@@ -38,11 +40,12 @@ export interface SuggestionCommentRow {
   created_at: string;
 }
 
-/** Someone at another chapter whose posts `blocker_user_id` hid. */
+/** Someone whose posts from `chapter_id`, another chapter, `blocker_user_id` hid. */
 export interface SuggestionBlockRow {
   id: string;
   blocker_user_id: string;
   blocked_user_id: string;
+  chapter_id: string;
   created_at: string;
 }
 
@@ -50,6 +53,8 @@ export interface SuggestionReportRow {
   id: string;
   suggestion_id: string | null;
   comment_id: string | null;
+  /** The comment's id, or the suggestion's: it stays when either is deleted. */
+  about_id: string;
   chapter_id: string;
   reporter_user_id: string;
   reported_user_id: string;
@@ -99,5 +104,6 @@ export interface ClaimedSuggestionMail {
   reason: ChatReportReason | null;
   note: string | null;
   by: string;
+  chapter_id: string;
   chapter_name: string;
 }

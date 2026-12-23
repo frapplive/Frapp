@@ -14,7 +14,8 @@ import {
   REPORT_SENT_BODY,
   REPORT_SENT_TITLE,
 } from "@repo/chat-core/report-copy";
-import { CHAT_REPORT_DETAILS_MAX_LENGTH, useReportMessage } from "@repo/hooks";
+import { useReportMessage } from "@repo/hooks";
+import { REPORT_DETAILS_MAX_LENGTH } from "@repo/validation";
 import { toastLine } from "../root/toast-bridge";
 import { Button } from "../ui/button";
 import { Dialog, DialogCancel } from "../ui/dialog";
@@ -136,7 +137,7 @@ export function ReportForm({
         </Field>
         <TextArea
           value={details}
-          maxLength={CHAT_REPORT_DETAILS_MAX_LENGTH}
+          maxLength={REPORT_DETAILS_MAX_LENGTH}
           onChange={(event) => setDetails(event.target.value)}
         />
       </div>

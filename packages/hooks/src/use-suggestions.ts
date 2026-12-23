@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   keepPreviousData,
   useInfiniteQuery,
@@ -29,14 +29,18 @@ import {
   type SuggestionView,
 } from "@repo/validation";
 import { useHeld, type AskFirstWords } from "./ask-first";
-import { createChapterQueryKeys } from "./chapter-query-keys";
 import { canTryAgain, failureLine } from "./error-copy";
 import {
   readKeptDraft,
   useKeptDraftKeys,
   useKeptFormDraft,
 } from "./kept-drafts";
-import { suggestionViews, withUpvote } from "./suggestions-board";
+import {
+  suggestionKeys as boardKeys,
+  suggestionUpvoters,
+  suggestionViews,
+  withUpvote,
+} from "./suggestions-board";
 import { useCurrentChapter } from "./use-chapters";
 import { applyConfirmedBlockChange } from "./use-chat-safety";
 import { useDebouncedValue } from "./use-debounced-value";
@@ -46,14 +50,9 @@ import {
   type Tell,
 } from "./use-failure-line";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
-import { currentUserIdOf, useCurrentUser } from "./use-user";
+import { currentUserIdOf, useCurrentUser, useViewerUserId } from "./use-user";
 
-/**
- * The suggestions board's reads and writes (#8869), web and phone. One board
- * for every chapter, but cached by chapter: which names it holds depends on
- * the chapter it was read in.
- */
-const boardKeys = createChapterQueryKeys("suggestions");
+/** The suggestions board's reads and writes (#8869), web and phone. */
 const matchKeys = (chapterId: string) =>
   [...boardKeys.chapter(chapterId), "matches"] as const;
 const blocksKey = (chapterId: string) =>
@@ -212,7 +211,6 @@ export function useSuggestion(id: string | null) {
       }
       return suggestion;
     },
-    retry: (count, error) => !isSuggestionGone(error) && count < 3,
     enabled: !!chapterId && id !== null,
   });
   const listed = () =>
@@ -279,11 +277,16 @@ export function useSuggestionUpvote(tell: Tell) {
     changeCopies(queryClient, chapterId, id, (card) =>
       withUpvote(card, on, me),
     );
-  // Only the last press answers for the row: an earlier one's answer would
-  // put it back for a moment.
-  const last = () => queryClient.isMutating({ mutationKey: UPVOTE_KEY }) === 1;
+  // Only the last press on a row answers for it: an earlier one's answer would
+  // put it back for a moment. Presses on other rows have no say.
+  const last = (id: string) =>
+    queryClient.isMutating({
+      mutationKey: UPVOTE_KEY,
+      predicate: ({ state }) =>
+        (state.variables as { id: string } | undefined)?.id === id,
+    }) === 1;
   const upvote = useMutation({
-    mutationKey: ["suggestions", "upvote"],
+    mutationKey: UPVOTE_KEY,
     // In the order they were pressed.
     scope: { id: "suggestion-upvote" },
     mutationFn: async ({ id, on }: { id: string; on: boolean }) => {
@@ -295,11 +298,11 @@ export function useSuggestionUpvote(tell: Tell) {
       return data as Suggestion;
     },
     onMutate: ({ id, on }) => show(id, on),
-    onSuccess: (saved) => {
-      if (last()) keep(saved);
+    onSuccess: (saved, { id }) => {
+      if (last(id)) keep(saved);
     },
     onError: (error, { id, on }) => {
-      if (last()) show(id, !on);
+      if (last(id)) show(id, !on);
       tell(
         failureLine(error, WORDS.upvoteFailed),
         "failed",
@@ -424,7 +427,12 @@ export function useSuggestionComment({
   const keys = useKeptDraftKeys();
   const form = `suggestion-comment:${id}`;
   const [opening] = useState(() => readKeptDraft<string>(keys.draft(form)));
-  const [text, setText] = useState(opening ?? "");
+  const [text, setHeld] = useState(opening ?? "");
+  const typed = useRef(text);
+  const setText = (next: string) => {
+    typed.current = next;
+    setHeld(next);
+  };
   const kept = useKeptFormDraft(form, true, text, {
     restoredAtMount: opening !== undefined,
   });
@@ -448,12 +456,17 @@ export function useSuggestionComment({
   });
   const send = () => {
     if (reason || post.isPending) return;
+    const sent = text;
     kept.hold();
     post.mutateAsync(body).then(
       (saved) => {
+        // What was typed while it was on its way stays, as the next one.
+        const left = typed.current.startsWith(sent)
+          ? typed.current.slice(sent.length).trimStart()
+          : typed.current;
         kept.drop();
-        setText("");
-        kept.rebase();
+        setText(left);
+        if (!left) kept.rebase();
         keep(saved);
         // An answer takes it off Unanswered.
         if (asFrapp) void reorder();
@@ -772,4 +785,10 @@ export function useUnblockSuggestionPerson() {
 export function useSuggestionChapterName(): string {
   const chapter = useCurrentChapter().data as { name?: string } | undefined;
   return chapter?.name ?? "your chapter";
+}
+
+/** `suggestionUpvoters`, for whoever is signed in and the chapter they are in. */
+export function useSuggestionUpvoters(card: SuggestionCard): string | null {
+  const chapter = useSuggestionChapterName();
+  return suggestionUpvoters(card, chapter, useViewerUserId());
 }
