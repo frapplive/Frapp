@@ -97,7 +97,7 @@ export const ROLES_PAGE_WORDS = {
   groupsEmpty: "No class year or major has members yet.",
   groupsFailed: "Couldn't load groups",
   groupKinds: {
-    pledge_class: "Pledge classes",
+    pledge_class: "Classes",
     class_year: CLASS_MENTION_COPY.classYearsHeading,
     major: CLASS_MENTION_COPY.majorsHeading,
   } satisfies Record<ChapterGroupKind, string>,

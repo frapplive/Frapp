@@ -28,7 +28,7 @@ Interface → Application → Infrastructure → Domain.
 | Modules | `modules/` | Nest wiring only: `*.module.ts` files and their specs |
 
 dependency-cruiser enforces this (`npm run check:dep-cruiser -- --workspace apps/api`, rules in
-`scripts/dependency-cruiser.cjs`, required CI check `dependency-cruiser`), including that nothing but
+`scripts/dependency-cruiser.cjs`, a step of the required CI check `lint-and-typecheck`), including that nothing but
 a module file sits under `modules/` (`api-modules-wiring-only`). The rule constrains where a file
 lives, not how it queries; new code reads through repositories (who still holds the client:
 [`spec/architecture/README.md` § 5.1](../../../spec/architecture/README.md#51-repository-conventions)).

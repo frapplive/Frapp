@@ -11,6 +11,7 @@ import {
 } from '@repo/validation';
 import type { LanguageModelMessage } from '../adapters/language-model.interface';
 import { oneLine, unfenced } from './minutes-text';
+import { AI_A_CHAPTER } from './ai-chapter-words';
 
 /**
  * Suggested agenda items (#5534, `spec/behavior/events.md` § Suggested
@@ -28,7 +29,7 @@ import { oneLine, unfenced } from './minutes-text';
  *   already offered, or the same as a dismissed one: left out.
  */
 
-export const AGENDA_SUGGEST_PROMPT_VERSION = 'agenda.suggest@v1';
+export const AGENDA_SUGGEST_PROMPT_VERSION = 'agenda.suggest@v2';
 
 /** Earlier same-audience minutes the model reads, newest first. */
 export const AGENDA_SUGGEST_MINUTES_MAX = 3;
@@ -243,7 +244,7 @@ export type AgendaSuggestOutput = z.infer<typeof AgendaSuggestOutputSchema>;
 
 export function agendaSuggestSystem(): string {
   return [
-    'You suggest items for the agenda of one upcoming meeting of a chapter (a fraternity, sorority or student organization).',
+    `You suggest items for the agenda of one upcoming meeting of ${AI_A_CHAPTER}.`,
     'You are given the meeting, who it invites and what their roles do in the chapter, what recent meetings with the same people covered and left open, and which suggestions the chapter added or dismissed before.',
     `Return "items": at most ${AGENDA_SUGGESTIONS_AI_MAX}, fewer when fewer are worth it, and none when nothing is. Each has:`,
     `- text: the item as it would be written on the agenda, a few words, at most ${EVENT_AGENDA_ITEM_MAX} characters ("Formal budget", "Philanthropy chair report").`,

@@ -6,8 +6,8 @@
 // production now serves on a GitHub runner (`eas build --local`, #5162) and
 // upload it to TestFlight or the Play internal track. Every build uploaded
 // there must be listed in `apps/mobile/store/shipped-builds.json` before a
-// tester can install it, because that list arms the required
-// `api-contract-check` gate (`apps/mobile/store/README.md` § Shipped builds
+// tester can install it, because that list arms the required contract check
+// in `lint-and-typecheck` (`apps/mobile/store/README.md` § Shipped builds
 // and the API contract). This is the `record` job's whole work: it turns each
 // uploaded build into one entry, opens the pull request that adds them, and
 // writes the run's summary of what was built and uploaded.
@@ -53,7 +53,7 @@
 // wait hours in Expo's queue, and a PR that merged first would record an
 // upload that then failed (a `mobile-v*` tag for a build in no store, and an
 // `auto` plan that sends that version an update no binary can take). Its
-// required checks still hold it, `api-contract-check` above all. This job
+// required checks still hold it, the contract check in `lint-and-typecheck` above all. This job
 // writes the PR's number as the `pr` step output for `merge-record`.
 //
 // ── How it fails ────────────────────────────────────────────────────────────
@@ -211,7 +211,7 @@ export function prBody({ entries, sha, runUrl, repo, autoMerge = false }) {
     "| --- | --- | --- | --- |",
     ...entries.map((e) => `| ${DISPLAY[e.platform]} | ${e.version} | ${e.build} | ${STORE[e.platform]} |`),
     "",
-    `This adds one \`${REGISTRY_PATH}\` entry per submitted build, so this PR's \`api-contract-check\` holds the API to the contract at \`${sha}\` ([\`apps/mobile/store/README.md\` § Shipped builds and the API contract](https://github.com/${repo}/blob/main/apps/mobile/store/README.md#shipped-builds-and-the-api-contract)). ${
+    `This adds one \`${REGISTRY_PATH}\` entry per submitted build, so this PR's \`lint-and-typecheck\` holds the API to the contract at \`${sha}\` ([\`apps/mobile/store/README.md\` § Shipped builds and the API contract](https://github.com/${repo}/blob/main/apps/mobile/store/README.md#shipped-builds-and-the-api-contract)). ${
       autoMerge
         ? "It merges itself once the run's `confirm` job sees every upload finish and its required checks pass, so the next `auto` ship sees these builds. Until it has merged, the gate doesn't protect them."
         : "Merge it before any tester installs one of these builds: until then the gate doesn't protect them."
@@ -223,7 +223,7 @@ export function prBody({ entries, sha, runUrl, repo, autoMerge = false }) {
         : "drop its entry before merging, or, once this has merged,"
     } move it to the registry's \`dropped\` list in a PR of its own.`,
     "",
-    `**If \`api-contract-check\` fails here,** \`main\` has already changed the API in a way these builds can't take (it is ahead of \`${sha}\`). Fix that on \`main\` before the next production ship, or waive a route no shipped binary calls as the README says, then re-run the check. Don't merge around it.`,
+    `**If \`lint-and-typecheck\` fails here on "Check API compatibility with shipped mobile builds",** \`main\` has already changed the API in a way these builds can't take (it is ahead of \`${sha}\`). Fix that on \`main\` before the next production ship, or waive a route no shipped binary calls as the README says, then re-run the check. Don't merge around it.`,
     "",
     "Opened by `_mobile-build.yml`'s `record` job; the registry entries are the only change.",
   ].join("\n");

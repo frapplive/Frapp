@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { followerChoices } from "./task-follower-choices";
+import { followerChoices, fromPickerOptions } from "./task-follower-choices";
 import { buildWhoDirectory } from "./task-who-picker";
 
 /**
@@ -73,10 +73,58 @@ const directory = buildWhoDirectory({
 describe("followerChoices", () => {
   it("lists the viewer's tiers, roles and groups, each with its count", () => {
     expect(followerChoices(directory, { roles, groups })).toEqual([
-      { entry: "tier:t-exec", kind: "tier", name: "Exec board", count: 2 },
-      { entry: "role:chaplain", kind: "role", name: "Chaplain", count: 1 },
-      { entry: "role:pres", kind: "role", name: "President", count: 1 },
-      { entry: "group:g-phil", kind: "group", name: "Philanthropy", count: 2 },
+      {
+        entry: "tier:t-exec",
+        kind: "tier",
+        name: "Exec board",
+        count: 2,
+        heading: "Tiers",
+      },
+      {
+        entry: "role:chaplain",
+        kind: "role",
+        name: "Chaplain",
+        count: 1,
+        heading: "Roles",
+      },
+      {
+        entry: "role:pres",
+        kind: "role",
+        name: "President",
+        count: 1,
+        heading: "Roles",
+      },
+      {
+        entry: "group:g-phil",
+        kind: "group",
+        name: "Philanthropy",
+        count: 2,
+        heading: "Classes",
+      },
+    ]);
+  });
+
+  it("heads the classes with the chapter's own word (#8818)", () => {
+    const choices = followerChoices(directory, {
+      roles,
+      groups,
+      classTerm: "Line",
+    });
+    expect(choices.at(-1)?.heading).toBe("Line");
+  });
+
+  it("keeps a class the viewer isn't in under the same word as theirs (#8818)", () => {
+    const choices = followerChoices(directory, {
+      roles,
+      groups,
+      classTerm: "Line",
+    });
+    const formal = "group:7d9f3c1e-5b2a-4c8d-9e6f-1a2b3c4d5e6f";
+    expect(
+      fromPickerOptions(choices, formal, "Formal planning").slice(-2),
+    ).toEqual([
+      { value: "group:g-phil", label: "Philanthropy", detail: "Line · 2" },
+      { value: formal, label: "Formal planning", detail: "Line" },
     ]);
   });
 

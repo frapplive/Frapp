@@ -217,7 +217,7 @@ export class TaskAudienceReader {
         const group = await this.group(target.id);
         if (!group) {
           throw new BadRequestException(
-            "That pledge class, class year or major isn't in this chapter",
+            "That class, class year or major isn't in this chapter",
           );
         }
         return this.reaching(
@@ -446,7 +446,7 @@ export class TaskAudienceService {
       // Gone, another chapter's, or one that means the whole chapter (the
       // Everyone role, its tier) or opens nothing (a class year, a major).
       throw new BadRequestException(
-        `That ${parsed.kind === 'group' ? 'pledge class, class year or major' : parsed.kind} can't be what a task is from. Pick one of this chapter's tiers, roles or pledge classes.`,
+        `That ${parsed.kind === 'group' ? 'class, class year or major' : parsed.kind} can't be what a task is from. Pick one of this chapter's tiers, roles or classes.`,
       );
     }
     if (!(await this.followEntriesOf(chapterId, userId)).includes(stored)) {

@@ -55,9 +55,9 @@ const ACTION_PHRASES: Readonly<Record<string, string>> = {
   chapter_group_deleted: "removed a group",
   // A pledge class's, class year's or major's ping switch or color (#6317).
   chapter_group_mention_updated:
-    "changed who can @mention a pledge class, class year or major",
+    "changed who can @mention a class, class year or major",
   chapter_group_color_updated:
-    "changed the color of a pledge class, class year or major",
+    "changed the color of a class, class year or major",
   member_removed: "removed a member",
   member_profile_corrected: "edited a member's profile",
   // The build of the apps a member gets (#7336).

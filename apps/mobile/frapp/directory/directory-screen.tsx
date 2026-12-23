@@ -11,6 +11,7 @@ import {
   type DirectoryRow,
 } from "@repo/hooks";
 import {
+  directoryEmptyWords,
   directoryLookedThrough,
   directoryModulesOn,
   directoryRowFacts,
@@ -450,13 +451,7 @@ function ListBody({
   } else if (dir.total === 0) {
     body = (
       <EmptyLine
-        line={
-          list === "alumni"
-            ? WORDS.noAlumni
-            : list === "new"
-              ? WORDS.noNewMembers
-              : WORDS.noActives
-        }
+        line={directoryEmptyWords(dir)}
         action={
           onInvite && (list === "actives" || list === "all") ? (
             <Button
@@ -742,10 +737,7 @@ function SearchResults({
     <>
       {search.actives.length > 0 ? (
         <View>
-          <SectionHeader
-            title={dir.split || dir.council ? WORDS.members : WORDS.actives}
-            count={search.actives.length}
-          />
+          <SectionHeader title={WORDS.members} count={search.actives.length} />
           <MemberRows
             rows={search.actives}
             onOpen={onOpen}

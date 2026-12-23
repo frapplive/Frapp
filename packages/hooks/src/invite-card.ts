@@ -118,7 +118,7 @@ export function askForNewLinkCopy(
 export const EXISTING_MEMBER_COPY = {
   title: "Already a member? Sign in with your other account",
   signInOther: "Sign in another way",
-  joinAsNew: "Join as a new member",
+  joinAsNew: "Join with this account",
 } as const;
 
 /**

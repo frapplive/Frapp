@@ -5,6 +5,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
+import { join } from "node:path";
 import { REGISTRY_PATH, mergeRegistry, parseRegistry } from "../lib/shipped-builds-registry.mjs";
 import {
   branchName,
@@ -16,6 +17,7 @@ import {
   summary,
 } from "../record-shipped-builds.mjs";
 import { makeFetchMock } from "./helpers.mjs";
+import { WORKFLOW_DIR, workflowSteps } from "./helpers/workflow-yaml.mjs";
 
 const SHA = "979c914f0123456789abcdef0123456789abcdef";
 const OTHER = "c29a449e72052d486e8c7de6d537b18503f585e4";
@@ -290,8 +292,11 @@ describe("recordShippedBuilds", () => {
     const pr = JSON.parse(calls[4].body);
     assert.equal(pr.base, "main");
     assert.equal(pr.head, "shipped-builds/run-123-1");
-    assert.match(pr.body, /api-contract-check/);
-    assert.match(pr.body, /If `api-contract-check` fails here,\*\* `main` has already changed the API/);
+    assert.match(pr.body, /this PR's `lint-and-typecheck` holds the API to the contract/);
+    // The step it names is the one a person will see red.
+    const [, step] = /If `lint-and-typecheck` fails here on "([^"]+)",\*\* `main` has already changed the API/.exec(pr.body) ?? [];
+    const ci = workflowSteps(join(WORKFLOW_DIR, "ci.yml")).filter((s) => s.jobId === "lint-and-typecheck");
+    assert.ok(step && ci.some((s) => s.name.startsWith(step)), `ci.yml has a step called ${step}`);
     assert.doesNotMatch(pr.body, /nothing else needs review/);
     assert.doesNotMatch(pr.body, /\b(fixes|closes|resolves)\s+#/i);
     assert.match(text, /Recorded in https:\/\/github\.com\/pdcarlson\/Frapp\/pull\/9000/);

@@ -45,7 +45,7 @@ const input = z.object({
     .enum(['event', 'task', 'none'])
     .default('none')
     .describe(
-      'event: also the event types and who recent events invited. task: also the pledge classes and class years a task can be for. none: tiers and roles only.',
+      'event: also the event types and who recent events invited. task: also the classes (such as Fall 2024) and class years a task can be for. none: tiers and roles only.',
     ),
 });
 type Args = z.infer<typeof input>;
@@ -125,8 +125,8 @@ export class ChapterRolesAgentTool implements AgentReadTool<Args> {
     if (args.for_card === 'task') {
       rows.push(
         options.groups.length > 0
-          ? `Pledge classes and class years: ${options.groups.map((group) => `${group.name} (${count(group.members, 'member')})`).join(', ')}`
-          : 'The chapter has no pledge classes or class years.',
+          ? `Classes and class years: ${options.groups.map((group) => `${group.name} (${count(group.members, 'member')})`).join(', ')}`
+          : 'The chapter has no classes or class years.',
       );
     }
     if (forEvent) {
