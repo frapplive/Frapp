@@ -158,15 +158,6 @@ export const JOIN_WORDS = {
    * carries none and a member can't set their own (`N-WebDesktop` note 2).
    */
   classSetBy: "An officer sets your class",
-  /**
-   * Where your room is in the house, under the drawn house of a yes to a
-   * bid (the phone's Welcome home). Your room itself carries no such line
-   * (Paul, 2026-12-18: "get rid of the narration").
-   */
-  roomPlace: (className: string | null) =>
-    className
-      ? `${className} · ground floor, beside the door`
-      : "Ground floor, beside the door",
   addPhoto: "Add a photo",
   changePhoto: "Change photo",
   continue: "Continue",

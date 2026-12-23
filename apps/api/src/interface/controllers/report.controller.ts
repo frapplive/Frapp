@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Logger,
@@ -46,6 +45,7 @@ import {
   REPORT_COLUMNS,
   type ReportKind,
 } from '#domain/constants/report-columns';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 /** Export formats every /v1/reports route accepts. Anything else is a 400. */
 const REPORT_FORMATS = ['json', 'csv', 'pdf'];
@@ -120,7 +120,7 @@ const EXPORT_RESPONSE = {
  */
 function assertSupportedFormat(format: string | undefined): void {
   if (format !== undefined && !REPORT_FORMATS.includes(format)) {
-    throw new BadRequestException(
+    throw new InvalidInputError(
       `Unsupported format "${format}". Expected one of: ${REPORT_FORMATS.join(', ')}.`,
     );
   }

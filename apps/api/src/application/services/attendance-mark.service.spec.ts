@@ -1,10 +1,4 @@
 import { Test } from '@nestjs/testing';
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
 import { AttendanceMarkService } from './attendance-mark.service';
 import { EventExcuseService } from './event-excuse.service';
 import { EventTypeService } from './event-type.service';
@@ -18,6 +12,12 @@ import type { Event } from '#domain/entities/event.entity';
 import type { EventAttendance } from '#domain/entities/event-attendance.entity';
 import type { EventExcuse } from '#domain/entities/event-excuse.entity';
 import { SystemPermissions } from '#domain/constants/permissions';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -348,7 +348,7 @@ describe('AttendanceMarkService', () => {
       );
       await expect(
         service.setMark('evt-1', 'ch-1', 'ben', 'PRESENT', 'chair'),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
     });
 
     it("answers 404, not 403, for an event the caller can't see", async () => {
@@ -362,7 +362,7 @@ describe('AttendanceMarkService', () => {
         }),
       );
       await expect(service.getRoster('evt-1', 'ch-1', 'ben')).rejects.toThrow(
-        NotFoundException,
+        NotFoundError,
       );
     });
 
@@ -370,7 +370,7 @@ describe('AttendanceMarkService', () => {
       eventRepo.findById.mockResolvedValue(null);
       await expect(
         service.setMark('evt-1', 'ch-1', 'ben', 'PRESENT', 'organizer'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(eventRepo.findById).toHaveBeenCalledWith('evt-1', 'ch-1');
     });
 
@@ -380,7 +380,7 @@ describe('AttendanceMarkService', () => {
       );
       await expect(
         service.setMark('evt-1', 'ch-1', 'ben', 'PRESENT', 'organizer'),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
     });
   });
 
@@ -976,7 +976,7 @@ describe('AttendanceMarkService', () => {
       studyChairIs('officer');
       await expect(
         service.getRoster('evt-1', 'ch-1', 'officer'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
     });
   });
 
@@ -1017,7 +1017,7 @@ describe('AttendanceMarkService', () => {
       eventRepo.findById.mockResolvedValue(eventStarted(-2 * 60));
       await expect(
         service.markAllHere('evt-1', 'ch-1', ['ben'], 'organizer'),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(attendanceRepo.markHereAtomic).not.toHaveBeenCalled();
     });
 

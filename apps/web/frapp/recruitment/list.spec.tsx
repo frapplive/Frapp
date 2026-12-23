@@ -22,6 +22,12 @@ import {
 } from "@repo/hooks/rush-fixtures";
 import { ProspectList } from "./list";
 
+/** The list's own width; `null` is jsdom's, unmeasured. */
+const width = vi.hoisted(() => ({ current: null as number | null }));
+vi.mock("../ui/element-width", () => ({
+  useElementWidth: () => ({ ref: { current: null }, width: width.current }),
+}));
+
 /**
  * Recruitment's List (R14List, step 3G2 of #6457): its sort, the closed
  * list's reason, a row's Move to and Give to, and what a role or a hold
@@ -176,7 +182,10 @@ beforeEach(() => {
     { user_id: "u3", display_name: "Brandon Yee" },
   ];
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  width.current = null;
+});
 
 describe("Recruitment's List (R14List)", () => {
   it("opens newest first, with Name, Stage, Owner, Follow-up, Last contact and Rating", () => {
@@ -192,6 +201,16 @@ describe("Recruitment's List (R14List)", () => {
     ]);
     expect(screen.getAllByText("No owner")).toHaveLength(2);
     expect(screen.getByLabelText("Rated 4.2 of 5")).toBeInTheDocument();
+  });
+
+  it("keeps Stage beside a prospect, and leaves the names alone in a phone's window", () => {
+    width.current = 500;
+    draw();
+    expect(headers()).toEqual(["Name", "Stage"]);
+    cleanup();
+    width.current = 230;
+    draw();
+    expect(headers()).toEqual(["Name"]);
   });
 
   it("sorts by a column's header, and flips it on a second press", async () => {
@@ -240,6 +259,45 @@ describe("Recruitment's List (R14List)", () => {
       .getByRole("button", { name: "Jonah Reeves" })
       .closest("tr")!;
     expect(within(row).getByText("No response")).toBeInTheDocument();
+    cleanup();
+    draw({
+      closed: true,
+      candidates: [
+        prospect("quinn", {
+          display_name: "Quinn Barrett",
+          stage: "closed",
+          closed_reason: "not_interested",
+          bid_state: "declined",
+        }),
+      ],
+    });
+    expect(screen.getByText("Said no to a bid")).toBeInTheDocument();
+  });
+
+  it("names a mark's place in the Stage column, and moves it only to Closed", async () => {
+    draw({
+      candidates: [
+        prospect("oscar", {
+          display_name: "Oscar Lindgren",
+          stage: "bid_ready",
+          bid_state: "extended",
+        }),
+        prospect("nolan", {
+          display_name: "Nolan Fitch",
+          stage: "bid_ready",
+          bid_state: "accepted",
+        }),
+      ],
+    });
+    const row = (name: string) =>
+      within(screen.getByRole("button", { name }).closest("tr")!);
+    expect(row("Oscar Lindgren").getByText("Bid given")).toBeInTheDocument();
+    expect(row("Nolan Fitch").getByText("Joined")).toBeInTheDocument();
+    await openMenu("Oscar Lindgren");
+    const moves = (await screen.findAllByRole("menuitem"))
+      .map((item) => item.textContent)
+      .filter((label) => label?.startsWith("Move to"));
+    expect(moves).toEqual(["Move to Closed"]);
   });
 
   it("leaves Rating out for a role that doesn't see results", () => {

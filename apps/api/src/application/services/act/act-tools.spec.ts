@@ -1,4 +1,3 @@
-import { NotFoundException } from '@nestjs/common';
 import { z } from 'zod';
 import {
   EVENT_DESCRIPTION_MAX_LENGTH,
@@ -43,6 +42,7 @@ import {
   inviteesLine,
   proposedTaskRepeatRule,
 } from './act-tools';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 /** A people resolver for an event card that names nobody one by one. */
 const NO_PEOPLE = {
@@ -386,13 +386,13 @@ describe('GivePointsActTool', () => {
     it("cannot reach another chapter's event", async () => {
       const { tool, events, attendance } = buildPoints();
       // What `EventService.findById` does for an id outside this chapter.
-      events.findById.mockRejectedValue(new NotFoundException());
+      events.findById.mockRejectedValue(new NotFoundError());
       await expect(
         tool.draftFromEvent(
           { eventId: LAST_WEEK, amount: 5, reason: null },
           toolContext(OFFICER_HOLDS),
         ),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       expect(attendance.getAttendance).not.toHaveBeenCalled();
     });
 

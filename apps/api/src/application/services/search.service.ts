@@ -466,7 +466,7 @@ export class SearchService {
       : this.repo.searchMessages(channelIds, query, limit));
 
     // The caller's block list, applied to what search serves — the same rule
-    // `ChatService.getMessages` applies, through the same pure function, so the
+    // `ChatMessageReadService.getMessages` applies, through the same pure function, so the
     // two cannot drift (#2257, `spec/behavior/chat/README.md` § The masking
     // contract).
     //

@@ -4,6 +4,9 @@ import type { ReactNode } from "react";
 import { cn } from "./cn";
 import type { MenuEntries } from "./menu";
 import { EVENT_COLOR_CLASSES, type EventColor } from "./chip";
+import { FOCUS_CLASS, REACH_CLASS } from "./focus";
+import { HoverWord } from "./hover-word";
+import { pressAttributes } from "./press-name";
 import { Group, Row } from "./row";
 import { S } from "./symbol";
 
@@ -214,5 +217,53 @@ export function TaskCircle({
             : "fr:border-control-mark",
       )}
     />
+  );
+}
+
+/**
+ * The circle as a press (R2Schedule's circle): Mark done on one's own task,
+ * Mark joined on a board's card. Raised over the row's or the card's
+ * stretched target, so the press is the circle's. A double click is one
+ * press: the row may have left after the first, with another now under it.
+ */
+export function CircleButton({
+  word,
+  label,
+  track,
+  overdue,
+  done,
+  disabled,
+  onPress,
+}: {
+  /** What a press does, on hover. */
+  word: string;
+  /** The same with whose or which it is, for a screen reader. */
+  label: string;
+  /** The name its presses are recorded under. */
+  track: string;
+  overdue?: boolean;
+  done?: boolean;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <HoverWord word={word}>
+      <button
+        {...pressAttributes(track)}
+        type="button"
+        aria-label={label}
+        disabled={disabled}
+        className={cn(
+          "fr:relative fr:z-sticky fr:grid fr:shrink-0 fr:cursor-pointer fr:place-items-center fr:rounded-full fr:border-0 fr:bg-transparent fr:p-0",
+          FOCUS_CLASS,
+          REACH_CLASS,
+        )}
+        onClick={(event) => {
+          if (event.detail < 2) onPress();
+        }}
+      >
+        <TaskCircle overdue={overdue} done={done} />
+      </button>
+    </HoverWord>
   );
 }

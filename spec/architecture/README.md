@@ -39,7 +39,7 @@ What to know before changing this path:
 ## How a message travels
 
 1. The client saves the message in its outbox on the device, with a new `client_message_id`, then sends it to `POST /v1/channels/:id/messages`.
-2. `ChatService.sendMessage` checks the sender may post in that channel and inserts the row in `chat_messages`.
+2. `ChatSendService.sendMessage` checks the sender may post in that channel and inserts the row in `chat_messages`.
 3. Supabase Realtime carries the new row to every client that has the channel open. A trigger on the same insert signals each member who may read the channel, on a topic of their own, so their app reads its unread counts again.
 4. The push worker, in the API process, sees the same insert. It claims the message id, leaves out anyone who has the channel open, applies each member's settings, and sends through Expo.
 

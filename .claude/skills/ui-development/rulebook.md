@@ -63,7 +63,7 @@ When two lines below pull against each other, that sentence decides.
 | **The chapter's colour marks what is selected, on or a link.** The main button is white. Gold is Frapp speaking. | Colour that means one thing can be read at a glance. | |
 | **Glass for the frame, solid for what you read,** with space between floating panes. | It is the look Paul picked. | |
 | **Buttons are as wide as their words.** | Full-width buttons shout. | Sign-in and setup, which have one column. |
-| **Plain most of the time, special when it matters.** Joining, a bid and the first day get real art and motion. | Paul: "special, not boilerplate everywhere". | |
+| **Plain most of the time, special when it matters.** Joining and the first day get real art and motion. | Paul: "special, not boilerplate everywhere". | |
 | **Every size, colour and symbol comes from the shared set.** **check** | One change should reach every screen. | |
 | **Controls come in three looks.** White fill for the screen's one main action; one grey fill with no outline for every other control (quiet buttons, dropdowns, search, the phone's fields, toggle chips); glass only for a phone header's round buttons and the tab bar. ([`frapp-ui.md` § Three looks](../../../spec/ui/design-system/frapp-ui.md#three-looks), #8315) | Paul counted four button and dropdown shapes on one screen. | The delete confirm, which is red. Web's text fields keep their underline look. |
 | **Controls side by side are one height.** On the phone 44 for a control that stands on its own and 32 only inside a row or a line of chips; web keeps 32 and 36. **check** | Mixed heights read as mismatched parts. | A chip that only labels stays 26. |

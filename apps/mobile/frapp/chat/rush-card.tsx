@@ -1,16 +1,15 @@
 import { StyleSheet, View } from "react-native";
+import { useRouter } from "expo-router";
 import type { RushPayload } from "@repo/chat-core/cards";
 import { cardFacts } from "@repo/chat-core/card-lines";
 import {
   canReadCardRushCandidate,
   readLiveRushCandidate,
-  RUSH_BID_WORDS,
   RUSH_CARD_TALLY_ERROR,
   rushCardBadgeLabel,
   rushCardControls,
   rushCardGateRefusal,
   rushCardTally,
-  useBidRushCandidate,
   useCurrentChapter,
   useMyPermissions,
   useRushCandidate,
@@ -19,10 +18,17 @@ import {
 import { failureLine } from "@repo/hooks/error-copy";
 import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
 import { CHAT_CARD_WORDS, MORE_CARD_WORDS } from "@repo/validation";
+import { prospectPath } from "../shell/places";
 import { space } from "../theme";
 import { Button } from "../ui/button";
 import { emojiText } from "../ui/emoji";
-import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";
+import {
+  CardLine,
+  CardLink,
+  CardShell,
+  CardTitle,
+  CardType,
+} from "../ui/message-card";
 import { Symbol } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
 import { useChapterModules, usePaidWriteHold } from "./chapter-modules";
@@ -37,14 +43,15 @@ import { useChapterModules, usePaidWriteHold } from "./chapter-modules";
  *
  * The rules are today's cards' (`@repo/hooks`'s `rush-card.ts`): who may
  * read the candidate, the type line's badge, the tally and which controls to
- * offer. Nothing live until the candidate is read, Vote and Extend bid only
- * for a role that holds `rush:vote` / `rush:bid`, the count only for one
- * that holds `rush:view_results`, and no control while Recruitment is off
- * (`useChapterModules`). The type line is the chapter's own word for
- * recruitment (`vocab`). A write waits for a sent message, and says why
- * while the chapter's subscription or the connection won't take it
- * (`usePaidWriteHold`). A refusal is a toast: a gate's in a member's words
- * (`rushCardGateRefusal`), any other as the server words it.
+ * offer. Nothing live until the candidate is read, Vote only for a role that
+ * holds `rush:vote`, the count only for one that holds `rush:view_results`,
+ * and no control while Recruitment is off (`useChapterModules`). A bid is
+ * marked on the prospect's own page, which Open prospect pushes. The type
+ * line is the chapter's own word for recruitment (`vocab`). A write waits for
+ * a sent message, and says why while the chapter's subscription or the
+ * connection won't take it (`usePaidWriteHold`). A refusal is a toast: a
+ * gate's in a member's words (`rushCardGateRefusal`), any other as the server
+ * words it.
  */
 export function RushCard({
   payload,
@@ -70,8 +77,8 @@ export function RushCard({
   const controls = rushCardControls({ live, recruitmentOff, permissions });
   const { hold, loading } = usePaidWriteHold();
   const vote = useVoteRushCandidate();
-  const bid = useBidRushCandidate();
-  const busy = !confirmed || loading || vote.isPending || bid.isPending;
+  const router = useRouter();
+  const busy = !confirmed || loading || vote.isPending;
   // No tally before the read, and none for a viewer who can't read it: the
   // snapshot's "0 votes" would be wrong for any candidate anyone voted for.
   const tally = live
@@ -97,7 +104,7 @@ export function RushCard({
           "meta",
         )}
       </CardLine>
-      {controls.length > 0 ? (
+      {live && !recruitmentOff ? (
         <View style={styles.controls}>
           {controls.includes("vote") ? (
             <Button
@@ -118,18 +125,10 @@ export function RushCard({
               <CardLine>{MORE_CARD_WORDS.voted}</CardLine>
             </View>
           ) : null}
-          {controls.includes("bid") ? (
-            <Button
-              label={RUSH_BID_WORDS.extend}
-              unmet={hold}
-              pending={busy}
-              onPress={() =>
-                bid.mutate(payload.candidate_id, {
-                  onError: refused(MORE_CARD_WORDS.bidFailed),
-                })
-              }
-            />
-          ) : null}
+          <CardLink
+            label={MORE_CARD_WORDS.openProspect}
+            onPress={() => router.push(prospectPath(live.id))}
+          />
         </View>
       ) : null}
     </CardShell>

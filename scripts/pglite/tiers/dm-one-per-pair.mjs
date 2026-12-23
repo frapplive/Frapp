@@ -4,9 +4,9 @@ console.log("\n=== Functional: one 1:1 DM per chapter and member pair (#2788) ==
 {
   // The pair index is the whole fix: the API's createDm relies on its 23505 to
   // hand a racing call the DM that won, and every unit suite mocks the
-  // repository. So this is the CI-run proof that the index and the CHECK exist
-  // and mean what they say (the live-PostgREST race test,
-  // apps/api/test/integration/chat-dm-pair.integration-spec.ts, isn't run in CI).
+  // repository. So this is the proof without Docker that the index and the CHECK
+  // exist and mean what they say; the live-PostgREST race test is
+  // apps/api/test/integration/chat-dm-pair.integration-spec.ts.
   const A = "a2788000-0000-4000-8000-00000000000a";
   const B = "a2788000-0000-4000-8000-00000000000b";
   const LOW = "a2788000-0000-4000-8000-000000000001";

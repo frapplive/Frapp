@@ -1,8 +1,8 @@
 import type { RushBidState, RushClosedReason } from '@repo/validation';
 
 /**
- * The two-value bid status shipped clients read (`ifc-recruitment.md`
- * § Compatibility with shipped clients); {@link RushBidState} is the whole.
+ * The two-value bid status shipped clients read (`rush.md` § Bids, "Shipped
+ * phones"); {@link RushBidState} is the whole.
  */
 export type RushBidStatus = 'none' | 'extended';
 
@@ -18,7 +18,7 @@ export interface RushCandidate {
   /** Why the candidate is in a Closed stage; null in any other (#5924). */
   closed_reason: RushClosedReason | null;
   bid_status: RushBidStatus;
-  /** The bid's full state (#5973); `bid_status` is its shipped-client view. */
+  /** Where the bid stands; `bid_status` is its shipped-client view. */
   bid_state: RushBidState;
   /**
    * The member who added the prospect by hand. Null only for a candidate a
@@ -44,37 +44,30 @@ export interface RushCandidateWork {
   follow_up_on: string | null;
   follow_up_note: string | null;
   follow_up_user_id: string | null;
-  /** When the open bid went out, who extended it, and when it expires. */
+  /** When the bid was marked given, and by whom. */
   bid_extended_at: string | null;
   bid_extended_by: string | null;
-  bid_expires_at: string | null;
-  /** A recorded acceptance waiting for confirmation (#4218). */
-  bid_acceptance_recorded_at: string | null;
-  bid_acceptance_recorded_by: string | null;
-  /** When and by whom the bid was answered or closed. */
+  /** When they were marked joined or said no, and by whom. */
   bid_answered_at: string | null;
   bid_answered_by: string | null;
-  /** `member`, the PNM by the emailed link, or the expiry sweep. */
   bid_answered_via: RushBidAnsweredVia | null;
+}
+
+/**
+ * Columns the table still holds from when a bid was sent and answered in
+ * Frapp. Nothing reads them, and only {@link bid_expires_at} is written: null
+ * whenever a bid is marked given, so `expire_rush_bids` never matches it.
+ */
+export interface RushCandidateRetiredColumns {
+  bid_expires_at: string | null;
+  bid_acceptance_recorded_at: string | null;
+  bid_acceptance_recorded_by: string | null;
   bid_rescind_reason: string | null;
-  /**
-   * On an accepted bid: whether the seat was saved (#6561), the email-bound
-   * invite in {@link bid_invite_id}. The name is the shipped clients'; no
-   * invite email goes out since #6561.
-   */
   bid_invite_sent: boolean | null;
-  /**
-   * sha-256 of the bid link's token (#6561), re-minted on each extend. The
-   * link is the prospect's inbox credential; never returned.
-   */
   bid_token_hash: string | null;
-  /** The seat (#6561): the email-bound invite an accepted bid creates. */
   bid_invite_id: string | null;
-  /** The class the bid was extended into (#6561). */
   pledge_class_id: string | null;
-  /** The prospect's note with their decline (#6561); `rush:manage` only. */
   bid_decline_note: string | null;
-  /** When the prospect said "That wasn't me" to a recorded acceptance. */
   bid_disowned_at: string | null;
 }
 
@@ -90,15 +83,26 @@ export interface RushCandidatePnmLink {
   pnm_id: string | null;
   /** `manual` (a member added them) or `pnm` (their interest form); never changes. */
   origin: 'manual' | 'pnm';
+  /**
+   * When they last withdrew or had their information deleted. It outlasts a
+   * member reopening them, and goes when they sign up again; triggers write it.
+   */
+  withdrew_at: string | null;
 }
 
+/**
+ * How an answer got here: `member` marked it, or `pnm`, by joining Frapp with
+ * an invite sent from their prospect. `system` is only on old rows.
+ */
 export type RushBidAnsweredVia = 'member' | 'pnm' | 'system';
 
 /** A `rush_candidates` row as the pipeline works it. */
 export type RushCandidateRow = RushCandidate & RushCandidateWork;
 
 /** A whole `rush_candidates` row, as the table holds it (`database.types.ts`). */
-export type RushCandidateTableRow = RushCandidateRow & RushCandidatePnmLink;
+export type RushCandidateTableRow = RushCandidateRow &
+  RushCandidateRetiredColumns &
+  RushCandidatePnmLink;
 
 export interface RushCandidateVote {
   id: string;

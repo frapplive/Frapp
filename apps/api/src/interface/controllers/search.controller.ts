@@ -1,11 +1,4 @@
-import {
-  BadRequestException,
-  Controller,
-  Get,
-  Query,
-  Res,
-  UseGuards,
-} from '@nestjs/common';
+import { Controller, Get, Query, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
 import {
   ApiBearerAuth,
@@ -37,6 +30,7 @@ import {
   type SearchMessageHas,
 } from '#domain/repositories/search.repository.interface';
 import { VerifySessionLocally } from '../decorators/session-check.decorator';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 /**
  * Coerce the raw `channelId` query value to a single trimmed id, or `undefined`
@@ -66,7 +60,7 @@ function normalizeChannelId(raw: unknown): string | undefined {
 function singleFilterValue(name: string, raw: unknown): string | undefined {
   if (raw === undefined) return undefined;
   if (typeof raw !== 'string') {
-    throw new BadRequestException(`${name} must be given once`);
+    throw new InvalidInputError(`${name} must be given once`);
   }
   return raw.trim() || undefined;
 }
@@ -80,7 +74,7 @@ function parseInstant(name: string, raw: unknown): string | undefined {
   const value = singleFilterValue(name, raw);
   if (value === undefined) return undefined;
   if (parseIsoInstant(value) === null) {
-    throw new BadRequestException(`${name} ${ISO_INSTANT_MESSAGE}`);
+    throw new InvalidInputError(`${name} ${ISO_INSTANT_MESSAGE}`);
   }
   return value;
 }
@@ -96,7 +90,7 @@ function parseHas(raw: unknown): SearchMessageHas[] | undefined {
     const value = part?.trim();
     if (value === '') continue;
     if (!(SEARCH_MESSAGE_HAS as readonly unknown[]).includes(value)) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `has must be one or more of: ${SEARCH_MESSAGE_HAS.join(', ')}`,
       );
     }

@@ -1,11 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Logger,
-  NotFoundException,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import {
   GOOGLE_DRIVE_FOLDER_MIME,
   GoogleDriveApiError,
@@ -17,6 +10,13 @@ import type { ChapterDriveConnection } from '#domain/entities/chapter-drive-conn
 import { GoogleDriveService, parseDriveFolderId } from './google-drive.service';
 import type { ChapterDocumentService } from '../chapter-document.service';
 import { reportSwallowed } from '../../../infrastructure/observability/report-swallowed';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+  UnavailableError,
+} from '#domain/errors/domain-error';
 
 jest.mock('../../../infrastructure/observability/report-swallowed', () => ({
   reportSwallowed: jest.fn(),
@@ -192,7 +192,7 @@ describe('GoogleDriveService', () => {
     );
 
     const attempt = service.connect('ch-1', 'user-1', FOLDER_ID);
-    await expect(attempt).rejects.toThrow(BadRequestException);
+    await expect(attempt).rejects.toThrow(InvalidInputError);
     await expect(attempt).rejects.toThrow(EMAIL);
     expect(repo.create).not.toHaveBeenCalled();
   });
@@ -236,7 +236,7 @@ describe('GoogleDriveService', () => {
       ]);
 
       const attempt = service.connect('ch-1', 'user-1', FOLDER_ID);
-      await expect(attempt).rejects.toThrow(BadRequestException);
+      await expect(attempt).rejects.toThrow(InvalidInputError);
       await expect(attempt).rejects.toThrow(CODE);
       expect(repo.create).not.toHaveBeenCalled();
     });
@@ -247,7 +247,7 @@ describe('GoogleDriveService', () => {
 
       await expect(
         service.connect('ch-1', 'user-1', FOLDER_ID),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
       expect(drive.listChildren).not.toHaveBeenCalled();
     });
 
@@ -303,7 +303,7 @@ describe('GoogleDriveService', () => {
 
       await expect(
         service.connect('ch-1', 'user-1', FOLDER_ID),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
       expect(repo.folderTakenElsewhere).toHaveBeenCalledWith('ch-1', [
         FOLDER_ID,
         'parent-1',
@@ -319,7 +319,7 @@ describe('GoogleDriveService', () => {
       );
       await expect(
         service.connect('ch-1', 'user-1', FOLDER_ID),
-      ).rejects.toThrow(ServiceUnavailableException);
+      ).rejects.toThrow(UnavailableError);
     });
   });
 
@@ -376,7 +376,7 @@ describe('GoogleDriveService', () => {
       expect((await service.status('ch-1')).picker).toBeNull();
       await expect(
         service.connectPicked('ch-1', 'user-1', FOLDER_ID, TOKEN),
-      ).rejects.toBeInstanceOf(ServiceUnavailableException);
+      ).rejects.toBeInstanceOf(UnavailableError);
     });
 
     it('shares the folder with Frapp as the officer, then connects it with no code', async () => {
@@ -413,7 +413,7 @@ describe('GoogleDriveService', () => {
       });
       await expect(
         service.connectPicked('ch-1', 'user-1', FOLDER_ID, TOKEN),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
 
       drive.userTokenInfo.mockResolvedValueOnce({
         clientId: CLIENT_ID,
@@ -421,12 +421,12 @@ describe('GoogleDriveService', () => {
       });
       await expect(
         service.connectPicked('ch-1', 'user-1', FOLDER_ID, TOKEN),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
 
       drive.userTokenInfo.mockResolvedValueOnce(null);
       await expect(
         service.connectPicked('ch-1', 'user-1', FOLDER_ID, TOKEN),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(drive.shareWithServiceAccount).not.toHaveBeenCalled();
     });
 
@@ -466,7 +466,7 @@ describe('GoogleDriveService', () => {
         new GoogleDriveApiError('forbidden', 403, 'shareOutNotPermitted'),
       );
       const refusal = service.connectPicked('ch-1', 'user-1', FOLDER_ID, TOKEN);
-      await expect(refusal).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(refusal).rejects.toBeInstanceOf(NotAllowedError);
       await expect(refusal).rejects.toThrow(/personal Google account/);
       expect(repo.create).not.toHaveBeenCalled();
     });
@@ -475,7 +475,7 @@ describe('GoogleDriveService', () => {
       repo.folderTakenElsewhere.mockResolvedValue(true);
       await expect(
         service.connectPicked('ch-1', 'user-1', FOLDER_ID, TOKEN),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
       expect(drive.shareWithServiceAccount).not.toHaveBeenCalled();
     });
 
@@ -493,7 +493,7 @@ describe('GoogleDriveService', () => {
       repo.create.mockRejectedValue({ code: '23505' });
       await expect(
         service.connectPicked('ch-1', 'user-1', FOLDER_ID, TOKEN),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
       expect(drive.unshare).not.toHaveBeenCalled();
     });
 
@@ -568,9 +568,9 @@ describe('GoogleDriveService', () => {
         new GoogleDriveApiError('forbidden', 403, 'appNotAuthorizedToChild'),
       );
       const refusal = service.connectPicked('ch-1', 'user-1', FOLDER_ID, TOKEN);
-      await expect(refusal).rejects.toBeInstanceOf(ConflictException);
+      await expect(refusal).rejects.toBeInstanceOf(ConflictError);
       await expect(refusal).rejects.toMatchObject({
-        response: {
+        body: {
           code: 'google_drive.share_by_hand',
           message: expect.stringContaining(EMAIL),
         },
@@ -585,7 +585,7 @@ describe('GoogleDriveService', () => {
       );
       const warn = jest.spyOn(Logger.prototype, 'warn');
       const refused = service.connectPicked('ch-1', 'user-1', FOLDER_ID, TOKEN);
-      await expect(refused).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(refused).rejects.toBeInstanceOf(NotAllowedError);
       await expect(refused).rejects.toThrow(EMAIL);
       // Google's reason is kept, since a 403 is logged nowhere else.
       expect(warn).toHaveBeenCalledWith(
@@ -618,7 +618,7 @@ describe('GoogleDriveService', () => {
       );
       await expect(
         service.connectPicked('ch-1', 'user-1', FOLDER_ID, TOKEN),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
     });
   });
 
@@ -645,7 +645,7 @@ describe('GoogleDriveService', () => {
     drive.isConfigured.mockReturnValue(false);
     drive.serviceAccountEmail.mockReturnValue(null);
     await expect(service.connect('ch-1', 'user-1', FOLDER_ID)).rejects.toThrow(
-      ServiceUnavailableException,
+      UnavailableError,
     );
     await expect(service.status('ch-1')).resolves.toMatchObject({
       available: false,
@@ -655,8 +655,8 @@ describe('GoogleDriveService', () => {
   it('Sync now and Disconnect need a connected folder', async () => {
     repo.markDue.mockResolvedValue(false);
     repo.disconnect.mockResolvedValue(false);
-    await expect(service.syncNow('ch-1')).rejects.toThrow(NotFoundException);
-    await expect(service.disconnect('ch-1')).rejects.toThrow(NotFoundException);
+    await expect(service.syncNow('ch-1')).rejects.toThrow(NotFoundError);
+    await expect(service.disconnect('ch-1')).rejects.toThrow(NotFoundError);
   });
 
   it('disconnects even while the server has no service account', async () => {

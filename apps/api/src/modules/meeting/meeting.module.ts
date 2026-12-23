@@ -19,7 +19,7 @@ import { CHAPTER_DOCUMENT_FOLDER_REPOSITORY } from '#domain/repositories/chapter
 @Module({
   // EventModule → EventService: the event read rule decides who reads the
   // minutes, and a meeting with no event gets one through it.
-  // ChatModule → ChatService: posted minutes sent to a channel (#7285) go
+  // ChatModule → ChatCardService: posted minutes sent to a channel (#7285) go
   // through the channel's own send. ChatModule imports nothing of Meetings
   // (EventModule already reaches it), so there is no cycle.
   imports: [EventModule, RbacModule, NotificationModule, ChatModule],

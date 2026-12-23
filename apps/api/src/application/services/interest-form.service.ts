@@ -1,16 +1,5 @@
 import { randomBytes, randomInt } from 'node:crypto';
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  HttpException,
-  HttpStatus,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   COUNCIL_FORM_COPY,
@@ -91,6 +80,14 @@ import { NotificationService } from './notification.service';
 import { hashCodeIp, hashSchoolCode } from './school.service';
 import { RbacService } from './rbac.service';
 import { RushSignupsCardService } from './rush-signups-card.service';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+  RateLimitedError,
+  UnavailableError,
+} from '#domain/errors/domain-error';
 
 /** The officer's view of the form on the Recruitment module page. */
 export interface InterestFormSettingsView {
@@ -242,8 +239,8 @@ const TELL_CONCURRENCY = 8;
 export const PUSH_UP_EMAIL_RETRY_BATCH = 50;
 
 /** The namesake offer is gone: linked, dismissed, or the row removed since. */
-function namesakeGone(): ConflictException {
-  return new ConflictException({
+function namesakeGone(): ConflictError {
+  return new ConflictError({
     code: INTEREST_FORM_REFUSAL.noNamesake,
     message: 'That prospect is no longer offered as the same person.',
   });
@@ -258,7 +255,7 @@ function refuseSelf(
   actorId: string,
 ): void {
   if (prospects.some((prospect) => prospect.user_id === actorId)) {
-    throw new ForbiddenException("You can't answer this about yourself");
+    throw new NotAllowedError("You can't answer this about yourself");
   }
 }
 
@@ -288,31 +285,27 @@ const PROOF_SHAPE =
   /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.([A-Za-z0-9_-]{43})$/;
 const SLUG_SHAPE = /^[a-z0-9]{8,32}$/;
 
-function refused(
-  status: HttpStatus,
-  code: string,
-  message: string,
-): HttpException {
-  return new HttpException({ code, message }, status);
+function rateLimited(code: string, message: string): RateLimitedError {
+  return new RateLimitedError({ code, message });
 }
 
-function formNotFound(): NotFoundException {
-  return new NotFoundException({
+function formNotFound(): NotFoundError {
+  return new NotFoundError({
     code: INTEREST_FORM_REFUSAL.notFound,
     message: INTEREST_FORM_COPY.notFoundBody,
   });
 }
 
-function formClosed(): ConflictException {
-  return new ConflictException({
+function formClosed(): ConflictError {
+  return new ConflictError({
     code: INTEREST_FORM_REFUSAL.closed,
     message: INTEREST_FORM_COPY.closedBody,
   });
 }
 
 /** The words on a council's page while it takes no sign-ups. */
-function councilFormClosed(): ConflictException {
-  return new ConflictException({
+function councilFormClosed(): ConflictError {
+  return new ConflictError({
     code: INTEREST_FORM_REFUSAL.closed,
     message: COUNCIL_FORM_COPY.closedBody,
   });
@@ -442,7 +435,7 @@ export class InterestFormService {
     if (input.blurb !== undefined) {
       const blurb = input.blurb?.trim() ?? '';
       if (blurb.length > INTEREST_FORM_BLURB_MAX_LENGTH) {
-        throw new BadRequestException(
+        throw new InvalidInputError(
           `The blurb can be at most ${INTEREST_FORM_BLURB_MAX_LENGTH} characters`,
         );
       }
@@ -465,21 +458,21 @@ export class InterestFormService {
     const form = await this.offeredForm(chapterId, actor);
     const label = normalizeInterestFormLabel(raw);
     if (!INTEREST_FORM_LABEL_PATTERN.test(label)) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: INTEREST_FORM_REFUSAL.invalidLabel,
         message: 'Name the code with letters or digits, such as tabling-quad.',
       });
     }
     const labels = await this.forms.findLabels(form.id);
     if (labels.length >= INTEREST_FORM_LABELS_MAX) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: INTEREST_FORM_REFUSAL.tooManyLabels,
         message: `A form can have at most ${INTEREST_FORM_LABELS_MAX} QR codes.`,
       });
     }
     const added = await this.forms.addLabel(form.id, label);
     if (!added) {
-      throw new ConflictException({
+      throw new ConflictError({
         code: INTEREST_FORM_REFUSAL.labelExists,
         message: `The form already has a ${label} code.`,
       });
@@ -494,7 +487,7 @@ export class InterestFormService {
   ): Promise<InterestFormSettingsView> {
     const form = await this.offeredForm(chapterId, actor);
     const removed = await this.forms.removeLabel(form.id, labelId);
-    if (!removed) throw new NotFoundException('No such QR code');
+    if (!removed) throw new NotFoundError('No such QR code');
     return this.settingsView(form);
   }
 
@@ -577,14 +570,14 @@ export class InterestFormService {
       return { candidate_id: result.candidate_id };
     }
     if (result.reason === 'not_found') {
-      throw new NotFoundException('Prospect not found');
+      throw new NotFoundError('Prospect not found');
     }
     if (result.reason === 'has_bid') {
-      // A live bid is the chapter's word to the PNM: rescinded first.
-      throw new ConflictException({
+      // The link keeps the other prospect's marks, so this one's would be lost.
+      throw new ConflictError({
         code: INTEREST_FORM_REFUSAL.namesakeHasBid,
         message:
-          'This prospect has an open or accepted bid. Rescind it before linking them.',
+          'This prospect was given a bid or joined. Undo that before linking them.',
       });
     }
     throw namesakeGone();
@@ -625,13 +618,13 @@ export class InterestFormService {
       chapterId,
       candidateId,
     );
-    if (!submission) throw new NotFoundException('Prospect not found');
+    if (!submission) throw new NotFoundError('Prospect not found');
     const changed =
       decision === 'confirm'
         ? await this.forms.confirmReferrer(chapterId, submission.id, actorId)
         : await this.forms.dismissReferrer(chapterId, submission.id);
     if (!changed) {
-      throw new ConflictException({
+      throw new ConflictError({
         code: INTEREST_FORM_REFUSAL.noReferrer,
         message: 'The form names no member as the referrer any more.',
       });
@@ -830,7 +823,7 @@ export class InterestFormService {
     if (!form.is_open) throw closedFor(chapter);
     const email = rawEmail.trim().toLowerCase();
     if (!isPlainSchoolEmail(email)) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: INTEREST_FORM_REFUSAL.invalidEmail,
         message: INTEREST_FORM_COPY.notAnEmail,
       });
@@ -859,7 +852,7 @@ export class InterestFormService {
           throw closedFor(chapter);
         case 'wrong_domain': {
           const place = await this.placeOf(chapter);
-          throw new BadRequestException({
+          throw new InvalidInputError({
             code: INTEREST_FORM_REFUSAL.wrongDomain,
             message: schoolWrongDomainLine(
               place.schools[0]?.name ?? 'school',
@@ -868,21 +861,19 @@ export class InterestFormService {
           });
         }
         case 'school_not_verifiable':
-          throw new ConflictException({
+          throw new ConflictError({
             code: INTEREST_FORM_REFUSAL.unavailable,
             message: INTEREST_FORM_REFUSAL_COPY.unavailable,
           });
         case 'cooldown':
-          throw refused(
-            HttpStatus.TOO_MANY_REQUESTS,
+          throw rateLimited(
             INTEREST_FORM_REFUSAL.cooldown,
             schoolRateLimitedLine(result.retry_after_seconds ?? 30),
           );
         default:
           // address_limit, ip_limit: one sentence for both, so the refusal
           // doesn't say whose ceiling it is.
-          throw refused(
-            HttpStatus.TOO_MANY_REQUESTS,
+          throw rateLimited(
             INTEREST_FORM_REFUSAL.rateLimited,
             schoolRateLimitedLine(
               result.retry_after_seconds ?? INTEREST_FORM_CODE_WINDOW_SECONDS,
@@ -902,7 +893,7 @@ export class InterestFormService {
       this.logger.warn(
         `Interest form code email did not go out (form ${form.id})`,
       );
-      throw new ServiceUnavailableException({
+      throw new UnavailableError({
         code: INTEREST_FORM_REFUSAL.sendFailed,
         message: INTEREST_FORM_REFUSAL_COPY.sendFailed,
       });
@@ -929,7 +920,7 @@ export class InterestFormService {
     const email = rawEmail.trim().toLowerCase();
     const latest = await this.forms.findLatestCode(form.id, email);
     if (!latest) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: INTEREST_FORM_REFUSAL.noCode,
         message: INTEREST_FORM_REFUSAL_COPY.noCode,
       });
@@ -946,23 +937,22 @@ export class InterestFormService {
     if (!result.ok) {
       switch (result.reason) {
         case 'expired':
-          throw new BadRequestException({
+          throw new InvalidInputError({
             code: INTEREST_FORM_REFUSAL.expired,
             message: INTEREST_FORM_REFUSAL_COPY.expired,
           });
         case 'too_many_attempts':
-          throw refused(
-            HttpStatus.TOO_MANY_REQUESTS,
+          throw rateLimited(
             INTEREST_FORM_REFUSAL.tooManyAttempts,
             INTEREST_FORM_REFUSAL_COPY.tooManyAttempts,
           );
         case 'wrong_code':
-          throw new BadRequestException({
+          throw new InvalidInputError({
             code: INTEREST_FORM_REFUSAL.wrongCode,
             message: INTEREST_FORM_REFUSAL_COPY.wrongCode,
           });
         default:
-          throw new BadRequestException({
+          throw new InvalidInputError({
             code: INTEREST_FORM_REFUSAL.noCode,
             message: INTEREST_FORM_REFUSAL_COPY.noCode,
           });
@@ -992,7 +982,7 @@ export class InterestFormService {
     const { form, chapter } = await this.publicForm(slug);
     if (!form.is_open) throw closedFor(chapter);
     if (input.agree !== true) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: INTEREST_FORM_REFUSAL.consentRequired,
         message: INTEREST_FORM_REFUSAL_COPY.consentRequired,
       });
@@ -1008,7 +998,7 @@ export class InterestFormService {
       (phone.replace(/\D/g, '').length < INTEREST_FORM_PHONE_MIN_LENGTH ||
         phone.length > INTEREST_FORM_PHONE_MAX_LENGTH)
     ) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: INTEREST_FORM_REFUSAL.invalidAnswers,
         message: INTEREST_FORM_COPY.phoneInvalid,
       });
@@ -1048,7 +1038,7 @@ export class InterestFormService {
 
     const checked = normalizeFormAnswers(form.questions, input.answers ?? {});
     if ('error' in checked) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: INTEREST_FORM_REFUSAL.invalidAnswers,
         message: checked.error,
       });
@@ -1141,19 +1131,19 @@ export class InterestFormService {
     reason: string | undefined,
     tenant: Chapter,
     form: ChapterInterestForm,
-  ): HttpException {
+  ): ConflictError | InvalidInputError {
     switch (reason) {
       case 'bad_proof':
         return badProof();
       case 'form_closed':
         return closedFor(tenant);
       case 'chapters_changed':
-        return new ConflictException({
+        return new ConflictError({
           code: INTEREST_FORM_REFUSAL.chaptersChanged,
           message: INTEREST_FORM_REFUSAL_COPY.chaptersChanged,
         });
       case 'consent_outdated':
-        return new BadRequestException({
+        return new InvalidInputError({
           code: INTEREST_FORM_REFUSAL.consentRequired,
           message: INTEREST_FORM_REFUSAL_COPY.consentRequired,
         });
@@ -1163,7 +1153,7 @@ export class InterestFormService {
         this.logger.warn(
           `Interest form submission refused (${reason ?? 'unknown'}, form ${form.id})`,
         );
-        return new ConflictException({
+        return new ConflictError({
           code: INTEREST_FORM_REFUSAL.unavailable,
           message: INTEREST_FORM_REFUSAL_COPY.unavailable,
         });
@@ -1319,14 +1309,14 @@ export class InterestFormService {
 
   private checkQuestions(raw: unknown[]): FormQuestion[] {
     if (raw.length > INTEREST_FORM_QUESTIONS_MAX) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: INTEREST_FORM_REFUSAL.invalidQuestions,
         message: `A form can have at most ${INTEREST_FORM_QUESTIONS_MAX} questions of your own.`,
       });
     }
     const checked = normalizeFormQuestions(raw);
     if ('error' in checked) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: INTEREST_FORM_REFUSAL.invalidQuestions,
         message: checked.error,
       });
@@ -1338,7 +1328,7 @@ export class InterestFormService {
       ].join(' ');
       const topic = interestFormSensitiveTopic(words);
       if (topic) {
-        throw new BadRequestException({
+        throw new InvalidInputError({
           code: INTEREST_FORM_REFUSAL.sensitiveQuestion,
           message: interestFormSensitiveLine(topic),
         });
@@ -1384,12 +1374,12 @@ export class InterestFormService {
     const chapter = await this.chapters.findById(chapterId);
     if (!hasForm(chapter)) {
       if (chapter && isCouncil(chapter)) {
-        throw new ForbiddenException({
+        throw new NotAllowedError({
           code: COUNCIL_RECRUITMENT_OFF_CODE,
           message: "Your council doesn't run recruitment on Frapp.",
         });
       }
-      throw new ConflictException({
+      throw new ConflictError({
         code: INTEREST_FORM_REFUSAL.notOffered,
         message: INTEREST_FORM_SETTINGS_COPY.nphc,
       });
@@ -1422,22 +1412,22 @@ function hashWithdrawToken(token: string): string {
 }
 
 /** An unknown, spent or expired link: one answer, so it tells a guesser nothing. */
-function badWithdrawToken(): BadRequestException {
-  return new BadRequestException({
+function badWithdrawToken(): InvalidInputError {
+  return new InvalidInputError({
     code: INTEREST_FORM_REFUSAL.withdrawInvalid,
     message: INTEREST_FORM_WITHDRAW_COPY.invalidBody,
   });
 }
 
-function badProof(): BadRequestException {
-  return new BadRequestException({
+function badProof(): InvalidInputError {
+  return new InvalidInputError({
     code: INTEREST_FORM_REFUSAL.badProof,
     message: INTEREST_FORM_REFUSAL_COPY.badProof,
   });
 }
 
 /** The refusal for a form that takes nobody now, in its tenant's words. */
-function closedFor(tenant: Chapter): ConflictException {
+function closedFor(tenant: Chapter): ConflictError {
   return isCouncil(tenant) ? councilFormClosed() : formClosed();
 }
 

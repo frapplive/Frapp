@@ -3,7 +3,7 @@
 //
 // Before this module the whole `scripts/` tree carried exactly ONE fetch
 // timeout (a conformance watchdog's `AbortSignal.timeout`) and TWO bounded
-// retries (`check-migration-drift-gate.mjs`, `pr-base-sync.mjs`). None of the
+// retries (a migration gate's, `pr-base-sync.mjs`'s). None of the
 // eight scripts `deploy-production.yml` invokes had either, so a single
 // transient 5xx — or a socket that simply never answers — threw mid-deploy.
 // The four provider-facing ones poll, but a poll is not a retry: it re-asks a

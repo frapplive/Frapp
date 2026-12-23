@@ -1,5 +1,4 @@
 import { EventEmitter } from 'node:events';
-import { ForbiddenException } from '@nestjs/common';
 import { GUARDS_METADATA } from '@nestjs/common/constants';
 import {
   ASK_STREAM_VERSION,
@@ -13,6 +12,7 @@ import type { AskConversationEvent } from '../../application/services/ask/ask-co
 import { reportSwallowed } from '../../infrastructure/observability/report-swallowed';
 import { AiEnabledGuard } from '../guards/ai-enabled.guard';
 import { ASK_QUESTION_EVENT, AskController } from './ask.controller';
+import { NotAllowedError } from '#domain/errors/domain-error';
 
 jest.mock('../../infrastructure/observability/report-swallowed', () => ({
   reportSwallowed: jest.fn(),
@@ -384,9 +384,9 @@ describe('AskController', () => {
       },
     );
     askService.assertMayAsk.mockRejectedValueOnce(
-      new ForbiddenException({ code: 'ai.consent.required' }),
+      new NotAllowedError({ code: 'ai.consent.required' }),
     );
-    await expect(ask()).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(ask()).rejects.toBeInstanceOf(NotAllowedError);
     expect(response.flushed).toBe(false);
     expect(response.body).toBe('');
     expect(conversation.converse).not.toHaveBeenCalled();
@@ -547,7 +547,7 @@ describe('POST /ai/ask/dictation (#5276)', () => {
       yield done;
     });
     dictation.clean.mockRejectedValueOnce(
-      new ForbiddenException({ code: 'ai.consent.required' }),
+      new NotAllowedError({ code: 'ai.consent.required' }),
     );
     await expect(
       controller.cleanDictation(
@@ -556,7 +556,7 @@ describe('POST /ai/ask/dictation (#5276)', () => {
         { text: 'hi' },
         new FakeResponse() as never,
       ),
-    ).rejects.toBeInstanceOf(ForbiddenException);
+    ).rejects.toBeInstanceOf(NotAllowedError);
   });
 
   it('stops the cleanup when the member leaves: a closed response aborts its signal', async () => {

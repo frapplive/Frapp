@@ -1,17 +1,19 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import type { ChatMessageAction } from '#domain/entities/chat.entity';
 import { CHANNEL_OPEN_PAGE_LIMIT } from '../../infrastructure/supabase/channel-open-early-read';
 import {
   ChatChannelOpenService,
   visibleActions,
 } from './chat-channel-open.service';
-import type { ChatService } from './chat.service';
+import type { ChannelAccessService } from './channel-access.service';
+import type { ChatChannelListService } from './chat-channel-list.service';
+import type { ChatMessageReadService } from './chat-message-read.service';
 import type { ChatMentionService } from './chat-mention.service';
 import type { ChatAttachmentService } from './chat-attachment.service';
 import type { ChatLinkPreviewService } from './chat-link-preview.service';
 import type { ChatBackgroundService } from './chat-background.service';
 import type { ChatBlockService } from './chat-block.service';
 import type { IChatMessageActionRepository } from '#domain/repositories/chat.repository.interface';
+import { NotAllowedError, NotFoundError } from '#domain/errors/domain-error';
 
 const CHAPTER = 'chapter-1';
 const CHANNEL = 'channel-1';
@@ -42,7 +44,9 @@ function action(
 
 describe('ChatChannelOpenService (#7465)', () => {
   let chat: jest.Mocked<
-    Pick<ChatService, 'getChannel' | 'getMessages' | 'listChannelMembers'>
+    Pick<ChatChannelListService, 'getChannel'> &
+      Pick<ChatMessageReadService, 'getMessages'> &
+      Pick<ChannelAccessService, 'listChannelMembers'>
   >;
   let mentions: jest.Mocked<Pick<ChatMentionService, 'listMentionRoles'>>;
   let attachments: jest.Mocked<
@@ -113,7 +117,9 @@ describe('ChatChannelOpenService (#7465)', () => {
         ]),
     };
     service = new ChatChannelOpenService(
-      chat as unknown as ChatService,
+      chat as unknown as ChatChannelListService,
+      chat as unknown as ChatMessageReadService,
+      chat as unknown as ChannelAccessService,
       mentions as unknown as ChatMentionService,
       attachments as unknown as ChatAttachmentService,
       linkPreviews as unknown as ChatLinkPreviewService,
@@ -194,8 +200,8 @@ describe('ChatChannelOpenService (#7465)', () => {
   });
 
   it.each([
-    ['a 403 for a channel the caller cannot read', new ForbiddenException()],
-    ['a 404 for a channel outside the chapter', new NotFoundException()],
+    ['a 403 for a channel the caller cannot read', new NotAllowedError()],
+    ['a 404 for a channel outside the chapter', new NotFoundError()],
   ])('answers %s before reading anything else', async (_name, refusal) => {
     chat.getChannel.mockRejectedValue(refusal);
     await expect(service.open(CHANNEL, CHAPTER, VIEWER)).rejects.toBe(refusal);
@@ -208,7 +214,7 @@ describe('ChatChannelOpenService (#7465)', () => {
 
   it('starts reactions, files and link previews as soon as getMessages resolves, before metadata settles', async () => {
     const messagesGate =
-      deferred<Awaited<ReturnType<ChatService['getMessages']>>>();
+      deferred<Awaited<ReturnType<ChatMessageReadService['getMessages']>>>();
     const membersGate = deferred<unknown>();
     const mentionRolesGate = deferred<unknown>();
     const backgroundGate = deferred<unknown>();
@@ -216,7 +222,9 @@ describe('ChatChannelOpenService (#7465)', () => {
 
     chat.getMessages.mockReturnValue(messagesGate.promise);
     chat.listChannelMembers.mockReturnValue(
-      membersGate.promise as ReturnType<ChatService['listChannelMembers']>,
+      membersGate.promise as ReturnType<
+        ChannelAccessService['listChannelMembers']
+      >,
     );
     mentions.listMentionRoles.mockReturnValue(
       mentionRolesGate.promise as ReturnType<
@@ -245,7 +253,7 @@ describe('ChatChannelOpenService (#7465)', () => {
         is_deleted: false,
         link_preview: { url: 'https://example.com', has_image: true },
       },
-    ] as Awaited<ReturnType<ChatService['getMessages']>>);
+    ] as Awaited<ReturnType<ChatMessageReadService['getMessages']>>);
     await new Promise((resolve) => setImmediate(resolve));
 
     expect(actionRepo.findEveryActionOnMessages).toHaveBeenCalledWith([
@@ -334,7 +342,9 @@ describe('ChatChannelOpenService (#7465)', () => {
       const failure = new Error('members read failed');
 
       chat.listChannelMembers.mockReturnValue(
-        membersGate.promise as ReturnType<ChatService['listChannelMembers']>,
+        membersGate.promise as ReturnType<
+          ChannelAccessService['listChannelMembers']
+        >,
       );
 
       const openPromise = service.open(CHANNEL, CHAPTER, VIEWER);

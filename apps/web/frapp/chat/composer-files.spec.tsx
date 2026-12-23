@@ -87,8 +87,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     any: false,
   }),
   useRecordMentionOptions: () => ({ options: [], isLoading: false }),
-  useRecordMentionLabelFor: () => taskLabelForStub,
-  useRefreshTaskMentionsAfterSend: () => refreshTaskMentionsStub,
   useRequestChatUploadUrls: () => ({ mutateAsync: hooks.mint }),
   useUploadSignedUrl: () => ({ mutateAsync: hooks.put }),
   useAutoplayGifs: () => true,
@@ -111,6 +109,16 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     refetch: vi.fn(),
   }),
   useToggleGifFavorite: () => ({ mutate: vi.fn() }),
+}));
+// An edit's `+` links read as the label a pick writes (#6990).
+vi.mock("@repo/hooks/record-mentions", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useRecordMentionLabelFor: () => taskLabelForStub,
+}));
+// What went out, for the tasks it links (#7062).
+vi.mock("@repo/hooks/task-mentions", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useRefreshTaskMentionsAfterSend: () => refreshTaskMentionsStub,
 }));
 
 const mocks = vi.hoisted(() => ({
@@ -753,11 +761,12 @@ describe("photos waiting in the box", () => {
       expect(document.querySelector('[data-part="status"]')).toBeNull();
       expect(screen.getByRole("listitem")).toBeInTheDocument();
       hooks.mint.mockClear();
-      fireEvent.click(
-        screen.getByRole("button", {
-          name: COMPOSER_WORDS.uploadFailed("beach.png"),
-        }),
-      );
+      const retry = screen.getByRole("button", {
+        name: COMPOSER_WORDS.uploadFailed("beach.png"),
+      });
+      // Still grey: the layer it stands on takes no clicks once it fades.
+      expect(retry.parentElement).toHaveClass("fr:opacity-shown");
+      fireEvent.click(retry);
       await waitFor(() => expect(hooks.mint).toHaveBeenCalledOnce());
     },
   );

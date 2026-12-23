@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Injectable,
-} from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   agendaCheckOffOpen,
   agendaSectionOf,
@@ -13,11 +8,14 @@ import {
 } from '@repo/validation';
 import type { Event } from '#domain/entities/event.entity';
 import { SystemPermissions } from '#domain/constants/permissions';
-import { NotFoundError, isRefusal } from '#domain/errors/domain-error';
-import type { ChatChannel } from '#domain/entities/chat.entity';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+} from '#domain/errors/domain-error';
 import { nextMeetingByChannel } from '#domain/utils/event-channel';
 import { ChannelAccessService } from './channel-access.service';
-import { ChatService } from './chat.service';
+import { ChatChannelListService } from './chat-channel-list.service';
 import { isEventVisibleWith } from './event-role-targeting';
 import { assertAgendaOpen, EventService } from './event.service';
 import { FrappLinkChecker } from './frapp-link/frapp-link-checker.service';
@@ -47,14 +45,14 @@ export interface EventChannelReach {
  * `spec/behavior/events.md` § Shows in a channel and § Agenda and
  * attachments).
  *
- * Here rather than in `ChatService` because `EventModule` imports
+ * Here rather than with the chat services because `EventModule` imports
  * `ChatModule`, never the other way round: this reads both.
  */
 @Injectable()
 export class EventChannelService {
   constructor(
     private readonly events: EventService,
-    private readonly chat: ChatService,
+    private readonly chatChannelLists: ChatChannelListService,
     private readonly rbac: RbacService,
     private readonly links: FrappLinkChecker,
     private readonly channelAccess: ChannelAccessService,
@@ -80,7 +78,11 @@ export class EventChannelService {
     channelId: string,
   ): Promise<EventChannelReach> {
     const event = await this.events.findById(eventId, chapterId, userId);
-    const channel = await this.readableChannel(chapterId, userId, channelId);
+    const channel = await this.channelAccess.readableOrNotFound(
+      channelId,
+      chapterId,
+      userId,
+    );
     const readers = await this.channelAccess.channelReaders(channel, chapterId);
     const leftOut = readers
       .filter(
@@ -100,27 +102,6 @@ export class EventChannelService {
     };
   }
 
-  /** The channel, when the caller reads it; a 404 otherwise. */
-  private async readableChannel(
-    chapterId: string,
-    userId: string,
-    channelId: string,
-  ): Promise<ChatChannel> {
-    try {
-      return await this.channelAccess.assertChannelAccess(
-        channelId,
-        chapterId,
-        userId,
-        'read',
-      );
-    } catch (error) {
-      if (isRefusal(error) && error.getStatus() === 403) {
-        throw new NotFoundError('Channel not found');
-      }
-      throw error;
-    }
-  }
-
   /**
    * Refuses a "Shows in" channel the event can't name: one the member
    * setting it can't read (404 or 403, as any channel read), or a direct
@@ -136,13 +117,17 @@ export class EventChannelService {
   ): Promise<void> {
     if (!channelId) return;
     if (!(await this.canEdit(chapterId, userId))) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'Only someone who can edit events picks the channel an event shows in.',
       );
     }
-    const channel = await this.chat.getChannel(channelId, chapterId, userId);
+    const channel = await this.chatChannelLists.getChannel(
+      channelId,
+      chapterId,
+      userId,
+    );
     if (channel.type === 'DM' || channel.type === 'GROUP_DM') {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'An event shows in a channel, not a direct conversation.',
       );
     }
@@ -164,7 +149,7 @@ export class EventChannelService {
     now: Date = new Date(),
   ): Promise<{ channel_id: string; event: Event }[]> {
     const [channels, events, roles] = await Promise.all([
-      this.chat.getChannels(chapterId, userId),
+      this.chatChannelLists.getChannels(chapterId, userId),
       this.events.findByChapter(chapterId, userId, {
         endsAfter: now.toISOString(),
         startsBefore: new Date(
@@ -205,7 +190,7 @@ export class EventChannelService {
     }
     const text = normalizeAgendaText(input.text);
     if (!text) {
-      throw new BadRequestException('An agenda item needs some text.');
+      throw new InvalidInputError('An agenda item needs some text.');
     }
     const fromMessage = input.from_message
       ? await this.readableMessage(chapterId, userId, input.from_message)
@@ -245,7 +230,7 @@ export class EventChannelService {
     if (!item) return event;
     const canEdit = await this.canEdit(chapterId, userId);
     if (!canEdit && item.added_by !== userId) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'You can take off an agenda item you added. The chair can take off any.',
       );
     }
@@ -271,7 +256,7 @@ export class EventChannelService {
    * The message an item names, once it is this chapter's and still there
    * (`FrappLinkChecker`, a 400 otherwise, which also answers the
    * conversation it is really in) and that conversation is one this member
-   * can read (`ChatService.getChannel`, a 403 or 404 otherwise), so an
+   * can read (`ChatChannelListService.getChannel`, a 403 or 404 otherwise), so an
    * agenda never carries a link its adder couldn't have opened.
    */
   private async readableMessage(
@@ -294,11 +279,15 @@ export class EventChannelService {
     // The checker answers the conversation the message is really in.
     const channelId =
       checked?.kind === 'message' ? checked.channel_id : from.channel_id;
-    const channel = await this.chat.getChannel(channelId, chapterId, userId);
+    const channel = await this.chatChannelLists.getChannel(
+      channelId,
+      chapterId,
+      userId,
+    );
     // Everyone invited reads the agenda, and none of them is in the adder's
     // direct conversation: its ids stay out of it.
     if (channel.type === 'DM' || channel.type === 'GROUP_DM') {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         "A message from a direct conversation can't be linked on an agenda.",
       );
     }
@@ -309,7 +298,7 @@ export class EventChannelService {
 /** A meeting that is over takes nothing onto its agenda, and gives nothing up. */
 function assertNotOver(event: Pick<Event, 'end_time'>, now: Date): void {
   if (Date.parse(event.end_time) > now.getTime()) return;
-  throw new ConflictException({
+  throw new ConflictError({
     code: 'event.agenda_over',
     message: 'This meeting is over, so its agenda no longer changes.',
   });

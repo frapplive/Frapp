@@ -1,4 +1,3 @@
-import { ConflictException, ForbiddenException } from '@nestjs/common';
 import type { AiCallDescriptor } from '#domain/adapters/ai-call-context';
 import { AI_CONSENT_SHEET } from '#domain/constants/ai-consent-sheet';
 import type {
@@ -12,6 +11,7 @@ import type {
 import type { IRoleRepository } from '#domain/repositories/role.repository.interface';
 import type { ChapterAuditLogService } from '../chapter-audit-log.service';
 import { AiConsentService } from './ai-consent.service';
+import { ConflictError, NotAllowedError } from '#domain/errors/domain-error';
 
 const CHAPTER = 'chapter-1';
 const OTHER_CHAPTER = 'chapter-2';
@@ -384,9 +384,9 @@ describe('AiConsentService', () => {
 
     it('refuses an answer to a sheet that is no longer current', async () => {
       const refused = service.answer(MEMBER, CURRENT - 1, true);
-      await expect(refused).rejects.toBeInstanceOf(ConflictException);
+      await expect(refused).rejects.toBeInstanceOf(ConflictError);
       await expect(refused).rejects.toMatchObject({
-        response: { code: 'ai.consent.stale_sheet' },
+        body: { code: 'ai.consent.stale_sheet' },
       });
       await expect(repo.findLatestConsent(MEMBER)).resolves.toBeNull();
     });
@@ -494,9 +494,9 @@ describe('AiConsentService', () => {
         { userId: MEMBER, roleIds: ['role-member'] },
         { ask: true },
       );
-      await expect(refused).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(refused).rejects.toBeInstanceOf(NotAllowedError);
       await expect(refused).rejects.toMatchObject({
-        response: { code: 'ai.settings.president_only' },
+        body: { code: 'ai.settings.president_only' },
       });
       await expect(
         service.updateChapterSettings(
@@ -504,7 +504,7 @@ describe('AiConsentService', () => {
           { userId: MEMBER, roleIds: [] },
           { ask: true },
         ),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(repo.settings.size).toBe(0);
       expect(record).not.toHaveBeenCalled();
     });
@@ -537,7 +537,7 @@ describe('AiConsentService', () => {
           { userId: PRESIDENT, roleIds: [PRESIDENT_ROLE] },
           { ask: true },
         ),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
     });
 
     it('writes and audits only the switches that change', async () => {

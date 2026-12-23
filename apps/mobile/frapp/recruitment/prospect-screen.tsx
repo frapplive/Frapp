@@ -8,6 +8,7 @@ import {
 import {
   RUSH_BOARD_WORDS,
   rushRatingSummary,
+  useCurrentChapter,
   useRushPipeline,
   type RushPipelineAccess,
   type RushPipelineCandidate,
@@ -34,8 +35,10 @@ import {
   type RushThreadItemsProps,
   type RushThreadLineProps,
 } from "@repo/hooks/rush-prospect-pane";
+import type { RushProspectActionKind } from "@repo/hooks/rush-prospect-actions";
 import { RUSH_NOTE_MAX } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
+import { InviteSheet } from "../directory/invite-sheet";
 import { color, size, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
 import { Dialog } from "../ui/dialog";
@@ -46,27 +49,33 @@ import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Screen } from "../ui/screen";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol, type SymbolName } from "../ui/symbol";
-import { ProspectStrip, useProspectBid } from "./bid-strip";
+import { ClosedStrip } from "./closed-strip";
 import { DuplicateStrip } from "./duplicate";
-import { failed } from "./failed";
+import { failed, MARK_SAYS } from "./failed";
 import { KIND_SYMBOLS, LogContact } from "./log-contact-sheet";
 import { MoveQuestion, useRecruitmentMover } from "./move-sheet";
 import { ProspectDetailsSheet } from "./prospect-details-sheet";
 import { WarnStrip } from "./warn-strip";
 
-/**
- * A bid line's symbol: web's pane's icons in the phone's glyphs (R15Recruit). The
- * phone has no ban glyph, so a rescinded bid wears the crossed circle.
- */
+/** A bid line's symbol: web's pane's icons in the phone's glyphs. */
 const BID_SYMBOLS: Record<RushBidEvent, SymbolName> = {
-  extended: "email",
-  recorded: "check",
-  emailed: "email",
-  confirmed: "done",
+  given: "recruitment",
+  joined: "done",
+  saidNo: "close",
   invited: "invite",
-  declined: "close",
-  rescinded: "absent",
-  expired: "excused",
+};
+
+/** Each of the page's actions, in the "..." menu. */
+const ACTION_SYMBOLS: Record<RushProspectActionKind, SymbolName> = {
+  bidGiven: "recruitment",
+  bidNotGiven: "undo",
+  saidNo: "close",
+  joined: "done",
+  notJoined: "undo",
+  invite: "invite",
+  close: "done",
+  reopen: "restart",
+  move: "goTo",
 };
 
 /**
@@ -132,11 +141,7 @@ export function ProspectScreen({ candidateId }: { candidateId: string }) {
       body = gone ? <EmptyLine line={RUSH_BOARD_WORDS.gone} /> : <Loading />;
     }
     return (
-      <Screen
-        header={<Header lead="back" backTo={entry.term} thing={entry.term} />}
-      >
-        {body}
-      </Screen>
+      <Screen header={<Header lead="back" thing={entry.term} />}>{body}</Screen>
     );
   }
 
@@ -149,7 +154,6 @@ export function ProspectScreen({ candidateId }: { candidateId: string }) {
         tags={data.tags}
         access={entry.access}
         staleDays={data.stale_days}
-        term={entry.term}
         onMove={mover.request}
       />
       <MoveQuestion mover={mover} />
@@ -167,19 +171,18 @@ function Loading() {
 }
 
 /**
- * The prospect: their face, name, stage and last contact ("Engaged · Texted
- * by Cole yesterday"), the chapter's rating for a role that sees results,
- * and one main button, the bid's (Confirm, Record an answer, Extend again)
- * or Reopen when they have one (`useProspectBid`), else the next stage
- * ("Move to Bid ready"), with Details beside it. Every other move is behind
- * the header's "...", with one Close prospect for the closed stages and
- * Rescind red and last. Under it, the strip that says someone else may be
- * them, with Compare (`duplicate.tsx`), the bid's or closing's, a due
- * follow-up's with Done, then what has happened by day with the
- * newest at the foot, then Log a contact and the note composer.
+ * The prospect: in the header their face, name and one line ("Engaged ·
+ * Texted by Cole yesterday", "Bid given yesterday"), then the chapter's
+ * rating for a role that sees results, Details, and one main button for
+ * where they are: the next stage, Mark bid given, Mark joined, Invite to
+ * Frapp or Reopen (`useRushProspectPage`). Everything else is behind the
+ * header's "...". Under it, the strip that says someone else may be them,
+ * with Compare (`duplicate.tsx`), the one that says they are closed, a due
+ * follow-up's with Done, then what has happened by day with the newest at
+ * the foot, then Log a contact and the note composer.
  *
  * Every write keeps today's gates: the role's key (`access`), and a paid
- * write that is open (`usePaidWriteHold`). Under a hold the main move greys
+ * write that is open (`usePaidWriteHold`). Under a hold the main button greys
  * with the reason, and the rest of the writes give way to that one line.
  */
 function ProspectBody({
@@ -188,7 +191,6 @@ function ProspectBody({
   tags,
   access,
   staleDays,
-  term,
   onMove,
 }: {
   candidate: RushPipelineCandidate;
@@ -196,13 +198,13 @@ function ProspectBody({
   tags: readonly RushTag[];
   access: RushPipelineAccess;
   staleDays: number;
-  term: string;
   onMove: (
     candidate: RushPipelineCandidate,
     stages: readonly RushStage[],
   ) => void;
 }) {
   const hold = usePaidWriteHold();
+  const chapterName = useCurrentChapter().data?.name ?? null;
   const [details, setDetails] = useState(false);
   const today = rushTodayKey();
   const rating = access.viewResults ? rushRatingSummary(candidate) : null;
@@ -215,49 +217,44 @@ function ProspectBody({
     today,
     hold: hold.hold,
     onMove,
-    useBid: useProspectBid,
-    moveIcon: "forward" as const,
+    says: MARK_SAYS,
+    icons: ACTION_SYMBOLS,
   });
-  const { name, meta, bid, next } = page;
-  const more: MenuEntry[] = page.more;
-
-  const main =
-    bid.action ??
-    (next ? (
-      <Button
-        track="prospect-screen: move to"
-        variant="main"
-        label={WORDS.moveTo(next.label)}
-        unmet={hold.hold}
-        onPress={() => onMove(candidate, [next])}
-      />
-    ) : null);
+  const { name, main, invite } = page;
 
   return (
     <Screen
-      header={<Header lead="back" backTo={term} thing={name} more={more} />}
+      fills
+      header={
+        <Header
+          // Plain "Back": it opens from the list and from the chat card.
+          lead="back"
+          title={name}
+          titleIcon={<Face size="medium" name={name} />}
+          titleLine={page.meta}
+          more={page.more}
+        />
+      }
     >
       <View style={styles.body}>
-        <View style={styles.who}>
-          <Face size="large" name={name} />
-          <View style={styles.words}>
-            <Text
-              style={styles.name}
-              numberOfLines={2}
-              accessibilityRole="header"
-            >
-              {name}
-            </Text>
-            <Text style={styles.meta}>{meta}</Text>
-            {rating ? <Text style={styles.meta}>{rating}</Text> : null}
-          </View>
+        <View style={styles.top}>
+          {rating ? <Text style={styles.meta}>{rating}</Text> : null}
           <View style={styles.actions}>
-            {main}
             <Button
               variant="quiet"
               label={PROSPECT_PHONE_WORDS.details}
               onPress={() => setDetails(true)}
             />
+            {main ? (
+              <Button
+                track={main.track}
+                variant={main.quiet ? "quiet" : "main"}
+                label={main.label}
+                unmet={main.unmet}
+                pending={main.pending}
+                onPress={main.onSelect}
+              />
+            ) : null}
           </View>
         </View>
         <Thread {...page.threadProps} />
@@ -268,7 +265,14 @@ function ProspectBody({
         title={PROSPECT_PHONE_WORDS.details}
         {...page.sideProps}
       />
-      {bid.dialogs}
+      {access.invite ? (
+        <InviteSheet
+          open={invite.open}
+          onClose={invite.close}
+          chapterName={chapterName}
+          prospect={invite.prospect}
+        />
+      ) : null}
     </Screen>
   );
 }
@@ -303,7 +307,7 @@ function Thread({
         viewerId={viewerId}
         hold={hold}
       />
-      <ProspectStrip candidate={candidate} stages={stages} today={today} />
+      <ClosedStrip candidate={candidate} stages={stages} />
       {strip ? (
         <WarnStrip
           testID="follow-up-strip"
@@ -323,13 +327,15 @@ function Thread({
         />
       ) : null}
 
-      <ThreadItems
-        candidate={candidate}
-        access={access}
-        viewerId={viewerId}
-        readNotes={thread.readNotes}
-        writable={thread.writable}
-      />
+      <View style={styles.items}>
+        <ThreadItems
+          candidate={candidate}
+          access={access}
+          viewerId={viewerId}
+          readNotes={thread.readNotes}
+          writable={thread.writable}
+        />
+      </View>
 
       {thread.notesHidden ? (
         <Text style={styles.meta}>{WORDS.notesHidden}</Text>
@@ -459,7 +465,6 @@ function ThreadLine({
       <EventLine
         symbol={BID_SYMBOLS[item.event]}
         time={formatTimeOfDay(new Date(item.at).toISOString())}
-        detail={item.detail}
       >
         {item.who ? (
           <>
@@ -646,18 +651,32 @@ function NoteComposer({
 }
 
 const styles = StyleSheet.create({
-  body: { gap: space[5], paddingBottom: space[4] },
-  who: { gap: space[3], paddingHorizontal: size.screenInset },
-  words: { flex: 1, minWidth: 0 },
-  name: { ...text("display", "light"), color: color.text },
-  meta: { ...text("meta"), color: color.textMuted },
-  actions: {
+  body: { flexGrow: 1, gap: space[5] },
+  top: {
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
     gap: space[2],
+    paddingHorizontal: size.screenInset,
   },
-  thread: { gap: space[3], paddingHorizontal: size.screenInset },
+  words: { flex: 1, minWidth: 0 },
+  meta: { ...text("meta"), color: color.textMuted },
+  // At the trailing edge, on the rating's line while the words fit.
+  actions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: space[2],
+    marginLeft: "auto",
+  },
+  thread: {
+    flexGrow: 1,
+    gap: space[3],
+    paddingHorizontal: size.screenInset,
+  },
+  // A short thread stands at the foot, over the composer, as web's does.
+  items: { flexGrow: 1, justifyContent: "flex-end" },
   days: { gap: space[3] },
   day: { gap: space[2.5] },
   dayHead: { flexDirection: "row", alignItems: "center", gap: space[3] },

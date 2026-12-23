@@ -1,12 +1,4 @@
-import {
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-  ForbiddenException,
-  BadRequestException,
-  ConflictException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import {
   CHAPTER_REPOSITORY,
@@ -84,7 +76,14 @@ import {
   profileFolderPrefix,
 } from '#domain/constants/storage';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
-import { isRefusal, type Refusal } from '#domain/errors/domain-error';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+  isRefusal,
+  type Refusal,
+} from '#domain/errors/domain-error';
 
 export interface AlumniFilter {
   graduation_year?: number;
@@ -393,14 +392,14 @@ export class MemberService {
     nickname: string | null,
   ): Promise<OwnNickname> {
     if (nicknameProblem(nickname) !== null) {
-      throw new BadRequestException(NICKNAME_COPY.refusal);
+      throw new InvalidInputError(NICKNAME_COPY.refusal);
     }
     if (!(await this.nicknamesOn(member.chapter_id))) {
-      throw new ForbiddenException(NICKNAME_COPY.off);
+      throw new NotAllowedError(NICKNAME_COPY.off);
     }
     const tidy = tidyNickname(nickname) || null;
     if (tidy && (await this.isAnotherMembersName(member, tidy))) {
-      throw new BadRequestException(NICKNAME_COPY.taken);
+      throw new InvalidInputError(NICKNAME_COPY.taken);
     }
     await this.memberRepo.update(member.id, { nickname: tidy });
     return { nickname: tidy, enabled: true };
@@ -440,7 +439,7 @@ export class MemberService {
     const profiles = members.map((member) => {
       const user = userMap.get(member.user_id);
       if (!user) {
-        throw new NotFoundException(
+        throw new NotFoundError(
           `User not found for member ${member.id} in chapter ${chapterId}`,
         );
       }
@@ -570,7 +569,7 @@ export class MemberService {
       userId,
       chapterId,
     );
-    if (!member) throw new NotFoundException('Member not found');
+    if (!member) throw new NotFoundError('Member not found');
     return member;
   }
 
@@ -620,9 +619,9 @@ export class MemberService {
     actorUserId: string,
   ): Promise<Member> {
     const member = await this.memberRepo.findById(memberId);
-    if (!member) throw new NotFoundException('Member not found');
+    if (!member) throw new NotFoundError('Member not found');
     if (member.chapter_id !== chapterId) {
-      throw new ForbiddenException('Member not in current chapter');
+      throw new NotAllowedError('Member not in current chapter');
     }
     return this.saveRoles(member, requestedRoleIds, actorUserId);
   }
@@ -646,7 +645,7 @@ export class MemberService {
     const roles = known.roles ?? (await this.roleRepo.findByChapter(chapterId));
     const roleIds = rolesAfterSave(requestedRoleIds, member.role_ids, roles);
     if (baseRoleIds(roleIds, roles).length > 1) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'role.base_conflict',
         message:
           'A member holds one of New Member, Actives and Alumni at a time.',
@@ -664,7 +663,7 @@ export class MemberService {
       (id) => !validRoleIds.has(id) && !heldRoleIds.has(id),
     );
     if (unknownRoleIds.length > 0) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `Role IDs do not belong to this chapter: ${unknownRoleIds.join(', ')}`,
       );
     }
@@ -691,7 +690,7 @@ export class MemberService {
         currentlyHeld.size !== willHold.size ||
         [...currentlyHeld].some((id) => !willHold.has(id));
       if (changed) {
-        throw new ForbiddenException(
+        throw new NotAllowedError(
           'Wildcard-carrying roles cannot be assigned or removed here: move the President role with the presidency-transfer flow, or strip the wildcard from a legacy role via role update first',
         );
       }
@@ -721,9 +720,9 @@ export class MemberService {
       // The RPC writes nothing for a row that is gone as well as one that
       // moved; a member removed mid-save is a 404, not a reload.
       if (!(await this.memberRepo.findById(memberId))) {
-        throw new NotFoundException('Member not found');
+        throw new NotFoundError('Member not found');
       }
-      throw new ConflictException(
+      throw new ConflictError(
         "This member's roles changed while you were saving. Reload and try again.",
       );
     }
@@ -751,7 +750,7 @@ export class MemberService {
   ): Promise<GiveRoleResult[]> {
     const roles = await this.roleRepo.findByChapter(chapterId);
     if (!roles.some((role) => role.id === roleId)) {
-      throw new BadRequestException('That role is not in this chapter');
+      throw new InvalidInputError('That role is not in this chapter');
     }
     const rank = await this.rbacService.getRankContext(chapterId, actorUserId);
     const results: GiveRoleResult[] = [];
@@ -759,7 +758,7 @@ export class MemberService {
       try {
         const member = await this.memberRepo.findById(memberId);
         if (!member || member.chapter_id !== chapterId) {
-          throw new NotFoundException('Member not found');
+          throw new NotFoundError('Member not found');
         }
         if (member.role_ids.includes(roleId)) {
           results.push(giveRoleResult(memberId, 'already_held'));
@@ -844,7 +843,7 @@ export class MemberService {
           ),
       )
     ) {
-      throw new ForbiddenException({
+      throw new NotAllowedError({
         code: ROLE_ASSIGN_OUT_OF_REACH_CODE,
         message:
           'That role, or this member, ranks too high for your role to change.',
@@ -865,7 +864,7 @@ export class MemberService {
       roles,
     );
     if (missing.length > 0) {
-      throw new ForbiddenException({
+      throw new NotAllowedError({
         code: ROLE_ASSIGN_PERMISSION_NOT_HELD_CODE,
         message: `You can only give roles whose permissions you hold: ${missing.join(', ')}.`,
       });
@@ -891,7 +890,7 @@ export class MemberService {
       return { member, firstFinish: changed };
     }
     const member = await this.memberRepo.findById(memberId);
-    if (!member) throw new NotFoundException('Member not found');
+    if (!member) throw new NotFoundError('Member not found');
     return { member, firstFinish: false };
   }
 
@@ -902,7 +901,7 @@ export class MemberService {
    */
   async markFrontDoorSeen(userId: string): Promise<string> {
     const seenAt = await this.userRepo.markFrontDoorSeen(userId);
-    if (!seenAt) throw new NotFoundException('User not found');
+    if (!seenAt) throw new NotFoundError('User not found');
     return seenAt;
   }
 
@@ -939,7 +938,7 @@ export class MemberService {
     dismiss = true,
   ): Promise<Member> {
     const member = await this.memberRepo.findById(memberId);
-    if (!member) throw new NotFoundException('Member not found');
+    if (!member) throw new NotFoundError('Member not found');
 
     const dismissed = member.dismissed_ops_nudges ?? [];
     if (dismissed.includes(moduleKey) === dismiss) return member;
@@ -957,9 +956,9 @@ export class MemberService {
     actorUserId: string,
   ): Promise<void> {
     const member = await this.memberRepo.findById(memberId);
-    if (!member) throw new NotFoundException('Member not found');
+    if (!member) throw new NotFoundError('Member not found');
     if (member.chapter_id !== chapterId) {
-      throw new ForbiddenException('Member not in current chapter');
+      throw new NotAllowedError('Member not in current chapter');
     }
     await this.assertRemovable(member, actorUserId);
     // The row delete below cascades to their scheduled messages (#5017):
@@ -1144,7 +1143,7 @@ export class MemberService {
     actorUserId: string,
   ): Promise<void> {
     const refusal = await this.removalRefusal(member, actorUserId);
-    if (refusal) throw new ForbiddenException(refusal);
+    if (refusal) throw new NotAllowedError(refusal);
   }
 
   /**
@@ -1192,12 +1191,12 @@ export class MemberService {
     refusals: Readonly<Record<ProfileEditRefusal, string>>,
   ): Promise<Member> {
     const member = await this.memberRepo.findById(memberId);
-    if (!member) throw new NotFoundException('Member not found');
+    if (!member) throw new NotFoundError('Member not found');
     if (member.chapter_id !== chapterId) {
-      throw new ForbiddenException('Member not in current chapter');
+      throw new NotAllowedError('Member not in current chapter');
     }
     const refusal = await this.profileEditRefusal(member, actorUserId);
-    if (refusal) throw new ForbiddenException(refusals[refusal]);
+    if (refusal) throw new NotAllowedError(refusals[refusal]);
     return member;
   }
 
@@ -1266,7 +1265,7 @@ export class MemberService {
 
     const user = await this.userRepo.findById(member.user_id);
     if (!user || user.deleted_at) {
-      throw new NotFoundException('User not found');
+      throw new NotFoundError('User not found');
     }
 
     // One `{ from, to }` pair per changed field, the audit line's convention
@@ -1304,13 +1303,13 @@ export class MemberService {
         patch,
       );
       if (outcome === 'other_chapter') {
-        throw new ForbiddenException(IN_ANOTHER_CHAPTER_REFUSAL);
+        throw new NotAllowedError(IN_ANOTHER_CHAPTER_REFUSAL);
       }
       if (outcome === 'not_member') {
-        throw new NotFoundException('Member not found');
+        throw new NotFoundError('Member not found');
       }
       if (outcome === 'missing') {
-        throw new NotFoundException('User not found');
+        throw new NotFoundError('User not found');
       }
       // An officer's name settles it as the confirmed real name (#8209):
       // the member isn't sent to Your room to type over it, and from here
@@ -1340,9 +1339,9 @@ export class MemberService {
     viewerUserId: string,
   ): Promise<MemberProfile> {
     const member = await this.memberRepo.findById(memberId);
-    if (!member) throw new NotFoundException('Member not found');
+    if (!member) throw new NotFoundError('Member not found');
     if (member.chapter_id !== chapterId) {
-      throw new ForbiddenException('Member not in current chapter');
+      throw new NotAllowedError('Member not in current chapter');
     }
     return this.buildProfile(member, chapterId, viewerUserId);
   }
@@ -1489,7 +1488,7 @@ export class MemberService {
       this.rbacService.getEffectivePermissions(chapterId, viewerUserId),
       this.rbacService.getAlumniRoleId(chapterId),
     ]);
-    if (!user) throw new NotFoundException('User not found');
+    if (!user) throw new NotFoundError('User not found');
 
     // Custom-field visibility is enforced server-side: resolve the viewer's
     // allowed visibility tiers from their effective permissions + whether they

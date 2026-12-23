@@ -1,10 +1,4 @@
-import {
-  ConflictException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CHAT_REPORT_QUEUE_PERMISSIONS } from '@repo/validation';
 import { CHAT_MESSAGE_REPORT_REPOSITORY } from '#domain/repositories/chat-moderation.repository.interface';
 import type {
@@ -25,16 +19,20 @@ import {
   ChannelAccessService,
   ReportedMessageGrant,
 } from './channel-access.service';
-import { ChatService } from './chat.service';
+import {
+  ChatEditService,
+  type ReportedMessageRemoval,
+  type ReportedMessageState,
+} from './chat-edit.service';
 import { ChatAttachmentService } from './chat-attachment.service';
-import type {
-  ReportedMessageRemoval,
-  ReportedMessageState,
-} from './chat.service';
 import { NotificationService } from './notification.service';
 import type { NotifyPayload } from './notification.service';
 import { RbacService } from './rbac.service';
-import { isRefusal } from '#domain/errors/domain-error';
+import {
+  ConflictError,
+  NotFoundError,
+  isRefusal,
+} from '#domain/errors/domain-error';
 
 /**
  * What the controller hands this service to file a report. Declared here rather
@@ -161,7 +159,7 @@ export class ChatReportService {
     @Inject(CHAT_MESSAGE_REPORT_REPOSITORY)
     private readonly reportRepo: IChatMessageReportRepository,
     private readonly channelAccess: ChannelAccessService,
-    private readonly chatService: ChatService,
+    private readonly chatEdits: ChatEditService,
     private readonly attachments: ChatAttachmentService,
     private readonly rbac: RbacService,
     private readonly notificationService: NotificationService,
@@ -308,7 +306,7 @@ export class ChatReportService {
   ): Promise<boolean> {
     let state: ReportedMessageState | null;
     try {
-      state = await this.chatService.reportedMessageState(messageId, chapterId);
+      state = await this.chatEdits.reportedMessageState(messageId, chapterId);
     } catch (error) {
       logThrowable(
         this.logger,
@@ -546,7 +544,7 @@ export class ChatReportService {
 
     let removal: ReportedMessageRemoval;
     try {
-      removal = await this.chatService.deleteReportedMessage(
+      removal = await this.chatEdits.deleteReportedMessage(
         grant,
         chapterId,
         officerUserId,
@@ -600,7 +598,7 @@ export class ChatReportService {
    *   officer's removal has claimed it and not yet deleted. Either way a
    *   resolved report grants nothing, so this call does not delete.
    *
-   * Reads the message's state through {@link ChatService.reportedMessageState},
+   * Reads the message's state through {@link ChatEditService.reportedMessageState},
    * which returns no content: an actioned report is not a grant.
    */
   private async confirmEarlierRemoval(
@@ -611,7 +609,7 @@ export class ChatReportService {
     const gone = { ...report, message_already_deleted: true };
     if (!report.message_id) return { ...gone, channel_id: null };
 
-    const state = await this.chatService.reportedMessageState(
+    const state = await this.chatEdits.reportedMessageState(
       report.message_id,
       chapterId,
     );
@@ -683,7 +681,7 @@ export class ChatReportService {
 
   /**
    * The message as it stands after its removal reported a failure, read
-   * chapter-scoped and without content ({@link ChatService.reportedMessageState}).
+   * chapter-scoped and without content ({@link ChatEditService.reportedMessageState}).
    *
    * Null when it cannot say the message is gone: the row no longer exists, or
    * the read itself failed. The caller then withdraws the claim, as it did
@@ -697,7 +695,7 @@ export class ChatReportService {
     chapterId: string,
   ): Promise<ReportedMessageState | null> {
     try {
-      return await this.chatService.reportedMessageState(messageId, chapterId);
+      return await this.chatEdits.reportedMessageState(messageId, chapterId);
     } catch (error) {
       logThrowable(
         this.logger,
@@ -849,7 +847,7 @@ export class ChatReportService {
       chapterId,
       reviewerUserId,
     );
-    if (!evidence) throw new NotFoundException('Report not found');
+    if (!evidence) throw new NotFoundError('Report not found');
     if (evidence.status !== 'open') throw reportNoLongerOpen();
     if (evidence.reported_attachments.length === 0) return [];
     return this.attachments.signReportEvidence(
@@ -998,7 +996,7 @@ export class ChatReportService {
       chapterId,
       reviewerUserId,
     );
-    if (!report) throw new NotFoundException('Report not found');
+    if (!report) throw new NotFoundError('Report not found');
     return report;
   }
 }
@@ -1236,12 +1234,12 @@ function decidedBeforeWrite(error: unknown): boolean {
   return isRefusal(error) && error.getStatus() < 500;
 }
 
-function reportNoLongerOpen(): ConflictException {
-  return new ConflictException('This report is no longer open');
+function reportNoLongerOpen(): ConflictError {
+  return new ConflictError('This report is no longer open');
 }
 
-function messageDeletedConflict(): ConflictException {
-  return new ConflictException(
+function messageDeletedConflict(): ConflictError {
+  return new ConflictError(
     'This message has been deleted and can no longer be reported',
   );
 }

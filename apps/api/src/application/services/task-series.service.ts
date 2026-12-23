@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { TASK_REPOSITORY } from '#domain/repositories/task.repository.interface';
 import type { ITaskRepository } from '#domain/repositories/task.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
@@ -31,6 +25,11 @@ import {
   readTaskRule,
   seriesDueTime,
 } from './task-series-schedule';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 /** An edit of "All upcoming tasks" (#5119): a task edit plus the rule. */
 export interface UpdateTaskSeriesInput extends UpdateTaskInput {
@@ -97,13 +96,13 @@ export class TaskSeriesService {
     const open = latest && (await this.isOpenForEdit(latest)) ? latest : null;
     if (input.due_date === null) {
       // A repeating task counts from its day (#5761).
-      throw new BadRequestException(TASK_REPEAT_NEEDS_DUE_DATE);
+      throw new InvalidInputError(TASK_REPEAT_NEEDS_DUE_DATE);
     }
     if (
       input.due_date !== undefined &&
       input.due_date.slice(0, 10) !== copyDay(open ?? task)
     ) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'To move one task to another day, choose This task only',
       );
     }
@@ -111,7 +110,7 @@ export class TaskSeriesService {
     const patch: Partial<TaskSeries> = {};
     if (input.title !== undefined) {
       const title = input.title?.trim();
-      if (!title) throw new BadRequestException('A task needs a title');
+      if (!title) throw new InvalidInputError('A task needs a title');
       if (title !== series.title) patch.title = title;
     }
     if (input.description !== undefined) {
@@ -152,16 +151,14 @@ export class TaskSeriesService {
       input.assignee_id !== series.assignee_id
     ) {
       if (!input.assignee_id) {
-        throw new BadRequestException('A task needs an assignee');
+        throw new InvalidInputError('A task needs an assignee');
       }
       const member = await this.memberRepo.findByUserAndChapter(
         input.assignee_id,
         chapterId,
       );
       if (!member) {
-        throw new BadRequestException(
-          'Assignee must be a member of the chapter',
-        );
+        throw new InvalidInputError('Assignee must be a member of the chapter');
       }
       patch.assignee_id = input.assignee_id;
     }
@@ -176,7 +173,7 @@ export class TaskSeriesService {
     ) {
       const parsed = readTaskRule(input.recurrence_rule);
       if (!parsed) {
-        throw new BadRequestException("That repeat rule can't be read");
+        throw new InvalidInputError("That repeat rule can't be read");
       }
       rule = parsed;
       patch.recurrence_rule = input.recurrence_rule;
@@ -227,7 +224,7 @@ export class TaskSeriesService {
         patch,
       );
       if (!written) {
-        throw new ConflictException(
+        throw new ConflictError(
           'This task repeated while you were editing it. Open it again and retry',
         );
       }
@@ -270,7 +267,7 @@ export class TaskSeriesService {
         // The one way the checked edit still fails: an officer confirmed the
         // copy in the meantime, and a done copy never changes. The series
         // change stands, as it would have for a copy confirmed first.
-        if (!(error instanceof BadRequestException)) throw error;
+        if (!(error instanceof InvalidInputError)) throw error;
       }
     }
     return this.taskReads.findById(task.id, chapterId);
@@ -288,9 +285,9 @@ export class TaskSeriesService {
     attempt = 0,
   ): Promise<DeleteTaskSeriesResult> {
     const task = await this.taskRepo.findById(taskId, chapterId);
-    if (!task) throw new NotFoundException('Task not found');
+    if (!task) throw new NotFoundError('Task not found');
     if (!task.series_id) {
-      throw new BadRequestException("This task doesn't repeat");
+      throw new InvalidInputError("This task doesn't repeat");
     }
     const [series] = await this.taskRepo.findSeries(chapterId, [
       task.series_id,
@@ -306,7 +303,7 @@ export class TaskSeriesService {
         // The sweep made a copy between the read and the write: read the
         // series again and end it from there.
         if (attempt >= 2) {
-          throw new ConflictException(
+          throw new ConflictError(
             'This task repeated while you were deleting it. Try again',
           );
         }
@@ -335,15 +332,15 @@ export class TaskSeriesService {
     chapterId: string,
   ): Promise<{ task: Task; series: TaskSeries }> {
     const task = await this.taskRepo.findById(taskId, chapterId);
-    if (!task) throw new NotFoundException('Task not found');
+    if (!task) throw new NotFoundError('Task not found');
     if (!task.series_id) {
-      throw new BadRequestException("This task doesn't repeat");
+      throw new InvalidInputError("This task doesn't repeat");
     }
     const [series] = await this.taskRepo.findSeries(chapterId, [
       task.series_id,
     ]);
     if (!series || series.ended_at !== null) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'This task has stopped repeating, so only this task can change',
       );
     }
@@ -354,7 +351,7 @@ export class TaskSeriesService {
     const rule = readTaskRule(series.recurrence_rule);
     if (!rule) {
       // Every stored rule was checked on write; this is a corrupt row.
-      throw new BadRequestException("This task's repeat rule can't be read");
+      throw new InvalidInputError("This task's repeat rule can't be read");
     }
     return rule;
   }
@@ -396,7 +393,7 @@ export class TaskSeriesService {
 function copyDay(copy: Pick<Task, 'due_date' | 'occurrence_date'>): string {
   const day = copy.due_date ?? copy.occurrence_date;
   if (day === null) {
-    throw new BadRequestException(TASK_REPEAT_NEEDS_DUE_DATE);
+    throw new InvalidInputError(TASK_REPEAT_NEEDS_DUE_DATE);
   }
   return day.slice(0, 10);
 }

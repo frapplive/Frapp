@@ -11,13 +11,14 @@ import {
   decideOrderOutcome,
   introducedMigrations,
   newestVersion,
+  orderSource,
   removedMigrations,
   runOrderGate,
   suggestVersion,
 } from "../check-migration-order.mjs";
 import { buildSnapshot } from "../lib/migration-snapshot.mjs";
 import { DRIFT_AND_ORDERING } from "../lib/ops-docs.mjs";
-import { makeFetchMock } from "./helpers.mjs";
+import { failsOnceThenAnswers, makeFetchMock } from "./helpers.mjs";
 import { assertCitesSection } from "./helpers/doc-sections.mjs";
 
 const m = (version, name) => ({ version, name, file: `${version}_${name}.sql` });
@@ -914,4 +915,26 @@ test("a live read with no token for one environment names that environment's var
   });
   assert.equal(code, 2);
   assert.ok(errors.some((line) => line.includes("SUPABASE_ACCESS_TOKEN_STAGING")), errors.join("\n"));
+});
+
+test("the CLI's live read retries a transient error, and a recorded state needs no credentials", async (t) => {
+  const base = [m("20260101000000", "a")];
+  const calls = failsOnceThenAnswers(t, { migrations: base });
+  const code = await runOrderGate({
+    ...orderSource(undefined),
+    accessToken: "token",
+    baseRef: "origin/main",
+    environments: ENVIRONMENTS,
+    readHead: () => [...base, m("20260901000000", "new")],
+    readBase: () => base,
+    ...quiet,
+  });
+  assert.equal(code, 0);
+  assert.equal(calls.length, 3, "one failed read, its retry, and the second environment's read");
+
+  const recorded = join(mkdtempSync(join(tmpdir(), "order-source-")), "applied.json");
+  writeFileSync(recorded, JSON.stringify(base));
+  const source = orderSource(recorded);
+  assert.equal(source.accessToken, "offline");
+  assert.deepEqual(JSON.parse(await (await source.fetchImpl()).text()), { migrations: base });
 });

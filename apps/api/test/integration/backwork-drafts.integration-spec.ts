@@ -8,7 +8,8 @@
 // the chapter's library and every unit test would stay green.
 //
 // Run: `npm run test:integration -w apps/api` (needs a local Supabase stack;
-// skips cleanly without one). CI runs it in the advisory `api-integration-tests` job (docs/guides/testing.md §6a); the PGlite tier
+// skips cleanly without one). CI runs it on every API change
+// (docs/guides/testing.md §6a); the PGlite tier
 // `scripts/pglite/tiers/backwork-search.mjs` is the CI-run proof that search
 // leaves drafts out.
 

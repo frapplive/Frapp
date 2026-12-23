@@ -1,4 +1,3 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import {
   CHAT_TIMEOUT_REFUSALS,
   ChatTimeoutService,
@@ -18,6 +17,7 @@ import {
   tieredChapterMembers,
   tieredRankContext,
 } from '#test/helpers/tiered-chapter.fixture';
+import { NotAllowedError, NotFoundError } from '#domain/errors/domain-error';
 
 const NOW = Date.parse('2026-11-25T15:00:00.000Z');
 
@@ -126,7 +126,7 @@ describe('ChatTimeoutService', () => {
           actorUserId: USER.riskChair,
           duration: '5m',
         }),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(memberRepo.update).not.toHaveBeenCalled();
       expect(notifications.notifyUser).not.toHaveBeenCalled();
     });
@@ -142,7 +142,7 @@ describe('ChatTimeoutService', () => {
           actorUserId: USER.vicePresident,
           duration: '1d',
         }),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
     });
 
     it('keeps the timeout when the push fails', async () => {

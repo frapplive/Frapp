@@ -7,6 +7,11 @@ import {
   type useInviteRoleChoices,
 } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
+import {
+  RUSH_INVITE_ADDRESS_HINT,
+  RUSH_INVITE_LINK_TITLE,
+  type RushInviteProspect,
+} from "@repo/hooks/rush-invite";
 import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { color, space, text } from "../theme";
 import { IconButton } from "../ui/button";
@@ -40,18 +45,26 @@ import { RoleTicks, roleTicksFind } from "./role-ticks";
  *   (rulebook § 4).
  *
  * Send is the sheet's one commit, saying how many go ("Send 3 invites").
+ *
+ * Asked for from a prospect, it opens with their address and the chapter's
+ * new-member role, and goes to that one address. Its link is a single-use one
+ * of theirs, so either way the join marks them.
  */
 export function InviteSheet({
   open,
   onClose,
   chapterName,
+  prospect,
 }: {
   open: boolean;
   onClose: () => void;
   chapterName: string | null;
+  /** Who it is for, when it was asked for from their page. */
+  prospect?: RushInviteProspect;
 }) {
   const draft = useInviteDraft({
     open,
+    prospect,
     copying: useCopying(open),
     mint: webJoinUrl,
     onMakeFailed: (error) =>
@@ -148,8 +161,15 @@ export function InviteSheet({
                 />
               ))}
               placeholder={
-                draft.emails.length === 0 ? WORDS.inviteAddressesHint : ""
+                draft.emails.length > 0
+                  ? ""
+                  : prospect
+                    ? RUSH_INVITE_ADDRESS_HINT
+                    : WORDS.inviteAddressesHint
               }
+              // A prospect's invite goes to one address: once it has one,
+              // there is nothing left to type.
+              editable={draft.takesMore}
               value={draft.typed}
               onChangeText={onType}
               onBackspaceEmpty={draft.dropLast}
@@ -184,7 +204,7 @@ export function InviteSheet({
             <SectionHeader title={WORDS.orShareLink} />
             <Group>
               <Row
-                title={WORDS.linkTitle}
+                title={prospect ? RUSH_INVITE_LINK_TITLE : WORDS.linkTitle}
                 meta={
                   draft.linkLine ??
                   (draft.linkFailed ? WORDS.linkLoadFailed : undefined)

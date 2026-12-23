@@ -1,9 +1,4 @@
-import {
-  Inject,
-  Injectable,
-  BadRequestException,
-  Logger,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { EVENT_REPOSITORY } from '#domain/repositories/event.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
@@ -31,6 +26,7 @@ import { normalizeCheckInZone } from './event-input';
 import { NotificationService } from './notification.service';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import type { SeriesUpdateInput } from './event-input';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 /**
  * Fields whose change forces future instances to be regenerated rather than
@@ -466,7 +462,7 @@ export class EventSeriesService {
       // Dropping the times can empty the patch. Say so rather than reporting a
       // 200 for a request that wrote nothing anywhere.
       if (Object.keys(effective).length === 0) {
-        throw new BadRequestException(
+        throw new InvalidInputError(
           'A series edit issued from a generated occurrence cannot move the series. Address the series head to change its times.',
         );
       }
@@ -480,7 +476,7 @@ export class EventSeriesService {
       const start = new Date(effective.start_time ?? parent.start_time);
       const end = new Date(effective.end_time ?? parent.end_time);
       if (end <= start) {
-        throw new BadRequestException(
+        throw new InvalidInputError(
           'end_time must be after start_time for the series',
         );
       }
@@ -545,14 +541,14 @@ export class EventSeriesService {
     const headStarted = new Date(parent.start_time).getTime() <= now;
     if (regenerates && nextRule) {
       if (!isRepeatRule(nextRule)) {
-        throw new BadRequestException('recurrence_rule is not a repeat rule');
+        throw new InvalidInputError('recurrence_rule is not a repeat rule');
       }
       if (!headStarted) {
         const problem = checkSeriesLength(
           nextRule,
           normalized.start_time ?? parent.start_time,
         );
-        if (problem) throw new BadRequestException(problem);
+        if (problem) throw new InvalidInputError(problem);
       }
     }
 
@@ -721,7 +717,7 @@ export class EventSeriesService {
     // the whole point here is not to rewrite that. Refuse out loud: #1391's
     // third regression was a silent 200 that wrote nothing anywhere.
     if (future.length === 0) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'This series has no upcoming occurrences, so a series edit would only rewrite meetings that have already happened. Edit an occurrence directly with instance scope.',
       );
     }
@@ -738,7 +734,7 @@ export class EventSeriesService {
     if (startShiftMs !== 0 || nextDurationMs !== null) {
       const startMs = new Date(successor.start_time).getTime() + startShiftMs;
       if (startMs <= now) {
-        throw new BadRequestException(
+        throw new InvalidInputError(
           'That change would move the next occurrence into the past. Shift the series by less, or edit the remaining occurrences individually.',
         );
       }
@@ -774,7 +770,7 @@ export class EventSeriesService {
     // rule. Checked before the first write.
     if (regenerates && seriesRule) {
       const problem = checkSeriesLength(seriesRule, newHeadStart);
-      if (problem) throw new BadRequestException(problem);
+      if (problem) throw new InvalidInputError(problem);
     }
 
     // Retire the head. `recurrence_rule` and nothing else: every one of its own

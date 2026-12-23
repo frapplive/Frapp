@@ -159,6 +159,7 @@ A page's header, in one order: back or the title, the views, search, filter, the
 _Corrected 2026-12-05 ([#6681](https://github.com/frapplive/Frapp/issues/6681)): the "..." menu comes after the main action, as the boards draw it and both apps build it (the [#6445](https://github.com/frapplive/Frapp/issues/6445) contract); this line had them the other way round._
 A page's actions live here and never on a row of their own under it.
 In a narrow pane the title keeps its room and the actions fold first, search and filter to symbols before anything else gives way.
+A count that opens what it counts is a link after the quiet line (`metaLinks`, Recruitment's `62 open`, then `2 joined` and `23 closed`). While they don't fit beside the title, room is made in this order: the links move into the "...", search folds to its symbol, the main action drops to its glyph, and a quiet line still cut is left out.
 At a phone's width (a header below 472 in a pane that fills) the title holds a floor of about six letters and the quiet line beside or under it is left out. When the controls still crowd it (the row runs past the edge, or the title is at its floor and cut), the side panes' symbols and then the views move behind one "..." with the page's own "..." last among them; search, Filter (whose colour and count say filters are on), the main action and close stay in the row. Only what crowds folds, a control that is on (a kept draft) stays, a slot that draws nothing never makes an empty "...", and the "..." wears the on colour while a control behind it is on (Slack's and Discord's phone web keep a conversation's name the same way). _Added 2026-12-16 ([#6763](https://github.com/frapplive/Frapp/issues/6763))._
 
 ### SectionHeader
@@ -320,7 +321,7 @@ A row shows the first one or two of a set, such as a member's roles, and then a 
 `DaySection` and `TimeRow`, Calendar's Schedule first (R2Schedule, R2Phones, #7002): things filed by day.
 
 - On web a day's name and date sit in a column before its rows (`dayColumn`), today's name in the chapter's colour; on the phone they share one line over the rows.
-- On web a `TimeRow` is a `Row` whose lead is the time in a column (`timeColumn`), with the event type's colour as a `rail` down its edge; a task leads with its circle instead. The phone draws the same row with its press reaching the trailing edge, as `Row`'s does.
+- On web a `TimeRow` is a `Row` whose lead is the time in a column (`timeColumn`), with the event type's colour as a `rail` down its edge; a task leads with its circle instead (`TaskCircle`; as a press, `CircleButton`, which also draws Mark joined on Recruitment's board). The phone draws the same row with its press reaching the trailing edge, as `Row`'s does.
 - An event on now (the event page's own live rule, `eventPagePhase`; a calendar-only event while it runs) is outlined in the "here" green with its wash; one starting within the hour gets a plain `lineStrong` outline. No words are added on screen: a screen reader hears "on now" or "starting soon" after the name (`scheduleNow`, `CALENDAR_WORDS.rowNow`; Paul, 2026-12-14: "indicators over words").
 - What each day lists, and in what order, is `@repo/hooks/calendar-view`, read by both apps.
 
@@ -565,9 +566,9 @@ It is never also written on the page. These stay where they are:
 
 ### House
 
-The chapter house (#8609; [the drawing Paul picked, 2026-12-22](https://claude.ai/artifact/H1zMtPPGetfSiXHMkeLoq4)): the front of a house at dusk, on sign-in and every onboarding screen, in the bid email and in a shared link's picture. It replaced the house of rooms (#6559), which grew a room per member and overlapped.
+The chapter house (#8609; [the drawing Paul picked, 2026-12-22](https://claude.ai/artifact/H1zMtPPGetfSiXHMkeLoq4)): the front of a house at dusk, on sign-in and every onboarding screen, and in a shared link's picture. It replaced the house of rooms (#6559), which grew a room per member and overlapped.
 It never changes shape: fifteen windows, two attic windows among them, a door in the chapter's colour and the chapter's mark over it. Up to fifteen people, each one home lights a window. Past that, the share of windows lit is the share of the chapter that is home. Yours is always the one beside the door.
-One drawing, `drawHouse` in `@repo/validation/house`, is painted by web (`apps/web/frapp/onboarding/house.tsx`), the phone (`apps/mobile/frapp/onboarding/house.tsx`), the bid email (`apps/api/src/infrastructure/email/house/house-picture.ts`, #6566) and the link picture (`apps/web/app/join-card/`). It needs only counts (`houseCountsFrom`, `seatCounts`, `bidHouseCounts`), so no member's face or name is in it.
+One drawing, `drawHouse` in `@repo/validation/house`, is painted by web (`apps/web/frapp/onboarding/house.tsx`), the phone (`apps/mobile/frapp/onboarding/house.tsx`) and the link picture (`apps/web/app/join-card/`). It needs only counts (`houseCountsFrom`, `seatCounts`), so no member's face or name is in it.
 
 Its states are `HOUSE_STATES`: what each lights is documented there.
 It is decoration that tells a count: a screen reader hears "30 of 47 are home", nothing waits on its motion, and Reduce Motion shows the still house.
@@ -589,6 +590,7 @@ A screen reads the chapter's colour from it, never from the chapter's record.
 The frame of one phone screen: its header, its content, and the bar at its foot.
 Content never sits under the notch, the home indicator or the tab bar.
 A screen people read and browse (the four tabs, a record's page, a list, the loading screen) is `refreshable`: a pull at the top fetches every read showing again and starts over one that hangs, which is how a member gets past a stuck load on a weak signal. Forms and editors aren't, and a conversation isn't, because its messages arrive live (`PullToRefresh`, #8305).
+A thread whose composer waits at the foot `fills`: short content still reaches down to it (a prospect's page).
 
 ### Header
 
@@ -596,6 +598,7 @@ A phone screen's header, the phone's form of `PaneHeader`: a way back or a close
 A tab's own screen opens on its large title.
 Every pushed screen draws its way back as well as swiping back.
 A title that opens something is a button with a chevron after it, named for where it leads (the chapter's name atop Chat opens the chapter's page); with nothing behind it, it is a plain title.
+A page about one person can lead with their face (`titleIcon`), their name in the text face and one quiet line under it (`titleLine`): a prospect's "Bid given Monday".
 A screen that is a search draws its `SearchField` in the title's place, beside the way back.
 A form whose commit sits on top (New event, New task: R15Calendar's "Cancel and the main button on top") leads with a worded Cancel (`lead="cancel"`) and puts its main button in the action slot; Cancel asks first when work would be lost, as the X does.
 A conversation's header (a channel, a direct conversation, a thread, New message) floats (`floating`) as three separate pieces of glass, as iOS draws its own bars: the way back in a round glass button on its own, the title centred in a glass pill with the channel's mark or the person's face before it (`TitleMark`, `Face`), and a round glass More that leads with Search. A press lights the whole circle or the whole pill. The channel's next meeting is a small second line in the pill. In a channel, a direct conversation and a thread the messages scroll under it, and under the composer, which floats over their foot the same way; the list keeps the room both take at its ends, and a jump places its message in the part that shows (`ConversationFrame`, `ConversationStage`, #7834). Under the clock and the header the messages blur (`EdgeBlur`): strongest behind the clock, thinning in small steps the whole way down the header and gone just under it, so a message is part readable beside the title and no line shows where the blur changes or stops (Paul, 2026-12-22, after Messages, Slack and Telegram); where nothing blurs it is a fade of the ground, near solid behind the clock. The foot does the same, mirrored: full from the screen's bottom, behind the keyboard while it is up, to just under the composer's top, then thinning over the last stretch and gone by the foot's top, where the newest message rests, rising as the box grows (Paul, 2026-12-17, [#8185](https://github.com/frapplive/Frapp/issues/8185), after Claude's, Instagram's and Timeleft's composers: messages read sharp around and under the box before). A chat background runs under both, behind the messages wherever they are. New message is a form: it starts under the header, with its composer at its foot.

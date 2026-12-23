@@ -69,7 +69,7 @@ the targets resolve — so add the row in the same change that adds the topic fi
 - Rate limits are not a chapter setting.
 
 ### Per-route rate limits
-- Routes a person uses with no account, such as an invite card or a bid link, have a limit above the default, because a whole pledge class opens the link at once on one campus network. The token stops guessing, not the rate. The waitlist is the exception and is far below it, because each new address is sent an email.
+- Routes a person uses with no account, such as an invite card, have a limit above the default, because a whole pledge class opens the link at once on one campus network. The token stops guessing, not the rate. The waitlist is the exception and is far below it, because each new address is sent an email.
 - Marking attendance is above the default, because an organizer taps once per person down a list.
 - `POST /v1/points/adjust` has no entry on purpose. Its limit is the adjustments per hour in the points service.
 - Sending a chat message keeps the default although it sends pushes, because a lower one would get in the way of normal use. So does opening a DM, because that is also how a member reopens one.

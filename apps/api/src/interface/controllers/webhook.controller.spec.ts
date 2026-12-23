@@ -1,9 +1,12 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { WebhookController } from './webhook.controller';
 import { BillingService } from '../../application/services/billing.service';
 import { BILLING_PROVIDER } from '#domain/adapters/billing.interface';
 import type { WebhookRequest } from '../types/request-context.types';
+import {
+  InvalidInputError,
+  UnauthenticatedError,
+} from '#domain/errors/domain-error';
 
 /**
  * `POST /v1/webhooks/stripe` is an unauthenticated, deliberately un-throttled
@@ -85,7 +88,7 @@ describe('WebhookController', () => {
 
       await expect(
         controller.handleStripeWebhook(requestWithBody(), 'sig_forged'),
-      ).rejects.toBeInstanceOf(UnauthorizedException);
+      ).rejects.toBeInstanceOf(UnauthenticatedError);
 
       expect(billingProvider.constructWebhookEvent).toHaveBeenCalledTimes(1);
       expect(billingService.handleWebhookEvent).not.toHaveBeenCalled();
@@ -112,11 +115,11 @@ describe('WebhookController', () => {
       // so it passes for a message that *appends* the provider's text to the
       // safe prefix — which is the shape this regression actually takes. Assert
       // the whole message, and the absence of the leaked detail explicitly.
-      expect(thrown).toBeInstanceOf(UnauthorizedException);
-      expect((thrown as UnauthorizedException).message).toBe(
+      expect(thrown).toBeInstanceOf(UnauthenticatedError);
+      expect((thrown as UnauthenticatedError).message).toBe(
         'Invalid Stripe webhook signature',
       );
-      expect((thrown as UnauthorizedException).message).not.toContain(
+      expect((thrown as UnauthenticatedError).message).not.toContain(
         'deadbeef',
       );
 
@@ -139,7 +142,7 @@ describe('WebhookController', () => {
 
       await expect(
         controller.handleStripeWebhook(requestWithBody(), 'sig_forged'),
-      ).rejects.toBeInstanceOf(UnauthorizedException);
+      ).rejects.toBeInstanceOf(UnauthenticatedError);
       expect(billingService.handleWebhookEvent).not.toHaveBeenCalled();
     });
   });
@@ -151,7 +154,7 @@ describe('WebhookController', () => {
           requestWithBody(),
           undefined as unknown as string,
         ),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
 
       // 400 before 401: an absent header is a malformed request, not a failed
       // verification, so the provider is never consulted.
@@ -164,7 +167,7 @@ describe('WebhookController', () => {
       // header rather than reaching the provider with a blank signature.
       await expect(
         controller.handleStripeWebhook(requestWithBody(), ''),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
 
       expect(billingProvider.constructWebhookEvent).not.toHaveBeenCalled();
     });
@@ -175,7 +178,7 @@ describe('WebhookController', () => {
       // rather than fall through to verification against something else.
       await expect(
         controller.handleStripeWebhook({} as WebhookRequest, 'sig_valid'),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
 
       expect(billingProvider.constructWebhookEvent).not.toHaveBeenCalled();
       expect(billingService.handleWebhookEvent).not.toHaveBeenCalled();

@@ -825,7 +825,7 @@ DELETE FROM financial_invoices
 -- 2. A direct message into the reviewer's account, from the treasurer. Chat
 --    home hides its DIRECT section entirely while the list is empty, and a DM
 --    is otherwise only startable from the web dashboard. Shaped exactly as
---    `ChatService.getOrCreateDm` writes one — `dm-<sorted ids>`, sorted
+--    `ChatConversationService.getOrCreateDm` writes one — `dm-<sorted ids>`, sorted
 --    `member_ids` — so the API finds this row instead of opening a second.
 INSERT INTO chat_channels (id, chapter_id, name, type, member_ids, created_at)
 SELECT 'c0ffee00-0000-4000-8000-4000000000d1', 'c0ffee00-0000-4000-8000-000000000001',

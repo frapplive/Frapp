@@ -1,4 +1,4 @@
-import { ConflictException } from '@nestjs/common';
+import { ConflictError } from '#domain/errors/domain-error';
 
 /**
  * Whether a row found under a create's idempotency key answers this request
@@ -21,7 +21,7 @@ export function replayFor<T>(
 ): T | null {
   if (!existing) return null;
   if (!requester || madeBy(existing) !== requester) {
-    throw new ConflictException(
+    throw new ConflictError(
       `This idempotency key was already used for a different ${what}. Send a new client_message_id for a new ${what}.`,
     );
   }

@@ -11,7 +11,7 @@ console.log(
   // series and its first copy in one transaction. The unit suites mock both
   // RPCs, and the live-PostgREST spec
   // (apps/api/test/integration/task-series.integration-spec.ts, which also
-  // races two sweeps) isn't run in CI (#1568). This is the CI-run proof, in
+  // races two sweeps) needs Docker. This is the proof without it, in
   // commit order: PGlite has one connection, so it can't contend a lock.
   const CHAPTER = "a5119000-0000-4000-8000-00000000000c";
   const USER = "a5119000-0000-4000-8000-0000000000a1";

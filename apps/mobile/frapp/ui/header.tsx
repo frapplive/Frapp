@@ -15,15 +15,7 @@ import {
   CONTROL_WORDS,
   moreLabel,
 } from "@repo/validation";
-import {
-  color,
-  opacity,
-  radius,
-  scrollbar,
-  size,
-  space,
-  text,
-} from "../theme";
+import { color, opacity, radius, scrollbar, size, space, text } from "../theme";
 import { Beside, type Box, openBeside } from "./beside";
 import { Button, IconButton } from "./button";
 import { emojiText } from "./emoji";
@@ -76,7 +68,8 @@ type HeaderProps = {
   /**
    * One quiet line under a title that is a door, and what a press on it
    * opens: a channel's next meeting, "Meets tomorrow at 6:30 PM" (#7689).
-   * It adds no row of its own to the screen.
+   * It adds no row of its own to the screen. Under a title with a face
+   * (`titleIcon`) it is only words.
    */
   titleLine?: string;
   onTitleLine?: () => void;
@@ -130,8 +123,10 @@ type HeaderProps = {
    */
   floating?: boolean;
   /**
-   * Before the title in a floating header: a channel's mark (`TitleMark`)
-   * or a person's face.
+   * Before the title: in a floating header a channel's mark (`TitleMark`)
+   * or a person's face; in any other, the face of the person the page is
+   * about (a prospect, R14Phones), whose name is then set in the text face
+   * with `titleLine` under it.
    */
   titleIcon?: ReactNode;
   /**
@@ -291,6 +286,26 @@ export function Header({
               </Text>
             </Pressable>
           ) : null}
+        </View>
+      ) : title && titleIcon ? (
+        <View style={styles.person}>
+          {titleIcon}
+          <View style={styles.fill}>
+            <Text
+              accessibilityRole="header"
+              accessibilityLabel={title}
+              // The name gives way last: a long one takes a second line.
+              numberOfLines={2}
+              style={styles.personName}
+            >
+              {emojiText(title, "title")}
+            </Text>
+            {titleLine ? (
+              <Text numberOfLines={1} style={styles.titleLineText}>
+                {titleLine}
+              </Text>
+            ) : null}
+          </View>
         </View>
       ) : title ? (
         <Text
@@ -546,6 +561,13 @@ const styles = StyleSheet.create({
   },
   fill: { flex: 1 },
   title: { flex: 1, color: color.text },
+  person: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[2.5],
+  },
+  personName: { ...text("title"), color: color.text },
   // A title that opens something is as wide as its words, so the press
   // lands on the name and its chevron, not on the empty row beside them.
   door: {

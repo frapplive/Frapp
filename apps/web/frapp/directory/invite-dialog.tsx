@@ -8,6 +8,11 @@ import {
   type useInviteRoleChoices,
 } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
+import {
+  RUSH_INVITE_ADDRESS_HINT,
+  RUSH_INVITE_LINK_TITLE,
+  type RushInviteProspect,
+} from "@repo/hooks/rush-invite";
 import { mintJoinUrl, splitAddresses } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Radio } from "../ui/checkbox";
@@ -44,18 +49,26 @@ const NONE_PENDING: ReadonlySet<string> = new Set();
  *   Couldn't copy (#8554). Nobody is ever handed a token (rulebook § 4).
  *
  * Send is the dialog's one commit, saying how many go ("Send 3 invites").
+ *
+ * Opened from a prospect (`prospect`), it starts with the address they signed
+ * up with and the chapter's new-member role, and goes to that one address.
+ * Its link is a single-use one of theirs, so either way the join marks them.
  */
 export function InviteDialog({
   open,
   onOpenChange,
   chapterName,
+  prospect,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   chapterName: string | null;
+  /** Who it is for, when it was opened from their page. */
+  prospect?: RushInviteProspect;
 }) {
   const draft = useInviteDraft({
     open,
+    prospect,
     copying: useCopying(open),
     mint: (token) => mintJoinUrl(window.location.origin, token),
     onMakeFailed: (error) =>
@@ -160,7 +173,11 @@ export function InviteDialog({
                 aria-label={WORDS.inviteAddresses}
                 aria-describedby={toId}
                 placeholder={
-                  draft.emails.length === 0 ? WORDS.inviteAddressesHint : ""
+                  draft.emails.length > 0
+                    ? ""
+                    : prospect
+                      ? RUSH_INVITE_ADDRESS_HINT
+                      : WORDS.inviteAddressesHint
                 }
                 value={draft.typed}
                 onChange={(event) => draft.setTyped(event.target.value)}
@@ -201,7 +218,7 @@ export function InviteDialog({
             <div className="fr:flex fr:items-center fr:gap-2">
               <div className="fr:min-w-0 fr:flex-1">
                 <p className="fr:m-0 fr:text-label fr:font-semibold fr:text-text">
-                  {WORDS.linkTitle}
+                  {prospect ? RUSH_INVITE_LINK_TITLE : WORDS.linkTitle}
                 </p>
                 {draft.linkLine ? (
                   <p className="fr:m-0 fr:text-meta fr:text-text-muted">

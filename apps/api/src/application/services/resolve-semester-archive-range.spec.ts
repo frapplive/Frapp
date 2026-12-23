@@ -1,6 +1,6 @@
-import { NotFoundException } from '@nestjs/common';
 import { resolveSemesterArchiveRangeOrThrow } from './resolve-semester-archive-range';
 import type { ISemesterArchiveRepository } from '#domain/repositories/semester-archive.repository.interface';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 describe('resolveSemesterArchiveRangeOrThrow', () => {
   const makeRepo = (
@@ -36,15 +36,15 @@ describe('resolveSemesterArchiveRangeOrThrow', () => {
     expect(range.until.toISOString()).toBe('2026-05-15T23:59:59.999Z');
   });
 
-  it('throws NotFoundException when the repo returns null (unknown id or another chapter)', async () => {
+  it('throws NotFoundError when the repo returns null (unknown id or another chapter)', async () => {
     const repo = makeRepo(jest.fn().mockResolvedValue(null));
 
     await expect(
       resolveSemesterArchiveRangeOrThrow(repo, 'not-a-real-id', 'ch-1'),
-    ).rejects.toThrow(NotFoundException);
+    ).rejects.toThrow(NotFoundError);
   });
 
-  it('throws NotFoundException when the archive exists but its dates are unparseable', async () => {
+  it('throws NotFoundError when the archive exists but its dates are unparseable', async () => {
     const repo = makeRepo(
       jest.fn().mockResolvedValue({
         id: 'sa-1',
@@ -58,6 +58,6 @@ describe('resolveSemesterArchiveRangeOrThrow', () => {
 
     await expect(
       resolveSemesterArchiveRangeOrThrow(repo, 'sa-1', 'ch-1'),
-    ).rejects.toThrow(NotFoundException);
+    ).rejects.toThrow(NotFoundError);
   });
 });

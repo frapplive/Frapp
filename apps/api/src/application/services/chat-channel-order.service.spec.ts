@@ -1,10 +1,10 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { ChatChannelOrderService } from './chat-channel-order.service';
 import type {
   IChatCategoryRepository,
   IChatChannelRepository,
 } from '#domain/repositories/chat.repository.interface';
 import type { ChatChannel } from '#domain/entities/chat.entity';
+import { InvalidInputError, NotFoundError } from '#domain/errors/domain-error';
 
 const CHAPTER = 'chapter-1';
 
@@ -73,7 +73,7 @@ describe('ChatChannelOrderService', () => {
     categories.findById.mockResolvedValue(null);
     await expect(
       service.reorderChannels(CHAPTER, 'theirs', ['a']),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    ).rejects.toBeInstanceOf(NotFoundError);
     expect(channels.reorder).not.toHaveBeenCalled();
   });
 
@@ -81,7 +81,7 @@ describe('ChatChannelOrderService', () => {
     channels.findByIds.mockResolvedValue([channel('a')]);
     await expect(
       service.reorderChannels(CHAPTER, null, ['a', 'theirs']),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    ).rejects.toBeInstanceOf(NotFoundError);
     expect(channels.reorder).not.toHaveBeenCalled();
   });
 
@@ -93,7 +93,7 @@ describe('ChatChannelOrderService', () => {
     channels.findByIds.mockResolvedValue([channel('a'), channel('x', extra)]);
     await expect(
       service.reorderChannels(CHAPTER, null, ['a', 'x']),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toBeInstanceOf(InvalidInputError);
     expect(channels.reorder).not.toHaveBeenCalled();
   });
 
@@ -126,7 +126,7 @@ describe('ChatChannelOrderService', () => {
     categories.findByChapter.mockResolvedValue([]);
     await expect(
       service.reorderCategories(CHAPTER, ['theirs']),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    ).rejects.toBeInstanceOf(NotFoundError);
     expect(categories.reorder).not.toHaveBeenCalled();
   });
 });

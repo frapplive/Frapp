@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
-import { ChatService } from '../src/application/services/chat.service';
+import { ChatChannelListService } from '../src/application/services/chat-channel-list.service';
 import { ChatNotificationPreferenceService } from '../src/application/services/chat-notification-preference.service';
 import { ChatMentionService } from '../src/application/services/chat-mention.service';
 import { ChannelAccessListService } from '../src/application/services/channel-access-list.service';
@@ -48,8 +48,7 @@ describe('Route declaration order — a literal route must not be swallowed by :
     chapterId: CHAPTER_ID,
   });
 
-  // The preference reads moved out of `ChatService` (#1380); the routes did
-  // not, so `getChannel` on the chat mock is still the wrong handler to reach.
+  // `getChannel` on the chat mock is the wrong handler for these to reach.
   const notificationPreferencesMock = {
     getChannelNotificationPreferences: jest.fn().mockResolvedValue([]),
     getChapterChatLevel: jest.fn().mockResolvedValue({ level: 'all' }),
@@ -112,7 +111,7 @@ describe('Route declaration order — a literal route must not be swallowed by :
     })
       .overrideProvider('SUPABASE_CLIENT')
       .useValue(createSupabaseMock())
-      .overrideProvider(ChatService)
+      .overrideProvider(ChatChannelListService)
       .useValue(chatServiceMock)
       .overrideProvider(ChatNotificationPreferenceService)
       .useValue(notificationPreferencesMock)

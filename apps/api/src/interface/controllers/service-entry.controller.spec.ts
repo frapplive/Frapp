@@ -1,12 +1,12 @@
 import { TestingModule } from '@nestjs/testing';
 import { createUnguardedTestingModule } from '#test/helpers/guard-stubs.factory';
-import { InternalServerErrorException } from '@nestjs/common';
 import { ServiceEntryController } from './service-entry.controller';
 import { ServiceEntryService } from '../../application/services/service-entry.service';
 import { RbacService } from '../../application/services/rbac.service';
 import { RequestProofUploadUrlDto } from '../dtos/service-entry.dto';
 import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
 import { SystemPermissions } from '#domain/constants/permissions';
+import { InternalFaultError } from '#domain/errors/domain-error';
 
 describe('ServiceEntryController', () => {
   let controller: ServiceEntryController;
@@ -102,7 +102,7 @@ describe('ServiceEntryController', () => {
 
       await expect(
         controller.requestProofUploadUrl(chapterId, userId, dto),
-      ).rejects.toBeInstanceOf(InternalServerErrorException);
+      ).rejects.toBeInstanceOf(InternalFaultError);
     });
 
     it('fails closed when the service omits the storage path', async () => {
@@ -114,7 +114,7 @@ describe('ServiceEntryController', () => {
 
       await expect(
         controller.requestProofUploadUrl(chapterId, userId, dto),
-      ).rejects.toBeInstanceOf(InternalServerErrorException);
+      ).rejects.toBeInstanceOf(InternalFaultError);
     });
   });
 });

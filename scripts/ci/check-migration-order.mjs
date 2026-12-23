@@ -104,9 +104,9 @@ import { nextVersion } from "../migration.mjs";
 import { appendFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { readLocalMigrations, readMigrationVersionsAtRef } from "./check-migration-drift.mjs";
-import { fetchAppliedWithRetry } from "./check-migration-drift-gate.mjs";
+import { fetchAppliedMigrations, readLocalMigrations, readMigrationVersionsAtRef } from "./check-migration-drift.mjs";
 import { ENVIRONMENTS, loadEnvironments, supabaseAccessTokenFor } from "./lib/environments.mjs";
+import { resilientFetch } from "./lib/http.mjs";
 import { openSnapshot, SNAPSHOT_WORKFLOW } from "./lib/migration-snapshot.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 import { DRIFT_AND_ORDERING } from "./lib/ops-docs.mjs";
@@ -473,7 +473,7 @@ export async function runOrderGate({
   environments,
   readBase,
   readHead = () => readLocalMigrations(migrationsDir),
-  fetchImpl = fetch,
+  fetchImpl = resilientFetch,
   writeSummary = defaultWriteSummary,
   log = console.log,
   error = console.error,
@@ -637,11 +637,10 @@ export async function runOrderGate({
   for (const label of ENVIRONMENTS) {
     const target = resolved[label];
     if (!target) continue;
-    const applied = await fetchAppliedWithRetry({
+    const applied = await fetchAppliedMigrations({
       accessToken: readToken ?? tokenFor(label),
       projectRef: target.supabaseProjectRef,
       fetchImpl: readFetch,
-      log,
     });
     if (!applied.ok) {
       results.push({ label, status: "unknown", error: applied.error, newestApplied: null, offending: [], stranded: [] });
@@ -677,7 +676,7 @@ export async function runOrderGate({
       log(
         `::warning::${label} reports an applied version that is not a 14-digit stamp ` +
           `(${JSON.stringify(bad.version)}). It is excluded from the ordering floor; ` +
-          `\`migration-drift\` owns reconciling it.`,
+          `\`check-migration-drift.yml\` owns reconciling it.`,
       );
     }
     log(
@@ -723,6 +722,16 @@ function fetchFromFile(path) {
   });
 }
 
+/**
+ * What the CLI hands `runOrderGate` for its database read. Exported so the
+ * wiring is tested: a live read passes no `fetchImpl`, because one named here
+ * overrides the gate's `resilientFetch` default, as plain `fetch` once did.
+ */
+export function orderSource(appliedFrom) {
+  // A recorded state is offline, so it needs no credentials.
+  return appliedFrom ? { fetchImpl: fetchFromFile(appliedFrom), accessToken: "offline" } : {};
+}
+
 if (isInvokedDirectly(import.meta.url)) {
   const appliedFrom = getArg("--applied-from");
   if (appliedFrom && getArg("--snapshot")) {
@@ -735,8 +744,7 @@ if (isInvokedDirectly(import.meta.url)) {
     await runOrderGate({
       baseRef: getArg("--base") ?? process.env.ORDER_GATE_BASE_REF,
       snapshotPath: getArg("--snapshot"),
-      fetchImpl: appliedFrom ? fetchFromFile(appliedFrom) : fetch,
-      ...(appliedFrom ? { accessToken: "offline" } : {}),
+      ...orderSource(appliedFrom),
     }),
   );
 }

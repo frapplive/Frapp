@@ -59,7 +59,7 @@ export const RUSH_MANUAL_CLOSED_REASONS = [
   "no_response",
 ] as const;
 
-/** Reasons only the system sets (later slices: bids, the PNM's own view). */
+/** Reasons only the system sets. */
 export const RUSH_AUTOMATIC_CLOSED_REASONS = [
   "accepted_elsewhere",
   "withdrew",
@@ -145,6 +145,22 @@ export function firstVisibleRushStage<
   return sortRushStages(stages).find(
     (stage) => stage.category === category && !stage.hidden,
   );
+}
+
+/** Where Reopen puts a closed prospect: the first visible working stage. */
+export function rushReopenStage<
+  T extends { category: RushStageCategory; position: number; hidden: boolean },
+>(stages: readonly T[]): T | undefined {
+  return sortRushStages(stages).find(
+    (stage) => stage.category !== "closed" && !stage.hidden,
+  );
+}
+
+/** Where a bid given puts a closed prospect: Bid ready, or where Reopen does. */
+export function rushBidGivenStage<
+  T extends { category: RushStageCategory; position: number; hidden: boolean },
+>(stages: readonly T[]): T | undefined {
+  return firstVisibleRushStage(stages, "bid_ready") ?? rushReopenStage(stages);
 }
 
 /**
@@ -259,7 +275,7 @@ export function rushDaysBetween(from: string, to: string): number {
 
 interface RushWorkLike {
   closed_reason: string | null;
-  /** An accepted bid closes the work as a closing reason does (#5973). */
+  /** Someone who joined has no work left, as a closed prospect has none. */
   bid_state: string;
   created_at: string;
   last_contact_on: string | null;
@@ -267,9 +283,8 @@ interface RushWorkLike {
 }
 
 /**
- * Whether the work on a prospect is still open: not closed, and no bid
- * accepted. An accepted PNM sits in the board's folded Closed column
- * (Winston, 2026-11-24), so nothing asks anyone to follow them up.
+ * Whether the work on a prospect is still open: not closed, and not joined.
+ * Nothing asks anyone to follow up someone who already joined.
  */
 export function isRushWorkOpen(
   candidate: Pick<RushWorkLike, "closed_reason" | "bid_state">,
@@ -280,8 +295,8 @@ export function isRushWorkOpen(
 /**
  * The day an open prospect goes stale: `staleDays` after their last logged
  * contact, or after they were added when nobody has logged one. `null` for a
- * closed or accepted prospect, which never goes stale. The API's morning sweep and both
- * clients read this one rule.
+ * closed or joined prospect, which never goes stale. The API's morning sweep
+ * and both clients read this one rule.
  */
 export function rushStaleOn(
   candidate: Omit<RushWorkLike, "follow_up_on">,
@@ -385,9 +400,21 @@ export function formatRushDay(day: string, today: string): string {
 }
 
 /**
- * The starting tier an accepted PNM joins under (#4068 decision 10): the one
- * named "New members", whatever its case or spacing. A chapter that renamed it
- * away has none, and its Recruitment settings ask it to pick a role instead
+ * The day something was done, as {@link formatRushDay} says it but for the
+ * weekday, which leads the past week instead ("Monday"): the line it sits in
+ * says it has happened ("Bid given Monday"), so it can't read like next week's.
+ */
+export function formatRushPastDay(day: string, today: string): string {
+  const ago = rushDaysBetween(day, today);
+  return ago > 1 && ago < 7
+    ? WEEKDAYS[new Date(`${day}T00:00:00Z`).getUTCDay()]!
+    : formatRushDay(day, today);
+}
+
+/**
+ * The tier a prospect is invited under (#4068 decision 10): the one named
+ * "New members", whatever its case or spacing. A chapter that renamed it away
+ * has none, and its Recruitment settings ask it to pick a role instead
  * (`spec/behavior/ifc-recruitment.md` § Bids).
  */
 export const RUSH_NEW_MEMBERS_TIER_NAME = "New members";
@@ -403,76 +430,25 @@ export function rushNewMembersTier<T extends { name: string }>(
   );
 }
 
-// ── Bids (#5973) ─────────────────────────────────────────────────────────────
+// ── Bids ────────────────────────────────────────────────────────────────────
 
 /**
- * A bid's full state (`spec/behavior/ifc-recruitment.md` § Bids). Only bid
- * actions move it, never a stage move. A recorded acceptance stays
- * `extended` until it is confirmed.
+ * Where a prospect stands with the chapter's bid. The chapter gives a bid and
+ * hears the answer outside Frapp, and a member marks it here: `extended` is
+ * Bid given, `accepted` is Joined, `declined` is Said no.
  */
 export const RUSH_BID_STATES = [
   "none",
   "extended",
   "accepted",
   "declined",
-  "expired",
-  "rescinded",
 ] as const;
 export type RushBidState = (typeof RUSH_BID_STATES)[number];
 
 /**
- * The two values shipped clients read in `bid_status` (§ Compatibility with
- * shipped clients): an acceptance still reads as a bid out, and every other
- * state as none.
+ * The two values shipped clients read in `bid_status`: someone who joined
+ * still reads as a bid out, and every other state as none.
  */
 export function rushLegacyBidStatus(state: RushBidState): "none" | "extended" {
   return state === "extended" || state === "accepted" ? "extended" : "none";
 }
-
-/** Extend is allowed only from these; anything else is answered 409. */
-export function canExtendRushBid(state: RushBidState): boolean {
-  return state === "none" || state === "expired";
-}
-
-/** How long a bid stays open, a chapter setting until councils land. */
-export const RUSH_BID_EXPIRY_DAYS_DEFAULT = 7;
-export const RUSH_BID_EXPIRY_DAYS_MIN = 1;
-export const RUSH_BID_EXPIRY_DAYS_MAX = 30;
-export const RUSH_BID_RESCIND_REASON_MAX = 200;
-/** A prospect's note with their decline (#6561), read only by the chair. */
-export const RUSH_BID_DECLINE_NOTE_MAX = 200;
-
-/** A recorded acceptance's state's words: "Waiting to confirm". */
-export const RUSH_BID_WAITING_TO_CONFIRM = "Waiting to confirm";
-
-/**
- * The PNM's bid confirmation page behind the emailed link (#5973), in both
- * trees' words until the flip deletes today's page. PNM-facing, so it says
- * "bid" and the chapter's name, never the chapter's word for recruitment.
- */
-export const RUSH_BID_CONFIRM_WORDS = {
-  loadingTitle: "Your bid",
-  failedTitle: "Couldn't open your bid",
-  failedBody: "Check your connection and try again.",
-  title: (chapter: string) => `${chapter}'s bid`,
-  confirmed: "Accepted · confirmed by you",
-  // A confirmed yes saves a seat for the email the chapter wrote down and
-  // sends no invite email (#6561): signing in with it moves them in.
-  invited: (chapter: string) =>
-    `Your spot in ${chapter} is saved. Sign in to Frapp with the email ${chapter} has for you to move in.`,
-  inTouch: (chapter: string) => `${chapter} will be in touch about joining.`,
-  closed: (chapter: string) =>
-    `This bid is closed, so there's nothing to confirm. If that's not right, ask ${chapter}.`,
-  waiting: (recordedBy: string | null) =>
-    recordedBy
-      ? `Recorded by ${recordedBy}, waiting to be confirmed`
-      : "Waiting to be confirmed",
-  confirm: "Confirm I accepted",
-  leaveIt: (expires: string | null) =>
-    `Didn't accept? Leave it.${expires ? ` The bid expires ${expires}.` : ""}`,
-  confirmFailed: "Couldn't confirm",
-  confirmFailedBody: "Try again in a moment.",
-  goneTitle: "This link doesn't work any more",
-  goneBody:
-    "If you already confirmed, you're all set. Otherwise the bid was answered or has expired. Ask the chapter if that's not right.",
-} as const;

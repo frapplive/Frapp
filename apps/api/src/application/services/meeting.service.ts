@@ -1,12 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   EMPTY_MEETING_CONTENT,
   MEETING_LIST_LIMIT,
@@ -92,6 +84,12 @@ import {
   tiersAFolderKeeps,
 } from '#domain/utils/document-access';
 import type { ChannelAccessHolder } from '#domain/utils/channel-access';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 /** A Minutes list row's facts beyond the row (`MeetingService.listFacts`). */
 export interface MeetingListFacts {
@@ -854,7 +852,7 @@ export class MeetingService {
     viewerId: string,
   ): Promise<MeetingView> {
     const meeting = await this.meetingRepo.findById(chapterId, id);
-    if (!meeting) throw new NotFoundException('Minutes not found');
+    if (!meeting) throw new NotFoundError('Minutes not found');
     const access = await this.access(chapterId, viewerId);
     const event = await this.readableEvent(
       chapterId,
@@ -864,13 +862,13 @@ export class MeetingService {
     );
     // The same 404 as a missing id, so a reader the event leaves out can't
     // learn that an Exec meeting has minutes.
-    if (event === false) throw new NotFoundException('Minutes not found');
+    if (event === false) throw new NotFoundError('Minutes not found');
     return this.view(chapterId, meeting, event, viewerId, access);
   }
 
   /**
    * The card posted minutes make in a channel (#7285): the meeting's name,
-   * day and type, and where it opens, for `ChatService.sendMinutesCard`.
+   * day and type, and where it opens, for `ChatCardService.sendMinutesCard`.
    * Only posted minutes the sender may read: a draft, a missing id and
    * minutes the sender's event leaves out are all the same 404 as `get`'s,
    * so a send can't learn that an Exec meeting has minutes.
@@ -882,13 +880,13 @@ export class MeetingService {
   ): Promise<Omit<MinutesCardPayload, 'content_is_label'>> {
     const meeting = await this.meetingRepo.findById(chapterId, id);
     if (!meeting || meeting.status !== 'posted') {
-      throw new NotFoundException('Minutes not found');
+      throw new NotFoundError('Minutes not found');
     }
     const access = await this.access(chapterId, senderId);
     if (
       (await this.readableEvent(chapterId, meeting, senderId, access)) === false
     ) {
-      throw new NotFoundException('Minutes not found');
+      throw new NotFoundError('Minutes not found');
     }
     return {
       meeting_id: meeting.id,
@@ -913,7 +911,7 @@ export class MeetingService {
     const meetingType = this.meetingTypeOf(input.meeting_type);
     const otherLabel = otherLabelFor(meetingType, input.other_label);
     if (input.event_id && input.new_event) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Send the meeting’s event_id, or new_event to make one, but not both.',
       );
     }
@@ -955,7 +953,7 @@ export class MeetingService {
       // Another officer started the same meeting's minutes a moment ago.
       const existing = await this.meetingRepo.findByEvent(chapterId, event.id);
       if (existing) throw this.alreadyStarted();
-      throw new ConflictException('These minutes changed. Reload them.');
+      throw new ConflictError('These minutes changed. Reload them.');
     }
     return this.view(
       chapterId,
@@ -991,7 +989,7 @@ export class MeetingService {
       updated_by: userId,
     });
     if (!created) {
-      throw new ConflictException('These minutes changed. Reload them.');
+      throw new ConflictError('These minutes changed. Reload them.');
     }
     return this.view(
       chapterId,
@@ -1061,7 +1059,7 @@ export class MeetingService {
       // adds, changed there under the folder's own rule (Can manage), so
       // one list is never kept in two places.
       if (meeting.status === 'posted') {
-        throw new ConflictException({
+        throw new ConflictError({
           code: 'meeting.readers_on_row',
           message:
             'These minutes are posted. Change who reads them from Documents.',
@@ -1116,7 +1114,7 @@ export class MeetingService {
     if (!event) {
       // The event is what says who reads posted minutes (§ Who can read
       // minutes): minutes with none are linked to a meeting first.
-      throw new ConflictException({
+      throw new ConflictError({
         code: 'meeting.no_event',
         message: 'Link these minutes to a meeting before posting them.',
       });
@@ -1172,12 +1170,12 @@ export class MeetingService {
       if (
         (await this.readableEvent(chapterId, meeting, userId, access)) === false
       ) {
-        throw new NotFoundException('Minutes not found');
+        throw new NotFoundError('Minutes not found');
       }
       const ownDraft =
         meeting.status === 'draft' && meeting.created_by === userId;
       if (!ownDraft) {
-        throw new ForbiddenException(
+        throw new NotAllowedError(
           'Only someone who can delete minutes can delete these.',
         );
       }
@@ -1220,12 +1218,12 @@ export class MeetingService {
     viewerId: string,
   ): Promise<MinutesReaders> {
     const meeting = await this.meetingRepo.findById(chapterId, id);
-    if (!meeting) throw new NotFoundException('Minutes not found');
+    if (!meeting) throw new NotFoundError('Minutes not found');
     const access = await this.access(chapterId, viewerId);
     if (
       (await this.readableEvent(chapterId, meeting, viewerId, access)) === false
     ) {
-      throw new NotFoundException('Minutes not found');
+      throw new NotFoundError('Minutes not found');
     }
     const event = await this.liveEvent(chapterId, meeting);
     const [members, rank, folders, rows] = await Promise.all([
@@ -1340,7 +1338,7 @@ export class MeetingService {
     ]);
     const unknown = normalized.filter((entry) => !known.has(entry));
     if (unknown.length > 0) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Readers can be added by role or tier of this chapter only',
       );
     }
@@ -1448,7 +1446,7 @@ export class MeetingService {
       ? await this.events
           .findById(meeting.event_id, chapterId, viewerId)
           .catch((error: unknown) => {
-            if (error instanceof NotFoundException) return null;
+            if (error instanceof NotFoundError) return null;
             throw error;
           })
       : null;
@@ -1474,7 +1472,7 @@ export class MeetingService {
     return this.events
       .findById(meeting.event_id, chapterId)
       .catch((error: unknown) => {
-        if (error instanceof NotFoundException) return null;
+        if (error instanceof NotFoundError) return null;
         throw error;
       });
   }
@@ -1491,16 +1489,16 @@ export class MeetingService {
     userId: string,
   ): Promise<{ meeting: Meeting; access: ViewerAccess }> {
     const meeting = await this.meetingRepo.findById(chapterId, id);
-    if (!meeting) throw new NotFoundException('Minutes not found');
+    if (!meeting) throw new NotFoundError('Minutes not found');
     const access = await this.access(chapterId, userId);
     if (access.canEditAny) return { meeting, access };
     if (
       (await this.readableEvent(chapterId, meeting, userId, access)) === false
     ) {
-      throw new NotFoundException('Minutes not found');
+      throw new NotFoundError('Minutes not found');
     }
     if (meeting.created_by === userId) return { meeting, access };
-    throw new ForbiddenException(
+    throw new NotAllowedError(
       'Only the officer who started these minutes, or someone who can edit any minutes, can change them.',
     );
   }
@@ -1524,7 +1522,7 @@ export class MeetingService {
     canRecord: boolean;
   }> {
     const meeting = await this.meetingRepo.findById(chapterId, id);
-    if (!meeting) throw new NotFoundException('Minutes not found');
+    if (!meeting) throw new NotFoundError('Minutes not found');
     const held = new Set(
       await this.rbac.getEffectivePermissions(chapterId, userId),
     );
@@ -1558,7 +1556,7 @@ export class MeetingService {
     const event = await this.events
       .findById(meeting.event_id, chapterId, userId)
       .catch((error: unknown) => {
-        if (error instanceof NotFoundException) return null;
+        if (error instanceof NotFoundError) return null;
         throw error;
       });
     return event !== null;
@@ -1718,13 +1716,13 @@ export class MeetingService {
   ): Promise<MeetingView> {
     const { meeting, access } = await this.editable(chapterId, id, userId);
     if (meeting.event_id && (await this.liveEvent(chapterId, meeting))) {
-      throw new ConflictException({
+      throw new ConflictError({
         code: 'meeting.event_linked',
         message: 'These minutes already have their event.',
       });
     }
     if (!input.event_id === !input.new_event) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Send the meeting’s event_id, or new_event to make one, but not both.',
       );
     }
@@ -1740,7 +1738,7 @@ export class MeetingService {
         (await this.visibleEvents(chapterId, userId, [event.id])).length === 0
       ) {
         await this.events.delete(event.id, chapterId);
-        throw new ConflictException({
+        throw new ConflictError({
           code: 'meeting.link_leaves_you_out',
           message:
             'That meeting wouldn’t invite you, so you’d lose these minutes. Invite one of your own roles.',
@@ -1800,7 +1798,7 @@ export class MeetingService {
     userId: string,
   ): Promise<MeetingView> {
     const meeting = await this.meetingRepo.findById(chapterId, id);
-    if (!meeting) throw new NotFoundException('Minutes not found');
+    if (!meeting) throw new NotFoundError('Minutes not found');
     const access = await this.access(chapterId, userId);
     const undo = meeting.event_link_undo;
     const eventId = meeting.event_id;
@@ -1811,10 +1809,10 @@ export class MeetingService {
     const theirs =
       meeting.created_by === userId && (!undo || undo.linked_by === userId);
     if (!access.canEditAny && !theirs) {
-      throw new NotFoundException('Minutes not found');
+      throw new NotFoundError('Minutes not found');
     }
     if (!undo || !eventId || linkSettled(meeting)) {
-      throw new ConflictException({
+      throw new ConflictError({
         code: 'meeting.link_settled',
         message: 'It’s too late to undo this link.',
       });
@@ -1947,13 +1945,13 @@ export class MeetingService {
   private meetingTypeOf(value: string): MeetingType {
     if (value === STANDARDS_MEETING_TYPE) {
       // Before any text is stored or sent anywhere (§ Standards meetings).
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'meeting.standards_refused',
         message: STANDARDS_MEETING_REFUSAL,
       });
     }
     if (!isMeetingType(value)) {
-      throw new BadRequestException('Unknown meeting type.');
+      throw new InvalidInputError('Unknown meeting type.');
     }
     return value;
   }
@@ -1973,7 +1971,7 @@ export class MeetingService {
       [SystemPermissions.EVENTS_CREATE, SystemPermissions.MEETINGS_RECORD],
     );
     if (!canCreate) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'Making an event for these minutes needs permission to start minutes. Pick the meeting’s event instead.',
       );
     }
@@ -1982,7 +1980,7 @@ export class MeetingService {
       const roles = await this.rbac.findByChapter(chapterId);
       const known = new Set(roles.map((role) => role.id));
       if (roleIds.some((id) => !known.has(id))) {
-        throw new BadRequestException(
+        throw new InvalidInputError(
           'One of those roles isn’t in this chapter.',
         );
       }
@@ -2146,12 +2144,12 @@ export class MeetingService {
     const members = await this.memberRepo.findByChapter(chapterId);
     const inChapter = new Set(members.map((member) => member.user_id));
     if ([...owners].some((owner) => !inChapter.has(owner))) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'An action item’s owner isn’t a member of this chapter.',
       );
     }
     if ([...told].some((member) => !inChapter.has(member))) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'An action item’s message is for someone who isn’t a member of this chapter.',
       );
     }
@@ -2173,7 +2171,7 @@ export class MeetingService {
     if (
       tabled.some((item) => !MeetingTabledItemSchema.safeParse(item).success)
     ) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'A tabled item needs its text, and where it was first tabled as a meeting id and a start time with its offset, or neither.',
       );
     }
@@ -2202,8 +2200,8 @@ export class MeetingService {
     );
   }
 
-  private alreadyStarted(): ConflictException {
-    return new ConflictException({
+  private alreadyStarted(): ConflictError {
+    return new ConflictError({
       code: 'meeting.already_started',
       // No id: a draft is its author's, so another officer learns only that
       // minutes exist (§ Who can read minutes).
@@ -2211,8 +2209,8 @@ export class MeetingService {
     });
   }
 
-  private stale(): ConflictException {
-    return new ConflictException({
+  private stale(): ConflictError {
+    return new ConflictError({
       code: 'meeting.stale',
       message:
         'Someone else saved these minutes while you were editing. Reload to see their changes.',
@@ -2248,7 +2246,7 @@ function checkedActionItemWho(items: MeetingActionItem[]): MeetingActionItem[] {
   return items.map((item) => {
     const normalized = normalizedActionItemWho(item);
     if (!normalized) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'meeting.action_item.who',
         message:
           'An action item is for several named members or for everyone invited, not both.',

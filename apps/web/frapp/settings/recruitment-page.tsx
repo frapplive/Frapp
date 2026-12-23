@@ -2,30 +2,25 @@
 
 import type { FeatureTab, SettingsPageView } from "@repo/hooks";
 import {
-  RECRUITMENT_DAYS,
   RECRUITMENT_WORDS as WORDS,
-  daysProblem,
   interestFormStatus,
   shownStageCount,
+  staleDaysProblem,
   useRecruitmentAccess,
   useRecruitmentSettings,
-  type RecruitmentDays,
   type RecruitmentOption,
 } from "@repo/hooks/recruitment-settings";
-import { usePledgeClasses } from "@repo/hooks/use-pledge-classes";
 import {
-  useRushSettings,
-  useSaveRushSettings,
-} from "@repo/hooks/use-rush-pipeline";
-import { failureLine } from "@repo/hooks/error-copy";
-import { LOCKED_WORDS } from "@repo/validation";
+  LOCKED_WORDS,
+  RUSH_STALE_DAYS_MAX,
+  RUSH_STALE_DAYS_MIN,
+} from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { AboutMark } from "../ui/about-mark";
 import { LockedValue } from "../ui/locked";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
-import { Switch } from "../ui/switch";
 import { ErrorCard, SkeletonRow } from "../ui/states";
 import { tellAs } from "../ui/toast";
 import {
@@ -44,8 +39,8 @@ import { S } from "../ui/symbol";
 /**
  * Settings › Chapter › Recruitment (3F9, #7451; R12Chapter): today's
  * Recruitment module page moved over, nothing added (Paul, 2026-12-10). The
- * module's switch, then Rules (the follow-up and bid days, who an accepted
- * prospect joins as, who hears about sign-ups and where their card goes),
+ * module's switch, then Rules (the follow-up days, the role someone is
+ * invited as, who hears about sign-ups and where their card goes),
  * Tools (the interest form, the stages and the tags, each a view in the
  * window: `?view=interest-form|stages|tags`, one question `&item=`), and
  * Who can, where reading notes is a permission like the rest.
@@ -102,12 +97,6 @@ function recruitmentParts(
   return { rules: <Rules />, tools: <Tools open={open} /> };
 }
 
-/** Each days rule's Settings entry (`Row`'s `setting`). */
-const DAYS_MARK: Readonly<Record<RecruitmentDays, string>> = {
-  stale: settingId("follow-up-days"),
-  bid: settingId("bid-expiry"),
-};
-
 /** The days, typed in place, and the three picks. */
 function Rules() {
   const { isOffline } = useNetwork();
@@ -136,31 +125,24 @@ function Rules() {
   }
   // A role that can't change them reads each as a fact with a lock.
   const locked = access.manage ? false : WORDS.cantChange;
-  const days = (kind: RecruitmentDays) => {
-    const stored = page.days(kind) ?? 0;
-    const rule = RECRUITMENT_DAYS[kind];
-    return (
-      <SavedNumberRow
-        setting={DAYS_MARK[kind]}
-        title={rule.label}
-        meta={rule.hint}
-        value={String(stored)}
-        unit={stored === 1 ? WORDS.daySuffix : WORDS.daysSuffix}
-        min={rule.min}
-        max={rule.max}
-        required
-        check={(next) => daysProblem(kind, next)}
-        disabled={isOffline}
-        locked={locked}
-        onSave={(next) => page.saveDays(kind, next)}
-      />
-    );
-  };
+  const staleDays = page.staleDays ?? 0;
   return (
     <div className="fr:flex fr:flex-col fr:gap-4">
       <Group>
-        {days("stale")}
-        {days("bid")}
+        <SavedNumberRow
+          setting={settingId("follow-up-days")}
+          title={WORDS.staleDays.label}
+          meta={WORDS.staleDays.hint}
+          value={String(staleDays)}
+          unit={staleDays === 1 ? WORDS.daySuffix : WORDS.daysSuffix}
+          min={RUSH_STALE_DAYS_MIN}
+          max={RUSH_STALE_DAYS_MAX}
+          required
+          check={staleDaysProblem}
+          disabled={isOffline}
+          locked={locked}
+          onSave={page.saveStaleDays}
+        />
       </Group>
       {picks ? (
         <>
@@ -223,90 +205,8 @@ function Rules() {
               />
             </Group>
           </div>
-          <BidRules locked={locked} offline={isOffline} />
         </>
       ) : null}
-    </div>
-  );
-}
-
-/**
- * Bids (Cutover 4.3, #6561): the class a yes moves a new member into, and
- * whether bid night's screen (`/bid-night`, counts only) may be put up.
- */
-function BidRules({
-  locked,
-  offline,
-}: {
-  locked: string | false;
-  offline: boolean;
-}) {
-  const settings = useRushSettings();
-  const classes = usePledgeClasses();
-  const save = useSaveRushSettings();
-  const data = settings.data;
-  if (!data) return null;
-  const list = Array.isArray(classes.data)
-    ? (classes.data as { id: string; name: string }[])
-    : [];
-  const options = list.map((klass) => ({ value: klass.id, label: klass.name }));
-  const picked =
-    data.new_member_class_id &&
-    options.some((option) => option.value === data.new_member_class_id)
-      ? data.new_member_class_id
-      : null;
-  const on = data.bid_night_screen ?? true;
-  return (
-    <div className="fr:flex fr:flex-col fr:gap-1">
-      <SectionHeader title={WORDS.bids.heading} />
-      <Group>
-        <PickRow
-          title={WORDS.bids.classLabel}
-          meta={WORDS.bids.classHint}
-          value={picked}
-          options={options}
-          placeholder={
-            classes.isSuccess && options.length === 0
-              ? WORDS.bids.noneYet
-              : WORDS.bids.pickOne
-          }
-          disabled={offline || save.isPending || options.length === 0}
-          locked={locked}
-          onPick={(next) =>
-            save.mutate(
-              { new_member_class_id: next },
-              {
-                onError: (error) =>
-                  tell(failureLine(error, WORDS.bids.classFailed), "failed"),
-              },
-            )
-          }
-        />
-        <Row
-          title={WORDS.bids.nightLabel}
-          meta={WORDS.bids.nightHint}
-          trailing={
-            <Switch
-              checked={on}
-              label={WORDS.bids.nightLabel}
-              disabled={offline || save.isPending}
-              locked={locked}
-              onCheckedChange={(next) =>
-                save.mutate(
-                  { bid_night_screen: next },
-                  {
-                    onError: (error) =>
-                      tell(
-                        failureLine(error, WORDS.bids.nightFailed),
-                        "failed",
-                      ),
-                  },
-                )
-              }
-            />
-          }
-        />
-      </Group>
     </div>
   );
 }

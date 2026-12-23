@@ -26,7 +26,7 @@ import {
   MeetingService,
   type MeetingView,
 } from '../../application/services/meeting.service';
-import { ChatService } from '../../application/services/chat.service';
+import { ChatCardService } from '../../application/services/chat-card.service';
 import type { MeetingWithoutTranscript } from '#domain/entities/meeting.entity';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
@@ -120,7 +120,7 @@ export class MeetingController {
     private readonly meetings: MeetingService,
     // Send to a channel (#7285): the minutes are read here, under their own
     // rule, and the card is sent through the channel's.
-    private readonly chat: ChatService,
+    private readonly chatCards: ChatCardService,
   ) {}
 
   @Get()
@@ -315,7 +315,7 @@ export class MeetingController {
     @Body() dto: SendMinutesDto,
   ) {
     const card = await this.meetings.channelCardFor(chapterId, id, userId);
-    return this.chat.sendMinutesCard({
+    return this.chatCards.sendMinutesCard({
       card,
       chapter_id: chapterId,
       sender_id: userId,

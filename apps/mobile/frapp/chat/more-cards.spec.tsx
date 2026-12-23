@@ -22,7 +22,6 @@ const data = vi.hoisted(() => ({
   serviceEntry: undefined as unknown,
   rush: undefined as unknown,
   vote: vi.fn(),
-  bid: vi.fn(),
   pickable: {
     roles: [] as {
       id: string;
@@ -94,7 +93,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     isError: false,
   }),
   useVoteRushCandidate: () => ({ mutate: data.vote, isPending: false }),
-  useBidRushCandidate: () => ({ mutate: data.bid, isPending: false }),
   usePickableRoles: () => data.pickable,
   useRoles: () => ({ data: data.roles }),
   useSetPickedRole: () => ({ mutate: data.setPicked, isPending: false }),
@@ -124,7 +122,7 @@ import {
 import { FORM_PAGE_WORDS } from "@repo/chat-core/forms";
 import { useRouter } from "expo-router";
 import { ROLE_PICKER_CLOSED_CAPTION } from "@repo/chat-core/role-pickers";
-import { RUSH_BID_WORDS, SERVICE_ENTRY_CARD_LABELS } from "@repo/hooks";
+import { SERVICE_ENTRY_CARD_LABELS } from "@repo/hooks";
 import {
   ASK_POST_COPY,
   CHAT_CARD_WORDS,
@@ -164,7 +162,6 @@ beforeEach(() => {
   data.serviceEntry = undefined;
   data.rush = undefined;
   data.vote.mockReset();
-  data.bid.mockReset();
   data.pickable = {
     roles: [],
     heldKnown: true,
@@ -908,7 +905,7 @@ describe("the rush card", () => {
     expect(text()).toContain(MORE_CARD_WORDS.voted);
   });
 
-  it("votes and extends a bid for a role that may", () => {
+  it("votes for a role that may, and leaves the bid to the prospect's page", () => {
     data.permissions = ["members:view", "rush:view", "rush:vote", "rush:bid"];
     data.rush = {
       id: "c1",
@@ -920,12 +917,34 @@ describe("the rush card", () => {
     draw(message({ kind: "rush", payload: RUSH } as Partial<ChatMessage>));
     press(only("button", MORE_CARD_WORDS.vote));
     expect(data.vote).toHaveBeenCalledWith("c1", expect.anything());
-    press(only("button", RUSH_BID_WORDS.extend));
-    expect(data.bid).toHaveBeenCalledWith("c1", expect.anything());
+    expect(controls("button", /bid/i)).toEqual([]);
+    vi.mocked(useRouter().push).mockClear();
+    press(only("link", MORE_CARD_WORDS.openProspect));
+    expect(vi.mocked(useRouter().push).mock.calls).toEqual([
+      ["/prospect?prospect=c1"],
+    ]);
   });
 
-  it("holds Vote and Extend bid while offline, says why, and sends nothing", () => {
+  it.each([
+    ["extended", "Bid given"],
+    ["accepted", "Joined"],
+    ["declined", "Said no"],
+  ])("says where the bid stands on the type line (%s)", (bid_state, word) => {
     data.permissions = ["members:view", "rush:view", "rush:vote", "rush:bid"];
+    data.rush = {
+      id: "c1",
+      display_name: "Jamie Park",
+      vote_count: null,
+      viewer_has_voted: false,
+      bid_state,
+    };
+    draw(message({ kind: "rush", payload: RUSH } as Partial<ChatMessage>));
+    expect(text()).toContain(CHAT_CARD_WORDS.typed("Recruitment", word));
+    expect(controls("button", /bid/i)).toEqual([]);
+  });
+
+  it("holds Vote while offline, says why, and sends nothing", () => {
+    data.permissions = ["members:view", "rush:view", "rush:vote"];
     data.offline = true;
     data.rush = {
       id: "c1",
@@ -936,17 +955,13 @@ describe("the rush card", () => {
     };
     draw(message({ kind: "rush", payload: RUSH } as Partial<ChatMessage>));
     const vote = only("button", MORE_CARD_WORDS.vote);
-    const bid = only("button", RUSH_BID_WORDS.extend);
     expect(vote.props.accessibilityHint).toBe(CHAT_CARD_WORDS.offline);
-    expect(bid.props.accessibilityHint).toBe(CHAT_CARD_WORDS.offline);
     press(vote);
-    press(bid);
     expect(data.vote).not.toHaveBeenCalled();
-    expect(data.bid).not.toHaveBeenCalled();
   });
 
   it("takes no tap on a card still sending, or while the chapter loads", () => {
-    data.permissions = ["members:view", "rush:view", "rush:vote", "rush:bid"];
+    data.permissions = ["members:view", "rush:view", "rush:vote"];
     data.rush = {
       id: "c1",
       display_name: "Jamie Park",
@@ -965,16 +980,13 @@ describe("the rush card", () => {
       only("button", MORE_CARD_WORDS.vote).props.accessibilityState.busy,
     ).toBe(true);
     press(only("button", MORE_CARD_WORDS.vote));
-    press(only("button", RUSH_BID_WORDS.extend));
     data.chapterPending = true;
     draw(message({ kind: "rush", payload: RUSH } as Partial<ChatMessage>));
     expect(
       only("button", MORE_CARD_WORDS.vote).props.accessibilityState.busy,
     ).toBe(true);
     press(only("button", MORE_CARD_WORDS.vote));
-    press(only("button", RUSH_BID_WORDS.extend));
     expect(data.vote).not.toHaveBeenCalled();
-    expect(data.bid).not.toHaveBeenCalled();
   });
 
   it("offers nothing while Recruitment is off", () => {
@@ -988,7 +1000,22 @@ describe("the rush card", () => {
       bid_state: "none",
     };
     draw(message({ kind: "rush", payload: RUSH } as Partial<ChatMessage>));
-    expect(controls("button", MORE_CARD_WORDS.vote)).toEqual([]);
+    expect(controls("button", /./)).toEqual([]);
+    expect(controls("link", /./)).toEqual([]);
+  });
+});
+
+describe("an old yes to a bid", () => {
+  it("reads as its words", () => {
+    draw(
+      message({
+        kind: "bid_accepted",
+        content: "Leo Park said yes",
+        payload: { candidate_id: "cand-1", display_name: "Leo Park" },
+      } as Partial<ChatMessage>),
+    );
+    expect(text()).toContain("Leo Park said yes");
+    expect(controls("button", /welcome/i)).toEqual([]);
   });
 });
 

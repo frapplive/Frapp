@@ -4,6 +4,12 @@ import {
   type RushStageCategory,
 } from "@repo/validation";
 import { anyFilterRow, type FilterRow } from "./filter-rows";
+import {
+  RUSH_BID_STATE_WORDS,
+  RUSH_CLOSED_LABEL,
+  rushStanding,
+  type RushStanding,
+} from "./rush-pipeline";
 import type { RushPipelineCandidate } from "./use-rush-pipeline";
 import { RUSH_FIELD_WORDS } from "./rush-work";
 
@@ -28,7 +34,10 @@ export type RushFilterPicks = {
   tag: string | null;
   /** Only the viewer's follow-ups that are due, and the stale ones they own. */
   followUp: boolean;
-  /** A working stage's key, or {@link RUSH_CLOSED_STAGES} (List only). */
+  /**
+   * A working stage's key, {@link RUSH_BID_GIVEN}, {@link RUSH_JOINED} or
+   * {@link RUSH_CLOSED_STAGES} (List only).
+   */
   stage: string | null;
 };
 
@@ -41,8 +50,17 @@ export const RUSH_NO_FILTERS: RushFilterPicks = {
 
 /** The Owner row's "nobody owns them"; no user id can be it. */
 export const RUSH_NO_OWNER = "\u0000none";
-/** The Stage row's every Closed stage, and accepted bids, as one. */
+/** The Stage row's everyone given a bid, whatever stage they were in. */
+export const RUSH_BID_GIVEN = "\u0000given";
+/** The Stage row's everyone who joined; the header's "2 joined" picks it. */
+export const RUSH_JOINED = "\u0000joined";
+/** The Stage row's every Closed stage; the header's "23 closed" picks it. */
 export const RUSH_CLOSED_STAGES = "\u0000closed";
+const STANDING_PICKS: Record<string, RushStanding> = {
+  [RUSH_BID_GIVEN]: "given",
+  [RUSH_JOINED]: "joined",
+  [RUSH_CLOSED_STAGES]: "closed",
+};
 const DUE = "due";
 
 export const RUSH_FILTER_WORDS = {
@@ -58,7 +76,9 @@ export const RUSH_FILTER_WORDS = {
   dueForYou: "Due for you",
   stage: RUSH_FIELD_WORDS.stage,
   allOpen: "All open",
-  closed: "Closed",
+  bidGiven: RUSH_BID_STATE_WORDS.extended,
+  joined: RUSH_BID_STATE_WORDS.accepted,
+  closed: RUSH_CLOSED_LABEL,
 } as const;
 
 type StageLike = {
@@ -83,21 +103,12 @@ type Candidate = Pick<
   | "follow_up_user_id"
 >;
 
-/** Whether a prospect is closed: in a Closed stage, or their bid accepted. */
-function isClosed(candidate: Candidate, closedKeys: ReadonlySet<string>) {
-  return closedKeys.has(candidate.stage) || candidate.bid_state === "accepted";
-}
-
-function closedKeysOf(stages: readonly StageLike[]): Set<string> {
-  return new Set(
-    stages.filter((s) => s.category === "closed").map((s) => s.key),
-  );
-}
-
 /**
  * The prospects the picks leave. With no stage picked the list holds the
- * open prospects (R14List's "All 64" counts the open ones), and Closed holds
- * the rest; the board ignores the stage, since its columns are the stages.
+ * prospects still in play, those given a bid included, as the header's open
+ * count does; Joined and Closed hold the rest. A stage holds only those it
+ * places, as its column does. The board ignores the stage, since its columns
+ * are the stages.
  */
 export function rushFilter<C extends Candidate>(
   candidates: readonly C[],
@@ -111,7 +122,6 @@ export function rushFilter<C extends Candidate>(
     byStage: boolean;
   },
 ): C[] {
-  const closedKeys = closedKeysOf(context.stages);
   const { viewerId } = context;
   return candidates.filter((c) => {
     if (picks.owner !== null) {
@@ -128,10 +138,13 @@ export function rushFilter<C extends Candidate>(
       }
     }
     if (context.byStage) {
-      const closed = isClosed(c, closedKeys);
-      if (picks.stage === RUSH_CLOSED_STAGES) return closed;
-      if (closed) return false;
-      if (picks.stage !== null && c.stage !== picks.stage) return false;
+      const standing = rushStanding(c, context.stages);
+      if (picks.stage === null) {
+        return standing === "open" || standing === "given";
+      }
+      const group = STANDING_PICKS[picks.stage];
+      if (group) return standing === group;
+      return standing === "open" && c.stage === picks.stage;
     }
     return true;
   });
@@ -184,7 +197,8 @@ export function rushFilterCount(
  * The rows, in order. Owner lists the viewer first as "You", then nobody,
  * then everyone who owns someone now, by name; Tag lists the chapter's tags
  * and is left out while it has none; Follow-up is offered only to a viewer
- * the read knows; Stage (the list's) counts each open stage and Closed.
+ * the read knows; Stage (the list's) counts each open stage, Bid given and
+ * Joined while they hold anyone, and Closed.
  */
 export function rushFilterRows(input: {
   picks: RushFilterPicks;
@@ -253,15 +267,17 @@ export function rushFilterRows(input: {
     );
   }
   if (input.byStage) {
-    const closedKeys = closedKeysOf(stages);
     const counts = new Map<string, number>();
-    let closed = 0;
-    let open = 0;
+    const standings: Record<RushStanding, number> = {
+      open: 0,
+      given: 0,
+      joined: 0,
+      closed: 0,
+    };
     for (const c of candidates) {
-      if (isClosed(c, closedKeys)) {
-        closed += 1;
-      } else {
-        open += 1;
+      const standing = rushStanding(c, stages);
+      standings[standing] += 1;
+      if (standing === "open") {
         counts.set(c.stage, (counts.get(c.stage) ?? 0) + 1);
       }
     }
@@ -269,27 +285,45 @@ export function rushFilterRows(input: {
       (s) =>
         s.category !== "closed" && (!s.hidden || (counts.get(s.key) ?? 0) > 0),
     );
-    rows.push({
-      ...anyFilterRow({
+    const option = (value: string, short: string, count: number) => ({
+      value,
+      label: rushCounted(short, count),
+      short,
+    });
+    // One picked before the last of them left keeps its row, so its chip can
+    // still name it.
+    const whileAnyone = (value: string, short: string, count: number) =>
+      count > 0 || picks.stage === value ? [option(value, short, count)] : [];
+    rows.push(
+      anyFilterRow({
         key: "stage",
         label: RUSH_FILTER_WORDS.stage,
-        anyLabel: rushCounted(RUSH_FILTER_WORDS.allOpen, open),
+        anyLabel: rushCounted(
+          RUSH_FILTER_WORDS.allOpen,
+          standings.open + standings.given,
+        ),
         options: [
-          ...working.map((s) => ({
-            value: s.key,
-            label: rushCounted(s.label, counts.get(s.key) ?? 0),
-            short: s.label,
-          })),
-          {
-            value: RUSH_CLOSED_STAGES,
-            label: rushCounted(RUSH_FILTER_WORDS.closed, closed),
-            short: RUSH_FILTER_WORDS.closed,
-          },
+          ...working.map((s) => option(s.key, s.label, counts.get(s.key) ?? 0)),
+          ...whileAnyone(
+            RUSH_BID_GIVEN,
+            RUSH_FILTER_WORDS.bidGiven,
+            standings.given,
+          ),
+          ...whileAnyone(
+            RUSH_JOINED,
+            RUSH_FILTER_WORDS.joined,
+            standings.joined,
+          ),
+          option(
+            RUSH_CLOSED_STAGES,
+            RUSH_FILTER_WORDS.closed,
+            standings.closed,
+          ),
         ],
         value: picks.stage,
         onChange: (stage) => set({ stage }),
       }),
-    });
+    );
   }
   return rows;
 }

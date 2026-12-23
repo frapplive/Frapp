@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type {
   AskFeedbackRating,
   AskFeedbackReason,
@@ -16,6 +11,7 @@ import {
   type IAskTraceRepository,
 } from '#domain/repositories/ask-trace.repository.interface';
 import { AnalyticsService } from '../../analytics.service';
+import { InvalidInputError, NotFoundError } from '#domain/errors/domain-error';
 
 /** The PostHog events a thumbs sends: set or changed, and taken back. */
 export const ASK_RATED_EVENT = 'ai-answer-rated';
@@ -34,8 +30,8 @@ export interface AskFeedbackActor {
  * One answer for an ask that is someone else's, another chapter's, swept, or
  * never existed, so the route says nothing about which asks exist.
  */
-function notFound(): NotFoundException {
-  return new NotFoundException({
+function notFound(): NotFoundError {
+  return new NotFoundError({
     code: 'ai.ask.feedback.not_found',
     message: "This answer can't be rated any more.",
   });
@@ -68,7 +64,7 @@ export class AskFeedbackService {
     now: Date = new Date(),
   ): Promise<AskFeedbackRow> {
     if (reason !== null && rating !== 'down') {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'ai.ask.feedback.reason_needs_down',
         message: 'A reason goes with a thumbs down only.',
       });

@@ -1,8 +1,3 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
 import type { AiSuggestion } from '#domain/entities/ai-suggestion.entity';
 import type {
   AiSuggestionClaim,
@@ -20,6 +15,11 @@ import {
   LastYearSuggestionsService,
   lastYearWeekIndex,
 } from './last-year-suggestions.service';
+import {
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const CHAPTER = '11111111-1111-4111-8111-111111111111';
 const OTHER_CHAPTER = '99999999-9999-4999-8999-999999999999';
@@ -266,7 +266,7 @@ function build(
     findById: jest.fn(async (id: string, _c: string, viewerId?: string) => {
       const event = state.events.find((row) => row.id === id);
       if (!event || !visible(event, viewerId)) {
-        throw new NotFoundException('Event not found');
+        throw new NotFoundError('Event not found');
       }
       return event;
     }),
@@ -285,7 +285,7 @@ function build(
     ),
     findById: jest.fn(async (id: string) => {
       const task = state.tasks.find((row) => row.id === id);
-      if (!task) throw new NotFoundException('Task not found');
+      if (!task) throw new NotFoundError('Task not found');
       return task;
     }),
     create: jest.fn(async (input: { title: string }) => ({
@@ -791,10 +791,10 @@ describe('LastYearSuggestionsService', () => {
       const id = rows.rows[0].id;
       await expect(
         suggestions.dismiss(CHAPTER, MEMBER, id, 'already_doing'),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       await expect(
         suggestions.accept(CHAPTER, MEMBER, id, { enabledModules: {} }),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(rows.rows[0].status).toBe('pending');
 
       await suggestions.dismiss(CHAPTER, SOCIAL_CHAIR, id, 'already_doing');
@@ -810,7 +810,7 @@ describe('LastYearSuggestionsService', () => {
       // No event named: nothing to record yet.
       await expect(
         suggestions.accept(CHAPTER, SOCIAL_CHAIR, id, { enabledModules: {} }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
 
       state.events.push(
         anEvent(NEW_EVENT, 'Philanthropy Week', '2027-04-12', {

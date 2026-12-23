@@ -1,5 +1,4 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { NotFoundException } from '@nestjs/common';
 import {
   ASK_HISTORY_COPY,
   type AskAnswer,
@@ -26,6 +25,7 @@ import {
   askHistoryTurnContext,
   type AskHistoryTurnRecord,
 } from './ask-history.service';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 const KEY = `hist1:${randomBytes(32).toString('base64')}`;
 const DAY = 24 * 60 * 60 * 1000;
@@ -398,7 +398,7 @@ function accessWorld() {
     findById: jest.fn(async (id: string) => {
       fail('tasks');
       const assignee = world.tasks.get(id);
-      if (!assignee) throw new NotFoundException('Task not found');
+      if (!assignee) throw new NotFoundError('Task not found');
       return {
         id,
         assignee_id: assignee,
@@ -727,12 +727,12 @@ describe('AskHistoryService', () => {
       ]);
       await expect(
         service.read(theirs!.id, ME, NOW, null),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       await expect(
         service.rename(theirs!.id, ME, 'Taken', NOW),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       await expect(service.remove(theirs!.id, ME)).rejects.toBeInstanceOf(
-        NotFoundException,
+        NotFoundError,
       );
       expect(
         await service.list({ userId: 'user-1', chapterId: OTHER_CHAPTER }, NOW),
@@ -876,7 +876,7 @@ describe('AskHistoryService', () => {
       expect(await service.list(ME, later)).toEqual([]);
       await expect(
         service.read(saved!.id, ME, later, null),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       expect((await service.sweep(later)).deleted).toBe(1);
       expect(memory.conversations).toHaveLength(0);
       expect(memory.turns).toHaveLength(0);

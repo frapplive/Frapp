@@ -9,7 +9,6 @@
  * consent gates, and passing the requesting chapter id to taxonomy reads and
  * usage records.
  */
-import { ForbiddenException } from '@nestjs/common';
 import type { IDocumentTextExtractor } from '#domain/adapters/document-text-extractor.interface';
 import type { LanguageModelRequest } from '#domain/adapters/language-model.interface';
 import type {
@@ -23,6 +22,7 @@ import type { BackworkService } from '../../src/application/services/backwork.se
 import { ScriptedLanguageModel } from '../../src/infrastructure/ai/scripted-language-model';
 import { createEvalGateway } from './harness/eval-gateway';
 import { SYNTHETIC_CHAPTER, member } from './synthetic-chapter';
+import { NotAllowedError } from '#domain/errors/domain-error';
 
 const UPLOADER = member('syn-eli-sorensen');
 const OTHER_CHAPTER = 'chapter-other-beta';
@@ -263,7 +263,7 @@ describe('backwork.fill: prompt, taxonomy checks, redaction guard, consent, and 
         runFillWith(GOOD_OUTPUT, {
           consent: { allowed: false, reason },
         }),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
     }
   });
 

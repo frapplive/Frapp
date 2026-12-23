@@ -15,6 +15,7 @@ The boards' look shipped on 2026-12-17. For a screen that is built, the screens 
 | --- | --- |
 | picked | Paul picked it. Built, unless its row says otherwise. |
 | context | A study, a map, a parked look, or an onboarding flow mock whose look was replaced. Read it, don't copy its look. |
+| superseded | Picked, then replaced by a later ruling. Don't build it. |
 | **planned** | Picked or drawn, but not built. Build it only with the issue its row names. |
 | proposed | Drawn by an agent and waiting for Paul's yes. Don't build it. None today. |
 | not exported | Not picked, or a capture with real members. Don't build it. |
@@ -72,6 +73,7 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 ### Recruitment
 
 - Planned: during a bid vote the room sees only how many have voted. Afterwards only the chair sees the count (2026-11-30).
+- Frapp sends no bid and takes no answer to one. A member marks a prospect Bid given, Said no or Joined, and invites them with the normal invite (2026-12-22, #8823; [`rush.md` § Bids](../../behavior/rush.md#bids)). This replaces Bid extended, Bids out and Accepted on R14Board, R14List, R14Prospect, R14Summary, R14Phones and R15Empty, Bids expire after on R12Chair and R12Phones, Send bids on R15Settings, and the path of someone who gets a bid on O-Paths.
 - What a member sees first is still open. The board is today's default. Paul said he will raise it, so don't ask (2026-11-30).
 
 ### Frapp Intelligence
@@ -90,6 +92,7 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 - The direction is "A seat saved for you", drawn as the house of rooms on every screen, officer checklist included (2026-11-30).
 - The house itself was redrawn as one house front at dusk that never changes shape, with no faces (Paul, 2026-12-22). It stands wherever these boards draw the house of rooms ([`frapp-ui.md` § House](../design-system/frapp-ui.md#house)).
 - A yes to a bid goes straight to the seat, with no second invite email (2026-11-30).
+  - _Changed in #8823 by pdcarlson, 2026-12-22:_ nobody answers a bid in Frapp. Someone given one joins from the normal invite.
 - The front door opens by itself, and Go inside skips the wait. It shows once per member, never on a new phone or in a second chapter (2026-12-01).
 - The sign-in screen was redrawn, and welcome back is one sentence with no chips. M-Phone 1, M-Phone 3 and N-PhoneStates 1 are replaced where they differ (2026-12-18).
 - Your room shows your photo filling the room, with no line saying where the room is and no Class box. M-Join 2 and N-WebDesktop's Web first run are replaced there (2026-12-18).
@@ -228,7 +231,7 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 | [R14Summary](app/R14Summary.html) · [PNG](app/R14Summary.png) | The summary | picked |
 | [R14Signups](app/R14Signups.html) · [PNG](app/R14Signups.png) | Sign-ups, the form and its codes | picked |
 | [R14Phones](app/R14Phones.html) · [PNG](app/R14Phones.png) | Recruitment on the phone | picked; the vote and Prospects on attendance (4 and 5) are **planned** (#7674) |
-| [R15Recruit](app/R15Recruit.html) · [PNG](app/R15Recruit.png) | Bids out, accepted, expired, closing | picked; the vote's result line is **planned** (#7674) |
+| [R15Recruit](app/R15Recruit.html) · [PNG](app/R15Recruit.png) | Bids out, accepted, expired, closing | closing is picked; the bids are superseded (#8823); the vote's result line is **planned** (#7674) |
 | [R14Vote](app/R14Vote.html) · [PNG](app/R14Vote.png) | The bid vote, on the chair's screen | **planned** (#7674) |
 | [R14Attend](app/R14Attend.html) · [PNG](app/R14Attend.png) | Prospects on an event's attendance | **planned** (#7674) |
 | [R14Council](app/R14Council.html) · [PNG](app/R14Council.png) | A council's view of every student | **planned** (#7674) |
@@ -255,12 +258,12 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 | [L-House2](onboarding/L-House2.html) · [PNG](onboarding/L-House2.png) | The invite, in the house | picked |
 | [M-Join](onboarding/M-Join.html) · [PNG](onboarding/M-Join.png) | Joining from an invite | picked |
 | [M-Found](onboarding/M-Found.html) · [PNG](onboarding/M-Found.png) | Founding a chapter | picked |
-| [M-Bid](onboarding/M-Bid.html) · [PNG](onboarding/M-Bid.png) | A yes to a bid | picked |
+| [M-Bid](onboarding/M-Bid.html) · [PNG](onboarding/M-Bid.png) | A yes to a bid | superseded (#8823) |
 | [M-Phone](onboarding/M-Phone.html) · [PNG](onboarding/M-Phone.png) | Back on a new phone | picked; Use your old phone is **planned** (#6565) |
 | [M-Setup](onboarding/M-Setup.html) · [PNG](onboarding/M-Setup.png) | The officer's first-day checklist | **planned** (#6563) |
 | [N-InviteStates](onboarding/N-InviteStates.html) · [PNG](onboarding/N-InviteStates.png) | Other invite cases | picked |
 | [N-PhoneStates](onboarding/N-PhoneStates.html) · [PNG](onboarding/N-PhoneStates.png) | New phone cases | picked; 2 and 3 are **planned** (#6565) |
-| [N-BidStates](onboarding/N-BidStates.html) · [PNG](onboarding/N-BidStates.png) | Bid cases | picked |
+| [N-BidStates](onboarding/N-BidStates.html) · [PNG](onboarding/N-BidStates.png) | Bid cases | superseded (#8823) |
 | [N-WebDesktop](onboarding/N-WebDesktop.html) · [PNG](onboarding/N-WebDesktop.png) | Invite and first run on the web, sign-in on web and desktop | picked; signing in with your phone is **planned** (#6565) |
 | [Main](onboarding/Main.html) · [PNG](onboarding/Main.png) | Overview, round 1 | context |
 | [A-Seat](onboarding/A-Seat.html) · [PNG](onboarding/A-Seat.png) | A seat saved for you | context |
@@ -268,8 +271,8 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 | [F-BringThemIn](onboarding/F-BringThemIn.html) · [PNG](onboarding/F-BringThemIn.png) | Bringing the chapter in | context |
 | [G-Found](onboarding/G-Found.html) · [PNG](onboarding/G-Found.png) | Founding | context |
 | [H-WebDesktop](onboarding/H-WebDesktop.html) · [PNG](onboarding/H-WebDesktop.png) | Web and desktop codes | context |
-| [I-Bid](onboarding/I-Bid.html) · [PNG](onboarding/I-Bid.png) | A bid | context |
-| [I-BidStates](onboarding/I-BidStates.html) · [PNG](onboarding/I-BidStates.png) | Bid cases | context |
+| [I-Bid](onboarding/I-Bid.html) · [PNG](onboarding/I-Bid.png) | A bid | superseded (#8823) |
+| [I-BidStates](onboarding/I-BidStates.html) · [PNG](onboarding/I-BidStates.png) | Bid cases | superseded (#8823) |
 | [J-NewPhone](onboarding/J-NewPhone.html) · [PNG](onboarding/J-NewPhone.png) | A new phone | context |
 | [J-States](onboarding/J-States.html) · [PNG](onboarding/J-States.png) | New phone cases | context |
 

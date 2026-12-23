@@ -1,10 +1,10 @@
-import { NotFoundException } from '@nestjs/common';
 import { TenantService } from './tenant.service';
 import type { ITenantSlugRepository } from '#domain/repositories/tenant-slug.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import type { IChapterRepository } from '#domain/repositories/chapter.repository.interface';
 import type { TenantSlug } from '#domain/entities/tenant-slug.entity';
 import { chapterFixture, memberFixture } from '#test/helpers/entity-fixtures';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 const MINE = 'chapter-mine';
 const THEIRS = 'chapter-theirs';
@@ -109,8 +109,8 @@ describe('TenantService.resolve (ADR-27, #5918)', () => {
   ])('answers %s with the one 404', async (_label, slug) => {
     const failure = await service.resolve('user-1', slug).catch((e) => e);
 
-    expect(failure).toBeInstanceOf(NotFoundException);
-    expect((failure as NotFoundException).getResponse()).toEqual({
+    expect(failure).toBeInstanceOf(NotFoundError);
+    expect((failure as NotFoundError).getResponse()).toEqual({
       code: 'tenant.not_found',
       message: 'No chapter of yours has that address.',
     });

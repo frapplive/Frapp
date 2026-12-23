@@ -1,11 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { ROLE_TIER_REPOSITORY } from '#domain/repositories/role-tier.repository.interface';
 import type { IRoleTierRepository } from '#domain/repositories/role-tier.repository.interface';
 import { RoleTier } from '#domain/entities/role.entity';
@@ -19,6 +12,12 @@ import {
   RbacService,
 } from './rbac.service';
 import { ChapterAuditLogService } from './chapter-audit-log.service';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 /** `target_type` of a tier's audit rows. */
 const AUDIT_TARGET_TYPE = 'role_tier';
@@ -70,12 +69,12 @@ export class RoleTierService {
     // A caller with no tier of their own ranks outside the tiers, and a new
     // tier would rank above them.
     if (!reach.wildcard && !Number.isFinite(reach.rank)) {
-      throw new ForbiddenException(RANK_REFUSAL);
+      throw new NotAllowedError(RANK_REFUSAL);
     }
     assertPermissionsHeld(reach, permissions);
     const position = Math.max(0, ...tiers.map((tier) => tier.position)) + 1;
     if (position > ROLE_TIER_POSITION_MAX) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `A chapter can have at most ${ROLE_TIER_POSITION_MAX} tiers`,
       );
     }
@@ -87,7 +86,7 @@ export class RoleTierService {
       permissions,
     });
     if (!tier) {
-      throw new ConflictException(
+      throw new ConflictError(
         'A tier with that name already exists, or another officer just added one. Reload and try again.',
       );
     }
@@ -134,9 +133,9 @@ export class RoleTierService {
       actorUserId,
     );
     const tier = tiers.find((candidate) => candidate.id === tierId);
-    if (!tier) throw new NotFoundException('Tier not found');
+    if (!tier) throw new NotFoundError('Tier not found');
     if (!canReach(reach, tier.position)) {
-      throw new ForbiddenException(RANK_REFUSAL);
+      throw new NotAllowedError(RANK_REFUSAL);
     }
     // A tier keeps a name it already has, so one named before the check
     // (#4858) can still be re-permissioned without a rename.
@@ -153,9 +152,9 @@ export class RoleTierService {
 
     const updated = await this.tierRepo.update(tierId, chapterId, changes);
     if (updated === null) {
-      throw new ConflictException('A tier with that name already exists');
+      throw new ConflictError('A tier with that name already exists');
     }
-    if (updated === undefined) throw new NotFoundException('Tier not found');
+    if (updated === undefined) throw new NotFoundError('Tier not found');
 
     const diff = diffTier(tier, updated);
     if (Object.keys(diff).length > 0) {
@@ -194,7 +193,7 @@ export class RoleTierService {
       asked.size !== current.length ||
       current.some((id) => !asked.has(id))
     ) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         "tier_ids must list every one of the chapter's tiers once",
       );
     }
@@ -206,13 +205,13 @@ export class RoleTierService {
     // `fixed` is a prefix of `current`: positions ascend, and `canReach` is
     // false exactly for the tiers at or above the caller.
     if (fixed.some((id, index) => tierIds[index] !== id)) {
-      throw new ForbiddenException(RANK_REFUSAL);
+      throw new NotAllowedError(RANK_REFUSAL);
     }
     if (current.every((id, index) => tierIds[index] === id)) return tiers;
 
     const reordered = await this.tierRepo.reorder(chapterId, tierIds, fixed);
     if (reordered === 'stale') {
-      throw new ConflictException(
+      throw new ConflictError(
         "The chapter's tiers changed since this page loaded. Reload and try again.",
       );
     }
@@ -220,7 +219,7 @@ export class RoleTierService {
     // Alumni rank at or below Everyone, so they never reach presidency's claim
     // walk. The database checks it with the tiers and keyed roles locked.
     if (reordered === 'below_everyone') {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'role_tier.below_everyone',
         message:
           'The New members and Alumni tiers stay below the Everyone tier.',
@@ -253,17 +252,17 @@ export class RoleTierService {
       actorUserId,
     );
     const tier = tiers.find((candidate) => candidate.id === tierId);
-    if (!tier) throw new NotFoundException('Tier not found');
+    if (!tier) throw new NotFoundError('Tier not found');
     if (!canReach(reach, tier.position)) {
-      throw new ForbiddenException(RANK_REFUSAL);
+      throw new NotAllowedError(RANK_REFUSAL);
     }
     const hasRoles = roles.some((role) => role.tier_id === tierId);
     const result = hasRoles
       ? 'has_roles'
       : await this.tierRepo.delete(tierId, chapterId);
-    if (result === 'missing') throw new NotFoundException('Tier not found');
+    if (result === 'missing') throw new NotFoundError('Tier not found');
     if (result === 'has_roles') {
-      throw new ConflictException(
+      throw new ConflictError(
         'Move the roles in this tier to another tier before deleting it',
       );
     }
@@ -282,7 +281,7 @@ export class RoleTierService {
 function tierName(name: string): string {
   const trimmed = name.trim();
   if (trimmed === '') {
-    throw new BadRequestException('A tier needs a name');
+    throw new InvalidInputError('A tier needs a name');
   }
   return trimmed;
 }
@@ -290,7 +289,7 @@ function tierName(name: string): string {
 /** A tier's list, distinct and sorted; 400 for the wildcard. */
 function tierPermissions(permissions: readonly string[]): string[] {
   if (permissions.includes(WILDCARD)) {
-    throw new BadRequestException(
+    throw new InvalidInputError(
       'A tier cannot carry the wildcard (*) permission; it moves only through presidency transfer',
     );
   }

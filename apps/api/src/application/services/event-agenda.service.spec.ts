@@ -1,4 +1,3 @@
-import { BadRequestException } from '@nestjs/common';
 import { FRAPP_LINK_NOT_PUBLIC_MESSAGE } from '@repo/validation';
 import { Event } from '#domain/entities/event.entity';
 import {
@@ -7,6 +6,7 @@ import {
   occurrenceRows,
   type EventServiceFixture,
 } from '#test/helpers/event-service.fixture';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 /**
  * An event's agenda and attachments (#4934, `spec/behavior/events.md`
@@ -215,7 +215,7 @@ describe('EventService — agenda and attachments', () => {
       ],
     ])('refuses %s with a 400 naming it', async (_label, extra, message) => {
       await expect(service.create({ ...createBase, ...extra })).rejects.toThrow(
-        new BadRequestException(message),
+        new InvalidInputError(message),
       );
       expect(mockEventRepo.create).not.toHaveBeenCalled();
     });
@@ -235,7 +235,7 @@ describe('EventService — agenda and attachments', () => {
           ],
         }),
       ).rejects.toThrow(
-        new BadRequestException(
+        new InvalidInputError(
           "A document you attached isn't one of this chapter's files any more. Remove it, or attach it again from Chapter Files.",
         ),
       );
@@ -254,7 +254,7 @@ describe('EventService — agenda and attachments', () => {
       ],
     };
     const locked = expect.objectContaining({
-      response: expect.objectContaining({ code: 'event.agenda_locked' }),
+      body: expect.objectContaining({ code: 'event.agenda_locked' }),
     });
 
     beforeEach(() => {
@@ -557,7 +557,7 @@ describe('EventService — agenda and attachments', () => {
       mockEventRepo.updateAtAgendaRevision.mockResolvedValue(null);
       await expect(
         service.removeAgendaItem('evt-1', 'ch-1', 'a1'),
-      ).rejects.toMatchObject({ response: { code: 'event.agenda_stale' } });
+      ).rejects.toMatchObject({ body: { code: 'event.agenda_stale' } });
       expect(mockEventRepo.updateAtAgendaRevision).toHaveBeenCalledTimes(3);
     });
   });
@@ -641,7 +641,7 @@ describe('EventService — agenda and attachments', () => {
             },
           ],
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockDocumentRepo.findByIds).toHaveBeenCalledWith([DOC_ID], 'ch-1');
       expect(mockEventRepo.update).not.toHaveBeenCalled();
     });
@@ -814,7 +814,7 @@ describe('EventService — agenda and attachments', () => {
           }),
         ).rejects.toMatchObject({
           status: 409,
-          response: { code: 'event.agenda_stale' },
+          body: { code: 'event.agenda_stale' },
         });
         expect(mockEventRepo.updateAtAgendaRevision).not.toHaveBeenCalled();
         expect(mockEventRepo.update).not.toHaveBeenCalled();
@@ -831,7 +831,7 @@ describe('EventService — agenda and attachments', () => {
           }),
         ).rejects.toMatchObject({
           status: 409,
-          response: { code: 'event.agenda_stale' },
+          body: { code: 'event.agenda_stale' },
         });
       });
 
@@ -853,7 +853,7 @@ describe('EventService — agenda and attachments', () => {
             agenda_outline: true,
             agenda_revision: 3,
           }),
-        ).rejects.toMatchObject({ response: { code: 'event.agenda_stale' } });
+        ).rejects.toMatchObject({ body: { code: 'event.agenda_stale' } });
       });
 
       it('writes a save without one as before (shipped phone builds)', async () => {
@@ -926,7 +926,7 @@ describe('EventService — agenda and attachments', () => {
             { agenda: mine, agenda_outline: true, agenda_revision: 3 },
             'series',
           ),
-        ).rejects.toMatchObject({ response: { code: 'event.agenda_stale' } });
+        ).rejects.toMatchObject({ body: { code: 'event.agenda_stale' } });
         expect(mockEventRepo.update).not.toHaveBeenCalled();
         expect(mockEventRepo.updateMany).not.toHaveBeenCalled();
       });
@@ -1000,7 +1000,7 @@ describe('EventService — agenda and attachments', () => {
             },
             'series',
           ),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
         expect(mockEventRepo.update.mock.calls).toEqual([
           [
             'child-1',
@@ -1018,7 +1018,7 @@ describe('EventService — agenda and attachments', () => {
       it('still refuses a series edit from an occurrence that carries nothing', async () => {
         await expect(
           service.update('child-1', 'ch-1', {}, 'series'),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
         expect(mockEventRepo.update).not.toHaveBeenCalled();
       });
 

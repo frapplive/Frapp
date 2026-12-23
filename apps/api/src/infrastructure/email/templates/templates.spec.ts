@@ -4,25 +4,22 @@ import {
   councilWaitingEmail,
 } from './council-review.email';
 import { renderEmail } from '../layout/email-layout';
-import { bidConfirmEmail } from './bid-confirm.email';
-import { bidEmail } from './bid.email';
 import { interestFormCodeEmail } from './interest-form-code.email';
 import { interestFormPushedUpEmail } from './interest-form-pushed-up.email';
 import { councilFormReceiptEmail } from './council-form-receipt.email';
+import { councilSchoolShareEmail } from './council-school-share.email';
 import { interestFormReceiptEmail } from './interest-form-receipt.email';
 import { inviteEmail } from './invite.email';
 import { schoolCodeEmail } from './school-code.email';
 import { waitlistJoinedEmail } from './waitlist.email';
 
 const to = 'leo@example.edu';
-const bid = {
-  to,
-  bidUrl: 'https://app.frapp.live/bid#t',
-  chapterName: 'Northfield',
-  firstName: 'Leo',
-  className: 'Spring 2027',
-  expiresAt: '2027-02-15T17:00:00.000Z',
-  extenderFirstName: 'Dev',
+const schoolShare = {
+  to: 'fsl@northfield.edu',
+  councilName: 'Interfraternity Council',
+  sharedBy: 'Jordan Reyes',
+  pieces: ['numbers' as const, 'names' as const, 'joined' as const],
+  pageUrl: 'https://app.frapp.live/school',
 };
 
 /** Every email, with the chapter that sends it (null: none does). */
@@ -117,18 +114,6 @@ const emails = [
     }),
     'Northfield',
   ],
-  [
-    'bid confirm',
-    bidConfirmEmail({
-      to,
-      confirmUrl: 'https://x/c',
-      chapterName: 'Northfield',
-      recorderName: null,
-      expiresInDays: null,
-    }),
-    'Northfield',
-  ],
-  ['bid', bidEmail(bid, null), 'Northfield'],
   ['waitlist', waitlistJoinedEmail({ to, foundingCount: 25 }), null],
   [
     'council waiting',
@@ -136,6 +121,7 @@ const emails = [
     null,
   ],
   ['council approved', councilDecisionEmail(decision), null],
+  ['council school share', councilSchoolShareEmail(schoolShare), null],
 ] as const;
 
 describe('the onboarding emails in the new look (#6566)', () => {
@@ -158,29 +144,6 @@ describe('the onboarding emails in the new look (#6566)', () => {
   it.each(emails)('%s has no Greek letters and no emoji', (_, content) => {
     const { html, text } = renderEmail(content);
     expect(`${html}${text}`).not.toMatch(/[Ͱ-Ͽ\u{1F300}-\u{1FAFF}☀-➿]/u);
-  });
-
-  it('says the bid email’s lines, with its picture first when there is one', () => {
-    expect(renderEmail(bidEmail(bid, null)).text.split('\n\n')).toEqual([
-      'Northfield',
-      'Leo, the people you met at Northfield saved you a room in the Spring 2027 class.',
-      'Open your bid: https://app.frapp.live/bid#t',
-      'Open until February 15 · Dev',
-      'This bid comes from the members of Northfield.',
-      'Sent by Frapp for Northfield',
-    ]);
-    const pictured = renderEmail(
-      bidEmail(bid, {
-        width: 432,
-        height: 313,
-        counts: { home: 30, total: 47, yours: 'seat' },
-      }),
-    );
-    expect(pictured.text.split('\n\n')[1]).toBe(
-      "Northfield's house: 30 of 47 are home, and a room waiting for you in the Spring 2027 class.",
-    );
-    expect(pictured.html).toContain('src="cid:house"');
-    expect(renderEmail(bidEmail(bid, null)).html).not.toContain('cid:');
   });
 
   // Words unchanged from before the new look (#6566), each pinned in full
@@ -291,26 +254,6 @@ describe('the onboarding emails in the new look (#6566)', () => {
     ).toMatch(/^You're on the chapter's list\n/);
   });
 
-  it('keeps the bid confirmation in its words', () => {
-    const content = bidConfirmEmail({
-      to,
-      confirmUrl: 'https://x/c',
-      chapterName: 'FIJI',
-      recorderName: 'Chris',
-      expiresInDays: 7,
-    });
-    expect(content.subject).toBe("Confirm you accepted FIJI's bid");
-    expect(renderEmail(content).text).toBe(
-      [
-        'FIJI',
-        "Chris from FIJI recorded that you accepted their bid. If that's right, confirm it with one tap. If it isn't, ignore this email and nothing changes.",
-        'Confirm my acceptance: https://x/c',
-        "The bid expires in 7 days if it isn't confirmed.",
-        'Sent by Frapp for FIJI',
-      ].join('\n\n'),
-    );
-  });
-
   it('tells the team what there is to check a council by (#8756)', () => {
     const { subject, text } = renderEmail(
       councilWaitingEmail({ review: councilReview, reviewUrl }),
@@ -366,5 +309,14 @@ describe('the onboarding emails in the new look (#6566)', () => {
     );
     expect(asked.subject).toBe("We couldn't confirm your council");
     expect(asked.text).toContain('is still pending. Send us');
+  });
+
+  it('tells a school address who shared what, and which address opens it', () => {
+    const { subject, text } = renderEmail(councilSchoolShareEmail(schoolShare));
+    expect(subject).toBe('Interfraternity Council shared its page with you');
+    expect(text).toContain(
+      'Jordan Reyes added you. You can see numbers, names and who joined. Sign in with this address, fsl@northfield.edu.',
+    );
+    expect(text).toContain('Open: https://app.frapp.live/school');
   });
 });

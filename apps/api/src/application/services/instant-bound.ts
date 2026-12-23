@@ -1,8 +1,8 @@
-import { BadRequestException } from '@nestjs/common';
 import {
   ISO_INSTANT_MESSAGE,
   parseIsoInstant,
 } from '#domain/constants/iso-instant';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 /**
  * Epoch milliseconds for a caller-supplied bound, or `undefined` when the
@@ -50,7 +50,7 @@ export function instantOrThrow(
   if (value === undefined) return undefined;
   const epoch = parseIsoInstant(value);
   if (epoch === null) {
-    throw new BadRequestException(`${label} ${ISO_INSTANT_MESSAGE}`);
+    throw new InvalidInputError(`${label} ${ISO_INSTANT_MESSAGE}`);
   }
   return epoch;
 }

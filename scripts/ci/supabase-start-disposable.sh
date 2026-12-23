@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Start the disposable Supabase stack a CI job applies migrations to (#2609).
 #
-# Five jobs start one: migration-drift-gate.yml's `migration-replay` (a required
+# Four jobs start one: migration-drift-gate.yml's `migration-replay` (a required
 # check on every PR that touches supabase/migrations/), _deploy.yml's
-# production rehearsal, db-backup.yml's `restore-production` (#8663), ci.yml's
-# `api-integration-tests` (#1568, the API's live-PostgREST suite), and ci.yml's
-# `web-app-walk` (#8054), whose walks also need auth, storage (the demo seed
+# production rehearsal, db-backup.yml's `restore-production` (#8663), and
+# ci.yml's `web-app-walk` (#8054), which runs the API's live database tests
+# (#1568) and then the walks, which also need auth, storage (the demo seed
 # uploads files) and realtime (the app they walk subscribes). All call this
 # script, so they start the same stack.
 # The exclusion list is part of what a rehearsal rehearses, and a second copy of

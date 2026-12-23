@@ -1,10 +1,10 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { ChatBlockService } from './chat-block.service';
 import { CHAT_MEMBER_BLOCK_REPOSITORY } from '#domain/repositories/chat-moderation.repository.interface';
 import type { IChatMemberBlockRepository } from '#domain/repositories/chat-moderation.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import { SYSTEM_SENDER_ID } from '#domain/constants/chat';
+import { InvalidInputError, NotFoundError } from '#domain/errors/domain-error';
 
 /**
  * `spec/behavior/chat/README.md` § Report and block — the block half.
@@ -109,7 +109,7 @@ describe('ChatBlockService', () => {
       // behaviour would be worse than the error: masking your own messages from
       // yourself reads as data loss, not as a block.
       await expect(service.blockMember(CHAPTER, ME, ME)).rejects.toThrow(
-        BadRequestException,
+        InvalidInputError,
       );
       expect(blockRepo.create).not.toHaveBeenCalled();
     });
@@ -120,7 +120,7 @@ describe('ChatBlockService', () => {
       // with nothing rendering as "blocked" to explain why.
       await expect(
         service.blockMember(CHAPTER, ME, SYSTEM_SENDER_ID),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(blockRepo.create).not.toHaveBeenCalled();
     });
 
@@ -131,7 +131,7 @@ describe('ChatBlockService', () => {
       memberRepo.findByUserAndChapter.mockResolvedValue(null);
 
       await expect(service.blockMember(CHAPTER, ME, THEM)).rejects.toThrow(
-        NotFoundException,
+        NotFoundError,
       );
       expect(blockRepo.create).not.toHaveBeenCalled();
     });

@@ -1,11 +1,4 @@
-import {
-  ConflictException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { STANDARDS_MEETING_TYPE, type MeetingType } from '@repo/validation';
 import { MEETING_MINUTES_REQUEST_REPOSITORY } from '#domain/repositories/meeting-minutes-request.repository.interface';
 import type { IMeetingMinutesRequestRepository } from '#domain/repositories/meeting-minutes-request.repository.interface';
@@ -20,6 +13,11 @@ import { EventService } from './event.service';
 import { MeetingService } from './meeting.service';
 import { NotificationService } from './notification.service';
 import { RbacService } from './rbac.service';
+import {
+  ConflictError,
+  NotFoundError,
+  UnavailableError,
+} from '#domain/errors/domain-error';
 
 /** At most one reminder per meeting this often, however many members ask. */
 export const MINUTES_REQUEST_COOLDOWN_SECONDS = 24 * 60 * 60;
@@ -142,7 +140,7 @@ export class MeetingMinutesRequestService {
     } catch (error) {
       await this.release(chapterId, meeting.id, userId);
       // A 5xx: the exception filter reports it, with this cause.
-      throw new ServiceUnavailableException(
+      throw new UnavailableError(
         {
           code: 'meeting.request_not_sent',
           message: 'The reminder couldn’t be sent. Try again in a moment.',
@@ -174,7 +172,7 @@ export class MeetingMinutesRequestService {
     const event = await this.events
       .findById(meeting.event_id, chapterId)
       .catch((error: unknown) => {
-        if (error instanceof NotFoundException) return null;
+        if (error instanceof NotFoundError) return null;
         throw error;
       });
     if (!event) return { ok: false, reason: 'hidden' };
@@ -279,20 +277,20 @@ export class MeetingMinutesRequestService {
 
 function refusal(reason: 'hidden' | 'posted' | 'not_over'): Error {
   if (reason === 'posted') {
-    return new ConflictException({
+    return new ConflictError({
       code: 'meeting.already_posted',
       message: 'These minutes are already posted.',
     });
   }
   if (reason === 'not_over') {
-    return new ConflictException({
+    return new ConflictError({
       code: 'meeting.not_over',
       message: 'You can ask for the minutes once the meeting has ended.',
     });
   }
   // The same 404 as a missing id, so a member the event leaves out can't
   // learn that it has minutes.
-  return new NotFoundException('Minutes not found');
+  return new NotFoundError('Minutes not found');
 }
 
 /**

@@ -3,7 +3,8 @@ import {
   rushCardMark,
   type RushPipelineCandidate,
 } from "@repo/hooks";
-import { RUSH_CLOSED_REASON_LABELS } from "@repo/validation";
+import { RUSH_ACTION_WORDS } from "@repo/hooks/rush-prospect-actions";
+import { CircleButton } from "../ui/day-list";
 import { Face } from "../ui/face";
 import type { MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
@@ -13,9 +14,8 @@ import { StatusSymbol } from "../ui/status-symbol";
  * Prospect rows on the phone (R14Phones, phone 1): the prospect's face, the
  * name, and one quiet line (`rushCardLine`, the board card's line on web);
  * at the end the board card's one symbol (`rushCardMark`): a follow-up due,
- * someone else who may be them, or gone quiet, with its word on a press. A closed
- * prospect's line is why they were closed, as the Closed chip on the
- * chair's board lists them. A row opens the prospect.
+ * someone else who may be them, or gone quiet, with its word on a press; then
+ * the ring that marks someone given a bid joined. A row opens the prospect.
  */
 export function ProspectRows({
   candidates,
@@ -24,6 +24,7 @@ export function ProspectRows({
   closed = false,
   onOpen,
   menuFor,
+  onMarkJoined,
 }: {
   candidates: readonly RushPipelineCandidate[];
   staleDays: number;
@@ -34,29 +35,38 @@ export function ProspectRows({
   onOpen: (candidate: RushPipelineCandidate) => void;
   /** A row's long-press menu (the chair's Move to), when it has one. */
   menuFor?: (candidate: RushPipelineCandidate) => MenuEntry[] | undefined;
+  /** Marks a row's prospect joined, or `null` for a row without the ring. */
+  onMarkJoined?: (candidate: RushPipelineCandidate) => (() => void) | null;
 }) {
   return (
     <Group>
       {candidates.map((candidate) => {
         const mark = rushCardMark(candidate, staleDays, today, closed);
-        const line =
-          candidate.closed_reason != null
-            ? RUSH_CLOSED_REASON_LABELS[candidate.closed_reason]
-            : rushCardLine(candidate, today);
-        // The line already says a bid's acceptance waits to be confirmed.
-        const shown = mark?.kind === "waiting" ? null : mark;
+        const line = rushCardLine(candidate, today);
+        const markJoined = onMarkJoined?.(candidate) ?? null;
         return (
           <Row
             key={candidate.id}
             lead={<Face name={candidate.display_name} />}
             title={candidate.display_name}
             meta={line}
-            label={[candidate.display_name, line, shown?.word]
+            label={[candidate.display_name, line, mark?.word]
               .filter(Boolean)
               .join(", ")}
             trailing={
-              shown ? (
-                <StatusSymbol status={shown.status} word={shown.word} />
+              mark || markJoined ? (
+                <>
+                  {mark ? (
+                    <StatusSymbol status={mark.status} word={mark.word} />
+                  ) : null}
+                  {markJoined ? (
+                    <CircleButton
+                      label={`${RUSH_ACTION_WORDS.joined}: ${candidate.display_name}`}
+                      track="stage-board: mark joined"
+                      onPress={markJoined}
+                    />
+                  ) : null}
+                </>
               ) : null
             }
             menu={menuFor?.(candidate)}

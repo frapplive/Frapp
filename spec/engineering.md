@@ -31,9 +31,9 @@ Held by: dependency-cruiser's `api-*` rules, `no-as-never.spec.ts`, `tenant-scop
 - To tell another service's refusal from a failure, use `isRefusal(error)`, never `instanceof HttpException`.
 - A success returns the DTO itself, with no envelope.
 - A client shows a failure through `errorCopy` in `@repo/hooks`, never the server's own text, and branches with `codeOf` and `statusOf` from `@repo/api-sdk`, never `instanceof Error`.
-- Files in `apps/api/nest-exception-baseline.json` still throw Nest exceptions. They convert together, with `node scripts/codemods/domain-errors.mjs`, never one service at a time: services that catch each other's refusals by class break when only one side moves. Before a new throw, check whether another service catches it by class.
+- Services catch each other's refusals by class, so before a new throw, check whether another service catches it.
 
-Held by: `domain-error-parity.spec.ts`, `api-error-codes.spec.ts`, `supabase-query-error-throws.spec.ts`, `rethrown-server-error-cause.spec.ts`, and the lint rules `frapp/no-bare-error-throw` and `frapp/no-nest-exception-in-core`. A file added to the baseline while it is under its ceiling is caught only in review.
+Held by: `domain-error-parity.spec.ts`, `api-error-codes.spec.ts`, `supabase-query-error-throws.spec.ts`, `rethrown-server-error-cause.spec.ts`, and the lint rules `frapp/no-bare-error-throw` and `frapp/no-nest-exception-in-core`.
 
 ### 4. Access checks
 

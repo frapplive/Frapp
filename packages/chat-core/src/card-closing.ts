@@ -61,7 +61,7 @@ export function isCardOrganizer(
 /**
  * Whether the viewer is offered Close on this card: it is on the server and
  * not deleted (`canActOnMessage`), still open, and the viewer posted it or
- * holds `channels:manage` ({@link isCardOrganizer}). The API enforces it (`ChatService.closeCard`,
+ * holds `channels:manage` ({@link isCardOrganizer}). The API enforces it (`ChatCardService.closeCard`,
  * `PollService.close`); this only keeps the card honest. A poll also needs
  * its module on (`canClosePoll` in `./polls`).
  */

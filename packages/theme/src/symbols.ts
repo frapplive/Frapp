@@ -58,6 +58,8 @@ export const SYMBOLS = {
   photos: "images",
   recruitment: "handshake",
   council: "landmark",
+  // Someone at the school a council shares with (#8827).
+  school: "graduation-cap",
   settings: "settings",
   news: "gift",
   notifications: "bell",
@@ -89,7 +91,6 @@ export const SYMBOLS = {
   send: "arrow-up",
   reply: "reply",
   thread: "message-square",
-  threadReply: "message-square-reply",
   forward: "forward",
   copy: "copy",
   duplicate: "copy-plus",

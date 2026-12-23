@@ -1,4 +1,3 @@
-import { ConflictException } from '@nestjs/common';
 import { TestingModule } from '@nestjs/testing';
 import { createUnguardedTestingModule } from '#test/helpers/guard-stubs.factory';
 import { MemberController } from './member.controller';
@@ -13,6 +12,7 @@ import {
   UpdateMemberRolesDto,
   UpdateOnboardingDto,
 } from '../dtos/member.dto';
+import { ConflictError } from '#domain/errors/domain-error';
 
 describe('MemberController', () => {
   let controller: MemberController;
@@ -269,7 +269,7 @@ describe('MemberController', () => {
 
       await expect(
         controller.updateRoles('chapter-1', 'user-1', 'member-1', dto),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
       expect(memberService.updateRoles).not.toHaveBeenCalled();
     });
   });

@@ -59,7 +59,6 @@ type RushBidFields = Pick<
   | "bid_answered_via"
   | "bid_rescind_reason"
   | "bid_invite_sent"
-  | "bid_disowned_at"
 >;
 
 /** A prospect's bid fields with no bid out. */
@@ -76,7 +75,6 @@ export const RUSH_NO_BID: RushBidFields = {
   bid_answered_via: null,
   bid_rescind_reason: null,
   bid_invite_sent: null,
-  bid_disowned_at: null,
 };
 
 /**
@@ -123,6 +121,8 @@ export function rushCandidateFixture(
     follow_up_user_name: null,
     possible_duplicate_id: null,
     sign_up: null,
+    withdrew: false,
+    invite: null,
     ...RUSH_NO_BID,
     ...over,
   };

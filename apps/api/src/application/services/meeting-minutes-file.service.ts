@@ -1,12 +1,4 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-  type OnModuleInit,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import {
   MEETING_MINUTES_FILE_REPOSITORY,
   type IMeetingMinutesFileRepository,
@@ -34,6 +26,11 @@ import {
 } from './chapter-upload';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { stripUploadedPhotoMetadata } from './uploaded-photo-metadata';
+import {
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 /**
  * How old an upload nobody confirmed must be before a later upload or
@@ -170,7 +167,7 @@ export class MeetingMinutesFileService implements OnModuleInit {
     const prefix = `${minutesFilePrefix(chapterId, meetingId)}/`;
     const uploadId = mintedUploadId(prefix, storagePath);
     if (uploadId === null) {
-      throw new BadRequestException('That upload is not for these minutes');
+      throw new InvalidInputError('That upload is not for these minutes');
     }
     await assertUploadedPathUnder(
       this.storage,
@@ -224,7 +221,7 @@ export class MeetingMinutesFileService implements OnModuleInit {
     if (!(await this.canEdit(chapterId, meetingId, userId))) {
       const row = await this.files.find(chapterId, meetingId);
       if (!row || row.uploaded_by !== userId) {
-        throw new ForbiddenException(
+        throw new NotAllowedError(
           'Only whoever can edit these minutes, or the member who uploaded the file, can remove it.',
         );
       }
@@ -247,7 +244,7 @@ export class MeetingMinutesFileService implements OnModuleInit {
     userId: string,
   ): Promise<void> {
     if (!(await this.meetings.canRead(chapterId, meetingId, userId))) {
-      throw new NotFoundException('Minutes not found');
+      throw new NotFoundError('Minutes not found');
     }
   }
 
@@ -260,10 +257,7 @@ export class MeetingMinutesFileService implements OnModuleInit {
       await this.meetings.editableBy(chapterId, meetingId, userId);
       return true;
     } catch (error) {
-      if (
-        error instanceof ForbiddenException ||
-        error instanceof NotFoundException
-      ) {
+      if (error instanceof NotAllowedError || error instanceof NotFoundError) {
         return false;
       }
       throw error;

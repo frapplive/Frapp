@@ -1,8 +1,3 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
 import { TASK_PEOPLE_MAX } from '@repo/validation';
 import {
   TASK_SUGGESTION_DESCRIPTION_MAX_LENGTH,
@@ -12,6 +7,11 @@ import {
   taskChangeView,
   taskWithGuess,
 } from './ai-suggestion-task-kind';
+import {
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const MEMBER = '44444444-4444-4444-8444-444444444444';
 
@@ -146,7 +146,7 @@ describe('TaskSuggestionKind (#4309)', () => {
       description: null,
     });
     expect(() => kind.applyEdits(base, { title: '  ' })).toThrow(
-      BadRequestException,
+      InvalidInputError,
     );
   });
 
@@ -461,7 +461,7 @@ describe('TaskSuggestionKind (#4309)', () => {
           source: MEETING,
         }),
       ).rejects.toMatchObject({
-        response: { code: 'ai.suggestion.incomplete' },
+        body: { code: 'ai.suggestion.incomplete' },
       });
       expect(create).not.toHaveBeenCalled();
     });
@@ -480,7 +480,7 @@ describe('TaskSuggestionKind (#4309)', () => {
           source: MEETING,
         }),
       ).rejects.toMatchObject({
-        response: { code: 'ai.suggestion.incomplete' },
+        body: { code: 'ai.suggestion.incomplete' },
       });
       expect(create).not.toHaveBeenCalled();
     });
@@ -506,7 +506,7 @@ describe('TaskSuggestionKind (#4309)', () => {
           source: MEETING,
         }),
       ).rejects.toMatchObject({
-        response: { code: 'ai.suggestion.incomplete' },
+        body: { code: 'ai.suggestion.incomplete' },
       });
       expect(nobody.create).not.toHaveBeenCalled();
     });
@@ -778,7 +778,7 @@ describe('TaskSuggestionKind (#4309)', () => {
       ).not.toHaveProperty('recurrence_rule');
       expect(() =>
         kind.applyEdits(base, { recurrence_rule: 'every week' }),
-      ).toThrow(BadRequestException);
+      ).toThrow(InvalidInputError);
     });
 
     it('refuses to accept a repeat for several people, with no day, or from a tier', () => {
@@ -860,7 +860,7 @@ describe('TaskSuggestionKind (#4309)', () => {
         kind.applyEdits(kind.normalizeProposal({ title: 'A' })!, {
           existing_task_id: 'not-an-id',
         }),
-      ).toThrow(BadRequestException);
+      ).toThrow(InvalidInputError);
     });
 
     it('still counts a changed title as an edit', () => {
@@ -926,7 +926,7 @@ describe('TaskSuggestionKind (#4309)', () => {
         {
           findById: jest
             .fn()
-            .mockRejectedValue(new NotFoundException('Event not found')),
+            .mockRejectedValue(new NotFoundError('Event not found')),
           assertMayCreate: jest.fn().mockResolvedValue(undefined),
         } as never,
       );
@@ -940,7 +940,7 @@ describe('TaskSuggestionKind (#4309)', () => {
           userId: 'officer-1',
           payload,
         }),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it('refuses an officer who may not make events, and makes nothing', async () => {
@@ -955,7 +955,7 @@ describe('TaskSuggestionKind (#4309)', () => {
           findById,
           assertMayCreate: jest
             .fn()
-            .mockRejectedValue(new ForbiddenException('No events')),
+            .mockRejectedValue(new NotAllowedError('No events')),
         } as never,
       );
       const payload = linking.applyEdits(
@@ -969,7 +969,7 @@ describe('TaskSuggestionKind (#4309)', () => {
           payload,
           enabledModules: { events: false },
         }),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(findById).not.toHaveBeenCalled();
     });
 
@@ -998,13 +998,13 @@ describe('TaskSuggestionKind (#4309)', () => {
       const base = kind.normalizeProposal({ title: 'A' })!;
       expect(() =>
         kind.applyEdits(base, { existing_event_id: 'nope' }),
-      ).toThrow(BadRequestException);
+      ).toThrow(InvalidInputError);
       expect(() =>
         kind.applyEdits(base, {
           existing_event_id: EVENT,
           existing_task_id: EVENT,
         }),
-      ).toThrow(BadRequestException);
+      ).toThrow(InvalidInputError);
     });
 
     it("reads the event's name, description and day for the change log", async () => {

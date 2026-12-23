@@ -1,4 +1,3 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { InterestFormService } from './interest-form.service';
 import { AffiliationService } from './affiliation.service';
 import type { IAffiliationRepository } from '#domain/repositories/affiliation.repository.interface';
@@ -6,6 +5,7 @@ import type { IChapterRepository } from '#domain/repositories/chapter.repository
 import type { ISchoolRepository } from '#domain/repositories/school.repository.interface';
 import type { CouncilChapter } from '#domain/entities/council-chapter.entity';
 import type { SchoolChapter } from '#domain/entities/school.entity';
+import { ConflictError, NotFoundError } from '#domain/errors/domain-error';
 
 const CHAPTER = 'chapter-1';
 const COUNCIL = 'council-1';
@@ -248,12 +248,12 @@ describe('AffiliationService — the chapter side', () => {
     const { service, repo, schools } = setup();
     repo.proposeSchoolLink.mockResolvedValue(false);
     await expect(service.linkSchool(CHAPTER, ACTOR, SCHOOL)).rejects.toThrow(
-      ConflictException,
+      ConflictError,
     );
 
     schools.findById.mockResolvedValue({ ...school, status: 'suspended' });
     await expect(service.linkSchool(CHAPTER, ACTOR, SCHOOL)).rejects.toThrow(
-      NotFoundException,
+      NotFoundError,
     );
   });
 
@@ -283,17 +283,17 @@ describe('AffiliationService — the chapter side', () => {
 
     await expect(
       service.decideForChapter(CHAPTER, ACTOR, 'cl-other', 'accepted'),
-    ).rejects.toThrow(NotFoundException);
+    ).rejects.toThrow(NotFoundError);
     expect(repo.findChapterLink).toHaveBeenCalledWith(CHAPTER, 'cl-other');
     expect(repo.setCouncilLinkStatus).not.toHaveBeenCalled();
   });
 
   it.each([
-    ['no_shared_school', 'affiliation.no_shared_school', ConflictException],
-    ['invalid_transition', 'affiliation.invalid_transition', ConflictException],
-    ['exists', 'affiliation.exists', ConflictException],
-    ['wrong_kind', 'affiliation.not_found', NotFoundException],
-    ['not_found', 'affiliation.not_found', NotFoundException],
+    ['no_shared_school', 'affiliation.no_shared_school', ConflictError],
+    ['invalid_transition', 'affiliation.invalid_transition', ConflictError],
+    ['exists', 'affiliation.exists', ConflictError],
+    ['wrong_kind', 'affiliation.not_found', NotFoundError],
+    ['not_found', 'affiliation.not_found', NotFoundError],
   ])('maps the database refusal %s to %s', async (reason, code, Exception) => {
     const { service, repo } = setup();
     repo.setCouncilLinkStatus.mockResolvedValue({ ok: false, reason });
@@ -303,7 +303,7 @@ describe('AffiliationService — the chapter side', () => {
       .catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(Exception);
-    expect((error as ConflictException).getResponse()).toMatchObject({
+    expect((error as ConflictError).getResponse()).toMatchObject({
       code,
     });
   });

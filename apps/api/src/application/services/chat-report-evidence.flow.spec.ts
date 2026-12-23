@@ -1,6 +1,5 @@
-import { ConflictException } from '@nestjs/common';
 import { ChatReportService } from './chat-report.service';
-import { ChatService } from './chat.service';
+import { ChatEditService } from './chat-edit.service';
 import { ChatAttachmentService } from './chat-attachment.service';
 import type { ChannelAccessService } from './channel-access.service';
 import type { NotificationService } from './notification.service';
@@ -19,16 +18,17 @@ import {
   inB,
   type TenantHarness,
 } from '#test/helpers/tenant-scope.harness';
+import { ConflictError } from '#domain/errors/domain-error';
 
 /**
  * A reported photo survives its sender's delete and is released when the
  * report resolves (#2481), as one chain through the real services.
  *
  * The unit specs each mock the layer beside them: `chat-report.service.spec`
- * mocks `ChatService`, and `chat.service.spec` mocks the report repository.
+ * mocks `ChatEditService`, and `chat-edit.service.spec` mocks the report repository.
  * Neither would notice the snapshot `fileReport` stores failing to reach the
  * purge's hold or `resolveReport`'s release. So this runs the real
- * `ChatReportService` and `ChatService` over the real report and attachment
+ * `ChatReportService` and `ChatEditService` over the real report and attachment
  * repositories, on the tenant harness, with Storage kept in memory. Channel
  * access, the roster and notifications are stubbed: they decide who may act,
  * which their own specs cover, not what happens to the files.
@@ -53,7 +53,7 @@ describe('Reported attachment evidence, end to end (#2481)', () => {
   let stored: Set<string>;
   let messages: Map<string, ChatMessage>;
   let reports: ChatReportService;
-  let chat: ChatService;
+  let chat: ChatEditService;
   let attachments: ChatAttachmentService;
 
   const attachmentRow = (id: string, messageId: string, path: string) => ({
@@ -187,22 +187,15 @@ describe('Reported attachment evidence, end to end (#2481)', () => {
       // No scheduled message names these files (#4971).
       { findPathsInUse: async () => [] } as never,
     );
-    chat = new ChatService(
+    chat = new ChatEditService(
       { findById: jest.fn(async () => ({ id: CHANNEL })) } as never,
       messageRepo,
-      unused,
-      unused,
-      unused,
-      unused,
-      unused,
-      unused,
       unused,
       attachments,
       unused,
       unused,
-      unused,
-      unused,
       { wake: () => undefined } as never,
+      unused,
     );
     const channelAccess = {
       assertMessageAccess: jest.fn(async (id: string) => messages.get(id)),
@@ -258,7 +251,7 @@ describe('Reported attachment evidence, end to end (#2481)', () => {
     expect(row.evidence_released_at).not.toBeNull();
     await expect(
       reports.listReportEvidence(filed.id, CHAPTER_A, OFFICER),
-    ).rejects.toThrow(ConflictException);
+    ).rejects.toThrow(ConflictError);
   });
 
   it('deletes nothing when a report over a live message is dismissed, and the later delete purges', async () => {

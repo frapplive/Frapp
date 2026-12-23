@@ -33,11 +33,8 @@ import {
 } from "./calendar-panel";
 import { taskPagePath } from "../tasks/task-paths";
 import { Button } from "../ui/button";
-import { cn } from "../ui/cn";
-import { TaskCircle } from "../ui/day-list";
+import { CircleButton, TaskCircle } from "../ui/day-list";
 import { Face, FaceStack } from "../ui/face";
-import { FOCUS_CLASS } from "../ui/focus";
-import { HoverWord } from "../ui/hover-word";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { scrollWithin } from "../ui/scroll-within";
@@ -329,13 +326,6 @@ function SuggestedRow({
   );
 }
 
-// Raised over the row's stretched target (`Row`), so the press is the
-// tick's and not the row's.
-const TICK_CLASS = cn(
-  "fr:relative fr:z-sticky fr:grid fr:cursor-pointer fr:place-items-center fr:rounded-full fr:border-0 fr:bg-transparent fr:p-0",
-  FOCUS_CLASS,
-);
-
 /**
  * The circle on one's own task as a press (R2Schedule's circle): Mark done
  * on an open one, Mark not done on a done one that can still be taken back.
@@ -352,23 +342,19 @@ function Tick({
 }) {
   const hold = usePaidWriteHold();
   return (
-    <HoverWord
+    <CircleButton
       word={done ? TASK_VIEW_WORDS.untickWord : TASK_VIEW_WORDS.tickWord}
-    >
-      <button
-        type="button"
-        aria-label={
-          done
-            ? TASK_VIEW_WORDS.untick(task.title)
-            : TASK_VIEW_WORDS.tick(task.title)
-        }
-        disabled={hold.hold !== null}
-        className={TICK_CLASS}
-        onClick={() => onPress(task)}
-      >
-        <TaskCircle overdue={!done && rowIsOverdue(task)} done={done} />
-      </button>
-    </HoverWord>
+      label={
+        done
+          ? TASK_VIEW_WORDS.untick(task.title)
+          : TASK_VIEW_WORDS.tick(task.title)
+      }
+      track={done ? "tasks: mark not done" : "tasks: mark done"}
+      overdue={!done && rowIsOverdue(task)}
+      done={done}
+      disabled={hold.hold !== null}
+      onPress={() => onPress(task)}
+    />
   );
 }
 

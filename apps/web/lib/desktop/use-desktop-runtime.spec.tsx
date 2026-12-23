@@ -16,6 +16,9 @@ const state = vi.hoisted(() => ({
   restartParkedReads: vi.fn(() => Promise.resolve()),
   settings: undefined as unknown,
   updateSettings: vi.fn(),
+  chatUp: false,
+  noticesUp: false,
+  landed: true,
 }));
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
@@ -33,11 +36,21 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 }));
 const sentry = vi.hoisted(() => ({ setTag: vi.fn(), captureMessage: vi.fn() }));
 vi.mock("@sentry/nextjs", () => sentry);
-vi.mock("@tanstack/react-query", () => ({
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
   useQueryClient: () => ({ invalidateQueries: state.invalidateQueries }),
 }));
 vi.mock("./parked-reads", () => ({
   restartParkedReads: state.restartParkedReads,
+  readsLanded: () => state.landed,
+}));
+vi.mock("@repo/hooks/chat-feed", () => ({ isChatFeedUp: () => state.chatUp }));
+vi.mock("@/lib/realtime/use-realtime-table", () => ({
+  isRealtimeTableLive: (table: string, scopeId: string) =>
+    table === "notifications" && scopeId === "user-1" && state.noticesUp,
+}));
+vi.mock("@/lib/auth/use-frapp-user", () => ({
+  useFrappUser: () => ({ userId: "user-1" }),
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push }),
@@ -47,7 +60,12 @@ vi.mock("@/lib/notifications/deep-link", () => ({
 }));
 
 import { DesktopRuntime } from "./desktop-runtime";
-import { DESKTOP_REFRESH_MS, useDesktopRuntime } from "./use-desktop-runtime";
+import {
+  DESKTOP_ASLEEP_MS,
+  DESKTOP_QUIET_ROUNDS,
+  DESKTOP_REFRESH_MS,
+  useDesktopRuntime,
+} from "./use-desktop-runtime";
 
 const shown: FakeNotification[] = [];
 class FakeNotification {
@@ -92,6 +110,9 @@ beforeEach(() => {
   state.channels = [];
   state.chapterId = "ch-1";
   state.settings = undefined;
+  state.chatUp = false;
+  state.noticesUp = false;
+  state.landed = true;
 });
 
 afterEach(() => {
@@ -290,7 +311,7 @@ describe("useDesktopRuntime", () => {
     expect(shown[0]!.closed).toBe(true);
   });
 
-  it("reads the list and the counts again every minute, whatever realtime says", async () => {
+  it("reads the list and the counts again every minute while a live feed is down", async () => {
     vi.useFakeTimers();
     try {
       const { unmount } = renderHook(() => useDesktopRuntime());
@@ -306,6 +327,75 @@ describe("useDesktopRuntime", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe("while both live feeds are up (#8804)", () => {
+    const rounds = (count: number) =>
+      vi.advanceTimersByTimeAsync(count * DESKTOP_REFRESH_MS);
+    const reads = () => state.invalidateLists.mock.calls.length;
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      state.chatUp = true;
+      state.noticesUp = true;
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it("reads once at first, then every five minutes", async () => {
+      renderHook(() => useDesktopRuntime());
+      await rounds(1);
+      expect(reads()).toBe(1);
+      await rounds(DESKTOP_QUIET_ROUNDS);
+      expect(reads()).toBe(1);
+      await rounds(1);
+      expect(reads()).toBe(2);
+      await rounds(60);
+      expect(reads()).toBe(2 + 60 / (DESKTOP_QUIET_ROUNDS + 1));
+      // A read that never loaded is still started over every minute.
+      expect(state.restartParkedReads).toHaveBeenCalledTimes(66);
+    });
+
+    it.each(["chatUp", "noticesUp"] as const)(
+      "reads every minute again while %s is false, and once more when it is back",
+      async (feed) => {
+        renderHook(() => useDesktopRuntime());
+        await rounds(2);
+        expect(reads()).toBe(1);
+        state[feed] = false;
+        await rounds(2);
+        expect(reads()).toBe(3);
+        state[feed] = true;
+        await rounds(1);
+        expect(reads()).toBe(4);
+        await rounds(1);
+        expect(reads()).toBe(4);
+      },
+    );
+
+    it("reads again every minute until a read that failed has landed", async () => {
+      renderHook(() => useDesktopRuntime());
+      await rounds(2);
+      expect(reads()).toBe(1);
+      state.landed = false;
+      await rounds(2);
+      expect(reads()).toBe(3);
+      state.landed = true;
+      await rounds(1);
+      expect(reads()).toBe(3);
+    });
+
+    it("reads on the first two rounds after the computer slept", async () => {
+      renderHook(() => useDesktopRuntime());
+      await rounds(2);
+      expect(reads()).toBe(1);
+      vi.setSystemTime(Date.now() + DESKTOP_ASLEEP_MS);
+      await rounds(1);
+      expect(reads()).toBe(2);
+      await rounds(1);
+      expect(reads()).toBe(3);
+      await rounds(1);
+      expect(reads()).toBe(3);
+    });
   });
 
   it("first starts over a read that failed while hidden and never loaded, then rereads", async () => {
@@ -344,7 +434,10 @@ describe("reporting the shell's failed updates (#6595)", () => {
       .fn()
       .mockResolvedValueOnce(failure)
       .mockResolvedValue(null);
-    (window as { frappDesktop?: unknown }).frappDesktop = { ...bridge, takeUpdateProblem };
+    (window as { frappDesktop?: unknown }).frappDesktop = {
+      ...bridge,
+      takeUpdateProblem,
+    };
     renderHook(() => useDesktopRuntime());
     await vi.advanceTimersByTimeAsync(0);
     expect(sentry.captureMessage).toHaveBeenCalledTimes(1);
@@ -362,7 +455,9 @@ describe("reporting the shell's failed updates (#6595)", () => {
     (window as { frappDesktop?: unknown }).frappDesktop = {
       ...bridge,
       // Complete but for its kind, so only the shape check stops it.
-      takeUpdateProblem: vi.fn().mockResolvedValue({ ...failure, kind: "crash" }),
+      takeUpdateProblem: vi
+        .fn()
+        .mockResolvedValue({ ...failure, kind: "crash" }),
     };
     renderHook(() => useDesktopRuntime());
     await Promise.resolve();
@@ -373,7 +468,10 @@ describe("reporting the shell's failed updates (#6595)", () => {
 
 describe("recording that the member uses the desktop app (#6491)", () => {
   const inApp = (platform: string) => {
-    (window as { frappDesktop?: unknown }).frappDesktop = { ...bridge, platform };
+    (window as { frappDesktop?: unknown }).frappDesktop = {
+      ...bridge,
+      platform,
+    };
   };
 
   it("names the desktop app's version and computer on what the page reports (#6593)", () => {
@@ -424,7 +522,9 @@ describe("recording that the member uses the desktop app (#6491)", () => {
     inApp("darwin");
     state.settings = { desktop_app_windows: true, desktop_app_mac: false };
     renderHook(() => useDesktopRuntime());
-    expect(state.updateSettings).toHaveBeenCalledWith({ desktop_app_mac: true });
+    expect(state.updateSettings).toHaveBeenCalledWith({
+      desktop_app_mac: true,
+    });
   });
 
   it("writes nothing when it is already recorded, on Linux, or from an older app that names no platform", () => {

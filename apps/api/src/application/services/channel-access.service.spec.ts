@@ -1,10 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import {
-  ConflictException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
-import {
   ChannelAccessService,
   ReportedMessageGrant,
 } from './channel-access.service';
@@ -29,6 +24,11 @@ import {
   MEMBER_ACCESS_HOLDER,
   type ChannelAccessHolder,
 } from '#domain/utils/channel-access';
+import {
+  ConflictError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 // What a who-can-see or who-can-post list names (#3722), and the holders
 // `RbacService.getChannelAccessHolder` answers with.
@@ -195,7 +195,7 @@ describe('ChannelAccessService', () => {
 
       await expect(
         service.assertChannelAccess('ch-x', 'chap-1', 'user-1'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
     });
 
     it('allows a chapter member to read a PUBLIC channel and returns it', async () => {
@@ -245,7 +245,7 @@ describe('ChannelAccessService', () => {
 
       await expect(
         service.assertChannelAccess('ch-public', 'chap-1', 'ghost'),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
     });
 
     it('allows a PRIVATE channel only for a listed member', async () => {
@@ -262,7 +262,7 @@ describe('ChannelAccessService', () => {
 
       await expect(
         service.assertChannelAccess('ch-private', 'chap-1', 'outsider'),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
     });
 
     it("gates a channel on its who-can-see list, read from the caller's roles", async () => {
@@ -284,7 +284,7 @@ describe('ChannelAccessService', () => {
       );
       await expect(
         service.assertChannelAccess('ch-role', 'chap-1', 'user-1'),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
     });
 
     it("asks for the caller's groups only when a list names a group (#4076)", async () => {
@@ -320,7 +320,7 @@ describe('ChannelAccessService', () => {
       // Post is denied off the list...
       await expect(
         service.assertChannelAccess('ch-announce', 'chap-1', 'user-1', 'post'),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
 
       // ...and allowed on it.
       mockRbac.getChannelAccessHolder.mockResolvedValue(holderOf(OFFICERS));
@@ -351,7 +351,7 @@ describe('ChannelAccessService', () => {
 
       await expect(
         service.assertChannelAccess('ch-archived', 'chap-1', 'user-1', 'post'),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
     });
 
     // #5388: the member still reading it is told why a write was refused, so
@@ -397,6 +397,58 @@ describe('ChannelAccessService', () => {
           'answer',
         ),
       ).rejects.toThrow('You do not have access to this channel');
+    });
+  });
+
+  // The one place the rule lives: a route built on these answers a channel the
+  // caller can't read exactly as one that doesn't exist.
+  describe('readable, canRead and readableOrNotFound', () => {
+    const at = (id: string, user = 'outsider') => [id, 'chap-1', user] as const;
+
+    it('answers the channel to someone who reads it', async () => {
+      mockChannelRepo.findById.mockResolvedValue(publicChannel);
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue(member);
+      const read = at('ch-public', 'user-1');
+
+      await expect(service.readable(...read)).resolves.toBe(publicChannel);
+      await expect(service.canRead(...read)).resolves.toBe(true);
+      await expect(service.readableOrNotFound(...read)).resolves.toBe(
+        publicChannel,
+      );
+    });
+
+    it.each([
+      ['private to others', () => privateChannel, () => member],
+      ['limited to a role they lack', () => roleGatedChannel, () => member],
+      ['in a chapter they are not in', () => publicChannel, () => null],
+      ['not there', () => null, () => member],
+    ])(
+      'answers a channel that is %s with the same 404, word for word',
+      async (_why, channel, row) => {
+        mockChannelRepo.findById.mockResolvedValue(channel());
+        mockMemberRepo.findByUserAndChapter.mockResolvedValue(row());
+        const read = at('ch-1');
+
+        await expect(service.readable(...read)).resolves.toBeNull();
+        await expect(service.canRead(...read)).resolves.toBe(false);
+        await expect(service.readableOrNotFound(...read)).rejects.toEqual(
+          new NotFoundError('Channel not found'),
+        );
+        await expect(
+          service.readableOrNotFound(...read, 'Link not found'),
+        ).rejects.toEqual(new NotFoundError('Link not found'));
+      },
+    );
+
+    it('passes a failed read on, never as a missing channel', async () => {
+      const outage = new Error('database unreachable');
+      mockChannelRepo.findById.mockRejectedValue(outage);
+
+      await expect(service.readable(...at('ch-1'))).rejects.toBe(outage);
+      await expect(service.canRead(...at('ch-1'))).rejects.toBe(outage);
+      await expect(service.readableOrNotFound(...at('ch-1'))).rejects.toBe(
+        outage,
+      );
     });
   });
 
@@ -755,7 +807,7 @@ describe('ChannelAccessService', () => {
 
       await expect(
         service.listChannelMembers('ch-private', 'chap-1', 'user-1'),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockRbac.getChapterMemberAccess).not.toHaveBeenCalled();
     });
 
@@ -764,7 +816,7 @@ describe('ChannelAccessService', () => {
 
       await expect(
         service.listChannelMembers('ch-x', 'chap-1', 'user-1'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
     });
   });
 
@@ -856,7 +908,7 @@ describe('ChannelAccessService', () => {
 
       await expect(
         service.assertChannelAccess('ch-exec', 'chap-1', 'user-1', 'post'),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
     });
 
     it('still lets an alumni member read that channel', async () => {
@@ -904,7 +956,7 @@ describe('ChannelAccessService', () => {
 
       await expect(
         service.assertChannelAccess('ch-public', 'chap-1', 'user-1', 'post'),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
 
       expect(mockRbac.getChannelAccessHolder).toHaveBeenCalledWith(
         'chap-1',
@@ -926,7 +978,7 @@ describe('ChannelAccessService', () => {
 
       await expect(
         service.assertChannelAccess('ch-announce', 'chap-1', 'user-1', 'vote'),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
     });
   });
 
@@ -984,7 +1036,7 @@ describe('ChannelAccessService', () => {
       // does not reach a direct conversation.
       await expect(
         service.assertMessageAccess('msg-reported', 'chap-1', OFFICER),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
     });
 
     it('with a grant, admits the one message the report names', async () => {
@@ -1015,7 +1067,7 @@ describe('ChannelAccessService', () => {
           'read',
           grant(),
         ),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       // Decided from the grant alone: a grant pointed elsewhere cannot even
       // learn whether that message id exists.
       expect(mockMessageRepo.findById).not.toHaveBeenCalled();
@@ -1030,7 +1082,7 @@ describe('ChannelAccessService', () => {
           'post',
           grant(),
         ),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
     });
 
     // `assertGrantNames`: a report stands in for channel access to read or
@@ -1078,7 +1130,7 @@ describe('ChannelAccessService', () => {
           'read',
           grant(),
         ),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
     });
 
     it('normalizes a channel outside the chapter to the same 404', async () => {
@@ -1092,7 +1144,7 @@ describe('ChannelAccessService', () => {
           'read',
           grant(),
         ),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
     });
 
     it('refuses a caller who is not a member of the chapter', async () => {
@@ -1106,7 +1158,7 @@ describe('ChannelAccessService', () => {
           'read',
           grant(),
         ),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
     });
 
     it('does not widen channel reads: the DM itself stays closed', async () => {
@@ -1114,7 +1166,7 @@ describe('ChannelAccessService', () => {
       // (`getMessages`, pins, the channel row) is decided exactly as before.
       await expect(
         service.assertChannelAccess('ch-dm', 'chap-1', OFFICER),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
     });
 
     describe('ReportedMessageGrant.fromOpenReport', () => {
@@ -1123,7 +1175,7 @@ describe('ChannelAccessService', () => {
         (status) => {
           expect(() =>
             ReportedMessageGrant.fromOpenReport({ ...openReport, status }),
-          ).toThrow(ConflictException);
+          ).toThrow(ConflictError);
         },
       );
 
@@ -1133,7 +1185,7 @@ describe('ChannelAccessService', () => {
             ...openReport,
             message_id: null,
           }),
-        ).toThrow(ConflictException);
+        ).toThrow(ConflictError);
       });
 
       it('names the report, its chapter and its message', () => {
@@ -1542,7 +1594,7 @@ describe('ChannelAccessService', () => {
     const refusal = (promise: Promise<unknown>) =>
       promise.then(
         () => null,
-        (error: ForbiddenException) => ({
+        (error: NotAllowedError) => ({
           status: error.getStatus(),
           body: error.getResponse(),
         }),
@@ -1668,7 +1720,7 @@ describe('ChannelAccessService', () => {
         await expect(
           service
             .assertChannelAccess('ch-public', 'chap-1', 'user-1', operation)
-            .catch((error: ForbiddenException) => error.getResponse()),
+            .catch((error: NotAllowedError) => error.getResponse()),
         ).resolves.toEqual(expect.objectContaining({ code: 'chat.muted' }));
         expect(mockMuteRepo.findApplying).toHaveBeenCalledWith(
           'chap-1',

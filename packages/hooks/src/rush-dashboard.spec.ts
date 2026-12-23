@@ -3,6 +3,7 @@ import { rushDashboard, rushSummaryStats } from "./rush-dashboard";
 import {
   rushBoardColumns,
   rushCandidatesByColumn,
+  rushOpenColumns,
   type RushStageView,
 } from "./rush-pipeline";
 import type { RushPipelineCandidate } from "./use-rush-pipeline";
@@ -43,7 +44,7 @@ const prospect = (
     closed_reason: null,
     bid_status: "none",
     bid_state: "none",
-    bid_acceptance_recorded_at: null,
+    bid_extended_at: null,
     created_by: "u",
     created_by_name: "U",
     created_at: `${TODAY}T10:00:00Z`,
@@ -82,16 +83,24 @@ const CANDIDATES = [
     follow_up_user_id: "other",
     bid_status: "extended",
     bid_state: "extended",
-    bid_acceptance_recorded_at: `${TODAY}T12:00:00Z`,
+    bid_extended_at: `${TODAY}T12:00:00Z`,
     owner_id: "me",
   }),
   prospect("dan", { stage: "old", follow_up_on: "2026-11-30" }),
   prospect("fay", {
     bid_status: "extended",
     bid_state: "accepted",
+    bid_extended_at: `${TODAY}T11:00:00Z`,
     owner_id: "me",
   }),
-  prospect("gil", { stage: "met", bid_state: "expired" }),
+  // Marked joined with no bid given first.
+  prospect("gil", { stage: "met", bid_state: "accepted" }),
+  prospect("hal", {
+    stage: "closed",
+    closed_reason: "not_interested",
+    bid_state: "declined",
+    bid_extended_at: `${TODAY}T09:00:00Z`,
+  }),
   prospect("eve", {
     stage: "passed",
     closed_reason: "chapter_passed",
@@ -115,40 +124,32 @@ describe("rushDashboard (#5973)", () => {
     const columns = rushBoardColumns(STAGES, CANDIDATES);
     const byColumn = rushCandidatesByColumn(columns, CANDIDATES);
     expect(dashboard.funnel).toEqual(
-      columns.map((column) => ({
+      rushOpenColumns(columns).map((column) => ({
         id: column.id,
         label: column.label,
-        category: column.category,
         count: byColumn.get(column.id)!.length,
       })),
     );
     // A hidden stage that still holds someone keeps its row, as its column.
-    // Cal's bid is out, so they sit in Bid extended; Fay accepted, so in
-    // Closed, whatever their stages.
+    // Cal was given a bid, so sits in Bid given; nobody who joined or was
+    // closed is in the funnel.
     expect(dashboard.funnel.map((row) => [row.id, row.count])).toEqual([
       ["new", 1],
-      ["met", 2],
+      ["met", 1],
       ["old", 1],
-      ["bid-extended", 1],
-      ["closed", 2],
+      ["bid-given", 1],
     ]);
   });
 
   it("counts open, follow-up, owned and bid numbers from the open prospects", () => {
     const dashboard = rushDashboard(STAGES, CANDIDATES, options);
     expect(dashboard).toMatchObject({
-      open: 5, // ana, ben, cal, dan, gil; eve is closed and fay accepted
+      open: 4, // ana, ben, cal, dan
       needsFollowUp: 1, // ben: 23 days without a contact
       followUpsDue: 1, // cal's, though it isn't the viewer's
-      mine: 2, // ana and cal; eve is closed and fay accepted
-      bids: {
-        extended: 3,
-        out: 1,
-        waiting: 1,
-        accepted: 1,
-        declined: 0,
-        expired: 1,
-      },
+      mine: 2, // ana and cal; eve is closed and fay joined
+      bidsGiven: 3, // cal, fay and hal, whatever came after
+      joined: 2, // fay and gil
     });
   });
 
@@ -201,8 +202,8 @@ describe("rushSummaryStats", () => {
         label: "Follow-ups due",
         value: dashboard.followUpsDue,
       },
-      { key: "bidsOut", label: "Bids out", value: dashboard.bids.out },
-      { key: "accepted", label: "Accepted", value: dashboard.bids.accepted },
+      { key: "bidsGiven", label: "Bids given", value: dashboard.bidsGiven },
+      { key: "joined", label: "Joined", value: dashboard.joined },
     ]);
   });
 });

@@ -1,4 +1,3 @@
-import { BadRequestException } from '@nestjs/common';
 import {
   FRAPP_LINKS_MAX,
   frappLinkKey,
@@ -11,6 +10,7 @@ import {
   type FrappLink,
   type FrappLinkKind,
 } from '@repo/validation';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 /**
  * A Frapp link as a request sends it (`spec/behavior/frapp-links.md`): one
@@ -56,7 +56,7 @@ function kindTitled<T extends FrappRecordLink>(
 function need(value: string | undefined, what: string): string {
   const trimmed = value?.trim();
   if (!trimmed) {
-    throw new BadRequestException(
+    throw new InvalidInputError(
       `A ${what} link needs the ${what} it points at.`,
     );
   }
@@ -82,7 +82,7 @@ export function normalizeFrappLinks(
 ): FrappLink[] | undefined {
   if (items === undefined) return undefined;
   if (items.length > FRAPP_LINKS_MAX) {
-    throw new BadRequestException(
+    throw new InvalidInputError(
       `${OWNER_WORDS[owner]} holds at most ${FRAPP_LINKS_MAX} attachments.`,
     );
   }
@@ -91,17 +91,17 @@ export function normalizeFrappLinks(
   );
   const cleaned = items.map((item): FrappLink => {
     const id = item.id.trim();
-    if (!id) throw new BadRequestException('Every attachment needs an id.');
+    if (!id) throw new InvalidInputError('Every attachment needs an id.');
     switch (item.kind) {
       case 'link': {
         const url = normalizeFrappLinkUrl(item.url ?? '');
         if (!url) {
-          throw new BadRequestException(
+          throw new InvalidInputError(
             'A link attachment needs a web address starting with http:// or https://.',
           );
         }
         if (!frappWebLinkOpens(url) && !heldUrls.has(url)) {
-          throw new BadRequestException(FRAPP_LINK_NOT_PUBLIC_MESSAGE);
+          throw new InvalidInputError(FRAPP_LINK_NOT_PUBLIC_MESSAGE);
         }
         return {
           id,
@@ -136,7 +136,7 @@ export function normalizeFrappLinks(
           message_id: need(item.message_id, 'message'),
         });
       default:
-        throw new BadRequestException(
+        throw new InvalidInputError(
           `An attachment can't be a ${String((item as { kind: unknown }).kind)}.`,
         );
     }
@@ -145,7 +145,7 @@ export function normalizeFrappLinks(
   const keys = new Set<string>();
   return cleaned.filter((link) => {
     if (ids.has(link.id)) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `attachments has two entries with id ${link.id}.`,
       );
     }

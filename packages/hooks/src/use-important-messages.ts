@@ -166,7 +166,9 @@ export function useImportantMessages(
   });
 
   // Re-read when a flag changes in the loaded timeline. Not on the first
-  // signature a channel shows: the query's own read covers that.
+  // signature a channel shows: the query's own read covers that. Rows still
+  // on their way show none, so their arrival isn't a change (#8804).
+  const loaded = loadedMessages !== undefined;
   const signature = importantSignature(loadedMessages);
   const lastSignature = useRef<{ channelId: string | null; value: string }>({
     channelId: null,
@@ -174,14 +176,17 @@ export function useImportantMessages(
   });
   useEffect(() => {
     const last = lastSignature.current;
-    lastSignature.current = { channelId: channel, value: signature };
-    if (!enabled || last.channelId !== channel) return;
+    lastSignature.current = {
+      channelId: loaded ? channel : null,
+      value: signature,
+    };
+    if (!enabled || !loaded || last.channelId !== channel) return;
     if (last.value === signature) return;
     void queryClient.invalidateQueries({
       queryKey: importantMessageKeys.detail(chapterId!, channel!),
       exact: true,
     });
-  }, [signature, channel, chapterId, enabled, queryClient]);
+  }, [signature, loaded, channel, chapterId, enabled, queryClient]);
 
   // What has been claimed in this channel: state for the render, mirrored in
   // a ref so writes and reports read the latest at once.

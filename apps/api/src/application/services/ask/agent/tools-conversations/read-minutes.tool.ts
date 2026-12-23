@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   MEETING_SECTIONS,
   type MeetingContent,
@@ -29,6 +29,7 @@ import {
 } from './conversation-lines';
 import { MINUTES_SOURCE_TYPE } from './search-records.tool';
 import { actionItemNamedMembers } from '#domain/utils/minutes-action-item-who';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 /** A decision or an action item is at most 1,000 characters as stored. */
 const ITEM_TEXT_MAX = 1000;
@@ -96,7 +97,7 @@ export class ReadMinutesTool implements AgentReadTool<Args> {
     try {
       view = await this.meetings.get(chapterId, meetingId, userId);
     } catch (error) {
-      if (error instanceof NotFoundException) {
+      if (error instanceof NotFoundError) {
         return nothing(chapterId, NOT_READABLE_NOTE);
       }
       throw error;
