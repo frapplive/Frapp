@@ -76,14 +76,14 @@ describe("screenRun", () => {
 });
 
 describe("recoveredSince", () => {
-  const stuckThenFixed = { staging: [{ ok: false, finishedMs: t("09:30") }, { ok: true, finishedMs: t("11:00") }], production: [] };
+  const stuckThenFixed = { production: [{ ok: false, finishedMs: t("09:30") }, { ok: true, finishedMs: t("11:00") }] };
 
   it("re-runs a run that read a stuck deploy which has recovered since", () => {
-    assert.equal(recoveredSince({ startedMs: t("10:00"), timelines: stuckThenFixed, snapshotStartedMs: SNAPSHOT }), "staging");
+    assert.equal(recoveredSince({ startedMs: t("10:00"), timelines: stuckThenFixed, snapshotStartedMs: SNAPSHOT }), "production");
   });
 
   it("leaves a run that started while every deploy was green: red for its own reason", () => {
-    const green = { staging: [{ ok: true, finishedMs: t("09:30") }, { ok: true, finishedMs: t("11:00") }], production: [] };
+    const green = { production: [{ ok: true, finishedMs: t("09:30") }, { ok: true, finishedMs: t("11:00") }] };
     assert.equal(recoveredSince({ startedMs: t("10:00"), timelines: green, snapshotStartedMs: SNAPSHOT }), null);
   });
 
@@ -92,15 +92,8 @@ describe("recoveredSince", () => {
   });
 
   it("waits for a recovery the snapshot doesn't hold yet", () => {
-    const late = { staging: [{ ok: false, finishedMs: t("09:30") }, { ok: true, finishedMs: t("12:10") }], production: [] };
+    const late = { production: [{ ok: false, finishedMs: t("09:30") }, { ok: true, finishedMs: t("12:10") }] };
     assert.equal(recoveredSince({ startedMs: t("10:00"), timelines: late, snapshotStartedMs: SNAPSHOT }), null);
-  });
-
-  it("needs the same environment to recover: a staging deploy doesn't fix stuck production", () => {
-    const prodStuck = { staging: [{ ok: true, finishedMs: t("11:00") }], production: [{ ok: false, finishedMs: t("09:00") }] };
-    assert.equal(recoveredSince({ startedMs: t("10:00"), timelines: prodStuck, snapshotStartedMs: SNAPSHOT }), null);
-    prodStuck.production.push({ ok: true, finishedMs: t("11:30") });
-    assert.equal(recoveredSince({ startedMs: t("10:00"), timelines: prodStuck, snapshotStartedMs: SNAPSHOT }), "production");
   });
 });
 
@@ -108,7 +101,7 @@ describe("selection helpers", () => {
   it("judges a deploy by its deploy job, not the run", () => {
     const jobs = [
       { name: "deploy / deploy", conclusion: "success", completed_at: iso("11:00") },
-      { name: "prune-vercel-staging", conclusion: "failure", completed_at: iso("11:02") },
+      { name: "Update the phones", conclusion: "failure", completed_at: iso("11:02") },
     ];
     assert.deepEqual(deployOutcome(jobs, "deploy / deploy"), { ok: true, finishedMs: t("11:00") });
     assert.equal(deployOutcome([{ name: "deploy / deploy", conclusion: "skipped", completed_at: iso("11:00") }], "deploy / deploy"), null);
@@ -131,11 +124,11 @@ describe("selection helpers", () => {
   });
 });
 
-const STAGING_JOB = DEPLOYS.find((d) => d.env === "staging").job;
+const DEPLOY_JOB = DEPLOYS.find((d) => d.env === "production").job;
 
 // Routes are matched in order by method and a substring of the URL, so the
 // query strings the sweep depends on are part of each path.
-function routes({ pulls, runsBySha, stagingJobs = [], prodJobs = [], heads = {}, rerunStatus = 201 }) {
+function routes({ pulls, runsBySha, prodJobs = [], heads = {}, rerunStatus = 201 }) {
   const deployRun = (id) => ({ id, status: "completed", conclusion: "success", created_at: iso("11:00") });
   return [
     { method: "GET", path: "/pulls?state=open&base=main&", body: pulls },
@@ -151,21 +144,15 @@ function routes({ pulls, runsBySha, stagingJobs = [], prodJobs = [], heads = {},
     })),
     {
       method: "GET",
-      path: "/actions/workflows/deploy-staging.yml/runs?branch=main&status=completed&",
-      body: { workflow_runs: stagingJobs.map((_, i) => deployRun(900 + i)) },
-    },
-    {
-      method: "GET",
       path: "/actions/workflows/deploy-production.yml/runs?branch=main&status=completed&",
       body: { workflow_runs: prodJobs.map((_, i) => deployRun(800 + i)) },
     },
-    ...stagingJobs.map((jobs, i) => ({ method: "GET", path: `/actions/runs/${900 + i}/jobs`, body: { jobs } })),
     ...prodJobs.map((jobs, i) => ({ method: "GET", path: `/actions/runs/${800 + i}/jobs`, body: { jobs } })),
     { method: "POST", path: "/rerun-failed-jobs", status: rerunStatus, body: {} },
   ];
 }
 
-const job = (conclusion, hhmm) => [{ name: STAGING_JOB, conclusion, completed_at: iso(hhmm) }];
+const job = (conclusion, hhmm) => [{ name: DEPLOY_JOB, conclusion, completed_at: iso(hhmm) }];
 // Newest first, as the API lists them: fixed at 11:00, stuck at 09:30.
 const STUCK_THEN_FIXED = [job("success", "11:00"), job("failure", "09:30")];
 
@@ -180,7 +167,7 @@ describe("sweep", () => {
           bbb: [failedRun({ id: 502, head_sha: "bbb", conclusion: "success" })],
           ccc: [failedRun({ id: 503, head_sha: "ccc", run_started_at: iso("11:10") })],
         },
-        stagingJobs: STUCK_THEN_FIXED,
+        prodJobs: STUCK_THEN_FIXED,
       }),
     );
     const { results } = await sweep({ token: "t", repo: REPO, snapshotStartedMs: SNAPSHOT, fetchImpl, logger: quiet });
@@ -195,7 +182,7 @@ describe("sweep", () => {
         pulls: [pr(10, "aaa")],
         heads: { 10: "aaa" },
         runsBySha: { aaa: [failedRun({ id: 501 })] },
-        stagingJobs: [job("success", "11:00"), job("success", "09:30")],
+        prodJobs: [job("success", "11:00"), job("success", "09:30")],
       }),
     );
     await sweep({ token: "t", repo: REPO, snapshotStartedMs: SNAPSHOT, fetchImpl, logger: quiet });
@@ -216,7 +203,7 @@ describe("sweep", () => {
         pulls: [pr(10, "aaa")],
         heads: { 10: "zzz" },
         runsBySha: { aaa: [failedRun({ id: 501 })] },
-        stagingJobs: STUCK_THEN_FIXED,
+        prodJobs: STUCK_THEN_FIXED,
       }),
     );
     const { results } = await sweep({ token: "t", repo: REPO, snapshotStartedMs: SNAPSHOT, fetchImpl, logger: quiet });
@@ -230,7 +217,7 @@ describe("sweep", () => {
         pulls: [pr(10, "aaa"), pr(11, "bbb")],
         heads: { 10: "aaa", 11: "bbb" },
         runsBySha: { aaa: [failedRun({ id: 1, head_sha: "aaa" })], bbb: [failedRun({ id: 2, head_sha: "bbb" })] },
-        stagingJobs: STUCK_THEN_FIXED,
+        prodJobs: STUCK_THEN_FIXED,
         rerunStatus: 403,
       }),
     );
@@ -283,8 +270,8 @@ describe("pr-recheck-after-deploy.yml", () => {
     // A renamed or mistyped name means workflow_run never fires, silently.
     assert.match(uncommented, /workflows: \["Migration snapshot"\]\n {4}types: \[completed\]/);
     assert.match(readFileSync(join(WORKFLOWS, "migration-snapshot.yml"), "utf8"), /^name: Migration snapshot$/m);
-    // ...and the snapshot still follows each staging deploy.
-    assert.match(readFileSync(join(WORKFLOWS, "migration-snapshot.yml"), "utf8"), /workflows: \["Deploy staging"/);
+    // ...and the snapshot still follows each production deploy.
+    assert.match(readFileSync(join(WORKFLOWS, "migration-snapshot.yml"), "utf8"), /workflows: \["Deploy production"\]/);
   });
 
   it("names each deploy job as the jobs API does: `<caller job name> / <called job id>`", () => {
@@ -299,7 +286,6 @@ describe("pr-recheck-after-deploy.yml", () => {
       const callerName = caller.keys.get("name") ?? "deploy";
       assert.equal(name, `${callerName} / deploy`);
     }
-    assert.match(readFileSync(join(WORKFLOWS, "migration-snapshot.yml"), "utf8"), /workflows: \["Deploy staging", "Deploy production"\]/);
   });
 
   it("hands the script the snapshot's start, which the whole rule turns on", () => {
