@@ -157,6 +157,8 @@ export const SUGGESTION_WORDS = {
     new: "New",
     yours: "Yours",
   } satisfies Record<SuggestionView, string>,
+  /** What a folded switch says during a search, which is over every view. */
+  allViews: "All suggestions",
   states: {
     open: "Open",
     building: "Building",
@@ -191,7 +193,9 @@ export const SUGGESTION_WORDS = {
   comments: (count: number) => plural(count, "comment", "comments"),
   answered: "Frapp answered",
   people: (count: number) => plural(count, "person", "people"),
-  chapters: (count: number) => plural(count, "chapter", "chapters"),
+  // One piece: a phone's row wraps between facts, never inside one.
+  chapters: (count: number) =>
+    plural(count, "chapter", "chapters").replace(" ", "\u00a0"),
   moreChapters: (count: number) =>
     plural(count, "more chapter", "more chapters"),
   more: (count: number) => `${count.toLocaleString("en-US")} more`,

@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   REPORT_FORM_PROMPT,
   REPORT_REASON_BLANK,
@@ -443,6 +443,32 @@ describe("Frapp's team", () => {
       "true",
     );
     expect(screen.getByText("5 chapters")).toBeInTheDocument();
+  });
+
+  it("folds its views in a phone's window, and says a search is over them all", async () => {
+    state.form = "rail";
+    // jsdom lays nothing out: every element is as wide as the phone.
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const width = vi
+      .spyOn(Element.prototype, "clientWidth", "get")
+      .mockReturnValue(375);
+    onTestFinished(() => {
+      width.mockRestore();
+      vi.unstubAllGlobals();
+    });
+    draw(team());
+    await row("Dark icons");
+    const views = () =>
+      screen.getByRole("button", { name: /Suggestions for Frapp/ });
+    expect(views()).toHaveTextContent(WORDS.views.unanswered);
+    await userEvent.type(screen.getByPlaceholderText(/^Search/), "dark");
+    expect(views()).toHaveTextContent(WORDS.allViews);
   });
 
   it("decides by chapters: four bars, then the rest", async () => {

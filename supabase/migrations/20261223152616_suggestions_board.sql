@@ -631,7 +631,8 @@ $$;
 
 -- Who hears that Frapp answered (its writer) or built it (upvoters too), by
 -- the chapter their notice belongs to. Someone who left that chapter since
--- hears nothing, and neither does whoever did it.
+-- hears nothing, and neither does whoever did it, nor an upvoter who has hidden
+-- its writer: they can't open it.
 create or replace function public.suggestion_audience(
   p_id        uuid,
   p_upvoters  boolean,
@@ -655,6 +656,12 @@ as $$
         ) told
         join public.members m on m.user_id = told.user_id and m.chapter_id = told.chapter_id
        where m.user_id <> p_except_id
+         and not exists (
+           select 1 from public.suggestions s
+            where s.id = p_id
+              and public.suggestion_poster(s.author_id, s.chapter_id)
+                  = any(public.suggestion_hidden(m.user_id, false))
+         )
        group by m.chapter_id
     ) by_chapter;
 $$;

@@ -385,7 +385,13 @@ const styles = StyleSheet.create({
     gap: space[3],
   },
   chapterName: { flex: 1, ...text("label"), color: color.text },
-  chapterCount: { ...text("label", "semibold"), color: color.text },
+  // One width for every count, so the bars start and end together.
+  chapterCount: {
+    ...text("label", "semibold"),
+    minWidth: space[7],
+    textAlign: "right",
+    color: color.text,
+  },
   // A comment's own padding is its held patch's, so the list outdents by it.
   thread: {
     gap: space[1],

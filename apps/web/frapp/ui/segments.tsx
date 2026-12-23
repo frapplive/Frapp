@@ -203,6 +203,7 @@ export function ViewSwitch<T extends string>({
   value,
   onChange,
   label,
+  none = label,
   track,
   size = "base",
   className,
@@ -213,6 +214,8 @@ export function ViewSwitch<T extends string>({
   onChange: (value: T) => void;
   /** What the views are of, for a screen reader: "Calendar views". */
   label: string;
+  /** What the folded switch says while none is held: "All suggestions". */
+  none?: string;
   /** Its recorded name when the label is built at runtime (`press-name.ts`). */
   track?: string;
   size?: SegmentSize;
@@ -224,7 +227,7 @@ export function ViewSwitch<T extends string>({
     return (
       <Picker
         label={label}
-        placeholder={label}
+        placeholder={none}
         value={value}
         onChange={onChange}
         align="end"

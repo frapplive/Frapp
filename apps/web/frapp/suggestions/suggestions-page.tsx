@@ -214,6 +214,7 @@ function Board({
         >
           <ViewSwitch
             label={WORDS.title}
+            none={WORDS.allViews}
             track="Suggestion views"
             views={views}
             // A search is over all of them, so none is held; one pressed ends it.

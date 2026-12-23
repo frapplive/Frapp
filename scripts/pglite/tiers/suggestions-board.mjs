@@ -187,6 +187,12 @@ try {
         except,
       ])
     ).map((group) => [group.chapter_id, group.user_ids]);
+  // Bo upvoted it and has since blocked Ana in chat, so can't open it.
+  const hidden = await told(true, DEE);
+  await db.query(
+    `delete from chat_member_blocks where blocker_user_id = $1 and blocked_user_id = $2`,
+    [BO, ANA],
+  );
   const audience = {
     writer: await told(false, DEE),
     // Cam upvoted and has no member row left in South.
@@ -412,6 +418,11 @@ try {
       name: "an answer tells the writer, a build the upvoters too, never someone who left",
       got: audience,
       want: { writer: [[NORTH, [ANA]]], all: [[NORTH, [ANA, BO]]], self: [] },
+    },
+    {
+      name: "tells no upvoter who hid its writer that it's built",
+      got: hidden,
+      want: [[NORTH, [ANA]]],
     },
     { name: "the daily limit refuses the next one", got: limited, want: null },
     {

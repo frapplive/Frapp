@@ -223,7 +223,7 @@ describe("the list (#8869)", () => {
       <SuggestionsScreen />,
     );
     expect(text()).toContain(WORDS.views.unanswered);
-    expect(text()).toContain("Devin Okafor, Lakeview · 5 chapters");
+    expect(text()).toContain("Devin Okafor, Lakeview · 5\u00a0chapters");
   });
 
   it("goes quiet once drawn (#8114)", () =>
