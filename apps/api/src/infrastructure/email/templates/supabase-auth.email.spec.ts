@@ -8,7 +8,7 @@ const TEMPLATES = resolve(__dirname, '../../../../../../supabase/templates');
 /**
  * Supabase's two templates are this layout drawn with the code (#6566). That
  * they stay code-only is judged by the daily conformance check itself, on
- * these same files: `scripts/ci/__tests__/staging-conformance.test.mjs`.
+ * these same files: `scripts/ci/__tests__/conformance-checks.test.mjs`.
  */
 /** True when jest runs with `-u`, the switch that rewrites snapshots. */
 function updatingSnapshots(): boolean {

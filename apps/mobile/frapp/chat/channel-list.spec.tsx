@@ -166,6 +166,16 @@ describe("the phone's channel list", () => {
     expect(labels()).not.toContain(CHANNEL_LIST_WORDS.channels);
   });
 
+  it("waits for its headings on a first visit, but not once they failed (#7607)", async () => {
+    chatList.channels = [channel("a", "announcements")];
+    chatList.categories = undefined;
+    await draw();
+    expect(labels()).not.toContain("announcements");
+    chatList.categoriesFailed = true;
+    await draw();
+    expect(labels()).toContain("announcements");
+  });
+
   it("offers the swipe back to the last conversation on every row, to a screen reader (#7155)", async () => {
     const onSelect = vi.fn();
     await draw(false, { label: "Return to #rides", onSelect });

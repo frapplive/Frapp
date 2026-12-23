@@ -36,18 +36,19 @@ export interface KeptRow {
 
 /**
  * Whether a stored row may be drawn: written by this build, at most
- * {@link KEPT_ROW_MAX_AGE_MS} old, and not from the future.
+ * {@link KEPT_ROW_MAX_AGE_MS} old, and not from the future. A `null` build
+ * takes a row from any.
  */
 export function usableKeptRow(
   row: unknown,
-  build: string,
+  build: string | null,
   now: number,
 ): row is KeptRow {
   if (!row || typeof row !== "object") return false;
   const { at, build: rowBuild } = row as Partial<KeptRow>;
   return (
     typeof at === "number" &&
-    rowBuild === build &&
+    (build === null || rowBuild === build) &&
     at <= now + KEPT_ROW_FUTURE_SLACK_MS &&
     now - at <= KEPT_ROW_MAX_AGE_MS
   );

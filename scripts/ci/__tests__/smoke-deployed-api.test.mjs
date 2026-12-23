@@ -265,8 +265,8 @@ describe("runSmokeChecks: the minimum app version", () => {
     assert.deepEqual(calls.filter((c) => c.method === "GET").map((c) => c.headers.get("x-client-version")), ["ios/0.9.0+14"]);
   });
 
-  // Staging's automatic minimum (#6487) is in Frapp Staging's build numbers
-  // and must never answer for a store build the probe asks about.
+  // A moved staging blocks every Frapp Staging build, and a caller that names
+  // no app is taken for one.
   it("names the store app on every client-policy probe", async () => {
     const { calls } = await run();
     const apps = calls.filter((c) => c.method === "GET").map((c) => c.headers.get("x-client-app"));

@@ -98,9 +98,9 @@ export const SHIPPED_BUILDS = "apps/mobile/store/shipped-builds.json";
 
 /**
  * The probe names the store app (`X-Client-App`, `CLIENT_APP_HEADER` in
- * `@repo/validation`): its builds are what it asks about, and so staging's
- * automatic minimum for Frapp Staging (#6487), in that app's own build
- * numbers, never answers for them. Only `MOBILE_MIN_VERSION_*` can.
+ * `@repo/validation`): its builds are what it asks about, and a staging whose
+ * chapter moved tells every Frapp Staging build to update. With the store
+ * app's id only `MOBILE_MIN_VERSION_*` can answer.
  */
 export const PROBE_APP = "live.frapp.mobile";
 

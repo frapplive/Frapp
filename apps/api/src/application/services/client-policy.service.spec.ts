@@ -130,64 +130,6 @@ describe('resolveClientPolicy', () => {
   });
 });
 
-describe('resolveClientPolicy with a staging floor (#6487)', () => {
-  const floor = { version: [0, 15, 0] as const, build: 27 };
-
-  it('tells a build below the floor to update, and sends it to the link', () => {
-    expect(
-      resolveClientPolicy(
-        'ios/0.14.0+23',
-        STAGING_LINKS,
-        STAGING_NATIVE_APP,
-        floor,
-      ),
-    ).toEqual({ updateRequired: true, updateUrl: STAGING_TESTFLIGHT_URL });
-    expect(
-      resolveClientPolicy(
-        'ios/0.15.0+27',
-        STAGING_LINKS,
-        STAGING_NATIVE_APP,
-        floor,
-      ).updateRequired,
-    ).toBe(false);
-  });
-
-  it('takes the higher of the floor and the hand-set minimum', () => {
-    const env = { ...STAGING_LINKS, MOBILE_MIN_VERSION_IOS: '0.16.0' };
-    expect(
-      resolveClientPolicy('ios/0.15.0+30', env, STAGING_NATIVE_APP, floor)
-        .updateRequired,
-    ).toBe(true);
-    expect(
-      resolveClientPolicy(
-        'ios/0.14.0+23',
-        { ...STAGING_LINKS, MOBILE_MIN_VERSION_IOS: '0.1.0' },
-        STAGING_NATIVE_APP,
-        floor,
-      ).updateRequired,
-    ).toBe(true);
-  });
-
-  // Without a link set, blocking would leave the member on a screen with no
-  // button, so the floor waits for one.
-  it('applies no floor where there is no link to send the member to', () => {
-    expect(
-      resolveClientPolicy('android/0.14.0+23', {}, STAGING_NATIVE_APP, floor),
-    ).toEqual({ updateRequired: false, updateUrl: null });
-    expect(
-      resolveClientPolicy(
-        'android/0.14.0+23',
-        {
-          MOBILE_UPDATE_URL_ANDROID:
-            'https://play.google.com/apps/internaltest/1',
-        },
-        STAGING_NATIVE_APP,
-        floor,
-      ).updateRequired,
-    ).toBe(true);
-  });
-});
-
 describe('validateClientPolicyEnv', () => {
   it('passes an empty environment', () => {
     expect(validateClientPolicyEnv({})).toEqual([]);
@@ -231,7 +173,6 @@ describe('resolveClientPolicy on a moved staging (#7334)', () => {
         'ios/99.0.0+999',
         env,
         STAGING_NATIVE_APP,
-        null,
         PRODUCTION_NATIVE_APP,
       ),
     ).toEqual({ updateRequired: true, updateUrl: STORE_LISTING_URLS.ios });
@@ -240,7 +181,6 @@ describe('resolveClientPolicy on a moved staging (#7334)', () => {
         'android/0.1.0+1',
         {},
         STAGING_NATIVE_APP,
-        null,
         PRODUCTION_NATIVE_APP,
       ),
     ).toEqual({ updateRequired: true, updateUrl: STORE_LISTING_URLS.android });
@@ -252,7 +192,6 @@ describe('resolveClientPolicy on a moved staging (#7334)', () => {
         undefined,
         env,
         STAGING_NATIVE_APP,
-        null,
         PRODUCTION_NATIVE_APP,
       ),
     ).toEqual({ updateRequired: false, updateUrl: null });

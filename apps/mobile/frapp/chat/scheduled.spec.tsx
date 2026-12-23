@@ -24,6 +24,19 @@ const hooks = vi.hoisted(() => ({
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useChapterAccent: () => null,
+  useNowDate: () => new Date(),
+  useRecordMentionsOn: () => ({
+    tasks: false,
+    events: false,
+    documents: false,
+    any: false,
+  }),
+  useRecordMentionOptions: () => ({ options: [], isLoading: false }),
+  useRefreshTaskMentionsAfterSend: () => () => undefined,
+}));
+
+vi.mock("@repo/hooks/use-scheduled-messages", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   useScheduledMessages: (_channel: string, threadRootId?: string | null) => {
     hooks.threadRootId = threadRootId;
     return { data: hooks.rows };
@@ -34,17 +47,11 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
   useDeleteScheduledMessage: () => ({ mutate: hooks.remove, isPending: false }),
   useUpdateScheduledMessage: () => ({ mutate: hooks.update, isPending: false }),
-  useScheduleMessage: () => ({ mutateAsync: vi.fn() }),
-  useNowDate: () => new Date(),
-  useRecordMentionsOn: () => ({
-    tasks: false,
-    events: false,
-    documents: false,
-    any: false,
-  }),
-  useRecordMentionOptions: () => ({ options: [], isLoading: false }),
+}));
+
+vi.mock("@repo/hooks/record-mentions", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   useRecordMentionLabelFor: () => () => "+Task",
-  useRefreshTaskMentionsAfterSend: () => () => undefined,
 }));
 
 const ROLE_ID = "6f1c2a40-1d2b-4c3d-8e4f-5a6b7c8d9e0f";

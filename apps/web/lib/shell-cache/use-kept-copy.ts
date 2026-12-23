@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { KEPT_OPEN_PART } from "@repo/hooks/kept-shell";
+import type { HomeHeights } from "@repo/hooks/home-places";
+import { KEPT_HOME_PART, KEPT_OPEN_PART } from "@repo/hooks/kept-shell";
 import { signingOutHere } from "@/lib/auth/session";
 import { useAuthUserId } from "@/lib/auth/use-auth-user-id";
 import { clearKeptChatBackgrounds } from "@/lib/chat/kept-chat-backgrounds";
@@ -44,5 +45,18 @@ export function useKeptCopy(): {
       },
     }),
     [authUserId, chapterId, queryClient],
+  );
+}
+
+/** Keeps how tall the sections over the channels were, for the next visit. */
+export function useKeepHomeHeights(): (heights: HomeHeights) => void {
+  const authUserId = useAuthUserId();
+  const chapterId = useChapterStore((s) => s.activeChapterId);
+  return useCallback(
+    (heights) => {
+      if (!authUserId || !chapterId) return;
+      writeShellRow({ authUserId, chapterId }, KEPT_HOME_PART, heights);
+    },
+    [authUserId, chapterId],
   );
 }

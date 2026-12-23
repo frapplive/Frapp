@@ -27,6 +27,7 @@ import { emojiText } from "./emoji";
 import { LitWords } from "./lit";
 import { type MenuEntry, useThingMenu } from "./menu";
 import { pressTag } from "./press-name";
+import { SkeletonWords } from "./states";
 import { Symbol, type SymbolName } from "./symbol";
 
 /** Which group a row sits in: a bare one rounds its own fills. */
@@ -128,6 +129,8 @@ type RowProps = {
   lit?: readonly string[];
   /** One line: the facts people decide by, in the same order on both apps. */
   meta?: string;
+  /** The meta line is still being read: a bar holds its place. */
+  metaComing?: boolean;
   /**
    * `bad` when the meta line says what went wrong (a number a settings row
    * couldn't save, #7573): it takes the destructive tone. `warn` when it is
@@ -264,6 +267,7 @@ function RowView({
   title,
   lit,
   meta,
+  metaComing = false,
   metaTone = "muted",
   metaLive,
   metaSymbol,
@@ -293,7 +297,9 @@ function RowView({
     label ?? [title, metaLive, meta, detail].filter(Boolean).join(", ");
   const recorded = track ?? setting;
   const metaLine =
-    meta || metaLive ? (
+    metaComing && !meta && !metaLive ? (
+      <SkeletonWords size="meta" width="short" />
+    ) : meta || metaLive ? (
       <Text
         numberOfLines={wrap ? 2 : 1}
         style={[

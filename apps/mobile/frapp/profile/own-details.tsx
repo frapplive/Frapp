@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { formatCustomFieldValue } from "@repo/formatting";
 import { usePermissionList } from "@repo/hooks";
 import { canTryAgain, errorCopy, failureLine } from "@repo/hooks/error-copy";
+import { onFirstTry } from "@repo/hooks/first-try";
 import {
   ownCustomFieldFormChanges,
   ownCustomFieldOffersNotSet,
@@ -56,6 +57,8 @@ const SAVE_FAILED = "own-details: save failed";
 export function useOwnDetailRows(): {
   rows: ReactElement[];
   editors: ReactNode;
+  /** The rows are still being read. */
+  coming: boolean;
 } {
   const canView = can("members:view", usePermissionList());
   const read = useOwnCustomFields({ enabled: canView });
@@ -146,8 +149,10 @@ export function useOwnDetailRows(): {
     };
   };
   const custom = customRows();
-  if (!nickname.shown) return custom;
+  const coming = onFirstTry(read) || nickname.coming;
+  if (!nickname.shown) return { ...custom, coming };
   return {
+    coming,
     rows: [
       <OwnFactRow
         key="nickname"

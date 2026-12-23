@@ -9,6 +9,7 @@ import {
   type KeptShell,
 } from "@repo/hooks/kept-shell";
 import { KEPT_SHELL_PARTS } from "@repo/hooks/kept-shell-parts";
+import { currentUserIdOf } from "@repo/hooks/use-user";
 import { createKeptRowRewriteGate, sameQueryKey } from "@repo/hooks/kept-rows";
 import { pruneOtherMembers, reopenShellCache } from "./shell-cache-clear";
 import {
@@ -62,7 +63,11 @@ export function keepShellAnswers(
       sameQueryKey(key, p.key(scope.chapterId)),
     );
     if (!part) return;
-    const kept = part.keep(query.state.data, scope.chapterId);
+    const kept = part.keep(
+      query.state.data,
+      scope.chapterId,
+      currentUserIdOf(queryClient.getQueryData(["user", "me"])),
+    );
     if (kept !== undefined) keep(part.name, query.state.data, kept);
   });
 }

@@ -30,7 +30,7 @@ A changed value reaches the API at its next deploy and a web or landing build at
 | --- | --- | --- | --- | --- |
 | `SUPABASE_URL` | `http://127.0.0.1:54321` | set | set | The project's origin: Supabase dashboard → Settings → API → Project URL |
 | `SUPABASE_SERVICE_ROLE_KEY` | set | set | set | A secret key (`sb_secret_…`) or the legacy `service_role` key: Settings → API Keys. It bypasses RLS, so it never goes under a public prefix. The API refuses to boot on a client key or an unresolved `${…}` |
-| `SUPABASE_ANON_KEY` | set | set | set | The publishable key (`sb_publishable_…`) or the legacy anon key, from the same screen. The API doesn't read it: web takes it through `NEXT_PUBLIC_SUPABASE_ANON_KEY`, staging's conformance check reads it, and the App Review seed reads `prod`'s |
+| `SUPABASE_ANON_KEY` | set | set | set | The publishable key (`sb_publishable_…`) or the legacy anon key, from the same screen. The API doesn't read it: web takes it through `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and the App Review seed reads `prod`'s |
 | `STRIPE_SECRET_KEY` | staging's | set, test mode | set, live mode | Stripe dashboard → Developers → API keys. It must be from the account and mode that hold `STRIPE_PRICE_ID` |
 | `STRIPE_WEBHOOK_SECRET` | staging's, or the one `stripe listen` prints | set | set | Stripe dashboard → Developers → Webhooks → the environment's endpoint → Signing secret |
 | `STRIPE_PRICE_ID` | staging's | set | set | The subscription's Price. One from another account or mode passes the "is it set" check and fails the boot check below |
@@ -67,7 +67,7 @@ A changed value reaches the API at its next deploy and a web or landing build at
 | Variable | `dev` | `staging` | `prod` | What it does, and its trap |
 | --- | --- | --- | --- | --- |
 | `MOBILE_MIN_VERSION_IOS`, `MOBILE_MIN_VERSION_ANDROID` | empty | optional | optional | The oldest build still served, as `1.2.3` or `1.2.3+45`. Older ones are held at the update screen. Leave empty until a build must be retired. A malformed value fails boot, and a production minimum above the newest build in `apps/mobile/store/shipped-builds.json` fails the deploy |
-| `MOBILE_UPDATE_URL_IOS`, `MOBILE_UPDATE_URL_ANDROID` | empty | set | optional | Where the update screen sends people, `https://` only. Staging needs both: Frapp Staging's TestFlight public link and Play internal-testing link, and staging's own minimum blocks nobody on a platform without one. Never put them in code, because the repo is public (Paul, 2026-12-07). Empty in production means the store listings |
+| `MOBILE_UPDATE_URL_IOS`, `MOBILE_UPDATE_URL_ANDROID` | empty | set | optional | Where the update screen sends people, `https://` only. Staging needs both: Frapp Staging's TestFlight public link and Play internal-testing link. A minimum blocks nobody on a platform without a link. Never put them in code, because the repo is public (Paul, 2026-12-07). Empty in production means the store listings |
 
 Where staging's two links are:
 
@@ -303,7 +303,7 @@ Every GitHub secret sits in an environment restricted to `main`, never at reposi
 
 Workflows open Infisical with two of them, `INFISICAL_MACHINE_IDENTITY_ID` and `INFISICAL_CLIENT_SECRET`. The first must be the **Client ID** on the identity's Universal Auth panel, not the ID on its Details page. The wrong one gives `401 Invalid credentials` ([`SECRETS_MANAGEMENT.md` § 6](./SECRETS_MANAGEMENT.md#6-configure-github)).
 
-`INFISICAL_PROJECT_ID` needs no GitHub copy: `scripts/ci/staging-conformance.mjs` takes it as an optional override, and every workflow names the project itself.
+`INFISICAL_PROJECT_ID` needs no GitHub copy: every workflow names the project itself, or reads it from `.infisical.json`.
 
 How Infisical reaches Google Cloud: [`SECRETS_MANAGEMENT.md` § 5](./SECRETS_MANAGEMENT.md#5-configure-secret-syncs).
 

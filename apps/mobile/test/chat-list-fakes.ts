@@ -22,6 +22,7 @@ export const chatList = {
   channels: undefined as FakeChannel[] | undefined,
   channelsError: false,
   categories: [] as { id: string; name: string }[] | undefined,
+  categoriesFailed: false,
   unread: [] as {
     channel_id: string;
     unread_count: number;
@@ -51,6 +52,7 @@ export const fakeChannel = (
 export function resetChatList() {
   chatList.channels = [fakeChannel("a", "general"), fakeChannel("b", "rides")];
   chatList.channelsError = false;
+  chatList.categoriesFailed = false;
   chatList.categories = [
     { id: "k1", name: "Chapter" },
     { id: "k2", name: "Events" },
@@ -116,7 +118,11 @@ export async function channelListHooks() {
       error: new Error("down"),
       refetch: chatList.refetch,
     }),
-    useCategories: () => ({ data: chatList.categories }),
+    useCategories: () => ({
+      data: chatList.categories,
+      failureCount: chatList.categoriesFailed ? 1 : 0,
+      fetchStatus: chatList.categories ? "idle" : "fetching",
+    }),
     useSidebarThreads: () => sidebarThreads(chatList.threads),
     useChannelUnreadCounts: () => ({ data: chatList.unread, isError: false }),
     useChannelNotificationPreferences: () => ({

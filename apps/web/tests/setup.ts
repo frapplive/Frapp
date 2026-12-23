@@ -1,6 +1,11 @@
 import "@testing-library/jest-dom";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { afterEach } from "vitest";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
+
+// Next's server modules read this global as they load, and Next's own server
+// sets it before them. Set here, they load the same whichever spec is first.
+Object.assign(globalThis, { AsyncLocalStorage });
 
 // Kept form drafts live in module memory for the tab (#4593); one test's
 // draft must not open in the next test's form.

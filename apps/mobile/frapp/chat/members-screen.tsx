@@ -18,7 +18,14 @@ import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import {
+  EmptyLine,
+  ErrorCard,
+  Skeleton,
+  SkeletonControl,
+  SkeletonHeading,
+  SkeletonRow,
+} from "../ui/states";
 import { useScreenChannel } from "./screen-channel";
 
 /**
@@ -66,9 +73,28 @@ export function MembersScreen({ channelId }: { channelId: string }) {
   } else if (!members.data) {
     body = (
       <Skeleton label={SIDE_PANE_WORDS.membersLoading}>
-        <SkeletonRow size="compact" />
-        <SkeletonRow size="compact" />
-        <SkeletonRow size="compact" width="short" />
+        {searchable ? (
+          <View style={styles.search}>
+            <SkeletonControl />
+          </View>
+        ) : null}
+        {/* The officers, each with their title, over everyone else. */}
+        <SkeletonHeading over="section" />
+        <Group>
+          <SkeletonRow size="base" meta />
+          <SkeletonRow size="base" meta width="short" />
+          <SkeletonRow size="base" meta />
+          <SkeletonRow size="base" meta />
+        </Group>
+        <SkeletonHeading over="section" />
+        <Group>
+          <SkeletonRow size="compact" />
+          <SkeletonRow size="compact" width="short" />
+          <SkeletonRow size="compact" />
+          <SkeletonRow size="compact" width="long" />
+          <SkeletonRow size="compact" />
+          <SkeletonRow size="compact" width="short" />
+        </Group>
       </Skeleton>
     );
   } else {

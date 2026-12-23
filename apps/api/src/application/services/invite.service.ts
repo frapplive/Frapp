@@ -140,8 +140,8 @@ export interface PendingInvite extends InvitePreview {
  * `email_confirmed_at` is set by a confirmed sign-up or a sign-in code, or by an
  * OAuth provider that reports the address verified. Hosted projects require
  * confirmation (docs/ops/deployment/supabase.md#auth-settings-hosted-dashboard-or-management-api),
- * and `auth-email-confirm` in scripts/ci/staging-conformance.mjs asserts it
- * daily on both, because with autoconfirm on anyone could claim an invitee's
+ * and `auth-email-confirm` in scripts/ci/lib/conformance-checks.mjs asserts it
+ * daily on production, because with autoconfirm on anyone could claim an invitee's
  * address. A pending
  * email change sits in `new_email`, not `email`, until it is confirmed too.
  */
@@ -1650,7 +1650,9 @@ export class InviteService {
     invite: Invite,
     member: { id: string; order_number?: number | null },
   ): Promise<void> {
-    if (invite.reusable || !invite.email) return;
+    // Not told by its address: a seat loses that when the person deletes their
+    // account (#8769) and can still be redeemed.
+    if (invite.reusable) return;
     try {
       const bid = await this.bidRepo.findBySeatInvite(invite.id);
       if (!bid?.pledge_class_id || bid.chapter_id !== invite.chapter_id) return;

@@ -31,13 +31,8 @@ import { SearchField } from "../ui/field";
 import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { SectionHeader } from "../ui/section-header";
-import {
-  EmptyLine,
-  ErrorCard,
-  Skeleton,
-  SkeletonLine,
-  SkeletonRow,
-} from "../ui/states";
+import { EmptyLine, ErrorCard } from "../ui/states";
+import { RecordBars } from "../ui/record-bars";
 
 const PART_PARAM = WEB_ADDRESS_PARAMS.events.part;
 
@@ -118,14 +113,7 @@ function PartPane({ page }: { page: MinutesPartData }) {
 function MinutesPartBody({ page }: { page: MinutesPartData }) {
   switch (page.status) {
     case "loading":
-      return (
-        <Skeleton label={MINUTES_PAGE_COPY.loading}>
-          <SkeletonLine />
-          <SkeletonLine />
-          <SkeletonRow />
-          <SkeletonRow />
-        </Skeleton>
-      );
+      return <RecordBars label={MINUTES_PAGE_COPY.loading} />;
     case "gone":
       return <EmptyLine>{MINUTES_PAGE_COPY.partGone}</EmptyLine>;
     case "error":
@@ -141,7 +129,10 @@ function MinutesPartBody({ page }: { page: MinutesPartData }) {
       return (
         <>
           <div className="fr:flex fr:flex-col fr:gap-1">
-            <p aria-hidden="true" className="fr:m-0 fr:text-display fr:text-text">
+            <p
+              aria-hidden="true"
+              className="fr:m-0 fr:text-display fr:text-text"
+            >
               {page.title}
             </p>
             <p className="fr:m-0 fr:text-label fr:text-text-muted">
@@ -174,16 +165,15 @@ function Lines({ lines }: { lines: readonly MinutesNoteLine[] }) {
 function NoteLine({ line }: { line: MinutesNoteLine }) {
   if (line.kind === "topic") {
     return (
-      <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">{line.text}</p>
+      <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
+        {line.text}
+      </p>
     );
   }
   if (line.kind === "point") {
     return (
       <p
-        className={cn(
-          "fr:m-0 fr:flex fr:gap-2",
-          line.depth === 1 && "fr:pl-6",
-        )}
+        className={cn("fr:m-0 fr:flex fr:gap-2", line.depth === 1 && "fr:pl-6")}
       >
         <span aria-hidden="true" className="fr:text-text-faint">
           •
@@ -245,7 +235,10 @@ function Transcript({
           {found.map((turn) => (
             <li key={turn.index} className="fr:flex fr:flex-col fr:gap-1">
               {turn.speaker ? (
-                <Speaker name={turn.speaker} member={speakers.get(turn.speaker) ?? null} />
+                <Speaker
+                  name={turn.speaker}
+                  member={speakers.get(turn.speaker) ?? null}
+                />
               ) : null}
               <p className="fr:m-0 fr:text-body fr:text-text">
                 {turn.pieces.map((piece, index) =>

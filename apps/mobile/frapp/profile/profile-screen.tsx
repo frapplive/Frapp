@@ -20,6 +20,7 @@ import {
   type OwnFact,
 } from "@repo/hooks/own-profile";
 import {
+  ownProfileComing,
   profileFigures,
   profileTabs,
   type ProfileDoor,
@@ -38,11 +39,12 @@ import {
 } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, space, text } from "../theme";
+import { CardBars, ProfileBars } from "./profile-bars";
 import { Header } from "../ui/header";
 import { type MenuEntry } from "../ui/menu";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { OwnFactRow, StackedRow } from "./fact-row";
 import { HoursTab } from "./hours-tab";
@@ -103,7 +105,8 @@ export function ProfileScreen({
   const { signOut } = useAuthSession();
   const me = useCurrentUser();
   const profile = ownProfileOf(me.data);
-  const member = useMemberByUserId(profile?.id ?? "").data;
+  const memberRead = useMemberByUserId(profile?.id ?? "");
+  const member = memberRead.data;
   const modules = useChapterModules();
   const ready = modules.status === "ready";
   const pointsOn = ready && modules.isEnabled("points");
@@ -130,6 +133,14 @@ export function ProfileScreen({
   // the page it opens never disagree.
   const pointsRead = useMyPoints("semester", undefined, { enabled: pointsOn });
   const standing = useActivityStanding({ enabled: hoursOn });
+  const { figuresComing, cardComing } = ownProfileComing({
+    modules: modules.status,
+    points: pointsRead,
+    standing,
+    directory: dir,
+    member: memberRead,
+    details,
+  });
   const figures = profileFigures({
     points: { on: pointsOn, data: pointsRead.data },
     hours: { on: hoursOn, standing: standing.data },
@@ -209,22 +220,18 @@ export function ProfileScreen({
     return (
       <Screen
         refreshable
+        // The loading shape stands where the page will: under its header.
+        headerFloats={!me.isError}
         header={
           <Header
-            title={WORDS.title}
+            title={me.isError ? WORDS.title : undefined}
+            thing={me.isError ? undefined : WORDS.title}
             more={settingsMenu}
             moreIsSettings={gear}
           />
         }
       >
-        {me.isError ? (
-          <EmptyLine line={WORDS.loadFailed} />
-        ) : (
-          <Skeleton label={WORDS.loading}>
-            <SkeletonRow lead="person" />
-            <SkeletonRow lead="none" />
-          </Skeleton>
-        )}
+        {me.isError ? <EmptyLine line={WORDS.loadFailed} /> : <ProfileBars />}
       </Screen>
     );
   }
@@ -360,18 +367,20 @@ export function ProfileScreen({
             ? { status: own.status, line: own.line, until: own.until }
             : null
         }
+        statusComing={own.coming}
         onStatus={() => setStatusOpen(true)}
         photoEntries={photoEntries}
         points={figures.points}
         hours={figures.hours}
         study={figures.study}
+        figuresComing={figuresComing}
         onPoints={() => pickTab("points")}
         onHours={() => show("hours", "service")}
         onStudy={() => show("hours", "study")}
       />
-      {card.length > 0 ? (
+      {cardComing || card.length > 0 ? (
         <View style={styles.card}>
-          <Group>{card}</Group>
+          {cardComing ? <CardBars /> : <Group>{card}</Group>}
         </View>
       ) : null}
       {sheets}

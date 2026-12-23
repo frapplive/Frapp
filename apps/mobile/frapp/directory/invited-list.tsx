@@ -17,7 +17,13 @@ import { Dialog } from "../ui/dialog";
 import { type MenuEntry, MoreMenu } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import {
+  EmptyLine,
+  ErrorCard,
+  Skeleton,
+  SkeletonHeading,
+  SkeletonRow,
+} from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { tellAs, toastLine } from "../ui/toast";
 import { copyText } from "../ui/copy";
@@ -58,8 +64,11 @@ export function InvitedList({ dir }: { dir: Directory }) {
   if (invited.status === "loading") {
     return (
       <Skeleton label={WORDS.loading}>
-        <SkeletonRow lead="none" />
-        <SkeletonRow lead="none" />
+        <SkeletonHeading over="section" />
+        <Group>
+          <SkeletonRow lead="none" />
+          <SkeletonRow lead="none" width="long" />
+        </Group>
       </Skeleton>
     );
   }

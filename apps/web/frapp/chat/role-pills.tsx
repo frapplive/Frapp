@@ -19,6 +19,7 @@ import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
 import { IconButton } from "../ui/icon-button";
 import { LinkButton } from "../ui/section-header";
+import { Skeleton, SkeletonControl, SkeletonWords } from "../ui/states";
 import { S } from "../ui/symbol";
 
 /**
@@ -40,6 +41,7 @@ export function RolePills({
   disabled = false,
   allowPeople = true,
   summary,
+  coming = false,
 }: {
   question: ChannelAccessQuestion;
   pills: readonly ChannelAccessPill[];
@@ -54,6 +56,8 @@ export function RolePills({
   allowPeople?: boolean;
   /** Reach summary line rendered under the pills for editors. */
   summary?: string;
+  /** The names aren't read yet: a bar stands where each pill will. */
+  coming?: boolean;
 }) {
   const list = everyone ? null : pills.map((pill) => pill.entry);
   const finder = useChannelAccessFinder(list, options, {
@@ -72,6 +76,19 @@ export function RolePills({
           <span className="fr:text-label fr:text-text">
             {CHANNEL_ACCESS_MODE_LABELS[question].everyone}
           </span>
+        ) : coming ? (
+          <Skeleton
+            label={CHANNEL_EDIT_WORDS.accessLoading(question)}
+            className="fr:flex fr:flex-wrap fr:gap-1.5"
+          >
+            {shown.map((pill) => (
+              <SkeletonControl
+                key={pill.entry}
+                size="chip"
+                className="fr:w-time-column"
+              />
+            ))}
+          </Skeleton>
         ) : (
           <>
             {shown.map((pill) => (
@@ -120,7 +137,12 @@ export function RolePills({
           />
         ) : null}
       </div>
-      {summary ? (
+      {summary && coming && !(everyone && question === "post") ? (
+        <div aria-hidden="true">
+          <SkeletonWords size="meta" width="full" />
+          <SkeletonWords size="meta" width="medium" />
+        </div>
+      ) : summary ? (
         <p className="fr:m-0 fr:text-meta fr:text-text-muted">{summary}</p>
       ) : null}
     </div>
