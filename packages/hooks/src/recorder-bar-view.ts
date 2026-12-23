@@ -1,5 +1,5 @@
 import { meetingRecorderClock } from "@repo/validation";
-import type { RecorderState } from "./machine";
+import type { RecorderState } from "./recorder-machine";
 
 /**
  * What the recorder's bar at the foot of a meeting's page shows (#8045;

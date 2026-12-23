@@ -83,7 +83,7 @@ What someone changing meetings or minutes has to know and cannot get from the co
 
 ## Uploading a recording
 
-- The web's upload is gone (Paul, 2026-12-15). Its endpoints and bucket stay, because the phone's recorder sends through them.
+- The web's upload is gone (Paul, 2026-12-15). Its endpoints and bucket stay, because the recorder sends through them, from the phone and from the browser.
 - The server refuses a recording without `notice_confirmed`, so no client can skip the notice.
 - A second try resumes the provider's own job, so one recording is never paid for twice.
 
@@ -98,14 +98,23 @@ What someone changing meetings or minutes has to know and cannot get from the co
 
 ## Recording in the app
 
-- The file is ADTS `.aac`, not `.m4a`, because an `.m4a` cut off by a crash can't be read at all.
-- Only Delete, the server's confirmation or the keep limit removes a recording from the phone. Storage that can't be read clears nothing.
+- The phone's file is ADTS `.aac`, not `.m4a`, because an `.m4a` cut off by a crash can't be read at all. A browser writes WebM, or MP4 in pieces on Safari, and either one plays up to wherever it was cut.
+- Only Delete, the server's confirmation or the keep limit removes a recording from the phone or the browser that made it. Storage that can't be read clears nothing.
 - A pause the officer pressed survives a phone call, so the end of a call never restarts a recording they had paused.
 - Pressing Record is the officer's attestation that people were told, and is sent as `notice_confirmed` (Paul, 2026-12-15: a short notice, no script to read out).
 - Audio that can't be written out stays on the phone (Paul, 2026-11-17), with no share or export, because a copy outside Frapp escapes its deletion rule.
 - Record waits until the meeting's reads have answered, so a failed read never keeps a recording on the phone by mistake.
-- Only an iPhone's recorder is watched for missed beats, because Android holds timers while the screen is off and would look stuck.
+- An iPhone's recorder and a browser's are watched for missed beats. Android's isn't, because it holds timers while the screen is off and would look stuck.
 - A recording that stopped itself (too long, or no space) isn't sent by itself. The officer decides.
+- Once a recording is transcribed the server asks for its draft itself, for whoever recorded it, so the minutes come whether or not a page is still open. It asks only while the minutes are empty: words someone typed meanwhile are never written over, and the officer asks from there.
+
+### In the browser
+
+- Record is offered only where the recording will be written out, because the web has nowhere to play one back. A No to the AI question therefore records nothing.
+- One tab holds the recorder, because every tab of Frapp reads the same storage and would take another's recording for one left behind. It goes to the tab the officer comes to, unless the one that has it is recording or sending.
+- Audio is written to the browser's storage each second. Closing the tab while it records asks first; if it closes all the same, what was kept is offered on the meeting's page the next time Frapp opens there.
+- The clock counts audio, not time passed, so a laptop that slept shows a gap instead of a longer recording.
+- It isn't in the desktop app yet, because the Mac build isn't signed for the microphone and an update restarts the app while its window is hidden.
 
 ## Tabled items
 

@@ -13,6 +13,7 @@ import {
   type MeetingDecision,
   STANDARDS_MEETING_REFUSAL,
   STANDARDS_MEETING_TYPE,
+  isMeetingContentEmpty,
   isMeetingDraftFailure,
   isModuleEnabled,
   readMeetingContent,
@@ -30,6 +31,10 @@ import { ATTENDANCE_REPOSITORY } from '#domain/repositories/attendance.repositor
 import type { IAttendanceRepository } from '#domain/repositories/attendance.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
+import {
+  USER_SETTINGS_REPOSITORY,
+  type IUserSettingsRepository,
+} from '#domain/repositories/notification.repository.interface';
 import type { Meeting, MeetingDraft } from '#domain/entities/meeting.entity';
 import type {
   AiRunFailureReason,
@@ -77,11 +82,13 @@ import { AiConsentService } from './ai/ai-consent.service';
 import { aiConsentRefusal } from './ai/ai-consent-refusal';
 import {
   NotificationService,
+  recipientTimeZone,
   type NotifyPayload,
 } from './notification.service';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import {
   ConflictError,
+  DomainError,
   InvalidInputError,
   NotAllowedError,
   NotFoundError,
@@ -255,6 +262,8 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
     private readonly consent: AiConsentService,
     private readonly context: MeetingDraftContextService,
     private readonly notifications: NotificationService,
+    @Inject(USER_SETTINGS_REPOSITORY)
+    private readonly settings: IUserSettingsRepository,
   ) {}
 
   onModuleInit(): void {
@@ -368,6 +377,51 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
         failure_code: 'unavailable',
       });
       throw error;
+    }
+  }
+
+  /**
+   * The draft a recording leads to, asked for the moment its transcript is in
+   * (#8011), as the officer who recorded it: from End meeting on, both apps
+   * say the minutes are being drafted and that they will be told
+   * (`meetings.md` § Recording in the app; Paul, 2026-12-15).
+   *
+   * Only into minutes with nothing in them yet. What someone has written
+   * there is never drafted over without their asking.
+   *
+   * Never throws: the transcript is stored whatever happens here, and Draft
+   * the minutes is still on the page.
+   */
+  async requestForRecording(
+    chapterId: string,
+    meetingId: string,
+    userId: string,
+  ): Promise<void> {
+    try {
+      const meeting = await this.meetings.editableBy(
+        chapterId,
+        meetingId,
+        userId,
+      );
+      if (!isMeetingContentEmpty(readMeetingContent(meeting.content))) return;
+      const zone = recipientTimeZone(await this.settings.findByUser(userId));
+      await this.request(chapterId, meetingId, userId, {
+        expected_updated_at: meeting.updated_at,
+        ...(zone
+          ? { meeting_date: dayIn(zone, meeting.event_start_time) }
+          : {}),
+      });
+    } catch (error) {
+      // Refused, as a press on Draft would be: posted, saved or taken away
+      // from them since they recorded, or a No to Frapp Intelligence.
+      if (error instanceof DomainError) return;
+      reportCaughtFailure(this.logger, {
+        level: 'error',
+        site: 'minutes-draft-after-recording',
+        message: `Could not ask for the draft of meeting ${meetingId} after its recording`,
+        error,
+      });
+      await this.tellOfficer(userId, chapterId, meetingId, 'stopped');
     }
   }
 
@@ -1269,6 +1323,11 @@ function meetingDateOf(meeting: Meeting, fromClient?: string): string {
   }
   const apart = Math.abs(noon.getTime() - Date.parse(meeting.event_start_time));
   return apart <= 36 * 60 * 60 * 1000 ? fromClient : utcDay;
+}
+
+/** The calendar day it is in this zone at this moment, `YYYY-MM-DD`. */
+function dayIn(timeZone: string, iso: string): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(iso));
 }
 
 /** The parts' token counts together, as the one draft they make. */

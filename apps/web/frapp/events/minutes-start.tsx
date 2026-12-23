@@ -10,6 +10,7 @@ import { useAiSurfaces } from "@repo/hooks/use-ai-surfaces";
 import { MEETING_TRANSCRIPT_COPY, MEETING_NOTES_COPY } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Menu, type MenuEntry } from "../ui/menu";
+import { S } from "../ui/symbol";
 import { errorToast, toast } from "../ui/toast";
 import { openMinutesEditor } from "./minutes-not-yet";
 import { useShellAccess } from "../shell/use-shell-access";
@@ -20,18 +21,25 @@ type Ready = Extract<EventPage, { status: "ready" }>;
 /**
  * The one way to start a meeting's minutes while it is on, at the head's
  * right beside Take attendance, the phone's Start minutes
- * (`apps/mobile/frapp/events/minutes-bar.tsx`). Paul's ways (2026-12-15,
- * #8045) are Record, Own notes only and Upload a transcript; the web
- * doesn't record from the browser yet (#8011), so it asks the other two.
+ * (`apps/mobile/frapp/events/minutes-bar.tsx`), with Paul's ways
+ * (2026-12-15, #8045): Record, with "Add your own notes" under it, Own notes
+ * only and Upload a transcript. Record is handed the minutes while they
+ * start, so its notice opens at the press, and is left out where this window
+ * can't record the meeting (`onRecord`).
  * `useMinutesBar` says when it shows: while the meeting is on, for whoever
  * records minutes, until they are posted. On the officer's own draft it
  * reads Minutes.
  */
-export function useMinutesStartButton(page: Ready | null): {
+export function useMinutesStartButton(
+  page: Ready | null,
+  { onRecord }: { onRecord?: (minutes: Promise<string | null>) => void } = {},
+): {
   /** Whether it shows: the start card waits for the meeting to end. */
   shown: boolean;
   /** Whose minutes these are is on its way: no button yet, its place held. */
   reading: boolean;
+  /** The viewer's own minutes on this meeting, once there are any. */
+  draftId: string | null;
   node: ReactNode;
 } {
   const bar = useMinutesBar(page);
@@ -83,13 +91,28 @@ export function useMinutesStartButton(page: Ready | null): {
   }
   const picker = useTranscriptPicker((text) => void sendTranscript(text));
 
-  if (!page || !bar) return { shown: false, reading: false, node: null };
-  if (bar.reading) return { shown: true, reading: true, node: null };
+  if (!page || !bar) {
+    return { shown: false, reading: false, draftId: null, node: null };
+  }
+  const { draftId } = bar;
+  if (bar.reading) return { shown: true, reading: true, draftId, node: null };
 
   const entries: MenuEntry[] = [
+    ...(onRecord
+      ? [
+          {
+            label: MINUTES_BAR_WORDS.record,
+            detail: MINUTES_BAR_WORDS.recordDetail,
+            icon: <S.mic />,
+            // It opens the notice.
+            movesFocus: true,
+            onSelect: () => onRecord(minutesId()),
+          },
+        ]
+      : []),
     {
       label: MINUTES_BAR_WORDS.ownNotes,
-      icon: "edit",
+      icon: <S.edit />,
       onSelect: () =>
         void minutesId().then((id) => {
           if (id) openMinutesEditor(id);
@@ -99,7 +122,7 @@ export function useMinutesStartButton(page: Ready | null): {
       ? [
           {
             label: MINUTES_BAR_WORDS.uploadTranscript,
-            icon: "upload" as const,
+            icon: <S.upload />,
             onSelect: picker.open,
           },
         ]
@@ -109,6 +132,7 @@ export function useMinutesStartButton(page: Ready | null): {
   return {
     shown: true,
     reading: false,
+    draftId,
     node: (
       <>
         <Menu

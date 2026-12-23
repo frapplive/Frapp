@@ -352,11 +352,11 @@ describe("the start card", () => {
     );
   });
 
-  it("says where a recording the phone made stands, and why it failed (#8045)", () => {
+  it("says why a recording couldn't be written out, and leaves where it stands to the page's status row (#8045)", () => {
     state.card = card({ meetingId: "m1" });
     state.recording = { status: "transcribing" };
     const { unmount } = showOpened(start);
-    expect(screen.getByText(/Drafting minutes/)).toBeTruthy();
+    expect(screen.queryByText(/Drafting minutes/)).toBeNull();
     unmount();
     state.recording = {
       status: "failed",
@@ -364,6 +364,24 @@ describe("the start card", () => {
     };
     showOpened(start);
     expect(screen.getByText("The audio couldn't be read.")).toBeTruthy();
+  });
+
+  it("records from the start card, handing over the minutes it starts, where the window can (#8011)", async () => {
+    const recording = card();
+    state.card = recording;
+    showOpened(start);
+    const name = MINUTES_NOT_YET_COPY.record;
+    expect(screen.queryByRole("button", { name })).toBeNull();
+    cleanup();
+    const onRecord = vi.fn();
+    state.notYet = start;
+    render(<MinutesNotYet event={EVENT} onRecord={onRecord} />);
+    fireEvent.click(
+      screen.getByRole("button", { name: MINUTES_NOT_YET_COPY.takeNotes }),
+    );
+    await userEvent.click(screen.getByRole("button", { name }));
+    expect(recording.byHand).toHaveBeenCalledTimes(1);
+    expect(await onRecord.mock.calls[0]?.[0]).toBe("m9");
   });
 
   it("refuses a file it can't read as a transcript, and drafts nothing", async () => {

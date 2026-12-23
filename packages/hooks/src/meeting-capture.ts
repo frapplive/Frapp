@@ -20,11 +20,11 @@ import { useMemberDisplayNames } from "./use-members";
 import { useMyPermissions, useViewerUserId } from "./use-user";
 
 /**
- * Taking a meeting down while it is on, on the phone (cutover 3B8, #7282;
- * R7Phones 5 and 6): the Minutes bar at the foot of a meeting's page, with
- * Write and Record, and the recorder's own words and its timed notes. The
- * recorder's rules are `lib/minutes/recorder` (the phone's own); what is
- * here is what any screen of it says. `RECORDING_SCREEN_WORDS` keeps its
+ * Taking a meeting down while it is on (cutover 3B8, #7282; R7Phones 5 and
+ * 6; the web's since #8011): the one Start minutes button and its ways, the
+ * recorder's own words and its timed notes. The recorder's rules are
+ * `recorder-page.ts` and what it reads; what is here is what any screen of
+ * it says. `RECORDING_SCREEN_WORDS` keeps its
  * name from the full Recording screen these words were first drawn on,
  * which the page's own bar replaced (#8045).
  */
@@ -165,7 +165,8 @@ export function useMinutesBar(page: Ready | null): {
   }
   return {
     line,
-    draftId: draft && viewerId && draft.created_by === viewerId ? draft.id : null,
+    draftId:
+      draft && viewerId && draft.created_by === viewerId ? draft.id : null,
     reading: meetings.isLoading,
   };
 }
@@ -312,9 +313,9 @@ function setDesk(deskId: string, change: Partial<NoteDesk>) {
 
 /**
  * Where a device keeps its note desks across a relaunch (#8045: an unsent
- * note was lost when the app closed): AsyncStorage on the phone, handed in
- * once by the app (`keepNoteDesksIn`). Web takes no notes this way, so it
- * keeps none.
+ * note was lost when the app closed): AsyncStorage on the phone,
+ * `localStorage` in a browser, handed in once by the app
+ * (`keepNoteDesksIn`).
  */
 export type NoteDeskStorage = {
   getItem: (key: string) => string | null | Promise<string | null>;
@@ -586,7 +587,9 @@ export function useRecordingScreen(meetingId: string) {
           ended === "landed"
             ? deskOf(at).waiting.filter((note) => !keys.includes(note.key))
             : deskOf(at).waiting.map((note) =>
-                keys.includes(note.key) ? { ...note, failed: ended, why } : note,
+                keys.includes(note.key)
+                  ? { ...note, failed: ended, why }
+                  : note,
               ),
       });
     try {
@@ -663,7 +666,11 @@ export function useRecordingScreen(meetingId: string) {
           }
           // Refused: these stay marked and are left out from here on, and
           // whatever was added meanwhile still goes.
-          settle(keys, "refused", errorCopy(error, RECORDING_SCREEN_WORDS.noteNotSaved));
+          settle(
+            keys,
+            "refused",
+            errorCopy(error, RECORDING_SCREEN_WORDS.noteNotSaved),
+          );
         }
       }
     } finally {
@@ -686,22 +693,23 @@ export function useRecordingScreen(meetingId: string) {
 
   const held = newestNotes(read, readAt, desk.saved);
   const rows: NoteRow[] = [
-    ...noteRowsOf(held).map(
-      (row): NoteRow => ({ ...row, state: "saved", why: null, key: null }),
-    ),
+    ...noteRowsOf(held).map((row): NoteRow => ({
+      ...row,
+      state: "saved",
+      why: null,
+      key: null,
+    })),
     ...desk.waiting
       // A note whose save landed (the notes are what it sent) is on the list
       // once, as saved, in the moment before its own row is settled.
       .filter((note) => !sameNotes(note.sent, held))
       .flatMap((note) =>
-        noteRowsOf(note.line).map(
-          (row): NoteRow => ({
-            ...row,
-            state: note.failed ?? "waiting",
-            why: note.why,
-            key: note.key,
-          }),
-        ),
+        noteRowsOf(note.line).map((row): NoteRow => ({
+          ...row,
+          state: note.failed ?? "waiting",
+          why: note.why,
+          key: note.key,
+        })),
       ),
   ];
 

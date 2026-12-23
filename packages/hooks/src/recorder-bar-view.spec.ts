@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { IDLE, type RecorderState, type RecordingSubject } from "./machine";
-import { recorderBarLive, recorderBarView } from "./bar-view";
+import {
+  IDLE,
+  type RecorderState,
+  type RecordingSubject,
+} from "./recorder-machine";
+import { recorderBarLive, recorderBarView } from "./recorder-bar-view";
 
 /**
  * The recorder's bar at the foot of a meeting's page, state by state

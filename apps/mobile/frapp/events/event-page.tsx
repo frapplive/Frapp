@@ -225,6 +225,7 @@ export function EventScreen({
     eventId,
     eventName: page.status === "ready" ? page.event.name : "",
     draftId: draft ? draft.meeting.id : null,
+    draftingShown: minutes.status !== "draft" && minutes.status !== "posted",
     notesShown: () => shownTab.current === "notes",
     onViewNotes: () => openTab("notes"),
   });

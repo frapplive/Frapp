@@ -4,7 +4,7 @@ import {
   uploadResumable,
   type ResumableSource,
   type ResumableUploadTarget,
-} from "@repo/hooks/resumable-upload";
+} from "./resumable-upload";
 import { codeOf, statusOf } from "@repo/api-sdk";
 import {
   MEETING_RECORDER_FILE_NAME,
@@ -24,16 +24,19 @@ import {
   type RecorderProblem,
   type RecorderState,
   type RecordingSubject,
-} from "./machine";
+} from "./recorder-machine";
 
 /**
- * Runs the phone's meeting recorder (`spec/behavior/meetings.md` § Recording
- * in the app): it owns the one recording a phone can hold, from the tap on
- * Record to the moment the server has the file. `machine.ts` decides what
- * each state is; this class does the work between them and never decides
- * what the screen says.
+ * Runs the meeting recorder (`spec/behavior/meetings.md` § Recording in the
+ * app): it owns the one recording a device can hold, from the press on
+ * Record to the moment the server has the file. `recorder-machine.ts` decides
+ * what each state is; this class does the work between them and never decides
+ * what the screen says. The phone runs it over its own recorder, the web over
+ * the browser's (#8011), so a meeting is recorded by the same rules on both.
+ * Where a comment below says "the phone", read "the device": most of these
+ * rules were learned on one.
  *
- * It lives above the screens (`session.ts`), because a two-hour recording
+ * It lives above the screens (`recorder-session.ts`), because a two-hour recording
  * must outlast the officer leaving the minutes screen to read chat. Every
  * thing it touches is handed in (`RecorderDevice`, `RecorderStore`,
  * `RecorderApi`, the clock), so its spec walks a whole meeting, a call, a
@@ -112,7 +115,7 @@ export interface RecorderStore {
 /** The phone: its microphone, its recorder and its disk. */
 export interface RecorderDevice {
   /** Asks for the microphone if it hasn't been answered yet. */
-  microphone: () => Promise<"granted" | "denied">;
+  microphone: () => Promise<"granted" | "denied" | "none">;
   /**
    * Whether a recording can keep going with the screen off. Android needs
    * its notification allowed for that and asks here; iOS always can.
@@ -127,8 +130,17 @@ export interface RecorderDevice {
   begin: (onStep?: (step: BeginStep) => void) => Promise<{ uri: string }>;
   pause: () => void;
   resume: () => void;
-  /** What the recorder says now, or null when there is none. */
-  status: () => { isRecording: boolean; seconds: number } | null;
+  /**
+   * What the recorder says now, or null when there is none. `since`: when
+   * sound really stopped, in milliseconds, where the device knows it was
+   * before this reading (a laptop that slept reads as stopped only once it
+   * wakes, #8011).
+   */
+  status: () => {
+    isRecording: boolean;
+    seconds: number;
+    since?: number;
+  } | null;
   /**
    * How loud the room is now, 0 to 1, or null while nothing is being
    * written. Read by the recorder bar's level (#5288), never by the
@@ -143,6 +155,17 @@ export interface RecorderDevice {
   locate: (uri: string) => string | null;
   /** A file's size, or null when it isn't there. */
   fileSize: (uri: string) => number | null;
+  /**
+   * How long a file runs, where the device writes that down as it records.
+   * Absent on the phone, whose files are measured by their size
+   * (`meetingRecorderSeconds`: one constant bitrate, no length inside).
+   */
+  fileSeconds?: (uri: string) => number | null;
+  /**
+   * The name and type a file is sent under, where it isn't the phone's
+   * (`MEETING_RECORDER_FORMAT`): a browser picks its own (#8011).
+   */
+  fileFormat?: (uri: string) => { fileName: string; mimeType: string };
   remove: (uri: string) => void;
   /** The file as something the uploader can read a piece at a time. */
   source: (uri: string, size: number) => ResumableSource;
@@ -330,7 +353,9 @@ export type StartStep =
  * How long after the tap on Record each step of the start answered, in
  * milliseconds. A step the phone never told is absent.
  */
-export type StartMarks = Partial<Record<Exclude<StartStep, "start_requested">, number>>;
+export type StartMarks = Partial<
+  Record<Exclude<StartStep, "start_requested">, number>
+>;
 
 /** How a recording ended, as its last report names it. */
 export type RecorderEnd = KeptReason | "too_short" | "lost";
@@ -349,7 +374,12 @@ export type RecorderReport =
   | { step: "started"; ms: number; marks: StartMarks }
   /** The start never finished (#7990): given up on after `START_HUNG_MS`. */
   | { step: "start_hung"; lastStep: StartStep }
-  | { step: "start_refused"; kind: RecorderProblem; lastStep: StartStep; ms: number }
+  | {
+      step: "start_refused";
+      kind: RecorderProblem;
+      lastStep: StartStep;
+      ms: number;
+    }
   | { step: "start_failed"; error: unknown }
   | { step: "stalled"; isRecording: boolean; seconds: number }
   /** The officer's Pause and Resume. `ok` is false when the phone refused. */
@@ -368,7 +398,11 @@ export type RecorderReport =
   /** It says it is recording and its clock has stopped moving. */
   | { step: "clock_stuck"; seconds: number }
   /** End meeting was pressed; `from` is how it stood then. */
-  | { step: "ended"; from: "recording" | "paused" | "interrupted"; seconds: number }
+  | {
+      step: "ended";
+      from: "recording" | "paused" | "interrupted";
+      seconds: number;
+    }
   /** Its Undo, inside the five seconds. */
   | { step: "end_undone"; seconds: number }
   /** The recording is over: what it holds against how long it ran. */
@@ -450,7 +484,9 @@ export class MeetingRecorderController {
   private run = newRun();
   /** Ends the recording once End meeting's Undo lapses. */
   private stopEnding: (() => void) | null = null;
-  private readonly signalListeners = new Set<(signal: RecorderSignal) => void>();
+  private readonly signalListeners = new Set<
+    (signal: RecorderSignal) => void
+  >();
 
   constructor(
     private readonly identity: RecorderIdentity,
@@ -461,6 +497,11 @@ export class MeetingRecorderController {
   ) {}
 
   getState = (): RecorderState => this.state;
+
+  /** The device's own reading of the room's level, or null where it has none. */
+  get readLevel(): (() => number | null) | null {
+    return this.device.level ?? null;
+  }
 
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -607,13 +648,16 @@ export class MeetingRecorderController {
       this.device.purge(keep);
       return;
     }
-    // An ADTS file states no length, so a recording cut short is measured
-    // by its size, and never taken as shorter than what was written down.
-    const seconds = died ? this.measured(stored.seconds, bytes) : stored.seconds;
+    // A recording cut short is measured by its file, and never taken as
+    // shorter than what was written down.
+    const seconds = died
+      ? this.measured(stored.seconds, uri, bytes)
+      : stored.seconds;
     if (died) {
       this.report({
         step: "found_after_restart",
-        end: seconds < MIN_MEETING_RECORDING_SECONDS ? "too_short" : "recovered",
+        end:
+          seconds < MIN_MEETING_RECORDING_SECONDS ? "too_short" : "recovered",
         seconds,
       });
     }
@@ -633,7 +677,13 @@ export class MeetingRecorderController {
       : died
         ? "recovered"
         : stored.reason;
-    const kept: StoredRecording = { ...stored, uri, seconds, stage: "kept", reason };
+    const kept: StoredRecording = {
+      ...stored,
+      uri,
+      seconds,
+      stage: "kept",
+      reason,
+    };
     delete kept.endingUntil;
     this.recording = kept;
     await this.store.save(this.recording).catch(ignore);
@@ -662,20 +712,28 @@ export class MeetingRecorderController {
   }
 
   /**
-   * A recording's length when the clock can't be trusted: what the file's
-   * size says, and never less than the clock's last word. Android holds the
+   * A recording's length when the clock can't be trusted: what the file
+   * says (its size, on the phone), and never less than the clock's last word. Android holds the
    * app's clock while the screen is off, so a recording stopped from its
    * notification an hour in may have a clock that reads six seconds.
    */
-  private measured(clockSeconds: number, bytes: number): number {
-    return Math.max(clockSeconds, meetingRecorderSeconds(bytes));
+  private measured(clockSeconds: number, uri: string, bytes: number): number {
+    return Math.max(
+      clockSeconds,
+      this.device.fileSeconds
+        ? (this.device.fileSeconds(uri) ?? 0)
+        : meetingRecorderSeconds(bytes),
+    );
   }
 
   /**
    * Starts recording. `noticeConfirmed` is the officer's tick on the
    * recording notice: without it nothing happens, here as on the server.
    */
-  async start(subject: RecordingSubject, noticeConfirmed: boolean): Promise<void> {
+  async start(
+    subject: RecordingSubject,
+    noticeConfirmed: boolean,
+  ): Promise<void> {
     if (noticeConfirmed !== true || this.state.phase !== "idle") return;
     const generation = ++this.startGeneration;
     this.liveBeginning = false;
@@ -713,7 +771,11 @@ export class MeetingRecorderController {
       const microphone = await this.device.microphone();
       if (!live()) return;
       step({ step: "mic_answered", granted: microphone === "granted" });
-      if (microphone !== "granted") return refuse("microphone_denied");
+      if (microphone !== "granted") {
+        return refuse(
+          microphone === "none" ? "no_microphone" : "microphone_denied",
+        );
+      }
       const allowed = await this.device.backgroundAllowed();
       if (!live()) return;
       step({ step: "background_answered", allowed });
@@ -888,13 +950,17 @@ export class MeetingRecorderController {
     const status = this.device.status();
     if (!status) return;
     const before = this.state.paused;
-    this.dispatch({ type: "tick", ...status });
+    this.dispatch({
+      type: "tick",
+      seconds: status.seconds,
+      isRecording: status.isRecording,
+    });
     if (this.state.phase !== "recording") return;
     this.ticks += 1;
     const unproven = this.run.resumeUnproven;
     this.run.resumeUnproven = false;
     if (!unproven) {
-      this.pausedChanged(before, "itself");
+      this.pausedChanged(before, "itself", status.since);
     } else if (this.state.paused !== "interrupted") {
       // The officer's Resume took: the microphone is back.
       this.pausedChanged("interrupted", "member");
@@ -1020,11 +1086,13 @@ export class MeetingRecorderController {
    * phone took while the microphone was taken is not told as found until
    * the next second reads it recording (`resumeUnproven`): told at the tap,
    * a Resume every half minute through a call split one long interruption
-   * into many short ones, and `interruption_long` never came.
+   * into many short ones, and `interruption_long` never came. `since`: when
+   * the sound stopped, where that was before the reading that says so.
    */
   private pausedChanged(
     before: PauseReason | null,
     by: "itself" | "member",
+    since?: number,
   ): void {
     if (this.state.phase !== "recording") return;
     const after = this.state.paused;
@@ -1044,14 +1112,19 @@ export class MeetingRecorderController {
         gapSeconds: wholeSeconds(gap),
         tries: run.tries,
       });
-      if (gap >= GAP_LINE_MS) this.signal({ kind: "gap", subject, from, to: now });
+      if (gap >= GAP_LINE_MS)
+        this.signal({ kind: "gap", subject, from, to: now });
       if (after === null) this.signal({ kind: "again", subject });
     } else if (before === "user") {
       run.pausedMs += now - (run.pausedAt ?? now);
       run.pausedAt = null;
     }
     if (after === "interrupted") {
-      run.interruptedAt = now;
+      // Never before this recording began, whatever the device's clock says.
+      run.interruptedAt = Math.min(
+        now,
+        Math.max(since ?? now, this.recording?.startedAt ?? now),
+      );
       run.interruptions += 1;
       run.tries = 0;
       run.longTold = false;
@@ -1158,7 +1231,11 @@ export class MeetingRecorderController {
     this.report({
       step: "ended",
       from:
-        before === null ? "recording" : before === "user" ? "paused" : "interrupted",
+        before === null
+          ? "recording"
+          : before === "user"
+            ? "paused"
+            : "interrupted",
       seconds: this.state.seconds,
     });
     this.clearEnding();
@@ -1251,10 +1328,9 @@ export class MeetingRecorderController {
     await this.device.finish().catch(ignore);
     // The recorder is already stopped and reports no length, and the clock
     // may be an hour stale (Android, screen off): measure the file.
-    const bytes = this.recording
-      ? this.device.fileSize(this.recording.uri)
-      : null;
-    const length = bytes ? this.measured(seconds, bytes) : seconds;
+    const uri = this.recording?.uri ?? null;
+    const bytes = uri ? this.device.fileSize(uri) : null;
+    const length = uri && bytes ? this.measured(seconds, uri, bytes) : seconds;
     await this.keep(
       length,
       length >= subject.maxSeconds ? "max_reached" : "outside",
@@ -1289,10 +1365,20 @@ export class MeetingRecorderController {
       now - open >= GAP_LINE_MS &&
       this.state.phase === "saving"
     ) {
-      this.signal({ kind: "gap", subject: this.state.subject, from: open, to: now });
+      this.signal({
+        kind: "gap",
+        subject: this.state.subject,
+        from: open,
+        to: now,
+      });
     }
     this.reportFinished(reason, seconds);
-    const kept: StoredRecording = { ...recording, seconds, stage: "kept", reason };
+    const kept: StoredRecording = {
+      ...recording,
+      seconds,
+      stage: "kept",
+      reason,
+    };
     delete kept.endingUntil;
     this.recording = kept;
     await this.store.save(this.recording).catch(ignore);
@@ -1390,7 +1476,8 @@ export class MeetingRecorderController {
         } catch (error) {
           // Only "not all there" means send again: a dropped answer or a
           // refusal is handled below like any other.
-          if (abort.signal.aborted || apiAnswer(error) !== "missing") throw error;
+          if (abort.signal.aborted || apiAnswer(error) !== "missing")
+            throw error;
           target.handedOff = false;
         }
       }
@@ -1400,9 +1487,13 @@ export class MeetingRecorderController {
         target.size !== size ||
         this.clock.now() - target.at > UPLOAD_TARGET_LIFE_MS
       ) {
+        const format = this.device.fileFormat?.(recording.uri) ?? {
+          fileName: MEETING_RECORDER_FILE_NAME,
+          mimeType: MEETING_RECORDER_FORMAT.mimeType,
+        };
         const upload = await api.start(subject.meetingId, {
-          file_name: MEETING_RECORDER_FILE_NAME,
-          mime_type: MEETING_RECORDER_FORMAT.mimeType,
+          file_name: format.fileName,
+          mime_type: format.mimeType,
           size_bytes: size,
           // The server refuses a length past its longest. The phone stops
           // there itself, but only when its clock runs: Android may hold
@@ -1576,7 +1667,9 @@ export class MeetingRecorderController {
     const { meetingId } = this.state.subject;
     if (this.recording) this.device.remove(this.recording.uri);
     if (this.target && this.api) {
-      void this.api.abandon(meetingId, this.target.upload.uploadId).catch(ignore);
+      void this.api
+        .abandon(meetingId, this.target.upload.uploadId)
+        .catch(ignore);
     }
     this.cancelSendAgain();
     this.dropped = 0;
@@ -1625,7 +1718,10 @@ function apiAnswer(error: unknown): "missing" | "dropped" | "refused" {
   if (codeOf(error) === "meeting.recording_incomplete") return "missing";
   if (isNetworkFailure(error)) return "dropped";
   const status = statusOf(error);
-  if (status !== undefined && (status >= 500 || status === 408 || status === 429)) {
+  if (
+    status !== undefined &&
+    (status >= 500 || status === 408 || status === 429)
+  ) {
     return "dropped";
   }
   return "refused";
@@ -1658,7 +1754,10 @@ export function storageAnswer(answer: {
   body: string;
 }): "sent" | "failed" | "refused" {
   if (answer.status >= 200 && answer.status < 300) return "sent";
-  if (answer.status === 409 || /"(error|code)"\s*:\s*"Duplicate"/.test(answer.body)) {
+  if (
+    answer.status === 409 ||
+    /"(error|code)"\s*:\s*"Duplicate"/.test(answer.body)
+  ) {
     return "sent";
   }
   if (answer.status >= 500 || answer.status === 408 || answer.status === 429) {

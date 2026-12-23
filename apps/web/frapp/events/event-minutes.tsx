@@ -21,6 +21,7 @@ export function EventMinutes({
   event,
   onChangeSuggestion,
   startElsewhere = false,
+  onRecord,
 }: {
   minutes: EventMinutesData;
   event: MinutesEvent;
@@ -28,6 +29,8 @@ export function EventMinutes({
   onChangeSuggestion: (opening: SuggestionOpening) => void;
   /** The head's Start minutes starts them while it is on: no start card. */
   startElsewhere?: boolean;
+  /** Records the meeting on its page, where this window can. */
+  onRecord?: (minutes: Promise<string | null>) => void;
 }) {
   if (minutes.status === "error") {
     return (
@@ -40,7 +43,13 @@ export function EventMinutes({
     );
   }
   if (minutes.status !== "posted" && minutes.status !== "draft") {
-    return <MinutesNotYet event={event} startElsewhere={startElsewhere} />;
+    return (
+      <MinutesNotYet
+        event={event}
+        startElsewhere={startElsewhere}
+        onRecord={onRecord}
+      />
+    );
   }
   return minutes.status === "posted" ? (
     <SuggestedTaskCard meeting={minutes.meeting} onOpen={onChangeSuggestion} />

@@ -1,8 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  ResumableUploadError,
-  type uploadResumable,
-} from "@repo/hooks/resumable-upload";
+import { ResumableUploadError, type uploadResumable } from "./resumable-upload";
 import {
   MEETING_RECORDER_KEEP_DAYS,
   MEETING_RECORDER_STOP_FREE_BYTES,
@@ -20,8 +17,8 @@ import {
   type RecorderDevice,
   type RecorderStore,
   type StoredRecording,
-} from "./controller";
-import type { RecordingSubject } from "./machine";
+} from "./recorder-controller";
+import type { RecordingSubject } from "./recorder-machine";
 
 /**
  * The recorder walked through a secretary's evening without a phone
@@ -47,7 +44,7 @@ function harness(
   const phone = {
     microphone: "granted" as "granted" | "denied",
     background: true,
-    free: 4 * GIGABYTE as number | null,
+    free: (4 * GIGABYTE) as number | null,
     recorder: null as { isRecording: boolean; seconds: number } | null,
     ended: null as (() => void) | null,
     beginFails: false,
@@ -159,10 +156,12 @@ function harness(
     },
   };
 
-  const send = vi.fn<typeof uploadResumable>(async (source, _target, options) => {
-    options.onUploadUrl?.("https://storage.test/upload/abc");
-    options.onProgress?.(source.size, source.size);
-  });
+  const send = vi.fn<typeof uploadResumable>(
+    async (source, _target, options) => {
+      options.onUploadUrl?.("https://storage.test/upload/abc");
+      options.onProgress?.(source.size, source.size);
+    },
+  );
   const api = {
     supabaseUrl: "https://project.supabase.co",
     start: vi.fn<RecorderApi["start"]>(async () => ({
@@ -516,7 +515,6 @@ describe("the app closed", () => {
     expect(h.files.has(URI)).toBe(false);
   });
 
-
   it("tells the end of a recording it died in, as far as the file says (#8045 review)", async () => {
     const found = harness(dead());
     const told = vi.fn();
@@ -558,9 +556,9 @@ describe("the app closed", () => {
     h.controller.setReporter(told);
     h.files.set(URI, meetingRecorderBytes(5385));
     await h.controller.restore();
-    expect(
-      told.mock.calls.map(([report]) => report.step),
-    ).not.toContain("found_after_restart");
+    expect(told.mock.calls.map(([report]) => report.step)).not.toContain(
+      "found_after_restart",
+    );
   });
 
   it("sends a finished recording whose upload never happened, without a tap (#7946)", async () => {
@@ -896,7 +894,9 @@ describe("a bad connection", () => {
 
   it("doesn't send the file twice when only the last step failed", async () => {
     const h = await stoppedAt(3600);
-    h.api.confirm.mockRejectedValueOnce(new TypeError("Network request failed"));
+    h.api.confirm.mockRejectedValueOnce(
+      new TypeError("Network request failed"),
+    );
     await h.controller.stop();
     expect(h.controller.getState()).toMatchObject({
       phase: "kept",
@@ -1066,7 +1066,9 @@ describe("a bad connection", () => {
     await stopping;
     await g.controller.sendPending();
     expect(g.send).toHaveBeenCalledTimes(1);
-    expect(g.controller.getState()).toMatchObject({ reason: "upload_cancelled" });
+    expect(g.controller.getState()).toMatchObject({
+      reason: "upload_cancelled",
+    });
     expect(g.disk.value).toMatchObject({ reason: "upload_cancelled" });
   });
 
@@ -1196,11 +1198,15 @@ describe("Storage's answers", () => {
   it("reads each answer", () => {
     expect(storageAnswer({ status: 200, body: "" })).toBe("sent");
     expect(storageAnswer({ status: 409, body: "" })).toBe("sent");
-    expect(storageAnswer({ status: 400, body: '{"error":"Duplicate"}' })).toBe("sent");
+    expect(storageAnswer({ status: 400, body: '{"error":"Duplicate"}' })).toBe(
+      "sent",
+    );
     expect(storageAnswer({ status: 502, body: "" })).toBe("failed");
     expect(storageAnswer({ status: 429, body: "" })).toBe("failed");
     expect(storageAnswer({ status: 413, body: "" })).toBe("refused");
-    expect(storageAnswer({ status: 400, body: '{"error":"InvalidJWT"}' })).toBe("refused");
+    expect(storageAnswer({ status: 400, body: '{"error":"InvalidJWT"}' })).toBe(
+      "refused",
+    );
   });
 });
 
@@ -1269,7 +1275,10 @@ describe("kept on the phone where it can't be written out (#5289)", () => {
     await h.controller.upload();
     expect(h.api.start).toHaveBeenCalledWith(
       "meeting-1",
-      expect.objectContaining({ notice_confirmed: true, duration_seconds: 2400 }),
+      expect.objectContaining({
+        notice_confirmed: true,
+        duration_seconds: 2400,
+      }),
     );
     expect(h.api.confirm).toHaveBeenCalledWith("meeting-1", "upload-1");
     expect(h.controller.getState()).toEqual({ phase: "idle", refusal: null });
@@ -1333,6 +1342,85 @@ describe("Delete", () => {
     await h.controller.discard();
     expect(h.controller.getState()).toMatchObject({ phase: "recording" });
     expect(h.files.has(URI)).toBe(true);
+  });
+});
+
+describe("a device that says more than the phone's (#8011)", () => {
+  it("sends a file under the name and type the device gives it", async () => {
+    const h = harness();
+    h.device.fileFormat = () => ({
+      fileName: "meeting.webm",
+      mimeType: "audio/webm",
+    });
+    await h.controller.start(subject, true);
+    h.recordTo(900);
+    await h.controller.stop();
+    expect(h.api.start).toHaveBeenCalledWith(
+      "meeting-1",
+      expect.objectContaining({
+        file_name: "meeting.webm",
+        mime_type: "audio/webm",
+      }),
+    );
+  });
+
+  it("takes a file's length from the device, not from a size that isn't the phone's bitrate", async () => {
+    const stored: StoredRecording = {
+      v: 1,
+      userId: "user-1",
+      chapterId: "chapter-1",
+      subject,
+      uri: URI,
+      startedAt: 1_000_000 - 900_000,
+      seconds: 600,
+      stage: "recording",
+      reason: "stopped",
+    };
+    const h = harness(stored);
+    // Four times the phone's bytes for the same quarter hour.
+    h.files.set(URI, meetingRecorderBytes(3600));
+    h.device.fileSeconds = () => 890;
+    await h.controller.restore();
+    expect(h.controller.getState()).toMatchObject({
+      phase: "kept",
+      reason: "recovered",
+      seconds: 890,
+    });
+  });
+
+  it("dates a gap from when the sound stopped, not from when it was noticed", async () => {
+    const h = harness();
+    const signals: RecorderSignal[] = [];
+    h.controller.onSignal((signal) => signals.push(signal));
+    await h.controller.start(subject, true);
+    h.recordTo(600);
+    const stopped = h.time.now;
+    // A laptop asleep for an hour reads as stopped once it is awake.
+    h.time.now += 3_600_000;
+    h.device.status = () => ({
+      isRecording: false,
+      seconds: 600,
+      since: stopped,
+    });
+    h.recordTo(600);
+    h.device.status = () => ({ isRecording: true, seconds: 601 });
+    h.recordTo(601);
+    expect(signals).toContainEqual({
+      kind: "gap",
+      subject,
+      from: stopped,
+      to: h.time.now,
+    });
+  });
+
+  it("says a device with no microphone has none, not that it was refused", async () => {
+    const h = harness();
+    h.device.microphone = async () => "none";
+    await h.controller.start(subject, true);
+    expect(h.controller.getState()).toMatchObject({
+      phase: "idle",
+      refusal: { kind: "no_microphone", meetingId: "meeting-1" },
+    });
   });
 });
 
@@ -1641,7 +1729,10 @@ describe("telling how a recording went (#8045)", () => {
     told.mockClear();
     const steps = () => told.mock.calls.map(([report]) => report.step);
     const last = (step: string) =>
-      told.mock.calls.map(([report]) => report).findLast((r) => r.step === step);
+      told.mock.calls
+        .map(([report]) => report)
+        .filter((r) => r.step === step)
+        .at(-1);
     return { ...h, told, steps, last };
   };
   /** A call takes the microphone, and asking for it back does nothing. */
@@ -1743,7 +1834,10 @@ describe("telling how a recording went (#8045)", () => {
       "interrupted",
       "recording_again",
     ]);
-    expect(h.last("recording_again")).toMatchObject({ gapSeconds: 1, tries: 0 });
+    expect(h.last("recording_again")).toMatchObject({
+      gapSeconds: 1,
+      tries: 0,
+    });
   });
 
   it("tells the officer's Resume bringing the microphone back", async () => {
@@ -1880,7 +1974,10 @@ describe("telling how a recording went (#8045)", () => {
     const short = await recording();
     short.recordTo(3);
     await short.controller.stop();
-    expect(short.last("finished")).toMatchObject({ end: "too_short", seconds: 3 });
+    expect(short.last("finished")).toMatchObject({
+      end: "too_short",
+      seconds: 3,
+    });
 
     const gone = await recording();
     gone.recordTo(60);
@@ -1963,7 +2060,9 @@ describe("End meeting and its Undo (#8045)", () => {
       paused: "ending",
     });
     expect(h.phone.recorder!.isRecording).toBe(false);
-    expect(h.disk.value).toMatchObject({ endingUntil: h.time.now + END_UNDO_MS });
+    expect(h.disk.value).toMatchObject({
+      endingUntil: h.time.now + END_UNDO_MS,
+    });
     expect(h.api.start).not.toHaveBeenCalled();
     // A tick meanwhile changes nothing: it is not read as a call.
     h.recordTo(900);
@@ -1983,7 +2082,10 @@ describe("End meeting and its Undo (#8045)", () => {
     h.recordTo(900);
     await h.controller.end();
     await h.controller.undoEnd();
-    expect(h.controller.getState()).toMatchObject({ phase: "recording", paused: null });
+    expect(h.controller.getState()).toMatchObject({
+      phase: "recording",
+      paused: null,
+    });
     expect(h.phone.recorder!.isRecording).toBe(true);
     expect(h.time.ending).toBeNull();
     expect(h.disk.value).toMatchObject({ uri: URI, stage: "recording" });
@@ -2052,7 +2154,11 @@ describe("End meeting and its Undo (#8045)", () => {
     h.recordTo(120);
     await h.controller.end();
     await h.controller.undoEnd();
-    expect(told).toHaveBeenCalledWith({ step: "ended", from: "recording", seconds: 120 });
+    expect(told).toHaveBeenCalledWith({
+      step: "ended",
+      from: "recording",
+      seconds: 120,
+    });
     expect(told).toHaveBeenCalledWith({ step: "end_undone", seconds: 120 });
   });
 
@@ -2173,4 +2279,3 @@ describe("more of End meeting and the stuck clock (#8045 review)", () => {
     ]);
   });
 });
-

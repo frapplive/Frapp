@@ -5,7 +5,7 @@ import type { NoteRow } from "@repo/hooks/meeting-capture";
 import type {
   RecorderState,
   RecordingSubject,
-} from "@/lib/minutes/recorder/machine";
+} from "@repo/hooks/recorder-machine";
 
 /**
  * Recording a meeting from its own page (#8045): what the page's recorder
@@ -13,7 +13,7 @@ import type {
  * 5 seconds ... maybe 10"; "I got back to just a full recording screen. I
  * shouldn't have access to that"; a saved note should say so with a toast.
  * The recorder's own rules are `useRecorderRow`'s and the bar's kinds are
- * `bar-view.spec.ts`'s; both are stood in for here.
+ * `recorder-bar-view.spec.ts`'s; both are stood in for here.
  */
 const state = vi.hoisted(() => ({
   recorder: { phase: "idle", refusal: null } as RecorderState,
@@ -22,6 +22,7 @@ const state = vi.hoisted(() => ({
   permissions: ["meetings:record"] as string[] | undefined,
   permissionsFailed: false,
   server: null as null | { available: boolean; blocked: string | null },
+  draftRead: null as null | { status: string },
   meetingNotes: false,
   primary: null as { label: string; does: string } | null,
   actions: [] as { label: string; does: string }[],
@@ -33,6 +34,8 @@ const state = vi.hoisted(() => ({
   /** Whether the row offers the notice (it may record here). */
   mayStart: true,
   run: vi.fn<(does: string) => Promise<undefined>>(async () => undefined),
+  /** Record asked for: whether the notice may go on. */
+  record: vi.fn<() => Promise<boolean>>(async () => true),
   finish: vi.fn(async () => true),
   start: vi.fn(),
   rowArgs: null as null | { eventId?: string | null; meetingId: string },
@@ -59,8 +62,9 @@ vi.mock("@/frapp/face-paint", () => ({
 vi.mock("expo-router", () => ({
   useRouter: () => ({ push: state.push, back: vi.fn(), replace: vi.fn() }),
 }));
-vi.mock("@repo/hooks", () => ({
-  useChapterAccent: () => null,
+vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
+vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   useMeeting: (id: string | null) => ({
     isPending: !id || state.meetingPending,
     data:
@@ -74,7 +78,10 @@ vi.mock("@repo/hooks", () => ({
     isSuccess: true,
     isPending: false,
   }),
-  useMeetingDraft: () => ({ data: null }),
+  useMeetingDraft: () => ({ data: state.draftRead }),
+}));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   useMyPermissions: () => ({
     data: state.permissions ? { permissions: state.permissions } : undefined,
     isError: state.permissionsFailed,
@@ -83,7 +90,7 @@ vi.mock("@repo/hooks", () => ({
 vi.mock("@/lib/ai/availability", () => ({
   useAiSurfaces: () => ({ meetingNotes: state.meetingNotes, ready: true }),
 }));
-vi.mock("@/lib/minutes/recorder/session", () => ({
+vi.mock("@repo/hooks/recorder-session", () => ({
   useMeetingRecorder: () => ({
     state: state.recorder,
     recorder: {
@@ -103,24 +110,25 @@ vi.mock("@/lib/minutes/recorder/session", () => ({
     },
   }),
 }));
-vi.mock("@/lib/minutes/recorder/use-recorder-row", () => ({
+vi.mock("@/lib/minutes/recorder/device", () => ({
+  meetingRecorderDevice: () => null,
+}));
+vi.mock("@repo/hooks/recorder-row", () => ({
   RECORDER_LEVEL_SAMPLES: 18,
   useRecorderLevels: () => null,
   useRecorderRow: (args: { eventId?: string | null; meetingId: string }) => {
     state.rowArgs = args;
     return {
-      shown: true,
       view: { text: state.rowText, tone: state.rowTone, clock: null },
       primary: state.primary,
       actions: state.actions,
       run: state.run,
+      record: state.record,
       finish: state.finish,
       busy: false,
       keptFile: state.keptFile,
-      notice:
-        state.mayStart && state.primary?.does === "record"
-          ? { asked: 1, onPhone: false, maxSeconds: 7200, start: state.start }
-          : null,
+      start:
+        state.mayStart && state.primary?.does === "record" ? state.start : null,
     };
   },
 }));
@@ -188,7 +196,11 @@ const RECORD = { label: "Record", does: "record" };
 
 let tree: ReactTestRenderer | undefined;
 let recorder: EventRecorder;
-const page = { notesShown: false, viewNotes: vi.fn() };
+const page = {
+  notesShown: false,
+  draftingShown: false,
+  viewNotes: vi.fn(),
+};
 /** The page hands its recorder out as it draws, as the event page reads it. */
 const seen = (drawn: EventRecorder) => {
   recorder = drawn;
@@ -199,6 +211,7 @@ function Page({ draftId }: { draftId: string | null }) {
     eventId: "e1",
     eventName: "Chapter",
     draftId,
+    draftingShown: page.draftingShown,
     notesShown: () => page.notesShown,
     onViewNotes: page.viewNotes,
   });
@@ -261,6 +274,7 @@ beforeEach(() => {
     meetingPending: false,
     permissions: ["meetings:record"],
     server: null,
+    draftRead: null,
     meetingNotes: false,
     primary: null,
     actions: [],
@@ -274,6 +288,7 @@ beforeEach(() => {
     draft: "",
   });
   page.notesShown = false;
+  page.draftingShown = false;
 });
 afterEach(() => {
   act(() => tree?.unmount());
@@ -298,13 +313,13 @@ describe("Record on a meeting's page", () => {
     await act(async () => minutes.settle("m1"));
     expect(state.rowArgs).toMatchObject({ meetingId: "m1", eventId: "e1" });
     expect(button("Record")!.props.accessibilityState.busy).toBe(true);
-    expect(state.run).not.toHaveBeenCalled();
+    expect(state.record).not.toHaveBeenCalled();
 
     // They answer: it may be recorded.
     state.meetingPending = false;
     state.primary = RECORD;
     await redraw();
-    expect(state.run).toHaveBeenCalledWith("record");
+    expect(state.record).toHaveBeenCalledTimes(1);
     expect(asking()).toBe(true);
     expect(button("Record")!.props.accessibilityState.busy).toBe(false);
     await press("Record");
@@ -331,7 +346,7 @@ describe("Record on a meeting's page", () => {
         line: "This recording hasn't been sent.",
       }),
     );
-    expect(state.run).not.toHaveBeenCalled();
+    expect(state.record).not.toHaveBeenCalled();
   });
 
   it("says it can't be recorded from here when nothing else says why", async () => {
@@ -411,7 +426,7 @@ describe("Record on a meeting's page", () => {
     await act(async () => minutes.settle("m1"));
     await redraw();
     expect(asking()).toBe(false);
-    expect(state.run).not.toHaveBeenCalled();
+    expect(state.record).not.toHaveBeenCalled();
     expect(state.start).not.toHaveBeenCalled();
   });
 
@@ -419,18 +434,18 @@ describe("Record on a meeting's page", () => {
     state.meetingNotes = true;
     state.server = { available: true, blocked: "consent_required" };
     state.primary = RECORD;
-    const answer = later<undefined>();
-    state.run.mockImplementationOnce(() => {
+    const answer = later<boolean>();
+    state.record.mockImplementationOnce(() => {
       state.consentAsking = true;
       return answer.promise;
     });
     await draw("m1");
     await act(async () => recorder.record(Promise.resolve("m1")));
-    expect(state.run).toHaveBeenCalledWith("record");
+    expect(state.record).toHaveBeenCalledTimes(1);
     await redraw("m1");
     expect(asking()).toBe(false);
     state.consentAsking = false;
-    await act(async () => answer.settle(undefined));
+    await act(async () => answer.settle(true));
     expect(asking()).toBe(true);
     expect(button("Record")!.props.accessibilityState.busy).toBe(false);
   });
@@ -544,6 +559,23 @@ describe("the page's bar while this phone records it", () => {
     expect(recorder.holding).toBe(true);
     expect(recorder.underWay).toBe(true);
     expect(recorder.recording).toBe(false);
+  });
+
+  // The page drew "Drafting minutes" twice, once from each (#8011).
+  it("leaves Drafting minutes to the page's own row where it has one, and is under way all the same", async () => {
+    state.meetingNotes = true;
+    state.server = {
+      available: true,
+      blocked: null,
+      status: "ready",
+    } as unknown as typeof state.server;
+    state.draftRead = { status: "drafting" };
+    await draw("m1");
+    expect(screenText(tree!)).toContain("Drafting minutes");
+    page.draftingShown = true;
+    await redraw("m1");
+    expect(screenText(tree!)).not.toContain("Drafting minutes");
+    expect(recorder.underWay).toBe(true);
   });
 
   // Paul, 2026-12-16 (#7990): once the recording had gone, the page's bar

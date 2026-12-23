@@ -326,6 +326,9 @@ function setup(options: Setup = {}) {
   const context = {
     contextFor: jest.fn().mockResolvedValue(options.context ?? { agenda: [] }),
   };
+  const settings = {
+    findByUser: jest.fn().mockResolvedValue({ time_zone: 'America/New_York' }),
+  };
   const service = new MeetingDraftService(
     drafts,
     {
@@ -355,6 +358,7 @@ function setup(options: Setup = {}) {
     consent as unknown as AiConsentService,
     context as unknown as MeetingDraftContextService,
     notifications as unknown as NotificationService,
+    settings as never,
   );
 
   const ask = (notes = NOTES, expected = V1) =>
@@ -394,6 +398,7 @@ function setup(options: Setup = {}) {
     work,
     context,
     notifications,
+    settings,
   };
 }
 
@@ -413,6 +418,84 @@ describe('MeetingDraftService', () => {
     expect(registry.get('minutes_draft')).toBe(service);
     expect(service.actsForMember).toBe(true);
     expect(service.runPermissions).toContain('meetings:record');
+  });
+
+  describe('the draft a recording leads to (#8011)', () => {
+    const recorded = (service: MeetingDraftService) =>
+      service.requestForRecording(CHAPTER, MEETING, SECRETARY);
+    /** The recording's transcript is in, and nobody took notes. */
+    const setupRecorded = (options: Setup = {}) => {
+      const harness = setup(options);
+      harness.notes.others = [
+        {
+          kind: 'recording',
+          label: 'Recording',
+          standing: null,
+          rank: 0,
+          userId: null,
+          text: NOTES,
+        },
+      ];
+      return harness;
+    };
+
+    it('asks as the officer who recorded, on the version the minutes have, dated on their own day', async () => {
+      const { service, drafts, runs } = setupRecorded();
+      await recorded(service);
+      expect(drafts.row).toMatchObject({
+        status: 'drafting',
+        requested_by: SECRETARY,
+        base_updated_at: V1,
+        // Midnight on the 10th in UTC is the evening of the 9th in New York.
+        meeting_date: '2026-11-09',
+        run_id: RUN,
+      });
+      expect(runs.enqueue).toHaveBeenCalledTimes(1);
+    });
+
+    it('goes by the UTC day when no app has reported a zone', async () => {
+      const { service, drafts, settings } = setupRecorded();
+      settings.findByUser.mockResolvedValue(null);
+      await recorded(service);
+      expect(drafts.row?.meeting_date).toBe('2026-11-10');
+    });
+
+    it('never drafts over minutes someone has written in', async () => {
+      const { service, drafts, runs } = setupRecorded({
+        stored: meeting({ content: { summary: 'Typed by hand.' } }),
+      });
+      await recorded(service);
+      expect(drafts.row).toBeNull();
+      expect(runs.enqueue).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['posted meanwhile', { stored: meeting({ status: 'posted' }) }],
+      [
+        'a No to Frapp Intelligence',
+        { consent: { allowed: false, reason: 'consent_required' } as never },
+      ],
+    ])(
+      'asks for nothing, and does not throw, when refused: %s',
+      async (_, options) => {
+        const { service, drafts, notifications } = setupRecorded(options);
+        await expect(recorded(service)).resolves.toBeUndefined();
+        expect(drafts.row).toBeNull();
+        expect(notifications.notifyUser).not.toHaveBeenCalled();
+      },
+    );
+
+    it('tells the officer when the draft could not be queued, and does not throw', async () => {
+      const { service, drafts, runs, notifications } = setupRecorded();
+      runs.enqueue.mockRejectedValue(new Error('no queue'));
+      await expect(recorded(service)).resolves.toBeUndefined();
+      expect(drafts.row).toMatchObject({ status: 'failed' });
+      expect(notifications.notifyUser).toHaveBeenCalledWith(
+        SECRETARY,
+        CHAPTER,
+        expect.objectContaining({ title: 'Minutes not drafted' }),
+      );
+    });
   });
 
   describe('asking for a draft', () => {

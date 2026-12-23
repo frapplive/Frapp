@@ -4,21 +4,21 @@ import {
   type RecorderDevice,
   type RecorderIdentity,
   type RecorderStore,
-} from "./controller";
-import { IDLE, type RecorderState } from "./machine";
+} from "./recorder-controller";
+import { IDLE, type RecorderState } from "./recorder-machine";
 
 /**
- * The phone's one meeting recorder, held outside the screens.
+ * The device's one meeting recorder, held outside the screens.
  *
  * A recording runs for two hours while the officer reads chat, locks the
- * phone and comes back, so it can't belong to the minutes screen that
- * started it. There is one controller per signed-in member and chapter
- * (`bindMeetingRecorder`, called by `useMeetingRecorderRuntime` from
- * `AppRuntime`); the minutes screen's row and the bar over every other
+ * phone and comes back, so it can't belong to the page that started it.
+ * There is one controller per signed-in member and chapter
+ * (`bindMeetingRecorder`, called by `useRecorderRuntime` from above every
+ * screen); the meeting's page and the recording's mark over every other
  * screen read the same one through `useMeetingRecorder`.
  *
  * Signing out or switching chapter ends that session's recorder: a
- * recording under way is closed and kept on the phone, and is found again
+ * recording under way is closed and kept on the device, and is found again
  * when the same member is back in the same chapter.
  */
 let current: {
@@ -36,7 +36,7 @@ const keyOf = (identity: RecorderIdentity) =>
   `${identity.userId}:${identity.chapterId}`;
 
 /**
- * Make `identity`'s recorder the phone's recorder, or none when `identity`
+ * Make `identity`'s recorder the device's recorder, or none when `identity`
  * is null (signed out, no chapter, a build that can't record).
  */
 export function bindMeetingRecorder(
@@ -74,8 +74,9 @@ const controllerSnapshot = () => current?.controller ?? null;
  * Is the recorder in the middle of something a reload would cut off: asking
  * the server to start, recording (also in the background, with the phone
  * locked), closing the file, or uploading it? Read outside React by
- * `lib/updates/use-resume-updates.ts`, which never reloads into an update
- * then.
+ * the phone's `lib/updates/use-resume-updates.ts`, which never reloads into
+ * an update then, and by the web's leave question
+ * (`frapp/shell/recorder-host.tsx`).
  */
 export function isMeetingRecorderBusy(): boolean {
   const { phase } = snapshot();
@@ -87,7 +88,7 @@ export function isMeetingRecorderBusy(): boolean {
   );
 }
 
-/** What the phone's recorder is doing, and the recorder itself when there is one. */
+/** What the device's recorder is doing, and the recorder itself when there is one. */
 export function useMeetingRecorder(): {
   state: RecorderState;
   recorder: MeetingRecorderController | null;

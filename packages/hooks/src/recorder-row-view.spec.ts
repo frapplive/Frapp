@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { MEETING_RECORDER_COPY } from "@repo/validation";
-import { IDLE, type RecorderState, type RecordingSubject } from "./machine";
+import {
+  IDLE,
+  type RecorderState,
+  type RecordingSubject,
+} from "./recorder-machine";
 import {
   recordingBarView,
   recorderLine,
   recordingRowView,
   recordingStatus,
   type ServerRecording,
-} from "./row-view";
+} from "./recorder-row-view";
 
 /**
  * What the recording row and the bar say in each state. The officer reads
@@ -436,6 +440,19 @@ describe("recorderLine, the event page's line (#7990)", () => {
     expect(recorderLine(state, "meeting-2", line)).toBeNull();
   });
 
+  // It left the page without a word before: nothing recorded, nothing said (#8011).
+  it("says a recording too short to write out came to nothing", () => {
+    const state: RecorderState = {
+      phase: "idle",
+      refusal: { kind: "too_short", meetingId: "meeting-1" },
+    };
+    const { text, tone } = recordingRowView("meeting-1", state, none);
+    expect(recorderLine(state, "meeting-1", { text, tone })).toEqual({
+      text: MEETING_RECORDER_COPY.tooShort,
+      problem: true,
+    });
+  });
+
   it("shows a recording's problem, and nothing for a quiet one or another meeting's", () => {
     const recording: RecorderState = {
       phase: "recording",
@@ -452,7 +469,11 @@ describe("recorderLine, the event page's line (#7990)", () => {
     expect(recorderLine(recording, "meeting-1", view("Recording"))).toBeNull();
     expect(recorderLine(recording, "meeting-2", stalled)).toBeNull();
     expect(
-      recorderLine({ phase: "idle", refusal: null }, "meeting-1", view("Offer")),
+      recorderLine(
+        { phase: "idle", refusal: null },
+        "meeting-1",
+        view("Offer"),
+      ),
     ).toBeNull();
   });
 });
@@ -488,7 +509,13 @@ describe("recordingStatus (#8045)", () => {
 
   it("says how much is sent, in whole percent", () => {
     expect(
-      status({ phase: "uploading", subject, seconds: 900, sent: 52.9, total: 100 }),
+      status({
+        phase: "uploading",
+        subject,
+        seconds: 900,
+        sent: 52.9,
+        total: 100,
+      }),
     ).toEqual({ kind: "sending", percent: 52 });
     expect(
       status({ phase: "uploading", subject, seconds: 900, sent: 0, total: 0 }),
@@ -496,7 +523,9 @@ describe("recordingStatus (#8045)", () => {
   });
 
   it("says Drafting minutes through the transcript and the draft", () => {
-    expect(status(IDLE, { status: "transcribing" })).toEqual({ kind: "drafting" });
+    expect(status(IDLE, { status: "transcribing" })).toEqual({
+      kind: "drafting",
+    });
     expect(status(IDLE, { status: "ready" }, { drafting: true })).toEqual({
       kind: "drafting",
     });

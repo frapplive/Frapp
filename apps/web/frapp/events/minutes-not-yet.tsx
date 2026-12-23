@@ -11,7 +11,11 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { memberLabel, useMemberDisplayNames, useViewerUserId } from "@repo/hooks";
+import {
+  memberLabel,
+  useMemberDisplayNames,
+  useViewerUserId,
+} from "@repo/hooks";
 import { useMeetingRecording } from "@repo/hooks/use-meetings";
 import {
   useMinutesNotYet,
@@ -24,7 +28,6 @@ import {
   MINUTES_NOT_YET_COPY,
   MINUTES_REQUEST_COPY,
   minutesEditorWebHref,
-  MEETING_RECORDER_COPY,
   MEETING_RECORDING_FAILURE_COPY,
   notesSaveStatusLine,
 } from "@repo/validation";
@@ -39,6 +42,7 @@ import { S } from "../ui/symbol";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS, REACH_CLASS } from "../ui/focus";
 import { errorToast, toast } from "../ui/toast";
+import { StatusRow } from "../minutes/recorder-parts";
 import { useTranscriptPicker } from "./transcript-upload";
 
 const COPY = MINUTES_NOT_YET_COPY;
@@ -69,6 +73,7 @@ export function openMinutesEditor(meetingId: string): void {
 export function MinutesNotYet({
   event,
   startElsewhere = false,
+  onRecord,
 }: {
   event: MinutesEvent;
   /**
@@ -76,6 +81,11 @@ export function MinutesNotYet({
    * 2026-12-15: one way to start, no empty box), so no start card then.
    */
   startElsewhere?: boolean;
+  /**
+   * Records the meeting on its page, handed the minutes being started;
+   * undefined where this window can't.
+   */
+  onRecord?: (minutes: Promise<string | null>) => void;
 }) {
   const state = useMinutesNotYet(event.id);
   // The card that started the minutes stays the same card while the page
@@ -142,14 +152,20 @@ export function MinutesNotYet({
         <MinutesRow
           line={COPY.draftRow}
           trailing={
-            <Button size="small" onClick={() => openMinutesEditor(shown.meetingId)}>
+            <Button
+              size="small"
+              onClick={() => openMinutesEditor(shown.meetingId)}
+            >
               {COPY.open}
             </Button>
           }
         />
       );
     case "drafting":
-      return <DraftingCard />;
+      // The recorder's own status row, so a draft from notes or a transcript
+      // reads like one from a recording. One that failed returns to the
+      // start card, which says why and keeps the notes.
+      return <StatusRow label={COPY.heading} status={{ kind: "drafting" }} />;
     case "start":
       if (
         shown.role === "author" &&
@@ -172,6 +188,7 @@ export function MinutesNotYet({
           authorName={shown.authorName}
           onStarted={(id) => setStartedHere(id)}
           focusOnOpen={opened}
+          onRecord={onRecord}
         />
       );
   }
@@ -227,7 +244,11 @@ function MinutesRow({
   );
 }
 
-function AskRow({ state }: { state: Extract<MinutesNotYetState, { status: "ask" }> }) {
+function AskRow({
+  state,
+}: {
+  state: Extract<MinutesNotYetState, { status: "ask" }>;
+}) {
   // Asked shows at once, while the ask is out and after it lands.
   const [askedHere, setAskedHere] = useState(false);
   const asked = state.requested || askedHere;
@@ -269,39 +290,14 @@ function AskRow({ state }: { state: Extract<MinutesNotYetState, { status: "ask" 
   );
 }
 
-/**
- * Drafting the minutes, as one row (#8045; the phone recorder's status
- * row): a symbol, "Drafting minutes", and that a notification comes when
- * they are ready (the server's "Minutes drafted" push). A draft that failed
- * returns to the start card, which says why and keeps the notes.
- */
-function DraftingCard() {
-  const words = MEETING_RECORDER_COPY.status;
-  return (
-    <section
-      aria-label={COPY.heading}
-      aria-live="polite"
-      className="fr:flex fr:min-h-row fr:items-center fr:gap-3 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-2"
-    >
-      <S.minutes aria-hidden="true" className="fr:size-icon fr:shrink-0 fr:text-text-muted" />
-      <div className="fr:min-w-0 fr:flex-1">
-        <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
-          {words.drafting}
-        </p>
-        <p className="fr:m-0 fr:text-meta fr:text-text-muted">{words.draftingNote}</p>
-      </div>
-    </section>
-  );
-}
-
 const selectionOf = (field: HTMLTextAreaElement) =>
   [field.selectionStart, field.selectionEnd] as const;
 
 /**
  * The start card (R15Meetings, "The same meeting, for whoever takes the
  * minutes"): the notes box, saved as typing rests; Draft the minutes, grey
- * until there are notes; Upload a transcript, which goes under the
- * notes and drafts (#8045); Own notes only at the trailing edge; and who
+ * until there are notes; Record, where this window can (#8011); Upload a
+ * transcript, which goes under the notes and drafts (#8045); Own notes only at the trailing edge; and who
  * else takes notes. A note-taker someone added sees
  * the box only, under whose minutes it feeds.
  */
@@ -312,6 +308,7 @@ function StartCard({
   authorName,
   onStarted,
   focusOnOpen = false,
+  onRecord,
 }: {
   event: MinutesEvent;
   meetingId: string | null;
@@ -320,6 +317,7 @@ function StartCard({
   onStarted: (id: string) => void;
   /** Opened from Take meeting notes: the box takes the typing at once. */
   focusOnOpen?: boolean;
+  onRecord?: (minutes: Promise<string | null>) => void;
 }) {
   const card = useMinutesStartCard({
     eventId: event.id,
@@ -333,12 +331,18 @@ function StartCard({
     retry: card.retry,
   });
   const author = role === "author";
-  const transcript = useTranscriptPicker((text) => void card.addTranscript(text));
-  // A recording the phone made for these minutes, while it is sent and
-  // written out, or why it failed: the line Upload a recording drew before it
-  // was removed (#8045 step 5).
-  const recordingRead = useMeetingRecording(card.meetingId, { enabled: author });
-  const recordingLine = recordingStatusLine(recordingRead.data ?? null);
+  const transcript = useTranscriptPicker(
+    (text) => void card.addTranscript(text),
+  );
+  // Why a recording made for these minutes couldn't be written out. While it
+  // is on its way, the page's status row says so (`event-recorder.tsx`).
+  const recording = useMeetingRecording(card.meetingId, {
+    enabled: author,
+  }).data;
+  const recordingFailed =
+    recording?.status === "failed"
+      ? (recording.failure_message ?? MEETING_RECORDING_FAILURE_COPY.failed)
+      : null;
   const box = useRef<HTMLTextAreaElement | null>(null);
   // Notes written elsewhere can arrive under the words being typed (#8475).
   // The browser puts the caret at the end of a value it is handed, so it goes
@@ -422,11 +426,22 @@ function StartCard({
           >
             {COPY.draft}
           </Button>
+          {onRecord ? (
+            <Button
+              size="small"
+              pending={card.starting}
+              onClick={() => onRecord(card.byHand())}
+            >
+              {COPY.record}
+            </Button>
+          ) : null}
           <Button
             size="small"
             // Held while the notes load or a draft runs; grey with Draft's
             // word when the chapter has drafting off.
-            pending={card.addingTranscript || card.drafting || card.loadingNotes}
+            pending={
+              card.addingTranscript || card.drafting || card.loadingNotes
+            }
             unmet={
               card.canAddTranscript ||
               card.addingTranscript ||
@@ -457,9 +472,12 @@ function StartCard({
         </p>
       ) : null}
       {author ? <NoteTakers card={card} /> : null}
-      {author && recordingLine ? (
-        <p aria-live="polite" className="fr:m-0 fr:text-meta fr:text-text-muted">
-          {recordingLine}
+      {author && recordingFailed ? (
+        <p
+          aria-live="polite"
+          className="fr:m-0 fr:text-meta fr:text-text-muted"
+        >
+          {recordingFailed}
         </p>
       ) : null}
       {author ? transcript.input : null}
@@ -467,25 +485,12 @@ function StartCard({
   );
 }
 
-/** Where a server recording stands, in the phone recorder's status words. */
-function recordingStatusLine(
-  recording: { status: string; failure_message?: string | null } | null,
-): string | null {
-  const words = MEETING_RECORDER_COPY.status;
-  switch (recording?.status) {
-    case "uploading":
-      return words.sending(null);
-    case "transcribing":
-      return `${words.drafting}. ${words.draftingNote}`;
-    case "failed":
-      return recording.failure_message ?? MEETING_RECORDING_FAILURE_COPY.failed;
-    default:
-      return null;
-  }
-}
-
 /** Note-takers · Only you, and Add a note-taker for whoever may. */
-function NoteTakers({ card }: { card: ReturnType<typeof useMinutesStartCard> }) {
+function NoteTakers({
+  card,
+}: {
+  card: ReturnType<typeof useMinutesStartCard>;
+}) {
   const viewerId = useViewerUserId();
   const { byId } = useMemberDisplayNames();
   const taken = useMemo(() => new Set(card.takerIds), [card.takerIds]);

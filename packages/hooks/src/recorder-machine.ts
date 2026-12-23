@@ -1,7 +1,8 @@
 /**
- * The phone's meeting recorder as a state machine
- * (`spec/behavior/meetings.md` § Recording in the app). Pure: every
- * transition is here, and `controller.ts` only turns what the phone does (a
+ * The meeting recorder as a state machine (`spec/behavior/meetings.md` §
+ * Recording in the app), the same on the phone and the web; "the phone"
+ * below is whichever device records. Pure: every transition is here, and
+ * `recorder-controller.ts` only turns what the device does (a
  * tap, a tick of the clock, a call taking the microphone, an upload ending)
  * into the events below. Nothing can be seen on a device from CI, so this
  * file's spec is what proves a recording is never silently lost.
@@ -79,6 +80,8 @@ export type KeptReason =
 /** Why a try at recording ended with nothing kept. */
 export type RecorderProblem =
   | "microphone_denied"
+  /** The device has none (a desktop computer, #8011). */
+  | "no_microphone"
   | "notifications_denied"
   | "low_storage"
   | "start_failed"
@@ -329,7 +332,10 @@ export function recorderReducer(
       // whose file is no longer there. Never while the microphone is open.
       return state.phase === "starting" || state.phase === "recording"
         ? state
-        : { phase: "idle", refusal: { kind: "lost", meetingId: event.meetingId } };
+        : {
+            phase: "idle",
+            refusal: { kind: "lost", meetingId: event.meetingId },
+          };
 
     case "refusal_cleared":
       return state.phase === "idle" && state.refusal ? IDLE : state;

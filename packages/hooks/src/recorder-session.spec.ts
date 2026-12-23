@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { RecorderDevice, RecorderStore } from "./controller";
-import { bindMeetingRecorder, isMeetingRecorderBusy } from "./session";
+import type { RecorderDevice, RecorderStore } from "./recorder-controller";
+import { bindMeetingRecorder, isMeetingRecorderBusy } from "./recorder-session";
 
 /**
  * One recorder per signed-in member and chapter. A change of either ends
@@ -59,7 +59,12 @@ describe("isMeetingRecorderBusy", () => {
     const recorder = bindMeetingRecorder(paul, device, store)!;
     const getState = vi.spyOn(recorder, "getState");
     const subject = { meetingId: "m1", eventName: "Chapter", maxSeconds: 7200 };
-    for (const phase of ["starting", "recording", "saving", "uploading"] as const) {
+    for (const phase of [
+      "starting",
+      "recording",
+      "saving",
+      "uploading",
+    ] as const) {
       getState.mockReturnValue({ phase, subject } as never);
       expect(isMeetingRecorderBusy(), phase).toBe(true);
     }

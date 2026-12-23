@@ -393,6 +393,7 @@
   --default-transition-duration: 120ms;
   --default-transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-spin: frapp-spin 900ms linear infinite;
+  --animate-breathe: frapp-breathe 900ms ease-in-out infinite alternate;
 }
 
 @theme inline {
@@ -434,6 +435,13 @@
   @keyframes frapp-spin {
     to {
       transform: rotate(360deg);
+    }
+  }
+
+  /* One breath out, for `animate-breathe`: a recording's live dot. */
+  @keyframes frapp-breathe {
+    to {
+      opacity: 0.38;
     }
   }
 

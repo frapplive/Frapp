@@ -2,16 +2,17 @@ import {
   MEETING_RECORDER_COPY,
   MEETING_RECORDING_FAILURE_COPY,
   meetingRecorderClock,
+  type MeetingRecorderCopy,
 } from "@repo/validation";
-import type { RecorderState } from "./machine";
+import type { RecorderState } from "./recorder-machine";
 
 /**
- * What the recording row on a meeting's minutes says and offers
- * (`components/minutes/recorder-controls.tsx`), worked out from the phone's
+ * What a meeting's recording says and offers, worked out from the device's
  * recorder and the server's record of the meeting's recording. Pure, so
- * every state the row can be in is covered by a spec.
+ * every state it can be in is covered by a spec. The phone and the web read
+ * it, each in its own words (`RowOptions.copy`).
  *
- * The phone's own state wins while it holds anything: the server only knows
+ * The device's own state wins while it holds anything: the server only knows
  * a recording once it is uploaded.
  */
 
@@ -83,6 +84,14 @@ export interface RowOptions {
   writable: boolean;
   /** When a kept recording leaves the phone, in milliseconds. */
   keptUntil: number | null;
+  /**
+   * Whether a recording that can't be written out is made anyway, to stay on
+   * the device (#5289). The phone does; the web records only what it can
+   * send (#8011).
+   */
+  keeps?: boolean;
+  /** The device's own words; the phone's when not given. */
+  copy?: MeetingRecorderCopy;
 }
 
 const base: RecordingRowView = {
@@ -131,7 +140,12 @@ export function writeOutSettled(
 
 const WRITABLE: RowOptions = { writable: true, keptUntil: null };
 
-const RECORD: RowButton = { label: MEETING_RECORDER_COPY.record, does: "record" };
+const RECORD: RowButton = {
+  label: MEETING_RECORDER_COPY.record,
+  does: "record",
+};
+
+const copyOf = (options: RowOptions) => options.copy ?? MEETING_RECORDER_COPY;
 
 export function recordingRowView(
   meetingId: string,
@@ -139,53 +153,56 @@ export function recordingRowView(
   server: ServerRecording,
   options: RowOptions = WRITABLE,
 ): RecordingRowView {
+  const copy = copyOf(options);
   if (local.phase !== "idle" && local.subject.meetingId !== meetingId) {
     return {
       ...base,
-      text: MEETING_RECORDER_COPY.elsewhere(local.subject.eventName),
-      actions: [
-        { label: MEETING_RECORDER_COPY.openElsewhere, does: "open_other" },
-      ],
+      text: copy.elsewhere(local.subject.eventName),
+      actions: [{ label: copy.openElsewhere, does: "open_other" }],
     };
   }
 
   switch (local.phase) {
     case "starting":
-      return { ...base, working: true, text: MEETING_RECORDER_COPY.checking };
+      return { ...base, working: true, text: copy.checking };
 
     case "recording": {
       const clock = meetingRecorderClock(local.seconds);
-      if (local.stalled && local.paused !== "user" && local.paused !== "ending") {
+      if (
+        local.stalled &&
+        local.paused !== "user" &&
+        local.paused !== "ending"
+      ) {
         return {
           ...base,
-          title: MEETING_RECORDER_COPY.recording,
+          title: copy.recording,
           dot: "live",
           clock,
           live: "recording",
-          text: MEETING_RECORDER_COPY.stalledHint,
+          text: copy.stalledHint,
           tone: "problem",
         };
       }
       if (local.paused === null) {
         return {
           ...base,
-          title: MEETING_RECORDER_COPY.recording,
+          title: copy.recording,
           dot: "live",
           clock,
           live: "recording",
-          text: MEETING_RECORDER_COPY.recordingHint,
+          text: copy.recordingHint,
         };
       }
       return {
         ...base,
-        title: MEETING_RECORDER_COPY.paused,
+        title: copy.paused,
         dot: "paused",
         clock,
         live: "paused",
         text:
           local.paused === "interrupted"
-            ? MEETING_RECORDER_COPY.interruptedHint
-            : MEETING_RECORDER_COPY.pausedHint,
+            ? copy.interruptedHint
+            : copy.pausedHint,
         tone: local.paused === "interrupted" ? "problem" : "quiet",
       };
     }
@@ -193,21 +210,19 @@ export function recordingRowView(
     case "saving":
       return {
         ...base,
-        title: MEETING_RECORDER_COPY.savingTitle,
+        title: copy.savingTitle,
         working: true,
-        text: MEETING_RECORDER_COPY.saving,
+        text: copy.saving,
       };
 
     case "uploading":
       return {
         ...base,
-        title: MEETING_RECORDER_COPY.uploadingTitle,
+        title: copy.uploadingTitle,
         working: true,
-        text: MEETING_RECORDER_COPY.uploading(local.sent, local.total),
+        text: copy.uploading(local.sent, local.total),
         progress: local.total > 0 ? local.sent / local.total : 0,
-        actions: [
-          { label: MEETING_RECORDER_COPY.cancel, does: "cancel_upload" },
-        ],
+        actions: [{ label: copy.cancel, does: "cancel_upload" }],
       };
 
     case "kept": {
@@ -215,15 +230,13 @@ export function recordingRowView(
       const failed = keptFailed(local);
       return {
         ...base,
-        text: keptReasonText(local) ?? MEETING_RECORDER_COPY.kept(local.seconds),
+        text: keptReasonText(local, copy) ?? copy.kept(local.seconds),
         tone: keptTone(local),
         primary: {
-          label: failed
-            ? MEETING_RECORDER_COPY.tryAgain
-            : MEETING_RECORDER_COPY.upload,
+          label: failed ? copy.tryAgain : copy.upload,
           does: "upload",
         },
-        actions: [{ label: MEETING_RECORDER_COPY.delete, does: "delete" }],
+        actions: [{ label: copy.delete, does: "delete" }],
       };
     }
 
@@ -237,7 +250,7 @@ export function recordingRowView(
       : null;
   if (refusal) {
     const settings: RowButton = {
-      label: MEETING_RECORDER_COPY.openSettings,
+      label: copy.openSettings,
       does: "open_settings",
     };
     switch (refusal.kind) {
@@ -245,15 +258,22 @@ export function recordingRowView(
         return {
           ...base,
           tone: "problem",
-          text: MEETING_RECORDER_COPY.microphoneDenied,
+          text: copy.microphoneDenied,
           primary: settings,
           actions: [RECORD],
+        };
+      case "no_microphone":
+        return {
+          ...base,
+          tone: "problem",
+          text: copy.noMicrophone,
+          primary: RECORD,
         };
       case "notifications_denied":
         return {
           ...base,
           tone: "problem",
-          text: MEETING_RECORDER_COPY.notificationsDenied,
+          text: copy.notificationsDenied,
           primary: settings,
           actions: [RECORD],
         };
@@ -261,34 +281,37 @@ export function recordingRowView(
         return {
           ...base,
           tone: "problem",
-          text: MEETING_RECORDER_COPY.lowStorage(refusal.neededBytes ?? 0),
+          text: copy.lowStorage(refusal.neededBytes ?? 0),
           primary: RECORD,
         };
       case "too_short":
         return {
           ...base,
-          text: MEETING_RECORDER_COPY.tooShort,
+          // Said, like any recording that came to nothing: without it the
+          // recorder and what it held just leave the page.
+          tone: "problem",
+          text: copy.tooShort,
           primary: RECORD,
         };
       case "lost":
         return {
           ...base,
           tone: "problem",
-          text: MEETING_RECORDER_COPY.lost,
+          text: copy.lost,
           primary: RECORD,
         };
       case "start_failed":
         return {
           ...base,
           tone: "problem",
-          text: MEETING_RECORDER_COPY.startFailed,
+          text: copy.startFailed,
           primary: RECORD,
         };
       case "start_hung":
         return {
           ...base,
           tone: "problem",
-          text: MEETING_RECORDER_COPY.startHung,
+          text: copy.startHung,
           primary: RECORD,
         };
     }
@@ -299,19 +322,19 @@ export function recordingRowView(
       // Not from this phone: the web's upload step, or another device.
       return {
         ...base,
-        title: MEETING_RECORDER_COPY.uploadingTitle,
+        title: copy.uploadingTitle,
         working: true,
-        text: MEETING_RECORDER_COPY.otherDevice,
+        text: copy.otherDevice,
       };
     case "transcribing":
       return {
         ...base,
-        title: MEETING_RECORDER_COPY.transcribingTitle,
+        title: copy.transcribingTitle,
         working: true,
-        text: MEETING_RECORDER_COPY.transcribing(server.duration_seconds ?? 0),
+        text: copy.transcribing(server.duration_seconds ?? 0),
         actions: [
           {
-            label: MEETING_RECORDER_COPY.stopTranscribing,
+            label: copy.stopTranscribing,
             does: "stop_transcribing",
           },
         ],
@@ -321,8 +344,8 @@ export function recordingRowView(
       // I already had"). The transcript is read on the screen itself.
       return {
         ...base,
-        title: server.transcript ? MEETING_RECORDER_COPY.readyTitle : null,
-        text: MEETING_RECORDER_COPY.ready(server.duration_seconds ?? 0),
+        title: server.transcript ? copy.readyTitle : null,
+        text: copy.ready(server.duration_seconds ?? 0),
         primary: server.transcript ? null : RECORD,
       };
     case "failed":
@@ -333,11 +356,12 @@ export function recordingRowView(
         primary: RECORD,
       };
     case "none":
+      if (!options.writable && options.keeps === false) return base;
       return options.writable
-        ? { ...base, text: MEETING_RECORDER_COPY.offer, primary: RECORD }
+        ? { ...base, text: copy.offer, primary: RECORD }
         : {
             ...base,
-            text: MEETING_RECORDER_COPY.offerOnPhone,
+            text: copy.offerOnPhone,
             primary: RECORD,
             onPhone: true,
           };
@@ -356,20 +380,20 @@ const keptTone = (local: Kept): RecordingRowView["tone"] =>
  * Why a finished recording is on the phone, in the row's words, or null for
  * a plain Stop (the caller says what that means for its recording).
  */
-function keptReasonText(local: Kept): string | null {
+function keptReasonText(local: Kept, copy: MeetingRecorderCopy): string | null {
   switch (local.reason) {
     case "recovered":
-      return MEETING_RECORDER_COPY.recovered(local.seconds);
+      return copy.recovered(local.seconds);
     case "max_reached":
-      return MEETING_RECORDER_COPY.maxReached(local.subject.maxSeconds);
+      return copy.maxReached(local.subject.maxSeconds);
     case "storage":
-      return MEETING_RECORDER_COPY.storageStopped;
+      return copy.storageStopped;
     case "outside":
-      return MEETING_RECORDER_COPY.stoppedOutside;
+      return copy.stoppedOutside;
     case "upload_failed":
-      return MEETING_RECORDER_COPY.uploadFailed;
+      return copy.uploadFailed;
     case "upload_refused":
-      return local.message ?? MEETING_RECORDER_COPY.uploadRefused;
+      return local.message ?? copy.uploadRefused;
     case "stopped":
     case "on_phone":
     case "upload_cancelled":
@@ -385,23 +409,20 @@ function keptReasonText(local: Kept): string | null {
  * behind sending the audio.
  */
 function keptOnPhone(local: Kept, options: RowOptions): RecordingRowView {
+  const copy = copyOf(options);
   const until =
-    options.keptUntil === null
-      ? null
-      : MEETING_RECORDER_COPY.onPhoneUntil(options.keptUntil);
+    options.keptUntil === null ? null : copy.onPhoneUntil(options.keptUntil);
   const writeOut: RowButton = {
-    label: keptFailed(local)
-      ? MEETING_RECORDER_COPY.tryAgain
-      : MEETING_RECORDER_COPY.writeOut,
+    label: keptFailed(local) ? copy.tryAgain : copy.writeOut,
     does: "upload",
   };
   return {
     ...base,
-    text: [keptReasonText(local), until].filter(Boolean).join(" "),
+    text: [keptReasonText(local, copy), until].filter(Boolean).join(" "),
     tone: keptTone(local),
     actions: [
       ...(options.writable ? [writeOut] : []),
-      { label: MEETING_RECORDER_COPY.delete, does: "delete" },
+      { label: copy.delete, does: "delete" },
     ],
     onPhone: true,
   };
@@ -410,46 +431,45 @@ function keptOnPhone(local: Kept, options: RowOptions): RecordingRowView {
 /** A recording held on this phone on purpose, waiting on nobody. */
 function heldOnPhone(local: RecorderState): boolean {
   return (
-    local.phase === "kept" &&
-    !!local.subject.keepOnPhone &&
-    !keptFailed(local)
+    local.phase === "kept" && !!local.subject.keepOnPhone && !keptFailed(local)
   );
 }
 
 /** What the bar over every other screen says, or null when it has nothing to. */
 export function recordingBarView(
   local: RecorderState,
-): { label: string; description: string; dot: "live" | "paused" | "kept" } | null {
+  copy: MeetingRecorderCopy = MEETING_RECORDER_COPY,
+): {
+  label: string;
+  description: string;
+  dot: "live" | "paused" | "kept";
+} | null {
   switch (local.phase) {
     case "idle":
       return null;
     case "starting":
     case "saving":
       return {
-        label: MEETING_RECORDER_COPY.recording,
-        description: MEETING_RECORDER_COPY.bar(local.subject.eventName),
+        label: copy.recording,
+        description: copy.bar(local.subject.eventName),
         dot: "live",
       };
     case "recording":
       return local.paused === null
         ? {
-            label: `${MEETING_RECORDER_COPY.recording} ${meetingRecorderClock(local.seconds)}`,
-            description: MEETING_RECORDER_COPY.bar(local.subject.eventName),
+            label: `${copy.recording} ${meetingRecorderClock(local.seconds)}`,
+            description: copy.bar(local.subject.eventName),
             dot: "live",
           }
         : {
-            label: `${MEETING_RECORDER_COPY.paused} ${meetingRecorderClock(local.seconds)}`,
-            description: MEETING_RECORDER_COPY.barPaused(
-              local.subject.eventName,
-            ),
+            label: `${copy.paused} ${meetingRecorderClock(local.seconds)}`,
+            description: copy.barPaused(local.subject.eventName),
             dot: "paused",
           };
     case "uploading":
       return {
-        label: MEETING_RECORDER_COPY.barUploading(local.sent, local.total),
-        description: MEETING_RECORDER_COPY.barUploadingFull(
-          local.subject.eventName,
-        ),
+        label: copy.barUploading(local.sent, local.total),
+        description: copy.barUploadingFull(local.subject.eventName),
         dot: "kept",
       };
     case "kept":
@@ -458,16 +478,14 @@ export function recordingBarView(
       // the pill still points to it, in words that don't say "not uploaded".
       if (heldOnPhone(local)) {
         return {
-          label: MEETING_RECORDER_COPY.barOnPhone,
-          description: MEETING_RECORDER_COPY.barOnPhoneFull(
-            local.subject.eventName,
-          ),
+          label: copy.barOnPhone,
+          description: copy.barOnPhoneFull(local.subject.eventName),
           dot: "kept",
         };
       }
       return {
-        label: MEETING_RECORDER_COPY.barKept,
-        description: MEETING_RECORDER_COPY.barKeptFull(local.subject.eventName),
+        label: copy.barKept,
+        description: copy.barKeptFull(local.subject.eventName),
         dot: "kept",
       };
   }
