@@ -16,6 +16,7 @@ import type { Event } from '#domain/entities/event.entity';
 import type { EventExcuseStatus } from '#domain/entities/event-excuse.entity';
 import { EVENT_CHECK_IN_SCREEN_REPOSITORY } from '#domain/repositories/event-check-in-screen.repository.interface';
 import type { IEventCheckInScreenRepository } from '#domain/repositories/event-check-in-screen.repository.interface';
+import { checkInTokenSecret } from './check-in-token-secret';
 import { RbacService } from './rbac.service';
 import {
   attendanceFor,
@@ -54,16 +55,7 @@ import {
   InvalidInputError,
   NotAllowedError,
   NotFoundError,
-  UnavailableError,
 } from '#domain/errors/domain-error';
-
-/**
- * Optional, like `ANALYTICS_HMAC_SALT`: absent, the rotating-token feature is
- * simply unavailable (mint returns 503, a supplied token is rejected) and plain
- * self check-in is unaffected — so local dev, tests and CI boot without it.
- * Provisioned per environment in Infisical; see `ENV_REFERENCE.md`.
- */
-const CHECK_IN_TOKEN_SECRET_VAR = 'EVENT_CHECK_IN_TOKEN_SECRET';
 
 /** What the scanner (s18) may send alongside a self check-in. */
 export interface CheckInOptions {
@@ -233,7 +225,7 @@ export class AttendanceService {
 
     return mintCheckInToken(
       eventId,
-      this.requireTokenSecret(),
+      checkInTokenSecret(),
       Date.now(),
       checkInLinkOrigin(),
     );
@@ -244,16 +236,6 @@ export class AttendanceService {
    * a code, and pretending otherwise would put an un-scannable screen in front
    * of an officer with no explanation.
    */
-  private requireTokenSecret(): string {
-    const secret = process.env[CHECK_IN_TOKEN_SECRET_VAR];
-    if (!secret) {
-      throw new UnavailableError(
-        'Rotating check-in codes are not configured for this environment',
-      );
-    }
-    return secret;
-  }
-
   /**
    * Record that an officer's host screen (s22) is showing the code, and where
    * it is (#4532). Called about once a minute while the screen is up, by an
@@ -483,7 +465,7 @@ export class AttendanceService {
     const located = zoned || anchors.length > 0;
 
     if (hasCode) {
-      const secret = this.requireTokenSecret();
+      const secret = checkInTokenSecret();
       const accepted =
         (options.token !== undefined &&
           verifyCheckInToken(

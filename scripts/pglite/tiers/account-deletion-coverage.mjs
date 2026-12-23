@@ -25,6 +25,7 @@ const KEPT_TABLES = {
     [
       "chat_message_actions",
       "chat_messages",
+      "council_event_check_ins",
       "event_attendance",
       "event_excuses",
       "financial_invoices",
@@ -63,6 +64,7 @@ const KEPT_TABLES = {
       "chapters",
       "chat_message_links",
       "council_chapters",
+      "council_events",
       "council_reviews",
       "discord_connections",
       "discord_imports",
