@@ -470,7 +470,6 @@ function EmailWays({
       ) : returning ? (
         <View style={styles.startRow}>
           <Button
-            size="base"
             variant="plain"
             label={SIGN_IN_WORDS.havePassword}
             pending={busy}

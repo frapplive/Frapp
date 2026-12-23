@@ -332,7 +332,7 @@ export function FindChapter() {
                       meta={JOIN_WORDS.inviteFrom(offer.invited_by ?? null)}
                       trailing={
                         <Button
-                          size="base"
+                          size="small"
                           variant="main"
                           label={JOIN_WORDS.joinInvite}
                           onPress={() => router.push(joinFlowPath(offer.token))}
@@ -517,7 +517,7 @@ function Results({
                   label={`${FIND_CHAPTER_WORDS.startLabel(name)}, ${row.university}`}
                   trailing={
                     <Button
-                      size="base"
+                      size="small"
                       label={FIND_CHAPTER_WORDS.start}
                       onPress={() => onStart(row)}
                     />
