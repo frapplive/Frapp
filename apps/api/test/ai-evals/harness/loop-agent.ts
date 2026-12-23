@@ -20,7 +20,6 @@
  * model's judgment. The bake-off (#4311) puts a real model behind the same
  * agent (`AI_EVALS_MODEL`, see the README).
  */
-import { NotFoundException } from '@nestjs/common';
 import { z } from 'zod';
 import {
   ASK_COPY,
@@ -63,6 +62,7 @@ import type {
   ProposedCard,
   RecordedToolCall,
 } from './types';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 /** The clock every case is asked at, so a source's age never moves a result. */
 export const EVAL_NOW = new Date('2026-11-12T17:00:00.000Z');
@@ -312,7 +312,7 @@ function createCorpusWorld(
     ) => {
       const channel =
         inChapter === chapterId ? channelMap.get(targetChannelId) : undefined;
-      if (!channel) throw new NotFoundException('Channel not found');
+      if (!channel) throw new NotFoundError('Channel not found');
       return Promise.resolve(channel);
     },
   };

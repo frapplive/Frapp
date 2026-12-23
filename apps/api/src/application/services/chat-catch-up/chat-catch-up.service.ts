@@ -1,9 +1,4 @@
-import {
-  ForbiddenException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { isDirectChannel } from '@repo/validation';
 import {
   CHAT_CATCH_UP_REPOSITORY,
@@ -28,6 +23,7 @@ import type {
 } from '#domain/utils/chat-catch-up';
 import { AiConsentService } from '../ai/ai-consent.service';
 import { ChannelAccessService } from '../channel-access.service';
+import { NotAllowedError, NotFoundError } from '#domain/errors/domain-error';
 
 /** The most messages one read of a channel fetches, whoever asks. */
 const MAX_MESSAGES = 300;
@@ -438,10 +434,7 @@ export class ChatCatchUpService {
         'read',
       );
     } catch (error) {
-      if (
-        error instanceof NotFoundException ||
-        error instanceof ForbiddenException
-      ) {
+      if (error instanceof NotFoundError || error instanceof NotAllowedError) {
         return null;
       }
       throw error;

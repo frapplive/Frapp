@@ -1,8 +1,4 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { EVENT_NAME_MAX_LENGTH } from '@repo/validation';
 import { SystemPermissions } from '#domain/constants/permissions';
 import {
@@ -15,6 +11,7 @@ import type {
   AiSuggestionKindHandler,
 } from './ai-suggestion-kinds';
 import { EventService } from './event.service';
+import { InvalidInputError, NotFoundError } from '#domain/errors/domain-error';
 
 /** How long a suggested event waits for an officer (spec: ai.md § Suggestions). */
 const EVENT_SUGGESTION_EXPIRY_DAYS = 14;
@@ -139,7 +136,7 @@ export class EventSuggestionKind implements AiSuggestionKindHandler {
   ): AiSuggestionPayload {
     const eventId = edits.event_id;
     if (typeof eventId !== 'string' || !UUID.test(eventId)) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'ai.suggestion.incomplete',
         message: 'Add the event from its form first.',
       });
@@ -169,7 +166,7 @@ export class EventSuggestionKind implements AiSuggestionKindHandler {
 
   assertAcceptable(payload: AiSuggestionPayload): void {
     if (!readEventPayload(payload).event_id) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'ai.suggestion.incomplete',
         message: 'Add the event from its form first.',
       });
@@ -184,7 +181,7 @@ export class EventSuggestionKind implements AiSuggestionKindHandler {
     const { event_id: eventId } = readEventPayload(input.payload);
     // `assertAcceptable` ran before the claim; this narrows the type.
     if (!eventId) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: 'ai.suggestion.incomplete',
         message: 'Add the event from its form first.',
       });
@@ -194,7 +191,7 @@ export class EventSuggestionKind implements AiSuggestionKindHandler {
     // "someone else's" would confirm a role-targeted event exists.
     const event = await this.events.findById(eventId, input.chapterId);
     if (event.created_by !== input.userId) {
-      throw new NotFoundException('Event not found');
+      throw new NotFoundError('Event not found');
     }
     return { resultId: event.id };
   }

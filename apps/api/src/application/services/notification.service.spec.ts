@@ -1,12 +1,7 @@
 import * as caughtFailure from '../../infrastructure/observability/report-caught-failure';
 import { ExpoPushProvider } from '../../infrastructure/notifications/expo-push.provider';
 import { Test, TestingModule } from '@nestjs/testing';
-import {
-  BadRequestException,
-  ForbiddenException,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
 import {
   MAX_PUSH_TOKENS_PER_USER,
@@ -44,6 +39,11 @@ import {
   LIST_QUERY_LIMIT_MIN,
 } from '#domain/constants/list-query-limits';
 import { memberFixture } from '#test/helpers/entity-fixtures';
+import {
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 jest.mock('@sentry/nestjs', () => ({
   captureException: jest.fn(() => 'event-exception'),
@@ -2294,14 +2294,14 @@ describe('NotificationService', () => {
       expect(mockPushTokenRepo.delete).toHaveBeenCalledWith('pt-1', 'u-1');
     });
 
-    it('should throw NotFoundException when removing token not owned by user', async () => {
+    it('should throw NotFoundError when removing token not owned by user', async () => {
       mockPushTokenRepo.findById.mockResolvedValue({
         ...basePushToken,
         user_id: 'u-2',
       });
 
       await expect(service.removePushToken('pt-1', 'u-1')).rejects.toThrow(
-        NotFoundException,
+        NotFoundError,
       );
       await expect(service.removePushToken('pt-1', 'u-1')).rejects.toThrow(
         'Push token not found',
@@ -2393,16 +2393,16 @@ describe('NotificationService', () => {
       });
     });
 
-    it('should throw NotFoundException when notification not found', async () => {
+    it('should throw NotFoundError when notification not found', async () => {
       mockNotificationRepo.findById.mockResolvedValue(null);
 
       await expect(
         service.markNotificationRead('n-999', 'u-1', 'ch-1'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockNotificationRepo.markRead).not.toHaveBeenCalled();
     });
 
-    it('should throw NotFoundException when notification belongs to another user', async () => {
+    it('should throw NotFoundError when notification belongs to another user', async () => {
       mockNotificationRepo.findById.mockResolvedValue({
         ...baseNotification,
         user_id: 'u-2',
@@ -2410,16 +2410,16 @@ describe('NotificationService', () => {
 
       await expect(
         service.markNotificationRead('n-1', 'u-1', 'ch-1'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockNotificationRepo.markRead).not.toHaveBeenCalled();
     });
 
-    it('should throw NotFoundException when the row is in another chapter', async () => {
+    it('should throw NotFoundError when the row is in another chapter', async () => {
       mockNotificationRepo.findById.mockResolvedValue(null);
 
       await expect(
         service.markNotificationRead('n-1', 'u-1', 'ch-other'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockNotificationRepo.findById).toHaveBeenCalledWith(
         'n-1',
         'ch-other',
@@ -2707,7 +2707,7 @@ describe('NotificationService', () => {
       mockMemberRepo.findByUserAndChapter.mockResolvedValue(null);
 
       await expect(service.getPreferences('u-1', 'ch-other')).rejects.toThrow(
-        ForbiddenException,
+        NotAllowedError,
       );
       expect(mockPreferenceRepo.findByUserAndChapter).not.toHaveBeenCalled();
     });
@@ -2717,7 +2717,7 @@ describe('NotificationService', () => {
 
       await expect(
         service.updatePreference('u-1', 'ch-other', 'chat', false),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockPreferenceRepo.upsert).not.toHaveBeenCalled();
     });
   });
@@ -3026,13 +3026,13 @@ describe('NotificationService', () => {
             status: 'dnd',
             status_expires_at: EARLIER,
           }),
-        ).rejects.toBeInstanceOf(BadRequestException);
+        ).rejects.toBeInstanceOf(InvalidInputError);
         await expect(
           service.updateSettings('u-1', {
             custom_status: 'Studying',
             custom_status_expires_at: EARLIER,
           }),
-        ).rejects.toBeInstanceOf(BadRequestException);
+        ).rejects.toBeInstanceOf(InvalidInputError);
         expect(mockSettingsRepo.upsert).not.toHaveBeenCalled();
       });
 
@@ -3041,10 +3041,10 @@ describe('NotificationService', () => {
 
         await expect(
           service.updateSettings('u-1', { status_expires_at: LATER }),
-        ).rejects.toBeInstanceOf(BadRequestException);
+        ).rejects.toBeInstanceOf(InvalidInputError);
         await expect(
           service.updateSettings('u-1', { custom_status_expires_at: LATER }),
-        ).rejects.toBeInstanceOf(BadRequestException);
+        ).rejects.toBeInstanceOf(InvalidInputError);
       });
 
       it('clears the custom line and its end time together', async () => {
@@ -3214,7 +3214,7 @@ describe('NotificationService', () => {
       it('refuses a desktop app version without its kind of computer', async () => {
         await expect(
           service.updateSettings('u-1', { desktop_app_version: '0.1.3061' }),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
         expect(mockSettingsRepo.upsert).not.toHaveBeenCalled();
       });
 
@@ -3282,7 +3282,7 @@ describe('NotificationService', () => {
             status: 'dnd',
             status_expires_at: '2027-02-30T10:00:00Z',
           }),
-        ).rejects.toBeInstanceOf(BadRequestException);
+        ).rejects.toBeInstanceOf(InvalidInputError);
       });
     });
   });

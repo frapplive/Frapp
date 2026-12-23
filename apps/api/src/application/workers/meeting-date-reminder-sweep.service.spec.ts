@@ -1,4 +1,3 @@
-import { NotFoundException } from '@nestjs/common';
 import {
   DATE_REMINDER_SWEEP_BATCH,
   MeetingDateReminderSweepService,
@@ -10,6 +9,7 @@ import type { RbacService } from '../services/rbac.service';
 import type { IChapterRepository } from '#domain/repositories/chapter.repository.interface';
 import type { NotificationService } from '../services/notification.service';
 import { workDue } from '#test/helpers/scheduled-work-probe.stub';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 const NOW = Date.parse('2026-12-03T23:00:30.000Z');
 
@@ -48,7 +48,7 @@ function build(
   const meetings = {
     get: jest.fn().mockImplementation(() =>
       options.readable === false
-        ? Promise.reject(new NotFoundException('Minutes not found'))
+        ? Promise.reject(new NotFoundError('Minutes not found'))
         : Promise.resolve({
             meeting: { id: 'meet-1', event_id: 'ev-1' },
             content: {

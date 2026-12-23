@@ -18,7 +18,6 @@
 // skips cleanly without one). CI runs it in the advisory `api-integration-tests` job (docs/guides/testing.md §6a).
 
 import { randomUUID } from 'node:crypto';
-import { BadRequestException } from '@nestjs/common';
 import { MAX_UPLOAD_BYTES, MAX_VIDEO_UPLOAD_BYTES } from '@repo/validation';
 import { ChatAttachmentService } from '../../src/application/services/chat-attachment.service';
 import { SupabaseChatMessageAttachmentRepository } from '../../src/infrastructure/supabase/repositories/supabase-chat-message-attachment.repository';
@@ -30,6 +29,7 @@ import {
   describeIntegration,
   readCredentials,
 } from './stack';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 const BUCKET = 'chat';
 
@@ -314,7 +314,7 @@ describeIntegration('Chat video against live storage (#3478)', () => {
       channelId,
     );
     await expect(chat.checkStoredFiles([checked])).rejects.toEqual(
-      new BadRequestException('File exceeds the 25 MB upload limit'),
+      new InvalidInputError('File exceeds the 25 MB upload limit'),
     );
 
     // Nor can it be sent before it is uploaded, to be uploaded after.
@@ -324,7 +324,7 @@ describeIntegration('Chat video against live storage (#3478)', () => {
       channelId,
     );
     await expect(chat.checkStoredFiles([early])).rejects.toEqual(
-      new BadRequestException('Attachment has not been uploaded'),
+      new InvalidInputError('Attachment has not been uploaded'),
     );
     // And what is there cannot be replaced through the same signed URL.
     const again = await fetch(signedUrl, {

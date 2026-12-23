@@ -1,12 +1,5 @@
 import * as caughtFailure from '../../infrastructure/observability/report-caught-failure';
 import { Test, TestingModule } from '@nestjs/testing';
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  HttpException,
-  NotFoundException,
-} from '@nestjs/common';
 import { PointsService } from './points.service';
 import { SupabasePointTransactionRepository } from '../../infrastructure/supabase/repositories/supabase-point-transaction.repository';
 import {
@@ -38,6 +31,13 @@ import {
   POINTS_CONFIG_DEFAULTS,
 } from './chapter-points-config.service';
 import { memberFixture } from '#test/helpers/entity-fixtures';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+  RateLimitedError,
+} from '#domain/errors/domain-error';
 
 /**
  * A stand-in for `get_points_leaderboard`, used to test the SERVICE.
@@ -380,12 +380,12 @@ describe('PointsService', () => {
         expect(result.transactions[0].id).toBe('pt-1');
       });
 
-      it('throws NotFoundException for an archive id that is unknown or belongs to another chapter', async () => {
+      it('throws NotFoundError for an archive id that is unknown or belongs to another chapter', async () => {
         mockSemesterArchiveRepo.findById.mockResolvedValue(null);
 
         await expect(
           service.getUserSummary('ch-1', 'user-1', 'all', 'not-a-real-id'),
-        ).rejects.toThrow(NotFoundException);
+        ).rejects.toThrow(NotFoundError);
       });
     });
   });
@@ -570,7 +570,7 @@ describe('PointsService', () => {
       expect(result).toEqual(created);
     });
 
-    it('should throw BadRequestException when reason is empty', async () => {
+    it('should throw InvalidInputError when reason is empty', async () => {
       await expect(
         service.adjustPoints({
           chapterId: 'ch-1',
@@ -580,7 +580,7 @@ describe('PointsService', () => {
           category: 'MANUAL',
           reason: '',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       await expect(
         service.adjustPoints({
           chapterId: 'ch-1',
@@ -595,7 +595,7 @@ describe('PointsService', () => {
       expect(mockPointTxnRepo.create).not.toHaveBeenCalled();
     });
 
-    it('should throw ForbiddenException when admin adjusts own points', async () => {
+    it('should throw NotAllowedError when admin adjusts own points', async () => {
       await expect(
         service.adjustPoints({
           chapterId: 'ch-1',
@@ -605,7 +605,7 @@ describe('PointsService', () => {
           category: 'MANUAL',
           reason: 'Self reward',
         }),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       await expect(
         service.adjustPoints({
           chapterId: 'ch-1',
@@ -663,7 +663,7 @@ describe('PointsService', () => {
         mockMemberRepo.findByUserAndChapter.mockResolvedValue(null);
 
         const refusal = fine();
-        await expect(refusal).rejects.toBeInstanceOf(NotFoundException);
+        await expect(refusal).rejects.toBeInstanceOf(NotFoundError);
         await expect(refusal).rejects.toThrow('Member not found');
 
         // Pin the argument ORDER: both are strings, so swapping them
@@ -685,7 +685,7 @@ describe('PointsService', () => {
           user_id: 'user-3',
         });
 
-        await expect(fine()).rejects.toBeInstanceOf(NotFoundException);
+        await expect(fine()).rejects.toBeInstanceOf(NotFoundError);
         expectNothingWritten();
       });
 
@@ -908,7 +908,7 @@ describe('PointsService', () => {
           category: 'MANUAL',
           reason: 'Bonus',
         }),
-      ).rejects.toThrow(HttpException);
+      ).rejects.toThrow(RateLimitedError);
 
       await expect(
         service.adjustPoints({
@@ -1175,7 +1175,7 @@ describe('PointsService', () => {
             channelId: 'chan-DIFFERENT',
             clientMessageId: 'cmid-replay',
           }),
-        ).rejects.toBeInstanceOf(ConflictException);
+        ).rejects.toBeInstanceOf(ConflictError);
         expect(mockChatService.sendMessage).not.toHaveBeenCalled();
         expect(mockPointTxnRepo.create).not.toHaveBeenCalled();
       });
@@ -1236,7 +1236,7 @@ describe('PointsService', () => {
           ['a different origin channel', { channelId: 'chan-DIFFERENT' }],
         ])('409s on %s', async (_label, overrides) => {
           await expect(withOverrides(overrides)).rejects.toBeInstanceOf(
-            ConflictException,
+            ConflictError,
           );
           expect(mockPointTxnRepo.create).not.toHaveBeenCalled();
           expect(mockChatService.sendMessage).not.toHaveBeenCalled();
@@ -2078,7 +2078,7 @@ describe('PointsService', () => {
 
       await expect(
         service.listTransactions('ch-1', { before: 'not-a-date' }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
 
       expect(mockPointTxnRepo.findByChapterFiltered).not.toHaveBeenCalled();
     });

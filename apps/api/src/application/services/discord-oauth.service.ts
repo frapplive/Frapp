@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  Inject,
-  Injectable,
-  Logger,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
 import { logSafe } from '../../infrastructure/observability/log-safe';
@@ -28,6 +22,10 @@ import {
 import { isUuid } from '#domain/utils/is-uuid';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { reportSwallowed } from '../../infrastructure/observability/report-swallowed';
+import {
+  InvalidInputError,
+  UnavailableError,
+} from '#domain/errors/domain-error';
 
 /**
  * The callback path, fixed in code.
@@ -226,12 +224,12 @@ export class DiscordOAuthService {
     appReturnUrl: string | null = null,
   ): Promise<{ authorize_url: string; expires_at: string }> {
     if (appReturnUrl !== null && !this.isAuthorLinkAppReturn(appReturnUrl)) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'return_url must be the app’s own Settings address.',
       );
     }
     if (!this.isAvailable()) {
-      throw new ServiceUnavailableException(
+      throw new UnavailableError(
         "Linking a Discord account isn't available right now. Try again later.",
       );
     }

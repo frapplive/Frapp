@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import {
   GOAL_ROLE_LIMIT,
   GOAL_TARGET_MAX,
@@ -24,6 +24,7 @@ import {
   ROLE_REPOSITORY,
   type IRoleRepository,
 } from '#domain/repositories/role.repository.interface';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 export type ChapterGoals = Record<GoalMetric, GoalSet>;
 
@@ -86,27 +87,27 @@ export class ChapterGoalService {
     userId: string,
   ): Promise<GoalSet> {
     if (goals.everyone !== null && !isGoalTarget(metric, goals.everyone)) {
-      throw new BadRequestException(targetMessage(metric));
+      throw new InvalidInputError(targetMessage(metric));
     }
     if (goals.roles.length > GOAL_ROLE_LIMIT) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `Set apart at most ${GOAL_ROLE_LIMIT} roles.`,
       );
     }
     const seen = new Set<string>();
     for (const role of goals.roles) {
       if (seen.has(role.role_id)) {
-        throw new BadRequestException('Each role can have only one goal.');
+        throw new InvalidInputError('Each role can have only one goal.');
       }
       seen.add(role.role_id);
       if (!isRoleGoalTarget(metric, role.target)) {
-        throw new BadRequestException(targetMessage(metric));
+        throw new InvalidInputError(targetMessage(metric));
       }
     }
     if (seen.size > 0) {
       const found = await this.roleRepo.findByIds([...seen], chapterId);
       if (found.length !== seen.size) {
-        throw new BadRequestException('A role in this list no longer exists.');
+        throw new InvalidInputError('A role in this list no longer exists.');
       }
     }
     const before =

@@ -1,4 +1,3 @@
-import { NotFoundException } from '@nestjs/common';
 import { InviteCardService, inFraternalOrder } from './invite-card.service';
 import type { House, HouseService } from './house.service';
 import type { InviteDetails, InviteService } from './invite.service';
@@ -12,6 +11,7 @@ import {
   roleFixture,
   userFixture,
 } from '#test/helpers/entity-fixtures';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 const CHAPTER = 'ch-1';
 const NOW = new Date('2026-12-11T12:00:00.000Z');
@@ -260,9 +260,9 @@ describe('InviteCardService', () => {
   });
 
   it("passes the facts' 404 through", async () => {
-    cardFacts.mockRejectedValue(new NotFoundException('Invite not found'));
+    cardFacts.mockRejectedValue(new NotFoundError('Invite not found'));
 
-    await expect(service.read('nope', NOW)).rejects.toThrow(NotFoundException);
+    await expect(service.read('nope', NOW)).rejects.toThrow(NotFoundError);
   });
 });
 

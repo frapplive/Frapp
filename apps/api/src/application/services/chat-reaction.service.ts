@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Inject,
-  Injectable,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import {
   CARD_VOTE_ACTION_TYPE,
   cardPollChoiceMode,
@@ -36,6 +31,7 @@ import { ChannelAccessService } from './channel-access.service';
 import { assertModuleEnabled, type EnabledModules } from './module-gate';
 import { ChatBlockService } from './chat-block.service';
 import { ChatReactionNotifyService } from './chat-reaction-notify.service';
+import { ConflictError, InvalidInputError } from '#domain/errors/domain-error';
 
 /**
  * Applies the shared poll rules to a chat-card vote, translating a rejection
@@ -54,7 +50,7 @@ function assertCardPollVoteAllowed(
 ): void {
   const card = (messagePayload ?? {}) as CardPollPayload;
   const optionIds = cardPollOptionIds(card);
-  if (optionIds === null) throw new BadRequestException('Malformed poll card');
+  if (optionIds === null) throw new InvalidInputError('Malformed poll card');
   if (optionIds.length === 0) return;
 
   const rejection = validateCardPollVote({
@@ -70,11 +66,11 @@ function assertCardPollVoteAllowed(
 
   switch (rejection.reason) {
     case 'closed':
-      throw new BadRequestException('Poll has expired');
+      throw new InvalidInputError('Poll has expired');
     case 'unknown_option':
-      throw new BadRequestException(`Invalid option: ${rejection.option}`);
+      throw new InvalidInputError(`Invalid option: ${rejection.option}`);
     case 'cardinality':
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Single-choice poll requires exactly one option',
       );
   }
@@ -170,7 +166,7 @@ export class ChatReactionService {
     // a deleted poll would otherwise skip every rule below: with no options to
     // check against, `assertCardPollVoteAllowed` has nothing to refuse.
     if (message.is_deleted) {
-      throw new BadRequestException('Cannot act on a deleted message');
+      throw new InvalidInputError('Cannot act on a deleted message');
     }
 
     // A reaction is its emoji and nothing else: no client sends it a payload,
@@ -211,14 +207,14 @@ export class ChatReactionService {
     // so it is frozen with that module as a poll is with Polls.
     if (isAvailability) {
       if (message.kind !== 'find_time') {
-        throw new BadRequestException('Message is not a Find a time card');
+        throw new InvalidInputError('Message is not a Find a time card');
       }
       assertModuleEnabled(enabledModules, 'events');
       if (isCardClosed(message.payload)) {
-        throw new BadRequestException(FIND_TIME_CLOSED);
+        throw new InvalidInputError(FIND_TIME_CLOSED);
       }
       const checked = normalizeAvailabilityAnswers(message.payload, payload);
-      if ('error' in checked) throw new BadRequestException(checked.error);
+      if ('error' in checked) throw new InvalidInputError(checked.error);
       stored = { answers: checked.answers };
     }
 
@@ -291,22 +287,22 @@ export class ChatReactionService {
     updated?: boolean;
   }> {
     if (message.kind !== 'signup') {
-      throw new BadRequestException('Message is not a sign-up card');
+      throw new InvalidInputError('Message is not a sign-up card');
     }
     const slotIds = signupClaimSlotIds(payload);
     if (slotIds === null) {
-      throw new BadRequestException('slot_ids must be a list of slot ids');
+      throw new InvalidInputError('slot_ids must be a list of slot ids');
     }
     const headcount = isHeadcountCard(message.payload);
     if (headcount && slotIds.length > 1) {
-      throw new BadRequestException('A headcount takes one answer');
+      throw new InvalidInputError('A headcount takes one answer');
     }
     const note = signupClaimNote(payload, headcount);
-    if ('error' in note) throw new BadRequestException(note.error);
+    if ('error' in note) throw new InvalidInputError(note.error);
     // The RPC decides this again under its lock; this spares the round trip
     // for a card that was closed when it was read.
     if (isCardClosed(message.payload)) {
-      throw new BadRequestException(SIGNUPS_CLOSED);
+      throw new InvalidInputError(SIGNUPS_CLOSED);
     }
     try {
       const { action, updated } = await this.actionRepo.claimSignupSlots(
@@ -320,16 +316,16 @@ export class ChatReactionService {
       if (!(error instanceof SignupClaimRefusedError)) throw error;
       switch (error.reason) {
         case 'full':
-          throw new ConflictException(
+          throw new ConflictError(
             'That slot is full. Someone took the last spot just before you.',
           );
         case 'unknown_slot':
-          throw new BadRequestException(`Invalid slot: ${error.slotId}`);
+          throw new InvalidInputError(`Invalid slot: ${error.slotId}`);
         case 'missing':
           // Deleted between the access check and the lock.
-          throw new BadRequestException('Cannot act on a deleted message');
+          throw new InvalidInputError('Cannot act on a deleted message');
         case 'closed':
-          throw new BadRequestException(SIGNUPS_CLOSED);
+          throw new InvalidInputError(SIGNUPS_CLOSED);
       }
     }
   }

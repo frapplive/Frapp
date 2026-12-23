@@ -1,10 +1,4 @@
 import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
-import {
   DEFAULT_MEETING_SECTIONS,
   MEETING_DRAFT_FAILURE_COPY,
   MEETING_NOTES_MAX_LENGTH,
@@ -42,6 +36,12 @@ import type {
   MeetingDraftContext,
   MeetingDraftContextService,
 } from './meeting-draft-context.service';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const CHAPTER = 'ch-1';
 const MEETING = '0a000000-0000-4000-8000-000000000001';
@@ -209,7 +209,7 @@ class FakeNotes {
     ];
     if (all.length === 0) {
       return Promise.reject(
-        new BadRequestException('Paste or type your notes first.'),
+        new InvalidInputError('Paste or type your notes first.'),
       );
     }
     const sources = all.map((source, index) => ({
@@ -444,7 +444,7 @@ describe('MeetingDraftService', () => {
         stored: meeting({ meeting_type: 'standards' as never }),
       });
       await expect(ask()).rejects.toMatchObject({
-        response: { code: 'meeting.standards_refused' },
+        body: { code: 'meeting.standards_refused' },
       });
       expect(drafts.row).toBeNull();
       expect(runs.enqueue).not.toHaveBeenCalled();
@@ -457,31 +457,31 @@ describe('MeetingDraftService', () => {
         stored: meeting({ status: 'posted', posted_at: V1 }),
       });
       await expect(ask()).rejects.toMatchObject({
-        response: { code: 'meeting.draft_posted' },
+        body: { code: 'meeting.draft_posted' },
       });
       expect(drafts.row).toBeNull();
     });
 
     it('refuses someone who may not edit the minutes, as a save would', async () => {
       const { ask, meetings, drafts } = setup();
-      meetings.editableBy.mockRejectedValue(new NotFoundException());
-      await expect(ask()).rejects.toBeInstanceOf(NotFoundException);
+      meetings.editableBy.mockRejectedValue(new NotFoundError());
+      await expect(ask()).rejects.toBeInstanceOf(NotFoundError);
       expect(drafts.row).toBeNull();
     });
 
     it('refuses empty notes and notes past the limit', async () => {
       const { ask } = setup();
-      await expect(ask('   ')).rejects.toBeInstanceOf(BadRequestException);
+      await expect(ask('   ')).rejects.toBeInstanceOf(InvalidInputError);
       await expect(
         ask('x'.repeat(MEETING_NOTES_MAX_LENGTH + 1)),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
     });
 
     it('refuses a draft over minutes someone saved since', async () => {
       const { ask, drafts } = setup();
       await expect(
         ask(NOTES, '2026-11-10T01:00:00.000000+00:00'),
-      ).rejects.toMatchObject({ response: { code: 'meeting.stale' } });
+      ).rejects.toMatchObject({ body: { code: 'meeting.stale' } });
       expect(drafts.row).toBeNull();
     });
 
@@ -490,7 +490,7 @@ describe('MeetingDraftService', () => {
         consent: { allowed: false, reason: 'chapter_off' },
       });
       await expect(ask()).rejects.toMatchObject({
-        response: { code: 'ai.chapter_off' },
+        body: { code: 'ai.chapter_off' },
       });
       expect(drafts.row).toBeNull();
       expect(runs.enqueue).not.toHaveBeenCalled();
@@ -501,9 +501,9 @@ describe('MeetingDraftService', () => {
         consent: { allowed: false, reason: 'member_declined' },
       });
       const refusal = await ask().catch((error: unknown) => error);
-      expect(refusal).toBeInstanceOf(ForbiddenException);
+      expect(refusal).toBeInstanceOf(NotAllowedError);
       expect(refusal).toMatchObject({
-        response: { code: 'ai.consent.required' },
+        body: { code: 'ai.consent.required' },
       });
       expect(drafts.row).toBeNull();
     });
@@ -989,7 +989,7 @@ describe('MeetingDraftService', () => {
       const { ask, work, meetings, service } = setup();
       await ask();
       meetings.update.mockRejectedValue(
-        new ConflictException({ code: 'meeting.stale' }),
+        new ConflictError({ code: 'meeting.stale' }),
       );
       const result = await work();
       expect(result).toMatchObject({ applied: false });
@@ -1054,7 +1054,7 @@ describe('MeetingDraftService', () => {
       const { ask, work, meetings, service, drafts } = setup();
       await ask();
       meetings.update.mockRejectedValueOnce(
-        new ConflictException({ code: 'meeting.stale' }),
+        new ConflictError({ code: 'meeting.stale' }),
       );
       await work();
       const V2 = '2026-11-10T03:00:00.000Z';
@@ -1067,7 +1067,7 @@ describe('MeetingDraftService', () => {
       await expect(
         service.use(CHAPTER, MEETING, SECRETARY, V2),
       ).rejects.toMatchObject({
-        response: { code: 'meeting.draft_not_waiting' },
+        body: { code: 'meeting.draft_not_waiting' },
       });
     });
 
@@ -1086,7 +1086,7 @@ describe('MeetingDraftService', () => {
     it('checks the officer’s access when it runs, not when they asked', async () => {
       const { ask, work, meetings, drafts, seen } = setup();
       await ask();
-      meetings.editableBy.mockRejectedValue(new NotFoundException());
+      meetings.editableBy.mockRejectedValue(new NotFoundError());
       await expect(work()).rejects.toMatchObject({ reason: 'not_permitted' });
       expect(seen).toHaveLength(0);
       expect(drafts.row).toMatchObject({
@@ -1145,7 +1145,7 @@ describe('MeetingDraftService', () => {
       const { ask, work, meetings, notifications } = setup();
       await ask();
       meetings.update.mockRejectedValue(
-        new ConflictException({ code: 'meeting.stale' }),
+        new ConflictError({ code: 'meeting.stale' }),
       );
       await work();
       expect(notifications.notifyUser.mock.calls[0][2].title).toBe(
@@ -1165,7 +1165,7 @@ describe('MeetingDraftService', () => {
 
       const gone = setup();
       await gone.ask();
-      gone.meetings.editableBy.mockRejectedValue(new NotFoundException());
+      gone.meetings.editableBy.mockRejectedValue(new NotFoundError());
       await gone.work().catch(() => undefined);
       expect(gone.notifications.notifyUser).not.toHaveBeenCalled();
     });
@@ -1279,10 +1279,10 @@ describe('MeetingDraftService', () => {
 
     it('is closed to someone who may not edit the minutes', async () => {
       const { service, meetings } = setup();
-      meetings.editableBy.mockRejectedValue(new NotFoundException());
+      meetings.editableBy.mockRejectedValue(new NotFoundError());
       await expect(
         service.state(CHAPTER, MEETING, 'someone-else'),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it('stops waiting on a run that ended without saying why', async () => {
@@ -1523,7 +1523,7 @@ describe('MeetingDraftService', () => {
           version: 1,
           expected_updated_at: V1,
         }),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
     });
 
     it('drafts from other note-takers’ notes when the author sends none', async () => {
@@ -1553,7 +1553,7 @@ describe('MeetingDraftService', () => {
     it('Use the draft shows the officer’s own notes, not every source', async () => {
       const { ask, work, drafts, meetings, service } = withSam();
       await ask();
-      meetings.update.mockRejectedValueOnce(new ConflictException('stale'));
+      meetings.update.mockRejectedValueOnce(new ConflictError('stale'));
       await work();
       expect(drafts.row?.status).toBe('ready');
       meetings.update.mockResolvedValue({});

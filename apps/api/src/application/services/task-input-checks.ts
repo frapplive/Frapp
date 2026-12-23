@@ -1,8 +1,8 @@
-import { BadRequestException } from '@nestjs/common';
 import {
   TASK_SUBTASK_TITLE_MAX_LENGTH,
   TASK_SUBTASKS_MAX,
 } from '@repo/validation';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 /**
  * The checks a new task's fields get wherever a task is made: a task, a
@@ -14,7 +14,7 @@ import {
 export function checkedDueDate<T extends string | null>(dueDate: T): T {
   // Null is a task with no due date (#5761).
   if (dueDate !== null && Number.isNaN(new Date(dueDate).getTime())) {
-    throw new BadRequestException('due_date must be a valid date');
+    throw new InvalidInputError('due_date must be a valid date');
   }
   return dueDate;
 }
@@ -32,16 +32,16 @@ export function checkedDueAt(
   if (!dueAt) return null;
   // A time of day needs a day (#5761; `tasks_due_at_needs_due_date`).
   if (dueDate === null) {
-    throw new BadRequestException('A due time needs a due date');
+    throw new InvalidInputError('A due time needs a due date');
   }
   const at = Date.parse(dueAt);
   if (Number.isNaN(at)) {
-    throw new BadRequestException('due_at must be a valid date and time');
+    throw new InvalidInputError('due_at must be a valid date and time');
   }
   const dayStart = Date.parse(`${dueDate.slice(0, 10)}T00:00:00Z`);
   const hour = 60 * 60 * 1000;
   if (at < dayStart - 14 * hour || at >= dayStart + 38 * hour) {
-    throw new BadRequestException('due_at must fall on due_date');
+    throw new InvalidInputError('due_at must fall on due_date');
   }
   return new Date(at).toISOString();
 }
@@ -50,15 +50,15 @@ export function checkedDueAt(
 export function checkedSubtaskTitles(titles: string[]): string[] {
   const clean = titles.map((title) => title.trim()).filter(Boolean);
   if (clean.length === 0 && titles.length > 0) {
-    throw new BadRequestException('A subtask needs a title');
+    throw new InvalidInputError('A subtask needs a title');
   }
   if (clean.length > TASK_SUBTASKS_MAX) {
-    throw new BadRequestException(
+    throw new InvalidInputError(
       `A task can have up to ${TASK_SUBTASKS_MAX} subtasks`,
     );
   }
   if (clean.some((title) => title.length > TASK_SUBTASK_TITLE_MAX_LENGTH)) {
-    throw new BadRequestException(
+    throw new InvalidInputError(
       `A subtask can be up to ${TASK_SUBTASK_TITLE_MAX_LENGTH} characters`,
     );
   }

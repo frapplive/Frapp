@@ -1,9 +1,4 @@
-import {
-  ForbiddenException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { CHAT_MESSAGE_LINK_REPOSITORY } from '#domain/repositories/chat-message-link.repository.interface';
 import type { IChatMessageLinkRepository } from '#domain/repositories/chat-message-link.repository.interface';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
@@ -17,6 +12,7 @@ import type {
 import { ChannelAccessService } from './channel-access.service';
 import { ChatBlockService } from './chat-block.service';
 import { displayNamesById } from './display-names';
+import { NotAllowedError, NotFoundError } from '#domain/errors/domain-error';
 
 /** How long a link shows on Activity, from when it was posted. */
 export const ACTIVITY_LINK_WINDOW_DAYS = 30;
@@ -251,7 +247,7 @@ export class ActivityLinkService {
       linkId,
       removedBy,
     );
-    if (!updated) throw new NotFoundException('Link not found');
+    if (!updated) throw new NotFoundError('Link not found');
   }
 
   /**
@@ -272,11 +268,8 @@ export class ActivityLinkService {
         'read',
       );
     } catch (error) {
-      if (
-        error instanceof ForbiddenException ||
-        error instanceof NotFoundException
-      ) {
-        throw new NotFoundException(missing);
+      if (error instanceof NotAllowedError || error instanceof NotFoundError) {
+        throw new NotFoundError(missing);
       }
       throw error;
     }
@@ -293,7 +286,7 @@ export class ActivityLinkService {
     linkId: string,
   ): Promise<ChatMessageLink> {
     const link = await this.linkRepo.findById(chapterId, linkId);
-    if (!link) throw new NotFoundException('Link not found');
+    if (!link) throw new NotFoundError('Link not found');
     await this.readableChannel(
       chapterId,
       userId,

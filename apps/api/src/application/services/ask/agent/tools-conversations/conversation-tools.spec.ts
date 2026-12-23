@@ -1,4 +1,3 @@
-import { NotFoundException } from '@nestjs/common';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CatchUpMessage } from '#domain/utils/chat-catch-up';
@@ -31,6 +30,7 @@ import { ReadDocumentTool } from './read-document.tool';
 import { ReadMinutesTool } from './read-minutes.tool';
 import { SearchMessagesTool } from './search-messages.tool';
 import { SearchRecordsTool } from './search-records.tool';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 /** What a mocked search was first asked for. */
 function firstRequest(mock: jest.Mock): {
@@ -2310,7 +2310,7 @@ describe('conversation and record tools', () => {
     });
 
     it('reads nothing for minutes the asker cannot read, another chapter’s, or a malformed id', async () => {
-      const refused = build(new NotFoundException('Minutes not found'));
+      const refused = build(new NotFoundError('Minutes not found'));
       const result = await refused.tool.run(
         { meeting: OTHER_CHAPTER_ID },
         context,

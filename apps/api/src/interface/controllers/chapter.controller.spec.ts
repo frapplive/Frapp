@@ -39,7 +39,7 @@ jest.mock('@repo/chapter-theme', () => ({
 
 import { TestingModule } from '@nestjs/testing';
 import { createUnguardedTestingModule } from '#test/helpers/guard-stubs.factory';
-import { InternalServerErrorException, RequestMethod } from '@nestjs/common';
+import { RequestMethod } from '@nestjs/common';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { ChapterController } from './chapter.controller';
 import { ChapterService } from '../../application/services/chapter.service';
@@ -56,6 +56,7 @@ import {
   ConfirmLogoDto,
 } from '../dtos/chapter.dto';
 import { chapterFixture } from '#test/helpers/entity-fixtures';
+import { InternalFaultError } from '#domain/errors/domain-error';
 
 describe('ChapterController', () => {
   let controller: ChapterController;
@@ -337,7 +338,7 @@ describe('ChapterController', () => {
 
       await expect(
         controller.requestLogoUploadUrl(chapterId, dto),
-      ).rejects.toBeInstanceOf(InternalServerErrorException);
+      ).rejects.toBeInstanceOf(InternalFaultError);
     });
 
     it('fails closed when the service omits the storage path', async () => {
@@ -348,7 +349,7 @@ describe('ChapterController', () => {
 
       await expect(
         controller.requestLogoUploadUrl(chapterId, dto),
-      ).rejects.toBeInstanceOf(InternalServerErrorException);
+      ).rejects.toBeInstanceOf(InternalFaultError);
     });
   });
 

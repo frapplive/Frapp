@@ -7,7 +7,6 @@ import {
   Controller,
   Delete,
   Get,
-  GoneException,
   HttpCode,
   Param,
   ParseUUIDPipe,
@@ -47,6 +46,7 @@ import {
   UpdateChapterGroupDto,
 } from '../dtos/chapter-group.dto';
 import { VerifySessionLocally } from '../decorators/session-check.decorator';
+import { GoneError } from '#domain/errors/domain-error';
 
 export { GROUPS_GONE };
 
@@ -118,7 +118,7 @@ export class ChapterGroupController {
     @Param('id', ParseUUIDPipe) _id: string,
     @Param('userId', ParseUUIDPipe) _userId: string,
   ): never {
-    throw new GoneException(GROUPS_GONE);
+    throw new GoneError(GROUPS_GONE);
   }
 
   @Delete(':id/members/:userId')
@@ -129,6 +129,6 @@ export class ChapterGroupController {
     @Param('id', ParseUUIDPipe) _id: string,
     @Param('userId', ParseUUIDPipe) _userId: string,
   ): never {
-    throw new GoneException(GROUPS_GONE);
+    throw new GoneError(GROUPS_GONE);
   }
 }

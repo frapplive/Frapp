@@ -1,6 +1,6 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import type { CatchUpMessageRow } from '#domain/repositories/chat-catch-up.repository.interface';
 import { ChatCatchUpService } from './chat-catch-up.service';
+import { NotAllowedError, NotFoundError } from '#domain/errors/domain-error';
 
 const CHAPTER = 'chapter-a';
 const READER = 'lee';
@@ -272,11 +272,8 @@ describe('ChatCatchUpService', () => {
     });
 
     it.each([
-      [
-        'not there or another chapter',
-        new NotFoundException('Channel not found'),
-      ],
-      ['not one the reader can open', new ForbiddenException('No access')],
+      ['not there or another chapter', new NotFoundError('Channel not found')],
+      ['not one the reader can open', new NotAllowedError('No access')],
     ])(
       'is null for a channel that is %s, and reads nothing',
       async (_why, error) => {
@@ -430,11 +427,8 @@ describe('ChatCatchUpService', () => {
     };
 
     it.each([
-      [
-        'not there or another chapter',
-        new NotFoundException('Channel not found'),
-      ],
-      ['not one the reader can open', new ForbiddenException('No access')],
+      ['not there or another chapter', new NotFoundError('Channel not found')],
+      ['not one the reader can open', new NotAllowedError('No access')],
     ])(
       'returns null for a channel that is %s, and reads no rows',
       async (_why, error) => {

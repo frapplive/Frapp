@@ -1,10 +1,4 @@
-import {
-  BadGatewayException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
@@ -38,6 +32,7 @@ import {
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { toReportableError } from '../../infrastructure/observability/reportable-error';
+import { NotFoundError, UpstreamError } from '#domain/errors/domain-error';
 
 /**
  * Individual account deletion (spec/behavior/data-retention.md).
@@ -99,7 +94,7 @@ export class AccountDeletionService {
 
   async deleteAccount(userId: string): Promise<void> {
     const user = await this.userRepo.findById(userId);
-    if (!user) throw new NotFoundException('User not found');
+    if (!user) throw new NotFoundError('User not found');
 
     // Read once and shared with both the storage purge and the post-anonymize
     // orphan-presidency check below — `anonymize_user` hard-deletes these
@@ -125,7 +120,7 @@ export class AccountDeletionService {
         `Storage PII purge failed for user ${userId}; aborting before any ACCOUNT DATA was changed (objects swept before the failure are already gone) — client should retry`,
         error,
       );
-      throw new BadGatewayException(
+      throw new UpstreamError(
         'Stored file cleanup did not complete; no account data was changed. Please retry.',
         { cause: toReportableError(error) },
       );
@@ -147,7 +142,7 @@ export class AccountDeletionService {
     }
 
     const tombstone = await this.userRepo.anonymize(userId);
-    if (!tombstone) throw new NotFoundException('User not found');
+    if (!tombstone) throw new NotFoundError('User not found');
 
     // The scrub took the scheduled rows, so nothing will post these files.
     // After it rather than before, so a scrub that fails leaves every row its
@@ -171,7 +166,7 @@ export class AccountDeletionService {
 
     const forgotten = await this.analytics.forgetUser(userId);
     if (!forgotten) {
-      throw new BadGatewayException(
+      throw new UpstreamError(
         'Account data was anonymized but analytics deletion could not be confirmed. Please retry.',
       );
     }
@@ -186,7 +181,7 @@ export class AccountDeletionService {
         `Supabase Auth deletion failed for user ${userId}; database is already anonymized — client should retry`,
         error,
       );
-      throw new BadGatewayException(
+      throw new UpstreamError(
         'Account data was anonymized but the sign-in account could not be deleted. Please retry.',
         { cause: toReportableError(error) },
       );

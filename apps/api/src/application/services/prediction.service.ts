@@ -1,12 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { isModuleEnabled, moduleDisabledMessage } from '@repo/validation';
 import type {
   PredictionAnswer,
@@ -27,6 +19,12 @@ import { ChapterPointsConfigService } from './chapter-points-config.service';
 import { PointsService } from './points.service';
 import { RbacService } from './rbac.service';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const PREDICTIONS_MODULE = 'predictions';
 export const PREDICTION_ANSWERS_MIN = 2;
@@ -125,7 +123,7 @@ export class PredictionService {
           ? enabledModules?.[key] === true
           : isModuleEnabled(enabledModules, key);
       if (!on) {
-        throw new ForbiddenException({
+        throw new NotAllowedError({
           code: 'chapter.module.disabled',
           message: moduleDisabledMessage(key),
         });
@@ -145,7 +143,7 @@ export class PredictionService {
       );
       if (existing) {
         if (existing.created_by !== actor.userId) {
-          throw new ConflictException('That key was already used.');
+          throw new ConflictError('That key was already used.');
         }
         return this.view(actor, existing);
       }
@@ -163,26 +161,24 @@ export class PredictionService {
       answers.length < PREDICTION_ANSWERS_MIN ||
       answers.length > PREDICTION_ANSWERS_MAX
     ) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `A prediction needs between ${PREDICTION_ANSWERS_MIN} and ${PREDICTION_ANSWERS_MAX} answers.`,
       );
     }
     if (answers.some((a) => a.length === 0)) {
-      throw new BadRequestException('Every answer needs a label.');
+      throw new InvalidInputError('Every answer needs a label.');
     }
     const lowered = answers.map((a) => a.toLowerCase());
     if (new Set(lowered).size !== lowered.length) {
-      throw new BadRequestException('Two answers have the same label.');
+      throw new InvalidInputError('Two answers have the same label.');
     }
     const question = input.question.trim();
     const settleRule = input.settleRule.trim();
     if (!question || !settleRule) {
-      throw new BadRequestException(
-        'A prediction needs a question and a rule.',
-      );
+      throw new InvalidInputError('A prediction needs a question and a rule.');
     }
     if (new Date(input.closesAt).getTime() <= Date.now()) {
-      throw new BadRequestException('The close time has to be in the future.');
+      throw new InvalidInputError('The close time has to be in the future.');
     }
 
     const settlerId = input.settlerId ?? actor.userId;
@@ -192,7 +188,7 @@ export class PredictionService {
         await this.assertMember(actor.chapterId, id);
     }
     if (namedMemberId && namedMemberId === settlerId) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         "The member a question names can't also settle it.",
       );
     }
@@ -316,7 +312,7 @@ export class PredictionService {
       market,
       await this.rbac.isAlumni(actor.chapterId, actor.userId),
     );
-    if (blocked) throw new ForbiddenException(blocked);
+    if (blocked) throw new NotAllowedError(blocked);
 
     const [config, since] = await Promise.all([
       this.pointsConfig.getConfig(actor.chapterId),
@@ -352,12 +348,12 @@ export class PredictionService {
     if (agree) this.assertEnabled(actor.enabledModules);
     const market = await this.readable(actor, marketId);
     if (market.named_member_id !== actor.userId) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'Only the member this question names can answer it.',
       );
     }
     const stale = () =>
-      new ConflictException('This question is no longer waiting on you.');
+      new ConflictError('This question is no longer waiting on you.');
     if (!agree) {
       const removed = await this.repo.deleteAwaitingConsent(
         actor.chapterId,
@@ -387,18 +383,18 @@ export class PredictionService {
     // module off, or a settler gone quiet, the points can't be stranded.
     if (market.settler_id !== actor.userId) {
       if (!manages || (await this.hasStaked(actor, marketId))) {
-        throw new ForbiddenException(
+        throw new NotAllowedError(
           'Only the member settling this, or an officer with nothing staked on it, can.',
         );
       }
     }
     const answers = await this.repo.listAnswers(actor.chapterId, [marketId]);
     if (!answers.some((a) => a.id === input.answerId)) {
-      throw new BadRequestException('That answer is not on this question.');
+      throw new InvalidInputError('That answer is not on this question.');
     }
     const now = new Date();
     if (input.knownAt && new Date(input.knownAt).getTime() > now.getTime()) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         "The time the answer became known can't be in the future.",
       );
     }
@@ -419,7 +415,7 @@ export class PredictionService {
       },
     );
     if (!updated) {
-      throw new ConflictException('This question is not open to settle.');
+      throw new ConflictError('This question is not open to settle.');
     }
     return this.view(actor, updated);
   }
@@ -435,12 +431,10 @@ export class PredictionService {
       market.question_window_ends_at !== null &&
       new Date(market.question_window_ends_at).getTime() > Date.now();
     if (!inWindow) {
-      throw new ConflictException(
-        'The window to question this result has closed.',
-      );
+      throw new ConflictError('The window to question this result has closed.');
     }
     if (!(await this.hasStaked(actor, marketId))) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'Only members who staked on this can question it.',
       );
     }
@@ -453,9 +447,7 @@ export class PredictionService {
       { status: 'questioned' },
     );
     if (!updated) {
-      throw new ConflictException(
-        'The window to question this result has closed.',
-      );
+      throw new ConflictError('The window to question this result has closed.');
     }
     await this.repo.addQuestion(actor.chapterId, marketId, actor.userId, note);
     return this.view(actor, updated);
@@ -478,12 +470,12 @@ export class PredictionService {
       market.question_window_ends_at !== null &&
       new Date(market.question_window_ends_at).getTime() > Date.now()
     ) {
-      throw new ConflictException(
+      throw new ConflictError(
         'Stakers can still question this result; it pays when the window ends.',
       );
     }
     if (await this.hasStaked(actor, marketId)) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'You staked on this question, so another officer has to decide it.',
       );
     }
@@ -506,7 +498,7 @@ export class PredictionService {
       market.status !== 'paid' &&
       market.status !== 'voided';
     if (!manages && !settlerBeforePayout) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'Only the member settling this can void it before it pays, and an officer after.',
       );
     }
@@ -575,7 +567,7 @@ export class PredictionService {
       userId,
       chapterId,
     );
-    if (!member) throw new NotFoundException('Member not found');
+    if (!member) throw new NotFoundError('Member not found');
   }
 
   /** The market, if the viewer can read its channel; 404 otherwise. */
@@ -585,7 +577,7 @@ export class PredictionService {
     operation: 'read' | 'vote' = 'read',
   ): Promise<PredictionMarket> {
     const market = await this.repo.findMarket(actor.chapterId, marketId);
-    if (!market) throw new NotFoundException('Prediction not found');
+    if (!market) throw new NotFoundError('Prediction not found');
     await this.channelAccess.assertChannelAccess(
       market.channel_id,
       actor.chapterId,
@@ -597,7 +589,7 @@ export class PredictionService {
       market.created_by !== actor.userId &&
       market.named_member_id !== actor.userId
     ) {
-      throw new NotFoundException('Prediction not found');
+      throw new NotFoundError('Prediction not found');
     }
     return market;
   }
@@ -636,37 +628,37 @@ export class PredictionService {
     switch (err.code) {
       case 'prediction.market.not_found':
       case 'prediction.answer.not_found':
-        return new NotFoundException(
+        return new NotFoundError(
           err.code === 'prediction.answer.not_found'
             ? 'That answer is not on this question.'
             : 'Prediction not found',
         );
       case 'prediction.market.not_open':
-        return new ConflictException('This question is closed.');
+        return new ConflictError('This question is closed.');
       case 'prediction.stake.over_cap':
-        return new BadRequestException(
+        return new InvalidInputError(
           `You can stake up to ${maxStake ?? 'the chapter limit of'} points on one question.`,
         );
       case 'prediction.stake.insufficient_points':
-        return new BadRequestException(
+        return new InvalidInputError(
           "You don't have that many points this semester.",
         );
       case 'prediction.stake.key_reused':
-        return new ConflictException(
+        return new ConflictError(
           'That key was already used for another stake.',
         );
       case 'prediction.market.not_settled':
-        return new ConflictException('This question has not been settled yet.');
+        return new ConflictError('This question has not been settled yet.');
       case 'prediction.market.paid':
-        return new ConflictException(
+        return new ConflictError(
           'This question has paid; only an officer can void it now.',
         );
       case 'prediction.market.questioned':
-        return new ConflictException(
+        return new ConflictError(
           'This result was questioned; an officer decides it.',
         );
       case 'prediction.market.voided':
-        return new ConflictException('This question was already voided.');
+        return new ConflictError('This question was already voided.');
     }
   }
 

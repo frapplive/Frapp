@@ -1,8 +1,9 @@
-import { ConflictException, Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { MEETING_NO_MINUTES_REPOSITORY } from '#domain/repositories/meeting-no-minutes.repository.interface';
 import type { IMeetingNoMinutesRepository } from '#domain/repositories/meeting-no-minutes.repository.interface';
 import { EventService } from './event.service';
 import { MeetingService } from './meeting.service';
+import { ConflictError } from '#domain/errors/domain-error';
 
 /**
  * An officer marks a meeting that ended without minutes as "No minutes"
@@ -49,13 +50,13 @@ export class MeetingNoMinutesService {
     const event = await this.events.findById(eventId, chapterId, userId);
     const end = Date.parse(event.end_time ?? event.start_time);
     if (!(end <= now)) {
-      throw new ConflictException({
+      throw new ConflictError({
         code: 'meeting.not_over',
         message: 'This meeting hasn’t happened yet.',
       });
     }
     if (await this.meetings.hasMinutesFor(chapterId, event.id)) {
-      throw new ConflictException({
+      throw new ConflictError({
         code: 'meeting.already_started',
         message: 'This meeting already has minutes.',
       });
@@ -65,7 +66,7 @@ export class MeetingNoMinutesService {
     // before the mark existed, so drop it here: minutes always win.
     if (await this.meetings.hasMinutesFor(chapterId, event.id)) {
       await this.marks.unmark(chapterId, event.id);
-      throw new ConflictException({
+      throw new ConflictError({
         code: 'meeting.already_started',
         message: 'This meeting already has minutes.',
       });

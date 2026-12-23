@@ -1,8 +1,8 @@
-import { GoneException, NotFoundException } from '@nestjs/common';
 import { LegalAcceptanceService } from './legal-acceptance.service';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
 import type { User } from '#domain/entities/user.entity';
 import { userFixture } from '#test/helpers/entity-fixtures';
+import { GoneError, NotFoundError } from '#domain/errors/domain-error';
 
 jest.mock('#domain/constants/legal', () => ({
   LEGAL_POLICY_VERSION: 'current-version',
@@ -147,9 +147,7 @@ describe('LegalAcceptanceService (#2302)', () => {
         baseUser({ deleted_at: '2026-09-01T00:00:00.000Z' }),
       );
 
-      await expect(service.accept('user-1')).rejects.toBeInstanceOf(
-        GoneException,
-      );
+      await expect(service.accept('user-1')).rejects.toBeInstanceOf(GoneError);
       expect(userRepo.update).not.toHaveBeenCalled();
     });
 
@@ -157,7 +155,7 @@ describe('LegalAcceptanceService (#2302)', () => {
       userRepo.findById.mockResolvedValue(null);
 
       await expect(service.accept('user-1')).rejects.toBeInstanceOf(
-        NotFoundException,
+        NotFoundError,
       );
     });
   });
@@ -183,7 +181,7 @@ describe('LegalAcceptanceService (#2302)', () => {
         service.requireOrAccept('user-1', false),
       ).rejects.toMatchObject({
         status: 403,
-        response: expect.objectContaining({
+        body: expect.objectContaining({
           code: 'legal.acceptance_required',
           // Clients fall back to matching this when a body has no code.
           message: 'shared refusal message',

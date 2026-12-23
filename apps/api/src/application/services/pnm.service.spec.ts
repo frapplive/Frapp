@@ -1,8 +1,3 @@
-import {
-  ConflictException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
 import type { InterestFormService } from './interest-form.service';
 import { PnmService } from './pnm.service';
 import type { IPnmRepository } from '#domain/repositories/pnm.repository.interface';
@@ -13,6 +8,11 @@ import type {
   MasterList,
   Pnm,
 } from '#domain/entities/pnm.entity';
+import {
+  ConflictError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const COUNCIL = 'council-1';
 const SCHOOL = 'school-1';
@@ -275,8 +275,8 @@ describe('PnmService — the master list', () => {
       .masterList(COUNCIL, ACTOR, TERM)
       .catch((e: unknown) => e);
 
-    expect(error).toBeInstanceOf(ForbiddenException);
-    expect((error as ForbiddenException).getResponse()).toMatchObject({
+    expect(error).toBeInstanceOf(NotAllowedError);
+    expect((error as NotAllowedError).getResponse()).toMatchObject({
       code: 'council.recruitment_off',
     });
   });
@@ -286,7 +286,7 @@ describe('PnmService — the master list', () => {
     pnms.readMasterList.mockResolvedValue(null);
 
     await expect(service.masterList(COUNCIL, ACTOR, TERM)).rejects.toThrow(
-      NotFoundException,
+      NotFoundError,
     );
   });
 });
@@ -327,7 +327,7 @@ describe('PnmService — phone numbers', () => {
     pnms.findRegistrantIds.mockResolvedValue([]);
 
     await expect(service.revealPhone(COUNCIL, ACTOR, 'pnm-9')).rejects.toThrow(
-      NotFoundException,
+      NotFoundError,
     );
     expect(pnms.logCouncilAccess).not.toHaveBeenCalled();
   });
@@ -413,7 +413,7 @@ describe('PnmService — the merge queue', () => {
     pnms.findRegistrantIds.mockResolvedValue(['pnm-1']);
     await expect(
       service.dismissDuplicate(COUNCIL, ACTOR, 'pnm-1', 'pnm-9'),
-    ).rejects.toThrow(NotFoundException);
+    ).rejects.toThrow(NotFoundError);
   });
 
   it('orders mixed-case ids the way Postgres compares uuids', async () => {
@@ -433,9 +433,9 @@ describe('PnmService — the merge queue', () => {
   });
 
   it.each([
-    ['already_merged', ConflictException, 'pnm.already_merged'],
-    ['two_accounts', ConflictException, 'pnm.two_accounts'],
-    ['not_found', NotFoundException, 'pnm.not_found'],
+    ['already_merged', ConflictError, 'pnm.already_merged'],
+    ['two_accounts', ConflictError, 'pnm.two_accounts'],
+    ['not_found', NotFoundError, 'pnm.not_found'],
   ])('maps a %s merge refusal', async (reason, Exception, code) => {
     const { service, pnms } = setup();
     pnms.merge.mockResolvedValue({ ok: false, reason });
@@ -445,7 +445,7 @@ describe('PnmService — the merge queue', () => {
       .catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(Exception);
-    expect((error as ConflictException).getResponse()).toMatchObject({ code });
+    expect((error as ConflictError).getResponse()).toMatchObject({ code });
   });
 
   it('merges through the database function with the acting council', async () => {
@@ -468,7 +468,7 @@ describe('PnmService — the merge queue', () => {
 
     await expect(
       service.merge(COUNCIL, ACTOR, 'pnm-1', 'pnm-2'),
-    ).rejects.toThrow(NotFoundException);
+    ).rejects.toThrow(NotFoundError);
     expect(pnms.merge).not.toHaveBeenCalled();
   });
 });
@@ -501,7 +501,7 @@ describe('PnmService — seasons', () => {
         opens_at: '2027-01-10T00:00:00Z',
         closes_at: '2027-02-10T00:00:00Z',
       }),
-    ).rejects.toThrow(ConflictException);
+    ).rejects.toThrow(ConflictError);
   });
 
   it('sets a season planned, open or closed by its dates (#8788)', async () => {
@@ -596,7 +596,7 @@ describe('PnmService — a chapter reading a PNM', () => {
     pnms.isLinkedToChapter.mockResolvedValue(false);
 
     await expect(service.getForChapter(CH_A, 'pnm-1')).rejects.toThrow(
-      NotFoundException,
+      NotFoundError,
     );
   });
 });

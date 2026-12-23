@@ -1,9 +1,9 @@
-import { InternalServerErrorException } from '@nestjs/common';
 import { UserController } from './user.controller';
 import type { UserService } from '../../application/services/user.service';
 import type { AccountDeletionService } from '../../application/services/account-deletion.service';
 import type { RbacService } from '../../application/services/rbac.service';
 import type { LegalAcceptanceService } from '../../application/services/legal-acceptance.service';
+import { InternalFaultError } from '#domain/errors/domain-error';
 
 describe('UserController', () => {
   let controller: UserController;
@@ -68,7 +68,7 @@ describe('UserController', () => {
 
       await expect(
         controller.requestAvatarUploadUrl('user-1', 'ch-1', dto),
-      ).rejects.toBeInstanceOf(InternalServerErrorException);
+      ).rejects.toBeInstanceOf(InternalFaultError);
     });
   });
 

@@ -1,6 +1,6 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { ActivityLinkService } from './activity-link.service';
 import type { ChatMessageLink } from '#domain/entities/chat.entity';
+import { NotAllowedError, NotFoundError } from '#domain/errors/domain-error';
 
 const CHAPTER = 'chapter-1';
 const ME = 'user-me';
@@ -141,12 +141,12 @@ describe('ActivityLinkService', () => {
     it('answers a channel the caller can’t read as missing', async () => {
       const { service, channelAccess, linkRepo } = build();
       channelAccess.assertChannelAccess.mockRejectedValue(
-        new ForbiddenException(),
+        new NotAllowedError(),
       );
 
       await expect(
         service.listForChannel(CHAPTER, ME, ADS),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       expect(linkRepo.findShowing).not.toHaveBeenCalled();
     });
 
@@ -319,13 +319,13 @@ describe('ActivityLinkService', () => {
 
       await expect(
         service.setState(CHAPTER, ME, 'link-1', 'done'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(linkRepo.setState).not.toHaveBeenCalled();
     });
 
     it.each([
-      ['403', new ForbiddenException()],
-      ['404', new NotFoundException()],
+      ['403', new NotAllowedError()],
+      ['404', new NotFoundError()],
     ])(
       'answers 404, not the channel’s %s, for a link in a channel the caller can’t read',
       async (_status, refusal) => {
@@ -335,9 +335,9 @@ describe('ActivityLinkService', () => {
 
         await expect(
           service.setState(CHAPTER, ME, 'link-1', 'done'),
-        ).rejects.toThrow(new NotFoundException('Link not found'));
+        ).rejects.toThrow(new NotFoundError('Link not found'));
         await expect(service.clearState(CHAPTER, ME, 'link-1')).rejects.toThrow(
-          NotFoundException,
+          NotFoundError,
         );
         expect(linkRepo.setState).not.toHaveBeenCalled();
         expect(linkRepo.clearState).not.toHaveBeenCalled();
@@ -371,7 +371,7 @@ describe('ActivityLinkService', () => {
       const { service } = build();
 
       await expect(service.setRemoved(CHAPTER, 'link-1', ME)).rejects.toThrow(
-        NotFoundException,
+        NotFoundError,
       );
     });
   });

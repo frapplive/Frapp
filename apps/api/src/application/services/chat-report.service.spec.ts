@@ -1,10 +1,5 @@
 import * as caughtFailure from '../../infrastructure/observability/report-caught-failure';
 import { Test, TestingModule } from '@nestjs/testing';
-import {
-  ConflictException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
 import {
   ChatReportService,
@@ -25,6 +20,11 @@ import { CHAT_MESSAGE_REPORT_REPOSITORY } from '#domain/repositories/chat-modera
 import type { IChatMessageReportRepository } from '#domain/repositories/chat-moderation.repository.interface';
 import type { ChatMessage } from '#domain/entities/chat.entity';
 import type { ChatMessageReportView } from '#domain/entities/chat-moderation.entity';
+import {
+  ConflictError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 jest.mock('@sentry/nestjs', () => ({
   captureException: jest.fn(() => 'event-exception'),
@@ -188,7 +188,7 @@ describe('ChatReportService', () => {
       // a 404 so the two cannot be told apart) — this asserts the service does
       // not reach the repository anyway.
       channelAccess.assertMessageAccess.mockRejectedValue(
-        new ForbiddenException('You do not have access to this channel'),
+        new NotAllowedError('You do not have access to this channel'),
       );
 
       await expect(
@@ -196,7 +196,7 @@ describe('ChatReportService', () => {
           message_id: MESSAGE_ID,
           reason: 'harassment',
         }),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(reportRepo.create).not.toHaveBeenCalled();
     });
 
@@ -215,7 +215,7 @@ describe('ChatReportService', () => {
           message_id: MESSAGE_ID,
           reason: 'harassment',
         }),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
       expect(reportRepo.findOwnOpenReport).toHaveBeenCalledWith(
         CHAPTER,
         REPORTER,
@@ -274,7 +274,7 @@ describe('ChatReportService', () => {
           reason: 'harassment',
         }),
       ).rejects.toThrow(
-        new ConflictException(
+        new ConflictError(
           'This message has been deleted and can no longer be reported',
         ),
       );
@@ -299,7 +299,7 @@ describe('ChatReportService', () => {
           message_id: MESSAGE_ID,
           reason: 'harassment',
         }),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
       expect(reportRepo.closeForDeletedMessage).toHaveBeenCalledTimes(1);
     });
 
@@ -875,7 +875,7 @@ describe('ChatReportService', () => {
 
       await expect(
         service.removeReportedMessage('report-1', CHAPTER, OFFICER),
-      ).rejects.toThrow(new ConflictException('This report is no longer open'));
+      ).rejects.toThrow(new ConflictError('This report is no longer open'));
       expect(chatService.deleteReportedMessage).not.toHaveBeenCalled();
       expect(reportRepo.resolveOpenForMessage).not.toHaveBeenCalled();
     });
@@ -957,7 +957,7 @@ describe('ChatReportService', () => {
       // written — here, an officer removed from the chapter after the guard
       // admitted the request. It is not an answer about the message, so the
       // sender having deleted it already must not turn it into a 200.
-      const refusal = new ForbiddenException(
+      const refusal = new NotAllowedError(
         'You do not have access to this channel',
       );
       chatService.deleteReportedMessage.mockRejectedValue(refusal);
@@ -977,7 +977,7 @@ describe('ChatReportService', () => {
     });
 
     it("keeps the removal's own error, and logs, when the claim cannot be withdrawn either", async () => {
-      const failure = new NotFoundException('Message not found');
+      const failure = new NotFoundError('Message not found');
       chatService.deleteReportedMessage.mockRejectedValue(failure);
       reportRepo.releaseClaim.mockRejectedValue(new Error('db down'));
       const error = jest
@@ -1007,7 +1007,7 @@ describe('ChatReportService', () => {
     });
 
     it("keeps the removal's own error, and reports, when the claim release is refused", async () => {
-      const failure = new NotFoundException('Message not found');
+      const failure = new NotFoundError('Message not found');
       chatService.deleteReportedMessage.mockRejectedValue(failure);
       reportRepo.releaseClaim.mockResolvedValue(false);
       const error = jest
@@ -1055,7 +1055,7 @@ describe('ChatReportService', () => {
 
       await expect(
         service.removeReportedMessage('report-elsewhere', CHAPTER, OFFICER),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(reportRepo.resolve).not.toHaveBeenCalled();
       expect(chatService.deleteReportedMessage).not.toHaveBeenCalled();
       expect(reportRepo.resolveOpenForMessage).not.toHaveBeenCalled();
@@ -1068,7 +1068,7 @@ describe('ChatReportService', () => {
 
         await expect(
           service.removeReportedMessage('report-1', CHAPTER, OFFICER),
-        ).rejects.toThrow(ConflictException);
+        ).rejects.toThrow(ConflictError);
         expect(reportRepo.resolve).not.toHaveBeenCalled();
         expect(chatService.deleteReportedMessage).not.toHaveBeenCalled();
         expect(reportRepo.resolveOpenForMessage).not.toHaveBeenCalled();
@@ -1127,9 +1127,7 @@ describe('ChatReportService', () => {
       it('409s when its message is still there — closed without a removal, or a removal still in flight', async () => {
         await expect(
           service.removeReportedMessage('report-1', CHAPTER, OFFICER),
-        ).rejects.toThrow(
-          new ConflictException('This report is no longer open'),
-        );
+        ).rejects.toThrow(new ConflictError('This report is no longer open'));
         expect(chatService.deleteReportedMessage).not.toHaveBeenCalled();
         expect(reportRepo.resolveOpenForMessage).not.toHaveBeenCalled();
       });
@@ -1173,7 +1171,7 @@ describe('ChatReportService', () => {
 
       await expect(
         service.removeReportedMessage('report-1', CHAPTER, OFFICER),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
       expect(reportRepo.resolve).not.toHaveBeenCalled();
       expect(chatService.deleteReportedMessage).not.toHaveBeenCalled();
       expect(reportRepo.resolveOpenForMessage).not.toHaveBeenCalled();
@@ -1279,7 +1277,7 @@ describe('ChatReportService', () => {
 
       await expect(
         service.removeReportedMessage('report-1', CHAPTER, OFFICER),
-      ).rejects.toThrow(new ConflictException('This report is no longer open'));
+      ).rejects.toThrow(new ConflictError('This report is no longer open'));
 
       expect(messageDeleted).toBe(false);
       expect(chatService.deleteReportedMessage).not.toHaveBeenCalled();
@@ -1311,7 +1309,7 @@ describe('ChatReportService', () => {
       );
 
       expect(await dismissal).toEqual(
-        new ConflictException('This report is no longer open'),
+        new ConflictError('This report is no longer open'),
       );
       expect(messageDeleted).toBe(true);
       expect(result).toMatchObject({
@@ -1391,7 +1389,7 @@ describe('ChatReportService', () => {
       // So a Dismiss cannot record the removed message as left up.
       await expect(
         service.resolveReport('report-1', CHAPTER, 'dismissed', OTHER_OFFICER),
-      ).rejects.toThrow(new ConflictException('This report is no longer open'));
+      ).rejects.toThrow(new ConflictError('This report is no longer open'));
 
       await expect(
         service.removeReportedMessage('report-1', CHAPTER, OFFICER),
@@ -1502,7 +1500,7 @@ describe('ChatReportService', () => {
             message_id: MESSAGE_ID,
             reason: 'harassment',
           }),
-        ).rejects.toThrow(ConflictException);
+        ).rejects.toThrow(ConflictError);
         expect(reportRepo.findPendingRelease).toHaveBeenCalledWith(CHAPTER, [
           'report-1',
         ]);
@@ -1686,7 +1684,7 @@ describe('ChatReportService', () => {
 
         await expect(
           service.listReportEvidence('report-1', CHAPTER, OFFICER),
-        ).rejects.toThrow(NotFoundException);
+        ).rejects.toThrow(NotFoundError);
         expect(attachments.signReportEvidence).not.toHaveBeenCalled();
       });
 
@@ -1700,7 +1698,7 @@ describe('ChatReportService', () => {
 
           await expect(
             service.listReportEvidence('report-1', CHAPTER, OFFICER),
-          ).rejects.toThrow(ConflictException);
+          ).rejects.toThrow(ConflictError);
           expect(attachments.signReportEvidence).not.toHaveBeenCalled();
         },
       );
@@ -1927,7 +1925,7 @@ describe('ChatReportService', () => {
           'dismissed',
           OFFICER,
         ),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(reportRepo.resolve).not.toHaveBeenCalled();
     });
 
@@ -1940,7 +1938,7 @@ describe('ChatReportService', () => {
 
         await expect(
           service.resolveReport('report-1', CHAPTER, 'reviewed', OFFICER),
-        ).rejects.toThrow(ConflictException);
+        ).rejects.toThrow(ConflictError);
         expect(reportRepo.resolve).not.toHaveBeenCalled();
       },
     );
@@ -1952,7 +1950,7 @@ describe('ChatReportService', () => {
 
       await expect(
         service.resolveReport('report-1', CHAPTER, 'dismissed', OFFICER),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
     });
   });
 });

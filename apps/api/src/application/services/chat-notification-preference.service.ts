@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import {
   CHAT_CHANNEL_REPOSITORY,
   type IChatChannelRepository,
@@ -11,7 +11,7 @@ import {
 import type { ChatNotificationLevel } from '#domain/entities/chat-notification-preference.entity';
 import type { ChatChapterLevel } from '@repo/validation';
 import { muteIsRunning, resolveLevelWithSource } from './push-rules';
-import { ServerError } from '#domain/errors/domain-error';
+import { InvalidInputError, ServerError } from '#domain/errors/domain-error';
 
 /**
  * A member's own chat notification levels: per channel (#296), per message
@@ -269,7 +269,7 @@ export class ChatNotificationPreferenceService {
   ) {
     const length = minutes * 60 * 1000;
     if (!Number.isInteger(minutes) || minutes < 1 || length > MAX_MUTE_MS) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'minutes must be a whole number from 1 to 7 days',
       );
     }

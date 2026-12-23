@@ -1,5 +1,5 @@
-import { ForbiddenException } from '@nestjs/common';
 import type { AiConsentDecision } from '#domain/adapters/ai-consent-check.interface';
+import { NotAllowedError } from '#domain/errors/domain-error';
 
 type ConsentDenial = Extract<AiConsentDecision, { allowed: false }>['reason'];
 
@@ -16,14 +16,14 @@ type ConsentDenial = Extract<AiConsentDecision, { allowed: false }>['reason'];
  * A background run that meets the same refusal fails, and is retried only
  * when the member asks again.
  */
-export function aiConsentRefusal(detail: ConsentDenial): ForbiddenException {
+export function aiConsentRefusal(detail: ConsentDenial): NotAllowedError {
   if (detail === 'chapter_off') {
-    return new ForbiddenException({
+    return new NotAllowedError({
       code: 'ai.chapter_off',
       message: 'This AI feature is turned off for the chapter.',
     });
   }
-  return new ForbiddenException({
+  return new NotAllowedError({
     code: 'ai.consent.required',
     message: 'Turn on Frapp Intelligence before using AI features.',
   });

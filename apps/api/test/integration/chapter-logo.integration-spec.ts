@@ -16,7 +16,6 @@
 // chapter's worth of foreign keys for nothing this suite asserts.
 
 import { randomUUID } from 'node:crypto';
-import { BadRequestException } from '@nestjs/common';
 import { ChapterService } from '../../src/application/services/chapter.service';
 import type { ChapterAuditLogService } from '../../src/application/services/chapter-audit-log.service';
 import { SupabaseStorageService } from '../../src/infrastructure/storage/supabase-storage.service';
@@ -24,6 +23,7 @@ import type { FrappSupabaseClient } from '../../src/infrastructure/supabase/data
 import type { Chapter } from '../../src/domain/entities/chapter.entity';
 import type { IChapterRepository } from '../../src/domain/repositories/chapter.repository.interface';
 import { createServiceRoleClient, describeIntegration } from './stack';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 const BUCKET = 'branding';
 /** The smallest valid PNG: the bucket checks the declared type, not the bytes. */
@@ -166,7 +166,7 @@ describeIntegration('Chapter logo replacement against live storage', () => {
 
     await expect(
       service.confirmLogoUpload(chapterId, storagePath, 'user-1'),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toBeInstanceOf(InvalidInputError);
     expect(row.logo_path).toBe(current);
     expect(await listed()).toEqual(before);
   });

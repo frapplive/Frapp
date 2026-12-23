@@ -1,6 +1,6 @@
-import { NotFoundException } from '@nestjs/common';
 import type { ISemesterArchiveRepository } from '#domain/repositories/semester-archive.repository.interface';
 import { resolveArchiveRange } from '#domain/utils/points-window';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 /**
  * Resolve one specific archived period by id, chapter-scoped so an id from
@@ -20,7 +20,7 @@ export async function resolveSemesterArchiveRangeOrThrow(
   );
   const range = archive ? resolveArchiveRange(archive) : null;
   if (!range) {
-    throw new NotFoundException('Semester archive not found');
+    throw new NotFoundError('Semester archive not found');
   }
   return range;
 }

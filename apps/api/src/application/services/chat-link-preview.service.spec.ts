@@ -1,5 +1,5 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { ChatLinkPreviewService } from './chat-link-preview.service';
+import { NotAllowedError, NotFoundError } from '#domain/errors/domain-error';
 
 const CARD = {
   url: 'https://example.com/a',
@@ -86,7 +86,7 @@ describe('ChatLinkPreviewService (#4806)', () => {
       const { service, previews } = build();
       await expect(
         service.remove('m1', 'chapter', 'someone-else'),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(previews.remove).not.toHaveBeenCalled();
     });
 
@@ -102,11 +102,11 @@ describe('ChatLinkPreviewService (#4806)', () => {
     it('passes the access check’s 404 through', async () => {
       const { service, channelAccess } = build();
       channelAccess.assertMessageAccess.mockRejectedValue(
-        new NotFoundException('Message not found'),
+        new NotFoundError('Message not found'),
       );
       await expect(
         service.remove('m1', 'chapter', 'sender'),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 
@@ -142,12 +142,10 @@ describe('ChatLinkPreviewService (#4806)', () => {
 
     it('checks channel access before reading anything', async () => {
       const { service, previews, channelAccess } = build();
-      channelAccess.assertChannelAccess.mockRejectedValue(
-        new NotFoundException(),
-      );
+      channelAccess.assertChannelAccess.mockRejectedValue(new NotFoundError());
       await expect(
         service.imageUrls('c1', 'chapter', 'viewer', ['m1']),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       expect(previews.findImages).not.toHaveBeenCalled();
     });
 
@@ -172,12 +170,10 @@ describe('ChatLinkPreviewService (#4806)', () => {
       expect(storage.getSignedDownloadUrls).toHaveBeenCalledTimes(1);
 
       // Channel access is still enforced on cached images.
-      channelAccess.assertChannelAccess.mockRejectedValue(
-        new NotFoundException(),
-      );
+      channelAccess.assertChannelAccess.mockRejectedValue(new NotFoundError());
       await expect(
         service.imageUrls('c1', 'chapter', 'viewer', ['m1']),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 });

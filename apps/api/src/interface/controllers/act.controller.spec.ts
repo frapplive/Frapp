@@ -1,4 +1,3 @@
-import { ForbiddenException } from '@nestjs/common';
 import type { ActService } from '../../application/services/act/act.service';
 import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
 import { AiEnabledGuard } from '../guards/ai-enabled.guard';
@@ -6,6 +5,7 @@ import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ActController } from './act.controller';
+import { NotAllowedError } from '#domain/errors/domain-error';
 
 const CHAPTER = '11111111-1111-4111-8111-111111111111';
 const USER = '22222222-2222-4222-8222-222222222222';
@@ -102,22 +102,22 @@ describe('ActController', () => {
 
   it('calls no model when consent refuses', async () => {
     const { controller, service } = build();
-    service.assertMayAct.mockRejectedValue(new ForbiddenException());
+    service.assertMayAct.mockRejectedValue(new NotAllowedError());
     await expect(
       controller.act(CHAPTER, USER, null, undefined, { request: 'x' }),
-    ).rejects.toBeInstanceOf(ForbiddenException);
+    ).rejects.toBeInstanceOf(NotAllowedError);
     expect(service.act).not.toHaveBeenCalled();
   });
 
   it('checks consent on the event pick too, which calls no model to check it', async () => {
     const { controller, service } = build();
-    service.assertMayAct.mockRejectedValue(new ForbiddenException());
+    service.assertMayAct.mockRejectedValue(new NotAllowedError());
     await expect(
       controller.eventAudience(CHAPTER, USER, null, undefined, {
         event_id: EVENT,
         amount: 5,
       }),
-    ).rejects.toBeInstanceOf(ForbiddenException);
+    ).rejects.toBeInstanceOf(NotAllowedError);
     expect(service.assertMayAct).toHaveBeenCalledWith(CHAPTER, USER);
     expect(service.proposePointsForEvent).not.toHaveBeenCalled();
   });

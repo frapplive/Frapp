@@ -1,11 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { PLEDGE_CLASSES_MAX } from '@repo/validation';
 import { PLEDGE_CLASS_REPOSITORY } from '#domain/repositories/pledge-class.repository.interface';
 import type { IPledgeClassRepository } from '#domain/repositories/pledge-class.repository.interface';
@@ -22,6 +15,12 @@ import type { Member } from '#domain/entities/member.entity';
 import { canSetPledgeClassOf } from '#domain/utils/role-rank';
 import { assertMayChangeGroupAccess } from './chapter-group.service';
 import { RbacService } from './rbac.service';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 /**
  * A chapter's pledge classes, and each member's class (#3939).
@@ -61,7 +60,7 @@ export class PledgeClassService {
   async create(chapterId: string, name: string): Promise<PledgeClass> {
     const existing = await this.pledgeClassRepo.findByChapter(chapterId);
     if (existing.length >= PLEDGE_CLASSES_MAX) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `A chapter can have at most ${PLEDGE_CLASSES_MAX} classes`,
       );
     }
@@ -85,7 +84,7 @@ export class PledgeClassService {
       chapterId,
       name.trim(),
     );
-    if (renamed === undefined) throw new NotFoundException('Class not found');
+    if (renamed === undefined) throw new NotFoundError('Class not found');
     if (renamed === null) throw this.nameTaken(name);
     return renamed;
   }
@@ -103,12 +102,12 @@ export class PledgeClassService {
     // sent, and an upper-case id is the same class.
     const asked = new Set(ids.map((id) => id.toLowerCase()));
     if (asked.size !== ids.length) {
-      throw new BadRequestException('A class is listed more than once');
+      throw new InvalidInputError('A class is listed more than once');
     }
     const same =
       asked.size === known.size && [...asked].every((id) => known.has(id));
     if (!same) {
-      throw new ConflictException(
+      throw new ConflictError(
         'The class list changed. Reload it and try again.',
       );
     }
@@ -130,7 +129,7 @@ export class PledgeClassService {
     actorUserId: string,
   ): Promise<void> {
     const found = await this.pledgeClassRepo.findById(id, chapterId);
-    if (!found) throw new NotFoundException('Class not found');
+    if (!found) throw new NotFoundError('Class not found');
     const classId = found.id.toLowerCase();
     const members = (await this.memberRepo.findByChapter(chapterId)).filter(
       (m) => m.pledge_class_id?.toLowerCase() === classId,
@@ -164,7 +163,7 @@ export class PledgeClassService {
   ): Promise<PledgeClassAssignment[]> {
     const ids = assignments.map((a) => a.member_id.toLowerCase());
     if (new Set(ids).size !== ids.length) {
-      throw new BadRequestException('A member is listed more than once');
+      throw new InvalidInputError('A member is listed more than once');
     }
     const before = await this.assertMayAssign(
       chapterId,
@@ -184,10 +183,10 @@ export class PledgeClassService {
     }));
     const updated = await this.pledgeClassRepo.assignMembers(chapterId, wanted);
     if (updated === 'member_not_found') {
-      throw new NotFoundException('Member not found');
+      throw new NotFoundError('Member not found');
     }
     if (updated === 'class_not_found') {
-      throw new BadRequestException('Class not found');
+      throw new InvalidInputError('Class not found');
     }
     return updated.map((m) => ({
       member_id: m.id,
@@ -262,11 +261,11 @@ export class PledgeClassService {
       member_ids: c.member_ids.map((id) => id.toLowerCase()),
     }));
     if (new Set(wanted.map((c) => c.class_id)).size !== wanted.length) {
-      throw new BadRequestException('A class is listed more than once');
+      throw new InvalidInputError('A class is listed more than once');
     }
     const all = wanted.flatMap((c) => c.member_ids);
     if (new Set(all).size !== all.length) {
-      throw new BadRequestException('A member is listed more than once');
+      throw new InvalidInputError('A member is listed more than once');
     }
 
     const members = await this.memberRepo.findByChapter(chapterId);
@@ -304,12 +303,12 @@ export class PledgeClassService {
       wanted,
     );
     if (updated === 'stale') {
-      throw new ConflictException(
+      throw new ConflictError(
         'Someone changed this order. Reload it and try again.',
       );
     }
     if (updated === 'class_not_found') {
-      throw new BadRequestException('Class not found');
+      throw new InvalidInputError('Class not found');
     }
     return updated.map((m) => ({
       member_id: m.id,
@@ -336,7 +335,7 @@ export class PledgeClassService {
     const someoneElse = (member: Member) =>
       member.id !== context.reach.memberId && member.user_id !== actorUserId;
     if (members.some(someoneElse)) {
-      throw new ForbiddenException(RANK_REFUSAL);
+      throw new NotAllowedError(RANK_REFUSAL);
     }
   }
 
@@ -364,8 +363,8 @@ export class PledgeClassService {
     });
   }
 
-  private nameTaken(name: string): ConflictException {
-    return new ConflictException(
+  private nameTaken(name: string): ConflictError {
+    return new ConflictError(
       `This chapter already has a class named "${name.trim()}"`,
     );
   }

@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  Inject,
-  Injectable,
-  NotFoundException,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { ChannelAccessService } from './channel-access.service';
 import { ChatBlockService } from './chat-block.service';
 import {
@@ -22,6 +16,11 @@ import {
   type GifSearchOutcome,
   type IGifSearch,
 } from '#domain/adapters/gif-search.interface';
+import {
+  InvalidInputError,
+  NotFoundError,
+  UnavailableError,
+} from '#domain/errors/domain-error';
 
 /**
  * What a GIF message stores in `metadata.gif` (#4631). Server-written only:
@@ -116,7 +115,7 @@ export class GifService {
    */
   async listFavorites(userId: string): Promise<SignedGifPage> {
     if (!this.gifs.isConfigured()) {
-      throw new ServiceUnavailableException("GIFs aren't set up yet");
+      throw new UnavailableError("GIFs aren't set up yet");
     }
     const provider = this.gifs.provider.toLowerCase();
     const rows = await this.favorites.listByUser(userId, provider);
@@ -156,7 +155,7 @@ export class GifService {
     });
     const { url, width, height } = input.preview;
     if (!this.gifs.isMediaUrl(url) || !isEdge(width) || !isEdge(height)) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         "gif.preview must be the GIF provider's own https media",
       );
     }
@@ -187,14 +186,14 @@ export class GifService {
     messageId: string,
   ): Promise<void> {
     if (!this.gifs.isConfigured()) {
-      throw new ServiceUnavailableException("GIFs aren't set up yet");
+      throw new UnavailableError("GIFs aren't set up yet");
     }
     const message = await this.channelAccess.assertMessageAccess(
       messageId,
       chapterId,
       userId,
     );
-    if (message.is_deleted) throw new NotFoundException('Message not found');
+    if (message.is_deleted) throw new NotFoundError('Message not found');
     // As a read would mask the row (`chat-block-mask.ts`): a GIF whose author
     // the caller blocked is not one they were shown, so it is not offered.
     const blocked = new Set(
@@ -209,7 +208,7 @@ export class GifService {
         ? storedGifOf(forwarded.gif)
         : null);
     const provider = this.gifs.provider.toLowerCase();
-    if (!gif) throw new BadRequestException('This message has no GIF');
+    if (!gif) throw new InvalidInputError('This message has no GIF');
     // One from a provider this server no longer uses could never be sent
     // from Favorites, and the list shows only this provider's; one that
     // doesn't draw would be a favorite Favorites never lists.
@@ -218,9 +217,7 @@ export class GifService {
       !this.gifs.isMediaUrl(gif.url) ||
       !drawsAtSize(gif)
     ) {
-      throw new BadRequestException(
-        "That GIF can't be added to your favorites.",
-      );
+      throw new InvalidInputError("That GIF can't be added to your favorites.");
     }
     await this.star(userId, {
       provider,
@@ -244,7 +241,7 @@ export class GifService {
       (await this.favorites.countByUser(userId, row.provider)) >=
       GIF_FAVORITES_MAX
     ) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `You can keep up to ${GIF_FAVORITES_MAX} favorite GIFs. Remove one to add another.`,
       );
     }
@@ -293,25 +290,25 @@ export class GifService {
    */
   messageGif(input: MessageGifInput): MessageGif {
     if (!this.gifs.isConfigured()) {
-      throw new ServiceUnavailableException("GIFs aren't set up yet");
+      throw new UnavailableError("GIFs aren't set up yet");
     }
     if (!this.gifs.isMediaUrl(input.url)) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         "gif.url must be the GIF provider's own https media URL",
       );
     }
     const { width, height } = input;
     if (!isEdge(width) || !isEdge(height)) {
-      throw new BadRequestException('gif width and height are out of range');
+      throw new InvalidInputError('gif width and height are out of range');
     }
     if (!drawsAtSize(input)) {
-      throw new BadRequestException('gif is too narrow to draw');
+      throw new InvalidInputError('gif is too narrow to draw');
     }
     const expected = this.gifs.sign(
       tokenMessage(input.id, input.url, width, height),
     );
     if (!expected || !sameToken(expected, input.token)) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         "That GIF can't be sent. Pick it again from the GIF picker.",
       );
     }
@@ -345,7 +342,7 @@ export class GifService {
 
   private unwrap(outcome: GifSearchOutcome): GifPage {
     if (outcome.outcome === 'ok') return outcome.page;
-    throw new ServiceUnavailableException("GIFs couldn't load right now");
+    throw new UnavailableError("GIFs couldn't load right now");
   }
 
   private async cached(
@@ -354,7 +351,7 @@ export class GifService {
     load: () => Promise<GifSearchOutcome>,
   ): Promise<SignedGifPage> {
     if (!this.gifs.isConfigured()) {
-      throw new ServiceUnavailableException("GIFs aren't set up yet");
+      throw new UnavailableError("GIFs aren't set up yet");
     }
     const hit = this.cache.get(key);
     const now = Date.now();

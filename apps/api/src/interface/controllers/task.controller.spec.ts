@@ -1,4 +1,3 @@
-import { BadRequestException } from '@nestjs/common';
 import { TaskStatus } from '#domain/entities/task.entity';
 import { TestingModule } from '@nestjs/testing';
 import { createUnguardedTestingModule } from '#test/helpers/guard-stubs.factory';
@@ -19,12 +18,16 @@ import { TaskMentionService } from '../../application/services/task-mention.serv
 import { TaskNudgeService } from '../../application/services/task-nudge.service';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import {
   CreateTaskDto,
   UpdateTaskStatusDto,
   RejectTaskCompletionDto,
 } from '../dtos/task.dto';
+import {
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const FOLLOWER = 'role:0f000000-0000-4000-8000-000000000001';
 
@@ -312,7 +315,7 @@ describe('TaskController', () => {
 
       await expect(
         controller.share('chapter-1', 'user-2', 'task-1', body),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(taskService.shareToChat).not.toHaveBeenCalled();
     });
   });
@@ -345,7 +348,7 @@ describe('TaskController', () => {
       expect(result).toBe(mockTask);
     });
 
-    it('should throw ForbiddenException if user is neither admin nor assignee', async () => {
+    it('should throw NotAllowedError if user is neither admin nor assignee', async () => {
       const chapterId = 'chapter-1';
       const userId = 'user-2';
       const taskId = 'task-1';
@@ -355,7 +358,7 @@ describe('TaskController', () => {
 
       await expect(
         controller.getOne(chapterId, userId, taskId),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
     });
 
     it("gives a following group's member the task without its proof (#5473)", async () => {
@@ -381,7 +384,7 @@ describe('TaskController', () => {
       ]);
       await expect(
         controller.getOne('chapter-1', 'user-2', 'task-1'),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
     });
   });
 
@@ -428,7 +431,7 @@ describe('TaskController', () => {
 
       await expect(
         controller.getPhotoUrl('chapter-1', 'user-2', 'task-1', PHOTO_ID),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(taskService.getPhotoDownloadUrl).not.toHaveBeenCalled();
     });
 
@@ -439,7 +442,7 @@ describe('TaskController', () => {
 
       await expect(
         controller.getPhotoUrl('chapter-1', 'follower-1', 'task-1', PHOTO_ID),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       await expect(
         controller.getPhotoUrl(
           'chapter-1',
@@ -863,7 +866,7 @@ describe('TaskController', () => {
         controller.update('chapter-1', 'user-1', 'task-1', {
           recurrence_rule: null,
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(taskService.update).not.toHaveBeenCalled();
     });
 

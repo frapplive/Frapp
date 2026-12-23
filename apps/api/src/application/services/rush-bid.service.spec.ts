@@ -1,9 +1,3 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import { RushBidService, rushBidView } from './rush-bid.service';
 import { sha256Hex } from '#domain/utils/token-hash';
@@ -24,6 +18,12 @@ import type { IRushPipelineRepository } from '#domain/repositories/rush-pipeline
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
 import type { IChapterRepository } from '#domain/repositories/chapter.repository.interface';
 import type { IEmailProvider } from '#domain/adapters/email.interface';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const OFFICER = 'officer-1';
 const LATER = new Date('2026-11-26T15:00:00Z');
@@ -178,7 +178,7 @@ describe('RushBidService (#5973)', () => {
         });
         await expect(
           service.extend('cand-1', CHAPTER, MEMBER, NOW),
-        ).rejects.toThrow(new ConflictException(message));
+        ).rejects.toThrow(new ConflictError(message));
         expect(bids.candidate.bid_state).toBe(state);
       },
     );
@@ -187,7 +187,7 @@ describe('RushBidService (#5973)', () => {
       bids.candidate = row({ user_id: MEMBER });
       await expect(
         service.extend('cand-1', CHAPTER, MEMBER, NOW),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
     });
   });
 
@@ -211,13 +211,11 @@ describe('RushBidService (#5973)', () => {
     it('is 409 with no open bid, and once the bid has expired', async () => {
       await expect(
         service.recordDecline('cand-1', CHAPTER, MEMBER, LATER),
-      ).rejects.toThrow(
-        new ConflictException('No bid is out to this prospect'),
-      );
+      ).rejects.toThrow(new ConflictError('No bid is out to this prospect'));
       await extended();
       await expect(
         service.recordDecline('cand-1', CHAPTER, MEMBER, AFTER_EXPIRY),
-      ).rejects.toThrow(new ConflictException('This bid has expired'));
+      ).rejects.toThrow(new ConflictError('This bid has expired'));
     });
   });
 
@@ -311,7 +309,7 @@ describe('RushBidService (#5973)', () => {
           'jake@rpi.edu',
           LATER,
         ),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
       expect(bids.confirmation).toBeNull();
       expect(email.sendBidConfirmEmail).not.toHaveBeenCalled();
     });
@@ -343,16 +341,16 @@ describe('RushBidService (#5973)', () => {
     it('refuses a bad email, a second recording and no open bid', async () => {
       await expect(
         service.recordAcceptance('cand-1', CHAPTER, MEMBER, null, LATER),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
       await extended();
       await expect(
         service.recordAcceptance('cand-1', CHAPTER, MEMBER, 'nope', LATER),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       await service.recordAcceptance('cand-1', CHAPTER, MEMBER, null, LATER);
       await expect(
         service.recordAcceptance('cand-1', CHAPTER, OFFICER, null, LATER),
       ).rejects.toThrow(
-        new ConflictException(
+        new ConflictError(
           'An acceptance is already recorded and waiting to be confirmed',
         ),
       );
@@ -431,12 +429,12 @@ describe('RushBidService (#5973)', () => {
       await expect(
         service.confirm('cand-1', CHAPTER, OFFICER, LATER),
       ).rejects.toThrow(
-        new ConflictException('No acceptance is recorded on this bid'),
+        new ConflictError('No acceptance is recorded on this bid'),
       );
       await service.recordAcceptance('cand-1', CHAPTER, MEMBER, null, LATER);
       await expect(
         service.confirm('cand-1', CHAPTER, OFFICER, AFTER_EXPIRY),
-      ).rejects.toThrow(new ConflictException('This bid has expired'));
+      ).rejects.toThrow(new ConflictError('This bid has expired'));
     });
   });
 
@@ -524,7 +522,7 @@ describe('RushBidService (#5973)', () => {
       expect(email.sendInviteEmail).not.toHaveBeenCalled();
       // A second tap finds nothing.
       await expect(service.confirmByToken(token, LATER)).rejects.toBeInstanceOf(
-        NotFoundException,
+        NotFoundError,
       );
     });
 
@@ -538,7 +536,7 @@ describe('RushBidService (#5973)', () => {
         LATER,
       );
       await expect(service.confirmByToken(token, LATER)).rejects.toBeInstanceOf(
-        NotFoundException,
+        NotFoundError,
       );
       expect(bids.candidate.bid_state).toBe('rescinded');
     });
@@ -583,7 +581,7 @@ describe('RushBidService (#5973)', () => {
       await recorded();
       await expect(
         service.previewByToken('x'.repeat(43)),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 
@@ -616,14 +614,14 @@ describe('RushBidService (#5973)', () => {
       await extended();
       await expect(
         service.rescind('cand-1', CHAPTER, OFFICER, 'Too late', AFTER_EXPIRY),
-      ).rejects.toThrow(new ConflictException('This bid has expired'));
+      ).rejects.toThrow(new ConflictError('This bid has expired'));
     });
 
     it('needs a reason', async () => {
       await extended();
       await expect(
         service.rescind('cand-1', CHAPTER, OFFICER, '   ', LATER),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
     });
   });
 
@@ -789,7 +787,7 @@ describe('RushBidService (#5973)', () => {
       await extended();
       await expect(
         service.declineByPnm(bids.candidate, CHAPTER, 'x'.repeat(201), LATER),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(bids.candidate.bid_state).toBe('extended');
     });
 
@@ -797,11 +795,11 @@ describe('RushBidService (#5973)', () => {
       await extended();
       await expect(
         service.declineByPnm(bids.candidate, CHAPTER, null, AFTER_EXPIRY),
-      ).rejects.toThrow(new ConflictException('This bid has expired'));
+      ).rejects.toThrow(new ConflictError('This bid has expired'));
       await service.rescind('cand-1', CHAPTER, OFFICER, 'No', LATER);
       await expect(
         service.declineByPnm(bids.candidate, CHAPTER, null, LATER),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
     });
 
     it('shows the note in a view built for rush:manage only', async () => {
@@ -901,7 +899,7 @@ describe('RushBidService (#5973)', () => {
         bid_disowned_at: LATER.toISOString(),
       });
       await expect(service.confirmByToken(token, LATER)).rejects.toBeInstanceOf(
-        NotFoundException,
+        NotFoundError,
       );
     });
 
@@ -909,7 +907,7 @@ describe('RushBidService (#5973)', () => {
       await recordedToken();
       await expect(
         service.disownByToken('y'.repeat(43), LATER),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 });

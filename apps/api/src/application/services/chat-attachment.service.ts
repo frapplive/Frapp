@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   isAllowedUploadExtension,
   isAllowedUploadMime,
@@ -69,6 +63,7 @@ import {
   mintChapterUpload,
   uploadTokenOf,
 } from './chapter-upload';
+import { InvalidInputError, NotFoundError } from '#domain/errors/domain-error';
 
 const CHAT_BUCKET = 'chat';
 
@@ -236,12 +231,12 @@ function assertChatUploadAllowed({
   // enforces the size on the upload; the length is kept for the tile's
   // duration chip.
   if (sizeBytes === undefined || durationSeconds === undefined) {
-    throw new BadRequestException(
+    throw new InvalidInputError(
       'A video upload must give its size and its length',
     );
   }
   if (!Number.isInteger(durationSeconds) || durationSeconds < 1) {
-    throw new BadRequestException('Invalid video length');
+    throw new InvalidInputError('Invalid video length');
   }
 }
 
@@ -322,10 +317,10 @@ export class ChatAttachmentService {
     forThread = false,
   ) {
     if (files.length === 0) {
-      throw new BadRequestException('Name at least one file to upload');
+      throw new InvalidInputError('Name at least one file to upload');
     }
     if (files.length > MAX_ATTACHMENTS_PER_MESSAGE) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `A message can carry at most ${MAX_ATTACHMENTS_PER_MESSAGE} attachments`,
       );
     }
@@ -348,7 +343,7 @@ export class ChatAttachmentService {
       forThread ? 'thread' : 'post',
     );
     if (forThread && !channelAllowsThreads(channel)) {
-      throw new BadRequestException('This channel does not take threads');
+      throw new InvalidInputError('This channel does not take threads');
     }
     for (const file of files) assertChatUploadAllowed(file);
     return Promise.all(
@@ -441,7 +436,7 @@ export class ChatAttachmentService {
   ): SendMessageAttachmentInput[] {
     if (attachments.length === 0) return [];
     if (attachments.length > MAX_ATTACHMENTS_PER_MESSAGE) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `A message can carry at most ${MAX_ATTACHMENTS_PER_MESSAGE} attachments`,
       );
     }
@@ -454,24 +449,24 @@ export class ChatAttachmentService {
       if (!storagePath.startsWith(prefix)) {
         // Deliberately does not echo the offending path back — it is
         // attacker-supplied and the caller already knows what it sent.
-        throw new BadRequestException(
+        throw new InvalidInputError(
           'Attachment does not belong to this channel',
         );
       }
-      // The same segment rule the mint's `assertSafeObjectPath` applies, so a
+      // The same segment rule the mint's `assertSafeStoragePath` applies, so a
       // key it signed is a key this accepts: `Notes..final.png` is a filename,
       // while a `..` (or `%2e%2e`) segment is a key nothing here minted (#3059).
       if (isUnsafeStoragePath(storagePath)) {
-        throw new BadRequestException('Invalid attachment path');
+        throw new InvalidInputError('Invalid attachment path');
       }
       if (seen.has(storagePath)) {
-        throw new BadRequestException('Duplicate attachment');
+        throw new InvalidInputError('Duplicate attachment');
       }
       seen.add(storagePath);
 
       const video = isVideoType(attachment.content_type);
       if (!video && !isAllowedUploadMime('document', attachment.content_type)) {
-        throw new BadRequestException(
+        throw new InvalidInputError(
           `Content type "${attachment.content_type}" is not allowed`,
         );
       }
@@ -481,13 +476,13 @@ export class ChatAttachmentService {
       // after checking it against the kind. So a video claim must name a key
       // the mint could have handed out for a video.
       if (video && !isAllowedUploadExtension('video', storagePath)) {
-        throw new BadRequestException('Attachment is not a video');
+        throw new InvalidInputError('Attachment is not a video');
       }
       if (
         attachment.byte_size != null &&
         (!Number.isFinite(attachment.byte_size) || attachment.byte_size < 0)
       ) {
-        throw new BadRequestException('Invalid attachment size');
+        throw new InvalidInputError('Invalid attachment size');
       }
     }
 
@@ -599,10 +594,10 @@ export class ChatAttachmentService {
             : undefined,
         ]);
         if (original === null) {
-          throw new BadRequestException('Attachment has not been uploaded');
+          throw new InvalidInputError('Attachment has not been uploaded');
         }
         if (original && tooLarge(original)) {
-          throw new BadRequestException(
+          throw new InvalidInputError(
             `File exceeds the ${MAX_UPLOAD_LABEL} upload limit`,
           );
         }
@@ -742,7 +737,7 @@ export class ChatAttachmentService {
       this.chatBlocks.listBlockedUserIds(chapterId, userId),
     ]);
     if (!message || message.channel_id !== channelId) {
-      throw new NotFoundException('Message not found');
+      throw new NotFoundError('Message not found');
     }
     // A deleted message does not hand out its files. Deletion is soft, so the
     // `ON DELETE CASCADE` never fires and the rows are still there — without
@@ -761,7 +756,7 @@ export class ChatAttachmentService {
       message.is_deleted ||
       isFromBlockedSender(message.sender_id, new Set(blockedUserIds))
     ) {
-      throw new NotFoundException('Message not found');
+      throw new NotFoundError('Message not found');
     }
 
     const rows = await this.attachmentRepo.findByMessage(messageId, chapterId);

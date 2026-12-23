@@ -16,15 +16,7 @@ function flushMicrotasks(): Promise<void> {
 }
 
 import { Test, TestingModule } from '@nestjs/testing';
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  GoneException,
-  HttpException,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
 import {
   DEAD_INVITE_DETAILS_DAYS,
@@ -76,6 +68,14 @@ import {
   roleFixture,
   userFixture,
 } from '#test/helpers/entity-fixtures';
+import {
+  ConflictError,
+  GoneError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+  RateLimitedError,
+} from '#domain/errors/domain-error';
 
 jest.mock('@sentry/nestjs', () => ({
   captureException: jest.fn(() => 'event-exception'),
@@ -449,8 +449,10 @@ describe('InviteService', () => {
           inviter,
         });
       const refusalOf = async (promise: Promise<unknown>) => {
-        const error = (await promise.catch((e: unknown) => e)) as HttpException;
-        expect(error).toBeInstanceOf(HttpException);
+        const error = (await promise.catch(
+          (e: unknown) => e,
+        )) as RateLimitedError;
+        expect(error).toBeInstanceOf(RateLimitedError);
         expect(error.getStatus()).toBe(429);
         return error.getResponse() as { code: string; message: string };
       };
@@ -1068,14 +1070,14 @@ describe('InviteService', () => {
     ])('answers 410 for a %s invite, as redeem does', async (_label, found) => {
       mockInviteRepo.findByToken.mockResolvedValue(found);
       await expect(service.preview('preview-token')).rejects.toBeInstanceOf(
-        GoneException,
+        GoneError,
       );
     });
 
     it('answers 410 when the chapter is gone', async () => {
       mockChapterRepo.findById.mockResolvedValue(null);
       await expect(service.preview('preview-token')).rejects.toBeInstanceOf(
-        GoneException,
+        GoneError,
       );
     });
 
@@ -1142,7 +1144,7 @@ describe('InviteService', () => {
                 (DEAD_INVITE_DETAILS_DAYS + 1) * 24 * 60 * 60 * 1000,
             ),
           ),
-        ).rejects.toBeInstanceOf(NotFoundException);
+        ).rejects.toBeInstanceOf(NotFoundError);
       });
 
       it('reads a working link into a locked chapter as locked, not live', async () => {
@@ -1174,11 +1176,11 @@ describe('InviteService', () => {
       it('answers 404 for an unknown token or a gone chapter', async () => {
         mockInviteRepo.findByToken.mockResolvedValueOnce(null);
         await expect(service.details('nope')).rejects.toBeInstanceOf(
-          NotFoundException,
+          NotFoundError,
         );
         mockChapterRepo.findById.mockResolvedValueOnce(null);
         await expect(service.details('preview-token')).rejects.toBeInstanceOf(
-          NotFoundException,
+          NotFoundError,
         );
       });
 
@@ -1239,7 +1241,7 @@ describe('InviteService', () => {
           mockInviteRepo.findByToken.mockResolvedValue(invite());
           await expect(
             service.askForNewLink('preview-token', 'asker'),
-          ).rejects.toBeInstanceOf(ConflictException);
+          ).rejects.toBeInstanceOf(ConflictError);
           expect(mockNotificationService.notifyMembers).not.toHaveBeenCalled();
         });
 
@@ -1249,7 +1251,7 @@ describe('InviteService', () => {
           } as never);
           await expect(
             service.askForNewLink('preview-token', 'asker'),
-          ).rejects.toBeInstanceOf(ConflictException);
+          ).rejects.toBeInstanceOf(ConflictError);
           expect(mockNotificationService.notifyMembers).not.toHaveBeenCalled();
         });
       });
@@ -1502,7 +1504,7 @@ describe('InviteService', () => {
         service.redeem('locked-token', 'user-2'),
       ).rejects.toMatchObject({
         status: 403,
-        response: expect.objectContaining({
+        body: expect.objectContaining({
           code: 'chapter.subscription.canceled',
         }),
       });
@@ -1528,7 +1530,7 @@ describe('InviteService', () => {
         service.redeem('locked-token', 'user-2'),
       ).rejects.toMatchObject({
         status: 403,
-        response: expect.objectContaining({
+        body: expect.objectContaining({
           code: 'chapter.subscription.write_locked',
         }),
       });
@@ -1638,7 +1640,7 @@ describe('InviteService', () => {
         service.redeem('test-uuid', 'user-2', true, { verifiedEmail: null }),
       ).rejects.toMatchObject({
         status: 409,
-        response: {
+        body: {
           code: 'invite.possible_existing_member',
           message: 'Kamryn Gavin is already a member of Sigma Chi.',
         },
@@ -1665,7 +1667,7 @@ describe('InviteService', () => {
           verifiedEmail: 'k.gavin@uni.edu',
         }),
       ).rejects.toMatchObject({
-        response: {
+        body: {
           code: 'invite.possible_existing_member',
           message: 'Someone with your email is already a member of Sigma Chi.',
         },
@@ -1682,7 +1684,7 @@ describe('InviteService', () => {
           verifiedEmail: 'KG@gmail.com',
         }),
       ).rejects.toMatchObject({
-        response: {
+        body: {
           code: 'invite.possible_existing_member',
           message: 'Kamryn Gavin is already a member of Sigma Chi.',
         },
@@ -1738,7 +1740,7 @@ describe('InviteService', () => {
         expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
       });
     const refusal = () =>
-      new ForbiddenException({
+      new NotAllowedError({
         code: 'legal.acceptance_required',
         message:
           'Agree to the Terms of Service and Privacy Policy to continue.',
@@ -1779,7 +1781,7 @@ describe('InviteService', () => {
         service.redeem('terms-token', 'user-2'),
       ).rejects.toMatchObject({
         status: 403,
-        response: expect.objectContaining({
+        body: expect.objectContaining({
           code: 'legal.acceptance_required',
         }),
       });
@@ -1796,7 +1798,7 @@ describe('InviteService', () => {
 
       await expect(
         service.redeem('terms-token', 'user-2'),
-      ).rejects.toBeInstanceOf(GoneException);
+      ).rejects.toBeInstanceOf(GoneError);
       expect(mockLegalAcceptance.requireOrAccept).not.toHaveBeenCalled();
     });
 
@@ -1807,7 +1809,7 @@ describe('InviteService', () => {
 
       await expect(
         service.redeem('terms-token', 'user-2'),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(ConflictError);
       expect(mockLegalAcceptance.requireOrAccept).not.toHaveBeenCalled();
     });
 
@@ -1822,7 +1824,7 @@ describe('InviteService', () => {
       await expect(
         service.redeem('terms-token', 'user-2'),
       ).rejects.toMatchObject({
-        response: expect.objectContaining({
+        body: expect.objectContaining({
           code: 'chapter.subscription.canceled',
         }),
       });
@@ -1992,7 +1994,7 @@ describe('InviteService', () => {
     );
 
     await expect(service.redeem('test-uuid', 'user-2')).rejects.toThrow(
-      GoneException,
+      GoneError,
     );
     expect(mockActivation.record).not.toHaveBeenCalled();
   });
@@ -2144,7 +2146,7 @@ describe('InviteService', () => {
     );
 
     const promise = service.redeem('test-uuid', 'user-2');
-    await expect(promise).rejects.toThrow(GoneException);
+    await expect(promise).rejects.toThrow(GoneError);
     await expect(promise).rejects.toThrow('Invite expired');
     expect(mockMemberRepo.create).not.toHaveBeenCalled();
   });
@@ -2155,7 +2157,7 @@ describe('InviteService', () => {
     );
 
     const promise = service.redeem('test-uuid', 'user-2');
-    await expect(promise).rejects.toThrow(GoneException);
+    await expect(promise).rejects.toThrow(GoneError);
     await expect(promise).rejects.toThrow('Invite already used');
     expect(mockMemberRepo.create).not.toHaveBeenCalled();
   });
@@ -2164,7 +2166,7 @@ describe('InviteService', () => {
     arrangeExistingMember();
 
     const promise = service.redeem('test-uuid', 'user-2');
-    await expect(promise).rejects.toThrow(ConflictException);
+    await expect(promise).rejects.toThrow(ConflictError);
     await expect(promise).rejects.toThrow('Already a member of this chapter');
     expect(mockInviteRepo.markUsedAtomically).not.toHaveBeenCalled();
     expect(mockMemberRepo.create).not.toHaveBeenCalled();
@@ -2512,7 +2514,7 @@ describe('InviteService', () => {
   it('should reject if invite not found', async () => {
     mockInviteRepo.findByToken.mockResolvedValue(null);
     const promise = service.redeem('test-uuid', 'user-2');
-    await expect(promise).rejects.toThrow(GoneException);
+    await expect(promise).rejects.toThrow(GoneError);
     await expect(promise).rejects.toThrow('Invite not found');
   });
 
@@ -2521,7 +2523,7 @@ describe('InviteService', () => {
     mockInviteRepo.markUsedAtomically.mockResolvedValue(null);
 
     const promise = service.redeem('test-uuid', 'user-2');
-    await expect(promise).rejects.toThrow(GoneException);
+    await expect(promise).rejects.toThrow(GoneError);
     await expect(promise).rejects.toThrow('Invite already used');
   });
 
@@ -2647,7 +2649,7 @@ describe('InviteService', () => {
     arrangeExistingMember();
 
     const promise = service.redeem('test-uuid', 'user-2');
-    await expect(promise).rejects.toThrow(ConflictException);
+    await expect(promise).rejects.toThrow(ConflictError);
     await expect(promise).rejects.toThrow('Already a member of this chapter');
     expect(mockMemberRepo.findByUserAndChapter).toHaveBeenCalledWith(
       'user-2',
@@ -2734,7 +2736,7 @@ describe('InviteService', () => {
       await expect(
         service.createChapterLink('ch-1', 'user-1'),
       ).rejects.toMatchObject({
-        response: expect.objectContaining({
+        body: expect.objectContaining({
           code: 'invite.chapter_link_conflict',
         }),
       });
@@ -2849,7 +2851,7 @@ describe('InviteService', () => {
       });
 
       await expect(service.redeem('test-uuid', 'user-2')).rejects.toThrow(
-        GoneException,
+        GoneError,
       );
     });
   });
@@ -2870,7 +2872,7 @@ describe('InviteService', () => {
       );
 
       await expect(service.revoke('inv-1', 'ch-1', 'user-1')).rejects.toThrow(
-        BadRequestException,
+        InvalidInputError,
       );
       await expect(service.revoke('inv-1', 'ch-1', 'user-1')).rejects.toThrow(
         'Invite has already been used',
@@ -2878,21 +2880,21 @@ describe('InviteService', () => {
       expect(mockInviteRepo.markRevoked).not.toHaveBeenCalled();
     });
 
-    it('should throw NotFoundException when invite does not exist', async () => {
+    it('should throw NotFoundError when invite does not exist', async () => {
       mockInviteRepo.findById.mockResolvedValue(null);
 
       await expect(service.revoke('inv-x', 'ch-1', 'user-1')).rejects.toThrow(
-        NotFoundException,
+        NotFoundError,
       );
     });
 
-    it('should throw NotFoundException when invite belongs to different chapter', async () => {
+    it('should throw NotFoundError when invite belongs to different chapter', async () => {
       mockInviteRepo.findById.mockResolvedValue(
         inviteRow({ chapter_id: 'ch-2' }),
       );
 
       await expect(service.revoke('inv-1', 'ch-1', 'user-1')).rejects.toThrow(
-        NotFoundException,
+        NotFoundError,
       );
     });
   });
@@ -3053,7 +3055,7 @@ describe('InviteService', () => {
       );
       await expect(
         service.create(CHAPTER_ID, USER.riskChair, 'Vice President'),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(mockInviteRepo.create).not.toHaveBeenCalled();
     });
 
@@ -3067,7 +3069,7 @@ describe('InviteService', () => {
       // Their own role is no different.
       await expect(
         service.create(CHAPTER_ID, USER.riskChair, 'Risk chair'),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(mockInviteRepo.create).not.toHaveBeenCalled();
     });
 
@@ -3097,10 +3099,10 @@ describe('InviteService', () => {
       );
       await expect(
         service.create(CHAPTER_ID, USER.president, 'Grand Poobah'),
-      ).rejects.toMatchObject({ response: { code: 'invite.role_unknown' } });
+      ).rejects.toMatchObject({ body: { code: 'invite.role_unknown' } });
       await expect(
         service.create(CHAPTER_ID, USER.president, 'Grand Poobah'),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(mockInviteRepo.create).not.toHaveBeenCalled();
     });
 
@@ -3121,7 +3123,7 @@ describe('InviteService', () => {
       );
       await expect(
         service.create(CHAPTER_ID, USER.president, 'President'),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
     });
 
     function liveInvite(role: string, createdBy: string): Invite {
@@ -3157,7 +3159,7 @@ describe('InviteService', () => {
       await expect(
         service.redeem('old-token', 'user-joiner'),
       ).rejects.toMatchObject({
-        response: { code: 'invite.role_out_of_reach' },
+        body: { code: 'invite.role_out_of_reach' },
       });
       // Fails closed: no second President, and no quiet join as someone else.
       expect(mockInviteRepo.markUsedAtomically).not.toHaveBeenCalled();
@@ -3175,7 +3177,7 @@ describe('InviteService', () => {
 
       await expect(
         service.redeem('old-token', 'user-joiner'),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(mockRbac.getRankContext).toHaveBeenCalledWith(
         CHAPTER_ID,
         USER.riskChair,
@@ -3195,7 +3197,7 @@ describe('InviteService', () => {
 
       await expect(
         service.redeem('old-token', 'user-joiner'),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(mockMemberRepo.create).not.toHaveBeenCalled();
     });
 
@@ -3230,7 +3232,7 @@ describe('InviteService', () => {
       await expect(
         service.redeem('old-token', 'user-joiner'),
       ).rejects.toMatchObject({
-        response: { code: 'invite.role_out_of_reach' },
+        body: { code: 'invite.role_out_of_reach' },
       });
       expect(mockMemberRepo.create).not.toHaveBeenCalled();
     });
@@ -3256,7 +3258,7 @@ describe('InviteService', () => {
       ).resolves.toMatchObject({ role: 'Everyone' });
       await expect(
         service.create(CHAPTER_ID, USER.brother, 'Brother'),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(
         await service.findInvitableRoleIds(CHAPTER_ID, USER.brother),
       ).toContain('role-everyone');
@@ -3278,7 +3280,7 @@ describe('InviteService', () => {
       } as unknown as Chapter);
 
       await expect(service.preview('old-token')).rejects.toMatchObject({
-        response: { code: 'invite.role_out_of_reach' },
+        body: { code: 'invite.role_out_of_reach' },
       });
     });
 
@@ -3426,7 +3428,7 @@ describe('InviteService', () => {
 
       await expect(
         service.createChapterLink(CHAPTER_ID, USER.riskChair, 'Vice President'),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(mockInviteRepo.create).not.toHaveBeenCalled();
     });
 
@@ -3438,7 +3440,7 @@ describe('InviteService', () => {
 
       await expect(
         service.revoke('inv-treasurer', CHAPTER_ID, USER.riskChair),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(NotFoundError);
       expect(mockInviteRepo.markRevoked).not.toHaveBeenCalled();
     });
 
@@ -3497,7 +3499,7 @@ describe('InviteService', () => {
 
       await expect(
         service.create(CHAPTER_ID, USER.riskChair, 'Vice President'),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
     });
 
     it('offers each officer only the roles they may invite into', async () => {
@@ -3642,7 +3644,7 @@ describe('InviteService', () => {
       mockRoleRepo.findByChapter.mockResolvedValue([pledgeRole]);
 
       await expect(service.create('ch-1', 'user-1')).rejects.toThrow(
-        BadRequestException,
+        InvalidInputError,
       );
     });
 
@@ -3925,7 +3927,7 @@ describe('InviteService', () => {
 
         const made = service.createChapterLink('ch-1', 'user-1', 'Pledge');
 
-        await expect(made).rejects.toBeInstanceOf(ConflictException);
+        await expect(made).rejects.toBeInstanceOf(ConflictError);
         await expect(made).rejects.toThrow(
           'Turn off the Committee renamed link first',
         );
@@ -4040,7 +4042,7 @@ describe('InviteService', () => {
 
         await expect(
           service.revoke('inv-vp', CHAPTER_ID, USER.riskChair),
-        ).rejects.toBeInstanceOf(NotFoundException);
+        ).rejects.toBeInstanceOf(NotFoundError);
         expect(mockInviteRepo.markRevoked).not.toHaveBeenCalled();
       });
     });
@@ -4119,7 +4121,7 @@ describe('InviteService', () => {
       arrangeShare(parent({ used_at: '2024-01-03', revoked_at: '2024-01-03' }));
 
       await expect(service.redeem('share-token', 'user-2')).rejects.toThrow(
-        GoneException,
+        GoneError,
       );
       await expect(
         service.details('share-token', new Date('2024-01-05')),
@@ -4131,10 +4133,10 @@ describe('InviteService', () => {
       arrangeShare(parent({ chapter_id: 'ch-other' }));
 
       await expect(service.details('share-token')).rejects.toThrow(
-        NotFoundException,
+        NotFoundError,
       );
       await expect(service.redeem('share-token', 'user-2')).rejects.toThrow(
-        GoneException,
+        GoneError,
       );
       expect(mockMemberRepo.create).not.toHaveBeenCalled();
     });
@@ -4143,7 +4145,7 @@ describe('InviteService', () => {
       arrangeShare(parent({ reusable: false }));
 
       await expect(service.details('share-token')).rejects.toThrow(
-        NotFoundException,
+        NotFoundError,
       );
     });
 
@@ -4197,7 +4199,7 @@ describe('InviteService', () => {
               (DEAD_INVITE_DETAILS_DAYS + 1) * 24 * 60 * 60 * 1000,
           ),
         ),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
     });
 
     it("a chapter link nobody shared has no sharer; a personal invite's sender does", async () => {

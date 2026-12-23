@@ -1,4 +1,4 @@
-import { ForbiddenException, Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   ASK_SUGGESTED_QUESTIONS_MAX,
   askSuggestionName,
@@ -21,6 +21,7 @@ import { RbacService } from '../rbac.service';
 import { TaskReadService } from '../task-read.service';
 import { AGENT_READ_TOOLS, type AgentReadTool } from './agent/agent-tool';
 import { toolsMemberMayUse } from './ask-tool';
+import { NotAllowedError } from '#domain/errors/domain-error';
 
 /**
  * What Ask opens with (#4700): up to three questions and one request, each
@@ -224,7 +225,7 @@ export class AskSuggestionsService {
     try {
       return await run();
     } catch (error) {
-      if (error instanceof ForbiddenException) return null;
+      if (error instanceof NotAllowedError) return null;
       reportCaughtFailure(this.logger, {
         level: 'warning',
         site: `ask-suggestion-read:${kind}`,

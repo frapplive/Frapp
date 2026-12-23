@@ -1,4 +1,3 @@
-import { NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { sha256Hex } from '#domain/utils/token-hash';
 import type { ConfigService } from '@nestjs/config';
 import { CalendarFeedService } from './calendar-feed.service';
@@ -14,6 +13,7 @@ import { TaskStatus, type TaskView } from '#domain/entities/task.entity';
 import type { EventService } from '../event.service';
 import type { TaskReadService } from '../task-read.service';
 import type { RbacService } from '../rbac.service';
+import { NotFoundError, UnavailableError } from '#domain/errors/domain-error';
 
 const CHAPTER = 'chapter-1';
 const USER = 'user-1';
@@ -261,11 +261,11 @@ describe('CalendarFeedService.ensure / reset', () => {
   it('without CALENDAR_FEED_TOKEN_KEY, makes no new link and shows no sealed one', async () => {
     const { service, feeds } = setup({ key: '' });
     await expect(service.ensure(CHAPTER, USER)).rejects.toBeInstanceOf(
-      ServiceUnavailableException,
+      UnavailableError,
     );
     feeds.findLive.mockResolvedValue(sealedRow());
     await expect(service.ensure(CHAPTER, USER)).rejects.toBeInstanceOf(
-      ServiceUnavailableException,
+      UnavailableError,
     );
     expect(feeds.create).not.toHaveBeenCalled();
   });
@@ -281,7 +281,7 @@ describe('CalendarFeedService.ensure / reset', () => {
   it('without CALENDAR_FEED_TOKEN_KEY, reset still cuts the old link off', async () => {
     const { service, feeds } = setup({ key: '' });
     await expect(service.reset(CHAPTER, USER)).rejects.toBeInstanceOf(
-      ServiceUnavailableException,
+      UnavailableError,
     );
     expect(feeds.revokeLive).toHaveBeenCalledWith(CHAPTER, USER);
     expect(feeds.create).not.toHaveBeenCalled();
@@ -308,7 +308,7 @@ describe('CalendarFeedService.ensure / reset', () => {
   it('refuses without API_URL rather than hand out a dead link', async () => {
     const { service, feeds } = setup({ apiUrl: '' });
     await expect(service.ensure(CHAPTER, USER)).rejects.toBeInstanceOf(
-      ServiceUnavailableException,
+      UnavailableError,
     );
     expect(feeds.create).not.toHaveBeenCalled();
   });
@@ -337,7 +337,7 @@ describe('CalendarFeedService.fetch', () => {
   it('404s an unknown token', async () => {
     const { service } = setup({ feed: null });
     await expect(service.fetch(TOKEN, NOW)).rejects.toBeInstanceOf(
-      NotFoundException,
+      NotFoundError,
     );
   });
 

@@ -1,8 +1,3 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
 import type {
   ChapterDocument,
   ChapterDocumentFolder,
@@ -17,6 +12,11 @@ import type { RbacService } from './rbac.service';
 import type { ChannelAccessListService } from './channel-access-list.service';
 import type { EventService } from './event.service';
 import type { MeetingService } from './meeting.service';
+import {
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 /**
  * How many in a channel can open a file sent there (#8187): the file's own
@@ -237,14 +237,14 @@ describe('DocumentChannelService', () => {
     rbac.getChannelAccessHolder.mockResolvedValue(holder(['role:member']));
     await expect(
       service.reach('ch-1', 'caller', 'doc-1', 'chan-1'),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    ).rejects.toBeInstanceOf(NotFoundError);
     expect(channelAccess.assertChannelAccess).not.toHaveBeenCalled();
     expect(channelAccess.channelReaders).not.toHaveBeenCalled();
   });
 
   it('is a 404, not a 403, when the caller can’t read the channel', async () => {
     channelAccess.assertChannelAccess.mockRejectedValue(
-      new ForbiddenException('You do not have access to this channel'),
+      new NotAllowedError('You do not have access to this channel'),
     );
     await expect(
       service.reach('ch-1', 'caller', 'doc-1', 'chan-1'),
@@ -265,7 +265,7 @@ describe('DocumentChannelService', () => {
     meetings.readablePosted.mockResolvedValue(new Map([['mtg-1', {}]]));
     await expect(
       service.reach('ch-1', 'caller', 'doc-1', 'chan-1'),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toBeInstanceOf(InvalidInputError);
   });
 
   it('changes nobody’s access: a reach and a send’s check write nothing', async () => {

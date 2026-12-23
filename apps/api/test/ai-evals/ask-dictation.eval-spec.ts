@@ -6,7 +6,6 @@
  * fallback to raw words on off-schema / empty / over-ceiling replies,
  * consent refusals (403 without calling the model), and chapter boundaries.
  */
-import { ForbiddenException } from '@nestjs/common';
 import type { LanguageModelRequest } from '#domain/adapters/language-model.interface';
 import {
   ASK_DICTATION_CLOSE,
@@ -16,6 +15,7 @@ import { AskDictationService } from '../../src/application/services/ask/ask-dict
 import { ScriptedLanguageModel } from '../../src/infrastructure/ai/scripted-language-model';
 import { createEvalGateway } from './harness/eval-gateway';
 import { SYNTHETIC_CHAPTER, member } from './synthetic-chapter';
+import { NotAllowedError } from '#domain/errors/domain-error';
 
 const SPEAKER = member('syn-luis-carvalho');
 const OTHER_CHAPTER = 'chapter-other-beta';
@@ -119,7 +119,7 @@ describe('ask.dictation: cleanup, fencing, fallbacks, consent, and chapter bound
           userId: SPEAKER.id,
           text: 'um when is formal',
         }),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(seen).toHaveLength(0);
       expect(usage).toHaveLength(0);
     }

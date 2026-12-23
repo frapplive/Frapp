@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  Inject,
-  Injectable,
-  NotFoundException,
-  type OnModuleInit,
-} from '@nestjs/common';
+import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import {
   AI_REPORT_RETENTION_DAYS,
   MEETING_DRAFT_PROMPT_VERSION,
@@ -32,6 +26,7 @@ import { AiSuggestionService } from '../ai-suggestion.service';
 import { MeetingDraftService } from '../meeting-draft.service';
 import type { EnabledModules } from '../module-gate';
 import { AiConsentService } from './ai-consent.service';
+import { InvalidInputError, NotFoundError } from '#domain/errors/domain-error';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -85,8 +80,8 @@ export function aiReportContext(chapterId: string): string {
   return `ai-report:${chapterId}`;
 }
 
-function notFound(): NotFoundException {
-  return new NotFoundException({
+function notFound(): NotFoundError {
+  return new NotFoundError({
     code: 'ai.report.not_found',
     message: 'There is nothing to report here any more.',
   });
@@ -255,13 +250,13 @@ export class AiReportService implements OnModuleInit {
     } catch (error) {
       if (error instanceof AskReportReceiptError) {
         if (error.reason === 'expired') {
-          throw new BadRequestException({
+          throw new InvalidInputError({
             code: 'ai.report.too_old',
             message:
               'This answer is too old to report. Ask again, then report the new answer.',
           });
         }
-        throw new BadRequestException({
+        throw new InvalidInputError({
           code: 'ai.report.receipt_invalid',
           message: 'This answer could not be matched. Ask again.',
         });
@@ -311,13 +306,13 @@ export class AiReportService implements OnModuleInit {
     } catch (error) {
       if (error instanceof AskReportReceiptError) {
         if (error.reason === 'expired') {
-          throw new BadRequestException({
+          throw new InvalidInputError({
             code: 'ai.report.too_old',
             message:
               'This summary is too old to report. Summarize again, then report the new one.',
           });
         }
-        throw new BadRequestException({
+        throw new InvalidInputError({
           code: 'ai.report.receipt_invalid',
           message: 'This summary could not be matched. Summarize again.',
         });

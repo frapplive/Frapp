@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -41,6 +40,7 @@ import {
   UpdateOpenTaskDto,
 } from '../dtos/open-task.dto';
 import { SystemPermissions } from '#domain/constants/permissions';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 /** Who may claim a posting, from a body's scope fields. */
 function targetOf(dto: OpenTaskClaimScopeDto): TaskAudienceTarget {
@@ -48,7 +48,7 @@ function targetOf(dto: OpenTaskClaimScopeDto): TaskAudienceTarget {
     (value) => value != null,
   );
   if (given.length > 1) {
-    throw new BadRequestException(
+    throw new InvalidInputError(
       'Send at most one of role_id, group_id, tier_id and user_ids',
     );
   }

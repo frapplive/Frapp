@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { CHAT_MEMBER_BLOCK_REPOSITORY } from '#domain/repositories/chat-moderation.repository.interface';
 import type { IChatMemberBlockRepository } from '#domain/repositories/chat-moderation.repository.interface';
 import {
@@ -12,6 +7,7 @@ import {
 } from '#domain/repositories/member.repository.interface';
 import type { ChatMemberBlockRef } from '#domain/entities/chat-moderation.entity';
 import { SYSTEM_SENDER_ID } from '#domain/constants/chat';
+import { InvalidInputError, NotFoundError } from '#domain/errors/domain-error';
 
 /**
  * Per-chapter member blocking (#2257), per `spec/behavior/chat/README.md`
@@ -158,10 +154,10 @@ export class ChatBlockService {
     blockedUserId: string,
   ): Promise<ChatMemberBlockRef> {
     if (blockedUserId === blockerUserId) {
-      throw new BadRequestException('You cannot block yourself');
+      throw new InvalidInputError('You cannot block yourself');
     }
     if (blockedUserId === SYSTEM_SENDER_ID) {
-      throw new BadRequestException('This account cannot be blocked');
+      throw new InvalidInputError('This account cannot be blocked');
     }
 
     const target = await this.memberRepo.findByUserAndChapter(
@@ -169,7 +165,7 @@ export class ChatBlockService {
       chapterId,
     );
     if (!target) {
-      throw new NotFoundException('Member not found');
+      throw new NotFoundError('Member not found');
     }
 
     return this.blockRepo.create(chapterId, blockerUserId, blockedUserId);
