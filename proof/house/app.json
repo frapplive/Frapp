@@ -1,3 +1,0 @@
-{ "expo": { "name": "HouseProof", "slug": "house-proof", "version": "1.0.0", "orientation": "portrait", "userInterfaceStyle": "dark",
-  "ios": { "bundleIdentifier": "live.frapp.houseproof", "supportsTablet": false },
-  "android": { "package": "live.frapp.houseproof" } } }
