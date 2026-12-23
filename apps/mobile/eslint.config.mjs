@@ -24,8 +24,14 @@ const nativeModuleImport = {
 
 /** @type {import("eslint").Linter.Config[]} */
 export default [
-  // Written by scripts/build-pdf-viewer.cjs on every Metro start; gitignored.
-  { ignores: ["lib/pdf-viewer/viewer-html.generated.js"] },
+  // Written by scripts/build-pdf-viewer.cjs and scripts/build-house-page.cjs on
+  // every Metro start; gitignored.
+  {
+    ignores: [
+      "lib/pdf-viewer/viewer-html.generated.js",
+      "lib/house/house-page.generated.js",
+    ],
+  },
   ...reactInternalConfig,
   {
     // CommonJS config files Node loads: the app's own, each Xcode
