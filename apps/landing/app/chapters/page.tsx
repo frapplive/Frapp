@@ -192,7 +192,7 @@ export default function ChaptersPage() {
                 <div>
                   <div className="h">Send them Frapp&apos;s link</div>
                   <div className="s">
-                    Email team@frapp.live when they start.
+                    Email team@frapp.live once they&apos;re up and running.
                   </div>
                 </div>
                 <ShareButton surface="page" to="another-chapter" />
