@@ -24,6 +24,7 @@ import { TaskMenuHost } from "../tasks/task-menu";
 import { newEventOnPath, newTaskOnPath } from "../tasks/task-paths";
 import { Pane, PaneBody } from "../ui/pane";
 import { NewButton, PaneHeader } from "../ui/pane-header";
+import { Group } from "../ui/row";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { PANEL_MARK, usePanelBack } from "./calendar-panel";
 import { DayArt } from "./day-art";
@@ -116,9 +117,10 @@ export function DayPane({
           />
         ) : data.loading ? (
           <Skeleton label={CALENDAR_WORDS.loading}>
-            <SkeletonRow lead="none" />
-            <SkeletonRow lead="none" />
-            <SkeletonRow lead="none" />
+            <Group>
+              <SkeletonRow lead="time" />
+              <SkeletonRow lead="time" width="short" />
+            </Group>
           </Skeleton>
         ) : (
           <TaskMenuHost>

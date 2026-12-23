@@ -1,0 +1,117 @@
+/** @vitest-environment jsdom */
+import { renderHook, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { HomeHeights } from "./home-places";
+import { useKeptHomePlaces } from "./home-places";
+import {
+  KEPT_HOME_PART,
+  KeptShellContextProvider,
+  keptShellFrom,
+} from "./kept-shell";
+import { useNeedsYouState } from "./needs-you";
+import { useNowOrNextState } from "./now-or-next";
+import { createHookWrapper } from "./test-utils";
+
+/** Each read answers when the test says, by its path. */
+const answers = new Map<string, (answer: unknown) => void>();
+const GET = vi.fn(
+  (path: string) =>
+    new Promise((resolve) => {
+      answers.set(path, resolve);
+    }),
+);
+const asked = async (path: string) => {
+  await waitFor(() => expect(answers.has(path)).toBe(true));
+  return answers.get(path)!;
+};
+const wrapper = () =>
+  createHookWrapper({ client: { GET }, chapterId: "chapter-1", userId: "me" });
+
+beforeEach(() => {
+  answers.clear();
+  GET.mockClear();
+});
+
+describe("where a section over the channels stands (#7607)", () => {
+  it("Needs you is coming until its rows and the tasks are both back", async () => {
+    const { result } = renderHook(() => useNeedsYouState(), {
+      wrapper: wrapper(),
+    });
+    expect(result.current).toBe("coming");
+    (await asked("/v1/activity/needs-you"))({
+      data: { asks: [], reminders: [] },
+    });
+    (await asked("/v1/tasks"))({ data: [] });
+    await waitFor(() => expect(result.current).toBe("in"));
+  });
+
+  it("Needs you waits for no tasks in a council", async () => {
+    const { result } = renderHook(() => useNeedsYouState({ tasks: false }), {
+      wrapper: wrapper(),
+    });
+    (await asked("/v1/activity/needs-you"))({
+      data: { asks: [], reminders: [] },
+    });
+    await waitFor(() => expect(result.current).toBe("in"));
+    expect(answers.has("/v1/tasks")).toBe(false);
+  });
+
+  it("Now or Up next is missing, not coming, once a read failed", async () => {
+    const { result } = renderHook(() => useNowOrNextState(), {
+      wrapper: wrapper(),
+    });
+    expect(result.current).toBe("coming");
+    (await asked("/v1/activity/now"))({ error: new Error("down") });
+    (await asked("/v1/events"))({ data: [] });
+    await waitFor(() => expect(result.current).toBe("missing"));
+  });
+
+  it("Now or Up next is in, asking nothing, where there are no events", () => {
+    const { result } = renderHook(() => useNowOrNextState({ enabled: false }), {
+      wrapper: wrapper(),
+    });
+    expect(result.current).toBe("in");
+    expect(GET).not.toHaveBeenCalled();
+  });
+});
+
+describe("useKeptHomePlaces", () => {
+  const places = (home: unknown, keep: (heights: HomeHeights) => void) =>
+    renderHook(() => useKeptHomePlaces(keep), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <KeptShellContextProvider
+          value={keptShellFrom(
+            (part) => (part === KEPT_HOME_PART ? home : undefined),
+            null,
+          )}
+        >
+          {children}
+        </KeptShellContextProvider>
+      ),
+    }).result.current;
+
+  it("holds last time's heights, and keeps only one that changed beside the others", () => {
+    const keep = vi.fn();
+    const { held, settled } = places({ now: 87, "needs-you": 0 }, keep);
+    expect(held).toEqual({ now: 87, "needs-you": 0 });
+    settled("now", 87);
+    expect(keep).not.toHaveBeenCalled();
+    settled("needs-you", 120);
+    settled("now", 60);
+    expect(keep.mock.calls).toEqual([
+      [{ now: 87, "needs-you": 120 }],
+      [{ now: 60, "needs-you": 120 }],
+    ]);
+  });
+
+  it("holds nothing that isn't a height, whichever build wrote it", () => {
+    for (const home of [
+      { now: "87", setup: -4, "needs-you": 1e9, other: 40 },
+      { now: Number.NaN },
+      "87",
+      undefined,
+    ])
+      expect(places(home, vi.fn()).held).toEqual({});
+  });
+});

@@ -56,8 +56,9 @@ import { Pane, PaneBody } from "../ui/pane";
 import { Picker } from "../ui/picker";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { ViewSwitch } from "../ui/segments";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine, ErrorCard } from "../ui/states";
 import { S } from "../ui/symbol";
+import { DirectoryBars } from "./directory-bars";
 import {
   GiveRoleBar,
   useGiveRoleMode,
@@ -256,8 +257,10 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
     });
   }, [cardFor, listEl, dir.rows, dir.search.on]);
 
+  // Not held for the list: your pane waits on its own reads, and one that
+  // came after the list would narrow it under you.
   const member =
-    openId && dir.status === "ready" && openId === dir.viewerId ? (
+    own || (openId !== null && openId === dir.viewerId) ? (
       <ProfilePane
         key="own"
         dir={dir}
@@ -524,7 +527,7 @@ function ListBody({
       <ErrorCard title={WORDS.cantLoad} error={dir.error} onRetry={dir.retry} />
     );
   } else if (dir.status === "loading") {
-    body = <ListSkeleton />;
+    body = <DirectoryBars wide={columns.wide} />;
   } else if (dir.search.on) {
     body = (
       <SearchResults
@@ -563,7 +566,7 @@ function ListBody({
   } else if (dir.standing?.isError) {
     body = <ErrorCard title={WORDS.cantLoad} onRetry={dir.standing.retry} />;
   } else if (dir.standing?.isLoading) {
-    body = <ListSkeleton />;
+    body = <DirectoryBars wide={columns.wide} />;
   } else if (dir.sort === "office") {
     body = (
       <OfficeList
@@ -636,7 +639,7 @@ function SearchResults({
     return <ErrorCard title={WORDS.cantLoad} onRetry={search.retry} />;
   }
   if (search.loading && search.actives.length + search.alumni.length === 0) {
-    return <ListSkeleton />;
+    return <DirectoryBars wide={columns.wide} />;
   }
   if (search.actives.length + search.alumni.length === 0) {
     return (
@@ -691,16 +694,5 @@ function SearchResults({
         </section>
       ) : null}
     </>
-  );
-}
-
-function ListSkeleton() {
-  return (
-    <Skeleton label={WORDS.loading}>
-      <SkeletonRow lead="person" />
-      <SkeletonRow lead="person" />
-      <SkeletonRow lead="person" />
-      <SkeletonRow lead="person" />
-    </Skeleton>
   );
 }

@@ -1,3 +1,4 @@
+import { keptCalendarTasks } from "./use-tasks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ALL_CALENDAR_LAYERS,
@@ -401,5 +402,41 @@ describe("calendarTaskMenuTarget (#8003)", () => {
     expect(calendarTaskMenuTarget(assigned(["g", "g", null]))).toBeNull();
     expect(calendarTaskMenuTarget(assigned(["g", "h"]))).toBeNull();
     expect(calendarTaskMenuTarget(assigned([null, null]))).toBeNull();
+  });
+});
+
+describe("keptCalendarTasks (#8691, #7607)", () => {
+  const given = (id: string, overrides: Record<string, unknown> = {}) =>
+    task({ id, assignee_id: `m-${id}`, created_by: ME, ...overrides });
+
+  it("draws a task handed to many as the live read will, its finished copies counted", () => {
+    const rows = [
+      given("a"),
+      given("b", { title: "dues form " }),
+      given("c", { status: "COMPLETED" }),
+      given("d", { status: "COMPLETED", confirmed_at: "2026-11-11T10:00:00Z" }),
+    ];
+    const kept = keptCalendarTasks(rows, ME);
+    expect(selectCalendarTasks(kept, ME)).toEqual(
+      selectCalendarTasks(rows, ME),
+    );
+    expect(
+      (selectCalendarTasks(kept, ME)[0] as CalendarAssignedTask).progress,
+    ).toBe("2 of 4 done");
+  });
+
+  it("keeps the member's own and given tasks only, and nothing all done", () => {
+    const rows = [
+      task({ id: "mine" }),
+      task({ id: "mine-done", status: "COMPLETED" }),
+      task({ id: "theirs", assignee_id: "someone", description: "private" }),
+      given("a"),
+      given("another-day", { due_date: "2026-11-13", status: "COMPLETED" }),
+      null,
+    ];
+    const kept = keptCalendarTasks(rows, ME) as { id: string }[];
+    expect(kept.map((row) => row.id)).toEqual(["mine", "a"]);
+    expect(keptCalendarTasks(rows, null)).toBeUndefined();
+    expect(keptCalendarTasks({ error: "no" }, ME)).toBeUndefined();
   });
 });

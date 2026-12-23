@@ -17,6 +17,7 @@ import {
 } from "@repo/validation";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 import { canTryAgain, failureLine } from "./error-copy";
+import { readsState, type ReadsState } from "./first-try";
 import { useCurrentChapter, useListChapters } from "./use-chapters";
 import type { Notice } from "./use-failure-line";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
@@ -157,6 +158,8 @@ export interface SetupChecklist {
   failed: boolean;
   retrying: boolean;
   retry: () => void;
+  /** Where it stands with its reads, for the place its row holds. */
+  state: ReadsState;
 }
 
 /**
@@ -218,6 +221,12 @@ export function useSetupChecklist({
       keys === null
         ? waitingOn.some((read) => read.isError)
         : list === null && query.isError,
+    state:
+      keys === null
+        ? readsState(waitingOn)
+        : offered
+          ? readsState([query])
+          : "in",
     retrying: [query, ...waitingOn].some((read) => read.isFetching),
     retry: () => {
       for (const read of keys === null ? waitingOn : [query]) {
@@ -252,6 +261,11 @@ export function useSetupRow({
     mutate({ module_key: SETUP_CHECKLIST_DISMISS_KEY });
   }, [over, chapterId, mutate]);
   return list === null || list.total === 0 || over ? null : { title, list };
+}
+
+/** Where `useSetupRow` stands with its reads, for the place it holds. */
+export function useSetupRowState(): ReadsState {
+  return useSetupChecklist().state;
 }
 
 /** Hide setup, with one Undo. `notify` is the app's `tellNoticeAs`. */

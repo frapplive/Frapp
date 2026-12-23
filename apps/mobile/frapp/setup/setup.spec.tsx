@@ -21,6 +21,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useChapterAccent: () => null,
   useSetupRow: () => h.row,
+  useSetupRowState: () => "in",
   useSetupChecklist: () => h.setup,
   useHideSetup: () => h.hide,
 }));
@@ -62,6 +63,7 @@ const list = (rows: Line[]) => {
 };
 const setup = (changes: Partial<SetupChecklist> = {}): SetupChecklist => ({
   offered: true,
+  state: "in",
   title: "Set up Northfield",
   list: list(ROWS),
   finished: false,

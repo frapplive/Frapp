@@ -1206,6 +1206,14 @@ describe("a message on the phone, in the new look", () => {
       expect(
         chipsOf(loading).map((chip) => chip.props.accessibilityLabel),
       ).toEqual([MESSAGE_WORDS.reactedWith(1, "🎉")]);
+      // The chip that waits holds its place, so the rows under it stay put.
+      expect(
+        loading.root.findAll(
+          (node) =>
+            node.props.testID === "reaction-coming" &&
+            typeof node.type === "string",
+        ),
+      ).toHaveLength(1);
     });
 
     it("shows who reacted on a long-press, and as an action on the row, where the screen hosts the sheet", () => {

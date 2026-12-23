@@ -44,6 +44,7 @@ import {
   type CalendarTask,
 } from "./calendar-tasks";
 import { useMeetingsOn } from "./chapter-gates";
+import { onFirstTry } from "./first-try";
 import { useKeptShell, useWhileOut } from "./kept-shell";
 import { useKeptView } from "./kept-view";
 import {
@@ -904,8 +905,13 @@ export function useCalendarData(
   const eventsQuery = useEvents();
   const typesQuery = useEventTypes();
   const tasksQuery = useTasks();
-  const { items: tasks } = useCalendarTasks();
-  const viewerUserId = useViewerUserId();
+  // Until the reads answer, what this device kept (#8691), drawn as theirs by
+  // the roles it kept with them.
+  const kept = useKeptShell();
+  const viewerUserId = useViewerUserId() ?? kept?.me?.id ?? null;
+  const keptTasks = useWhileOut(tasksQuery, kept?.tasks);
+  const taskRows = tasksQuery.data ?? keptTasks;
+  const tasks = useCalendarTasks(taskRows, viewerUserId);
   // Posted minutes say so on their meeting's row (3B12, R7Phones): one read
   // of the chapter's minutes, while the meetings module is on.
   const meetingsQuery = useMeetings({ enabled: useMeetingsOn() });
@@ -913,14 +919,11 @@ export function useCalendarData(
     () =>
       scheduleMinutesLines(
         meetingsQuery.data,
-        openTasksByMeeting(tasksQuery.data, viewerUserId),
+        openTasksByMeeting(taskRows, viewerUserId),
       ),
-    [meetingsQuery.data, tasksQuery.data, viewerUserId],
+    [meetingsQuery.data, taskRows, viewerUserId],
   );
   const birthdays = useCalendarBirthdays(anchor);
-  // Until the events answer, the ones this device kept (#8691), drawn as
-  // theirs by the roles it kept with them.
-  const kept = useKeptShell();
   const keptEvents = useWhileOut(eventsQuery, kept?.events);
   const eventRows = eventsQuery.data ?? keptEvents;
   const attendance = useAttendanceOfViewer(kept);
@@ -933,8 +936,14 @@ export function useCalendarData(
     () => readCalendarTypes(typesQuery.data),
     [typesQuery.data],
   );
+  // Tasks and events share the days, so they land together: a day's tasks
+  // stand over its events, and would push them down.
   const loading =
     eventRows === undefined ||
+    (current.showTasks &&
+      !current.required &&
+      taskRows === undefined &&
+      onFirstTry(tasksQuery)) ||
     (current.required && requiredQuery.data === undefined);
   const failed =
     (eventsQuery.data === undefined && eventsQuery.isError) ||
@@ -953,12 +962,13 @@ export function useCalendarData(
     minutesLines,
     words,
     /**
-     * The tasks these picks show aren't read yet. They are their own read, so
-     * the events don't wait for them, but no day may say it has nothing on it.
+     * The tasks these picks show aren't read yet, after a try that failed: the
+     * events no longer wait for them, but no day may say it has nothing on it.
      */
     tasksLoading:
       current.showTasks &&
       !current.required &&
+      taskRows === undefined &&
       tasksQuery.isPending &&
       tasksQuery.fetchStatus !== "idle",
     loading,

@@ -21,8 +21,10 @@ import {
   type DueTask,
 } from "./calendar-task-view";
 import { createChapterQueryKeys } from "./chapter-query-keys";
+import { readsState, type ReadsState } from "./first-try";
 import { formatEventTime } from "./up-next";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import { useOwnOpenTasks } from "./use-tasks";
 import { useNowDate } from "./use-now";
 import { useViewerUserId } from "./use-user";
 
@@ -272,6 +274,15 @@ export function useNeedsYou({
     });
     return list.rows.length + list.reminders.length > 0 ? list : null;
   }, [known, hasTasks, own.rows, viewerId, query.data, now]);
+}
+
+/** Where `useNeedsYou` stands with its reads, for the place it holds. */
+export function useNeedsYouState({
+  tasks: hasTasks = true,
+}: { tasks?: boolean } = {}): ReadsState {
+  const read = useNeedsYouRead();
+  const own = useOwnOpenTasks({ enabled: hasTasks });
+  return readsState(hasTasks ? [read, own] : [read]);
 }
 
 /**

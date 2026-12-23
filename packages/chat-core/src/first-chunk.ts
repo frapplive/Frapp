@@ -15,6 +15,7 @@ import {
   type ChannelCache,
   type ChatMessage,
   type RawChatMessage,
+  type RawChatMessageAction,
 } from "./types";
 
 /**
@@ -173,6 +174,21 @@ export function toCacheableRows(messages: ChatMessage[]): RawChatMessage[] {
     .filter((message) => message._status === "confirmed")
     .slice(-FIRST_CHUNK_MESSAGE_LIMIT)
     .map(toRawRow);
+}
+
+/**
+ * The reactions, votes and answers on the rows {@link toCacheableRows} keeps,
+ * so a kept row opens at the height it had: chips that land after the words
+ * push every row under them (#7607). The page the server answers with rebuilds
+ * them whole (`reconcileNewestPage`), so one taken back since goes then.
+ */
+export function toCacheableActions(
+  messages: ChatMessage[],
+): RawChatMessageAction[] {
+  return messages
+    .filter((message) => message._status === "confirmed")
+    .slice(-FIRST_CHUNK_MESSAGE_LIMIT)
+    .flatMap((message) => message.actions);
 }
 
 /** The parts of the block list's state the floor is weighed against. */
