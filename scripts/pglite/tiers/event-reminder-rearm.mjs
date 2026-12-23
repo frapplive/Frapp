@@ -9,8 +9,8 @@ console.log(
   // `events_release_reminder_claims` deletes the claim. The landmark pins the
   // trigger's definition; this pins what its body deletes, which the
   // live-PostgREST spec (apps/api/test/integration/
-  // event-reminder-rearm.integration-spec.ts) also covers but CI doesn't run
-  // (#1568). The tier runs in one transaction it rolls back, so the deferred
+  // event-reminder-rearm.integration-spec.ts) also covers, with Docker. The
+  // tier runs in one transaction it rolls back, so the deferred
   // trigger is fired with `set constraints ... immediate`, which also shows it
   // waits until then.
   const CHAPTER = "a1550000-0000-4000-8000-00000000000c";

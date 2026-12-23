@@ -126,8 +126,7 @@ const RUNNING_CHECKS = [
   // Its `changes.pglite` filter must list every file the check reads, or a
   // missed input merges green. ROLLOUT: same caveat as ci-scripts-tests.
   "pglite-migrations",
-  // NOT here on purpose: `api-integration-tests` (advisory, path-gated on `changes.api`, until Paul
-  // promotes it, #1568), `console-machine` (path-gated on `changes.console`,
+  // NOT here on purpose: `console-machine` (path-gated on `changes.console`,
   // Ubuntu 24.04 machine script check, #6610), and `main-caches` (cache-warming
   // on queue-tested `main` pushes only).
 ];

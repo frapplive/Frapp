@@ -58,10 +58,8 @@ import { reopenDelayMs } from './worker-subscription';
  * So every case below emits through the captured subscription handler. None of
  * them calls `handleMessage`.
  *
- * **Why this lives in the unit tier rather than `test/integration/`.** The
- * `test:integration` tier is not run by `ci.yml` — only `test`, `test:e2e` and
- * `test:ai-evals` are. A recipient-filter proof that CI never executes defends
- * nothing while reading as though it does.
+ * **Why this lives in the unit tier rather than `test/integration/`.** It needs
+ * no server, and `test:integration` skips wherever no local stack is running.
  */
 
 /**
