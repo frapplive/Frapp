@@ -123,8 +123,6 @@ const KEPT_DETAILS = {
     "goes with the row, within three days",
   "interest_form_verifications.email": CODE,
   "interest_form_verifications.ip_hash": CODE,
-  "rush_bid_confirmations.email":
-    "nothing writes the table any more; what it holds waits on the owner (#8823)",
   "rush_candidates.display_name":
     "a name the person's own form gave is replaced; one a member typed stays (ifc-recruitment.md)",
   "waitlist_signups.email":

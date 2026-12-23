@@ -109,10 +109,6 @@ export interface RushSettingsRow {
   vote_pass_percent: number;
   vote_can_abstain: boolean;
   vote_names_seen_by: RushBidVoteNamesSeenBy;
-  /** Nothing reads these; the table still holds what was saved. */
-  bid_expiry_days: number;
-  new_member_class_id: string | null;
-  bid_night_screen: boolean;
   updated_at: string;
 }
 

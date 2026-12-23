@@ -75,7 +75,7 @@ const SIGN_IN_PATH = "/sign-in";
  * Open <chapter> shows the chapter being set up, makes the chapter, makes
  * it the active one, then sends the logo picked on the colour step (the
  * logo routes act on the active chapter). The setup screen moves on to the
- * open house by itself (`useFoundingSetup`). Billing is off: the path ends at the chapter. There is no chat
+ * open house by itself (`useFoundingSetup`). A new chapter is free with no card (#8877): the path ends at the chapter. There is no chat
  * display step (`G-Found`, #6459). The officer checklist that follows
  * founding is #6563, not built yet.
  *

@@ -35,6 +35,7 @@ import { NotificationService } from './notification.service';
 import { ActivationService } from './activation.service';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { toReportableError } from '../../infrastructure/observability/reportable-error';
+import { lastBillingDay } from '#domain/utils/billing-day';
 import { pseudonymizeChapterId } from '../../infrastructure/observability/pseudonyms';
 import { reportSwallowed } from '../../infrastructure/observability/report-swallowed';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
@@ -43,6 +44,16 @@ import {
   NotFoundError,
   UnavailableError,
 } from '#domain/errors/domain-error';
+
+/** What Plan and billing reads. */
+export type ChapterBillingStatus = Pick<
+  Chapter,
+  'subscription_status' | 'stripe_customer_id' | 'subscription_id'
+> & {
+  billing_start: NonNullable<Chapter['billing_start']> | null;
+  founding_number: number | null;
+  active_through: string | null;
+};
 
 export interface CreateCheckoutInput {
   chapterId: string;
@@ -140,7 +151,9 @@ export class BillingService {
     private readonly activation: ActivationService,
   ) {}
 
-  async getChapterBillingStatus(chapterId: string) {
+  async getChapterBillingStatus(
+    chapterId: string,
+  ): Promise<ChapterBillingStatus> {
     const chapter = await this.chapterRepo.findById(chapterId);
     if (!chapter) {
       throw new NotFoundError('Chapter not found');
@@ -150,6 +163,9 @@ export class BillingService {
       subscription_status: chapter.subscription_status,
       stripe_customer_id: chapter.stripe_customer_id,
       subscription_id: chapter.subscription_id,
+      billing_start: chapter.billing_start ?? null,
+      founding_number: chapter.founding_number ?? null,
+      active_through: lastBillingDay(chapter.current_period_end),
     };
   }
 

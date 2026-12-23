@@ -80,8 +80,8 @@ type Channel = {
  * picked (a link straight here, a reload), it goes back there.
  *
  * One page with the steps as state, because opening the chapter switches
- * the account into it halfway through. Billing is off for the beta, so the
- * flow ends at the chapter, in its Announcements.
+ * the account into it halfway through. A new chapter starts free with no
+ * card (#8877), so the flow ends at the chapter, in its Announcements.
  *
  * Back from the colour step leaves for Find your chapter. While the chapter
  * is being made and shown set up there is nothing to press: it may exist a
