@@ -1,21 +1,19 @@
 import type { ReactNode } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text } from "react-native";
 import { useRouter } from "expo-router";
-import { useMemberDisplayNames } from "@repo/hooks";
 import {
   useRushCompare,
   useRushDuplicate,
-  type RushCompareCell,
   type RushCompareProps,
 } from "@repo/hooks/rush-duplicate";
 import { RUSH_PROSPECT_WORDS as WORDS } from "@repo/hooks/rush-prospect";
 import type { RushProspectThreadProps } from "@repo/hooks/rush-prospect-pane";
 import { prospectPath } from "../shell/places";
-import { color, scrollbar, size, space, text } from "../theme";
+import { color, text } from "../theme";
 import { Button } from "../ui/button";
-import { Face } from "../ui/face";
 import { Sheet } from "../ui/sheet";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { CompareTable } from "./compare-table";
 import { failed } from "./failed";
 import { WarnStrip } from "./warn-strip";
 
@@ -97,27 +95,17 @@ function CompareSheet(props: RushCompareProps) {
     );
   } else {
     body = (
-      <>
-        <View style={[styles.row, styles.heads]}>
-          <View style={styles.label} />
-          <Head name={pair.form.display_name} line={compare.heads.form} />
-          <Head name={pair.added.display_name} line={compare.heads.added} />
-        </View>
-        {/* The rows scroll under the two names, which say whose is whose. */}
-        <ScrollView
-          testID="compare-rows"
-          style={styles.rows}
-          indicatorStyle={scrollbar.indicatorOnPhone}
-        >
-          {compare.rows.map((row) => (
-            <View key={row.key} style={[styles.row, styles.ruled]}>
-              <Text style={[styles.label, styles.labelWords]}>{row.label}</Text>
-              <Cell cell={row.form} />
-              <Cell cell={row.added} />
-            </View>
-          ))}
-        </ScrollView>
-      </>
+      <CompareTable
+        heads={[
+          { name: pair.form.display_name, line: compare.heads.form },
+          { name: pair.added.display_name, line: compare.heads.added },
+        ]}
+        rows={compare.rows.map((row) => ({
+          key: row.key,
+          label: row.label,
+          cells: [row.form, row.added],
+        }))}
+      />
     );
   }
 
@@ -156,84 +144,7 @@ function CompareSheet(props: RushCompareProps) {
   );
 }
 
-/** One prospect at the head of their column: the face, the name, since when. */
-function Head({ name, line }: { name: string; line: string }) {
-  return (
-    <View style={styles.head}>
-      <Face size="medium" name={name} />
-      <Text style={styles.name} numberOfLines={2}>
-        {name}
-      </Text>
-      <Text style={styles.since}>{line}</Text>
-    </View>
-  );
-}
-
-function Cell({ cell }: { cell: RushCompareCell }) {
-  const faces = useMemberDisplayNames();
-  const { text: words, member } = cell;
-  return (
-    <View style={styles.cell}>
-      {member ? (
-        <Face
-          size="small"
-          name={member.name}
-          src={faces.avatarFor(member.id)}
-          tint={faces.avatarTintFor(member.id)}
-        />
-      ) : null}
-      <View style={styles.cellWords}>
-        <Text
-          style={[
-            styles.value,
-            words === null && styles.none,
-            !cell.kept && styles.dropped,
-          ]}
-          accessibilityLabel={
-            cell.kept ? undefined : `${words}, ${WORDS.notKept}`
-          }
-          numberOfLines={3}
-        >
-          {/* May wrap after an @, so a narrow column never splits a word. */}
-          {words?.replaceAll("@", "@\u200b") ?? WORDS.none}
-        </Text>
-        {cell.more ? (
-          <Text style={styles.since}>{WORDS.moreNotes(cell.more)}</Text>
-        ) : null}
-      </View>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[3],
-    paddingVertical: space[2.5],
-  },
-  heads: { alignItems: "flex-start", paddingTop: 0 },
-  rows: { flexGrow: 0, flexShrink: 1 },
-  ruled: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: color.line,
-  },
-  label: { width: size.timeColumn },
-  labelWords: { ...text("meta"), color: color.textMuted },
-  head: { flex: 1, minWidth: 0, gap: space[1] },
-  name: { ...text("label", "semibold"), color: color.text },
-  since: { ...text("meta"), color: color.textMuted },
-  cell: {
-    flex: 1,
-    minWidth: 0,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[2],
-  },
-  cellWords: { flex: 1, minWidth: 0 },
-  value: { ...text("label"), color: color.text },
-  none: { color: color.textFaint },
-  dropped: { color: color.textFaint, textDecorationLine: "line-through" },
   // A row of its own over the two answers, so it is read however far the
   // rows are scrolled.
   line: {

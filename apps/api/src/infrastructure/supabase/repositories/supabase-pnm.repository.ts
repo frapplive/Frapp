@@ -13,10 +13,9 @@ import type {
 } from '#domain/repositories/pnm.repository.interface';
 import type {
   CouncilRecruitmentSeason,
+  MasterList,
   Pnm,
-  PnmCouncilRegistration,
   PnmDuplicateDismissal,
-  PnmInterest,
   PnmMergeResult,
 } from '#domain/entities/pnm.entity';
 
@@ -24,11 +23,8 @@ const SEASON_COLUMNS =
   'council_id, term, opens_at, closes_at, bid_window_opens_at, bid_window_closes_at, status, pnm_retention_days, created_at, updated_at';
 const PNM_COLUMNS =
   'id, school_id, user_id, school_email, email_verified_at, first_name, last_name, preferred_name, class_year, phone, phone_shared, merged_into_id, created_via, created_at, updated_at';
-const REGISTRATION_COLUMNS = 'id, pnm_id, council_id, term, status, created_at';
 /** Rows per page: the server's row cap (`max_rows`, 1000). */
 const PAGE_SIZE = 1000;
-const INTEREST_COLUMNS =
-  'id, pnm_id, chapter_id, registration_id, source, source_label, created_at, withdrawn_at, push_up_email_due_at, push_up_email_attempts';
 
 /**
  * PNM records (#5974, `school-layer.md` § 2.5 and § 4.2 rule 4). Council
@@ -43,16 +39,6 @@ export class SupabasePnmRepository implements IPnmRepository {
     @Inject(SUPABASE_CLIENT)
     private readonly supabase: FrappSupabaseClient,
   ) {}
-
-  async findSeasons(councilId: string): Promise<CouncilRecruitmentSeason[]> {
-    const { data, error } = await this.supabase
-      .from('council_recruitment_seasons')
-      .select(SEASON_COLUMNS)
-      .eq('council_id', councilId)
-      .order('opens_at', { ascending: false });
-    if (error) throw new SupabaseQueryError(error);
-    return data ?? [];
-  }
 
   async findSeason(
     councilId: string,
@@ -81,6 +67,20 @@ export class SupabasePnmRepository implements IPnmRepository {
     return data;
   }
 
+  async findLatestSeason(
+    councilId: string,
+  ): Promise<CouncilRecruitmentSeason | null> {
+    const { data, error } = await this.supabase
+      .from('council_recruitment_seasons')
+      .select(SEASON_COLUMNS)
+      .eq('council_id', councilId)
+      .order('opens_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw new SupabaseQueryError(error);
+    return data;
+  }
+
   async updateSeason(
     councilId: string,
     term: string,
@@ -97,28 +97,18 @@ export class SupabasePnmRepository implements IPnmRepository {
     return data;
   }
 
-  async findRegistrations(
+  async readMasterList(
     councilId: string,
-    term: string,
-  ): Promise<PnmCouncilRegistration[]> {
-    // A withdrawn registrant is off the list (ifc-recruitment.md: the
-    // council stops seeing them). Paged: a big season passes the row cap.
-    return fetchAllPages(
-      (from, to, withCount) =>
-        this.supabase
-          .from('pnm_council_registrations')
-          .select(
-            REGISTRATION_COLUMNS,
-            withCount ? { count: 'exact' } : undefined,
-          )
-          .eq('council_id', councilId)
-          .eq('term', term)
-          .neq('status', 'withdrawn')
-          .order('created_at', { ascending: true })
-          .order('id', { ascending: true })
-          .range(from, to),
-      { pageSize: PAGE_SIZE },
-    );
+    term: string | null,
+    actorUserId: string,
+  ): Promise<MasterList | null> {
+    const { data, error } = await this.supabase.rpc('council_master_list', {
+      p_council_id: councilId,
+      p_term: term,
+      p_actor_user_id: actorUserId,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return data as unknown as MasterList | null;
   }
 
   async findRegistrantIds(
@@ -168,36 +158,6 @@ export class SupabasePnmRepository implements IPnmRepository {
         .in('id', chunk);
       if (error) throw new SupabaseQueryError(error);
       rows.push(...(data ?? []));
-    }
-    return rows;
-  }
-
-  async findInterests(
-    pnmIds: string[],
-    chapterIds: string[],
-    createdBy?: string,
-  ): Promise<PnmInterest[]> {
-    if (!chapterIds.length) return [];
-    const rows: PnmInterest[] = [];
-    for (const chunk of chunkIds([...new Set(pnmIds)])) {
-      rows.push(
-        ...(await fetchAllPages(
-          (from, to, withCount) => {
-            let query = this.supabase
-              .from('pnm_interests')
-              .select(
-                INTEREST_COLUMNS,
-                withCount ? { count: 'exact' } : undefined,
-              )
-              .in('pnm_id', chunk)
-              .in('chapter_id', chapterIds)
-              .is('withdrawn_at', null);
-            if (createdBy) query = query.lte('created_at', createdBy);
-            return query.order('id', { ascending: true }).range(from, to);
-          },
-          { pageSize: PAGE_SIZE },
-        )),
-      );
     }
     return rows;
   }
@@ -293,6 +253,15 @@ export class SupabasePnmRepository implements IPnmRepository {
       .maybeSingle();
     if (candidate.error) throw new SupabaseQueryError(candidate.error);
     return candidate.data !== null;
+  }
+
+  async advanceSeasons(now: Date): Promise<string[]> {
+    const { data, error } = await this.supabase.rpc(
+      'advance_recruitment_seasons',
+      { p_now: now.toISOString() },
+    );
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
   }
 
   async purgeExpired(now: Date): Promise<number> {

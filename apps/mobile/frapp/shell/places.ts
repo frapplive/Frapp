@@ -164,6 +164,15 @@ export const SHELL_PATHS = {
    * your chapters (`(auth)/chapters`).
    */
   councilChapters: "/council-chapters",
+  /**
+   * A council's Recruitment (#8788), pushed from the council's page, as web's
+   * sidebar opens `/recruitment`: that path is a chapter's own here.
+   */
+  councilRecruitment: "/council-recruitment",
+  /** One candidate, pushed over that list: `councilCandidatePath`. */
+  councilCandidate: "/council-candidate",
+  /** One chapter's candidates, pushed over it: `councilRecruitmentChapterPath`. */
+  councilRecruitmentChapter: "/council-recruitment-chapter",
   /** The officer setup checklist (#6563), pushed from its row atop Chat. */
   setup: "/setup",
   whatsNew: "/whats-new",
@@ -327,6 +336,26 @@ export const PROSPECT_PARAM = "prospect";
 /** One prospect's screen, `/prospect?prospect=<id>` (3G8, #7501), pushed from Recruitment. */
 export function prospectPath(candidateId: string): string {
   return `${SHELL_PATHS.prospect}?${PROSPECT_PARAM}=${encodeURIComponent(candidateId)}`;
+}
+
+/** One candidate on a council's list (#8788), as web's `?candidate=`. */
+export const COUNCIL_CANDIDATE_PARAM = "candidate";
+/** The season a link names, on either record's screen. */
+export const COUNCIL_SEASON_PARAM = "season";
+export function councilCandidatePath(
+  candidateId: string,
+  season: string | null = null,
+): string {
+  const path = `${SHELL_PATHS.councilCandidate}?${COUNCIL_CANDIDATE_PARAM}=${encodeURIComponent(candidateId)}`;
+  return season === null
+    ? path
+    : `${path}&${COUNCIL_SEASON_PARAM}=${encodeURIComponent(season)}`;
+}
+
+/** One chapter on it, with everyone who picked it, as web's `?chapter=`. */
+export const COUNCIL_CHAPTER_PARAM = "chapter";
+export function councilRecruitmentChapterPath(chapterId: string): string {
+  return `${SHELL_PATHS.councilRecruitmentChapter}?${COUNCIL_CHAPTER_PARAM}=${encodeURIComponent(chapterId)}`;
 }
 
 /**
@@ -783,6 +812,9 @@ export const CHAPTER_ONLY_PATHS: readonly string[] = [
  */
 export const COUNCIL_ONLY_PATHS: readonly string[] = [
   SHELL_PATHS.councilChapters,
+  SHELL_PATHS.councilRecruitment,
+  SHELL_PATHS.councilCandidate,
+  SHELL_PATHS.councilRecruitmentChapter,
 ];
 
 /** Each quick action's symbol on the plus sheet. */

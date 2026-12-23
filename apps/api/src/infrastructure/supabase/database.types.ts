@@ -533,6 +533,10 @@ export interface Database {
         };
         Returns: Task[];
       };
+      advance_recruitment_seasons: {
+        Args: { p_now: string };
+        Returns: string[];
+      };
       /**
        * `20261112165020` (#714) — a chapter's AI usage in `[p_from, p_to)`, one
        * row per task, provider and model. Bigint columns may arrive as strings.
@@ -936,6 +940,14 @@ export interface Database {
           p_graduation_year: number | null;
         };
         Returns: 'written' | 'other_chapter' | 'not_member' | 'missing';
+      };
+      council_master_list: {
+        Args: {
+          p_council_id: string;
+          p_term: string | null;
+          p_actor_user_id: string;
+        };
+        Returns: Json;
       };
       council_review_facts: {
         Args: { p_council_id: string };
@@ -1545,6 +1557,15 @@ export interface Database {
         Args: { p_session_id: string };
         Returns: boolean;
       };
+      /**
+       * `20261222233411` (#8788) — `returns jsonb`. A council's Recruitment
+       * page in one trip, each person's read logged first. A null term is
+       * the current season.
+       */
+      /**
+       * `20261222233411` (#8788) — `returns setof uuid`. Seasons open and
+       * close on their dates; the councils whose season just opened.
+       */
       /** `20261124223705` (#5974) — `returns jsonb`: `PnmMergeResult`. */
       merge_pnms: {
         Args: {

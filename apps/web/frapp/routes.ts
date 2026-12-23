@@ -20,6 +20,7 @@ export const COUNCIL_ROUTES = [
   "/chat",
   "/messages",
   "/chapters",
+  "/recruitment",
   "/ask",
   "/members",
   "/settings",
@@ -29,11 +30,14 @@ export const COUNCIL_ROUTES = [
 ] as const;
 
 /**
- * Pages only a council's space serves: its Chapters (#7695), which reads
- * `GET /v1/council/chapters`, a council route a chapter is refused. A
+ * Pages only a council's space serves: its Chapters (#7695) and its
+ * Recruitment (#8788), which read council routes a chapter is refused. A
  * chapter that lands there is sent home.
  */
-export const COUNCIL_ONLY_ROUTES: readonly string[] = ["/chapters"];
+export const COUNCIL_ONLY_ROUTES: readonly string[] = [
+  "/chapters",
+  "/recruitment",
+];
 
 /**
  * Pages the welcome rule leaves alone: Settings, where Stripe's checkout

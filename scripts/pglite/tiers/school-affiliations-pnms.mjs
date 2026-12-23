@@ -254,6 +254,128 @@ try {
     [keepS, CH_A],
   );
 
+  // ── The council's master list (20261222233411, #8788) ──
+  const list = (council, term = null, actor = USER) =>
+    fn(`select public.council_master_list($1, $2, $3)`, [council, term, actor]);
+  const reads = async () =>
+    (await one(`select count(*)::int as n from council_pnm_access_log where 'chapters' = any(fields)`)).n;
+  const unapproved = await list(IFC);
+  await db.query(`update chapters set council_verified_at = now() where id = $1`, [IFC]);
+  const mo = (await upsert(SCHOOL, "mo@ats-tier.edu", "Mo", "5550002222")).pnm_id;
+  await interest(mo, CH_A, IFC, "Spring 2027");
+  // Mo is on the list through chapter A, and signed up with chapter B under
+  // the older words: that pick stays chapter B's.
+  await interest(mo, CH_B);
+  await db.query(
+    `insert into rush_candidates (chapter_id, display_name, created_by, pnm_id, origin)
+     values ($1, 'Mo Tier', $2, $3, 'pnm')`,
+    [CH_A, USER, mo],
+  );
+  const bid = async (state) => {
+    await db.query(`update rush_candidates set bid_state = $1 where chapter_id = $2 and pnm_id = $3`, [
+      state, CH_A, mo,
+    ]);
+    return (
+      await one(`select bid_state from pnm_interests where chapter_id = $1 and pnm_id = $2`, [CH_A, mo])
+    ).bid_state;
+  };
+  const bidUp = await bid("extended");
+  const readsBefore = await reads();
+  const live = await list(IFC);
+  const readsAfter = await reads();
+  const moOut = live.people.find((p) => p.id === mo);
+  const alphaOut = live.chapters.find((c) => c.id === CH_A);
+  const bidJoined = await bid("accepted");
+  const moIn = (await list(IFC)).people.find((p) => p.id === mo);
+  await db.query(`delete from rush_candidates where chapter_id = $1 and pnm_id = $2`, [CH_A, mo]);
+  const stillJoined = (await list(IFC)).chapters.find((c) => c.id === CH_A).joined;
+  await fn(`select public.record_pnm_interest($1, $2, 'council_registration', null, $3, 'Spring 2027')`, [mo, CH_B, IFC]);
+  const pickedLater = (await list(IFC)).people.find((p) => p.id === mo).picks.find((k) => k.chapter_id === CH_B);
+  const noTerm = await list(IFC, "Spring 1999");
+  const notCouncil = await list(CH_A);
+  const named = await list(IFC, "Fall 2026");
+
+  // A merge keeps the picks, the earliest form and the bid of both records.
+  const twinS = (await upsert(SCHOOL, "twin-s@ats-tier.edu", "Tia")).pnm_id;
+  const twinL = (await upsert(SCHOOL, "twin-l@ats-tier.edu", "Tia")).pnm_id;
+  await interest(twinS, CH_B, IFC, "Spring 2027");
+  await interest(twinL, CH_A, IFC, "Spring 2027");
+  await db.query(
+    `update pnm_interests set own_form_at = '2026-12-01', bid_state = 'accepted' where pnm_id = $1`,
+    [twinL],
+  );
+  await fn(`select public.merge_pnms($1, $2, $3, $4)`, [IFC, twinS, twinL, USER]);
+  // Chapter A had a card for each record. The one that joined says so, whatever
+  // then happens to the other.
+  const dupS = (await upsert(SCHOOL, "dup-s@ats-tier.edu", "Dee")).pnm_id;
+  const dupL = (await upsert(SCHOOL, "dup-l@ats-tier.edu", "Dee", "5550003333")).pnm_id;
+  for (const [id, state] of [[dupS, "accepted"], [dupL, "extended"]]) {
+    await interest(id, CH_A, IFC, "Spring 2027");
+    await db.query(
+      `insert into rush_candidates (chapter_id, display_name, created_by, pnm_id, origin, bid_state)
+       values ($1, 'Dee Tier', $2, $3, 'pnm', $4)`,
+      [CH_A, USER, id, state],
+    );
+  }
+  await fn(`select public.merge_pnms($1, $2, $3, $4)`, [IFC, dupS, dupL, USER]);
+  const dupBid = async () =>
+    (await one(`select bid_state from pnm_interests where chapter_id = $1 and pnm_id = $2`, [CH_A, dupS])).bid_state;
+  const dupMerged = await dupBid();
+  await db.query(`update rush_candidates set bid_state = 'expired' where pnm_id = $1`, [dupL]);
+  const dupExpired = await dupBid();
+  await db.query(`update rush_candidates set bid_state = 'extended' where pnm_id = $1`, [dupS]);
+  await db.query(`delete from rush_candidates where pnm_id = $1`, [dupL]);
+  const dupLeft = await dupBid();
+  const dupPhone = (await one(`select phone from pnms where id = $1`, [dupS])).phone;
+  await db.query(`delete from rush_candidates where pnm_id = $1`, [dupS]);
+
+  // Last season's pick stays last season's, until they sign up there again.
+  await db.query(
+    `insert into council_recruitment_seasons (council_id, term, opens_at, closes_at, status)
+     values ($1, 'Fall 2027', now() - interval '1 hour', now() + interval '300 days', 'open')`,
+    [IFC],
+  );
+  const ola = (await upsert(SCHOOL, "ola@ats-tier.edu", "Ola")).pnm_id;
+  await interest(ola, CH_A, IFC, "Spring 2027");
+  await interest(ola, CH_B, IFC, "Fall 2027");
+  // Made in the fall, after the spring season's end.
+  await db.query(`update pnm_interests set created_at = now() + interval '90 days' where chapter_id = $1 and pnm_id = $2`, [CH_B, ola]);
+  const olaPicks = async (term) =>
+    (await list(IFC, term)).people.find((p) => p.id === ola).picks.map((k) => k.chapter_id === CH_A ? "A" : "B");
+  const olaFall = await olaPicks("Fall 2027");
+  await interest(ola, CH_A, IFC, "Fall 2027");
+  const olaSeasons = [olaFall, await olaPicks("Fall 2027"), await olaPicks("Spring 2027")];
+  await db.query(`update council_recruitment_seasons set opens_at = now() - interval '9 days', closes_at = now() - interval '1 minute' where term = 'Fall 2027'`);
+  const pastEnd = await interest(ola, CH_B, IFC, "Fall 2027");
+  await db.query(`delete from council_recruitment_seasons where term = 'Fall 2027'`);
+
+  const twin = (await list(IFC)).people.filter((p) => p.last_name === "Tier" && p.first_name === "Tia");
+
+  // Seasons open and close on their dates, and an open one is named each hour.
+  await db.query(
+    `insert into council_recruitment_seasons (council_id, term, opens_at, closes_at, status) values
+       ($1, 'Opens', '2030-01-10', '2030-02-10', 'planned'),
+       ($1, 'Later', '2030-03-01', '2030-04-01', 'planned')`,
+    [IFC_2],
+  );
+  const advance = async (at) =>
+    (await db.query(`select public.advance_recruitment_seasons($1) as id`, [at])).rows.map((r) => r.id);
+  const seasonsOf = async () =>
+    (
+      await db.query(`select status from council_recruitment_seasons where council_id = $1 order by opens_at`, [
+        IFC_2,
+      ])
+    ).rows.map((r) => r.status);
+  await db.exec("begin");
+  const early = (await advance("2030-01-09")).includes(IFC_2);
+  const opened = (await advance("2030-01-10")).includes(IFC_2);
+  const twice = (await advance("2030-01-11")).includes(IFC_2);
+  const midSeason = await seasonsOf();
+  const closed = (await advance("2030-02-10")).includes(IFC_2);
+  const afterSeason = await seasonsOf();
+  await db.exec("rollback");
+  const seasons = [early, opened, twice, closed, midSeason, afterSeason];
+
   // ── Append-only log ──
   await db.query(
     `insert into council_pnm_access_log (council_id, actor_user_id, pnm_id, fields)
@@ -348,7 +470,12 @@ try {
           ('public.record_pnm_interest(uuid, uuid, text, text, uuid, text)'),
           ('public.merge_pnms(uuid, uuid, uuid, uuid)'),
           ('public.delete_pnm(uuid)'),
-          ('public.purge_expired_pnms(timestamptz)')
+          ('public.purge_expired_pnms(timestamptz)'),
+          ('public.push_up_candidate_bid()'),
+          ('public.pnm_chapter_bid(uuid, uuid)'),
+          ('public.interest_form_names_chapters(text)'),
+          ('public.council_master_list(uuid, text, uuid)'),
+          ('public.advance_recruitment_seasons(timestamptz)')
         ) as f(name)
        where r.rolname in ('anon', 'authenticated')
          and has_function_privilege(r.rolname, f.name, 'execute')`)
@@ -435,6 +562,60 @@ try {
       name: "an interest sent to a merged record lands on the survivor",
       got: [reason(viaLoser), viaLoser.pnm_id === pnm],
       want: ["ok", true],
+    },
+    {
+      name: "a council Frapp hasn't approved gets its season and chapters, and nobody on them (test 8)",
+      got: [unapproved.season?.term, unapproved.people, unapproved.chapters.length > 0,
+            unapproved.chapters.every((c) => c.interested === 0 && c.bids === 0)],
+      want: ["Spring 2027", [], true, true],
+    },
+    {
+      name: "the master list shows each pick and its form, counts a bid out, and never carries a phone (test 14)",
+      got: [moOut.picks.map((k) => [k.chapter_id === CH_A, k.label, k.form_at !== null, k.joined]),
+            moOut.has_phone, JSON.stringify(live).includes("5550002222"),
+            JSON.stringify(live.people).includes("bid_state"), alphaOut.bids_out, alphaOut.joined],
+      want: [[[true, "tabling-quad", true, false]], true, false, false, 1, 0],
+    },
+    {
+      name: "a pick that was never sent up stays the chapter's until it is",
+      got: [moOut.picks.length, Boolean(pickedLater), pickedLater?.joined],
+      want: [1, true, false],
+    },
+    {
+      name: "a read of the list logs one row per person on it",
+      got: readsAfter - readsBefore,
+      want: live.people.length,
+    },
+    {
+      name: "a bid goes up as its state, joining is shown by name, and outlives the chapter's card",
+      got: [bidUp, bidJoined, moIn.picks[0].joined, stillJoined],
+      want: ["extended", "accepted", true, 1],
+    },
+    {
+      name: "the list answers a named season, and nothing for a chapter or a season it lacks",
+      got: [named.season.term, named.people.length, noTerm, notCouncil],
+      want: ["Fall 2026", 0, null, null],
+    },
+    {
+      name: "a merge keeps both records' picks, forms and who joined",
+      got: [twin.length, twin[0]?.picks.length, twin[0]?.picks.find((k) => k.chapter_id === CH_A)?.joined,
+            twin[0]?.picks.find((k) => k.chapter_id === CH_A)?.form_at?.slice(0, 10)],
+      want: [1, 2, true, "2026-12-01"],
+    },
+    {
+      name: "after a merge the bid furthest along stands, and an empty phone is filled",
+      got: [dupMerged, dupExpired, dupLeft, dupPhone],
+      want: ["accepted", "accepted", "extended", "5550003333"],
+    },
+    {
+      name: "a pick counts in its own season until they sign up there again, and none after its end",
+      got: [olaSeasons, pastEnd.reason],
+      want: [[["B"], ["A", "B"], ["A"]], "season_closed"],
+    },
+    {
+      name: "a season opens and closes on its dates, and its council is named while it's open",
+      got: seasons,
+      want: [false, true, true, false, ["open", "planned"], ["closed", "planned"]],
     },
     {
       name: "council_pnm_access_log refuses update and delete",
