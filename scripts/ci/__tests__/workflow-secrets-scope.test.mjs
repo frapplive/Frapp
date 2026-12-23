@@ -329,7 +329,7 @@ describe("workflow secrets scope (#2518)", () => {
     assert.ok(gate.triggers.includes("pull_request"), "its pull_request trigger must be seen");
     assert.deepEqual(
       gate.jobs.map((j) => j.id).sort(),
-      ["migration-drift", "migration-order", "migration-replay"],
+      ["migration-order", "migration-replay"],
     );
 
     // The one expression-named environment rule B admits, and its two

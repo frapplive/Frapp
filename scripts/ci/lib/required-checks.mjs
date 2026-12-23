@@ -161,10 +161,10 @@ export const CI_CHECKS = [...RUNNING_CHECKS, ...Object.keys(MOVED_CHECKS)];
 // because it feeds `ALL_REQUIRED_CHECKS`.
 export const DOCS_CHECKS = [];
 
-// Checks emitted by .github/workflows/migration-drift-gate.yml. `migration-drift`
-// is NOT here on purpose: it judges staging against `main`, which a PR cannot
-// change, so requiring it froze the repo in #1373
-// (docs/ops/github-branch-protection-runbook.md § Required Status Checks).
+// Checks emitted by .github/workflows/migration-drift-gate.yml. Each judges the
+// migrations the change adds. A check of whether a database is behind `main`
+// doesn't belong here: a PR cannot change that answer, so requiring one froze the
+// repo in #1373 (docs/ops/github-branch-protection-runbook.md § Required Status Checks).
 export const DRIFT_CHECKS = [
   // No migration this change introduces sorts before a version staging or
   // production has already applied; the Supabase CLI refuses that outright

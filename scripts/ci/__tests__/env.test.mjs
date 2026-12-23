@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { requireEnv, SECRETS_RUNBOOK } from "../lib/env.mjs";
+import { requireEnv } from "../lib/env.mjs";
 
 /** Captures what the helper said and whether it tried to exit. */
 function spy(env) {
@@ -43,8 +43,8 @@ describe("requireEnv", () => {
     assert.equal(s.exitedWith(), 1);
   });
 
-  // The 13 identical copies printed `Error: `; only the drift gate emitted a
-  // GitHub Actions annotation. Both behaviours survive, selected by the environment.
+  // The identical copies printed `Error: `; one emitted a GitHub Actions
+  // annotation. Both behaviours survive, selected by the environment.
   it("uses the plain prefix outside GitHub Actions", () => {
     const s = spy({});
     s.value("TOKEN");
@@ -58,9 +58,11 @@ describe("requireEnv", () => {
     assert.ok(s.logs[0].startsWith("::error::"));
   });
 
-  it("appends the hint, preserving the drift gate's runbook pointer", () => {
+  it("appends the hint", () => {
     const s = spy({});
-    s.value("SUPABASE_ACCESS_TOKEN", { hint: SECRETS_RUNBOOK });
+    s.value("SUPABASE_ACCESS_TOKEN", {
+      hint: "See docs/internal/environment/SECRETS_MANAGEMENT.md.",
+    });
     assert.match(s.logs[0], /SECRETS_MANAGEMENT\.md/);
   });
 });

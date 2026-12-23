@@ -7,7 +7,7 @@ name: Migration snapshot
 # `migration-drift-gate.yml` runs on `pull_request`. For a same-repository PR,
 # GitHub runs the workflow definitions from the PR's own branch, so whatever a
 # PR job can read, anyone who can push a branch can read, by editing that
-# workflow or adding one. Its three jobs used to inject Infisical `prod` for a
+# workflow or adding one. Its jobs used to inject Infisical `prod` for a
 # single read, `GET /v1/projects/{ref}/database/migrations`, and the
 # account-level `SUPABASE_ACCESS_TOKEN` that answered it then also drove
 # production. Now this workflow makes the read, and the PR jobs download what
@@ -38,7 +38,7 @@ name: Migration snapshot
 # `_mobile-build.yml` also dispatches this as its store build starts (#3111). The 4-hourly schedule is a backstop
 # for applies made outside those workflows (`docs/ops/database/drift-and-ordering.md` repairs).
 # Off `main`, the required gates wait for a snapshot newer than the latest
-# finished deploy, then refuse the stale one
+# finished Deploy production run, then refuse the stale one
 # (`.github/actions/download-migration-snapshot`, `on-stale`; its header sets
 # how long they wait), with an age limit of
 # `DEFAULT_MAX_AGE_HOURS` (`scripts/ci/lib/migration-snapshot.mjs`) as backstop.
