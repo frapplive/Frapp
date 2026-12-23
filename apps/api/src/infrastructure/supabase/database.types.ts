@@ -141,7 +141,6 @@ import type {
   PhotoAlbumSummary,
   PledgeClass,
   PledgeClassAssignment,
-  PledgeClassRow,
   Pnm,
   PnmCouncilRegistration,
   PnmDuplicateDismissal,
@@ -306,7 +305,7 @@ export interface Database {
       chapter_groups: TableDefinition<ChapterGroup>;
       chapter_interest_form_labels: TableDefinition<ChapterInterestFormLabel>;
       chapter_interest_forms: TableDefinition<ChapterInterestForm>;
-      chapter_pledge_classes: TableDefinition<PledgeClassRow>;
+      chapter_pledge_classes: TableDefinition<PledgeClass>;
       chapter_points_config: TableDefinition<ChapterPointsConfig>;
       chapter_release_rings: TableDefinition<ChapterReleaseRing>;
       chapter_service_config: TableDefinition<ChapterServiceConfig>;

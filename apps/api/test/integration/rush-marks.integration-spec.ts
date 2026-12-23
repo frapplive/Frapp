@@ -219,7 +219,6 @@ describeIntegration('Marking prospects against live Postgres', () => {
       bid_status: 'extended',
       bid_extended_at: expect.any(String) as string,
       bid_extended_by: recruiter.id,
-      bid_expires_at: null,
       stage: 'met',
     });
 

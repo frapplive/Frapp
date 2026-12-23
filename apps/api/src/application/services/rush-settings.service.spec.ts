@@ -69,13 +69,10 @@ describe('RushSettingsService', () => {
         row = {
           chapter_id,
           stale_days: 7,
-          bid_expiry_days: 7,
           new_member_role_id: null,
           contacts_role_id: null,
           card_channel_id: null,
           card_channel_warned_at: null,
-          new_member_class_id: null,
-          bid_night_screen: true,
           vote_role_ids: null,
           vote_quorum_percent: 50,
           vote_pass_percent: 67,
