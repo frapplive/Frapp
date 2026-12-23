@@ -761,11 +761,12 @@ describe("photos waiting in the box", () => {
       expect(document.querySelector('[data-part="status"]')).toBeNull();
       expect(screen.getByRole("listitem")).toBeInTheDocument();
       hooks.mint.mockClear();
-      fireEvent.click(
-        screen.getByRole("button", {
-          name: COMPOSER_WORDS.uploadFailed("beach.png"),
-        }),
-      );
+      const retry = screen.getByRole("button", {
+        name: COMPOSER_WORDS.uploadFailed("beach.png"),
+      });
+      // Still grey: the layer it stands on takes no clicks once it fades.
+      expect(retry.parentElement).toHaveClass("fr:opacity-shown");
+      fireEvent.click(retry);
       await waitFor(() => expect(hooks.mint).toHaveBeenCalledOnce());
     },
   );
