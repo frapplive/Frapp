@@ -6,6 +6,7 @@ import {
   splitDueEntry,
 } from "@repo/formatting";
 import {
+  midSentence,
   MINUTES_DRAFT_COPY,
   noTaskRepeatDraft,
   TASK_EXTENSION_COPY,
@@ -728,7 +729,7 @@ export function taskFormSeriesLine(draft: TaskFormDraft): string {
   const first = entry ? taskFirstDue(entry, draft.repeat.timeZone) : null;
   if (!first || draft.repeat.preset === "NONE") return `${name} repeats.`;
   const summary = taskRepeatSummary(draft.repeat, first);
-  return `${name} repeats ${summary.charAt(0).toLowerCase()}${summary.slice(1)}.`;
+  return `${name} repeats ${midSentence(summary)}.`;
 }
 
 /** Proof's three answers, as the board writes them. */

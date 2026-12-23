@@ -10,7 +10,7 @@ import {
 import { SHAPE_WORDS } from "@repo/validation";
 import { useShape } from "../shape";
 import { cn } from "../ui/cn";
-import { FILLED_FIELD_CLASS } from "../ui/filled-field";
+import { FIELD_LINE_CLASS, FIELD_REST_CLASS } from "../ui/filled-field";
 import { RadioGroup, RadioRow } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { settingMark } from "@repo/hooks/settings-search";
@@ -54,7 +54,11 @@ function ShapePreview({ set }: { set: ShapeSetName }) {
         />
         <span
           data-part="field"
-          className={cn("fr:h-6 fr:min-w-0 fr:flex-1", FILLED_FIELD_CLASS)}
+          className={cn(
+            "fr:h-6 fr:min-w-0 fr:flex-1",
+            FIELD_LINE_CLASS,
+            FIELD_REST_CLASS,
+          )}
         />
       </div>
     </div>

@@ -38,7 +38,7 @@ The old text is in Git history at `89bcc2a`.
 | `--control-edge` | `rgba(255,255,255,.40)` | The edge that identifies a control: a field, a select, the Secondary button, a switch's off track |
 
 - A border is white at a low alpha, never a fixed hex, because an opaque border tuned for one surface breaks on the others.
-- A control's edge clears 3:1 on its own fill and on every surface it sits on (WCAG 1.4.11), because a field's fill alone is too close to the page to show where to press. The live screens hold the same floor with `field-edge` and `control-edge`.
+- A control's edge clears 3:1 on its own fill and on every surface it sits on (WCAG 1.4.11), because a field's fill alone is too close to the page to show where to press. The live screens hold the same floor where they draw an edge: a composer's (`field-edge`) and an empty dropdown's (`control-edge`). Their grey controls draw none at rest (Paul, #8315, and 2026-12-22 for web's text fields), so there the label and the words, at 4.5:1, say where to press ([`frapp-ui.md` § Three looks](frapp-ui.md#three-looks)).
 
 ---
 

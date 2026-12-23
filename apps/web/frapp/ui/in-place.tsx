@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { cn } from "./cn";
-import { FILLED_SHAPE_CLASS } from "./filled-field";
+import { FIELD_BOX_CLASS } from "./filled-field";
 import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { growField } from "./grow-field";
 import { HoverWord } from "./hover-word";
@@ -23,19 +23,18 @@ type LucideIcon = (typeof S)[keyof typeof S];
  * drawn: the same inset and edges whether it reads or is being typed in, so
  * starting to type moves no word (Paul, 2026-12-16: "I don't want to watch
  * my app redraw the whole screen just to edit the title"). It is a filled
- * field, as Material 3 draws one and as every field here does
- * (`filled-field.ts`): a tint with rounded top corners and a line under it,
- * never an outline (Paul, 2026-12-16: "clicking on it shows the
- * box in a different tint and a line under it in the chapter's accent").
+ * field, as every field here is (`filled-field.ts`): a fill, and the
+ * chapter's colour on its edge while it is typed in. A box rather than a
+ * pill, since a name or a description wraps. It hangs out past the page's
+ * edge by its inset and its own edge, so its words stay in line with the rest.
  */
 const BOX_CLASS = cn(
-  "fr:-mx-2 fr:flex fr:items-start fr:gap-2 fr:px-2 fr:py-0.5 fr:text-left fr:font-sans",
-  FILLED_SHAPE_CLASS,
+  "fr:relative fr:-left-px fr:-mx-2.5 fr:flex fr:items-start fr:gap-2 fr:px-2.5 fr:py-0.5 fr:text-left fr:font-sans",
+  FIELD_BOX_CLASS,
 );
 
 /**
- * While it reads: a hover tints it, draws a faint line under it and shows
- * the pencil, and the cursor is the text cursor, so a person can see it can
+ * While it reads: a hover fills it and shows the pencil, and the cursor is the text cursor, so a person can see it can
  * be changed before pressing it (Paul, 2026-12-16: hovering over it should
  * "indicate that it's editable in place"). It is as wide as its words, so
  * the tint and its hover word sit on what is pointed at. While its popover
@@ -44,15 +43,15 @@ const BOX_CLASS = cn(
  */
 const READ_CLASS = cn(
   BOX_CLASS,
-  "fr:group fr:w-fit fr:max-w-full fr:cursor-text fr:border-transparent fr:bg-transparent fr:transition-colors fr:hover:border-line-strong fr:hover:bg-fill-hover fr:data-[state=open]:border-accent-primary fr:data-[state=open]:bg-fill-active",
+  "fr:group fr:w-fit fr:max-w-full fr:cursor-text fr:border-transparent fr:bg-transparent fr:transition-colors fr:hover:bg-fill-control fr:data-[state=open]:border-accent-text fr:data-[state=open]:bg-fill-control",
   FOCUS_CLASS,
   REACH_CLASS,
 );
 
-/** While it is typed in: the tint, and the chapter's colour under it. */
+/** While it is typed in: the fill, and the chapter's colour on its edge. */
 const EDIT_CLASS = cn(
   BOX_CLASS,
-  "fr:cursor-text fr:border-accent-primary fr:bg-fill-active fr:text-text",
+  "fr:cursor-text fr:bg-fill-control fr:text-text",
 );
 
 /** The field inside the edit box: the box draws everything. */
@@ -306,7 +305,11 @@ export function InPlaceText({
     return (
       <div className="fr:flex fr:min-w-0 fr:flex-col fr:gap-1">
         <div
-          className={cn(EDIT_CLASS, textClassName)}
+          className={cn(
+            EDIT_CLASS,
+            problem ? "fr:border-bad-edge" : "fr:border-accent-text",
+            textClassName,
+          )}
           onPointerDown={(event) => {
             // A press on the tint, past the words, still types in them.
             if (event.target === event.currentTarget) {

@@ -148,8 +148,6 @@ const styles = StyleSheet.create({
     flex: 1,
     height: space[6],
     borderRadius: radius.field,
-    borderWidth: 1,
-    borderColor: color.fieldEdge,
-    backgroundColor: color.fillField,
+    backgroundColor: color.fillControl,
   },
 });

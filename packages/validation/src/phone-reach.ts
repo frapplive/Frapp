@@ -11,6 +11,7 @@
  */
 
 import { BIRTHDAY_MONTH_NAMES } from "./birthday";
+import { midSentence } from "./mid-sentence";
 import { canAllOfAny, MEMBER_JOINED_AUDIENCE } from "./permissions";
 
 /**
@@ -198,7 +199,7 @@ export function phoneReachSummary(reach: PhoneReach): string {
     return device ? `${device}, notifications not reported yet` : stateText;
   }
   if (!device) return stateText;
-  return `${device}, ${stateText.charAt(0).toLowerCase()}${stateText.slice(1)}`;
+  return `${device}, ${midSentence(stateText)}`;
 }
 
 /** "Last opened November 18", or `null` when web only or the date is bad. */

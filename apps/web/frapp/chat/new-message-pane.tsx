@@ -39,13 +39,9 @@ import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { useChatViewerId } from "@/lib/chat/viewer-id";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Chip } from "../ui/chip";
+import { ChipField } from "../ui/chip-field";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
-import {
-  FILLED_FIELD_CLASS,
-  FILLED_FOCUS_WITHIN_CLASS,
-  FILLED_HOVER_WITHIN_CLASS,
-} from "../ui/filled-field";
 import { Face } from "../ui/face";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
@@ -332,19 +328,7 @@ export function NewMessagePane({
         onClose={back ? undefined : onClose}
       />
       <div className={cn("fr:shrink-0", edgeClass)}>
-        {/* A press anywhere in the field is a press in its box. Under a
-            finger each chip's X reaches 9 above and below its chip and 8
-            past its edge (`REACH_CLASS`), so the gaps open to keep two
-            reaches, or a reach and the field, from overlapping (#6940). */}
-        <div
-          onClick={() => input.current?.focus()}
-          className={cn(
-            "fr:flex fr:min-h-control-large fr:cursor-text fr:flex-wrap fr:items-center fr:gap-1.5 fr:pointer-coarse:gap-x-2 fr:pointer-coarse:gap-y-4.5 fr:px-3 fr:py-1.5",
-            FILLED_FIELD_CLASS,
-            FILLED_HOVER_WITHIN_CLASS,
-            FILLED_FOCUS_WITHIN_CLASS,
-          )}
-        >
+        <ChipField inputRef={input}>
           <span
             aria-hidden="true"
             className="fr:pr-1 fr:text-label fr:text-text-muted"
@@ -392,7 +376,7 @@ export function NewMessagePane({
             onKeyDown={onKeyDown}
             className="fr:h-chip fr:min-w-16 fr:flex-1 fr:border-0 fr:bg-transparent fr:p-0 fr:font-sans fr:text-body fr:text-text fr:outline-none fr:placeholder:text-text-faint"
           />
-        </div>
+        </ChipField>
       </div>
       <p role="status" aria-live="polite" className="fr:sr-only">
         {searching && peopleReady

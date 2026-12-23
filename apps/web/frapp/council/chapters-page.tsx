@@ -50,7 +50,7 @@ import {
   OPTION_EMPTY_CLASS,
   OPTION_LIST_CLASS,
   OPTION_ROW_CLASS,
-  OPTION_SEARCH_CLASS,
+  OptionSearch,
 } from "../ui/picker";
 import { Popover } from "../ui/popover";
 import { Group, Row } from "../ui/row";
@@ -466,11 +466,10 @@ function InviteChapterPicker({
           shouldFilter={false}
           className="fr:outline-none"
         >
-          <Command.Input
+          <OptionSearch
             value={query}
             onValueChange={setQuery}
             placeholder={COPY.findChapter}
-            className={OPTION_SEARCH_CLASS}
           />
           <Command.List className={OPTION_LIST_CLASS}>
             <Command.Empty className={OPTION_EMPTY_CLASS}>

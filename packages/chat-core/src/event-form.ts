@@ -30,6 +30,7 @@ import {
   eventEditKeepsAttendance,
   eventTakesAttendance,
   eventTiming,
+  midSentence,
   noRepeatDraft,
   othersInvitedForCreate,
   peopleForCreate,
@@ -1270,7 +1271,7 @@ export function eventFormSeriesLine(draft: EventFormDraft): string {
   const start = localDateTimeToIso(draft.date, draft.startTime || "00:00");
   if (!start || draft.repeat.preset === "NONE") return `${name} repeats.`;
   const summary = repeatSummary(draft.repeat, new Date(start));
-  return `${name} repeats ${summary.charAt(0).toLowerCase()}${summary.slice(1)}.`;
+  return `${name} repeats ${midSentence(summary)}.`;
 }
 
 /** What saving Edit does, decided before anything is sent. */

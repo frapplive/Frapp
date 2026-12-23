@@ -8,7 +8,7 @@ import {
 import { errorToast } from "../ui/toast";
 
 /**
- * Upload a meeting transcript on the web (#8045 step 5): a hidden file input
+ * Upload a transcript on the web (#8045 step 5): a hidden file input
  * that takes a `.txt`, `.vtt`, `.srt` or `.md` a video call exported, checks
  * and cleans it with the shared `readMeetingTranscriptFile` (the phone runs
  * the same), and hands its words on. A file it can't take is a toast; the

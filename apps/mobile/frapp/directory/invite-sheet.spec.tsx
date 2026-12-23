@@ -82,6 +82,7 @@ import {
   type RushInviteProspect,
 } from "@repo/hooks/rush-invite";
 import { COPY_STATE_WORDS } from "@repo/hooks/use-copy-state";
+import { CONTROL_WORDS } from "@repo/validation";
 import { InviteSheet } from "@/frapp/directory/invite-sheet";
 import { InvitedList } from "@/frapp/directory/invited-list";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -132,15 +133,23 @@ describe("inviting on the phone", () => {
     await draw(<InviteSheet open onClose={vi.fn()} chapterName="Northfield" />);
     expect(text()).toContain(WORDS.inviteTo("Northfield"));
     await act(async () => field().props.onChangeText("owen@example.edu "));
+    await act(async () => field().props.onChangeText("liam.ortiz@"));
+    // Still being typed: nothing is said in red yet.
+    expect(text()).not.toContain(WORDS.notAnAddress);
     await act(async () => field().props.onChangeText("liam.ortiz@ "));
     expect(text()).toContain("owen@example.edu");
     expect(text()).toContain(WORDS.notAnAddress);
-    await press(WORDS.send(0));
+    // The next one is half typed: only the one taken is said to be wrong.
+    await act(async () => field().props.onChangeText("sam"));
+    expect(text()).toContain(WORDS.notAnAddress);
+    expect(text()).not.toContain(WORDS.notAddresses(2));
+    await act(async () => field().props.onChangeText(""));
+    await press(WORDS.send);
     expect(state.send).not.toHaveBeenCalled();
 
     await press(WORDS.removeAddress("liam.ortiz@"));
     expect(text()).toContain("New Member");
-    await press(WORDS.send(1));
+    await press(WORDS.send);
     expect(state.send).toHaveBeenCalledWith(
       { role: "New Member", extraRoles: [], emails: ["owen@example.edu"] },
       expect.anything(),
@@ -151,17 +160,17 @@ describe("inviting on the phone", () => {
     await draw(<InviteSheet open onClose={vi.fn()} chapterName="Northfield" />);
     expect(tree!.root.findByType(Sheet).props.cancel).toBe(true);
     await press(/^New Member/);
-    expect(text()).toContain(WORDS.baseRole);
-    expect(text()).toContain(WORDS.inviteRoles);
-    // The roles are a step inside the invite: its way back is the link
-    // under the title, so the head draws no Cancel that would close it all.
+    expect(text()).toContain(WORDS.noneOfThese);
+    expect(text()).toContain(WORDS.otherRoles);
+    // The roles are a step inside the invite: the head's arrow and Done lead
+    // back to it, so it draws no Cancel that would close it all.
     expect(tree!.root.findByType(Sheet).props.cancel).toBe(false);
     await press("Alumni");
     await press("Social Chair");
-    await press(WORDS.inviteTo("Northfield"));
+    await press(WORDS.done);
     expect(text()).toContain("Alumni, Social Chair");
     await act(async () => field().props.onChangeText("owen@example.edu "));
-    await press(WORDS.send(1));
+    await press(WORDS.send);
     expect(state.send).toHaveBeenCalledWith(
       {
         role: "Alumni",
@@ -175,12 +184,12 @@ describe("inviting on the phone", () => {
   it("joins with no base role as the roles ticked, Everyone beside them", async () => {
     await draw(<InviteSheet open onClose={vi.fn()} chapterName="Northfield" />);
     await press(/^New Member/);
-    await press(WORDS.noBaseRole);
+    await press(WORDS.noneOfThese);
     await press("Social Chair");
-    await press(WORDS.inviteTo("Northfield"));
+    await press(CONTROL_WORDS.back);
     expect(text()).toContain("Social Chair");
     await act(async () => field().props.onChangeText("owen@example.edu "));
-    await press(WORDS.send(1));
+    await press(WORDS.send);
     expect(state.send).toHaveBeenCalledWith(
       // The first tick is the invite's own role; the redeem adds Everyone.
       {
@@ -233,6 +242,7 @@ describe("inviting on the phone", () => {
     expect(Clipboard.setStringAsync).toHaveBeenCalledWith(
       expect.stringContaining("secret-token"),
     );
+    expect(text()).toMatch(/The link works until /);
     // The button itself says so, not only a toast (#8554).
     expect(find(COPY_STATE_WORDS.copied)).toBeTruthy();
   });
@@ -320,7 +330,7 @@ describe("inviting from a prospect's page", () => {
     expect(find(/^Alumni/)).toBeTruthy();
     // What it opened with isn't the member's own work: a close asks nothing.
     expect(tree!.root.findByType(Sheet).props.changed).toBe(false);
-    await press(WORDS.send(1));
+    await press(WORDS.send);
     expect(state.send).toHaveBeenCalledWith(
       {
         role: "Alumni",
@@ -351,12 +361,12 @@ describe("inviting from a prospect's page", () => {
       field().props.onChangeText("owen@example.edu, oscar@example.edu "),
     );
     expect(line()).not.toHaveLength(0);
-    await press(WORDS.send(2));
+    await press(WORDS.send);
     expect(state.send).not.toHaveBeenCalled();
     await press(WORDS.removeAddress("oscar@example.edu"));
     expect(line()).toHaveLength(0);
     expect(tree!.root.findByType(Sheet).props.changed).toBe(true);
-    await press(WORDS.send(1));
+    await press(WORDS.send);
     expect(state.send).toHaveBeenCalledWith(
       expect.objectContaining({ emails: ["owen@example.edu"] }),
       expect.anything(),
@@ -383,8 +393,8 @@ describe("inviting from a prospect's page", () => {
     await drawFor();
     // It works once, so it isn't the link anyone can join with.
     expect(text()).toContain(RUSH_INVITE_LINK_TITLE);
-    expect(text()).not.toContain(WORDS.linkTitle);
     await press(WORDS.makeLink);
+    expect(text()).toMatch(/One-time link, works until \w+, December \d+/);
     expect(state.makeOwnLink).toHaveBeenCalledWith({
       role: "Alumni",
       extraRoles: [],
@@ -400,7 +410,7 @@ describe("inviting from a prospect's page", () => {
     await drawFor({ email: null, role: null });
     expect(field().props.placeholder).toBe(RUSH_INVITE_ADDRESS_HINT);
     expect(find(/^New Member/)).toBeTruthy();
-    await press(WORDS.send(0));
+    await press(WORDS.send);
     expect(state.send).not.toHaveBeenCalled();
   });
 });
