@@ -9,7 +9,7 @@ The rules for the tracker: what an issue's state, labels and text mean, how to f
   - What a person asked for in their own chat goes straight to the Backlog with a priority: Paul's always, anyone else's when it is ready to build and needs no decision only Paul can make (Paul, 2026-11-09).
   - A `/next` run may file and claim a defect it found on its own branch.
   - `/next <N>` on a `triage` issue is the triage decision, so that run promotes the issue as it claims it.
-- `routine-state` issues are the routines' memory and `incident` issues are live alerts. Neither is ever claimed as work. An incident closes itself when the fault is fixed ([`alert-routing.md` § Escalation](../ops/alert-routing.md#escalation)).
+- `routine-state` issues are the routines' memory and `incident` issues are live alerts. Neither is ever claimed as work. An incident closes itself when the fault is fixed (`frapp-internal/alerts/who-gets-paged.mdx`).
 - The pull request that does the work closes the issue, with `Fixes #N` in its body, one line per issue. GitHub ignores the title.
 - Never write a closing verb (`close`, `fix`, `resolve` and their forms) next to an issue number you don't mean to close. "Does not close #N" closes it. Write "Leaves the store name on its own issue (N)" instead.
 - GitHub closes the issue only on a merge into `main`. A pull request merged into another branch closes nothing and ships nothing ([why](pr-babysitting.md#ci-branch-filters-a-pr-runs-ci-only-against-main)).

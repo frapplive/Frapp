@@ -16,7 +16,7 @@ export type AskTraceSummary = Pick<
  * Storage for Ask traces and the thumbs on them (#4902). Nothing here reads
  * a trace back for a member: the one read a route makes is "is this ask
  * yours", and the Frapp team reads the rest from the database
- * (`docs/ops/ask-answer-quality.md`).
+ * (`frapp-internal/ai-records/ask-quality.mdx`).
  */
 export interface IAskTraceRepository {
   /**

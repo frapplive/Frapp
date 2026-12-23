@@ -15,7 +15,7 @@
 //
 // This is the in-repo backup monitor. The Sentry 60s check on the same URL
 // exists since 2026-11-12 (`10936567`, created at the owner's request); it uses
-// the free plan's one uptime monitor. See docs/ops/alert-routing.md § API uptime.
+// the free plan's one uptime monitor. See frapp-internal/alerts/critical-alerts.mdx § API uptime.
 //
 // Semantics: the pure functions below. Unit tests:
 // `scripts/ci/__tests__/production-uptime.test.mjs`.
@@ -148,7 +148,7 @@ function buildAlertIssueBody({ result, url, runUrl }) {
     "",
     "Watch `/health/ready`, not `/health`. `/health` is the liveness check and is specified to always 2xx while the process is up, so a 200 there does not clear a degraded dependency.",
     "",
-    "See `docs/ops/incident-response.md` § API down.",
+    "See `frapp-internal/alerts/incident-response.mdx` § API down.",
     "",
     result.bodyText ? `Body:\n\n\`\`\`\n${snippet(result.bodyText)}\n\`\`\`` : "",
     runUrl ? `Run: ${runUrl}` : "",

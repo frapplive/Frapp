@@ -391,7 +391,7 @@ test("the scan catches a bare eas command in a fence and ignores prose, comments
 test("no doc, spec or skill tells anyone to run a bare `eas` command", () => {
   const offenders = [];
   const files = trackedMarkdown("docs", "spec", ".claude", ".github", "apps/mobile");
-  assert.ok(files.includes("docs/ops/deployment/mobile.md"), "the scan sees the EAS setup doc");
+  assert.ok(files.includes("apps/mobile/README.md"), "the scan sees the phone app's README");
   for (const file of files) {
     for (const hit of bareEasInFences(readFileSync(join(REPO, file), "utf8"))) {
       offenders.push(`${file}:${hit.line}: ${hit.text}`);

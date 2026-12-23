@@ -12,9 +12,9 @@ How to do the common jobs in this repo.
 | [Testing](testing.md) | Write and run tests |
 | [Accessibility testing](accessibility-testing.md) | Check a screen for accessibility |
 | [Demo data & screenshots](demo-data.md) | Seed the demo or App Review chapter, and take screenshots |
-| [Developer console](developer-console.md) | Run and change `console.frapp.live` |
+| Developer console (`frapp-internal/console/index.mdx`) | Run and change `console.frapp.live` |
 | [Handing work between Claude accounts](agent-handoff.md) | Get an agent in another account to do work |
-| [The console's hub chat](console-hub.md) | Set up the chat that steers the agents |
+| The console's hub chat (`frapp-internal/console/hub.mdx`) | Set up the chat that steers the agents |
 | [Contributing](../../CONTRIBUTING.md) | Open a pull request |
 
 Where a new doc goes: [`DOCUMENTATION_CONVENTIONS.md`](../internal/DOCUMENTATION_CONVENTIONS.md).

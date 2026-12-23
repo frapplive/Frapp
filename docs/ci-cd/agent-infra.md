@@ -9,9 +9,9 @@ Where to look for the rest:
 | --- | --- |
 | What a workflow does and when it runs | The comment at the top of its file in `.github/workflows/` |
 | Required checks | [`required-checks.mjs`](../../scripts/ci/lib/required-checks.mjs) |
-| Applying branch protection (a person's job) | [`github-branch-protection-runbook.md`](../ops/github-branch-protection-runbook.md) |
-| The order a deploy runs in | [`ci-cd.md` § How Deployments Are Gated](../ops/deployment/ci-cd.md#how-deployments-are-gated) |
-| What an open `incident` alert means and when it clears | [`alert-routing.md`](../ops/alert-routing.md#automated-github-issue-alerts) |
+| Applying branch protection (a person's job) | `frapp-internal/releases/branch-protection.mdx` |
+| The order a deploy runs in | `frapp-internal/releases/staging-deploy.mdx` § How Deployments Are Gated |
+| What an open `incident` alert means and when it clears | `frapp-internal/alerts/watchdogs.mdx` |
 | Infisical syncs | [`SECRETS_MANAGEMENT.md` § 5](../internal/environment/SECRETS_MANAGEMENT.md#5-configure-secret-syncs) |
 | Provider credentials a session may carry | [`AGENT_CREDENTIALS.md`](../internal/environment/AGENT_CREDENTIALS.md) |
 | Reading Vercel, Supabase, Infisical or Google state | [`infrastructure-research`](../../.claude/skills/infrastructure-research/SKILL.md) |
@@ -74,7 +74,7 @@ Every GitHub secret sits in one of these four environments. They and `promote`, 
 | | | `PR_BASE_SYNC_APP_CLIENT_ID`, `PR_BASE_SYNC_APP_PRIVATE_KEY` | `pr-base-sync.yml`, `release-notes-fold.yml`, `_mobile-build.yml` |
 | | | `EXPO_TOKEN` | `_mobile-build.yml`, `_mobile-update.yml`, `mobile-retry-upload.yml`, `_move-ring.yml` |
 | | | `SENTRY_AUTH_TOKEN` (optional) | `_mobile-build.yml`, `_mobile-update.yml`. Without it the build still ships, and its Sentry stack traces are unreadable |
-| | | The twelve desktop signing secrets, listed in [`desktop-releases.md` § 2](../ops/deployment/desktop-releases.md#2-signing-secrets) | `desktop-release.yml` |
+| | | The twelve desktop signing secrets, listed in `frapp-internal/releases/desktop-setup.mdx` § 2. Signing secrets | `desktop-release.yml` |
 | | | `DEV_LOG_TOKEN` (optional) | `dev-log.yml`. Without it nothing is posted and the run stays green |
 | `staging` | None | `INFISICAL_MACHINE_IDENTITY_ID`, `INFISICAL_CLIENT_SECRET` | `_deploy.yml`, `db-backup.yml` |
 | | | `VERCEL_API_KEY` | `_deploy.yml`, `deploy-staging.yml` |
@@ -98,7 +98,7 @@ How to set or fix the pair: [`SECRETS_MANAGEMENT.md` § 6](../internal/environme
 
 **When a pull request's migration checks fail on a stale snapshot:** those checks hold no credential, so they read a snapshot that `migration-snapshot.yml` publishes from `main`.
 Fix whatever stopped that workflow, run Actions → **Migration snapshot** → *Run workflow* on `main`, then re-run the checks.
-Do the same after you change a migration ledger by hand ([`drift-and-ordering.md`](../ops/database/drift-and-ordering.md#what-catches-drift-and-what-catches-bad-ordering)).
+Do the same after you change a migration ledger by hand (`frapp-internal/database/migration-drift.mdx` § What catches drift, and what catches bad ordering).
 
 ### No repository secrets (#2518)
 
@@ -192,7 +192,7 @@ Look in [`scripts/ci/lib/`](../../scripts/ci/lib/) before you write a helper for
 ## Deploy visibility (`scripts/ci/deploy-alert.mjs`)
 
 A failed deploy after a merge shows on no commit and no pull request, so each deploy workflow ends in a `deploy-outcome` job that opens or closes one alert issue.
-What each alert means is in [`alert-routing.md`](../ops/alert-routing.md#automated-github-issue-alerts). Before you change the script or its workflows:
+What each alert means is in `frapp-internal/alerts/watchdogs.mdx`. Before you change the script or its workflows:
 
 - `ALERT_CONFIG` in the workflow picks the entry in `ALERT_CONFIGS`. There is no default, and a wrong name fails the job on purpose, because guessing would report one workflow's result in another's alert.
 - An alert is found by its exact title, here and in every other script that uses `defineAlert`. Two may not share one, and after a rename the open issue is never closed. For a deploy alert, put the old title in `retiredAlerts`.
@@ -210,7 +210,7 @@ A daily check that each hosted database holds the migrations it should. It only 
 | Production | Every migration in the newest `vX.Y.Z` tag. One merged since then is reported as unreleased and raises nothing |
 
 - A missing migration gets 24 hours, counted from the timestamp in its file name. A back-dated one alerts at once.
-- A migration the database has and `main` doesn't gets no grace, because it blocks the next `supabase db push`. It was either applied by hand or renamed after it ran, and the two need opposite fixes. Read [`drift-and-ordering.md` § Reconciling a foreign migration row](../ops/database/drift-and-ordering.md#reconciling-a-foreign-migration-row) first. The error's own suggestion, `migration repair --status reverted`, can do harm.
+- A migration the database has and `main` doesn't gets no grace, because it blocks the next `supabase db push`. It was either applied by hand or renamed after it ran, and the two need opposite fixes. Read `frapp-internal/database/unknown-migration.mdx` first. The error's own suggestion, `migration repair --status reverted`, can do harm.
 - If a database or the tag can't be read, the run goes red and the alert stays as it was.
 - This workflow reads the project refs from Infisical on purpose, though `.github/environments.json` has them. `run-migration.mjs` stops when the two disagree, and this keeps that disagreement visible.
 
@@ -241,7 +241,7 @@ npm run test -w apps/api
 npm run check:pglite-migrations
 ```
 
-- The second applies every migration to a throwaway Postgres and checks the access rules. It reads as a signed-in user on only a few tables, so a rule that lets in too much on any other table passes. [`authorization-model.md` § RLS enforcement](../security/authorization-model.md#rls-enforcement-scriptspglite) has the list.
+- The second applies every migration to a throwaway Postgres and checks the access rules. It reads as a signed-in user on only a few tables, so a rule that lets in too much on any other table passes. `frapp-internal/security/access-tests.mdx` § RLS enforcement (scripts/pglite/) has the list.
 - It has no real sign-in, Realtime or Presence. For those, use the local stack or staging ([`live-verification`](../../.claude/skills/live-verification/SKILL.md)).
 - ADR-12 also allows a Supabase branch per session. The hook that would delete it afterwards doesn't exist yet ([#532](https://github.com/frapplive/Frapp/issues/532)), so don't create one.
 - A Supabase project URL is not a secret. The service role key is.

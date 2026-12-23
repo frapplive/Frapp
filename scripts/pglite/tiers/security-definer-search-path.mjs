@@ -111,7 +111,7 @@ console.log("\n=== security definer search_path ===");
 // - The ones callable by `authenticated` (lint 0029) are exactly the accepted
 //   set: each backs an RLS policy or a Realtime authorization check that runs
 //   as the signed-in caller, so revoking it would break that check. Recorded in
-//   `docs/security/authorization-model.md`. A new definer function that needs
+//   `frapp-internal/security/access-model.mdx`. A new definer function that needs
 //   the grant is added to both, as a decision; one that does not, revokes it.
 // - No trigger function, definer or invoker, is callable by either client
 //   role: a trigger fires without the grant, so keeping it only lists the
@@ -207,12 +207,12 @@ const ACCEPTED_AUTHENTICATED_DEFINERS = [
     }
     if (unaccepted.length > 0) {
       parts.push(
-        `not in the accepted set: ${unaccepted.join(", ")} (revoke from authenticated and grant service_role; accept it here and in authorization-model.md only if an RLS or Realtime check calls it as the signed-in user)`,
+        `not in the accepted set: ${unaccepted.join(", ")} (revoke from authenticated and grant service_role; accept it here and in frapp-internal/security/database-policies.mdx only if an RLS or Realtime check calls it as the signed-in user)`,
       );
     }
     if (gone.length > 0 || notDefiner.length > 0) {
       parts.push(
-        `accepted but no longer a security definer function: ${[...gone, ...notDefiner].join(", ")} (drop it from the list here and in authorization-model.md)`,
+        `accepted but no longer a security definer function: ${[...gone, ...notDefiner].join(", ")} (drop it from the list here and in frapp-internal/security/database-policies.mdx)`,
       );
     }
     if (lost.length > 0) {

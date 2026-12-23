@@ -67,7 +67,7 @@ check_destination() {
         echo "Check that the four secrets still exist in Infisical and that the"
         echo "injection step(s) above authenticated; see"
         echo "docs/internal/environment/SECRETS_MANAGEMENT.md and"
-        echo "docs/ops/db-rollback-playbook.md § Backups: what exists."
+        echo "frapp-internal/database/backups.mdx § Backups: what exists."
       } >> "$GITHUB_STEP_SUMMARY"
     fi
     echo "::error::Offsite backup secrets missing from the job env (missing:$missing). Provisioned 2026-08-27 (#1287) — check Infisical, do not re-provision."

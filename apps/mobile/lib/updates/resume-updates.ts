@@ -1,6 +1,5 @@
 /**
- * When an over-the-air update reaches the member (docs/ops/deployment/mobile.md
- * § 6.7, "On the phone").
+ * When an over-the-air update reaches the member (frapp-internal/releases/phone-updates.mdx, "On the phone").
  *
  * `app.json` sets `checkAutomatically: ON_LOAD` with `fallbackToCacheTimeout:
  * 0`, so on its own expo-updates downloads an update during one cold launch and

@@ -3,25 +3,44 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 
 import * as opsDocs from "../lib/ops-docs.mjs";
-import { REPO_ROOT } from "./helpers/doc-sections.mjs";
+import { REPO_ROOT } from "./helpers/repo-root.mjs";
 
-// Every path here is printed to an operator by a gate, an alert or a migration
-// script, and nothing else checks it: lychee reads markdown links, not strings in
-// a script. A doc that moves without its constant must fail here.
-test("every ops doc a script names is a tracked file", () => {
-  const paths = Object.entries(opsDocs);
-  assert.ok(paths.length >= 5, "expected the ops-docs constants to be exported");
-  for (const [name, path] of paths) {
-    const tracked = execFileSync("git", ["ls-files", "--error-unmatch", path], {
-      cwd: REPO_ROOT,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    }).trim();
-    // A directory constant (MIGRATION_LEDGER_DIR) is tracked when git tracks files in it.
-    const files = tracked.split("\n");
-    assert.ok(
-      files.includes(path) || (files.length > 0 && files.every((f) => f.startsWith(`${path}/`))),
-      `${name} names ${path}, which git does not track`,
-    );
+const { privateDocUrl, ...pages } = opsDocs;
+
+test("every page a script names is a page path in the private docs", () => {
+  assert.ok(Object.keys(pages).length >= 5, "expected the ops-docs constants to be exported");
+  for (const [name, page] of Object.entries(pages)) {
+    assert.match(page, /^frapp-internal(?:\/[a-z0-9-]+)+\.mdx$/, name);
   }
+});
+
+test("privateDocUrl links the page in the private repository", () => {
+  assert.equal(
+    privateDocUrl("frapp-internal/alerts/who-gets-paged.mdx"),
+    "https://github.com/frapplive/frapp-internal/blob/main/alerts/who-gets-paged.mdx",
+  );
+});
+
+// The runbooks moved out in #8563. A path to one of the old folders reads as a
+// file here and opens nothing.
+test("nothing points at the docs folders that moved to the private repository", () => {
+  let hits = "";
+  try {
+    hits = execFileSync(
+      "git",
+      [
+        "grep",
+        "-nE",
+        "docs/(ops|security|mobile)/|\\.\\./(ops|security)/|guides/(developer-console|console-hub)\\.md",
+        "--",
+        ".",
+        ":!supabase/migrations",
+        ":!scripts/ci/__tests__/ops-docs.test.mjs",
+      ],
+      { cwd: REPO_ROOT, encoding: "utf8" },
+    );
+  } catch (err) {
+    if (err.status !== 1) throw err; // 1 is git grep's "no match"
+  }
+  assert.equal(hits, "", "name the page in frapp-internal instead, as `frapp-internal/<page>.mdx`");
 });

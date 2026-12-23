@@ -158,12 +158,12 @@ runs:
           echo "- Destination: \`$BACKUP_S3_BUCKET/${STORAGE_PREFIX}/\`"
           echo "- Manifest read back from the bucket byte for byte, and every object it"
           echo "  lists found offsite at its recorded size. What fails the job instead:"
-          echo "  db-rollback-playbook.md § If the backup job fails (#2335)."
+          echo "  frapp-internal/database/backup-job-failed.mdx (#2335)."
           echo
           echo "Incremental: unchanged objects are not re-fetched. Deleted objects are"
           echo "tombstoned and stay restorable for \`BACKUP_RETENTION_DAYS\` (default 30)."
           echo
-          echo "Restore: db-rollback-playbook.md section 'Restoring Storage objects'."
+          echo "Restore: frapp-internal/database/restore-files.mdx."
         } >> "$GITHUB_STEP_SUMMARY"
 
 # Below `runs:`, not with the inputs: the metadata above it is evaluated with

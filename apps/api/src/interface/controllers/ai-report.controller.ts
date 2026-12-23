@@ -31,7 +31,7 @@ import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 /**
  * Report this (#4315, `spec/behavior/ai.md` § Stored AI text). There is no
  * route that reads a report: they are for the Frapp team, who read them
- * from the database with the key (`docs/ops/ai-stored-text.md`).
+ * from the database with the key (`frapp-internal/ai-records/stored-text.mdx`).
  *
  * `AiEnabledGuard` first, so a server with no AI (`isAiEnabled`) answers 404
  * `ai.not_available`, as for every AI route.

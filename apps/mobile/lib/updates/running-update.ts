@@ -1,7 +1,7 @@
 /**
  * Which JavaScript this launch is running, as PostHog super properties, so
  * every event says whether the member is on the store build or an
- * over-the-air update, and which one (docs/ops/deployment/mobile.md § 6.7,
+ * over-the-air update, and which one (frapp-internal/releases/phone-updates.mdx,
  * "Watching an update spread").
  *
  * Sentry needs none of this: `@sentry/react-native`'s `expoContextIntegration`

@@ -188,7 +188,7 @@ export function createCli(place: CliPlace, fetcher: typeof fetch = fetch) {
   const renewTried = new Map<string, number>();
 
   const need = () => {
-    if (!place.cli) throw new CliProblem("The Claude CLI is not installed on this machine. Run the machine script again (docs/guides/developer-console.md, Rebuilding the machine).");
+    if (!place.cli) throw new CliProblem("The Claude CLI is not installed on this machine. Run the machine script again (frapp-internal/console/rebuilding.mdx).");
     return place.cli;
   };
 

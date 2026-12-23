@@ -488,7 +488,7 @@ const STAGING_IDENTITY = Object.freeze({
  * app signing key (Paul, 2026-11-24). Android signs in against the Web client,
  * so Supabase needs nothing for it. Staging Supabase has to list
  * it after the Web client, with Skip nonce check on, or the app falls back to
- * the browser flow (docs/ops/deployment/supabase.md, Native Google Sign-In,
+ * the browser flow (frapp-internal/services/google-sign-in-phone.mdx, Native Google Sign-In,
  * steps 3 and 4). An empty ID keeps that
  * platform on the browser flow, as in app.json; recording one is a native
  * change (see `withGoogleSignIn`).
@@ -641,7 +641,7 @@ const PRODUCTION_UPDATE_SENTRY_DSN_ERROR = [
   "the updated bundle reaches Sentry. A local `eas update` loads only the EAS",
   'variables whose visibility is "Plain text" or "Sensitive"; a "Secret" one',
   "never reaches it. Set it on the EAS production environment as plain text",
-  "(docs/ops/deployment/mobile.md § 6.3).",
+  "(frapp-internal/releases/phone-build-settings.mdx).",
 ].join(" ");
 
 // Update-only on purpose: an EAS build loads Secret variables too, and its

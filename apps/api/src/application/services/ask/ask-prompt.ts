@@ -13,7 +13,7 @@ import { stripLoneSurrogates } from '#domain/utils/corpus-chunker';
  * Who is asking is a source, not a line of the system prompt (#4890): a
  * display name and a role's name are text a member wrote, so they travel
  * with the other data and the system prompt only says where to look
- * (`docs/security/ai-prompt-injection.md` C1). It is context, never proof:
+ * (`frapp-internal/security/ai-injection-controls.mdx` C1). It is context, never proof:
  * `AskService` hands it over first and counts no citation of it.
  */
 

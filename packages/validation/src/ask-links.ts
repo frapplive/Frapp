@@ -11,7 +11,7 @@ import { googleDocsType, type GoogleDocsType } from "./sign-up-links";
  *
  * An address a model wrote is never a link by itself: text planted in a
  * source could have it write any address it likes, with any words over it
- * (`docs/security/ai-prompt-injection.md`, #5429). So the server lists the
+ * (`frapp-internal/security/ai-injection.mdx`, #5429). So the server lists the
  * ones that stand, `AskAnswer.links`: each is word for word in a source the
  * answer cites, which the asker can open and read for themselves. A client
  * makes a link of a listed address and nothing else; any other address stays
