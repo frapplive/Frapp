@@ -11,6 +11,7 @@ import {
   type ChannelNotificationPick,
   type ChatNotificationLevel,
 } from "@repo/validation";
+import { onFirstTry } from "./first-try";
 import {
   useChannelNotificationPreferences,
   useSetChannelMute,
@@ -158,6 +159,8 @@ export function useNotificationLevel(
   const writes = useChannelNotificationWrites(onError);
   return {
     ...state,
+    /** The level is on its way, so its place is held (`onFirstTry`). */
+    coming: onFirstTry(preferences),
     pick: (level: ChannelNotificationPick) => writes.pick(channelId, level),
     muteFor: (ms: number) => writes.muteFor(channelId, ms),
     unmute: () => writes.unmute(channelId),

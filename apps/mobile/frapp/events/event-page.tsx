@@ -4,6 +4,7 @@ import { useEventRecordingNow } from "@repo/hooks";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   useEventMinutes,
+  useEventMinutesComing,
   useMinutesPeople,
   type EventMinutes as EventMinutesData,
   type MinutesPeople,
@@ -37,6 +38,7 @@ import { ActionBar } from "../ui/action-bar";
 import { Button, IconButton } from "../ui/button";
 import { EventDot } from "../ui/chip";
 import { FactSymbol } from "../ui/fact-symbol";
+import { RecordBars } from "../ui/record-bars";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import type { SymbolName } from "../ui/symbol";
@@ -48,15 +50,15 @@ import { MinutesReadersChip } from "../minutes/minutes-readers";
 import {
   EmptyLine,
   ErrorCard,
-  Skeleton,
   SkeletonLine,
-  SkeletonRow,
+  SkeletonWords,
 } from "../ui/states";
 import { actionFailure, useFailureToast } from "../ui/failure-toast";
 import { useEventAgendaHere } from "./event-agenda";
 import { EventAttachments } from "./event-attachments";
 import { AskExcuseSheet, EventExcuses, MyExcuse } from "./event-excuses";
 import { EventMinutes } from "./event-minutes";
+import { MinutesBars } from "./minutes-bars";
 import { EventTabs } from "./event-tabs";
 import { AttendanceMarking } from "./take-attendance";
 import { EventPeople } from "./event-people";
@@ -532,12 +534,7 @@ function EventScreenBody({
       return (
         <>
           {recorder.status}
-          <Skeleton label={EVENT_PAGE_WORDS.loading}>
-            <SkeletonLine />
-            <SkeletonLine />
-            <SkeletonRow />
-            <SkeletonRow />
-          </Skeleton>
+          <RecordBars label={EVENT_PAGE_WORDS.loading} />
         </>
       );
     case "gone":
@@ -613,11 +610,17 @@ function ReadyBody({
   onChangeSuggestion: (change: SuggestionChange) => void;
 }) {
   const agenda = useEventAgendaHere(page);
+  const minutesComing = useEventMinutesComing(
+    page.event.id,
+    page.phase,
+    minutes,
+  );
   return (
     <>
       <EventHead
         page={page}
         posted={minutes.status === "posted" ? minutes.postedLine : null}
+        postedComing={minutesComing}
         readersMeeting={minutes.status === "posted" ? minutes.meeting : null}
         recording={recorder.recording}
       />
@@ -625,19 +628,21 @@ function ReadyBody({
         <NotPostedFlag saved={minutes.savedLine} meeting={minutes.meeting} />
       ) : null}
       <EventAttachments page={page} agenda={agenda} />
-      <EventMinutes
-        minutes={minutes}
-        event={{
-          id: page.event.id,
-          name: page.event.name,
-          start: page.event.start_time,
-        }}
-        onUnsavedNotes={onUnsavedNotes}
-        onChangeSuggestion={onChangeSuggestion}
-        onRecord={recorder.record}
-        // A study session has no minutes to start (#8758).
-        startElsewhere={recorder.startsMinutes || page.studySession}
-      />
+      {minutesComing ? null : (
+        <EventMinutes
+          minutes={minutes}
+          event={{
+            id: page.event.id,
+            name: page.event.name,
+            start: page.event.start_time,
+          }}
+          onUnsavedNotes={onUnsavedNotes}
+          onChangeSuggestion={onChangeSuggestion}
+          onRecord={recorder.record}
+          // A study session has no minutes to start (#8758).
+          startElsewhere={recorder.startsMinutes || page.studySession}
+        />
+      )}
       {page.excuses && page.excuses.rows.length > 0 ? (
         <EventExcuses eventId={page.event.id} excuses={page.excuses} />
       ) : null}
@@ -650,23 +655,27 @@ function ReadyBody({
         onLayout={(event) => onTabsAt(event.nativeEvent.layout.y)}
         style={styles.tabs}
       >
-        <EventTabs
-          eventName={page.event.name}
-          agenda={agenda}
-          minutes={minutes}
-          minutesPeople={minutesPeople}
-          people={<EventPeople page={page} />}
-          marking={
-            page.attendanceAction ? (
-              <AttendanceMarking eventId={page.event.id} />
-            ) : undefined
-          }
-          recordingNotes={recorder.notes}
-          tab={tab}
-          onTab={onTab}
-          onShown={onShownTab}
-          onOpenPart={onOpenPart}
-        />
+        {minutesComing ? (
+          <MinutesBars />
+        ) : (
+          <EventTabs
+            eventName={page.event.name}
+            agenda={agenda}
+            minutes={minutes}
+            minutesPeople={minutesPeople}
+            people={<EventPeople page={page} />}
+            marking={
+              page.attendanceAction ? (
+                <AttendanceMarking eventId={page.event.id} />
+              ) : undefined
+            }
+            recordingNotes={recorder.notes}
+            tab={tab}
+            onTab={onTab}
+            onShown={onShownTab}
+            onOpenPart={onOpenPart}
+          />
+        )}
       </View>
     </>
   );
@@ -683,24 +692,29 @@ function ReadyBody({
 function EventHead({
   page,
   posted,
+  postedComing,
   readersMeeting,
   recording,
 }: {
   page: Ready;
   posted: string | null;
+  /** Who posted the minutes is on its way: its line is held. */
+  postedComing: boolean;
   /** Posted minutes: whose readers to name. */
   readersMeeting: Pick<MeetingMinutes, "id"> | null;
   /** A phone is recording the meeting now. */
   recording: boolean;
 }) {
   const dot = eventTypeColorKeyOrNull(page.type?.color ?? null);
-  const meta = [posted, page.meta].filter(Boolean).join(" · ");
+  const where = page.event.location?.trim() || null;
+  const meta = [posted, where].filter(Boolean).join(" · ");
   const live = page.phase === "live" ? page.live : null;
   // Your own hours after how many came, at a study session (#8758).
   const came =
     page.phase === "past"
       ? [page.cameLine, page.ownStudy].filter(Boolean).join(" · ") || null
       : null;
+  const reading = page.liveReading || page.cameReading;
   return (
     <View style={[styles.inset, styles.head]}>
       {page.type || page.facts.length > 0 || readersMeeting ? (
@@ -735,14 +749,14 @@ function EventHead({
           {page.when}
         </Text>
       ) : null}
-      {live || page.liveReading || came || recording ? (
+      {live || reading || came || recording ? (
         <View style={styles.hereLine}>
           {live ? (
             <Text style={[styles.when, styles.shrink]}>
               {[live.title, live.detail].filter(Boolean).join(" · ")}
             </Text>
-          ) : page.liveReading ? (
-            // Who is here is on its way: its line is held.
+          ) : reading ? (
+            // Who is here, or how many came, is on its way: its line is held.
             <View style={styles.hereReading}>
               <SkeletonLine width="medium" />
               <Text style={styles.when}> </Text>
@@ -764,7 +778,14 @@ function EventHead({
           ) : null}
         </View>
       ) : null}
-      {meta ? <Text style={styles.meta}>{meta}</Text> : null}
+      {postedComing ? (
+        <View>
+          <SkeletonWords size="meta" width="long" />
+          <SkeletonWords size="meta" width="short" />
+        </View>
+      ) : meta ? (
+        <Text style={styles.meta}>{meta}</Text>
+      ) : null}
       {page.description ? (
         <Text style={styles.description}>{page.description}</Text>
       ) : null}

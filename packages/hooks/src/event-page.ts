@@ -33,6 +33,7 @@ import {
   type StatusSymbolName,
   madeEvent,
 } from "@repo/validation";
+import { onFirstTry } from "./first-try";
 import { rosterRowCame } from "./event-roster";
 import {
   rollCallComparator,
@@ -392,8 +393,6 @@ export type EventPage =
       /** The event requires the viewer: the head's Required fact. */
       required: boolean;
       when: string | null;
-      /** Where, as text; how many came is `cameLine`. */
-      meta: string | null;
       /** Required, repeats, points, tentative: symbols with their words. */
       facts: EventPageFact[];
       /** What the event's details say, or `null` for none (#7897). */
@@ -432,6 +431,8 @@ export type EventPage =
       attendanceComplete: boolean;
       /** After it, for whoever takes it: "9 of 11 came", beside Edit attendance. */
       cameLine: string | null;
+      /** `cameLine` is on its way: the page holds its place. */
+      cameReading: boolean;
       /**
        * After it, the viewer's own mark at a study session, "Here · 1 hour"
        * (#8758): a host often marks as people leave. While it is on, the
@@ -897,7 +898,6 @@ export function useEventPage(
     studySession: type?.counts_study_hours ?? false,
     required,
     when: eventPageWhen(event, now),
-    meta: event.location?.trim() || null,
     facts: eventPageFacts(
       {
         required,
@@ -924,6 +924,10 @@ export function useEventPage(
     attendanceComplete:
       showsRoster && attendanceComplete(roster.data?.rows ?? null),
     cameLine: came,
+    cameReading:
+      phase === "past" &&
+      ((showsRoster && onFirstTry(roster)) ||
+        (viewsRoster && onFirstTry(attendance))),
     ownStudy:
       phase === "past" && ownMark?.studyMinutes
         ? `${EVENT_PAGE_WORDS.ownMark[ownMark.status]} · ${durationWords(ownMark.studyMinutes)}`

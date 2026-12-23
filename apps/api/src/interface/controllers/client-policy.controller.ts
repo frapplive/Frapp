@@ -13,7 +13,6 @@ import {
 } from '@repo/validation';
 import { CLIENT_VERSION_HEADER } from '#domain/constants/client-version';
 import { ClientPolicyService } from '../../application/services/client-policy.service';
-import { StagingAppFloorService } from '../../application/services/staging-app-floor.service';
 import { ClientPolicyDto } from '../dtos/client-policy.dto';
 import {
   type DeploymentEnvironment,
@@ -33,15 +32,12 @@ export function servedNativeApp(
 }
 
 /**
- * Whether Frapp Staging's automatic minimum (#6487) applies to this request.
- * Only on staging, where the store app keeps its hand-set minimum alone and
- * reads no table, and only for Frapp Staging: its floor is in Frapp Staging's
- * build numbers, which a store-identity test build talking to staging (the
- * `e2e` and `preview` profiles) doesn't share. A binary that names no app
- * predates the header and is taken for Frapp Staging, because those are the
- * stranded phones the floor exists for.
+ * Whether the caller is Frapp Staging, asking the staging API: the app a moved
+ * staging sends to the store app. A store-identity test build talking to
+ * staging (the `e2e` and `preview` profiles) names itself and is not. A binary
+ * that names no app predates the header and is taken for Frapp Staging.
  */
-export function appliesStagingFloor(
+export function isFrappStaging(
   app: NativeApp,
   clientApp: string | string[] | undefined,
 ): boolean {
@@ -63,10 +59,7 @@ export function appliesStagingFloor(
 @ApiTags('Client policy')
 @Controller('client-policy')
 export class ClientPolicyController {
-  constructor(
-    private readonly clientPolicy: ClientPolicyService,
-    private readonly stagingFloor: StagingAppFloorService,
-  ) {}
+  constructor(private readonly clientPolicy: ClientPolicyService) {}
 
   @Get()
   // The answer depends on a request header, so no shared cache may store it
@@ -92,27 +85,18 @@ export class ClientPolicyController {
       'The calling app, by application id (`live.frapp.mobile` or `live.frapp.mobile.staging`). Mobile sends it on every request.',
   })
   @ApiOkResponse({ type: ClientPolicyDto })
-  async get(
+  get(
     @Headers(CLIENT_VERSION_HEADER) clientVersion?: string,
     @Headers(CLIENT_APP_HEADER) clientApp?: string,
-  ): Promise<ClientPolicyDto> {
+  ): ClientPolicyDto {
     const app = servedNativeApp();
     const moved = movedToProduction();
-    const stagingApp = appliesStagingFloor(app, clientApp);
-    // Once moved, Frapp Staging is sent to the store app at any version, so
-    // its floor is never read. A store-identity test build talking to staging
-    // (the emulator proof's) keeps working.
-    const movedTo = moved && stagingApp ? PRODUCTION_NATIVE_APP : null;
-    const floor =
-      stagingApp && movedTo === null
-        ? await this.stagingFloor.forHeader(clientVersion)
-        : null;
-    const policy = this.clientPolicy.resolve(
-      clientVersion,
-      app,
-      floor,
-      movedTo,
-    );
+    // Once moved, Frapp Staging is sent to the store app at any version. A
+    // store-identity test build talking to staging (the emulator proof's)
+    // keeps working.
+    const movedTo =
+      moved && isFrappStaging(app, clientApp) ? PRODUCTION_NATIVE_APP : null;
+    const policy = this.clientPolicy.resolve(clientVersion, app, movedTo);
     return {
       update_required: policy.updateRequired,
       update_url: policy.updateUrl,

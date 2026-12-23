@@ -9,7 +9,10 @@ import {
   useChapterChatBackgroundWhile,
   useChatBackground,
 } from "./use-chat-background";
-import { useKeepChatBackground } from "./kept-chat-backgrounds";
+import {
+  useKeepChatBackground,
+  useKeptChatBackground,
+} from "./kept-chat-backgrounds";
 import { useCurrentChapter } from "./use-chapters";
 
 /**
@@ -41,7 +44,9 @@ export interface BackgroundChannel {
  * channel's own key from its list row (all but a photo, whose signed address
  * only the read has); else the chapter's default, from the chapter's own read
  * (in the app's first batch, and cached), with the same season and Hanukkah
- * rules. A guess can still be wrong where the cached list row or chapter
+ * rules; and before that read too, what the channel resolved to last time on
+ * this device, so a cold start whose kept messages are already up doesn't
+ * drop to plain in between. A guess can still be wrong where the cached list row or chapter
  * read is older than a change another officer made (a withdrawn own photo
  * too); the screen then changes to the read's answer when it lands.
  *
@@ -65,6 +70,7 @@ export function useConversationBackground(
   const stored = data?.paint;
   // Kept for the channel's next open before the list has arrived (#8037).
   useKeepChatBackground(channelId, stored);
+  const kept = useKeptChatBackground(channelId);
   const url = useSamePhotoAddress(
     stored !== undefined ? data?.photo_url : chapter?.photo_url,
   );
@@ -81,8 +87,8 @@ export function useConversationBackground(
     }
     return chapter
       ? conversationBackgroundOf({ paint: chapter.paint, photo_url: url })
-      : null;
-  }, [stored, url, channelId, direct, own, chapter]);
+      : kept;
+  }, [stored, url, channelId, direct, own, chapter, kept]);
 }
 
 /** A signed photo address without its signature: the file it names. */

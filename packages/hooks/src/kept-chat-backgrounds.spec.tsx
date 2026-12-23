@@ -10,6 +10,7 @@ import {
   KEPT_CHAT_BACKGROUNDS_LIMIT,
   useWaitingBackground,
 } from "./kept-chat-backgrounds";
+import { useConversationBackground } from "./conversation-background";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
 /** A channel read that hasn't answered: the cold start's first frames. */
@@ -48,6 +49,20 @@ describe("a conversation waiting for the channel list (#8037)", () => {
       wrapper: wrapper(pending()),
     });
     expect(result.current).toEqual({ kind: "paint", key: "letters" });
+  });
+
+  it("stays drawn once the conversation's kept messages are up", () => {
+    keepChatBackground("user-1", "chapter-1", "c-letters", "letters");
+    const open = (channel: { id: string; type: string }) =>
+      renderHook(() => useConversationBackground(channel), {
+        wrapper: wrapper(pending()),
+      }).result.current;
+    expect(open({ id: "c-letters", type: "PUBLIC" })).toEqual({
+      kind: "paint",
+      key: "letters",
+    });
+    // Nothing kept, nothing guessed.
+    expect(open({ id: "c-new", type: "PUBLIC" })).toBeNull();
   });
 
   it("keeps a direct conversation plain throughout", () => {

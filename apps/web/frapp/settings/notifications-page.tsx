@@ -39,7 +39,13 @@ import { Picker, PickerPill } from "../ui/picker";
 import { Popover } from "../ui/popover";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import {
+  EmptyLine,
+  ErrorCard,
+  Skeleton,
+  SkeletonControl,
+  SkeletonRow,
+} from "../ui/states";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
 import { TimeField } from "../ui/time-field";
@@ -166,20 +172,14 @@ function QuietHours() {
     });
   };
 
-  if (!settings.data) {
+  if (!settings.data && settings.isError) {
     return (
       <Group>
-        {settings.isError ? (
-          <ErrorCard
-            title={NOTIFICATION_PAGE_WORDS.quietHoursLoadFailed}
-            error={settings.error}
-            onRetry={() => void settings.refetch()}
-          />
-        ) : (
-          <Skeleton label={NOTIFICATION_PAGE_WORDS.quietHours}>
-            <SkeletonRow lead="none" size="compact" />
-          </Skeleton>
-        )}
+        <ErrorCard
+          title={NOTIFICATION_PAGE_WORDS.quietHoursLoadFailed}
+          error={settings.error}
+          onRetry={() => void settings.refetch()}
+        />
       </Group>
     );
   }
@@ -196,68 +196,74 @@ function QuietHours() {
           size="compact"
           title={NOTIFICATION_PAGE_WORDS.quietHours}
           trailing={
-            <Popover
-              align="end"
-              label={NOTIFICATION_PAGE_WORDS.quietHours}
-              trigger={
-                <PickerPill
-                  size="chip"
-                  shown={value}
-                  label={NOTIFICATION_PAGE_WORDS.quietHours}
-                />
-              }
-            >
-              <div className="fr:flex fr:flex-col fr:gap-3">
-                <div className="fr:flex fr:items-center fr:justify-between fr:gap-4">
-                  <span className="fr:font-semibold">
-                    {NOTIFICATION_PAGE_WORDS.quietHours}
-                  </span>
-                  <Switch
+            !settings.data ? (
+              <ValueBar label={NOTIFICATION_PAGE_WORDS.quietHours} />
+            ) : (
+              <Popover
+                align="end"
+                label={NOTIFICATION_PAGE_WORDS.quietHours}
+                trigger={
+                  <PickerPill
+                    size="chip"
+                    shown={value}
                     label={NOTIFICATION_PAGE_WORDS.quietHours}
-                    checked={on}
-                    disabled={update.isPending}
-                    onCheckedChange={turn}
                   />
+                }
+              >
+                <div className="fr:flex fr:flex-col fr:gap-3">
+                  <div className="fr:flex fr:items-center fr:justify-between fr:gap-4">
+                    <span className="fr:font-semibold">
+                      {NOTIFICATION_PAGE_WORDS.quietHours}
+                    </span>
+                    <Switch
+                      label={NOTIFICATION_PAGE_WORDS.quietHours}
+                      checked={on}
+                      disabled={update.isPending}
+                      onCheckedChange={turn}
+                    />
+                  </div>
+                  {on ? (
+                    <>
+                      <TimeLine label={NOTIFICATION_PAGE_WORDS.from}>
+                        <TimeField
+                          size="chip"
+                          label={NOTIFICATION_PAGE_WORDS.from}
+                          anchor="22:00"
+                          value={start!.slice(0, 5)}
+                          onChange={(next) => save({ quiet_hours_start: next })}
+                        />
+                      </TimeLine>
+                      <TimeLine label={NOTIFICATION_PAGE_WORDS.to}>
+                        <TimeField
+                          size="chip"
+                          label={NOTIFICATION_PAGE_WORDS.to}
+                          anchor="08:00"
+                          value={end!.slice(0, 5)}
+                          onChange={(next) => save({ quiet_hours_end: next })}
+                        />
+                      </TimeLine>
+                      {zoneInForce !== browserZone ? (
+                        <div className="fr:flex fr:flex-col fr:gap-2">
+                          <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+                            {`Times are in ${timeZoneCity(zoneInForce)} time. This browser is on ${timeZoneCity(browserZone)} time.`}
+                          </p>
+                          <Button
+                            track="notifications-page: Use"
+                            size="small"
+                            disabled={update.isPending}
+                            onClick={() =>
+                              save({ quiet_hours_tz: browserZone })
+                            }
+                          >
+                            {`Use ${timeZoneCity(browserZone)} time`}
+                          </Button>
+                        </div>
+                      ) : null}
+                    </>
+                  ) : null}
                 </div>
-                {on ? (
-                  <>
-                    <TimeLine label={NOTIFICATION_PAGE_WORDS.from}>
-                      <TimeField
-                        size="chip"
-                        label={NOTIFICATION_PAGE_WORDS.from}
-                        anchor="22:00"
-                        value={start!.slice(0, 5)}
-                        onChange={(next) => save({ quiet_hours_start: next })}
-                      />
-                    </TimeLine>
-                    <TimeLine label={NOTIFICATION_PAGE_WORDS.to}>
-                      <TimeField
-                        size="chip"
-                        label={NOTIFICATION_PAGE_WORDS.to}
-                        anchor="08:00"
-                        value={end!.slice(0, 5)}
-                        onChange={(next) => save({ quiet_hours_end: next })}
-                      />
-                    </TimeLine>
-                    {zoneInForce !== browserZone ? (
-                      <div className="fr:flex fr:flex-col fr:gap-2">
-                        <p className="fr:m-0 fr:text-meta fr:text-text-muted">
-                          {`Times are in ${timeZoneCity(zoneInForce)} time. This browser is on ${timeZoneCity(browserZone)} time.`}
-                        </p>
-                        <Button
-                          track="notifications-page: Use"
-                          size="small"
-                          disabled={update.isPending}
-                          onClick={() => save({ quiet_hours_tz: browserZone })}
-                        >
-                          {`Use ${timeZoneCity(browserZone)} time`}
-                        </Button>
-                      </div>
-                    ) : null}
-                  </>
-                ) : null}
-              </div>
-            </Popover>
+              </Popover>
+            )
           }
         />
       </Group>
@@ -265,6 +271,15 @@ function QuietHours() {
         {NOTIFICATION_PAGE_WORDS.quietHoursLine}
       </p>
     </section>
+  );
+}
+
+/** What a row is set to, on its way: its row and its name are drawn already. */
+function ValueBar({ label }: { label: string }) {
+  return (
+    <Skeleton label={label}>
+      <SkeletonControl size="small" className="fr:w-12" />
+    </Skeleton>
   );
 }
 
@@ -388,19 +403,23 @@ function ChapterGroup({
             </>
           }
         />
-        {preferences.data
+        {preferences.data || !preferences.isError
           ? rows.map((row) => (
               <Row
                 key={row.key}
                 size="compact"
                 title={row.label}
                 trailing={
-                  <Switch
-                    track="notifications-page: row label"
-                    label={row.label}
-                    checked={categories[row.key]}
-                    onCheckedChange={(on) => turn(row.key, row.label, on)}
-                  />
+                  preferences.data ? (
+                    <Switch
+                      track="notifications-page: row label"
+                      label={row.label}
+                      checked={categories[row.key]}
+                      onCheckedChange={(on) => turn(row.key, row.label, on)}
+                    />
+                  ) : (
+                    <ValueBar label={row.label} />
+                  )
                 }
               />
             ))
@@ -413,21 +432,13 @@ function ChapterGroup({
           onRetry={() => void level.refetch()}
         />
       ) : null}
-      {preferences.data ? null : preferences.isError ? (
+      {!preferences.data && preferences.isError ? (
         <ErrorCard
           title={NOTIFICATION_PAGE_WORDS.loadFailed}
           error={preferences.error}
           onRetry={() => void preferences.refetch()}
         />
-      ) : (
-        <Skeleton label={NOTIFICATION_PAGE_WORDS.loadFailed}>
-          <Group>
-            <SkeletonRow lead="none" size="compact" />
-            <SkeletonRow lead="none" size="compact" />
-            <SkeletonRow lead="none" size="compact" />
-          </Group>
-        </Skeleton>
-      )}
+      ) : null}
       <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
         {chapterAlertsFootnote()}
       </p>

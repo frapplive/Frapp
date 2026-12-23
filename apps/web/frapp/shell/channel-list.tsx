@@ -47,6 +47,7 @@ import {
   filtersWait,
 } from "@repo/hooks";
 import { useKeptShell, useWhileOut } from "@repo/hooks/kept-shell";
+import { onFirstTry } from "@repo/hooks/first-try";
 import {
   CHANNEL_LIST_WORDS,
   can,
@@ -178,6 +179,9 @@ export function ChannelList({
     useKeptShell()?.categories,
   );
   const sectionHeads = categoriesQuery.data ?? keptCategories;
+  // With none kept, the channels wait for their headings: drawn without them,
+  // every row would move as they came.
+  const headsComing = sectionHeads === undefined && onFirstTry(categoriesQuery);
   // The chapter's chat background, read with the list (in the app's first
   // batch where the list opens first), so a channel that follows it opens
   // on it rather than plain while its messages load (#8028).
@@ -333,6 +337,7 @@ export function ChannelList({
 
   if (
     channelsQuery.data === undefined ||
+    headsComing ||
     filtersWait(preferences.filters, { counts: unreadCounts, levels })
   ) {
     const body = channelsQuery.isError ? (

@@ -126,6 +126,45 @@ export function SkeletonLine({
   );
 }
 
+/** A face that is loading: a member's card's or your Profile's. */
+export function SkeletonFace({ size: step }: { size: "card" | "portrait" }) {
+  return (
+    <View
+      style={[
+        styles.lead,
+        step === "card" ? styles.faceCard : styles.facePortrait,
+      ]}
+    />
+  );
+}
+
+/** One bar in the middle of a line of words, holding that line's height. */
+export function SkeletonWords({
+  size: line,
+  width,
+}: {
+  size: "display" | "title" | "body" | "label" | "meta";
+  width?: SkeletonWidth;
+}) {
+  return (
+    <View style={[styles.words, { height: text(line).lineHeight }]}>
+      <SkeletonLine width={width} size={line === "meta" ? "meta" : "title"} />
+    </View>
+  );
+}
+
+/** The head of one record that is loading (an event's, a task's): what it is, its name large, when, and a quiet line. */
+export function SkeletonHead() {
+  return (
+    <View style={styles.head}>
+      <SkeletonWords size="label" width="short" />
+      <SkeletonWords size="display" width="long" />
+      <SkeletonWords size="body" />
+      <SkeletonWords size="meta" width="short" />
+    </View>
+  );
+}
+
 /** A row that is loading: its lead's shape, its title and its meta line. */
 export function SkeletonRow({
   lead = "person",
@@ -133,7 +172,8 @@ export function SkeletonRow({
   meta = step === "large",
   width = "medium",
 }: {
-  lead?: "person" | "thing" | "none";
+  /** `time` is a day's row (`TimeRow`), `circle` a task's. */
+  lead?: "person" | "thing" | "time" | "circle" | "none";
   /** The size of the `Row` it becomes. */
   size?: "large" | "base" | "compact";
   /** Whether that row has a line under its title. */
@@ -149,13 +189,66 @@ export function SkeletonRow({
       ]}
     >
       {lead === "none" ? null : (
-        <View style={[styles.lead, lead === "thing" && styles.leadThing]} />
+        <View
+          style={
+            lead === "circle"
+              ? styles.leadCircle
+              : [
+                  styles.lead,
+                  lead === "thing" && styles.leadThing,
+                  lead === "time" && styles.leadTime,
+                ]
+          }
+        />
       )}
       <View style={styles.rowWords}>
         <SkeletonLine width={width} />
         {meta ? <SkeletonLine width="short" size="meta" /> : null}
       </View>
     </View>
+  );
+}
+
+/** A heading that is loading: a day's own line, or a `SectionHeader`. */
+export function SkeletonHeading({
+  over = "day",
+}: {
+  over?: "day" | "section";
+}) {
+  const inset = useOwnInset(size.screenInset);
+  return (
+    <View
+      style={[
+        styles.heading,
+        over === "section" && styles.headingSection,
+        { paddingHorizontal: inset },
+      ]}
+    >
+      <SkeletonLine width="short" />
+    </View>
+  );
+}
+
+/** A control that is loading: a search field across the row it is on, or a chip. */
+export function SkeletonControl({
+  size: step = "large",
+}: {
+  /**
+   * `picker` is a small control (32) as wide as a picker's usual words;
+   * `button` is a large one (44), for a picker or button standing alone
+   * (#8315).
+   */
+  size?: "large" | "chip" | "picker" | "button";
+}) {
+  return (
+    <View
+      style={[
+        styles.control,
+        step === "chip" && styles.controlChip,
+        step === "picker" && styles.controlPicker,
+        step === "button" && styles.controlButton,
+      ]}
+    />
   );
 }
 
@@ -236,6 +329,8 @@ const styles = StyleSheet.create({
     gap: space[3],
     minHeight: size.rowLarge,
     paddingHorizontal: size.controlInset,
+    // As `Row`'s, so a face makes both the same height.
+    paddingVertical: space[1.5],
   },
   rowBase: { minHeight: size.row },
   rowCompact: { minHeight: size.rowCompact },
@@ -245,6 +340,35 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     backgroundColor: color.fillActive,
   },
+  faceCard: { width: size.faceCard, height: size.faceCard },
+  facePortrait: { width: size.facePortrait, height: size.facePortrait },
+  words: { alignSelf: "stretch", justifyContent: "center" },
+  head: { gap: space[1], paddingHorizontal: size.screenInset },
   leadThing: { borderRadius: radius.tile },
+  leadTime: {
+    width: size.timeColumn - space[3],
+    marginRight: space[3],
+    height: space[2.5],
+    borderRadius: radius.bar,
+  },
+  leadCircle: {
+    width: size.icon,
+    height: size.icon,
+    borderWidth: 2,
+    borderColor: color.fillActive,
+    borderRadius: radius.full,
+  },
   rowWords: { flex: 1, gap: space[2] },
+  control: {
+    height: size.controlLarge,
+    borderRadius: radius.button,
+    backgroundColor: color.fillHover,
+  },
+  controlChip: { width: size.timeColumn, height: size.chip },
+  /** A small picker with its usual words in it. */
+  controlPicker: { width: size.dayColumn, height: size.controlSmall },
+  /** A picker or button standing alone, with its usual words in it. */
+  controlButton: { width: size.dayColumn, height: size.controlLarge },
+  heading: { height: text("label").lineHeight, justifyContent: "center" },
+  headingSection: { height: size.controlSmall },
 });

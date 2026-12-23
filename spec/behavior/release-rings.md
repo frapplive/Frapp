@@ -7,10 +7,10 @@ A release ring decides which build of the web, phone and desktop apps a person g
 The first line that fits decides:
 
 1. A person with a ring of their own has that ring.
-2. A person who belongs to a beta chapter, and does not hold that chapter's Alumni role, is on beta.
+2. A person who belongs to a beta chapter is on beta.
 3. Everyone else is on stable.
 
-- Alumni stay on stable even in a beta chapter (Paul, 2026-12-07). One of them can still be given beta as their own ring.
+- Alumni follow their chapter like everyone else in it (Paul, 2026-12-22; before that they stayed on stable).
 - A ring belongs to the person, not to the chapter they have open, because a device runs one build. Someone in a beta chapter and a stable one is on beta.
 - A wrong ring strands someone on a build, so anything unexpected is stable: an account that was deleted, a chapter that is gone, a value that isn't `beta`. An app that can't read its ring keeps the build it is on.
 - The apps read the ring with their first screen, never as a request of its own.

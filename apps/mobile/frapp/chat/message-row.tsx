@@ -23,7 +23,7 @@ import {
   readSystemAuditPayload,
   type SystemAuditPayload,
 } from "@repo/chat-core/cards";
-import { visibleReactions } from "@repo/chat-core/blocks";
+import { reactionChipsComing, visibleReactions } from "@repo/chat-core/blocks";
 import type { ChatDensity } from "@repo/chat-core/density";
 import {
   canOpenMessageActions,
@@ -349,6 +349,13 @@ const SentRow = memo(function SentRow({
           ),
     [quiet, message.reactions, kit.blockState, kit.viewerId],
   );
+  const chipsComing = quiet
+    ? 0
+    : reactionChipsComing(
+        message.reactions ?? {},
+        kit.blockState,
+        kit.viewerId,
+      );
   const reactionsOn = kit.canReact && message._status === "confirmed";
   // The chips end in a + where the member can react and the screen hosts
   // the picker (#6967). A message with no reactions has no chips; its
@@ -608,8 +615,9 @@ const SentRow = memo(function SentRow({
       />
     ) : null;
   const reactionRowFor = (overlap: boolean) =>
-    reactions.length > 0 ? (
+    reactions.length + chipsComing > 0 ? (
       <ReactionChips
+        coming={chipsComing}
         overlap={overlap}
         message={message}
         entries={reactions}
@@ -805,7 +813,7 @@ const SentRow = memo(function SentRow({
   // straight under it; under a card, files or a line they sit below as in Cozy.
   const chipsOnBubble =
     bubbles &&
-    reactions.length > 0 &&
+    reactions.length + chipsComing > 0 &&
     !!drawn &&
     !cardNode &&
     !extras &&
@@ -1191,6 +1199,7 @@ const SUMMARY_REACH = touchReach(size.controlSmall);
 function ReactionChips({
   message,
   entries,
+  coming,
   kit,
   own,
   enabled,
@@ -1200,6 +1209,8 @@ function ReactionChips({
 }: {
   message: ChatMessage;
   entries: readonly ReactionEntry[];
+  /** Chips that wait for the block list, drawn as bars. */
+  coming: number;
   kit: RowKit;
   /** The viewer's own bubble: a wrapped line of chips sits right too. */
   own: boolean;
@@ -1288,6 +1299,16 @@ function ReactionChips({
           </Pressable>,
         );
       })}
+      {Array.from({ length: coming }, (_, chip) =>
+        onBase(
+          `coming:${chip}`,
+          <View
+            key={`coming:${chip}`}
+            testID="reaction-coming"
+            style={[styles.chip, styles.chipComing]}
+          />,
+        ),
+      )}
       {pickReaction
         ? // Web's + after the chips (`SmilePlus`); Slack and WhatsApp on the
           // phone end the chips the same way. Left out, not held still, where
@@ -1436,6 +1457,11 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   chipOff: { borderColor: color.line, backgroundColor: color.fillHover },
+  chipComing: {
+    width: size.control,
+    borderWidth: 0,
+    backgroundColor: color.fillHover,
+  },
   chipDown: { backgroundColor: color.fillActive },
   chipLabel: {
     ...text("meta", "semibold"),

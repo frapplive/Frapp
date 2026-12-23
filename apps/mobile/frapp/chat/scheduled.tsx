@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   Keyboard,
   Pressable,
@@ -11,48 +11,33 @@ import {
 import {
   formatScheduledFor,
   SCHEDULE_COPY,
-  scheduleAtParts,
-  scheduleDayRange,
   scheduledFailureCopy,
-  scheduledLine,
   scheduledMessageExtras,
-  scheduledSoonestFirst,
-  scheduleParts,
-  scheduleTimeProblem,
-  scheduleTimeWord,
-  useDeleteScheduledMessage,
-  useRecordMentionLabelFor,
-  useScheduledMessages,
-  useSendScheduledMessageNow,
-  useUpdateScheduledMessage,
   type ScheduledMessage,
 } from "@repo/hooks";
-import { failureLine } from "@repo/hooks/error-copy";
 import {
-  editMentionPicks,
-  mentionPicksIn,
-  recordTokensAsLabels,
-} from "@repo/validation";
+  useScheduledEdit,
+  useScheduledLine,
+} from "@repo/hooks/use-scheduled-line";
+import { editMentionPicks } from "@repo/validation";
 import { color, radius, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
-import {
-  actionFailure,
-  useFailureToast,
-  type ActionFailure,
-} from "../ui/failure-toast";
+import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextArea } from "../ui/field";
 import { type MenuEntry, menuParts, MenuSheet } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { Sheet } from "../ui/sheet";
 import { Symbol } from "../ui/symbol";
 import { WhenFields, whenStyles } from "../ui/when-menu";
-import { errorToast, toast } from "../ui/toast";
+import { dismissToast, errorToast, toast } from "../ui/toast";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { useComposerMentions } from "./composer-mentions";
 import { MentionList } from "./mention-list";
 import { useMentionList } from "./use-mention-list";
 import { useFieldChips } from "./field-chips";
+
+const TOASTS = { toast, errorToast, dismissToast };
 
 /** Which of the line's sheets is open, and for which message. */
 type Step =
@@ -81,37 +66,10 @@ export function ScheduledLine({
   channelId: string;
   threadRootId?: string | null;
 }) {
-  const { data } = useScheduledMessages(channelId, threadRootId);
-  const rows = useMemo(() => scheduledSoonestFirst(data ?? []), [data]);
+  const { rows, now, line, sendNow, sending, remove, removing } =
+    useScheduledLine(channelId, threadRootId, TOASTS);
   const [step, setStep] = useState<Step>(null);
-  const [failure, setFailure] = useState<
-    (ActionFailure & { id: string }) | null
-  >(null);
-  const sendNow = useSendScheduledMessageNow();
-  const remove = useDeleteScheduledMessage();
-  const now = new Date();
-  const line = scheduledLine(rows, now);
   const close = () => setStep(null);
-  const sendAtOnce = (id: string) => {
-    setFailure(null);
-    sendNow.mutate(id, {
-      onSuccess: () => toast({ line: SCHEDULE_COPY.sent }),
-      onError: (error) =>
-        setFailure({
-          ...actionFailure(
-            error,
-            failureLine(error, SCHEDULE_COPY.couldntSend),
-          ),
-          id,
-        }),
-    });
-  };
-  useFailureToast(failure, {
-    track: "Scheduled messages: send now failed",
-    retry: () => {
-      if (failure) sendAtOnce(failure.id);
-    },
-  });
   const picked = step && step.kind !== "list" ? step.row : null;
 
   const entriesFor = (row: ScheduledMessage): MenuEntry[] => [
@@ -128,10 +86,10 @@ export function ScheduledLine({
           {
             label: SCHEDULE_COPY.sendNow,
             icon: "send" as const,
-            disabled: sendNow.isPending,
+            disabled: sending,
             onSelect: () => {
               setStep({ kind: "list" });
-              sendAtOnce(row.id);
+              sendNow(row.id);
             },
           },
         ]),
@@ -235,18 +193,10 @@ export function ScheduledLine({
             <Button
               variant="danger"
               label={SCHEDULE_COPY.delete}
-              pending={remove.isPending}
+              pending={removing}
               onPress={() => {
                 if (step?.kind !== "delete") return;
-                remove.mutate(step.row.id, {
-                  onSuccess: () => setStep({ kind: "list" }),
-                  onError: (error) => {
-                    setStep({ kind: "list" });
-                    errorToast({
-                      line: failureLine(error, SCHEDULE_COPY.couldntDelete),
-                    });
-                  },
-                });
+                remove(step.row.id, () => setStep({ kind: "list" }));
               }}
             />
           </>
@@ -283,11 +233,8 @@ function ScheduledRow({
 
 /**
  * A scheduled message's words and time, changed in a sheet (web's dialog).
- * The field has the composer's `@` list, and the picks ride the save
- * (#3835): this edit's own first, then the stored ones, so a typo fix keeps
- * its mentions reaching the members picked; a role picked here goes by its
- * id (#7614). One that didn't send opens with its time empty, and left
- * empty it goes as soon as it is saved.
+ * The field has the composer's `@` list; what it saves is
+ * `useScheduledEdit`.
  */
 function EditScheduled({
   row,
@@ -296,26 +243,8 @@ function EditScheduled({
   row: ScheduledMessage;
   onClose: () => void;
 }) {
-  const update = useUpdateScheduledMessage();
-  const failed = row.status === "failed";
-  const linkLabelFor = useRecordMentionLabelFor();
-  const [opened] = useState(() => {
-    const shown = recordTokensAsLabels(row.content, linkLabelFor, undefined, [
-      webAppOrigin(),
-    ]);
-    return {
-      text: shown.text,
-      links: shown.picks,
-      parts: failed
-        ? { date: "", time: "" }
-        : scheduleParts(new Date(row.send_at)),
-      days: scheduleDayRange(new Date()),
-    };
-  });
-  const [value, setValue] = useState(opened.text);
-  const [date, setDate] = useState(opened.parts.date);
-  const [time, setTime] = useState(opened.parts.time);
-  const [failure, setFailure] = useState<ActionFailure | null>(null);
+  const edit = useScheduledEdit(row, [webAppOrigin()]);
+  const { opened } = edit;
   const field = useRef<TextInput>(null);
   const mentions = useComposerMentions(row.channel_id);
   const roster = {
@@ -325,11 +254,8 @@ function EditScheduled({
   const rostered = roster.members.length > 0 || roster.roles.length > 0;
   const list = useMentionList({
     field,
-    text: value,
-    write: (next) => {
-      setFailure(null);
-      setValue(next);
-    },
+    text: edit.text,
+    write: edit.write,
     mentions,
     // The people and roles it already picked stay picks: drawn as chips,
     // kept on save (#8371).
@@ -341,49 +267,20 @@ function EditScheduled({
     },
   });
   // Its picked @s drawn as the chips the message draws, as in the composer.
-  const fieldWords = useFieldChips(value, list.chipsIn(value), mentions);
-  // Only both empty: a failed message sends as soon as it is saved.
-  const sendAtOnce = failed && !date && !time;
-  const at = scheduleAtParts(date, time);
-  const problem = sendAtOnce ? null : scheduleTimeProblem(at, new Date());
-  const timeChanged = date !== opened.parts.date || time !== opened.parts.time;
-  // Photos go with or without words; the words are all a text message has.
-  const empty = value.trim() === "" && row.attachments.length === 0;
+  const fieldWords = useFieldChips(
+    edit.text,
+    list.chipsIn(edit.text),
+    mentions,
+  );
 
-  const save = () => {
-    if (problem || empty || update.isPending) return;
-    setFailure(null);
-    const changedText = value !== opened.text;
-    update.mutate(
-      {
-        id: row.id,
-        ...(changedText
-          ? {
-              content: list.bodyFor(value),
-              mentionPicks: mentionPicksIn(value, [
-                ...list.picksFor(value),
-                ...(row.mention_picks ?? []),
-              ]),
-              rolePicks: list.rolePicksFor(value),
-            }
-          : {}),
-        ...(timeChanged && !sendAtOnce ? { sendAt: at } : {}),
-      },
-      {
-        onSuccess: () => {
-          list.clearPicks();
-          // The field lets go before the sheet takes it away.
-          field.current?.blur();
-          onClose();
-        },
-        onError: (error) =>
-          setFailure(
-            actionFailure(error, failureLine(error, SCHEDULE_COPY.couldntSave)),
-          ),
-      },
-    );
-  };
-  useFailureToast(failure, {
+  const save = () =>
+    edit.save(list, () => {
+      list.clearPicks();
+      // The field lets go before the sheet takes it away.
+      field.current?.blur();
+      onClose();
+    });
+  useFailureToast(edit.failure, {
     track: "Scheduled messages: edit failed",
     retry: save,
   });
@@ -400,15 +297,11 @@ function EditScheduled({
         onClose();
       }}
       title={SCHEDULE_COPY.editTitle}
-      changed={value !== opened.text || timeChanged}
+      changed={edit.changed}
       commit={{
         label: SCHEDULE_COPY.save,
-        pending: update.isPending,
-        unmet: empty
-          ? SCHEDULE_COPY.emptyWord
-          : problem
-            ? scheduleTimeWord(at, new Date())
-            : null,
+        pending: edit.saving,
+        unmet: edit.unmet,
         onPress: save,
       }}
     >
@@ -418,7 +311,7 @@ function EditScheduled({
             ref={field}
             {...fieldWords}
             {...list.fieldProps}
-            disabled={update.isPending}
+            disabled={edit.saving}
           />
         </Field>
         {list.open ? (
@@ -430,16 +323,16 @@ function EditScheduled({
         ) : null}
         <WhenFields
           words={{ day: SCHEDULE_COPY.date, time: SCHEDULE_COPY.time }}
-          date={date}
-          time={time}
+          date={edit.date}
+          time={edit.time}
           first={opened.days.first}
           last={opened.days.last}
           anchor={opened.parts.time || "09:00"}
-          problem={problem}
-          onDate={setDate}
-          onTime={setTime}
+          problem={edit.problem}
+          onDate={edit.setDate}
+          onTime={edit.setTime}
         />
-        {failed ? (
+        {edit.failed ? (
           <Text style={styles.note}>{SCHEDULE_COPY.sendAtOnce}</Text>
         ) : null}
       </View>

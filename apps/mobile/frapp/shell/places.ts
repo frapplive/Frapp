@@ -4,10 +4,6 @@ import {
 } from "@repo/hooks/settings-search";
 import type { OldSettingsLink } from "@repo/hooks/settings-old-links";
 import { PLUS_MENU_CREATE_ROWS } from "@repo/chat-core/plus-menu";
-import type {
-  NotificationPlace,
-  NotificationTarget,
-} from "@repo/hooks/notification-rows";
 import type { CreateKind } from "@repo/hooks/create-drafts";
 import type { ProfileDoor } from "@repo/hooks/profile-records";
 import {
@@ -696,50 +692,6 @@ export function isCreateKind(
  */
 export function createPath(channelId: string, kind: CreateKind): string {
   return `${SHELL_PATHS.channelCreate}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}&${CREATE_KIND_PARAM}=${encodeURIComponent(kind)}`;
-}
-
-/** Where a notification leads, by the place the shared rule names. */
-export const NOTIFICATION_PATHS: Record<NotificationPlace, string> = {
-  chat: TABS.chat.path,
-  messages: TABS.messages.path,
-  directory: PLACE_PATHS.directory,
-  calendar: TABS.calendar.path,
-  profile: TABS.profile.path,
-};
-
-/**
- * The path a notification opens for this member, or `null` when it has
- * nowhere to go: its kind has no place, or the member's shell doesn't have
- * that place (the chapter turned the module off, a council has no calendar,
- * the member can't see the directory). Chat and Profile are every member's.
- */
-export function notificationPath(
-  place: NotificationPlace | null,
-  places: readonly ShellPlace[],
-): string | null {
-  if (!place) return null;
-  if (place !== "chat" && place !== "profile" && !places.includes(place)) {
-    return null;
-  }
-  return NOTIFICATION_PATHS[place];
-}
-
-/**
- * The path a notice's target opens (3D7, #7439), as web's `targetAddress`:
- * a new member's card (`memberPath`), your Profile on its Points or Hours tab, or else the
- * place's own path; `null` where this member's shell lacks the place.
- */
-export function notificationTargetPath(
-  target: NotificationTarget | null,
-  places: readonly ShellPlace[],
-): string | null {
-  const page = notificationPath(target?.place ?? null, places);
-  if (!target || !page) return null;
-  if (target.memberUserId) return memberPath(target.memberUserId);
-  if (target.profileDoor) return profilePath(target.profileDoor);
-  // An approver's "<Name> logged hours": Waiting for review (#7897).
-  if (target.reviewQueue) return serviceReviewPath();
-  return page;
 }
 
 /**

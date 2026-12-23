@@ -40,11 +40,12 @@ import type { SymbolName } from "../ui/symbol";
 import { BackworkView } from "./backwork-view";
 import { DriveStatusButton } from "./drive-status";
 import { size, space } from "../theme";
+import { ResourcesBars } from "./resources-bars";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
 import { ViewSwitch } from "../ui/segments";
 import { LinkButton } from "../ui/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine, ErrorCard } from "../ui/states";
 import { useResourceMenu } from "./resource-menu";
 import { openPlace } from "./resource-rows";
 import { ResourcesEmpty } from "./resources-empty";
@@ -145,13 +146,7 @@ export function ResourcesScreen({
       </View>
     );
   } else if (!data.index) {
-    body = (
-      <Skeleton label={RESOURCES_WORDS.loading}>
-        <SkeletonRow lead="thing" size="large" />
-        <SkeletonRow lead="thing" size="large" />
-        <SkeletonRow lead="thing" size="large" />
-      </Skeleton>
-    );
+    body = <ResourcesBars />;
   } else if (place === null) {
     body = (
       <EmptyLine

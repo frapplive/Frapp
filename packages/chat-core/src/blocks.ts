@@ -32,8 +32,8 @@
  * provenance, and the design this replaced failed on that proxy (#2315).
  *
  * **No React.** This package stays framework-free, so the two session stores
- * below (`blockClearance`, `maskedRefresh`) are plain subscribable objects;
- * each client reads them through its own `useSyncExternalStore`.
+ * below (`blockClearance`, `maskedRefresh`) are plain subscribable objects.
+ * Both apps read `blockClearance` through `@repo/hooks/use-thread-block-list`.
  */
 
 import type { QueryClient } from "@tanstack/react-query";
@@ -53,6 +53,7 @@ import {
   chatThreadKey,
   chatThreadRepliesIds,
   chatThreadRepliesKey,
+  emojiFromActionType,
   type ChannelCache,
   type ChatMessage,
   type ForwardedFrom,
@@ -415,6 +416,28 @@ export function visibleReactions(
     if (shown.length > 0) visible[actionType] = shown;
   }
   return hidden ? visible : reactions;
+}
+
+/**
+ * How many reaction chips `visibleReactions` holds back only because the block
+ * list is still loading: a row draws that many bars, so its chips land in
+ * place instead of pushing the rows under it. Says how many, never whose or
+ * which. None once the list is ready or couldn't load.
+ */
+export function reactionChipsComing(
+  reactions: ReactionState,
+  blockState: BlockState,
+  viewerId: string | null,
+): number {
+  if (blockState.status !== "loading") return 0;
+  const shown = visibleReactions(reactions, blockState, viewerId);
+  return Object.entries(reactions).filter(
+    ([actionType, userIds]) =>
+      emojiFromActionType(actionType) !== null &&
+      !shown[actionType] &&
+      Array.isArray(userIds) &&
+      userIds.some((userId) => !blockState.ids.has(userId)),
+  ).length;
 }
 
 /**

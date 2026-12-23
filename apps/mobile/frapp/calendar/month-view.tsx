@@ -17,6 +17,7 @@ import { color, size, space, text } from "../theme";
 import { IconButton } from "../ui/button";
 import { MonthDots, type MonthDot, type MonthDotsDay } from "../ui/month-dots";
 import { LinkButton } from "../ui/section-header";
+import { Skeleton } from "../ui/states";
 import { ScheduleDayView } from "./schedule-view";
 
 /** Sunday first: one letter each, as R2Phones draws them. */
@@ -85,6 +86,14 @@ export function MonthView({
   // never disagree (Required, a past day's open task, a day months ahead).
   const chosen = useCalendarDay(data, now, selected);
 
+  const day = (
+    <ScheduleDayView
+      entry={chosen}
+      empty={CALENDAR_WORDS.nothingThisDay}
+      waiting={data.loading || data.tasksLoading}
+    />
+  );
+
   return (
     <View style={styles.month}>
       <View style={[styles.head, styles.inset]}>
@@ -125,11 +134,11 @@ export function MonthView({
           onSelect={onSelect}
         />
       </View>
-      <ScheduleDayView
-        entry={chosen}
-        empty={CALENDAR_WORDS.nothingThisDay}
-        waiting={data.tasksLoading}
-      />
+      {data.loading ? (
+        <Skeleton label={CALENDAR_WORDS.loading}>{day}</Skeleton>
+      ) : (
+        day
+      )}
     </View>
   );
 }

@@ -49,7 +49,7 @@ import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine, ErrorCard, SkeletonControl } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
 import {
@@ -57,6 +57,7 @@ import {
   useGiveRoleMode,
   type GiveRoleMode,
 } from "./give-role-mode";
+import { DirectoryBars } from "./directory-bars";
 import { InviteSheet } from "./invite-sheet";
 import { useMyLinkItem } from "./my-link";
 import { InvitedList } from "./invited-list";
@@ -182,8 +183,13 @@ export function DirectoryScreen({
   // switch were cut short at a phone's width (Paul, 2026-12-19, "super
   // cramped"). A council that can't invite has the one list: no picker.
   const views = directoryViews(dir);
+  // The picker's place holds while its lists aren't known.
+  const viewsComing =
+    dir.status === "loading" && !(dir.council && !dir.can.invite);
   const listPicker =
-    ordering || mode.on || views.length < 2 ? null : (
+    ordering || mode.on ? null : viewsComing ? (
+      <SkeletonControl size="button" />
+    ) : views.length < 2 ? null : (
       <Picker
         label={WORDS.lists}
         value={list}
@@ -448,7 +454,7 @@ function ListBody({
       </View>
     );
   } else if (dir.status === "loading") {
-    body = <ListSkeleton />;
+    body = <DirectoryBars />;
   } else if (dir.search.on) {
     body = (
       <SearchResults
@@ -491,7 +497,7 @@ function ListBody({
       </View>
     );
   } else if (dir.standing?.isLoading) {
-    body = <ListSkeleton />;
+    body = <DirectoryBars />;
   } else if (ordering) {
     body = <OrderEditor dir={dir} />;
   } else if (dir.sort === "office") {
@@ -683,7 +689,7 @@ function SearchResults({
     );
   }
   if (search.loading && search.actives.length + search.alumni.length === 0) {
-    return <ListSkeleton />;
+    return <DirectoryBars />;
   }
   if (search.actives.length + search.alumni.length === 0) {
     return (
@@ -861,17 +867,6 @@ export function MemberRows({
         );
       })}
     </Group>
-  );
-}
-
-function ListSkeleton() {
-  return (
-    <Skeleton label={WORDS.loading}>
-      <SkeletonRow lead="person" />
-      <SkeletonRow lead="person" />
-      <SkeletonRow lead="person" />
-      <SkeletonRow lead="person" />
-    </Skeleton>
   );
 }
 

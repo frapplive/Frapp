@@ -22,7 +22,7 @@
 // says nothing about web's maps. So each alert tracks one project on one
 // environment, and a run raises or closes only the ones it checked. One alert
 // per environment would need a marker of which projects failed (as
-// staging-conformance keeps), or it would close web's alert on a run that
+// production-auth-conformance keeps), or it would close web's alert on a run that
 // only proved the API. Six small identities keep that out.
 //
 // ── What each verdict does ──────────────────────────────────────────────────

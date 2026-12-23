@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import { createChapterQueryKeys } from "./chapter-query-keys";
+import { onFirstTry } from "./first-try";
 import {
   useActiveChapterId,
   useFrappClient,
@@ -275,6 +276,8 @@ export function useChannelAlbumRow(
       mutation.isPending ? mutation.variables : null,
     ),
     busy: mutation.isPending,
+    /** Out for the first time: whether the row shows isn't known yet. */
+    coming: onFirstTry(query),
     set: async (next: boolean): Promise<unknown> => {
       try {
         await mutation.mutateAsync({ channelId, following: next });

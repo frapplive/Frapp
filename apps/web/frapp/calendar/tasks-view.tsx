@@ -1,31 +1,28 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import {
-  minutesOpeningWebHref,
-  useClaimOpenTask,
-  useMemberDisplayNames,
-} from "@repo/hooks";
+import { useEffect, useRef } from "react";
+import { minutesOpeningWebHref, useMemberDisplayNames } from "@repo/hooks";
 import {
   TASK_VIEW_WORDS,
-  claimProblem,
   isHeldPosting,
-  shownTaskViewRows,
   type CalendarTaskViewData,
   type TaskNudgeAll,
   type TaskViewRow,
   type TaskViewScope,
   type TaskViewSection,
 } from "@repo/hooks/calendar-task-view";
-import { failureLine } from "@repo/hooks/error-copy";
-import { useKeptView } from "@repo/hooks/kept-view";
-import { claimedTaskId } from "@repo/hooks/open-task-lines";
 import { rowIsOverdue, type TaskRowModel } from "@repo/hooks/task-page";
 import { lingerInView, useTaskTicks } from "@repo/hooks/task-ticks";
-import { useNudgeTasks } from "@repo/hooks/use-task-nudges";
-import { nudgePeopleLine, TASK_NUDGE_WORDS } from "@repo/validation";
+import {
+  taskRowLead,
+  tasksViewNothing,
+  useNudgeAll,
+  useTaskRowClaim,
+  useTasksViewSection,
+} from "@repo/hooks/use-tasks-view";
 import { useRouter } from "next/navigation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
+import { TasksBars } from "./calendar-bars";
 import { LastYearRowView } from "./last-year";
 import { ConfirmDialog } from "../tasks/task-dialogs";
 import { TaskMenuHost, useTaskRowMenu } from "../tasks/task-menu";
@@ -45,10 +42,11 @@ import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { scrollWithin } from "../ui/scroll-within";
 import { Choice } from "../ui/segments";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine, ErrorCard } from "../ui/states";
 import { S } from "../ui/symbol";
-import { errorToast, tellNoticeAs, toast } from "../ui/toast";
+import { dismissToast, errorToast, tellNoticeAs, toast } from "../ui/toast";
 
+const TOASTS = { toast, errorToast, dismissToast };
 const TELL_TICKED = tellNoticeAs("tasks-view: tick");
 
 /**
@@ -95,21 +93,9 @@ export function TasksView({
       />
     );
   } else if (view.loading) {
-    body = (
-      <Skeleton label={TASK_VIEW_WORDS.loading}>
-        <SkeletonRow />
-        <SkeletonRow />
-        <SkeletonRow />
-      </Skeleton>
-    );
+    body = <TasksBars />;
   } else if (sections.length === 0) {
-    body = (
-      <EmptyLine>
-        {scope === "chapter" && !view.canManage
-          ? TASK_VIEW_WORDS.nothing.memberChapter
-          : TASK_VIEW_WORDS.nothing[scope]}
-      </EmptyLine>
-    );
+    body = <EmptyLine>{tasksViewNothing(scope, view)}</EmptyLine>;
   } else {
     body = sections.map((section, sectionAt) => (
       <TasksSection
@@ -161,41 +147,32 @@ function TasksSection({
   openPosting?: string;
   ticks: Ticks;
 }) {
-  const [showAll, setShowAll] = useKeptView(
-    `calendar:tasks:${scope}:${section.key}`,
-    false,
-  );
-  const shown = shownTaskViewRows(section.rows, { showAll, posting });
-  const all = shown.whole;
+  const { rows, holds, more } = useTasksViewSection(section, scope, posting);
   const box = useRef<HTMLElement>(null);
   const scrolled = useRef(false);
   useEffect(() => {
-    if (!shown.holds || scrolled.current) return;
+    if (!holds || scrolled.current) return;
     const row = box.current?.querySelector('[aria-current="true"]');
     // Not drawn yet: try again on the next render that holds it.
     if (!row) return;
     scrolled.current = true;
     scrollWithin(row, { block: "center" });
   });
-  const many = shown.many;
-  const rows = shown.rows;
   return (
     <section ref={box} className="fr:flex fr:flex-col fr:gap-2">
       <SectionHeader
         title={section.title}
         count={section.count}
         action={
-          section.nudgeAll || many ? (
+          section.nudgeAll || more ? (
             <>
               {section.nudgeAll ? <NudgeAll nudge={section.nudgeAll} /> : null}
-              {many ? (
+              {more ? (
                 <LinkButton
                   track="tasks-view: show fewer"
-                  onClick={() => setShowAll(!all)}
+                  onClick={more.toggle}
                 >
-                  {all
-                    ? TASK_VIEW_WORDS.showFewer
-                    : TASK_VIEW_WORDS.showAll(section.rows.length)}
+                  {more.label}
                 </LinkButton>
               ) : null}
             </>
@@ -225,56 +202,26 @@ function TasksSection({
   );
 }
 
-/**
- * Nudge all on Whole chapter's Overdue heading (#8003; Paul's pick,
- * 2026-12-15), an officer's: a confirm naming who it reaches, then one push
- * a person. Tasks nudged today are left out; once every one was, it waits.
- */
+/** Nudge all on Whole chapter's Overdue heading (`useNudgeAll`). */
 function NudgeAll({ nudge }: { nudge: TaskNudgeAll }) {
-  const send = useNudgeTasks();
   const hold = usePaidWriteHold();
-  const held = hold.hold !== null;
-  // What the confirm names is what it sends: kept as it was when it opened,
-  // so a refetch meanwhile can't change the list under the press.
-  const [asked, setAsked] = useState<TaskNudgeAll | null>(null);
-  const none = nudge.taskIds.length === 0;
-  const shown = asked ?? nudge;
+  const all = useNudgeAll(nudge, { held: hold.hold !== null, toasts: TOASTS });
   return (
     <>
       <LinkButton
-        disabled={none || held}
+        track={all.label}
+        disabled={all.disabled}
         className="fr:disabled:cursor-default fr:disabled:text-text-muted fr:disabled:no-underline"
-        onClick={() => setAsked(nudge)}
+        onClick={all.ask}
       >
-        {none ? TASK_NUDGE_WORDS.noneLeft : TASK_NUDGE_WORDS.nudgeAll}
+        {all.label}
       </LinkButton>
       <ConfirmDialog
-        open={asked !== null}
+        open={all.asking}
         onOpenChange={(open) => {
-          if (!open) setAsked(null);
+          if (!open) all.cancel();
         }}
-        title={TASK_NUDGE_WORDS.confirmTitle(shown.people.length)}
-        line={`${nudgePeopleLine(shown.people)} · ${TASK_NUDGE_WORDS.confirmTasks(shown.taskIds.length)}`}
-        commit={TASK_NUDGE_WORDS.nudge}
-        pending={send.isPending}
-        onConfirm={() => {
-          if (!asked) return;
-          send.mutate(asked.byPerson, {
-            onSuccess: (done) => {
-              setAsked(null);
-              toast({
-                line: TASK_NUDGE_WORDS.sentMany(done.people),
-                track: "tasks-view: sent many",
-              });
-            },
-            onError: (error) => {
-              setAsked(null);
-              errorToast({
-                line: failureLine(error, TASK_NUDGE_WORDS.failed),
-              });
-            },
-          });
-        }}
+        {...all.confirm}
       />
     </>
   );
@@ -332,19 +279,20 @@ function TaskViewRowView({
       />
     );
   }
+  const lead = taskRowLead(row, onTick !== undefined);
   return (
     <Row
       lead={
-        row.untick ? (
-          <Tick task={row.untick} done onPress={onUntick} />
-        ) : row.done ? (
-          <TaskCircle done />
-        ) : row.tick && onTick ? (
-          <Tick task={row.tick} onPress={onTick} />
-        ) : row.face ? (
-          face(row.face)
+        lead.kind === "tick" ? (
+          <Tick
+            task={lead.task}
+            done={lead.done}
+            onPress={lead.done ? onUntick : onTick!}
+          />
+        ) : lead.kind === "face" ? (
+          face(lead.userId)
         ) : (
-          <TaskCircle overdue={row.overdue} />
+          <TaskCircle done={lead.done} overdue={lead.overdue} />
         )
       }
       title={row.title}
@@ -439,7 +387,10 @@ function OpenRow({
   held: boolean;
 }) {
   const router = useRouter();
-  const claim = useClaimOpenTask();
+  const { claim, claiming } = useTaskRowClaim({
+    toasts: TOASTS,
+    openTask: (id) => router.push(taskPagePath(id)),
+  });
   const hold = usePaidWriteHold();
   const hrefOf = usePostingPanelHref();
   return (
@@ -453,21 +404,8 @@ function OpenRow({
           <Button
             size="small"
             unmet={hold.hold}
-            pending={claim.isPending}
-            onClick={() =>
-              claim.mutate(row.openTaskId, {
-                onSuccess: (data) => {
-                  toast({ line: TASK_VIEW_WORDS.claimed });
-                  const id = claimedTaskId(data);
-                  if (id) router.push(taskPagePath(id));
-                },
-                onError: (error) =>
-                  errorToast({
-                    line: claimProblem(error),
-                    track: "tasks-view: claim problem",
-                  }),
-              })
-            }
+            pending={claiming}
+            onClick={() => claim(row.openTaskId)}
           >
             {TASK_VIEW_WORDS.claim}
           </Button>

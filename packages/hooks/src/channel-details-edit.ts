@@ -23,6 +23,7 @@ import {
 } from "./channel-access";
 import { IN_NO_CATEGORY } from "./chapter-channels";
 import { useWhoChoices, type WhoChoice } from "./event-who-choices";
+import { onFirstTry } from "./first-try";
 import { useHeldRowSaves } from "./held-row-saves";
 import { TASK_WHO_FINDER_WORDS } from "./task-who-finder";
 import {
@@ -90,6 +91,12 @@ export const CHANNEL_EDIT_WORDS = {
   } satisfies Record<ChannelAccessQuestion, string>,
   /** A list naming something this member's read doesn't (a removed role). */
   unknownRole: "Another role",
+  /** Said once while a list's names are read. */
+  accessLoading: (question: ChannelAccessQuestion) =>
+    question === "see"
+      ? "Loading who can see it"
+      : "Loading who can post in it",
+  categoryLoading: "Loading its category",
   /** Collapsed pill row overflow: "and 4 more". */
   moreCount: (count: number) => `and ${count} more`,
   /** The fields that are new to Details, each with its row's name. */
@@ -399,7 +406,12 @@ export function useChannelAccessNames(
         : accessNamesAsOptions(memberData),
     [canManage, officer.data, memberData],
   );
-  return { options, known: options.length > 0 };
+  return {
+    options,
+    known: options.length > 0,
+    /** Out for the first time: the pills have no names to say yet. */
+    coming: onFirstTry(canManage ? officer : member),
+  };
 }
 
 /** Search/empty copy for a category access finder (no people offered). */

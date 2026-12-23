@@ -1,6 +1,7 @@
 "use client";
 
 import { failureLine } from "@repo/hooks/error-copy";
+import { onFirstTry } from "@repo/hooks/first-try";
 import { useMemo, type ReactNode } from "react";
 import {
   CHANNEL_EDIT_WORDS,
@@ -70,6 +71,12 @@ import { Menu } from "../ui/menu";
 import { Picker, PickerPill } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
+import {
+  Skeleton,
+  SkeletonControl,
+  SkeletonFace,
+  SkeletonWords,
+} from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
@@ -186,6 +193,8 @@ export function DetailsPane({
   );
   const categoryId = edit.shown("category_id");
   const categoryPicker = channelCategoryPicker(categoryRows, categoryId);
+  // The channel's category isn't read yet, so its two rows stand as bars.
+  const categoryComing = categoryId !== null && onFirstTry(categories);
   const category = categoryRows.find((entry) => entry.id === categoryId);
   const album = useChannelAlbumRow(channelId, see);
   const matches =
@@ -209,6 +218,7 @@ export function DetailsPane({
         everyone={list === null}
         pills={channelAccessPills(list, names.options, byId)}
         options={names.options}
+        coming={names.coming}
         disabled={edit.busy}
         summary={
           editing && lists
@@ -319,9 +329,11 @@ export function DetailsPane({
                   }
                   title={CHANNEL_EDIT_WORDS.reports}
                   meta={
-                    reports.data !== undefined
-                      ? CHAPTER_CHAT_WORDS.openReports(reports.data.length)
-                      : undefined
+                    reports.data !== undefined ? (
+                      CHAPTER_CHAT_WORDS.openReports(reports.data.length)
+                    ) : onFirstTry(reports) ? (
+                      <SkeletonWords size="meta" width="short" />
+                    ) : undefined
                   }
                   trailing={<Opens />}
                   href={channelReportsAddress(channelId)}
@@ -388,7 +400,18 @@ export function DetailsPane({
                 )}
               </Fact>
               <Fact label={SIDE_PANE_WORDS.category}>
-                {editing ? (
+                {categoryComing ? (
+                  <Skeleton label={CHANNEL_EDIT_WORDS.categoryLoading}>
+                    {editing ? (
+                      <SkeletonControl
+                        size="chip"
+                        className="fr:w-time-column"
+                      />
+                    ) : (
+                      <SkeletonWords size="label" width="medium" />
+                    )}
+                  </Skeleton>
+                ) : editing ? (
                   <Picker<string>
                     size="chip"
                     label={SIDE_PANE_WORDS.category}
@@ -408,7 +431,11 @@ export function DetailsPane({
                   </span>
                 )}
               </Fact>
-              {category && matches !== null ? (
+              {categoryComing && lists ? (
+                <Fact label={CHANNEL_SETTINGS_COPY.access}>
+                  <SkeletonWords size="label" width="medium" />
+                </Fact>
+              ) : category && matches !== null ? (
                 <Fact label={CHANNEL_SETTINGS_COPY.access}>
                   <span className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
                     <StatusSymbol
@@ -436,7 +463,19 @@ export function DetailsPane({
             <ChannelSettingsGroup channel={channel} edit={edit} album={album} />
           ) : null}
 
-          {members.data ? (
+          {onFirstTry(members) ? (
+            <Skeleton
+              label={SIDE_PANE_WORDS.membersLoading}
+              className="fr:flex fr:flex-col fr:gap-3"
+            >
+              <SkeletonWords size="label" width="short" />
+              <span className="fr:flex fr:-space-x-1.5" aria-hidden="true">
+                {Array.from({ length: FACES_SHOWN }, (_, at) => (
+                  <SkeletonFace key={at} size="small" />
+                ))}
+              </span>
+            </Skeleton>
+          ) : members.data ? (
             <>
               <h2 className={SECTION_CLASS}>
                 {SIDE_PANE_WORDS.members}
@@ -574,28 +613,32 @@ function ChannelSettingsGroup({
             }
           />
         </SettingRow>
-        {album.shown ? (
+        {album.shown || album.coming ? (
           <SettingRow
             title={CHANNEL_EDIT_WORDS.keepPhotoAlbum}
             about={albumLine ?? undefined}
           >
-            <Switch
-              label={CHANNEL_EDIT_WORDS.keepPhotoAlbum}
-              checked={album.following}
-              disabled={album.busy}
-              onCheckedChange={(next) =>
-                void album.set(next).then((error) => {
-                  if (error)
-                    errorToast({
-                      line: failureLine(
-                        error,
-                        CHANNEL_SETTINGS_COPY.photoAlbumFailed,
-                      ),
-                      track: "details-pane: photo album failed",
-                    });
-                })
-              }
-            />
+            {album.coming ? (
+              <SkeletonControl size="chip" className="fr:w-control" />
+            ) : (
+              <Switch
+                label={CHANNEL_EDIT_WORDS.keepPhotoAlbum}
+                checked={album.following}
+                disabled={album.busy}
+                onCheckedChange={(next) =>
+                  void album.set(next).then((error) => {
+                    if (error)
+                      errorToast({
+                        line: failureLine(
+                          error,
+                          CHANNEL_SETTINGS_COPY.photoAlbumFailed,
+                        ),
+                        track: "details-pane: photo album failed",
+                      });
+                  })
+                }
+              />
+            )}
           </SettingRow>
         ) : null}
       </Group>
@@ -715,16 +758,20 @@ function BackgroundRow({ channelId }: { channelId: string }) {
         title={CHANNEL_LOOK_WORDS.background}
         about={CHANNEL_LOOK_WORDS.backgroundLine}
       >
-        <Picker<string>
-          size="chip"
-          align="end"
-          label={CHANNEL_LOOK_WORDS.background}
-          disabled={isOffline || set.isPending || picker.value === null}
-          value={picking ?? picker.value}
-          placeholder={CHANNEL_LOOK_WORDS.background}
-          options={picker.options}
-          onChange={pick}
-        />
+        {onFirstTry(read) || onFirstTry(chapterDefault) ? (
+          <SkeletonControl size="chip" className="fr:w-time-column" />
+        ) : (
+          <Picker<string>
+            size="chip"
+            align="end"
+            label={CHANNEL_LOOK_WORDS.background}
+            disabled={isOffline || set.isPending || picker.value === null}
+            value={picking ?? picker.value}
+            placeholder={CHANNEL_LOOK_WORDS.background}
+            options={picker.options}
+            onChange={pick}
+          />
+        )}
         {fileInput}
       </SettingRow>
       {/* The picker only answers a change, so picking Photo again over a
@@ -762,13 +809,14 @@ function SettingRow({
 }) {
   return (
     <div role="listitem" className={SETTING_ROW_CLASS}>
-      <span className="fr:flex fr:min-w-0 fr:items-center fr:gap-1">
+      <span className="fr:flex fr:shrink-0 fr:items-center fr:gap-1">
         <span className="fr:text-label fr:font-medium">{title}</span>
         {about ? (
           <AboutMark word={about} mark={locked ? "lock" : "about"} />
         ) : null}
       </span>
-      {children}
+      {/* A long pick is cut short here, never drawn over the title. */}
+      <span className="fr:flex fr:min-w-0 fr:justify-end">{children}</span>
     </div>
   );
 }

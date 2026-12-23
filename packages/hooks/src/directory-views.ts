@@ -1,3 +1,4 @@
+import { CONTROL_WORDS } from "@repo/validation";
 import { DIRECTORY_WORDS as WORDS, type DirectoryList } from "./directory-page";
 import { drawsRank, rankSpoken, tieWords } from "./standings";
 import type { Directory, DirectoryRow } from "./use-directory";
@@ -29,12 +30,13 @@ export function directoryModulesOn(modules: {
  * for someone who can invite. A chapter that doesn't tell its lists apart by
  * base role has Actives (Members for a council, which has no alumni),
  * Alumni and Invited. A council that can't invite has the one list, and no
- * switch.
+ * switch. None until the lists are known: a count of 0 would be false, and
+ * which lists there are depends on the roles.
  */
 export function directoryViews(
   dir: Pick<
     Directory,
-    "council" | "counts" | "can" | "split" | "labels" | "list"
+    "status" | "council" | "counts" | "can" | "split" | "labels" | "list"
   >,
 ): {
   value: DirectoryList;
@@ -43,6 +45,7 @@ export function directoryViews(
   /** What the list holds, where its name alone doesn't say (All, Invited). */
   detail?: string;
 }[] {
+  if (dir.status !== "ready") return [];
   return [
     {
       value: "actives",
@@ -92,11 +95,13 @@ export function directoryViews(
 
 /**
  * The search box's words for the list open: "Search 18 brothers", "Search
- * 31 people" on All, "Search 3 alumni".
+ * 31 people" on All, "Search 3 alumni". Plain "Search" until it is known how
+ * many there are.
  */
 export function directorySearchWords(
-  dir: Pick<Directory, "counts" | "labels" | "list">,
+  dir: Pick<Directory, "status" | "counts" | "labels" | "list">,
 ): string {
+  if (dir.status !== "ready") return CONTROL_WORDS.search;
   switch (dir.list) {
     case "alumni":
       return WORDS.searchAlumni(dir.counts.alumni);
