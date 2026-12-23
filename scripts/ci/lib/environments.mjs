@@ -186,14 +186,16 @@ function cloudRunIds(block, name, source) {
   if (minInstances > maxInstances) {
     throw new Error(`${source}: "${name}".cloudRun.minInstances is above maxInstances.`);
   }
-  // How long api-watch.mjs watches a new revision once it takes traffic (#7641).
-  // At most MAX_WATCH_MINUTES: the production watch step's `timeout-minutes`
-  // (20, _deploy.yml) and staging's watch job (25, api-watch.yml) are sized for
-  // it, plus a settling round and the 5-minute wait to move the tag. Raise
-  // those with it.
+  // How long api-watch.mjs watches a new revision once it takes traffic
+  // (#7641), or 0 for a service nothing watches, whose deploys then keep no
+  // `known-good` revision (deploy-cloud-run.mjs). Only production's deploy has
+  // a watch step, so 0 there would fail that step rather than skip it.
+  // At most MAX_WATCH_MINUTES: the watch step's `timeout-minutes` (20,
+  // _deploy.yml) is sized for it, plus a settling round and the 5-minute wait
+  // to move the tag. Raise that with it.
   const { watchMinutes } = block;
-  if (!Number.isInteger(watchMinutes) || watchMinutes < 1 || watchMinutes > MAX_WATCH_MINUTES) {
-    throw new Error(`${source}: "${name}".cloudRun.watchMinutes must be a whole number of minutes from 1 to ${MAX_WATCH_MINUTES}.`);
+  if (!Number.isInteger(watchMinutes) || watchMinutes < 0 || watchMinutes > MAX_WATCH_MINUTES) {
+    throw new Error(`${source}: "${name}".cloudRun.watchMinutes must be a whole number of minutes from 0 (not watched) to ${MAX_WATCH_MINUTES}.`);
   }
   return {
     gcpProjectId: projectId,

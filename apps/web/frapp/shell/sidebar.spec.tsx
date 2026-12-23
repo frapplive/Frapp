@@ -81,7 +81,6 @@ function draw(
       currentRow={currentRow}
       newOpen={false}
       onNew={vi.fn()}
-      openChannelId={null}
       onOpenChannel={vi.fn()}
       onNavigate={vi.fn()}
       onSearch={vi.fn()}
@@ -245,7 +244,6 @@ describe("the sidebar's New", () => {
           currentRow={null}
           newOpen={false}
           onNew={onNew}
-          openChannelId={null}
           onOpenChannel={vi.fn()}
           onNavigate={vi.fn()}
           onSearch={vi.fn()}

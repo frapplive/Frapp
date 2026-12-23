@@ -28,7 +28,8 @@ const {
   usePrefetchUnreadChannels,
   UNREAD_PREFETCH_LIMIT,
 } = await import("./prefetch-channel");
-const { CHANNEL_MESSAGES_GC_TIME } = await import("./channel-cache-life");
+const { CHANNEL_MESSAGES_GC_TIME } =
+  await import("@repo/chat-core/channel-cache-life");
 
 function row(channelId: string, n: number): RawChatMessage {
   return {

@@ -176,6 +176,12 @@ describe("New event and Edit on the phone", () => {
   const onCreated = vi.fn();
   const onSaved = vi.fn();
   beforeEach(() => {
+    // The clock stands still away from the hour: a new event starts at the next
+    // one, so a test that crossed it had its start pass before Create.
+    vi.useFakeTimers({
+      toFake: ["Date"],
+      now: new Date().setMinutes(10, 0, 0),
+    });
     vi.clearAllMocks();
     forgetCreateDrafts();
     state.permissions = ["events:create", "events:update", "members:view"];
@@ -187,6 +193,7 @@ describe("New event and Edit on the phone", () => {
   afterEach(() => {
     act(() => tree?.unmount());
     tree = undefined;
+    vi.useRealTimers();
   });
 
   const drawNew = async () => {

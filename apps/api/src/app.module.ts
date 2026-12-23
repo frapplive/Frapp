@@ -39,6 +39,7 @@ import { FinancialInvoiceModule } from './modules/financial-invoice/financial-in
 import { BackworkModule } from './modules/backwork/backwork.module';
 import { ChatModule } from './modules/chat/chat.module';
 import { SchoolModule } from './modules/school/school.module';
+import { CouncilModule } from './modules/council/council.module';
 import { AffiliationModule } from './modules/affiliation/affiliation.module';
 import { ServiceEntryModule } from './modules/service-entry/service-entry.module';
 import { TaskModule } from './modules/task/task.module';
@@ -203,6 +204,7 @@ import { validateEnv } from './config/env.validation';
     BootstrapModule,
     // Last, so its routes append to the exported contract (#5974).
     AffiliationModule,
+    CouncilModule,
     // The setup checklist's read (#6563).
     ChapterSetupModule,
   ],

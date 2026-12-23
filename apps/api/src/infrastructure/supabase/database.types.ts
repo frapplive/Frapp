@@ -78,12 +78,16 @@ import type {
   ChatSidebarPin,
   ChatSidebarPreferences,
   ChatThreadFollow,
+  ClaimedCouncilReviewMail,
   ClassMemberOrder,
   CorpusCandidate,
   CorpusSource,
   CouncilChapter,
   CouncilPnmAccessLogRow,
   CouncilRecruitmentSeason,
+  CouncilReview,
+  CouncilReviewFacts,
+  DecideCouncilReviewResult,
   DiscordAuthorLink,
   DiscordOAuthState,
   Event,
@@ -126,6 +130,7 @@ import type {
   NewFrappPreview,
   Notification,
   NotificationPreference,
+  OpenCouncilReviewResult,
   OpenTask,
   PhotoAlbum,
   PhotoAlbumPhoto,
@@ -314,6 +319,7 @@ export interface Database {
       council_chapters: TableDefinition<CouncilChapter>;
       council_pnm_access_log: TableDefinition<CouncilPnmAccessLogRow>;
       council_recruitment_seasons: TableDefinition<CouncilRecruitmentSeason>;
+      council_reviews: TableDefinition<CouncilReview>;
       discord_author_links: TableDefinition<DiscordAuthorLink>;
       discord_oauth_states: TableDefinition<DiscordOAuthState>;
       event_agenda_suggestion_runs: TableDefinition<EventAgendaSuggestionRun>;
@@ -789,6 +795,14 @@ export interface Database {
         Returns: CorpusSource[];
       };
       /**
+       * `20261222210842` (#8756). Council review emails that are due, each
+       * claimed for one try.
+       */
+      claim_council_review_mail: {
+        Args: { p_limit: number; p_council_id?: string };
+        Returns: ClaimedCouncilReviewMail[];
+      };
+      /**
        * `20261113040008` (#3322) — Google Calendar connections to sync or
        * clean up next, each leased; `returns setof google_calendar_connections`.
        */
@@ -923,6 +937,10 @@ export interface Database {
         };
         Returns: 'written' | 'other_chapter' | 'not_member' | 'missing';
       };
+      council_review_facts: {
+        Args: { p_council_id: string };
+        Returns: CouncilReviewFacts | null;
+      };
       /**
        * `20261202161540` (#6449) — `returns jsonb`. Makes a folder inside
        * another, named under it and starting with its three lists, under the
@@ -1015,6 +1033,10 @@ export interface Database {
           p_client_message_id?: string | null;
         };
         Returns: Task[];
+      };
+      decide_council_review: {
+        Args: { p_link_hash: string; p_actor: string; p_decision: string };
+        Returns: DecideCouncilReviewResult;
       };
       /**
        * `20261113040003` (#3735) — move a PENDING excuse to a decision and
@@ -1533,6 +1555,14 @@ export interface Database {
         };
         Returns: Json;
       };
+      /**
+       * `20261222210842` (#8756) — `returns jsonb`. What a council review
+       * link is about, refused to someone in the council.
+       */
+      open_council_review_link: {
+        Args: { p_link_hash: string; p_actor: string };
+        Returns: OpenCouncilReviewResult;
+      };
       /** `20261116135639` (#5133) — pays a settled market, or re-pays a paid one whose winner changed. */
       pay_prediction_market: {
         Args: {
@@ -1687,6 +1717,48 @@ export interface Database {
           source_at: string | null;
           chunk_count: number;
         }[];
+      };
+      /**
+       * `20261222173333` (#8721). The rows behind the first-screen sections
+       * named by `p_parts`, each part's keys present only when asked for. Null
+       * for a caller who is no member of the chapter. Rows only: the services
+       * decide who may see what.
+       */
+      read_first_screen: {
+        Args: {
+          p_auth_id: string;
+          p_chapter_id: string;
+          p_parts: string[];
+          p_files: number;
+          p_notices: number;
+        };
+        Returns:
+          | ({ user_id: string } & Partial<
+              Database['public']['Functions']['read_chapter_people']['Returns']
+            > & {
+                user?: User;
+                settings?: UserSettings | null;
+                new_frapp_preview?: NewFrappPreview | null;
+                release_ring?: ReleaseRingParts | null;
+                own_memberships?: Member[];
+                own_chapters?: Chapter[];
+                slugs?: TenantSlug[];
+                channels?: ChatChannel[];
+                hidden_channel_ids?: string[];
+                categories?: ChatChannelCategory[];
+                levels?: ChatNotificationPreference[];
+                sidebar?: ChatSidebarPreferences | null;
+                pins?: string[];
+                unread?: Database['public']['Functions']['get_channel_unread_counts']['Returns'];
+                blocked_user_ids?: string[];
+                events?: Event[];
+                geofences?: StudyGeofence[];
+                files?: Partial<ChapterDocument>[];
+                restricted_folders?: Partial<ChapterDocumentFolder>[];
+                notices?: Notification[];
+                chat_notices?: Notification[];
+              })
+          | null;
       };
       /**
        * `20261205014255` (#6611). Records a member's use of an app today, or

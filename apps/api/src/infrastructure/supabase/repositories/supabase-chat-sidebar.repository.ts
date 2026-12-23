@@ -7,6 +7,8 @@ import type {
 } from '#domain/repositories/chat-sidebar.repository.interface';
 import type { ChatSidebarPreferences } from '#domain/entities/chat-sidebar.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { readOnceShared } from '../request-reads';
+import { sharedReadKeys } from '../shared-read-keys';
 
 /**
  * A member's own sidebar arrangement (#2877).
@@ -23,18 +25,23 @@ export class SupabaseChatSidebarRepository implements IChatSidebarRepository {
     private readonly supabase: FrappSupabaseClient,
   ) {}
 
-  async findPreferences(
+  findPreferences(
     chapterId: string,
     userId: string,
   ): Promise<ChatSidebarPreferences | null> {
-    const { data, error } = await this.supabase
-      .from('chat_sidebar_preferences')
-      .select('*')
-      .eq('chapter_id', chapterId)
-      .eq('user_id', userId)
-      .maybeSingle();
-    if (error) throw new SupabaseQueryError(error);
-    return data;
+    return readOnceShared(
+      sharedReadKeys.sidebarPreferences(chapterId, userId),
+      async () => {
+        const { data, error } = await this.supabase
+          .from('chat_sidebar_preferences')
+          .select('*')
+          .eq('chapter_id', chapterId)
+          .eq('user_id', userId)
+          .maybeSingle();
+        if (error) throw new SupabaseQueryError(error);
+        return data;
+      },
+    );
   }
 
   /**
@@ -90,17 +97,19 @@ export class SupabaseChatSidebarRepository implements IChatSidebarRepository {
     return row;
   }
 
-  async findPinnedChannelIds(
-    chapterId: string,
-    userId: string,
-  ): Promise<string[]> {
-    const { data, error } = await this.supabase
-      .from('chat_sidebar_pins')
-      .select('channel_id')
-      .eq('chapter_id', chapterId)
-      .eq('user_id', userId);
-    if (error) throw new SupabaseQueryError(error);
-    return (data ?? []).map((row) => row.channel_id);
+  findPinnedChannelIds(chapterId: string, userId: string): Promise<string[]> {
+    return readOnceShared(
+      sharedReadKeys.sidebarPins(chapterId, userId),
+      async () => {
+        const { data, error } = await this.supabase
+          .from('chat_sidebar_pins')
+          .select('channel_id')
+          .eq('chapter_id', chapterId)
+          .eq('user_id', userId);
+        if (error) throw new SupabaseQueryError(error);
+        return (data ?? []).map((row) => row.channel_id);
+      },
+    );
   }
 
   /**

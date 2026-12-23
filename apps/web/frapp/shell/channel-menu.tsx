@@ -32,7 +32,7 @@ import type { MenuEntry } from "../ui/menu";
 import { copyText } from "../ui/copy";
 import { S } from "../ui/symbol";
 import { errorToast, tellAs } from "../ui/toast";
-import { chatAddress, useOpenChannel } from "./open-channel";
+import { chatAddress, useOpenChannelDesk } from "./open-channel";
 
 /** Each row's symbol; `on` is a pinned channel or a running mute. */
 function rowIcon(key: ChannelRowMenuKey, on: boolean | undefined) {
@@ -131,7 +131,7 @@ export function useChannelRowMenus({
   /** Rows this surface already shows as controls of its own. */
   omit?: readonly ChannelRowActionKey[];
 }) {
-  const { askPane } = useOpenChannel();
+  const { askPane } = useOpenChannelDesk();
   const [deleting, setDeleting] = useState<MenuChannel | null>(null);
   const [creatingIn, setCreatingIn] = useState<string | null | undefined>(
     undefined,

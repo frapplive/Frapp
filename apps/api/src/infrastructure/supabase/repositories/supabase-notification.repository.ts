@@ -8,6 +8,8 @@ import type {
 import type { INotificationRepository } from '#domain/repositories/notification.repository.interface';
 import type { Notification } from '#domain/entities/notification.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { readOnceShared } from '../request-reads';
+import { sharedReadKeys } from '../shared-read-keys';
 import { inTextList } from '../supabase.utils';
 import {
   IN_FILTER_CHAR_BUDGET,
@@ -86,12 +88,20 @@ export class SupabaseNotificationRepository implements INotificationRepository {
     );
     const notFrom = withheld.length > 0 ? senderNotIn(withheld) : null;
     const [others, chat] = await Promise.all([
-      newestRows(this.rowsOf(userId, chapterId).or(NOT_CHAT), limit),
+      readOnceShared(
+        sharedReadKeys.newestNotices(chapterId, userId, limit),
+        () => newestRows(this.rowsOf(userId, chapterId).or(NOT_CHAT), limit),
+      ),
       // A block list too long for one URL withholds every chat row, so
       // there is nothing to read.
       notFrom === WITHHOLD_ALL
         ? Promise.resolve([])
-        : newestRows(notFrom ? chatRows.or(notFrom) : chatRows, limit),
+        : notFrom
+          ? newestRows(chatRows.or(notFrom), limit)
+          : readOnceShared(
+              sharedReadKeys.newestChatNotices(chapterId, userId, limit),
+              () => newestRows(chatRows, limit),
+            ),
     ]);
     return [...others, ...chat].sort(newestFirst);
   }

@@ -45,6 +45,25 @@ describe("the member's emoji choices on this browser", () => {
     expect(localStorage.getItem(RECENT_EMOJI_STORAGE_KEY)).toBe(FIRE);
   });
 
+  it("keep the same four in the same array, so no message draws again for them", () => {
+    localStorage.setItem(
+      FREQUENT_EMOJI_STORAGE_KEY,
+      JSON.stringify([[PARTY, 1, Date.now()]]),
+    );
+    const { result } = renderHook(() => useQuickReactions());
+    const four = result.current;
+    localStorage.setItem(
+      FREQUENT_EMOJI_STORAGE_KEY,
+      JSON.stringify([[PARTY, 2, Date.now()]]),
+    );
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent("storage", { key: FREQUENT_EMOJI_STORAGE_KEY }),
+      );
+    });
+    expect(result.current).toBe(four);
+  });
+
   it("follow another tab's use", () => {
     const { result } = renderHook(() => useFrequentEmoji());
     localStorage.setItem(

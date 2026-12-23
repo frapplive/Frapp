@@ -164,6 +164,9 @@ export class AffiliationService {
       }),
       councils: councils.map((council) => {
         const link = linkByCouncil.get(council.id);
+        // A council the Frapp team hasn't approved invites nobody yet (#8756):
+        // the chapter sees the council as it would with no invite.
+        const shown = link && !heldInvite(link, council) ? link : null;
         return {
           council: {
             id: council.id,
@@ -172,7 +175,7 @@ export class AffiliationService {
             verified: council.council_verified_at !== null,
             school_id: council.council_school_id,
           },
-          link: link ? linkView(link) : null,
+          link: shown ? linkView(shown) : null,
           offered: council.council_type
             ? councilOffersArchetype(
                 council.council_type,
@@ -243,11 +246,28 @@ export class AffiliationService {
     return { link_id: result.link.id, status: result.link.status };
   }
 
+  /**
+   * Asks a council to take the chapter in. When that council has already
+   * invited it and the invite is held (`heldInvite`), both have asked, so
+   * the chapter joins.
+   */
   async requestCouncil(
     chapterId: string,
     actor: string,
     councilId: string,
   ): Promise<CouncilLinkView> {
+    const links = await this.affiliations.findLiveLinksForChapter(chapterId);
+    const link = links.find((row) => row.council_id === councilId);
+    if (link && (await this.isHeld(link))) {
+      return this.write(
+        councilId,
+        chapterId,
+        'chapter',
+        'accepted',
+        actor,
+        link.id,
+      );
+    }
     return this.write(councilId, chapterId, 'chapter', 'proposed', actor, null);
   }
 
@@ -258,7 +278,7 @@ export class AffiliationService {
     status: CouncilLinkDecision,
   ): Promise<CouncilLinkView> {
     const link = await this.affiliations.findChapterLink(chapterId, linkId);
-    if (!link) throw notFound();
+    if (!link || (await this.isHeld(link))) throw notFound();
     return this.write(
       link.council_id,
       chapterId,
@@ -267,6 +287,14 @@ export class AffiliationService {
       actor,
       link.id,
     );
+  }
+
+  private async isHeld(link: CouncilChapter): Promise<boolean> {
+    if (link.status !== 'proposed' || link.proposed_by_side !== 'council') {
+      return false;
+    }
+    const [council] = await this.affiliations.findListings([link.council_id]);
+    return !!council && heldInvite(link, council);
   }
 
   // The council's side ---------------------------------------------------------
@@ -365,6 +393,15 @@ export class AffiliationService {
     }
     return linkView(result.link);
   }
+}
+
+/** An invite from a council that isn't approved yet. */
+function heldInvite(link: CouncilChapter, council: TenantListing): boolean {
+  return (
+    link.status === 'proposed' &&
+    link.proposed_by_side === 'council' &&
+    council.council_verified_at === null
+  );
 }
 
 function linkView(link: CouncilChapter): CouncilLinkView {

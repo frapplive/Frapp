@@ -64,7 +64,6 @@ const EXCEPTIONS = [
   "deploy-production.yml",
   "desktop-release.yml",
   "mobile-rollback.yml",
-  "staging-app.yml",
 ];
 
 // Sets Node up through the action, then moves to the commit it walks and installs

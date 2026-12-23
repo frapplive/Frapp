@@ -47,21 +47,40 @@ vi.mock("@repo/hooks/use-point-words", () => ({
   pointWordsOf: () => pointWords.current,
 }));
 
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   useViewerUserId: () => "u1",
   useMyPermissions: () => ({
     data: { permissions: ["tasks:manage", "members:view"] },
   }),
+}));
+vi.mock("@repo/hooks/use-tasks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-tasks")>()),
   useUpdateTask: () => ({ mutateAsync: state.updateTask }),
   useCreateTask: () => ({ mutateAsync: state.createTask }),
+}));
+vi.mock("@repo/hooks/use-open-tasks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-open-tasks")>()),
   useCreateOpenTask: () => ({ mutateAsync: state.createOpenTask }),
   useUpdateOpenTask: () => ({ mutateAsync: state.updateOpenTask }),
-  useActiveChapterId: () => "ch1",
+}));
+// A .tsx file, which the package path can't name.
+vi.mock(
+  "../../../../packages/hooks/src/use-frapp-client",
+  async (importOriginal) => ({
+    ...(await importOriginal<Record<string, unknown>>()),
+    useActiveChapterId: () => "ch1",
+  }),
+);
+vi.mock("@repo/hooks/use-ai-suggestions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-ai-suggestions")>()),
   useAcceptAiSuggestion: () => ({
     mutateAsync: state.accept,
     isPending: false,
   }),
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
   useMemberDisplayNames: () => ({
     byId: {},
     avatarFor: () => null,

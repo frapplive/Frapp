@@ -187,7 +187,9 @@ describeIntegration('Calls per request on the busy routes', () => {
     ['latest messages', 3, () => handlerCalls('get', 'channels/latest')],
     ['tasks', 1, () => handlerCalls('get', 'tasks')],
     ['document folders', 1, () => handlerCalls('get', 'documents/folders')],
-    ['startup data', 28, () => handlerCalls('get', 'bootstrap')],
+    // The one call, the documents list (#7606), and the account sync a session's
+    // first request starts, which nothing waits on.
+    ['startup data', 3, () => handlerCalls('get', 'bootstrap')],
     // The channel, then the read itself.
     [
       'mark a channel read',

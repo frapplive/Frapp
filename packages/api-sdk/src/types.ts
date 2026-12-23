@@ -304,46 +304,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/councils": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Start a council
-         * @description Creates a council of the chosen type at a school where the caller holds a verified school email, seeded with its type's role pack. The caller holds Council admin and the title they picked. 403 `council.school_unverified` without a verified school email there; 409 `council.type_taken` when the school already has a council of that type (`other` aside); 429 `chapter.start_daily_limit` past the daily ceiling chapters share.
-         */
-        post: operations["CouncilsController_create_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/council": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The active council
-         * @description Its type, recruitment model, whether staff verified it, and its school. Serves the council tenant kind only.
-         */
-        get: operations["CouncilController_get_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/chapters/{id}/config": {
         parameters: {
             query?: never;
@@ -9197,6 +9157,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/councils": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a council
+         * @description Creates a council of the chosen type at a school where the caller holds a verified school email, seeded with its type's role pack. The caller holds Council admin and the title they picked. The Frapp team is emailed to check it, and it stays pending until they approve it. 403 `council.school_unverified` without a verified school email there; 409 `council.type_taken` when the school already has a council of that type (`other` aside); 429 `chapter.start_daily_limit` past the daily ceiling chapters share.
+         */
+        post: operations["CouncilsController_create_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The active council
+         * @description Its type, recruitment model, where the Frapp team’s check of it stands, and its school. Serves the council tenant kind only.
+         */
+        get: operations["CouncilController_get_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the Frapp team more to check the council by
+         * @description After the team asked for more. Puts the council back in front of the team, who are emailed. 409 `council_review.decided` when it was not asked.
+         */
+        post: operations["CouncilController_answerReview_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council-reviews/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What there is to check a council by
+         * @description 404 `council_review.link_gone` once a newer email replaced the link, or after 30 days. 403 `council_review.own_council` for someone in the council.
+         */
+        post: operations["CouncilReviewsController_open_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council-reviews/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a council, or ask it for more
+         * @description Emails the person who started it. Approving releases its chapter invites and adds its accepted chapters’ form candidates to its list. 403 `council_review.own_council` for someone in the council; 409 `council_review.decided` when it is already approved or already asked.
+         */
+        post: operations["CouncilReviewsController_decide_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/chapters/current/setup": {
         parameters: {
             query?: never;
@@ -9624,59 +9684,6 @@ export interface components {
         ConfirmLogoDto: {
             /** @description Storage path returned from logo-url */
             storage_path: string;
-        };
-        CreateCouncilDto: {
-            /**
-             * Format: uuid
-             * @description The school the council is at. The caller must hold a verified school email there.
-             */
-            school_id: string;
-            /** @enum {string} */
-            council_type: "ifc" | "panhellenic" | "nphc" | "mgc" | "other";
-            /** @example RPI IFC */
-            name: string;
-            /**
-             * @description The founder's title: a seeded title's key from the type's role pack (`pickableCouncilTitles` in `@repo/validation`), or `custom` with `custom_title`.
-             * @example vp_recruitment
-             */
-            title_key: string;
-            /**
-             * @description With `title_key: 'custom'`: the founder's own title, a new role in the Executive board.
-             * @example Recruitment Chair
-             */
-            custom_title?: string;
-            /** @description The founder accepted the Terms of Service and Privacy Policy, for the council and for themselves. Must be true, as chapter onboarding requires (spec/behavior/legal.md). */
-            accept_terms_privacy: boolean;
-        };
-        CreatedCouncilDto: {
-            /** Format: uuid */
-            id: string;
-            name: string;
-            /**
-             * @example council
-             * @enum {string}
-             */
-            kind: "chapter" | "council";
-        };
-        CouncilSchoolDto: {
-            /** Format: uuid */
-            id: string;
-            /** @example Rensselaer Polytechnic Institute */
-            name: string;
-            /** @example RPI */
-            short_name: string;
-        };
-        CouncilProfileDto: {
-            /** Format: uuid */
-            id: string;
-            name: string;
-            /** @enum {string} */
-            council_type: "ifc" | "panhellenic" | "nphc" | "mgc" | "other";
-            /** @enum {string} */
-            recruitment_model: "open_bidding" | "formal" | "none";
-            /** @description Whether Frapp staff verified the council (`council_verified_at`). Every council starts unverified. */
-            verified: boolean;
-            school: components["schemas"]["CouncilSchoolDto"] | null;
         };
         BetaConfigDto: {
             enabled?: boolean;
@@ -19665,6 +19672,120 @@ export interface components {
             /** @description Only when the PNM chose to share it. */
             phone: string | null;
         };
+        CreateCouncilDto: {
+            /**
+             * Format: uuid
+             * @description The school the council is at. The caller must hold a verified school email there.
+             */
+            school_id: string;
+            /** @enum {string} */
+            council_type: "ifc" | "panhellenic" | "nphc" | "mgc" | "other";
+            /** @example RPI IFC */
+            name: string;
+            /**
+             * @description The founder's title: a seeded title's key from the type's role pack (`pickableCouncilTitles` in `@repo/validation`), or `custom` with `custom_title`.
+             * @example vp_recruitment
+             */
+            title_key: string;
+            /**
+             * @description With `title_key: 'custom'`: the founder's own title, a new role in the Executive board.
+             * @example Recruitment Chair
+             */
+            custom_title?: string;
+            /**
+             * @description The council's website or Instagram, which the Frapp team checks it by.
+             * @example @northfieldifc
+             */
+            reference?: string;
+            /** @description The founder accepted the Terms of Service and Privacy Policy, for the council and for themselves. Must be true, as chapter onboarding requires (spec/behavior/legal.md). */
+            accept_terms_privacy: boolean;
+        };
+        CreatedCouncilDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /**
+             * @example council
+             * @enum {string}
+             */
+            kind: "chapter" | "council";
+        };
+        CouncilReviewStateDto: {
+            /**
+             * @description `waiting` on the Frapp team, `asked` while the team waits on the council, or `approved`.
+             * @enum {string}
+             */
+            status: "waiting" | "asked" | "approved";
+            /** Format: date-time */
+            decided_at: string | null;
+            /** @description Where the caller hears the answer: their school address, only for the person who started the council and only until it is approved. */
+            notify_email: string | null;
+        };
+        CouncilSchoolDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example Rensselaer Polytechnic Institute */
+            name: string;
+            /** @example RPI */
+            short_name: string;
+        };
+        CouncilProfileDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            council_type: "ifc" | "panhellenic" | "nphc" | "mgc" | "other";
+            /** @enum {string} */
+            recruitment_model: "open_bidding" | "formal" | "none";
+            /** @description Whether Frapp staff verified the council (`council_verified_at`). Every council starts unverified. */
+            verified: boolean;
+            review: components["schemas"]["CouncilReviewStateDto"] | null;
+            school: components["schemas"]["CouncilSchoolDto"] | null;
+        };
+        AnswerCouncilReviewDto: {
+            /** @description The council's page on the school's site, or its advisor's email. */
+            proof: string;
+        };
+        OpenCouncilReviewDto: {
+            /** @description The token from the review link’s fragment (`/council-review#<token>`). In the body, never a URL. */
+            token: string;
+        };
+        ReviewedCouncilDto: {
+            name: string;
+            approved: boolean;
+        };
+        CouncilReviewDto: {
+            council_name: string;
+            /** @enum {string} */
+            council_type: "ifc" | "panhellenic" | "nphc" | "mgc" | "other";
+            school_name: string;
+            /** @enum {string} */
+            status: "waiting" | "asked" | "approved";
+            /** Format: date-time */
+            started_at: string;
+            started_by_name: string | null;
+            /** @description The school address they proved with a code. */
+            started_by_email: string | null;
+            started_title: string | null;
+            /** @description The council's website or Instagram, as typed. */
+            reference: string | null;
+            /** @description What the council sent after Ask for more, as typed. */
+            proof: string | null;
+            /** Format: date-time */
+            decided_at: string | null;
+            decided_by_name: string | null;
+            chapters_on_frapp: number;
+            /** @description Chapters the council invited, which hear of it once it is approved. */
+            invites_waiting: number;
+            /** @description The school's other councils on Frapp. */
+            other_councils: components["schemas"]["ReviewedCouncilDto"][];
+        };
+        DecideCouncilReviewDto: {
+            /** @description The token from the review link’s fragment (`/council-review#<token>`). In the body, never a URL. */
+            token: string;
+            /** @enum {string} */
+            decision: "approve" | "ask";
+        };
         /** @enum {string} */
         SetupLineKey: "members" | "roles" | "event" | "document" | "study-zone";
         ChapterSetupLineDto: {
@@ -20365,66 +20486,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    CouncilsController_create_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateCouncilDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CreatedCouncilDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    CouncilController_get_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CouncilProfileDto"];
-                };
             };
             /** @description Error */
             default: {
@@ -39789,6 +39850,160 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChapterPnmDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilsController_create_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCouncilDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedCouncilDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilController_get_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilProfileDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilController_answerReview_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerCouncilReviewDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilReviewsController_open_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenCouncilReviewDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilReviewDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilReviewsController_decide_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideCouncilReviewDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilReviewDto"];
                 };
             };
             /** @description Error */

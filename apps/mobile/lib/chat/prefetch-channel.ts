@@ -8,7 +8,7 @@ import {
 import { chatMessagesKey } from "@repo/chat-core/types";
 import { useFrappClient } from "@repo/hooks";
 import { getSupabaseClient } from "@/lib/supabase";
-import { CHANNEL_MESSAGES_GC_TIME } from "./channel-cache-life";
+import { CHANNEL_MESSAGES_GC_TIME } from "@repo/chat-core/channel-cache-life";
 
 /**
  * At most this many unread channels are read ahead when chat home shows

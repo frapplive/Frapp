@@ -54,8 +54,6 @@ vi.mock("./open-channel", async (importOriginal) => ({
   useOpenChannel: () => ({
     channelId: null,
     threadId: state.threadId,
-    show: vi.fn(),
-    askPane: vi.fn(),
   }),
 }));
 vi.mock("next/navigation", () => ({
