@@ -351,7 +351,11 @@ export class PhotoAlbumService {
     userId: string,
     channelId: string,
   ): Promise<ChannelAlbumView> {
-    const channel = await this.readableChannel(chapterId, userId, channelId);
+    const channel = await this.channelAccess.readableOrNotFound(
+      channelId,
+      chapterId,
+      userId,
+    );
     const album = await this.albums.findChannelAlbum(chapterId, channelId);
     return this.channelAlbumView(channelId, channel, album);
   }
@@ -372,7 +376,11 @@ export class PhotoAlbumService {
     channelId: string,
     following: boolean,
   ): Promise<ChannelAlbumView> {
-    const channel = await this.readableChannel(chapterId, userId, channelId);
+    const channel = await this.channelAccess.readableOrNotFound(
+      channelId,
+      chapterId,
+      userId,
+    );
     if (following && !canKeepPhotoAlbum(channel)) {
       throw new NotAllowedError(CHANNEL_ALBUM_REFUSED);
     }
@@ -672,20 +680,6 @@ export class PhotoAlbumService {
       throw new NotFoundError('Album not found');
     }
     return { album, reader };
-  }
-
-  /** The channel, or a 404 when there's none or the reader can't read it. */
-  private async readableChannel(
-    chapterId: string,
-    userId: string,
-    channelId: string,
-  ): Promise<AlbumSourceChannel> {
-    const [channel, reads] = await Promise.all([
-      this.albums.findChannel(chapterId, channelId),
-      this.channelAccess.canRead(channelId, chapterId, userId),
-    ]);
-    if (!channel || !reads) throw new NotFoundError('Channel not found');
-    return channel;
   }
 
   /**

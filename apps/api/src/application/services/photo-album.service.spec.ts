@@ -107,7 +107,7 @@ describe('PhotoAlbumService (#6263)', () => {
   let rbac: { memberHasAnyPermission: jest.Mock };
   let blocks: { listBlockedUserIds: jest.Mock };
   let channelAccess: {
-    canRead: jest.Mock;
+    readableOrNotFound: jest.Mock;
     filterAccessibleChannelIds: jest.Mock;
   };
   let service: PhotoAlbumService;
@@ -153,7 +153,7 @@ describe('PhotoAlbumService (#6263)', () => {
     blocks = { listBlockedUserIds: jest.fn().mockResolvedValue([BLOCKED]) };
     // Reads every channel it's asked about unless a test says otherwise.
     channelAccess = {
-      canRead: jest.fn().mockResolvedValue(true),
+      readableOrNotFound: jest.fn().mockResolvedValue(OPEN_CHANNEL),
       filterAccessibleChannelIds: jest.fn(
         async (_chapter: string, _user: string, ids: string[]) => new Set(ids),
       ),
@@ -951,7 +951,7 @@ describe('PhotoAlbumService (#6263)', () => {
     });
 
     it('keeps an album for a private channel, which only its readers see (#6439 A)', async () => {
-      repo.findChannel.mockResolvedValue({
+      channelAccess.readableOrNotFound.mockResolvedValue({
         ...OPEN_CHANNEL,
         type: 'PRIVATE',
       });
@@ -975,7 +975,7 @@ describe('PhotoAlbumService (#6263)', () => {
     });
 
     it('keeps one for a channel limited to some roles too', async () => {
-      repo.findChannel.mockResolvedValue({
+      channelAccess.readableOrNotFound.mockResolvedValue({
         ...OPEN_CHANNEL,
         who_can_see: ['tier:officers'],
       });
@@ -990,7 +990,7 @@ describe('PhotoAlbumService (#6263)', () => {
         { ...OPEN_CHANNEL, type: 'GROUP_DM' },
         { ...OPEN_CHANNEL, is_audit_log: true },
       ]) {
-        repo.findChannel.mockResolvedValue(channel);
+        channelAccess.readableOrNotFound.mockResolvedValue(channel);
         await expect(
           service.setChannelAlbum(CHAPTER, CREATOR, CHANNEL, true),
         ).rejects.toThrow(NotAllowedError);
@@ -1003,7 +1003,9 @@ describe('PhotoAlbumService (#6263)', () => {
     });
 
     it("404s the switch, either way, to someone who can't read the channel", async () => {
-      channelAccess.canRead.mockResolvedValue(false);
+      channelAccess.readableOrNotFound.mockRejectedValue(
+        new NotFoundError('Channel not found'),
+      );
       await expect(
         service.channelAlbum(CHAPTER, CREATOR, CHANNEL),
       ).rejects.toThrow(NotFoundError);
@@ -1015,11 +1017,13 @@ describe('PhotoAlbumService (#6263)', () => {
       ).rejects.toThrow(NotFoundError);
       expect(repo.findChannelAlbum).not.toHaveBeenCalled();
       expect(repo.setChannelAlbum).not.toHaveBeenCalled();
-      expect(channelAccess.canRead).toHaveBeenCalledWith(
-        CHANNEL,
-        CHAPTER,
-        CREATOR,
-      );
+      // Every call, since each names the three ids itself.
+      const asked = [CHANNEL, CHAPTER, CREATOR];
+      expect(channelAccess.readableOrNotFound.mock.calls).toEqual([
+        asked,
+        asked,
+        asked,
+      ]);
     });
 
     it('refuses when the channel closed between the read and the write', async () => {
@@ -1027,16 +1031,6 @@ describe('PhotoAlbumService (#6263)', () => {
       await expect(
         service.setChannelAlbum(CHAPTER, CREATOR, CHANNEL, true),
       ).rejects.toThrow(NotAllowedError);
-    });
-
-    it('404s a channel the chapter lacks', async () => {
-      repo.findChannel.mockResolvedValue(null);
-      await expect(
-        service.channelAlbum(CHAPTER, CREATOR, CHANNEL),
-      ).rejects.toThrow(NotFoundError);
-      await expect(
-        service.setChannelAlbum(CHAPTER, CREATOR, CHANNEL, true),
-      ).rejects.toThrow(NotFoundError);
     });
 
     it('titles the album within an album title, never blank', () => {

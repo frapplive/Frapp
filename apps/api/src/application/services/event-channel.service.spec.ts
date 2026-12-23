@@ -74,7 +74,7 @@ function build(event: Event = meeting(), canEdit = false) {
     checked: jest.fn(async (_chapter: string, list: unknown[]) => list),
   };
   const channelAccess = {
-    assertChannelAccess: jest.fn(async (id: string) => ({
+    readableOrNotFound: jest.fn(async (id: string) => ({
       id,
       type: 'DM',
       member_ids: [ME, OTHER],
@@ -131,11 +131,10 @@ describe('EventChannelService (#7689)', () => {
         { members: 2, left_out: [OTHER], can_invite: true, can_require: false },
       );
       expect(events.findById).toHaveBeenCalledWith(EVENT, CHAPTER, ME);
-      expect(channelAccess.assertChannelAccess).toHaveBeenCalledWith(
+      expect(channelAccess.readableOrNotFound).toHaveBeenCalledWith(
         CHANNEL,
         CHAPTER,
         ME,
-        'read',
       );
     });
 
@@ -166,8 +165,8 @@ describe('EventChannelService (#7689)', () => {
 
     it('is a 404 for a channel the caller can’t read', async () => {
       const { service, channelAccess } = build();
-      channelAccess.assertChannelAccess.mockRejectedValue(
-        new NotAllowedError(),
+      channelAccess.readableOrNotFound.mockRejectedValue(
+        new NotFoundError('Channel not found'),
       );
       await expect(
         service.reach(CHAPTER, ME, EVENT, CHANNEL),
