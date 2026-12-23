@@ -345,7 +345,11 @@ import { drawnSymbols } from "@/test/symbols";
 
 type Ready = Extract<EventPage, { status: "ready" }>;
 
-const EVENT = { id: "e1", name: "Chapter" } as Ready["event"];
+const EVENT = {
+  id: "e1",
+  name: "Chapter",
+  location: "Third Floor Lounge",
+} as Ready["event"];
 
 function ready(overrides: Partial<Ready>): Ready {
   return {
@@ -357,7 +361,6 @@ function ready(overrides: Partial<Ready>): Ready {
     type: { name: "Chapter meeting", color: null },
     required: true,
     when: "Sunday, December 6 · 6:48 – 7:48 PM",
-    meta: "Third Floor Lounge",
     facts: [
       { kind: "required", word: "Required event" },
       { kind: "repeats", word: "Repeats every Sunday" },
@@ -375,6 +378,7 @@ function ready(overrides: Partial<Ready>): Ready {
     startNow: null,
     live: null,
     liveReading: false,
+    cameReading: false,
     excuses: null,
     myExcuse: { kind: "none" },
     people: { kind: "invitees", rows: [], count: "0 people" },
@@ -866,6 +870,17 @@ describe("an event's screen on the phone", () => {
     ).toHaveLength(0);
   });
 
+  it("holds the tabs' places while an ended meeting's minutes load (#7607)", async () => {
+    state.page = ready({ phase: "past" });
+    state.minutes = { status: "loading", coming: true };
+    await draw();
+    expect(
+      tree!.root.findAll(
+        (node) => node.props.accessibilityLabel === MINUTES_PAGE_COPY.loading,
+      ).length,
+    ).toBeGreaterThan(0);
+  });
+
   it("names who can read posted minutes, and says it in full on a press (#7891)", async () => {
     state.page = ready({ phase: "past" });
     state.minutes = posted({});
@@ -893,12 +908,14 @@ describe("an event's screen on the phone", () => {
   });
 
   it("puts a posted meeting's Summary under the head, led by who posted", async () => {
-    state.page = ready({ phase: "past", meta: "43 of 50 came" });
+    state.page = ready({ phase: "past", cameLine: "43 of 50 came" });
     state.minutes = posted({});
     await draw();
     const text = screenText(tree!);
+    // How many came is said once, on its own line.
+    expect(text.match(/43 of 50 came/g)).toHaveLength(1);
     expect(text).toContain(
-      "Minutes posted by Elias Brandt at 10:05 PM · 43 of 50 came",
+      "Minutes posted by Elias Brandt at 10:05 PM · Third Floor Lounge",
     );
     const lines = text.split("\n");
     const at = (line: string) => lines.indexOf(line);

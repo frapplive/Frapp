@@ -46,9 +46,12 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useMemberDisplayNames: () => ({ nameFor: () => null, byId: new Map() }),
     useChannelLatestMessages: () => ({ data: [] }),
     useNowOrNext: () => null,
+    useNowOrNextState: () => "in",
     useSetupRow: () => null,
+    useSetupRowState: () => "in",
     useHideSetup: () => vi.fn(),
     useNeedsYou: () => chatList.needsYou,
+    useNeedsYouState: () => "in",
     useNeedsYouWrites: () => ({
       hide: vi.fn(),
       clear: vi.fn(),
@@ -64,6 +67,9 @@ vi.mock("@repo/hooks/shell-look", async (original) => {
   const chapter = { name: "Northfield", enabled_modules: {}, kind: "chapter" };
   return { useShellLook: () => shellLook(chapter, chatList.permissions) };
 });
+vi.mock("@/lib/launch/kept-shell-provider", () => ({
+  useKeepHomeHeights: () => () => {},
+}));
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({ chapterId: "c1", signOut: vi.fn() }),
 }));

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 /**
  * How wide an element is drawn, kept as it resizes: the one ResizeObserver a
@@ -15,9 +15,18 @@ import { useEffect, useRef, useState } from "react";
 export function useElementWidth<T extends HTMLElement>() {
   const ref = useRef<T | null>(null);
   const [width, setWidth] = useState<number | null>(null);
-  useEffect(() => {
+  // Measured before the first paint, so nothing is drawn at a guess and then
+  // folded.
+  useLayoutEffect(() => {
     const node = ref.current;
     if (!node || typeof ResizeObserver === "undefined") return;
+    // No width is an element that isn't laid out, not a narrow one.
+    if (node.clientWidth > 0) {
+      const { paddingLeft, paddingRight } = getComputedStyle(node);
+      setWidth(
+        node.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight),
+      );
+    }
     const observer = new ResizeObserver(([entry]) => {
       if (entry) setWidth(entry.contentRect.width);
     });

@@ -21,6 +21,7 @@ import { IconButton } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { Face } from "../ui/face";
 import { LinkButton } from "../ui/section-header";
+import { Skeleton, SkeletonControl, SkeletonWords } from "../ui/states";
 
 /**
  * Who can see a channel, or post in it, as pills in each role's own colour
@@ -41,6 +42,7 @@ export function RolePills({
   disabled = false,
   allowPeople = true,
   summary,
+  coming = false,
 }: {
   question: ChannelAccessQuestion;
   pills: readonly ChannelAccessPill[];
@@ -55,6 +57,8 @@ export function RolePills({
   allowPeople?: boolean;
   /** Reach summary line rendered under the pills for editors. */
   summary?: string;
+  /** The names aren't read yet: a bar stands where each pill will. */
+  coming?: boolean;
 }) {
   const plus = useRef<View>(null);
   const [at, setAt] = useState<Box | null>(null);
@@ -75,6 +79,14 @@ export function RolePills({
           <Text style={styles.everyone}>
             {CHANNEL_ACCESS_MODE_LABELS[question].everyone}
           </Text>
+        ) : coming ? (
+          <Skeleton label={CHANNEL_EDIT_WORDS.accessLoading(question)}>
+            <View style={styles.pills}>
+              {shown.map((pill) => (
+                <SkeletonControl key={pill.entry} size="chip" />
+              ))}
+            </View>
+          </Skeleton>
         ) : (
           <>
             {shown.map((pill) => (
@@ -136,7 +148,14 @@ export function RolePills({
           </>
         ) : null}
       </View>
-      {summary ? <Text style={styles.summary}>{summary}</Text> : null}
+      {summary && coming && !(everyone && question === "post") ? (
+        <View>
+          <SkeletonWords size="meta" width="full" />
+          <SkeletonWords size="meta" />
+        </View>
+      ) : summary ? (
+        <Text style={styles.summary}>{summary}</Text>
+      ) : null}
     </View>
   );
 }

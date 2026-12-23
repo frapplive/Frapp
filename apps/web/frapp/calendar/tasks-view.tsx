@@ -26,6 +26,7 @@ import { useNudgeTasks } from "@repo/hooks/use-task-nudges";
 import { nudgePeopleLine, TASK_NUDGE_WORDS } from "@repo/validation";
 import { useRouter } from "next/navigation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
+import { TasksBars } from "./calendar-bars";
 import { LastYearRowView } from "./last-year";
 import { ConfirmDialog } from "../tasks/task-dialogs";
 import { TaskMenuHost, useTaskRowMenu } from "../tasks/task-menu";
@@ -45,7 +46,7 @@ import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { scrollWithin } from "../ui/scroll-within";
 import { Choice } from "../ui/segments";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine, ErrorCard } from "../ui/states";
 import { S } from "../ui/symbol";
 import { errorToast, tellNoticeAs, toast } from "../ui/toast";
 
@@ -95,13 +96,7 @@ export function TasksView({
       />
     );
   } else if (view.loading) {
-    body = (
-      <Skeleton label={TASK_VIEW_WORDS.loading}>
-        <SkeletonRow />
-        <SkeletonRow />
-        <SkeletonRow />
-      </Skeleton>
-    );
+    body = <TasksBars />;
   } else if (sections.length === 0) {
     body = (
       <EmptyLine>

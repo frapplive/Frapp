@@ -1,5 +1,6 @@
 "use client";
 
+import { AskBars, COLUMN_CLASS } from "./ask-bars";
 import { useRouter } from "next/navigation";
 import {
   useCallback,
@@ -37,7 +38,6 @@ import { growField } from "../ui/grow-field";
 import { IconButton } from "../ui/icon-button";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { Skeleton, SkeletonLine } from "../ui/states";
 import { S } from "../ui/symbol";
 import { AskTurn } from "./ask-answer";
 import { AskHistoryPane } from "./ask-history";
@@ -89,13 +89,12 @@ export function AskPage() {
         title={access === "no" ? SHELL_WORDS.new : page.title}
         onClose={close}
       />
-      {access === "no" ? <NewWithoutAssistant /> : <AskLoading />}
+      {access === "no" ? <NewWithoutAssistant /> : <AskBars />}
     </Pane>
   );
 }
 
 /** The column every part of the page keeps to (R11Start, R11Answer). */
-const COLUMN_CLASS = "fr:mx-auto fr:w-full fr:max-w-ask-column";
 
 function NewWithoutAssistant() {
   const displayName = useViewerDisplayName();
@@ -108,19 +107,6 @@ function NewWithoutAssistant() {
         <AskGreeting displayName={displayName} />
         <NewActions />
       </div>
-    </div>
-  );
-}
-
-function AskLoading() {
-  return (
-    <div className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:justify-end fr:px-pane-pad fr:pb-6">
-      <Skeleton label="Loading Frapp Intelligence" className={COLUMN_CLASS}>
-        <SkeletonLine
-          width="full"
-          className="fr:h-composer fr:rounded-composer"
-        />
-      </Skeleton>
     </div>
   );
 }

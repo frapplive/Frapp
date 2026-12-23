@@ -89,9 +89,10 @@ committed PNGs was deleted because its baselines drifted with every Chromium bum
 **Never re-add an `--update-snapshots` step to a checklist** — there are no baselines to update.
 
 - A new spec in `apps/web/tests/visual/` joins `web-responsive-floor` automatically (see its
-  `README.md`). Two specs there skip in that job and run signed in on a real stack in
-  `web-app-walk`: `app-walk.spec.ts`, which opens eighteen screens of the new look, sends a message
-  and can fail the job, and `request-budget.spec.ts`, an advisory step after it
+  `README.md`). Three specs there skip in that job and run signed in on a real stack in
+  `web-app-walk`: `app-walk.spec.ts`, which opens eighteen screens of the new look and sends a
+  message, `holds-still.spec.ts`, which fails when a page moves while it loads, and
+  `request-budget.spec.ts`, an advisory step after them
   ([`quality-gates.md` § The app walk](../../../docs/ci-cd/quality-gates.md#the-app-walk)).
 - `apps/landing/tests/visual/` holds one spec on purpose. Playwright exits 1 when it collects no
   tests, and that is the only guard against the job going green with nothing asserted. With a

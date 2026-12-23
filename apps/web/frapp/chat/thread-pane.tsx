@@ -25,7 +25,7 @@ import {
   closableCardKind,
   messageMenuInputFor,
 } from "@repo/chat-core/message-menu";
-import { visibleReactions } from "@repo/chat-core/blocks";
+import { reactionChipsComing, visibleReactions } from "@repo/chat-core/blocks";
 import { decorateThread } from "@repo/chat-core/grouping";
 import { useMessageJump } from "@repo/hooks/message-jump";
 import { reactionActionType, type ChatMessage } from "@repo/chat-core/types";
@@ -457,6 +457,8 @@ export function ThreadPane({
       density: tools.density,
       reactionsOf: (message) =>
         visibleReactions(message.reactions, blockState, viewerId),
+      reactionsComing: (message) =>
+        reactionChipsComing(message.reactions, blockState, viewerId),
       menuOf,
       canReply: false,
       startReply: () => undefined,

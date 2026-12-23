@@ -14,6 +14,8 @@ import { type ProfileFigure } from "@repo/hooks/profile-records";
 import { color, opacity, radius, size, space, text } from "../theme";
 import { Face } from "../ui/face";
 import { Menu, type MenuEntry, useMenu } from "../ui/menu";
+import { SkeletonWords } from "../ui/states";
+import { FigureBars } from "./profile-bars";
 
 type Status = {
   status: keyof typeof MEMBER_STATUS_TONE | null;
@@ -48,10 +50,12 @@ export function ProfileTop({
   photoUrl,
   tint,
   status,
+  statusComing,
   onStatus,
   photoEntries,
   points,
   hours,
+  figuresComing,
   onPoints,
   onHours,
 }: {
@@ -60,11 +64,15 @@ export function ProfileTop({
   photoUrl: string | null;
   tint: { fill: string; text: string } | null;
   status: Status | null;
+  /** Your status is on its way, so its line is held. */
+  statusComing: boolean;
   onStatus: () => void;
   /** The photo's menu: take, choose, remove. */
   photoEntries: readonly MenuEntry[];
   points: ProfileFigure | null;
   hours: ProfileFigure | null;
+  /** The numbers are on their way, so their places are held. */
+  figuresComing: boolean;
   onPoints: () => void;
   onHours: () => void;
 }) {
@@ -83,14 +91,23 @@ export function ProfileTop({
       </Text>
       {status ? (
         <StatusLine status={status} onPress={onStatus} centred={!poster} />
+      ) : statusComing ? (
+        <View style={styles.statusComing}>
+          <SkeletonWords size="label" width="full" />
+        </View>
       ) : null}
     </View>
   );
   const figures =
-    points || hours ? (
+    figuresComing || points || hours ? (
       <View style={[styles.figures, !poster && styles.figuresCentred]}>
-        {points ? <Figure figure={points} onPress={onPoints} /> : null}
-        {hours ? <Figure figure={hours} onPress={onHours} /> : null}
+        {figuresComing ? <FigureBars /> : null}
+        {!figuresComing && points ? (
+          <Figure figure={points} onPress={onPoints} />
+        ) : null}
+        {!figuresComing && hours ? (
+          <Figure figure={hours} onPress={onHours} />
+        ) : null}
       </View>
     ) : null;
   const photoMenu = (
@@ -257,6 +274,7 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
     gap: space[1.5],
   },
+  statusComing: { width: "40%" },
   statusCentred: { alignSelf: "center" },
   dot: { width: size.dot, height: size.dot, borderRadius: radius.full },
   statusLine: { ...text("label"), color: color.textMuted, flexShrink: 1 },

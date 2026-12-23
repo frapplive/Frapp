@@ -29,6 +29,7 @@ import { postingPath, taskPath } from "../shell/places";
 import { useTaskRowMenu } from "../tasks/task-menu";
 import { ConfirmStep } from "../tasks/task-sheets";
 import { accent, size, space } from "../theme";
+import { TasksBars } from "./calendar-bars";
 import { Button } from "../ui/button";
 import { TaskCircle } from "../ui/day-list";
 import { Face, FaceStack } from "../ui/face";
@@ -36,7 +37,7 @@ import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";
 import { useScrollToView } from "../ui/screen";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine, ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { errorToast, tellNoticeAs, toast } from "../ui/toast";
 
@@ -91,13 +92,7 @@ export function TasksView({
       </View>
     );
   } else if (view.loading) {
-    body = (
-      <Skeleton label={TASK_VIEW_WORDS.loading}>
-        <SkeletonRow size="large" />
-        <SkeletonRow size="large" />
-        <SkeletonRow size="large" />
-      </Skeleton>
-    );
+    body = <TasksBars />;
   } else if (sections.length === 0) {
     body = (
       <EmptyLine

@@ -30,6 +30,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     h.asked(options);
     return h.row;
   },
+  useSetupRowState: () => "in",
   useSetupChecklist: () => h.setup,
   useHideSetup: () => h.hide,
 }));
@@ -54,6 +55,7 @@ const rows = [
 const list = { rows, done: 1, total: 5, progress: WORDS.progress(1, 5) };
 const setup = (changes: Partial<SetupChecklist> = {}): SetupChecklist => ({
   offered: true,
+  state: "in",
   title: "Set up Northfield",
   list,
   finished: false,
@@ -102,7 +104,8 @@ describe("the setup row over the channels", () => {
   it("isn't there for an officer who has none", () => {
     h.row = null;
     const { container } = render(<SetupRow />);
-    expect(container).toBeEmptyDOMElement();
+    expect(container).toHaveTextContent("");
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });
 

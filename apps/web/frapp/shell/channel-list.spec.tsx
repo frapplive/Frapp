@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
   channels: undefined as Channel[] | undefined,
   channelsFailed: false,
   categories: [] as { id: string; name: string }[] | undefined,
+  categoriesFailed: false,
   unread: [] as {
     channel_id: string;
     unread_count: number;
@@ -49,6 +50,9 @@ vi.mock("../ui/toast", async (importOriginal) => ({
 }));
 // A new chapter's setup over the list has its own spec.
 vi.mock("./setup-row", () => ({ SetupRow: () => null }));
+vi.mock("@/lib/shell-cache/use-kept-copy", () => ({
+  useKeepHomeHeights: () => vi.fn(),
+}));
 vi.mock("./open-channel", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./open-channel")>()),
   useOpenChannel: () => ({
@@ -136,7 +140,11 @@ vi.mock("@repo/hooks", async () => {
       isFetching: false,
       refetch: vi.fn(),
     }),
-    useCategories: () => ({ data: state.categories }),
+    useCategories: () => ({
+      data: state.categories,
+      failureCount: state.categoriesFailed ? 1 : 0,
+      fetchStatus: state.categories ? "idle" : "fetching",
+    }),
     // The threads under each channel (#5277), read as of now.
     useSidebarThreads: () => sidebarThreads(state.threads),
     useChannelUnreadCounts: () => ({ data: state.unread, isError: false }),
@@ -249,6 +257,7 @@ describe("the channel list", () => {
     state.channels = [];
     state.channelsFailed = false;
     state.categories = [];
+    state.categoriesFailed = false;
     state.unread = [];
     state.levels = [];
     state.levelsFailed = false;
@@ -311,6 +320,20 @@ describe("the channel list", () => {
     expect(screen.getByRole("button", { expanded: true })).toHaveTextContent(
       "Committees",
     );
+  });
+
+  it("waits for its headings on a first visit, but not once they failed (#7607)", () => {
+    state.channels = [channel("a", "announcements")];
+    state.categories = undefined;
+    const list = <ChannelList openChannelId={null} onOpen={vi.fn()} />;
+    const { rerender } = render(list);
+    expect(screen.queryByRole("button", { name: "announcements" })).toBeNull();
+    expect(screen.getByRole("status")).toBeInTheDocument();
+    state.categoriesFailed = true;
+    rerender(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+    expect(
+      screen.getByRole("button", { name: "announcements" }),
+    ).toBeInTheDocument();
   });
 
   it("draws emoji in a channel's name as Noto's, keeping the words (#6735)", () => {

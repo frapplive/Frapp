@@ -5,7 +5,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { ViewerImage } from "@repo/chat-core/attachments";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
-import { visibleReactions, withForwardedMasked } from "@repo/chat-core/blocks";
+import {
+  reactionChipsComing,
+  visibleReactions,
+  withForwardedMasked,
+} from "@repo/chat-core/blocks";
 import {
   replyTarget,
   type ComposerTarget,
@@ -1237,6 +1241,8 @@ export function Conversation({
       openProfile,
       reactionsOf: (message) =>
         visibleReactions(message.reactions, blockState, viewerId),
+      reactionsComing: (message) =>
+        reactionChipsComing(message.reactions, blockState, viewerId),
       menuOf,
       canReply,
       startReply,

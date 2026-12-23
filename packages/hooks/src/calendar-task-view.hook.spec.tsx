@@ -57,6 +57,9 @@ vi.mock("./use-now", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./use-now")>()),
   useNow: () => Date.now(),
 }));
+vi.mock("./shell-look", () => ({
+  useShellLook: () => ({ access: { permissions: state.permissions } }),
+}));
 vi.mock("./use-user", () => ({
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
   useViewerUserId: () => "me",

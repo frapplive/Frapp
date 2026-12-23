@@ -15,6 +15,7 @@
 */
 import "fake-indexeddb/auto";
 import Dexie from "dexie";
+import { emptyCache, mergeKeptTail } from "@repo/chat-core/cache";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { normalizeRow, type RawChatMessage } from "@repo/chat-core/types";
 import {
@@ -25,7 +26,6 @@ import {
   pruneForeignScopes,
   readFirstChunk,
   resetFirstChunkCacheForTests,
-  toCacheableRows,
   writeChannelList,
   writeBlockFloor,
   writeChannelTail,
@@ -97,7 +97,6 @@ afterEach(() => {
   vi.useRealTimers();
   resetFirstChunkCacheForTests();
 });
-
 
 /** `count` channels no landing rule pins, written to push a scope past its limit. */
 function otherChannels(count: number): string[] {
@@ -338,7 +337,9 @@ describe("bounds", () => {
     */
     await seedRail(ALICE);
     await writeChannelTail(ALICE, "chan-1", [confirmed("1")], AT);
-    for (const [index, id] of otherChannels(FIRST_CHUNK_CHANNEL_LIMIT).entries()) {
+    for (const [index, id] of otherChannels(
+      FIRST_CHUNK_CHANNEL_LIMIT,
+    ).entries()) {
       await writeChannelTail(ALICE, id, [confirmed("2")], AT + 100 + index);
     }
 
@@ -400,7 +401,9 @@ describe("bounds", () => {
       await writeViewerId(ALICE, "user-alice", AT);
       await writeChannelTail(ALICE, "dm-1", [confirmed("1")], AT);
       await writeChannelTail(ALICE, "chan-1", [confirmed("1")], AT + 1);
-      for (const [index, id] of otherChannels(FIRST_CHUNK_CHANNEL_LIMIT).entries()) {
+      for (const [index, id] of otherChannels(
+        FIRST_CHUNK_CHANNEL_LIMIT,
+      ).entries()) {
         await writeChannelTail(ALICE, id, [confirmed("2")], AT + 100 + index);
       }
 
@@ -539,16 +542,30 @@ describe("what is written", () => {
     expect(normalizeRow(stored)).toEqual(original);
   });
 
-  it("keeps reactions out, because the board puts them after paint", () => {
-    const withReactions = {
+  it("keeps what was on the rows beside them, so a reaction opens in place (#7607)", async () => {
+    const reaction = {
+      id: "act-1",
+      message_id: "1",
+      user_id: "user-2",
+      action_type: "reaction:🔥",
+      created_at: "2026-09-14T10:06:00.000Z",
+    };
+    const message = {
       ...confirmed("1"),
       reactions: { "reaction:🔥": ["user-2"] },
+      actions: [reaction],
     };
 
-    const [row] = toCacheableRows([withReactions]);
+    await seedRail(ALICE);
+    await writeChannelTail(ALICE, "chan-1", [message], AT);
+    const tail = (await readFirstChunk(ALICE)).tails[0]!;
 
-    expect(row).not.toHaveProperty("reactions");
-    expect(normalizeRow(row!).reactions).toEqual({});
+    expect(tail.actions).toEqual([reaction]);
+    expect(tail.rows[0]).not.toHaveProperty("reactions");
+    const seeded = mergeKeptTail(emptyCache(), tail);
+    expect(seeded.byId["1"]!.reactions).toEqual({
+      "reaction:🔥": ["user-2"],
+    });
   });
 });
 
@@ -696,7 +713,11 @@ describe("block-list floor", () => {
 
     const chunk = await readFirstChunk(ALICE);
 
-    expect(chunk.blockFloor).toEqual({ ...ALICE, ids: [BLAKE, ZED], readAt: AT });
+    expect(chunk.blockFloor).toEqual({
+      ...ALICE,
+      ids: [BLAKE, ZED],
+      readAt: AT,
+    });
   });
 
   it("does not serve one member's blocks to another, or across chapters", async () => {
@@ -774,9 +795,7 @@ describe("degrading", () => {
         viewer: null,
         blockFloor: null,
       });
-      await expect(
-        writeChannelList(ALICE, RAIL, AT),
-      ).resolves.toBeUndefined();
+      await expect(writeChannelList(ALICE, RAIL, AT)).resolves.toBeUndefined();
       await expect(
         writeViewerId(ALICE, "user-alice", AT),
       ).resolves.toBeUndefined();

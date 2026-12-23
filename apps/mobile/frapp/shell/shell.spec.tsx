@@ -66,6 +66,10 @@ vi.mock("@/lib/chat/use-unread-jump", () => ({
   }),
 }));
 
+vi.mock("@/lib/launch/kept-shell-provider", () => ({
+  useKeepHomeHeights: () => () => {},
+}));
+
 vi.mock("@repo/hooks", async () => {
   const { settingsPagesHooks } = await import("@/test/settings-pages-fake");
   return {

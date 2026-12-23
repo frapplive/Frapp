@@ -12,6 +12,7 @@ import {
   useHideSetup,
   useSetupChecklist,
   useSetupRow,
+  useSetupRowState,
 } from "./use-setup-checklist";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -272,6 +273,17 @@ describe("useSetupRow", () => {
     const failed = row();
     await waitFor(() => expect(setupReads).toHaveBeenCalledTimes(2));
     expect(failed.result.current).toBeNull();
+  });
+
+  it("holds its place until its reads are back, and lets go when one failed", async () => {
+    const state = () =>
+      renderHook(() => useSetupRowState(), { wrapper: wrapper() }).result;
+    const read = state();
+    expect(read.current).toBe("coming");
+    await waitFor(() => expect(read.current).toBe("in"));
+    setupFails = true;
+    const failed = state();
+    await waitFor(() => expect(failed.current).toBe("missing"));
   });
 
   it("goes for good once every line is done", async () => {

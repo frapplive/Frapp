@@ -8,6 +8,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push }),
 }));
 
+import { CALENDAR_WORDS } from "@repo/hooks/calendar-view";
 import { FrappLoading, FrappNotFound } from "./system-pages";
 
 /** The new Frapp's system pages (3H, #7693; boards P3HNotFound, P3HLoading). */
@@ -16,19 +17,34 @@ describe("FrappNotFound", () => {
 
   it("says so in one line, with the one way on to Messages", () => {
     render(<FrappNotFound />);
-    expect(screen.getByRole("heading", { name: "Page not found" })).toBeInTheDocument();
-    expect(screen.getByText("This page doesn't exist, or it moved.")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Page not found" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("This page doesn't exist, or it moved."),
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Go to Messages" }));
     expect(state.push).toHaveBeenCalledWith("/messages");
   });
 });
 
 describe("FrappLoading", () => {
-  it("names the page the address belongs to over the still shape of its rows", () => {
+  it("names the page the address belongs to over that page's own bars", () => {
     state.pathname = "/events";
     render(<FrappLoading />);
-    expect(screen.getByRole("heading", { name: "Calendar" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Loading Calendar")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Calendar" }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(CALENDAR_WORDS.loading)).toBeInTheDocument();
+  });
+
+  it("draws plain rows for a page with no bars of its own", () => {
+    state.pathname = "/whats-new";
+    render(<FrappLoading />);
+    expect(screen.getByRole("status", { name: /^Loading / })).toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
   });
 
   it("draws no header where the shell doesn't know the page", () => {

@@ -22,6 +22,7 @@ import {
 } from "@repo/hooks";
 import { useKeptShell } from "@repo/hooks/kept-shell";
 import { KEPT_ROW_MAX_AGE_MS } from "@repo/hooks/kept-rows";
+import { taskKeys } from "@repo/hooks/use-tasks";
 
 const session = vi.hoisted(() => ({
   value: {
@@ -76,7 +77,7 @@ const SCOPE: KeptShellScope = {
 const SAM = { user_id: "u-sam", display_name: "Sam Lee" };
 
 function put(
-  part: "roster" | "events",
+  part: "roster" | "events" | "tasks" | "home",
   data: unknown,
   { user = "auth-1", chapter = "chapter-1", at = Date.now() - 60_000 } = {},
   rowBuild = SCOPE.build,
@@ -88,7 +89,7 @@ function put(
 }
 
 function stored(
-  part: "roster" | "events",
+  part: "roster" | "events" | "tasks" | "home",
   user = "auth-1",
   chapter = "chapter-1",
 ) {
@@ -152,6 +153,11 @@ describe("readKeptShell", () => {
     expect(await readKeptShell(SCOPE)).toEqual({});
   });
 
+  it("keeps the heights over the channel list across builds, so an update doesn't move it", async () => {
+    put("home", { now: 87 }, {}, "ios/0.9.0+7|embedded");
+    expect(await readKeptShell(SCOPE)).toEqual({ home: { now: 87 } });
+  });
+
   it("drops a row older than a week, one from the future and a broken one", async () => {
     const now = Date.now();
     put("roster", [SAM], { at: now - KEPT_ROW_MAX_AGE_MS - 1 });
@@ -208,6 +214,26 @@ describe("keepShellAnswers", () => {
         end_time: "2026-12-01T19:00:00Z",
       },
     ]);
+  });
+
+  it("keeps the member's own tasks and nobody else's, and none before it knows who they are", async () => {
+    const mine = {
+      id: "t1",
+      title: "Dues form",
+      status: "TODO",
+      assignee_id: "u-me",
+      created_by: "u-officer",
+    };
+    const theirs = { ...mine, id: "t2", assignee_id: "u-sam" };
+    const client = new QueryClient();
+    const stop = keepShellAnswers(client, SCOPE);
+    await fetchFor(client, taskKeys.lists("chapter-1"), [mine, theirs]);
+    expect(stored("tasks")).toBeNull();
+
+    client.setQueryData(["user", "me"], { id: "u-me" });
+    await fetchFor(client, taskKeys.lists("chapter-1"), [mine, theirs]);
+    stop();
+    expect(stored("tasks")?.data).toEqual([mine]);
   });
 
   it("keeps nothing written by hand (an optimistic update) or for another chapter", async () => {

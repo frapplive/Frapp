@@ -33,6 +33,7 @@ import {
   type StatusSymbolName,
   madeEvent,
 } from "@repo/validation";
+import { onFirstTry } from "./first-try";
 import { rosterRowCame } from "./event-roster";
 import {
   rollCallComparator,
@@ -298,22 +299,6 @@ export function eventPageWhen(
   return when;
 }
 
-/**
- * The quiet line under the when: where, and once it has happened how many
- * came. "Third Floor Lounge · 9 of 11 came". How often and the points are
- * facts, drawn as symbols (`eventPageFacts`, #7897). `null` when there is
- * nothing to say.
- */
-export function eventPageMeta(parts: {
-  location?: string | null;
-  came?: string | null;
-}): string | null {
-  const line = [parts.location?.trim() || null, parts.came ?? null].filter(
-    (part): part is string => !!part,
-  );
-  return line.length > 0 ? line.join(" · ") : null;
-}
-
 export type EventPeopleFilter = "all" | "here" | "not_here";
 
 /** One person on the People list. */
@@ -402,8 +387,6 @@ export type EventPage =
       /** The event requires the viewer: the head's Required fact. */
       required: boolean;
       when: string | null;
-      /** Where, and once it has happened how many came, as text. */
-      meta: string | null;
       /** Required, repeats, points, tentative: symbols with their words. */
       facts: EventPageFact[];
       /** What the event's details say, or `null` for none (#7897). */
@@ -442,6 +425,8 @@ export type EventPage =
       attendanceComplete: boolean;
       /** After it, for whoever takes it: "9 of 11 came", beside Edit attendance. */
       cameLine: string | null;
+      /** `cameLine` is on its way: the page holds its place. */
+      cameReading: boolean;
       /**
        * Start now's question, for whoever may edit an event that takes
        * attendance, in the two hours before check-in opens; else `null`.
@@ -895,7 +880,6 @@ export function useEventPage(
     type: type ? { name: type.name, color: type.color_key ?? null } : null,
     required,
     when: eventPageWhen(event, now),
-    meta: eventPageMeta({ location: event.location, came }),
     facts: eventPageFacts(
       {
         required,
@@ -922,6 +906,10 @@ export function useEventPage(
     attendanceComplete:
       showsRoster && attendanceComplete(roster.data?.rows ?? null),
     cameLine: came,
+    cameReading:
+      phase === "past" &&
+      ((showsRoster && onFirstTry(roster)) ||
+        (viewsRoster && onFirstTry(attendance))),
     // Its save counts back from the start time, so it waits for the server's.
     startNow: answered ? eventStartNow(event, phase, canEdit, now) : null,
     live,

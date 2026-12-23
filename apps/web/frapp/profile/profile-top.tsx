@@ -10,7 +10,9 @@ import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { usePaneBleed } from "../ui/pane";
+import { SkeletonWords } from "../ui/states";
 import { S } from "../ui/symbol";
+import { FigureBars } from "./profile-bars";
 
 const TONE_CLASSES = {
   ok: "fr:bg-ok",
@@ -34,6 +36,7 @@ export function ProfileTop({
   photoUrl,
   photoEntries,
   figures,
+  figuresComing,
   onCustomStatus,
 }: {
   name: string;
@@ -42,6 +45,8 @@ export function ProfileTop({
   /** Change photo's rows: upload, and remove when you have one. */
   photoEntries: MenuEntry[];
   figures: { figure: ProfileFigure; onOpen: () => void }[];
+  /** The numbers are on their way, so their places are held. */
+  figuresComing: boolean;
   onCustomStatus: () => void;
 }) {
   const faces = useMemberDisplayNames();
@@ -139,9 +144,17 @@ export function ProfileTop({
               </button>
             }
           />
+        ) : own.coming ? (
+          <span aria-hidden="true" className="fr:block fr:w-2/5">
+            <SkeletonWords size="meta" width="full" />
+          </span>
         ) : null}
       </div>
-      {figures.length > 0 ? (
+      {figuresComing ? (
+        <div className={cn("fr:flex", !shown && "fr:justify-center")}>
+          <FigureBars />
+        </div>
+      ) : figures.length > 0 ? (
         <div className={cn("fr:flex fr:gap-6", !shown && "fr:justify-center")}>
           {figures.map(({ figure, onOpen }) => (
             <button
