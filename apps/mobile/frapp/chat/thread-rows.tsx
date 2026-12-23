@@ -11,6 +11,7 @@ import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import { openArrival } from "@/lib/notifications/open-arrival";
 import { color, radius, size, space, text } from "../theme";
 import { emojiText } from "../ui/emoji";
+import { pressTag } from "../ui/press-name";
 import { channelPath, threadPath } from "../shell/places";
 import { UnreadDot } from "../ui/unread-marks";
 
@@ -55,65 +56,83 @@ function ThreadList({
   lead = "channel",
 }: ThreadListProps) {
   const router = useRouter();
-  const line = lead === "face" ? styles.lineFace : styles.lineChannel;
   return (
     <View
       accessibilityLabel={CHANNEL_LIST_WORDS.threadsIn(channelLabel)}
       testID="thread-rows"
     >
-      {threads.map((thread, index) => (
-        <ThreadRow
-          key={thread.thread_root_id}
-          thread={thread}
-          channelLabel={channelLabel}
-          last={index === threads.length - 1}
-          line={line}
-          indent={lead === "face" ? styles.rowFace : styles.rowChannel}
-          onOpen={() =>
-            openArrival(router, {
-              path: threadPath(thread.channel_id, thread.thread_root_id),
-              under: channelPath(thread.channel_id),
-            })
-          }
-        />
-      ))}
+      {threads.map((thread, index) => {
+        const title = sidebarThreadTitle(
+          thread.root as unknown as RawChatMessage,
+        );
+        const unread = thread.unread_count > 0;
+        const muted = thread.state === "muted";
+        return (
+          <ElbowRow
+            key={thread.thread_root_id}
+            title={title}
+            label={sidebarThreadRowLabel({
+              rootText: title,
+              channelLabel,
+              muted,
+              unreadCount: thread.unread_count,
+            })}
+            tone={unread ? "unread" : muted ? "muted" : "normal"}
+            last={index === threads.length - 1}
+            lead={lead}
+            onOpen={() =>
+              openArrival(router, {
+                path: threadPath(thread.channel_id, thread.thread_root_id),
+                under: channelPath(thread.channel_id),
+              })
+            }
+          />
+        );
+      })}
     </View>
   );
 }
 
-function ThreadRow({
-  thread,
-  channelLabel,
+/**
+ * One row under the row it belongs to, with the line curving into it: a
+ * conversation's thread, and the member's own with Frapp Intelligence
+ * (`shell/ask-rows.tsx`).
+ */
+export function ElbowRow({
+  title,
+  label,
+  track,
+  tone = "normal",
   last,
-  line,
-  indent,
+  lead = "channel",
   onOpen,
 }: {
-  thread: MemberThread;
-  channelLabel: string;
+  title: string;
+  /** What a screen reader hears, when the title isn't it. */
+  label?: string;
+  /** The name its presses are recorded under: its title is a member's words. */
+  track?: string;
+  tone?: "normal" | "unread" | "muted";
+  /** The line stops here. */
   last: boolean;
-  line: { left: number };
-  indent: { paddingLeft: number };
+  lead?: "channel" | "face";
   onOpen: () => void;
 }) {
   // Inside chat home's swipe, a slide that started on the row is the
   // swipe's, never a tap (`lib/swipe-claim.ts`), as a channel row's is.
   const open = useGuardedBySwipe(onOpen) ?? undefined;
-  const title = sidebarThreadTitle(thread.root as unknown as RawChatMessage);
-  const unread = thread.unread_count > 0;
-  const muted = thread.state === "muted";
+  const line = lead === "face" ? styles.lineFace : styles.lineChannel;
   return (
     <Pressable
+      {...pressTag(track)}
       accessibilityRole="button"
-      accessibilityLabel={sidebarThreadRowLabel({
-        rootText: title,
-        channelLabel,
-        muted,
-        unreadCount: thread.unread_count,
-      })}
-      testID="thread-row"
+      accessibilityLabel={label ?? title}
       onPress={open}
-      style={({ pressed }) => [styles.row, indent, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.row,
+        lead === "face" ? styles.rowFace : styles.rowChannel,
+        pressed && styles.pressed,
+      ]}
     >
       <View
         accessibilityElementsHidden
@@ -133,12 +152,13 @@ function ThreadRow({
         numberOfLines={1}
         style={[
           styles.title,
-          unread ? styles.titleUnread : muted ? styles.titleMuted : null,
+          tone === "unread" && styles.titleUnread,
+          tone === "muted" && styles.titleMuted,
         ]}
       >
         {emojiText(title, "body")}
       </Text>
-      {unread ? <UnreadDot /> : null}
+      {tone === "unread" ? <UnreadDot /> : null}
     </Pressable>
   );
 }

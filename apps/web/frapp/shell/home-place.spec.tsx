@@ -121,6 +121,9 @@ describe("HomePlace (#7607)", () => {
         <HomePlace part="needs-you" state={needsYou}>
           {null}
         </HomePlace>
+        <HomePlace part="ask" state="in">
+          {null}
+        </HomePlace>
       </First>
     );
     const { container, rerender } = render(at("coming"));

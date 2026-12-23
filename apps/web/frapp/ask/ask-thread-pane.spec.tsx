@@ -1,7 +1,15 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { AskExchange } from "@repo/hooks";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type {
+  AskExchange,
+  AskThreadPlace,
+  AskThreadReading,
+} from "@repo/hooks";
+import {
+  createAskFieldStore,
+  type AskFieldStore,
+} from "@repo/hooks/ask-attach";
 import {
   ASK_COPY,
   ASK_STARTER,
@@ -29,8 +37,6 @@ const state = vi.hoisted(() => ({
   consent: { answer: "yes" } as { answer: string | null } | null,
   ask: vi.fn<(question: string, options?: object) => Promise<void>>(),
   retry: vi.fn<(id: string, options?: object) => Promise<void>>(),
-  reset: vi.fn<() => void>(),
-  push: vi.fn<(path: string) => void>(),
   rate: vi.fn<(rating: string) => void>(),
   rating: null as "up" | "down" | null,
   reason: null as string | null,
@@ -38,9 +44,15 @@ const state = vi.hoisted(() => ({
   notNow: vi.fn<() => Promise<void>>(),
   report: vi.fn<(input: object) => Promise<{ already_reported: boolean }>>(),
   signal: vi.fn<(askId: string, signal: string) => void>(),
-  open: vi.fn<(chat: object) => void>(),
-  conversationId: null as string | null,
-  handed: null as { text: string; count: number } | null,
+  title: null as string | null,
+  reading: "ready" as AskThreadReading,
+  readAgain: vi.fn<() => void>(),
+  draft: "",
+  field: null as AskFieldStore | null,
+  keepDraft: vi.fn<(words: string) => void>(),
+  from: null as { kind: "channel" | "event" | "task"; id: string } | null,
+  searched: false,
+  place: null as AskThreadPlace | null,
 }));
 const toast = vi.hoisted(() => vi.fn());
 const copyText = vi.hoisted(() => vi.fn());
@@ -64,54 +76,11 @@ vi.mock("./ask-links-card", () => ({
     <section aria-label="Links">{links.map(({ url }) => url)}</section>
   ),
 }));
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: state.push }),
-}));
 vi.mock("../ui/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
 }));
 vi.mock("../ui/copy", () => ({ copyText }));
-// History's own pane is drawn by its spec; here, what the page hands it.
-vi.mock("./ask-history", () => ({
-  AskHistoryPane: (props: {
-    currentId: string | null;
-    onBack: () => void;
-    onNew: () => void;
-    onOpen: (chat: object) => void;
-    onCurrentDeleted: () => void;
-  }) => (
-    <div data-testid="history" data-current={props.currentId ?? ""}>
-      <button type="button" onClick={props.onBack}>
-        Back to the conversation
-      </button>
-      <button type="button" onClick={() => props.onOpen({ id: "chat-1" })}>
-        Open a kept chat
-      </button>
-      <button type="button" onClick={props.onCurrentDeleted}>
-        Delete the open chat
-      </button>
-    </div>
-  ),
-}));
-vi.mock("./ask-host", () => ({
-  useAskHost: () => ({
-    access: state.access,
-    keptDraft: () => "",
-    keepDraft: () => undefined,
-    handDraft: () => undefined,
-    handed: state.handed,
-  }),
-}));
-vi.mock("../shell/use-shell-access", () => ({
-  useShellAccess: () => ({
-    access: {
-      permissions: state.permissions,
-      enabledModules: {},
-      kind: "chapter",
-    },
-  }),
-}));
 vi.mock("@repo/hooks/use-ask-feedback", () => ({
   useAskThumbs: () => ({
     state: { rating: state.rating, reason: state.reason },
@@ -146,17 +115,28 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     working: state.working,
     ask: state.ask,
     retry: state.retry,
-    reset: state.reset,
-    open: state.open,
-    conversationId: state.conversationId,
+    title: state.title,
+    from: state.from,
+    searched: state.searched,
+    reading: state.reading,
+    readAgain: state.readAgain,
+    draft: () => state.draft,
+    field: state.field,
+    keepDraft: state.keepDraft,
+    place: () => state.place,
+    keepPlace: (place: AskThreadPlace) => {
+      state.place = place;
+    },
   }),
+  // The shared rule names the record (`useAskOpenedRecord`, its own spec).
+  useAskOpenedRecord: (opened: { kind: string; id: string } | null) =>
+    opened ? { ...opened, name: `${opened.kind} ${opened.id}` } : null,
   useAskSuggestions: () => ({ suggestions: state.suggestions }),
   useActStatus: (options?: { enabled?: boolean }) => ({
     data: options?.enabled === false ? undefined : ["task"],
   }),
   useMinutesMeetings: () => ({ byId: new Map() }),
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
-  useCurrentChapter: () => ({ data: { enabled_modules: {} } }),
   useViewerDisplayName: () => "Jordan",
   useViewerUserId: () => "user-1",
   useAskStarter: (input: { canAct: boolean; store: unknown }) => {
@@ -181,7 +161,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useReportAi: () => ({ mutateAsync: state.report, isPending: false }),
 }));
 
-import { AskConversationPane, AskPage } from "./ask-page";
+import { AskThreadPane } from "./ask-thread-pane";
 
 function answer(fields: Partial<AskAnswer> = {}): AskAnswer {
   return {
@@ -226,10 +206,23 @@ function turn(fields: Partial<AskExchange> = {}): AskExchange {
   } as AskExchange;
 }
 
+type PaneProps = Parameters<typeof AskThreadPane>[0];
+
+/** What the panel gives the pane (`./ask-panel`). */
+const ways = {
+  onAllThreads: vi.fn<() => void>(),
+  onNew: vi.fn<() => void>(),
+  onClose: vi.fn<() => void>(),
+};
+const VIEW: PaneProps["view"] = { kind: "thread", key: "k1" };
+const pane = (over: Partial<PaneProps> = {}) => (
+  <AskThreadPane view={VIEW} beside={null} back={null} {...ways} {...over} />
+);
+
 const field = () => screen.getByRole("textbox", { name: "What do you need?" });
 const send = () => screen.getByRole("button", { name: "Send" });
 
-describe("New and Frapp Intelligence (3E4)", () => {
+describe("a thread with Frapp Intelligence (3E4, #8548)", () => {
   beforeEach(() => {
     state.attachKinds = ["channel", "event", "task"];
     state.choices = [];
@@ -244,19 +237,26 @@ describe("New and Frapp Intelligence (3E4)", () => {
     state.consent = { answer: "yes" };
     state.rating = null;
     state.reason = null;
-    state.conversationId = null;
-    state.handed = null;
+    state.title = null;
+    state.reading = "ready";
+    state.draft = "";
+    state.field = createAskFieldStore();
+    state.from = null;
+    state.searched = false;
+    state.place = null;
     for (const mock of [
       state.ask,
       state.retry,
-      state.reset,
-      state.push,
       state.rate,
       state.turnOn,
       state.notNow,
       state.report,
       state.signal,
-      state.open,
+      state.readAgain,
+      state.keepDraft,
+      ways.onAllThreads,
+      ways.onNew,
+      ways.onClose,
       toast,
       copyText,
     ])
@@ -267,71 +267,17 @@ describe("New and Frapp Intelligence (3E4)", () => {
     state.report.mockResolvedValue({ already_reported: false });
   });
 
-  // Resources reads both: `new=1` opens Upload (3C13, #7305), and
-  // `type=minutes&new=minutes` opens New minutes over the Minutes folder
-  // (#7713).
-  it("starts New minutes and Upload at the addresses Resources reads", () => {
-    state.access = "no";
-    state.permissions = ["meetings:record", "chapter_docs:upload"];
-    render(<AskPage />);
-    const starts = screen.getByRole("list", { name: "Start something new" });
-    expect(
-      within(starts).getByRole("link", { name: "New minutes" }),
-    ).toHaveAttribute("href", "/documents?type=minutes&new=minutes");
-    expect(
-      within(starts).getByRole("link", { name: "Upload" }),
-    ).toHaveAttribute("href", "/documents?new=1");
-  });
-
-  it("is New, with the greeting and what they can start and no field, for a member without it (R15Ask)", () => {
-    state.access = "no";
-    state.starterMode = "starter";
-    render(<AskPage />);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("New");
-    expect(screen.getByText(/Jordan/)).toBeInTheDocument();
-    const starts = screen.getByRole("list", { name: "Start something new" });
-    expect(
-      within(starts).getByRole("link", { name: "New event" }),
-    ).toHaveAttribute("href", "/events?new=1");
-    expect(screen.queryByRole("textbox")).toBeNull();
-    expect(screen.queryByText(ASK_STARTER.answer)).toBeNull();
-    expect(screen.queryByText(ASK_STARTER.channel)).toBeNull();
-  });
-
-  it("holds the field's place while it isn't known whether the member has it", () => {
-    state.access = "unknown";
-    render(<AskPage />);
-    expect(
-      screen.getByRole("status", { name: "Loading Frapp Intelligence" }),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("textbox")).toBeNull();
-  });
-
-  it("offers only the actions this member's role and modules allow", () => {
-    state.access = "no";
-    state.permissions = ["members:view"];
-    render(<AskPage />);
-    expect(
-      screen.getByRole("link", { name: "New message" }),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "New event" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "New task" })).toBeNull();
-  });
-
-  it("opens on the greeting, the field, New's actions and the suggestions, the request among them, with no new-conversation button yet (R11Start)", async () => {
+  it("opens on the greeting, the field and the suggestions, the request among them, with no New thread button and no name yet (R11Start)", async () => {
     state.suggestions = [
       { text: "When and where is Chapter on Sunday?", request: false },
       { text: "Make a task for me", request: true },
     ] as AskSuggestion[];
-    render(<AskPage />);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-      "Frapp Intelligence",
-    );
+    render(pane());
+    const title = screen.getByRole("heading", { level: 1 });
+    expect(title).toHaveTextContent("Frapp Intelligence");
+    expect(title.parentElement).toHaveTextContent(/^Frapp Intelligence$/);
     expect(field()).toHaveFocus();
-    expect(screen.getByRole("link", { name: "New event" })).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "New conversation" }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "New thread" })).toBeNull();
 
     await userEvent.click(
       screen.getByRole("button", {
@@ -357,7 +303,7 @@ describe("New and Frapp Intelligence (3E4)", () => {
 
   it("opens on the first-open starter from this browser's own record, with the line about acting for a member who can", () => {
     state.starterMode = "starter";
-    render(<AskPage />);
+    render(pane());
     expect(
       screen.getByRole("heading", { level: 3, name: "What can you do?" }),
     ).toBeInTheDocument();
@@ -382,70 +328,103 @@ describe("New and Frapp Intelligence (3E4)", () => {
   it("draws the @Frapp channel line on the starter for a member who can't act, and leaves it off the greeting (#8457)", () => {
     state.permissions = ["ai:use", "members:view"];
     state.starterMode = "starter";
-    const { rerender } = render(<AskPage />);
+    const { rerender } = render(pane());
     expect(screen.getByText(ASK_STARTER.answer)).toBeInTheDocument();
     expect(screen.queryByText(ASK_STARTER.answer_act)).toBeNull();
     expect(screen.getByText(ASK_STARTER.channel)).toBeInTheDocument();
 
     state.starterMode = "greeting";
-    rerender(<AskPage />);
+    rerender(pane());
     expect(screen.queryByText(ASK_STARTER.answer)).toBeNull();
     expect(screen.queryByText(ASK_STARTER.channel)).toBeNull();
   });
 
   it("sends what is typed on Enter, through the consent gate", async () => {
-    render(<AskPage />);
+    render(pane());
     expect(send()).toHaveAttribute("aria-disabled", "true");
     await userEvent.type(field(), "who owes hours{Enter}");
     expect(state.ask).toHaveBeenCalledWith(
       "who owes hours",
       expect.objectContaining({
         gate: expect.any(Function),
-        // Ask's own page keeps its conversation in History (#7369).
+        // Kept with the member's threads (#7369).
         save: true,
       }),
     );
     expect(field()).toHaveValue("");
   });
 
-  it("opens History from the small button beside the compose icon, and comes back (R11History, #7369)", async () => {
-    state.conversationId = "chat-0";
-    render(<AskPage />);
-    // Offered before the first question too: a kept chat can be reopened.
-    await userEvent.click(screen.getByRole("button", { name: "History" }));
-    expect(screen.getByTestId("history")).toHaveAttribute(
-      "data-current",
-      "chat-0",
-    );
-    await userEvent.click(
-      screen.getByRole("button", { name: "Back to the conversation" }),
-    );
-    expect(screen.queryByTestId("history")).toBeNull();
-    expect(field()).toBeInTheDocument();
+  it("names an open thread under the title, and offers All threads and New thread (#8548)", async () => {
+    state.title = "who still owes hours";
+    state.exchanges = [turn()];
+    render(pane());
+    const title = screen.getByRole("heading", { level: 1 });
+    expect(title).toHaveTextContent(/^Frapp Intelligence$/);
+    expect(title.parentElement).toHaveTextContent("who still owes hours");
+    await userEvent.click(screen.getByRole("button", { name: "All threads" }));
+    expect(ways.onAllThreads).toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "New thread" }));
+    expect(ways.onNew).toHaveBeenCalled();
   });
 
-  it("puts an opened chat on screen, and starts over when the open chat is deleted (#7369)", async () => {
-    render(<AskPage />);
-    await userEvent.click(screen.getByRole("button", { name: "History" }));
-    await userEvent.click(
-      screen.getByRole("button", { name: "Open a kept chat" }),
-    );
-    expect(state.open).toHaveBeenCalledWith({ id: "chat-1" });
-    expect(screen.queryByTestId("history")).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "History" }));
-    await userEvent.click(
-      screen.getByRole("button", { name: "Delete the open chat" }),
-    );
-    expect(state.reset).toHaveBeenCalled();
+  it("keeps what is typed with the thread, and has it back when opened again", async () => {
+    state.draft = "dues dead";
+    render(pane());
+    expect(field()).toHaveValue("dues dead");
+    await userEvent.type(field(), "l");
+    expect(state.keepDraft).toHaveBeenLastCalledWith("dues deadl");
+    await userEvent.type(field(), "ine{Enter}");
+    // Sent words never wait in the field.
+    expect(state.keepDraft).toHaveBeenLastCalledWith("");
   });
 
-  it("puts words Find hands over into the field while the page is open, and leaves History for them (#7427)", async () => {
-    const { rerender } = render(<AskPage />);
-    await userEvent.click(screen.getByRole("button", { name: "History" }));
-    state.handed = { text: "dues deadline", count: 1 };
-    rerender(<AskPage />);
-    expect(screen.queryByTestId("history")).toBeNull();
-    expect(field()).toHaveValue("dues deadline");
+  it("closes on Escape, and takes the focus back when it is opened again", async () => {
+    const { rerender } = render(pane());
+    (document.activeElement as HTMLElement).blur();
+    rerender(pane({ view: { ...VIEW } }));
+    expect(field()).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    expect(ways.onClose).toHaveBeenCalled();
+  });
+
+  describe("while a kept thread is read back (#8548)", () => {
+    beforeEach(() => {
+      state.title = "who still owes hours";
+    });
+
+    it("holds the thread's shape and its field, with Send waiting", async () => {
+      state.reading = "loading";
+      render(pane());
+      expect(
+        screen.getByRole("status", { name: "Loading this thread" }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Jordan/)).toBeNull();
+      await userEvent.type(field(), "and last week{Enter}");
+      expect(send()).toHaveAttribute("aria-disabled", "true");
+      expect(state.ask).not.toHaveBeenCalled();
+      expect(field()).toHaveValue("and last week");
+    });
+
+    it("says it couldn't open, with Try again", async () => {
+      state.reading = "failed";
+      render(pane());
+      expect(
+        screen.getByText("This thread couldn't open."),
+      ).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+      expect(state.readAgain).toHaveBeenCalled();
+    });
+
+    it("says it is gone, with nothing to type in, and Escape still closes it", async () => {
+      state.reading = "gone";
+      render(pane());
+      expect(
+        screen.getByText("This thread is no longer here."),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("textbox")).toBeNull();
+      await userEvent.keyboard("{Escape}");
+      expect(ways.onClose).toHaveBeenCalled();
+    });
   });
 
   it("draws a kept turn that ended in a card no longer waiting, and offers no Think harder on a kept answer (#7369)", () => {
@@ -470,9 +449,20 @@ describe("New and Frapp Intelligence (3E4)", () => {
         }),
       }),
     ];
-    render(<AskPage />);
+    render(pane());
     expect(screen.getByText(/No longer waiting/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Think harder" })).toBeNull();
+  });
+
+  it("keeps Copy and the sources on an answer read back, with nothing to report or rate", () => {
+    state.exchanges = [
+      turn({ kept: true, askId: null, answer: answer({ ask_id: null }) }),
+    ];
+    render(pane());
+    expect(screen.getByRole("button", { name: "Copy answer" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "1 source" })).toBeVisible();
+    for (const name of ["Good answer", "More for this answer"])
+      expect(screen.queryByRole("button", { name })).toBeNull();
   });
 
   it("shows a kept answer that was taken out as one line, with nothing it read (#7369)", () => {
@@ -485,7 +475,7 @@ describe("New and Frapp Intelligence (3E4)", () => {
         answer: answer({ text: "", citations: [], sources: [], ask_id: null }),
       },
     ];
-    render(<AskPage />);
+    render(pane());
     expect(
       screen.getByText("This answer used something you can no longer open."),
     ).toBeInTheDocument();
@@ -497,7 +487,7 @@ describe("New and Frapp Intelligence (3E4)", () => {
       turn(),
       turn({ id: "t2", question: "and after that?", askId: "ask-2" }),
     ];
-    const { container } = render(<AskPage />);
+    const { container } = render(pane());
     const turns = container.querySelectorAll<HTMLElement>("[data-ask-turn]");
     expect(turns).toHaveLength(2);
     // Until then the newest turn was held a view tall, which pushed every
@@ -507,7 +497,7 @@ describe("New and Frapp Intelligence (3E4)", () => {
 
   it("draws an answer: the question, how long it thought, its marker, its source, and the quiet row (R11Answer)", async () => {
     state.exchanges = [turn()];
-    render(<AskPage />);
+    render(pane());
     expect(
       screen.getByRole("heading", { level: 3, name: "what did i miss" }),
     ).toBeInTheDocument();
@@ -539,7 +529,7 @@ describe("New and Frapp Intelligence (3E4)", () => {
 
   it("puts Think harder and Report this in the answer's menu, and Report sends the answer", async () => {
     state.exchanges = [turn()];
-    render(<AskPage />);
+    render(pane());
     await userEvent.click(
       screen.getByRole("button", { name: "More for this answer" }),
     );
@@ -586,7 +576,7 @@ describe("New and Frapp Intelligence (3E4)", () => {
     state.exchanges = [turn()];
     state.rating = "down";
     state.reason = "wrong";
-    render(<AskPage />);
+    render(pane());
     expect(screen.getByText("What went wrong?")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "It's wrong" })).toHaveAttribute(
       "aria-pressed",
@@ -616,7 +606,7 @@ describe("New and Frapp Intelligence (3E4)", () => {
     state.exchanges = [
       turn({ answer: answer({ text: "Formal is **April 11**." }) }),
     ];
-    render(<AskPage />);
+    render(pane());
     await userEvent.click(screen.getByRole("button", { name: "Copy answer" }));
     expect(copyText).toHaveBeenCalledWith(
       "Formal is April 11.",
@@ -643,7 +633,7 @@ describe("New and Frapp Intelligence (3E4)", () => {
         }),
       }),
     ];
-    render(<AskPage />);
+    render(pane());
     await userEvent.click(screen.getByRole("button", { name: /1 source$/ }));
     const sources = screen.getByRole("list", { name: "Sources" });
     await userEvent.click(within(sources).getByRole("button"));
@@ -667,7 +657,7 @@ describe("New and Frapp Intelligence (3E4)", () => {
         }),
       }),
     ];
-    render(<AskPage />);
+    render(pane());
     expect(
       screen.getByRole("button", { name: "Bad answer" }),
     ).toBeInTheDocument();
@@ -678,7 +668,7 @@ describe("New and Frapp Intelligence (3E4)", () => {
 
   it("still asks why after a thumbs down when the answer was reported from its menu", async () => {
     state.exchanges = [turn()];
-    const view = render(<AskPage />);
+    const view = render(pane());
     await userEvent.click(
       screen.getByRole("button", { name: "More for this answer" }),
     );
@@ -698,7 +688,7 @@ describe("New and Frapp Intelligence (3E4)", () => {
       within(dialog).getByRole("button", { name: "Send report" }),
     );
     state.rating = "down";
-    view.rerender(<AskPage />);
+    view.rerender(pane());
     expect(screen.getByText("What went wrong?")).toBeInTheDocument();
     // Already reported: no second offer to send it.
     expect(
@@ -706,15 +696,6 @@ describe("New and Frapp Intelligence (3E4)", () => {
         name: "Send this answer to the Frapp team",
       }),
     ).toBeNull();
-  });
-
-  it("offers a new conversation once there is a turn, which clears the thread", async () => {
-    state.exchanges = [turn()];
-    render(<AskPage />);
-    await userEvent.click(
-      screen.getByRole("button", { name: "New conversation" }),
-    );
-    expect(state.reset).toHaveBeenCalled();
   });
 
   it("says Frapp is off for this member, with the way back to Meet Frapp Intelligence (R15Ask)", async () => {
@@ -728,13 +709,11 @@ describe("New and Frapp Intelligence (3E4)", () => {
         }),
       }),
     ];
-    render(<AskPage />);
+    render(pane());
     expect(
-      screen.getByText("Turn on Frapp Intelligence to ask questions."),
+      screen.getByText("Frapp Intelligence is off for you."),
     ).toBeInTheDocument();
-    await userEvent.click(
-      screen.getByRole("button", { name: "Turn on Frapp Intelligence" }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Turn on" }));
     expect(state.retry).toHaveBeenCalledWith("t1", expect.any(Object));
   });
 
@@ -749,7 +728,7 @@ describe("New and Frapp Intelligence (3E4)", () => {
         }),
       }),
     ];
-    render(<AskPage />);
+    render(pane());
     expect(
       screen.getByText(/Your chapter has used its AI allowance/),
     ).toBeInTheDocument();
@@ -767,7 +746,7 @@ describe("New and Frapp Intelligence (3E4)", () => {
         }),
       }),
     ];
-    render(<AskPage />);
+    render(pane());
     expect(
       screen.getByText(/You've reached today's limit for questions/, {
         selector: "p",
@@ -789,7 +768,7 @@ describe("New and Frapp Intelligence (3E4)", () => {
         }),
       }),
     ];
-    render(<AskPage />);
+    render(pane());
     expect(
       screen.getByText(
         "Frapp couldn't answer because of a problem on its end.",
@@ -810,7 +789,7 @@ describe("New and Frapp Intelligence (3E4)", () => {
         }),
       }),
     ];
-    render(<AskPage />);
+    render(pane());
     expect(
       screen.getByText(
         "I couldn't find that in your chapter's documents, minutes or records, or in Frapp's help pages.",
@@ -838,7 +817,7 @@ describe("New and Frapp Intelligence (3E4)", () => {
         }),
       }),
     ];
-    render(<AskPage />);
+    render(pane());
     const card = screen.getByRole("region", { name: "Tess Vaughn" });
     expect(
       within(card).getByRole("link", { name: "555-0100" }),
@@ -859,7 +838,7 @@ describe("New and Frapp Intelligence (3E4)", () => {
         }),
       }),
     ];
-    render(<AskPage />);
+    render(pane());
     const pill = screen.getByRole("link", { name: "Retreat sign-up" });
     expect(pill).toHaveAttribute("href", url);
     const card = screen.getByRole("region", { name: "Links" });
@@ -872,7 +851,7 @@ describe("New and Frapp Intelligence (3E4)", () => {
 
   it("asks Meet Frapp Intelligence at the first question, and Continue turns it on", async () => {
     state.consent = { answer: null };
-    render(<AskPage />);
+    render(pane());
     await userEvent.type(field(), "hello{Enter}");
     const gate = (
       state.ask.mock.calls[0]?.[1] as { gate: () => Promise<boolean> }
@@ -896,7 +875,7 @@ describe("New and Frapp Intelligence (3E4)", () => {
 
   it("counts closing Meet Frapp Intelligence as no, and opens it clean the next time", async () => {
     state.consent = { answer: null };
-    render(<AskPage />);
+    render(pane());
     await userEvent.type(field(), "hello{Enter}");
     const gate = (
       state.ask.mock.calls[0]?.[1] as { gate: () => Promise<boolean> }
@@ -909,14 +888,6 @@ describe("New and Frapp Intelligence (3E4)", () => {
     await userEvent.keyboard("{Escape}");
     await expect(answered).resolves.toBe(false);
     expect(state.notNow).not.toHaveBeenCalled();
-  });
-
-  it("closes back to chat", async () => {
-    render(<AskPage />);
-    await userEvent.click(
-      screen.getByRole("button", { name: "Close Frapp Intelligence" }),
-    );
-    expect(state.push).toHaveBeenCalledWith("/chat");
   });
 
   describe("the plus (Paul, 2026-12-19)", () => {
@@ -957,7 +928,7 @@ describe("New and Frapp Intelligence (3E4)", () => {
     }
 
     it("attaches an event and a chat, sends them with the question, then clears", async () => {
-      render(<AskPage />);
+      render(pane());
       await attach("Event", "Formal");
       await attach("Chat", "general");
       expect(
@@ -983,7 +954,7 @@ describe("New and Frapp Intelligence (3E4)", () => {
     });
 
     it("lists events coming up, then earlier ones, under their headings", async () => {
-      render(<AskPage />);
+      render(pane());
       await userEvent.click(screen.getByRole("button", { name: "Attach" }));
       await userEvent.click(
         await screen.findByRole("menuitem", { name: "Event" }),
@@ -997,7 +968,7 @@ describe("New and Frapp Intelligence (3E4)", () => {
 
     it("offers no Event or Task while the chapter has that part off", async () => {
       state.attachKinds = ["channel"];
-      render(<AskPage />);
+      render(pane());
       await userEvent.click(screen.getByRole("button", { name: "Attach" }));
       expect(
         await screen.findByRole("menuitem", { name: "Chat" }),
@@ -1006,8 +977,19 @@ describe("New and Frapp Intelligence (3E4)", () => {
       expect(screen.queryByRole("menuitem", { name: "Task" })).toBeNull();
     });
 
+    // The review of #8548: All threads and back dropped it.
+    it("keeps what is attached when the pane goes to All threads and back", async () => {
+      const first = render(pane());
+      await attach("Event", "Formal");
+      first.unmount();
+      render(pane());
+      expect(
+        screen.getByRole("button", { name: "Remove Formal" }),
+      ).toBeInTheDocument();
+    });
+
     it("takes a chip off with its X before sending", async () => {
-      render(<AskPage />);
+      render(pane());
       await attach("Event", "Formal");
       await userEvent.click(
         screen.getByRole("button", { name: "Remove Formal" }),
@@ -1020,87 +1002,118 @@ describe("New and Frapp Intelligence (3E4)", () => {
       state.exchanges = [
         turn({ attached: [{ kind: "event", id: "e1", name: "Formal" }] }),
       ];
-      render(<AskPage />);
+      render(pane());
       expect(screen.getByRole("list", { name: "Attached" })).toHaveTextContent(
         "Formal",
       );
     });
   });
 
-  describe("beside a page (#7997)", () => {
-    const fullPage = vi.fn();
-    const close = vi.fn();
-    const opened = {
-      kind: "event" as const,
-      id: "e1",
-      name: "Work Week Day 1",
+  describe("where it opens (#8548)", () => {
+    const SCROLLER = ".fr\\:overflow-y-auto";
+    const view = (container: HTMLElement) =>
+      container.querySelector<HTMLElement>(SCROLLER)!;
+    /** A turn of 2,000 in a view of 500, which moves up as the view scrolls. */
+    const tall = () => {
+      vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(2000);
+      vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(500);
+      vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+        function (this: Element) {
+          const scrolled = this.closest(SCROLLER);
+          const inside = scrolled !== null && scrolled !== this;
+          return new DOMRect(0, inside ? -scrolled.scrollTop : 0, 0, 0);
+        },
+      );
     };
-    const panel = (
-      over: Partial<
-        Parameters<typeof AskConversationPane>[0]["panel"] & object
-      > = {},
-    ) => (
-      <AskConversationPane
-        onClose={close}
-        panel={{ opened, onFullPage: fullPage, back: null, ...over }}
-      />
-    );
+    const scrollTo = (element: HTMLElement, top: number) => {
+      element.scrollTop = top;
+      fireEvent.scroll(element);
+    };
+    afterEach(() => vi.restoreAllMocks());
+
+    it("is the place the member left it, and a new question takes it from there", () => {
+      state.exchanges = [turn()];
+      const first = render(pane());
+      scrollTo(view(first.container), 900);
+      // Up is the member's own move, so it lets go of the newest words.
+      scrollTo(view(first.container), 420);
+      expect(state.place).toEqual({ top: 420, atEnd: false });
+      first.unmount();
+
+      const again = render(pane());
+      expect(view(again.container).scrollTop).toBe(420);
+      tall();
+      state.exchanges = [turn(), turn({ id: "t2", question: "and then?" })];
+      again.rerender(pane());
+      expect(view(again.container).scrollTop).toBe(1500);
+    });
+
+    it("is its newest words when that is where it was left", () => {
+      tall();
+      state.exchanges = [turn()];
+      state.place = { top: 300, atEnd: true };
+      const { container } = render(pane());
+      expect(view(container).scrollTop).toBe(1500);
+    });
+  });
+
+  describe("beside a page (#7997)", () => {
+    const event = { kind: "event", id: "e1" } as const;
 
     it("asks with the open page attached until its X takes it off", async () => {
-      render(panel());
-      expect(screen.getByText("Work Week Day 1")).toBeInTheDocument();
+      render(pane({ beside: event }));
+      expect(screen.getByText("event e1")).toBeInTheDocument();
       await userEvent.type(field(), "add the fan to this{Enter}");
       expect(state.ask.mock.calls[0]?.[1]).toMatchObject({
-        attached: [opened],
+        attached: [{ ...event, name: "event e1" }],
       });
       await userEvent.click(
-        screen.getByRole("button", { name: "Remove Work Week Day 1" }),
+        screen.getByRole("button", { name: "Remove event e1" }),
       );
-      expect(screen.queryByText("Work Week Day 1")).toBeNull();
+      expect(screen.queryByText("event e1")).toBeNull();
       await userEvent.type(field(), "and the lights{Enter}");
       expect(state.ask.mock.calls[1]?.[1]).toMatchObject({ attached: [] });
     });
 
     it("brings a removed chip back once another record was opened", async () => {
-      const { rerender } = render(panel());
+      const { rerender } = render(pane({ beside: event }));
       await userEvent.click(
-        screen.getByRole("button", { name: "Remove Work Week Day 1" }),
+        screen.getByRole("button", { name: "Remove event e1" }),
       );
-      const other = {
-        kind: "event" as const,
-        id: "e2",
-        name: "Work Week Day 2",
-      };
-      rerender(panel({ opened: other }));
-      expect(screen.getByText("Work Week Day 2")).toBeInTheDocument();
-      rerender(panel());
-      expect(screen.getByText("Work Week Day 1")).toBeInTheDocument();
+      rerender(pane({ beside: { kind: "event", id: "e2" } }));
+      expect(screen.getByText("event e2")).toBeInTheDocument();
+      rerender(pane({ beside: event }));
+      expect(screen.getByText("event e1")).toBeInTheDocument();
     });
 
-    it("is a side pane beside the page, and takes the page's room over it", () => {
+    it("keeps the record it was started from, whatever the page opens after", () => {
+      state.from = { kind: "task", id: "t1" };
+      render(pane({ beside: event }));
+      expect(screen.getByText("task t1")).toBeInTheDocument();
+      expect(screen.queryByText("event e1")).toBeNull();
+    });
+
+    it("asks about the whole chapter when Search started it, not the page's record", () => {
+      state.searched = true;
+      render(pane({ beside: event }));
+      expect(screen.queryByText("event e1")).toBeNull();
+    });
+
+    it("is a side pane beside the page, and takes the page's room over it", async () => {
       const side = ".fr\\:w-side-pane";
-      const { container, unmount } = render(panel());
+      const { container, unmount } = render(pane());
       expect(container.querySelector(side)).not.toBeNull();
-      unmount();
-      const over = render(panel({ back: { to: "Calendar", onBack: vi.fn() } }));
-      expect(over.container.querySelector(side)).toBeNull();
-      expect(screen.getByRole("button", { name: /Calendar/ })).toBeVisible();
-    });
-
-    it("opens the same thread as a full page, and closes", async () => {
-      render(panel());
-      await userEvent.click(screen.getByRole("button", { name: "Full page" }));
-      expect(fullPage).toHaveBeenCalled();
       await userEvent.click(
         screen.getByRole("button", { name: "Close Frapp Intelligence" }),
       );
-      expect(close).toHaveBeenCalled();
-    });
-
-    it("has no chip and no Full page on its own page", () => {
-      render(<AskPage />);
-      expect(screen.queryByRole("button", { name: "Full page" })).toBeNull();
-      expect(screen.queryByText("Work Week Day 1")).toBeNull();
+      expect(ways.onClose).toHaveBeenCalled();
+      unmount();
+      const over = render(pane({ back: { to: "Calendar", onBack: vi.fn() } }));
+      expect(over.container.querySelector(side)).toBeNull();
+      expect(screen.getByRole("button", { name: /Calendar/ })).toBeVisible();
+      expect(
+        screen.queryByRole("button", { name: "Close Frapp Intelligence" }),
+      ).toBeNull();
     });
   });
 });

@@ -1,22 +1,19 @@
 "use client";
 
 import { failureLine } from "@repo/hooks/error-copy";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   askHistoryRowMeta,
   groupAskHistory,
-  useAskConversations,
+  useAskThreadRows,
   useDeleteAskConversation,
-  useOpenAskConversation,
   useRenameAskConversation,
-  type AskConversationRead,
-  type AskConversationRow,
+  type AskThreadRow,
 } from "@repo/hooks";
 import {
-  ASK_COPY,
-  ASK_HISTORY_COPY,
   ASK_HISTORY_RENAME_MAX_LENGTH,
-  ASK_HISTORY_SEARCH_FROM,
+  ASK_THREADS_COPY,
+  ASK_THREADS_SEARCH_FROM,
   filterAskHistory,
   type AskHistoryMade,
 } from "@repo/validation";
@@ -24,19 +21,18 @@ import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
 import { SearchField, TextField } from "../ui/field";
-import { IconButton } from "../ui/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Pane, paneEdgeClass } from "../ui/pane";
-import { PaneHeader } from "../ui/pane-header";
+import { paneEscape } from "../ui/pane-escape";
+import { PaneBack, PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { S, type SymbolIcon } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
+import { ASK_COLUMN_CLASS } from "./ask-column";
+import { NewThreadButton } from "./ask-thread-pane";
 
-/** The column every part of Ask keeps to (R11History). */
-const COLUMN_CLASS = "fr:mx-auto fr:w-full fr:max-w-ask-column";
-
-/** The symbol each kind of thing a chat made shows as (R11History). */
+/** The symbol each kind of thing a thread made shows as (R11History). */
 const MADE_ICONS: Record<AskHistoryMade, SymbolIcon> = {
   event: S.calendar,
   task: S.done,
@@ -44,78 +40,72 @@ const MADE_ICONS: Record<AskHistoryMade, SymbolIcon> = {
 };
 
 /**
- * Ask History on the web (3E8, #7369; boards R11History, R15Ask's empty
- * History and delete dialog): the member's kept chats with Frapp, opened
- * from the small round History button in Ask's header, as its own view.
- * The header reads Frapp Intelligence › History; the first step goes back
- * to the conversation, and the compose icon starts a new one.
+ * All threads (3E8, #7369; #8548; boards R11History, R15Ask's empty list and
+ * delete dialog): every thread the member has with Frapp, beside the page.
+ * The back arrow returns to the thread it was opened from, and the compose
+ * symbol starts a new one.
  *
- * Rows are grouped by the day each chat was last opened (Today, Yesterday, a
- * weekday, then the date), each with its time and how many questions it
- * holds, and a small symbol for each kind of thing it made. Each row's ···
- * holds Rename (in place, up to 80 characters) and Delete conversation (a
- * dialog first). Past 15 chats a search field sits above the list (Paul's
- * pick on #4704). Opening a row reads the chat and puts it back on screen.
+ * Rows are grouped by the day each thread was last asked in (Today,
+ * Yesterday, a weekday, then the date), each with its time and how many
+ * questions it holds, and a small symbol for each kind of thing it made. Each
+ * row's ··· holds Rename (in place, up to 80 characters) and Delete thread (a
+ * dialog first); one the server hasn't kept yet has neither. Past 15 threads
+ * a search field sits above the list (Paul's pick on #4704).
  */
-export function AskHistoryPane({
-  currentId,
-  onBack,
-  onNew,
+export function AskThreadsPane({
+  currentKey,
+  back,
   onOpen,
-  onCurrentDeleted,
+  onDeleted,
+  onNew,
   onClose,
-  width = "fill",
-  compact = false,
 }: {
-  /** The chat on screen now, if it is kept. */
-  currentId: string | null;
-  onBack: () => void;
+  /** The thread back returns to. */
+  currentKey: string;
+  back: { to: string; onBack: () => void };
+  onOpen: (row: AskThreadRow) => void;
+  onDeleted: (key: string) => void;
   onNew: () => void;
-  /** A chat was read: put it on screen. */
-  onOpen: (chat: AskConversationRead) => void;
-  /** The chat on screen was deleted: start a new conversation. */
-  onCurrentDeleted: () => void;
+  /** Left out in a window too narrow for both, where back is the way out. */
   onClose?: () => void;
-  /** `side` in the panel beside a page. */
-  width?: "fill" | "side";
-  /** In the panel beside a page: a side pane's header. */
-  compact?: boolean;
 }) {
-  const list = useAskConversations();
+  const list = useAskThreadRows({ enabled: true });
   const rename = useRenameAskConversation();
   const remove = useDeleteAskConversation();
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState<AskConversationRow | null>(null);
-  // A read the member walked away from (Back, compose, Close) never opens:
-  // leaving this view unmounts it, which drops the read in flight.
-  const opener = useOpenAskConversation(onOpen);
-  const { opening, failure: openFailure } = opener;
+  const [deleting, setDeleting] = useState<AskThreadRow | null>(null);
+  const pane = useRef<HTMLElement>(null);
+  // Escape and the first Tab are the pane's from the moment it opens, and
+  // again when what held the focus went: a renamed row's field, a deleted row.
+  const takeFocus = useCallback(
+    () => pane.current?.focus({ preventScroll: true }),
+    [],
+  );
+  useEffect(takeFocus, [takeFocus]);
+  const deleted = useRef(false);
 
-  const rows = useMemo(() => list.data ?? [], [list.data]);
-  const searching = rows.length > ASK_HISTORY_SEARCH_FROM;
+  // In a window too narrow for both it takes the page's room.
+  const width = onClose ? "side" : "fill";
+  const { rows } = list;
+  const searching = rows.length > ASK_THREADS_SEARCH_FROM;
   const shown = useMemo(
     () => (searching ? filterAskHistory(rows, query) : rows),
     [rows, query, searching],
   );
   const days = useMemo(() => groupAskHistory(shown), [shown]);
 
-  function back() {
-    opener.cancel();
-    onBack();
-  }
-
-  function saveName(row: AskConversationRow, title: string) {
+  function saveName(row: AskThreadRow, title: string) {
     setEditing(null);
     const name = title.replace(/\s+/g, " ").trim();
-    if (!name || name === row.title) return;
+    if (!name || name === row.title || !row.conversationId) return;
     rename.mutate(
-      { id: row.id, title: name },
+      { id: row.conversationId, title: name },
       {
         onError: (error) =>
           errorToast({
-            line: failureLine(error, ASK_HISTORY_COPY.renameFailed),
-            track: "ask-history: rename failed",
+            line: failureLine(error, ASK_THREADS_COPY.renameFailed),
+            track: "ask-threads: rename failed",
           }),
       },
     );
@@ -123,37 +113,35 @@ export function AskHistoryPane({
 
   function confirmDelete() {
     const row = deleting;
-    if (!row) return;
-    remove.mutate(row.id, {
+    if (!row?.conversationId) return;
+    remove.mutate(row.conversationId, {
       onSuccess: () => {
+        deleted.current = true;
         setDeleting(null);
-        if (row.id === currentId) onCurrentDeleted();
+        onDeleted(row.key);
       },
       onError: (error) =>
         errorToast({
-          line: failureLine(error, ASK_HISTORY_COPY.deleteFailed),
-          track: "ask-history: delete failed",
+          line: failureLine(error, ASK_THREADS_COPY.deleteFailed),
+          track: "ask-threads: delete failed",
         }),
     });
   }
 
   return (
-    <Pane width={width}>
+    <Pane
+      ref={pane}
+      width={width}
+      tabIndex={-1}
+      aria-label={ASK_THREADS_COPY.title}
+      className="fr:outline-none"
+      onKeyDown={paneEscape(back.onBack)}
+    >
       <PaneHeader
-        compact={compact}
-        title={ASK_HISTORY_COPY.title}
-        path={{ from: ASK_COPY.name, onBack: back }}
-        action={
-          <IconButton
-            label={ASK_COPY.new_conversation}
-            onClick={() => {
-              opener.cancel();
-              onNew();
-            }}
-          >
-            <S.compose aria-hidden="true" />
-          </IconButton>
-        }
+        compact
+        title={ASK_THREADS_COPY.title}
+        lead={<PaneBack {...back} />}
+        action={<NewThreadButton onClick={onNew} />}
         onClose={onClose}
       />
       <div
@@ -164,32 +152,38 @@ export function AskHistoryPane({
         )}
       >
         <div
-          className={cn(COLUMN_CLASS, "fr:flex fr:flex-col fr:gap-5 fr:pt-2")}
+          className={cn(
+            ASK_COLUMN_CLASS,
+            "fr:flex fr:flex-col fr:gap-5 fr:pt-2",
+          )}
         >
+          {list.isError ? (
+            <ErrorCard
+              title={ASK_THREADS_COPY.loadFailed}
+              error={list.error}
+              onRetry={list.refetch}
+              retrying={list.isFetching}
+            />
+          ) : null}
           {list.isPending ? (
-            <Skeleton label={ASK_HISTORY_COPY.title}>
+            <Skeleton label={ASK_THREADS_COPY.title}>
               <Group>
                 <SkeletonRow />
                 <SkeletonRow />
                 <SkeletonRow />
               </Group>
             </Skeleton>
-          ) : list.isError ? (
-            <ErrorCard
-              title={ASK_HISTORY_COPY.loadFailed}
-              error={list.error}
-              onRetry={() => void list.refetch()}
-              retrying={list.isFetching}
-            />
           ) : rows.length === 0 ? (
-            <div className="fr:flex fr:flex-col fr:items-center fr:gap-1 fr:py-16 fr:text-center">
-              <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
-                {ASK_HISTORY_COPY.empty}
-              </p>
-              <p className="fr:m-0 fr:text-meta fr:text-text-muted">
-                {ASK_HISTORY_COPY.kept}
-              </p>
-            </div>
+            list.isError ? null : (
+              <div className="fr:flex fr:flex-col fr:items-center fr:gap-1 fr:py-16 fr:text-center">
+                <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
+                  {ASK_THREADS_COPY.empty}
+                </p>
+                <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+                  {ASK_THREADS_COPY.kept}
+                </p>
+              </div>
+            )
           ) : (
             <>
               {searching ? (
@@ -197,27 +191,12 @@ export function AskHistoryPane({
                   size="base"
                   value={query}
                   onChange={setQuery}
-                  placeholder={ASK_HISTORY_COPY.search}
-                />
-              ) : null}
-              {openFailure ? (
-                <ErrorCard
-                  title={
-                    openFailure.gone
-                      ? ASK_HISTORY_COPY.gone
-                      : ASK_HISTORY_COPY.openFailed
-                  }
-                  onRetry={
-                    openFailure.gone
-                      ? undefined
-                      : () => void opener.start(openFailure.id)
-                  }
-                  retryLabel={ASK_HISTORY_COPY.tryAgain}
+                  placeholder={ASK_THREADS_COPY.search}
                 />
               ) : null}
               {days.length === 0 ? (
                 <Group>
-                  <EmptyLine>{ASK_HISTORY_COPY.noMatch}</EmptyLine>
+                  <EmptyLine>{ASK_THREADS_COPY.noMatch}</EmptyLine>
                 </Group>
               ) : (
                 days.map((day) => (
@@ -231,21 +210,21 @@ export function AskHistoryPane({
                     </h2>
                     <Group>
                       {day.rows.map((row) =>
-                        editing === row.id ? (
+                        editing === row.key ? (
                           <RenameRow
-                            key={row.id}
+                            key={row.key}
                             row={row}
                             onSave={(title) => saveName(row, title)}
                             onCancel={() => setEditing(null)}
+                            onKeyed={takeFocus}
                           />
                         ) : (
-                          <HistoryRow
-                            key={row.id}
+                          <ThreadRow
+                            key={row.key}
                             row={row}
-                            opening={opening === row.id}
-                            current={row.id === currentId}
-                            onOpen={() => void opener.start(row.id)}
-                            onRename={() => setEditing(row.id)}
+                            current={row.key === currentKey}
+                            onOpen={() => onOpen(row)}
+                            onRename={() => setEditing(row.key)}
                             onDelete={() => setDeleting(row)}
                           />
                         ),
@@ -255,7 +234,7 @@ export function AskHistoryPane({
                 ))
               )}
               <p className="fr:m-0 fr:text-center fr:text-meta fr:text-text-muted">
-                {ASK_HISTORY_COPY.kept}
+                {ASK_THREADS_COPY.kept}
               </p>
             </>
           )}
@@ -266,8 +245,14 @@ export function AskHistoryPane({
         onOpenChange={(next) => {
           if (!next && !remove.isPending) setDeleting(null);
         }}
-        title={ASK_HISTORY_COPY.deleteTitle}
-        line={deleting ? ASK_HISTORY_COPY.deleteBody(deleting.title) : null}
+        title={ASK_THREADS_COPY.deleteTitle}
+        line={deleting ? ASK_THREADS_COPY.deleteBody(deleting.title) : null}
+        onCloseAutoFocus={(event) => {
+          if (!deleted.current) return;
+          deleted.current = false;
+          event.preventDefault();
+          takeFocus();
+        }}
         actions={
           <>
             <Button
@@ -275,7 +260,7 @@ export function AskHistoryPane({
               onClick={() => setDeleting(null)}
               disabled={remove.isPending}
             >
-              {ASK_HISTORY_COPY.cancel}
+              {ASK_THREADS_COPY.cancel}
             </Button>
             <Button
               size="small"
@@ -283,7 +268,7 @@ export function AskHistoryPane({
               pending={remove.isPending}
               onClick={confirmDelete}
             >
-              {ASK_HISTORY_COPY.confirmDelete}
+              {ASK_THREADS_COPY.confirmDelete}
             </Button>
           </>
         }
@@ -292,16 +277,14 @@ export function AskHistoryPane({
   );
 }
 
-function HistoryRow({
+function ThreadRow({
   row,
-  opening,
   current,
   onOpen,
   onRename,
   onDelete,
 }: {
-  row: AskConversationRow;
-  opening: boolean;
+  row: AskThreadRow;
   current: boolean;
   onOpen: () => void;
   onRename: () => void;
@@ -309,13 +292,13 @@ function HistoryRow({
 }) {
   const entries: MenuEntry[] = [
     {
-      label: ASK_HISTORY_COPY.rename,
+      label: ASK_THREADS_COPY.rename,
       icon: <S.edit aria-hidden="true" />,
       onSelect: onRename,
     },
     "separator",
     {
-      label: ASK_HISTORY_COPY.delete,
+      label: ASK_THREADS_COPY.delete,
       icon: <S.delete aria-hidden="true" />,
       onSelect: onDelete,
       danger: true,
@@ -325,9 +308,9 @@ function HistoryRow({
     <Row
       title={row.title}
       meta={askHistoryRowMeta(row)}
-      onOpen={opening ? undefined : onOpen}
-      current={current || opening}
-      className={opening ? "fr:opacity-pressed" : undefined}
+      track="All threads row"
+      onOpen={onOpen}
+      current={current}
       trailing={
         <>
           {row.made.map((kind) => {
@@ -336,16 +319,18 @@ function HistoryRow({
               <span key={kind} className="fr:flex fr:text-text-muted">
                 <Icon aria-hidden="true" className="fr:size-icon-small" />
                 <span className="fr:sr-only">
-                  {ASK_HISTORY_COPY.made[kind]}
+                  {ASK_THREADS_COPY.made[kind]}
                 </span>
               </span>
             );
           })}
-          <MoreMenu
-            label={ASK_HISTORY_COPY.more(row.title)}
-            entries={entries}
-            size="small"
-          />
+          {row.conversationId ? (
+            <MoreMenu
+              label={ASK_THREADS_COPY.more(row.title)}
+              entries={entries}
+              size="small"
+            />
+          ) : null}
         </>
       }
     />
@@ -357,10 +342,13 @@ function RenameRow({
   row,
   onSave,
   onCancel,
+  onKeyed,
 }: {
-  row: AskConversationRow;
+  row: AskThreadRow;
   onSave: (title: string) => void;
   onCancel: () => void;
+  /** Ended by a key, so the focus was still in the field. */
+  onKeyed: () => void;
 }) {
   const [value, setValue] = useState(row.title);
   const field = useRef<HTMLInputElement>(null);
@@ -384,7 +372,7 @@ function RenameRow({
       <TextField
         ref={field}
         size="base"
-        aria-label={ASK_HISTORY_COPY.renameLabel}
+        aria-label={ASK_THREADS_COPY.renameLabel}
         value={value}
         maxLength={ASK_HISTORY_RENAME_MAX_LENGTH}
         onChange={(event) => setValue(event.target.value)}
@@ -393,10 +381,12 @@ function RenameRow({
           if (event.key === "Enter") {
             event.preventDefault();
             finish(true);
+            onKeyed();
           } else if (event.key === "Escape") {
             event.preventDefault();
             event.stopPropagation();
             finish(false);
+            onKeyed();
           }
         }}
       />

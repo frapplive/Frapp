@@ -1,6 +1,10 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AskExchange } from "@repo/hooks";
+import {
+  createAskFieldStore,
+  type AskFieldStore,
+} from "@repo/hooks/ask-attach";
 import type { AskAnswer, AskSuggestion } from "@repo/validation";
 
 // The plus's sheet lists its rows in a FlatList: drawn here, so a pick is a press.
@@ -25,7 +29,15 @@ const state = vi.hoisted(() => ({
   consent: { answer: "yes" } as { answer: string | null } | null,
   ask: vi.fn<(question: string, options?: object) => Promise<void>>(),
   retry: vi.fn<(id: string, options?: object) => Promise<void>>(),
-  reset: vi.fn<() => void>(),
+  /** The thread on screen, as `useAsk` answers it. */
+  title: null as string | null,
+  from: null as { kind: "event" | "task" | "channel"; id: string } | null,
+  reading: "ready" as "ready" | "loading" | "failed" | "gone",
+  readAgain: vi.fn<() => void>(),
+  startThread: vi.fn<() => string>(),
+  drafts: new Map<string, string>(),
+  field: null as AskFieldStore | null,
+  places: new Map<string, { top: number; atEnd: boolean }>(),
   rate: vi.fn<(rating: string) => void>(),
   rating: null as "up" | "down" | null,
   reason: null as string | null,
@@ -150,13 +162,24 @@ vi.mock("@repo/hooks", async () => ({
     read: async () => null,
     write: async () => {},
   }),
-  useAsk: () => ({
+  // One thread, by its key (`ask-threads.spec.tsx` has the real ones).
+  useAsk: (key: string) => ({
     exchanges: state.exchanges,
     working: state.working,
     ask: state.ask,
     retry: state.retry,
-    reset: state.reset,
+    title: state.title,
+    from: state.from,
+    reading: state.reading,
+    readAgain: state.readAgain,
+    draft: () => state.drafts.get(key) ?? "",
+    keepDraft: (words: string) => state.drafts.set(key, words),
+    field: state.field,
+    place: () => state.places.get(key) ?? null,
+    keepPlace: (place: { top: number; atEnd: boolean }) =>
+      state.places.set(key, place),
   }),
+  useAskThreads: () => ({ startThread: state.startThread }),
   useAskSuggestions: () => ({ suggestions: state.suggestions }),
   useAskStarter: (input: {
     canAct: boolean;
@@ -206,16 +229,17 @@ import {
   ASK_COPY,
   ASK_EFFORT_COPY,
   ASK_FEEDBACK_COPY,
-  ASK_HISTORY_COPY,
   ASK_SOURCE_OPEN_FAILED,
   ASK_STARTER,
+  ASK_THREADS_COPY,
   FRAPP_AI_COPY,
-  SHELL_WORDS,
+  SIDE_PANE_WORDS,
   askUnavailableLine,
 } from "@repo/validation";
+import { pressNames } from "@/test/press-names";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
-import { channelPath, SHELL_PATHS, TABS } from "../shell/places";
+import { askThreadsPath, channelPath, TABS } from "../shell/places";
 import { AskScreen } from "./ask-screen";
 
 function answer(fields: Partial<AskAnswer> = {}): AskAnswer {
@@ -262,9 +286,9 @@ function turn(fields: Partial<AskExchange> = {}): AskExchange {
 }
 
 /**
- * The phone's Ask page in the new tree (3E5, #7366), each of R15Ask's phone
+ * A thread on the phone (3E5, #7366; #8548), each of R15Ask's phone
  * states reached with the preview on, as a member drives it. Web's
- * `frapp/ask/ask-page.spec.tsx` mirrored, words from the shared constants.
+ * `frapp/ask/ask-thread-pane.spec.tsx` mirrored, words from the shared constants.
  */
 describe("Frapp Intelligence on the phone (3E5)", () => {
   let tree: ReactTestRenderer | undefined;
@@ -279,6 +303,13 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     state.access = "yes";
     state.exchanges = [];
     state.working = false;
+    state.title = null;
+    state.from = null;
+    state.reading = "ready";
+    state.startThread.mockReturnValue("new");
+    state.drafts.clear();
+    state.field = createAskFieldStore();
+    state.places.clear();
     state.permissions = ["ai:use", "events:create", "members:view"];
     state.starterMode = "greeting";
     state.starterInput = null;
@@ -301,17 +332,16 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
   });
 
   const scrollTo = vi.fn();
-  const draw = async (
-    opened: { kind: "event" | "task" | "channel"; id: string } | null = null,
-  ) => {
+  const focus = vi.fn();
+  const draw = async (threadKey: string | null = "k1") => {
     await act(async () => {
       tree = create(
         <FrappUi>
-          <AskScreen opened={opened} />
+          <AskScreen threadKey={threadKey} />
         </FrappUi>,
         // The thread's view, which follow-newest scrolls.
         {
-          createNodeMock: () => ({ scrollTo, focus: vi.fn(), clear: vi.fn() }),
+          createNodeMock: () => ({ scrollTo, focus, clear: vi.fn() }),
         },
       );
     });
@@ -331,7 +361,7 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     await act(async () => {
       tree!.update(
         <FrappUi>
-          <AskScreen />
+          <AskScreen threadKey="k1" />
         </FrappUi>,
       );
     });
@@ -359,16 +389,11 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
   const field = () => hosts("TextInput")[0]!;
   const words = () => screenText(tree!);
 
-  it("is New, with the greeting and what they can start and no field, for a member without it (R15Ask)", async () => {
+  it("goes to Chat for a member without it", async () => {
     state.access = "no";
-    state.starterMode = "starter";
     await draw();
-    expect(words()).toContain(SHELL_WORDS.new);
-    expect(words()).toContain("Jordan");
-    expect(labelled("New event")).not.toHaveLength(0);
+    expect(router.dismissTo).toHaveBeenCalledWith(TABS.chat.path);
     expect(hosts("TextInput")).toHaveLength(0);
-    expect(words()).not.toContain(ASK_STARTER.answer);
-    expect(words()).not.toContain(ASK_STARTER.channel);
   });
 
   it("holds the field's place while it isn't known whether the member has it", async () => {
@@ -378,27 +403,24 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     expect(hosts("TextInput")).toHaveLength(0);
   });
 
-  it("opens New's actions where they open from the plus, and leaves Search out", async () => {
-    state.access = "no";
-    await draw();
-    expect(labelled(SHELL_WORDS.search)).toHaveLength(0);
-    await press("New event");
-    expect(router.push).toHaveBeenCalledWith(SHELL_PATHS.eventNew);
+  it("starts a new thread for a link that names none", async () => {
+    await draw(null);
+    expect(router.setParams).toHaveBeenCalledWith({ thread: "new" });
+    expect(hosts("TextInput")).toHaveLength(0);
   });
 
-  it("opens on the greeting, the field, New's actions and the suggestions, with no new-conversation button yet (R11Start)", async () => {
+  it("opens a blank thread on the greeting, the suggestions and the field, ready to type in (R11Start)", async () => {
     state.suggestions = [
       { text: "When is the next chapter meeting?", request: false },
       { text: "Make an event", request: true },
     ] as AskSuggestion[];
     await draw();
-    expect(words()).toContain(ASK_COPY.name);
+    expect(words()).toContain("Jordan");
     expect(field().props.accessibilityLabel).toBe(ASK_COPY.placeholder);
-    expect(labelled("New event")).not.toHaveLength(0);
+    expect(focus).toHaveBeenCalled();
     // The request suggestion is offered with the rest (3E7).
     expect(words()).toContain("When is the next chapter meeting?");
     expect(words()).toContain("Make an event");
-    expect(labelled(ASK_COPY.new_conversation)).toHaveLength(0);
     await press("When is the next chapter meeting?");
     expect(state.ask).toHaveBeenCalledWith(
       "When is the next chapter meeting?",
@@ -451,16 +473,17 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
       expect.objectContaining({
         actions: false,
         gate: expect.any(Function),
-        // Ask's own page keeps its turns in History (#7369).
+        // Its turns are kept in the member's threads (#7369).
         save: true,
       }),
     );
     expect(field().props.value).toBe("");
   });
 
-  describe("opened from a screen's ⋯ (#7997)", () => {
+  describe("started from a screen's ⋯ (#7997)", () => {
     it("names the event on a chip and sends it with every question", async () => {
-      await draw({ kind: "event", id: "e1" });
+      state.from = { kind: "event", id: "e1" };
+      await draw();
       expect(words()).toContain("Work Week Day 1");
       await act(async () => field().props.onChangeText("add the fan"));
       await press(ASK_COPY.send);
@@ -493,7 +516,8 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     });
 
     it("takes the record off with the chip's X, and sends none after", async () => {
-      await draw({ kind: "channel", id: "c-gen" });
+      state.from = { kind: "channel", id: "c-gen" };
+      await draw();
       expect(words()).toContain("general");
       await press(ASK_ATTACH_COPY.remove("general"));
       expect(words()).not.toContain("general");
@@ -504,9 +528,11 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     });
 
     it("names a task, and sends nothing from the plus's door", async () => {
-      await draw({ kind: "task", id: "t1" });
+      state.from = { kind: "task", id: "t1" };
+      await draw();
       expect(words()).toContain("Fix the fan");
-      act(() => tree!.unmount());
+      unmount();
+      state.from = null;
       await draw();
       expect(words()).not.toContain("Fix the fan");
       await act(async () => field().props.onChangeText("hi"));
@@ -645,25 +671,97 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     expect(words()).toContain(AI_REPORT_COPY.titles.ask_answer);
   });
 
-  it("offers a new conversation once there is a turn, which clears the thread", async () => {
-    state.exchanges = [turn()];
-    await draw();
-    await press(ASK_COPY.new_conversation);
-    expect(state.reset).toHaveBeenCalled();
+  describe("the header (#8548)", () => {
+    it("says Frapp Intelligence, and names a thread once it has a name", async () => {
+      await draw();
+      const title = () =>
+        hosts("Text").filter(
+          (node) =>
+            node.props.accessibilityRole === "header" &&
+            node.props.accessibilityLabel === ASK_COPY.name,
+        );
+      expect(title()).toHaveLength(1);
+      expect(words()).toContain("Frapp Intelligence");
+      expect(words()).not.toContain("Formal and the van");
+      state.exchanges = [turn()];
+      state.title = "Formal and the van";
+      await redraw();
+      expect(title()).toHaveLength(1);
+      expect(words()).toContain("Formal and the van");
+    });
+
+    it("starts a new thread from one with a question in it", async () => {
+      state.exchanges = [turn()];
+      state.title = "what did i miss";
+      await draw();
+      await press(ASK_COPY.new_thread);
+      expect(router.setParams).toHaveBeenCalledWith({ thread: "new" });
+    });
+
+    it("goes to the field instead on a thread that is still blank", async () => {
+      await draw();
+      focus.mockClear();
+      await press(ASK_COPY.new_thread);
+      expect(focus).toHaveBeenCalledTimes(1);
+      expect(state.startThread).not.toHaveBeenCalled();
+    });
+
+    it("opens every thread over this one, blank or not", async () => {
+      await draw();
+      await press(ASK_THREADS_COPY.title);
+      expect(router.push).toHaveBeenCalledWith(askThreadsPath("k1"));
+      unmount();
+      state.exchanges = [turn()];
+      await draw();
+      expect(labelled(ASK_THREADS_COPY.title)).toHaveLength(1);
+    });
+
+    it("records its presses under fixed names", async () => {
+      state.title = "Formal and the van";
+      await draw();
+      const names = pressNames(tree!.root);
+      expect(names).toContain("All threads");
+      expect(names).toContain("New thread");
+      expect(names.join()).not.toContain("Formal");
+    });
   });
 
-  it("opens History from the header, on the start view and in a thread (#7369)", async () => {
-    await draw();
-    await press(ASK_HISTORY_COPY.title);
-    expect(router.push).toHaveBeenCalledWith(SHELL_PATHS.askHistory);
-    unmount();
-    state.exchanges = [turn()];
-    await draw();
-    expect(labelled(ASK_HISTORY_COPY.title)).toHaveLength(1);
-    expect(labelled(ASK_COPY.new_conversation)).toHaveLength(1);
+  describe("a kept thread being read back (#8548)", () => {
+    beforeEach(() => {
+      state.title = "Formal and the van";
+      state.drafts.set("k1", "and the bus?");
+    });
+
+    it("holds the field and Send while it loads, with no keyboard over it", async () => {
+      state.reading = "loading";
+      await draw();
+      expect(labelled(SIDE_PANE_WORDS.threadLoading)).toHaveLength(1);
+      expect(focus).not.toHaveBeenCalled();
+      expect(words()).toContain("Formal and the van");
+      expect(words()).not.toContain("Jordan");
+      await press(ASK_COPY.send);
+      expect(state.ask).not.toHaveBeenCalled();
+      expect(field().props.value).toBe("and the bus?");
+    });
+
+    it("offers it again when the read failed", async () => {
+      state.reading = "failed";
+      await draw();
+      expect(words()).toContain(ASK_THREADS_COPY.openFailed);
+      await press(ASK_THREADS_COPY.tryAgain);
+      expect(state.readAgain).toHaveBeenCalledTimes(1);
+    });
+
+    it("says it is gone, with no field to ask in", async () => {
+      state.reading = "gone";
+      await draw();
+      expect(words()).toContain(ASK_THREADS_COPY.gone);
+      expect(hosts("TextInput")).toHaveLength(0);
+      expect(labelled(ASK_COPY.new_thread)).toHaveLength(1);
+    });
   });
 
-  it("asks again with save on, so the turn stays in History (#7369)", async () => {
+  it("asks again with save on, so the turn stays in the thread (#7369)", async () => {
     state.exchanges = [
       turn({
         phase: "failed",
@@ -699,11 +797,25 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     expect(labelled("More for this answer")).toHaveLength(0);
   });
 
+  it("keeps Copy on an answer read back, with nothing to report or rate", async () => {
+    state.exchanges = [
+      turn({
+        askId: undefined,
+        kept: true,
+        answer: answer({ ask_id: null }),
+      }),
+    ];
+    await draw();
+    expect(labelled(ASK_COPY.copy_answer)).not.toHaveLength(0);
+    expect(labelled(ASK_FEEDBACK_COPY.up)).toHaveLength(0);
+    expect(labelled("More for this answer")).toHaveLength(0);
+  });
+
   it("says a kept answer was taken out, and shows nothing of it (#7369)", async () => {
     state.exchanges = [turn({ kept: true, removed: true, askId: undefined })];
     await draw();
     expect(words()).toContain("what did i miss");
-    expect(words()).toContain(ASK_HISTORY_COPY.removedAnswer);
+    expect(words()).toContain(ASK_THREADS_COPY.removedAnswer);
     expect(words()).not.toContain("Formal moved to April 11.");
     expect(source("Source 1")).toBeUndefined();
   });
@@ -721,7 +833,7 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     expect(
       tree!.root.findAll((node) => node.props.testID === "ask-card-fold"),
     ).not.toHaveLength(0);
-    expect(words()).toContain(ASK_HISTORY_COPY.cardGone);
+    expect(words()).toContain(ASK_THREADS_COPY.cardGone);
   });
 
   it("offers Try again on a question that failed", async () => {
@@ -889,7 +1001,14 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     unmount();
     await draw();
     expect(field().props.value).toBe("half a quest");
-    await act(async () => field().props.onChangeText(""));
+  });
+
+  it("keeps each thread's words apart (#8548)", async () => {
+    await draw("k1");
+    await act(async () => field().props.onChangeText("half a quest"));
+    unmount();
+    await draw("k2");
+    expect(field().props.value).toBe("");
   });
 
   it("opens an events source on the Calendar tab, going down to it rather than over Ask", async () => {
@@ -917,38 +1036,112 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
-  it("moves the thread only as far as its words reach, follows the newest, and lets go once the member drags (Paul, 2026-12-15)", async () => {
-    state.exchanges = [turn()];
-    await draw();
-    const view = hosts("ScrollView")[0]!;
-    // The wash measures itself too; the thread and its newest turn follow.
-    const [, thread, newest] = hosts("View").filter(
-      (node) => typeof node.props.onLayout === "function",
-    );
-    const content = (height: number) =>
-      act(() => view.props.onContentSizeChange(390, height));
-    // A thread that still fits never moves: nothing above the new question
-    // is pushed up into blank room under it.
-    layout(view, { height: 600 });
-    layout(thread!, { y: 8, height: 300 });
-    content(316);
-    layout(newest!, { y: 0, height: 300 });
-    expect(scrollTo).not.toHaveBeenCalled();
-    // Past the view: the view stops at the end of the words, the turns
-    // before it still showing above.
-    layout(thread!, { y: 8, height: 700 });
-    content(716);
-    layout(newest!, { y: 400, height: 300 });
-    expect(scrollTo).toHaveBeenLastCalledWith({ y: 116, animated: false });
-    // Taller than the view: its last line sits at the bottom.
-    content(1316);
-    layout(newest!, { y: 400, height: 900 });
-    expect(scrollTo).toHaveBeenLastCalledWith({ y: 708, animated: false });
-    scrollTo.mockClear();
-    act(() => view.props.onScrollBeginDrag());
-    content(1616);
-    layout(newest!, { y: 400, height: 1200 });
-    expect(scrollTo).not.toHaveBeenCalled();
+  describe("where the thread's view sits", () => {
+    /**
+     * The thread's view, its turns, and the newest of them. The header and
+     * the field float over the view's ends (`ConversationRoom`): 60 at the
+     * top (none measured, so a one-line header's), 100 at the foot.
+     */
+    const measured = () => {
+      const view = hosts("ScrollView")[0]!;
+      const foot = hosts("View").find(
+        (node) => node.props.testID === "conversation-foot",
+      )!;
+      layout(foot, { height: 100 });
+      const inside = view.findAll(
+        (node) =>
+          (node.type as unknown) === "View" &&
+          typeof node.props.onLayout === "function",
+      );
+      return { view, thread: inside[0]!, newest: inside[1]! };
+    };
+    const content = (
+      view: { props: Record<string, unknown> },
+      height: number,
+    ) =>
+      act(() =>
+        (view.props.onContentSizeChange as (w: number, h: number) => void)(
+          390,
+          height,
+        ),
+      );
+    const scrolledTo = (view: { props: Record<string, unknown> }, y: number) =>
+      act(() =>
+        (view.props.onScroll as (event: object) => void)({
+          nativeEvent: { contentOffset: { y } },
+        }),
+      );
+
+    it("moves only as far as the words reach, follows the newest, and lets go once the member drags (Paul, 2026-12-15)", async () => {
+      state.exchanges = [turn()];
+      await draw();
+      const { view, thread, newest } = measured();
+      const pads = Object.assign(
+        {},
+        ...(view.props.contentContainerStyle as object[]),
+      ) as { paddingTop: number; paddingBottom: number };
+      expect(pads.paddingBottom).toBe(100);
+      const top = pads.paddingTop;
+      // A thread that still fits never moves: nothing above the new question
+      // is pushed up into blank room under it.
+      layout(view, { height: 700 });
+      layout(thread, { y: top, height: 300 });
+      content(view, top + 300 + 100);
+      layout(newest, { y: 0, height: 300 });
+      expect(scrollTo).not.toHaveBeenCalled();
+      // Past the view: it stops at the end of the words, over the field.
+      layout(thread, { y: top, height: 700 });
+      content(view, top + 700 + 100);
+      layout(newest, { y: 400, height: 300 });
+      expect(scrollTo).toHaveBeenLastCalledWith({
+        y: top + 800 - 700,
+        animated: false,
+      });
+      // Taller than what shows: its last line sits just over the field.
+      content(view, top + 1300 + 100);
+      layout(newest, { y: 400, height: 900 });
+      expect(scrollTo).toHaveBeenLastCalledWith({
+        y: top + 1400 - 700,
+        animated: false,
+      });
+      scrollTo.mockClear();
+      act(() => view.props.onScrollBeginDrag());
+      content(view, top + 1600 + 100);
+      layout(newest, { y: 400, height: 1200 });
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it("opens at the place the member left it, and at its newest words when that was the end", async () => {
+      state.exchanges = [turn()];
+      await draw();
+      const first = measured();
+      layout(first.view, { height: 700 });
+      content(first.view, 2000);
+      act(() => first.view.props.onScrollBeginDrag());
+      scrolledTo(first.view, 420);
+      expect(state.places.get("k1")).toEqual({ top: 420, atEnd: false });
+      unmount();
+      scrollTo.mockClear();
+
+      await draw();
+      const again = measured();
+      layout(again.view, { height: 700 });
+      layout(again.newest, { y: 0, height: 1900 });
+      expect(scrollTo).not.toHaveBeenCalled();
+      content(again.view, 2000);
+      expect(scrollTo).toHaveBeenLastCalledWith({ y: 420, animated: false });
+      // It is not the newest question's, so more words don't move it.
+      scrollTo.mockClear();
+      content(again.view, 2400);
+      layout(again.newest, { y: 0, height: 2300 });
+      expect(scrollTo).not.toHaveBeenCalled();
+      // A new question takes hold again.
+      state.exchanges = [turn(), turn({ id: "t2", question: "and then?" })];
+      await redraw();
+      expect(scrollTo).toHaveBeenCalled();
+      scrolledTo(again.view, 1700);
+      expect(state.places.get("k1")).toEqual({ top: 1700, atEnd: true });
+    });
   });
 
   it("counts Not now as no", async () => {

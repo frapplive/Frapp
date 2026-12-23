@@ -82,8 +82,13 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 
 - The working steps fold to one line above the answer, "Thought for 12 seconds" (2026-11-29).
 - History is a small button beside new conversation, not a switch (2026-11-30).
+  Changed in #8548 by Paul, 2026-12-22: the two buttons are now All threads and New thread, and on the phone they share one glass pill. Every "conversation" with Frapp on the boards is a thread. These are the member's own threads with Frapp, so a channel's threads still have no list.
 - An answer's sources fold into a count under it, which replaces the chips on R11Answer (2026-12-15).
 - Ask opens beside the page, with Full page to widen it (2026-12-15).
+  Changed in #8548 by Paul, 2026-12-22: Full page is gone ("full page is not right for this"). On the web New, a thread and All threads all open in the panel beside the page.
+- New is only New: on the web it is the things the member may start, whether or not they have Frapp Intelligence, with no question field and no greeting. This replaces R10New, and the six things to start leave R11Start (2026-12-22, #8548).
+- Frapp Intelligence has a row in the chat list with the member's latest threads under it, three on the web and two on the phone. The row starts a new thread (2026-12-21, #8548).
+- Where the boards draw a star for Frapp Intelligence, its wordmark goes instead ([`brand-identity.md` § 2](../brand-identity.md#2-the-mark)) (2026-12-21, #8548).
 
 ### Resources and Google Drive
 

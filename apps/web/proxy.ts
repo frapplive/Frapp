@@ -30,7 +30,6 @@ export const PROTECTED_ROUTE_PREFIXES = [
   "/billing",
   "/profile",
   "/settings",
-  "/ask",
   "/meetings",
   "/messages",
   "/rush",
@@ -325,7 +324,7 @@ export const config = {
     "/dashboard/:path*",
     {
       source:
-        "/((?:members|events|documents|backwork|chat|billing|profile|settings|ask|meetings|messages|rush|photos|whats-new|chapters|setup|gallery)(?:/.*)?)",
+        "/((?:members|events|documents|backwork|chat|billing|profile|settings|meetings|messages|rush|photos|whats-new|chapters|setup|gallery)(?:/.*)?)",
       missing: [{ type: "header", key: "next-router-prefetch" }],
     },
   ],

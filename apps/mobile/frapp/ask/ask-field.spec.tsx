@@ -68,7 +68,6 @@ describe("Ask's field on the phone", () => {
             onChange={() => undefined}
             onSend={() => undefined}
             unmet={null}
-            tall={false}
             attach={NO_ATTACHMENTS}
             attachKinds={[]}
           />
@@ -87,87 +86,79 @@ describe("Ask's field on the phone", () => {
     expect(radius.composer).not.toBe(radius.field);
   });
 
-  // #7599: Send is concentric with the box, one shape in both layouts.
-  it.each([false, true])(
-    "draws Send with the composer's Send corner (tall: %s)",
-    (tall) => {
-      act(() => {
-        tree = create(
-          <FrappUi>
-            <AskField
-              field={createRef()}
-              value=""
-              onChange={() => undefined}
-              onSend={() => undefined}
-              unmet={null}
-              tall={tall}
-              attach={NO_ATTACHMENTS}
-              attachKinds={[]}
-            />
-          </FrappUi>,
-        );
-      });
-      const [send] = tree!.root.findAll(
-        (node) =>
-          typeof node.type === "string" &&
-          node.props.accessibilityLabel === ASK_COPY.send,
+  // #7599: Send is concentric with the box, one shape.
+  it("draws Send with the composer's Send corner", () => {
+    act(() => {
+      tree = create(
+        <FrappUi>
+          <AskField
+            field={createRef()}
+            value=""
+            onChange={() => undefined}
+            onSend={() => undefined}
+            unmet={null}
+            attach={NO_ATTACHMENTS}
+            attachKinds={[]}
+          />
+        </FrappUi>,
       );
-      const style: unknown = send!.props.style;
-      expect(
-        flat(typeof style === "function" ? style({ pressed: false }) : style)
-          .borderRadius,
-      ).toBe(sendCorner(size.control));
-    },
-  );
+    });
+    const [send] = tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityLabel === ASK_COPY.send,
+    );
+    const style: unknown = send!.props.style;
+    expect(
+      flat(typeof style === "function" ? style({ pressed: false }) : style)
+        .borderRadius,
+    ).toBe(sendCorner(size.control));
+  });
 
-  // #7739: one muted line under the box says answers can be wrong, in both
-  // layouts, centred and outside the box.
-  it.each([false, true])(
-    "says under the box that it can make mistakes (tall: %s)",
-    (tall) => {
-      act(() => {
-        tree = create(
-          <FrappUi>
-            <AskField
-              field={createRef()}
-              value=""
-              onChange={() => undefined}
-              onSend={() => undefined}
-              unmet={null}
-              tall={tall}
-              attach={NO_ATTACHMENTS}
-              attachKinds={[]}
-            />
-          </FrappUi>,
-        );
-      });
-      const lines = tree!.root.findAll(
-        (node) =>
-          typeof node.type === "string" &&
-          node.props.children === ASK_COPY.disclaimer,
+  // #7739: one muted line under the box says answers can be wrong, centred
+  // and outside the box.
+  it("says under the box that it can make mistakes", () => {
+    act(() => {
+      tree = create(
+        <FrappUi>
+          <AskField
+            field={createRef()}
+            value=""
+            onChange={() => undefined}
+            onSend={() => undefined}
+            unmet={null}
+            attach={NO_ATTACHMENTS}
+            attachKinds={[]}
+          />
+        </FrappUi>,
       );
-      expect(lines).toHaveLength(1);
-      const style = flat(lines[0]!.props.style);
-      expect(style.color).toBe(color.textMuted);
-      expect(style.textAlign).toBe("center");
-      expect(style.fontSize).toBe(text("meta").fontSize);
-      const box = tree!.root.findAll(
-        (node) =>
-          typeof node.type === "string" &&
-          flat(node.props.style).borderColor === color.clear &&
-          flat(node.props.style).backgroundColor === color.fillControl &&
-          flat(node.props.style).borderWidth === 1,
-      );
-      expect(box).toHaveLength(1);
-      expect(
-        box[0]!.findAll((node) => node.props.children === ASK_COPY.disclaimer),
-      ).toHaveLength(0);
-      // After the box, not before it, in the order the field draws them.
-      const drawn = tree!.root.findAll((node) => typeof node.type === "string");
-      expect(drawn.indexOf(box[0]!)).toBeGreaterThanOrEqual(0);
-      expect(drawn.indexOf(box[0]!)).toBeLessThan(drawn.indexOf(lines[0]!));
-    },
-  );
+    });
+    const lines = tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.children === ASK_COPY.disclaimer,
+    );
+    expect(lines).toHaveLength(1);
+    const style = flat(lines[0]!.props.style);
+    expect(style.color).toBe(color.textMuted);
+    expect(style.textAlign).toBe("center");
+    expect(style.fontSize).toBe(text("meta").fontSize);
+    const box = tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        flat(node.props.style).borderColor === color.clear &&
+        flat(node.props.style).backgroundColor === color.fillControl &&
+        flat(node.props.style).borderWidth === 1,
+    );
+    expect(box).toHaveLength(1);
+    expect(
+      box[0]!.findAll((node) => node.props.children === ASK_COPY.disclaimer),
+    ).toHaveLength(0);
+    // After the box, not before it, in the order the field draws them.
+    const drawn = tree!.root.findAll((node) => typeof node.type === "string");
+    expect(drawn.indexOf(box[0]!)).toBeGreaterThanOrEqual(0);
+    expect(drawn.indexOf(box[0]!)).toBeLessThan(drawn.indexOf(lines[0]!));
+  });
 });
 
 // Paul, 2026-12-19: "let user send images" (#8327).
@@ -182,7 +173,6 @@ describe("Ask's field with photos on the phone", () => {
             onChange={() => undefined}
             onSend={() => undefined}
             unmet={null}
-            tall
             attach={{
               ...NO_ATTACHMENTS,
               photos: { ...NO_ATTACHMENTS.photos, ...photos },
@@ -206,8 +196,9 @@ describe("Ask's field with photos on the phone", () => {
       ],
       unmet: ASK_ATTACH_COPY.photoUploading,
     });
-    expect(tree!.root.findAllByProps({ testID: "composer-upload-going" })).not
-      .toHaveLength(0);
+    expect(
+      tree!.root.findAllByProps({ testID: "composer-upload-going" }),
+    ).not.toHaveLength(0);
     expect(send().props.accessibilityState).toMatchObject({ disabled: true });
   });
 
@@ -222,7 +213,6 @@ describe("Ask's field with photos on the phone", () => {
           onChange={() => undefined}
           onSend={() => undefined}
           unmet={null}
-          tall
           attach={NO_ATTACHMENTS}
           attachKinds={[]}
         />

@@ -152,8 +152,9 @@ const CHANNEL_ROW_CLASSES = {
  * reads the server's counts.
  * Direct messages are not here; they are the Messages page.
  *
- * Over the channels, in the same scroll, is what is on or next and what
- * waits on the member (`HomeSections`, #8304, #8301).
+ * Over the channels, in the same scroll, is what is on or next, what waits
+ * on the member, and Frapp Intelligence (`HomeSections`, #8304, #8301,
+ * #8548).
  *
  * Unread only, Hide muted and Fold all are under the filter symbol at the
  * right end of the line over the channels, and a right click on the list's

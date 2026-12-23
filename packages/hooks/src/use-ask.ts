@@ -1,16 +1,6 @@
 "use client";
 
-import {
-  createContext,
-  createElement,
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { codeOf, throwUnlessOk } from "@repo/api-sdk";
 import type { AskConversationRead } from "./use-ask-history";
 import { askHistoryKeys } from "./use-ask-history";
@@ -34,7 +24,11 @@ import type { ActResponse } from "./use-act";
 import type { AiSuggestion } from "./use-ai-suggestions";
 import type { AskCardEnding } from "./use-ask-cards";
 import { aiConsentKey, isAiNotAvailable } from "./use-ai";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
 
 /**
  * Frapp Intelligence on the client (#450, #451, `spec/behavior/ai.md`), shared by web
@@ -46,17 +40,14 @@ import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
  * answer, which replaces what streamed, or the proposal card the member's
  * words asked for.
  *
- * It also holds the conversation (`ai.md` § One conversation): every turn of
- * this sitting, in order. The server reads nothing back between questions,
- * so the turns before a question are sent with it (`askHistory`). A screen
- * that asks to save (`AskOptions.save`, Ask's own page) keeps the
- * conversation in the member's History (#7369): the first question starts a
- * chat there and the rest go into it, and `open` puts a kept chat back on
- * screen to carry on. The conversation
- * lives as long as whatever holds it, and is gone on reload: the app's
- * `AskConversationProvider`, so that Ask's own screen and a channel a member
- * asked `@Frapp` from show the same thread (#4713), or, with no provider
- * above it, the screen that calls `useAsk`.
+ * {@link askInThread} asks one question in one thread (`ai.md` § Threads):
+ * its turns, in order, and its own request, so a question in one thread never
+ * waits for or stops another's. The server reads nothing back between
+ * questions, so the turns before a question are sent with it (`askHistory`).
+ * A question asked with `AskOptions.save` is kept on the server (#7369): the
+ * thread's first one starts a chat there and the rest go into it. Which
+ * threads there are, and what each holds, is `ask-thread-store.ts`; a screen
+ * reads one with `useAsk` (`ask-threads.ts`).
  */
 
 const askSuggestionsKey = (chapterId: string | null | undefined) =>
@@ -126,7 +117,7 @@ export type AskProposalResolution = (
 /**
  * Where a turn was asked, when that was a chat composer (`@Frapp`, #4713).
  * The turn is drawn in that channel for the asker alone, at the moment it
- * was asked, as well as in Ask's thread. It is never a message: nothing
+ * was asked, as well as in its thread. It is never a message: nothing
  * about it is sent to the channel.
  */
 interface AskOrigin {
@@ -140,13 +131,13 @@ interface AskOrigin {
    * A key, because two clocks need not agree on which message came first.
    */
   after?: string | null;
-  /** The member dismissed it from the channel. It stays in Ask's thread. */
+  /** The member dismissed it from the channel. It stays in its thread. */
   dismissed?: boolean;
 }
 
 /** One turn: what the member typed and what has come back for it so far. */
 export interface AskExchange {
-  /** This turn's place in the conversation: a list key, and what the turn's changes name. */
+  /** One id across every thread: a list key, and what the turn's changes name. */
   id: string;
   question: string;
   /**
@@ -209,26 +200,32 @@ export interface AskExchange {
   /**
    * The records attached to the question: the field's chips, the page the
    * web panel sits beside or the screen the phone opened Ask over first
-   * (#7997; Paul, 2026-12-19: the + attaches chats, events and tasks).
+   * (#7997; Paul, 2026-12-19: the + attaches chats, events and tasks). On a
+   * turn asked from a channel, that channel (#8548).
    */
   attached?: readonly AskAttachedShown[];
   /**
    * Photos attached to the question (#8327), drawn over it: from the device
    * in this sitting, or by a link that works for an hour once read back
-   * from History.
+   * from the server.
    */
   photos?: readonly AskPhotoAttached[];
   /** `more` when this is the answer to Think harder (#4904). */
   effort?: AskEffort;
   /**
-   * The turn was read back from History (#7369), not asked in this sitting.
+   * The turn was read back from the server (#7369), not asked in this sitting.
    * Its answer is the one that was shown, with no thumbs, report or Think
    * harder: those belong to the live turn.
    */
   kept?: true;
   /**
+   * The chat on the server that keeps this turn. An answer that replaced a
+   * kept one (Think harder) carries it too: it stands in that turn's place.
+   */
+  savedIn?: string;
+  /**
    * A kept answer that was taken out (`AskConversationTurn.removed`): the
-   * screen shows `ASK_HISTORY_COPY.removedAnswer` in its place.
+   * screen shows `ASK_THREADS_COPY.removedAnswer` in its place.
    */
   removed?: true;
   /**
@@ -317,8 +314,8 @@ function applyToTurn(
   switch (event.type) {
     case "step":
       return exchange;
-    // The chat the turn was saved in (#7363): the conversation, not the
-    // turn, holds it (`useAskConversation`).
+    // The chat the turn was saved in (#7363): the thread, not the turn,
+    // holds it (`AskThreadTurns.keep`).
     case "conversation":
       return exchange;
     case "start":
@@ -371,7 +368,7 @@ function failed(exchange: AskExchange, message: string): AskExchange {
 }
 
 /**
- * What is sent as the conversation before a new question: the turns that
+ * What is sent as the thread before a new question: the turns that
  * finished, oldest first. A turn that failed or never reached the server
  * said nothing worth carrying.
  */
@@ -417,6 +414,12 @@ export interface AskOptions {
    * first asked.
    */
   channelId?: string;
+  /**
+   * With `channelId`: the channel's name, for the chip its turn carries in
+   * the thread (#8548). Null in a direct conversation, which has none. Only
+   * drawn: the server reads the name itself.
+   */
+  channelName?: string | null;
   /** With `channelId`: the newest message there now (`AskOrigin.after`). */
   afterMessage?: string | null;
   /**
@@ -440,17 +443,16 @@ export interface AskOptions {
    */
   effort?: AskEffort;
   /**
-   * Keep the turn in the member's History (#7369): Ask's own page sends it.
-   * The first kept question starts a chat and the rest go into it. A turn
-   * asked from a channel is never kept, whatever this says (`ai.md` § One
-   * conversation).
+   * Keep the turn in the member's threads on the server (#7369), from Ask's
+   * own screens and from a channel alike (Paul, #8548). The thread's first
+   * kept question starts a chat there and the rest go into it.
    */
   save?: boolean;
 }
 
 let nextExchange = 0;
 
-/** A kept chat's turns as the conversation holds them (#7369). */
+/** A kept chat's turns as its thread holds them (#7369). */
 export function exchangesOfKept(chat: AskConversationRead): AskExchange[] {
   return chat.turns.map((turn) => ({
     id: `turn-${(nextExchange += 1)}`,
@@ -463,6 +465,7 @@ export function exchangesOfKept(chat: AskConversationRead): AskExchange[] {
     resolution: null,
     failure: null,
     kept: true,
+    savedIn: chat.id,
     ...(turn.removed ? { removed: true } : {}),
     ...(turn.attached?.length ? { attached: turn.attached } : {}),
     ...(turn.photos?.length ? { photos: turn.photos } : {}),
@@ -482,13 +485,8 @@ export interface AskCardEnd {
   headline: string | null;
 }
 
-/** The conversation, and what can be done to it. */
-export interface AskConversation {
-  exchanges: AskExchange[];
-  /** A turn is waiting on the server. */
-  working: boolean;
-  ask: (question: string, options?: AskOptions) => Promise<void>;
-  retry: (id: string, options?: AskOptions) => Promise<void>;
+/** What a turn's own row can change on it, wherever the turn is drawn. */
+export interface AskTurnActions {
   /** Replaces a turn's proposal: the event picked for "everyone who came". */
   setProposal: (id: string, proposal: ActResponse) => void;
   /** Records that a turn's card was confirmed or dismissed. */
@@ -496,81 +494,14 @@ export interface AskConversation {
   /** Records how one of the cards under a turn's answer ended. */
   resolveCard: (id: string, suggestionId: string, end: AskCardEnd) => void;
   /**
-   * The History chat this conversation is kept in (#7369), or null before
-   * its first kept question and after `reset`.
-   */
-  conversationId: string | null;
-  /**
-   * Puts a kept chat on screen in place of this conversation (#7369), so
-   * the member carries on in it. A question in flight is abandoned.
-   */
-  open: (chat: AskConversationRead) => void;
-  /**
    * Takes a turn asked from a channel out of that channel's view. It stays
-   * in the conversation, so Ask's own screen still shows it.
+   * in its thread.
    */
   dismissFromChannel: (id: string) => void;
-  stop: () => void;
-  reset: () => void;
-}
-
-const AskConversationContext = createContext<AskConversation | null>(null);
-
-/**
- * Holds one conversation for everything under it (#4713): Ask's own screen
- * and each channel a member asks `@Frapp` from read and write the same
- * turns. Mounted once, above both. `scope` says whose it is, so a
- * conversation never follows a member into another chapter or account.
- */
-export function AskConversationProvider({
-  scope,
-  children,
-}: {
-  /**
-   * Whose conversation this is, as one string (the member and the chapter).
-   * When it changes the conversation starts over. Not a `key`, which would
-   * remount everything under the provider too.
-   */
-  scope?: string | null;
-  children: ReactNode;
-}) {
-  const conversation = useAskConversation();
-  const { reset } = conversation;
-  const held = useRef(scope);
-  useEffect(() => {
-    if (held.current === scope) return;
-    held.current = scope;
-    reset();
-  }, [scope, reset]);
-  return createElement(
-    AskConversationContext.Provider,
-    { value: conversation },
-    children,
-  );
 }
 
 /**
- * Asks, and holds the conversation on screen.
- *
- * `ask` adds a turn and resolves when it is over, however it ended; it never
- * rejects. `retry` asks a failed turn's question again in its place at the
- * end. `stop` abandons the question in flight and takes its turn away
- * (closing the panel), and `reset` starts a new conversation.
- *
- * Under an `AskConversationProvider` this is the shared conversation. With
- * none above it, the caller holds a conversation of its own, as every caller
- * did before #4713.
- */
-export function useAsk(): AskConversation {
-  const shared = useContext(AskConversationContext);
-  // Always called, so the hook order is the same either way; with a shared
-  // conversation this one is never asked anything and stays empty.
-  const own = useAskConversation();
-  return shared ?? own;
-}
-
-/**
- * The turns of the conversation that were asked from this channel and not
+ * The turns among these that were asked from this channel and not
  * dismissed there, oldest first. Empty with no channel.
  */
 export function askTurnsInChannel(
@@ -625,414 +556,325 @@ export function placeAskTurns<T extends Pick<AskExchange, "origin">>(
   return placed;
 }
 
-function useAskConversation(): AskConversation {
-  const client = useFrappClient();
-  const queryClient = useQueryClient();
-  const chapterId = useActiveChapterId();
-  const [exchanges, setExchanges] = useState<AskExchange[]>([]);
-  // The History chat it is kept in: a ref for `run`, state for the screen.
-  const kept = useRef<string | null>(null);
-  const [conversationId, setConversationId] = useState<string | null>(null);
-  const keepIn = useCallback((id: string | null) => {
-    kept.current = id;
-    setConversationId(id);
-  }, []);
-  // What `ask` reads the conversation from: state as of the last render is a
-  // turn behind when two calls land in one tick.
-  const latest = useRef<AskExchange[]>([]);
-  const inFlight = useRef<AbortController | null>(null);
+/** One thread as a question asked in it reads and changes it. */
+export interface AskThreadTurns {
+  read: () => {
+    exchanges: readonly AskExchange[];
+    /** The chat it is kept in on the server, or null before the first one. */
+    conversationId: string | null;
+  };
+  write: (change: (now: readonly AskExchange[]) => AskExchange[]) => void;
+  /**
+   * Takes the thread for one question: what stops its request. Null while
+   * another is being answered there, or while the thread is not on hand.
+   */
+  begin: () => AbortController | null;
+  end: (abort: AbortController) => void;
+  /** The server kept the turn, in this chat. */
+  keep: (chat: { id: string; title: string }) => void;
+}
 
-  const write = useCallback(
-    (change: (current: AskExchange[]) => AskExchange[]) => {
-      latest.current = change(latest.current);
-      setExchanges(latest.current);
-    },
-    [],
-  );
+/** What a question needs from around it. */
+export interface AskContext {
+  client: FrappClient;
+  queryClient: QueryClient;
+  chapterId: string | null;
+}
 
-  const stop = useCallback(() => {
-    inFlight.current?.abort();
-    inFlight.current = null;
-    if (latest.current.some((exchange) => exchange.phase === "working")) {
-      write((current) =>
-        current.filter((exchange) => exchange.phase !== "working"),
-      );
-    }
-  }, [write]);
-
-  const reset = useCallback(() => {
-    stop();
-    write(() => []);
-    keepIn(null);
-  }, [stop, write, keepIn]);
-
-  const open = useCallback(
-    (chat: AskConversationRead) => {
-      stop();
-      write(() => exchangesOfKept(chat));
-      keepIn(chat.id);
-    },
-    [stop, write, keepIn],
-  );
-
-  // A screen that unmounts mid-answer stops paying for the rest of it.
-  useEffect(
-    () => () => {
-      inFlight.current?.abort();
-      inFlight.current = null;
-    },
-    [],
-  );
-
-  const patch = useCallback(
-    (id: string, change: (current: AskExchange) => AskExchange) => {
-      write((current) =>
-        current.map((exchange) =>
-          exchange.id === id ? change(exchange) : exchange,
-        ),
-      );
-    },
-    [write],
-  );
-
-  const run = useCallback(
-    async (
-      question: string,
-      options: AskOptions | undefined,
-      drop?: string,
-    ) => {
-      const trimmed = question.trim();
-      if (!trimmed) return;
-      // One question at a time: a turn still waiting is abandoned.
-      stop();
-      const abort = new AbortController();
-      inFlight.current = abort;
-      const id = `turn-${(nextExchange += 1)}`;
-      // A turn asked again (Try again, Think harder) is answered where it
-      // stands: the turns after it keep their place, and only the turns
-      // before it are sent as the conversation so far, as they were the
-      // first time. So its answer is no more a follow-up than it was.
-      const at = drop
-        ? latest.current.findIndex((exchange) => exchange.id === drop)
-        : -1;
-      const earlier =
-        at >= 0 ? latest.current.slice(0, at) : latest.current.slice();
-      const later = at >= 0 ? latest.current.slice(at + 1) : [];
-      const history = askHistoryOf(earlier);
-      // A turn asked again stays where it was first asked: its place in the
-      // channel, or Ask's own screen.
-      const again = drop
-        ? latest.current.find((exchange) => exchange.id === drop)
+/**
+ * Asks in one thread. Adds a turn, or with `drop` asks that one again in its
+ * place, and resolves when it is over, however it ended; it never rejects.
+ * One question at a time in a thread: while one is being answered another
+ * does nothing, because abandoning the first would take a turn the member
+ * asked away from them. Other threads are not affected.
+ */
+export async function askInThread(
+  { client, queryClient, chapterId }: AskContext,
+  thread: AskThreadTurns,
+  question: string,
+  options?: AskOptions,
+  drop?: string,
+): Promise<void> {
+  const trimmed = question.trim();
+  if (!trimmed) return;
+  const abort = thread.begin();
+  if (!abort) return;
+  const { exchanges, conversationId } = thread.read();
+  const id = `turn-${(nextExchange += 1)}`;
+  // A turn asked again (Try again, Think harder) is answered where it
+  // stands: the turns after it keep their place, and only the turns
+  // before it are sent as the conversation so far, as they were the
+  // first time. So its answer is no more a follow-up than it was.
+  const at = drop
+    ? exchanges.findIndex((exchange) => exchange.id === drop)
+    : -1;
+  const earlier = at >= 0 ? exchanges.slice(0, at) : exchanges.slice();
+  const later = at >= 0 ? exchanges.slice(at + 1) : [];
+  const history = askHistoryOf(earlier);
+  // A turn asked again stays where it was first asked: its place in the
+  // channel, or Ask's own screen.
+  const again = at >= 0 ? exchanges[at] : undefined;
+  const origin: AskOrigin | undefined = again
+    ? again.origin
+    : options?.channelId
+      ? {
+          channelId: options.channelId,
+          at: new Date().toISOString(),
+          after: options.afterMessage ?? null,
+        }
+      : undefined;
+  const effort = options?.effort ?? again?.effort;
+  const attached = again
+    ? again.attached
+    : origin
+      ? options?.channelName
+        ? [
+            {
+              kind: "channel" as const,
+              id: origin.channelId,
+              name: options.channelName,
+            },
+          ]
+        : undefined
+      : options?.attached?.length
+        ? options.attached
         : undefined;
-      const origin: AskOrigin | undefined = again
-        ? again.origin
-        : options?.channelId
-          ? {
-              channelId: options.channelId,
-              at: new Date().toISOString(),
-              after: options.afterMessage ?? null,
-            }
-          : undefined;
-      const effort = options?.effort ?? again?.effort;
-      const attached = origin
-        ? undefined
-        : again
-          ? again.attached
-          : options?.attached?.length
-            ? options.attached
-            : undefined;
-      // A turn asked again keeps its photos; one read back from History has
-      // no path to send them by, and is never asked again.
-      const photos = origin
-        ? undefined
-        : again
-          ? again.photos
-          : options?.photos?.length
-            ? options.photos
-            : undefined;
-      const photoPaths = photos?.flatMap((photo) =>
-        photo.storagePath ? [photo.storagePath] : [],
-      );
-      // Kept only from Ask's own page: a turn from a channel never is. A
-      // turn asked again (Try again, Think harder) is answered in its place,
-      // but the server only adds turns at the end, so it is kept only when
-      // it is the last turn and was never kept itself (it failed, or wasn't
-      // answered); otherwise the chat keeps the answer as first given.
-      const save =
-        options?.save === true &&
-        !origin &&
-        (!again ||
-          (at === latest.current.length - 1 &&
-            (again.phase === "failed" ||
-              again.answer?.status === "unavailable")));
-      const keptIn = save ? kept.current : null;
-      // Think harder on an answer is counted against that answer's kept
-      // trace (`think_harder`), once the harder question is really sent.
-      const replaced =
-        options?.effort === "more" ? again?.answer?.ask_id : undefined;
-      /** Applies a change unless this turn was abandoned. */
-      const update = (change: (current: AskExchange) => AskExchange) => {
-        if (inFlight.current === abort) patch(id, change);
-      };
+  // A turn asked again keeps its photos; one read back from the server has
+  // no path to send them by, and is never asked again.
+  const photos = origin
+    ? undefined
+    : again
+      ? again.photos
+      : options?.photos?.length
+        ? options.photos
+        : undefined;
+  const photoPaths = photos?.flatMap((photo) =>
+    photo.storagePath ? [photo.storagePath] : [],
+  );
+  // A turn asked again (Try again, Think harder) is answered in its place,
+  // but the server only adds turns at the end, so it is kept only when it is
+  // the last turn and was never kept itself (it failed, or wasn't answered);
+  // otherwise the chat keeps the answer as first given.
+  const save =
+    options?.save === true &&
+    (!again ||
+      (at === exchanges.length - 1 &&
+        (again.phase === "failed" || again.answer?.status === "unavailable")));
+  const keptIn = save ? conversationId : null;
+  // Think harder on an answer is counted against that answer's kept
+  // trace (`think_harder`), once the harder question is really sent.
+  const replaced =
+    options?.effort === "more" ? again?.answer?.ask_id : undefined;
+  /** Applies a change unless the thread was dropped while it was asked. */
+  const update = (change: (current: AskExchange) => AskExchange) => {
+    if (abort.signal.aborted) return;
+    thread.write((now) =>
+      now.map((exchange) => (exchange.id === id ? change(exchange) : exchange)),
+    );
+  };
 
-      write(() => [
-        ...earlier,
-        {
-          id,
-          question: trimmed,
-          ...(options?.suggested ? { suggested: true } : {}),
-          ...(history.length > 0 ? { followedUp: true } : {}),
-          phase: "working",
-          // Nothing is being searched while the AI question is still on
-          // screen, so the turn says nothing until the request is sent.
-          step: options?.gate ? null : "searching",
-          // The search is the first step, drawn from the moment it is sent.
-          steps: options?.gate ? [] : SEARCHING_STEPS,
-          ...(options?.gate ? {} : { startedAt: Date.now() }),
-          preview: "",
-          answer: null,
-          proposal: null,
-          resolution: null,
-          failure: null,
-          ...(origin ? { origin } : {}),
-          ...(attached ? { attached } : {}),
-          ...(photos ? { photos } : {}),
-          ...(effort === "more" ? { effort } : {}),
-        },
-        ...later,
-      ]);
+  thread.write(() => [
+    ...earlier,
+    {
+      id,
+      question: trimmed,
+      ...(options?.suggested ? { suggested: true } : {}),
+      ...(history.length > 0 ? { followedUp: true } : {}),
+      phase: "working",
+      // Nothing is being searched while the AI question is still on
+      // screen, so the turn says nothing until the request is sent.
+      step: options?.gate ? null : "searching",
+      // The search is the first step, drawn from the moment it is sent.
+      steps: options?.gate ? [] : SEARCHING_STEPS,
+      ...(options?.gate ? {} : { startedAt: Date.now() }),
+      preview: "",
+      answer: null,
+      proposal: null,
+      resolution: null,
+      failure: null,
+      ...(origin ? { origin } : {}),
+      ...(attached ? { attached } : {}),
+      ...(photos ? { photos } : {}),
+      ...(effort === "more" ? { effort } : {}),
+      ...(again?.savedIn ? { savedIn: again.savedIn } : {}),
+    },
+    ...later,
+  ]);
 
+  try {
+    if (options?.gate) {
+      let agreed: boolean;
       try {
-        if (options?.gate) {
-          let agreed: boolean;
-          try {
-            agreed = await options.gate();
-          } catch (error) {
-            update((current) =>
-              failed(current, errorCopy(error, ASK_COPY.failed)),
-            );
-            return;
-          }
-          if (!agreed) {
-            update((current) => ({
+        agreed = await options.gate();
+      } catch (error) {
+        update((current) => failed(current, errorCopy(error, ASK_COPY.failed)));
+        return;
+      }
+      if (!agreed) {
+        update((current) => ({
+          ...current,
+          phase: "done",
+          step: null,
+          answer: unavailable("consent_required"),
+        }));
+        return;
+      }
+      if (abort.signal.aborted) return;
+      update((current) => ({
+        ...current,
+        step: "searching",
+        steps: SEARCHING_STEPS,
+        startedAt: Date.now(),
+      }));
+    }
+    if (replaced) {
+      // One word, and a count that fails is dropped.
+      void Promise.resolve()
+        .then(() =>
+          client.POST("/v1/ai/ask/{ask_id}/signals", {
+            params: { path: { ask_id: replaced } },
+            body: { signal: "think_harder" },
+          }),
+        )
+        .catch(() => undefined);
+    }
+    const result = await client.POST("/v1/ai/ask", {
+      body: {
+        question: trimmed,
+        ...(history.length > 0 ? { history } : {}),
+        // With the card, the cards an answer can come with (#4904): both
+        // clients draw `answer.proposals`. A server from before #4980
+        // refuses the field; web deploys with the API and a phone build
+        // or update ships only after its API has.
+        ...(options?.actions && !options.suggested
+          ? // Ten cards and the event shapes of #6099 too.
+            {
+              actions: true,
+              answer_cards: true,
+              card_shapes: true,
+              // Only a screen that draws an event edit's card (#7997).
+              ...(options.cardEdits ? { card_edits: true } : {}),
+            }
+          : {}),
+        // Only the new door is named: a server from before #4713
+        // refuses a field it does not know, and "ask" is its default.
+        ...(origin ? { door: "chat_private" as const } : {}),
+        // What the member had open, so "this channel" means something
+        // to the tool loop (#4904); on Ask's own field, the records its
+        // chips attach (#7997). A server from before `attached` refuses
+        // the field; web deploys with the API and a phone build or
+        // update ships only after its API has.
+        ...(origin
+          ? { from: { channel_id: origin.channelId } }
+          : attached
+            ? { attached: attached.map(({ kind, id }) => ({ kind, id })) }
+            : {}),
+        // Photos (#8327): only ever sent by a build whose API takes them.
+        ...(photoPaths?.length ? { photos: photoPaths } : {}),
+        // Only ever sent from an answer the tool loop wrote, so the
+        // server that gets it knows the field.
+        ...(effort === "more" ? { effort } : {}),
+        // Kept (#7369): the chat to add the turn to, or a new one.
+        ...(save
+          ? keptIn
+            ? { conversation_id: keptIn }
+            : { save_history: true }
+          : {}),
+      },
+      parseAs: "stream",
+      signal: abort.signal,
+    });
+    if (result.error !== undefined || !result.response.ok) {
+      const reason = REFUSAL_REASONS[codeOf(result.error) ?? ""];
+      if (reason === "consent_required") {
+        // The server says the member has not said yes, so what this
+        // client holds is out of date (a No on another device, or a new
+        // sheet). Read it again, so the way back opens the sheet.
+        await queryClient.invalidateQueries({ queryKey: aiConsentKey });
+      }
+      update((current) =>
+        reason
+          ? {
               ...current,
               phase: "done",
               step: null,
-              answer: unavailable("consent_required"),
-            }));
-            return;
-          }
-          if (abort.signal.aborted) return;
-          update((current) => ({
-            ...current,
-            step: "searching",
-            steps: SEARCHING_STEPS,
-            startedAt: Date.now(),
-          }));
-        }
-        if (replaced) {
-          // One word, and a count that fails is dropped.
-          void Promise.resolve()
-            .then(() =>
-              client.POST("/v1/ai/ask/{ask_id}/signals", {
-                params: { path: { ask_id: replaced } },
-                body: { signal: "think_harder" },
-              }),
-            )
-            .catch(() => undefined);
-        }
-        const result = await client.POST("/v1/ai/ask", {
-          body: {
-            question: trimmed,
-            ...(history.length > 0 ? { history } : {}),
-            // With the card, the cards an answer can come with (#4904): both
-            // clients draw `answer.proposals`. A server from before #4980
-            // refuses the field; web deploys with the API and a phone build
-            // or update ships only after its API has.
-            ...(options?.actions && !options.suggested
-              ? // Ten cards and the event shapes of #6099 too.
-                {
-                  actions: true,
-                  answer_cards: true,
-                  card_shapes: true,
-                  // Only a screen that draws an event edit's card (#7997).
-                  ...(options.cardEdits ? { card_edits: true } : {}),
-                }
-              : {}),
-            // Only the new door is named: a server from before #4713
-            // refuses a field it does not know, and "ask" is its default.
-            ...(origin ? { door: "chat_private" as const } : {}),
-            // What the member had open, so "this channel" means something
-            // to the tool loop (#4904); on Ask's own field, the records its
-            // chips attach (#7997). A server from before `attached` refuses
-            // the field; web deploys with the API and a phone build or
-            // update ships only after its API has.
-            ...(origin
-              ? { from: { channel_id: origin.channelId } }
-              : attached
-                ? { attached: attached.map(({ kind, id }) => ({ kind, id })) }
-                : {}),
-            // Photos (#8327): only ever sent by a build whose API takes them.
-            ...(photoPaths?.length ? { photos: photoPaths } : {}),
-            // Only ever sent from an answer the tool loop wrote, so the
-            // server that gets it knows the field.
-            ...(effort === "more" ? { effort } : {}),
-            // History (#7369): the chat to add the turn to, or a new one.
-            ...(save
-              ? keptIn
-                ? { conversation_id: keptIn }
-                : { save_history: true }
-              : {}),
-          },
-          parseAs: "stream",
-          signal: abort.signal,
-        });
-        if (result.error !== undefined || !result.response.ok) {
-          const reason = REFUSAL_REASONS[codeOf(result.error) ?? ""];
-          if (reason === "consent_required") {
-            // The server says the member has not said yes, so what this
-            // client holds is out of date (a No on another device, or a new
-            // sheet). Read it again, so the way back opens the sheet.
-            await queryClient.invalidateQueries({ queryKey: aiConsentKey });
-          }
-          update((current) =>
-            reason
-              ? {
-                  ...current,
-                  phase: "done",
-                  step: null,
-                  // Refused before anything was read.
-                  steps: askStepsStopped(),
-                  answer: unavailable(reason),
-                }
-              : failed(current, errorCopy(result.error, ASK_COPY.failed)),
-          );
-          return;
-        }
-        const body = result.data as
-          ReadableStream<Uint8Array> | null | undefined;
-        if (!body) {
-          update((current) => failed(current, ASK_COPY.failed));
-          return;
-        }
-
-        const reader = body.getReader();
-        const decoder = new TextDecoder();
-        const frames = createAskStreamReader();
-        let ended = false;
-        while (!ended) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          for (const event of frames.feed(
-            decoder.decode(value, { stream: true }),
-          )) {
-            update((current) => applyAskEvent(current, event));
-            if (event.type === "conversation" && inFlight.current === abort) {
-              // The chat the turn was kept in: the next question goes there.
-              // One that started a new chat (the old one was deleted on
-              // another device) moves the conversation to it.
-              keepIn(event.id);
-              if (chapterId) {
-                void queryClient.invalidateQueries({
-                  queryKey: askHistoryKeys.chapter(chapterId),
-                });
-              }
+              // Refused before anything was read.
+              steps: askStepsStopped(),
+              answer: unavailable(reason),
             }
-            if (
-              event.type === "done" ||
-              event.type === "proposal" ||
-              event.type === "error"
-            ) {
-              ended = true;
-            }
-          }
-        }
-        if (ended) {
-          void reader.cancel().catch(() => undefined);
-        } else {
-          // The connection closed before the server said how it ended.
-          update((current) => failed(current, ASK_COPY.failed));
-        }
-      } catch {
-        // An abort is this hook's own doing; anything else is the network.
-        if (!abort.signal.aborted) {
-          update((current) => failed(current, ASK_COPY.failed));
-        }
-      } finally {
-        if (inFlight.current === abort) inFlight.current = null;
-      }
-    },
-    [client, patch, queryClient, stop, write, keepIn, chapterId],
-  );
-
-  const ask = useCallback(
-    (question: string, options?: AskOptions) => run(question, options),
-    [run],
-  );
-
-  const retry = useCallback(
-    (id: string, options?: AskOptions) => {
-      // An older turn's Try again never abandons the turn being answered:
-      // the member asked that one last, and it would vanish from the thread.
-      const busy = latest.current.some(
-        (exchange) => exchange.phase === "working" && exchange.id !== id,
+          : failed(current, errorCopy(result.error, ASK_COPY.failed)),
       );
-      const again = latest.current.find((exchange) => exchange.id === id);
-      return again && !busy
-        ? run(
-            again.question,
-            // A suggestion asked again is still not the member's own words.
-            again.suggested ? { ...options, suggested: true } : options,
-            id,
-          )
-        : Promise.resolve();
-    },
-    [run],
-  );
+      return;
+    }
+    const body = result.data as ReadableStream<Uint8Array> | null | undefined;
+    if (!body) {
+      update((current) => failed(current, ASK_COPY.failed));
+      return;
+    }
 
-  const setProposal = useCallback(
-    (id: string, proposal: ActResponse) =>
-      patch(id, (current) => ({ ...current, proposal, resolution: null })),
-    [patch],
-  );
+    const reader = body.getReader();
+    const decoder = new TextDecoder();
+    const frames = createAskStreamReader();
+    let ended = false;
+    while (!ended) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      for (const event of frames.feed(
+        decoder.decode(value, { stream: true }),
+      )) {
+        update((current) => applyAskEvent(current, event));
+        if (event.type === "conversation" && !abort.signal.aborted) {
+          // The chat the turn was kept in: the next question goes there.
+          // One that started a new chat (the old one was deleted on
+          // another device) moves the thread to it.
+          update((current) => ({ ...current, savedIn: event.id }));
+          thread.keep(event);
+          if (chapterId) {
+            void queryClient.invalidateQueries({
+              queryKey: askHistoryKeys.chapter(chapterId),
+            });
+          }
+        }
+        if (
+          event.type === "done" ||
+          event.type === "proposal" ||
+          event.type === "error"
+        ) {
+          ended = true;
+        }
+      }
+    }
+    if (ended) {
+      void reader.cancel().catch(() => undefined);
+    } else {
+      // The connection closed before the server said how it ended.
+      update((current) => failed(current, ASK_COPY.failed));
+    }
+  } catch {
+    // An abort is this app's own doing; anything else is the network.
+    if (!abort.signal.aborted) {
+      update((current) => failed(current, ASK_COPY.failed));
+    }
+  } finally {
+    thread.end(abort);
+  }
+}
 
-  const resolveProposal = useCallback(
-    (id: string, resolution: AskProposalResolution) =>
-      patch(id, (current) => ({ ...current, resolution })),
-    [patch],
+/** Asks a turn's question again: Try again, or Think harder with `effort`. */
+export function askAgainInThread(
+  context: AskContext,
+  thread: AskThreadTurns,
+  id: string,
+  options?: AskOptions,
+): Promise<void> {
+  const again = thread.read().exchanges.find((exchange) => exchange.id === id);
+  if (!again) return Promise.resolve();
+  return askInThread(
+    context,
+    thread,
+    again.question,
+    // A suggestion asked again is still not the member's own words.
+    again.suggested ? { ...options, suggested: true } : options,
+    id,
   );
-
-  const resolveCard = useCallback(
-    (id: string, suggestionId: string, end: AskCardEnd) =>
-      patch(id, (current) => ({
-        ...current,
-        cards: { ...current.cards, [suggestionId]: end },
-      })),
-    [patch],
-  );
-
-  const dismissFromChannel = useCallback(
-    (id: string) =>
-      patch(id, (current) =>
-        current.origin
-          ? { ...current, origin: { ...current.origin, dismissed: true } }
-          : current,
-      ),
-    [patch],
-  );
-
-  return {
-    exchanges,
-    working: exchanges.some((exchange) => exchange.phase === "working"),
-    ask,
-    retry,
-    setProposal,
-    resolveProposal,
-    resolveCard,
-    dismissFromChannel,
-    conversationId,
-    open,
-    stop,
-    reset,
-  };
 }

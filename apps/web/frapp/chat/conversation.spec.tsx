@@ -7,7 +7,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { FrappClientProvider } from "@repo/hooks";
 import userEvent from "@testing-library/user-event";
@@ -54,6 +54,7 @@ import {
   SYSTEM_SENDER_ID,
   ALBUM_OFFER_WORDS,
   albumMadeLine,
+  ASK_COPY,
   CHANNEL_VIEW_WORDS,
   CONTROL_WORDS,
   COMPOSER_WORDS,
@@ -83,6 +84,7 @@ import {
 import { PLUS_MENU_RECONNECT } from "@repo/chat-core/plus-menu";
 import { taskPagePath } from "../tasks/task-paths";
 import { closeAddress, consumeAddressParam } from "@/lib/address/address";
+import { PanelBesideContext } from "../shell/use-window-form";
 import { resetChatDensityForTests } from "@/lib/chat/chat-density";
 import {
   CHAT_DENSITY_STORAGE_KEY,
@@ -159,6 +161,8 @@ const page = vi.hoisted(() => ({
     mention_count: number;
   }[],
   form: "wide" as "wide" | "narrow",
+  /** The shell's panel, for a conversation that closes it. */
+  panel: { close: vi.fn() },
   permissions: [] as string[],
   messages: [] as unknown[],
   hasOlder: false,
@@ -655,8 +659,12 @@ vi.mock("@/lib/address/address", () => ({
   // Every move here is read off the router (`goWithinPage` has its own spec).
   goWithinPage: () => false,
 }));
-vi.mock("../shell/use-window-form", () => ({
+vi.mock("../shell/use-window-form", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../shell/use-window-form")>()),
   useWindowForm: () => page.form,
+}));
+vi.mock("../shell/shell-panel", () => ({
+  useShellPanel: () => page.panel,
 }));
 vi.mock("./read-cursor", () => ({
   useReadCursor: () => ({ markRead: vi.fn(), markUnread: vi.fn() }),
@@ -677,6 +685,28 @@ vi.mock("./composer-mentions", () => ({
 // covers them.
 vi.mock("./scheduled", () => ({
   ScheduledLine: () => null,
+}));
+// Who has Frapp Intelligence, and what the row does, is `ask-from.spec.tsx`'s.
+const askRow = vi.hoisted(() => ({
+  shown: false,
+  start: vi.fn<(kind: string, id: string) => void>(),
+}));
+vi.mock("../ask/ask-from", () => ({
+  useAskAboutRow: (kind: string, id: string | null) =>
+    askRow.shown && id
+      ? { label: ASK_COPY.ask_here, onSelect: () => askRow.start(kind, id) }
+      : null,
+}));
+// `@Frapp` in the composer; asking itself is `ask-in-channel.spec.tsx`'s.
+const channelAsk = vi.hoisted(() => ({
+  value: null as {
+    busy: boolean;
+    send: (asked: Record<string, unknown>) => void;
+  } | null,
+}));
+vi.mock("../ask/ask-in-channel", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../ask/ask-in-channel")>()),
+  useChannelAsk: () => channelAsk.value,
 }));
 vi.mock("./composer", () => ({
   // Kept so a test can play the composer: what the conversation does with
@@ -743,6 +773,7 @@ vi.mock("./members-pane", () => ({
 }));
 vi.mock("./thread-pane", () => ({
   ThreadPane: (props: {
+    rootId: string;
     tools: unknown;
     seek?: string | null;
     onSought?: (id: string) => void;
@@ -754,7 +785,7 @@ vi.mock("./thread-pane", () => ({
       onSought: props.onSought,
       onClose: props.onClose,
     };
-    return null;
+    return <div data-testid="pane">thread {props.rootId}</div>;
   },
 }));
 vi.mock("./details-pane", () => ({
@@ -890,6 +921,8 @@ const openChannelDetails = async (heading = "# general") => {
 };
 
 beforeEach(() => {
+  askRow.shown = false;
+  channelAsk.value = null;
   page.hold = null;
   page.heldBox = null;
   page.composer = null;
@@ -1159,6 +1192,18 @@ describe("a channel's three dots (#7899)", () => {
     expect(menuEntries(await open())).toEqual(MEMBER_ROWS);
   });
 
+  it("starts with Ask Frapp Intelligence for a member who has it, about this channel (#8548)", async () => {
+    askRow.shown = true;
+    page.permissions = [];
+    render(<Conversation channel={CHANNEL} />);
+    const menu = await open();
+    expect(menuEntries(menu)).toEqual([ASK_COPY.ask_here, "—", ...MEMBER_ROWS]);
+    await userEvent.click(
+      within(menu).getByRole("menuitem", { name: ASK_COPY.ask_here }),
+    );
+    expect(askRow.start).toHaveBeenCalledWith("channel", "c1");
+  });
+
   it("gives a chair who may make channels but not manage them a member's rows", async () => {
     page.permissions = ["channels:create", "messages:pin"];
     render(<Conversation channel={CHANNEL} />);
@@ -1345,6 +1390,28 @@ describe("a direct conversation's three dots (R15Messages)", () => {
     expect(
       within(menu).getByRole("menuitem", { name: /Notifications/ }),
     ).toHaveTextContent("Every message");
+  });
+
+  it("has no Ask Frapp Intelligence, and names no one in a question asked there (#8548)", async () => {
+    askRow.shown = true;
+    const send = vi.fn();
+    channelAsk.value = { busy: false, send };
+    render(<Conversation channel={DIRECT} />);
+    expect(rows(await open())).not.toContain(ASK_COPY.ask_here);
+    const ask = page.composer!.ask as { send: (question: string) => void };
+    ask.send("When is formal?");
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        channelName: null,
+        question: "When is formal?",
+      }),
+    );
+    cleanup();
+    render(<Conversation channel={CHANNEL} />);
+    (page.composer!.ask as typeof ask).send("When is formal?");
+    expect(send).toHaveBeenLastCalledWith(
+      expect.objectContaining({ channelName: "general" }),
+    );
   });
 
   it("offers Mark as read while it is unread", async () => {
@@ -1843,6 +1910,118 @@ describe("in a narrow window", () => {
     view.rerender(<Conversation channel={CHANNEL} />);
     expect(pane()).toBeNull();
     expect(page.timeline).toMatchObject({ landing: { id: "m2" } });
+  });
+});
+
+describe("beside the shell's panel (#8548)", () => {
+  // The shell's part: open, the page beside it reads its form as narrow.
+  let show: (open: boolean) => void;
+  function Shell() {
+    const [now, setNow] = useState({ open: false });
+    show = (open) =>
+      act(() => {
+        page.form = open ? "narrow" : "wide";
+        // A new object, so an address that changed is read again.
+        setNow({ open });
+      });
+    return (
+      <PanelBesideContext.Provider value={now.open}>
+        <Conversation channel={{ ...CHANNEL }} />
+      </PanelBesideContext.Provider>
+    );
+  }
+  const chat = () => screen.queryByRole("region", { name: "general" });
+  beforeEach(() => {
+    page.panel.close.mockReset();
+    page.panel.close.mockImplementation(() => show(false));
+    render(<Shell />);
+  });
+  afterEach(() => {
+    page.panel.close.mockReset();
+  });
+
+  it("keeps the conversation when the panel opens over a pane, and gives the pane back after", async () => {
+    await press(SIDE_PANE_WORDS.pinned);
+    show(true);
+    expect(pane()).toBeNull();
+    expect(chat()).not.toBeNull();
+    show(false);
+    expect(pane()).toContain("pinned");
+  });
+
+  it("does the same over a thread", () => {
+    page.params = new URLSearchParams("channel=c1&thread=m1");
+    show(false);
+    expect(pane()).toContain("thread");
+    show(true);
+    expect(pane()).toBeNull();
+    expect(chat()).not.toBeNull();
+    show(false);
+    expect(pane()).toContain("thread");
+  });
+
+  it("gives the column to a pane the member opens, and closes the panel", async () => {
+    show(true);
+    await press(SIDE_PANE_WORDS.search);
+    expect(page.panel.close).toHaveBeenCalledOnce();
+    expect(pane()).toContain("search");
+    expect(chat()).not.toBeNull();
+  });
+
+  it("closes the panel for a thread, a card's form and the plus's forms", () => {
+    show(true);
+    const kit = page.kit as RowKit;
+    act(() => kit.openThread?.(message("m1")));
+    expect(page.panel.close).toHaveBeenCalledTimes(1);
+    show(true);
+    act(() => kit.openForm?.(message("m1"), "fill" as never));
+    expect(page.panel.close).toHaveBeenCalledTimes(2);
+    show(true);
+    act(() => (page.composer!.create as ComposerCreate).onOpen("poll"));
+    expect(page.panel.close).toHaveBeenCalledTimes(3);
+    expect(
+      screen.getByRole("region", { name: CREATE_CARD_WORDS.pollTitle }),
+    ).toBeVisible();
+    expect(chat()).not.toBeNull();
+  });
+
+  it("closes a thread waiting behind the panel for the pane that takes its place", async () => {
+    page.params = new URLSearchParams("channel=c1&thread=m1");
+    show(false);
+    show(true);
+    vi.mocked(closeAddress).mockClear();
+    await press(SIDE_PANE_WORDS.search);
+    expect(closeAddress).toHaveBeenCalledWith([
+      CHAT_THREAD_PARAM,
+      CHAT_MESSAGE_PARAM,
+    ]);
+  });
+
+  it("opens Members in the column, hidden there before or not", async () => {
+    await press(SIDE_PANE_WORDS.members);
+    expect(pane()).toBeNull();
+    show(true);
+    await press(SIDE_PANE_WORDS.members);
+    expect(page.panel.close).toHaveBeenCalledOnce();
+    expect(pane()).toContain("members");
+  });
+
+  it("gives the middle to a thread a source in an answer opens, and to a reply in the one waiting behind", () => {
+    show(true);
+    page.params = new URLSearchParams("channel=c1&thread=m1");
+    show(true);
+    expect(pane()).toContain("thread");
+    expect(chat()).toBeNull();
+    show(false);
+    show(true);
+    expect(pane()).toBeNull();
+    page.params = new URLSearchParams("channel=c1&thread=m1&message=m2");
+    show(true);
+    expect(pane()).toContain("thread");
+    // The thread takes the reply off the address once it is there.
+    page.params = new URLSearchParams("channel=c1&thread=m1");
+    show(true);
+    expect(pane()).toContain("thread");
   });
 });
 

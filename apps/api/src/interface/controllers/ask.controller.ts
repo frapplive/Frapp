@@ -239,10 +239,10 @@ export class AskController {
         timeZone: isSupportedTimeZone(timeZoneHeader)
           ? timeZoneHeader
           : FALLBACK_TIME_ZONE,
-        // History is Ask's own: a question asked in a channel is answered
-        // there and never saved (#7363).
-        ...(dto.door !== 'chat_private' &&
-        (dto.save_history === true || typeof dto.conversation_id === 'string')
+        // Whichever door it came through (#8548). A build from before that
+        // sends no save field with a question from a channel, so its
+        // channel questions are still never saved.
+        ...(dto.save_history === true || typeof dto.conversation_id === 'string'
           ? { save: { conversationId: dto.conversation_id ?? null } }
           : {}),
         signal: abort.signal,

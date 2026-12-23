@@ -197,6 +197,33 @@ describe("a row that puts the focus somewhere", () => {
     expect(field()).toHaveFocus();
   });
 
+  it("runs the row from the menu's button, so what it opens can give the focus back", async () => {
+    const user = userEvent.setup();
+    let from: Element | null = null;
+    render(
+      <MoreMenu
+        label="More for this message"
+        entries={[
+          {
+            label: "Ask",
+            icon: <S.reply />,
+            movesFocus: true,
+            onSelect: () => {
+              from = document.activeElement;
+            },
+          },
+        ]}
+      />,
+    );
+    const button = screen.getByRole("button", {
+      name: "More for this message",
+    });
+    await user.click(button);
+    await user.click(await screen.findByRole("menuitem", { name: "Ask" }));
+    await settled();
+    expect(from).toBe(button);
+  });
+
   it("keeps it on right click too", async () => {
     const user = userEvent.setup();
     render(

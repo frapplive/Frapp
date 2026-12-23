@@ -39,7 +39,7 @@ import { RowValue } from "./notifications-page";
  * Your Frapp Intelligence page in the new Frapp (3F3, #7445; R15Settings):
  * your own switch, one answer across every chapter you're in
  * (`spec/behavior/ai.md` § Consent). On, it is the switch and then Delete
- * your History in red (Paul's pick on the board, November 30). Off, it is
+ * your threads in red (Paul's pick on the board, November 30). Off, it is
  * one row, and turning it on opens Meet Frapp Intelligence, so the yes is
  * given where the companies are named, as everywhere else. Turning it off
  * is immediate.
@@ -138,7 +138,7 @@ export function IntelligencePage({
               />
             }
           />
-          {on ? <DeleteHistoryRow /> : null}
+          {on ? <DeleteThreadsRow /> : null}
         </Group>
         <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
           {FRAPP_AI_COPY.settingsFootnote}{" "}
@@ -163,10 +163,10 @@ export function IntelligencePage({
 }
 
 /**
- * Delete your History, in red: asks first, then deletes every chat kept
+ * Delete your threads, in red: asks first, then deletes every one kept
  * for you in this chapter and says how many went.
  */
-function DeleteHistoryRow() {
+function DeleteThreadsRow() {
   const chapter = useCurrentChapter().data as
     { name?: string | null } | undefined;
   const remove = useDeleteAllAskConversations();

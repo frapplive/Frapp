@@ -246,6 +246,7 @@ export function Row({
   emphasis = "normal",
   onOpen,
   href,
+  onFollow,
   newTab = false,
   current = false,
   wrap = false,
@@ -283,6 +284,8 @@ export function Row({
   onOpen?: () => void;
   /** Or the address it opens. */
   href?: string;
+  /** With `href`: as the row's link is followed in this window. */
+  onFollow?: () => void;
   /** With `href`: another site's address, which opens in its own tab. */
   newTab?: boolean;
   /** This row's thing is the one open beside the list. */
@@ -370,6 +373,7 @@ export function Row({
           <Link
             {...recorded}
             href={href}
+            onNavigate={onFollow}
             aria-label={label}
             className={targetClass}
           >

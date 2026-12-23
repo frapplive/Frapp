@@ -123,6 +123,11 @@ type RowProps = {
   lead?: ReactNode;
   title: string;
   /**
+   * Drawn in the title's words' place: Search's row that names Frapp
+   * Intelligence by its mark (#8548). `title` still says it aloud.
+   */
+  titleMark?: ReactNode;
+  /**
    * A search's words to light in the title where they appear (R15Directory's
    * "Search": a name with the match lit), as web's `lit`.
    */
@@ -271,6 +276,7 @@ export function Row(props: RowProps) {
 function RowView({
   lead,
   title,
+  titleMark,
   lit,
   meta,
   metaComing = false,
@@ -340,7 +346,9 @@ function RowView({
           danger && styles.titleDanger,
         ]}
       >
-        {lit && lit.length > 0 ? (
+        {titleMark ? (
+          titleMark
+        ) : lit && lit.length > 0 ? (
           <LitWords text={title} words={lit} role="bodyLarge" />
         ) : (
           emojiText(title, "bodyLarge")
