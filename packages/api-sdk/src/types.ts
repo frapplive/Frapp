@@ -12679,6 +12679,21 @@ export interface components {
              * @description When the invite was made, for a dead card ("sent it on Friday, November 14").
              */
             sent_at: string;
+            /**
+             * @description The chapter's designation as its settings store it, or null when it has set none. Left out of a link that does not work.
+             * @example Epsilon Chi
+             */
+            designation?: string | null;
+            /**
+             * @description The year the chapter was founded, or null when it has set none that reads as a year. Left out of a link that does not work.
+             * @example 1919
+             */
+            founded_year?: number | null;
+            /**
+             * @description The school's short name, or null when the chapter has set none. Left out of a link that does not work.
+             * @example RPI
+             */
+            school_short?: string | null;
         };
         InviteFunnelStepDto: {
             /** @description The invite token, as the join link carries it */

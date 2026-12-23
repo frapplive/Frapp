@@ -436,6 +436,33 @@ export class InviteDetailsResponseDto
       'When the invite was made, for a dead card ("sent it on Friday, November 14").',
   })
   sent_at: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      "The chapter's designation as its settings store it, or null when it has set none. Left out of a link that does not work.",
+    example: 'Epsilon Chi',
+  })
+  designation?: string | null;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description:
+      'The year the chapter was founded, or null when it has set none that reads as a year. Left out of a link that does not work.',
+    example: 1919,
+  })
+  founded_year?: number | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      "The school's short name, or null when the chapter has set none. Left out of a link that does not work.",
+    example: 'RPI',
+  })
+  school_short?: string | null;
 }
 
 /** One row of `GET /v1/invites/mine` (`PendingInvite`, #3776). */

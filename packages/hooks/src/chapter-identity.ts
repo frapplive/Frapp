@@ -24,7 +24,7 @@ import {
   type OrgMarkFields,
 } from "@repo/org-archetypes";
 import { HOUSE_SEED } from "@repo/chapter-theme/accent-vars";
-import { resolveChapterMark } from "@repo/validation";
+import { FOUNDED_YEAR_MIN, resolveChapterMark } from "@repo/validation";
 
 /**
  * The accent a chapter starts with when the directory has none and the founder
@@ -121,9 +121,6 @@ export function normalizeAccentInput(value: string | null | undefined): string {
   const withHash = trimmed.startsWith("#") ? trimmed : `#${trimmed}`;
   return normalizeHex(withHash) || DEFAULT_CHAPTER_ACCENT;
 }
-
-/** The earliest founded year any chapter form accepts. */
-export const FOUNDED_YEAR_MIN = 1776;
 
 /**
  * The latest founded year any chapter form accepts: next year, so a chapter
