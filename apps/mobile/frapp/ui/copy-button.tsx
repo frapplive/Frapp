@@ -1,5 +1,5 @@
-import { type ComponentProps, useEffect } from "react";
-import { AccessibilityInfo } from "react-native";
+import { type ComponentProps, useEffect, useState } from "react";
+import { AccessibilityInfo, View } from "react-native";
 import { COPY_STATE_WORDS, type CopyShown } from "@repo/hooks/use-copy-state";
 import { Button, type ButtonProps, IconButton } from "./button";
 import { useCopying } from "./copy";
@@ -62,8 +62,9 @@ export function CopyButton({
  * already carries. The button itself says how its press went: Copied with a
  * check for two seconds, or Couldn't copy in red until it is pressed again,
  * since a toast at the top of the screen is easy to miss from a sheet at its
- * foot (#8554). `shown` comes from the screen's `useCopying`, since a link
- * may be copied by the press that made it. Web's twin:
+ * foot (#8554). It keeps the width of its own words while it says so, so
+ * nothing beside it moves. `shown` comes from the screen's `useCopying`,
+ * since a link may be copied by the press that made it. Web's twin:
  * `apps/web/frapp/ui/copy-button.tsx`.
  */
 export function CopyWordsButton({
@@ -91,16 +92,24 @@ export function CopyWordsButton({
     if (shown)
       AccessibilityInfo.announceForAccessibility?.(COPY_STATE_WORDS[shown]);
   }, [shown]);
+  const [width, setWidth] = useState(0);
   return (
-    <Button
-      size={size}
-      variant={shown === "failed" ? "quietDanger" : "quiet"}
-      symbol={shown === "copied" ? "check" : undefined}
-      label={shown ? COPY_STATE_WORDS[shown] : label}
-      track={track ?? label}
-      pending={pending}
-      unmet={unmet}
-      onPress={onCopy}
-    />
+    <View
+      style={shown ? { minWidth: width } : null}
+      onLayout={(event) => {
+        if (!shown) setWidth(event.nativeEvent.layout.width);
+      }}
+    >
+      <Button
+        size={size}
+        variant={shown === "failed" ? "quietDanger" : "quiet"}
+        symbol={shown === "copied" ? "check" : undefined}
+        label={shown ? COPY_STATE_WORDS[shown] : label}
+        track={track ?? label}
+        pending={pending}
+        unmet={unmet}
+        onPress={onCopy}
+      />
+    </View>
   );
 }

@@ -433,12 +433,14 @@ function EventFormFrame({
             placeholder={EVENT_FORM_LABELS.name}
             onChange={(event) => update({ ...draft, name: event.target.value })}
           />
-          {/* The type's colour under the name: the colour follows the type. */}
+          {/* The type's colour under the name: the colour follows the type.
+              With none its room is held and nothing is drawn, so the name
+              never reads as a field with a line under it. */}
           <span
             aria-hidden="true"
             className={cn(
               "fr:block fr:h-0.5 fr:rounded-full",
-              colour ? EVENT_COLOR_CLASSES[colour] : "fr:bg-line",
+              colour ? EVENT_COLOR_CLASSES[colour] : null,
             )}
           />
           {problemOf("name") ? (

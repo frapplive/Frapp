@@ -360,6 +360,7 @@
   --shadow-door-glow: 0 0px 22px rgba(255, 200, 130, 0.14);
   --shadow-lift-on-dim: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 30px 90px rgba(0, 0, 0, 0.6);
   --shadow-lift-on-page: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 18px 50px rgba(0, 0, 0, 0.55);
+  --shadow-field-autofill: inset 0 0 0 100vmax rgba(255, 255, 255, 0.09);
 
   /* Layers */
   --z-index-wash: -1;
@@ -488,9 +489,10 @@
 
   /* Autofill keeps the field's words. Chromium and Safari paint their
    * yellow or blue behind them with `!important`; clipping the
-   * background to the text hides that fill (and, while the field is
-   * autofilled, the field's own faint fill) and leaves the border and
-   * its transitions alone. Firefox matches `:-webkit-autofill` too. */
+   * background to the text hides that fill and leaves the border and
+   * its transitions alone. It hides the field's own fill too, so a
+   * filled field draws that as `shadow-field-autofill` meanwhile.
+   * Firefox matches `:-webkit-autofill` too. */
   input:-webkit-autofill,
   textarea:-webkit-autofill {
     -webkit-background-clip: text;

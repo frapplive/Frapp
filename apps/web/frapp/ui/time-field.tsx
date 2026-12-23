@@ -14,7 +14,7 @@ import {
   OPTION_EMPTY_CLASS,
   OPTION_LIST_CLASS,
   OPTION_ROW_CLASS,
-  OPTION_SEARCH_CLASS,
+  OptionSearch,
 } from "./picker";
 import { Popover } from "./popover";
 import { scrollWithin } from "./scroll-within";
@@ -182,7 +182,7 @@ function TimeList({
       onValueChange={setActive}
       className="fr:outline-none"
     >
-      <Command.Input
+      <OptionSearch
         value={query}
         onValueChange={(next) => {
           setQuery(next);
@@ -190,7 +190,6 @@ function TimeList({
           setActive(timeOptions(next, anchor)[0] ?? "");
         }}
         placeholder={formatTimeLabel(anchor) || placeholder}
-        className={OPTION_SEARCH_CLASS}
       />
       <Command.List className={OPTION_LIST_CLASS}>
         <Command.Empty className={OPTION_EMPTY_CLASS}>

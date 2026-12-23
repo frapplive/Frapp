@@ -13,6 +13,7 @@ import {
   can,
   linkHost,
   memberLabel,
+  midSentence,
   nudgedRecently,
   proofLinkOpens,
   remindedTimesLabel,
@@ -195,7 +196,7 @@ export const TASK_PAGE_WORDS = {
   /** The head's facts' words (#7897), on hover or a tap of each symbol. */
   facts: {
     repeats: (pattern: string) =>
-      `Repeats ${pattern.charAt(0).toLowerCase()}${pattern.slice(1)}`,
+      `Repeats ${midSentence(pattern)}`,
     photo: "Photo needed",
     link: "Link needed",
     points: (points: string) => points,

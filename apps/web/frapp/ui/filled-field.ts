@@ -27,9 +27,13 @@ export const FIELD_BOX_CLASS = "fr:rounded-control fr:border";
  */
 export const FIELD_GROWS_CLASS = "fr:rounded-field-grows fr:border";
 
-/** At rest: the fill, and an edge that isn't drawn. */
+/**
+ * At rest: the fill, and an edge that isn't drawn. Filled in by the browser,
+ * the same fill from inside, since autofill's own colour is kept off by
+ * clipping the background away (`frapp-ui.md` § What the browser draws).
+ */
 export const FIELD_REST_CLASS =
-  "fr:border-transparent fr:bg-fill-control fr:transition-colors";
+  "fr:border-transparent fr:bg-fill-control fr:transition-colors fr:autofill:shadow-field-autofill";
 
 /** Typing in it: the chapter's colour on its edge. */
 export const FIELD_FOCUS_CLASS = "fr:focus:border-accent-text";

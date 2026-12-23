@@ -300,6 +300,7 @@ export * from "./permission-registry";
 export * from "./permissions";
 export * from "./personal-settings";
 export * from "./phone";
+export * from "./mid-sentence";
 export * from "./phone-reach";
 // Photos' album limits (#6263).
 export * from "./photo-albums";

@@ -24,7 +24,7 @@ import {
   OPTION_LIST_CLASS,
   OPTION_ROW_CLASS,
   OPTION_ROW_PICKED_CLASS,
-  OPTION_SEARCH_CLASS,
+  OptionSearch,
 } from "../ui/picker";
 import { pressAttributes } from "../ui/press-name";
 import { Group, RadioGroup, RadioRow } from "../ui/row";
@@ -120,12 +120,11 @@ export function LinkFilingPanel(
         defaultValue={ask.filing?.suggested_folder_id ?? undefined}
         className="fr:contents"
       >
-        <Command.Input
+        <OptionSearch
           autoFocus
           value={picker.query}
           onValueChange={picker.setQuery}
           placeholder={RESOURCES_WORDS.searchFolders}
-          className={cn("fr:shrink-0", OPTION_SEARCH_CLASS)}
         />
         <Command.List className={cn("fr:min-h-14", OPTION_LIST_CLASS)}>
           {picker.noMatch ? (
