@@ -31057,7 +31057,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChapterGroupDto"];
                 };
             };
-            /** @description That pledge class, class year or major no longer exists. */
+            /** @description That class, class year or major no longer exists. */
             404: {
                 headers: {
                     [name: string]: unknown;

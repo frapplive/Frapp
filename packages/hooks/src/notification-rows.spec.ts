@@ -79,7 +79,7 @@ describe("notificationLook", () => {
   it("draws a join as the member who joined", () => {
     const look = notificationLook({
       title: "Owen Delacroix joined",
-      body: "New member of the chapter",
+      body: "Now in the chapter on Frapp",
       data: { target: { screen: "members" }, memberUserId: "owen" },
     });
     expect(look).toEqual({ kind: "join", personId: "owen", mentioned: false });

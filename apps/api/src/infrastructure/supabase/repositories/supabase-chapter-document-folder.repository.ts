@@ -52,14 +52,18 @@ export class SupabaseChapterDocumentFolderRepository implements IChapterDocument
    * make a page repeat or skip another (`fetchAllById`), then sorted.
    */
   async findByChapter(chapterId: string): Promise<ChapterDocumentFolder[]> {
-    const rows = await fetchAllById((after, withCount) => {
-      let query = this.supabase
-        .from('chapter_document_folders')
-        .select('*', withCount ? { count: 'exact' } : undefined)
-        .eq('chapter_id', chapterId);
-      if (after !== null) query = query.gt('id', after);
-      return query.order('id', { ascending: true }).limit(PAGE_SIZE);
-    });
+    const rows = await readOnceShared(
+      sharedReadKeys.documentFolders(chapterId),
+      () =>
+        fetchAllById((after, withCount) => {
+          let query = this.supabase
+            .from('chapter_document_folders')
+            .select('*', withCount ? { count: 'exact' } : undefined)
+            .eq('chapter_id', chapterId);
+          if (after !== null) query = query.gt('id', after);
+          return query.order('id', { ascending: true }).limit(PAGE_SIZE);
+        }),
+    );
     return rows.sort(displayOrder);
   }
 

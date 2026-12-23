@@ -9,6 +9,26 @@ import {
   releaseNoteVersion,
 } from "@repo/validation";
 
+// Notes of this spec's own: CI doesn't run it when only the real list changes (#8814).
+const notes = vi.hoisted(() => [
+  {
+    date: "2026-12-03",
+    title: "Newest",
+    changes: ["Chat: a deleted message now disappears when you come back."],
+    web: ["Members: the roster now sorts by last name."],
+  },
+  {
+    date: "2026-12-02",
+    title: "Before it",
+    changes: ["Calendar: events now show who is going."],
+    phone: ["Chat: long press a message to copy it."],
+  },
+]);
+vi.mock("@repo/validation", async () => ({
+  ...(await vi.importActual<typeof import("@repo/validation")>("@repo/validation")),
+  RELEASE_NOTES: Object.freeze(notes),
+}));
+
 const state = vi.hoisted(() => ({
   record: vi.fn(),
   push: vi.fn(),
@@ -40,7 +60,7 @@ describe("WhatsNewPage", () => {
     state.fresh = [];
   });
 
-  const total = allReleaseNoteChanges().length;
+  const total = allReleaseNoteChanges(RELEASE_NOTES).length;
   const search = () =>
     screen.getByPlaceholderText(`Search ${total} changes`);
 
@@ -50,7 +70,7 @@ describe("WhatsNewPage", () => {
     const day = screen.getByRole("region", {
       name: formatReleaseNoteDate(newest.date),
     });
-    expect(within(day).getByText(newest.changes[0] ?? newest.web![0]!)).toBeInTheDocument();
+    expect(within(day).getByText(newest.changes[0]!)).toBeInTheDocument();
     expect(screen.getAllByRole("listitem")).toHaveLength(total);
   });
 
@@ -63,7 +83,7 @@ describe("WhatsNewPage", () => {
 
   it("narrows to the changes a search names, and says so when none match", () => {
     render(<WhatsNewPage />);
-    const line = allReleaseNoteChanges()[0]!.line;
+    const line = allReleaseNoteChanges(RELEASE_NOTES)[0]!.line;
     fireEvent.change(search(), { target: { value: line } });
     expect(screen.getAllByRole("listitem").length).toBeLessThan(total);
     expect(screen.getAllByText(line).length).toBeGreaterThan(0);
@@ -82,10 +102,7 @@ describe("WhatsNewPage", () => {
   it("sets the lines the latest update brought in semibold, under one caption", () => {
     // One line of an entry that holds others reads as fresh; an entry
     // that is all fresh marks nothing (`freshReleaseNoteLines`).
-    const note = RELEASE_NOTES.find(
-      (entry) => allReleaseNoteChanges([entry]).length > 1,
-    )!;
-    const newest = allReleaseNoteChanges([note])[0]!.line;
+    const newest = allReleaseNoteChanges(RELEASE_NOTES)[0]!.line;
     state.fresh = [newest];
     const marked = freshReleaseLinesIn(RELEASE_NOTES, state.fresh);
     expect(marked.has(newest)).toBe(true);

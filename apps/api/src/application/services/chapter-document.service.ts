@@ -6,7 +6,6 @@ import {
   Logger,
   NotFoundException,
   BadRequestException,
-  Optional,
 } from '@nestjs/common';
 import {
   ACTIVE_ROLE_SYSTEM_KEY,
@@ -94,17 +93,9 @@ import {
   type ChannelAccessOption,
 } from './channel-access-list.service';
 import { RbacService } from './rbac.service';
-import {
-  MeetingService,
-  postedMinutesFacts,
-  type PostedMinutesFacts,
-} from './meeting.service';
+import { MeetingService, type PostedMinutesFacts } from './meeting.service';
 import { EventService } from './event.service';
 import type { EventViewer } from './event-role-targeting';
-import {
-  RESOURCES_ONE_TRIP_READER,
-  type IResourcesOneTripReader,
-} from '#domain/repositories/resources-one-trip-reader.interface';
 import {
   assertUploadRequestAllowed,
   assertUploadedPathUnder,
@@ -271,14 +262,6 @@ export class ChapterDocumentService {
     private readonly events: EventService,
     @Inject(CHAPTER_REPOSITORY)
     private readonly chapterRepo: IChapterRepository,
-    /**
-     * The one-trip Resources reads (#7606, PROOF ONLY): `null` on today's
-     * path, else Way A or Way B as `RESOURCES_READ_PATH` picks. Deleted, or
-     * made the only path, once Paul picks.
-     */
-    @Optional()
-    @Inject(RESOURCES_ONE_TRIP_READER)
-    private readonly oneTrip: IResourcesOneTripReader | null = null,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -1884,17 +1867,6 @@ export class ChapterDocumentService {
     filter?: Pick<ChapterDocumentFilter, 'folder' | 'search'>,
     options: { minutes?: boolean } = {},
   ): Promise<ListedDocument[]> {
-    if (this.oneTrip) {
-      const read = await this.oneTrip.listDocuments(chapterId, userId, {
-        folder: filter?.folder,
-        search: filter?.search,
-        withMinutes: options.minutes === true,
-      });
-      const facts = new Map(
-        read.minutes.map((row) => [row.id, postedMinutesFacts(row)]),
-      );
-      return read.documents.map((doc) => listed(doc, facts));
-    }
     const { documents, minutes } = await this.seen(
       chapterId,
       userId,
@@ -2013,7 +1985,6 @@ export class ChapterDocumentService {
     chapterId: string,
     userId: string,
   ): Promise<LeveledFolder[]> {
-    if (this.oneTrip) return this.oneTrip.listFolders(chapterId, userId);
     const [{ folders: seen, findOnly }, held] = await Promise.all([
       this.foldersSeen(chapterId, userId),
       this.held(chapterId, userId),
@@ -2056,7 +2027,7 @@ export class ChapterDocumentService {
     if (hidden.length === 0) return new Set();
     const names = new Set(hidden.map((folder) => folder.name));
     // Only a file whose added readers name the member opens its folder this
-    // way, as `document_folders_for` decides: an uploader's own pass doesn't.
+    // way, though: an uploader's own pass doesn't.
     const inHidden = (
       await this.documentRepo.findOpenPastFolder(chapterId)
     ).filter(

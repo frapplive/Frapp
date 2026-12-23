@@ -71,8 +71,8 @@ phase (and go straight to the database again once that scope ends); a handler th
 membership or a role and reads it back reads the database. The exception is a route marked
 `@KeepsGuardReads()`, whose handler changes neither and keeps the store as a `GET` does; its spec
 lists them (sending, reacting, and marking a channel or thread read, #8695). A route marked `@ReadsEarly()`
-starts its handler's rows beside the session check too, and its spec lists them: opening a channel (#8716) and
-`GET /v1/bootstrap` (#8721), each in one call that reads nothing for a caller who is no member of the chapter,
+starts its handler's rows beside the session check too, and its spec lists them: opening a channel (#8716),
+`GET /v1/bootstrap` (#8721) and the two Resources lists (#7606), each in one call that reads nothing for a caller who is no member of the chapter,
 and sending and marking read, which fetch the channel's row. An `AuthSyncInterceptor` that waits on its sync
 drops the rows, since the sync may change one. The rows wait apart from every other read until the handler opens
 `runWithEarlyReads`, which is after the guards, and its own access rules then judge them as rows it read
@@ -93,11 +93,7 @@ chapter context is auto-resolved only when they hold exactly one membership (`re
 
 Below the guards, the API talks to Postgres with the **service-role key, which bypasses RLS**. So for
 almost every table the _API is the enforcing layer_ and RLS is a default-deny backstop. See §4.
-_(2026-12-11, #7606, PROOF ONLY: an API run with `RESOURCES_READ_PATH=b` also reads the documents and
-folder lists over a direct Postgres connection as `resources_reader`, a read-only role whose
-`using (true)` SELECT policies admit every row of the columns it is granted, so its reads are scoped by
-the statement's `chapter_id` matching, as the service role's are. Removed, or written up here, once
-Paul picks a way on #7606.)_ _(2026-12-12 to 2026-12-14, #7764, #7513: a second read-only role, `console_reader`, read ids, times and codes for the developer console's `staging_query` tool and two statistics functions for Speed › API. Paul removed it on 2026-12-14 (#7943, migration `20261214200518_drop_console_reader`): the console holds no login to either app database.)_
+_(2026-12-12 to 2026-12-14, #7764, #7513: a read-only role, `console_reader`, read ids, times and codes for the developer console's `staging_query` tool and two statistics functions for Speed › API. Paul removed it on 2026-12-14 (#7943, migration `20261214200518_drop_console_reader`): the console holds no login to either app database.)_
 
 ### The four tenancy-proof idioms
 
@@ -313,7 +309,7 @@ does, so publishing these three would have opened them to direct browser reads a
 enforcing layer out of the API. Topics are authorised by `realtime_messages_scoped_select` on
 `realtime.messages` (§ "The policies that do exist").
 
-### The policies that do exist (20 statements)
+### The policies that do exist (11 statements)
 
 **Counting convention.** `11` counts individual policy _statements_ — rows in `pg_policies` — not
 rows in the table below, several of which name two policies each. That ambiguity is what let the
@@ -327,16 +323,10 @@ adds a second `realtime` policy, so the expected hosted figure was **10 + 2 = 12
 `20261117174649` (#4839) drops `chat_notification_preferences_select_own`, so it was **8 + 2 = 10**.
 The promotion log records that migration as applied; the hosted catalog has not been re-read since
 2026-08-27 (unverified). `20261124203152` (#5933, not yet promoted) adds `auth_admin_can_read_chapters`,
-making it **9 + 2 = 11**. `20261211033614` (#7606, PROOF ONLY, not promoted) adds nine
-`resources_reader_select` policies, one each on `members`, `users`, `chapters`, `roles`,
-`chapter_groups`, `chapter_documents`, `chapter_document_folders`, `meetings` and `events`, making it
-**18 + 2 = 20**, the count the heading and the PGlite check carry now. They are `using (true)` for
-`resources_reader` alone, a server-side role no PostgREST request can assume (`authenticator` is not a
-member), so they widen nothing for a client; the PGlite checks exempt them as they do
-`supabase_auth_admin`'s (`SERVER_ONLY_ROLES` in `scripts/pglite/rls-smoke.mjs`). If Way B loses the
-pick they are dropped and these counts go back to 11.
+making it **9 + 2 = 11**. The
+`resources_reader` policies of `20261211033614` (#7606) are dropped again by `20261223031801`.
 
-The PGlite CI substrate sees **18**, every `public` one. The two absences are schema-gated rather
+The PGlite CI substrate sees **9**, every `public` one. The two absences are schema-gated rather
 than drift: `realtime.messages` needs a `realtime` schema PGlite does not have.
 `auth_admin_can_read_users`, `auth_admin_can_read_members` and (since #5933) `auth_admin_can_read_chapters`, created only inside
 `if exists (select 1 from pg_roles where rolname = 'supabase_auth_admin')`

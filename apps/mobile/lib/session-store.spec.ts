@@ -6,12 +6,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  */
 const phone = vi.hoisted(() => ({
   keychain: new Map<string, string>(),
+  /**
+   * The entries that answer on a locked phone. An entry gets this when it is
+   * added, and writing over it changes nothing: `SecItemUpdate` in
+   * expo-secure-store's `SecureStoreModule.swift`.
+   */
+  openWhileLocked: new Set<string>(),
   /** The app now running. Bumped by `launch`, so a dead app stays dead. */
   app: 0,
   calls: 0,
   /** The app dies as it makes this call. */
   dieAtCall: Number.POSITIVE_INFINITY,
   locked: false,
+  /** The phone locks as the app makes this call. */
+  lockAtCall: Number.POSITIVE_INFINITY,
+  /**
+   * What deleting an entry does on a phone locked to it. iOS doesn't say, and
+   * the native module ignores the answer.
+   */
+  deletesWhileLocked: false,
   /** An entry whose reads fail until something writes over it. */
   damaged: null as string | null,
   /** An entry the keychain says it wrote, and didn't. */
@@ -29,6 +42,7 @@ function keychainFor(app: number) {
   const call = async <T>(run: () => T): Promise<T> => {
     if (app !== phone.app) return new Promise<T>(() => {});
     phone.calls += 1;
+    if (phone.calls >= phone.lockAtCall) phone.locked = true;
     if (phone.calls >= phone.dieAtCall) return new Promise<T>(() => {});
     if (phone.delay) {
       await new Promise((resolve) => setTimeout(resolve, phone.delay!()));
@@ -36,9 +50,11 @@ function keychainFor(app: number) {
       await Promise.resolve();
     }
     if (app !== phone.app) return new Promise<T>(() => {});
-    if (phone.locked) throw new Error("User interaction is not allowed.");
     return run();
   };
+  const refuses = (key: string) =>
+    phone.locked && phone.keychain.has(key) && !phone.openWhileLocked.has(key);
+  const refused = () => new Error("User interaction is not allowed.");
   return {
     getItemAsync: (key: string) => {
       if (phone.hangNextRead) {
@@ -46,21 +62,39 @@ function keychainFor(app: number) {
         return new Promise<string | null>(() => {});
       }
       return call(() => {
+        if (refuses(key)) throw refused();
         if (phone.damaged === key) throw new Error("Could not decrypt.");
         return phone.keychain.get(key) ?? null;
       });
     },
-    setItemAsync: (key: string, value: string) =>
+    setItemAsync: (
+      key: string,
+      value: string,
+      options?: { keychainAccessible?: string },
+    ) =>
       call(() => {
+        if (refuses(key)) throw refused();
+        const added = !phone.keychain.has(key);
+        if (added && options?.keychainAccessible === "after first unlock") {
+          phone.openWhileLocked.add(key);
+        }
         if (phone.damaged === key) phone.damaged = null;
         if (phone.dropped !== key) phone.keychain.set(key, value);
       }),
+    // Never an error, also when the phone refused.
     deleteItemAsync: (key: string) =>
-      call(() => void phone.keychain.delete(key)),
+      call(() => {
+        if (refuses(key) && !phone.deletesWhileLocked) return;
+        phone.keychain.delete(key);
+        phone.openWhileLocked.delete(key);
+      }),
+    AFTER_FIRST_UNLOCK: "after first unlock",
+    WHEN_UNLOCKED: "when unlocked",
   };
 }
 
 vi.mock("react-native", () => ({
+  Platform: { OS: "ios" },
   AppState: {
     get currentState() {
       return phone.appState;
@@ -85,10 +119,11 @@ async function launch() {
   phone.app += 1;
   phone.calls = 0;
   phone.dieAtCall = Number.POSITIVE_INFINITY;
+  phone.lockAtCall = Number.POSITIVE_INFINITY;
   phone.listeners.clear();
   vi.resetModules();
   const app = phone.app;
-  vi.doMock("./secure-store", () => keychainFor(app));
+  vi.doMock("expo-secure-store", () => keychainFor(app));
   return (await import("./session-store")).sessionStore;
 }
 
@@ -107,13 +142,14 @@ const THIRD = `third ${"c".repeat(700)}`;
 const olderBuild = {
   write(value: string) {
     const count = Math.ceil(value.length / 600);
+    const put = (key: string, entry: string) => {
+      if (!phone.keychain.has(key)) phone.openWhileLocked.delete(key);
+      phone.keychain.set(key, entry);
+    };
     for (let index = 0; index < count; index += 1) {
-      phone.keychain.set(
-        `${KEY}.${index}`,
-        value.slice(index * 600, (index + 1) * 600),
-      );
+      put(`${KEY}.${index}`, value.slice(index * 600, (index + 1) * 600));
     }
-    phone.keychain.set(KEY, String(count));
+    put(KEY, String(count));
   },
   read(): string | null {
     const count = Number.parseInt(phone.keychain.get(KEY) ?? "", 10);
@@ -136,8 +172,12 @@ const olderBuild = {
 };
 
 beforeEach(() => {
+  // The last test's app is dead, whatever it was still saving.
+  phone.app += 1;
   phone.keychain.clear();
+  phone.openWhileLocked.clear();
   phone.locked = false;
+  phone.deletesWhileLocked = false;
   phone.damaged = null;
   phone.dropped = null;
   phone.hangNextRead = false;
@@ -210,6 +250,7 @@ describe("a save cut short", () => {
       }
       // The uncut one leaves the new session alone, in the older layout.
       expect(olderBuild.read()).toBe(third);
+      phone.keychain.delete(`${KEY}.moved`);
       expect(phone.keychain.size).toBe(1 + Math.ceil(third.length / 600));
     }
   }, 30_000);
@@ -225,6 +266,24 @@ describe("a save cut short", () => {
     }
     expect(left.at(-1)!.size).toBe(0);
   });
+
+  it("brings no other session back when a sign-out after it is cut short too", async () => {
+    olderBuild.write("old".repeat(300));
+    const once = await killedAtEveryCall(phone.keychain, async (store) => {
+      store.setItem(KEY, "new".repeat(300));
+    });
+    for (const keychain of once) {
+      phone.keychain = new Map(keychain);
+      const found = await (await launch()).getItem(KEY);
+      const twice = await killedAtEveryCall(keychain, async (store) => {
+        store.removeItem(KEY);
+      });
+      for (const after of twice) {
+        phone.keychain = after;
+        expect([found, null]).toContain(await (await launch()).getItem(KEY));
+      }
+    }
+  }, 30_000);
 
   it("leaves a first sign-in whole or not there", async () => {
     const left = await killedAtEveryCall(new Map(), async (store) => {
@@ -282,7 +341,12 @@ describe("older versions of the app", () => {
       olderBuild.write(THIRD);
       expect(await (await launch()).getItem(KEY)).toBe(THIRD);
 
+      olderBuild.remove();
+      expect(await (await launch()).getItem(KEY)).toBeNull();
+
       phone.keychain = new Map(keychain);
+      // Half replaced, it reads as signed out there: no sign-out to make.
+      if (olderBuild.read() === null) continue;
       olderBuild.remove();
       expect(await (await launch()).getItem(KEY)).toBeNull();
     }
@@ -382,6 +446,113 @@ describe("reads", () => {
   });
 });
 
+describe("a locked iPhone (#8771)", () => {
+  it("takes every save once the app has been opened with this build", async () => {
+    olderBuild.write(FIRST);
+    const store = await launch();
+    await store.getItem(KEY);
+    await settle();
+    expect(olderBuild.read()).toBe(FIRST);
+
+    phone.locked = true;
+    setAppState("background");
+    store.setItem(KEY, SECOND);
+    await settle();
+    store.setItem(KEY, THIRD);
+    await settle();
+    // The app dies without having been opened, and starts again still locked.
+    expect(await (await launch()).getItem(KEY)).toBe(THIRD);
+    expect(olderBuild.read()).toBe(THIRD);
+  });
+
+  it("moves a sign-in an older version made later, once a save shows it", async () => {
+    olderBuild.write(FIRST);
+    await (await launch()).getItem(KEY);
+    await settle();
+    // The phone goes back to an older version, and forward again.
+    olderBuild.remove();
+    olderBuild.write(FIRST);
+    const store = await launch();
+    await store.getItem(KEY);
+
+    phone.locked = true;
+    setAppState("background");
+    store.setItem(KEY, SECOND);
+    await settle();
+    expect(olderBuild.read()).toBe(FIRST);
+    phone.locked = false;
+    setAppState("active");
+    await settle();
+
+    phone.locked = true;
+    setAppState("background");
+    store.setItem(KEY, THIRD);
+    await settle();
+    expect(olderBuild.read()).toBe(THIRD);
+  });
+
+  it("moves an older build's sign-in once", async () => {
+    olderBuild.write(FIRST);
+    for (const expected of [true, false]) {
+      const store = await launch();
+      await store.getItem(KEY);
+      const read = phone.calls;
+      await settle();
+      expect(phone.calls > read).toBe(expected);
+    }
+  });
+
+  it.each([true, false])(
+    "loses no sign-in when it locks and the app dies during the move (deletes land: %s)",
+    async (deletesWhileLocked) => {
+      const [first, second, third] = [700, 100, 50].map((length, index) =>
+        String(index).repeat(length),
+      );
+      let runs = 0;
+      for (let lockAt = 1, done = false; !done; lockAt += 1) {
+        for (let dieAt = lockAt; ; dieAt += 1) {
+          phone.keychain = new Map();
+          phone.openWhileLocked.clear();
+          phone.locked = false;
+          phone.appState = "active";
+          phone.deletesWhileLocked = deletesWhileLocked;
+          olderBuild.write(first);
+          const store = await launch();
+          phone.lockAtCall = lockAt;
+          phone.dieAtCall = dieAt;
+          void store.getItem(KEY);
+          await settle();
+          if (phone.locked) setAppState("background");
+          store.setItem(KEY, second);
+          await settle();
+          store.setItem(KEY, third);
+          await settle();
+          runs += 1;
+          const { calls } = phone;
+          done = calls < lockAt;
+
+          phone.locked = false;
+          phone.appState = "active";
+          expect([first, second, third]).toContain(
+            await (await launch()).getItem(KEY),
+          );
+          if (calls < dieAt) break;
+        }
+      }
+      expect(runs).toBeGreaterThan(500);
+    },
+    60_000,
+  );
+
+  it("still guards what isn't the sign-in", async () => {
+    const store = await launch();
+    store.setItem("frapp.firstpaint.me", "profile");
+    await settle();
+    expect(phone.keychain.size).toBe(2);
+    expect(phone.openWhileLocked.size).toBe(0);
+  });
+});
+
 describe("a keychain that refuses", () => {
   it.each([KEY, `${KEY}.0`])(
     "one entry (%s) is repaired by the next sign-in",
@@ -413,6 +584,7 @@ describe("a keychain that refuses", () => {
 
   it("is waited on once a launch, and reported once", async () => {
     vi.useFakeTimers();
+    olderBuild.write(FIRST);
     phone.locked = true;
     const store = await launch();
     const reads = [store.getItem(KEY), store.getItem(KEY)];

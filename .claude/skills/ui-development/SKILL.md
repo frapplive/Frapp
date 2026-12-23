@@ -70,12 +70,14 @@ Before the PR opens:
    what stood in for it.
 2. **Try it at the extremes:** 150 members, 110 roles with names up to 28 characters, 60 channels,
    4,000 messages in one channel, and a web pane 375 px wide.
-3. **Sweep for the same problem.** Name it as a pattern, find every place on both apps, fix what this
+3. **Read it as someone else.** Once as a sorority member, and once as someone years in who is only
+   signing back in. No word, sample or picture should take them for a brother, or for new.
+4. **Sweep for the same problem.** Name it as a pattern, find every place on both apps, fix what this
    PR's screens own and file the rest, one issue per pattern.
-4. **Loading uses the shared `Skeleton`** (or `HoldContent` beside a shape of its own), so the click to
+5. **Loading uses the shared `Skeleton`** (or `HoldContent` beside a shape of its own), so the click to
    content time stays true, and a new read is in `scripts/request-budgets.json`
    ([`quality-gates.md` § Request budgets](../../../docs/ci-cd/quality-gates.md#request-budgets)).
-5. **Say it in the PR body** under **UI self-review**, in a few lines: the board and what differs from
+6. **Say it in the PR body** under **UI self-review**, in a few lines: the board and what differs from
    it, who looked and on what, the apps you borrowed from, where else the problem was, and any
    rulebook line you broke and why.
 

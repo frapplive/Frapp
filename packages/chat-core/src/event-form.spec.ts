@@ -44,8 +44,7 @@ import {
   type EventFormDraft,
 } from "./event-form";
 
-// Built on this device's clock, so each reads the same in any zone
-// (mobile-tests-tokyo included).
+// Built on this device's clock, so each reads the same in any zone.
 const now = new Date(2026, 11, 4, 14, 20);
 const officer = { now, setsRequirements: true };
 

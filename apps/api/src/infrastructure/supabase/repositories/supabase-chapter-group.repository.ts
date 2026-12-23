@@ -145,9 +145,8 @@ export class SupabaseChapterGroupRepository implements IChapterGroupRepository {
           .map((row) => row.group_id);
       }
     }
-    return readOnceShared(
-      `chapter_group_memberships:user:${chapterId}:${userId}`,
-      () => this.findGroupIdsForUserQuery(chapterId, userId),
+    return readOnceShared(sharedReadKeys.groupIdsOf(chapterId, userId), () =>
+      this.findGroupIdsForUserQuery(chapterId, userId),
     );
   }
 

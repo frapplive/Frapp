@@ -563,7 +563,7 @@ describe('TaskService', () => {
           due_date: '2099-03-15',
         }),
       ).rejects.toThrow(
-        "A repeating task can't be from a tier, role or pledge class yet.",
+        "A repeating task can't be from a tier, role or class yet.",
       );
     });
 

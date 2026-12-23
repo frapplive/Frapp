@@ -22,7 +22,7 @@ import { fileURLToPath } from "node:url";
 // and pins each of the three forms to the file it exists to catch.
 //
 // It needs the installed dependency-cruiser, so it runs in CI's
-// `dependency-cruiser` job (`npm run check:dep-cruiser:rules`), not with the
+// `lint-and-typecheck` job (`npm run check:dep-cruiser:rules`), not with the
 // dependency-free `scripts/ci/__tests__` suite.
 
 const REPO_ROOT = path.resolve(

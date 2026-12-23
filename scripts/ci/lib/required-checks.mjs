@@ -18,9 +18,7 @@
 // ── Required status checks ──────────────────────────────────────────────────
 // These must match check-run names exactly as reported on PRs.
 
-export const CI_CHECKS = [
-  // Shared packages compile.
-  "packages-build",
+const RUNNING_CHECKS = [
   // `npm run check:ui-rules`. ESLint and TypeScript are not here, whatever the
   // name says: `clean-checkout-typecheck` runs both, once (#8636);
   // `npm run build -w apps/api` (`nest build`, as the API image runs it);
@@ -30,6 +28,13 @@ export const CI_CHECKS = [
   // `@repo/formatting`, `@repo/org-archetypes`, `@repo/observability`,
   // `@repo/chapter-theme`, `@repo/theme` and `@repo/api-sdk` unit tests;
   // plus `npm run check:brand-assets`.
+  // Architectural boundaries (dependency-cruiser) against the shrink-only
+  // baseline in scripts/dependency-cruiser-known-violations.json
+  // (docs/ci-cd/quality-gates.md § dependency-cruiser). When `changes.api`
+  // matches, whose `api_reads` lists the registry (#7326): openapi.json +
+  // api-sdk freshness, and oasdiff compatibility with every shipped mobile build
+  // in apps/mobile/store/shipped-builds.json. Squawk over changed migrations is
+  // an advisory step in it.
   "lint-and-typecheck",
   // `docker build -f apps/api/Dockerfile .` — the API image compile path.
   // Skipped on a PR whose every file is outside what it reads (`changes.api`, #7326).
@@ -38,32 +43,24 @@ export const CI_CHECKS = [
   // whenever the job does (`.github/workflows/ci.yml`). Not unit tests alone.
   // Skipped on a PR whose every file is outside what it reads (`changes.api`).
   "api-tests",
-  // openapi.json + api-sdk freshness, and oasdiff compatibility with every
-  // shipped mobile build in apps/mobile/store/shipped-builds.json. Skipped on a
-  // PR outside `changes.api`, whose `api_reads` lists that registry (#7326).
-  "api-contract-check",
-  // Migration filename + promotion/rollback doc validation.
-  "migration-safety",
   // `check:expo-sdk-line` + mobile iOS production bundle (`expo export`, before
-  // any package build) + Vitest unit tests +
-  // `check:mobile-native-version` + `check:mobile-native-declarations` +
+  // any package build) + Vitest unit tests, then the same tests with
+  // TZ=Asia/Tokyo (#1058) + `check:mobile-native-version` + `check:mobile-native-declarations` +
   // `expo prebuild`. Skipped on a PR whose every file is outside what it reads
   // (`changes.mobile`).
   "mobile-validate",
-  // The mobile Vitest suite again with TZ=Asia/Tokyo (#1058), split out of
-  // mobile-validate to run beside it. Same `changes.mobile` gate. ROLLOUT: same
-  // caveat as secret-scan, plus one: with the up-to-date rule off nothing re-runs
-  // an open PR's CI, so a PR whose last run predates this job never reports it
-  // and needs `main` merged in (Update branch) once after the roster is applied.
-  "mobile-tests-tokyo",
   // `node --test` over `scripts/ci/__tests__/` (`npm run test:ci-scripts`),
   // covering the gate and deploy scripts under both `scripts/` and
   // `scripts/ci/`, plus every `*.test.sh` shell suite (#802). On a pull
   // request and in the merge queue its first step is the hold guard
   // (`scripts/ci/pr-hold-guard.mjs`, #7035): red while the pull request or an
-  // issue its body names carries `parked`.
-  "ci-scripts-tests",
-  // Secret scanning (gitleaks; ADR-17).
+  // issue its body names carries `parked`. Then the checks that install nothing:
+  // secret scanning (gitleaks; ADR-17), migration filenames and edits
+  // (`check:migration-safety`), and, when `changes.pglite` matches (its filter
+  // lists the seed, #7326), supabase/seed/chapter_directory.csv: canonical
+  // #RRGGBB colors, real archetypes, no duplicate natural keys (#840). The seed
+  // blocks because the accent engine turns a malformed hex into a plausible
+  // wrong color, not an error.
   // ROLLOUT: list a check in the PR that adds its job; listing writes nothing to
   // GitHub. Apply branch protection only after that PR merges and the job has run
   // green, or every open PR blocks on a context nobody reports. Applying is a
@@ -71,43 +68,29 @@ export const CI_CHECKS = [
   // read-only `npm run configure:branch-protection:verify` is a laptop step too,
   // and an agent session runs neither (docs/ops/github-branch-protection-runbook.md
   // § Prerequisites, which also covers the `--dry-run` separator trap). The notes below that say "same
-  // caveat as secret-scan" inherit this one.
-  "secret-scan",
+  // caveat as ci-scripts-tests" inherit this one.
+  "ci-scripts-tests",
   // ESLint + TypeScript over every workspace, the one job that runs them:
   // `npm ci && check-types && lint` with no prebuilt packages, so a regression
   // in turbo.json's `^build` dependency fails here. ROLLOUT: same caveat as
-  // secret-scan.
+  // ci-scripts-tests.
   "clean-checkout-typecheck",
   // npm audit gate (#618): any high/critical advisory not allowlisted in
   // scripts/npm-audit-allowlist.json fails. Path-gated on PRs and in the merge
-  // queue by `changes.deps` (#6571). ROLLOUT: same caveat as secret-scan.
+  // queue by `changes.deps` (#6571). ROLLOUT: same caveat as ci-scripts-tests.
   "dependency-audit",
-  // supabase/seed/chapter_directory.csv: canonical #RRGGBB colors, real
-  // archetypes, no duplicate natural keys (#840). Blocking because the accent
-  // engine turns a malformed hex into a plausible wrong color, not an error.
-  // Skipped on a PR outside the `pglite` filter, which lists the seed (#7326).
-  // ROLLOUT: same caveat as secret-scan.
-  "chapter-directory-seed",
   // apps/web + packages/hooks and chat-core, the only suite covering
   // packages/hooks. Path-gated by a job-level `if:`, which reports
   // Success when skipped, so it can still be required (ADR-15 amendment
-  // 2026-08-19). ROLLOUT: same caveat as secret-scan.
+  // 2026-08-19). ROLLOUT: same caveat as ci-scripts-tests.
   "web-tests",
   // Required only because the path-gated jobs need it: a job skipped for a
   // failed `needs:` parent reports `skipped`, which satisfies a required check,
   // so every parent of a required check must be required too (ADR-15 amendment
   // 2026-08-19). It always runs: its condition is on the filter step, not the job.
+  // It also warms the module and package caches for every other job; that part
+  // can't fail it.
   "changes",
-  // The signed-out pages (`/` and sign-in) render without horizontal scroll at
-  // 375px (#1152); since the flip (#6460) the app's own pages are held to it
-  // signed in, in `web-app-walk` below. No baseline and no pixels, so nothing to
-  // flake on (docs/ci-cd/quality-gates.md). ROLLOUT: same caveat as secret-scan.
-  "web-responsive-floor",
-  // The landing fold holds the reskin boards' geometry and reveal behaviour
-  // (#2368), measured against a production build because `next dev` never arms
-  // the reveals (apps/landing/playwright.config.ts). Same no-baseline lane as
-  // web-responsive-floor. ROLLOUT: same caveat as secret-scan.
-  "landing-fold",
   // The web app walked signed in on a real stack (a disposable Supabase, the
   // API, a production build): the sidebar's three pages, three channels, the
   // three pages under More and nine Settings pages show their content with
@@ -117,18 +100,20 @@ export const CI_CHECKS = [
   // apps/web/tests/visual/app-walk.spec.ts (#8054). It counts nothing, so it
   // has no baseline; the counts are `request-budget.spec.ts`'s, an advisory step
   // on the same stack.
-  // Path-gated on `changes.web` or `changes.api`. ROLLOUT: same caveat as
-  // secret-scan.
+  // Before the stack, on a web change: the signed-out pages (`/` and sign-in)
+  // render without horizontal scroll at 375px (#1152); since the flip (#6460) the
+  // app's own pages are held to it signed in, by the walk. On a landing change:
+  // the landing fold holds the reskin boards' geometry and reveal behaviour
+  // (#2368), measured against a production build because `next dev` never arms
+  // the reveals (apps/landing/playwright.config.ts). No baseline and no pixels in
+  // either, so nothing to flake on (docs/ci-cd/quality-gates.md).
+  // Path-gated on `changes.web`, `changes.api` or `changes.landing`. ROLLOUT: same caveat as
+  // ci-scripts-tests.
   "web-app-walk",
-  // Architectural boundaries (dependency-cruiser) against the shrink-only
-  // baseline in scripts/dependency-cruiser-known-violations.json
-  // (docs/ci-cd/quality-gates.md § dependency-cruiser). ROLLOUT: same caveat as
-  // secret-scan.
-  "dependency-cruiser",
   // Builds apps/web and apps/landing on a `npm ci --omit=dev` tree, the shape of
   // Vercel's production install; #1331 and #1372 reached production through
-  // that gap (#1371). Unfiltered by path, because `changes.web` does not cover
-  // apps/landing. ROLLOUT: same caveat as secret-scan. Applying is a human step
+  // that gap (#1371). Path-gated on `changes.web` or `changes.landing` (#8814).
+  // ROLLOUT: same caveat as ci-scripts-tests. Applying is a human step
   // with an admin PAT; so is the read-only
   // `npm run configure:branch-protection:verify`.
   "web-production-build",
@@ -139,14 +124,38 @@ export const CI_CHECKS = [
   // against two real Postgres connections (#4862) and `apps/web/lib/realtime/change-topics.spec.ts`
   // (#2593). Required since #2538.
   // Its `changes.pglite` filter must list every file the check reads, or a
-  // missed input merges green. ROLLOUT: same caveat as secret-scan.
+  // missed input merges green. ROLLOUT: same caveat as ci-scripts-tests.
   "pglite-migrations",
-  // NOT here on purpose: `migration-lock-safety` (Squawk, advisory, PR/push only),
-  // `api-integration-tests` (advisory, path-gated on `changes.api`, until Paul
+  // NOT here on purpose: `api-integration-tests` (advisory, path-gated on `changes.api`, until Paul
   // promotes it, #1568), `console-machine` (path-gated on `changes.console`,
   // Ubuntu 24.04 machine script check, #6610), and `main-caches` (cache-warming
   // on queue-tested `main` pushes only).
 ];
+
+/**
+ * Checks that were a job of their own until #8810, and the job that runs their
+ * steps now. Each took a machine for less than a minute of work, and GitHub runs
+ * 20 of our jobs at once. Branch protection still asks for these names, so
+ * ci.yml keeps each as a job that always skips, which reports Success. That is
+ * honest only while the job named here is required and runs the steps:
+ * moved-checks.test.mjs holds both.
+ *
+ * How to drop them, and in what order:
+ * docs/ops/github-branch-protection-runbook.md § Dropping the nine moved names.
+ */
+export const MOVED_CHECKS = {
+  "packages-build": "lint-and-typecheck",
+  "secret-scan": "ci-scripts-tests",
+  "migration-safety": "ci-scripts-tests",
+  "chapter-directory-seed": "ci-scripts-tests",
+  "dependency-cruiser": "lint-and-typecheck",
+  "api-contract-check": "lint-and-typecheck",
+  "mobile-tests-tokyo": "mobile-validate",
+  "web-responsive-floor": "web-app-walk",
+  "landing-fold": "web-app-walk",
+};
+
+export const CI_CHECKS = [...RUNNING_CHECKS, ...Object.keys(MOVED_CHECKS)];
 
 // Empty on purpose: no docs check is required, and a gate that only demands a
 // doc write must not come back (docs/ci-cd/docs-ci.md, #1597). Kept exported
@@ -162,14 +171,14 @@ export const DRIFT_CHECKS = [
   // production has already applied; the Supabase CLI refuses that outright
   // (#1373). It reads only introduced migrations, so a PR can always answer it
   // (docs/ops/database/drift-and-ordering.md). ROLLOUT: same caveat as
-  // secret-scan; a green run on a migration-free change proves only that the job
+  // ci-scripts-tests; a green run on a migration-free change proves only that the job
   // starts, and the evidence both projects are readable is the
   // `migration-snapshot.yml` publish summary (#2518).
   "migration-order",
   // The migrations a PR adds apply to a disposable stack rebuilt at production's
   // applied state, through the same CLI path as `run-migration.mjs`; production
   // is never contacted (#2518). Does real work only when the PR touches
-  // `supabase/migrations/**`. ROLLOUT: same caveat as secret-scan.
+  // `supabase/migrations/**`. ROLLOUT: same caveat as ci-scripts-tests.
   "migration-replay",
 ];
 
