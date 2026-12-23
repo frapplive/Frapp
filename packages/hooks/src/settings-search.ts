@@ -918,11 +918,12 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
   },
   {
     id: "pledge-class",
-    label: "Pledge class",
+    label: "Classes",
     area: "chapter",
-    section: "Pledge class",
+    section: "Classes",
     home: { page: "members", view: "classes" },
     keywords: [
+      "pledge class",
       "line",
       "class",
       "new member class",

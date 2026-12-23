@@ -96,6 +96,25 @@ export function directorySearchWords(
 }
 
 /**
+ * An empty list's line, by the name its own tab has, so a chapter that calls
+ * its Actives role "Sisters" reads "No sisters yet." (#8818).
+ */
+export function directoryEmptyWords(
+  dir: Pick<Directory, "labels" | "list">,
+): string {
+  switch (dir.list) {
+    case "alumni":
+      return WORDS.noAlumni;
+    case "all":
+      return WORDS.noneYet(WORDS.members);
+    case "new":
+      return WORDS.noNewMembers(dir.labels.newMembers);
+    default:
+      return WORDS.noneYet(dir.labels.actives);
+  }
+}
+
+/**
  * How a row of a list marks itself: in a ranking, whether it draws its
  * place (a tie draws it once, so the row above's place is passed in), its
  * place said aloud and the tie's words; in the give-a-role mode, what

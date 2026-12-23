@@ -16509,7 +16509,7 @@
             }
           },
           "404": {
-            "description": "That pledge class, class year or major no longer exists."
+            "description": "That class, class year or major no longer exists."
           },
           "410": {
             "description": "Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app."

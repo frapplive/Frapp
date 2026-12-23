@@ -14,12 +14,14 @@ import { firstNameOf } from "./name-parts";
 import { joinShortDate } from "./join-words";
 
 /**
- * The bid email's footer, in Paul's words (picked 2026-12-13, plan 365):
- * "This bid comes from the brothers of Northfield." Nothing asks for a
- * reply: a prospect texts the brother who gave the bid (Paul, 2026-12-14).
+ * The bid email's footer: "This bid comes from the members of Northfield."
+ * Paul picked the sentence on 2026-12-13 (plan 365) with "brothers", and on
+ * 2026-12-22 asked for no wording that assumes a fraternity (#8818). Nothing
+ * asks for a reply: a prospect texts the member who gave the bid (Paul,
+ * 2026-12-14).
  */
 export function bidEmailFooter(chapter: string): string {
-  return `This bid comes from the brothers of ${chapter}.`;
+  return `This bid comes from the members of ${chapter}.`;
 }
 
 /**
@@ -95,11 +97,17 @@ export const BID_WORDS = {
   /** The bid email's subject: "Northfield is offering you a bid". */
   emailSubject: (chapter: string) => `${chapter} is offering you a bid`,
   /**
-   * The email's line: "Leo, the brothers you met at rush saved you a room in
-   * the Spring 2027 class." Without a class: "…saved you a room."
+   * The email's line: "Leo, the people you met at Northfield saved you a room
+   * in the Spring 2027 class." Without a class: "…saved you a room."; with no
+   * chapter name to say, "the people you met". Never "brothers" or "rush": a
+   * sorority and a co-ed chapter send this email too (#8818).
    */
-  emailLine: (firstName: string | null, className: string | null) =>
-    `${firstName ? `${firstName}, the` : "The"} brothers you met at rush saved you a room${className ? ` in the ${className} class` : ""}.`,
+  emailLine: (
+    firstName: string | null,
+    chapter: string | null,
+    className: string | null,
+  ) =>
+    `${firstName ? `${firstName}, the` : "The"} people you met${chapter ? ` at ${chapter}` : ""} saved you a room${className ? ` in the ${className} class` : ""}.`,
   /** The email's one button, and the bid page's eyebrow action. */
   openBid: "Open your bid",
   /**
@@ -126,11 +134,15 @@ export const BID_WORDS = {
   /** The bid page's title: "Leo, your room is ready." */
   readyTitle: (firstName: string | null) =>
     firstName ? `${firstName}, your room is ready.` : "Your room is ready.",
-  /** Signed out: "Sign in with your rush email, l•••@state.edu". */
+  /**
+   * Signed out: "Sign in with l•••@state.edu". The chapter's word for
+   * recruitment is never said to a prospect, so its email for them is "the
+   * email the chapter has for you" (the form's, or one an officer typed).
+   */
   signInWith: (masked: string | null) =>
     masked
-      ? `Sign in with your rush email, ${masked}`
-      : "Sign in with your rush email",
+      ? `Sign in with ${masked}`
+      : "Sign in with the email the chapter has for you",
   /** Signed in: "You have a bid, Leo." (`M-Bid` 2). */
   haveBid: (firstName: string | null) =>
     firstName ? `You have a bid, ${firstName}.` : "You have a bid.",
@@ -192,7 +204,7 @@ export const BID_WORDS = {
       .join(" · "),
   /** After Yes: the seat waits for the email the chair wrote down. */
   confirmedTitle: "Your room is waiting.",
-  confirmedLine: "Sign in with the email you gave at rush to move in.",
+  confirmedLine: "Sign in with the email the chapter has for you to move in.",
   moveIn: "Move in",
   /** After That wasn't me. */
   disownedTitle: "Thanks for telling us.",
@@ -226,8 +238,8 @@ export const BID_WORDS = {
    */
   askReopenHint: (extender: string | null) =>
     extender
-      ? `${first(extender)} can reopen it from the chapter's Recruitment page. Ask them the way you met at rush.`
-      : "The chapter's recruitment chair can reopen it from Recruitment. Ask them the way you met at rush.",
+      ? `${first(extender)} can reopen it. Ask them directly.`
+      : "The chapter can reopen it. Ask a member you know there.",
 
   /** After saying no, or a link already answered no. */
   saidNo: (chapter: string) => `You said no to ${chapter}.`,
@@ -240,8 +252,8 @@ export const BID_WORDS = {
   noneTitle: "No open bids",
   noneLine: (email: string | null) =>
     email
-      ? `There are no open bids for ${email}. A bid goes to the email you gave at rush.`
-      : "There are no open bids for this account. A bid goes to the email you gave at rush.",
+      ? `There are no open bids for ${email}. A bid goes to the email the chapter has for you.`
+      : "There are no open bids for this account. A bid goes to the email the chapter has for you.",
   /** Your other open bids, when the account has more than one. */
   otherBids: "Your other bids",
   /** The link opens no bid (the API's 404 says the same). */
@@ -249,7 +261,7 @@ export const BID_WORDS = {
   goneLine:
     "Open the newest email from the chapter, or ask them to send it again.",
   /** Wrong account's way out. */
-  signInRush: "Sign in with your rush email",
+  signInRush: "Sign in with another email",
   acceptFailed: "Couldn't accept.",
   declineFailed: "Couldn't send your answer.",
 
@@ -257,8 +269,8 @@ export const BID_WORDS = {
   wrongAccountTitle: "Wrong account",
   wrongAccountLine: (masked: string | null) =>
     masked
-      ? `This bid is for ${masked}. Sign in with that email, or ask the chair to send it to this one.`
-      : "This bid is for another email. Sign in with your rush email, or ask the chair.",
+      ? `This bid is for ${masked}. Sign in with that email, or ask the chapter to send it to this one.`
+      : "This bid is for another email. Sign in with that one, or ask the chapter to send it to this one.",
 
   /** Joined: "Welcome home, Leo." */
   welcomeHome: (name: string | null) =>

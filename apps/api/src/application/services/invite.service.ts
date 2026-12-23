@@ -164,6 +164,13 @@ export function inviteStatus(invite: Invite, now = new Date()): InviteStatus {
 export const NO_BASE_ROLE_JOIN_BODY = 'No base role yet';
 
 /**
+ * The same notice for everyone else. Not "New member": the person may be a
+ * senior or a grad only now getting on Frapp, and New Member is a role
+ * (#8818).
+ */
+export const JOIN_BODY = 'Now in the chapter on Frapp';
+
+/**
  * What the invite's sender is told when someone joins with it (#5625): their
  * own invite, so it says so, rather than the officers' "<name> joined".
  */
@@ -1772,10 +1779,8 @@ export class InviteService {
         );
         if (recipients.length === 0) return;
         await this.notificationService.notifyMembers(chapterId, recipients, {
-          title: name ? `${name} joined` : 'A new member joined',
-          body: needsBase
-            ? NO_BASE_ROLE_JOIN_BODY
-            : 'New member of the chapter',
+          title: name ? `${name} joined` : 'Someone joined',
+          body: needsBase ? NO_BASE_ROLE_JOIN_BODY : JOIN_BODY,
           priority: 'NORMAL',
           category: 'members',
           data,

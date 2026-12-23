@@ -215,7 +215,7 @@ describe("DirectoryPage", () => {
     ).toBeInTheDocument();
     const lists = screen.getByRole("tablist", { name: "Lists" });
     expect(
-      within(lists).getByRole("tab", { name: /Actives/ }),
+      within(lists).getByRole("tab", { name: /Members/ }),
     ).toHaveTextContent("47");
     expect(
       within(lists).getByRole("tab", { name: /Alumni/ }),
@@ -723,7 +723,7 @@ describe("DirectoryPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("lists a search's actives and alumni apart", () => {
+  it("lists a search's members and alumni apart", () => {
     state.dir = directory({
       search: {
         ...directory().search,
@@ -735,7 +735,7 @@ describe("DirectoryPage", () => {
       },
     });
     render(<DirectoryPage />);
-    expect(screen.getAllByText("Actives")).toHaveLength(2);
+    expect(screen.getAllByText("Members")).toHaveLength(2);
     expect(screen.getAllByText("Alumni")).toHaveLength(2);
     expect(
       screen.getByRole("button", { name: "Cole Hartman" }),

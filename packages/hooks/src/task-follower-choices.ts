@@ -32,6 +32,8 @@ export interface FollowerChoice {
   entry: string;
   kind: TaskFollowerKind;
   name: string;
+  /** Its kind's heading, a class's in the chapter's own word. */
+  heading: string;
   /** How many active members it reaches now. */
   count: number;
 }
@@ -39,12 +41,13 @@ export interface FollowerChoice {
 /**
  * Each kind's heading, in the order the choices list them. A group here is
  * only ever a pledge class: a class year or a major is left out (above), and
- * manual groups are gone (#6290, #6317).
+ * manual groups are gone (#6290, #6317). "Classes" is for a caller with no
+ * chapter to read its word from.
  */
 export const FOLLOWER_HEADINGS: Readonly<Record<TaskFollowerKind, string>> = {
   tier: "Tiers",
   role: "Roles",
-  group: "Pledge classes",
+  group: "Classes",
 };
 
 /** The viewer's choices: their tiers, then roles, then groups. */
@@ -62,6 +65,8 @@ export function followerChoices(
      * which open nothing (`groupKindOpensChannels`).
      */
     groups: readonly WhoGroupSource[] | null;
+    /** The chapter's own word for a class (`useClassWords`). */
+    classTerm?: string;
   },
 ): FollowerChoice[] {
   const viewer = directory.people.find((person) => person.isViewer)?.userId;
@@ -88,6 +93,7 @@ export function followerChoices(
       entry: taskFollowerEntry(kind, id),
       kind,
       name,
+      heading: (kind === "group" && reads.classTerm) || FOLLOWER_HEADINGS[kind],
       count: memberIds.length,
     });
   };
@@ -129,6 +135,7 @@ export function listedFollowers(
       entry: value,
       kind: parsed.kind,
       name: currentName?.trim() || TASK_FOLLOWER_COPY.deleted,
+      heading: FOLLOWER_HEADINGS[parsed.kind],
       count: 0,
     },
   ];
@@ -156,8 +163,8 @@ export function fromPickerOptions(
       label: choice.name,
       detail:
         choice.count > 0
-          ? `${FOLLOWER_HEADINGS[choice.kind]} · ${choice.count}`
-          : FOLLOWER_HEADINGS[choice.kind],
+          ? `${choice.heading} · ${choice.count}`
+          : choice.heading,
     })),
   ];
 }

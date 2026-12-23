@@ -32,7 +32,7 @@ export const GROUPS_GONE =
  * up to date.
  */
 export const GROUP_NOT_FOUND =
-  'That pledge class, class year or major no longer exists.';
+  'That class, class year or major no longer exists.';
 
 /**
  * The channel rule for a pledge class's members: when a channel or category

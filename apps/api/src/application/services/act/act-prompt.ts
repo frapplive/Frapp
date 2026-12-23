@@ -1,5 +1,6 @@
 import type { TaskProofKind } from '@repo/validation';
 import { z } from 'zod';
+import { AI_A_CHAPTER } from '#domain/utils/ai-chapter-words';
 
 /**
  * The acting agent's two prompts (#718). Bump a version when its text
@@ -15,7 +16,7 @@ import { z } from 'zod';
  * it picks, so nothing anyone else wrote can pick.
  */
 
-export const ACT_PLAN_PROMPT_VERSION = 'act.plan@v5';
+export const ACT_PLAN_PROMPT_VERSION = 'act.plan@v6';
 export const ACT_MATCH_PROMPT_VERSION = 'act.match@v1';
 
 /** The answer for "none of the actions fits". */
@@ -27,7 +28,7 @@ export function actPlanSystem(
   timeZone: string,
 ): string {
   return [
-    'You turn one request from an officer of a fraternity or sorority chapter into at most one action in their chapter app.',
+    `You turn one request from an officer of ${AI_A_CHAPTER} into at most one action in their chapter app.`,
     `You are given the request and the actions this officer may take. Pick the one action the request asks for. If the request asks for something that is not on the list, or is a question, answer with the action "${ACT_NO_ACTION}".`,
     'Fill in only what the officer said. Use null for anything they did not say. Never invent a name, a date, a time, an amount or a reason.',
     'people: the people or roles the action is for, each name exactly as the officer wrote it. Use "me" when they mean themself. Empty when they named nobody.',

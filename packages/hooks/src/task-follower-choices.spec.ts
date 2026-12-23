@@ -73,11 +73,44 @@ const directory = buildWhoDirectory({
 describe("followerChoices", () => {
   it("lists the viewer's tiers, roles and groups, each with its count", () => {
     expect(followerChoices(directory, { roles, groups })).toEqual([
-      { entry: "tier:t-exec", kind: "tier", name: "Exec board", count: 2 },
-      { entry: "role:chaplain", kind: "role", name: "Chaplain", count: 1 },
-      { entry: "role:pres", kind: "role", name: "President", count: 1 },
-      { entry: "group:g-phil", kind: "group", name: "Philanthropy", count: 2 },
+      {
+        entry: "tier:t-exec",
+        kind: "tier",
+        name: "Exec board",
+        count: 2,
+        heading: "Tiers",
+      },
+      {
+        entry: "role:chaplain",
+        kind: "role",
+        name: "Chaplain",
+        count: 1,
+        heading: "Roles",
+      },
+      {
+        entry: "role:pres",
+        kind: "role",
+        name: "President",
+        count: 1,
+        heading: "Roles",
+      },
+      {
+        entry: "group:g-phil",
+        kind: "group",
+        name: "Philanthropy",
+        count: 2,
+        heading: "Classes",
+      },
     ]);
+  });
+
+  it("heads the classes with the chapter's own word (#8818)", () => {
+    const choices = followerChoices(directory, {
+      roles,
+      groups,
+      classTerm: "Line",
+    });
+    expect(choices.at(-1)?.heading).toBe("Line");
   });
 
   it("offers nothing before the viewer is known", () => {
