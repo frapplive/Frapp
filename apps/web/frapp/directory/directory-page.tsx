@@ -69,6 +69,7 @@ import { InviteDialog } from "./invite-dialog";
 import { InvitedList } from "./invited-list";
 import { useMyLinkItem } from "./my-link";
 import { ProfilePane } from "../profile/profile-pane";
+import { SchoolSection } from "../council/school-section";
 import { MemberPopout } from "../chat/member-popout";
 import { MemberRows, type MemberColumns } from "./member-rows";
 import { OfficeList } from "./office-list";
@@ -607,6 +608,7 @@ function ListBody({
     <>
       {tools}
       {body}
+      {dir.council && !dir.search.on ? <SchoolSection /> : null}
     </>
   );
 }

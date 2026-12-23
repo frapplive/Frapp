@@ -13,7 +13,8 @@ export const AUTH_ROUTES = ["/sign-in"];
  * and its pages outside it that an account reaches (joining, the welcome,
  * Start a council, bid night, founding a chapter). Not sign-in, the public
  * pages (`/f/<slug>`, `/withdraw`, `/recruitment/confirm`), the bid page
- * (`/bid`, which asks for a sign-in itself) or `/desktop-sign-in`. The old
+ * (`/bid`) and the school's (`/school`), which ask for a sign-in themselves,
+ * or `/desktop-sign-in`. The old
  * app's addresses whose job moved never reach the proxy: `next.config.js`
  * redirects them first (`frapp/flip-map.js`). `tests/proxy.spec.ts` holds
  * every page of the shell to this list.

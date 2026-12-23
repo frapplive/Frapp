@@ -34,6 +34,7 @@ export const ROUTE_WORDS: ReadonlySet<string> = new Set([
   "profile",
   "recruitment",
   "rush",
+  "school",
   "settings",
   "setup",
   "sign-in",

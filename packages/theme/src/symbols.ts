@@ -58,6 +58,8 @@ export const SYMBOLS = {
   photos: "images",
   recruitment: "handshake",
   council: "landmark",
+  // Someone at the school a council shares with (#8827).
+  school: "graduation-cap",
   settings: "settings",
   news: "gift",
   notifications: "bell",

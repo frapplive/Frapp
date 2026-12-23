@@ -9,6 +9,7 @@ import { bidEmail } from './bid.email';
 import { interestFormCodeEmail } from './interest-form-code.email';
 import { interestFormPushedUpEmail } from './interest-form-pushed-up.email';
 import { councilFormReceiptEmail } from './council-form-receipt.email';
+import { councilSchoolShareEmail } from './council-school-share.email';
 import { interestFormReceiptEmail } from './interest-form-receipt.email';
 import { inviteEmail } from './invite.email';
 import { schoolCodeEmail } from './school-code.email';
@@ -23,6 +24,14 @@ const bid = {
   className: 'Spring 2027',
   expiresAt: '2027-02-15T17:00:00.000Z',
   extenderFirstName: 'Dev',
+};
+
+const schoolShare = {
+  to: 'fsl@northfield.edu',
+  councilName: 'Interfraternity Council',
+  sharedBy: 'Jordan Reyes',
+  pieces: ['numbers' as const, 'names' as const, 'joined' as const],
+  pageUrl: 'https://app.frapp.live/school',
 };
 
 /** Every email, with the chapter that sends it (null: none does). */
@@ -136,6 +145,7 @@ const emails = [
     null,
   ],
   ['council approved', councilDecisionEmail(decision), null],
+  ['council school share', councilSchoolShareEmail(schoolShare), null],
 ] as const;
 
 describe('the onboarding emails in the new look (#6566)', () => {
@@ -366,5 +376,14 @@ describe('the onboarding emails in the new look (#6566)', () => {
     );
     expect(asked.subject).toBe("We couldn't confirm your council");
     expect(asked.text).toContain('is still pending. Send us');
+  });
+
+  it('tells a school address who shared what, and which address opens it', () => {
+    const { subject, text } = renderEmail(councilSchoolShareEmail(schoolShare));
+    expect(subject).toBe('Interfraternity Council shared its page with you');
+    expect(text).toContain(
+      'Jordan Reyes added you. You can see numbers, names and who joined. Sign in with this address, fsl@northfield.edu.',
+    );
+    expect(text).toContain('Open: https://app.frapp.live/school');
   });
 });

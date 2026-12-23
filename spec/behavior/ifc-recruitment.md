@@ -380,6 +380,26 @@ Built for the web and the phone in #8802 (2026-12-23). One form for the whole co
 
 The box and what is stored are the chapter form's.
 
+### The school's page
+
+Built for the web and the phone in #8827 (2026-12-23). A council adds an address at its school, ticks what it may see, and that person reads one page.
+
+**Adding an address,** from The school on the council's People, with `council:recruitment_manage`
+- It must be on one of the school's verified domains. That shows it belongs to someone at the school, not that they're staff, so the officer who adds it is the check on who it is.
+- **The ticks** are sign-up numbers, candidates' names and class, and with the names their school emails, phone numbers, the chapter each joined, and the forms and chapters picked. Beside them: the council's chapters, with or without each one's numbers, and its officers. A new address starts on the numbers and the chapters, with nobody's name.
+- A council that doesn't recruit is offered its chapters and officers only.
+- **What they see** is drawn from the council's own list as the ticks change. It says a phone number is on file and never shows it.
+- A council holds up to 20 addresses. One waiting for approval can add them, and the email goes once it's approved.
+- Changing the ticks changes the page at once and sends no email. Stopping closes the page at once.
+
+**Their page,** at `/school`
+- They sign in with that address, by any of Frapp's ways in, and join nothing. A Frapp account made this way belongs to no chapter.
+- It shows the season the council's Recruitment opens on, one list at a time, and downloads the list on show. Someone two councils share with picks between them.
+- Every candidate shown by name, there or on the council's preview, is logged as read, as the council's own list is.
+- It never holds bids, a withdrawn sign-up, or anything private to a chapter.
+
+**In PostHog,** keyed by the council, with how many pieces and whether names or contact details are among them, never an address or a name: `council-school-shared`, `council-school-share-changed`, `council-school-share-stopped`, `council-school-share-emailed` and `council-school-page-opened`.
+
 ## The chapter Rush module
 
 Before #5924, recruitment ran through chat only: the slash commands and the candidate card ([`rush.md`](rush.md)). This adds (the pipeline, candidate page and dashboard are built as of #5973, 2026-11-24):
@@ -758,7 +778,7 @@ A holder of `council:recruitment_reports` exports these for each season, as CSV 
 | New member rosters | Per chapter: name, email, school-supplied student ID and acceptance date for each accepted PNM. We expect offices to want these for new-member and hazing-prevention reporting. That's an assumption, not checked with a school |
 | Acknowledgements and reports | Which chapters acknowledged the rules, and the violation reports |
 
-The school office's role sees the same reports in the app.
+The school reads what the council ticks for it on [its own page](#the-schools-page). These reports aren't built.
 
 ## The PNM's own view
 

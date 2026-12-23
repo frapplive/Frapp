@@ -79,6 +79,7 @@ import type {
   ChatSidebarPreferences,
   ChatThreadFollow,
   ClaimedCouncilReviewMail,
+  ClaimedCouncilSchoolMail,
   ClassMemberOrder,
   CorpusCandidate,
   CorpusSource,
@@ -87,6 +88,7 @@ import type {
   CouncilRecruitmentSeason,
   CouncilReview,
   CouncilReviewFacts,
+  CouncilSchoolShareRow,
   DecideCouncilReviewResult,
   DiscordAuthorLink,
   DiscordOAuthState,
@@ -322,6 +324,7 @@ export interface Database {
       council_pnm_access_log: TableDefinition<CouncilPnmAccessLogRow>;
       council_recruitment_seasons: TableDefinition<CouncilRecruitmentSeason>;
       council_reviews: TableDefinition<CouncilReview>;
+      council_school_shares: TableDefinition<CouncilSchoolShareRow>;
       discord_author_links: TableDefinition<DiscordAuthorLink>;
       discord_oauth_states: TableDefinition<DiscordOAuthState>;
       event_agenda_suggestion_runs: TableDefinition<EventAgendaSuggestionRun>;
@@ -804,6 +807,10 @@ export interface Database {
         Args: { p_limit: number; p_council_id?: string };
         Returns: ClaimedCouncilReviewMail[];
       };
+      claim_council_school_mail: {
+        Args: { p_limit: number; p_share_id?: string };
+        Returns: ClaimedCouncilSchoolMail[];
+      };
       /**
        * `20261113040008` (#3322) — Google Calendar connections to sync or
        * clean up next, each leased; `returns setof google_calendar_connections`.
@@ -960,6 +967,14 @@ export interface Database {
       council_review_facts: {
         Args: { p_council_id: string };
         Returns: CouncilReviewFacts | null;
+      };
+      council_school_list: {
+        Args: {
+          p_council_id: string;
+          p_actor_user_id: string;
+          p_fields: string[];
+        };
+        Returns: Json;
       };
       /**
        * `20261202161540` (#6449) — `returns jsonb`. Makes a folder inside
