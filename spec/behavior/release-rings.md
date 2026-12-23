@@ -29,7 +29,7 @@ The first line that fits decides:
 - The app reads the ring at launch and whenever it changes. If it is on the other ring's channel, it downloads that channel's newest update, which then runs like any other: on the next launch, on a return after ten minutes away, or when the member presses Restart to update. A change of ring never restarts the app.
 - The app changes ring at most once a launch. A ring that changes again waits for the next one.
 - If beta has no update for the installed version, the app stays on stable and tries again the next time it is opened. Going back to stable always works: with no update there, the app runs the build from the store, as every stable phone does.
-- The move back works from any build on either ring, because every deploy gives both channels an update and the code that follows the ring is in both. The one exception is a phone sent back to a store build older than that code: it stays on beta's channel until beta's next update.
+- The move back works from any build on either ring, because the code that follows the ring is in both. The one exception is a phone sent back to a store build older than that code: it stays on beta's channel until beta's next update. Stable's channel gets its updates when a release is promoted ([§ Releasing](#releasing)).
 - Frapp Staging, development builds and Expo Go have no ring.
 - Errors in Sentry carry the running channel as `expo.updates.channel`, and usage events in PostHog as `app_update_channel`.
 
@@ -38,6 +38,32 @@ The first line that fits decides:
 - The foot of Settings says which version the app is, such as **Frapp 0.52.0**, on web and phone. It is the release's own number, so a bug report can name it.
 - A member on beta has a **Beta** tag beside it. Nobody else sees the word.
 - Staging and local builds have no number to show, so they have no line unless the member is on beta.
+
+## Releasing
+
+- **Every merge ships to beta.** Deploy production puts the new API live for everyone, watches it for ten minutes, and only then gives the build to beta: the web app, the phones' update and the desktop app's beta channel. Stable's apps don't move. The deploy is tagged `vX.Y.Z`.
+- **Promote** is the owner's click that gives stable what beta runs now, or an earlier release beta has had. It moves the web app, the landing site, the phones and the desktop app, builds nothing, and tags the release `stable/vX.Y.Z`. Its summary says what stable gets, and beta's new errors, before the owner approves.
+- Stable never gets a build that beta hasn't run, or one that was rolled back.
+- **One API serves both rings.** So a change to the API must keep working for the app stable members have, on the web as well as the phone. `check:api-breaking:shipped` compares each change with the release stable runs and the one it would go back to, and blocks one that would break them.
+- The desktop app is a window on the web app, so its ring is the web app's. Its own shell has a beta channel, which a member turns on in the app's menu.
+
+## Going back
+
+**Roll back** is one workflow for all of it, on the owner's click. It moves things to a release that already shipped, so it builds nothing.
+
+| Choice | What goes back |
+| --- | --- |
+| `api` | The API, for everyone, and the apps of each ring that would then be newer than it |
+| `beta` | Beta's web app and phones |
+| `stable` | Stable's web app, landing site and phones |
+
+- It goes to the release before the one running, or to an older one named in `to`. Run twice, it goes back twice. A release that was taken back is never picked again by itself.
+- When the API doesn't answer, nothing can say what it runs, so `api` needs a release in `to`.
+- A run that stopped half way is finished by running it again with the same release in `to`.
+- `api` also takes a newer release in `to`, to undo going back too far.
+- The next merge would deploy over an `api` or `beta` rollback. So would a deploy already running. The run moves everything first, then fails until `PRODUCTION_AUTO_DEPLOY` is `off` and no deploy is running.
+- The database stays as it is. Every deploy proves that the build it replaces starts on the new database, so one release back is safe to start; further back is not proven, and the run says so before the owner approves.
+- The desktop app stays as it is: an installed copy never takes an older version ([`desktop-releases.md`](../../docs/ops/deployment/desktop-releases.md#promoting-staging-and-pulling-a-release)).
 
 ## Setting a ring
 

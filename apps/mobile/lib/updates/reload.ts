@@ -41,7 +41,7 @@ export function updatesEnabled(): boolean {
 
 /**
  * Ask the server for a newer update and download it. True when there was one.
- * A roll-back-to-embedded directive (the "Roll back the app update" workflow)
+ * A roll-back-to-embedded directive (from the "Roll back" workflow)
  * reports `isAvailable: false`, and is fetched like an update.
  */
 export async function checkAndFetchUpdate(): Promise<boolean> {

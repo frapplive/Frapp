@@ -18,12 +18,12 @@
 //   desktop/latest.yml, latest-mac.yml, latest-linux.yml               what every other app reads
 //   desktop/hold.json                                                  a wrapper pulled back by hand
 //
-// A feed names its files by bare filename, so it resolves beside itself. Two
+// A feed names its files by bare filename, so it resolves beside itself. Three
 // actions:
 //
 //   release  uploads the signed files, keeps the release's feeds and record,
 //            and points the beta channel at it (`--channels beta,latest`:
-//            both, which is what the automatic releases do, #6409). A
+//            both, which is what Frapp Staging's automatic releases do, #6409). A
 //            version's files are never replaced once a channel names it;
 //            until then a run that died partway is run again over them.
 //            Channels are always given the kept feed, never the run's own,
@@ -33,10 +33,12 @@
 //            feeds. That is the promotion to everyone (same files, nothing
 //            rebuilt or signed again) and also how a bad release is pulled:
 //            point the channel back at the one before. `--percent` offers it
-//            to that percentage of installs first. Moving `latest` back puts
+//            to that percentage of installs first. Moving a channel back puts
 //            the wrapper it moved away from on hold, so the automatic
-//            releases don't put it straight back (#6409); pointing `latest`
+//            releases don't put it straight back (#6409); pointing a channel
 //            at that wrapper again lifts the hold.
+//   promote  gives everyone, on each OS, the version beta offers when it is
+//            newer and not on hold. The Promote workflow runs it (#7341).
 //
 // `--platforms mac`, `windows` or `linux` does either action for one OS only:
 // its files and its feed, leaving the other OSes' installs where they are.
@@ -60,6 +62,7 @@
 // Usage:
 //   node scripts/ci/desktop-publish.mjs release [--platforms all|found|mac|windows|linux|windows,linux] [--channels beta,latest]
 //   node scripts/ci/desktop-publish.mjs point --channel latest --version 0.2.0 [--percent 20] [--platforms mac]
+//   node scripts/ci/desktop-publish.mjs promote
 //
 // Unit tests: `scripts/ci/__tests__/desktop-publish.test.mjs`.
 
@@ -326,12 +329,12 @@ export async function channelVersions(gcloud, bucket, feeds) {
 }
 
 /**
- * What `latest` gives everyone on the OS `feed` stands for: `{ version,
+ * What `channel` offers on the OS `feed` stands for: `{ version,
  * fingerprint }`, either null when there is no release, or none recorded (one
  * from before #6409).
  */
-export async function offeredWrapper(gcloud, bucket, feed) {
-  const text = await readObject(gcloud, bucket, `${PREFIX}/${channelFeedName(feed, "latest")}`);
+export async function offeredWrapper(gcloud, bucket, feed, channel = "latest") {
+  const text = await readObject(gcloud, bucket, `${PREFIX}/${channelFeedName(feed, channel)}`);
   const version = text === null ? null : feedVersion(text);
   const kept = version === null ? null : await readObject(gcloud, bucket, `${PREFIX}/feeds/${version}/wrapper.json`);
   return { version, fingerprint: kept === null ? null : readRecord(kept).fingerprint };
@@ -431,10 +434,10 @@ export async function release({
 /**
  * Points a channel at a published version, optionally to a share of installs.
  *
- * Moving `latest` to an older version than it offers is a pull-back: the
+ * Moving a channel to an older version than it offers is a pull-back: the
  * wrapper it moved away from goes on hold (`hold.json`), so the automatic
  * releases, which would otherwise see "this wrapper isn't out" and put it
- * back, leave it alone until it changes. Pointing `latest` at that wrapper
+ * back, leave it alone until it changes. Pointing a channel at that wrapper
  * again lifts the hold.
  */
 export async function point({
@@ -458,7 +461,7 @@ export async function point({
     for (const name of feedsFor(platforms)) {
       const text = await gcloud(["cat", `gs://${bucket}/${PREFIX}/feeds/${version}/${name}`]);
       if (feedVersion(text) !== version) throw new Error(`The kept ${name} for ${version} names another version.`);
-      if (channel === "latest") before.push(await offeredWrapper(gcloud, bucket, name));
+      before.push(await offeredWrapper(gcloud, bucket, name, channel));
       const file = path.join(dir, name);
       writeFileSync(file, withStaging(text, staging));
       steps.push({
@@ -467,11 +470,11 @@ export async function point({
         cacheControl: FEED_CACHE,
       });
     }
-    const hold = channel === "latest" ? await holdChange({ gcloud, bucket, version, before, dir }) : null;
+    const hold = await holdChange({ gcloud, bucket, version, before, dir });
     for (const step of steps) await upload(gcloud, bucket, step, log);
     if (hold?.put) {
       await upload(gcloud, bucket, hold.put, log);
-      log(`::notice::Wrapper ${hold.fingerprint} is on hold: automatic releases leave it alone until it changes, or latest is pointed at it.`);
+      log(`::notice::Wrapper ${hold.fingerprint} is on hold: automatic releases leave it alone until it changes, or a channel is pointed at it.`);
     }
     if (hold?.lift) {
       log(`rm   gs://${bucket}/${HOLD}`);
@@ -486,9 +489,9 @@ export async function point({
 }
 
 /**
- * What pointing `latest` at `version` does to the hold: `{ put, fingerprint }`
+ * What pointing a channel at `version` does to the hold: `{ put, fingerprint }`
  * when it moves back from a recorded wrapper, `{ lift: true }` when it gives
- * everyone the held wrapper again, otherwise null.
+ * out the held wrapper again, otherwise null.
  */
 async function holdChange({ gcloud, bucket, version, before, dir }) {
   const back = before.find((now) => now.version !== null && compareVersions(now.version, version) > 0);
@@ -504,13 +507,36 @@ async function holdChange({ gcloud, bucket, version, before, dir }) {
   return kept !== null && readRecord(kept).fingerprint === held ? { lift: true } : null;
 }
 
+/** Gives everyone what beta offers, OS by OS. One OS failing never holds back the others. */
+export async function promote({ bucket, gcloud, log = console.log, temp = tempDir }) {
+  const held = await heldWrapper(gcloud, bucket);
+  const failed = [];
+  for (const [os, feed] of Object.entries(OS_FEED)) {
+    try {
+      const beta = await offeredWrapper(gcloud, bucket, feed, "beta");
+      const latest = await offeredWrapper(gcloud, bucket, feed);
+      if (beta.version === null || (latest.version !== null && compareVersions(beta.version, latest.version) <= 0)) {
+        log(`Everyone on ${os} already has what beta offers (${latest.version ?? "nothing"}).`);
+      } else if (held !== null && beta.fingerprint === held) {
+        log(`::notice::Frapp ${beta.version} on ${os} was pulled back by hand, so everyone stays on ${latest.version ?? "nothing"}.`);
+      } else {
+        await point({ bucket, channel: "latest", version: beta.version, staging: null, platforms: os, gcloud, log, temp });
+      }
+    } catch (error) {
+      failed.push(os);
+      log(`::error::Frapp's desktop app was not promoted on ${os}: ${error.message}`);
+    }
+  }
+  if (failed.length > 0) throw new Error(`Not promoted on ${failed.join(" and ")}.`);
+}
+
 const readText = (file) => readFileSync(file, "utf8");
 const tempDir = () => mkdtempSync(path.join(tmpdir(), "desktop-feed-"));
 
 async function main() {
   const { action, options } = parseArgs(process.argv.slice(2));
-  if (action !== "release" && action !== "point") {
-    throw new Error(`Unknown action "${action}". Use release or point.`);
+  if (action !== "release" && action !== "point" && action !== "promote") {
+    throw new Error(`Unknown action "${action}". Use release, point or promote.`);
   }
   const bucket = requireEnv("DESKTOP_BUCKET");
   const token = await deployerAccessToken({
@@ -518,6 +544,10 @@ async function main() {
     serviceAccount: requireEnv("CLOUD_RUN_DEPLOYER"),
   });
   const gcloud = gcloudFor({ token });
+  if (action === "promote") {
+    await promote({ bucket, gcloud });
+    return;
+  }
   if (action === "release") {
     const dir = requireEnv("DESKTOP_RELEASE_DIR");
     const platforms = options.platforms === "found" ? platformsFound(readdirSync(dir)) : options.platforms;

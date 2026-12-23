@@ -56,10 +56,11 @@ layers are that job's steps named `inputs.environment == 'production'`:
    the production dashboard and not the staging one, the newest shipped build isn't held at the
    update screen; [§ Deploy verification](#deploy-verification)) →
    **Vercel production uploads** (each stash restored and
-   shipped with `vercel deploy --prebuilt --prod`) → **source-map check** ([§ Source maps](#source-maps);
+   uploaded with `vercel deploy --prebuilt --prod --skip-domain`, which moves no address) → **source-map check** ([§ Source maps](#source-maps);
    reports, never fails) → **the API watch**: ten minutes of probes and Sentry's new issues, and
    traffic back to the last proven revision if they fail, which fails the job
-   ([`cloud-run.md` § Watching a new revision, and rolling back](cloud-run.md#watching-a-new-revision-and-rolling-back), #7641) → **tag**. A failure after the approval opens the
+   ([`cloud-run.md` § Watching a new revision, and rolling back](cloud-run.md#watching-a-new-revision-and-rolling-back), #7641) → **the beta ring's web app**
+   (`beta.app.frapp.live` moves to the new build; stable's moves when Promote runs, [`release-rings.md` § Releasing](../../../spec/behavior/release-rings.md#releasing)) → **tag**. A failure after the approval opens the
    P1 *Deploy production failed* alert issue ([`alert-routing.md`](../alert-routing.md#automated-github-issue-alerts)).
 8. **Store builds and OTA updates, only when asked** — with `mobile_build` set to `ios`,
    `android`, `all` or `auto`, and only after a `full` ship and its tag succeed, `mobile-plan`

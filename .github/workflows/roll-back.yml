@@ -1,0 +1,197 @@
+name: Roll back
+run-name: "Roll back ${{ inputs.what }}${{ inputs.to && format(' to {0}', inputs.to) || '' }}"
+
+# Put the last good release back (#7341, spec/behavior/release-rings.md § Going back). One run
+# moves everything that has to move together, and builds nothing.
+#
+#   api     the API, for everyone, and the apps of any ring newer than it would then be.
+#   beta    beta's web app and phones.
+#   stable  stable's web app, landing site and phones.
+#
+# The database and the desktop app stay as they are. The desktop app never installs an older
+# version over a newer one; `desktop-release.yml` with `action: point` stops a bad one spreading.
+#
+# The next merge deploys over an `api` or `beta` rollback. The run moves everything first, because
+# members are on the bad build, and then fails until PRODUCTION_AUTO_DEPLOY is off.
+#
+# A run that stopped half way is finished by running this again with the same release in `to`.
+
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: "What is broken. api takes back the API for everyone, and beta's apps with it"
+        required: true
+        type: choice
+        options: [api, beta, stable]
+      to:
+        description: "Leave empty for the release before this one, or name an older one, like v0.50.0"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Say what goes back
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/_plan-move.yml
+    permissions:
+      contents: read
+      actions: read
+    secrets: inherit
+    with:
+      move: ${{ inputs.what }}
+      to: ${{ inputs.to }}
+
+  approve:
+    name: Wait for the owner
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: promote
+      deployment: false
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      attempt: ${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/node-setup
+        with:
+          install: none
+      - name: Check that somebody was asked
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/ci/owner-click.mjs check
+
+  # First, and whatever becomes of the moves: a release taken back is never picked by default again.
+  record:
+    name: Remember what was taken back
+    needs: [plan, approve]
+    if: needs.plan.outputs.taken != '[]'
+    runs-on: ubuntu-latest
+    environment:
+      name: automation
+      deployment: false
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/node-setup
+        with:
+          install: none
+      - name: Tag the releases taken back
+        env:
+          KIND: taken-back
+          RELEASES: ${{ needs.plan.outputs.taken }}
+          GITHUB_TOKEN: ${{ secrets.RELEASE_GITHUB_TOKEN || secrets.GITHUB_TOKEN }}
+        run: node scripts/ci/record-release-move.mjs
+
+  api:
+    name: API
+    needs: [plan, approve]
+    if: inputs.what == 'api'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: move-api
+      cancel-in-progress: false
+    environment:
+      name: production
+      deployment: false
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Refuse a re-run the owner didn't approve
+        if: needs.approve.outputs.attempt != github.run_attempt
+        env:
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: |
+          echo "::error::This job can't be re-run: nobody would be asked. Run Roll back again with api, and $TAG in \`to\`."
+          exit 1
+
+      # The history too: the client checks read the shipped app's version from it.
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: ./.github/actions/node-setup
+        with:
+          install: none
+
+      - name: Read the provider ids
+        id: ids
+        env:
+          TARGET_ENVIRONMENT: production
+        run: node scripts/ci/provider-ids.mjs
+
+      - name: Give the API's traffic back
+        env:
+          TARGET_ENVIRONMENT: production
+          SHA: ${{ needs.plan.outputs.sha }}
+          TRUSTED_SHA: ${{ github.sha }}
+          API_HEALTHCHECK_URL: https://api.frapp.live/health
+          GCP_PROJECT_ID: ${{ steps.ids.outputs.gcp_project_id }}
+          GCP_REGION: ${{ steps.ids.outputs.gcp_region }}
+          CLOUD_RUN_SERVICE: ${{ steps.ids.outputs.cloud_run_service }}
+          CLOUD_RUN_DEPLOYER: ${{ steps.ids.outputs.cloud_run_deployer }}
+          CLOUD_RUN_PROVIDER: ${{ steps.ids.outputs.cloud_run_provider }}
+        run: node scripts/ci/roll-back-api.mjs
+
+  apps:
+    name: Apps on ${{ matrix.ring }}
+    needs: [plan, approve]
+    if: needs.plan.outputs.rings != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        ring: ${{ fromJSON(needs.plan.outputs.rings) }}
+    uses: ./.github/workflows/_move-ring.yml
+    concurrency:
+      group: move-${{ matrix.ring }}
+      cancel-in-progress: false
+    # `write` is for the tag job.
+    permissions:
+      contents: write
+    secrets: inherit
+    with:
+      ring: ${{ matrix.ring }}
+      sha: ${{ needs.plan.outputs.sha }}
+      tag: ${{ needs.plan.outputs.tag }}
+
+  hold:
+    name: No deploy may undo this
+    needs: [approve, api, apps]
+    if: ${{ !cancelled() && needs.approve.result == 'success' && inputs.what != 'stable' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/node-setup
+        with:
+          install: none
+      - name: Say what to turn off
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PRODUCTION_AUTO_DEPLOY: ${{ vars.PRODUCTION_AUTO_DEPLOY }}
+          VARIABLES_URL: ${{ github.server_url }}/${{ github.repository }}/settings/variables/actions
+        run: node scripts/ci/check-next-deploy.mjs

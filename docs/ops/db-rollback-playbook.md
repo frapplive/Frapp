@@ -32,6 +32,8 @@ Trigger rollback procedures if any of the following occurs after migration promo
 - webhook processing failures caused by missing/changed columns
 - severe latency/regression from new indexes/queries
 
+If only the code is at fault, no database step is needed: run **Roll back** ([`release-rings.md` § Going back](../../spec/behavior/release-rings.md#going-back)). It never touches the database.
+
 ## Decision matrix
 
 ### 1) Fast forward-fix (preferred)
@@ -257,27 +259,13 @@ a new migration that repeats the original's SQL under a new version, with its ow
 entries, shipped before or with the code that needs it. What the recipe says
 about re-applying being safe or idempotent is about repeating those statements.
 
-**A console rollback is not sanctioned.** The Cloud Run console can move
-`frapp-api`'s traffic back to an earlier revision (as Render's dashboard could roll
-back a deploy until 2026-11-17), but nothing in this repo documents or has verified
-that path. It skips every layer Deploy production runs: the SHA
-validation, the reviewer approval, the served-commit check, the outcome alert
-and the tag. It also leaves the API on a commit that the frontends and the
-newest `v*` tag aren't on, which
-[`production-release-pin.yml`](../../.github/workflows/production-release-pin.yml)
-raises as a P1 at its next daily run. The fast API rollback ADR-24 plans is rollback by
-digest ([#2506](https://github.com/pdcarlson/Frapp/issues/2506)), which isn't
-built. Until it is, take the API off a change with the forward revert above.
-
-*Updated 2026-12-11 ([#7641](https://github.com/frapplive/Frapp/issues/7641), Paul's
-"test in prod mindset with a rollback setup", 2026-12-10):* one traffic move is now
-built and sanctioned. Every production deploy watches the new API revision once it takes traffic.
-If the revision fails, the deploy itself moves traffic back to the last revision that
-finished a clean watch, and fails its run, which raises its alert
+**The API alone goes back with Roll back, never from the console.** Run the **Roll back** workflow
+with `api` ([`release-rings.md` § Going back](../../spec/behavior/release-rings.md#going-back)): it
+moves the traffic, the apps that would be newer than the API, and the `known-good` tag, and leaves
+the database as it is. The Cloud Run console can move the traffic too, but skips the approval, the
+apps, the tag and the check afterwards, and nothing records it. A deploy undoes itself when its new
+revision fails the ten-minute watch
 ([`cloud-run.md` § Watching a new revision](deployment/cloud-run.md#watching-a-new-revision-and-rolling-back)).
-A fault found after a watch passed still goes through the forward revert above. A move
-by hand stays outside this playbook; if one is made anyway, move the `known-good` tag
-with it (that section's command).
 
 ## Backup reality
 
