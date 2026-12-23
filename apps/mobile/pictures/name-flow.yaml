@@ -12,7 +12,18 @@ appId: live.frapp.mobile
 - waitForAnimationToEnd:
     timeout: 5000
 - inputText: "marcus.ellison@example.com"
-- pressKey: Enter
+# The keyboard's own Next key. "Enter" on Android is a hardware key, which puts the keyboard away by itself.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn:
+          point: "91%,91%"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - pressKey: Enter
 - inputText: "DemoShowcase!2026"
 - tapOn: "Sign in"
 - extendedWaitUntil:
@@ -30,7 +41,18 @@ appId: live.frapp.mobile
 - eraseText: 20
 - inputText: "Rusty"
 - takeScreenshot: 3-first-name-typed
-- pressKey: Enter
+# The keyboard's own Next key. "Enter" on Android is a hardware key, which puts the keyboard away by itself.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn:
+          point: "91%,91%"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - pressKey: Enter
 - waitForAnimationToEnd:
     timeout: 4000
 - takeScreenshot: 4-last-name
@@ -46,7 +68,12 @@ appId: live.frapp.mobile
     timeout: 4000
 - takeScreenshot: 6-last-name-typed
 - assertVisible: "Continue"
+# A finger from one box to the other.
+- tapOn: "Rusty"
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: 7-tapped-back
 - tapOn: "Your room"
 - waitForAnimationToEnd:
     timeout: 4000
-- takeScreenshot: 7-keyboard-down
+- takeScreenshot: 8-keyboard-down
