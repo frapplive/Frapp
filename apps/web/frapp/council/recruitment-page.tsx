@@ -9,11 +9,13 @@ import {
   councilDuplicatesLine,
   councilExportRows,
   councilPicked,
+  councilSeasonOpen,
   councilSeasonStanding,
   councilSorted,
   councilStats,
   type CouncilSeason,
 } from "@repo/hooks/council-recruitment";
+import { COUNCIL_FORM_WORDS } from "@repo/hooks/council-form";
 import { isCouncilRecruitmentOff } from "@repo/hooks/use-council-recruitment";
 import { useCouncilRecruitmentList } from "@repo/hooks/use-council-recruitment-page";
 import { useGoneAfterRecheck } from "@repo/hooks/gone-after-recheck";
@@ -37,6 +39,7 @@ import { FilterButton, NewButton, PaneHeader } from "../ui/pane-header";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { S } from "../ui/symbol";
+import { CouncilFormPage } from "./form-page";
 import { CouncilCompareDialog, SeasonDialog } from "./recruitment-dialogs";
 import { CandidatePane, ChapterPane } from "./recruitment-panes";
 import {
@@ -65,7 +68,8 @@ const PARAMS = WEB_ADDRESS_PARAMS.councilRecruitment;
  * makes seasons, sees phone numbers and settles two sign-ups of one person.
  * The season shown is the open one, else the next, else the last; the "..."
  * holds the others, and Download, which is the main button once the season
- * has ended.
+ * has ended. While a season is open the main button is Share form, the
+ * council's own sign-up form (`?form=1`, `form-page.tsx`).
  */
 export function CouncilRecruitmentPage() {
   const router = useRouter();
@@ -153,6 +157,17 @@ export function CouncilRecruitmentPage() {
     read.chapters.some((c) => c.chapter_id === id),
   );
   const back = single ? recordBack : undefined;
+  const formOpen = params.get(PARAMS.form) !== null;
+  const formBack = useRecordBack({
+    to: page.title,
+    onBack: () => closeAddress([PARAMS.form]),
+  });
+  const openForm = () =>
+    pushAddress({
+      [PARAMS.form]: "1",
+      [PARAMS.candidate]: null,
+      [PARAMS.chapter]: null,
+    });
 
   let record = null;
   if (data && (candidateId || chapterId)) {
@@ -226,8 +241,16 @@ export function CouncilRecruitmentPage() {
       ),
     );
   };
+  const open = season !== null && councilSeasonOpen(season);
   const more: MenuEntry[] = [];
   if (data && allowed) {
+    if (!open) {
+      more.push({
+        label: COUNCIL_FORM_WORDS.title,
+        icon: <S.qrCode />,
+        onSelect: openForm,
+      });
+    }
     if (canDownload && !ended) {
       more.push({
         label: WORDS.download,
@@ -346,6 +369,17 @@ export function CouncilRecruitmentPage() {
     </>
   );
 
+  // The council's own form takes the list's place, as a page inside this one.
+  if (formOpen && allowed) {
+    return (
+      <CouncilFormPage
+        manage={manage}
+        back={formBack}
+        onClose={page.closes ? () => router.push(CHAT_PATH) : undefined}
+      />
+    );
+  }
+
   // A narrow window has room for one column: the record takes it.
   if (single && record) {
     return (
@@ -402,6 +436,14 @@ export function CouncilRecruitmentPage() {
                 onClick={download}
               >
                 {WORDS.download}
+              </Button>
+            ) : open ? (
+              <Button
+                variant="main"
+                glyph={<S.qrCode aria-hidden="true" />}
+                onClick={openForm}
+              >
+                {COUNCIL_FORM_WORDS.shareForm}
               </Button>
             ) : undefined
           }

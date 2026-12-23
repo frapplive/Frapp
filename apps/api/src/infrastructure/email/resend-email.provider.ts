@@ -8,6 +8,7 @@ import type {
   SendBidConfirmEmailParams,
   SendBidEmailParams,
   SendCouncilDecisionEmailParams,
+  SendCouncilFormReceiptEmailParams,
   SendCouncilWaitingEmailParams,
   SendSchoolCodeEmailParams,
   SendWaitlistJoinedEmailParams,
@@ -27,6 +28,7 @@ import {
   bidEmail,
   type BidEmailPicture,
 } from './templates/bid.email';
+import { councilFormReceiptEmail } from './templates/council-form-receipt.email';
 import {
   councilDecisionEmail,
   councilWaitingEmail,
@@ -138,6 +140,14 @@ export class ResendEmailProvider implements IEmailProvider {
   ): Promise<boolean> {
     return this.send('interest form receipt', () =>
       message(params.to, interestFormReceiptEmail(params)),
+    );
+  }
+
+  sendCouncilFormReceiptEmail(
+    params: SendCouncilFormReceiptEmailParams,
+  ): Promise<boolean> {
+    return this.send('council form receipt', () =>
+      message(params.to, councilFormReceiptEmail(params)),
     );
   }
 

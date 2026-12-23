@@ -24,7 +24,14 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { TaskService } from '../../application/services/task.service';
+import { TaskReadService } from '../../application/services/task-read.service';
+import { TaskPhotoService } from '../../application/services/task-photo.service';
+import { TaskCardService } from '../../application/services/task-card.service';
+import { TaskCompletionService } from '../../application/services/task-completion.service';
+import { TaskEditService } from '../../application/services/task-edit.service';
+import { TaskGroupService } from '../../application/services/task-group.service';
+import { TaskCreateService } from '../../application/services/task-create.service';
+import { TaskAudienceService } from '../../application/services/task-audience.service';
 import { TaskSeriesService } from '../../application/services/task-series.service';
 import { RbacService } from '../../application/services/rbac.service';
 import { OpenTaskService } from '../../application/services/open-task.service';
@@ -104,7 +111,14 @@ import { TaskMentionDto, TaskMentionsQueryDto } from '../dtos/task-mention.dto';
 @Controller('tasks')
 export class TaskController {
   constructor(
-    private readonly taskService: TaskService,
+    private readonly taskReads: TaskReadService,
+    private readonly taskPhotos: TaskPhotoService,
+    private readonly taskCards: TaskCardService,
+    private readonly taskCompletions: TaskCompletionService,
+    private readonly taskEdits: TaskEditService,
+    private readonly taskGroups: TaskGroupService,
+    private readonly taskCreates: TaskCreateService,
+    private readonly taskAudiences: TaskAudienceService,
     private readonly taskSeriesService: TaskSeriesService,
     private readonly rbacService: RbacService,
     private readonly openTaskService: OpenTaskService,
@@ -134,7 +148,7 @@ export class TaskController {
       ...(paged ? { limit: clampListLimit(query.limit) } : {}),
     };
     if (query.scope === 'mine_open') {
-      return this.taskService.listOwnOpen(chapterId, userId, paging);
+      return this.taskReads.listOwnOpen(chapterId, userId, paging);
     }
     const isAdmin = await this.rbacService.memberHasAnyPermission(
       chapterId,
@@ -145,8 +159,8 @@ export class TaskController {
     // follows (#5473), read now, without their proof.
     const follows = isAdmin
       ? []
-      : await this.taskService.followEntriesOf(chapterId, userId);
-    const tasks = await this.taskService.list(
+      : await this.taskAudiences.followEntriesOf(chapterId, userId);
+    const tasks = await this.taskReads.list(
       chapterId,
       userId,
       isAdmin,
@@ -155,7 +169,7 @@ export class TaskController {
     );
     // The page's photos, signed in one call (#4646), so a board draws its
     // thumbnails without a request per photo.
-    return this.taskService.withPhotoLinks(chapterId, tasks);
+    return this.taskPhotos.withPhotoLinks(chapterId, tasks);
   }
 
   @Get('extension-requests/blocked')
@@ -210,7 +224,7 @@ export class TaskController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     const task = await this.readableTask(chapterId, userId, id);
-    const [linked] = await this.taskService.withPhotoLinks(chapterId, [task]);
+    const [linked] = await this.taskPhotos.withPhotoLinks(chapterId, [task]);
     return linked;
   }
 
@@ -220,21 +234,19 @@ export class TaskController {
    * otherwise.
    */
   private async readableTask(chapterId: string, userId: string, id: string) {
-    const task = await this.taskService.findById(id, chapterId);
+    const task = await this.taskReads.findById(id, chapterId);
     const isAdmin = await this.rbacService.memberHasAnyPermission(
       chapterId,
       userId,
       [SystemPermissions.TASKS_MANAGE],
     );
-    if (!(await this.taskService.mayRead(task, chapterId, userId, isAdmin))) {
+    if (!(await this.taskAudiences.mayRead(task, chapterId, userId, isAdmin))) {
       throw new ForbiddenException('Access denied to this task');
     }
-    const [view] = await this.taskService.withViewerStanding(
-      chapterId,
-      userId,
-      [task],
-    );
-    return this.taskService.asReadBy(view, userId, isAdmin);
+    const [view] = await this.taskReads.withViewerStanding(chapterId, userId, [
+      task,
+    ]);
+    return this.taskReads.asReadBy(view, userId, isAdmin);
   }
 
   @Post('photo-upload-url')
@@ -251,7 +263,7 @@ export class TaskController {
     @CurrentUser('id') userId: string,
     @Body() dto: RequestTaskPhotoUploadUrlDto,
   ): Promise<TaskPhotoUploadUrlResponseDto> {
-    const ticket = await this.taskService.requestPhotoUploadUrl({
+    const ticket = await this.taskPhotos.requestPhotoUploadUrl({
       chapterId,
       userId,
       filename: dto.filename,
@@ -284,7 +296,7 @@ export class TaskController {
     if (!task.photos?.some((photo) => photo.id === photoId)) {
       throw new NotFoundException('This task has no such photo');
     }
-    return this.taskService.getPhotoDownloadUrl(task.id, chapterId, photoId);
+    return this.taskPhotos.getPhotoDownloadUrl(task.id, chapterId, photoId);
   }
 
   @Post()
@@ -318,7 +330,7 @@ export class TaskController {
     @CurrentUser('id') createdBy: string,
     @Body() dto: CreateTaskDto,
   ) {
-    return this.taskService.create({
+    return this.taskCreates.create({
       chapter_id: chapterId,
       title: dto.title,
       description: dto.description ?? null,
@@ -363,7 +375,7 @@ export class TaskController {
     @Body() dto: ShareTaskToChatDto,
   ): Promise<ShareTaskToChatResponseDto> {
     const task = await this.readableTask(chapterId, userId, id);
-    await this.taskService.shareToChat(task, {
+    await this.taskCards.shareToChat(task, {
       chapter_id: chapterId,
       channel_id: dto.channel_id,
       sender_id: userId,
@@ -393,7 +405,7 @@ export class TaskController {
           'A repeat rule changes only with scope "series"',
         );
       }
-      return this.taskService.updateGroup(id, chapterId, userId, edit);
+      return this.taskGroups.updateGroup(id, chapterId, userId, edit);
     }
     if (scope === 'series') {
       if (edit.followed_by !== undefined) {
@@ -409,7 +421,7 @@ export class TaskController {
         'A repeat rule changes only with scope "series"',
       );
     }
-    return this.taskService.update(id, chapterId, userId, edit);
+    return this.taskEdits.update(id, chapterId, userId, edit);
   }
 
   @Patch(':id/status')
@@ -436,7 +448,7 @@ export class TaskController {
       userId,
       [SystemPermissions.TASKS_MANAGE],
     );
-    return this.taskService.updateStatus(
+    return this.taskCompletions.updateStatus(
       id,
       chapterId,
       userId,
@@ -459,7 +471,7 @@ export class TaskController {
     @CurrentUser('id') userId: string,
     @Param('id', ParseUUIDPipe) id: string,
   ) {
-    return this.taskService.confirmCompletion(id, chapterId, userId);
+    return this.taskCompletions.confirmCompletion(id, chapterId, userId);
   }
 
   @Post(':id/reject')
@@ -477,7 +489,7 @@ export class TaskController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: RejectTaskCompletionDto,
   ) {
-    return this.taskService.rejectCompletion(id, chapterId, dto.comment, {
+    return this.taskCompletions.rejectCompletion(id, chapterId, dto.comment, {
       requirePhoto: dto.require_photo,
       actorUserId: userId,
     });
@@ -624,7 +636,7 @@ export class TaskController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CreateTaskSubtaskDto,
   ): Promise<TaskSubtaskDto> {
-    return this.taskService.addSubtask(id, chapterId, dto.title);
+    return this.taskEdits.addSubtask(id, chapterId, dto.title);
   }
 
   @Patch(':id/subtasks/:subtaskId')
@@ -644,7 +656,7 @@ export class TaskController {
       userId,
       [SystemPermissions.TASKS_MANAGE],
     );
-    return this.taskService.setSubtaskDone(
+    return this.taskEdits.setSubtaskDone(
       id,
       subtaskId,
       chapterId,
@@ -662,7 +674,7 @@ export class TaskController {
     @Param('id', ParseUUIDPipe) id: string,
     @Param('subtaskId', ParseUUIDPipe) subtaskId: string,
   ) {
-    await this.taskService.deleteSubtask(id, subtaskId, chapterId);
+    await this.taskEdits.deleteSubtask(id, subtaskId, chapterId);
     return { success: true };
   }
 
@@ -680,7 +692,7 @@ export class TaskController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: AddToTaskGroupDto,
   ): Promise<AddToTaskGroupResponseDto> {
-    return this.taskService.addToGroup(id, chapterId, userId, dto.assignee_ids);
+    return this.taskGroups.addToGroup(id, chapterId, userId, dto.assignee_ids);
   }
 
   @Post(':id/group/remove')
@@ -696,7 +708,7 @@ export class TaskController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: RemoveFromTaskGroupDto,
   ): Promise<RemoveFromTaskGroupResponseDto> {
-    return this.taskService.removeFromGroup(id, chapterId, dto.assignee_ids);
+    return this.taskGroups.removeFromGroup(id, chapterId, dto.assignee_ids);
   }
 
   @Delete(':id')
@@ -715,10 +727,10 @@ export class TaskController {
       return { success: true };
     }
     if (query.scope === 'group') {
-      await this.taskService.deleteGroup(id, chapterId);
+      await this.taskGroups.deleteGroup(id, chapterId);
       return { success: true };
     }
-    await this.taskService.delete(id, chapterId);
+    await this.taskEdits.delete(id, chapterId);
     return { success: true };
   }
 }

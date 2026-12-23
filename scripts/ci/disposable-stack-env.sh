@@ -11,7 +11,8 @@
 #
 # Sourced so the caller's `set -euo pipefail` applies and `url`/`anon`/`service`
 # stay shell variables, never files a later step could upload.
-bash scripts/ci/supabase-start-disposable.sh
+# A job that started it earlier waits for that one here (background.sh).
+bash scripts/ci/background.sh finish supabase bash scripts/ci/supabase-start-disposable.sh
 
 status="$(supabase status -o env \
   --override-name api.url=SUPABASE_URL \

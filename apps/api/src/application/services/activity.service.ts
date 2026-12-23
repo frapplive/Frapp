@@ -105,8 +105,8 @@ import { attendanceFor, checkInAdmits } from './event-role-targeting';
 import type { EnabledModules } from './module-gate';
 import { RbacService } from './rbac.service';
 import { ServiceEntryService } from './service-entry.service';
-import { TaskService } from './task.service';
-import type { AssignedTaskItem, TaskGroupCopyView } from './task.service';
+import { TaskReadService } from './task-read.service';
+import type { AssignedTaskItem, TaskGroupCopyView } from './task-read.service';
 
 /** The sections of the read, as `unavailable` names them. */
 export const ACTIVITY_SECTIONS = [
@@ -668,7 +668,7 @@ export function activityTaskGroup(
   const ranked = [...item.copies].sort((a, b) => rank(a) - rank(b));
   const opened =
     ranked.find((copy) => copy.assignee_id === userId) ?? ranked[0];
-  // A copy not yet confirmed, read whole (`TaskService.activityLists`).
+  // A copy not yet confirmed, read whole (`TaskReadService.activityLists`).
   const source = item.shared;
   return {
     ...item.group,
@@ -763,7 +763,7 @@ export class ActivityService {
   private readonly logger = new Logger(ActivityService.name);
 
   constructor(
-    private readonly taskService: TaskService,
+    private readonly taskReads: TaskReadService,
     private readonly serviceEntryService: ServiceEntryService,
     private readonly eventService: EventService,
     private readonly chatService: ChatService,
@@ -1634,14 +1634,14 @@ export class ActivityService {
     //   again and is not counted as done.
     // - waiting: finished tasks waiting on a confirm, the 25 waiting longest,
     //   and how many wait in all, for `needs_you_count`. Confirming your own
-    //   completion is refused (`TaskService.confirmCompletion`, the
+    //   completion is refused (`TaskCompletionService.confirmCompletion`, the
     //   no-self-award rule), so yours are not offered as waiting on you.
     // - made and items: only while the caller can still read tasks they don't
     //   hold. A creator who has lost `tasks:manage` gets a 403 from
     //   `GET /v1/tasks/:id`, and a row that opens to a refusal is worse than
     //   no row. Items count a task for everyone once (#5492).
     const [lists, extensions] = await Promise.all([
-      this.taskService.activityLists(chapterId, userId, canManage, {
+      this.taskReads.activityLists(chapterId, userId, canManage, {
         weekStart: new Date(weekStart),
         limit: LIST_LIMIT,
         now,
@@ -1650,7 +1650,7 @@ export class ActivityService {
       // are; the push goes to the task's creator and the group it is from.
       // A failed read of them costs this list alone, not the task section.
       canManage && withExtensions
-        ? this.taskService
+        ? this.taskReads
             .waitingExtensions(chapterId, userId, LIST_LIMIT)
             .catch((error: unknown) => {
               reportCaughtFailure(this.logger, {

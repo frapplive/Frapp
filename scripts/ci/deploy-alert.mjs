@@ -228,8 +228,8 @@ export const DEPLOY_STAGING_CONFIG = {
  * either raises (the deploy job failed) or closes (a real `full` release
  * succeeded).
  *
- * `gateJob` is null and `validate` is not a deploy job: a mistyped
- * confirmation or a red-CI SHA fails before anyone approves and costs nothing,
+ * `gateJob` is null and `validate` is not a deploy job: a mistyped or
+ * red-CI SHA fails before anyone approves and costs nothing,
  * so it must never open an incident. The workflow skips `deploy` then, and the
  * outcome job with it. The tag (`release`) is not watched either: its failure
  * after a live ship reds the run's summary, and `production-release-pin.yml`

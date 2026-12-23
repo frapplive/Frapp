@@ -917,6 +917,8 @@ describe('CreateTaskActTool', () => {
     }));
     const kind = new TaskSuggestionKind(
       { create } as never,
+      { create } as never,
+      { create } as never,
       {} as never,
       {} as never,
       {} as never,

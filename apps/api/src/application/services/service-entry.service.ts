@@ -681,7 +681,7 @@ export class ServiceEntryService {
     // Approving awards SERVICE points to the entry's submitter, so a holder of
     // `service:approve` approving their own entry moves their own balance with
     // no second party. `PointsService.adjustPoints:215` already refuses the
-    // equivalent, and `TaskService.confirmCompletion:294` closed the same gap on
+    // equivalent, and `TaskCompletionService.confirmCompletion` closed the same gap on
     // the task path (#1056). The rule this implements is `points.md`'s "No
     // self-award" bullet, which binds the **ledger** rather than one endpoint;
     // service-hour approval was the last award path on which the member who

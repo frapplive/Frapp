@@ -25,6 +25,18 @@ import {
   useCouncilMasterList,
 } from "./use-council-recruitment";
 
+/** Who may open a council's Recruitment, and who runs it. */
+export function councilRecruitmentAccess(access: ShellAccess) {
+  const allowed = hasCouncilRecruitment(access);
+  return {
+    /** Whether the member's access is read yet, so a refusal isn't said early. */
+    known: access.permissions !== undefined && access.kind !== undefined,
+    allowed,
+    /** Makes seasons, sees phone numbers and settles duplicates. */
+    manage: allowed && can("council:recruitment_manage", access.permissions),
+  };
+}
+
 /**
  * The season a council's Recruitment shows and who may read it: the list,
  * one candidate and one chapter all stand on it, on web and phone. The season
@@ -35,14 +47,14 @@ export function useCouncilRecruitmentSeason(
   access: ShellAccess,
   linked: string | null = null,
 ) {
-  const allowed = hasCouncilRecruitment(access);
+  const who = councilRecruitmentAccess(access);
   const [kept, setTerm] = useKeptView<string | null>(
     "council-recruitment:season",
     null,
   );
   const term = linked ?? kept;
   const known = useCouncilKnownSeasons();
-  const list = useCouncilMasterList(term, { enabled: allowed });
+  const list = useCouncilMasterList(term, { enabled: who.allowed });
   const data = list.data;
   const chapters = useMemo(
     () => councilChaptersById(data ?? { chapters: [] }),
@@ -50,11 +62,7 @@ export function useCouncilRecruitmentSeason(
   );
   const season = data?.season ?? null;
   return {
-    /** Whether the member's access is read yet, so a refusal isn't said early. */
-    known: access.permissions !== undefined && access.kind !== undefined,
-    allowed,
-    /** Makes seasons, sees phone numbers and settles duplicates. */
-    manage: allowed && can("council:recruitment_manage", access.permissions),
+    ...who,
     list,
     data,
     chapters,

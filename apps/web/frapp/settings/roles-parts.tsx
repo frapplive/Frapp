@@ -280,28 +280,38 @@ export function ConfirmDelete({
   words,
   onConfirm,
   unmet,
+  pending = false,
+  track,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   words: { title: string; body?: string; action: string };
   onConfirm: () => void;
   unmet?: string | null;
+  /** The answer is on its way: the question stays up until it lands. */
+  pending?: boolean;
+  /** What is asked, in the record: "council-form: replace link". */
+  track?: string;
 }) {
+  const change = (next: boolean) => {
+    if (next || !pending) onOpenChange(next);
+  };
   return (
     <Dialog
-      track="roles-parts: words title"
+      track={track ?? "roles-parts: words title"}
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={change}
       title={words.title}
       line={words.body}
       actions={
         <>
-          <Button variant="quiet" onClick={() => onOpenChange(false)}>
+          <Button variant="quiet" onClick={() => change(false)}>
             {CONTROL_WORDS.cancel}
           </Button>
           <Button
-            track="roles-parts: words action"
+            track={track ? `${track}, confirmed` : "roles-parts: words action"}
             variant="danger"
+            pending={pending}
             unmet={unmet}
             onClick={onConfirm}
           >

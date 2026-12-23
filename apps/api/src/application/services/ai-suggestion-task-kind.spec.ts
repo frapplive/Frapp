@@ -21,6 +21,8 @@ describe('TaskSuggestionKind (#4309)', () => {
     {} as never,
     {} as never,
     {} as never,
+    {} as never,
+    {} as never,
   );
 
   it('normalizes a proposal: trims, caps, and keeps an owner only when it is a member id', () => {
@@ -79,6 +81,8 @@ describe('TaskSuggestionKind (#4309)', () => {
   it('accepts one for everyone as the group task (#4295)', async () => {
     const create = jest.fn().mockResolvedValue({ id: 'copy-1' });
     const groupKind = new TaskSuggestionKind(
+      { create } as never,
+      { create } as never,
       { create } as never,
       {} as never,
       {} as never,
@@ -252,6 +256,8 @@ describe('TaskSuggestionKind (#4309)', () => {
       const post = jest.fn().mockResolvedValue({ id: 'posting-1' });
       const accepting = new TaskSuggestionKind(
         { create } as never,
+        { create } as never,
+        { create } as never,
         { create: post } as never,
         {} as never,
         {} as never,
@@ -413,6 +419,8 @@ describe('TaskSuggestionKind (#4309)', () => {
       );
       const invitedMemberIdsOf = jest.fn().mockResolvedValue(invitedIds);
       const handler = new TaskSuggestionKind(
+        { create, activeAmong } as never,
+        { create, activeAmong } as never,
         { create, activeAmong } as never,
         {} as never,
         { invitedMemberIdsOf } as never,
@@ -625,6 +633,8 @@ describe('TaskSuggestionKind (#4309)', () => {
       const create = jest.fn().mockResolvedValue({ id: 'task-1' });
       const making = new TaskSuggestionKind(
         { create } as never,
+        { create } as never,
+        { create } as never,
         {} as never,
         {} as never,
         {} as never,
@@ -657,6 +667,8 @@ describe('TaskSuggestionKind (#4309)', () => {
     it('posts a tier task up for grabs with its points and proof', async () => {
       const post = jest.fn().mockResolvedValue({ id: 'posting-1' });
       const posting = new TaskSuggestionKind(
+        {} as never,
+        {} as never,
         {} as never,
         { create: post } as never,
         {} as never,
@@ -788,6 +800,8 @@ describe('TaskSuggestionKind (#4309)', () => {
       const create = jest.fn().mockResolvedValue({ id: 'task-1' });
       const making = new TaskSuggestionKind(
         { create } as never,
+        { create } as never,
+        { create } as never,
         {} as never,
         {} as never,
         {} as never,
@@ -813,6 +827,8 @@ describe('TaskSuggestionKind (#4309)', () => {
       const create = jest.fn();
       const post = jest.fn();
       const linking = new TaskSuggestionKind(
+        { findById, create } as never,
+        { findById, create } as never,
         { findById, create } as never,
         { create: post } as never,
         {} as never,
@@ -867,6 +883,8 @@ describe('TaskSuggestionKind (#4309)', () => {
       const create = jest.fn();
       const linking = new TaskSuggestionKind(
         { create } as never,
+        { create } as never,
+        { create } as never,
         {} as never,
         {} as never,
         { findById: findEvent, assertMayCreate } as never,
@@ -903,6 +921,8 @@ describe('TaskSuggestionKind (#4309)', () => {
         {} as never,
         {} as never,
         {} as never,
+        {} as never,
+        {} as never,
         {
           findById: jest
             .fn()
@@ -926,6 +946,8 @@ describe('TaskSuggestionKind (#4309)', () => {
     it('refuses an officer who may not make events, and makes nothing', async () => {
       const findById = jest.fn();
       const linking = new TaskSuggestionKind(
+        {} as never,
+        {} as never,
         {} as never,
         {} as never,
         {} as never,
@@ -987,6 +1009,8 @@ describe('TaskSuggestionKind (#4309)', () => {
 
     it("reads the event's name, description and day for the change log", async () => {
       const linking = new TaskSuggestionKind(
+        {} as never,
+        {} as never,
         {} as never,
         {} as never,
         {} as never,
