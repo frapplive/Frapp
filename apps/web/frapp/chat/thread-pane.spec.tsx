@@ -255,8 +255,6 @@ function tools(overrides: Partial<ThreadTools> = {}): ThreadTools {
     edit: vi.fn(async () => undefined),
     remove: vi.fn(async () => undefined),
     setPinned: vi.fn(async () => undefined),
-    copy: vi.fn(),
-    copyLink: vi.fn(),
     remind: vi.fn(),
     remindPick: vi.fn(),
     report: vi.fn(),

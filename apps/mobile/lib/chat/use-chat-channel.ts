@@ -272,7 +272,7 @@ export interface UseChatChannelResult {
   loadOlder: () => Promise<LoadOlderResult>;
   /**
    * Reads what arrived after the newest loaded message, for a jump to one
-   * message (#6993, `frapp/chat/message-jump.ts`): a target may be newer than
+   * message (#6993, `@repo/hooks/message-jump`): a target may be newer than
    * the cache as easily as older. Web's read: forward from the newest
    * confirmed row, merged, so the older pages loaded stay. Resolves how many
    * rows it added, or `null` when the read failed.
