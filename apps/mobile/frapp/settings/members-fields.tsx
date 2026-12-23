@@ -158,7 +158,7 @@ function FieldListScreen() {
               trailing: isOffline ? undefined : (
                 <IconButton
                   track="members-fields: delete field"
-                  size="base"
+                  size="small"
                   symbol="delete"
                   label={`${MEMBER_FIELDS_COPY.deleteField}: ${field.label}`}
                   onPress={() => remove.ask(field)}
@@ -218,14 +218,12 @@ function useDeleteField(onDeleted: () => void) {
         actions={
           <>
             <Button
-              size="base"
               variant="quiet"
               label={CONTROL_WORDS.cancel}
               onPress={() => setAsking(null)}
             />
             <Button
               track="members-fields: words action"
-              size="base"
               variant="danger"
               label={words.action}
               onPress={confirm}
@@ -337,7 +335,7 @@ function FieldScreen({ id }: { id: string }) {
               title={MEMBER_FIELDS_COPY.visibleTo}
               trailing={
                 <Picker<CustomFieldVisibility>
-                  size="chip"
+                  size="small"
                   label={MEMBER_FIELDS_COPY.visibleTo}
                   value={field.visibility}
                   options={VISIBILITY_OPTIONS}
@@ -479,7 +477,7 @@ function OptionsList({
             disabled || (keepOne && choices.length <= 1) ? undefined : (
               <IconButton
                 track="members-fields: remove"
-                size="base"
+                size="small"
                 symbol="close"
                 label={WORDS.remove(choice)}
                 onPress={() =>
@@ -556,7 +554,6 @@ function NewFieldScreen() {
           action={
             <Button
               variant="main"
-              size="base"
               label={MEMBER_FIELDS_COPY.createField}
               unmet={missing}
               pending={create.isPending}
@@ -583,7 +580,7 @@ function NewFieldScreen() {
             title={MEMBER_FIELDS_COPY.type}
             trailing={
               <Picker<CustomFieldType>
-                size="chip"
+                size="small"
                 label={MEMBER_FIELDS_COPY.type}
                 value={draft.type}
                 options={TYPE_OPTIONS}
@@ -596,7 +593,7 @@ function NewFieldScreen() {
             title={MEMBER_FIELDS_COPY.visibleTo}
             trailing={
               <Picker<CustomFieldVisibility>
-                size="chip"
+                size="small"
                 label={MEMBER_FIELDS_COPY.visibleTo}
                 value={draft.visibility}
                 options={VISIBILITY_OPTIONS}

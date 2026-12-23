@@ -54,7 +54,6 @@ import { CardShell } from "../ui/message-card";
 import { Picker } from "../ui/picker";
 import { Choice } from "../ui/segments";
 import { useAccent } from "../ui/provider";
-import { OnRaised } from "../ui/surface";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { ReportSuggestionSheet } from "../events/report-suggestion-sheet";
 import { usePointWords } from "@repo/hooks/use-point-words";
@@ -335,7 +334,7 @@ function CardFrame({
         </Text>
         {busy ? null : (
           <MoreMenu
-            size="base"
+            size="small"
             label={moreLabel(title)}
             entries={[
               { label: ACT_COPY.dismiss, icon: "close", onSelect: onDismiss },
@@ -363,11 +362,7 @@ function CardFrame({
       />
     </View>
   );
-  return inChannel ? (
-    <CardShell stripe={stripe}>{body}</CardShell>
-  ) : (
-    <OnRaised.Provider value>{body}</OnRaised.Provider>
-  );
+  return inChannel ? <CardShell stripe={stripe}>{body}</CardShell> : body;
 }
 
 function CardTitle({ children }: { children: string }) {
@@ -489,7 +484,6 @@ function PointsCard({ suggestion, card, notes, nameOf, inChannel }: CardState) {
         <View style={styles.stack}>
           <Field label={amount.label} error={amount.problem}>
             <TextField
-              size="base"
               keyboardType="numbers-and-punctuation"
               value={amount.value}
               disabled={card.busy}
@@ -501,7 +495,6 @@ function PointsCard({ suggestion, card, notes, nameOf, inChannel }: CardState) {
           )}
           <Field label={ACT_COPY.field_reason} error={reason.problem}>
             <TextField
-              size="base"
               value={reason.value}
               disabled={card.busy}
               onChangeText={reason.type}
@@ -803,7 +796,7 @@ function EventCard({ suggestion, card, notes, inChannel }: CardState) {
                 error={points.problem}
               >
                 <TextField
-                  size="base"
+                  size="small"
                   keyboardType="numbers-and-punctuation"
                   value={points.value}
                   disabled={card.busy}
@@ -877,6 +870,7 @@ function AgendaCard({ suggestion, card, notes, inChannel }: CardState) {
         <FactRow symbol="calendar" label={ACT_COPY.field_event}>
           {view.choices ? (
             <Picker
+              size="small"
               value={picked?.id ?? null}
               onChange={view.pick}
               label={ACT_COPY.field_event}
@@ -945,6 +939,7 @@ function EventChangeCard({ suggestion, card, notes, inChannel }: CardState) {
         {change.repeats ? (
           <FactRow symbol="repeat" label={ACT_COPY.field_repeats}>
             <Choice
+              size="small"
               label={ACT_COPY.field_repeats}
               value={view.scope}
               onChange={view.setScope}

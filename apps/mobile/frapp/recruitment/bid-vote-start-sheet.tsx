@@ -221,6 +221,7 @@ function EnterResults({
             wrap
             under={
               <Choice
+                size="small"
                 clearable
                 options={PICKS}
                 value={passed === null ? null : passed ? "passed" : "notPassed"}

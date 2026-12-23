@@ -171,14 +171,12 @@ function LogoRow({
       {settings.canEditProfile ? (
         <View style={styles.actions}>
           <Button
-            size="base"
             label={settings.logoUrl ? WORDS.replaceLogo : WORDS.uploadLogo}
             pending={busy}
             onPress={() => void upload()}
           />
           {settings.logoUrl && !busy ? (
             <IconButton
-              size="base"
               symbol="delete"
               label={WORDS.removeLogo}
               onPress={() => setRemoving(true)}
@@ -360,7 +358,6 @@ export function BackgroundScreen({
         {editable && stored === "photo" ? (
           <View style={styles.actions}>
             <Button
-              size="base"
               label={WORDS.replacePhoto}
               pending={picking !== null}
               onPress={() => void pick("photo")}

@@ -198,7 +198,7 @@ function Pickers() {
           ].map(({ label, people }) => ({
             value: label,
             label,
-            end: String(people),
+            count: people,
             spoken: `${label}, ${people} people`,
             held:
               voters.length === 1 && voters[0] === label

@@ -57,7 +57,7 @@ describe("Picker", () => {
     ).toBeInTheDocument();
   });
 
-  it("edges its pill with field-edge, picked or empty (#6684)", () => {
+  it("draws a picked pill as the quiet button, and an empty one dashed (#8315)", () => {
     render(
       <>
         <Sort />
@@ -65,10 +65,11 @@ describe("Picker", () => {
       </>,
     );
     expect(screen.getByRole("button", { name: /Sorted by/ })).toHaveClass(
-      "fr:border-field-edge",
+      "fr:border-transparent",
+      "fr:bg-fill-control",
     );
     expect(screen.getByRole("button", { name: /Role/ })).toHaveClass(
-      "fr:border-field-edge",
+      "fr:border-control-edge",
       "fr:border-dashed",
     );
   });
@@ -140,12 +141,12 @@ describe("Picker", () => {
     );
     const pill = screen.getByRole("button", { name: "Role, Add a role" });
     expect(pill).toHaveAttribute("data-empty");
-    // The same pill as a filled one, dashed, with its chevron: the boards'
-    // `.chip.pk.mty`, and the phone's (#6681).
+    // The same pill as a filled one, dashed and with no fill, with its
+    // chevron: the boards' `.chip.pk.mty`, and the phone's (#6681, #8315).
     expect(pill).toHaveClass(
       "fr:border-dashed",
-      "fr:border-field-edge",
-      "fr:bg-fill-field",
+      "fr:border-control-edge",
+      "fr:bg-transparent",
       "fr:text-text-muted",
     );
     expect(pill.querySelector("svg")).not.toBeNull();
@@ -268,14 +269,14 @@ describe("MultiPicker", () => {
           {
             value: "active",
             label: "Active",
-            end: "47",
+            count: 47,
             spoken: "Active, 47 people",
             held: only ? "One role has to vote" : undefined,
           },
           {
             value: "senior",
             label: "Senior",
-            end: "9",
+            count: 9,
             spoken: "Senior, 9 people",
           },
         ]}

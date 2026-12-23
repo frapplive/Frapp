@@ -65,14 +65,24 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useChapterAccent: () => null,
   useCurrentChapter: () => ({ data: { id: "c1", name: "Northfield" } }),
-  useInviteRoleChoices: () => ({
-    choices: [
-      { id: "m", name: "Member", label: "Member" },
-      { id: "nm", name: "New Member", label: "New Member" },
-    ],
-    defaultRole: "Member",
-  }),
 }));
+// Where the invite's draft reads them (#8315).
+vi.mock("@repo/hooks/invite-role-choices", async (importOriginal) => {
+  const M = { id: "m", name: "Member", label: "Member" };
+  const NM = { id: "nm", name: "New Member", label: "New Member" };
+  return {
+    ...(await importOriginal<
+      typeof import("@repo/hooks/invite-role-choices")
+    >()),
+    useInviteRoleChoices: () => ({
+      choices: [M, NM],
+      defaultRole: "Member",
+      everyone: null,
+      bases: [M, NM],
+      extras: [],
+    }),
+  };
+});
 vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-invites")>()),
   useEmailInvites: mutation("invite"),
@@ -543,8 +553,9 @@ describe("a prospect's bid, marked by hand", () => {
     expect(state.calls.invite).toHaveBeenCalledWith(
       {
         role: "New Member",
+        extraRoles: [],
         emails: ["owen@example.edu"],
-        rush_candidate_id: "p1",
+        rushCandidateId: "p1",
       },
       expect.anything(),
     );

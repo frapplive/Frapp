@@ -121,9 +121,10 @@ const styles = StyleSheet.create({
     minHeight: size.controlLarge,
     paddingHorizontal: size.controlInset,
     borderRadius: radius.field,
+    // Drawn as a search field is (#8315): the one fill, no outline.
     borderWidth: 1,
-    borderColor: color.fieldEdge,
-    backgroundColor: color.fillField,
+    borderColor: color.clear,
+    backgroundColor: color.fillControl,
   },
   askPressed: { opacity: opacity.pressed },
   askWords: { flex: 1, ...text("body"), color: color.textFaint },

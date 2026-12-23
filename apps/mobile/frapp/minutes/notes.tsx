@@ -82,7 +82,7 @@ export function RecordingNotes({
                 note.state === "failed" ? (
                   <IconButton
                     symbol="retry"
-                    size="base"
+                    size="small"
                     label={RECORDING_SCREEN_WORDS.retryNote}
                     hint={note.text}
                     onPress={screen.retry}
@@ -118,7 +118,6 @@ export function RecordingNotes({
       {screen.canNote && onAdd ? (
         <View style={styles.add}>
           <Button
-            size="base"
             symbol="plus"
             label={RECORDING_SCREEN_WORDS.addNote}
             onPress={onAdd}

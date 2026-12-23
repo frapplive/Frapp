@@ -588,7 +588,6 @@ function FormResponsesScreen({
           action={
             answeredAny ? (
               <Button
-                size="base"
                 symbol="share"
                 label={FORM_RESPONSES_WORDS.export}
                 pending={exporting}

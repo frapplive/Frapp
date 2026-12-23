@@ -215,14 +215,12 @@ function NicknameDialog({
       actions={
         <>
           <Button
-            size="base"
             variant="quiet"
             label={WORDS.cancel}
             onPress={onClose}
           />
           <Button
             variant="main"
-            size="base"
             label={WORDS.save}
             pending={row.pending}
             onPress={commit}
@@ -232,7 +230,6 @@ function NicknameDialog({
     >
       <Field label={row.label} error={problem}>
         <TextField
-          size="base"
           autoFocus
           value={draft}
           maxLength={NICKNAME_MAX_LENGTH + 8}
@@ -360,14 +357,12 @@ function TypeDialog({
       actions={
         <>
           <Button
-            size="base"
             variant="quiet"
             label={WORDS.cancel}
             onPress={onClose}
           />
           <Button
             variant="main"
-            size="base"
             label={WORDS.save}
             pending={update.isPending}
             onPress={commit}
@@ -378,7 +373,6 @@ function TypeDialog({
       {field ? (
         <Field label={field.label} error={refused.error}>
           <TextField
-            size="base"
             autoFocus
             value={draft}
             placeholder={OWN_CUSTOM_FIELDS_COPY.notSet}

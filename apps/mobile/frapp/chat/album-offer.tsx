@@ -100,7 +100,7 @@ export function AlbumOfferLine({
         />
       ) : null}
       <IconButton
-        size="base"
+        size="small"
         symbol="close"
         label={ALBUM_OFFER_WORDS.dismiss}
         onPress={offer.onDismiss}
@@ -205,14 +205,12 @@ function MakeAlbumForm({
         <>
           <Button
             variant="quiet"
-            size="base"
             label={CONTROL_WORDS.cancel}
             onPress={onClose}
           />
           <Button
             track="album-offer: press words"
             variant="main"
-            size="base"
             label={form.pressWords}
             unmet={form.unmet}
             pending={form.pending}
@@ -232,7 +230,6 @@ function MakeAlbumForm({
         ) : null}
         <Field label={PHOTOS_COPY.albumTitle}>
           <TextField
-            size="base"
             autoFocus={!form.made}
             value={form.title}
             maxLength={ALBUM_TITLE_MAX_LENGTH}

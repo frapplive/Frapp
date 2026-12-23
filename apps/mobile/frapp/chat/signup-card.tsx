@@ -217,7 +217,7 @@ export function SignupCard({
           <View style={styles.note}>
             <View style={styles.noteField}>
               <TextField
-                size="base"
+                size="small"
                 autoFocus
                 value={noteDraft}
                 onChangeText={setNoteDraft}

@@ -29,16 +29,33 @@ import { S } from "./symbol";
  * for a screen reader, which then reads "Sorted by, Name".
  */
 const PILL_CLASS =
-  "fr:inline-flex fr:max-w-full fr:shrink-0 fr:cursor-pointer fr:items-center fr:gap-1 fr:rounded-button fr:border fr:font-sans fr:font-semibold fr:whitespace-nowrap fr:transition-colors fr:select-none fr:hover:bg-fill-hover fr:active:bg-fill-active fr:disabled:cursor-default fr:disabled:opacity-disabled fr:disabled:hover:bg-fill-field fr:data-[state=open]:bg-fill-active fr:aria-invalid:border-bad-edge";
+  "fr:inline-flex fr:max-w-full fr:shrink-0 fr:cursor-pointer fr:items-center fr:gap-1 fr:rounded-button fr:border fr:font-sans fr:font-semibold fr:whitespace-nowrap fr:transition-colors fr:select-none fr:disabled:cursor-default fr:disabled:opacity-disabled fr:aria-invalid:border-bad-edge";
+
+/**
+ * A pill is drawn as the quiet button (#8315): its fill, no outline, the
+ * pressed fill while open. Empty, it is the dashed edge with no fill. `cn`
+ * doesn't merge, so each is its whole list.
+ */
+const PILL_LOOK_CLASSES = {
+  picked:
+    "fr:border-transparent fr:bg-fill-control fr:text-text fr:hover:bg-fill-control-hover fr:active:bg-fill-control-pressed fr:disabled:hover:bg-fill-control fr:data-[state=open]:bg-fill-control-pressed",
+  empty:
+    "fr:border-dashed fr:border-control-edge fr:bg-transparent fr:text-text-muted fr:hover:bg-fill-hover fr:active:bg-fill-active fr:disabled:hover:bg-transparent fr:data-[state=open]:bg-fill-active",
+} as const;
 
 const PILL_SIZE_CLASSES = {
+  /** Beside a button or a field of `base`: a dropdown is a button (#8315). */
+  base: "fr:h-control fr:pr-3 fr:pl-4 fr:text-label",
   small: "fr:h-control-small fr:pr-2.5 fr:pl-control-inset fr:text-label",
   /** In a dense row: a popover's own controls. */
   chip: "fr:h-chip fr:pr-2 fr:pl-2.5 fr:text-meta",
 } as const satisfies Record<PickerSize, string>;
 
-/** A picker pill is `small` (32), or `chip` (26) in a dense row. */
-export type PickerSize = Extract<ControlSize, "chip" | "small">;
+/**
+ * A picker pill is `small` (32), `base` (36) beside a button or field of
+ * that size, or `chip` (26) in a dense row.
+ */
+export type PickerSize = Extract<ControlSize, "chip" | "small" | "base">;
 
 export type PickerPillProps = Omit<ComponentPropsWithRef<"button">, "value"> & {
   /** What is picked, in words; `null` when nothing is. */
@@ -79,8 +96,7 @@ export function PickerPill({
       className={cn(
         PILL_CLASS,
         PILL_SIZE_CLASSES[size],
-        "fr:border-field-edge fr:bg-fill-field",
-        empty ? "fr:border-dashed fr:text-text-muted" : "fr:text-text",
+        empty ? PILL_LOOK_CLASSES.empty : PILL_LOOK_CLASSES.picked,
         FOCUS_CLASS,
         REACH_CLASS,
         className,
@@ -151,9 +167,9 @@ export type PickerOption<T extends string> = {
   detail?: string;
   /** A dot, a face, a symbol. */
   lead?: ReactNode;
-  /** A quiet figure at the row's end: how many hold a role. */
-  end?: string;
-  /** All of the row for a screen reader, when its label and figure aren't. */
+  /** How many it holds, after its words: a role's members. */
+  count?: number;
+  /** All of the row for a screen reader, when its label and count aren't. */
   spoken?: string;
   /**
    * Why picking it does nothing now (the last role a `MultiPicker` keeps).
@@ -343,8 +359,8 @@ export function PickerList<T extends string>({
   const isChecked = checked ?? ((option: T) => option === value);
   const emptyLine =
     query.trim() || empty === undefined ? nothingMatchesLine(query) : empty;
-  // The figures line up whether or not their rows are ticked.
-  const figures = options.some((option) => option.end !== undefined);
+  // The check's room is kept, so counts line up down the list.
+  const counts = options.some((option) => option.count !== undefined);
   const row = (option: PickerOption<T>) => {
     const detail =
       option.held && asked === option.value ? option.held : option.detail;
@@ -372,17 +388,17 @@ export function PickerList<T extends string>({
             </span>
           ) : null}
         </span>
-        {option.end ? (
+        {option.count === undefined ? null : (
           <span className="fr:shrink-0 fr:font-regular fr:text-text-muted">
-            {option.end}
+            {option.count}
           </span>
-        ) : null}
+        )}
         {isChecked(option.value) ? (
           <S.check
             aria-hidden="true"
             className="fr:size-icon-small fr:shrink-0"
           />
-        ) : figures ? (
+        ) : counts ? (
           <span className="fr:size-icon-small fr:shrink-0" />
         ) : null}
       </Command.Item>

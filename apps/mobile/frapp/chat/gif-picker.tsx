@@ -144,7 +144,6 @@ function GifPanel({
             onChange={setQuery}
             label={GIF_PICKER_WORDS.field(provider)}
             placeholder={GIF_PICKER_WORDS.field(provider)}
-            size="base"
           />
         ) : null}
       </View>
@@ -256,7 +255,6 @@ function GifScroller({
         <View style={styles.more}>
           <Button
             variant="quiet"
-            size="base"
             label={GIF_PICKER_WORDS.moreFailed}
             onPress={onMore}
           />

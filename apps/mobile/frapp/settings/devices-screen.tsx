@@ -144,7 +144,7 @@ export function DevicesScreen() {
                       </Text>
                     ) : (
                       <Button
-                        size="base"
+                        size="small"
                         label={DEVICES_PAGE_WORDS.signOut}
                         accessibilityLabel={DEVICES_PAGE_WORDS.signOutLabel(
                           device.label,
@@ -163,7 +163,6 @@ export function DevicesScreen() {
               testID={settingTestId("sign-out-everywhere")}
             >
               <Button
-                size="base"
                 label={DEVICES_PAGE_WORDS.everywhereElse}
                 pending={signOutOthers.isPending}
                 onPress={() => setAsking(true)}
@@ -180,12 +179,10 @@ export function DevicesScreen() {
         actions={
           <>
             <Button
-              size="base"
               label={CONTROL_WORDS.cancel}
               onPress={() => setAsking(false)}
             />
             <Button
-              size="base"
               variant="main"
               label={DEVICES_PAGE_WORDS.signOut}
               onPress={signOutEverywhereElse}

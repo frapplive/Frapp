@@ -4,19 +4,17 @@ import { color, radius, size, space, text } from "../theme";
 import { pressTag } from "./press-name";
 import { touchReach } from "./touch";
 
-/** `row` is 32 tall, under a name in a list; `stage` is what a screen is for. */
+/** `row` is 32 tall, under a name in a list; `stage` is 44, what a screen is for. */
 type AnswerPillsSize = "row" | "stage";
 
 const ROW_REACH = touchReach(size.controlSmall);
 
 /** One answer's room on a stage: three and their gaps fill a narrow phone. */
 const STAGE_WIDTH = 2 * size.touch + space[3];
-/** A touch target and a step more, for a press made in a hurry. */
-const STAGE_HEIGHT = size.touch + space[2];
 
 /**
- * A question's answers as separate pills, the one picked in white: a vote's
- * Yes, No and Abstain (#7674).
+ * A question's answers as separate pills, each a quiet button until it is the
+ * one picked, in white: a vote's Yes, No and Abstain (#7674).
  *
  * Every pill records its press under the same `track`, never its answer, so
  * nothing that leaves the phone tells a secret vote's answers apart. That is
@@ -89,16 +87,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: space[3],
     borderRadius: radius.button,
-    borderWidth: 1,
-    borderColor: color.lineStrong,
+    backgroundColor: color.fillControl,
   },
-  pillStage: { minHeight: STAGE_HEIGHT, minWidth: STAGE_WIDTH },
-  pressed: { backgroundColor: color.fillActive },
-  picked: {
-    backgroundColor: color.mainButton,
-    borderColor: color.mainButton,
-  },
-  label: { ...text("label", "semibold"), color: color.text },
-  labelStage: { ...text("title"), color: color.text },
+  pillStage: { minHeight: size.controlLarge, minWidth: STAGE_WIDTH },
+  pressed: { backgroundColor: color.fillControlPressed },
+  picked: { backgroundColor: color.mainButton },
+  label: { ...text("label", "bold"), color: color.text },
+  labelStage: { ...text("body", "bold"), color: color.text },
   labelPicked: { color: color.onMainButton },
 });

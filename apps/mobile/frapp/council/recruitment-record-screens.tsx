@@ -211,7 +211,7 @@ function Phone({ candidate }: { candidate: CouncilCandidate }) {
   ) : (
     <View style={styles.marked}>
       <Button
-        size="base"
+        size="small"
         track="Show phone"
         label={WORDS.show}
         accessibilityLabel={WORDS.showPhone(councilCandidateName(candidate))}

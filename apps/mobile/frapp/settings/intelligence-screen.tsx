@@ -212,12 +212,10 @@ function IntelligenceRows({
         actions={
           <>
             <Button
-              size="base"
               label={CONTROL_WORDS.cancel}
               onPress={() => setAsking(false)}
             />
             <Button
-              size="base"
               variant="danger"
               label={INTELLIGENCE_PAGE_WORDS.deleteHistoryConfirm}
               pending={deleteAll.isPending}

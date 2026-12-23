@@ -201,7 +201,6 @@ export function DriveScreen() {
           ) : null}
         </Group>
         <Button
-          size="base"
           symbol="opens"
           label={WORDS.openFolder}
           onPress={openFolder}
@@ -232,13 +231,11 @@ export function DriveScreen() {
             <>
               <Button
                 variant="quiet"
-                size="base"
                 label={CONTROL_WORDS.cancel}
                 onPress={() => setConfirming(false)}
               />
               <Button
                 variant="danger"
-                size="base"
                 label={WORDS.disconnect}
                 pending={drive.disconnecting}
                 onPress={() =>

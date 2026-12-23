@@ -217,7 +217,6 @@ export function Popover({
             if (!event.defaultPrevented) closeHowRef.current = "back";
           }}
           onKeyDown={holdTab}
-          data-lifted
           className={cn(
             FLOAT_SURFACE_CLASS,
             layerClass,

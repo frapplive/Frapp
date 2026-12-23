@@ -88,6 +88,7 @@ function ProspectDetails(props: ProspectDetailsProps) {
         <PropertyRow label={WORDS.stage}>
           {view.canMove ? (
             <Picker
+              size="small"
               label={WORDS.stageOf(name)}
               value={candidate.stage}
               options={view.stageOptions}
@@ -190,6 +191,7 @@ function OwnerValue(props: RushProspectOwnerProps) {
     const options: PickerOption<string>[] = owner.options(faceOf);
     control = (
       <Picker
+        size="small"
         label={WORDS.ownerOf(candidate.display_name)}
         value={candidate.owner_id ?? null}
         placeholder={WORDS.noOwner}
@@ -212,7 +214,7 @@ function OwnerValue(props: RushProspectOwnerProps) {
         {only ? (
           <Button
             track="prospect-details-sheet: only word"
-            size="base"
+            size="small"
             label={owner.onlyWord}
             pending={owner.pending}
             onPress={() => owner.save(only)}
@@ -257,6 +259,7 @@ function FollowUpValue(props: RushProspectFollowUpProps) {
     <>
       <View style={styles.inline}>
         <DateField
+          size="small"
           label={WORDS.followUp}
           value={on}
           placeholder={WORDS.pickDay}
@@ -266,7 +269,7 @@ function FollowUpValue(props: RushProspectFollowUpProps) {
         />
         {on ? (
           <IconButton
-            size="base"
+            size="small"
             symbol="close"
             label={WORDS.clearFollowUp}
             onPress={followUp.clear}
@@ -297,7 +300,7 @@ function FollowUpNote({
   const note = useRushFollowUpNote(saved, onSave);
   return (
     <TextField
-      size="base"
+      size="small"
       accessibilityLabel={WORDS.whatToDo}
       placeholder={WORDS.whatToDo}
       value={note.typed}
@@ -342,7 +345,7 @@ function Rating({
           <IconButton
             track="prospect-details-sheet: rate step"
             key={step}
-            size="base"
+            size="small"
             // Filled only up to the rating: five solid stars read as a five.
             symbol={given ? "starred" : "star"}
             tone={given ? "on" : "plain"}
@@ -392,7 +395,7 @@ function Tags({
         ))}
         {shows.canAdd ? (
           <Button
-            size="base"
+            size="small"
             symbol="plus"
             label={WORDS.addTag}
             accessibilityLabel={`${WORDS.addTag} a tag to ${candidate.display_name}`}
@@ -449,7 +452,6 @@ function TagSheet({
     >
       <View style={styles.search}>
         <SearchField
-          size="base"
           value={search.query}
           onChange={search.setQuery}
           placeholder={WORDS.findTag}
@@ -586,7 +588,7 @@ function Referrer({
           <>
             {confirmed ? null : (
               <IconButton
-                size="base"
+                size="small"
                 symbol="check"
                 label={WORDS.confirmReferrer(member.name)}
                 track="prospect-details-sheet: confirm referrer"
@@ -595,7 +597,7 @@ function Referrer({
               />
             )}
             <IconButton
-              size="base"
+              size="small"
               symbol="close"
               label={WORDS.notReferrer(member.name)}
               track="prospect-details-sheet: not the referrer"

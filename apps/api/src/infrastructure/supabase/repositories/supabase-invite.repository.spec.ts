@@ -107,6 +107,7 @@ describe('SupabaseInviteRepository — tenant scope', () => {
           role: 'MEMBER',
           // Passed through to `create_emailed_invites` as is (#7613).
           role_id: 'role-b-member',
+          extra_role_ids: ['role-b-chair'],
           expires_at: '2099-01-01T00:00:00.000Z',
           email: 'x@example.com',
           rush_candidate_id: 'cand-b',

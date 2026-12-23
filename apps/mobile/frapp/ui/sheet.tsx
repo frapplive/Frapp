@@ -57,7 +57,6 @@ import { Layer } from "./layer";
 import { pressTag } from "./press-name";
 import { useUi } from "./provider";
 import { LinkButton } from "./section-header";
-import { OnRaised } from "./surface";
 import { Symbol, type SymbolName } from "./symbol";
 import { useUnsavedGuard } from "./unsaved-guard";
 
@@ -286,11 +285,9 @@ export function Sheet({
   const foot = typing ? space[2] : Math.max(insets.bottom, space[6]);
   const body = (
     <EdgeTaken.Provider value={inset}>
-      <OnRaised.Provider value>
-        <SheetFoot.Provider value={commit ? 0 : foot}>
-          {children}
-        </SheetFoot.Provider>
-      </OnRaised.Provider>
+      <SheetFoot.Provider value={commit ? 0 : foot}>
+        {children}
+      </SheetFoot.Provider>
     </EdgeTaken.Provider>
   );
   return (

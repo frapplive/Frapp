@@ -223,13 +223,8 @@ function Vote({
         track="Bid vote: confirm"
         actions={
           <>
+            <Button label={CONTROL_WORDS.cancel} onPress={page.cancel} />
             <Button
-              size="base"
-              label={CONTROL_WORDS.cancel}
-              onPress={page.cancel}
-            />
-            <Button
-              size="base"
               variant="danger"
               label={asked?.confirm.action ?? ""}
               track={`Bid vote: ${asked?.key} confirmed`}

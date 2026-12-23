@@ -3,11 +3,13 @@ import {
   IsOptional,
   ArrayMinSize,
   ArrayMaxSize,
+  IsArray,
   Equals,
   IsIn,
   IsUUID,
   ValidateBy,
 } from 'class-validator';
+import { applyDecorators } from '@nestjs/common';
 import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
@@ -45,6 +47,7 @@ import type {
   InviteSharer,
 } from '../../application/services/invite-card.service';
 import { HouseClassDto } from './house.dto';
+import { MAX_INVITE_EXTRA_ROLES } from '#domain/utils/invite-reach';
 
 /**
  * #422: `role` is optional on all three create routes. Omitting it falls back
@@ -60,6 +63,26 @@ const ROLE_DESCRIPTION =
 const PROSPECT_DESCRIPTION =
   'The prospect this invite is sent from, whom redeeming it marks joined. Needs `rush:bid` too (403 otherwise), with Recruitment on. 404 when they aren’t this chapter’s, 409 when they withdrew.';
 
+const EXTRA_ROLES_DESCRIPTION = `Other roles joining grants beside \`role\` (#8315), by name; duplicates are ignored, at most ${MAX_INVITE_EXTRA_ROLES}. Each must be one of the chapter's roles (400 \`invite.role_unknown\`), never the Everyone role, a base role (New Member, Actives, Alumni) or \`role\` itself (400 \`invite.extra_role_invalid\`), and within the caller's reach as \`role\` must be (403). Redeem checks each again against the sender's reach then and leaves out any that no longer passes.`;
+
+/**
+ * `extra_roles` on the create routes (#8315). The service deduplicates and
+ * checks each name; this caps the body and its types.
+ */
+function ExtraRolesProperty(): PropertyDecorator {
+  return applyDecorators(
+    ApiPropertyOptional({
+      description: EXTRA_ROLES_DESCRIPTION,
+      type: [String],
+      maxItems: MAX_INVITE_EXTRA_ROLES,
+    }),
+    IsOptional(),
+    IsArray(),
+    ArrayMaxSize(MAX_INVITE_EXTRA_ROLES),
+    IsString({ each: true }),
+  );
+}
+
 export class CreateInviteDto {
   @ApiPropertyOptional({ description: ROLE_DESCRIPTION })
   @IsOptional()
@@ -70,6 +93,9 @@ export class CreateInviteDto {
   @IsOptional()
   @IsUUID()
   rush_candidate_id?: string;
+
+  @ExtraRolesProperty()
+  extra_roles?: string[];
 }
 
 /**
@@ -95,6 +121,9 @@ export class BulkEmailInviteDto {
   @IsOptional()
   @IsString()
   role?: string;
+
+  @ExtraRolesProperty()
+  extra_roles?: string[];
 
   @ApiProperty({
     description: 'Email addresses to invite, one invite token per address',
@@ -250,6 +279,13 @@ export class InvitePreviewResponseDto implements InvitePreview {
       'The role name joining grants, or null when it names none: the invite grants only the Everyone role every member holds (#4191), or the invite role is gone and the chapter has no Everyone role to fall back to',
   })
   role: string | null;
+
+  @ApiProperty({
+    type: [String],
+    description:
+      'The other roles joining grants beside `role` (#8315), by their current names: only those the redeem would still grant. Empty when there are none, and on a link that does not work.',
+  })
+  extra_roles: string[];
 
   @ApiProperty()
   expires_at: string;
@@ -439,6 +475,13 @@ export class InviteListItemDto implements InviteListItem {
   role: string;
 
   @ApiProperty({
+    type: [String],
+    description:
+      'The other roles joining grants beside `role` (#8315), by their current names; a role deleted since is left out.',
+  })
+  extra_roles: string[];
+
+  @ApiProperty({
     nullable: true,
     type: String,
     description:
@@ -490,6 +533,13 @@ export class InvitedRowDto implements InvitedRow {
 
   @ApiProperty({ description: 'The role name joining grants' })
   role: string;
+
+  @ApiProperty({
+    type: [String],
+    description:
+      'The other roles joining grants beside `role` (#8315), by their current names; a role deleted since is left out.',
+  })
+  extra_roles: string[];
 
   @ApiProperty({
     nullable: true,
@@ -603,7 +653,10 @@ export class ChapterLinkShareDto {
   })
   token: string;
 
-  @ApiProperty({ description: 'The role joining with it grants.' })
+  @ApiProperty({
+    description:
+      "The role joining with it grants. Only the default role's link with no other roles is ever shared this way (#8315).",
+  })
   role: string;
 
   @ApiProperty({
@@ -633,6 +686,9 @@ export class CreateChapterLinkDto {
   @IsOptional()
   @IsString()
   role?: string;
+
+  @ExtraRolesProperty()
+  extra_roles?: string[];
 }
 
 /** `GET /v1/invites/roles` (#4546). */

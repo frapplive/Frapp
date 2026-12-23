@@ -76,10 +76,11 @@ export const color = {
    */
   fieldEdge: "rgba(255, 255, 255, 0.36)",
   /**
-   * The outline of a quiet button or a chip. Brighter than the boards'
-   * `.btn.gh` (white at .26, about 2.3:1) so a quiet button's edge clears
-   * 3:1 against every surface it sits on, as `fieldEdge` does for a field
-   * (#6912; .341 is the floor, on `held`).
+   * The dashed edge of an empty picker pill, and of a control that marks a
+   * place rather than a value. Quiet buttons and chips took `fillControl`
+   * instead (#8315). Brighter than the boards' `.btn.gh` (white at .26,
+   * about 2.3:1) so the edge clears 3:1 against every surface it sits on,
+   * as `fieldEdge` does for a field (#6912; .341 is the floor, on `held`).
    */
   controlEdge: "rgba(255, 255, 255, 0.36)",
   /**
@@ -93,8 +94,35 @@ export const color = {
    */
   controlMark: "rgba(255, 255, 255, 0.46)",
 
-  /** The fill of a text field, a search field or the composer. */
+  /** The fill of the composer, and of a field on web's desktop scale. */
   fillField: "rgba(255, 255, 255, 0.04)",
+  /**
+   * The one fill of every control that isn't the main action (#8315): a
+   * quiet button, a picker's pill, a search box, a text field, a switch's
+   * track, a chip. No outline at rest; a focus or an error draws its edge.
+   * Web's text fields keep their own filled look, the faint tint over a line
+   * (`fillField`; Paul, 2026-12-16).
+   * Paul, 2026-12-19: four shapes of button and dropdown on one screen, "none
+   * of which match". Revolut Business's Team screen draws every control as
+   * one grey pill, which this follows.
+   */
+  fillControl: "rgba(255, 255, 255, 0.09)",
+  /**
+   * No colour: the edge a phone control keeps, clear, so a focus or an error
+   * draws one without moving its words, and a `plain` button's fill (#8315).
+   */
+  clear: "rgba(0, 0, 0, 0)",
+  /** A control of `fillControl` under the pointer, on web. */
+  fillControlHover: "rgba(255, 255, 255, 0.12)",
+  /** A control of `fillControl` while pressed or open. */
+  fillControlPressed: "rgba(255, 255, 255, 0.15)",
+  /**
+   * The held segment of a switch, laid over its `fillControl` track
+   * (#8315): a clear step lighter than the track on every surface, as iOS's
+   * and Android's segmented controls draw the chosen one. `held` alone is
+   * the track's own grey there and can't be seen.
+   */
+  fillThumb: "rgba(255, 255, 255, 0.14)",
   /** A row or a control under the pointer. */
   fillHover: "rgba(255, 255, 255, 0.05)",
   /** A pressed or open control, and a neutral tile behind a symbol. */

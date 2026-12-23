@@ -581,7 +581,7 @@ export function Timeline({
         <View style={styles.olderFailed}>
           <Text style={styles.faint}>{CHANNEL_VIEW_WORDS.olderFailed}</Text>
           <Button
-            size="base"
+            size="small"
             variant="quiet"
             label={CHANNEL_VIEW_WORDS.tryAgain}
             onPress={loadOlder}
@@ -709,7 +709,7 @@ export function JumpLine({
         <View style={styles.jumpNotice}>
           <Text style={styles.jumpWords}>{notice.line}</Text>
           <IconButton
-            size="base"
+            size="small"
             symbol="close"
             label={CONTROL_WORDS.dismiss}
             onPress={onDismiss}

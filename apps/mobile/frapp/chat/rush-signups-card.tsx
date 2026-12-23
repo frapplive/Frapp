@@ -76,7 +76,7 @@ export function RushSignupsCard({
           <View style={[styles.foot, styles.failed]}>
             <CardLine style={styles.words}>{WORDS.cardFailed}</CardLine>
             <Button
-              size="base"
+              size="small"
               label={WORDS.tryAgain}
               pending={card.retrying}
               onPress={card.retry}
@@ -109,7 +109,7 @@ export function RushSignupsCard({
                         />
                       ) : row.claim ? (
                         <Button
-                          size="base"
+                          size="small"
                           label={WORDS.claim}
                           accessibilityLabel={WORDS.claimFor(row.name)}
                           track="rush-signups-card: claim"

@@ -39,7 +39,6 @@ export function CardShell({
 }) {
   return (
     <div
-      data-lifted
       className={cn(
         CARD_CLASS,
         flush ? FLUSH_CLASS : stripe ? STRIPED_PAD_CLASS : PLAIN_PAD_CLASS,

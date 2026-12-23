@@ -401,7 +401,6 @@ export function useEventRecorder({
             {button ? (
               <Button
                 track="event-recorder: button label"
-                size="base"
                 label={button.label}
                 pending={row.busy}
                 onPress={() => void row.run(button.does)}

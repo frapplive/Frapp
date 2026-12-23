@@ -91,7 +91,6 @@ function MeetSheet({
       }}
       options={
         <Button
-          size="base"
           label={FRAPP_AI_COPY.notNow}
           pending={pending === "off"}
           onPress={() => void submit(false)}

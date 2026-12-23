@@ -148,12 +148,10 @@ export function TypeScreen({ settings }: { settings: ChapterProfileSettings }) {
           actions={
             <>
               <Button
-                size="base"
                 label={CONTROL_WORDS.cancel}
                 onPress={typeSwitch.close}
               />
               <Button
-                size="base"
                 variant="main"
                 label={CHAPTER_TAB_COPY.typeConfirmAction}
                 onPress={typeSwitch.confirm}

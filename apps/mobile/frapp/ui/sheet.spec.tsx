@@ -711,7 +711,7 @@ describe("Sheet's in-modal close controls", () => {
         title="Meet Frapp Intelligence"
         cancel={false}
         commit={{ label: "Continue", onPress: vi.fn() }}
-        options={<Button size="base" label="Not now" onPress={vi.fn()} />}
+        options={<Button label="Not now" onPress={vi.fn()} />}
       >
         <Text>Body</Text>
       </Sheet>,

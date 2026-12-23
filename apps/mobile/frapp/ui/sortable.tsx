@@ -449,7 +449,7 @@ function SortableRowView({
             <MoreMenu
               label={moreLabel(row.label)}
               entries={row.menu}
-              size="base"
+              size="small"
             />
           ) : null}
         </View>

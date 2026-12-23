@@ -169,7 +169,6 @@ function SettingsSearchBar({
       </View>
       {Platform.OS === "ios" && (focused || value !== "") ? (
         <Button
-          size="base"
           variant="plain"
           label={CONTROL_WORDS.cancel}
           onPress={() => {

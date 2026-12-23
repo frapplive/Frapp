@@ -221,6 +221,7 @@ function VotingOnBids() {
               </LockedValue>
             ) : (
               <MultiPicker<string>
+                size="small"
                 label={words.who}
                 shown={who.value}
                 placeholder={
@@ -230,7 +231,7 @@ function VotingOnBids() {
                 options={who.options.map((role) => ({
                   value: role.id,
                   label: role.label,
-                  end: role.people === null ? undefined : String(role.people),
+                  count: role.people ?? undefined,
                   spoken: role.spoken,
                   held: role.held ?? undefined,
                 }))}
@@ -368,6 +369,7 @@ function PickRow<T extends string>({
           </LockedValue>
         ) : (
           <Picker<T>
+            size="small"
             label={title}
             value={value}
             options={options}

@@ -358,13 +358,11 @@ function RenameLink({
         <>
           <Button
             variant="quiet"
-            size="base"
             label={CONTROL_WORDS.cancel}
             onPress={onClose}
           />
           <Button
             variant="main"
-            size="base"
             label={EVENT_ATTACHMENT_WORDS.save}
             unmet={typed.trim() ? null : EVENT_ATTACHMENT_WORDS.name}
             onPress={save}
@@ -374,7 +372,6 @@ function RenameLink({
     >
       <Field label={EVENT_ATTACHMENT_WORDS.name}>
         <TextField
-          size="base"
           autoFocus
           selectTextOnFocus
           value={typed}

@@ -248,7 +248,6 @@ function ProspectBody({
           <View style={styles.actions}>
             <Button
               variant="quiet"
-              size="base"
               label={PROSPECT_PHONE_WORDS.details}
               onPress={() => setDetails(true)}
             />
@@ -256,7 +255,6 @@ function ProspectBody({
               <Button
                 track={main.track}
                 variant={main.quiet ? "quiet" : "main"}
-                size="base"
                 label={main.label}
                 unmet={main.unmet}
                 pending={main.pending}
@@ -325,7 +323,7 @@ function Thread({
           action={
             thread.canClear ? (
               <Button
-                size="base"
+                size="small"
                 label={WORDS.done}
                 pending={thread.clearing}
                 onPress={thread.clearFollowUp}
@@ -638,12 +636,10 @@ function NoteLine({
             />
             <View style={styles.editActions}>
               <Button
-                size="base"
                 label={WORDS.cancel}
                 onPress={() => setEditing(null)}
               />
               <Button
-                size="base"
                 variant="main"
                 label={WORDS.save}
                 pending={line.saving}
@@ -660,7 +656,7 @@ function NoteLine({
       </View>
       {editing === null ? (
         <MoreMenu
-          size="base"
+          size="small"
           label={WORDS.noteMenu(note.author_name)}
           entries={entries}
         />
@@ -673,13 +669,11 @@ function NoteLine({
         actions={
           <>
             <Button
-              size="base"
               variant="quiet"
               label={WORDS.cancel}
               onPress={() => setDeleting(false)}
             />
             <Button
-              size="base"
               variant="danger"
               label={WORDS.deleteNote}
               pending={line.removing}
@@ -722,7 +716,6 @@ function NoteComposer({
         />
       </View>
       <IconButton
-        size="base"
         symbol="send"
         tone={body ? "on" : "plain"}
         label={WORDS.addNote}

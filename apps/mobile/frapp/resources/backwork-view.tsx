@@ -310,13 +310,11 @@ function useBackworkMenu(
           <>
             <Button
               variant="quiet"
-              size="base"
               label={BACKWORK_WORDS.cancel}
               onPress={() => setDeleting(null)}
             />
             <Button
               variant="danger"
-              size="base"
               label={BACKWORK_WORDS.delete}
               pending={remove.isPending}
               unmet={hold}

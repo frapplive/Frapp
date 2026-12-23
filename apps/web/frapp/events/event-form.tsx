@@ -809,7 +809,6 @@ function CheckInRows({
             <IconButton
               track="event-form: remove zone point"
               label={EVENT_FORM_LABELS.removeZonePoint(index + 1)}
-              size="small"
               onClick={() =>
                 update({
                   ...draft,
