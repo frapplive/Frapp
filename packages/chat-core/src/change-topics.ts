@@ -55,3 +55,46 @@ export type ChangeTable = keyof typeof CHANGE_TOPIC_BUILDERS;
 export function changeTopic(table: ChangeTable, scopeId: string): string {
   return CHANGE_TOPIC_BUILDERS[table](scopeId);
 }
+
+/**
+ * The member's own chat signals (#5754): `inbox:<users.id>`, private, sent to
+ * by `realtime_notify_chat_messages` and `realtime_notify_chat_actions`. Unlike
+ * the pings above it carries something, so the database decides who gets each
+ * one as the row is written.
+ */
+export function inboxTopic(userId: string): string {
+  return `inbox:${userId}`;
+}
+
+/** A message was written or changed: {@link ChatMessageSignal}. */
+export const CHAT_MESSAGE_EVENT = "message";
+
+/** A reaction or vote was added, changed or taken back: {@link ChatActionSignal}. */
+export const CHAT_ACTION_EVENT = "action";
+
+/** What a message signal says of one message. Ids and times, never its text. */
+export interface SignalledMessage {
+  id: string;
+  client_message_id: string | null;
+  sender_id: string | null;
+  thread_root_id: string | null;
+  is_deleted: boolean;
+  deleted_at: string | null;
+  edited_at: string | null;
+}
+
+/** One statement's messages in one channel. */
+export interface ChatMessageSignal {
+  op: "INSERT" | "UPDATE";
+  channel_id: string;
+  /** `null` when the statement touched too many to name: read again. */
+  rows: SignalledMessage[] | null;
+}
+
+/** One statement's reactions and votes in one channel. */
+export interface ChatActionSignal {
+  op: "INSERT" | "UPDATE" | "DELETE";
+  channel_id: string;
+  /** Whole rows, or for a DELETE only their ids. `null` as above. */
+  rows: Array<{ id: string }> | null;
+}

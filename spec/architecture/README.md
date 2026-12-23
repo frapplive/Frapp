@@ -40,7 +40,7 @@ What to know before changing this path:
 
 1. The client saves the message in its outbox on the device, with a new `client_message_id`, then sends it to `POST /v1/channels/:id/messages`.
 2. `ChatService.sendMessage` checks the sender may post in that channel and inserts the row in `chat_messages`.
-3. Supabase Realtime carries the new row to every client that has the channel open. A second topic, for every channel at once, tells a client to read its unread counts again.
+3. Supabase Realtime carries the new row to every client that has the channel open. A trigger on the same insert signals each member who may read the channel, on a topic of their own, so their app reads its unread counts again.
 4. The push worker, in the API process, sees the same insert. It claims the message id, leaves out anyone who has the channel open, applies each member's settings, and sends through Expo.
 
 The rules for each step are in [§ 12](#12-chat-hot-path-architecture).
@@ -191,17 +191,20 @@ What may be uploaded and how it is checked: [`content-validation.md`](../../docs
 
 ## 8. Realtime (Supabase Realtime)
 
-Realtime is used three ways.
+Realtime is used four ways.
 
-- **Table changes, for chat.** Clients see `chat_messages` and `chat_message_actions` rows that row level security lets them read.
+- **Table changes, for the open thread.** A client sees the open channel's `chat_messages` rows that row level security lets it read. Realtime runs that check once per listener for every row, so never listen to a busy table without a filter.
+- **The chat inbox, for every other chat signal.** Database triggers work out who may read the channel as the row is written, and send each of them one private broadcast on `inbox:<user id>`: ids and times for a message, the row for a reaction or vote (#5754).
 - **Presence**, for who has a channel open. Typing is a broadcast.
 - **Change pings, for everything else.** Database triggers send a private broadcast on a topic such as `events:<chapter id>`, and the client reads again through the API. These tables have no client read policy, so table changes would deliver nothing.
 
 Traps:
 
 - A table that isn't in the `supabase_realtime` publication joins fine and stays silent. So does a ping topic that doesn't match its trigger.
-- Ping topics are spelled in `packages/chat-core/src/change-topics.ts`, in the `realtime_notify_*` triggers, and in the `realtime_messages_scoped_select` policy. Change them together, in a new migration.
-- Realtime sends deletes to everyone, whatever row level security says. That is why the topic for all channels never listens for them. The reactions topic does, and gets only bare ids.
+- Ping and inbox topics are spelled in `packages/chat-core/src/change-topics.ts`, in the `realtime_notify_*` triggers, and in the `realtime_messages_scoped_select` policy. Change them together, in a new migration.
+- Realtime sends a table's deletes to everyone who listens to it, whatever row level security says. That is why no client listens for them: a reaction taken back travels through the inbox. App builds from before 2026-12-23 still listen, and get only bare ids.
+- A private topic is checked when it is joined, not per message. So a trigger that sends to one member's topic must decide each time whether they may still have it.
+- Supabase counts every broadcast once per member it goes to, against a limit for the whole project. Over the limit it drops them or disconnects listeners, and the writer is not told. A dropped inbox signal leaves a badge or a reaction stale until the app next reads.
 
 Opening, closing and rejoining topics: [`realtime-connection.md`](../ui/resilience/realtime-connection.md) and the [`realtime-resilience`](../../.claude/skills/realtime-resilience/SKILL.md) skill.
 
@@ -228,7 +231,7 @@ The standards are [`engineering.md`](../engineering.md). Which checks block a me
 ## 12. Chat Hot-Path Architecture
 
 - A retry sends the same `client_message_id`. A unique index turns the second insert into the first one's answer (ADR-03).
-- `canAccessChannel` in `apps/api/src/domain/utils/channel-access.ts` decides who may read, post, vote and the rest. The database function `can_read_chat_channel` is its twin, for reads that come straight from a client. Change both together.
+- `canAccessChannel` in `apps/api/src/domain/utils/channel-access.ts` decides who may read, post, vote and the rest. The database function `chat_channel_readable_by` is its twin, for reads that come straight from a client (through `can_read_chat_channel`) and for who gets a chat signal. Change both together.
 - A row that arrives by Realtime doesn't know who is looking. `chat-core` hides blocked senders on live rows, and the API hides them on reads. A new way to show messages must do one of the two.
 - A push is sent at most once. The worker claims the message id in `chat_push_dispatches` before it sends, so a crash in between loses that push instead of sending it twice.
 - After every reconnect the worker looks back 15 minutes for messages nobody claimed.

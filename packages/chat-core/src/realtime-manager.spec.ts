@@ -13,7 +13,7 @@ import { createFrappClient } from "@repo/api-sdk";
 import { CHAT_SINCE_NOT_FOUND_CODE } from "@repo/validation";
 import {
   BACKFILL_PAGE_LIMIT,
-  INBOX_TOPIC,
+  EARLY_ACTION_MS,
   RESUME_PROBE_LOOKS,
   RESUME_PROBE_MS,
   chatRealtime,
@@ -43,6 +43,7 @@ import {
   upsertOptimistic,
 } from "./cache";
 import type { KeyValueStore } from "./adapters";
+import { inboxTopic } from "./change-topics";
 import { persistNotice, readNotices } from "./heavy-command-notices";
 import { visibleTypingUsers, type BlockState } from "./blocks";
 import { memoryStore } from "./test/memory-store";
@@ -235,6 +236,42 @@ function makeFakeSupabase(): {
     for (const listener of [...authListeners]) listener(event, session);
   };
   return { supabase, channels, emitAuth };
+}
+
+/** The signed-in member of a suite that needs only one. */
+const ME = "11111111-1111-4111-8111-111111111111";
+
+/** What the database sends the inbox for one written or changed message. */
+function signalMessage(
+  inbox: FakeChannel,
+  op: "INSERT" | "UPDATE",
+  row: Partial<RawChatMessage> & { id: string; channel_id: string },
+): void {
+  inbox.emitBroadcast("message", {
+    op,
+    channel_id: row.channel_id,
+    rows: [
+      {
+        id: row.id,
+        client_message_id: row.client_message_id ?? null,
+        sender_id: row.sender_id ?? null,
+        thread_root_id: row.thread_root_id ?? null,
+        is_deleted: row.is_deleted ?? false,
+        deleted_at: row.deleted_at ?? null,
+        edited_at: row.edited_at ?? null,
+      },
+    ],
+  });
+}
+
+/** What the database sends the inbox for one reaction or vote. */
+function signalAction(
+  inbox: FakeChannel,
+  op: "INSERT" | "UPDATE" | "DELETE",
+  row: { id: string } & Record<string, unknown>,
+  channelId = "channel-1",
+): void {
+  inbox.emitBroadcast("action", { op, channel_id: channelId, rows: [row] });
 }
 
 /** The error realtime-js hands a join Realtime refused for RLS (#5765). */
@@ -636,7 +673,12 @@ describe("ChatRealtimeManager — channel reopen (#783)", () => {
       BackfillFetcher;
     queryClient = new QueryClient();
     ({ supabase, channels } = makeFakeSupabase());
-    chatRealtime.configure({ queryClient, supabase, backfill });
+    chatRealtime.configure({
+      queryClient,
+      supabase,
+      backfill,
+      viewerId: ME,
+    });
   });
 
   afterEach(() => {
@@ -770,23 +812,28 @@ describe("ChatRealtimeManager — channel reopen (#783)", () => {
     await vi.waitFor(() => expect(channelFn).toHaveBeenCalled());
   });
 
-  test("the global actions channel survives a destroy/configure cycle", async () => {
-    const firstActions = channels.get("chat:actions:global");
-    expect(firstActions).toBeDefined();
+  test("the inbox survives a destroy/configure cycle", async () => {
+    const firstInbox = channels.get(inboxTopic(ME));
+    expect(firstInbox).toBeDefined();
 
     // A remount of the binding's owner (web's `DashboardShell`) runs this
-    // cycle: destroy() removes the actions channel fire-and-forget and
+    // cycle: destroy() removes the inbox fire-and-forget and
     // configure() immediately recreates it on the same topic. A re-auth never
     // destroys (#3002).
     chatRealtime.destroy();
     expect(() =>
-      chatRealtime.configure({ queryClient, supabase, backfill }),
+      chatRealtime.configure({
+        queryClient,
+        supabase,
+        backfill,
+        viewerId: ME,
+      }),
     ).not.toThrow();
 
     await vi.waitFor(() =>
-      expect(channels.get("chat:actions:global")).not.toBe(firstActions),
+      expect(channels.get(inboxTopic(ME))).not.toBe(firstInbox),
     );
-    expect(firstActions!.teardown).toHaveBeenCalled();
+    expect(firstInbox!.teardown).toHaveBeenCalled();
   });
 
   test("a changed vote reaches every open client as an UPDATE of its one row (#3793)", () => {
@@ -806,11 +853,7 @@ describe("ChatRealtimeManager — channel reopen (#783)", () => {
         created_at: "2026-11-10T00:00:00.000Z",
       },
     });
-    const actions = channels.get("chat:actions:global")!;
-    const handler = (event: string) =>
-      (actions.on as unknown as ReturnType<typeof vi.fn>).mock.calls.find(
-        (call) => (call[1] as { event?: string }).event === event,
-      )![2] as (payload: { new?: unknown }) => void;
+    const actions = channels.get(inboxTopic(ME))!;
     const vote = (option_id: unknown, created_at: string) => ({
       id: "vote-1",
       message_id: "poll-1",
@@ -824,16 +867,18 @@ describe("ChatRealtimeManager — channel reopen (#783)", () => {
         .getQueryData<ChannelCache>(chatMessagesKey("channel-1"))!
         .byId["poll-1"]!.actions.map((action) => action.payload);
 
-    handler("INSERT")({ new: vote(["fri"], "2026-11-10T00:00:01.000Z") });
+    signalAction(actions, "INSERT", vote(["fri"], "2026-11-10T00:00:01.000Z"));
     expect(held()).toEqual([{ option_id: ["fri"] }]);
 
-    handler("UPDATE")({
-      new: vote(["fri", "sat"], "2026-11-10T00:00:03.000Z"),
-    });
+    signalAction(
+      actions,
+      "UPDATE",
+      vote(["fri", "sat"], "2026-11-10T00:00:03.000Z"),
+    );
     expect(held()).toEqual([{ option_id: ["fri", "sat"] }]);
 
     // The echo of an earlier tap, arriving late, doesn't undo a later one.
-    handler("UPDATE")({ new: vote(["fri"], "2026-11-10T00:00:02.000Z") });
+    signalAction(actions, "UPDATE", vote(["fri"], "2026-11-10T00:00:02.000Z"));
     expect(held()).toEqual([{ option_id: ["fri", "sat"] }]);
   });
 
@@ -851,22 +896,15 @@ describe("ChatRealtimeManager — channel reopen (#783)", () => {
         created_at: "2026-11-10T00:00:00.000Z",
       },
     });
-    const actions = channels.get("chat:actions:global")!;
-    const update = (
-      actions.on as unknown as ReturnType<typeof vi.fn>
-    ).mock.calls.find(
-      (call) => (call[1] as { event?: string }).event === "UPDATE",
-    )![2] as (payload: { new?: unknown }) => void;
+    const actions = channels.get(inboxTopic(ME))!;
 
-    update({
-      new: {
-        id: "vote-2",
-        message_id: "poll-2",
-        user_id: "user-2",
-        action_type: "vote",
-        payload: { option_id: ["sat"] },
-        created_at: "2026-11-10T00:00:05.000Z",
-      },
+    signalAction(actions, "UPDATE", {
+      id: "vote-2",
+      message_id: "poll-2",
+      user_id: "user-2",
+      action_type: "vote",
+      payload: { option_id: ["sat"] },
+      created_at: "2026-11-10T00:00:05.000Z",
     });
 
     const cache = queryClient.getQueryData<ChannelCache>(
@@ -897,51 +935,41 @@ describe("ChatRealtimeManager — channel reopen (#783)", () => {
       follow_state: null,
       last_read_at: null,
     });
-    const actions = channels.get("chat:actions:global")!;
-    const handler = (event: string) =>
-      (actions.on as unknown as ReturnType<typeof vi.fn>).mock.calls.find(
-        (call) => (call[1] as { event?: string }).event === event,
-      )![2] as (payload: { new?: unknown; old?: unknown }) => void;
+    const actions = channels.get(inboxTopic(ME))!;
     const reactions = () =>
       queryClient.getQueryData<ChannelCache>(
         chatThreadRepliesKey("channel-1", "root-1"),
       )!.byId["reply-1"]!.actions;
 
-    handler("INSERT")({
-      new: {
-        id: "act-1",
-        message_id: "reply-1",
-        user_id: "user-2",
-        action_type: "reaction:👍",
-        payload: null,
-        created_at: "2026-11-10T00:00:01.000Z",
-      },
+    signalAction(actions, "INSERT", {
+      id: "act-1",
+      message_id: "reply-1",
+      user_id: "user-2",
+      action_type: "reaction:👍",
+      payload: null,
+      created_at: "2026-11-10T00:00:01.000Z",
     });
     expect(reactions()).toHaveLength(1);
 
-    handler("DELETE")({ old: { id: "act-1" } });
+    signalAction(actions, "DELETE", { id: "act-1" });
     expect(reactions()).toHaveLength(0);
 
     // A changed vote is an UPDATE of the member's one vote row.
-    handler("INSERT")({
-      new: {
-        id: "vote-1",
-        message_id: "reply-1",
-        user_id: "user-2",
-        action_type: "vote",
-        payload: { option_id: ["fri"] },
-        created_at: "2026-11-10T00:00:02.000Z",
-      },
+    signalAction(actions, "INSERT", {
+      id: "vote-1",
+      message_id: "reply-1",
+      user_id: "user-2",
+      action_type: "vote",
+      payload: { option_id: ["fri"] },
+      created_at: "2026-11-10T00:00:02.000Z",
     });
-    handler("UPDATE")({
-      new: {
-        id: "vote-1",
-        message_id: "reply-1",
-        user_id: "user-2",
-        action_type: "vote",
-        payload: { option_id: ["sat"] },
-        created_at: "2026-11-10T00:00:03.000Z",
-      },
+    signalAction(actions, "UPDATE", {
+      id: "vote-1",
+      message_id: "reply-1",
+      user_id: "user-2",
+      action_type: "vote",
+      payload: { option_id: ["sat"] },
+      created_at: "2026-11-10T00:00:03.000Z",
     });
     expect(reactions().map((action) => action.payload)).toEqual([
       { option_id: ["sat"] },
@@ -964,34 +992,26 @@ describe("ChatRealtimeManager — channel reopen (#783)", () => {
   test("a reaction during a channel's first read leaves its cache unmade, so it still reads as loading (#6019)", () => {
     chatRealtime.subscribe("channel-1");
     current("channel-1").trigger("SUBSCRIBED");
-    const actions = channels.get("chat:actions:global")!;
-    const handler = (event: string) =>
-      (actions.on as unknown as ReturnType<typeof vi.fn>).mock.calls.find(
-        (call) => (call[1] as { event?: string }).event === event,
-      )![2] as (payload: { new?: unknown; old?: unknown }) => void;
+    const actions = channels.get(inboxTopic(ME))!;
 
     // Someone reacts in another channel while channel-1's page is in flight.
-    handler("INSERT")({
-      new: {
-        id: "act-9",
-        message_id: "elsewhere-1",
-        user_id: "user-2",
-        action_type: "reaction:👍",
-        payload: null,
-        created_at: "2026-11-10T00:00:01.000Z",
-      },
+    signalAction(actions, "INSERT", {
+      id: "act-9",
+      message_id: "elsewhere-1",
+      user_id: "user-2",
+      action_type: "reaction:👍",
+      payload: null,
+      created_at: "2026-11-10T00:00:01.000Z",
     });
-    handler("UPDATE")({
-      new: {
-        id: "vote-9",
-        message_id: "elsewhere-2",
-        user_id: "user-2",
-        action_type: "vote",
-        payload: { option_id: ["sat"] },
-        created_at: "2026-11-10T00:00:02.000Z",
-      },
+    signalAction(actions, "UPDATE", {
+      id: "vote-9",
+      message_id: "elsewhere-2",
+      user_id: "user-2",
+      action_type: "vote",
+      payload: { option_id: ["sat"] },
+      created_at: "2026-11-10T00:00:02.000Z",
     });
-    handler("DELETE")({ old: { id: "act-9" } });
+    signalAction(actions, "DELETE", { id: "act-9" });
     // And a message deleted in this channel before its page landed.
     current("channel-1").emitPostgresChange({
       eventType: "DELETE",
@@ -1059,28 +1079,22 @@ describe("ChatRealtimeManager — channel reopen (#783)", () => {
       follow_state: null,
       last_read_at: null,
     });
-    const actions = channels.get("chat:actions:global")!;
-    const handler = (event: string) =>
-      (actions.on as unknown as ReturnType<typeof vi.fn>).mock.calls.find(
-        (call) => (call[1] as { event?: string }).event === event,
-      )![2] as (payload: { new?: unknown; old?: unknown }) => void;
+    const actions = channels.get(inboxTopic(ME))!;
     const rootActions = () =>
       (queryClient.getQueryData(key) as { root_actions?: { id: string }[] })
         .root_actions ?? [];
 
-    handler("INSERT")({
-      new: {
-        id: "act-9",
-        message_id: "root-1",
-        user_id: "user-2",
-        action_type: "reaction:🔥",
-        payload: null,
-        created_at: "2026-11-10T00:00:01.000Z",
-      },
+    signalAction(actions, "INSERT", {
+      id: "act-9",
+      message_id: "root-1",
+      user_id: "user-2",
+      action_type: "reaction:🔥",
+      payload: null,
+      created_at: "2026-11-10T00:00:01.000Z",
     });
     expect(rootActions().map((action) => action.id)).toEqual(["act-9"]);
 
-    handler("DELETE")({ old: { id: "act-9" } });
+    signalAction(actions, "DELETE", { id: "act-9" });
     expect(rootActions()).toEqual([]);
   });
 
@@ -2713,6 +2727,7 @@ describe("ChatRealtimeManager — inbox and resume keep every channel live (#369
   let queryClient: QueryClient;
   let channels: Map<string, FakeChannel>;
   let supabase: SupabaseClient;
+  let emitAuth: (event: string, token?: string) => void;
   let activity: ReturnType<typeof vi.fn> & ((a: MessageActivity) => void);
   let socket: {
     isConnected: ReturnType<typeof vi.fn>;
@@ -2739,7 +2754,7 @@ describe("ChatRealtimeManager — inbox and resume keep every channel live (#369
     > &
       BackfillFetcher;
     queryClient = new QueryClient();
-    ({ supabase, channels } = makeFakeSupabase());
+    ({ supabase, channels, emitAuth } = makeFakeSupabase());
     heartbeats = 0;
     socket = {
       isConnected: vi.fn(() => true),
@@ -2787,7 +2802,7 @@ describe("ChatRealtimeManager — inbox and resume keep every channel live (#369
     vi.useRealTimers();
   });
 
-  const inbox = () => channels.get(INBOX_TOPIC)!;
+  const inbox = (viewerId = VIEWER) => channels.get(inboxTopic(viewerId))!;
   const row = (channelId: string, extra: Partial<RawChatMessage> = {}) => ({
     id: `m-${channelId}`,
     channel_id: channelId,
@@ -2800,29 +2815,37 @@ describe("ChatRealtimeManager — inbox and resume keep every channel live (#369
     ...extra,
   });
 
-  test("joins one inbox listening for new and changed chat messages, unfiltered (RLS does the scoping server-side)", () => {
-    const ch = inbox();
-    expect(ch).toBeDefined();
-    for (const event of ["INSERT", "UPDATE"]) {
-      expect(ch.on).toHaveBeenCalledWith(
-        "postgres_changes",
-        { event, schema: "public", table: "chat_messages" },
-        expect.any(Function),
-      );
-    }
+  test("joins the member's own private topic, and asks for no table (#5754)", () => {
+    const topic = inboxTopic(VIEWER);
+    expect(topic).toBe(`inbox:${VIEWER}`);
+    expect(supabase.channel).toHaveBeenCalledWith(topic, {
+      config: { private: true },
+    });
+    const bound = inbox().on.mock.calls.map(([type, filter]) => [
+      type,
+      (filter as { event: string }).event,
+    ]);
+    expect(bound).toEqual([
+      ["broadcast", "message"],
+      ["broadcast", "action"],
+    ]);
   });
 
-  test("never binds DELETE, which Realtime sends past RLS (#4442 review)", () => {
-    const events = inbox()
-      .on.mock.calls.filter(([type]) => type === "postgres_changes")
-      .map(([, filter]) => (filter as { event: string }).event);
-    expect(events).not.toContain("*");
-    expect(events).not.toContain("DELETE");
+  test("a bulk change too big to name is a resync, and spoils every witness", () => {
+    inbox().trigger("SUBSCRIBED");
+    activity.mockClear();
+    inbox().emitBroadcast("message", {
+      op: "UPDATE",
+      channel_id: "c1",
+      rows: null,
+    });
+    expect(activity).toHaveBeenCalledTimes(1);
+    expect(activity).toHaveBeenCalledWith({ type: "resync" });
   });
 
   test("a new message is reported with its channel and sender", () => {
     inbox().trigger("SUBSCRIBED");
-    inbox().emitPostgresChange({ eventType: "INSERT", new: row("elsewhere") });
+    signalMessage(inbox(), "INSERT", row("elsewhere"));
     expect(activity).toHaveBeenCalledWith({
       type: "message",
       channelId: "elsewhere",
@@ -2831,14 +2854,12 @@ describe("ChatRealtimeManager — inbox and resume keep every channel live (#369
   });
 
   test("an edit or a delete is reported as a change to its channel (#4442)", () => {
-    inbox().emitPostgresChange({
-      eventType: "UPDATE",
-      new: row("dm", { edited_at: "2026-11-08T00:01:00.000Z" }),
-    });
-    inbox().emitPostgresChange({
-      eventType: "UPDATE",
-      new: row("dm2", { is_deleted: true }),
-    });
+    signalMessage(
+      inbox(),
+      "UPDATE",
+      row("dm", { edited_at: "2026-11-08T00:01:00.000Z" }),
+    );
+    signalMessage(inbox(), "UPDATE", row("dm2", { is_deleted: true }));
     expect(activity).toHaveBeenNthCalledWith(1, {
       type: "changed",
       channelId: "dm",
@@ -2854,19 +2875,7 @@ describe("ChatRealtimeManager — inbox and resume keep every channel live (#369
   });
 
   test("an UPDATE of an unedited, undeleted row (a pin, a reply count) is not activity", () => {
-    inbox().emitPostgresChange({
-      eventType: "UPDATE",
-      new: row("c1", { is_pinned: true }),
-    });
-    inbox().emitPostgresChange({ eventType: "DELETE", old: { id: "m-c1" } });
-    expect(activity).not.toHaveBeenCalled();
-  });
-
-  test("an archive import is not activity", () => {
-    inbox().emitPostgresChange({
-      eventType: "INSERT",
-      new: row("c1", { kind: "imported" }),
-    });
+    signalMessage(inbox(), "UPDATE", row("c1", { is_pinned: true }));
     expect(activity).not.toHaveBeenCalled();
   });
 
@@ -2874,9 +2883,7 @@ describe("ChatRealtimeManager — inbox and resume keep every channel live (#369
     activity.mockImplementation(() => {
       throw new Error("boom");
     });
-    expect(() =>
-      inbox().emitPostgresChange({ eventType: "INSERT", new: row("c1") }),
-    ).not.toThrow();
+    expect(() => signalMessage(inbox(), "INSERT", row("c1"))).not.toThrow();
   });
 
   test("the first join reports a join, not a resync; a rejoin after a drop reports a resync", async () => {
@@ -2941,7 +2948,7 @@ describe("ChatRealtimeManager — inbox and resume keep every channel live (#369
     expect(activity).toHaveBeenCalledWith({ type: "resync" });
   });
 
-  describe("a viewer resolving after the inbox joined (#4961)", () => {
+  describe("the inbox follows the viewer (#4961, #5754)", () => {
     const configureWith = (viewerId: string | null) =>
       chatRealtime.configure({
         queryClient,
@@ -2959,72 +2966,135 @@ describe("ChatRealtimeManager — inbox and resume keep every channel live (#369
       configureWith(null);
     });
 
-    test("the first viewer keeps the joined inbox, and nothing is re-read", async () => {
-      const first = inbox();
-      first.trigger("SUBSCRIBED");
-      activity.mockClear();
+    test("no viewer, no inbox; the first one joins it once and reports `joined`", async () => {
+      await vi.advanceTimersByTimeAsync(0);
+      expect([...channels.keys()]).toEqual([]);
 
       configureWith(VIEWER);
       await vi.advanceTimersByTimeAsync(0);
-
-      expect(inbox()).toBe(first);
-      expect(activity).not.toHaveBeenCalled();
-    });
-
-    test("the first viewer resolving before the join changes nothing either", async () => {
       const first = inbox();
+      // A re-configure for the same viewer (a new callback) leaves it alone.
       configureWith(VIEWER);
       await vi.advanceTimersByTimeAsync(0);
       expect(inbox()).toBe(first);
+
       first.trigger("SUBSCRIBED");
       expect(activity).toHaveBeenCalledTimes(1);
       expect(activity).toHaveBeenCalledWith({ type: "joined" });
     });
 
-    test("a sign-out through no viewer and a sign-in as another still rejoin", async () => {
+    test("a sign-out leaves the old member's topic, and the next member gets their own", async () => {
       configureWith(VIEWER);
+      await vi.advanceTimersByTimeAsync(0);
       const first = inbox();
       first.trigger("SUBSCRIBED");
 
       configureWith(null);
       await vi.advanceTimersByTimeAsync(0);
-      const signedOut = inbox();
-      expect(signedOut).not.toBe(first);
-      signedOut.trigger("SUBSCRIBED");
+      expect(first.teardown).toHaveBeenCalled();
+      expect(supabase.getChannels()).toEqual([]);
 
       configureWith(OTHER);
       await vi.advanceTimersByTimeAsync(0);
-      expect(inbox()).not.toBe(signedOut);
+      expect(inbox(OTHER)).toBeDefined();
+      activity.mockClear();
+      inbox(OTHER).trigger("SUBSCRIBED");
+      expect(activity).toHaveBeenCalledWith({ type: "resync" });
     });
 
-    test("a manager torn down and bound again treats its next viewer as the first", async () => {
+    test("one member straight to another leaves the first topic", async () => {
       configureWith(VIEWER);
-      chatRealtime.destroy();
-      channels.clear();
-      configureWith(null);
       await vi.advanceTimersByTimeAsync(0);
       const first = inbox();
       first.trigger("SUBSCRIBED");
 
       configureWith(OTHER);
       await vi.advanceTimersByTimeAsync(0);
-      expect(inbox()).toBe(first);
+      expect(first.teardown).toHaveBeenCalled();
+      expect(supabase.getChannels()).toEqual([inbox(OTHER)]);
     });
   });
 
-  test("a viewer change rejoins the inbox under the new session", async () => {
-    const first = inbox();
-    first.trigger("SUBSCRIBED");
-    chatRealtime.configure({
-      queryClient,
-      supabase,
-      backfill,
-      kv: memoryStore(),
-      viewerId: OTHER,
-      onMessageActivity: activity,
+  describe("a refused inbox (rule 8, #5765)", () => {
+    test("backs off at first, then lets the topic go and waits for another token", async () => {
+      const topic = inboxTopic(VIEWER);
+      const first = inbox();
+      first.trigger("CHANNEL_ERROR", deniedJoin(topic));
+      await vi.advanceTimersByTimeAsync(1_000);
+      const second = inbox();
+      expect(second).not.toBe(first);
+
+      await vi.advanceTimersByTimeAsync(REFUSAL_CONFIRM_MS);
+      second.trigger("CHANNEL_ERROR", deniedJoin(topic));
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(second.teardown).toHaveBeenCalled();
+      expect(inbox()).toBe(second);
+
+      emitAuth("TOKEN_REFRESHED", "another-token");
+      await vi.advanceTimersByTimeAsync(RETRY_AFTER_TOKEN_MS);
+      const third = inbox();
+      expect(third).not.toBe(second);
+      third.trigger("SUBSCRIBED");
+      expect(activity).toHaveBeenLastCalledWith({ type: "resync" });
     });
-    await vi.advanceTimersByTimeAsync(0);
-    expect(inbox()).not.toBe(first);
+  });
+
+  describe("reactions and votes", () => {
+    const reaction = (message_id: string, id = "act-1") => ({
+      id,
+      message_id,
+      user_id: OTHER,
+      action_type: "reaction:👍",
+      payload: {},
+      created_at: "2026-11-08T00:00:01.000Z",
+    });
+    const held = (messageId: string) =>
+      queryClient
+        .getQueryData<ChannelCache>(chatMessagesKey("c1"))
+        ?.byId[messageId]?.actions.map((action) => action.id);
+
+    beforeEach(() => {
+      chatRealtime.subscribe("c1");
+      channels.get("chat:channel:c1")!.trigger("SUBSCRIBED");
+    });
+
+    test("one that overtakes its message is put on it when it lands", () => {
+      signalAction(inbox(), "INSERT", reaction("m-c1"), "c1");
+      expect(held("m-c1")).toBeUndefined();
+      channels
+        .get("chat:channel:c1")!
+        .emitPostgresChange({ eventType: "INSERT", new: row("c1") });
+      expect(held("m-c1")).toEqual(["act-1"]);
+    });
+
+    test("one taken back before its message lands never shows", () => {
+      signalAction(inbox(), "INSERT", reaction("m-c1"), "c1");
+      signalAction(inbox(), "DELETE", { id: "act-1" }, "c1");
+      channels
+        .get("chat:channel:c1")!
+        .emitPostgresChange({ eventType: "INSERT", new: row("c1") });
+      expect(held("m-c1")).toEqual([]);
+    });
+
+    test("one whose message a read brought in is put on it when its wait ends", async () => {
+      signalAction(inbox(), "INSERT", reaction("m-c1"), "c1");
+      queryClient.setQueryData<ChannelCache>(
+        chatMessagesKey("c1"),
+        mergeServerRows(emptyCache(), [row("c1")]),
+      );
+      await vi.advanceTimersByTimeAsync(EARLY_ACTION_MS);
+      expect(held("m-c1")).toEqual(["act-1"]);
+    });
+
+    test("one in a channel nobody here has open is ignored", async () => {
+      queryClient.setQueryData<ChannelCache>(
+        chatMessagesKey("c1"),
+        mergeServerRows(emptyCache(), [row("c1")]),
+      );
+      signalAction(inbox(), "INSERT", reaction("m-c1"), "c2");
+      await vi.advanceTimersByTimeAsync(EARLY_ACTION_MS);
+      expect(held("m-c1")).toEqual([]);
+    });
   });
 
   describe("resume()", () => {
@@ -3620,7 +3690,7 @@ describe("ChatRealtimeManager — channel open coordination, clean-exit witness,
     return out;
   }
 
-  const inbox = () => channels.get(INBOX_TOPIC)!;
+  const inbox = () => channels.get(inboxTopic(ME))!;
   const channel = (id = "c1") => channels.get(`chat:channel:${id}`)!;
   const cache = (id = "c1") =>
     queryClient.getQueryData<ChannelCache>(chatMessagesKey(id));
@@ -3639,6 +3709,7 @@ describe("ChatRealtimeManager — channel open coordination, clean-exit witness,
       supabase,
       backfill: fetchMessages,
       kv,
+      viewerId: ME,
     });
   });
 
@@ -3648,7 +3719,7 @@ describe("ChatRealtimeManager — channel open coordination, clean-exit witness,
     vi.useRealTimers();
   });
 
-  test("cold open skips REST backfill when INBOX_TOPIC stays live with zero channel activity (SUBSCRIBED during read)", async () => {
+  test("cold open skips REST backfill when the inbox stays live with zero channel activity (SUBSCRIBED during read)", async () => {
     inbox().trigger("SUBSCRIBED");
 
     const openRead = vi.fn(async () => {
@@ -3692,8 +3763,8 @@ describe("ChatRealtimeManager — channel open coordination, clean-exit witness,
     expect(kv.get("chat:lastSeen:c1")).toBe("m3");
   });
 
-  test("cold open runs one since backfill after complete() when INBOX_TOPIC is offline", async () => {
-    // INBOX_TOPIC has not subscribed yet (cold app start).
+  test("cold open runs one since backfill after complete() when the inbox is offline", async () => {
+    // The inbox has not subscribed yet (cold app start).
     const handle = chatRealtime.beginNewestRead("c1");
     chatRealtime.subscribe("c1");
     channel().trigger("SUBSCRIBED");
@@ -3717,13 +3788,13 @@ describe("ChatRealtimeManager — channel open coordination, clean-exit witness,
     expect(cachedIds()).toEqual(["m1", "m2", "m3", "m4"]);
   });
 
-  test("cold open runs one since backfill when INBOX_TOPIC receives an INSERT or UPDATE for the channel during join", async () => {
+  test("cold open runs one since backfill when the inbox receives an INSERT or UPDATE for the channel during join", async () => {
     inbox().trigger("SUBSCRIBED");
 
     const handle = chatRealtime.beginNewestRead("c1");
     chatRealtime.subscribe("c1");
     // Activity arrives on the inbox while the channel is joining.
-    inbox().emitPostgresChange({ eventType: "INSERT", new: msg(4) });
+    signalMessage(inbox(), "INSERT", msg(4));
     channel().trigger("SUBSCRIBED");
     expect(fetchMessages).toHaveBeenCalledTimes(0);
 
@@ -3743,7 +3814,7 @@ describe("ChatRealtimeManager — channel open coordination, clean-exit witness,
     expect(cachedIds()).toEqual(["m1", "m2", "m3", "m4"]);
   });
 
-  test("cold open runs one since backfill when INBOX_TOPIC disconnects during join", async () => {
+  test("cold open runs one since backfill when the inbox disconnects during join", async () => {
     inbox().trigger("SUBSCRIBED");
 
     const handle = chatRealtime.beginNewestRead("c1");
@@ -3822,10 +3893,7 @@ describe("ChatRealtimeManager — channel open coordination, clean-exit witness,
     await vi.advanceTimersByTimeAsync(0);
 
     // Unrelated activity in another channel does not dirty c1.
-    inbox().emitPostgresChange({
-      eventType: "INSERT",
-      new: msg(10, { channel_id: "c2" }),
-    });
+    signalMessage(inbox(), "INSERT", msg(10, { channel_id: "c2" }));
 
     chatRealtime.subscribe("c1");
     await vi.advanceTimersByTimeAsync(0);
@@ -3853,10 +3921,7 @@ describe("ChatRealtimeManager — channel open coordination, clean-exit witness,
 
     // Edit on m2 arrives via inbox while detached.
     const edited_at = new Date(Date.UTC(2026, 11, 11)).toISOString();
-    inbox().emitPostgresChange({
-      eventType: "UPDATE",
-      new: msg(2, { content: "edited", edited_at }),
-    });
+    signalMessage(inbox(), "UPDATE", msg(2, { content: "edited", edited_at }));
 
     fetchMessages.mockResolvedValueOnce([
       msg(4),
