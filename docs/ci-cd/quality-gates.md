@@ -13,7 +13,7 @@ Advisory today, and what each waits for:
 
 | Check | Why it doesn't block |
 | --- | --- |
-| API against its database (`api-integration-tests`) and request budgets | Paul decides when each becomes required. |
+| Request budgets (a step of `web-app-walk`) | Paul decides when it becomes required. |
 | The phone app's walk | It gates phone updates instead ([§ The emulator walk](#the-emulator-walk)). |
 | Android Kotlin compile ([`mobile-native-compile.yml`](../../.github/workflows/mobile-native-compile.yml)) | It has to move into `ci.yml` first (below). |
 | Squawk over changed migrations (a step of `lint-and-typecheck`) | Its findings need a baseline. |
@@ -45,6 +45,8 @@ Traps in single checks:
 ## The app walk
 
 `web-app-walk` opens the web app's screens on a real local stack and fails on a screen that doesn't show its content, an API 5xx, or a sent message that a second browser can't see. It is required.
+
+On an API change it first runs the API's live database tests (`scripts/ci/api-integration-stack.sh`) on that same stack, and a failure there blocks the merge too.
 
 To run it, start the API on the demo seed (CI uses `scripts/ci/demo-stack.sh`) and a production build of `apps/web`, then from `apps/web`:
 

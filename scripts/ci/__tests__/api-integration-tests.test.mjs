@@ -9,38 +9,38 @@ import { fileURLToPath } from "node:url";
 import { WORKFLOW_DIR, workflowJobs, workflowSteps } from "./helpers/workflow-yaml.mjs";
 import { CI_CHECKS } from "../lib/required-checks.mjs";
 
-// Pins `api-integration-tests` (#1568): runs the API's live-PostgREST
-// integration specs against the disposable Supabase stack as an advisory check
-// until Paul promotes it to `CI_CHECKS`.
+// The API's live database tests (#1568): its own queries against a real
+// PostgREST, which the unit suites fake. A step of the required `web-app-walk`,
+// on the stack that job already starts.
 
 const CI_YML = join(WORKFLOW_DIR, "ci.yml");
 const STACK = fileURLToPath(new URL("../api-integration-stack.sh", import.meta.url));
 const DEMO_STACK = fileURLToPath(new URL("../demo-stack.sh", import.meta.url));
-const JOB = "api-integration-tests";
+const HOME = "web-app-walk";
 
-/** A step's one-line `run:` command, or "" when it has none. */
-const command = (step) => /^\s*(?:- )?run:\s*(\S.*)$/m.exec(step.body)?.[1].trim() ?? "";
+describe("the API's live database tests in ci.yml", () => {
+  const steps = workflowSteps(CI_YML);
+  const step = steps.filter((s) => /^\s*(?:- )?run: bash scripts\/ci\/api-integration-stack\.sh$/m.test(s.body));
 
-describe(`${JOB}: live-PostgREST API integration suite`, () => {
-  const job = workflowJobs(CI_YML).find((j) => j.jobId === JOB);
-  const steps = workflowSteps(CI_YML).filter((step) => step.jobId === JOB);
-  const runSteps = steps.filter((step) => /api-integration-stack\.sh/.test(command(step)));
-
-  it("exists, is advisory with job-level continue-on-error, and runs the stack script unconditionally", () => {
-    assert.ok(job, `${JOB} job not found`);
-    assert.ok(!CI_CHECKS.includes(JOB), `${JOB} is advisory until promoted`);
-    assert.equal(String(job.keys.get("continue-on-error") ?? "").trim(), "true");
-    assert.equal(runSteps.length, 1, "one step runs the integration stack");
-    assert.equal(command(runSteps[0]), "bash scripts/ci/api-integration-stack.sh");
-    assert.equal(runSteps[0].if, null, "the suite runs whenever the job does");
-    assert.doesNotMatch(runSteps[0].body, /continue-on-error/);
+  it("run once, in a required job, and can fail it", () => {
+    assert.deepEqual(step.map((s) => s.jobId), [HOME]);
+    assert.ok(CI_CHECKS.includes(HOME));
+    assert.equal(workflowJobs(CI_YML).find((j) => j.jobId === HOME).keys.get("continue-on-error"), undefined);
+    assert.doesNotMatch(step[0].body.replace(/^\s*#.*$/gm, ""), /continue-on-error/);
   });
 
-  it("uses the exact same path-gated condition as api-tests", () => {
+  it("run on every push and API change, whether or not a check before them passed", () => {
     assert.equal(
-      job.if,
-      "${{ needs.changes.outputs.skip_suite != 'true' && (github.event_name == 'push' || needs.changes.outputs.api == 'true') }}",
+      step[0].if,
+      "${{ !cancelled() && steps.ready.outcome == 'success' && (github.event_name == 'push' || needs.changes.outputs.api == 'true') }}",
     );
+  });
+
+  // Their rows are gone when they finish; the demo's rows aren't theirs to see.
+  it("run before the walk's demo data goes in", () => {
+    const own = steps.filter((s) => s.jobId === HOME);
+    const demo = own.findIndex((s) => /web-walk-stack\.sh$/m.test(s.body));
+    assert.ok(demo !== -1 && own.indexOf(step[0]) < demo);
   });
 });
 
@@ -104,7 +104,7 @@ describe("api-integration-stack.sh and shared disposable-stack-env.sh", () => {
       numTotalTestSuites: 34,
     });
     assert.equal(failed.status, 1);
-    assert.match(failed.stderr, /::error::api-integration-tests: 1 test\(s\) and 1 suite\(s\) failed/);
+    assert.match(failed.stderr, /::error::live database tests: 1 test\(s\) and 1 suite\(s\) failed/);
 
     const pending = judge({
       numFailedTests: 0,
@@ -114,7 +114,7 @@ describe("api-integration-stack.sh and shared disposable-stack-env.sh", () => {
       numTotalTestSuites: 34,
     });
     assert.equal(pending.status, 1);
-    assert.match(pending.stderr, /::error::api-integration-tests: 2 pending and 0 todo/);
+    assert.match(pending.stderr, /::error::live database tests: 2 pending and 0 todo/);
 
     const todo = judge({
       numFailedTests: 0,
@@ -124,7 +124,7 @@ describe("api-integration-stack.sh and shared disposable-stack-env.sh", () => {
       numTotalTestSuites: 34,
     });
     assert.equal(todo.status, 1);
-    assert.match(todo.stderr, /::error::api-integration-tests: 0 pending and 1 todo/);
+    assert.match(todo.stderr, /::error::live database tests: 0 pending and 1 todo/);
 
     const missingSuite = judge({
       numFailedTests: 0,
@@ -134,11 +134,11 @@ describe("api-integration-stack.sh and shared disposable-stack-env.sh", () => {
       numTotalTestSuites: 33,
     });
     assert.equal(missingSuite.status, 1);
-    assert.match(missingSuite.stderr, /::error::api-integration-tests ran 33 suite\(s\), expected at least 34/);
+    assert.match(missingSuite.stderr, /::error::live database tests: ran 33 suite\(s\), expected at least 34/);
 
     const emptyReport = judge(null, 34, 1);
     assert.equal(emptyReport.status, 1);
-    assert.match(emptyReport.stderr, /::error::api-integration-tests: Jest exited 1 without writing a JSON report/);
+    assert.match(emptyReport.stderr, /::error::live database tests: Jest exited 1 without writing a JSON report/);
 
     const nonZeroExit = judge(
       {
@@ -152,6 +152,6 @@ describe("api-integration-stack.sh and shared disposable-stack-env.sh", () => {
       2,
     );
     assert.equal(nonZeroExit.status, 2);
-    assert.match(nonZeroExit.stderr, /::error::api-integration-tests: Jest exited 2/);
+    assert.match(nonZeroExit.stderr, /::error::live database tests: Jest exited 2/);
   });
 });

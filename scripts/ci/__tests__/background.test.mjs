@@ -50,12 +50,26 @@ describe("background.sh", () => {
     assert.match(finished.stdout, /::error::'stopped' was stopped before it finished/);
   });
 
-  it("runs the command itself when nothing was started, and once its result was handed over", (t) => {
+  it("runs the command itself when nothing was started", (t) => {
     const run = inFreshDir(t);
     assert.equal(run("finish", "never", "bash", "-c", "exit 3").status, 3);
-    run("start", "once", "echo", "first");
-    assert.match(run("finish", "once", "echo", "second").stdout, /^first$/m);
-    assert.match(run("finish", "once", "echo", "second").stdout, /^second$/m);
+  });
+
+  // Two of the walk's steps need its database; a second `supabase start` on a
+  // running stack is not something to find out about in the merge queue.
+  it("gives a second step that needs it the same result, and runs nothing again", (t) => {
+    const run = inFreshDir(t);
+    for (const [name, status] of [["fine", 0], ["broken", 7]]) {
+      run("start", name, "bash", "-c", `echo first; exit ${status}`);
+      const first = run("finish", name, "echo", "again");
+      const second = run("finish", name, "echo", "again");
+      assert.deepEqual([first.status, second.status], [status, status], name);
+      assert.match(first.stdout, /^first$/m);
+      assert.doesNotMatch(second.stdout, /^(first|again)$/m);
+      assert.match(second.stdout, new RegExp(`'${name}' already finished with status ${status}`));
+    }
+    run("start", "fine", "echo", "newer");
+    assert.match(run("finish", "fine", "true").stdout, /^newer$/m, "a new start is waited for");
   });
 
   it("keeps each argument whole", (t) => {

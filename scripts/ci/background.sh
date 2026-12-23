@@ -7,6 +7,9 @@
 #                                              that name, prints what it wrote,
 #                                              and exits as it did
 #
+# A second `finish` exits the same way without waiting or printing it again, so
+# two steps can need the same thing.
+#
 # `finish` runs the command itself when nothing was started under the name, so
 # a script that finishes one works the same in a job that never started it.
 # ci.yml's `web-app-walk` starts Supabase and the API's build this way: they
@@ -46,6 +49,11 @@ case "$verb" in
       "$@"
       exit
     fi
+    if [ ! -f "$log" ]; then
+      status="$(cat "$status_file")"
+      echo "'$name' already finished with status ${status}; an earlier step shows what it wrote."
+      exit "$status"
+    fi
     pid="$(cat "$pid_file")"
     waited="$SECONDS"
     while [ ! -f "$status_file" ] && kill -0 "$pid" 2>/dev/null; do sleep 0.5; done
@@ -56,7 +64,7 @@ case "$verb" in
       exit 1
     fi
     status="$(cat "$status_file")"
-    rm -f "$pid_file" "$status_file" "$log"
+    rm -f "$log"
     exit "$status"
     ;;
   *) usage "$verb" "$name" "$@" ;;

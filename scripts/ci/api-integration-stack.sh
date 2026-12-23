@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Brings up the disposable local Supabase stack and runs the API's
 # live-database integration suite (`npm run test:integration -w apps/api`)
-# against it (#1568; ci.yml `api-integration-tests`).
+# against it (#1568; a step of ci.yml's `web-app-walk`).
 #
 # Every value is the local stack's own (`supabase status`, read by
 # disposable-stack-env.sh), nothing from Infisical; the service-role key is
@@ -44,7 +44,7 @@ const expectedSuites = Number(process.argv[2]);
 const jestStatus = Number(process.argv[3] ?? 0);
 const raw = fs.existsSync(reportPath) ? fs.readFileSync(reportPath, "utf8").trim() : "";
 if (!raw) {
-  console.error(`::error::api-integration-tests: Jest exited ${jestStatus} without writing a JSON report (check globalSetup or stack reachability).`);
+  console.error(`::error::live database tests: Jest exited ${jestStatus} without writing a JSON report (check globalSetup or stack reachability).`);
   process.exit(jestStatus || 1);
 }
 const report = JSON.parse(raw);
@@ -62,19 +62,19 @@ if (report.numFailedTests > 0 || report.numFailedTestSuites > 0) {
       .slice(0, 300);
     console.error(`::error::${name}: ${detail || "failed"}`);
   }
-  console.error(`::error::api-integration-tests: ${report.numFailedTests} test(s) and ${report.numFailedTestSuites} suite(s) failed.`);
+  console.error(`::error::live database tests: ${report.numFailedTests} test(s) and ${report.numFailedTestSuites} suite(s) failed.`);
   process.exit(1);
 }
 if (report.numPendingTests > 0 || report.numTodoTests > 0) {
-  console.error(`::error::api-integration-tests: ${report.numPendingTests} pending and ${report.numTodoTests} todo test(s): a suite that skips has checked nothing.`);
+  console.error(`::error::live database tests: ${report.numPendingTests} pending and ${report.numTodoTests} todo test(s): a suite that skips has checked nothing.`);
   process.exit(1);
 }
 if (report.numTotalTestSuites < expectedSuites) {
-  console.error(`::error::api-integration-tests ran ${report.numTotalTestSuites} suite(s), expected at least ${expectedSuites}: a suite that stopped being collected has checked nothing.`);
+  console.error(`::error::live database tests: ran ${report.numTotalTestSuites} suite(s), expected at least ${expectedSuites}: a suite that stopped being collected has checked nothing.`);
   process.exit(1);
 }
 if (jestStatus !== 0) {
-  console.error(`::error::api-integration-tests: Jest exited ${jestStatus}.`);
+  console.error(`::error::live database tests: Jest exited ${jestStatus}.`);
   process.exit(jestStatus);
 }
 ' "$report" "$expected_suites" "$jest_status"

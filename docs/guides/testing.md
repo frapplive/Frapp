@@ -96,7 +96,6 @@ Test the worker through the callback it gives to `channel().on()`, as `chat-push
 - Pair every "nothing was sent" test with one that sends. Alone, it also passes when the worker does nothing.
 - Use a channel that notifies by default, such as `announcements`, or nothing is sent for a reason you aren't testing.
 - Build a stubbed lookup from the ids it was asked for. A fixed `Map` returns the right people even when the worker asks for the wrong ones.
-- Keep a test of who gets a push in the unit suite, because the integration job doesn't block a merge.
 
 ## 7. Coverage
 
