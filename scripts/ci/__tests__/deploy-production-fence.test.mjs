@@ -245,7 +245,7 @@ describe("starting a deploy from a phone", () => {
   // in a default for what isn't sent, and refuses the start when a required input is missing.
   it("needs nothing typed: every input has a default", () => {
     const text = withoutComments(readFileSync(CALLER, "utf8"));
-    const inputs = text.slice(text.indexOf("\n    inputs:\n"), text.indexOf("\npermissions:")).split(/\n(?= {6}\w+:\n)/).slice(1);
+    const inputs = text.slice(text.indexOf("\n    inputs:\n"), text.indexOf("\npermissions:")).split(/\n(?= {6}\S)/).slice(1);
     assert.deepEqual(inputs.map((input) => input.trim().split(":")[0]), ["sha", "dry_run_only", "scope", "bump", "mobile_build", "merge_run"]);
     for (const input of inputs) {
       assert.match(input, /^ {8}required: false$/m);
