@@ -87,7 +87,7 @@ import { SignInWays, TermsLine } from "./sign-in-ways";
  */
 export function InviteFlow({ token }: { token: string }) {
   const router = useRouter();
-  const { status, signOut } = useAuthSession();
+  const { status, signOut, callbackError } = useAuthSession();
   const { isOffline } = useConnection();
   const selectChapter = useSelectChapter();
   const redeem = useRedeemInvite();
@@ -236,6 +236,8 @@ export function InviteFlow({ token }: { token: string }) {
     },
     [details, isOffline, openChapter, record, redeem, selectChapter, token],
   );
+  // A Google or Apple return that couldn't become a session, as sign-in says it.
+  useFailureToast(callbackError, { track: "invite-flow: return failed" });
   useFailureToast(joinFailure, {
     track: "invite-flow: join failed",
     retry: () => {

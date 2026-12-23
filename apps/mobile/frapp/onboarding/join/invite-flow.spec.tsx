@@ -34,6 +34,7 @@ const state = vi.hoisted(() => ({
   record: vi.fn(),
   activeChapter: null as string | null,
   ownHouse: undefined as unknown,
+  callbackError: null as string | null,
 }));
 
 vi.mock("react-native", async () => {
@@ -65,6 +66,7 @@ vi.mock("../../ui/toast", async (importOriginal) => ({
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({
     status: state.status,
+    callbackError: state.callbackError,
     signOut: vi.fn(async () => undefined),
     signInWithOAuthProvider: state.oauth,
     sendEmailCode: vi.fn(async () => undefined),
@@ -171,6 +173,7 @@ describe("the phone's join from an invite", () => {
     state.chapters = read(undefined);
     state.activeChapter = null;
     state.ownHouse = undefined;
+    state.callbackError = null;
     vi.mocked(ExpoLinking.useURL).mockReturnValue(null);
   });
   afterEach(() => {
@@ -246,6 +249,18 @@ describe("the phone's join from an invite", () => {
     draw();
     await press.press(JOIN_WORDS.google);
     expect(state.oauth).toHaveBeenCalledWith("google");
+  });
+
+  it("says why a sign-in that came back to the invite was refused", () => {
+    rememberInviteToken("tok-north", "join");
+    state.callbackError = "Google didn't sign you in.";
+    draw();
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Google didn't sign you in.",
+        tone: "error",
+      }),
+    );
   });
 
   it("joins with a sign-in that follows an invite that couldn't be read", async () => {
