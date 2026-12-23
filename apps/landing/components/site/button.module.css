@@ -23,6 +23,14 @@
 .button:hover {
   background: #fff;
 }
+.button svg {
+  flex: none;
+}
+@media (max-width: 359px) {
+  .button {
+    padding: 0 18px;
+  }
+}
 .outlined {
   background: transparent;
   color: var(--color-text);

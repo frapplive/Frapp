@@ -104,3 +104,8 @@
     max-width: 400px;
   }
 }
+@media (max-width: 359px) {
+  .room {
+    --setup-pad: 10px;
+  }
+}

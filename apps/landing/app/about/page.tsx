@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { RecordedLink } from "../../components/site/recorded-link";
 import { SiteShell } from "../../components/site/site-shell";
 import { routeMetadata } from "../../lib/route-metadata";
 import { ROUTES } from "../../lib/site";
@@ -128,12 +129,14 @@ export default function AboutPage() {
             flexWrap: "wrap",
           }}
         >
-          <a
+          <RecordedLink
             className="act"
             href="mailto:team@frapp.live?subject=Feedback%20on%20Frapp"
+            cta="send-feedback"
+            surface="page"
           >
             Send feedback
-          </a>
+          </RecordedLink>
           <Link className="go" href={ROUTES.support}>
             Get support
           </Link>

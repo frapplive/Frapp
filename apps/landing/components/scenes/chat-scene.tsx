@@ -110,7 +110,7 @@ function Messages({ msgs }: { msgs: Msg[] }) {
  */
 export function ChannelsPanelScene() {
   const [ref, run] = useSeen<HTMLDivElement>();
-  const { index, pick } = usePicker(run, CHANNELS.length, 3600);
+  const { index, pick } = usePicker(run, CHANNELS.length, 3600, "pick-channel");
   return (
     <div ref={ref} className={run ? "vz run" : "vz"}>
       <div style={{ position: "absolute", left: 64, top: 124 }}>
@@ -154,7 +154,7 @@ export function ChannelsPanelScene() {
 /** One channel at a time, each with its own conversation. Phone composition. */
 export function ChannelsScene() {
   const [ref, run] = useSeen<HTMLDivElement>();
-  const { index, pick } = usePicker(run, CHANNELS.length, 3600);
+  const { index, pick } = usePicker(run, CHANNELS.length, 3600, "pick-channel");
   const ch = CHANNELS[index]!;
   return (
     <div ref={ref} className={run ? "vz run" : "vz"} style={{ padding: 6 }}>

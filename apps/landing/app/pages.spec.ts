@@ -108,6 +108,15 @@ const NOT_SCENES = new Set([
 ]);
 const SCENE_PAGES = PAGES.filter(([route]) => !NOT_SCENES.has(route));
 
+/** The pages that end on the footer alone, with no price and no form. */
+const FOOTER_ONLY = new Set([
+  "/terms",
+  "/privacy",
+  "/ferpa",
+  "/support",
+  "(not found)",
+]);
+
 const page = (route: string) => PAGES.find(([r]) => r === route)![1];
 
 describe("every page", () => {
@@ -136,6 +145,24 @@ describe("every page", () => {
   );
 
   it.each(PAGES)(
+    "%s sends every way to start a chapter to the web app",
+    (route, html) => {
+      const { startUrl } = landingAuthUrls();
+      const starts = [
+        ...html.matchAll(/<a[^>]*href="([^"]*)"[^>]*>(.*?)<\/a>/g),
+      ]
+        .filter(([, , label]) => /^set (it )?up\b/i.test(text(label!).trim()))
+        .map(([, href]) => href);
+      expect(starts.length).toBeGreaterThan(0);
+      expect(new Set(starts)).toEqual(new Set([startUrl]));
+      const forms = [...html.matchAll(/<form[^>]*action="([^"]*)"/g)];
+      expect(forms.map(([, action]) => action)).toEqual(
+        FOOTER_ONLY.has(route) ? [] : [startUrl],
+      );
+    },
+  );
+
+  it.each(PAGES)(
     "%s keeps the copy rules: no em dash, no old name, no Greek letters",
     (_route, html) => {
       // Raw markup too, so attribute text (aria-label, alt, title) is covered.
@@ -155,10 +182,11 @@ describe("every page", () => {
   );
 
   it("states the price as one sentence, with what comes after free in it", () => {
-    for (const route of ["/", "/chapters"])
-      expect(text(page(route)), route).toContain(PRICE_LINE);
-    for (const [route, html] of PAGES)
+    for (const [route, html] of PAGES) {
+      if (!FOOTER_ONLY.has(route))
+        expect(text(html), route).toContain(PRICE_LINE);
       expect(text(html), route).not.toMatch(/first semester free/i);
+    }
   });
 
   // `spec/ui/landing/README.md` § What the frames may draw: only what the app

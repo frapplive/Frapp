@@ -44,7 +44,7 @@ const NOTES: { head: string; lines: Line[] }[] = [
       " ",
       { mark: "Back steps are loose again", s: 6 },
       ", third time this has come up. Jordan says it is a two hour job if someone buys the lumber. ",
-      { mark: "House committee will handle it before the alumni come", s: 6 },
+      { mark: "Tess will handle it before the alumni come", s: 6 },
       ". Also the basement light, which is a bulb.",
     ],
   },
@@ -81,7 +81,7 @@ const TASKS = [
     who: "Miles Guerrero · Due March 1",
     s: 5,
   },
-  { title: "Fix the back steps", who: "House committee · Due April 10", s: 8 },
+  { title: "Fix the back steps", who: "Tess Vaughn · Due April 10", s: 8 },
   { title: "Follow up after the bbq", who: "Maya Kim · Due Thursday", s: 11 },
 ];
 

@@ -23,7 +23,11 @@ type Row = { label: string; other: boolean; frapp: boolean };
 const FRAPP_ONLY: Row[] = [
   { label: "Required events, with attendance", other: false, frapp: true },
   { label: "Tasks with an owner and a due date", other: false, frapp: true },
-  { label: "Meeting minutes, with tasks suggested", other: false, frapp: true },
+  {
+    label: "Meeting minutes, drafted from a recording",
+    other: false,
+    frapp: true,
+  },
   { label: "Documents in folders", other: false, frapp: true },
   { label: "Answers from the chapter's records", other: false, frapp: true },
 ];
@@ -237,21 +241,23 @@ export function ComparePage({ other }: { other: Other }) {
             <h3>
               <Link href="/minutes">Meetings</Link>
             </h3>
-            <p>Frapp suggests the tasks they name.</p>
-            <FrappCard title="Frapp suggested four tasks">
+            <p>
+              Record the meeting, and Frapp drafts the minutes. Everybody who
+              said they&apos;d do something gets a task when they&apos;re
+              posted.
+            </p>
+            <FrappCard title="Frapp found four tasks in it">
               <div className="fr">
                 <div>
                   <div className="h">Ask if the alumni house is free</div>
                   <div className="s">Jordan Ellis · Due Friday</div>
                 </div>
-                <FlipButton label="Add" done="Added" />
               </div>
               <div className="fr">
                 <div>
                   <div className="h">Fix the back steps</div>
-                  <div className="s">House committee · Due April 10</div>
+                  <div className="s">Tess Vaughn · Due April 10</div>
                 </div>
-                <FlipButton label="Add" done="Added" />
               </div>
             </FrappCard>
           </div>

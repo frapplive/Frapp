@@ -144,8 +144,8 @@
     content: "";
     position: absolute;
     top: 100%;
-    right: -30px;
-    left: -30px;
+    right: calc(-1 * var(--site-gutter));
+    left: calc(-1 * var(--site-gutter));
     z-index: -1;
     height: 34px;
     background:

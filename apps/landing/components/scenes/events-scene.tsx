@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { captureLandingCta } from "../../lib/posthog/client";
 import { PEOPLE, Who } from "../site/who";
 import { useSeen, useSequence } from "./motion";
 
@@ -82,13 +83,7 @@ export function EventsScene({ narrow = false }: { narrow?: boolean }) {
     </div>
   );
   const counts = (
-    <div
-      style={{
-        display: "flex",
-        gap: narrow ? 22 : 48,
-        marginTop: narrow ? 22 : 30,
-      }}
-    >
+    <div className="counts">
       {(
         [
           ["here", count("here")],
@@ -122,12 +117,13 @@ export function EventsScene({ narrow = false }: { narrow?: boolean }) {
                 data-tone={tone}
                 aria-pressed={marks[seat] === mark}
                 // As in the app, pressing the mark somebody has takes it back.
-                onClick={() =>
+                onClick={() => {
+                  captureLandingCta("mark-attendance", "scene");
                   setMarks((m) => ({
                     ...m,
                     [seat]: m[seat] === mark ? undefined : mark,
-                  }))
-                }
+                  }));
+                }}
               >
                 {label}
               </button>

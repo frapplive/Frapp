@@ -47,7 +47,7 @@ function People({ count }: { count: number }) {
  */
 export function DocumentsScene({ narrow = false }: { narrow?: boolean }) {
   const [ref, run] = useSeen<HTMLDivElement>();
-  const { index, pick } = usePicker(run, FOLDERS.length, 2800);
+  const { index, pick } = usePicker(run, FOLDERS.length, 2800, "pick-folder");
   const folders = FOLDERS.map((f, n) => (
     <button
       key={f}

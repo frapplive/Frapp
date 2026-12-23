@@ -42,12 +42,12 @@ export const FEATURE_PAGES: Record<FeatureKey, FeaturePageCopy> = {
   tasks: {
     name: "Tasks",
     path: "/tasks",
-    line: "See who has a task and when it's due.",
+    line: "Your officers can see who has a task and when it's due.",
     sub: "Give a task to a committee or to one person, or leave it up for grabs.",
     aiLine: "Frapp can set the task up for you.",
     you: "Say who has it and when it is due.",
     frapp:
-      "Sets a task up when you ask for one, suggests the ones your minutes named, and approves one more day when the reason holds up.",
+      "Sets a task up when you ask for one, gives out the ones named in the minutes, and approves one more day when the reason holds up.",
   },
   minutes: {
     name: "Meetings",

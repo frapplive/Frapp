@@ -44,6 +44,8 @@ _Changed 2026-11-24 (Paul, [#5943](https://github.com/pdcarlson/Frapp/issues/594
 
 ## Free tier (the wedge)
 
+This and the 14-day trial below are what billing does today. The marketing site offers neither since 2026-12-23 ([#8871](https://github.com/frapplive/Frapp/issues/8871)): it says the first 25 chapters are free, then $39 a month. Whether either stays is Paul's to decide, in [#8877](https://github.com/frapplive/Frapp/issues/8877).
+
 The free tier is a real, ungated product, not a teaser:
 
 - **Unlimited chat, unlimited members, unlimited chapters. No credit card.** Anyone can sign up, create a chapter, invite members, and chat without ever touching Stripe.

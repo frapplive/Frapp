@@ -1,4 +1,7 @@
+import Link from "next/link";
 import { ProsePage } from "../../components/site/prose-page";
+import { RecordedLink } from "../../components/site/recorded-link";
+import { ROUTES } from "../../lib/site";
 
 type LegalSection = {
   heading: string;
@@ -10,6 +13,25 @@ type LegalDocumentProps = {
   lastUpdated: string;
   sections: LegalSection[];
 };
+
+/** The paragraph's own words, with our address and the Privacy Policy as links. */
+function linked(paragraph: string) {
+  return paragraph.split(/(team@frapp\.live|Privacy Policy)/).map((part, i) => {
+    if (part === "team@frapp.live")
+      return (
+        <RecordedLink key={i} href={`mailto:${part}`} cta="email-us" surface="page">
+          {part}
+        </RecordedLink>
+      );
+    if (part === "Privacy Policy")
+      return (
+        <Link key={i} href={ROUTES.privacy}>
+          {part}
+        </Link>
+      );
+    return part;
+  });
+}
 
 /*
  * The legal prose layout, in the site's shell. The words are each page's own
@@ -23,7 +45,7 @@ export function LegalDocument({ title, lastUpdated, sections }: LegalDocumentPro
         <section key={section.heading}>
           <h2>{section.heading}</h2>
           {section.paragraphs.map((paragraph, i) => (
-            <p key={`${section.heading}-${i}`}>{paragraph}</p>
+            <p key={`${section.heading}-${i}`}>{linked(paragraph)}</p>
           ))}
         </section>
       ))}

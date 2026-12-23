@@ -549,6 +549,19 @@ button {
   transform: none;
 }
 /* The list an organizer marks people on. */
+.counts {
+  display: flex;
+  gap: 48px;
+  margin-top: 30px;
+}
+.counts .vl {
+  color: rgba(255, 255, 255, 0.72);
+  white-space: nowrap;
+}
+/* Two digits wide from the start, so the next count doesn't move at ten. */
+.counts .num {
+  min-width: 2ch;
+}
 .roll {
   display: grid;
   gap: 12px;
@@ -668,7 +681,7 @@ button {
   text-align: left;
   font-family: inherit;
   font-weight: 300;
-  color: rgba(255, 255, 255, 0.38);
+  color: rgba(255, 255, 255, 0.44);
   cursor: pointer;
   transition: color 260ms;
 }
@@ -1563,6 +1576,23 @@ button {
   font-size: 15.5px;
   font-weight: 600;
 }
+/* On a small laptop the page is drawn small, so what you press is drawn larger. */
+@media (min-width: 1024px) and (max-width: 1199.98px) {
+  .roll {
+    min-width: 530px;
+  }
+  .roll .who-name {
+    font-size: 19px;
+  }
+  .roll button {
+    height: 46px;
+    padding: 0 15px;
+    font-size: 18px;
+  }
+  .counts .vl {
+    font-size: 18px;
+  }
+}
 
 /* ── The phone layout ─────────────────────────────────────────────────── */
 
@@ -1617,17 +1647,38 @@ button {
     margin-top: 6px;
   }
   .pp .dg {
-    grid-template-columns: repeat(8, 30px);
-    gap: 11px;
+    grid-template-columns: repeat(8, minmax(0, 30px));
+    gap: clamp(8px, 2.8vw, 11px);
     justify-content: space-between;
   }
   .pp .dg i {
-    width: 30px;
-    height: 30px;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
     font-size: 0;
   }
   .roll .who {
     display: none;
+  }
+  .pp .counts {
+    gap: 22px;
+    margin-top: 22px;
+  }
+  /* The marks and the counts stay inside the card on the narrowest phones. */
+  @media (max-width: 379px) {
+    .pp .counts {
+      gap: 6px;
+      justify-content: space-between;
+    }
+    .pp .counts .num {
+      font-size: 34px;
+    }
+    .pp .counts .vl {
+      font-size: 13px;
+    }
+    .roll button {
+      padding: 0 9px;
+    }
   }
   .pp .num {
     font-size: 40px;
@@ -2071,7 +2122,7 @@ h2.d.big {
 .aud {
   position: absolute;
   left: 860px;
-  color: rgba(255, 255, 255, 0.45);
+  color: rgba(255, 255, 255, 0.55);
   transition: color 260ms;
 }
 .aud.in {

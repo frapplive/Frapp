@@ -9,7 +9,7 @@ import { FlipButton, FrappCard } from "../site/frapp-card";
 const Catch = (
   <FrappCard key="catch" title="While you were away" when="Saturday, 10:40 AM">
     <div className="pt">
-      <b>For you</b>Tess asked if you can cover the door at 9.
+      <b>For you</b>Maya asked if you can pick up the burgers.
     </div>
     <div className="pt">
       <b>Decided</b>The tailgate is at 11 in lot C. Bring chairs.
@@ -116,7 +116,7 @@ const Draft = (
     </div>
     <div className="pt">Invitations go out to graduates by March 1.</div>
     <div className="pt">
-      The house committee fixes the back steps before the alumni come.
+      Tess is fixing the back steps before the alumni come.
     </div>
     <div className="fa">
       <FlipButton label="Review and post" done="Posted to the chapter" />

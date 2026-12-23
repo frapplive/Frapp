@@ -190,9 +190,9 @@ export default function ChaptersPage() {
             <div className="ob early-list">
               <div className="li">
                 <div>
-                  <div className="h">Send your chapter&apos;s link</div>
+                  <div className="h">Send them Frapp&apos;s link</div>
                   <div className="s">
-                    To a chapter nearby or at another school.
+                    Email team@frapp.live when they start.
                   </div>
                 </div>
                 <ShareButton surface="page" refer />

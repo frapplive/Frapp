@@ -24,17 +24,25 @@ export const LANDING_CTAS = [
   "ask-formal",
   "ask-buses",
   "ask-bylaws",
+  "ask-example",
+  "pick-channel",
+  "pick-folder",
+  "mark-attendance",
+  "try-card",
   "suggest",
+  "send-feedback",
+  "email-us",
   "share-exec-board",
   "refer-chapter",
 ] as const;
 
-/* Where on the site the control sits. */
+/* Where on the site the control sits. `scene` is a drawn screen or card of the app. */
 export const LANDING_CTA_SURFACES = [
   "header",
   "hero",
   "library",
   "front-hall",
+  "scene",
   "cta-band",
   "footer",
   "page",
