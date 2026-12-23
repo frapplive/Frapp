@@ -256,6 +256,24 @@ describe("the sidebar's New", () => {
   );
 });
 
+/** Only the open page's row wears the chapter's colour: New is beside it. */
+it("holds New in grey while it is open", () => {
+  render(
+    <Sidebar
+      form="full"
+      currentRow={null}
+      newOpen
+      onNew={vi.fn()}
+      onOpenChannel={vi.fn()}
+      onNavigate={vi.fn()}
+      onSearch={vi.fn()}
+      bell={<button type="button">Notifications</button>}
+    />,
+  );
+  const button = screen.getByRole("button", { name: "New", pressed: true });
+  expect(button.className).not.toContain("accent");
+});
+
 describe("the connection mark", () => {
   beforeEach(() => {
     data.chapter = { enabled_modules: {}, kind: "chapter" };

@@ -21,6 +21,7 @@ import { useGreyedReason } from "./use-greyed-reason";
  *
  * - `main`: the one white filled action on a surface.
  * - `quiet`: everything else that is worded: Cancel, Edit, Send back.
+ *   `aria-pressed` holds it in grey while what it opens is open.
  * - `danger`: the confirming press of something that destroys ("Delete",
  *   "Remove"), inside the dialog that asked. Never on a page.
  * - `quietOn`: a quiet button whose thing is on, in the chapter's colour
@@ -56,7 +57,7 @@ const BUTTON_BASE_CLASS =
 const BUTTON_VARIANT_CLASSES = {
   main: "fr:cursor-pointer fr:border-transparent fr:bg-main-button fr:text-on-main-button fr:enabled:hover:bg-main-button-hover fr:enabled:active:bg-main-button-pressed",
   quiet:
-    "fr:cursor-pointer fr:border-transparent fr:bg-fill-control fr:text-text fr:enabled:hover:bg-fill-control-hover fr:enabled:active:bg-fill-control-pressed fr:data-[state=open]:bg-fill-control-pressed",
+    "fr:cursor-pointer fr:border-transparent fr:bg-fill-control fr:text-text fr:enabled:hover:bg-fill-control-hover fr:enabled:active:bg-fill-control-pressed fr:data-[state=open]:bg-fill-control-pressed fr:aria-pressed:bg-fill-control-pressed",
   danger:
     "fr:cursor-pointer fr:border-transparent fr:bg-bad fr:text-on-bad fr:enabled:hover:bg-bad-hover fr:enabled:active:bg-bad-pressed",
   quietOn:

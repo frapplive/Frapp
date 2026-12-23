@@ -8,6 +8,7 @@ import {
 } from "@repo/validation";
 import {
   channelChoices,
+  createAskFieldStore,
   eventChoices,
   taskChoices,
   useAskAttachments,
@@ -49,9 +50,17 @@ const record = (n: number): AskAttachedShown => ({
   name: `Task ${n}`,
 });
 
+/** A field drawn on `field`, which outlives the screen drawing it. */
+const attachments = (
+  opened: AskAttachedShown | null,
+  field = createAskFieldStore(),
+) => renderHook(() => useAskAttachments(opened, field));
+const photosOn = (field = createAskFieldStore()) =>
+  renderHook(() => useAskPhotos(field));
+
 describe("useAskAttachments", () => {
   it("leads with the opened record, adds picks once each, and caps them", () => {
-    const { result } = renderHook(() => useAskAttachments(FORMAL));
+    const { result } = attachments(FORMAL);
     act(() => result.current.add(GENERAL));
     act(() => result.current.add(GENERAL));
     act(() => result.current.add(FORMAL));
@@ -64,16 +73,17 @@ describe("useAskAttachments", () => {
   });
 
   it("keeps the opened record after a send, and drops the picks", () => {
-    const { result } = renderHook(() => useAskAttachments(FORMAL));
+    const { result } = attachments(FORMAL);
     act(() => result.current.add(GENERAL));
     act(() => result.current.sent());
     expect(result.current.chips).toEqual([FORMAL]);
   });
 
   it("takes the opened record off with its X until another record opens", () => {
+    const field = createAskFieldStore();
     const { result, rerender } = renderHook(
       ({ opened }: { opened: AskAttachedShown | null }) =>
-        useAskAttachments(opened),
+        useAskAttachments(opened, field),
       { initialProps: { opened: FORMAL } },
     );
     act(() => result.current.remove(FORMAL));
@@ -82,6 +92,17 @@ describe("useAskAttachments", () => {
     expect(result.current.chips).toEqual([GENERAL]);
     rerender({ opened: FORMAL });
     expect(result.current.chips).toEqual([FORMAL]);
+  });
+
+  // The review of #8548: All threads and back dropped both.
+  it("is as it was left when its screen closes and opens again", () => {
+    const field = createAskFieldStore();
+    const first = attachments(FORMAL, field);
+    act(() => first.result.current.remove(FORMAL));
+    act(() => first.result.current.add(GENERAL));
+    first.unmount();
+    expect(attachments(FORMAL, field).result.current.chips).toEqual([GENERAL]);
+    expect(attachments(FORMAL).result.current.chips).toEqual([FORMAL]);
   });
 });
 
@@ -179,7 +200,7 @@ describe("useAskPhotos", () => {
 
   it("draws a photo at once, and lets Send go only once it is up", async () => {
     let finish: (path: string) => void = () => undefined;
-    const { result } = renderHook(() => useAskPhotos());
+    const { result } = photosOn();
     act(() =>
       result.current.add(
         "blob:one",
@@ -199,7 +220,7 @@ describe("useAskPhotos", () => {
   });
 
   it("holds Send on a photo that didn't go up until its X", async () => {
-    const { result } = renderHook(() => useAskPhotos());
+    const { result } = photosOn();
     act(() =>
       result.current.add("blob:one", () => Promise.reject(new Error("no"))),
     );
@@ -216,7 +237,7 @@ describe("useAskPhotos", () => {
         .fn<() => Promise<string>>()
         .mockRejectedValueOnce(new Error("no"))
         .mockResolvedValueOnce(path);
-    const { result } = renderHook(() => useAskPhotos());
+    const { result } = photosOn();
     expect(result.current.failure).toBeNull();
     act(() => result.current.add("file:one", upload("c/u/one.jpg")));
     act(() => result.current.add("file:two", upload("c/u/two.jpg")));
@@ -236,7 +257,7 @@ describe("useAskPhotos", () => {
       .fn<() => Promise<string>>()
       .mockRejectedValueOnce(new Error("no"))
       .mockResolvedValueOnce("c/u/one.jpg");
-    const { result } = renderHook(() => useAskPhotos());
+    const { result } = photosOn();
     act(() => result.current.add("file:one", upload));
     await settled();
     expect(result.current.chips[0]!.status).toBe("failed");
@@ -250,7 +271,7 @@ describe("useAskPhotos", () => {
 
   it("takes at most one question's photos, and an upload after its X changes nothing", async () => {
     let finish: (path: string) => void = () => undefined;
-    const { result } = renderHook(() => useAskPhotos());
+    const { result } = photosOn();
     act(() =>
       result.current.add(
         "blob:0",
@@ -272,8 +293,25 @@ describe("useAskPhotos", () => {
     ]);
   });
 
+  it("finishes going up after its screen closed", async () => {
+    const field = createAskFieldStore();
+    let finish: (path: string) => void = () => undefined;
+    const first = photosOn(field);
+    act(() =>
+      first.result.current.add(
+        "blob:one",
+        () => new Promise<string>((resolve) => (finish = resolve)),
+      ),
+    );
+    first.unmount();
+    await act(async () => finish("c/u/one.jpg"));
+    expect(photosOn(field).result.current.ready()).toEqual([
+      { url: "blob:one", storagePath: "c/u/one.jpg" },
+    ]);
+  });
+
   it("clears with the question that took them", async () => {
-    const { result } = renderHook(() => useAskAttachments(null));
+    const { result } = attachments(null);
     act(() => result.current.photos.add("blob:one", async () => "c/u/one.jpg"));
     await settled();
     act(() => result.current.sent());

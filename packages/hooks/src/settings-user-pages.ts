@@ -108,22 +108,22 @@ export const INTELLIGENCE_PAGE_WORDS = {
   /**
    * The red row (Paul, November 30, 2:56 PM on R15Settings: "Yes, one row
    * in their settings"). Its confirm follows Ask's "Delete this
-   * conversation?", as the board's note says.
+   * thread?", as the board's note says.
    */
-  deleteHistory: "Delete your History",
-  deleteHistoryTitle: "Delete your History?",
+  deleteHistory: "Delete your threads",
+  deleteHistoryTitle: "Delete your threads?",
   /**
    * `DELETE /v1/ai/ask/conversations` deletes the chats kept in the chapter
    * the member acts in (#7364), so the line names the chapter's.
    */
   deleteHistoryLine: (chapter: string | null | undefined) =>
-    `Every chat you've had with Frapp in ${chapter || "this chapter"} is deleted. This can't be undone.`,
+    `Every thread you've had with Frapp in ${chapter || "this chapter"} is deleted. This can't be undone.`,
   deleteHistoryConfirm: "Delete",
   deleted: (count: number) =>
     count === 0
-      ? "Your History was already empty"
-      : `Deleted ${count} ${count === 1 ? "chat" : "chats"}`,
-  deleteFailed: "Couldn't delete your History.",
+      ? "You had no threads"
+      : `Deleted ${count} ${count === 1 ? "thread" : "threads"}`,
+  deleteFailed: "Couldn't delete your threads.",
   /** The officer's door to the chapter's switches. */
   chapterRow: "What the chapter has on",
   chapterValue: (on: number, of: number) => `${on} of ${of}`,

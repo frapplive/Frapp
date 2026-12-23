@@ -288,7 +288,7 @@ function SuggestedRow({
   return (
     <Row
       size="base"
-      lead={<Symbol name="ask" tint={accent.text} />}
+      lead={<Symbol name="suggested" tint={accent.text} />}
       title={row.title}
       meta={row.meta}
       onOpen={() => router.push(asRoute(minutesOpeningRoute(row.opening)))}

@@ -56,7 +56,7 @@ type Found = ReadonlyMap<string, string | null> | null;
 
 /**
  * Ask History's check on each open (#7425, Paul's pick of 2026-12-11;
- * `spec/behavior/ai.md` § One conversation): the rule a live answer follows,
+ * `spec/behavior/ai.md` § Threads): the rule a live answer follows,
  * as the asker at the time, held for a kept answer too. Each read a saved
  * turn names is asked again, as its owner in that chapter, through the same
  * rules the live read used:

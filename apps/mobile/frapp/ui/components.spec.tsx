@@ -642,7 +642,9 @@ describe("the segment", () => {
         onChange={onChange}
       />,
     );
-    expect(drawnStyle(pressable("Month")).backgroundColor).toBe(color.fillThumb);
+    expect(drawnStyle(pressable("Month")).backgroundColor).toBe(
+      color.fillThumb,
+    );
     expect(inkOf("Month")).toBe(color.text);
     expect(inkOf("Schedule")).toBe(color.textMuted);
     expect(pressable("Month").props.accessibilityState).toMatchObject({
@@ -2127,6 +2129,48 @@ describe("the header", () => {
     ]);
     act(() => pressable("Details of # general").props.onPress());
     expect(onTitle).toHaveBeenCalledTimes(1);
+  });
+
+  it("floating, draws a screen's two things in one piece of glass, in More's place (#8548)", async () => {
+    const [threads, start] = [vi.fn(), vi.fn()];
+    await draw(
+      <Header
+        floating
+        title="Frapp Intelligence"
+        titleMark={<Text>Its own mark</Text>}
+        lead="back"
+        backTo="Chat"
+        onLead={vi.fn()}
+        pair={[
+          {
+            symbol: "history",
+            label: "All threads",
+            track: "All threads",
+            onPress: threads,
+          },
+          {
+            symbol: "compose",
+            label: "New thread",
+            track: "New thread",
+            onPress: start,
+          },
+        ]}
+      />,
+    );
+    expect(order()).toEqual(["Back to Chat", "All threads", "New thread"]);
+    act(() => pressable("All threads").props.onPress());
+    act(() => pressable("New thread").props.onPress());
+    expect(threads).toHaveBeenCalledTimes(1);
+    expect(start).toHaveBeenCalledTimes(1);
+    // The mark is drawn; the title is still what is read out.
+    expect(screenText(tree!)).toContain("Its own mark");
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.accessibilityLabel === "Frapp Intelligence",
+      ),
+    ).toHaveLength(1);
   });
 
   it("floating, keeps room for the way back and More beside a long title", async () => {

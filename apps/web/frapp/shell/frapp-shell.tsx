@@ -16,7 +16,7 @@ import { useGateOpen } from "@repo/hooks/kept-gate";
 import { chapterAccentVars } from "@repo/chapter-theme/accent-vars";
 import { chatDeepLink } from "@/lib/chat/chat-links";
 import { useFollowReleaseRing } from "@/lib/follow-release-ring";
-import { AskHost, useAskHost } from "../ask/ask-host";
+import { AskHost } from "../ask/ask-host";
 import { AskPanel } from "../ask/ask-panel";
 import { Window } from "../ui/window";
 import { Bell } from "./bell";
@@ -28,11 +28,17 @@ import {
   useGoToConversation,
   useOpenChannel,
 } from "./open-channel";
-import { drawsBeforeCheck, PAGE_PATHS, shellPageFor } from "./pages";
+import { NewPane } from "./new-pane";
+import { drawsBeforeCheck, shellPageFor } from "./pages";
 import { RememberAddress } from "./place-address";
 import { AwayHostProvider } from "./away-host";
 import { ShellLive } from "./shell-live";
 import { ShellNotices } from "./shell-notices";
+import {
+  ShellPanelProvider,
+  useShellPanel,
+  useShellPanelView,
+} from "./shell-panel";
 import { FrappLoading } from "./system-pages";
 import { ShellWideProvider, useShellWideState } from "./shell-wide";
 import { Sidebar } from "./sidebar";
@@ -58,9 +64,10 @@ import { WhatsNewLater } from "./whats-new-later";
  * for it. Nothing in the shell ever slides over a page.
  *
  * `ShellLive` keeps it live on every page: the counts, the bell, presence
- * and chat's outbox (#6450). `AskHost` holds Frapp Intelligence's one
- * conversation above every page, so it outlives a visit to `/ask` (#7365),
- * and `AwayHostProvider` holds While you were away above the sidebar, which
+ * and chat's outbox (#6450). `AskHost` holds the member's threads with Frapp
+ * Intelligence above every page, and `ShellPanelProvider` what the one panel
+ * beside the page shows: New, a thread, or All threads (#8548).
+ * `AwayHostProvider` holds While you were away above the sidebar, which
  * a narrow window draws only while it is open (#8298).
  *
  * A returning member gets the shell before the access check answers, drawn
@@ -81,11 +88,13 @@ export function FrappShell({ children }: { children: ReactNode }) {
       <OpenChannelProvider>
         <ShellLive>
           <AskHost>
-            <AwayHostProvider>
-              <ShellWideProvider>
-                <ShellBody>{children}</ShellBody>
-              </ShellWideProvider>
-            </AwayHostProvider>
+            <ShellPanelProvider>
+              <AwayHostProvider>
+                <ShellWideProvider>
+                  <ShellBody>{children}</ShellBody>
+                </ShellWideProvider>
+              </AwayHostProvider>
+            </ShellPanelProvider>
           </AskHost>
         </ShellLive>
       </OpenChannelProvider>
@@ -103,22 +112,21 @@ function ShellBody({ children }: { children: ReactNode }) {
   const page = shellPageFor(pathname);
   const checked = useGateOpen();
   const [finding, setFinding] = useState(false);
-  // Frapp Intelligence beside the page (#7997): New opens and closes it for
-  // a member who has it; anyone else, and `/ask` itself, keep New's page.
-  const ask = useAskHost();
-  const onAsk = page?.path === PAGE_PATHS.ask;
-  const hasAsk = ask?.access === "yes";
-  const panel = !!ask?.panel && hasAsk && !onAsk;
+  // New, or Frapp Intelligence, beside the page (#7997, #8548).
+  const panel = useShellPanel();
+  const view = useShellPanelView();
+  const closePanel = panel?.close;
   // Too narrow for both, the panel takes the page's room; the page stays
   // mounted under it, as a conversation does under its thread.
-  const panelOver = panel && form !== "wide";
-  const setPanel = ask?.setPanel;
+  const over = view !== null && form !== "wide";
+  const back = useMemo(
+    () =>
+      over && closePanel ? { to: page?.title ?? "", onBack: closePanel } : null,
+    [over, closePanel, page?.title],
+  );
   // The sidebar's own, each kept the same from one move to the next: it is
   // drawn again only when something in it changes (#7607).
-  const openNew = useCallback(() => {
-    if (hasAsk && !onAsk) setPanel?.(!panel);
-    else router.push(PAGE_PATHS.ask);
-  }, [hasAsk, onAsk, setPanel, panel, router]);
+  const openNew = useCallback(() => panel?.toggleNew(), [panel]);
   const openPage = useCallback((path: string) => router.push(path), [router]);
   const openChat = useCallback(
     (channelId: string) => go(chatAddress(channelId)),
@@ -149,7 +157,7 @@ function ShellBody({ children }: { children: ReactNode }) {
       <Sidebar
         form={form === "rail" || wide ? "rail" : "full"}
         currentRow={page?.row ?? null}
-        newOpen={onAsk || panel}
+        newOpen={view?.kind === "new"}
         onNew={openNew}
         onOpenChannel={openChat}
         onNavigate={openPage}
@@ -162,20 +170,24 @@ function ShellBody({ children }: { children: ReactNode }) {
         {checked ? <ShellNotices /> : null}
         <main className="fr:flex fr:min-h-0 fr:min-w-0 fr:flex-1 fr:gap-pane-gap">
           {/* Always this wrapper, so opening the panel never remounts the page. */}
-          <div className={panelOver ? "fr:hidden" : "fr:contents"}>
-            <PanelBesideContext.Provider value={panel && !panelOver}>
+          <div className={over ? "fr:hidden" : "fr:contents"}>
+            <PanelBesideContext.Provider value={view !== null && !over}>
               {checked || drawsBeforeCheck(page) ? children : <FrappLoading />}
             </PanelBesideContext.Provider>
           </div>
-          {panelOver ? (
+          {over && closePanel ? (
             // Over the page, a move to another page or record (a sidebar
             // row, a source in an answer, New event) shows it: the panel
             // closes rather than leave the move behind it.
             <Suspense fallback={null}>
-              <OnMove onMove={() => ask?.setPanel(false)} />
+              <OnMove onMove={closePanel} />
             </Suspense>
           ) : null}
-          {panel ? <AskPanel over={panelOver} /> : null}
+          {view === null || !panel ? null : view.kind === "new" ? (
+            <NewPane back={back} onClose={panel.close} />
+          ) : (
+            <AskPanel view={view} panel={panel} back={back} />
+          )}
         </main>
       </div>
       {finding ? (
@@ -194,7 +206,11 @@ function ShellBody({ children }: { children: ReactNode }) {
   );
 }
 
-/** Calls `onMove` when the address, or the open conversation, changes. */
+/**
+ * Calls `onMove` when the address, or the open conversation, changes, and
+ * when the page already open is picked again: that changes neither, and the
+ * member still means to see it.
+ */
 function OnMove({ onMove }: { onMove: () => void }) {
   const { channelId } = useOpenChannel();
   const where = `${usePathname()}?${useSearchParams().toString()}#${channelId ?? ""}`;
@@ -206,5 +222,13 @@ function OnMove({ onMove }: { onMove: () => void }) {
   useEffect(() => {
     if (where !== first.current) move.current();
   }, [where]);
+  useEffect(() => {
+    const onClick = ({ target }: MouseEvent) => {
+      if (target instanceof Element && target.closest('[aria-current="page"]'))
+        move.current();
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  }, []);
   return null;
 }

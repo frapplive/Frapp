@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { AskOpeningMode } from "@repo/hooks";
 import {
@@ -39,11 +39,11 @@ export function AskGreeting({
 }
 
 /**
- * Before the first question (R11Start): the greeting, then the field and
- * what New starts (`children`), then up to four things this member could
- * ask right now, read from their own account (`useAskSuggestions`). Web's
- * `AskStart` mirrored. A tapped suggestion is sent as one, never as words
- * the member typed.
+ * Before a thread's first question (R11Start): the greeting, then up to four
+ * things this member could ask right now, read from their own account
+ * (`useAskSuggestions`). The field is at the screen's foot, where it stays
+ * once the thread has turns. A tapped suggestion is sent as one, never as
+ * words the member typed.
  *
  * On a member's first open on this phone the greeting is an exchange that
  * already happened instead: "What can you do?" and Frapp's answer, our copy
@@ -56,7 +56,6 @@ export function AskStart({
   canAct,
   suggestions,
   onPick,
-  children,
 }: {
   displayName: string | null;
   mode: AskOpeningMode;
@@ -65,8 +64,6 @@ export function AskStart({
   canAct: boolean;
   suggestions: readonly AskSuggestion[];
   onPick: (suggestion: AskSuggestion) => void;
-  /** The field and New's actions. */
-  children: ReactNode;
 }) {
   const starter = mode === "starter";
   useEffect(() => {
@@ -89,7 +86,6 @@ export function AskStart({
       ) : (
         <AskGreeting displayName={displayName} hidden={mode === "deciding"} />
       )}
-      {children}
       {suggestions.length > 0 ? (
         <View>
           {suggestions.map((suggestion, index) => (
@@ -104,7 +100,6 @@ export function AskStart({
                 pressed && styles.suggestionPressed,
               ]}
             >
-              <Symbol name="ask" size="small" tint={color.textMuted} />
               <Text style={styles.suggestionWords}>{suggestion.text}</Text>
               <Symbol name="open" size="small" tint={color.textMuted} />
             </Pressable>

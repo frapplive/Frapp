@@ -57,7 +57,7 @@ export interface IAskHistoryRepository {
     openedAfter: Date,
   ): Promise<AskConversationRow | null>;
 
-  /** The owner's chats in the chapter, newest opened first. */
+  /** All of the owner's chats in the chapter, newest opened first. */
   listConversations(
     owner: AskConversationOwner,
     openedAfter: Date,
@@ -96,12 +96,14 @@ export interface IAskHistoryRepository {
   /** Moves `last_opened_at`, which restarts the chat's 90 days. */
   markOpened(conversationId: string, now: Date): Promise<void>;
 
-  /** Renames one of the owner's chats. Returns whether there was one. */
+  /**
+   * Renames one of the owner's chats, leaving `updated_at` as it was. Returns
+   * whether there was one.
+   */
   rename(
     id: string,
     owner: AskConversationOwner,
     sealedTitle: string,
-    now: Date,
   ): Promise<boolean>;
 
   /** Deletes one of the owner's chats. Returns whether there was one. */

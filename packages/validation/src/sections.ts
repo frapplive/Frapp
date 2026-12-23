@@ -36,10 +36,10 @@ export const SECTION_NAMES = {
 /**
  * What New starts, in the order a member who never rearranges them sees.
  * Two readers: the phone's + panel (`apps/mobile/lib/quick-actions.ts`),
- * where the order's reasons are recorded, and web's New page
- * (`apps/web/components/ask/new-actions.tsx`, #5946), which draws the ones
- * a browser can start (`WEB_NEW_ACTIONS`). Who may use each is
- * `availableNewActions`, one rule for both.
+ * where the order's reasons are recorded, and web's New
+ * (`apps/web/frapp/shell/new-pane.tsx`), which draws the ones a browser can
+ * start (`WEB_NEW_ACTIONS`) and needs an address there for each. Who may use
+ * each is `availableNewActions`, one rule for both.
  */
 export const NEW_ACTION_ORDER = [
   "newMinutes",
@@ -70,7 +70,7 @@ export const NEW_ACTION_LABELS: Record<NewActionKey, string> = {
 };
 
 /**
- * The actions web's New page draws, in the shared order. The rest belong to
+ * The actions web's New draws, in the shared order. The rest belong to
  * the phone or to another row: Search is the sidebar's own row, Invite is in
  * the Directory, Study starts from the Hours page, and Host check-in needs the
  * phone in hand (its camera).

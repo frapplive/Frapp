@@ -73,6 +73,10 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Recruitment no longer sends bids: give them yourself, then mark each prospect Bid given, Said no or Joined.",
       "Recruitment prospects can be invited to Frapp from their own page, and are marked Joined when they join.",
       "Buttons and dropdowns now match everywhere, and on your phone the Directory's lists are one dropdown with counts.",
+      "An invite's link now sits beside Send, with the day it stops working.",
+    ],
+    web: [
+      "Text boxes on the web are now round and filled, like the ones on your phone.",
     ],
   },
   {
