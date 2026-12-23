@@ -37,14 +37,6 @@ class ReadingGuard implements CanActivate {
   }
 }
 
-/** How long each of the handler's own reads took, in the last request. */
-const reads: number[] = [];
-async function read(): Promise<void> {
-  const started = performance.now();
-  await wait(20);
-  reads.push(performance.now() - started);
-}
-
 /** The held request: `begun` once its handler runs, which ends on `release`. */
 const held = { begun: () => {}, release: () => {} };
 
@@ -53,8 +45,10 @@ class ThingsController {
   @Get(':thingId')
   @UseGuards(ReadingGuard)
   async one(@Param('thingId') thingId: string): Promise<{ id: string }> {
-    reads.length = 0;
-    await Promise.all([countedTrip('db', read), countedTrip('db', read)]);
+    await Promise.all([
+      countedTrip('db', () => wait(20)),
+      countedTrip('db', () => wait(20)),
+    ]);
     return { id: thingId };
   }
 
@@ -114,14 +108,12 @@ describe('requestTripsMiddleware feeding the speed recorder (#7512)', () => {
       authCalls: 1,
     });
     // The guard's 15 ms read is in the checks, the handler's two parallel
-    // reads count once between them, and the parts add up. A busy runner's
-    // timers fire late, so the two are held to what they really took, never to
-    // a number of milliseconds (#7944).
+    // 20 ms reads are database time, and the parts add up. No ceiling: a busy
+    // runner's timers fire late (#7944), and `request-trips.spec.ts` holds
+    // that overlapping reads count once, on a clock of its own.
     const r = route as RouteMinute;
     expect(r.checksMs).toBeGreaterThanOrEqual(12);
     expect(r.dbMs).toBeGreaterThanOrEqual(15);
-    expect(reads).toHaveLength(2);
-    expect(r.dbMs).toBeLessThan(reads[0] + reads[1]);
     expect(Math.abs(r.checksMs + r.dbMs + r.codeMs - r.totalMs)).toBeLessThan(
       0.5,
     );
