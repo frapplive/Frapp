@@ -234,8 +234,8 @@ export type MessageActivity =
 
 /**
  * The query key `useChannels` (`@repo/hooks`, `CHANNEL_LIST_KEY`) caches the
- * channel list under, restated because `@repo/hooks` does not depend on this
- * package. The manager watches it so a channel Realtime refused is asked for
+ * channel list under, restated because this package does not depend on
+ * `@repo/hooks`. The manager watches it so a channel Realtime refused is asked for
  * again once the list shows it again (#5765).
  */
 export const CHANNEL_LIST_QUERY_KEY = ["channels"] as const;

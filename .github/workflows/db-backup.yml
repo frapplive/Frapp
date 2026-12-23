@@ -52,8 +52,8 @@ on:
   # equal: the Sentry monitor in scripts/ci/sentry-cron-checkin.mjs reads it.
   schedule:
     # 06:30 UTC — 02:30 ET, off-peak for a US-college user base, clear of the deploy
-    # pipeline, and 30 minutes ahead of the 07:00/07:15/07:30/07:45 watchdogs
-    # (check-migration-drift, production-guardrails, staging-conformance,
+    # pipeline, and 30 minutes ahead of the 07:00/07:15/07:45 watchdogs
+    # (check-migration-drift, production-guardrails,
     # production-auth-conformance, in that order) so a pg_dump never overlaps a
     # Management API read of the same project.
     # Full schedule documented in docs/ci-cd/agent-infra.md § Scheduled

@@ -87,7 +87,7 @@ import { SignInWays, TermsLine } from "./sign-in-ways";
  */
 export function InviteFlow({ token }: { token: string }) {
   const router = useRouter();
-  const { status, signOut } = useAuthSession();
+  const { status, signOut, callbackError } = useAuthSession();
   const { isOffline } = useConnection();
   const selectChapter = useSelectChapter();
   const redeem = useRedeemInvite();
@@ -236,6 +236,8 @@ export function InviteFlow({ token }: { token: string }) {
     },
     [details, isOffline, openChapter, record, redeem, selectChapter, token],
   );
+  // A Google or Apple return that couldn't become a session, as sign-in says it.
+  useFailureToast(callbackError, { track: "invite-flow: return failed" });
   useFailureToast(joinFailure, {
     track: "invite-flow: join failed",
     retry: () => {
@@ -290,20 +292,22 @@ export function InviteFlow({ token }: { token: string }) {
   const startSignIn = useCallback(
     (next: JoinThen) => {
       rememberInviteToken(token, next);
+      // Each way in taken carries on, even after an earlier one did (#8793).
+      acted.current = false;
       setLocalThen(next);
       if (next === "join") setBusy(true);
     },
     [token],
   );
 
-  // A sign-in from here that was abandoned leaves the visitor signed out:
-  // nothing is held for it.
+  // A sign-in that was abandoned leaves the visitor signed out: nothing is
+  // held for it, whether it began here or before the app was closed (#8794).
   useEffect(() => {
-    if (status === "unauthenticated" && localThen !== null && busy) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- the provider's page closed with no session: let go of the hold
+    if (status === "unauthenticated" && busy) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the sign-in ended with no session: let go of the hold
       setBusy(false);
     }
-  }, [busy, localThen, status]);
+  }, [busy, status]);
 
   const signInAnotherWay = useCallback(async () => {
     setBusy(true);

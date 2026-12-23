@@ -8,9 +8,14 @@ import { useServesChapterFeatures } from "@/lib/tenant-kind";
  * council's routes refuse both (#5933). The space this phone kept counts as
  * known while the live read is out (#8691).
  */
-export function useHomeReads(): { events: boolean; tasks: boolean } {
+export function useHomeReads(): {
+  events: boolean;
+  tasks: boolean;
+  /** Whether the space is known yet. */
+  known: boolean;
+} {
   const { chapter, access } = useShellLook();
   const known = useServesChapterFeatures() || chapter !== undefined;
   const { events, tasks } = channelsHomeReads(access);
-  return { events: known && events, tasks: known && tasks };
+  return { events: known && events, tasks: known && tasks, known };
 }

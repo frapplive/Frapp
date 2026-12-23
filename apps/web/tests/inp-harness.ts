@@ -166,7 +166,9 @@ export async function importSentryClientBuild(): Promise<
     dirname(
       createRequire(import.meta.url).resolve("@sentry/nextjs/package.json"),
     ),
-    "build/cjs/index.client.js",
+    // Not `build/cjs`: only the ESM build loads again for each spec file (the
+    // `inline` list in vitest.config.ts), and the SDK keeps what it was given.
+    "build/esm/index.client.js",
   );
   const { vi } = await import("vitest");
   return vi.importActual<typeof import("@sentry/nextjs")>(clientBuild);

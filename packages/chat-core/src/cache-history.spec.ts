@@ -9,8 +9,10 @@
 import { describe, expect, test } from "vitest";
 import {
   applyReactionInsert,
+  cacheFromPage,
   emptyCache,
   markFailed,
+  mergeKeptTail,
   mergeSincePage,
   mergeUnheldRows,
   mergeServerRows,
@@ -296,5 +298,33 @@ describe("oldestConfirmed", () => {
     expect(
       oldestConfirmed(upsertOptimistic(emptyCache(), queued("q1"))),
     ).toBeNull();
+  });
+});
+
+describe("mergeKeptTail (#7607)", () => {
+  test("opens a kept row with its reactions, beside the outbox's rows", () => {
+    const cache = mergeKeptTail(upsertOptimistic(emptyCache(), queued("q1")), {
+      rows: [row(1), row(2)],
+      actions: [reaction("a1", "m2")],
+    });
+    expect(cache.byId["m2"]!.reactions).toEqual({ "reaction:👍": ["u2"] });
+    expect(Object.keys(cache.byId).sort()).toEqual(["m1", "m2", "q1"]);
+    // Written by a build that kept none.
+    expect(
+      mergeKeptTail(emptyCache(), { rows: [row(1)] }).byId["m1"]!.reactions,
+    ).toEqual({});
+  });
+
+  test("lets one taken back since go when the server's page lands", () => {
+    const kept = mergeKeptTail(emptyCache(), {
+      rows: [row(1), row(2)],
+      actions: [reaction("a1", "m1"), reaction("a2", "m2")],
+    });
+    const next = reconcileNewestPage(
+      kept,
+      cacheFromPage([row(1), row(2)], [reaction("a2", "m2")]),
+    );
+    expect(next.byId["m1"]!.reactions).toEqual({});
+    expect(next.byId["m2"]!.reactions).toEqual({ "reaction:👍": ["u2"] });
   });
 });

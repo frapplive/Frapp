@@ -1,8 +1,10 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { ScrollView } from "react-native";
 import type { UnreadJumpTarget } from "@repo/hooks/unread-jump";
+import { useKeepHomeHeights } from "@/lib/launch/kept-shell-provider";
 import { useUnreadJump } from "@/lib/chat/use-unread-jump";
 import { useListChapters, usePermissionList } from "@repo/hooks";
+import { HomePlacesProvider, useKeptHomePlaces } from "@repo/hooks/home-places";
 import { useShellLook } from "@repo/hooks/shell-look";
 import {
   SHELL_WORDS,
@@ -64,6 +66,7 @@ export function ChatTab() {
   const holding = useLaunchChannel((channelId) =>
     open(channelPath(channelId, undefined, { landing: true })),
   );
+  const homePlaces = useKeptHomePlaces(useKeepHomeHeights());
   const { reduceMotion } = useUi();
   const swipe = useSwipeToLast(
     useCallback(
@@ -139,14 +142,14 @@ export function ChatTab() {
       {/* Not while the launch may still open the last channel over the
           list: the list holds back for it, so the cards do too. */}
       {holding ? null : (
-        <>
+        <HomePlacesProvider value={homePlaces}>
           <CouncilNotice />
           <SetupRow onOpenPath={open} />
           <AwayCard onOpenPath={open} />
           <NotificationsCard />
           <NowOrNext onOpenPath={open} />
           <NeedsYou onOpenPath={open} />
-        </>
+        </HomePlacesProvider>
       )}
       <ChannelList
         holding={holding}

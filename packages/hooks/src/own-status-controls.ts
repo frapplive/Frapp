@@ -1,4 +1,5 @@
 import { canTryAgain, failureLine } from "./error-copy";
+import { onFirstTry } from "./first-try";
 import {
   ownStatusLine,
   ownStatusUntil,
@@ -105,10 +106,14 @@ export function useOwnStatusControls(
   clear: () => void,
 ) {
   const settings = reads.useUserSettings();
-  return ownStatusControls({
-    own: reads.useOwnStatusAt(settings.data ?? null),
-    update: reads.useUpdateUserSettings(),
-    say,
-    clear,
-  });
+  return {
+    ...ownStatusControls({
+      own: reads.useOwnStatusAt(settings.data ?? null),
+      update: reads.useUpdateUserSettings(),
+      say,
+      clear,
+    }),
+    /** Your status is on its way, so its line is held (`onFirstTry`). */
+    coming: onFirstTry(settings),
+  };
 }

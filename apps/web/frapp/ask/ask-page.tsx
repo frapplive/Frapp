@@ -1,5 +1,6 @@
 "use client";
 
+import { AskBars, COLUMN_CLASS } from "./ask-bars";
 import { useRouter } from "next/navigation";
 import {
   useCallback,
@@ -36,7 +37,6 @@ import { growField } from "../ui/grow-field";
 import { IconButton } from "../ui/icon-button";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { Skeleton, SkeletonLine } from "../ui/states";
 import { S } from "../ui/symbol";
 import { Wordmark } from "../ui/wordmark";
 import { AskTurn } from "./ask-answer";
@@ -90,24 +90,8 @@ export function AskPage() {
         titleNode={<Wordmark role="display" />}
         onClose={close}
       />
-      <AskLoading />
+      <AskBars />
     </Pane>
-  );
-}
-
-/** The column every part of the page keeps to (R11Start, R11Answer). */
-const COLUMN_CLASS = "fr:mx-auto fr:w-full fr:max-w-ask-column";
-
-function AskLoading() {
-  return (
-    <div className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:justify-end fr:px-pane-pad fr:pb-6">
-      <Skeleton label="Loading Frapp Intelligence" className={COLUMN_CLASS}>
-        <SkeletonLine
-          width="full"
-          className="fr:h-composer fr:rounded-composer"
-        />
-      </Skeleton>
-    </div>
   );
 }
 

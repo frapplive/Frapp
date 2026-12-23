@@ -8,6 +8,7 @@ import { chatSidebarKeys } from "./use-chat-sidebar";
 import { eventsQueryKey, keptEventList } from "./use-events";
 import { rosterQueryKey } from "./use-members";
 import { rolesQueryKey } from "./use-roles";
+import { keptCalendarTasks, taskKeys } from "./use-tasks";
 import { myPermissionsQueryKey } from "./use-user";
 
 /**
@@ -22,8 +23,11 @@ export interface KeptShellPart {
   name: KeptShellPartName;
   /** The key the reading hook uses, for this chapter. */
   key: (chapterId: string) => QueryKey;
-  /** The part of the answer worth keeping, or undefined for none. */
-  keep: (data: unknown, chapterId: string) => unknown;
+  /**
+   * The part of the answer worth keeping, or undefined for none.
+   * `viewerId` is the member's `users.id`, once it is known.
+   */
+  keep: (data: unknown, chapterId: string, viewerId: string | null) => unknown;
 }
 
 function keptChapter(data: unknown): unknown {
@@ -84,6 +88,11 @@ export const KEPT_SHELL_PARTS: readonly KeptShellPart[] = [
   },
   { name: "chapter", key: currentChapterQueryKey, keep: keptChapter },
   { name: "events", key: eventsQueryKey, keep: keptEventList },
+  {
+    name: "tasks",
+    key: taskKeys.lists,
+    keep: (data, _chapterId, viewerId) => keptCalendarTasks(data, viewerId),
+  },
   { name: "roles", key: accessibleChaptersKey, keep: keptRoles },
   // Which role is the alumni one: an alumnus is held to fewer events.
   {

@@ -15,7 +15,7 @@ import { Face } from "../ui/face";
 import { IconButton } from "../ui/icon-button";
 import { ContextMenu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
-import { SkeletonLine } from "../ui/states";
+import { SkeletonLine, SkeletonWords } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
 import type { GiveRoleMode } from "./give-role-mode";
@@ -273,7 +273,7 @@ export function MemberRow({
         result ? (
           <span className={OUTCOME_CLASSES[result.outcome]}>{result.line}</span>
         ) : columns?.wide ? undefined : !row.lineReady ? (
-          <SkeletonLine size="meta" width="short" />
+          <SkeletonWords size="meta" width="short" />
         ) : columns ? (
           (directoryRowFacts(row) ?? undefined)
         ) : (

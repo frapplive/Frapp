@@ -5,7 +5,6 @@ import {
   isBelowMinimum,
   parseClientVersionHeader,
   parseVersionWithBuild,
-  type VersionWithBuild,
 } from '#domain/constants/client-version';
 import { type NativeApp, PRODUCTION_NATIVE_APP } from '@repo/validation';
 import { type Env, envValue } from '#domain/utils/env-value';
@@ -36,8 +35,8 @@ export const MINIMUM_VERSION_ENV: Readonly<Record<ClientPlatform, string>> = {
  * override: the store app's own links (`installUrls` in `@repo/validation`'s
  * `native-app.ts`, the store listings) are the default. Staging sets both,
  * because Frapp Staging's TestFlight and Play tester links stay out of this
- * public repository (2026-12-07); unset there, the update screen has no button
- * and the automatic floor blocks nobody. The binary cannot learn a new link
+ * public repository (2026-12-07); unset there, a hand-set minimum blocks
+ * nobody. The binary cannot learn a new link
  * any other way, which is why it is never baked into it.
  */
 const UPDATE_URL_ENV: Readonly<Record<ClientPlatform, string>> = {
@@ -97,11 +96,6 @@ export function validateClientPolicyEnv(env: Env): string[] {
  * deployment serves (Frapp Staging talks only to staging), and its links are
  * the default update link.
  *
- * `floor` is Frapp Staging's automatic minimum for the caller's platform
- * (#6487, `StagingAppFloorService`), or null. It applies only when there is
- * a link to send the member to: unlike the hand-set minimum, nobody chose to
- * block that platform, and a blocking screen with no button is a dead end.
- *
  * Every doubt resolves to "supported": a missing or malformed header, an
  * unknown platform, an unset or (past boot, impossible) malformed minimum. A
  * wrong "update required" strands a member on a screen they cannot leave;
@@ -114,7 +108,6 @@ export function resolveClientPolicy(
   header: string | string[] | undefined,
   env: Env,
   app: NativeApp = PRODUCTION_NATIVE_APP,
-  floor: VersionWithBuild | null = null,
   movedTo: NativeApp | null = null,
 ): ClientPolicy {
   const client = parseClientVersionHeader(header);
@@ -141,30 +134,23 @@ export function resolveClientPolicy(
     rawMinimum === undefined ? null : parseVersionWithBuild(rawMinimum);
 
   // A block with nowhere to send the member would leave them on a screen with
-  // no way out, so neither minimum blocks without a link (Frapp Staging with
+  // no way out, so the minimum doesn't block without a link (Frapp Staging with
   // its staging settings unset; the store app always has its listing).
   if (updateUrl === null) return { updateRequired: false, updateUrl: null };
 
   return {
-    updateRequired:
-      (minimum !== null && isBelowMinimum(client, minimum)) ||
-      (floor !== null && isBelowMinimum(client, floor)),
+    updateRequired: minimum !== null && isBelowMinimum(client, minimum),
     updateUrl,
   };
 }
 
 @Injectable()
 export class ClientPolicyService {
-  /**
-   * `floor` is Frapp Staging's automatic minimum for the caller's platform,
-   * from `StagingAppFloorService`; the store app passes none.
-   */
   resolve(
     header: string | string[] | undefined,
     app: NativeApp = PRODUCTION_NATIVE_APP,
-    floor: VersionWithBuild | null = null,
     movedTo: NativeApp | null = null,
   ): ClientPolicy {
-    return resolveClientPolicy(header, process.env, app, floor, movedTo);
+    return resolveClientPolicy(header, process.env, app, movedTo);
   }
 }

@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   useEventMinutes,
+  useEventMinutesComing,
   useMinutesPeople,
   type EventMinutes as EventMinutesData,
   type MinutesPeople,
@@ -48,14 +49,14 @@ import { FactSymbol } from "../ui/fact-symbol";
 import { actionFailure, useFailureToast } from "../ui/failure-toast";
 import { InPlaceLine, InPlaceText } from "../ui/in-place";
 import type { MenuEntry } from "../ui/menu";
+import { RecordBars } from "../ui/record-bars";
 import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody, usePaneWidth } from "../ui/pane";
 import {
   EmptyLine,
   ErrorCard,
-  Skeleton,
   SkeletonLine,
-  SkeletonRow,
+  SkeletonWords,
 } from "../ui/states";
 import { useEventAgendaHere } from "./event-agenda";
 import { EventAttachments } from "./event-attachments";
@@ -70,6 +71,7 @@ import { toast } from "../ui/toast";
 import { EventMinutes } from "./event-minutes";
 import { EVENT_TABS_ID, EventTabs } from "./event-tabs";
 import { AttendanceMarking } from "./take-attendance";
+import { MinutesBars } from "./minutes-bars";
 import { openMinutesEditor } from "./minutes-not-yet";
 import { useMinutesStartButton } from "./minutes-start";
 import { StartNow } from "./start-now";
@@ -444,7 +446,7 @@ function EventPageBody({
 }) {
   switch (page.status) {
     case "loading":
-      return <EventPageSkeleton />;
+      return <RecordBars label={EVENT_PAGE_WORDS.loading} />;
     case "gone":
       return <EmptyLine>{EVENT_PAGE_WORDS.gone}</EmptyLine>;
     case "error":
@@ -499,6 +501,11 @@ function ReadyBody({
   onMakeTask: (row: MinutesTaskRow) => void;
 }) {
   const agenda = useEventAgendaHere(page);
+  const minutesComing = useEventMinutesComing(
+    page.event.id,
+    page.phase,
+    minutes,
+  );
   // Posted minutes hold who came in their People tab, Edit attendance
   // with it, so the page doesn't say it twice (3B3). A chapter that shows
   // readers no attendance keeps the event's own people in that tab.
@@ -545,6 +552,7 @@ function ReadyBody({
         // Said once: at the head's right when it sits there, else under
         // where.
         came={cameAside ? null : page.cameLine}
+        postedComing={minutesComing}
         readersMeeting={minutes.status === "posted" ? minutes.meeting : null}
         editingSoon={editingSoon}
         side={
@@ -581,34 +589,40 @@ function ReadyBody({
       {minutes.status === "draft" ? (
         <MinutesStaleBanner editor={minutes.editor} />
       ) : null}
-      <EventMinutes
-        // A study session keeps no minutes, so there is no card to start them.
-        startElsewhere={start.shown || page.studySession}
-        minutes={minutes}
-        event={{
-          id: page.event.id,
-          name: page.event.name,
-          start: page.event.start_time,
-        }}
-        onChangeSuggestion={onChangeSuggestion}
-      />
+      {minutesComing ? null : (
+        <EventMinutes
+          // A study session keeps no minutes, so there is no card to start them.
+          startElsewhere={start.shown || page.studySession}
+          minutes={minutes}
+          event={{
+            id: page.event.id,
+            name: page.event.name,
+            start: page.event.start_time,
+          }}
+          onChangeSuggestion={onChangeSuggestion}
+        />
+      )}
       {page.excuses && page.excuses.rows.length > 0 ? (
         <EventExcuses eventId={page.event.id} excuses={page.excuses} />
       ) : null}
       <MyExcuse eventId={page.event.id} mine={page.myExcuse} onAsk={onAsk} />
-      <EventTabs
-        eventName={page.event.name}
-        agenda={agenda}
-        minutes={minutes}
-        minutesPeople={minutesPeople}
-        onMakeTask={onMakeTask}
-        people={<EventPeople page={page} />}
-        marking={
-          page.attendanceAction ? (
-            <AttendanceMarking eventId={page.event.id} />
-          ) : undefined
-        }
-      />
+      {minutesComing ? (
+        <MinutesBars />
+      ) : (
+        <EventTabs
+          eventName={page.event.name}
+          agenda={agenda}
+          minutes={minutes}
+          minutesPeople={minutesPeople}
+          onMakeTask={onMakeTask}
+          people={<EventPeople page={page} />}
+          marking={
+            page.attendanceAction ? (
+              <AttendanceMarking eventId={page.event.id} />
+            ) : undefined
+          }
+        />
+      )}
     </>
   );
 }
@@ -631,6 +645,7 @@ function EventHead({
   editing,
   editingSoon,
   posted,
+  postedComing,
   came,
   readersMeeting,
   side,
@@ -639,6 +654,8 @@ function EventHead({
   editing: EventHeadEditing | null;
   editingSoon: boolean;
   posted: string | null;
+  /** Who posted the minutes is on its way: the quiet line's place is held. */
+  postedComing: boolean;
   /** "9 of 11 came", when it isn't already at the head's right. */
   came: string | null;
   /** Posted minutes: the lock chip naming who can read them (#7891). */
@@ -646,6 +663,8 @@ function EventHead({
   side: ReactNode;
 }) {
   useFailureToast(editing?.failure, { track: "event-page: edit failed" });
+  // The side pane breaks the quiet line in two.
+  const tight = usePaneWidth() === "side";
   const color = eventColorOf(page.type?.color ?? null);
   // Where has a line of its own, with its pin, for everyone (Paul,
   // 2026-12-16: a clock by the time and a pin by the place "will give better
@@ -758,8 +777,17 @@ function EventHead({
             )}
           </InPlaceLine>
         ) : null}
-        {meta ? (
+        {postedComing ? (
+          <div aria-hidden="true">
+            <SkeletonWords size="label" width="long" />
+            {tight ? <SkeletonWords size="label" width="medium" /> : null}
+          </div>
+        ) : meta ? (
           <p className="fr:m-0 fr:text-label fr:text-text-muted">{meta}</p>
+        ) : tight && page.cameReading ? (
+          <div aria-hidden="true">
+            <SkeletonWords size="label" width="medium" />
+          </div>
         ) : null}
         {editing ? (
           <div className="fr:mt-2">
@@ -954,16 +982,5 @@ function NotPostedFlag({
       )}
       <MinutesReadersChip meeting={meeting} />
     </section>
-  );
-}
-
-function EventPageSkeleton() {
-  return (
-    <Skeleton label={EVENT_PAGE_WORDS.loading}>
-      <SkeletonLine />
-      <SkeletonLine />
-      <SkeletonRow />
-      <SkeletonRow />
-    </Skeleton>
   );
 }

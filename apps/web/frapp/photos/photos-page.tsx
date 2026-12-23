@@ -1,5 +1,6 @@
 "use client";
 
+import { AlbumsBars } from "./albums-bars";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -36,7 +37,7 @@ import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
 import { Pane, PaneBody } from "../ui/pane";
 import { NewButton, PaneHeader } from "../ui/pane-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
+import { EmptyLine, ErrorCard } from "../ui/states";
 import { S } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
 import { AddPhotosPane } from "./add-photos";
@@ -223,7 +224,7 @@ export function PhotosPage() {
 
   let body;
   if (albumsQuery.isPending) {
-    body = <AlbumsSkeleton />;
+    body = <AlbumsBars />;
   } else if (!albums) {
     body = (
       <ErrorCard
@@ -362,23 +363,3 @@ function AlbumTile({
 }
 
 /** Covers standing in for albums while the list loads. */
-function AlbumsSkeleton() {
-  return (
-    <Skeleton label={PHOTOS_COPY.loadingAlbums}>
-      <ul role="list" className={ALBUM_GRID_CLASS}>
-        {Array.from({ length: 8 }, (_, index) => (
-          <li key={index} className="fr:flex fr:flex-col fr:gap-2">
-            <span
-              className={cn(
-                "fr:block fr:aspect-square fr:w-full fr:bg-fill-active",
-                PHOTO_CORNER_CLASS,
-              )}
-            />
-            <SkeletonLine width="long" />
-            <SkeletonLine size="meta" width="short" />
-          </li>
-        ))}
-      </ul>
-    </Skeleton>
-  );
-}

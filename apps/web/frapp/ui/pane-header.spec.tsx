@@ -340,6 +340,23 @@ describe("a pane header at a phone's width", () => {
     });
   });
 
+  it("folds a switch that comes after the header was measured", () => {
+    // Directory's lists, once the page's first read answers.
+    width.current = 375;
+    crowded.current = false;
+    const header = (views?: ReactNode) => (
+      <HoverWords>
+        <PaneHeader title="Directory" views={views} onClose={() => {}} />
+      </HoverWords>
+    );
+    const { rerender } = render(header());
+    crowded.current = true;
+    rerender(header(twoViews()));
+    expect(
+      screen.getByRole("button", { name: "More controls for Directory" }),
+    ).toBeInTheDocument();
+  });
+
   it("folds nothing while the controls leave the title its room", () => {
     width.current = 390;
     crowded.current = false;

@@ -63,7 +63,14 @@ import { HoverWord } from "../ui/hover-word";
 import { Menu, MoreMenu, useMenu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { Sheet } from "../ui/sheet";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import {
+  EmptyLine,
+  ErrorCard,
+  Skeleton,
+  SkeletonFace,
+  SkeletonRow,
+  SkeletonWords,
+} from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { tellAs, toastLine } from "../ui/toast";
@@ -191,8 +198,21 @@ export function MemberCard({
           <EmptyLine line={WORDS.memberGone} />
         ) : (
           <Skeleton label={WORDS.memberLoading}>
-            <SkeletonRow lead="person" />
-            <SkeletonRow lead="none" />
+            <View style={styles.body}>
+              <View
+                style={[styles.band, { backgroundColor: color.fillHover }]}
+              />
+              <View style={styles.who}>
+                <View style={styles.overBand}>
+                  <SkeletonFace size="card" />
+                </View>
+                <View style={styles.nameBlock}>
+                  <SkeletonWords size="display" />
+                  <SkeletonWords size="meta" width="short" />
+                </View>
+                <SkeletonWords size="body" width="long" />
+              </View>
+            </View>
           </Skeleton>
         )}
       </Sheet>

@@ -16,7 +16,7 @@ import {
 } from "@repo/validation";
 import { MINUTES_PATH } from "../resources/resource-paths";
 import { Pane, PaneBody } from "../ui/pane";
-import { Skeleton, SkeletonLine } from "../ui/states";
+import { RecordBars } from "../ui/record-bars";
 
 /** The transcript's part of a meeting's minutes, on its own page (3B4). */
 const TRANSCRIPT: MinutesPart = "transcript";
@@ -94,10 +94,7 @@ export function MeetingAddress({
   return (
     <Pane>
       <PaneBody>
-        <Skeleton label={MINUTES_PAGE_COPY.loading}>
-          <SkeletonLine />
-          <SkeletonLine />
-        </Skeleton>
+        <RecordBars label={MINUTES_PAGE_COPY.loading} />
       </PaneBody>
     </Pane>
   );

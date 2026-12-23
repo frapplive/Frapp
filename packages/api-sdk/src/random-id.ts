@@ -10,11 +10,9 @@
  * the `/points` command and from the dashboard's `useAdjustPoints`. The SDK's
  * own `x-request-id` (`mintRequestId`) is built on it as well.
  *
- * It lives in the SDK, not in `@repo/chat-core` where it started, because
- * `@repo/hooks` needs it and must not depend on chat-core: that package is
- * app-level, carrying the Dexie outbox and a Supabase client, while hooks is a
- * leaf both apps consume. Both already depend on this package, and moving it
- * here also retired the request id's own copy of these three tiers (#1906).
+ * It lives in the SDK, not in `@repo/chat-core` where it started, because the
+ * SDK's own request id needs it and chat-core depends on the SDK. Moving it
+ * here retired the request id's own copy of these three tiers (#1906).
  *
  * This existed as a bare `crypto.randomUUID()` call, which is a browser-only
  * assumption. **React Native supplies no `crypto` global.**

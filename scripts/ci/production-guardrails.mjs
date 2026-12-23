@@ -42,13 +42,6 @@
 // `looksLikeVercelProject` is for, and it is the load-bearing half of this
 // assertion rather than a nicety.
 //
-// ── Why not a job in staging-conformance.mjs ───────────────────────────────
-// That script's charter, and its alert issue title, are staging-scoped
-// ("frapp-staging has drifted"). Folding production into it would either
-// mis-title production alerts or force a rename — and its title is the issue
-// LOOKUP KEY, so renaming it orphans any open alert so it can never self-close.
-// A sibling script with its own title is cheaper than either.
-//
 // ── Two modes ───────────────────────────────────────────────────────────────
 //   --migrations-only  with --preflight: assert everything that bears on a
 //                  database write — frapp-web's Vercel Git link — skipping
@@ -59,7 +52,7 @@
 //                any violation, or when a clean run could not read or close
 //                its alert (see syncGuardrailsAlert).
 //
-// Unlike staging-conformance.mjs there is no `skipped` outcome. An unreadable
+// Unlike production-auth-conformance.mjs there is no `skipped` outcome. An unreadable
 // setting is a failure: "I could not check whether production is wired to
 // auto-deploy" is not a state in which to deploy to production.
 //
