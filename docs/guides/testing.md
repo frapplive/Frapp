@@ -27,6 +27,8 @@ To run some of the unit tests: `npm run test -w apps/api -- --testPathPatterns="
 
 A package that ships only ES modules can fail in Jest with `Cannot use import statement outside a module` while the app runs fine. Every Jest script in `apps/api/package.json` passes `--experimental-vm-modules` for this, and it needs Node 24.9 or later. Don't remove it.
 
+That flag also stops Node reusing what it compiled, which made every spec compile the API again. `apps/api/test/jest-runtime.js` puts that right, and says how. A new Jest config names it as its `runtime`.
+
 If a package still fails:
 
 1. Read `type` and `exports` in the installed package's `package.json`.
