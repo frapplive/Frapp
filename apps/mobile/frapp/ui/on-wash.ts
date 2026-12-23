@@ -82,8 +82,7 @@ export const CONVERSATION_ON_WASH_FILES = [
 
 /**
  * The composer's quiet words (#8087): its placeholder ("Message #general"),
- * the line under a reply's or a forward's name, and dictation's "Listening"
- * and the words it is still tidying. The composer floats on
+ * and dictation's "Listening" and the words it is still tidying. The composer floats on
  * glass over the conversation (#7834), where `textFaint` measured 3.48:1 on
  * blurred glass over mid-grey content, so they are muted, not faint (WCAG
  * 1.4.3 exempts no placeholder). `contrast-pairs.ts` measures this, and its

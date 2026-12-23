@@ -248,6 +248,8 @@
   --spacing-composer-field-max: 9.125rem;
   --spacing-composer-row-gap: 4px;
   --spacing-composer-lines: 8px;
+  --spacing-composer-quote-x: 14px;
+  --spacing-composer-quote-y: 4px;
   --spacing-composer-upload-tile: 64px;
   --spacing-composer-upload-gap: 8px;
   --spacing-composer-upload-ring: 28px;

@@ -71,6 +71,9 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
   // A bid (Cutover 4.3, #6561): a prospect's, before the app, served to
   // every browser (`app/(frapp)/(open)/layout.tsx`); it goes
   // forward by signing in, the yes or Say no, then the welcome's steps.
+  // The Frapp team's check of a council (#8756), from its email: two answers
+  // and nowhere to go back to.
+  "/council-review": "The council review, with no shell around it.",
   "/bid": "A bid, before the app, with no shell around it.",
   // Bid night: the projector page, full screen, with nothing to go back to.
   "/bid-night": "Bid night on the projector, full screen with no chrome.",
@@ -113,9 +116,7 @@ describe("every new-tree page is in the new shell's table", () => {
   it.each(NEW_TREE_PAGES)(
     "%s closes, lights a sidebar row, or is the shell's own first page",
     (route) => {
-      const page = SHELL_PAGES.find(
-        (entry) => entry.path === route,
-      );
+      const page = SHELL_PAGES.find((entry) => entry.path === route);
       // A page a member can't close and that lights nothing gives no sign
       // of where they are or how to leave. Chat is the one exception: it is
       // what every close goes back to, and its own channel is lit.

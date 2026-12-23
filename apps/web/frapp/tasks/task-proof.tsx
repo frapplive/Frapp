@@ -7,6 +7,7 @@ import {
   TASK_PAGE_WORDS,
   type TaskPageHandedIn,
 } from "@repo/hooks/use-task-page";
+import type { TaskProofDraft } from "@repo/hooks/use-task-page-moves";
 import {
   acceptAttribute,
   LINK_NOT_WORKING_CAPTION,
@@ -25,14 +26,7 @@ import { TASK_PHOTO_ATTRIBUTE, TaskPhotoViewer } from "./task-photo-viewer";
 
 const PHOTOS_REFUSED = "task-proof: photos refused";
 
-/** What the assignee has put together for Mark done, before it sends. */
-export interface ProofDraft {
-  link: string;
-  note: string;
-  photos: File[];
-}
-
-export const EMPTY_PROOF: ProofDraft = { link: "", note: "", photos: [] };
+type ProofDraft = TaskProofDraft<File>;
 
 const PHOTO_SIZE_CLASSES = {
   thumb: "fr:size-control fr:rounded-tile",

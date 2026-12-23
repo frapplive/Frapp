@@ -18,6 +18,7 @@ import { NeedsYou } from "../chat/needs-you";
 import { NotificationsCard } from "../chat/notifications-card";
 import { useSwipeToLast } from "../chat/swipe-to-last";
 import { UnreadPill } from "../chat/unread-pill";
+import { CouncilNotice } from "../council/council-notice";
 import { SetupRow } from "../setup/setup-row";
 import { space } from "../theme";
 import { IconButton } from "../ui/button";
@@ -139,6 +140,7 @@ export function ChatTab() {
           list: the list holds back for it, so the cards do too. */}
       {holding ? null : (
         <>
+          <CouncilNotice />
           <SetupRow onOpenPath={open} />
           <AwayCard onOpenPath={open} />
           <NotificationsCard />

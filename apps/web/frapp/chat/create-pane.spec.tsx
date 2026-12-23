@@ -47,6 +47,17 @@ vi.mock("@repo/hooks/use-who-directory", () => ({
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   useViewerUserId: () => "u1",
+
+  useMyPermissions: () => ({
+    data: {
+      permissions: [
+        "events:create",
+        "events:update",
+        "members:view",
+        "tasks:manage",
+      ],
+    },
+  }),
 }));
 // `use-frapp-client` is a .tsx module the package's `./*` export doesn't map.
 vi.mock(
@@ -69,9 +80,12 @@ vi.mock("@repo/hooks/use-events", async (importOriginal) => ({
   useCreateEvent: () => ({ mutateAsync: createEvent }),
   useUpdateEvent: () => ({ mutateAsync: vi.fn() }),
 }));
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
+vi.mock("@repo/hooks/use-open-tasks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-open-tasks")>()),
   useCreateOpenTask: () => ({ mutateAsync: vi.fn() }),
+}));
+vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chapters")>()),
   useCurrentChapter: () => ({
     data: chapter.data,
     isPending: false,
@@ -79,30 +93,27 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     fetchStatus: "idle",
     refetch: vi.fn(),
   }),
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
   useMemberDisplayNames: () => ({
     byId: { u1: "Elias Brandt", u2: "Maya Kim" },
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
-  // New event and New task are Calendar's forms now (3A9, #7008).
-  useViewerUserId: () => "u1",
-  useActiveChapterId: () => "ch1",
-  useMyPermissions: () => ({
-    data: {
-      permissions: [
-        "events:create",
-        "events:update",
-        "members:view",
-        "tasks:manage",
-      ],
-    },
+}));
+// A .tsx file, which the package path can't name.
+vi.mock(
+  "../../../../packages/hooks/src/use-frapp-client",
+  async (importOriginal) => ({
+    ...(await importOriginal<Record<string, unknown>>()),
+    useActiveChapterId: () => "ch1",
   }),
-  useEventTypes: () => ({ data: [] }),
-  useCreateEvent: () => ({ mutateAsync: createEvent }),
-  useUpdateEvent: () => ({ mutateAsync: vi.fn() }),
+);
+vi.mock("@repo/hooks/use-tasks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-tasks")>()),
   useCreateTask: () => ({ mutateAsync: createTask }),
   useUpdateTask: () => ({ mutateAsync: vi.fn() }),
-  useNow: () => Date.now(),
 }));
 
 const createEvent = vi.hoisted(() => vi.fn(async () => ({ id: "e1" })));

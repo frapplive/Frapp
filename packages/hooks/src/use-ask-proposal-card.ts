@@ -38,11 +38,10 @@ import {
 import type { AskProposalResolution } from "./use-ask";
 
 /**
- * An Ask card's logic, shared by every screen that draws one (#7367): the
- * legacy cards on web and the phone, and the new tree's `frapp/ask/ask-card`
- * on both. What a card says and how it is laid out stays with each screen;
- * which edits a Confirm sends, how a card that ended reads, and which errors
- * mean it stopped waiting are decided once, here. `spec/behavior/ai.md` §
+ * An Ask card's rules, shared by web and the phone (#7367): which edits a
+ * Confirm sends, how a card that ended reads, and which errors mean it
+ * stopped waiting. What each card shows and holds is
+ * `use-ask-card-views.ts`'s, and how it is laid out is each app's. `spec/behavior/ai.md` §
  * Asking Frapp to do something.
  */
 

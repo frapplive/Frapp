@@ -142,7 +142,7 @@ describe("Cloud Run (#5228)", () => {
       ["min above max", config((c) => ((c.environments.staging.cloudRun.minInstances = 2), c)), "staging"],
       ["no max", config((c) => (delete c.environments.staging.cloudRun.maxInstances, c)), "staging"],
       ["no watch time", config((c) => (delete c.environments.staging.cloudRun.watchMinutes, c)), "staging"],
-      ["a watch of no time", config((c) => ((c.environments.staging.cloudRun.watchMinutes = 0), c)), "staging"],
+      ["a watch of less than no time", config((c) => ((c.environments.staging.cloudRun.watchMinutes = -1), c)), "staging"],
       // Longer than the watch step's and job's time limits hold (#7641).
       ["a watch past the time limits", config((c) => ((c.environments.staging.cloudRun.watchMinutes = 13), c)), "staging"],
       [
@@ -163,6 +163,11 @@ describe("Cloud Run (#5228)", () => {
     const production = providerIdsFor("production");
     assert.equal(production.gcpProjectId, "cs-project-nyit2x59");
     assert.equal(production.gcpRegion, "us-east5");
+  });
+
+  it("watches production's new API revisions and not staging's (#7643)", () => {
+    assert.equal(providerIdsFor("staging").apiWatchMinutes, "0");
+    assert.ok(Number(providerIdsFor("production").apiWatchMinutes) > 0);
   });
 });
 
@@ -255,8 +260,6 @@ describe("every consumer reads the ids step of its own job", () => {
   // Which environment each job's ids step reads.
   const EXPECTED = new Map([
     ["_deploy.yml/deploy", "${{ inputs.environment }}"],
-    ["api-watch.yml/watch", "staging"],
-    ["api-watch-drill.yml/drill", "staging"],
     ["deploy-staging.yml/prune-vercel-staging", "staging"],
     ["deploy-production.yml/desktop", "production"],
     ["desktop-release.yml/plan", "staging"],

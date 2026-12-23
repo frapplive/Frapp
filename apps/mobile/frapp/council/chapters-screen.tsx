@@ -24,10 +24,12 @@ import {
   COUNCIL_HOME_COPY,
   CONTROL_WORDS,
   can,
+  councilPending,
   hasCouncilChapters,
   moreLabel,
 } from "@repo/validation";
 import { ChapterMark } from "../shell/chapter-mark";
+import { CouncilNotice } from "./council-notice";
 import { InviteSheet } from "../directory/invite-sheet";
 import { useShellAccess } from "../shell/use-shell-access";
 import { color, size, space, text } from "../theme";
@@ -233,7 +235,14 @@ export function ChaptersScreen() {
 
         {view.invited && sets.invited.length > 0 ? (
           <View>
-            <SectionHeader title={COPY.invited} count={sets.invited.length} />
+            <SectionHeader
+              title={
+                councilPending(council?.review)
+                  ? COPY.invitedHeld
+                  : COPY.invited
+              }
+              count={sets.invited.length}
+            />
             <Group>
               {sets.invited.map((row) => (
                 <ChapterRow
@@ -254,10 +263,6 @@ export function ChaptersScreen() {
               ))}
             </Group>
           </View>
-        ) : null}
-
-        {view.unverifiedNote && council && !council.verified ? (
-          <Text style={[styles.note, styles.inset]}>{COPY.unverified}</Text>
         ) : null}
       </View>
     );
@@ -287,6 +292,7 @@ export function ChaptersScreen() {
         />
       }
     >
+      <CouncilNotice />
       {school ? (
         <Text style={[styles.meta, styles.inset]}>{school}</Text>
       ) : null}
@@ -451,5 +457,4 @@ const styles = StyleSheet.create({
     paddingBottom: space[3],
   },
   sections: { gap: space[4] },
-  note: { ...text("meta"), color: color.textMuted },
 });

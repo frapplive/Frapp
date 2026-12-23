@@ -310,6 +310,50 @@ describe("a box too narrow for one row (#8151)", () => {
     expect(shape()).toBe("row");
   });
 
+  // The quote (#8755) and the two rows meet here: it stays first in the box,
+  // and the words keep a line of their own under it, with or without a plus.
+  it.each([
+    ["a reply", "reply"],
+    ["an edit", "edit"],
+  ] as const)("keeps %s over the words, and the tools under", (_name, kind) => {
+    box.width = composerAnatomy.stackBelow - 1;
+    render(
+      <Harness
+        target={
+          kind === "reply"
+            ? { kind, messageId: "m1", name: "Alex", text: "hi" }
+            : { kind, messageId: "m1", text: "hey" }
+        }
+      />,
+    );
+    expect(shape()).toBe("stacked");
+    const quote = document.querySelector('[data-part="box"] > [data-part]')!;
+    expect(quote).toHaveAttribute("data-part", "quote");
+    const field = screen.getByRole("textbox");
+    const save = screen.getByRole("button", {
+      name: kind === "edit" ? COMPOSER_WORDS.saveEdit : COMPOSER_WORDS.send,
+    });
+    const drawn = [
+      quote,
+      field,
+      kind === "reply"
+        ? screen.getByRole("button", { name: COMPOSER_WORDS.add })
+        : null,
+      screen.getByRole("button", { name: COMPOSER_WORDS.emoji }),
+      save,
+    ].filter((node) => node !== null);
+    for (const [at, node] of drawn.slice(1).entries()) {
+      expect(
+        drawn[at]!.compareDocumentPosition(node) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
+    // One start for the words, never the one row's and the two rows' at once.
+    const place = field.parentElement!.className.split(/\s+/);
+    expect(place).toContain("fr:px-3.5");
+    expect(place).not.toContain("fr:pl-3.5");
+  });
+
   it("stays one row where there is room for it", async () => {
     box.width = composerAnatomy.stackBelow;
     render(<Harness />);
@@ -1069,6 +1113,13 @@ describe("web's composer against the shared composer states", () => {
           .filter((node) => !node.parentElement?.closest('[data-part="box"]'))
           .map((node) => node.getAttribute("data-part"));
       expect(parts()).toEqual(s.expect.parts);
+      // What is replied to or changed sits inside the box, first in it, never
+      // as a strip over it (Paul, 2026-12-22, #8755).
+      const quote = view.container.querySelector(
+        '[data-part="box"] [data-part="quote"]',
+      );
+      expect(quote !== null).toBe(s.expect.quote ?? false);
+      if (quote) expect(quote.previousElementSibling).toBeNull();
       // Photos waiting sit inside the box, never over it (#8179).
       expect(
         view.container.querySelector(
@@ -1301,7 +1352,7 @@ describe("asking Frapp from a channel's composer", () => {
     ).toBe(false);
   });
 
-  it("posts an answer waiting in the strip, warned, with Post anyway", async () => {
+  it("posts an answer waiting in the box, warned, with Post anyway", async () => {
     const user = userEvent.setup();
     const post = vi.fn();
     const [draft, setDraft] = ["for the trip", vi.fn()];
