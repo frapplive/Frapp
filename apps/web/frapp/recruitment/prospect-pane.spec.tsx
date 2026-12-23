@@ -311,7 +311,9 @@ describe("ProspectPane", () => {
       });
     const line = /The chapter voted to give Owen a bid/;
     const { unmount } = renderPane(ALL, voted({}));
-    expect(screen.getByText(line)).toBeInTheDocument();
+    // Its pictures: a lock on the count, people where it opens who voted.
+    const drawn = () => screen.getByText(line).querySelectorAll("svg").length;
+    expect(drawn()).toBe(0);
     expect(screen.queryByRole("button", { name: line })).toBeNull();
     unmount();
 
@@ -326,6 +328,7 @@ describe("ProspectPane", () => {
     );
     const opens = screen.getByRole("button", { name: line });
     expect(opens).toHaveTextContent("39 yes, 4 no");
+    expect(drawn()).toBe(2);
     // The line holds a prospect's name, so its press is recorded without it.
     expect(
       [...opens.attributes].map(({ value }) => value).join(" "),

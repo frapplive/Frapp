@@ -196,10 +196,26 @@ export function rushStagesProblem(
   return null;
 }
 
+/** An average rating as it is shown: to one decimal. */
+const shownAverage = (average: number) => Math.round(average * 10) / 10;
+
 /** "3.7" for an average rating, one decimal, no trailing ".0" for whole numbers. */
 export function formatRushRatingAverage(average: number): string {
-  const rounded = Math.round(average * 10) / 10;
-  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+  const shown = shownAverage(average);
+  return Number.isInteger(shown) ? String(shown) : shown.toFixed(1);
+}
+
+/**
+ * How many whole stars are lit beside that figure. It goes by the figure, not
+ * the average behind it: 4.96 reads "5", so all five are.
+ */
+export function rushRatingStars(average: number): number {
+  return Math.floor(shownAverage(average));
+}
+
+/** "1 rating", "6 ratings": how many an average is from. */
+export function formatRushRatingCount(count: number): string {
+  return count === 1 ? "1 rating" : `${count} ratings`;
 }
 
 // ── Contacts, owner, follow-ups and the stale alert (#5934) ─────────────────

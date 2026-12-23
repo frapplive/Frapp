@@ -188,6 +188,7 @@ import {
   ProspectScreen,
 } from "@/frapp/recruitment/prospect-screen";
 import { FrappUi } from "@/frapp/ui/provider";
+import { Sheet } from "@/frapp/ui/sheet";
 import { Symbol } from "@/frapp/ui/symbol";
 import { pressByLabel } from "@/test/press-by-label";
 import { drawnText, screenText } from "@/test/screen-text";
@@ -617,10 +618,14 @@ describe("how the chapter voted on a prospect (#7674)", () => {
         node.props.accessibilityHint === BID_VOTE.showWhoVoted &&
         typeof node.props.onPress === "function",
     );
-  const locks = () =>
-    tree!.root.findAll(
-      (node) => node.type === Symbol && node.props.name === "lock",
-    );
+  /** What the line ends with: who reads the count, and that it opens. */
+  const marks = () =>
+    tree!.root
+      .findAll(
+        (node) =>
+          node.type === Symbol && ["lock", "people"].includes(node.props.name),
+      )
+      .map((node) => node.props.name as string);
   const LINE = "The chapter voted not to give Owen a bid";
 
   it("draws the count with a lock, and opens who gave each answer", async () => {
@@ -635,7 +640,7 @@ describe("how the chapter voted on a prospect (#7674)", () => {
     expect(text().replace(/\u00a0/g, " ")).toContain(
       `${LINE} · 12 yes, 31 no, 2 abstained`,
     );
-    expect(locks()).toHaveLength(1);
+    expect(marks()).toEqual(["lock", "people"]);
     expect(state.namesOf).toBeNull();
     state.names = [
       {
@@ -648,13 +653,27 @@ describe("how the chapter voted on a prospect (#7674)", () => {
     expect(state.namesOf).toBe("n1");
     expect(text()).toContain("Yes 1");
     expect(text()).toContain("Dana Reyes");
+    // The sheet says whose vote it is, under its title.
+    expect(
+      tree!.root
+        .findAllByType(Sheet)
+        .filter((sheet) => sheet.props.open)
+        .map(({ props }) => [props.title, props.meta]),
+    ).toEqual([[BID_VOTE.whoVoted, "Owen Bradley"]]);
+  });
+
+  it("shows a count with no names behind it as nothing to open", async () => {
+    await show({ ...vote, yes_count: 12, no_count: 31, abstain_count: 2 });
+    expect(text()).toMatch(/12.yes/);
+    expect(marks()).not.toContain("people");
+    expect(doors()).toEqual([]);
   });
 
   it("is the result alone, with nothing to press, for everybody else", async () => {
     await show();
     expect(text()).toContain(LINE);
     expect(text()).not.toMatch(/\d+ yes/);
-    expect(locks()).toEqual([]);
+    expect(marks()).toEqual([]);
     expect(doors()).toEqual([]);
   });
 });

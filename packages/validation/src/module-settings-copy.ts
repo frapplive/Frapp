@@ -184,6 +184,7 @@ export const RUSH_SETTINGS_COPY = {
     },
   },
   staleDays: {
+    heading: "Follow-ups",
     label: "Needs follow-up after",
     hint: "Days without a logged contact",
     readOnly: (days: number) =>

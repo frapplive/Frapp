@@ -1,8 +1,9 @@
 /**
- * The chapter's vote on bids, live (#7674), mounted once, app-wide, from
- * `components/app-runtime.tsx`. What a signal does is the shared hook's
- * (`useRushBidVoteLive`); this binds it to the phone's client, for a signed-in
- * member of a chapter with Recruitment on. A council votes on no bids.
+ * The chapter's vote on bids, live (#7674), on the phone's client. What a
+ * signal does is the shared hooks': `useRushBidVoteLive`, mounted here once,
+ * app-wide, from `components/app-runtime.tsx`, for a signed-in member of a
+ * chapter with Recruitment on (a council votes on no bids), and
+ * `useRushBidVotePage`, which the vote's own screen gives `attachBidVote`.
  */
 import {
   useRushBidVoteLive,
@@ -16,7 +17,7 @@ import { getSupabaseClient } from "@/lib/supabase";
 import { resolveTenantKind } from "@/lib/tenant-kind";
 import { useIsApiAuthenticated } from "@/lib/use-is-api-authenticated";
 
-const attach: RushBidVoteAttach = (topic, configure, options) => {
+export const attachBidVote: RushBidVoteAttach = (topic, configure, options) => {
   const client = getSupabaseClient();
   if (!client) return () => undefined;
   return attachTopicChannel(
@@ -34,7 +35,7 @@ export function useBidVoteLiveRuntime(): void {
   const signedIn = useIsApiAuthenticated();
   const chapter = useCurrentChapter({ enabled: signedIn }).data;
   useRushBidVoteLive({
-    attach,
+    attach: attachBidVote,
     enabled:
       signedIn &&
       resolveTenantKind({ current: chapter }) === "chapter" &&

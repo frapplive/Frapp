@@ -24,8 +24,8 @@ import {
 
 /**
  * A vote with several names, answered down the list (#7674): each name with
- * its rating and the viewer's three answers, and what came of it once voting
- * is over.
+ * its rating and the viewer's three answers, how many have voted to whoever
+ * runs it, and what came of it once voting is over.
  */
 export function BidVoteList({
   view,
@@ -54,6 +54,7 @@ export function BidVoteList({
             lead={<Face name={name.name} size="medium" />}
             title={name.name}
             wrap
+            meta={(voting(name) && name.line) || undefined}
             trailing={
               name.rating ? (
                 <StarFigure
@@ -71,7 +72,7 @@ export function BidVoteList({
                   options={name.pills}
                   onPick={(answer) => onAnswer(name, answer)}
                 />
-              ) : (
+              ) : voting(name) ? undefined : (
                 <Result name={name} onNames={() => onNames(name.nameId)} />
               )
             }
@@ -82,7 +83,12 @@ export function BidVoteList({
   );
 }
 
-/** What a row says where it has no answers to press. */
+const voting = (name: RushBidVoteNameView) => name.phase === "voting";
+
+/**
+ * What came of a name: its word and count on one line, or two where they
+ * don't fit, and the way to who voted always on a line of its own.
+ */
 function Result({
   name,
   onNames,
@@ -92,13 +98,15 @@ function Result({
 }) {
   return (
     <View style={styles.result}>
-      {name.line ? (
-        <View style={styles.line}>
-          <OutcomeSymbol phase={name.phase} size="small" />
-          <Text style={styles.word}>{name.line}</Text>
-        </View>
-      ) : null}
-      <BidVoteCountLine name={name} inRow />
+      <View style={styles.came}>
+        {name.line ? (
+          <View style={styles.line}>
+            <OutcomeSymbol phase={name.phase} size="small" />
+            <Text style={styles.word}>{name.line}</Text>
+          </View>
+        ) : null}
+        <BidVoteCountLine name={name} inRow />
+      </View>
       {name.opensNames ? (
         <LinkButton label={WORDS.whoVoted} onPress={onNames} />
       ) : null}
@@ -109,7 +117,8 @@ function Result({
 const styles = StyleSheet.create({
   list: { gap: space[4] },
   chips: { paddingHorizontal: size.screenInset },
-  result: {
+  result: { alignItems: "flex-start", gap: space[2] },
+  came: {
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",

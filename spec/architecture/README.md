@@ -197,7 +197,7 @@ Realtime is used five ways.
 - **The chat inbox, for every other chat signal.** Database triggers work out who may read the channel as the row is written, and send each of them one private broadcast on `inbox:<user id>`: ids and times for a message, the row for a reaction or vote (#5754).
 - **Presence**, for who has a channel open. Typing is a broadcast.
 - **Change pings, for everything else.** Database triggers send a private broadcast on a topic such as `events:<chapter id>`, and the client reads again through the API. These tables have no client read policy, so table changes would deliver nothing.
-- **The vote on bids** (#7674). The vote's own database functions send on `bid-vote:<chapter id>`: a bare `change` to read again, and a `count` of how many have voted on a name. Anyone in the chapter may listen, so neither ever carries an answer or a person. An open vote page also reads again every 15 seconds.
+- **The vote on bids** (#7674). The vote's own database functions send a bare `change` to read again on `bid-vote:<chapter id>`, which anyone in the chapter may listen to, and a `count` of how many have voted on a name on `bid-vote-count:<vote id>`, which only that vote's voters and whoever may run votes can join. Neither ever carries an answer or a person. An open vote page also reads again every 15 seconds.
 
 Traps:
 

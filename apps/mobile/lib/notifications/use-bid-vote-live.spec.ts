@@ -33,7 +33,8 @@ vi.mock("@/lib/use-is-api-authenticated", () => ({
   useIsApiAuthenticated: () => state.signedIn,
 }));
 
-const { useBidVoteLiveRuntime } = await import("./use-bid-vote-live");
+const { attachBidVote, useBidVoteLiveRuntime } =
+  await import("./use-bid-vote-live");
 
 beforeEach(() => {
   state.signedIn = true;
@@ -70,15 +71,16 @@ describe("useBidVoteLiveRuntime (#7674)", () => {
     expect(enabled()).toBe(false);
   });
 
-  it("joins through the shared attach on the app's client, the same function every render", () => {
+  it("joins through the shared attach on the app's client, the one an open vote page is given", () => {
     const { rerender } = renderHook(() => useBidVoteLiveRuntime());
     rerender();
     const [first, second] = state.live;
-    expect(second!.attach).toBe(first!.attach);
+    expect(first!.attach).toBe(attachBidVote);
+    expect(second!.attach).toBe(attachBidVote);
 
     const configure = vi.fn();
     const options = { private: true };
-    const attach = first!.attach as (...args: unknown[]) => () => void;
+    const attach = attachBidVote as (...args: unknown[]) => () => void;
     expect(attach("bid-vote:c1", configure, options)).toBe(state.detach);
     const [client, topic, build, passed] = state.attach.mock.calls[0]!;
     expect(client).toBe(state.supabase);

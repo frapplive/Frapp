@@ -54,6 +54,7 @@ import { CardShell } from "../ui/message-card";
 import { Picker } from "../ui/picker";
 import { Choice } from "../ui/segments";
 import { useAccent } from "../ui/provider";
+import { OnRaised } from "../ui/surface";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { ReportSuggestionSheet } from "../events/report-suggestion-sheet";
 import { usePointWords } from "@repo/hooks/use-point-words";
@@ -362,7 +363,11 @@ function CardFrame({
       />
     </View>
   );
-  return inChannel ? <CardShell stripe={stripe}>{body}</CardShell> : body;
+  return inChannel ? (
+    <CardShell stripe={stripe}>{body}</CardShell>
+  ) : (
+    <OnRaised.Provider value>{body}</OnRaised.Provider>
+  );
 }
 
 function CardTitle({ children }: { children: string }) {

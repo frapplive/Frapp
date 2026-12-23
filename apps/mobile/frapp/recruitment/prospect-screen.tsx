@@ -475,6 +475,7 @@ function ThreadLine({
         <VoteLine
           symbol={BID_SYMBOLS[item.event]}
           time={time}
+          prospect={candidate.display_name}
           what={item.what}
           vote={item.vote}
         />
@@ -505,23 +506,34 @@ function ThreadLine({
 }
 
 /**
- * How the chapter voted (#7674): the count for whoever may see it, and a
- * press to who gave each answer where the vote shows its names.
+ * How the chapter voted (#7674): the count for whoever may see it, with a
+ * lock unless that is every member. Where the vote shows its names the line
+ * has people at its end too, and opens who gave each answer.
  */
 function VoteLine({
   symbol,
   time,
+  prospect,
   what,
   vote,
 }: {
   symbol: SymbolName;
   time: string;
+  /** Whose vote it was, for the names' sheet. */
+  prospect: string;
   what: string;
   vote: RushThreadVote;
 }) {
   const [open, setOpen] = useState(false);
   const line = (
-    <EventLine symbol={symbol} time={time} locked={vote.locked}>
+    <EventLine
+      symbol={symbol}
+      time={time}
+      marks={[
+        ...(vote.locked ? (["lock"] as const) : []),
+        ...(vote.opensNames ? (["people"] as const) : []),
+      ]}
+    >
       {/* The dot stays with the words before it when the line wraps. */}
       {vote.count ? `${what}\u00a0· ${vote.count}` : what}
     </EventLine>
@@ -540,7 +552,7 @@ function VoteLine({
         {line}
       </Pressable>
       <BidVoteNamesSheet
-        nameId={open ? vote.nameId : null}
+        of={open ? { nameId: vote.nameId, name: prospect } : null}
         onClose={() => setOpen(false)}
       />
     </>
@@ -552,14 +564,14 @@ function EventLine({
   symbol,
   time,
   detail,
-  locked = false,
+  marks = [],
   children,
 }: {
   symbol: SymbolName;
   time: string | null;
   detail?: string | null;
-  /** Not every member can read all of it (a vote's count). */
-  locked?: boolean;
+  /** Small symbols at its end, before the time (a vote's lock). */
+  marks?: readonly SymbolName[];
   children: ReactNode;
 }) {
   return (
@@ -569,9 +581,9 @@ function EventLine({
         <Text style={styles.eventLine}>{children}</Text>
         {detail ? <Text style={styles.meta}>{detail}</Text> : null}
       </View>
-      {locked ? (
-        <Symbol name="lock" size="small" tint={color.textMuted} />
-      ) : null}
+      {marks.map((mark) => (
+        <Symbol key={mark} name={mark} size="small" tint={color.textMuted} />
+      ))}
       {time ? <Text style={styles.time}>{time}</Text> : null}
     </View>
   );

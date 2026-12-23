@@ -4,6 +4,7 @@ import { useState } from "react";
 import { BulletBox } from "../ui/bullet-box";
 import { Button } from "../ui/button";
 import { DateField } from "../ui/date-field";
+import { DayAndTime } from "../ui/day-and-time";
 import { Dialog } from "../ui/dialog";
 import { Field, SearchField, TextArea, TextField } from "../ui/field";
 import { NumberField } from "../ui/number-field";
@@ -241,6 +242,20 @@ function Pickers() {
         <Field label="Ends at" error="Pick a time after the start">
           <TimeField value={endTime} onChange={setEndTime} />
         </Field>
+      </Sample>
+      <Sample
+        stack
+        label="DayAndTime: one moment, its day always whole, what is wrong under its time"
+      >
+        <DayAndTime
+          labels={{ date: "Date", time: "Time" }}
+          date={endDay ?? ""}
+          time={endTime ?? ""}
+          days={{ first: "2026-12-01", last: "2027-12-31" }}
+          onDate={setEndDay}
+          onTime={setEndTime}
+          problem="Pick a time in the future."
+        />
       </Sample>
       <Sample label="TimeField: type any time, such as 6:48 pm">
         <TimeField label="Starts" value={start} onChange={setStart} />

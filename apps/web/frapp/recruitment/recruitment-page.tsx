@@ -157,9 +157,8 @@ function Pipeline() {
   const modules = useChapterModules();
   const moduleOn = modules.status === "ready" && modules.isEnabled("rush");
   const pipeline = useRushPipeline({ enabled: access.view && moduleOn });
-  const runningVote = useRunningRushBidVote({
-    enabled: access.view && moduleOn,
-  }).data?.vote;
+  const voteRead = useRunningRushBidVote({ enabled: access.view && moduleOn });
+  const runningVote = voteRead.data?.vote;
   const hold = usePaidWriteHold();
   const [layout, setLayout] = useListLayout("rush");
   // A link's ask wins over how the page was left.
@@ -593,6 +592,7 @@ function Pipeline() {
                       <BidVoteLink
                         runs={access.runVote}
                         running={runningVote}
+                        fetched={voteRead.isFetched}
                         candidates={candidates}
                         stages={data.stages}
                         hold={hold.hold}

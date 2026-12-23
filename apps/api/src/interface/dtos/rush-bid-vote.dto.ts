@@ -29,6 +29,7 @@ import {
   ISO_INSTANT_REGEX,
 } from '#domain/constants/iso-instant';
 import type {
+  ClosedRushBidVoteView,
   RushBidVoteAnswers,
   RushBidVoteNameStatus,
   RushBidVoteNameView,
@@ -122,9 +123,6 @@ export class RushBidVoteNameDto
 
   @ApiProperty({ format: 'uuid' })
   candidate_id: string;
-
-  @ApiProperty({ description: 'Their place in the vote, from 1.' })
-  position: number;
 
   @ApiProperty({
     description:
@@ -246,9 +244,26 @@ export class RushBidVoteDto implements RushBidVoteView {
   @ApiProperty({
     type: [RushBidVoteNameDto],
     description:
-      'In the vote’s order. A prospect who is the caller is left out, so `position` can skip one.',
+      'In the vote’s order. A prospect who is the caller is left out.',
   })
   names: RushBidVoteNameDto[];
+}
+
+/** A vote after a close, and what that close did. */
+export class ClosedRushBidVoteDto
+  extends RushBidVoteDto
+  implements ClosedRushBidVoteView
+{
+  @ApiProperty({
+    description:
+      'How many names this close settled. 0 when they had closed already.',
+  })
+  settled_count: number;
+
+  @ApiProperty({
+    description: 'How many names this close left short of quorum.',
+  })
+  short_count: number;
 }
 
 export class RunningRushBidVoteDto {

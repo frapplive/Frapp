@@ -5,6 +5,7 @@ import { type SheetCloseHow, SheetRecord } from "@repo/hooks/sheet-record";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { color, lifted, motion, radius, size, space, text } from "../theme";
 import { Layer } from "./layer";
+import { OnRaised } from "./surface";
 
 type DialogProps = {
   open: boolean;
@@ -94,7 +95,11 @@ export function Dialog({
               {title}
             </Text>
             {line ? <Text style={styles.line}>{line}</Text> : null}
-            {children ? <View style={styles.body}>{children}</View> : null}
+            {children ? (
+              <OnRaised.Provider value>
+                <View style={styles.body}>{children}</View>
+              </OnRaised.Provider>
+            ) : null}
             <View style={styles.actions}>{actions}</View>
           </View>
         </Animated.View>

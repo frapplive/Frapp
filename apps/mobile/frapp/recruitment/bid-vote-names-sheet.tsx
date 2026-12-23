@@ -1,15 +1,16 @@
 import { useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
 import { useMemberDisplayNames } from "@repo/hooks";
-import type { RushBidVoteNamesTab } from "@repo/hooks/rush-bid-vote";
+import type {
+  RushBidVoteNamesTab,
+  RushBidVoteNameView,
+} from "@repo/hooks/rush-bid-vote";
 import { RUSH_BID_VOTE_WORDS as WORDS } from "@repo/hooks/rush-bid-vote-words";
 import { useRushBidVoteNames } from "@repo/hooks/use-rush-bid-vote";
 import type { RushBidVoteAnswer } from "@repo/validation";
-import { scrollbar } from "../theme";
 import { Face } from "../ui/face";
 import { Row } from "../ui/row";
 import { Tabs } from "../ui/segments";
-import { Sheet } from "../ui/sheet";
+import { Sheet, SheetList } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 
 /**
@@ -19,23 +20,24 @@ import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
  * (`opensNames`), and the API answers nobody else.
  */
 export function BidVoteNamesSheet({
-  nameId,
+  of,
   onClose,
 }: {
-  /** The name in the vote; `null` while the sheet is closed. */
-  nameId: string | null;
+  /** Whose vote, or `null` while the sheet is closed. */
+  of: Pick<RushBidVoteNameView, "nameId" | "name"> | null;
   onClose: () => void;
 }) {
   return (
     <Sheet
       scrolls={false}
-      open={nameId !== null}
+      open={of !== null}
       onClose={onClose}
       title={WORDS.whoVoted}
+      meta={of?.name}
       height="tall"
       edge="flush"
     >
-      <Names nameId={nameId} />
+      <Names nameId={of?.nameId ?? null} />
     </Sheet>
   );
 }
@@ -73,29 +75,22 @@ function People({ people }: { people: RushBidVoteNamesTab["people"] }) {
   const { avatarFor, avatarTintFor } = useMemberDisplayNames();
   if (people.length === 0) return <EmptyLine line={WORDS.nobody} />;
   return (
-    <ScrollView
-      style={styles.people}
-      indicatorStyle={scrollbar.indicatorOnPhone}
-    >
-      <View accessibilityRole="list">
-        {people.map(({ user_id: id, display_name: name }) => (
-          <Row
-            key={id}
-            size="compact"
-            lead={
-              <Face
-                size="medium"
-                name={name}
-                src={avatarFor(id)}
-                tint={avatarTintFor(id)}
-              />
-            }
-            title={name}
-          />
-        ))}
-      </View>
-    </ScrollView>
+    <SheetList>
+      {people.map(({ user_id: id, display_name: name }) => (
+        <Row
+          key={id}
+          size="compact"
+          lead={
+            <Face
+              size="medium"
+              name={name}
+              src={avatarFor(id)}
+              tint={avatarTintFor(id)}
+            />
+          }
+          title={name}
+        />
+      ))}
+    </SheetList>
   );
 }
-
-const styles = StyleSheet.create({ people: { flex: 1 } });

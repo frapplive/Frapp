@@ -312,6 +312,11 @@ function StatusSymbols() {
   );
 }
 
+const RATING = {
+  counted: { lit: 4, average: "4.5", count: "14 ratings" },
+  plain: { lit: 3, average: "3" },
+};
+
 /** Samples of a turnout: the bar's fill and the quorum it is held to. */
 const TURNOUT = {
   plain: 0.6,
@@ -332,8 +337,8 @@ function ProgressAndStars() {
         <ProgressBar size="thick" fillClass="fr:bg-warn" {...TURNOUT.short} />
       </Sample>
       <Sample label="Stars: a rating to read, whole stars lit">
-        <Stars value={4.5} average="4.5" from="from 14" />
-        <Stars value={3} average="3.0" />
+        <Stars {...RATING.counted} />
+        <Stars {...RATING.plain} />
         <StarFigure average="4.5" label="Rated 4.5 of 5" />
       </Sample>
     </Samples>

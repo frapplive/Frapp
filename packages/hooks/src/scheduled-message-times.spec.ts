@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { hoverWordProblem } from "@repo/validation";
 import {
   formatScheduledFor,
+  pickedDayRange,
+  pickedTimeProblem,
+  pickedTimeWord,
   SCHEDULE_COPY,
   scheduleAtParts,
   scheduledLine,
@@ -8,6 +12,7 @@ import {
   scheduleDayRange,
   scheduleParts,
   scheduleTimeProblem,
+  scheduleTimeWord,
   schedulePresets,
   sendLaterPresets,
   sendLaterRefusal,
@@ -73,6 +78,75 @@ describe("scheduleTimeProblem", () => {
     expect(scheduleTimeProblem(at(2027, 3, 20), now)).toMatch(/120/);
     expect(scheduleTimeProblem(new Date(Number.NaN), now)).toMatch(/Pick/);
     expect(scheduleTimeProblem(at(2026, 11, 12, 9), now)).toBeNull();
+  });
+
+  it("takes the next moment, and says the same as the held button's word", () => {
+    const next = new Date(now.getTime() + 1);
+    expect(scheduleTimeProblem(next, now)).toBeNull();
+    expect(scheduleTimeWord(next, now)).toBeNull();
+    expect(scheduleTimeWord(now, now)).toBe("Time already passed");
+    expect(scheduleTimeWord(at(2027, 3, 20), now)).toBe("Over 120 days away");
+    expect(scheduleTimeWord(new Date(Number.NaN), now)).toBe(
+      "Date and time needed",
+    );
+  });
+});
+
+describe("a picked time with limits of its own", () => {
+  const now = at(2026, 11, 11, 22);
+  const limits = { minutes: 5, days: 14 };
+  const said = (when: Date) => [
+    pickedTimeProblem(when, now, limits),
+    pickedTimeWord(when, now, limits),
+  ];
+
+  it("offers today through the furthest day", () => {
+    expect(pickedDayRange(now, 14)).toEqual({
+      first: "2026-11-11",
+      last: "2026-11-25",
+    });
+  });
+
+  it("says a time too soon apart from one gone by", () => {
+    expect(said(at(2026, 11, 11, 21))).toEqual([
+      "Pick a time in the future.",
+      "Time already passed",
+    ]);
+    expect(said(at(2026, 11, 11, 22, 4))).toEqual([
+      "Pick a time at least 5 minutes away.",
+      "Under 5 minutes away",
+    ]);
+    expect(said(at(2026, 11, 11, 22, 5))).toEqual([null, null]);
+  });
+
+  it("takes the last moment of the furthest day ahead, and none after", () => {
+    expect(said(at(2026, 11, 25, 22))).toEqual([null, null]);
+    expect(said(at(2026, 11, 25, 22, 1))).toEqual([
+      "Pick a time within 14 days.",
+      "Over 14 days away",
+    ]);
+  });
+
+  it("lets a control word its own", () => {
+    const own = { missing: "Pick a time", far: "Over 2 weeks" };
+    expect(pickedTimeWord(new Date(Number.NaN), now, limits, own)).toBe(
+      "Pick a time",
+    );
+    expect(pickedTimeWord(at(2027, 1, 1), now, limits, own)).toBe(
+      "Over 2 weeks",
+    );
+  });
+
+  it("fits a hover word every time", () => {
+    for (const when of [
+      new Date(Number.NaN),
+      at(2026, 11, 11, 21),
+      at(2026, 11, 11, 22, 4),
+      at(2027, 1, 1),
+    ]) {
+      const word = pickedTimeWord(when, now, limits) ?? "";
+      expect(hoverWordProblem(word), word).toBeNull();
+    }
   });
 });
 

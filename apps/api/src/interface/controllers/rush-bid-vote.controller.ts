@@ -34,6 +34,7 @@ import {
 } from '../decorators/current-user.decorator';
 import {
   CastRushBidVoteDto,
+  ClosedRushBidVoteDto,
   EnterRushBidVoteResultsDto,
   RunningRushBidVoteDto,
   RushBidVoteAnswersDto,
@@ -55,6 +56,15 @@ function namesWith(
 const modeAndNames = ({ result }: VoteEvent) => ({
   mode: result.mode,
   name_count: result.names.length,
+});
+
+/** What this close did, so names it found closed already aren't counted again. */
+const whatClosed = ({
+  result,
+}: FeatureEventInput<unknown, ClosedRushBidVoteDto>) => ({
+  mode: result.mode,
+  settled_count: result.settled_count,
+  short_count: result.short_count,
 });
 
 /**
@@ -198,18 +208,13 @@ export class RushBidVoteController {
     summary:
       'In the room: close voting on a name and settle it (409 short of quorum; idempotent)',
   })
-  @ApiOkResponse({ type: RushBidVoteDto })
-  // One name, and never short: the room refuses to close one that is.
-  @FeatureEvent('rush-bid-vote-closed', ({ result }: VoteEvent) => ({
-    mode: result.mode,
-    settled_count: 1,
-    short_count: 0,
-  }))
+  @ApiOkResponse({ type: ClosedRushBidVoteDto })
+  @FeatureEvent('rush-bid-vote-closed', whatClosed)
   async closeName(
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
     @Param('nameId', ParseUUIDPipe) nameId: string,
-  ): Promise<RushBidVoteDto> {
+  ): Promise<ClosedRushBidVoteDto> {
     return this.votes.closeName(chapterId, nameId, userId);
   }
 
@@ -236,17 +241,13 @@ export class RushBidVoteController {
     summary:
       'Close a day vote before its time: names with quorum are settled, the rest are too few (idempotent)',
   })
-  @ApiOkResponse({ type: RushBidVoteDto })
-  @FeatureEvent('rush-bid-vote-closed', ({ result }: VoteEvent) => ({
-    mode: result.mode,
-    settled_count: namesWith(result, 'closed'),
-    short_count: namesWith(result, 'too_few'),
-  }))
+  @ApiOkResponse({ type: ClosedRushBidVoteDto })
+  @FeatureEvent('rush-bid-vote-closed', whatClosed)
   async close(
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
     @Param('id', ParseUUIDPipe) id: string,
-  ): Promise<RushBidVoteDto> {
+  ): Promise<ClosedRushBidVoteDto> {
     return this.votes.closeDay(chapterId, id, userId);
   }
 

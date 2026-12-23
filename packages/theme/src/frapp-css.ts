@@ -87,6 +87,7 @@ const REM_SIZES: ReadonlySet<SizeToken> = new Set([
   "faceLarge",
   "faceCard",
   "faceStage",
+  "stageFoot",
   "facePortrait",
   "mark",
   "markWide",

@@ -114,7 +114,7 @@ function RowFrame({
   /** A second muted line under the meta (`Row`'s `detail`). */
   detail?: ReactNode;
   trailing?: ReactNode;
-  /** Controls or a line of their own under the rest (`Row`'s `under`). */
+  /** Controls or a line of their own under the title (`Row`'s `under`). */
   under?: ReactNode;
   size: RowSize;
   /** A press anywhere on the row does something, so it shows hover and press. */
@@ -139,30 +139,8 @@ function RowFrame({
   member?: string;
   className?: string;
 }) {
-  const wraps = trailingFolds || Boolean(under);
-  const frame = (
-    <div
-      role="listitem"
-      data-setting={setting}
-      data-member={member}
-      aria-current={current && !radio ? "true" : undefined}
-      className={cn(
-        "fr:relative fr:flex fr:items-center fr:gap-x-3.5 fr:px-control-inset fr:transition-colors",
-        plain
-          ? "fr:rounded-tile"
-          : "fr:border-t fr:border-line fr:first:border-t-0",
-        ROW_SIZE_CLASSES[size],
-        wraps && "fr:flex-wrap fr:gap-y-1",
-        current
-          ? !plain && "fr:bg-held"
-          : pressable &&
-              "fr:hover:bg-fill-hover fr:has-[:active]:bg-fill-active",
-        className,
-      )}
-    >
-      {lead ? (
-        <div className="fr:flex fr:shrink-0 fr:items-center">{lead}</div>
-      ) : null}
+  const words = (
+    <>
       <div
         className={
           trailingGives
@@ -202,7 +180,40 @@ function RowFrame({
           {trailing}
         </div>
       ) : null}
-      {under ? <div className="fr:basis-full fr:py-0.5">{under}</div> : null}
+    </>
+  );
+  const frame = (
+    <div
+      role="listitem"
+      data-setting={setting}
+      data-member={member}
+      aria-current={current && !radio ? "true" : undefined}
+      className={cn(
+        "fr:relative fr:flex fr:gap-x-3.5 fr:px-control-inset fr:transition-colors",
+        under ? "fr:items-start" : "fr:items-center",
+        plain
+          ? "fr:rounded-tile"
+          : "fr:border-t fr:border-line fr:first:border-t-0",
+        ROW_SIZE_CLASSES[size],
+        trailingFolds && "fr:flex-wrap fr:gap-y-1",
+        current
+          ? !plain && "fr:bg-held"
+          : pressable &&
+              "fr:hover:bg-fill-hover fr:has-[:active]:bg-fill-active",
+        className,
+      )}
+    >
+      {lead ? (
+        <div className="fr:flex fr:shrink-0 fr:items-center">{lead}</div>
+      ) : null}
+      {under ? (
+        <div className="fr:min-w-0 fr:flex-1">
+          <div className="fr:flex fr:items-center fr:gap-x-3.5">{words}</div>
+          <div className="fr:pt-1.5 fr:pb-0.5">{under}</div>
+        </div>
+      ) : (
+        words
+      )}
     </div>
   );
   const hasMenu =
@@ -251,8 +262,9 @@ export function Row({
   detail?: ReactNode;
   trailing?: ReactNode;
   /**
-   * Controls or a line of their own, across the row under the rest: a vote's
-   * answers in a narrow window (#7674). Only for a row that opens nothing.
+   * Controls or a line of their own under the title and what trails it, from
+   * the title's own edge: a vote's answers in a narrow window (#7674). Only
+   * for a row that opens nothing.
    */
   under?: ReactNode;
   size?: RowSize;

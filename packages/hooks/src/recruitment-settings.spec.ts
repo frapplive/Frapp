@@ -302,6 +302,42 @@ describe("useBidVoteSettings", () => {
     ]);
   });
 
+  it("shows every change still on its way, whichever settings they are", async () => {
+    const answers: ((saved: unknown) => void)[] = [];
+    const PUT = vi.fn(
+      () => new Promise((resolve) => answers.push(resolve as () => void)),
+    );
+    const hook = setup(PUT);
+    const quorum = () => hook.result.current.vote?.quorum.percent;
+    await waitFor(() => expect(ticked(hook)).toEqual(["actives"]));
+    act(() => hook.result.current.toggleRole("exec"));
+    await waitFor(() => expect(ticked(hook)).toEqual(["actives", "exec"]));
+    act(() => void hook.result.current.saveQuorum("60"));
+    await waitFor(() => expect(quorum()).toBe(60));
+    expect(ticked(hook)).toEqual(["actives", "exec"]);
+    act(() => hook.result.current.toggleRole("alumni"));
+    await waitFor(() =>
+      expect(ticked(hook)).toEqual(["actives", "exec", "alumni"]),
+    );
+    expect(quorum()).toBe(60);
+
+    // The first answer knows nothing of the other two, which still show.
+    const saved = settings({ vote_role_ids: ["actives", "exec"] });
+    await act(async () => answers[0]?.({ data: saved }));
+    await waitFor(() => expect(PUT).toHaveBeenCalledTimes(2));
+    expect(ticked(hook)).toEqual(["actives", "exec", "alumni"]);
+    expect(quorum()).toBe(60);
+    await act(async () =>
+      answers[1]?.({ data: { ...saved, vote_quorum_percent: 60 } }),
+    );
+    await waitFor(() => expect(PUT).toHaveBeenCalledTimes(3));
+    expect(PUT.mock.calls.map((call: unknown[]) => call[1])).toEqual([
+      { body: { vote_role_ids: ["actives", "exec"] } },
+      { body: { vote_quorum_percent: 60 } },
+      { body: { vote_role_ids: ["actives", "exec", "alumni"] } },
+    ]);
+  });
+
   it("puts a change back when it isn't saved, and says so", async () => {
     const hook = setup(vi.fn().mockResolvedValue({ error: { status: 500 } }));
     await waitFor(() => expect(hook.result.current.vote).not.toBeNull());

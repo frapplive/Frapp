@@ -11,6 +11,7 @@ import {
   BID_VOTE_COUNT_EVENT,
   CHANGE_EVENT,
   CHANGE_TOPIC_BUILDERS,
+  bidVoteCountTopic,
   bidVoteTopic,
   changeTopic,
   inboxTopic,
@@ -345,6 +346,12 @@ const TOPIC_FAMILIES = [
     writes: [],
   },
   {
+    label: "bid vote count",
+    topic: bidVoteCountTopic,
+    authorise: "realtime_can_read_bid_vote_scope",
+    writes: [],
+  },
+  {
     label: "chat channel",
     topic: (id: string) => `chat:channel:${id}`,
     authorise: "can_read_chat_channel",
@@ -522,10 +529,11 @@ async function checkChangePolicy(db: PGlite) {
 }
 
 /**
- * A running bid vote sends `count` for a first answer on a name, with how many
- * have voted and nothing else, no signal for a changed answer, and an empty
- * `change` when a name closes. Driven on one open name with two voters, with
- * the foreign keys to chapters, prospects and members off.
+ * A running bid vote sends `count` to the vote's own topic for a first answer
+ * on a name, with how many have voted and nothing else, no signal for a changed
+ * answer, and an empty `change` to the chapter when a name closes. Driven on
+ * one open name with two voters, with the foreign keys to chapters, prospects
+ * and members off.
  */
 async function checkBidVoteSignals(db: PGlite) {
   const [chapter, vote, name, candidate, first, second] = Array.from(
@@ -568,7 +576,7 @@ async function checkBidVoteSignals(db: PGlite) {
     {
       payload: { name_id: name, round: 2, voted },
       event: BID_VOTE_COUNT_EVENT,
-      topic: bidVoteTopic(chapter),
+      topic: bidVoteCountTopic(vote),
       private: true,
     },
   ];
@@ -673,8 +681,9 @@ describe("change-ping topic contract", () => {
     expect(CHANGE_EVENT).toBe("change");
   });
 
-  test("a bid vote's topic and count event", () => {
+  test("a bid vote's topics and count event", () => {
     expect(bidVoteTopic("c1")).toBe("bid-vote:c1");
+    expect(bidVoteCountTopic("v1")).toBe("bid-vote-count:v1");
     expect(BID_VOTE_COUNT_EVENT).toBe("count");
   });
 
@@ -702,7 +711,7 @@ describe("change-ping topic contract", () => {
     test("the RLS policy admits each change topic only through its own scope check", () =>
       rolledBack(db, () => checkChangePolicy(db)));
 
-    test("a bid vote says how many have voted, and never how", () =>
+    test("a bid vote tells its own topic how many have voted, and never how", () =>
       rolledBack(db, () => checkBidVoteSignals(db)));
 
     test("chat and the audit log are published, and chat rows stay RLS-gated", () =>
@@ -849,6 +858,11 @@ describe("change-ping topic contract", () => {
         "CASE WHEN (realtime.topic() ~* '^events:') THEN true WHEN",
       ],
       ["reads a presence id from the wrong offset", "FROM 18)", "FROM 17)"],
+      [
+        "lets the whole chapter hear how many have voted",
+        "THEN realtime_can_read_bid_vote_scope(",
+        "THEN realtime_can_read_chapter_scope(",
+      ],
       [
         "admits every chat channel",
         /CASE\s+WHEN/,

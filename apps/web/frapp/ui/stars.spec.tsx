@@ -5,12 +5,12 @@ import { StarFigure, Stars } from "./stars";
 describe("Stars", () => {
   it("lights the whole stars, and says the rest in figures (#7674)", () => {
     const { container } = render(
-      <Stars value={4.5} average="4.5" from="from 14" />,
+      <Stars lit={4} average="4.5" count="14 ratings" />,
     );
     expect(container.querySelectorAll("svg")).toHaveLength(5);
     expect(container.querySelectorAll("svg[data-lit]")).toHaveLength(4);
     expect(screen.getByText("4.5")).toBeInTheDocument();
-    expect(screen.getByText("from 14")).toBeInTheDocument();
+    expect(screen.getByText("14 ratings")).toBeInTheDocument();
     // To read, never to press.
     expect(screen.queryByRole("button")).toBeNull();
   });

@@ -1,4 +1,5 @@
-import { StyleSheet, View } from "react-native";
+import type { ReactNode } from "react";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
 import {
   RECRUITMENT_WORDS as WORDS,
   interestFormStatus,
@@ -27,7 +28,7 @@ import { LockedValue } from "../ui/locked";
 import { MultiPicker, Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
-import { ErrorCard } from "../ui/states";
+import { ErrorCard, SkeletonControl } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
 import { tellAs } from "../ui/toast";
@@ -94,9 +95,7 @@ function Rules() {
       />
     );
   }
-  if (pipeline.isPending || settings.isPending || page.roles.isPending) {
-    return null;
-  }
+  if (pipeline.isPending || settings.isPending) return null;
   // A role that can't change them reads each as a fact with a lock.
   const locked = access.manage ? false : WORDS.cantChange;
   const staleDays = page.staleDays ?? 0;
@@ -137,6 +136,7 @@ function Rules() {
                     ? WORDS.joining.rolesFailed
                     : WORDS.joining.pick
                 }
+                coming={page.roles.isPending}
                 disabled={isOffline || page.saving || !page.roles.isSuccess}
                 locked={locked}
                 unread={
@@ -159,6 +159,7 @@ function Rules() {
                 value={picks.contacts.value}
                 options={picks.contacts.options}
                 placeholder={WORDS.signUps.pickContacts}
+                coming={page.roles.isPending}
                 disabled={isOffline || page.saving || !page.roles.isSuccess}
                 locked={locked}
                 unread={
@@ -173,6 +174,7 @@ function Rules() {
                 value={picks.card.value}
                 options={picks.card.options}
                 placeholder={WORDS.signUps.pickChannel}
+                coming={page.channels.isPending}
                 disabled={isOffline || page.saving || !page.channels.isSuccess}
                 locked={locked}
                 onPick={(next) => void page.pick("card", next)}
@@ -189,6 +191,7 @@ function Rules() {
 function VotingOnBids() {
   const { isOffline } = useConnection();
   const page = useBidVoteSettings({ tell });
+  const place = usePickPlace();
   const { access, roles, vote } = page;
   if (!vote) return null;
   const words = WORDS.voting;
@@ -202,8 +205,11 @@ function VotingOnBids() {
           setting={settingId("bid-vote-voters")}
           size="base"
           title={words.who}
-          trailing={
-            locked ? (
+          wrap
+          {...place(
+            roles.isPending ? (
+              <SkeletonControl size="picker" />
+            ) : locked ? (
               <LockedValue why={locked}>
                 {who.value ??
                   (roles.isError
@@ -230,8 +236,8 @@ function VotingOnBids() {
                 }
                 onToggle={page.toggleRole}
               />
-            )
-          }
+            ),
+          )}
         />
         <SavedNumberRow
           setting={settingId("bid-vote-quorum")}
@@ -262,6 +268,7 @@ function VotingOnBids() {
           setting={settingId("bid-vote-abstain")}
           size="base"
           title={words.abstain}
+          wrap
           trailing={
             <Switch
               label={words.abstain}
@@ -288,6 +295,25 @@ function VotingOnBids() {
   );
 }
 
+/**
+ * The narrowest window, in points at the ordinary text size, that holds two
+ * lines of a title beside the longest pick ("Whoever runs the vote").
+ */
+const BESIDE_WIDTH = 360;
+
+/**
+ * Where a row's pick goes: at the row's end, or under its words where the
+ * window is too narrow for both at the phone's text size, as iOS Settings
+ * does with large text.
+ */
+function usePickPlace(): (
+  pick: ReactNode,
+) => { trailing: ReactNode } | { under: ReactNode } {
+  const { width, fontScale } = useWindowDimensions();
+  const beside = width / fontScale >= BESIDE_WIDTH;
+  return (pick) => (beside ? { trailing: pick } : { under: pick });
+}
+
 function PickRow<T extends string>({
   settingId,
   title,
@@ -295,6 +321,7 @@ function PickRow<T extends string>({
   value,
   options,
   placeholder,
+  coming = false,
   disabled,
   locked,
   unread,
@@ -307,6 +334,8 @@ function PickRow<T extends string>({
   value: T | null;
   options: readonly (RecruitmentOption & { value: T })[];
   placeholder: string;
+  /** Its list is still being read: a bar holds the pick's place. */
+  coming?: boolean;
   disabled: boolean;
   /** The viewer's role can't change it: the pick as a fact, with a lock. */
   locked: string | false;
@@ -317,14 +346,18 @@ function PickRow<T extends string>({
   unread?: string;
   onPick: (value: T) => void;
 }) {
+  const place = usePickPlace();
   return (
     <Row
       setting={settingId}
       size={meta ? "large" : "base"}
       title={title}
       meta={meta}
-      trailing={
-        locked ? (
+      wrap
+      {...place(
+        coming ? (
+          <SkeletonControl size="picker" />
+        ) : locked ? (
           <LockedValue why={locked}>
             {options.find((option) => option.value === value)?.label ??
               unread ??
@@ -339,8 +372,8 @@ function PickRow<T extends string>({
             disabled={disabled}
             onChange={onPick}
           />
-        )
-      }
+        ),
+      )}
     />
   );
 }

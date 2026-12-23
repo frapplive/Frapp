@@ -52,6 +52,7 @@ import {
   useRenameRushTag,
   useRushPipeline,
   useRushSettings,
+  useRushSettingsSaving,
   useSaveRushSettings,
   useSaveRushStages,
   type RushSettings,
@@ -261,9 +262,10 @@ type VoteSettings = Pick<
 >;
 
 /**
- * Voting on bids, as its five controls draw it. `saving` is a change on its
- * way: it shows at once, and the voters it picks are counted from the
- * members, each person once, until the server's own count comes back.
+ * Voting on bids, as its five controls draw it. `saving` is every change on
+ * its way (`useRushSettingsSaving`): it shows at once, so the next tick builds
+ * on it. The voters it picks are counted from the members, each person once,
+ * until the server's own count comes back.
  * Everyone is not offered, as in every other pick of roles.
  */
 export function bidVoteSettings({
@@ -366,10 +368,11 @@ export function useBidVoteSettings({ tell }: { tell: Tell }) {
   const roles = useRoles({ enabled: access.view });
   const members = useMembers({ enabled: access.view });
   const save = useSaveRushSettings();
+  const saving = useRushSettingsSaving();
   const vote = settings.data
     ? bidVoteSettings({
         settings: settings.data,
-        saving: save.isPending ? save.variables : null,
+        saving,
         roles: listOf<RoleLike>(roles.data),
         members: members.data,
       })

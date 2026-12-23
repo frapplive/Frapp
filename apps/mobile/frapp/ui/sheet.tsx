@@ -1,4 +1,12 @@
-import { type ReactNode, useEffect, useState } from "react";
+import {
+  Children,
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   Keyboard,
   Pressable,
@@ -49,6 +57,7 @@ import { Layer } from "./layer";
 import { pressTag } from "./press-name";
 import { useUi } from "./provider";
 import { LinkButton } from "./section-header";
+import { OnRaised } from "./surface";
 import { Symbol, type SymbolName } from "./symbol";
 import { useUnsavedGuard } from "./unsaved-guard";
 
@@ -100,8 +109,8 @@ type SheetProps = {
    * The sheet scrolls what is in it, so a long list reaches its last row
    * whoever opens it (a chapter's 30 roles ran under the bottom edge in
    * four sheets that forgot their own scroll view, 2026-12-14). Pass false
-   * only when what is in it scrolls by itself: a FlatList, a SectionList,
-   * or a scroll view with props of its own.
+   * only when what is in it scrolls by itself: a `SheetList`, a FlatList, a
+   * SectionList, or a scroll view with props of its own.
    */
   scrolls?: boolean;
   /**
@@ -274,8 +283,15 @@ export function Sheet({
   }));
   if (!open) return null;
   const inset = edge === "inset";
+  const foot = typing ? space[2] : Math.max(insets.bottom, space[6]);
   const body = (
-    <EdgeTaken.Provider value={inset}>{children}</EdgeTaken.Provider>
+    <EdgeTaken.Provider value={inset}>
+      <OnRaised.Provider value>
+        <SheetFoot.Provider value={commit ? 0 : foot}>
+          {children}
+        </SheetFoot.Provider>
+      </OnRaised.Provider>
+    </EdgeTaken.Provider>
   );
   return (
     <>
@@ -297,11 +313,7 @@ export function Sheet({
             style={[
               styles.sheet,
               height !== "fit" && HEIGHT[height],
-              {
-                paddingBottom: typing
-                  ? space[2]
-                  : Math.max(insets.bottom, space[6]),
-              },
+              { paddingBottom: foot },
               follow,
             ]}
             // Less motion asked for: the sheet fades in place instead of
@@ -442,6 +454,75 @@ export function Sheet({
       </Layer>
       {guard.dialog}
     </>
+  );
+}
+
+/** The room a sheet keeps under what is in it; none where a commit has it. */
+const SheetFoot = createContext(0);
+
+/** How many rows are left in view above the one a list opens at. */
+const ROWS_ABOVE = 3;
+
+/**
+ * The rows of a sheet whose list scrolls by itself (`scrolls={false}`): under
+ * tabs that stay put, or opened at one of them. They scroll on to the sheet's
+ * bottom edge, and the room the sheet keeps there is under the last of them.
+ */
+export function SheetList({
+  children,
+  opensAt = -1,
+}: {
+  children: ReactNode;
+  /** The place, from 0, of a row to have in view as the list opens. */
+  opensAt?: number;
+}) {
+  const foot = useContext(SheetFoot);
+  const list = useRef<ScrollView>(null);
+  const laidOut = useRef<{
+    viewport?: number;
+    content?: number;
+    row?: { y: number; height: number };
+    placed?: boolean;
+  }>({});
+  // Once, when all three are known, and no further than the last row: past
+  // the end an iPhone would show nothing.
+  const place = (change: typeof laidOut.current) => {
+    const { viewport, content, row, placed } = Object.assign(
+      laidOut.current,
+      change,
+    );
+    if (placed || !viewport || !content || !row) return;
+    laidOut.current.placed = true;
+    const y = Math.min(row.y - ROWS_ABOVE * row.height, content - viewport);
+    if (y > 0) list.current?.scrollTo({ y, animated: false });
+  };
+  return (
+    <ScrollView
+      ref={list}
+      testID="sheet-list"
+      style={{ marginBottom: -foot }}
+      contentContainerStyle={{ paddingBottom: foot }}
+      onLayout={({ nativeEvent }) =>
+        place({ viewport: nativeEvent.layout.height })
+      }
+      onContentSizeChange={(_width, content) => place({ content })}
+      keyboardShouldPersistTaps="handled"
+      indicatorStyle={scrollbar.indicatorOnPhone}
+    >
+      <View accessibilityRole="list">
+        {Children.map(children, (row, index) =>
+          index === opensAt ? (
+            <View
+              onLayout={({ nativeEvent }) => place({ row: nativeEvent.layout })}
+            >
+              {row}
+            </View>
+          ) : (
+            row
+          ),
+        )}
+      </View>
+    </ScrollView>
   );
 }
 

@@ -3,8 +3,9 @@
 // The unit specs run the service on a fake repository, and the pglite tier
 // runs the functions alone. This sends the real requests at a real stack: one
 // vote in the room and one over a day, start to end, and what each person may
-// read of it on the way. A ballot is secret, so every answer an open name
-// could leak through is looked for in the whole body, not in a field.
+// read of it, or hear of it from Realtime, on the way. A ballot is secret, so
+// every answer an open name could leak through is looked for in the whole
+// body, not in a field.
 //
 // Run: `npm run test:integration -w apps/api -- rush-bid-votes` (needs a local
 // Supabase stack; skips cleanly without one).
@@ -17,11 +18,13 @@ process.env.STRIPE_PRICE_ID ||= 'price_test_dummy';
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { createClient } from '@supabase/supabase-js';
 import request from 'supertest';
 import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/bootstrap';
 import type { FrappSupabaseClient } from '../../src/infrastructure/supabase/database.types';
 import type {
+  ClosedRushBidVoteDto,
   RushBidVoteAnswersDto,
   RushBidVoteDto,
   RushBidVoteNameDto,
@@ -32,6 +35,7 @@ import {
   createServiceRoleClient,
   describeIntegration,
   type Person,
+  readCredentials,
   seedRows,
   signUp,
 } from './stack';
@@ -46,7 +50,7 @@ describeIntegration('A vote on bids against live Postgres', () => {
   /** Two members who vote and can't open Recruitment. */
   let ana: Person;
   let ben: Person;
-  /** Votes too, and is the prospect `mine` is about. */
+  /** Votes too, and later joins as the prospect `second` is about. */
   let cal: Person;
   /** Opens Recruitment and has no vote. */
   let reader: Person;
@@ -57,9 +61,12 @@ describeIntegration('A vote on bids against live Postgres', () => {
   const [president, voting, recruiting, plain] = Array.from({ length: 4 }, () =>
     randomUUID(),
   );
-  const [first, mine, notReady] = Array.from({ length: 3 }, () => randomUUID());
+  const [first, second, notReady, joined] = Array.from({ length: 4 }, () =>
+    randomUUID(),
+  );
 
   const people = () => [runner, ana, ben, cal, reader, outsider];
+  const listeners: (() => Promise<void>)[] = [];
 
   beforeAll(async () => {
     supabase = createServiceRoleClient();
@@ -127,15 +134,16 @@ describeIntegration('A vote on bids against live Postgres', () => {
         owner_id: runner.id,
         created_at: '2026-09-02T00:00:00Z',
       }),
-      candidate(mine, 'Second Prospect', {
-        user_id: cal.id,
+      candidate(second, 'Second Prospect', {
         created_at: '2026-09-01T00:00:00Z',
       }),
       candidate(notReady, 'Not Ready', { stage: 'met' }),
+      candidate(joined, 'Has An Account', { user_id: outsider.id }),
     ]);
   }, 60_000);
 
   afterAll(async () => {
+    for (const close of listeners) await close();
     await closeApp(app);
     if (!supabase) return;
     await supabase.from('chapters').delete().eq('id', chapterId);
@@ -169,7 +177,8 @@ describeIntegration('A vote on bids against live Postgres', () => {
     ).vote;
   const run = async (path: string, body: object = {}) =>
     (await call(runner, 'post', `rush/bid-votes/${path}`, body).expect(200))
-      .body as RushBidVoteDto;
+      .body as RushBidVoteDto &
+      Partial<Pick<ClosedRushBidVoteDto, 'settled_count' | 'short_count'>>;
   const cast = (person: Person, nameId: string, answer: string) =>
     call(person, 'put', `rush/bid-votes/names/${nameId}/ballot`, { answer });
   const voters = (person: Person, nameId: string) =>
@@ -186,6 +195,38 @@ describeIntegration('A vote on bids against live Postgres', () => {
     body: expect.objectContaining({ message }) as object,
   });
   const ids = (list: { user_id: string }[]) => list.map((row) => row.user_id);
+
+  /**
+   * Joins a private topic as `person` and answers what Realtime said, with
+   * what it hears from then on. The key opens the socket; the join is decided
+   * on the person's own token.
+   */
+  const listen = async (person: Person, topic: string) => {
+    const { url, serviceRoleKey } = readCredentials()!;
+    const client = createClient(url, serviceRoleKey, {
+      accessToken: () => Promise.resolve(person.token),
+    });
+    listeners.push(async () => {
+      await client.removeAllChannels();
+      await client.realtime.disconnect();
+    });
+    await client.realtime.setAuth();
+    const heard: { event: string; payload: unknown }[] = [];
+    const answer = await new Promise<string>((resolve) => {
+      client
+        .channel(topic, { config: { private: true } })
+        .on('broadcast', { event: '*' }, ({ event, payload }) => {
+          heard.push({ event, payload });
+        })
+        .subscribe((status, error) => resolve(error?.message ?? status));
+    });
+    return { answer, heard };
+  };
+  const until = async (done: () => boolean | undefined) => {
+    for (let tries = 0; tries < 100 && !done(); tries += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  };
 
   /** Every body that names the vote, for people who have not answered in it. */
   const bodiesAbout = async (vote: RushBidVoteDto) => {
@@ -264,6 +305,10 @@ describeIntegration('A vote on bids against live Postgres', () => {
   describe('in the room', () => {
     let vote: RushBidVoteDto;
     let name: RushBidVoteNameDto;
+    /** What a voter, and the runner, heard of the turnout. */
+    let counts: { event: string; payload: unknown }[][];
+    /** What a member with no part in the vote heard. */
+    let changes: { event: string; payload: unknown }[];
 
     it('opens on the first name, for its voters and whoever runs votes', async () => {
       for (const person of [ana, reader]) {
@@ -283,14 +328,15 @@ describeIntegration('A vote on bids against live Postgres', () => {
         closes_at: null,
         viewer_runs: true,
       });
-      // The pipeline's own order, and only who is Bid ready.
+      // The pipeline's own order, and only who is Bid ready and hasn't joined.
       const board = (await call(runner, 'get', 'rush/pipeline').expect(200))
         .body as RushPipelineDto;
       expect(vote.names.map((row) => row.candidate_id)).toEqual(
         board.candidates
-          .filter((row) => row.stage === 'bid_ready')
+          .filter((row) => row.stage === 'bid_ready' && row.id !== joined)
           .map((row) => row.id),
       );
+      expect(vote.names[0]).not.toHaveProperty('position');
       expect(vote.names.map((row) => row.status)).toEqual(['open', 'waiting']);
       await expect(
         call(runner, 'post', 'rush/bid-votes', { mode: 'room' }),
@@ -331,10 +377,24 @@ describeIntegration('A vote on bids against live Postgres', () => {
       );
     });
 
-    it('never shows a prospect who is also a member their own name', async () => {
-      const seen = await read(cal, vote.id);
-      expect(seen.names.map((row) => row.candidate_id)).toEqual([first]);
-    });
+    it('tells how many have voted, live, to its voters and whoever runs votes alone', async () => {
+      const count = `bid-vote-count:${vote.id}`;
+      const change = `bid-vote:${chapterId}`;
+      const [refused, joins, chapterWide] = await Promise.all([
+        Promise.all([reader, outsider].map((who) => listen(who, count))),
+        Promise.all([ana, runner].map((who) => listen(who, count))),
+        // Anyone in the chapter hears that the vote changed, and nothing of it.
+        listen(outsider, change),
+      ]);
+      for (const { answer } of refused) {
+        expect(answer).toMatch(/Unauthorized: You do not have permissions/);
+      }
+      for (const { answer } of [...joins, chapterWide]) {
+        expect(answer).toBe('SUBSCRIBED');
+      }
+      counts = joins.map(({ heard }) => heard);
+      changes = chapterWide.heard;
+    }, 30_000);
 
     it('takes an answer, and tells nobody else what it was', async () => {
       const answered = await cast(ana, name.id, 'no');
@@ -372,7 +432,27 @@ describeIntegration('A vote on bids against live Postgres', () => {
       await expectNoAnswers(vote);
       await cast(cal, name.id, 'no').expect(200);
 
-      const closed = onProspect(await run(`names/${name.id}/close`), first);
+      const voted = { name_id: name.id, round: 1, voted: 3 };
+      for (const heard of counts) {
+        await until(() => JSON.stringify(heard.at(-1))?.includes('"voted":3'));
+        expect(heard.at(-1)).toMatchObject({ event: 'count', payload: voted });
+        // The third of three who answered, one of them twice.
+        expect(heard.length).toBeLessThanOrEqual(3);
+        expect(JSON.stringify(heard)).not.toMatch(/"(yes|no|abstain)"/);
+        for (const person of [ana, ben, cal]) {
+          expect(JSON.stringify(heard)).not.toContain(person.id);
+        }
+      }
+
+      const answered = await run(`names/${name.id}/close`);
+      expect(answered).toMatchObject({ settled_count: 1, short_count: 0 });
+      const closed = onProspect(answered, first);
+      await until(() => changes.length > 0);
+      expect(changes.length).toBeGreaterThan(0);
+      for (const { event, payload } of changes) {
+        expect(event).toBe('change');
+        expect(JSON.stringify(payload)).not.toMatch(/name_id|round|voted/);
+      }
       const settled = {
         status: 'closed',
         // Two of three is an exact two thirds.
@@ -473,16 +553,13 @@ describeIntegration('A vote on bids against live Postgres', () => {
     });
 
     it('ends with the names left over unsettled, and puts the result on the prospect', async () => {
-      const next = onProspect(vote, mine);
+      const next = onProspect(vote, second);
       expect(
-        onProspect(await run(`names/${next.id}/open`), mine),
-      ).toMatchObject(
-        // The prospect isn't on their own list.
-        { status: 'open', eligible: 2, quorum_needed: 1 },
-      );
-      expect(onProspect(await run(`names/${next.id}/skip`), mine).status).toBe(
-        'skipped',
-      );
+        onProspect(await run(`names/${next.id}/open`), second),
+      ).toMatchObject({ status: 'open', eligible: 3, quorum_needed: 2 });
+      expect(
+        onProspect(await run(`names/${next.id}/skip`), second).status,
+      ).toBe('skipped');
       const ended = await run(`${vote.id}/end`);
       expect(ended.status).toBe('ended');
       expect(ended.names.map((row) => row.status).sort()).toEqual([
@@ -504,6 +581,7 @@ describeIntegration('A vote on bids against live Postgres', () => {
         result: 'passed',
         closed_at: expect.any(String) as string,
         viewer_sees_names: false,
+        names_seen_by: 'nobody',
       };
       expect(await votesOn(reader)).toEqual([result]);
       expect(await votesOn(runner)).toEqual([
@@ -568,7 +646,7 @@ describeIntegration('A vote on bids against live Postgres', () => {
           data: { target: { screen: 'bid_vote', voteId: vote.id } },
         });
         expect(notice.body).toMatch(
-          /^2 names · Closes tomorrow at \d{1,2}:\d{2} [AP]M/,
+          /^Closes tomorrow at \d{1,2}:\d{2} [AP]M.* · 2 names$/,
         );
       }
       expect(await inbox(runner)).toEqual([]);
@@ -579,7 +657,6 @@ describeIntegration('A vote on bids against live Postgres', () => {
         closes_at: vote.closes_at,
         left: 2,
       });
-      expect(await waiting(cal)).toMatchObject({ left: 1 });
       expect(await waiting(runner)).toBeNull();
       await expect(
         call(runner, 'post', `rush/bid-votes/${vote.id}/end`),
@@ -587,8 +664,8 @@ describeIntegration('A vote on bids against live Postgres', () => {
     });
 
     it('closes when a read finds its time has passed, and tells the starter once', async () => {
-      await settings({ vote_quorum_percent: 60 });
-      const [one, two] = [onProspect(vote, first), onProspect(vote, mine)];
+      await settings({ vote_quorum_percent: 100 });
+      const [one, two] = [onProspect(vote, first), onProspect(vote, second)];
       for (const person of [ana, ben]) {
         await cast(person, one.id, 'yes').expect(200);
       }
@@ -605,7 +682,7 @@ describeIntegration('A vote on bids against live Postgres', () => {
         status: 'closed',
         result: 'passed',
       });
-      expect(onProspect(seen, mine)).toMatchObject({
+      expect(onProspect(seen, second)).toMatchObject({
         status: 'too_few',
         result: null,
         voted: 0,
@@ -615,7 +692,7 @@ describeIntegration('A vote on bids against live Postgres', () => {
       expect(await inbox(runner)).toEqual([
         expect.objectContaining({
           title: 'Bid vote',
-          body: 'Voting closed on 2 names · 1 without quorum',
+          body: '1 of 2 names had too few votes',
         }),
       ]);
     });
@@ -623,28 +700,45 @@ describeIntegration('A vote on bids against live Postgres', () => {
     it('keeps the short name open another day with its rules, then closes early', async () => {
       const before = Date.now();
       const extended = await run(`${vote.id}/extend`);
-      const short = onProspect(extended, mine);
+      const short = onProspect(extended, second);
       // The rules it opened with, not the ones saved since.
-      expect(short).toMatchObject({ status: 'open', eligible: 2, round: 1 });
-      expect(short.quorum_needed).toBe(1);
+      expect(short).toMatchObject({ status: 'open', eligible: 3, round: 1 });
+      expect(short.quorum_needed).toBe(2);
       const closes = new Date(extended.closes_at ?? '').getTime();
       expect(closes).toBeGreaterThanOrEqual(before + DAY - 1000);
       expect(closes).toBeLessThan(Date.now() + DAY + 1000);
       expect(onProspect(extended, first).status).toBe('closed');
 
-      await cast(ana, short.id, 'no').expect(200);
+      for (const person of [ana, ben]) {
+        await cast(person, short.id, 'no').expect(200);
+      }
       const closed = await run(`${vote.id}/close`);
       expect(closed.status).toBe('ended');
-      expect(onProspect(closed, mine)).toMatchObject({
+      expect(onProspect(closed, second)).toMatchObject({
         status: 'closed',
         result: 'not_passed',
         yes_count: 0,
-        no_count: 1,
+        no_count: 2,
+      });
+      // This close settled one of the two; closing again settles nothing.
+      expect(closed).toMatchObject({ settled_count: 1, short_count: 0 });
+      expect(await run(`${vote.id}/close`)).toMatchObject({
+        status: 'ended',
+        settled_count: 0,
+        short_count: 0,
       });
       expect(await running(ana)).toBeNull();
       // Closed by the runner's own press, which needs no notice.
       expect(await inbox(runner)).toHaveLength(1);
-      // The prospect reads every other result, and not the one on them.
+    });
+
+    it('never shows someone who joined since the result on them', async () => {
+      const short = onProspect(vote, second);
+      const linked = await supabase
+        .from('rush_candidates')
+        .update({ user_id: cal.id })
+        .eq('id', second);
+      expect(linked.error).toBeNull();
       const seen = await read(cal, vote.id);
       expect(seen.names.map((row) => row.candidate_id)).toEqual([first]);
       await expect(voters(cal, short.id)).resolves.toMatchObject(
@@ -678,7 +772,8 @@ describeIntegration('A vote on bids against live Postgres', () => {
       });
       await passClosingTime();
       const ended = await run(`${vote.id}/end`);
-      expect(ended.names.map((row) => row.status)).toEqual(['ended', 'ended']);
+      // The other prospect has joined, so nobody votes on them again.
+      expect(ended.names.map((row) => row.status)).toEqual(['ended']);
     });
   });
 
@@ -690,11 +785,13 @@ describeIntegration('A vote on bids against live Postgres', () => {
       { candidate_id: first, passed: true },
       { candidate_id: first, passed: false },
     ]).expect(400);
-    await expect(
-      enter([{ candidate_id: notReady, passed: true }]),
-    ).resolves.toMatchObject(
-      refusal(409, 'One of these prospects isn’t Bid ready anymore.'),
-    );
+    for (const candidate_id of [notReady, joined]) {
+      await expect(
+        enter([{ candidate_id, passed: true }]),
+      ).resolves.toMatchObject(
+        refusal(409, 'One of these prospects isn’t Bid ready anymore.'),
+      );
+    }
     const entered = (
       await enter([{ candidate_id: first, passed: false }]).expect(201)
     ).body as RushBidVoteDto;

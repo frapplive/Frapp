@@ -47,6 +47,7 @@ export function AnswerPills<T extends string>({
           track={track}
           variant={picked ? "main" : "quiet"}
           size={stage ? "base" : "small"}
+          snug={!stage}
           aria-pressed={picked}
           onClick={() => {
             if (!picked) onPick(answer);

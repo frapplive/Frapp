@@ -117,7 +117,6 @@ export interface RushCandidateBidVote extends RushBidVoteResultView {
 export interface RushBidVoteNameView extends RushBidVoteResultView {
   id: string;
   candidate_id: string;
-  position: number;
   round: number;
   status: RushBidVoteNameStatus;
   display_name: string;
@@ -144,7 +143,14 @@ export interface RushBidVoteView {
   started_at: string;
   /** They may run votes. */
   viewer_runs: boolean;
+  /** In the vote's order. */
   names: RushBidVoteNameView[];
+}
+
+/** A vote after a close, with what that close did to its names. */
+export interface ClosedRushBidVoteView extends RushBidVoteView {
+  settled_count: number;
+  short_count: number;
 }
 
 export interface RushBidVotePerson {

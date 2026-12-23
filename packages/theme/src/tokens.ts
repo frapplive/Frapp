@@ -579,6 +579,12 @@ export const size = {
   faceCard: 64,
   /** Whose name a page is showing a whole room, over it (`displayStage`). */
   faceStage: 84,
+  /**
+   * What is kept under that name for the vote on it: as tall as a runner's
+   * settled result, the tallest of its usual states, so the face and the
+   * name stay where they are when a vote closes and the next one opens.
+   */
+  stageFoot: 200,
   /** The band in a member's title colour atop their card, behind the face. */
   cardBand: 56,
   /** The chapter's mark in the sidebar. */

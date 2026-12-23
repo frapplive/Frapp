@@ -10,6 +10,7 @@ import type { EventTypeColorKey } from "@repo/validation";
 import { color, eventTypeColor, radius, size, space, text } from "../theme";
 import { emojiText } from "./emoji";
 import { LinkButton } from "./section-header";
+import { OnRaised } from "./surface";
 
 /**
  * The frame of a card in a message (R6Cards), web's `CardShell`: a raised
@@ -52,7 +53,7 @@ export function CardShell({
           ]}
         />
       ) : null}
-      {children}
+      <OnRaised.Provider value>{children}</OnRaised.Provider>
     </View>
   );
 }

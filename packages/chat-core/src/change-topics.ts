@@ -67,13 +67,23 @@ export function inboxTopic(userId: string): string {
 }
 
 /**
- * A chapter's running vote on bids: `bid-vote:<chapters.id>`, private, sent to
- * by `rush_bid_vote_signal`. Any member of the chapter may listen, so it
- * carries how many have voted and never how anyone did. A change to the vote
- * itself is a {@link CHANGE_EVENT}, with nothing in it.
+ * A chapter's vote on bids: `bid-vote:<chapters.id>`, private, sent to by
+ * `rush_bid_vote_signal`. Any member of the chapter may listen, because
+ * somebody must hear that a vote opened, so it carries only an empty
+ * {@link CHANGE_EVENT}: read again.
  */
 export function bidVoteTopic(chapterId: string): string {
   return `bid-vote:${chapterId}`;
+}
+
+/**
+ * How many have voted, live: `bid-vote-count:<rush_bid_votes.id>`, private,
+ * sent to by `rush_bid_vote_signal`. Only people on one of the vote's voter
+ * lists and whoever may run votes can join; anyone else is refused. It says
+ * how many, never who or how.
+ */
+export function bidVoteCountTopic(voteId: string): string {
+  return `bid-vote-count:${voteId}`;
 }
 
 /** Somebody voted for the first time on a name: {@link BidVoteCountSignal}. */

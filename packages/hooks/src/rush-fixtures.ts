@@ -140,7 +140,6 @@ export function rushBidVoteNameFixture(
   return {
     id: "n1",
     candidate_id: "p1",
-    position: 1,
     round: 1,
     status: "open",
     display_name: "Owen Bradley",

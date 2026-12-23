@@ -1,4 +1,10 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RUSH_BOARD_WORDS } from "@repo/hooks";
@@ -7,12 +13,16 @@ import {
   rushBidVoteFixture,
   rushBidVoteNameFixture,
 } from "@repo/hooks/rush-fixtures";
-import type {
-  RushBidVote,
-  RushBidVoteName,
-  RushBidVotePick,
+import {
+  bidVoteOpenMoment,
+  type RushBidVote,
+  type RushBidVoteAction,
+  type RushBidVoteName,
+  type RushBidVotePick,
 } from "@repo/hooks/rush-bid-vote";
+import { RUSH_BID_VOTE_ANSWER_TRACK } from "@repo/hooks/rush-bid-vote-words";
 import { openedFrom } from "@/tests/opened-from";
+import { attachBidVote } from "../shell/use-bid-vote-live";
 import { BidVotePage } from "./bid-vote-page";
 
 /**
@@ -26,6 +36,8 @@ const state = vi.hoisted(() => ({
   vote: null as unknown,
   /** What the page hook says when there is no vote to draw. */
   read: "ready" as "loading" | "missing" | "failed" | "ready",
+  /** When a name was last open, as the page hook keeps it. */
+  opened: null as string | null,
   offline: false,
   busy: false,
   hold: null as string | null,
@@ -35,7 +47,10 @@ const state = vi.hoisted(() => ({
   /** The page's own width; `null` as jsdom has it, with no layout. */
   width: null as number | null,
   answer: vi.fn(),
+  /** A runner's step the page took. */
   run: vi.fn(),
+  attach: null as unknown,
+  scrollWithin: vi.fn(),
   tryAgain: vi.fn(),
   push: vi.fn(),
   replace: vi.fn(),
@@ -58,6 +73,7 @@ vi.mock("../shell/use-window-form", () => ({
 vi.mock("../ui/element-width", () => ({
   useElementWidth: () => ({ ref: { current: null }, width: state.width }),
 }));
+vi.mock("../ui/scroll-within", () => ({ scrollWithin: state.scrollWithin }));
 vi.mock("../chat/chapter-modules", () => ({
   useChapterModules: () => ({
     status: "ready",
@@ -83,27 +99,48 @@ vi.mock("@repo/hooks/use-rush-bid-vote", async () => {
   return {
     useRushBidVotePage: ({
       voteId,
+      attach,
       bigScreen,
     }: {
       voteId: string | null;
+      attach: unknown;
       bigScreen: boolean;
     }) => {
       const [pick, setPick] = useState<RushBidVotePick | null>(null);
+      const [asking, setAsking] = useState<string | null>(null);
+      state.attach = attach;
       const vote = voteId ? (state.vote as RushBidVote | null) : null;
+      const view = vote
+        ? rushBidVoteView(vote, {
+            now: new Date("2026-11-05T02:00:00Z"),
+            viewerId: "me",
+            pick,
+            opened: state.opened,
+            offline: state.offline,
+            busy: state.busy,
+            bigScreen,
+          })
+        : null;
+      const asked =
+        [view?.headerAction, ...(view?.actions ?? [])].find(
+          (action) => action?.confirm && action.key === asking,
+        ) ?? null;
       return {
         state: state.read,
-        view: vote
-          ? rushBidVoteView(vote, {
-              now: new Date("2026-11-05T02:00:00Z"),
-              viewerId: "me",
-              pick,
-              offline: state.offline,
-              busy: state.busy,
-              bigScreen,
-            })
-          : null,
+        view,
         answer: state.answer,
-        run: state.run,
+        ask: (action: RushBidVoteAction) => {
+          if (action.disabled) return;
+          if (action.confirm) setAsking(action.key);
+          else state.run(action.step);
+        },
+        asked,
+        cancel: () => setAsking(null),
+        confirm: () => {
+          if (!asked || asked.disabled) return;
+          setAsking(null);
+          state.run(asked.step);
+        },
         look: (nameId: string) =>
           vote && setPick(pickBidVoteName(vote, nameId)),
         tryAgain: state.tryAgain,
@@ -135,7 +172,6 @@ const nico = (over: Partial<RushBidVoteName> = {}) =>
   rushBidVoteNameFixture({
     id: "n2",
     candidate_id: "p2",
-    position: 2,
     display_name: "Nico Ferrara",
     ...over,
   });
@@ -162,11 +198,20 @@ const answers = (name: string) =>
     .getAllByRole("button")
     .map((pill) => pill.textContent);
 const press = (name: string | RegExp) => userEvent.click(button(name));
+/** Everything the page's recorder is given about a control's press. */
+const recorded = (control: Element) =>
+  [...control.attributes]
+    .filter(({ name }) => name.startsWith("data-ph"))
+    .map(({ name, value }) => `${name}=${value}`)
+    .sort();
+/** A runner's question, by its title. */
+const question = (name: string) => within(screen.getByRole("dialog", { name }));
 
 beforeEach(() => {
   cleanup();
   Object.assign(state, {
     read: "ready",
+    opened: null,
     offline: false,
     busy: false,
     hold: null,
@@ -179,6 +224,7 @@ beforeEach(() => {
   for (const fn of [
     state.answer,
     state.run,
+    state.scrollWithin,
     state.tryAgain,
     state.push,
     state.replace,
@@ -280,6 +326,67 @@ describe("A vote in the room", () => {
     expect(screen.queryByText(count)).toBeNull();
   });
 
+  it("asks before a vote is taken again, and before a skip that drops votes", async () => {
+    const { unmount } = draw(
+      inRoom({
+        viewer_runs: true,
+        names: [owen({ ...AT.closed, ...COUNTS }), nico(AT.waiting)],
+      }),
+    );
+    await press("Vote again");
+    expect(state.run).not.toHaveBeenCalled();
+    const again = question("Vote again on Owen Bradley?");
+    expect(
+      again.getByText("This removes the result. It can't be undone."),
+    ).toBeInTheDocument();
+    await userEvent.click(again.getByRole("button", { name: "Vote again" }));
+    expect(state.run.mock.calls).toEqual([[{ do: "open", nameId: "n1" }]]);
+    unmount();
+
+    state.run.mockReset();
+    draw(
+      inRoom({
+        viewer_runs: true,
+        names: [owen({ voted: 28 }), nico(AT.waiting)],
+      }),
+    );
+    await press("Skip");
+    expect(state.run).not.toHaveBeenCalled();
+    const skip = question("Skip Owen Bradley?");
+    expect(
+      skip.getByText("28 votes are removed. This can't be undone."),
+    ).toBeInTheDocument();
+    await userEvent.click(skip.getByRole("button", { name: "Skip" }));
+    expect(state.run.mock.calls).toEqual([[{ do: "skip", nameId: "n1" }]]);
+  });
+
+  it("skips at once while nobody has voted", async () => {
+    draw(inRoom({ viewer_runs: true }));
+    await press("Skip");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(state.run).toHaveBeenCalledWith({ do: "skip", nameId: "n1" });
+  });
+
+  it("stays on a name that ended without a result as the page looked on", async () => {
+    // As the page hook keeps it while Owen is open.
+    state.opened = bidVoteOpenMoment(inRoom());
+    draw(
+      inRoom({
+        viewer_runs: true,
+        names: [
+          owen({ status: "ended", viewer_can_answer: false }),
+          nico(AT.waiting),
+        ],
+      }),
+    );
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Owen Bradley" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("No result");
+    await press("Next, Nico Ferrara");
+    expect(state.run).toHaveBeenCalledWith({ do: "open", nameId: "n2" });
+  });
+
   it("tells a voter what came of a name, and never the count", () => {
     draw(inRoom({ names: [owen(AT.closed), nico(AT.waiting)] }));
     expect(screen.getByRole("status")).toHaveTextContent("Passed");
@@ -301,7 +408,7 @@ describe("A vote in the room", () => {
         ],
       }),
     );
-    expect(screen.getByText("Everyone sees who voted")).toBeInTheDocument();
+    expect(screen.getByText("Everyone sees each vote")).toBeInTheDocument();
     expect(screen.getByText("Finn Gallagher")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: "No 0" }));
     expect(screen.getByText("Nobody")).toBeInTheDocument();
@@ -349,6 +456,105 @@ describe("A vote in the room", () => {
     expect(state.run).toHaveBeenCalledWith({ do: "open", nameId: "n1" });
   });
 
+  it("says a name picked ahead of its turn isn't open yet", async () => {
+    draw(inRoom({ viewer_runs: true }));
+    await press("Nico Ferrara, Not open yet");
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Nico Ferrara" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Not open yet");
+  });
+
+  it("says a result's word under the pointer, and as a key reaches its row", async () => {
+    draw(
+      inRoom({
+        names: [
+          owen(AT.closed),
+          nico({ ...AT.closed, result: "not_passed" }),
+          rushBidVoteNameFixture({
+            ...AT.waiting,
+            id: "n3",
+            candidate_id: "p3",
+            display_name: "Kai Nakamura",
+          }),
+        ],
+      }),
+    );
+    const list = screen.getByRole("list");
+    const row = (name: string) => within(list).getByRole("button", { name });
+    // Drawn for the eye: each row's own name already says its result.
+    const said = () => screen.queryByRole("tooltip")?.textContent ?? null;
+
+    row("Owen Bradley, Passed").focus();
+    expect(said()).toBeNull();
+
+    await userEvent.tab({ shift: true });
+    await userEvent.tab();
+    expect(row("Owen Bradley, Passed")).toHaveFocus();
+    await waitFor(() => expect(said()).toBe("Passed"));
+    await userEvent.tab();
+    await waitFor(() => expect(said()).toBe("Not passed"));
+    await userEvent.tab();
+    expect(row("Kai Nakamura, Not open yet")).toHaveFocus();
+    await waitFor(() => expect(said()).toBeNull());
+
+    await userEvent.hover(
+      row("Nico Ferrara, Not passed").querySelector("svg")!.parentElement!,
+    );
+    await waitFor(() => expect(said()).toBe("Not passed"));
+  });
+
+  it("keeps the name on the stage in view in the list beside it", async () => {
+    const names = [owen(), nico(AT.waiting)];
+    const { rerender } = draw(inRoom({ viewer_runs: true, names }));
+    const inView = () =>
+      state.scrollWithin.mock.calls.map(([node]) =>
+        within(node as HTMLElement)
+          .getByRole("button")
+          .getAttribute("aria-label"),
+      );
+    expect(inView()).toEqual(["Owen Bradley, Voting"]);
+
+    // A vote coming in moves nobody.
+    state.scrollWithin.mockReset();
+    state.vote = inRoom({
+      viewer_runs: true,
+      names: [owen({ voted: 32 }), nico(AT.waiting)],
+    });
+    rerender(<BidVotePage voteId="v1" />);
+    expect(inView()).toEqual([]);
+
+    state.vote = inRoom({
+      viewer_runs: true,
+      names: [owen(AT.closed), nico()],
+    });
+    rerender(<BidVotePage voteId="v1" />);
+    expect(inView()).toEqual(["Nico Ferrara, Voting"]);
+  });
+
+  it("brings the stage back into view as a name is picked under it", async () => {
+    state.windowForm = "rail";
+    state.width = 390;
+    draw(inRoom({ viewer_runs: true }));
+    // Over the list the page opens at its top, so nothing scrolls by itself.
+    expect(state.scrollWithin).not.toHaveBeenCalled();
+    await press("Nico Ferrara, Not open yet");
+    expect(state.scrollWithin).toHaveBeenCalledTimes(1);
+    const [stage, how] = state.scrollWithin.mock.calls[0]!;
+    expect(how).toEqual({ block: "start" });
+    expect(
+      within(stage as HTMLElement).getByRole("heading", {
+        level: 2,
+        name: "Nico Ferrara",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("joins the vote's live count with the app's own adapter", () => {
+    draw(inRoom());
+    expect(state.attach).toBe(attachBidVote);
+  });
+
   it("asks once before a vote ends with names it hasn't settled", async () => {
     draw(inRoom({ viewer_runs: true }));
     await press("End the vote");
@@ -377,11 +583,7 @@ describe("A vote in the room", () => {
       }),
     );
     for (const control of screen.getAllByRole("button")) {
-      const recorded = [...control.attributes]
-        .filter(({ name }) => name.startsWith("data-ph"))
-        .map(({ value }) => value)
-        .join(" ");
-      expect(recorded).not.toMatch(/Owen|Nico/);
+      expect(recorded(control).join(" ")).not.toMatch(/Owen|Nico/);
     }
   });
 
@@ -486,6 +688,30 @@ describe("A vote that stays open", () => {
     ).toHaveTextContent("Owen Bradley ends without a result.");
   });
 
+  it("tells whoever runs it how many have voted on each name", () => {
+    const names = [owen({ voted: 31 }), nico({ voted: 12 })];
+    const { unmount } = draw(forADay({ viewer_runs: true, names }));
+    const row = (name: string) =>
+      screen
+        .getAllByRole("listitem")
+        .find((item) => item.textContent?.includes(name));
+    expect(row("Owen Bradley")).toHaveTextContent("31 of 47 voted");
+    expect(row("Nico Ferrara")).toHaveTextContent("12 of 47 voted");
+    expect(answers("Owen Bradley")).toEqual(["Yes", "No", "Abstain"]);
+    unmount();
+
+    draw(forADay({ names }));
+    expect(screen.queryByText(/of 47 voted/)).toBeNull();
+  });
+
+  it("says how many names would close short of quorum", async () => {
+    draw(forADay({ viewer_runs: true, names: [owen({ voted: 31 }), nico()] }));
+    await press("Close voting");
+    expect(
+      question("Close voting?").getByText(/1 of them is short of quorum\./),
+    ).toBeInTheDocument();
+  });
+
   it("draws one name as the room does, rules and all", () => {
     draw(forADay({ names: [owen()] }));
     expect(
@@ -543,6 +769,34 @@ describe("A vote that is over", () => {
     expect(screen.queryByText("Finn Gallagher")).toBeNull();
     await press("Who voted");
     expect(screen.getByText("Finn Gallagher")).toBeInTheDocument();
+  });
+});
+
+/**
+ * An answer is secret (`spec/behavior/rush.md` § Voting on bids), and every
+ * press is recorded: what is recorded of one can't tell it from the others.
+ */
+describe("What is recorded of an answer", () => {
+  it.each([
+    ["the stage", (name: RushBidVoteName) => inRoom({ names: [name] })],
+    ["the list", (name: RushBidVoteName) => forADay({ names: [name, nico()] })],
+  ])("is one name on %s, whatever is picked", (_where, vote) => {
+    const all = new Set<string>();
+    for (const viewer_answer of [null, "yes", "no", "abstain"] as const) {
+      const { unmount } = draw(vote(owen({ viewer_answer })));
+      const group = within(
+        screen.getByRole("group", { name: "Your vote on Owen Bradley" }),
+      );
+      for (const pill of group.getAllByRole("button")) {
+        const press = recorded(pill);
+        expect(press).toContain(
+          `data-ph-capture-attribute-target=${RUSH_BID_VOTE_ANSWER_TRACK}`,
+        );
+        all.add(press.join(" "));
+      }
+      unmount();
+    }
+    expect([...all]).toHaveLength(1);
   });
 });
 

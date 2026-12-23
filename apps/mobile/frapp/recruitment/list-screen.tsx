@@ -199,13 +199,17 @@ export function RecruitmentListScreen() {
 
   const now = useNowDate();
   const offline = !useQueryOnline();
-  const running = useRunningRushBidVote({ enabled: entry.show }).data?.vote;
+  const { data: held, isFetched } = useRunningRushBidVote({
+    enabled: entry.show,
+  });
+  const running = held?.vote;
   const banner = running ? bidVoteBanner(running, now) : null;
   const bidReady = data ? bidReadyCandidates(candidates, data.stages) : [];
   const voteLink = data
     ? bidVoteLink({
         runs: access.runVote,
         running,
+        fetched: isFetched,
         ready: bidReady.length,
         offline,
       })

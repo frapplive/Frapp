@@ -417,7 +417,7 @@ describe("rushBidThreadItems", () => {
       what: "The chapter voted not to give Owen a bid",
       vote: {
         nameId: "n2",
-        count: "12 yes, 31 no, 2 abstained",
+        count: "12\u00a0yes, 31\u00a0no, 2\u00a0abstained",
         locked: true,
         opensNames: true,
       },
@@ -432,7 +432,9 @@ describe("rushBidThreadItems", () => {
         viewer_sees_names: true,
         names_seen_by: "everyone",
       })[0],
-    ).toMatchObject({ vote: { count: "39 yes, 4 no", locked: false } });
+    ).toMatchObject({
+      vote: { count: "39\u00a0yes, 4\u00a0no", locked: false },
+    });
     // And beside the marks that stand.
     expect(
       rushBidThreadItems(rushCandidateFixture({ ...given, bid_votes: [vote] }))

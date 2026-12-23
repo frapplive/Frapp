@@ -90,6 +90,7 @@ vi.mock("@repo/hooks/use-rush-bid-vote", async (importOriginal) => ({
     state.readsVote(options.enabled);
     return {
       data: options.enabled ? { vote: state.running ?? null } : undefined,
+      isFetched: options.enabled,
     };
   },
   useRushBidVoteRunner: () => ({

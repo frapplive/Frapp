@@ -104,6 +104,7 @@ function setup(
   }));
   const running = state.vote === undefined ? vote() : state.vote;
   const done = { ok: true, vote_id: VOTE };
+  const closed = { ...done, settled: 1, short: 0, ended: false };
   const votes = {
     start: jest.fn().mockResolvedValue({
       ...done,
@@ -114,8 +115,8 @@ function setup(
     cast: jest.fn().mockResolvedValue({ ok: true, voted: 31, mode: 'until' }),
     openName: jest.fn().mockResolvedValue(done),
     skipName: jest.fn().mockResolvedValue(done),
-    closeName: jest.fn().mockResolvedValue(done),
-    closeDay: jest.fn().mockResolvedValue(done),
+    closeName: jest.fn().mockResolvedValue(closed),
+    closeDay: jest.fn().mockResolvedValue(closed),
     extend: jest.fn().mockResolvedValue(done),
     end: jest.fn().mockResolvedValue(done),
     settleDue: jest.fn().mockResolvedValue([]),
@@ -222,7 +223,6 @@ describe('RushBidVoteService', () => {
         {
           id: 'n1',
           candidate_id: 'cand-n1',
-          position: 0,
           round: 1,
           status: 'open',
           display_name: 'Prospect n1',
@@ -453,10 +453,10 @@ describe('RushBidVoteService', () => {
         data: { target: { screen: 'bid_vote', voteId: VOTE } },
       });
       expect(zones(notice, 'America/New_York')).toBe(
-        '2 names · Closes tomorrow at 8:00 PM',
+        'Closes tomorrow at 8:00 PM · 2 names',
       );
       expect(zones(notice, 'America/Los_Angeles')).toBe(
-        '2 names · Closes tomorrow at 5:00 PM',
+        'Closes tomorrow at 5:00 PM · 2 names',
       );
       expect(JSON.stringify(notice)).not.toContain('Prospect');
     });
@@ -464,7 +464,7 @@ describe('RushBidVoteService', () => {
     it('says a vote in the room is on now', async () => {
       const { service, notifyMembers } = setup({ permissions: RUNS });
       await service.start(CHAPTER, RUNNER, 'room', null);
-      expect(notifyMembers.mock.calls[0][2].body).toBe('1 name · Voting now');
+      expect(notifyMembers.mock.calls[0][2].body).toBe('Voting now · 1 name');
     });
 
     it('starts all the same when the notice can’t be sent', async () => {
@@ -536,6 +536,23 @@ describe('RushBidVoteService', () => {
       );
     });
 
+    it('says what a close did, and not what was closed before it', async () => {
+      const { service, votes } = setup({
+        names: [passed('n1'), passed('n2'), name('n3', { status: 'too_few' })],
+        permissions: RUNS,
+      });
+      const done = { ok: true, vote_id: VOTE, ended: false };
+      votes.closeDay.mockResolvedValue({ ...done, settled: 1, short: 1 });
+      const closed = await service.closeDay(CHAPTER, VOTE, RUNNER);
+      expect(closed).toMatchObject({ settled_count: 1, short_count: 1 });
+      expect(closed.names).toHaveLength(3);
+
+      votes.closeName.mockResolvedValue({ ...done, settled: 0, short: 0 });
+      await expect(
+        service.closeName(CHAPTER, 'n1', RUNNER),
+      ).resolves.toMatchObject({ settled_count: 0, short_count: 0 });
+    });
+
     it.each([
       ['not_ready', 'One of these prospects isn’t Bid ready anymore.'],
       ['ended', 'This vote has ended.'],
@@ -576,14 +593,25 @@ describe('RushBidVoteService', () => {
 
     it('tells whoever started it how many closed, and never a result', async () => {
       const { service, votes, notifyMembers } = setup();
-      votes.settleDue.mockResolvedValue([due(), due({ short: 0 })]);
+      votes.settleDue.mockResolvedValue([
+        due({ short: 0 }),
+        due({ settled: 1, short: 0 }),
+        due(),
+        due({ settled: 5, short: 1 }),
+        due({ settled: 0, short: 6 }),
+        due({ settled: 0, short: 1 }),
+      ]);
       await service.settleDue(null);
       expect(votes.settleDue).toHaveBeenCalledWith(null);
       expect(
         notifyMembers.mock.calls.map(([, to, notice]) => [to, notice.body]),
       ).toEqual([
-        [[RUNNER], 'Voting closed on 6 names · 2 without quorum'],
         [[RUNNER], 'Voting closed on 4 names'],
+        [[RUNNER], 'Voting closed on 1 name'],
+        [[RUNNER], '2 of 6 names had too few votes'],
+        [[RUNNER], '1 of 6 names had too few votes'],
+        [[RUNNER], '6 of 6 names had too few votes'],
+        [[RUNNER], 'Too few voted'],
       ]);
       expect(notifyMembers.mock.calls[0][2]).toMatchObject({
         title: 'Bid vote',

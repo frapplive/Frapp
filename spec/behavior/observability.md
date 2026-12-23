@@ -307,7 +307,7 @@ Properties are listed without `feature`, which every event carries. "Counts requ
 | `rush-bid-vote-started` | A member starts a vote on bids. `mode` is `room` or `until` here, and `outside` for entered results. No event about a vote carries a result, a name or an answer | `mode`, `name_count` |
 | `rush-bid-vote-results-entered` | A member enters the results of a vote held elsewhere | `mode`, `name_count` |
 | `rush-bid-vote-ballot-cast` | A member answers on a name, or changes their answer. Which answer is never sent | `mode` |
-| `rush-bid-vote-closed` | A member closes voting on one name in the room, or on a whole day vote before its time. A day vote that closes at its time is not recorded, because nobody pressed anything | `mode`, `settled_count`, `short_count` |
+| `rush-bid-vote-closed` | A member closes voting on one name in the room, or on a whole day vote before its time. A day vote that closes at its time is not recorded, because nobody pressed anything. Both counts are what this one close did, so a repeated close sends 0 and 0 | `mode`, `settled_count`, `short_count` |
 | `rush-bid-vote-extended` | A member keeps a day vote's names that were short of quorum open another day | `mode`, `name_count` |
 | `rush-bid-vote-ended` | A member ends a vote | `mode`, `name_count`, `settled_count` |
 

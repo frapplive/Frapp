@@ -694,6 +694,41 @@ describe("the segment", () => {
     expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
   });
 
+  it("holds it on a stronger fill on a sheet, and on the held grey again in a group there", async () => {
+    const choice = (label: string) => (
+      <Choice
+        label={label}
+        options={[
+          { value: "a", label: `${label} a` },
+          { value: "b", label: `${label} b` },
+        ]}
+        value="a"
+        onChange={vi.fn()}
+      />
+    );
+    await draw(
+      <>
+        {choice("Page")}
+        <Sheet open onClose={vi.fn()} title="Who voted">
+          {choice("Sheet")}
+          <Group look="bare">
+            <Row title="Owen Bradley" under={choice("Bare")} />
+          </Group>
+          <Group>
+            <Row title="Theo Lang" under={choice("Pane")} />
+          </Group>
+        </Sheet>
+      </>,
+    );
+    const held = (label: string) =>
+      drawnStyle(pressable(`${label} a`)).backgroundColor;
+    expect(color.fillActive).not.toBe(color.held);
+    expect(held("Page")).toBe(color.held);
+    expect(held("Sheet")).toBe(color.fillActive);
+    expect(held("Bare")).toBe(color.fillActive);
+    expect(held("Pane")).toBe(color.held);
+  });
+
   it("draws no switch for a page with one view", async () => {
     await draw(
       <ViewSwitch
@@ -996,8 +1031,11 @@ describe("an answer in pills (#7674)", () => {
     });
     act(() => pressable("Yes").props.onPress());
     expect(onPick).not.toHaveBeenCalled();
+    expect(Haptics.selectionAsync).not.toHaveBeenCalled();
     act(() => pressable("No").props.onPress());
     expect(onPick).toHaveBeenCalledWith("no");
+    // An answer given is felt, once.
+    expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
   });
 
   it("records every answer under one name", async () => {
@@ -1053,15 +1091,15 @@ describe("a rating to read (#7674)", () => {
         flat(node.props.style).opacity === opacity.disabled,
     ).length;
 
-  it("lights its whole stars, and says the rest in figures", async () => {
+  it("lights as many stars as it is given, and says the rest in figures", async () => {
     await draw(
-      <Stars value={4.5} average="4.5" from="from 14" label="Rated 4.5 of 5" />,
+      <Stars lit={4} average="4.5" count="14 ratings" label="Rated 4.5 of 5" />,
     );
     expect(unlit()).toBe(1);
-    expect(texts()).toEqual(["4.5", "from 14"]);
+    expect(texts()).toEqual(["4.5", "14 ratings"]);
     expect(
       tree!.root.findAllByProps({
-        accessibilityLabel: "Rated 4.5 of 5, from 14",
+        accessibilityLabel: "Rated 4.5 of 5, 14 ratings",
       }).length,
     ).toBeGreaterThan(0);
   });

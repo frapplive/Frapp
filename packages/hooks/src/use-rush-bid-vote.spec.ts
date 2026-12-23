@@ -43,8 +43,10 @@ function later<T>() {
   return { promise, settle };
 }
 
-function harness(client: Record<string, unknown> = {}) {
-  const queryClient = createTestQueryClient();
+function harness(
+  client: Record<string, unknown> = {},
+  queryClient = createTestQueryClient(),
+) {
   const wrapper = createHookWrapper({
     client: { GET: vi.fn(() => new Promise(() => {})), ...client },
     queryClient,
@@ -83,6 +85,43 @@ const needsYou = (queryClient: QueryClient) =>
     ?.bid_vote;
 const stale = (queryClient: QueryClient, key: readonly unknown[]) =>
   queryClient.getQueryState(key)?.isInvalidated;
+
+/** The app's adapter: every topic joined, with a way to speak on each. */
+function channels() {
+  type Join = {
+    heard: Map<string, (message: { payload?: unknown }) => void>;
+    options: Parameters<RushBidVoteAttach>[2];
+    release: ReturnType<typeof vi.fn<() => void>>;
+  };
+  const joins: ({ topic: string } & Join)[] = [];
+  const attach = vi.fn<RushBidVoteAttach>((topic, configure, options) => {
+    const heard: Join["heard"] = new Map();
+    configure({
+      on: (_type, { event }, callback) => heard.set(event, callback),
+    });
+    const release = vi.fn<() => void>();
+    joins.push({ topic, heard, options, release });
+    return release;
+  });
+  const last = (topic: string) =>
+    joins.filter((join) => join.topic === topic).at(-1);
+  return {
+    attach,
+    last,
+    /** The topics joined now, in the order they were. */
+    joined: () =>
+      joins
+        .filter((join) => join.release.mock.calls.length === 0)
+        .map((join) => join.topic),
+    send: (topic: string, event: string, payload?: unknown) =>
+      act(() => last(topic)?.heard.get(event)?.({ payload })),
+    up: (topic: string) => act(() => last(topic)?.options.onSubscribed()),
+    down: (topic: string) => act(() => last(topic)?.options.onDisconnected()),
+  };
+}
+
+const CHANGES = "bid-vote:c1";
+const COUNTS = "bid-vote-count:v1";
 
 afterEach(() => {
   onlineManager.setOnline(true);
@@ -265,7 +304,7 @@ describe("useAnswerRushBidVote", () => {
       .fn()
       .mockReturnValueOnce(first.promise)
       .mockResolvedValue({ data: { voted: 1, mode: "until" } });
-    const { queryClient, result } = setup(PUT);
+    const { queryClient, tell, result } = setup(PUT);
     act(() => result.current(NAME, "yes"));
     act(() => result.current(NAME, "abstain"));
     await waitFor(() =>
@@ -274,8 +313,21 @@ describe("useAnswerRushBidVote", () => {
     expect(PUT).toHaveBeenCalledTimes(1);
     await act(async () => first.settle(refusal));
     await waitFor(() => expect(PUT).toHaveBeenCalledTimes(2));
-    // The first one failing doesn't undo the second.
+    // The first one failing doesn't undo the second, and isn't said: trying it
+    // again would.
     expect(heldName(queryClient)?.viewer_answer).toBe("abstain");
+    expect(tell).not.toHaveBeenCalled();
+  });
+
+  it("says when the last of two answers isn't saved, once", async () => {
+    const { tell, result } = setup(
+      vi.fn().mockResolvedValue({ error: { statusCode: 500 } }),
+    );
+    act(() => result.current(NAME, "yes"));
+    act(() => result.current(NAME, "no"));
+    await waitFor(() => expect(tell).toHaveBeenCalled());
+    await act(async () => {});
+    expect(tell).toHaveBeenCalledTimes(1);
   });
 
   it("takes no answer offline, and says so", () => {
@@ -353,6 +405,22 @@ describe("useRushBidVoteRunner", () => {
     expect(needsYou(queryClient)).toBeNull();
     // Its result is a line in the prospect's history.
     expect(stale(queryClient, rushPipelineKeys.pipeline(CHAPTER))).toBe(true);
+  });
+
+  it("sends a step that failed once, whatever the app's client does again", async () => {
+    const POST = vi.fn().mockResolvedValue({ error: { statusCode: 503 } });
+    const queryClient = createTestQueryClient();
+    queryClient.setDefaultOptions({ mutations: { retry: 2, retryDelay: 0 } });
+    const { wrapper } = harness({ POST }, queryClient);
+    const tell = vi.fn();
+    const { result } = renderHook(() => useRushBidVoteRunner({ tell }), {
+      wrapper,
+    });
+    await act(async () => {
+      expect(await result.current.run({ do: "open", nameId: "n1" })).toBeNull();
+    });
+    expect(POST).toHaveBeenCalledTimes(1);
+    expect(tell).toHaveBeenCalledTimes(1);
   });
 
   it("sends each step to its own address", async () => {
@@ -475,23 +543,60 @@ describe("useRushBidVoteNames", () => {
 });
 
 describe("useRushBidVotePage", () => {
-  const page = (
-    GET: ReturnType<typeof vi.fn>,
-    voteId: string | null = "v1",
-  ) => {
-    const { wrapper } = harness({ GET });
+  const RUNS = { viewer_runs: true };
+  const settled = (over: Partial<RushBidVoteName> = {}) =>
+    name({
+      ...AT.closed,
+      closed_at: "2026-11-04T20:10:00Z",
+      ...over,
+    });
+  type Props = { voteId: string | null; onScreen: boolean };
+  function page(client: Record<string, unknown>, props: Partial<Props> = {}) {
+    const { queryClient, wrapper } = harness(client);
     const tell = vi.fn();
-    return renderHook(() => useRushBidVotePage({ voteId, tell }), { wrapper })
-      .result;
-  };
+    const live = channels();
+    const initialProps: Props = { voteId: "v1", onScreen: true, ...props };
+    const { result, rerender, unmount } = renderHook(
+      ({ voteId, onScreen }: Props) =>
+        useRushBidVotePage({ voteId, tell, attach: live.attach, onScreen }),
+      { wrapper, initialProps },
+    );
+    return {
+      queryClient,
+      live,
+      tell,
+      unmount,
+      result,
+      show: (next: Partial<Props>) => rerender({ ...initialProps, ...next }),
+      /** The vote as the next read has it. */
+      moved: (next: RushBidVote) =>
+        act(async () => {
+          queryClient.setQueryData(
+            rushBidVoteKeys.vote(CHAPTER, next.id),
+            next,
+          );
+          // The cache tells its screens a task later.
+          await new Promise((drawn) => setTimeout(drawn));
+        }),
+    };
+  }
+  const reads = (data: RushBidVote) => ({
+    GET: vi.fn().mockResolvedValue({ data }),
+  });
+  /** The page once it has read `held`. */
+  async function ready(
+    held: RushBidVote,
+    client: Record<string, unknown> = {},
+    props: Partial<Props> = {},
+  ) {
+    const opened = page({ ...reads(held), ...client }, props);
+    await waitFor(() => expect(opened.result.current.state).toBe("ready"));
+    return opened;
+  }
 
   it("loads, then draws the vote and looks at the name picked", async () => {
-    const result = page(
-      vi.fn().mockResolvedValue({
-        data: vote({
-          names: [name(), name({ id: "n2", position: 2, ...AT.waiting })],
-        }),
-      }),
+    const { result } = page(
+      reads(vote({ names: [name(), name({ id: "n2", ...AT.waiting })] })),
     );
     expect(result.current.state).toBe("loading");
     await waitFor(() => expect(result.current.state).toBe("ready"));
@@ -501,15 +606,229 @@ describe("useRushBidVotePage", () => {
   });
 
   it("tells a vote that isn't there from a read that failed", async () => {
-    const gone = page(
-      vi.fn().mockResolvedValue({ error: { statusCode: 404 } }),
+    const state = async (statusCode: number, wanted: string) => {
+      const { result } = page({
+        GET: vi.fn().mockResolvedValue({ error: { statusCode } }),
+      });
+      await waitFor(() => expect(result.current.state).toBe(wanted));
+    };
+    await state(404, "missing");
+    // An address that isn't an id at all: no other go at it would answer.
+    await state(400, "missing");
+    await state(500, "failed");
+    expect(page({ GET: vi.fn() }, { voteId: null }).result.current.state).toBe(
+      "missing",
     );
-    await waitFor(() => expect(gone.current.state).toBe("missing"));
-    const failed = page(
-      vi.fn().mockResolvedValue({ error: { statusCode: 500 } }),
+  });
+
+  it("stays on a name that ends without a result, until the next opens", async () => {
+    const [first, second] = [settled(), name({ id: "n2" })];
+    const third = name({ id: "n3", ...AT.waiting });
+    const { result, moved } = await ready(
+      vote({ names: [first, second, third], ...RUNS }),
     );
-    await waitFor(() => expect(failed.current.state).toBe("failed"));
-    expect(page(vi.fn(), null).current.state).toBe("missing");
+    expect(result.current.view?.stage?.nameId).toBe("n2");
+    const gone = { ...second, status: "ended", viewer_can_answer: false };
+    await moved(
+      vote({ names: [first, gone as RushBidVoteName, third], ...RUNS }),
+    );
+    expect(result.current.view?.stage).toMatchObject({
+      nameId: "n2",
+      outcome: "No result",
+    });
+    expect(result.current.view?.actions[0]?.key).toBe("next");
+    await moved(
+      vote({
+        names: [first, gone as RushBidVoteName, name({ id: "n3" })],
+        ...RUNS,
+      }),
+    );
+    expect(result.current.view?.stage?.nameId).toBe("n3");
+  });
+
+  describe("the count", () => {
+    const five = () => vote({ names: [name({ voted: 5 })] });
+
+    it("joins the vote's own private topic once the vote is read, and lets it go", async () => {
+      const { live, result, unmount } = page(reads(five()));
+      expect(live.attach).not.toHaveBeenCalled();
+      await waitFor(() => expect(result.current.state).toBe("ready"));
+      expect(live.joined()).toEqual([COUNTS]);
+      expect(live.last(COUNTS)?.options.private).toBe(true);
+      unmount();
+      expect(live.joined()).toEqual([]);
+      expect(live.attach).toHaveBeenCalledTimes(1);
+    });
+
+    it("writes a count of the same round in, keeps the larger, and reads nothing", async () => {
+      const { live, queryClient } = await ready(five());
+      const count = (payload: unknown) =>
+        live.send(COUNTS, BID_VOTE_COUNT_EVENT, payload);
+      act(() =>
+        queryClient.setQueryData(rushBidVoteKeys.running(CHAPTER), {
+          vote: five(),
+        }),
+      );
+      count({ name_id: "n1", round: 1, voted: 6 });
+      expect(heldName(queryClient)?.voted).toBe(6);
+      expect(runningName(queryClient)?.voted).toBe(6);
+      count({ name_id: "n1", round: 1, voted: 4 });
+      count({ name_id: "n1", round: 2, voted: 30 });
+      count({ name_id: "other", round: 1, voted: 30 });
+      count({ name_id: "n1", round: 1, voted: "30" });
+      count(undefined);
+      expect(heldName(queryClient)?.voted).toBe(6);
+      expect(stale(queryClient, rushBidVoteKeys.vote(CHAPTER, "v1"))).toBe(
+        false,
+      );
+    });
+
+    it("isn't joined for a vote that ended, or that isn't theirs", async () => {
+      const over = await ready(vote({ status: "ended" }));
+      expect(over.live.attach).not.toHaveBeenCalled();
+      const { live, result } = page({
+        GET: vi.fn().mockResolvedValue({ error: { statusCode: 404 } }),
+      });
+      await waitFor(() => expect(result.current.state).toBe("missing"));
+      expect(live.attach).not.toHaveBeenCalled();
+    });
+
+    it("leaves as the vote ends, and while another screen covers the page", async () => {
+      const { live, moved, show } = await ready(five());
+      show({ onScreen: false });
+      expect(live.joined()).toEqual([]);
+      show({ onScreen: true });
+      expect(live.joined()).toEqual([COUNTS]);
+      await moved(vote({ status: "ended" }));
+      expect(live.joined()).toEqual([]);
+    });
+
+    it("reads the vote again after a drop or time covered, not on the first join", async () => {
+      const GET = vi.fn().mockResolvedValue({ data: five() });
+      const readTimes = () =>
+        GET.mock.calls.filter(([path]) => path === "/v1/rush/bid-votes/{id}")
+          .length;
+      const { live, show } = await ready(five(), { GET });
+      live.up(COUNTS);
+      live.down(COUNTS);
+      expect(readTimes()).toBe(1);
+      live.up(COUNTS);
+      await waitFor(() => expect(readTimes()).toBe(2));
+      show({ onScreen: false });
+      show({ onScreen: true });
+      expect(readTimes()).toBe(2);
+      live.up(COUNTS);
+      await waitFor(() => expect(readTimes()).toBe(3));
+    });
+  });
+
+  describe("a runner's question", () => {
+    const between = () =>
+      vote({ names: [settled(), name({ id: "n2", ...AT.waiting })], ...RUNS });
+    const open = (voted: number, over: Partial<RushBidVoteName> = {}) =>
+      vote({
+        names: [name({ voted, ...over }), name({ id: "n2", ...AT.waiting })],
+        ...RUNS,
+      });
+    type Page = Awaited<ReturnType<typeof ready>>;
+    const action = ({ result }: Page, key: string) => {
+      const { headerAction, actions } = result.current.view!;
+      return [headerAction, ...actions].find((each) => each?.key === key)!;
+    };
+    const ask = (on: Page, key: string) =>
+      act(() => on.result.current.ask(action(on, key)));
+
+    it("asks first, then does it once and closes", async () => {
+      const POST = vi.fn().mockResolvedValue({ data: open(0, { round: 2 }) });
+      const on = await ready(between(), { POST });
+      ask(on, "again");
+      expect(on.result.current.asked).toMatchObject({
+        key: "again",
+        confirm: { title: "Vote again on Owen Bradley?", action: "Vote again" },
+      });
+      expect(POST).not.toHaveBeenCalled();
+      act(() => on.result.current.confirm());
+      expect(on.result.current.asked).toBeNull();
+      act(() => on.result.current.confirm());
+      await waitFor(() => expect(POST).toHaveBeenCalledTimes(1));
+      expect(POST.mock.lastCall?.[1]).toEqual({
+        params: { path: { nameId: "n1" } },
+      });
+    });
+
+    it("does at once what needs no question", async () => {
+      const POST = vi.fn(() => new Promise(() => {}));
+      const on = await ready(open(0), { POST });
+      ask(on, "skip");
+      expect(on.result.current.asked).toBeNull();
+      await waitFor(() => expect(POST).toHaveBeenCalledTimes(1));
+    });
+
+    it("does nothing on Cancel, or for a control that is held", async () => {
+      const POST = vi.fn();
+      const on = await ready(open(5), { POST });
+      ask(on, "end");
+      act(() => on.result.current.cancel());
+      expect(on.result.current.asked).toBeNull();
+      // Close voting is held until quorum.
+      ask(on, "close");
+      expect(on.result.current.asked).toBeNull();
+      expect(POST).not.toHaveBeenCalled();
+    });
+
+    it("waits while there is no connection", async () => {
+      const POST = vi.fn();
+      const on = await ready(open(5), { POST });
+      ask(on, "end");
+      act(() => onlineManager.setOnline(false));
+      expect(on.result.current.asked).toMatchObject({
+        disabled: true,
+        why: "You're offline",
+      });
+      act(() => on.result.current.confirm());
+      expect(POST).not.toHaveBeenCalled();
+      expect(on.result.current.asked?.key).toBe("end");
+    });
+
+    it("says how things stand now, not as they did when it opened", async () => {
+      const on = await ready(open(1));
+      ask(on, "skip");
+      expect(on.result.current.asked?.confirm.body).toContain("1 vote is");
+      await on.moved(open(28));
+      expect(on.result.current.asked?.confirm.body).toContain("28 votes are");
+    });
+
+    it("closes when its action goes, and doesn't come back by itself", async () => {
+      const on = await ready(open(5));
+      ask(on, "skip");
+      await on.moved(between());
+      expect(on.result.current.asked).toBeNull();
+      await on.moved(open(5));
+      expect(on.result.current.asked).toBeNull();
+    });
+
+    it("closes once there is nothing to ask", async () => {
+      const on = await ready(open(5));
+      ask(on, "skip");
+      // Opened again by somebody else, with no votes in yet.
+      await on.moved(open(0, { round: 2 }));
+      expect(on.result.current.asked).toBeNull();
+      await on.moved(open(1, { round: 2 }));
+      expect(on.result.current.asked).toBeNull();
+    });
+
+    it("isn't asked of the next name", async () => {
+      const on = await ready(open(5));
+      ask(on, "skip");
+      await on.moved(
+        vote({
+          names: [settled(), name({ id: "n2", voted: 9 })],
+          ...RUNS,
+        }),
+      );
+      expect(action(on, "skip").confirm).not.toBeNull();
+      expect(on.result.current.asked).toBeNull();
+    });
   });
 });
 
@@ -517,53 +836,32 @@ describe("useRushBidVoteLive", () => {
   function setup({ enabled = true } = {}) {
     const { queryClient, wrapper } = harness();
     hold(queryClient, vote({ names: [name({ voted: 5 })] }));
-    const heard = new Map<string, (message: { payload?: unknown }) => void>();
-    const release = vi.fn();
-    const attach = vi.fn<RushBidVoteAttach>((_topic, configure) => {
-      configure({
-        on: (_type, { event }, callback) => heard.set(event, callback),
-      });
-      return release;
-    });
-    const { unmount } = renderHook(
-      () => useRushBidVoteLive({ attach, enabled }),
-      { wrapper },
+    const live = channels();
+    const { rerender, unmount } = renderHook(
+      (props: { enabled: boolean }) =>
+        useRushBidVoteLive({ attach: live.attach, enabled: props.enabled }),
+      { wrapper, initialProps: { enabled } },
     );
-    const count = (payload: unknown) =>
-      act(() => heard.get(BID_VOTE_COUNT_EVENT)?.({ payload }));
     const isStale = () =>
       stale(queryClient, rushBidVoteKeys.vote(CHAPTER, "v1"));
-    return { queryClient, attach, release, unmount, heard, count, isStale };
+    return { queryClient, live, rerender, unmount, isStale };
   }
 
-  it("listens on the chapter's own private topic, once, and lets it go", () => {
-    const { attach, release, unmount } = setup();
-    expect(attach).toHaveBeenCalledTimes(1);
-    expect(attach.mock.calls[0]?.[0]).toBe("bid-vote:c1");
-    expect(attach.mock.calls[0]?.[2].private).toBe(true);
+  it("listens for changes on the chapter's own private topic, once, and lets it go", () => {
+    const { live, unmount } = setup();
+    expect(live.joined()).toEqual([CHANGES]);
+    expect(live.last(CHANGES)?.options.private).toBe(true);
+    expect([...live.last(CHANGES)!.heard.keys()]).toEqual([CHANGE_EVENT]);
     unmount();
-    expect(release).toHaveBeenCalledTimes(1);
-    expect(setup({ enabled: false }).attach).not.toHaveBeenCalled();
-  });
-
-  it("writes a count of the same round in, keeps the larger, and reads nothing", () => {
-    const { queryClient, count, isStale } = setup();
-    count({ name_id: "n1", round: 1, voted: 6 });
-    expect(heldName(queryClient)?.voted).toBe(6);
-    expect(runningName(queryClient)?.voted).toBe(6);
-    count({ name_id: "n1", round: 1, voted: 4 });
-    count({ name_id: "n1", round: 2, voted: 30 });
-    count({ name_id: "other", round: 1, voted: 30 });
-    count({ name_id: "n1", round: 1, voted: "30" });
-    count(undefined);
-    expect(heldName(queryClient)?.voted).toBe(6);
-    expect(isStale()).toBe(false);
+    expect(live.joined()).toEqual([]);
+    expect(live.attach).toHaveBeenCalledTimes(1);
+    expect(setup({ enabled: false }).live.attach).not.toHaveBeenCalled();
   });
 
   it("reads the vote, the board and Needs you again on a change", () => {
-    const { queryClient, heard, isStale } = setup();
+    const { queryClient, live, isStale } = setup();
     queryClient.setQueryData(rushPipelineKeys.pipeline(CHAPTER), {});
-    act(() => heard.get(CHANGE_EVENT)?.({}));
+    live.send(CHANGES, CHANGE_EVENT);
     expect(isStale()).toBe(true);
     for (const key of [
       rushBidVoteKeys.running(CHAPTER),
@@ -575,13 +873,22 @@ describe("useRushBidVoteLive", () => {
   });
 
   it("reads again after a drop, and not on the first join", () => {
-    const { attach, isStale } = setup();
-    const { onSubscribed, onDisconnected } = attach.mock.calls[0]![2];
-    act(() => onSubscribed());
+    const { live, isStale } = setup();
+    live.up(CHANGES);
     expect(isStale()).toBe(false);
-    act(() => onDisconnected());
+    live.down(CHANGES);
     expect(isStale()).toBe(false);
-    act(() => onSubscribed());
+    live.up(CHANGES);
+    expect(isStale()).toBe(true);
+  });
+
+  it("reads again once it is back on, for what it didn't hear", () => {
+    const { live, rerender, isStale } = setup();
+    live.up(CHANGES);
+    rerender({ enabled: false });
+    rerender({ enabled: true });
+    expect(isStale()).toBe(false);
+    live.up(CHANGES);
     expect(isStale()).toBe(true);
   });
 });

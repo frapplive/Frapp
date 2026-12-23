@@ -738,21 +738,35 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
   'RushBidVoteController.closeName': {
     'rush-bid-vote-closed': [
       [
-        'one name in the room',
+        'one name in the room, after another',
         {
           result: {
             mode: 'room',
-            names: [{ status: 'closed', result: 'passed' }, { status: 'open' }],
+            names: [{ status: 'closed' }, { status: 'closed' }],
+            settled_count: 1,
+            short_count: 0,
           },
         },
         { mode: 'room', settled_count: 1, short_count: 0 },
+      ],
+      [
+        'a name that had closed already',
+        {
+          result: {
+            mode: 'room',
+            names: [{ status: 'closed' }],
+            settled_count: 0,
+            short_count: 0,
+          },
+        },
+        { mode: 'room', settled_count: 0, short_count: 0 },
       ],
     ],
   },
   'RushBidVoteController.close': {
     'rush-bid-vote-closed': [
       [
-        'a day vote, one name short',
+        'a day vote kept open another day, one name still short',
         {
           result: {
             mode: 'until',
@@ -760,11 +774,12 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
               { status: 'closed', result: 'passed' },
               { status: 'closed', result: 'not_passed' },
               { status: 'too_few' },
-              { status: 'ended' },
             ],
+            settled_count: 1,
+            short_count: 1,
           },
         },
-        { mode: 'until', settled_count: 2, short_count: 1 },
+        { mode: 'until', settled_count: 1, short_count: 1 },
       ],
     ],
   },

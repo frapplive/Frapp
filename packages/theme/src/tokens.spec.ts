@@ -97,6 +97,7 @@ describe("web text-size scaling (rem units)", () => {
     "faceLarge",
     "faceCard",
     "faceStage",
+    "stageFoot",
     "facePortrait",
     "mark",
     "markWide",
@@ -121,8 +122,8 @@ describe("web text-size scaling (rem units)", () => {
     }
   });
 
-  it("emits all 24 text-bearing size/height tokens and composer fieldMax in rem matching tokens.ts at 16px", () => {
-    expect(REM_SIZE_KEYS).toHaveLength(25);
+  it("emits all 26 text-bearing size/height tokens and composer fieldMax in rem matching tokens.ts at 16px", () => {
+    expect(REM_SIZE_KEYS).toHaveLength(26);
     for (const key of REM_SIZE_KEYS) {
       const name = `--spacing-${tokenName(key)}`;
       const value = vars.get(name);

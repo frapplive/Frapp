@@ -20,7 +20,9 @@
 --    account leaves every voter list with its ballots.
 -- 6. `link_interest_form_namesake` refuses while a vote on either prospect is
 --    unsettled, and moves the settled ones to the prospect that stays.
--- 7. The `bid-vote:<chapters.id>` live topic.
+-- 7. Two live topics: `bid-vote:<chapters.id>`, for the chapter, and
+--    `bid-vote-count:<rush_bid_votes.id>`, for that vote's voters and whoever
+--    runs votes, through `realtime_can_read_bid_vote_scope`.
 --
 -- THE BALLOT IS SECRET. The tables are API only: RLS on, no policy, no client
 -- grant and no publication. An answer is never in a signal, an error or a
@@ -37,7 +39,8 @@
 -- Promotion: apply before the API that calls these; the API before it keeps
 -- working. Writes no rows. Check:
 --   select count(*) from pg_proc where proname like '%rush_bid_vote%';  -- 21
---   select qual like '%bid-vote:%' from pg_policies
+--   select qual like '%bid-vote:%' and qual like '%bid-vote-count:%'
+--     from pg_policies
 --    where policyname = 'realtime_messages_scoped_select';  -- true
 -- Rollback: a forward migration, once no deployed API calls these. It restores
 -- `link_interest_form_namesake` from 20261223054924_rush_marks_by_hand.sql and
@@ -208,30 +211,35 @@ comment on table public.rush_bid_vote_ballots is
 
 -- Live signals ........................................
 
--- `change` when a vote or name changes state, `count` with `{name_id, round,
--- voted}` when a new ballot lands. Never an answer or who voted. Swallowed so a
--- signal can't fail a vote, and logged so it is seen.
+-- `change`, empty, to a chapter when a vote or name in it changes state, and
+-- `count`, `{name_id, round, voted}`, to a vote when a new ballot lands in it:
+-- how many have voted is for that vote's own people (7). Never an answer or
+-- who voted. Swallowed so a signal can't fail a vote, and logged so it is seen.
 create or replace function public.rush_bid_vote_signal(
-  p_chapter_id uuid,
-  p_event      text,
-  p_payload    jsonb default '{}'::jsonb
+  p_scope_id uuid,
+  p_event    text,
+  p_payload  jsonb default '{}'::jsonb
 )
 returns void
 language plpgsql
 set search_path = public, pg_temp
 as $$
+declare
+  v_topic text := case p_event when 'count' then 'bid-vote-count:' else 'bid-vote:' end
+                  || p_scope_id::text;
 begin
   if to_regprocedure('realtime.send(jsonb, text, text, boolean)') is null then
     return;
   end if;
-  perform realtime.send(p_payload, p_event, 'bid-vote:' || p_chapter_id::text, true);
+  perform realtime.send(p_payload, p_event, v_topic, true);
 exception when others then
-  raise warning 'bid vote signal failed (topic=bid-vote:%): %', p_chapter_id, sqlerrm;
+  raise warning 'bid vote signal failed (topic=%): %', v_topic, sqlerrm;
 end;
 $$;
 
 -- Who can be voted on, and who votes ..................
 
+-- A prospect linked to a Frapp account has joined, whatever their mark says.
 create or replace function public.rush_candidate_up_for_bid(p_candidate public.rush_candidates)
 returns boolean
 language sql
@@ -240,6 +248,7 @@ set search_path = public, pg_temp
 as $$
   select p_candidate.closed_reason is null
      and p_candidate.withdrew_at is null
+     and p_candidate.user_id is null
      and p_candidate.bid_state not in ('extended', 'accepted');
 $$;
 
@@ -301,8 +310,8 @@ $$;
 
 -- Freezing, settling and ending a name ................
 
--- Opens a name: today's voters less the prospect themself, today's rules, no
--- ballots. False, with nothing changed, when nobody could vote.
+-- Opens a name: today's voters, today's rules, no ballots. False, with nothing
+-- changed, when nobody could vote.
 create or replace function public.rush_bid_vote_freeze_name(p_name_id uuid)
 returns boolean
 language plpgsql
@@ -317,12 +326,7 @@ begin
   select * into v_name from public.rush_bid_vote_names where id = p_name_id for update;
   select * into v_rules from public.rush_settings where chapter_id = v_name.chapter_id;
 
-  v_voters := array(
-    select voter from public.rush_bid_vote_members(v_name.chapter_id) voter
-     where voter is distinct from (
-       select rc.user_id from public.rush_candidates rc where rc.id = v_name.candidate_id
-     )
-  );
+  v_voters := array(select public.rush_bid_vote_members(v_name.chapter_id));
   v_eligible := cardinality(v_voters);
   if v_eligible = 0 then
     return false;
@@ -673,7 +677,7 @@ begin
     insert into public.rush_bid_vote_ballots (name_id, user_id, answer)
     values (p_name_id, p_user_id, p_answer);
     select count(*) into v_voted from public.rush_bid_vote_ballots where name_id = p_name_id;
-    perform public.rush_bid_vote_signal(p_chapter_id, 'count', jsonb_build_object(
+    perform public.rush_bid_vote_signal(v_vote.id, 'count', jsonb_build_object(
       'name_id', p_name_id, 'round', v_name.round, 'voted', v_voted));
   end if;
   return jsonb_build_object('ok', true, 'voted', v_voted, 'mode', v_vote.mode);
@@ -1036,8 +1040,9 @@ $$;
 
 -- 5. What else ends a name or empties a list -------------------------------------
 
--- A prospect who is closed, withdraws, is given a bid or joins, whatever path
--- did it. The vote itself runs on, for its runner or its time to end.
+-- A prospect who is closed, withdraws, is given a bid, joins or is linked to an
+-- account, whatever path did it. The vote itself runs on, for its runner or its
+-- time to end.
 create or replace function public.rush_bid_vote_prospect_gone()
 returns trigger
 language plpgsql
@@ -1045,13 +1050,17 @@ security definer
 set search_path = public, pg_temp
 as $$
 declare
-  v_names uuid[] := array(
+  v_names uuid[];
+begin
+  if public.rush_candidate_up_for_bid(new) then
+    return null;
+  end if;
+  v_names := array(
     select n.id from public.rush_bid_vote_names n
      where n.candidate_id = new.id and n.status in ('waiting', 'open', 'too_few')
      order by n.id
      for update
   );
-begin
   if cardinality(v_names) > 0 then
     perform public.rush_bid_vote_drop_names(v_names, 'ended');
     perform public.rush_bid_vote_signal(new.chapter_id, 'change');
@@ -1062,13 +1071,8 @@ $$;
 
 drop trigger if exists rush_candidates_end_bid_vote_names on public.rush_candidates;
 create trigger rush_candidates_end_bid_vote_names
-  after update of closed_reason, withdrew_at, bid_state on public.rush_candidates
-  for each row
-  when ((new.closed_reason is not null and old.closed_reason is null)
-        or (new.withdrew_at is not null and old.withdrew_at is null)
-        or (new.bid_state in ('extended', 'accepted')
-            and new.bid_state is distinct from old.bid_state))
-  execute function public.rush_bid_vote_prospect_gone();
+  after update of closed_reason, withdrew_at, bid_state, user_id on public.rush_candidates
+  for each row execute function public.rush_bid_vote_prospect_gone();
 
 -- A deleted role: it leaves who votes, and an empty list is Actives again.
 create or replace function public.rush_bid_vote_role_gone()
@@ -1297,11 +1301,51 @@ begin
 end;
 $$;
 
--- 7. The live topic --------------------------------------------------------------
+-- 7. The live topics -------------------------------------------------------------
+
+-- Who may hear how many have voted: a member of the vote's chapter who is on
+-- one of its voter lists or may run votes. `members.role_ids` is unchecked
+-- text, compared as `rush_bid_vote_members` does.
+create or replace function public.realtime_can_read_bid_vote_scope(p_vote_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select exists (
+    select 1
+      from public.rush_bid_votes v
+      join public.members m on m.chapter_id = v.chapter_id
+      join public.users u on u.id = m.user_id
+     where v.id = p_vote_id
+       and u.supabase_auth_id = auth.uid()
+       and (
+         exists (
+           select 1
+             from public.rush_bid_vote_names n
+             join public.rush_bid_vote_voters w on w.name_id = n.id
+            where n.vote_id = v.id and w.user_id = u.id
+         )
+         or exists (
+           select 1
+             from public.roles r
+             join unnest(m.role_ids) held on lower(held) = r.id::text
+            where r.chapter_id = v.chapter_id
+              and r.permissions && array['*', 'rush:run_vote']
+         )
+       )
+  );
+$$;
+
+-- The policy below runs as the person joining, so they keep this one grant.
+revoke all on function public.realtime_can_read_bid_vote_scope(uuid) from public, anon;
+grant execute on function public.realtime_can_read_bid_vote_scope(uuid)
+  to authenticated, service_role;
 
 -- The read policy as in 20261223042534_chat_signals_broadcast.sql, re-created
--- whole with the `bid-vote:` arm. Any member of the chapter may listen, so a
--- signal carries nothing a member couldn't be told.
+-- whole with the two `bid-vote` arms. Any member of the chapter may listen on
+-- `bid-vote:`, so what is sent there says only that something changed.
 do $$
 begin
   if not exists (select 1 from pg_namespace where nspname = 'realtime') then
@@ -1344,6 +1388,8 @@ begin
             public.realtime_can_read_user_scope(substring(realtime.topic() from 7)::uuid)
           when realtime.topic() ~* '^bid-vote:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
             public.realtime_can_read_chapter_scope(substring(realtime.topic() from 10)::uuid)
+          when realtime.topic() ~* '^bid-vote-count:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+            public.realtime_can_read_bid_vote_scope(substring(realtime.topic() from 16)::uuid)
           else false
         end
       )

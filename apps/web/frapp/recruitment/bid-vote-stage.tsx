@@ -184,67 +184,70 @@ export function BidVoteStage({
         </div>
       ) : null}
 
-      {/* Always here, so a screen reader hears the outcome as it lands. */}
-      <div role="status">
-        {name.outcome ? (
-          <p className="fr:mx-0 fr:mt-8 fr:mb-0 fr:flex fr:items-center fr:gap-3 fr:text-heading">
-            {glyph ? <StatusGlyph status={glyph} large /> : null}
-            {name.outcome}
-          </p>
-        ) : null}
-      </div>
-      {turnout ? (
-        <div
-          className={cn(
-            "fr:w-member-card fr:max-w-full",
-            name.outcome ? "fr:mt-4" : "fr:mt-7",
-          )}
-        >
-          <ProgressBar
-            size="thick"
-            share={turnout.fill}
-            fillClass={
-              turnout.tone === "warn" ? "fr:bg-warn" : "fr:bg-accent-primary"
-            }
-            mark={{ share: turnout.mark, label: turnout.quorum }}
-          />
-          <p className="fr:mx-0 fr:mt-1.5 fr:mb-0 fr:text-body fr:font-semibold">
-            <span className="fr:sr-only">{turnout.quorum}. </span>
-            {turnout.line}
-          </p>
+      {/* As tall while they vote as once it is over, so nobody on the page moves. */}
+      <div className="fr:flex fr:min-h-stage-foot fr:w-full fr:flex-col fr:items-center">
+        {/* Always here, so a screen reader hears the outcome as it lands. */}
+        <div role="status">
+          {name.outcome ? (
+            <p className="fr:mx-0 fr:mt-8 fr:mb-0 fr:flex fr:items-center fr:gap-3 fr:text-heading">
+              {glyph ? <StatusGlyph status={glyph} large /> : null}
+              {name.outcome}
+            </p>
+          ) : null}
         </div>
-      ) : null}
-
-      {name.pills ? (
-        <AnswerPills
-          size="stage"
-          className="fr:mt-7"
-          label={WORDS.yourVoteOn(name.name)}
-          track={RUSH_BID_VOTE_ANSWER_TRACK}
-          options={name.pills}
-          onPick={onAnswer}
-        />
-      ) : null}
-      {view.actions.length > 0 ? (
-        <div
-          className={cn(
-            "fr:flex fr:flex-wrap fr:justify-center fr:gap-2",
-            name.pills ? "fr:mt-4" : "fr:mt-7",
-          )}
-        >
-          {view.actions.map((action, at) => (
-            <BidVoteActionButton
-              key={action.key}
-              action={action}
-              // Beside the viewer's own answers no control is the main one.
-              main={at === 0 && !name.pills && action.key !== "again"}
-              hold={hold}
-              onTake={onTake}
+        {turnout ? (
+          <div
+            className={cn(
+              "fr:w-member-card fr:max-w-full",
+              name.outcome ? "fr:mt-4" : "fr:mt-7",
+            )}
+          >
+            <ProgressBar
+              size="thick"
+              share={turnout.fill}
+              fillClass={
+                turnout.tone === "warn" ? "fr:bg-warn" : "fr:bg-accent-primary"
+              }
+              mark={{ share: turnout.mark, label: turnout.quorum }}
             />
-          ))}
-        </div>
-      ) : null}
-      <Count name={name} />
+            <p className="fr:mx-0 fr:mt-1.5 fr:mb-0 fr:text-body fr:font-semibold">
+              <span className="fr:sr-only">{turnout.quorum}. </span>
+              {turnout.line}
+            </p>
+          </div>
+        ) : null}
+
+        {name.pills ? (
+          <AnswerPills
+            size="stage"
+            className="fr:mt-7"
+            label={WORDS.yourVoteOn(name.name)}
+            track={RUSH_BID_VOTE_ANSWER_TRACK}
+            options={name.pills}
+            onPick={onAnswer}
+          />
+        ) : null}
+        {view.actions.length > 0 ? (
+          <div
+            className={cn(
+              "fr:flex fr:flex-wrap fr:justify-center fr:gap-2",
+              name.pills ? "fr:mt-4" : "fr:mt-7",
+            )}
+          >
+            {view.actions.map((action, at) => (
+              <BidVoteActionButton
+                key={action.key}
+                action={action}
+                // Beside the viewer's own answers no control is the main one.
+                main={at === 0 && !name.pills && action.key !== "again"}
+                hold={hold}
+                onTake={onTake}
+              />
+            ))}
+          </div>
+        ) : null}
+        <Count name={name} />
+      </div>
     </div>
   );
 }

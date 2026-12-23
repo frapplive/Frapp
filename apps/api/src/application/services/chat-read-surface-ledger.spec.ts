@@ -638,9 +638,10 @@ const DIRECT_READ_LEDGER: Record<string, Entry & { creates: number }> = {
     // them. `scripts/pglite/tiers/chat-signals.mjs` proves both.
     //
     // The fifth (20261223071531_bid_votes, #7674) adds `bid-vote:<chapter>`,
-    // read by that chapter's members: an empty "the vote changed" ping, and
-    // how many have voted on a name. No answer and no member is in either,
-    // which `scripts/pglite/tiers/rush-bid-votes.mjs` proves.
+    // an empty "the vote changed" ping read by that chapter's members, and
+    // `bid-vote-count:<vote>`, how many have voted on a name, read by that
+    // vote's voters and whoever runs votes. No answer and no member is in
+    // either, which `scripts/pglite/tiers/rush-bid-votes.mjs` proves.
     creates: 5,
     status: 'open',
     issues: [2725],

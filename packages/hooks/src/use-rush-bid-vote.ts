@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import {
   useMutation,
   useQuery,
@@ -11,6 +11,7 @@ import { statusOf } from "@repo/api-sdk";
 import {
   BID_VOTE_COUNT_EVENT,
   CHANGE_EVENT,
+  bidVoteCountTopic,
   bidVoteTopic,
   type BidVoteCountSignal,
 } from "@repo/chat-core/change-topics";
@@ -25,13 +26,16 @@ import { needsYouKeys, type NeedsYouRead } from "./needs-you";
 import {
   bidVoteLeft,
   bidVoteNamesTabs,
+  bidVoteOpenMoment,
   pickBidVoteName,
   rushBidVoteView,
   type RushBidVote,
+  type RushBidVoteAction,
   type RushBidVoteName,
   type RushBidVoteNamesTab,
   type RushBidVoteNameView,
   type RushBidVotePick,
+  type RushBidVoteQuestion,
   type RushBidVoteStep,
   type RushBidVoteView,
 } from "./rush-bid-vote";
@@ -49,10 +53,10 @@ import { useViewerUserId } from "./use-user";
  * `spec/behavior/rush.md` § Voting on bids). What a screen draws of them is
  * `rush-bid-vote.ts`'s; `useRushBidVotePage` is the two put together.
  *
- * The database says when to read again (`change`) and how many have voted
- * (`count`), on one topic for the chapter. With fifty people voting at once a
- * read for every ballot would be fifty reads times fifty people, so a count is
- * written into what is held and never fetched.
+ * The database says when to read again (`change`, to the whole chapter) and how
+ * many have voted (`count`, to the vote's own people). With fifty people voting
+ * at once a read for every ballot would be fifty reads times fifty people, so a
+ * count is written into what is held and never fetched.
  */
 export const rushBidVoteKeys = {
   /** Every read here, for one chapter. */
@@ -359,7 +363,9 @@ function sayFailed(
 /**
  * Answers a name, or changes the answer. It is drawn as it is pressed and put
  * back, with the reason said, if it isn't saved. With no connection it isn't
- * taken at all: a vote has no outbox, and a name may close first.
+ * taken at all: a vote has no outbox, and a name may close first. One changed
+ * while it was on its way fails unsaid: the later answer says how it went, and
+ * trying the earlier one again would replace it.
  *
  * Nothing here records, logs or says the answer.
  */
@@ -368,6 +374,7 @@ export function useAnswerRushBidVote({ tell }: { tell: Tell }) {
   const chapterId = useActiveChapterId();
   const queryClient = useQueryClient();
   const online = useQueryOnline();
+  const latest = useRef(new Map<string, Ballot>());
 
   const draw = (
     { nameId, round }: Ballot,
@@ -434,13 +441,14 @@ export function useAnswerRushBidVote({ tell }: { tell: Tell }) {
       tell(toastLine(WORDS.failed.answer, OFFLINE_COPY), "failed");
       return;
     }
-    mutation
-      .mutateAsync({ nameId, round, answer: choice })
-      .catch((error: unknown) =>
-        sayFailed(tell, error, WORDS.failed.answer, () =>
-          answer({ nameId, round }, choice),
-        ),
+    const ballot: Ballot = { nameId, round, answer: choice };
+    latest.current.set(nameId, ballot);
+    mutation.mutateAsync(ballot).catch((error: unknown) => {
+      if (latest.current.get(nameId) !== ballot) return;
+      sayFailed(tell, error, WORDS.failed.answer, () =>
+        answer({ nameId, round }, choice),
       );
+    });
   };
   return answer;
 }
@@ -569,29 +577,53 @@ function send(client: ReturnType<typeof useFrappClient>, input: RunInput) {
 
 // ── The page ────────────────────────────────────────────────────────────────
 
+/** An action being asked about, with its question. */
+export type RushBidVoteAsked = RushBidVoteAction & {
+  confirm: RushBidVoteQuestion;
+};
+
 export type RushBidVotePage = {
   /**
-   * `missing` is a vote that is gone or not this viewer's to see; `failed` is
-   * a read that never answered.
+   * `missing` is a vote that is gone, not this viewer's to see, or an address
+   * that names none; `failed` is a read that never answered.
    */
   state: "loading" | "missing" | "failed" | "ready";
   view: RushBidVoteView | null;
   answer: ReturnType<typeof useAnswerRushBidVote>;
-  run: ReturnType<typeof useRushBidVoteRunner>["run"];
+  /** Takes a runner's action: asks its question first, or does it at once. */
+  ask: (action: RushBidVoteAction) => void;
+  /**
+   * The action whose question is up, as the vote stands now. The question goes
+   * with its action, or once there is nothing to ask, and stays gone.
+   */
+  asked: RushBidVoteAsked | null;
+  /** Closes the question and does nothing. */
+  cancel: () => void;
+  /** Does what was asked about. */
+  confirm: () => void;
   /** Looks at a name in the list beside the stage. */
   look: (nameId: string) => void;
   tryAgain: () => void;
 };
 
+/** An address that names no vote: gone or not theirs, or not an id at all. */
+const NO_VOTE: readonly (number | undefined)[] = [400, 404];
+
+/** One step on one name or vote: the same action on the next name isn't it. */
+const stepKey = (step: RushBidVoteStep) => Object.values(step).join(":");
+
 /** A vote's page, whole: what to draw, and what each control does. */
 export function useRushBidVotePage({
   voteId,
   tell,
+  attach,
   bigScreen,
   onScreen = true,
 }: {
   voteId: string | null;
   tell: Tell;
+  /** The app's one adapter, as `useRushBidVoteLive` takes it. */
+  attach: RushBidVoteAttach;
   /** `RushBidVoteViewOptions.bigScreen`: web at its desktop width. */
   bigScreen?: boolean;
   /** The phone: false while another screen is over this one. */
@@ -604,22 +636,43 @@ export function useRushBidVotePage({
   const answer = useAnswerRushBidVote({ tell });
   const { run, busy } = useRushBidVoteRunner({ tell });
   const [pick, setPick] = useState<RushBidVotePick | null>(null);
-  const vote = query.data;
-  const missing = query.isError && statusOf(query.error) === 404;
+  const missing = query.isError && NO_VOTE.includes(statusOf(query.error));
+  const vote = missing ? undefined : query.data;
+  // Only once the API has let the viewer in: a refused join takes seconds.
+  useRushBidVoteCount({
+    attach,
+    voteId: onScreen && vote?.status === "open" ? vote.id : null,
+  });
+
+  // Kept while rendering, so the name open last is never lost between frames.
+  const [opened, setOpened] = useState<string | null>(null);
+  const moment = vote ? bidVoteOpenMoment(vote) : null;
+  if (moment !== null && moment !== opened) setOpened(moment);
+
   const view = useMemo(
     () =>
-      vote && !missing
+      vote
         ? rushBidVoteView(vote, {
             now,
             viewerId,
             pick,
+            opened,
             offline,
             busy,
             bigScreen,
           })
         : null,
-    [vote, missing, now, viewerId, pick, offline, busy, bigScreen],
+    [vote, now, viewerId, pick, opened, offline, busy, bigScreen],
   );
+
+  const [asking, setAsking] = useState<string | null>(null);
+  const asked =
+    [view?.headerAction, ...(view?.actions ?? [])].find(
+      (action): action is RushBidVoteAsked =>
+        !!action?.confirm && stepKey(action.step) === asking,
+    ) ?? null;
+  if (asking !== null && !asked) setAsking(null);
+
   return {
     state: view
       ? "ready"
@@ -630,7 +683,18 @@ export function useRushBidVotePage({
           : "loading",
     view,
     answer,
-    run,
+    ask: (action) => {
+      if (action.disabled) return;
+      if (action.confirm) setAsking(stepKey(action.step));
+      else void run(action.step);
+    },
+    asked,
+    cancel: () => setAsking(null),
+    confirm: () => {
+      if (!asked || asked.disabled) return;
+      setAsking(null);
+      void run(asked.step);
+    },
     look: (nameId) => {
       if (vote) setPick(pickBidVoteName(vote, nameId));
     },
@@ -652,8 +716,8 @@ export type RushBidVoteChannel = {
 /**
  * Attaches `topic` and returns its release: the shared `attachTopicChannel`
  * (`realtime-resilience` rule 1) bound to the app's client, as
- * `PresenceAttach` is. Declare it outside the component: a new one each render
- * would join again each render.
+ * `PresenceAttach` is. Each app has one, for both topics. Declare it outside
+ * the component: a new one each render would join again each render.
  */
 export type RushBidVoteAttach = (
   topic: string,
@@ -665,20 +729,61 @@ export type RushBidVoteAttach = (
   },
 ) => () => void;
 
-function countOf(payload: unknown): BidVoteCountSignal | null {
-  const signal = payload as Partial<BidVoteCountSignal> | null | undefined;
-  return typeof signal?.name_id === "string" &&
-    typeof signal.round === "number" &&
-    typeof signal.voted === "number"
-    ? { name_id: signal.name_id, round: signal.round, voted: signal.voted }
-    : null;
+/**
+ * Hears one event on a private topic, or nothing while `topic` is `null`. A
+ * signal sent while nobody was listening is never sent again, so a join that
+ * follows a drop, or a time away from the same topic, is told to `catchUp`.
+ */
+function useSignal({
+  attach,
+  topic,
+  event,
+  hear,
+  catchUp,
+}: {
+  attach: RushBidVoteAttach;
+  topic: string | null;
+  event: string;
+  hear: (payload: unknown) => void;
+  catchUp: () => void;
+}): void {
+  const missed = useRef<string | null>(null);
+  const onHeard = useEffectEvent(hear);
+  const onCaughtUp = useEffectEvent(catchUp);
+  useEffect(() => {
+    if (!topic) return undefined;
+    let released = false;
+    const release = attach(
+      topic,
+      (channel) => {
+        channel.on("broadcast", { event }, ({ payload }) => {
+          if (!released) onHeard(payload);
+        });
+      },
+      {
+        private: true,
+        onSubscribed: () => {
+          if (released) return;
+          if (missed.current === topic) onCaughtUp();
+          missed.current = null;
+        },
+        onDisconnected: () => {
+          if (!released) missed.current = topic;
+        },
+      },
+    );
+    return () => {
+      released = true;
+      missed.current = topic;
+      release();
+    };
+  }, [attach, event, topic]);
 }
 
 /**
- * The chapter's vote on bids, live. Mounted once in each app, above its pages:
- * a second one on the topic would let the first one's channel go. A signal
- * sent while the channel was down is never sent again, so a join that follows
- * a drop reads again.
+ * When the chapter's vote on bids moves, live: read again. Mounted once in each
+ * app, above its pages: a second one on the topic would let the first one's
+ * channel go.
  */
 export function useRushBidVoteLive({
   attach,
@@ -690,39 +795,58 @@ export function useRushBidVoteLive({
 }): void {
   const chapterId = useActiveChapterId();
   const queryClient = useQueryClient();
-  useEffect(() => {
-    if (!enabled || !chapterId) return undefined;
-    let released = false;
-    let dropped = false;
-    const release = attach(
-      bidVoteTopic(chapterId),
-      (channel) => {
-        channel.on("broadcast", { event: CHANGE_EVENT }, () =>
-          readAgain(queryClient, chapterId),
-        );
-        channel.on("broadcast", { event: BID_VOTE_COUNT_EVENT }, (message) => {
-          const count = countOf(message.payload);
-          if (!count) return;
-          changeHeldVotes(queryClient, chapterId, (vote) =>
-            withName(vote, count.name_id, withVoted(count.round, count.voted)),
-          );
-        });
-      },
-      {
-        private: true,
-        onSubscribed: () => {
-          if (released) return;
-          if (dropped) readAgain(queryClient, chapterId);
-          dropped = false;
-        },
-        onDisconnected: () => {
-          if (!released) dropped = true;
-        },
-      },
-    );
-    return () => {
-      released = true;
-      release();
-    };
-  }, [attach, chapterId, enabled, queryClient]);
+  const again = () => {
+    if (chapterId) readAgain(queryClient, chapterId);
+  };
+  useSignal({
+    attach,
+    topic: enabled && chapterId ? bidVoteTopic(chapterId) : null,
+    event: CHANGE_EVENT,
+    hear: again,
+    catchUp: again,
+  });
+}
+
+function countOf(payload: unknown): BidVoteCountSignal | null {
+  const signal = payload as Partial<BidVoteCountSignal> | null | undefined;
+  return typeof signal?.name_id === "string" &&
+    typeof signal.round === "number" &&
+    typeof signal.voted === "number"
+    ? { name_id: signal.name_id, round: signal.round, voted: signal.voted }
+    : null;
+}
+
+/**
+ * How many have voted, live, while the vote's page is up. Only its voters and
+ * whoever may run votes can join, so `voteId` is `null` until the vote is read.
+ */
+function useRushBidVoteCount({
+  attach,
+  voteId,
+}: {
+  attach: RushBidVoteAttach;
+  voteId: string | null;
+}): void {
+  const chapterId = useActiveChapterId();
+  const queryClient = useQueryClient();
+  useSignal({
+    attach,
+    topic: voteId ? bidVoteCountTopic(voteId) : null,
+    event: BID_VOTE_COUNT_EVENT,
+    hear: (payload) => {
+      const count = countOf(payload);
+      if (!count) return;
+      changeHeldVotes(queryClient, chapterId, (vote) =>
+        withName(vote, count.name_id, withVoted(count.round, count.voted)),
+      );
+    },
+    catchUp: () => {
+      if (!voteId) return;
+      void queryClient.invalidateQueries(
+        { queryKey: rushBidVoteKeys.vote(chapterId, voteId) },
+        // A drop takes both topics down, so a read may be on its way already.
+        { cancelRefetch: false },
+      );
+    },
+  });
 }

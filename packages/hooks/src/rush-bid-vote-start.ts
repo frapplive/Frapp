@@ -1,4 +1,3 @@
-import { addIsoDays, localIsoDate } from "@repo/formatting";
 import {
   RUSH_BID_VOTE_MAX_DAYS,
   RUSH_BID_VOTE_MIN_MINUTES,
@@ -11,8 +10,12 @@ import {
 } from "./rush-bid-vote-words";
 import {
   formatScheduleTime,
+  pickedDayRange,
+  pickedTimeProblem,
+  pickedTimeWord,
   scheduleAtParts,
   scheduleParts,
+  type PickedTimeLimits,
 } from "./scheduled-message-times";
 import { formatDayWord } from "./up-next";
 import type { RushPipelineCandidate, RushStage } from "./use-rush-pipeline";
@@ -25,7 +28,13 @@ import type { RushPipelineCandidate, RushStage } from "./use-rush-pipeline";
 
 type ReadyCandidate = Pick<
   RushPipelineCandidate,
-  "id" | "stage" | "closed_reason" | "withdrew" | "bid_state" | "created_at"
+  | "id"
+  | "stage"
+  | "closed_reason"
+  | "withdrew"
+  | "user_id"
+  | "bid_state"
+  | "created_at"
 >;
 type ReadyStage = Pick<RushStage, "key" | "category" | "hidden" | "position">;
 
@@ -33,7 +42,8 @@ const before = (a: string, b: string) => (a === b ? 0 : a < b ? -1 : 1);
 
 /**
  * Who is Bid ready now, in the vote's order: the stages left to right, newest
- * first in each. The database decides again as the vote starts
+ * first in each. A prospect linked to a Frapp account has joined, whatever
+ * their mark says. The database decides again as the vote starts
  * (`rush_bid_ready_candidates`, `20261223071531_bid_votes.sql`); change both
  * together.
  */
@@ -54,6 +64,7 @@ export function bidReadyCandidates<C extends ReadyCandidate>(
         order.has(candidate.stage) &&
         candidate.closed_reason === null &&
         !candidate.withdrew &&
+        candidate.user_id === null &&
         candidate.bid_state !== "extended" &&
         candidate.bid_state !== "accepted",
     )
@@ -78,8 +89,10 @@ export interface BidVoteStartDraft {
 
 /** 8:00 PM, when an evening's day-long vote closes. */
 const SUGGESTED_HOUR = 20;
-const MINUTE_MS = 60_000;
-const DAY_MS = 24 * 60 * MINUTE_MS;
+const LIMITS: PickedTimeLimits = {
+  minutes: RUSH_BID_VOTE_MIN_MINUTES,
+  days: RUSH_BID_VOTE_MAX_DAYS,
+};
 
 /** The popover as it opens: open until tomorrow at 8:00 PM, on this device. */
 export function bidVoteStartDraft(now: Date): BidVoteStartDraft {
@@ -106,23 +119,6 @@ export interface BidVoteStart {
   send: { mode: RushBidVoteStartMode; closes_at?: string } | null;
 }
 
-/** What is wrong with a closing time, in `say`'s words. */
-function wrongWith(
-  at: Date,
-  now: Date,
-  say: typeof WORDS.timeProblem | typeof WORDS.timeWord,
-): string | null {
-  const ahead = at.getTime() - now.getTime();
-  if (Number.isNaN(ahead)) return say.needed;
-  if (ahead < RUSH_BID_VOTE_MIN_MINUTES * MINUTE_MS) {
-    return say.soon(RUSH_BID_VOTE_MIN_MINUTES);
-  }
-  if (ahead > RUSH_BID_VOTE_MAX_DAYS * DAY_MS) {
-    return say.far(RUSH_BID_VOTE_MAX_DAYS);
-  }
-  return null;
-}
-
 /** What the popover draws of its draft, and what Start would send. */
 export function bidVoteStart(
   draft: BidVoteStartDraft,
@@ -140,16 +136,15 @@ export function bidVoteStart(
     : ready === 0
       ? RUSH_BID_VOTE_WORDS.nobodyReady
       : until
-        ? wrongWith(closes, now, WORDS.timeWord)
+        ? pickedTimeWord(closes, now, LIMITS)
         : null;
   const disabled = busy || why !== null;
-  const first = localIsoDate(now);
   return {
     untilLabel: Number.isNaN(closes.getTime())
       ? null
       : `${formatDayWord(closes, now)} at ${formatScheduleTime(closes)}`,
-    days: { first, last: addIsoDays(first, RUSH_BID_VOTE_MAX_DAYS) },
-    timeProblem: until ? wrongWith(closes, now, WORDS.timeProblem) : null,
+    days: pickedDayRange(now, RUSH_BID_VOTE_MAX_DAYS),
+    timeProblem: until ? pickedTimeProblem(closes, now, LIMITS) : null,
     disabled,
     why,
     send: disabled

@@ -7,10 +7,11 @@ import { db, miss } from "../harness.mjs";
 // stored and what was signalled: who is put to a vote, who may answer, every
 // way of counting, both ways of running one, what ends a name, and what is left
 // of a ballot afterwards. `realtime.send` is a stand-in that records its
-// arguments: PGlite has no `realtime` schema. That a client may only listen on
-// its own chapter's topic is `apps/web/lib/realtime/change-topics.spec.ts`'s to
-// prove. PGlite is one connection, so a ballot that races a close is read here
-// only as the lock each takes.
+// arguments: PGlite has no `realtime` schema. Who may hear how many have voted
+// is asked here of the function that decides it; that each topic asks its own
+// is `apps/web/lib/realtime/change-topics.spec.ts`'s to prove. PGlite is one
+// connection, so a ballot that races a close is read here only as the lock each
+// takes.
 //
 // Everything runs inside one transaction and is rolled back.
 console.log(
@@ -24,18 +25,22 @@ console.log(
   // Member n of the chapter holds the role of every electorate at least n big,
   // so picking the role picks how many people vote.
   const SIZES = [1, 2, 3, 47, 51];
-  const ROLE = Object.fromEntries(SIZES.map((size) => [size, id(2, size)]));
-  const ACTIVES = id(2, 100);
   const EMPTY_ROLE = id(2, 101);
+  const ROLE = {
+    0: EMPTY_ROLE,
+    ...Object.fromEntries(SIZES.map((size) => [size, id(2, size)])),
+  };
+  const ACTIVES = id(2, 100);
   const OTHER_ROLE = id(2, 102);
   const person = (n) => id(3, n);
   const PEOPLE = Array.from({ length: 51 }, (_, i) => person(i + 1));
   const RUNNER = person(51);
-  // The runner of nothing, in another chapter.
+  // Runs votes in another chapter, and nothing in this one.
   const OUTSIDER = person(900);
-  // Three prospects in the board's order, the first of them also a member, and
-  // the ones who aren't ready.
+  // Three prospects in the board's order, and one in the same stage who has an
+  // account.
   const P = { ana: id(4, 1), ben: id(4, 2), cam: id(4, 3) };
+  const LINKED = id(4, 17);
   const READY = [P.ana, P.ben, P.cam];
   const FORM = id(5, 1);
 
@@ -123,7 +128,7 @@ console.log(
         set.names ?? "nobody",
       ],
     );
-  /** Ballots from the end of an electorate, so the first prospect, member 1, is never one. */
+  /** Ballots from the end of an electorate. */
   const answers = async (name, size, { yes = 0, no = 0, abstain = 0 }) => {
     const said = [
       ...Array(yes).fill("yes"),
@@ -168,7 +173,7 @@ console.log(
       insert into roles (id, chapter_id, name, system_key, permissions) values
         ('${ACTIVES}', '${CH}', 'Renamed Actives', 'MEMBER', '{members:view}'),
         ('${EMPTY_ROLE}', '${CH}', 'Nobody holds this', null, '{}'),
-        ('${OTHER_ROLE}', '${OTHER}', 'Actives', 'MEMBER', '{members:view}'),
+        ('${OTHER_ROLE}', '${OTHER}', 'Actives', 'MEMBER', '{*}'),
         ${SIZES.map((size) => `('${ROLE[size]}', '${CH}', 'First ${size}', null, '{}')`).join(", ")};
       insert into users (id, supabase_auth_id, email)
       select u, gen_random_uuid(), 'bidvote-' || right(u::text, 12) || '@example.com'
@@ -193,7 +198,8 @@ console.log(
         (id, chapter_id, display_name, created_by, stage, created_at, user_id, bid_state, closed_reason, withdrew_at) values
         ('${P.cam}', '${CH}', 'Cam', '${RUNNER}', 'bid_late', '2026-12-09', null, 'none', null, null),
         ('${P.ben}', '${CH}', 'Ben', '${RUNNER}', 'bid', '2026-12-01', null, 'none', null, null),
-        ('${P.ana}', '${CH}', 'Ana', '${RUNNER}', 'bid', '2026-12-02', '${person(1)}', 'none', null, null),
+        ('${P.ana}', '${CH}', 'Ana', '${RUNNER}', 'bid', '2026-12-02', null, 'none', null, null),
+        ('${LINKED}', '${CH}', 'Has an account', '${RUNNER}', 'bid', '2026-12-03', '${person(1)}', 'none', null, null),
         ('${id(4, 11)}', '${CH}', 'Still met', '${RUNNER}', 'met', '2026-12-03', null, 'none', null, null),
         ('${id(4, 12)}', '${CH}', 'Bid given', '${RUNNER}', 'bid', '2026-12-03', null, 'extended', null, null),
         ('${id(4, 13)}', '${CH}', 'Joined', '${RUNNER}', 'bid', '2026-12-03', null, 'accepted', null, null),
@@ -217,9 +223,9 @@ console.log(
         ["open", "waiting", "waiting"],
       );
       check(
-        "a start answers how many names and who may vote on the open one, less the prospect themself",
+        "a start answers how many names and who may vote on the open one",
         [answer.ok, answer.names, answer.voter_ids.sort()],
-        [true, 3, [person(2), person(3)]],
+        [true, 3, [person(1), person(2), person(3)]],
       );
       check(
         "a start sends one contentless signal on the chapter's topic",
@@ -253,13 +259,9 @@ console.log(
       const { answer } = await signalled(() => start("until", "1 day"));
       const list = await names(answer.vote_id);
       check(
-        "until a time every name opens, each without its own prospect on the list",
+        "until a time every name opens, each with a list of its own",
         list.map((n) => [n.status, n.eligible, n.voters]),
-        [
-          ["open", 2, 2],
-          ["open", 3, 3],
-          ["open", 3, 3],
-        ],
+        Array(3).fill(["open", 3, 3]),
       );
       check(
         "a day vote's voters are each person once",
@@ -299,7 +301,7 @@ console.log(
       );
     });
     await part(async () => {
-      await rules({ voters: 1 });
+      await rules({ voters: 0 });
       check(
         "a name nobody could vote on refuses the start, and leaves nothing behind",
         [
@@ -385,7 +387,6 @@ console.log(
 
     // ── Counting ──────────────────────────────────────────────────────────
     // [case, electorate, quorum %, pass %, ballots, quorum needed, outcome].
-    // The second name, whose prospect isn't a member, so the whole role votes.
     const COUNTS = [
       ["47 at 50% need 24", 47, 50, 67, { yes: 24 }, 24, "passed"],
       ["23 of 47 are too few", 47, 50, 67, { yes: 23 }, 24, "too_few"],
@@ -434,7 +435,6 @@ console.log(
     ];
     for (const [name, voters, quorum, pass, ballots, need, outcome] of COUNTS) {
       await part(async () => {
-        await db.query(`update rush_candidates set user_id = null`);
         await rules({ voters, quorum, pass });
         const { vote_id } = await start("room");
         const [first] = await names(vote_id);
@@ -461,7 +461,7 @@ console.log(
       const [ana, ben] = await names(vote_id);
       const first = await signalled(() => cast(ana.id, person(2), "yes"));
       check(
-        "a new ballot answers how many have voted, and signals only that",
+        "a new ballot answers how many have voted, and signals only that, to the vote alone",
         [first.answer, first.sent],
         [
           { ok: true, voted: 1, mode: "room" },
@@ -469,7 +469,7 @@ console.log(
             {
               payload: { name_id: ana.id, round: 1, voted: 1 },
               event: "count",
-              topic: `bid-vote:${CH}`,
+              topic: `bid-vote-count:${vote_id}`,
               private: true,
             },
           ],
@@ -490,14 +490,13 @@ console.log(
         ],
       );
       check(
-        "only the frozen list votes: not the prospect themself, a member without the role, or another chapter",
+        "only the frozen list votes: not a member without the role, or another chapter",
         [
-          (await cast(ana.id, person(1), "yes")).reason,
           (await cast(ana.id, person(4), "yes")).reason,
           (await cast(ana.id, OUTSIDER, "yes")).reason,
           (await cast(ana.id, person(2), "yes", OTHER)).reason,
         ],
-        ["not_a_voter", "not_a_voter", "not_a_voter", "not_found"],
+        ["not_a_voter", "not_a_voter", "not_found"],
       );
       check(
         "a name that hasn't opened takes no ballot",
@@ -591,6 +590,7 @@ console.log(
         ],
         [before, true, "not_a_voter"],
       );
+      await cast(ana.id, person(1), "yes");
       await close(vote_id, ana.id);
       await open(ben.id);
       const after = (await names(vote_id))[1];
@@ -687,7 +687,7 @@ console.log(
 
       await rules({ voters: 47 });
       const kept = (await names(vote_id))[0];
-      await rules({ voters: 1 });
+      await rules({ voters: 0 });
       check(
         "a vote again nobody could vote in keeps the result it had",
         [(await open(ana.id)).reason, (await names(vote_id))[0]],
@@ -707,7 +707,7 @@ console.log(
           reopened.yes_count,
           reopened.closed_at,
         ],
-        ["open", 2, 46, 0, null, null, null],
+        ["open", 2, 47, 0, null, null, null],
       );
 
       const ending = await signalled(() => end(vote_id));
@@ -1000,12 +1000,12 @@ console.log(
       check(
         "an anonymous name keeps its totals and voter list, and none of its ballots",
         left.nobody,
-        [0, 2, 1, 1],
+        [0, 3, 1, 1],
       );
       check(
         "one whose names may be seen keeps them",
         [left.runner, left.everyone],
-        Array(2).fill([2, 2, 1, 1]),
+        Array(2).fill([2, 3, 1, 1]),
       );
     });
 
@@ -1016,6 +1016,7 @@ console.log(
       "withdraws while closed for another reason": `update rush_candidates set withdrew_at = now() where id = $1`,
       "is given a bid": `update rush_candidates set bid_state = 'extended' where id = $1`,
       joins: `update rush_candidates set bid_state = 'accepted' where id = $1`,
+      "is linked to an account": `update rush_candidates set user_id = '${person(9)}' where id = $1`,
     };
     for (const [what, sql] of Object.entries(GONE)) {
       await part(async () => {
@@ -1152,6 +1153,11 @@ console.log(
           await value(`select count(*)::int from rush_bid_votes`),
         ],
         [{ ok: false, reason: "not_ready" }, 1],
+      );
+      check(
+        "nor does one in the stage who has an account",
+        await record([{ candidate_id: LINKED, passed: true }]),
+        { ok: false, reason: "not_ready" },
       );
       const malformed = [];
       for (const picked of [
@@ -1304,7 +1310,7 @@ console.log(
         [
           0,
           [
-            [2, 1, 1, 2],
+            [3, 2, 1, 2],
             [3, 2, 1, 1],
           ],
         ],
@@ -1349,6 +1355,86 @@ console.log(
         "the settings hold each rule to its range",
         outside,
         Array(6).fill(true),
+      );
+    });
+
+    // ── Who hears how many have voted ─────────────────────────────────────
+    /** The people of `asked` who may join a vote's count topic. */
+    const hears = async (vote, asked) => {
+      const heard = [];
+      for (const [who, user] of Object.entries(asked)) {
+        const subject = await value(
+          `select supabase_auth_id from users where id = $1`,
+          [user],
+        );
+        await db.exec(
+          `create or replace function auth.uid() returns uuid language sql as $$ select ${subject ? `'${subject}'` : "null"}::uuid $$;`,
+        );
+        if (await value(`select realtime_can_read_bid_vote_scope($1)`, [vote]))
+          heard.push(who);
+      }
+      return heard;
+    };
+    await part(async () => {
+      const [RUNS, STARS] = [id(2, 110), id(2, 111)];
+      await db.query(
+        `insert into roles (id, chapter_id, name, permissions) values
+           ($1, $3, 'Runs votes', '{members:view,rush:run_vote}'),
+           ($2, $3, 'Everything else in recruitment', '{members:view,rush:view,rush:view_results,rush:vote,rush:bid,rush:manage}')`,
+        [RUNS, STARS, CH],
+      );
+      const hold = (user, ...held) =>
+        db.query(`update members set role_ids = $2 where user_id = $1`, [
+          user,
+          held,
+        ]);
+      await db.query(
+        `update roles set permissions = '{*}' where id = $1 and chapter_id = $2`,
+        [ROLE[51], CH],
+      );
+      const { vote_id } = await start("room");
+      await hold(person(4), STARS);
+      await hold(person(5), RUNS);
+      await hold(person(6), RUNS.toUpperCase());
+      await hold(person(7), OTHER_ROLE);
+      await hold(person(8));
+      // A voter keeps their place after losing the role.
+      await hold(person(1));
+      const everyone = {
+        voter: person(1),
+        reader: person(4),
+        runner: person(5),
+        "runner in capitals": person(6),
+        "another chapter's role": person(7),
+        "no role": person(8),
+        president: RUNNER,
+        "another chapter's president": OUTSIDER,
+        "signed out": null,
+      };
+      check(
+        "a vote's count is for its voters and whoever runs votes, and no other member",
+        await hears(vote_id, everyone),
+        ["voter", "runner", "runner in capitals", "president"],
+      );
+      check(
+        "a count of a vote that isn't there is for nobody",
+        await hears(id(9, 9), everyone),
+        [],
+      );
+    });
+    await part(async () => {
+      const { vote_id } = await start("until", "1 day");
+      const [, ben, cam] = await names(vote_id);
+      await db.query(
+        `delete from rush_bid_vote_voters
+          where name_id <> $1 and user_id = $2 or name_id = any ($3) and user_id = $4`,
+        [cam.id, person(3), [ben.id, cam.id], person(2)],
+      );
+      await db.query(`delete from members where user_id = $1`, [person(2)]);
+      check(
+        "one of the vote's lists is enough, and someone who left the chapter hears nothing",
+        await hears(vote_id, { "on one list": person(3), left: person(2) }),
+        ["on one list"],
       );
     });
 
@@ -1402,8 +1488,10 @@ console.log(
           [role],
         )
       ).map((r) => r.proname);
+    // `realtime_can_read_bid_vote_scope`, which a client may call because the
+    // policy does, is `security-definer-search-path.mjs`'s to hold.
     check(
-      "a client may call none of the functions, and the API only the ones meant for it",
+      "a client may call none of the vote's functions, and the API only the ones meant for it",
       [
         await callable("anon"),
         await callable("authenticated"),

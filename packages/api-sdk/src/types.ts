@@ -16370,8 +16370,6 @@ export interface components {
             id: string;
             /** Format: uuid */
             candidate_id: string;
-            /** @description Their place in the vote, from 1. */
-            position: number;
             /** @description Goes up by one each time the name is voted on again. A `count` signal is for one round. */
             round: number;
             /**
@@ -16426,7 +16424,7 @@ export interface components {
             started_at: string;
             /** @description The caller holds `rush:run_vote`. */
             viewer_runs: boolean;
-            /** @description In the vote’s order. A prospect who is the caller is left out, so `position` can skip one. */
+            /** @description In the vote’s order. A prospect who is the caller is left out. */
             names: components["schemas"]["RushBidVoteNameDto"][];
         };
         RunningRushBidVoteDto: {
@@ -16476,6 +16474,32 @@ export interface components {
             yes: components["schemas"]["RushBidVotePersonDto"][];
             no: components["schemas"]["RushBidVotePersonDto"][];
             abstain: components["schemas"]["RushBidVotePersonDto"][];
+        };
+        ClosedRushBidVoteDto: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description `room` opens one name at a time; `until` opens all of them and closes at `closes_at`; `outside` is a vote held elsewhere whose results were entered.
+             * @enum {string}
+             */
+            mode: "room" | "until" | "outside";
+            /** @enum {string} */
+            status: "open" | "ended";
+            /**
+             * Format: date-time
+             * @description When a day vote closes. Null for the other modes.
+             */
+            closes_at: string | null;
+            /** Format: date-time */
+            started_at: string;
+            /** @description The caller holds `rush:run_vote`. */
+            viewer_runs: boolean;
+            /** @description In the vote’s order. A prospect who is the caller is left out. */
+            names: components["schemas"]["RushBidVoteNameDto"][];
+            /** @description How many names this close settled. 0 when they had closed already. */
+            settled_count: number;
+            /** @description How many names this close left short of quorum. */
+            short_count: number;
         };
         InterestFormOptionDto: {
             id: string;
@@ -33561,7 +33585,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RushBidVoteDto"];
+                    "application/json": components["schemas"]["ClosedRushBidVoteDto"];
                 };
             };
             /** @description Error */
@@ -33621,7 +33645,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RushBidVoteDto"];
+                    "application/json": components["schemas"]["ClosedRushBidVoteDto"];
                 };
             };
             /** @description Error */

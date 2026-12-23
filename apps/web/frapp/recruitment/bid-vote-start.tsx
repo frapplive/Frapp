@@ -26,17 +26,15 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { useWindowForm } from "../shell/use-window-form";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
-import { DateField } from "../ui/date-field";
+import { DayAndTime } from "../ui/day-and-time";
 import { Dialog, DialogCancel } from "../ui/dialog";
 import { Face } from "../ui/face";
-import { Field } from "../ui/field";
 import { PickerPill } from "../ui/picker";
 import { Popover } from "../ui/popover";
 import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
 import { Choice } from "../ui/segments";
 import { S } from "../ui/symbol";
-import { TimeField } from "../ui/time-field";
 import { tellAs } from "../ui/toast";
 
 const tell = tellAs("bid-vote-start: line");
@@ -49,6 +47,7 @@ const tell = tellAs("bid-vote-start: line");
 export function BidVoteLink({
   runs,
   running,
+  fetched,
   candidates,
   stages,
   hold,
@@ -58,6 +57,8 @@ export function BidVoteLink({
   runs: boolean;
   /** `useRunningRushBidVote`'s vote; `undefined` until it is read. */
   running: RushBidVote | null | undefined;
+  /** Its `isFetched`: the first read has come back, even as a failure. */
+  fetched: boolean;
   candidates: readonly RushPipelineCandidate[];
   stages: readonly RushStage[];
   /** Why nothing can be changed in this chapter now, when it can't. */
@@ -72,6 +73,7 @@ export function BidVoteLink({
   const link = bidVoteLink({
     runs,
     running,
+    fetched,
     ready: ready.length,
     offline: isOffline,
   });
@@ -143,6 +145,7 @@ export function BidVoteBanner({
         lead={<S.vote aria-hidden="true" className="fr:size-icon" />}
         title={banner.title}
         meta={banner.detail}
+        wrap
         track="Bid vote: open from the top row"
         trailing={
           <S.open
@@ -204,6 +207,7 @@ function StartVote({
             <Popover
               label={WORDS.until}
               align="end"
+              width="memberCard"
               onOpenChange={(open) => open && set({ mode: "until" })}
               trigger={
                 <PickerPill
@@ -213,26 +217,15 @@ function StartVote({
                 />
               }
             >
-              <div className="fr:flex fr:gap-3">
-                <Field label={WORDS.date} className="fr:flex-1">
-                  <DateField
-                    value={draft.date || null}
-                    onChange={(date) => set({ date })}
-                    min={vote.days.first}
-                    max={vote.days.last}
-                  />
-                </Field>
-                <Field
-                  label={WORDS.time}
-                  className="fr:flex-1"
-                  error={draft.date && draft.time ? vote.timeProblem : null}
-                >
-                  <TimeField
-                    value={draft.time || null}
-                    onChange={(time) => set({ time })}
-                  />
-                </Field>
-              </div>
+              <DayAndTime
+                labels={WORDS}
+                date={draft.date}
+                time={draft.time}
+                days={vote.days}
+                onDate={(date) => set({ date })}
+                onTime={(time) => set({ time })}
+                problem={vote.timeProblem}
+              />
             </Popover>
           }
         />

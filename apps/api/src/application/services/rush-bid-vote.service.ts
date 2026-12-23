@@ -7,7 +7,10 @@ import {
   type RushBidVoteStartMode,
 } from '@repo/validation';
 import { RUSH_BID_VOTE_REPOSITORY } from '#domain/repositories/rush-bid-vote.repository.interface';
-import type { IRushBidVoteRepository } from '#domain/repositories/rush-bid-vote.repository.interface';
+import type {
+  IRushBidVoteRepository,
+  RushBidVoteCloseOutcome,
+} from '#domain/repositories/rush-bid-vote.repository.interface';
 import { RUSH_PIPELINE_REPOSITORY } from '#domain/repositories/rush-pipeline.repository.interface';
 import type { IRushPipelineRepository } from '#domain/repositories/rush-pipeline.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
@@ -17,6 +20,7 @@ import type { IUserRepository } from '#domain/repositories/user.repository.inter
 import { parseIsoInstant } from '#domain/constants/iso-instant';
 import { RUSH_NOTIFICATION_CATEGORY } from '#domain/constants/rush';
 import type {
+  ClosedRushBidVoteView,
   RushBidVote,
   RushBidVoteAnswers,
   RushBidVoteName,
@@ -69,6 +73,8 @@ const REFUSALS = {
   nothing_short: 'No name in this vote is short of votes.',
   still_open: 'Voting is still open.',
 } as const;
+
+type Refusal = keyof typeof REFUSALS | 'not_found';
 
 type Viewer = RushReadRights & { id: string };
 
@@ -281,8 +287,8 @@ export class RushBidVoteService {
     chapterId: string,
     nameId: string,
     actorId: string,
-  ): Promise<RushBidVoteView> {
-    return this.run(chapterId, actorId, () =>
+  ): Promise<ClosedRushBidVoteView> {
+    return this.close(chapterId, actorId, () =>
       this.votes.closeName(chapterId, nameId),
     );
   }
@@ -302,8 +308,8 @@ export class RushBidVoteService {
     chapterId: string,
     voteId: string,
     actorId: string,
-  ): Promise<RushBidVoteView> {
-    return this.run(chapterId, actorId, () =>
+  ): Promise<ClosedRushBidVoteView> {
+    return this.close(chapterId, actorId, () =>
       this.votes.closeDay(chapterId, voteId),
     );
   }
@@ -343,21 +349,37 @@ export class RushBidVoteService {
 
   // --------------------------------------------------------------------------
 
-  /** One of the runner's writes: what is due first, then the whole vote back. */
+  /** One of the runner's writes, answered with the whole vote. */
   private async run(
     chapterId: string,
     actorId: string,
-    write: () => Promise<
-      RushBidVoteOutcome<keyof typeof REFUSALS | 'not_found'>
-    >,
+    write: () => Promise<RushBidVoteOutcome<Refusal>>,
   ): Promise<RushBidVoteView> {
+    const { vote_id } = await this.apply(chapterId, write);
+    return this.read(chapterId, vote_id, actorId);
+  }
+
+  /** A close, answered with the whole vote and what this close did. */
+  private async close(
+    chapterId: string,
+    actorId: string,
+    write: () => Promise<RushBidVoteCloseOutcome>,
+  ): Promise<ClosedRushBidVoteView> {
+    const { vote_id, settled, short } = await this.apply(chapterId, write);
+    const vote = await this.read(chapterId, vote_id, actorId);
+    return { ...vote, settled_count: settled, short_count: short };
+  }
+
+  /** Closes what is due, then writes: what the write did, or its refusal in words. */
+  private async apply<Done>(
+    chapterId: string,
+    write: () => Promise<RushBidVoteOutcome<Refusal, Done>>,
+  ): Promise<{ vote_id: string } & Done> {
     await this.settleDue(chapterId);
     const outcome = await write();
-    if (!outcome.ok) {
-      if (outcome.reason === 'not_found') throw voteNotFound();
-      throw new ConflictError(REFUSALS[outcome.reason]);
-    }
-    return this.read(chapterId, outcome.vote_id, actorId);
+    if (outcome.ok) return outcome;
+    if (outcome.reason === 'not_found') throw voteNotFound();
+    throw new ConflictError(REFUSALS[outcome.reason]);
   }
 
   /** The running vote after closing it if its time is up; one read when none runs. */
@@ -419,14 +441,13 @@ export class RushBidVoteService {
       viewer_runs: viewer.runsVotes,
       names: names.flatMap((name): RushBidVoteNameView[] => {
         const candidate = byCandidate.get(name.candidate_id);
-        // A prospect who is also a member never sees their own name.
+        // A prospect who has joined since never sees their own name.
         if (!candidate || candidate.user_id === viewer.id) return [];
         const reading = byName.get(name.id);
         return [
           {
             id: name.id,
             candidate_id: name.candidate_id,
-            position: name.position,
             round: name.round,
             status: name.status,
             display_name: candidate.display_name,
@@ -477,7 +498,7 @@ export class RushBidVoteService {
 
   // Notices ------------------------------------------------------------------
 
-  /** "6 names · Closes tomorrow at 8:00 PM", in each voter's own zone. */
+  /** "Closes tomorrow at 8:00 PM · 6 names", in each voter's own zone. */
   private async tellVoters(
     chapterId: string,
     voteId: string,
@@ -487,13 +508,13 @@ export class RushBidVoteService {
     const notice = (timeZone: string | null) => ({
       title: NOTICE_TITLE,
       body: joinFacts(
-        countNames(names),
         closesAt === null
           ? 'Voting now'
           : `Closes ${formatClosesAt(new Date(closesAt), {
               timeZone: timeZone ?? DEFAULT_PUSH_TIME_ZONE,
               labelZone: timeZone === null,
             })}`,
+        countNames(names),
       ),
     });
     await this.bestEffort(voteId, () =>
@@ -504,14 +525,16 @@ export class RushBidVoteService {
     );
   }
 
-  /** A day vote closed at its time: "Voting closed on 6 names · 2 without quorum". */
+  /** A day vote closed at its time: "2 of 6 names had too few votes". */
   private async tellStarter(vote: RushBidVoteSettled): Promise<void> {
     const {
       vote_id: voteId,
       chapter_id: chapterId,
       started_by: starter,
+      settled,
+      short,
     } = vote;
-    const names = vote.settled + vote.short;
+    const names = settled + short;
     if (vote.mode !== 'until' || names === 0 || !starter) return;
     await this.bestEffort(voteId, async () => {
       // They may have left the chapter since.
@@ -520,10 +543,7 @@ export class RushBidVoteService {
       }
       await this.notify(chapterId, voteId, [starter], {
         title: NOTICE_TITLE,
-        body: joinFacts(
-          `Voting closed on ${countNames(names)}`,
-          vote.short > 0 && `${vote.short} without quorum`,
-        ),
+        body: closedWords(names, short),
       });
     });
   }
@@ -566,6 +586,13 @@ function voteNotFound(): NotFoundError {
 
 function countNames(names: number): string {
   return `${names} ${names === 1 ? 'name' : 'names'}`;
+}
+
+/** How a day vote closed, with what is still to decide first. */
+function closedWords(names: number, short: number): string {
+  if (short === 0) return `Voting closed on ${countNames(names)}`;
+  if (names === 1) return 'Too few voted';
+  return `${short} of ${names} names had too few votes`;
 }
 
 /** The rules a name opened with; null for one that hasn't, or was entered. */

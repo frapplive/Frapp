@@ -8,6 +8,8 @@ const state = vi.hoisted(() => ({
   on: true,
   offline: false,
   pipelineFailed: false,
+  rolesRead: true,
+  fontScale: 1,
   voteRoles: ["actives"] as string[],
   settingsSave: vi.fn(),
   formUpdate: vi.fn(),
@@ -17,6 +19,16 @@ const state = vi.hoisted(() => ({
 }));
 const toast = vi.hoisted(() => vi.fn());
 
+vi.mock("react-native", async () => {
+  const { reactNativeStub } = await import("@/test/react-native-stub");
+  return {
+    ...reactNativeStub,
+    useWindowDimensions: () => ({
+      ...reactNativeStub.useWindowDimensions(),
+      fontScale: state.fontScale,
+    }),
+  };
+});
 vi.mock("react-native-qrcode-svg", () => ({ default: () => null }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
@@ -68,6 +80,12 @@ const query = (data: unknown, failed = false) => ({
   isFetching: false,
   error: failed ? new TypeError("Failed to fetch") : null,
   refetch: vi.fn(),
+});
+const reading = () => ({
+  ...query(undefined),
+  isPending: true,
+  isSuccess: false,
+  isFetching: true,
 });
 const mutation = (fn: (value: unknown) => unknown) => ({
   mutate: (
@@ -135,6 +153,7 @@ vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
       vote_names_seen_by: "runner",
     }),
   useSaveRushSettings: () => mutation(state.settingsSave),
+  useRushSettingsSaving: () => null,
   useSaveRushStages: () => mutation(state.stagesSave),
   useCreateRushTag: () => mutation(state.createTag),
   useRenameRushTag: () => mutation(vi.fn()),
@@ -167,10 +186,12 @@ vi.mock("@repo/hooks/use-interest-form", async (importOriginal) => ({
 vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useRoles: () =>
-    query([
-      { id: "actives", name: "Actives", permissions: [] },
-      { id: "pledge", name: "New member", permissions: [] },
-    ]),
+    state.rolesRead
+      ? query([
+          { id: "actives", name: "Actives", permissions: [] },
+          { id: "pledge", name: "New member", permissions: [] },
+        ])
+      : reading(),
 }));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -192,8 +213,10 @@ import { StagesScreen, TagsScreen } from "@/frapp/settings/recruitment-lists";
 import { RecruitmentScreen } from "@/frapp/settings/recruitment-screen";
 import { AboutMark } from "@/frapp/ui/about-mark";
 import { FrappUi } from "@/frapp/ui/provider";
+import { Row } from "@/frapp/ui/row";
+import { SkeletonControl } from "@/frapp/ui/states";
 import { pressByLabel } from "@/test/press-by-label";
-import { screenText } from "@/test/screen-text";
+import { drawnText, screenText } from "@/test/screen-text";
 
 /** Settings › Chapter › Recruitment on the phone (3F9, #7451). */
 describe("the phone's Chapter › Recruitment", () => {
@@ -204,6 +227,8 @@ describe("the phone's Chapter › Recruitment", () => {
     state.on = true;
     state.offline = false;
     state.pipelineFailed = false;
+    state.rolesRead = true;
+    state.fontScale = 1;
     state.voteRoles = ["actives"];
     for (const fn of [state.settingsSave, state.formUpdate, state.createTag]) {
       fn.mockResolvedValue({});
@@ -295,6 +320,64 @@ describe("the phone's Chapter › Recruitment", () => {
         "60",
       );
     });
+
+    /** A row by its title, whole. */
+    const row = (title: string) =>
+      tree!.root.find(
+        (node) => node.type === Row && node.props.title === title,
+      );
+    const waits = (title: string) =>
+      row(title).findAllByType(SkeletonControl).length > 0;
+
+    it("draws every rule before the roles are read, with only what names a role still coming", async () => {
+      state.rolesRead = false;
+      await draw(<RecruitmentScreen />);
+      expect(waits(VOTING.who)).toBe(true);
+      expect(waits(RECRUITMENT_WORDS.joining.label)).toBe(true);
+      expect(waits(VOTING.abstain)).toBe(false);
+      expect(waits(VOTING.namesSeenBy)).toBe(false);
+      expect(named("Quorum (%)", "onChangeText").props.value).toBe("50");
+      act(() => tree!.unmount());
+
+      state.rolesRead = true;
+      await draw(<RecruitmentScreen />);
+      expect(waits(VOTING.who)).toBe(false);
+      expect(waits(RECRUITMENT_WORDS.joining.label)).toBe(false);
+    });
+
+    it.each([
+      ["open", MANAGE],
+      ["locked", ["members:view", "rush:view"]],
+    ])(
+      "gives each title two lines, %s, and the whole row's width at large text",
+      async (_how, permissions) => {
+        state.permissions = permissions;
+        const titleLines = (title: string) =>
+          row(title)
+            .findAllByType("Text" as never)
+            .find((node) => drawnText(node) === title)!.props.numberOfLines;
+        await draw(<RecruitmentScreen />);
+        for (const title of [
+          VOTING.who,
+          VOTING.quorum,
+          VOTING.pass,
+          VOTING.abstain,
+          VOTING.namesSeenBy,
+          RECRUITMENT_WORDS.joining.label,
+        ]) {
+          expect(titleLines(title), title).toBe(2);
+        }
+        expect(row(VOTING.namesSeenBy).props.trailing).toBeTruthy();
+        act(() => tree!.unmount());
+
+        state.fontScale = 1.3;
+        await draw(<RecruitmentScreen />);
+        expect(row(VOTING.namesSeenBy).props.trailing).toBeUndefined();
+        expect(drawnText(row(VOTING.namesSeenBy))).toContain(
+          VOTING.namesSeenByOptions.runner,
+        );
+      },
+    );
 
     it("adds a voting role, and keeps the last one", async () => {
       await draw(<RecruitmentScreen />);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   RUSH_BOARD_WORDS,
@@ -9,7 +9,6 @@ import {
   useMyPermissions,
 } from "@repo/hooks";
 import type {
-  RushBidVoteAction,
   RushBidVoteNameView,
   RushBidVoteView,
 } from "@repo/hooks/rush-bid-vote";
@@ -25,6 +24,7 @@ import { closeAddress } from "@/lib/address/address";
 import { useChapterModules, usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { useOpenedFrom } from "../shell/place-address";
+import { attachBidVote } from "../shell/use-bid-vote-live";
 import { useWholeWindowForm } from "../shell/use-window-form";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
@@ -32,10 +32,12 @@ import { Dialog } from "../ui/dialog";
 import { useElementWidth } from "../ui/element-width";
 import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
+import { HoverWord } from "../ui/hover-word";
 import { Pane, PaneBody } from "../ui/pane";
 import { PANE_TIGHT_WIDTH, PaneHeader } from "../ui/pane-header";
 import { pressAttributes } from "../ui/press-name";
 import { Group } from "../ui/row";
+import { scrollWithin } from "../ui/scroll-within";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusGlyph } from "../ui/status-symbol";
@@ -46,7 +48,6 @@ import {
   BidVoteActionButton,
   BidVoteChips,
   BidVoteStage,
-  type TakeBidVoteAction,
 } from "./bid-vote-stage";
 
 const VOTE_PARAM = WEB_ADDRESS_PARAMS.rush.vote;
@@ -75,6 +76,7 @@ export function BidVotePage({ voteId }: { voteId: string }) {
   const page = useRushBidVotePage({
     voteId: moduleOff ? null : voteId,
     tell,
+    attach: attachBidVote,
     // A docked panel makes the page narrower, not the screen it is on.
     bigScreen: useWholeWindowForm() === "wide",
   });
@@ -154,18 +156,9 @@ function Vote({
 }) {
   const { hold } = usePaidWriteHold();
   const { ref, width } = useElementWidth<HTMLDivElement>();
-  const [asking, setAsking] = useState<RushBidVoteAction["key"] | null>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const { stage, headerAction } = view;
-
-  const take: TakeBidVoteAction = (action) => {
-    if (action.confirm) setAsking(action.key);
-    else void page.run(action.step);
-  };
-  // Read from the vote as it stands, so a name that moved on takes the
-  // question away with it.
-  const asked = [headerAction, ...view.actions].find(
-    (action) => action?.key === asking,
-  );
+  const { ask, asked } = page;
 
   const stacked = width !== null && width < BESIDE_WIDTH;
   const beside = view.rail && !stacked;
@@ -174,6 +167,11 @@ function Vote({
   const tight = width !== null && width < PANE_TIGHT_WIDTH;
   const stageWidth =
     width === null ? null : beside ? width - size.listPane : width;
+  const look = (nameId: string) => {
+    page.look(nameId);
+    // Under the stage, the list may have scrolled it away.
+    if (stacked) scrollWithin(stageRef.current, { block: "start" });
+  };
 
   return (
     <Pane width="fill">
@@ -201,7 +199,7 @@ function Vote({
                   track: `Bid vote: ${headerAction.key}`,
                   icon: <S.vote aria-hidden="true" />,
                   disabled: hold !== null || headerAction.disabled,
-                  onSelect: () => take(headerAction),
+                  onSelect: () => ask(headerAction),
                 },
               ]
             : undefined
@@ -211,7 +209,7 @@ function Vote({
             <BidVoteActionButton
               action={headerAction}
               hold={hold}
-              onTake={take}
+              onTake={ask}
             />
           ) : undefined
         }
@@ -226,16 +224,18 @@ function Vote({
       >
         {beside ? (
           <div className="fr:w-list-pane fr:shrink-0 fr:overflow-y-auto fr:border-r fr:border-line fr:px-3.5 fr:pb-5">
-            <Names names={view.names} shown={stage} onLook={page.look} />
+            <Names names={view.names} shown={stage} onLook={look} follows />
           </div>
         ) : null}
         {stage ? (
           <div
+            ref={stageRef}
             className={cn(
               "fr:flex fr:min-w-0 fr:flex-col fr:px-pane-pad fr:pt-2.5",
-              // Centred in the pane, not in what its header leaves.
+              // Centred in the pane, not in what its header leaves. Over the
+              // names it starts at the top, and they follow it.
               stacked
-                ? "fr:shrink-0 fr:grow fr:pb-6"
+                ? cn("fr:shrink-0 fr:pb-6", !view.rail && "fr:grow")
                 : "fr:flex-1 fr:overflow-y-auto fr:pb-pane-header",
             )}
           >
@@ -247,47 +247,43 @@ function Vote({
               chips={!rulesUp}
               hold={hold}
               onAnswer={(answer) => page.answer(stage, answer)}
-              onTake={take}
+              onTake={ask}
             />
           </div>
         ) : (
-          <PaneBody>
+          <PaneBody tight={tight}>
             <BidVoteList
               view={view}
               stacked={width !== null && width < size.paneNarrow}
               hold={hold}
               onAnswer={page.answer}
-              onTake={take}
+              onTake={ask}
             />
           </PaneBody>
         )}
         {view.rail && stacked ? (
           <div className="fr:border-t fr:border-line fr:px-3.5 fr:pt-3 fr:pb-6">
-            <Names names={view.names} shown={stage} onLook={page.look} />
+            <Names names={view.names} shown={stage} onLook={look} />
           </div>
         ) : null}
       </div>
       <Dialog
-        open={asked !== undefined}
-        onOpenChange={(open) => !open && setAsking(null)}
-        title={asked?.confirm?.title ?? ""}
-        line={asked?.confirm?.body}
+        open={asked !== null}
+        onOpenChange={(open) => !open && page.cancel()}
+        title={asked?.confirm.title ?? ""}
+        line={asked?.confirm.body}
         track="Bid vote: confirm"
         actions={
           <>
-            <Button onClick={() => setAsking(null)}>
-              {CONTROL_WORDS.cancel}
-            </Button>
+            <Button onClick={page.cancel}>{CONTROL_WORDS.cancel}</Button>
             <Button
               variant="danger"
               track={`Bid vote: ${asked?.key} confirmed`}
-              pending={asked?.disabled}
-              onClick={() => {
-                setAsking(null);
-                if (asked) void page.run(asked.step);
-              }}
+              unmet={hold ?? asked?.why ?? null}
+              pending={asked?.disabled && asked.why === null}
+              onClick={page.confirm}
             >
-              {asked?.confirm?.action}
+              {asked?.confirm.action}
             </Button>
           </>
         }
@@ -304,11 +300,19 @@ function Names({
   names,
   shown,
   onLook,
+  follows = false,
 }: {
   names: readonly RushBidVoteNameView[];
   shown: RushBidVoteNameView | null;
   onLook: (nameId: string) => void;
+  /** It scrolls by itself, so it keeps the one on the stage in view. */
+  follows?: boolean;
 }) {
+  const current = useRef<HTMLLIElement>(null);
+  const shownId = shown?.nameId;
+  useEffect(() => {
+    if (follows && shownId) scrollWithin(current.current);
+  }, [follows, shownId]);
   return (
     <>
       <SectionHeader
@@ -317,45 +321,70 @@ function Names({
         className="fr:px-1"
       />
       <ol className="fr:m-0 fr:list-none fr:p-0">
-        {names.map((name) => {
-          const current = name.nameId === shown?.nameId;
-          return (
-            <li key={name.nameId}>
-              <button
-                {...pressAttributes("Bid vote: name")}
-                type="button"
-                aria-label={name.rail.spoken}
-                aria-current={current ? "true" : undefined}
-                onClick={() => onLook(name.nameId)}
-                className={cn(
-                  "fr:flex fr:w-full fr:cursor-pointer fr:items-center fr:gap-3 fr:rounded-control fr:border-0 fr:py-1.5 fr:pr-2.5 fr:pl-3 fr:text-left fr:font-sans fr:text-body fr:text-text fr:transition-colors",
-                  current
-                    ? "fr:bg-accent-subtle-bg"
-                    : "fr:bg-transparent fr:hover:bg-fill-hover",
-                  FOCUS_CLASS,
-                )}
-              >
-                <span className="fr:min-w-4 fr:text-right fr:text-label fr:text-text-muted fr:tabular-nums">
-                  {name.number}
-                </span>
-                <Face size="medium" name={name.name} />
-                <span className="fr:min-w-0 fr:flex-1 fr:truncate fr:font-semibold">
-                  {name.name}
-                </span>
-                {name.rail.mark ? (
-                  <StatusGlyph
-                    status={name.rail.mark === "passed" ? "done" : "excused"}
-                  />
-                ) : name.rail.word ? (
-                  <span className="fr:text-meta fr:text-text-muted">
-                    {name.rail.word}
-                  </span>
-                ) : null}
-              </button>
-            </li>
-          );
-        })}
+        {names.map((name) => (
+          <li
+            key={name.nameId}
+            ref={name.nameId === shownId ? current : undefined}
+          >
+            <NameRow
+              name={name}
+              current={name.nameId === shownId}
+              onLook={() => onLook(name.nameId)}
+            />
+          </li>
+        ))}
       </ol>
     </>
+  );
+}
+
+function NameRow({
+  name,
+  current,
+  onLook,
+}: {
+  name: RushBidVoteNameView;
+  current: boolean;
+  onLook: () => void;
+}) {
+  // The result's word: under the pointer on its mark, and as a key reaches the row.
+  const [said, setSaid] = useState(false);
+  const { mark, word, spoken } = name.rail;
+  return (
+    <button
+      {...pressAttributes("Bid vote: name")}
+      type="button"
+      aria-label={spoken}
+      aria-current={current ? "true" : undefined}
+      onClick={onLook}
+      onFocus={(event) =>
+        setSaid(event.currentTarget.matches(":focus-visible"))
+      }
+      onBlur={() => setSaid(false)}
+      className={cn(
+        "fr:flex fr:w-full fr:cursor-pointer fr:items-center fr:gap-3 fr:rounded-control fr:border-0 fr:py-1.5 fr:pr-2.5 fr:pl-3 fr:text-left fr:font-sans fr:text-body fr:text-text fr:transition-colors",
+        current
+          ? "fr:bg-accent-subtle-bg"
+          : "fr:bg-transparent fr:hover:bg-fill-hover",
+        FOCUS_CLASS,
+      )}
+    >
+      <span className="fr:min-w-4 fr:text-right fr:text-label fr:text-text-muted fr:tabular-nums">
+        {name.number}
+      </span>
+      <Face size="medium" name={name.name} />
+      <span className="fr:min-w-0 fr:flex-1 fr:truncate fr:font-semibold">
+        {name.name}
+      </span>
+      {mark ? (
+        <HoverWord word={name.outcome} open={said} onOpenChange={setSaid}>
+          <span className="fr:flex">
+            <StatusGlyph status={mark === "passed" ? "done" : "excused"} />
+          </span>
+        </HoverWord>
+      ) : word ? (
+        <span className="fr:text-meta fr:text-text-muted">{word}</span>
+      ) : null}
+    </button>
   );
 }

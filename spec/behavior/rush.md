@@ -112,16 +112,16 @@ Built in #5934 (slice 2 of #5833). The reasoning and the recruitment week they'r
 
 A chapter votes in Frapp on who gets a bid, by its own rules (Paul, 2026-12-22, [#7674](https://github.com/frapplive/Frapp/issues/7674)). This replaced the one-tap support vote and its tally.
 
-- **Starting one** needs `rush:run_vote`. It takes every prospect in a visible Bid ready stage ([§ Stages](#stages)) who isn't closed, hasn't withdrawn and is neither given a bid nor joined, in the board's order. A chapter runs one vote at a time.
-- **In the room,** one name is open at a time. The runner closes it, or skips it without a result, and opens the next. A waiting or skipped name can be opened out of turn, and **Vote again** opens a closed one afresh and replaces its result. The runner ends the vote, or it ends itself 12 hours after it started, and a name not settled by then has no result.
+- **Starting one** needs `rush:run_vote`. It takes every prospect in a visible Bid ready stage ([§ Stages](#stages)) who isn't closed, hasn't withdrawn, is neither given a bid nor joined, and isn't linked to a Frapp account, in the board's order. A chapter runs one vote at a time.
+- **In the room,** one name is open at a time. The runner closes it, or skips it without a result, and opens the next. Skipping a name that has answers in, and voting again, delete those answers, so both ask first. A waiting or skipped name can be opened out of turn, and **Vote again** opens a closed one afresh and replaces its result. The runner ends the vote, or it ends itself 12 hours after it started, and a name not settled by then has no result.
 - **Open until a time,** every name is open at once until then, from 5 minutes to 14 days ahead, or until the runner closes voting early. Each name with quorum gets its result. For the rest the runner keeps voting open another day, with the answers already in, or ends them without a result.
-- **Enter a result** records Passed or Not passed for a vote held outside Frapp, with no counts and no voters. It can't be used while a vote runs.
-- **A name's rules and voters are fixed when it opens.** Its voters are the members who then hold any of the roles that vote, each once, never the prospect. A setting or role changed later counts for names opened later. Someone who leaves the chapter can no longer vote, and still counts in the total.
+- **Enter a result** records Passed or Not passed for a vote held outside Frapp, with no counts and no voters, for the same prospects a vote would take. It can't be used while a vote runs.
+- **A name's rules and voters are fixed when it opens.** Its voters are the members who then hold any of the roles that vote, each once. A setting or role changed later counts for names opened later. Someone who leaves the chapter can no longer vote, and still counts in the total.
 - **Voting asks for no recruitment key,** only a place among a name's voters, so a role that can't open Recruitment can still be asked to vote. A voter answers Yes, No or, where the chapter allows it, Abstain, and can change it until the name closes.
 - **The count** is the database's, in whole numbers.
   - **Quorum** is a share of the name's voters, rounded up: 50% of 47 is 24. An abstain counts toward it. In the room, voting can't close below it.
   - **Passing** is a share of the yes and no votes. 67% is counted as two thirds, so 2 of 3 passes; 50% means more than half, so a tie fails. A name with no yes votes never passes.
-- **A name ends without a result** when, before it is settled, its prospect is closed, withdraws, is marked given a bid or joins. Undoing that doesn't put them back in the same vote.
+- **A name ends without a result** when, before it is settled, its prospect is closed, withdraws, is marked given a bid, joins or is linked to a Frapp account. Undoing that doesn't put them back in the same vote.
 - **While a name is open nobody sees how it is going,** the runner included: only how many have voted, of how many, and their own answer. The same goes for one that closed short of quorum.
 - **Once a name is settled:**
 

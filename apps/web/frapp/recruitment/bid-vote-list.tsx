@@ -80,6 +80,13 @@ export function BidVoteList({
           ) : (
             <Result name={name} />
           );
+          // Beside the answers of whoever runs it; with none, it is the result.
+          const turnout =
+            name.pills && name.line ? (
+              <span className="fr:text-label fr:text-text-muted fr:tabular-nums">
+                {name.line}
+              </span>
+            ) : null;
           const voted = <Voted name={name} counted={asked || !name.hushed} />;
           return (
             <Row
@@ -92,6 +99,7 @@ export function BidVoteList({
                 stacked ? (
                   <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-x-3 fr:gap-y-1">
                     {answer}
+                    {turnout}
                     {voted}
                   </div>
                 ) : undefined
@@ -102,6 +110,7 @@ export function BidVoteList({
                 ) : (
                   <span className="fr:flex fr:items-center fr:gap-4">
                     {voted}
+                    {turnout}
                     {rating}
                     {/* A column, so the ratings before it line up. */}
                     <span className="fr:flex fr:min-w-progress-figure fr:justify-end">

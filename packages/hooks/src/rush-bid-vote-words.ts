@@ -21,6 +21,12 @@ export const RUSH_BID_VOTE_ANSWER_TRACK = "Bid vote answer";
 const members = (count: number) =>
   count === 1 ? "1 member" : `${count} members`;
 
+/** A step's question ends with it when the step can't be taken back. */
+const CANT_UNDO = "This can't be undone.";
+
+const closing = (what: string, short: string | null) =>
+  [`Voting closes on ${what} now.`, short, CANT_UNDO].filter(Boolean).join(" ");
+
 export const RUSH_BID_VOTE_WORDS = {
   title: "Bid vote",
   /** Over the names beside the stage. */
@@ -46,13 +52,13 @@ export const RUSH_BID_VOTE_WORDS = {
   classOf: (year: number) => `Class of ${year}`,
   prospectOf: (owner: string) => `${owner}'s prospect`,
   yourProspect: "Your prospect",
-  ratingFrom: (count: number) => `from ${count}`,
 
   toPass: (percent: number) => `${percent}% to pass`,
+  /** Not only who took part: once a name closes, each person's answer shows. */
   seenBy: {
     nobody: "Anonymous",
-    runner: "Whoever runs it sees who voted",
-    everyone: "Everyone sees who voted",
+    runner: "Whoever runs it sees each vote",
+    everyone: "Everyone sees each vote",
   } satisfies Record<RushBidVoteNamesSeenBy, string>,
 
   quorum: (needed: number) => `Quorum ${needed}`,
@@ -63,15 +69,16 @@ export const RUSH_BID_VOTE_WORDS = {
   passed: "Passed",
   notPassed: "Not passed",
   tooFew: "Too few voted",
+  notOpenYet: "Not open yet",
   skipped: "Skipped",
   noResult: "No result",
 
-  /** "39 yes, 4 no, 1 abstained". */
+  /** "39 yes, 4 no, 1 abstained". A line breaks after a comma, never inside one. */
   count: (yes: number, no: number, abstained = 0) =>
     [
-      `${yes} yes`,
-      `${no} no`,
-      ...(abstained > 0 ? [`${abstained} abstained`] : []),
+      `${yes}\u00a0yes`,
+      `${no}\u00a0no`,
+      ...(abstained > 0 ? [`${abstained}\u00a0abstained`] : []),
     ].join(", "),
   showCount: "Show the count",
   hideCount: "Hide the count",
@@ -103,15 +110,27 @@ export const RUSH_BID_VOTE_WORDS = {
   nobodyReady: "Nobody is Bid ready",
 
   closeTitle: "Close voting?",
-  closeOne: (name: string) =>
-    `Voting closes on ${name} now. This can't be undone.`,
-  closeMany: (names: number) =>
-    `Voting closes on ${names} names now. This can't be undone.`,
+  closeOne: (name: string, short: boolean) =>
+    closing(name, short ? "It's short of quorum." : null),
+  /** `short` is how many of them are under quorum. */
+  closeMany: (names: number, short: number) =>
+    closing(
+      `${names} names`,
+      short === 0
+        ? null
+        : short === names
+          ? "All of them are short of quorum."
+          : `${short} of them ${short === 1 ? "is" : "are"} short of quorum.`,
+    ),
+  skipTitle: (name: string) => `Skip ${name}?`,
+  skipBody: (votes: number) =>
+    `${votes === 1 ? "1 vote is" : `${votes} votes are`} removed. ${CANT_UNDO}`,
+  againTitle: (name: string) => `Vote again on ${name}?`,
+  againBody: "This removes the result. It can't be undone.",
   endTitle: "End the vote?",
-  endOne: (name: string) =>
-    `${name} ends without a result. This can't be undone.`,
+  endOne: (name: string) => `${name} ends without a result. ${CANT_UNDO}`,
   endMany: (names: number) =>
-    `${names} names end without a result. This can't be undone.`,
+    `${names} names end without a result. ${CANT_UNDO}`,
 
   failed: {
     load: "Couldn't load the vote",
@@ -140,18 +159,6 @@ export const RUSH_BID_VOTE_START_WORDS = {
   tooMany: (max: number) => `Over ${max} picked`,
   /** One prospect's Passed and Not passed, for a screen reader. */
   resultOf: (name: string) => `Result for ${name}`,
-  /** What is wrong with a closing time, under its field. */
-  timeProblem: {
-    needed: "Pick a date and time.",
-    soon: (minutes: number) => `Pick a time at least ${minutes} minutes away.`,
-    far: (days: number) => `Pick a time within ${days} days.`,
-  },
-  /** The same, as the held Start's hover word. */
-  timeWord: {
-    needed: "Date and time needed",
-    soon: (minutes: number) => `Under ${minutes} minutes away`,
-    far: (days: number) => `Over ${days} days away`,
-  },
 } as const;
 
 /** "Until 8:00 PM", "Until 8:00 PM tomorrow", "Until 8:00 PM January 3". */

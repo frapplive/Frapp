@@ -19559,7 +19559,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RushBidVoteDto"
+                  "$ref": "#/components/schemas/ClosedRushBidVoteDto"
                 }
               }
             }
@@ -19651,7 +19651,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RushBidVoteDto"
+                  "$ref": "#/components/schemas/ClosedRushBidVoteDto"
                 }
               }
             }
@@ -49034,10 +49034,6 @@
             "type": "string",
             "format": "uuid"
           },
-          "position": {
-            "type": "number",
-            "description": "Their place in the vote, from 1."
-          },
           "round": {
             "type": "number",
             "description": "Goes up by one each time the name is voted on again. A `count` signal is for one round."
@@ -49124,7 +49120,6 @@
           "names_seen_by",
           "id",
           "candidate_id",
-          "position",
           "round",
           "status",
           "display_name",
@@ -49178,7 +49173,7 @@
             "description": "The caller holds `rush:run_vote`."
           },
           "names": {
-            "description": "In the vote’s order. A prospect who is the caller is left out, so `position` can skip one.",
+            "description": "In the vote’s order. A prospect who is the caller is left out.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RushBidVoteNameDto"
@@ -49346,6 +49341,71 @@
           "yes",
           "no",
           "abstain"
+        ]
+      },
+      "ClosedRushBidVoteDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "room",
+              "until",
+              "outside"
+            ],
+            "description": "`room` opens one name at a time; `until` opens all of them and closes at `closes_at`; `outside` is a vote held elsewhere whose results were entered."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "ended"
+            ]
+          },
+          "closes_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When a day vote closes. Null for the other modes."
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "viewer_runs": {
+            "type": "boolean",
+            "description": "The caller holds `rush:run_vote`."
+          },
+          "names": {
+            "description": "In the vote’s order. A prospect who is the caller is left out.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RushBidVoteNameDto"
+            }
+          },
+          "settled_count": {
+            "type": "number",
+            "description": "How many names this close settled. 0 when they had closed already."
+          },
+          "short_count": {
+            "type": "number",
+            "description": "How many names this close left short of quorum."
+          }
+        },
+        "required": [
+          "id",
+          "mode",
+          "status",
+          "closes_at",
+          "started_at",
+          "viewer_runs",
+          "names",
+          "settled_count",
+          "short_count"
         ]
       },
       "InterestFormOptionDto": {

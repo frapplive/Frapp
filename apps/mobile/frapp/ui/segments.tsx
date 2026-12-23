@@ -4,11 +4,13 @@ import { selectionHaptic } from "@/lib/haptics";
 import { color, radius, size, space, text } from "../theme";
 import type { ControlSize } from "./control-size";
 import { pressTag } from "./press-name";
+import { useOnRaised } from "./surface";
 import { touchReach } from "./touch";
 
 /**
  * The boards' segment (`.seg`), in its three jobs, named as web names them.
- * One drawing: a rounded track, the current segment on the held grey. Never
+ * One drawing: a rounded track, the current segment on the held grey, or on
+ * a lighter fill on a raised surface, where that grey is the track's. Never
  * the chapter's colour: a view is not a selection of a thing (Paul,
  * 2026-12-01, #6445).
  *
@@ -80,6 +82,7 @@ function Segments<T extends string>({
   /** A press on the held answer reaches `onChange` too, which clears it. */
   clearable?: boolean;
 }) {
+  const heldFill = useOnRaised() ? styles.heldOnRaised : styles.held;
   return (
     <View
       accessibilityRole={role}
@@ -126,7 +129,7 @@ function Segments<T extends string>({
               step === "base" && styles.segmentBase,
               stretch && styles.segmentStretch,
               stretch && byWords && styles.segmentByWords,
-              held && styles.held,
+              held && heldFill,
               held && tone === "ok" && styles.heldOk,
               held && tone === "warn" && styles.heldWarn,
               pressed && !held && styles.pressed,
@@ -325,6 +328,7 @@ const styles = StyleSheet.create({
   segmentStretch: { flex: 1, paddingHorizontal: space[1] },
   segmentByWords: { flexGrow: 1, flexShrink: 1, flexBasis: "auto" },
   held: { backgroundColor: color.held },
+  heldOnRaised: { backgroundColor: color.fillActive },
   heldOk: { backgroundColor: color.okWash },
   heldWarn: { backgroundColor: color.warnWash },
   pressed: { backgroundColor: color.fillHover },

@@ -3,6 +3,7 @@ import {
   type RushBidState,
   RUSH_CLOSED_REASON_LABELS,
   formatRushRatingAverage,
+  formatRushRatingCount,
   type RushClosedReason,
   type RushStageCategory,
 } from "@repo/validation";
@@ -328,10 +329,7 @@ export function rushRatingSummary(candidate: {
   if (candidate.rating_count === 0 || candidate.rating_average == null) {
     return "No ratings yet";
   }
-  const count = candidate.rating_count;
-  return `★ ${formatRushRatingAverage(candidate.rating_average)} · ${count} ${
-    count === 1 ? "rating" : "ratings"
-  }`;
+  return `★ ${formatRushRatingAverage(candidate.rating_average)} · ${formatRushRatingCount(candidate.rating_count)}`;
 }
 
 /**

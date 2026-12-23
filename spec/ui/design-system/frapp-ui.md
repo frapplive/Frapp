@@ -54,7 +54,7 @@ Where a board draws a heading a few points inside its group, this ruling postdat
   On the phone it is `screenInset`: the gutter, the `Header`'s title or its back button, a `SectionHeader`, a `Field`'s label and error, a hint line, and the border of every group, field, button, switch and bar.
   A sheet's edge is the same inset from the sheet's side, and its title, its search line and its rows start there.
   On web a pane's edge is `panePad`, and a `SectionHeader` starts on it with no inset of its own.
-  A side pane's edge is its own `sidePanePad` (16), because at 364 wide its rows need the room; it fills and takes `panePad` again when a narrow window gives it the whole width. A `PaneHeader`, compact or not, starts its title on its pane's edge, and `PaneBody` and every body a pane draws itself start there too (`paneEdgeClass`, `usePaneEdge`, and `usePaneBleed` for a picture that bleeds to the sides, in `ui/pane.tsx`). The one exception is a header folded tight (#7670), whose title starts 16 in to keep its letters ([#6769](https://github.com/frapplive/Frapp/issues/6769), 2026-12-16).
+  A side pane's edge is its own `sidePanePad` (16), because at 364 wide its rows need the room; it fills and takes `panePad` again when a narrow window gives it the whole width. A `PaneHeader`, compact or not, starts its title on its pane's edge, and `PaneBody` and every body a pane draws itself start there too (`paneEdgeClass`, `usePaneEdge`, and `usePaneBleed` for a picture that bleeds to the sides, in `ui/pane.tsx`). A `PaneBody` too narrow for its pane's own edge takes `tight`, the side pane's 16 (a bid vote's names in a narrow window). The one exception is a header folded tight (#7670), whose title starts 16 in to keep its letters ([#6769](https://github.com/frapplive/Frapp/issues/6769), 2026-12-16).
   A dialog's edge is its own padding.
 - **One inset inside a box.**
   `controlInset` is where the text, or the symbol before it, starts in a `TextField`, a `TextArea`, a `SearchField`, a `Picker`'s pill and a `Row` (and the empty line, the error card and the skeleton that stand in for rows), at every size, on both apps.
@@ -198,7 +198,7 @@ On web it shows under the pointer and on keyboard focus, and a control can also 
 
 - The whole row opens its thing. It keeps at most the one action done most, in the trailing slot.
 - Unread is bold and white, read is grey.
-- The title and the meta line each stay on one line and truncate.
+- The title and the meta line each stay on one line and truncate. A row with `wrap`, such as a settings row, gives each up to two.
 - A row is never wrapped in a card; a `Group` is the edge around a set of rows.
 - A row with a menu opens it by right click or long press. On the phone, `more` also draws its "..." at the row's end, opening the same menu, so a person can see the menu is there; Resources' files and folders, Ask's History and Recruitment's prospect rows carry it (#7900).
 - A `Group` with `look="bare"` has no edge: its rows sit on the screen's background, unruled, and a pressed or current row fills a rounded patch of its own. The phone's Chat tab channels and Messages are drawn this way, as R6Phones' `.ch` rows are (#7834).
@@ -251,7 +251,7 @@ The bar is a drawing; the figure beside it says the progress in words.
 
 ### Stars
 
-`Stars` is a rating to read, never to press: its whole stars lit, the average in figures and how many ratings it is from. `StarFigure` is the same rating in a list: one star and the average.
+`Stars` is a rating to read, never to press: the average in figures, as many stars lit as that figure's whole number ("4.6" lights four), and how many ratings it is from. `StarFigure` is the same rating in a list: one star and the average.
 
 ### AboutMark
 
@@ -326,7 +326,7 @@ Web and the phone draw the same parts, lines and words (`apps/web/frapp/ui/messa
 ### ViewSwitch
 
 A page's views (Schedule, Month, Tasks), in the page's header and nowhere else.
-The current view sits on the held grey, never the chapter's colour.
+The current view sits on the held grey, never the chapter's colour. On the phone, a segment on a sheet, a dialog or a card takes a lighter fill (`useOnRaised`, `ui/surface.ts`), because the held grey is close to that surface's own tone.
 A page with one view draws none, and nothing sits over a list to change what it lists (Paul, 2026-12-01, [#6445](https://github.com/frapplive/Frapp/issues/6445#issuecomment-7301924377)).
 
 ### Tabs
@@ -615,7 +615,7 @@ It fits what is in it, up to 85% of the screen. `height="short"` stands it at 37
 - **The head**: the centred grabber and the `title`, in the one title style, with an optional `meta` line under it. A drag anywhere on the head pulls the sheet, and a drag that closes it lets it go from where the finger left it. On every sheet (form, pick and untitled), the grabber is an accessibility button labelled `Close` (`CONTROL_WORDS.close`) whose `activate` action closes the sheet, with no finger-tap handler so an accidental tap never dismisses it (Material's `BottomSheetDragHandleView` precedent; Paul, 2026-12-19: "The grabber should always allow close"). The title comes first and the way out sits after it, in the same place on every titled sheet. A sheet that isn't a form has a round glass X there: a pick saves as it is tapped, so there is nothing to finish (Paul, 2026-12-17: "Instead of done on info sheets, just show a glass x"; carried to every pick sheet on 2026-12-18 with the lift below). A form has a quiet `Cancel` there, a `LinkButton` in the chapter's colour, and its title takes a second line when it needs one, since a form's title often carries a name ("Mute Jordan Whitfield in #brotherhood"). A form that words its own way out beside its commit ("Not now" on the Frapp Intelligence sheet and the recording ask; "Keep it open" on Say no) passes `cancel={false}` and draws none: two ways of saying no on one sheet, one of which saves an answer, read as a choice nobody explained. So does a step inside a form that has its own way back (the invite's role list, Add photos' channel list): a Cancel beside it would read as leaving the step, and closes the whole sheet. A sheet headed by its own thing (a member, a file, the plus) passes `label` for a screen reader instead.
   _Changed 2026-12-19 (Paul, on #8343's head, which led a form with an outlined Cancel before its title: people read left to right, so they met Cancel before what the sheet is, in a button of a size no other head has; "a quiet chapter accent colored 'Cancel' would be way better", [#8347](https://github.com/frapplive/Frapp/issues/8347))._
   A step inside a sheet (Who can see, over Add to Documents' folders) passes `onStepBack`: a back arrow stands before the title and Android's back takes it, while every other way out still closes the sheet (#8555).
-- **The body**, which scrolls, at the sheet's one 14 pt edge: a field, a line of words, a `Group`, a `SectionHeader` and an `ErrorCard` all start under the title, the last three adding no inset of their own inside it. `edge="flush"` is for rows that reach the sheet's sides and carry the inset inside themselves (a menu's, a picker's, a grid).
+- **The body**, which scrolls, at the sheet's one 14 pt edge: a field, a line of words, a `Group`, a `SectionHeader` and an `ErrorCard` all start under the title, the last three adding no inset of their own inside it. `edge="flush"` is for rows that reach the sheet's sides and carry the inset inside themselves (a menu's, a picker's, a grid). A long list that scrolls by itself is a `SheetList` in a sheet with `scrolls={false}`: it runs to the sheet's bottom edge and can open at a given row.
 - **The foot**: a form's `commit`, one centred main pill with its quiet `options` beside it, as the action bar draws a screen's. It stays outside the scroll and above the keyboard.
 
 A form's `Cancel`, the grabber's `Close` action, a tap outside, a drag down, a screen reader's escape gesture or Android's back closes any sheet; a form passes `changed`, and those ask "Discard your changes?" first when work would be lost. A form that keeps its draft through a close passes `changed={false}`.

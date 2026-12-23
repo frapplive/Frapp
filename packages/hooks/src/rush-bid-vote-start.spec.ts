@@ -69,6 +69,12 @@ describe("bidReadyCandidates", () => {
       ]),
     ).toEqual(["again"]);
   });
+
+  it("leaves out who is linked to a Frapp account, whatever their mark says", () => {
+    expect(
+      ids([at("linked", "ready", 2, { user_id: "u9" }), at("a", "ready", 1)]),
+    ).toEqual(["a"]);
+  });
 });
 
 describe("starting a vote", () => {
@@ -113,17 +119,19 @@ describe("starting a vote", () => {
     });
   });
 
-  it("holds Start on a closing time too soon, too far or half typed", () => {
-    const soon = "Under 5 minutes away";
+  it("holds Start on a closing time gone by, too soon, too far or half typed", () => {
     const today = { date: "2026-11-04" };
     expect(start({ ...today, time: "21:19" })).toMatchObject({
       timeProblem: "Pick a time at least 5 minutes away.",
       disabled: true,
-      why: soon,
+      why: "Under 5 minutes away",
       send: null,
     });
     expect(start({ ...today, time: "21:20" }).disabled).toBe(false);
-    expect(start({ ...today, time: "09:00" }).why).toBe(soon);
+    expect(start({ ...today, time: "09:00" })).toMatchObject({
+      timeProblem: "Pick a time in the future.",
+      why: "Time already passed",
+    });
     expect(start({ date: "2026-11-18", time: "21:15" }).disabled).toBe(false);
     expect(start({ date: "2026-11-18", time: "21:16" })).toMatchObject({
       timeProblem: "Pick a time within 14 days.",
@@ -231,7 +239,7 @@ describe("the words", () => {
 
   it("says why a control is held in a hover word", () => {
     const { offline, nobodyReady, otherOpen, quorumIs } = RUSH_BID_VOTE_WORDS;
-    const { pickResult, tooMany, timeWord } = RUSH_BID_VOTE_START_WORDS;
+    const { pickResult, tooMany } = RUSH_BID_VOTE_START_WORDS;
     for (const word of [
       offline,
       nobodyReady,
@@ -239,9 +247,6 @@ describe("the words", () => {
       quorumIs(24),
       pickResult,
       tooMany(100),
-      timeWord.needed,
-      timeWord.soon(5),
-      timeWord.far(14),
     ]) {
       expect(hoverWordProblem(word), word).toBeNull();
     }

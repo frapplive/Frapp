@@ -5,11 +5,11 @@ import { db, miss } from "../harness.mjs";
 // Postgres resolves unqualified relation names against `pg_temp` FIRST unless
 // `pg_temp` is itself listed in `search_path`. A `security definer` function
 // declared `set search_path = public` therefore reads a caller-created temp table
-// in place of the real one while holding the DEFINER's privileges. Four of the
-// functions this guards are authorization code — `can_read_chat_message` backs
-// chat RLS, and the `realtime_can_read_*_scope` trio gates realtime delivery — so
-// a shadowed read there is an authorization decision made against attacker-
-// supplied rows.
+// in place of the real one while holding the DEFINER's privileges. Some of the
+// functions this guards are authorization code (`can_read_chat_message` backs chat
+// RLS, and the `realtime_can_read_*_scope` family gates realtime delivery), so a
+// shadowed read there is an authorization decision made against attacker-supplied
+// rows.
 //
 // Catalog-driven on purpose. The obvious alternative — grep migration SQL for
 // `security definer` without `pg_temp` — cannot work here: migrations are
@@ -121,6 +121,7 @@ const ACCEPTED_AUTHENTICATED_DEFINERS = [
   "can_read_chat_message",
   "chat_action_is_callers",
   "chat_viewer_has_blocked",
+  "realtime_can_read_bid_vote_scope",
   "realtime_can_read_chapter_scope",
   "realtime_can_read_event_scope",
   "realtime_can_read_user_scope",

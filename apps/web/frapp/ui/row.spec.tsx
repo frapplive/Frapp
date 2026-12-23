@@ -81,19 +81,26 @@ describe("Row", () => {
 });
 
 describe("Row's under", () => {
-  it("puts its controls on a line of their own, across the row (#7674)", () => {
+  it("puts its controls in the title's own column, not under the face (#7674)", () => {
     render(
       <Group>
-        <Row title="Owen" under={<button>Yes</button>} />
-        <Row title="Nico" />
+        <Row
+          lead={<span>Face</span>}
+          title="Owen"
+          trailing={<span>4.5</span>}
+          under={<button>Yes</button>}
+        />
       </Group>,
     );
-    const [owen, nico] = screen.getAllByRole("listitem");
-    expect(owen!.className).toContain("fr:flex-wrap");
-    expect(
-      within(owen!).getByRole("button", { name: "Yes" }).parentElement,
-    ).toHaveClass("fr:basis-full");
-    expect(nico!.className).not.toContain("fr:flex-wrap");
+    const owen = screen.getByRole("listitem");
+    // Beside the face is one column: the title's line, then the controls.
+    const [face, column] = owen.children;
+    expect(face).toHaveTextContent("Face");
+    expect(owen.children).toHaveLength(2);
+    expect([...column!.children].map((line) => line.textContent)).toEqual([
+      "Owen4.5",
+      "Yes",
+    ]);
   });
 });
 

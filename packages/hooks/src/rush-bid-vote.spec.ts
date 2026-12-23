@@ -5,6 +5,7 @@ import {
   bidVoteLeft,
   bidVoteLink,
   bidVoteNamesTabs,
+  bidVoteOpenMoment,
   nextBidVoteName,
   pickBidVoteName,
   rushBidVoteView,
@@ -34,7 +35,6 @@ const namesOf = (...patches: Partial<RushBidVoteName>[]): RushBidVoteName[] =>
     rushBidVoteNameFixture({
       id: `n${at + 1}`,
       candidate_id: `p${at + 1}`,
-      position: at + 1,
       display_name: NAMES[at],
       ...patch,
     }),
@@ -108,8 +108,17 @@ describe("a vote in the room, while a name is open", () => {
     expect(see(room(names)).names.map((name) => name.rail)).toEqual([
       { mark: "passed", word: null, spoken: "Owen Bradley, Passed" },
       { mark: null, word: "Voting", spoken: "Oscar Lindgren, Voting" },
-      { mark: null, word: null, spoken: "Kai Nakamura" },
+      { mark: null, word: null, spoken: "Kai Nakamura, Not open yet" },
     ]);
+  });
+
+  it("says Skipped at the end of a skipped name's row", () => {
+    const skipped = { status: "skipped", viewer_can_answer: false } as const;
+    expect(see(room(namesOf(skipped, {}))).names[0]?.rail).toEqual({
+      mark: null,
+      word: "Skipped",
+      spoken: "Owen Bradley, Skipped",
+    });
   });
 
   it("gives a runner off the voter list the controls and no answers", () => {
@@ -136,8 +145,27 @@ describe("a vote in the room, while a name is open", () => {
         why: null,
         confirm: null,
       },
-      { key: "skip", label: "Skip", step: { do: "skip", nameId: "n2" } },
+      {
+        key: "skip",
+        label: "Skip",
+        step: { do: "skip", nameId: "n2" },
+        confirm: {
+          title: "Skip Oscar Lindgren?",
+          body: "31 votes are removed. This can't be undone.",
+          action: "Skip",
+        },
+      },
     ]);
+  });
+
+  it("asks before a skip only when votes are in", () => {
+    const skip = (voted: number) =>
+      see(room(namesOf({ voted }, AT.waiting), RUNS)).actions[1];
+    expect(skip(1)).toMatchObject({
+      key: "skip",
+      confirm: { body: "1 vote is removed. This can't be undone." },
+    });
+    expect(skip(0)).toMatchObject({ key: "skip", confirm: null });
   });
 
   it("gives a runner who votes both, but no answers on a big screen", () => {
@@ -200,11 +228,11 @@ describe("a vote in the room, while a name is open", () => {
     const seenBy = (names_seen_by: RushBidVoteName["names_seen_by"]) =>
       see(room(namesOf({ names_seen_by }))).chips.seenBy;
     expect(seenBy("runner")).toEqual({
-      label: "Whoever runs it sees who voted",
+      label: "Whoever runs it sees each vote",
       symbol: "people",
     });
     expect(seenBy("everyone")).toEqual({
-      label: "Everyone sees who voted",
+      label: "Everyone sees each vote",
       symbol: "people",
     });
   });
@@ -231,7 +259,7 @@ describe("a vote in the room, between names", () => {
       outcome: "Passed",
       turnout: null,
       pills: null,
-      count: { line: "39 yes, 4 no, 1 abstained" },
+      count: { line: "39\u00a0yes, 4\u00a0no, 1\u00a0abstained" },
       hushed: true,
     });
     expect(view.actions).toMatchObject([
@@ -245,6 +273,11 @@ describe("a vote in the room, between names", () => {
         key: "again",
         label: "Vote again",
         step: { do: "open", nameId: "n1" },
+        confirm: {
+          title: "Vote again on Owen Bradley?",
+          body: "This removes the result. It can't be undone.",
+          action: "Vote again",
+        },
       },
     ]);
   });
@@ -272,6 +305,24 @@ describe("a vote in the room, between names", () => {
     expect(labels(view.actions)).toEqual(["End the vote", "Vote again"]);
     // Every name has its result, so there is nothing to ask about.
     expect(view.actions[0]?.confirm).toBeNull();
+  });
+
+  it("asks before ending over a skipped name, which gets no result", () => {
+    const view = see(
+      room(
+        namesOf(
+          { ...AT.closed, closed_at: closedAt(10) },
+          { status: "skipped", viewer_can_answer: false },
+        ),
+        RUNS,
+      ),
+    );
+    expect(view.actions[0]).toMatchObject({
+      key: "end",
+      confirm: {
+        body: "Oscar Lindgren ends without a result. This can't be undone.",
+      },
+    });
   });
 
   it("shows a voter the result and no count they weren't sent", () => {
@@ -304,19 +355,95 @@ describe("a vote in the room, between names", () => {
     expect(seen("runner")).toMatchObject({
       opensNames: true,
       hushed: true,
-      count: { line: "39 yes, 4 no" },
+      count: { line: "39\u00a0yes, 4\u00a0no" },
     });
     expect(seen("everyone")).toMatchObject({ opensNames: true, hushed: false });
   });
 
   it("starts at the first name, before any is open", () => {
     const view = see(room(namesOf(AT.waiting, AT.waiting), RUNS));
-    expect(view.stage).toMatchObject({ name: "Owen Bradley", turnout: null });
+    expect(view.stage).toMatchObject({
+      name: "Owen Bradley",
+      outcome: "Not open yet",
+      turnout: null,
+    });
     expect(view.chips).toEqual({ pass: null, seenBy: null, until: null });
     expect(labels(view.actions)).toEqual(["Open voting"]);
     expect(view.headerAction?.confirm?.body).toBe(
       "2 names end without a result. This can't be undone.",
     );
+  });
+});
+
+describe("a name that ends without a result while it is open", () => {
+  const GONE = { status: "ended", viewer_can_answer: false } as const;
+  const SKIPPED = { status: "skipped", viewer_can_answer: false } as const;
+  const CLOSED = { ...AT.closed, closed_at: closedAt(10) };
+  const opened = (...patches: Partial<RushBidVoteName>[]) =>
+    bidVoteOpenMoment(room(namesOf(...patches)));
+
+  it("stays up with No result, and the runner goes on from it", () => {
+    const seen = opened(CLOSED, {}, AT.waiting);
+    const vote = room(namesOf(CLOSED, GONE, AT.waiting), RUNS);
+    const view = see(vote, { opened: seen });
+    expect(view.stage).toMatchObject({
+      name: "Oscar Lindgren",
+      outcome: "No result",
+      turnout: null,
+      pills: null,
+    });
+    expect(view.place).toBe("2 of 3");
+    expect(labels(view.actions)).toEqual(["Next, Kai Nakamura"]);
+    expect(labels([view.headerAction!])).toEqual(["End the vote"]);
+    // Someone who opens the page after it ended sees the last result.
+    expect(see(vote).stage?.name).toBe("Owen Bradley");
+  });
+
+  it("does so for the first name of the vote too", () => {
+    const view = see(room(namesOf(GONE, AT.waiting), RUNS), {
+      opened: opened({}, AT.waiting),
+    });
+    expect(view.stage).toMatchObject({
+      name: "Owen Bradley",
+      outcome: "No result",
+    });
+  });
+
+  it("gives way to the next name to open, and to a newer result", () => {
+    const seen = opened(CLOSED, {}, AT.waiting);
+    const shown = (...patches: Partial<RushBidVoteName>[]) =>
+      see(room(namesOf(...patches)), { opened: seen }).stage?.name;
+    expect(shown(CLOSED, GONE, {})).toBe("Kai Nakamura");
+    // The page missed the third name opening: its result is the newer thing.
+    expect(shown(CLOSED, GONE, { ...AT.closed, closed_at: closedAt(30) })).toBe(
+      "Kai Nakamura",
+    );
+  });
+
+  it("leaves End the vote once nobody is waiting", () => {
+    const view = see(room(namesOf(CLOSED, GONE), RUNS), {
+      opened: opened(CLOSED, {}),
+    });
+    expect(view.headerAction).toBeNull();
+    expect(labels(view.actions)).toEqual(["End the vote"]);
+    expect(view.actions[0]?.confirm).toBeNull();
+  });
+
+  it("keeps the last name up when it is skipped, to open or to end the vote", () => {
+    const view = see(room(namesOf(CLOSED, SKIPPED), RUNS), {
+      opened: opened(CLOSED, {}),
+    });
+    expect(view.stage).toMatchObject({
+      name: "Oscar Lindgren",
+      outcome: "Skipped",
+    });
+    expect(view.headerAction).toBeNull();
+    expect(labels(view.actions)).toEqual(["Open voting", "End the vote"]);
+  });
+
+  it("has a moment only while a name is open", () => {
+    expect(opened(CLOSED, AT.waiting)).toBeNull();
+    expect(opened(CLOSED, {})).toBe("n2:1/n1:1");
   });
 });
 
@@ -333,6 +460,7 @@ describe("looking at another name", () => {
     const look = (nameId: string) =>
       see(vote, { pick: pickBidVoteName(vote, nameId) });
     expect(look("n3").stage?.name).toBe("Kai Nakamura");
+    expect(look("n3").stage?.outcome).toBe("Not open yet");
     expect(look("n3").place).toBe("3 of 4");
     expect(look("n3").actions).toMatchObject([
       {
@@ -369,22 +497,16 @@ describe("looking at another name", () => {
 });
 
 describe("nextBidVoteName", () => {
-  const next = (statuses: RushBidVoteName["status"][], from: number) =>
-    nextBidVoteName(namesOf(...statuses.map((status) => ({ status }))), {
-      position: from,
-    })?.position;
+  const next = (statuses: RushBidVoteName["status"][], afterId: string) =>
+    nextBidVoteName(namesOf(...statuses.map((status) => ({ status }))), afterId)
+      ?.id;
 
   it("takes the first waiting after it, else the first waiting at all", () => {
-    expect(next(["closed", "waiting", "waiting"], 1)).toBe(2);
-    expect(next(["waiting", "skipped", "closed", "waiting"], 3)).toBe(4);
-    expect(next(["waiting", "waiting", "closed"], 3)).toBe(1);
+    expect(next(["closed", "waiting", "waiting"], "n1")).toBe("n2");
+    expect(next(["waiting", "skipped", "closed", "waiting"], "n3")).toBe("n4");
+    expect(next(["waiting", "waiting", "closed"], "n3")).toBe("n1");
     // A skipped name isn't offered: it was passed over.
-    expect(next(["skipped", "closed"], 2)).toBeUndefined();
-  });
-
-  it("goes by the vote's order, not the list's", () => {
-    const [a, b, c] = namesOf(AT.closed, AT.waiting, AT.waiting);
-    expect(nextBidVoteName([c!, b!, a!], a!)?.id).toBe("n2");
+    expect(next(["skipped", "closed"], "n2")).toBeUndefined();
   });
 });
 
@@ -417,8 +539,18 @@ describe("a vote over a day", () => {
     // No answers to press, so the row says how far it is.
     expect(view.names[2]).toMatchObject({
       pills: null,
-      line: "0 of 47 have voted",
+      line: "0 of 47 voted",
     });
+  });
+
+  it("gives the runner how many have voted on each row, beside their answers", () => {
+    const view = see(day(names, RUNS));
+    expect(view.names.map((name) => name.line)).toEqual([
+      "31 of 47 voted",
+      "12 of 47 voted",
+      "0 of 47 voted",
+    ]);
+    expect(view.names[0]?.pills).toHaveLength(3);
   });
 
   it("says nothing is left once every name is answered", () => {
@@ -436,11 +568,29 @@ describe("a vote over a day", () => {
       step: { do: "closeDay", voteId: "v1" },
       confirm: {
         title: "Close voting?",
-        body: "Voting closes on 3 names now. This can't be undone.",
+        body: "Voting closes on 3 names now. 2 of them are short of quorum. This can't be undone.",
         action: "Close voting",
       },
     });
     expect(view.actions).toEqual([]);
+  });
+
+  it("says how many names would close short of quorum", () => {
+    const body = (...voted: number[]) =>
+      see(day(namesOf(...voted.map((count) => ({ voted: count }))), RUNS))
+        .headerAction?.confirm?.body;
+    expect(body(31, 24)).toBe(
+      "Voting closes on 2 names now. This can't be undone.",
+    );
+    expect(body(31, 23)).toBe(
+      "Voting closes on 2 names now. 1 of them is short of quorum. This can't be undone.",
+    );
+    expect(body(0, 23)).toBe(
+      "Voting closes on 2 names now. All of them are short of quorum. This can't be undone.",
+    );
+    expect(body(31)).toBe(
+      "Voting closes on Owen Bradley now. This can't be undone.",
+    );
   });
 
   it("stops at its closing time on this clock, before the result is read", () => {
@@ -469,7 +619,7 @@ describe("a vote over a day", () => {
     });
     expect(view.stage?.pills).toHaveLength(3);
     expect(view.headerAction?.confirm?.body).toBe(
-      "Voting closes on Owen Bradley now. This can't be undone.",
+      "Voting closes on Owen Bradley now. It's short of quorum. This can't be undone.",
     );
   });
 
@@ -576,23 +726,25 @@ describe("what a name says of the prospect", () => {
 
   it("gives stars to whoever was sent them", () => {
     expect(about({ rating_average: 4.5, rating_count: 14 })?.rating).toEqual({
-      value: 4.5,
+      lit: 4,
       average: "4.5",
-      from: "from 14",
+      count: "14 ratings",
+    });
+    // The stars follow the figure beside them, not the average behind it.
+    expect(about({ rating_average: 4.96, rating_count: 1 })?.rating).toEqual({
+      lit: 5,
+      average: "5",
+      count: "1 rating",
     });
     expect(about({ rating_average: null, rating_count: 0 })?.rating).toBeNull();
     expect(about({})?.rating).toBeNull();
   });
 });
 
-describe("what a viewer who is a prospect can tell", () => {
-  it("counts the names they were given, never the gap where theirs was", () => {
-    // The API leaves the viewer's own record out, so a position is skipped.
-    const vote = room([
-      rushBidVoteNameFixture({ id: "a", position: 1, ...AT.closed }),
-      rushBidVoteNameFixture({ id: "b", position: 3 }),
-    ]);
-    const view = see(vote);
+describe("a name's number", () => {
+  it("counts the names the viewer was given, in the vote's order", () => {
+    // The API leaves a viewer's own name out, and nothing here shows a gap.
+    const view = see(room(namesOf(AT.closed, {})));
     expect(view.place).toBe("2 of 2");
     expect(view.names.map((name) => name.number)).toEqual([1, 2]);
   });
@@ -697,6 +849,7 @@ describe("the way in", () => {
       bidVoteLink({
         runs: true,
         running: null,
+        fetched: true,
         ready: 3,
         offline: false,
         ...over,
@@ -715,9 +868,14 @@ describe("the way in", () => {
       disabled: true,
       why: "You're offline",
     });
-    expect(link({ running: undefined })).toMatchObject({
+    expect(link({ running: undefined, fetched: false })).toMatchObject({
       disabled: true,
       why: null,
+    });
+    // A read that failed holds nothing.
+    expect(link({ running: undefined })).toMatchObject({
+      opens: "start",
+      disabled: false,
     });
     expect(link({ runs: false })).toBeNull();
     // A voter opens it too, and so does a runner with nobody ready.

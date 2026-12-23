@@ -47,6 +47,7 @@ function draw(over: Partial<Parameters<typeof BidVoteLink>[0]> = {}) {
     <BidVoteLink
       runs
       running={null}
+      fetched
       candidates={READY}
       stages={STAGES}
       hold={null}
@@ -86,6 +87,26 @@ describe("Bid ready's link", () => {
     expect(link).toHaveAccessibleDescription(why);
     await userEvent.click(link);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("Before it is known whether a vote is running", () => {
+  it("holds Start a vote until the first answer, even one that failed", () => {
+    const { rerender } = draw({ fetched: false, running: undefined });
+    const link = () => screen.getByRole("button", { name: "Start a vote" });
+    expect(link()).toBeDisabled();
+    rerender(
+      <BidVoteLink
+        runs
+        running={undefined}
+        fetched
+        candidates={READY}
+        stages={STAGES}
+        hold={null}
+        onOpen={onOpen}
+      />,
+    );
+    expect(link()).toBeEnabled();
   });
 });
 
@@ -218,5 +239,9 @@ describe("The row at the top of Recruitment", () => {
         }),
       ),
     ).toHaveTextContent(/1 left · Closes /);
+    // On a second line in a narrow window, never cut short.
+    expect(screen.getByText(/1 left · Closes /).className).not.toContain(
+      "truncate",
+    );
   });
 });

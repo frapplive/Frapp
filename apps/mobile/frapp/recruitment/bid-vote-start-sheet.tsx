@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type Dispatch, type SetStateAction, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
   useNowDate,
@@ -12,6 +12,7 @@ import {
   bidVoteStartDraft,
   withBidVoteResult,
   type BidVoteResultsDraft,
+  type BidVoteStartDraft,
 } from "@repo/hooks/rush-bid-vote-start";
 import {
   RUSH_BID_VOTE_START_WORDS as WORDS,
@@ -35,7 +36,9 @@ const FIELD_WORDS = { day: WORDS.date, time: WORDS.time };
 /**
  * Start a vote on everybody who is Bid ready (#7674), web's popover as a
  * sheet: in the room, or open until a day and time. Enter a result, for a
- * vote held outside Frapp, is a step in the same sheet.
+ * vote held outside Frapp, is a step in the same sheet. Going between the
+ * two keeps what was picked on each, and closing on either asks before
+ * picked results are lost.
  *
  * Mounted while it is open, so each opening starts afresh.
  */
@@ -51,21 +54,33 @@ export function BidVoteStartSheet({
   onStarted: (voteId: string) => void;
 }) {
   const [entering, setEntering] = useState(false);
+  const [start, setStart] = useState(() => bidVoteStartDraft(new Date()));
+  const [results, setResults] = useState<BidVoteResultsDraft>({});
   const runner = useRushBidVoteRunner({ tell });
   const offline = !useQueryOnline();
   const open = (vote: RushBidVote | null) => {
     if (vote) onStarted(vote.id);
   };
-  const step = { ready, offline, busy: runner.busy, onClose };
+  const step = {
+    ready,
+    offline,
+    busy: runner.busy,
+    changed: Object.keys(results).length > 0,
+    onClose,
+  };
   return entering ? (
     <EnterResults
       {...step}
+      draft={results}
+      onDraft={setResults}
       onBack={() => setEntering(false)}
-      onSave={(results) => void runner.enterResults(results).then(open)}
+      onSave={(what) => void runner.enterResults(what).then(open)}
     />
   ) : (
     <StartVote
       {...step}
+      draft={start}
+      onDraft={setStart}
       onEnterResult={() => setEntering(true)}
       onStart={(what) => void runner.start(what).then(open)}
     />
@@ -76,6 +91,8 @@ type StepProps = {
   ready: readonly RushPipelineCandidate[];
   offline: boolean;
   busy: boolean;
+  /** Results are picked, and closing would lose them. */
+  changed: boolean;
   onClose: () => void;
 };
 
@@ -83,15 +100,19 @@ function StartVote({
   ready,
   offline,
   busy,
+  changed,
   onClose,
+  draft,
+  onDraft,
   onEnterResult,
   onStart,
 }: StepProps & {
+  draft: BidVoteStartDraft;
+  onDraft: (draft: BidVoteStartDraft) => void;
   onEnterResult: () => void;
   onStart: (what: NonNullable<ReturnType<typeof bidVoteStart>["send"]>) => void;
 }) {
   const now = useNowDate();
-  const [draft, setDraft] = useState(() => bidVoteStartDraft(new Date()));
   const start = bidVoteStart(draft, {
     now,
     ready: ready.length,
@@ -103,6 +124,7 @@ function StartVote({
       open
       onClose={onClose}
       title={WORDS.title}
+      changed={changed}
       commit={{
         label: WORDS.start,
         unmet: start.why,
@@ -117,7 +139,7 @@ function StartVote({
         <RadioGroup
           label={WORDS.title}
           value={draft.mode}
-          onChange={(mode) => setDraft({ ...draft, mode })}
+          onChange={(mode) => onDraft({ ...draft, mode })}
         >
           <RadioRow
             value="room"
@@ -141,8 +163,8 @@ function StartVote({
             last={start.days.last}
             anchor={draft.time}
             problem={start.timeProblem}
-            onDate={(date) => setDraft({ ...draft, date })}
-            onTime={(time) => setDraft({ ...draft, time })}
+            onDate={(date) => onDraft({ ...draft, date })}
+            onTime={(time) => onDraft({ ...draft, time })}
           />
         ) : null}
       </View>
@@ -159,16 +181,20 @@ function EnterResults({
   ready,
   offline,
   busy,
+  changed,
   onClose,
+  draft,
+  onDraft,
   onBack,
   onSave,
 }: StepProps & {
+  draft: BidVoteResultsDraft;
+  onDraft: Dispatch<SetStateAction<BidVoteResultsDraft>>;
   onBack: () => void;
   onSave: (
     results: NonNullable<ReturnType<typeof bidVoteResults>["send"]>,
   ) => void;
 }) {
-  const [draft, setDraft] = useState<BidVoteResultsDraft>({});
   const results = bidVoteResults(draft, ready, { offline, busy });
   return (
     <Sheet
@@ -176,7 +202,7 @@ function EnterResults({
       onClose={onClose}
       onStepBack={onBack}
       title={WORDS.enterResult}
-      changed={Object.keys(draft).length > 0}
+      changed={changed}
       commit={{
         label: WORDS.save,
         unmet: results.why,
@@ -201,7 +227,7 @@ function EnterResults({
                 label={WORDS.resultOf(candidate.display_name)}
                 track="Bid vote: enter a result"
                 onChange={(pick) =>
-                  setDraft((current) =>
+                  onDraft((current) =>
                     withBidVoteResult(current, candidate.id, pick === "passed"),
                   )
                 }

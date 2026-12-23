@@ -8,11 +8,11 @@ import {
 import { attachRealtimeChannel } from "@/lib/realtime/supabase-realtime";
 
 /**
- * Web's binding of the chapter's vote on bids, live (#7674;
- * `@repo/hooks/use-rush-bid-vote`, which holds what a signal does): web's
- * Realtime client. Mounted once, by the shell (`shell-live.tsx`).
+ * Web's Realtime client, for the vote on bids' live topics (#7674;
+ * `@repo/hooks/use-rush-bid-vote`, which holds what a signal does): the
+ * chapter's, below, and an open vote's own, which its page joins.
  */
-const attach: RushBidVoteAttach = (topic, configure, options) =>
+export const attachBidVote: RushBidVoteAttach = (topic, configure, options) =>
   attachRealtimeChannel(
     topic,
     (channel) => {
@@ -22,6 +22,7 @@ const attach: RushBidVoteAttach = (topic, configure, options) =>
     options,
   );
 
+/** The chapter's votes, live. Mounted once, by the shell (`shell-live.tsx`). */
 export function useBidVoteLive(enabled: boolean): void {
-  useRushBidVoteLive({ attach, enabled });
+  useRushBidVoteLive({ attach: attachBidVote, enabled });
 }

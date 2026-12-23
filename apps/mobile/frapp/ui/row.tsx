@@ -28,6 +28,7 @@ import { LitWords } from "./lit";
 import { type MenuEntry, useThingMenu } from "./menu";
 import { pressTag } from "./press-name";
 import { SkeletonWords } from "./states";
+import { OnRaised, useOnRaised } from "./surface";
 import { Symbol, type SymbolName } from "./symbol";
 
 /** Which group a row sits in: a bare one rounds its own fills. */
@@ -58,22 +59,25 @@ export function Group({
   const rows = Children.toArray(children);
   const bare = look === "bare";
   const inset = useOwnInset(size.screenInset);
+  const raised = useOnRaised() && bare;
   return (
     <GroupLook.Provider value={look}>
-      <View
-        testID={setting ? settingTestId(setting) : undefined}
-        style={[bare ? null : styles.group, { marginHorizontal: inset }]}
-        accessibilityRole="list"
-      >
-        {rows.map((row, index) => (
-          // The row's own key, so what a row holds (an open menu) stays with
-          // its item when the list reorders.
-          <Fragment key={isValidElement(row) && row.key ? row.key : index}>
-            {index > 0 && !bare ? <View style={styles.rule} /> : null}
-            {row}
-          </Fragment>
-        ))}
-      </View>
+      <OnRaised.Provider value={raised}>
+        <View
+          testID={setting ? settingTestId(setting) : undefined}
+          style={[bare ? null : styles.group, { marginHorizontal: inset }]}
+          accessibilityRole="list"
+        >
+          {rows.map((row, index) => (
+            // The row's own key, so what a row holds (an open menu) stays with
+            // its item when the list reorders.
+            <Fragment key={isValidElement(row) && row.key ? row.key : index}>
+              {index > 0 && !bare ? <View style={styles.rule} /> : null}
+              {row}
+            </Fragment>
+          ))}
+        </View>
+      </OnRaised.Provider>
     </GroupLook.Provider>
   );
 }

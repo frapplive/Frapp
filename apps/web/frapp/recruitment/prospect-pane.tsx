@@ -510,8 +510,8 @@ function ThreadLine({
 
 /**
  * What the chapter voted, with the count for whoever may read it, and a lock
- * unless that is every member. Where the names may be read too, the line opens
- * them.
+ * unless that is every member. Where the names may be read too, the line ends
+ * in people and opens them.
  */
 function VoteLine({
   what,
@@ -522,21 +522,32 @@ function VoteLine({
     Extract<RushThreadLineProps["item"], { kind: "bid" }>["vote"]
   >;
 }) {
+  // Its parts hold together ("4\u00a0no"), so it breaks after a comma alone.
+  // The last part keeps the pictures beside it: one by itself says nothing.
+  const count = vote.count ?? "";
+  const last = count.lastIndexOf(" ") + 1;
+  const pictures = [
+    vote.count && vote.locked ? S.lock : null,
+    vote.opensNames ? S.people : null,
+  ];
   const line = (
     <>
       {what}
-      {vote.count ? (
-        <span className="fr:text-text-muted">
-          {" · "}
-          {vote.count}
-          {vote.locked ? (
-            <S.lock
-              aria-hidden="true"
-              className="fr:ml-1.5 fr:inline fr:size-icon-small fr:align-text-bottom"
-            />
-          ) : null}
+      <span className="fr:text-text-muted">
+        {count ? ` · ${count.slice(0, last)}` : null}
+        <span className="fr:whitespace-nowrap">
+          {count.slice(last)}
+          {pictures.map((Picture, at) =>
+            Picture ? (
+              <Picture
+                key={at}
+                aria-hidden="true"
+                className="fr:ml-1.5 fr:inline fr:size-icon-small fr:align-text-bottom"
+              />
+            ) : null,
+          )}
         </span>
-      ) : null}
+      </span>
     </>
   );
   if (!vote.opensNames) return line;

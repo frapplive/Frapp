@@ -4,6 +4,7 @@ import {
   CONTROL_WORDS,
   moreLabel,
   nothingMatchesLine,
+  rushRatingStars,
   TOAST_UNDO_WORD,
 } from "@repo/validation";
 import { color, radius, size, space, text } from "../theme";
@@ -659,9 +660,9 @@ export function Lists({ say }: { say: Say }) {
         </Stack>
         <Line>
           <Stars
-            value={4.5}
+            lit={rushRatingStars(4.5)}
             average="4.5"
-            from="from 14"
+            count="14 ratings"
             label="Rated 4.5 of 5"
           />
           <StarFigure average="4.5" label="Rated 4.5 of 5" />

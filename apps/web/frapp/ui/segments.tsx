@@ -318,7 +318,8 @@ export function Tabs<T extends string>({
   track?: string;
   /**
    * Off in a small card or a popover: the track is as wide as its words and
-   * centred, and its section sits close under it.
+   * centred, and its section sits close under it. In a card too narrow for
+   * that it keeps to the card, each segment giving up room beside its words.
    */
   stretch?: boolean;
   className?: string;
@@ -330,48 +331,57 @@ export function Tabs<T extends string>({
       onValueChange={(next) => onChange(next as T)}
       className={cn("fr:flex fr:flex-col", gapClass, className)}
     >
-      <RadixTabs.List
-        aria-label={label}
-        className={cn(
-          TRACK_CLASS,
-          TRACK_SIZE_CLASSES.base,
-          "fr:flex",
-          !stretch && "fr:shrink-0 fr:self-center",
-        )}
+      <div
+        className={
+          stretch ? undefined : "fr:flex fr:shrink-0 fr:justify-center fr:px-2"
+        }
       >
-        {tabs.map((tab) => (
-          <RadixTabs.Trigger
-            key={tab.value}
-            {...pressAttributes(`${track ?? label}: ${tab.value}`)}
-            value={tab.value}
-            disabled={tab.disabled}
-            // As the phone reads it: "Tasks, 5", never "Tasks5".
-            aria-label={
-              tab.count === undefined ? undefined : `${tab.label}, ${tab.count}`
-            }
-            className={cn(
-              SEGMENT_CLASS,
-              SEGMENT_SIZE_CLASSES.base,
-              stretch && "fr:min-w-0 fr:flex-1",
-              "fr:bg-transparent fr:text-text-muted fr:hover:text-text fr:data-[state=active]:bg-held fr:data-[state=active]:text-text",
-              FOCUS_CLASS,
-              REACH_CLASS,
-            )}
-          >
-            {tab.label}
-            {tab.count !== undefined ? (
-              <span
-                className={cn(
-                  "fr:tabular-nums",
-                  tab.countTone === "warn" && "fr:text-warn",
-                )}
-              >
-                {tab.count}
-              </span>
-            ) : null}
-          </RadixTabs.Trigger>
-        ))}
-      </RadixTabs.List>
+        <RadixTabs.List
+          aria-label={label}
+          className={cn(
+            TRACK_CLASS,
+            TRACK_SIZE_CLASSES.base,
+            "fr:flex fr:min-w-0",
+          )}
+        >
+          {tabs.map((tab) => (
+            <RadixTabs.Trigger
+              key={tab.value}
+              {...pressAttributes(`${track ?? label}: ${tab.value}`)}
+              value={tab.value}
+              disabled={tab.disabled}
+              // As the phone reads it: "Tasks, 5", never "Tasks5".
+              aria-label={
+                tab.count === undefined
+                  ? undefined
+                  : `${tab.label}, ${tab.count}`
+              }
+              className={cn(
+                SEGMENT_CLASS,
+                SEGMENT_SIZE_CLASSES.base,
+                // Its words stay whole as it narrows, over its own side padding.
+                "fr:min-w-0",
+                stretch && "fr:flex-1",
+                "fr:bg-transparent fr:text-text-muted fr:hover:text-text fr:data-[state=active]:bg-held fr:data-[state=active]:text-text",
+                FOCUS_CLASS,
+                REACH_CLASS,
+              )}
+            >
+              {tab.label}
+              {tab.count !== undefined ? (
+                <span
+                  className={cn(
+                    "fr:tabular-nums",
+                    tab.countTone === "warn" && "fr:text-warn",
+                  )}
+                >
+                  {tab.count}
+                </span>
+              ) : null}
+            </RadixTabs.Trigger>
+          ))}
+        </RadixTabs.List>
+      </div>
       {tabs.map((tab) => (
         <RadixTabs.Content
           key={tab.value}

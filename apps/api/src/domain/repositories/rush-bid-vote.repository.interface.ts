@@ -35,8 +35,10 @@ export type RushBidVoteOpenOutcome = RushBidVoteOutcome<
 export type RushBidVoteSkipOutcome = RushBidVoteOutcome<
   'not_found' | 'ended' | 'wrong_mode' | 'not_open'
 >;
+/** How many names this call settled and left short: 0 of what had closed already. */
 export type RushBidVoteCloseOutcome = RushBidVoteOutcome<
-  'not_found' | 'wrong_mode' | 'ended' | 'not_open' | 'too_few'
+  'not_found' | 'wrong_mode' | 'ended' | 'not_open' | 'too_few',
+  { settled: number; short: number }
 >;
 export type RushBidVoteExtendOutcome = RushBidVoteOutcome<
   'not_found' | 'ended' | 'wrong_mode' | 'nothing_short'

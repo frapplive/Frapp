@@ -128,6 +128,7 @@ import {
   MORE_CARD_WORDS,
 } from "@repo/validation";
 import { color } from "@/frapp/theme";
+import { ProgressBar } from "@/frapp/ui/progress";
 import { drawnText, screenText } from "@/test/screen-text";
 import { MessageRow, type RowKit } from "./message-row";
 
@@ -291,6 +292,23 @@ describe("the sign-up card", () => {
     expect(text()).toContain("2 people signed up");
     // Saturday is full and the viewer doesn't hold it: no tap.
     expect(only("button", "Full: Saturday").props.disabled).toBe(true);
+  });
+
+  it("fills each slot's bar to what is taken, the viewer's own in white", () => {
+    draw(
+      message({
+        kind: "signup",
+        payload: SIGNUP,
+        actions: [claim(VIEWER, ["fri"]), claim("u3", ["sat"])],
+      } as Partial<ChatMessage>),
+    );
+    const bars = tree!.root
+      .findAllByType(ProgressBar)
+      .map(({ props }) => [props.share, props.fill]);
+    expect(bars).toEqual([
+      [0.5, color.text],
+      [1, color.controlMark],
+    ]);
   });
 
   it("claims a slot through the card's answer", () => {

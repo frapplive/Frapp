@@ -1,9 +1,12 @@
 /**
  * The keyboard focus ring every control in the new tree draws: the boards'
  * white ring, clear of the control, only for the keyboard.
+ *
+ * `outline-solid` is what draws it: `outline-none` takes the line's style away
+ * for the widths too, so a width and a colour alone show nothing.
  */
 export const FOCUS_CLASS =
-  "fr:outline-none fr:focus-visible:outline-3 fr:focus-visible:outline-offset-2 fr:focus-visible:outline-focus";
+  "fr:outline-none fr:focus-visible:outline-3 fr:focus-visible:outline-offset-2 fr:focus-visible:outline-focus fr:focus-visible:outline-solid";
 
 /**
  * The reach every small control in the new tree takes (#6940): where the

@@ -138,6 +138,7 @@ vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
       ...state.voting,
     }),
   useSaveRushSettings: () => mutation(state.settingsSave),
+  useRushSettingsSaving: () => null,
   useSaveRushStages: () => mutation(state.stagesSave),
   useCreateRushTag: () => mutation(state.createTag),
   useRenameRushTag: () => mutation(vi.fn()),
@@ -430,12 +431,17 @@ describe("Settings › Chapter › Recruitment", () => {
 
     it("comes first in Rules, one control for each rule", () => {
       render(<RecruitmentPage />);
-      const heading = screen.getByRole("heading", { name: "Voting on bids" });
-      expect(
-        heading.compareDocumentPosition(
-          screen.getByLabelText("Needs follow-up after (days)"),
-        ) & Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy();
+      // Each card under its own heading, so none reads as part of another.
+      const headings = screen
+        .getAllByRole("heading", { level: 2 })
+        .map((heading) => heading.textContent);
+      const first = headings.indexOf("Voting on bids");
+      expect(first).toBeGreaterThan(-1);
+      expect(headings.slice(first, first + 3)).toEqual([
+        "Voting on bids",
+        "Follow-ups",
+        "Joining",
+      ]);
       expect(pill()).toHaveAccessibleName("Who votes, Member");
       expect(screen.getByLabelText("Quorum (%)")).toHaveValue("50");
       // How many of the three voters that comes to.

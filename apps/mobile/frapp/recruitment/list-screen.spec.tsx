@@ -22,6 +22,7 @@ const state = vi.hoisted(() => ({
   mark: vi.fn(),
   /** The chapter's running vote, as its read answers it. */
   vote: null as RushBidVote | null,
+  voteRead: true,
   askedForVote: null as boolean | null,
   startVote: vi.fn(),
   enterResults: vi.fn(),
@@ -65,7 +66,10 @@ vi.mock("@repo/hooks/use-rush-bid-vote", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-rush-bid-vote")>()),
   useRunningRushBidVote: ({ enabled }: { enabled: boolean }) => {
     state.askedForVote = enabled;
-    return { data: { vote: state.vote } };
+    return {
+      data: state.voteRead ? { vote: state.vote } : undefined,
+      isFetched: state.voteRead,
+    };
   },
   useRushBidVoteRunner: () => ({
     run: vi.fn(),
@@ -101,7 +105,12 @@ import {
   rushStageFixture,
 } from "@repo/hooks/rush-fixtures";
 import { rushPipelineAccess } from "@repo/hooks/rush-pipeline";
-import { RUSH_CLOSED_REASON_LABELS, STATUS_WORDS } from "@repo/validation";
+import {
+  CONTROL_WORDS,
+  RUSH_CLOSED_REASON_LABELS,
+  STATUS_WORDS,
+  UNSAVED_CHANGES_WORDS,
+} from "@repo/validation";
 import {
   RecruitmentListScreen,
   resetRecruitmentViewForTests,
@@ -211,6 +220,7 @@ beforeEach(() => {
   state.pipeline = pipeline();
   state.hold = null;
   state.vote = null;
+  state.voteRead = true;
   state.askedForVote = null;
   state.online = true;
 });
@@ -612,6 +622,7 @@ describe("the chapter's vote on bids (#7674)", () => {
     ["with nobody Bid ready", () => (state.pipeline = pipeline())],
     ["offline", () => (state.online = false)],
     ["while the plan holds writes", () => (state.hold = "Payment past due")],
+    ["before the running vote is read", () => (state.voteRead = false)],
   ])("can't start %s", async (_when, change) => {
     chair();
     change();
@@ -649,6 +660,41 @@ describe("the chapter's vote on bids (#7674)", () => {
     expect(text()).not.toContain("8:00 PM");
     await press(START.start);
     expect(state.startVote).toHaveBeenLastCalledWith({ mode: "room" });
+  });
+
+  it("keeps both steps' picks going back and forth between them", async () => {
+    chair();
+    await draw();
+    await press(/^More for/);
+    await press(START.title);
+    await press(START.room);
+    await press(START.enterResult);
+    const picked = (word: string) =>
+      tree!.root
+        .findAll(
+          (node) =>
+            (node.type as unknown) === "Pressable" &&
+            node.props.accessibilityLabel === word,
+        )
+        .map((node) => node.props.accessibilityState?.checked);
+    await act(async () => find(RUSH_BID_VOTE_WORDS.passed)[0]!.props.onPress());
+    // The sheet's own arrow, drawn over the screen's.
+    const stepBack = () =>
+      act(async () => find(CONTROL_WORDS.back).at(-1)!.props.onPress());
+    const before = picked(RUSH_BID_VOTE_WORDS.passed);
+    expect(before.filter(Boolean)).toHaveLength(1);
+
+    await stepBack();
+    // In the room is still the way picked, so no time is shown.
+    expect(text()).toContain(START.room);
+    expect(text()).not.toContain("8:00 PM");
+    await press(START.enterResult);
+    expect(picked(RUSH_BID_VOTE_WORDS.passed)).toEqual(before);
+
+    // The picks would go with the sheet, so either step asks first.
+    await stepBack();
+    await press(CONTROL_WORDS.cancel);
+    expect(text()).toContain(UNSAVED_CHANGES_WORDS.title);
   });
 
   it("stays open when the vote couldn't start", async () => {

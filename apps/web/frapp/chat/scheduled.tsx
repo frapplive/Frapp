@@ -25,7 +25,7 @@ import {
 } from "@repo/validation";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
-import { DateField } from "../ui/date-field";
+import { DayAndTime } from "../ui/day-and-time";
 import {
   Dialog,
   DialogCancel,
@@ -38,7 +38,6 @@ import { FOCUS_CLASS } from "../ui/focus";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Popover } from "../ui/popover";
 import { S } from "../ui/symbol";
-import { TimeField } from "../ui/time-field";
 import { dismissToast, errorToast, toast } from "../ui/toast";
 import { useComposerMentions } from "./composer-mentions";
 import { FieldChips, fieldChipsStyle } from "./field-chips";
@@ -356,27 +355,16 @@ function EditScheduled({
           ) : null}
         </div>
       </Field>
-      <div className="fr:flex fr:gap-3">
-        <Field label={SCHEDULE_COPY.date} className="fr:flex-1">
-          <DateField
-            value={edit.date || null}
-            min={opened.days.first}
-            max={opened.days.last}
-            onChange={edit.setDate}
-          />
-        </Field>
-        <Field
-          label={SCHEDULE_COPY.time}
-          className="fr:flex-1"
-          error={edit.date && edit.time ? edit.problem : null}
-        >
-          <TimeField
-            value={edit.time || null}
-            onChange={edit.setTime}
-            anchor={opened.parts.time || "09:00"}
-          />
-        </Field>
-      </div>
+      <DayAndTime
+        labels={SCHEDULE_COPY}
+        date={edit.date}
+        time={edit.time}
+        days={opened.days}
+        onDate={edit.setDate}
+        onTime={edit.setTime}
+        anchor={opened.parts.time || "09:00"}
+        problem={edit.problem}
+      />
       {edit.failed ? (
         <p className="fr:m-0 fr:text-meta fr:text-text-muted">
           {SCHEDULE_COPY.sendAtOnce}

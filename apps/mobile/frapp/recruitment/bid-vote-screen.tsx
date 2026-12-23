@@ -2,14 +2,21 @@ import { useState } from "react";
 import { StyleSheet, Text } from "react-native";
 import { useIsFocused } from "expo-router";
 import { useKeepAwake } from "expo-keep-awake";
+import { RUSH_BOARD_WORDS, useCurrentChapter } from "@repo/hooks";
 import type {
   RushBidVoteAction,
   RushBidVoteNameView,
   RushBidVoteView,
 } from "@repo/hooks/rush-bid-vote";
 import { RUSH_BID_VOTE_WORDS as WORDS } from "@repo/hooks/rush-bid-vote-words";
-import { useRushBidVotePage } from "@repo/hooks/use-rush-bid-vote";
+import {
+  useRushBidVotePage,
+  type RushBidVotePage,
+} from "@repo/hooks/use-rush-bid-vote";
+import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
 import { CONTROL_WORDS } from "@repo/validation";
+import { attachBidVote } from "@/lib/notifications/use-bid-vote-live";
+import { useChapterModules, usePaidWriteHold } from "../chat/chapter-modules";
 import { color, size, text } from "../theme";
 import { ActionBar } from "../ui/action-bar";
 import { Button } from "../ui/button";
@@ -18,10 +25,10 @@ import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { Sheet } from "../ui/sheet";
+import { Sheet, SheetList } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "../ui/symbol";
-import { tellAs } from "../ui/toast";
+import { clearFailure, tellAs } from "../ui/toast";
 import { BidVoteList } from "./bid-vote-list";
 import { BidVoteNamesSheet } from "./bid-vote-names-sheet";
 import {
@@ -30,27 +37,45 @@ import {
   type TakeBidVoteAction,
 } from "./bid-vote-stage";
 
-const tell = tellAs("bid-vote-screen: line");
+const FAILURE = "bid-vote-screen: line";
+const tell = tellAs(FAILURE);
 
 /**
  * The chapter's vote on bids (#7674, `spec/behavior/rush.md` § Voting on
  * bids), at `/bid-vote?vote=<id>`: one name filling the screen in the room,
  * or every name in a list for a vote that stays open. Whoever may answer or
  * runs votes can open it, from a push, Needs you, or the row at the top of
- * Recruitment; it needs no way into Recruitment itself.
+ * Recruitment; it needs no way into Recruitment itself. An address with no
+ * vote in it (`voteId` is `null`) reads as a vote that is gone.
  *
  * What it draws is `rushBidVoteView`'s, the same as web's page. A runner's
  * actions are here in the phone's places: the action bar for what the moment
  * is for, the header's menu for ending it.
  */
-export function BidVoteScreen({ voteId }: { voteId: string }) {
+export function BidVoteScreen({ voteId }: { voteId: string | null }) {
   const focused = useIsFocused();
-  const page = useRushBidVotePage({ voteId, tell, onScreen: focused });
+  const chapter = useCurrentChapter();
+  const term = vocab("recruitment", memberViewVocabulary(chapter.data));
+  const modules = useChapterModules();
+  const moduleOff = modules.status === "ready" && !modules.isEnabled("rush");
+  const page = useRushBidVotePage({
+    voteId: moduleOff ? null : voteId,
+    tell,
+    attach: attachBidVote,
+    onScreen: focused,
+  });
   const { view } = page;
-  if (!view) {
+  if (!view || moduleOff) {
     return (
       <Screen header={<Header lead="back" title={WORDS.title} />}>
-        {page.state === "failed" ? (
+        {modules.status === "offline" || modules.status === "error" ? (
+          <ErrorCard
+            title={RUSH_BOARD_WORDS.cantOpen(term)}
+            onRetry={modules.retry}
+          />
+        ) : moduleOff ? (
+          <EmptyLine line={RUSH_BOARD_WORDS.off(term)} />
+        ) : page.state === "failed" ? (
           <ErrorCard title={WORDS.failed.load} onRetry={page.tryAgain} />
         ) : page.state === "missing" ? (
           <EmptyLine line={WORDS.unavailable} />
@@ -81,21 +106,28 @@ function StaysAwake() {
 }
 
 function Vote({
-  view,
+  view: drawn,
   page,
 }: {
   view: RushBidVoteView;
-  page: ReturnType<typeof useRushBidVotePage>;
+  page: RushBidVotePage;
 }) {
+  const { hold } = usePaidWriteHold();
+  const view = hold === null ? drawn : heldBack(drawn, hold);
   const [namesOf, setNamesOf] = useState<string | null>(null);
   const [listing, setListing] = useState(false);
-  const [asking, setAsking] = useState<RushBidVoteAction["key"] | null>(null);
 
+  // What failed is over once somebody presses again.
   const take: TakeBidVoteAction = (action) => {
-    if (action.confirm) setAsking(action.key);
-    else void page.run(action.step);
+    clearFailure(FAILURE);
+    page.ask(action);
+  };
+  const answer: RushBidVotePage["answer"] = (name, choice) => {
+    clearFailure(FAILURE);
+    page.answer(name, choice);
   };
   const { stage } = view;
+  const { asked } = page;
   const bar = bidVoteBarActions(view);
   const [main, ...options] = bar;
   // Ending is the menu's, on a list as in the room.
@@ -111,25 +143,15 @@ function Vote({
     disabled: action.disabled,
     onSelect: () => take(action),
   }));
-  // Read from the vote as it stands, so a name that moved on takes the
-  // question away with it.
-  const asked = [...inMenu, ...view.actions].find(
-    (action) => action.key === asking,
-  );
-
   const body =
     view.layout === "list" ? (
-      <BidVoteList
-        view={view}
-        onAnswer={(name, answer) => page.answer(name, answer)}
-        onNames={setNamesOf}
-      />
+      <BidVoteList view={view} onAnswer={answer} onNames={setNamesOf} />
     ) : stage ? (
       <BidVoteStage
         key={stage.key}
         view={view}
         name={stage}
-        onAnswer={(answer) => page.answer(stage, answer)}
+        onAnswer={(choice) => answer(stage, choice)}
         onAction={take}
         onNames={() => setNamesOf(stage.nameId)}
       />
@@ -196,30 +218,35 @@ function Vote({
           page.look(nameId);
         }}
       />
-      <BidVoteNamesSheet nameId={namesOf} onClose={() => setNamesOf(null)} />
+      <BidVoteNamesSheet
+        of={
+          view.names.find(
+            (name) => name.nameId === namesOf && name.opensNames,
+          ) ?? null
+        }
+        onClose={() => setNamesOf(null)}
+      />
       <Dialog
-        open={asked !== undefined}
-        onClose={() => setAsking(null)}
-        title={asked?.confirm?.title ?? ""}
-        line={asked?.confirm?.body}
+        open={asked !== null}
+        onClose={page.cancel}
+        title={asked?.confirm.title ?? ""}
+        line={asked?.confirm.body}
         track="Bid vote: confirm"
         actions={
           <>
             <Button
               size="base"
               label={CONTROL_WORDS.cancel}
-              onPress={() => setAsking(null)}
+              onPress={page.cancel}
             />
             <Button
               size="base"
               variant="danger"
-              label={asked?.confirm?.action ?? ""}
+              label={asked?.confirm.action ?? ""}
               track={`Bid vote: ${asked?.key} confirmed`}
-              pending={asked?.disabled}
-              onPress={() => {
-                setAsking(null);
-                if (asked) void page.run(asked.step);
-              }}
+              unmet={hold ?? asked?.why}
+              pending={asked?.disabled && asked.why === null}
+              onPress={page.confirm}
             />
           </>
         }
@@ -228,9 +255,24 @@ function Vote({
   );
 }
 
+/** The vote with every runner's control greyed, and why. */
+function heldBack(view: RushBidVoteView, why: string): RushBidVoteView {
+  const held = (action: RushBidVoteAction) => ({
+    ...action,
+    disabled: true,
+    why,
+  });
+  return {
+    ...view,
+    headerAction: view.headerAction && held(view.headerAction),
+    actions: view.actions.map(held),
+  };
+}
+
 /**
  * Everybody in a vote in the room, from its title: where each name stands,
  * and the way to one that was passed over, as web's list beside the stage.
+ * It opens with the name on the stage in view.
  */
 function NameList({
   open,
@@ -247,25 +289,33 @@ function NameList({
   onLook: (nameId: string) => void;
 }) {
   return (
-    <Sheet open={open} onClose={onClose} title={WORDS.bidReady} edge="flush">
-      {names.map((name) => (
-        <Row
-          key={name.nameId}
-          size="compact"
-          lead={<Text style={styles.number}>{name.number}</Text>}
-          title={name.name}
-          label={name.rail.spoken}
-          track="Bid vote: name"
-          current={name.nameId === shown}
-          trailing={standing(name.rail)}
-          onOpen={() => onLook(name.nameId)}
-        />
-      ))}
+    <Sheet
+      scrolls={false}
+      open={open}
+      onClose={onClose}
+      title={WORDS.bidReady}
+      edge="flush"
+    >
+      <SheetList opensAt={names.findIndex(({ nameId }) => nameId === shown)}>
+        {names.map((name) => (
+          <Row
+            key={name.nameId}
+            size="compact"
+            lead={<Text style={styles.number}>{name.number}</Text>}
+            title={name.name}
+            label={name.rail.spoken}
+            track="Bid vote: name"
+            current={name.nameId === shown}
+            trailing={standing(name.rail)}
+            onOpen={() => onLook(name.nameId)}
+          />
+        ))}
+      </SheetList>
     </Sheet>
   );
 }
 
-/** At the end of a name's row: a check, a dash, or "Voting". */
+/** At the end of a name's row: a check, a dash, or a word ("Voting"). */
 function standing({ mark, word }: RushBidVoteNameView["rail"]) {
   if (mark) {
     return mark === "passed" ? (
