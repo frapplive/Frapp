@@ -1,0 +1,66 @@
+# Throwaway (#8872): the name boxes with the real on-screen keyboard. Never merged.
+appId: live.frapp.mobile
+---
+- launchApp:
+    clearState: true
+    permissions:
+      notifications: deny
+- extendedWaitUntil:
+    visible: "Have a password\\?"
+    timeout: 90000
+- tapOn: "Have a password\\?"
+- extendedWaitUntil:
+    visible:
+      id: "sign-in-email"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: "sign-in-email"
+      - eraseText: 40
+      - inputText: "marcus.ellison@example.com"
+      - assertVisible: "marcus.ellison@example.com"
+- tapOn:
+    id: "sign-in-password"
+- inputText: "DemoShowcase!2026"
+- tapOn: "Sign in"
+- waitForAnimationToEnd:
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "Your room"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 1-before
+- tapOn: "Marcus"
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: 2-first-name
+- assertVisible: "First name"
+- assertVisible: "Continue"
+- eraseText: 20
+- inputText: "Rusty"
+- takeScreenshot: 3-first-name-typed
+- pressKey: Enter
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: 4-last-name
+- assertVisible: "Last name"
+- assertVisible: "Continue"
+- eraseText: 20
+- inputText: "Cartwright3"
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: 5-last-name-wrong
+- eraseText: 1
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: 6-last-name-typed
+- assertVisible: "Continue"
+- tapOn: "Your room"
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: 7-keyboard-down
