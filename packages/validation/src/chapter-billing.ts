@@ -35,3 +35,15 @@ export const FRAPP_PRO_PRICES = {
   BillingInterval,
   { cents: number; lookupKey: string }
 >;
+
+/**
+ * The one task Stripe's portal opens on. Without one it opens on its own
+ * page: the card, the receipts and the plan.
+ */
+export const BILLING_PORTAL_FLOWS = [
+  "update_card",
+  "go_yearly",
+  "cancel",
+] as const;
+
+export type BillingPortalFlow = (typeof BILLING_PORTAL_FLOWS)[number];

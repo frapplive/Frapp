@@ -9,6 +9,7 @@ import {
   isEndedSubscription,
   type IBillingProvider,
   type CreateCheckoutParams,
+  type CreateCustomerParams,
   type CreateCustomerPortalParams,
   type CreatePaymentIntentParams,
   type StartSubscriptionParams,
@@ -41,12 +42,31 @@ export class StripeBillingService implements IBillingProvider {
     this.stripe = createStripeClient(secretKey);
   }
 
-  async createCustomer(name: string, email?: string): Promise<string> {
-    const customer = await this.stripe.customers.create({
-      name,
-      ...(email ? { email } : {}),
-    });
+  async createCustomer({
+    chapterId,
+    name,
+    replaces,
+  }: CreateCustomerParams): Promise<string> {
+    const customer = await this.stripe.customers.create(
+      { name, metadata: { chapter_id: chapterId } },
+      // The sweep and a press, or two presses, can make one at once.
+      {
+        idempotencyKey: ['chapter-customer', chapterId, replaces]
+          .filter(Boolean)
+          .join('-'),
+      },
+    );
     return customer.id;
+  }
+
+  /** Where Stripe sends receipts, for a customer that has no email yet. */
+  private async setEmailIfNone(
+    customerId: string,
+    email: string,
+  ): Promise<void> {
+    const customer = await this.stripe.customers.retrieve(customerId);
+    if (customer.deleted || customer.email) return;
+    await this.stripe.customers.update(customerId, { email });
   }
 
   async startSubscription(
@@ -75,18 +95,17 @@ export class StripeBillingService implements IBillingProvider {
   }
 
   async setInterval(
-    subscriptionId: string,
+    subscription: SubscriptionWebhookObject,
     interval: BillingInterval,
   ): Promise<SubscriptionWebhookObject> {
-    const [current, price] = await Promise.all([
-      this.stripe.subscriptions.retrieve(subscriptionId),
-      this.price(interval),
-    ]);
-    return this.stripe.subscriptions.update(subscriptionId, {
-      items: [{ id: current.items.data[0].id, price: price.id }],
+    const price = await this.price(interval);
+    return this.stripe.subscriptions.update(subscription.id, {
+      items: [{ id: subscription.items?.data[0]?.id, price: price.id }],
       // Stripe refuses this setting on a paused subscription, which has
       // nothing to prorate anyway.
-      ...(current.status === 'paused' ? {} : { proration_behavior: 'none' }),
+      ...(subscription.status === 'paused'
+        ? {}
+        : { proration_behavior: 'none' }),
       expand: ['customer'],
     });
   }
@@ -149,6 +168,7 @@ export class StripeBillingService implements IBillingProvider {
 
   async createCheckoutSession(params: CreateCheckoutParams): Promise<string> {
     const price = await this.price(params.interval);
+    await this.setEmailIfNone(params.customerId, params.customerEmail);
     await this.closeOpenCheckouts(params.customerId);
     const session = await this.stripe.checkout.sessions.create({
       mode: 'subscription',
@@ -218,12 +238,7 @@ export class StripeBillingService implements IBillingProvider {
     params: CreateCustomerPortalParams,
   ): Promise<string> {
     if (params.customerEmail) {
-      const customer = await this.stripe.customers.retrieve(params.customerId);
-      if (!customer.deleted && !customer.email) {
-        await this.stripe.customers.update(params.customerId, {
-          email: params.customerEmail,
-        });
-      }
+      await this.setEmailIfNone(params.customerId, params.customerEmail);
     }
     const session = await this.stripe.billingPortal.sessions.create({
       customer: params.customerId,

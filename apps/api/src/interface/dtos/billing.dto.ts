@@ -1,15 +1,13 @@
 import { IsEmail, IsIn, IsOptional, IsUrl } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
-  BILLING_PORTAL_FLOWS,
-  type BillingPortalFlow,
-} from '#domain/adapters/billing.interface';
-import {
   BILLING_INTERVALS,
+  BILLING_PORTAL_FLOWS,
   CHAPTER_BILLING_STARTS,
   FOUNDING_CHAPTER_COUNT,
   SUBSCRIPTION_STATUSES,
   type BillingInterval,
+  type BillingPortalFlow,
   type ChapterBillingStart,
   type SubscriptionStatus,
 } from '@repo/validation';

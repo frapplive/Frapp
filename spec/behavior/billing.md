@@ -20,11 +20,12 @@ Paul's picks of 2026-12-22 and 2026-12-23 (#8877). The price and the offer are i
 ## The chapter subscription
 
 - One Price, one line item, `quantity: 1`. A per-seat or tiered Price would always bill its first tier against a quantity of 1.
-- A sweep opens the subscription a chapter starts with, not the request that makes the chapter, so a chapter can start while Stripe is down. Anything on Plan and billing that needs it opens it first.
+- A sweep opens the subscription a chapter starts with, not the request that makes the chapter, so a chapter can start while Stripe is down. Anything on Plan and billing that needs it opens it first. Both can run at once, so the customer and the subscription are made under a key per chapter, and Stripe answers the second with the first one.
+- Stripe charges at about 6 in the morning in New York, not at midnight. It renews at the same UTC time all year, so a midnight start would fall on the day before once the clocks change.
 - `first_charge_pending` is true from the start until Stripe charges the first time, a pause at the end of the free days included. It is what tells those days from credit given to a chapter that already pays, because Stripe uses the same status for both.
 - Before the first charge a chapter picks monthly or yearly in Frapp, because nothing is charged. After it the switch costs money, so it happens on Stripe's page, which says how much.
-- A new card pays what the chapter owes that day: one paused at the end of its free days starts, and one whose card was declined pays that bill. Stripe does neither by itself, so the webhook does it when the customer's card changes. Another decline leaves the same bill open.
-- The card lives on the Stripe customer, never on the subscription. Checkout saves it on the subscription, which Stripe charges first, so a card changed in the portal later would never be used; it is moved when the checkout completes.
+- A new card pays what the chapter owes that day: one that was paused starts, and one whose card was declined pays that bill. Stripe does neither by itself, so the webhook does it when the customer's card changes. Another decline leaves the same bill open.
+- The card lives on the Stripe customer, never on the subscription. Checkout saves it on the subscription, which Stripe charges first, so a card changed in the portal later would never be used; it is moved when the checkout completes, even when that event arrives late.
 - Checkout is only for a chapter whose subscription ended or never finished, and it opens no free days, so canceling and coming back earns none.
 
 ## Webhook Reliability
@@ -35,7 +36,7 @@ Paul's picks of 2026-12-22 and 2026-12-23 (#8877). The price and the offer are i
 - The event-id claim and the `last_stripe_webhook_at` ordering mark are two separate guards. The mark lets a same-second event through on purpose, so it cannot remove duplicates.
 - The claim on an event id is one statement, because a read followed by a write would let two deliveries both run *(untested: the test runs them one after the other)*.
 - Status changes are written only through the `apply_subscription_webhook` RPC, because its staleness check and its write are one `UPDATE`. A read followed by a write lets two deliveries both win.
-- `invoice.paid` may lift only `past_due` and `incomplete`, decided against the live row, so a payment that races a cancellation cannot un-cancel the chapter.
+- `invoice.paid` may lift only `past_due` and `incomplete`, decided against the live row, so a payment that races a cancellation cannot un-cancel the chapter. The one exception is a canceled chapter whose paid subscription Stripe says is live: it came back through a checkout whose own event is still on its way.
 - Always send `past_due_since` when applying `past_due`, even when it looks like a repeat. The RPC keeps a running clock, and leaving the field out would skip restarting the clock after a concurrent cancel cleared it.
 - A subscription event is matched by `subscription_id` first and `stripe_customer_id` second, because Stripe can deliver it before the checkout that writes the subscription id.
 - Never use the customer match while the chapter's stored subscription is live. After a resubscribe, the old subscription's `deleted` event names the same customer, and following it would cancel the live one.
@@ -54,7 +55,7 @@ Paul's picks of 2026-12-22 and 2026-12-23 (#8877). The price and the offer are i
 
 - `past_due` is refused at checkout like `active`, and sent to the Customer Portal, because the subscription is still live and a second one would bill the chapter twice. A paused subscription is `past_due` too.
 - `canceled` is allowed on purpose. The Portal cannot resume a canceled subscription, so refusing would leave the chapter no way back.
-- Every session opens against the chapter's stored customer, and the checkout parameters have no email field. Stripe makes a new customer for any email it is given, which hides that it is the same chapter. Don't add the field back.
+- Every session opens against the chapter's stored customer, and the session is never given an email. Stripe makes a new customer for any email a session is given, which hides that it is the same chapter. The address goes on the customer instead.
 - When a checkout replaces a different stored subscription, the new one is stored and the swap is logged as an error. Dropping it would hide the subscription that is now billing the chapter.
 
 ## Billing Adapter Pattern
@@ -88,7 +89,7 @@ Paul's picks of 2026-12-22 and 2026-12-23 (#8877). The price and the offer are i
 - A hold nobody settled keeps counting in full after it expires, because the call may have run and been billed.
 - Scripted calls skip the platform cap only, because they cost nothing.
 - Only error-level production issues email Paul, so the 90% alert and a platform-cap refusal must stay errors. The 50% and 75% alerts are warnings on purpose.
-- Caps follow the calendar month in UTC, because `chapters` stores no billing period yet (#3281).
+- Caps follow the calendar month in UTC, not the chapter's billing period (#3281).
 
 ### Abandoned and unanswered calls
 

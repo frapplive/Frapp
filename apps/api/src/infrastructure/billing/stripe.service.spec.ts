@@ -63,19 +63,28 @@ describe('StripeBillingService', () => {
 
   describe('createCustomer', () => {
     it.each([
-      ['with an email', 'test@example.com', { email: 'test@example.com' }],
-      ['without one', undefined, {}],
-    ])('creates one %s', async (_label, email, sent) => {
-      stripeMock.customers = {
-        create: jest.fn().mockResolvedValue({ id: 'cus_123' }),
-      } as any;
+      ['its first one', undefined, 'chapter-customer-ch-1'],
+      ['a replacement', 'cus_gone', 'chapter-customer-ch-1-cus_gone'],
+    ])(
+      'makes %s under one key per chapter, so two at once get the same',
+      async (_label, replaces, idempotencyKey) => {
+        stripeMock.customers = {
+          create: jest.fn().mockResolvedValue({ id: 'cus_123' }),
+        } as any;
 
-      expect(await service.createCustomer('Alpha', email)).toBe('cus_123');
-      expect(stripeMock.customers.create).toHaveBeenCalledWith({
-        name: 'Alpha',
-        ...sent,
-      });
-    });
+        expect(
+          await service.createCustomer({
+            chapterId: 'ch-1',
+            name: 'Alpha',
+            replaces,
+          }),
+        ).toBe('cus_123');
+        expect(stripeMock.customers.create).toHaveBeenCalledWith(
+          { name: 'Alpha', metadata: { chapter_id: 'ch-1' } },
+          { idempotencyKey },
+        );
+      },
+    );
   });
 
   /** Stripe's Prices, as the lookup key filter returns them. */
@@ -91,6 +100,7 @@ describe('StripeBillingService', () => {
     const params: CreateCheckoutParams = {
       chapterId: 'chapter-123',
       customerId: 'cus_existing',
+      customerEmail: 'treasurer@example.com',
       interval: 'month',
       successUrl: 'https://example.com/success',
       cancelUrl: 'https://example.com/cancel',
@@ -99,6 +109,10 @@ describe('StripeBillingService', () => {
 
     beforeEach(() => {
       mockPrices();
+      stripeMock.customers = {
+        retrieve: jest.fn().mockResolvedValue({ email: null }),
+        update: jest.fn(),
+      } as any;
       stripeMock.checkout = {
         sessions: {
           create: jest.fn().mockResolvedValue({ url }),
@@ -254,13 +268,10 @@ describe('StripeBillingService', () => {
       // Stripe refuses the setting on a paused one (seen in test mode).
       ['paused', {}],
     ])('changes the interval of a %s one', async (status, sent) => {
-      (stripeMock.subscriptions.retrieve as jest.Mock).mockResolvedValue({
-        id: 'sub_1',
-        status,
-        items: { data: [{ id: 'si_1' }] },
-      });
-
-      await service.setInterval('sub_1', 'year');
+      await service.setInterval(
+        { id: 'sub_1', status, items: { data: [{ id: 'si_1' }] } },
+        'year',
+      );
 
       expect(stripeMock.subscriptions.update).toHaveBeenCalledWith('sub_1', {
         items: [{ id: 'si_1', price: 'price_for_frapp_pro_yearly' }],

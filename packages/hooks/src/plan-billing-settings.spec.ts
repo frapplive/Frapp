@@ -44,6 +44,7 @@ describe("Plan and billing's rules", () => {
 
   it("banners a lapse only, and never an unresolved status", () => {
     expect(lapseBanner("past_due")).toBe(WORDS.pastDueBanner);
+    expect(lapseBanner("past_due", true)).toBe(WORDS.freeEndedBanner);
     expect(lapseBanner("canceled")).toBe(WORDS.canceledBanner);
     expect(lapseBanner("incomplete")).toBeNull();
     expect(lapseBanner("active")).toBeNull();
@@ -165,6 +166,13 @@ describe("Plan and billing's rules", () => {
       expect(at("active", 31, 7)).toBe("Free until August 31");
       expect(at("active", 1, 8)).toBe("Free period ended August 31");
       expect(at("past_due", 1, 8)).toBe("Free period ended August 31");
+    });
+
+    it("says when a past-due plan that was canceled ends", () => {
+      const canceled = { ...monthly, ends_on: "2027-10-31" };
+      expect(planLines("past_due", canceled, true, now)?.name).toBe(
+        "Ends October 31, 2027",
+      );
     });
 
     it("says nothing for a lapsed plan, or before the terms are read", () => {

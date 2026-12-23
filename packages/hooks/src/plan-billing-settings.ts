@@ -10,6 +10,7 @@ import {
   isBetaOffModule,
   isSubscriptionStatus,
   type BillingInterval,
+  type BillingPortalFlow,
   type ChapterBillingStart,
   type StatusSymbolName,
   type SubscriptionStatus,
@@ -106,6 +107,8 @@ export const PLAN_BILLING_WORDS = {
     "This chapter's subscription is canceled and the chapter is read-only.",
   pastDueBanner:
     "This chapter's subscription is past due. Write actions stay blocked until payment clears.",
+  /** The plan's row already says the free days ended. */
+  freeEndedBanner: "Write actions are blocked until payment clears.",
   more: "More",
   modules: (count: number) => `${count} modules`,
   closeBefore: "To close the chapter for good, write to",
@@ -172,10 +175,15 @@ export function subscriptionStatusSymbol(
 }
 
 /** The one-line lapse banner, at the top of this page only (`4d` note 4). */
-export function lapseBanner(status: SubscriptionStatus | null): string | null {
+export function lapseBanner(
+  status: SubscriptionStatus | null,
+  firstChargePending = false,
+): string | null {
   if (status === "canceled") return PLAN_BILLING_WORDS.canceledBanner;
-  if (status === "past_due") return PLAN_BILLING_WORDS.pastDueBanner;
-  return null;
+  if (status !== "past_due") return null;
+  return firstChargePending
+    ? PLAN_BILLING_WORDS.freeEndedBanner
+    : PLAN_BILLING_WORDS.pastDueBanner;
 }
 
 /** What the chapter's subscription says, off `/v1/billing/status`. */
@@ -218,7 +226,7 @@ export function planLines(
 ): { name: string; meta: string } | null {
   if (!terms) return null;
   const pending = Boolean(terms.first_charge_pending);
-  if (status !== "active" && !(status === "past_due" && pending)) return null;
+  if (status !== "active" && status !== "past_due") return null;
 
   const ends = formatDay(terms.ends_on, now);
   if (ends) {
@@ -227,6 +235,7 @@ export function planLines(
       meta: PLAN_BILLING_WORDS.readOnlyAfter,
     };
   }
+  if (status === "past_due" && !pending) return null;
 
   const interval = terms.billing_interval ?? "month";
   const price = PLAN_BILLING_WORDS.price(interval);
@@ -287,7 +296,7 @@ export function planMeta(input: {
 /** Where in Stripe a press goes: its checkout, or its portal on one task. */
 export type StripeHandoff =
   | { to: "checkout"; interval: BillingInterval }
-  | { to: "portal"; flow?: "update_card" | "go_yearly" | "cancel" };
+  | { to: "portal"; flow?: BillingPortalFlow };
 
 export type PlanAction = {
   /** Checkout asks how to pay first, so the page adds the interval. */
@@ -330,7 +339,7 @@ export function planAction(
   }
   const portal = (
     label: string,
-    flow?: Extract<StripeHandoff, { to: "portal" }>["flow"],
+    flow?: BillingPortalFlow,
     { main = false, ask = null }: { main?: boolean; ask?: string | null } = {},
   ): PlanAction => ({
     to: { to: "portal", ...(flow ? { flow } : {}) },
@@ -487,13 +496,13 @@ export function usePlanBilling(isOffline: boolean, priced: boolean) {
     shownStatus,
     onPaidPlan: status === "active" || status === "past_due",
     /**
-     * The plan holds its shape until something can be said. An `active`
-     * chapter waits for the billing read too, which says whether it is free
-     * or paying, so the row never names one and then the other.
+     * The plan holds its shape until something can be said. A chapter that
+     * holds a subscription waits for the billing read too, which says whether
+     * it is free or paying, so the row never names one and then the other.
      */
     loading:
       (chapterPending && billing.isPending && !billingPaused) ||
-      (status === "active" &&
+      ((status === "active" || status === "past_due") &&
         billing.isPending &&
         billing.fetchStatus === "fetching"),
     /** Both reads failed with nothing to show. */
@@ -508,7 +517,7 @@ export function usePlanBilling(isOffline: boolean, priced: boolean) {
     canManage: can("billing:manage", permissions),
     permissionsKnown: permissionsRead.isSuccess,
     isOffline,
-    banner: pending ? null : lapseBanner(status),
+    banner: lapseBanner(status, terms?.first_charge_pending),
     name: lines?.name ?? planName(status),
     meta: lines?.meta ?? planMeta({ status: shownStatus, pastDueSince }),
     action,
@@ -592,7 +601,10 @@ export function useStripeHandoff() {
         const email = (currentUser.data as { email?: string } | undefined)
           ?.email;
         const result = await portal.mutateAsync({
-          return_url: billingReturnUrl(origin, "returned"),
+          return_url: billingReturnUrl(
+            origin,
+            handoff.flow === "update_card" ? "returned" : "changed",
+          ),
           ...(email ? { customer_email: email } : {}),
           ...(handoff.flow ? { flow: handoff.flow } : {}),
         });

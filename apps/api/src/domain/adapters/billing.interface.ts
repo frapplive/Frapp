@@ -1,4 +1,8 @@
-import { BILLING_INTERVALS, type BillingInterval } from '@repo/validation';
+import {
+  BILLING_INTERVALS,
+  type BillingInterval,
+  type BillingPortalFlow,
+} from '@repo/validation';
 
 export const BILLING_PROVIDER = 'BILLING_PROVIDER';
 
@@ -8,8 +12,8 @@ export interface CreateCheckoutParams {
    * The chapter's existing Stripe customer, which the caller resolves (creating
    * one first if the chapter has none) before ever reaching this adapter.
    *
-   * This is deliberately the *only* way to identify a customer here — there is
-   * no `customerEmail` escape hatch (#929). Letting the adapter fall back to an
+   * This is deliberately the *only* way to identify a customer here (#929).
+   * `customerEmail` is only where its receipts go. Letting the adapter fall back to an
    * email is what made Stripe mint a brand-new Customer on every checkout, so a
    * chapter that already owned a subscription got a second one against a second
    * customer record, and the first was orphaned where nothing in the app could
@@ -17,10 +21,19 @@ export interface CreateCheckoutParams {
    * rather than merely guarded against.
    */
   customerId: string;
+  /** Set on the customer only if it has none. */
+  customerEmail: string;
   successUrl: string;
   cancelUrl: string;
   /** Monthly or yearly, which picks the Price. */
   interval: BillingInterval;
+}
+
+export interface CreateCustomerParams {
+  chapterId: string;
+  name: string;
+  /** The stored customer this Stripe account doesn't have. */
+  replaces?: string;
 }
 
 export interface StartSubscriptionParams {
@@ -29,18 +42,6 @@ export interface StartSubscriptionParams {
   /** Stripe charges, or pauses a chapter with no card, on this date. */
   activeUntil: Date;
 }
-
-/**
- * Where in Stripe's portal a session opens. Without one it opens on the
- * portal's own page: the card, the receipts and the plan.
- */
-export const BILLING_PORTAL_FLOWS = [
-  'update_card',
-  'go_yearly',
-  'cancel',
-] as const;
-
-export type BillingPortalFlow = (typeof BILLING_PORTAL_FLOWS)[number];
 
 export interface CreateCustomerPortalParams {
   customerId: string;
@@ -104,6 +105,7 @@ export interface SubscriptionWebhookObject {
   // subscription (#3281). A Frapp Pro subscription has exactly one.
   items?: {
     data: Array<{
+      id?: string;
       current_period_start?: number;
       current_period_end?: number;
       price?: { recurring?: { interval?: string } | null };
@@ -203,6 +205,8 @@ export interface InvoiceWebhookObject {
    */
   subscription?: string | { id: string } | null;
   customer?: string | { id: string } | null;
+  /** Integer cents. */
+  amount_paid?: number;
 }
 
 /**
@@ -319,7 +323,8 @@ export interface PaymentIntentResult {
 }
 
 export interface IBillingProvider {
-  createCustomer(name: string, email?: string): Promise<string>;
+  /** Asked twice for one chapter at once, it answers with the same customer. */
+  createCustomer(params: CreateCustomerParams): Promise<string>;
   /**
    * Opens a chapter's subscription with no card: nothing is charged until its
    * date, and with still no card then Stripe pauses it instead of billing.
@@ -330,7 +335,7 @@ export interface IBillingProvider {
   ): Promise<SubscriptionWebhookObject>;
   /** Changes how often it pays, with no charge and the date left alone. */
   setInterval(
-    subscriptionId: string,
+    subscription: SubscriptionWebhookObject,
     interval: BillingInterval,
   ): Promise<SubscriptionWebhookObject>;
   /**

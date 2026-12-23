@@ -333,7 +333,35 @@ describe("Plan and billing", () => {
     expect(
       screen.getByRole("button", { name: "Add card" }),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/subscription is past due/)).toBeNull();
+    expect(
+      screen.getByText("Write actions are blocked until payment clears."),
+    ).toBeInTheDocument();
+  });
+
+  it("comes back from receipts and canceling without waiting on a payment", async () => {
+    setStatus("past_due");
+    state.billing.data = {
+      ...FOUNDING,
+      first_charge_pending: false,
+      stripe_customer_id: "cus_1",
+      card_on_file: true,
+    };
+    state.portal.mockResolvedValue({ url: "https://stripe.test/portal" });
+    vi.stubGlobal("location", {
+      ...window.location,
+      assign: vi.fn(),
+      origin: "https://app.test",
+    });
+    render(<BillingPage />);
+    for (const name of ["Receipts", "Cancel plan"]) {
+      await userEvent.click(screen.getByRole("button", { name }));
+      expect(state.portal).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          return_url: "https://app.test/settings?tab=billing&checkout=changed",
+        }),
+      );
+    }
+    vi.unstubAllGlobals();
   });
 
   it("says why the way to pay wasn't saved", async () => {

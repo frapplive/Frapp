@@ -7,7 +7,7 @@ import { ReportedCron } from './reported-cron.decorator';
  * Opens the Stripe subscription of every chapter that has none yet (#8877):
  * one that just started, one that started while Stripe was down, and one from
  * before chapters had them. Two replicas opening the same one get the same
- * subscription back from Stripe. Ticks on one replica don't overlap.
+ * customer and subscription back from Stripe. Ticks on one replica don't overlap.
  */
 @Injectable()
 export class SubscriptionStartSweepService {

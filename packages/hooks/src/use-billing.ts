@@ -6,7 +6,7 @@ import {
   useQueryClient,
   queryOptions,
 } from "@tanstack/react-query";
-import type { BillingInterval } from "@repo/validation";
+import type { BillingInterval, BillingPortalFlow } from "@repo/validation";
 import { useFrappClient, type FrappClient } from "./use-frapp-client";
 import { useActiveChapterId } from "./use-frapp-client";
 
@@ -62,7 +62,7 @@ export function useCreatePortal() {
     mutationFn: async (body: {
       return_url: string;
       customer_email?: string;
-      flow?: "update_card" | "go_yearly" | "cancel";
+      flow?: BillingPortalFlow;
     }) => {
       const { data, error } = await client.POST("/v1/billing/portal", {
         body,

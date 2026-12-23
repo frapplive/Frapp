@@ -7,7 +7,6 @@ import {
   invoiceSubscriptionId,
   isEndedSubscription,
   subscriptionTerms,
-  type BillingPortalFlow,
   type IBillingProvider,
   type WebhookEvent,
   type CheckoutSessionWebhookObject,
@@ -35,12 +34,16 @@ import type { IRoleRepository } from '#domain/repositories/role.repository.inter
 import { STRIPE_WEBHOOK_EVENT_REPOSITORY } from '#domain/repositories/stripe-webhook-event.repository.interface';
 import type { IStripeWebhookEventRepository } from '#domain/repositories/stripe-webhook-event.repository.interface';
 import { SystemRoleKeys } from '#domain/constants/permissions';
-import type { BillingInterval } from '@repo/validation';
+import type { BillingInterval, BillingPortalFlow } from '@repo/validation';
 import { NotificationService } from './notification.service';
 import { ActivationService } from './activation.service';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { toReportableError } from '../../infrastructure/observability/reportable-error';
-import { billingDay, lastBillingDay } from '#domain/utils/billing-day';
+import {
+  billingDay,
+  firstChargeAt,
+  lastBillingDay,
+} from '#domain/utils/billing-day';
 import { pseudonymizeChapterId } from '../../infrastructure/observability/pseudonyms';
 import { reportSwallowed } from '../../infrastructure/observability/report-swallowed';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
@@ -231,7 +234,7 @@ export class BillingService {
     // Stripe needs, and is then charged or paused like any other.
     const activeUntil = new Date(
       Math.max(
-        new Date(chapter.current_period_end).getTime(),
+        firstChargeAt(chapter.current_period_end).getTime(),
         Date.now() + 60 * 60_000,
       ),
     );
@@ -241,7 +244,7 @@ export class BillingService {
         customerId,
         activeUntil,
       });
-    const subscription = await this.withCustomer(chapter, undefined, start);
+    const subscription = await this.withCustomer(chapter, start);
     const claimed = await this.chapterRepo.claimSubscriptionId(
       chapter.id,
       subscription.id,
@@ -261,7 +264,9 @@ export class BillingService {
     let failed = 0;
     for (const chapter of chapters) {
       try {
-        await this.startSubscription(chapter);
+        // Read again: a press may have started it since the list was read.
+        const current = await this.chapterRepo.findById(chapter.id);
+        if (current) await this.startSubscription(current);
       } catch (error) {
         failed += 1;
         reportCaughtFailure(this.logger, {
@@ -295,8 +300,18 @@ export class BillingService {
           'Change how this chapter pays from the billing portal.',
         );
       }
-      const subscription = await this.billingProvider.setInterval(
+      // Asked of Stripe, because the first charge may be made before its
+      // webhook says so here, and a switch after it is not free.
+      const live = await this.billingProvider.getSubscription(
         current.subscription_id,
+      );
+      if (!live || !subscriptionTerms(live).first_charge_pending) {
+        throw new InvalidInputError(
+          'Change how this chapter pays from the billing portal.',
+        );
+      }
+      const subscription = await this.billingProvider.setInterval(
+        live,
         interval,
       );
       return this.billingStatusOf(
@@ -370,23 +385,20 @@ export class BillingService {
       // The customer is resolved *before* the session and always passed down.
       // The adapter has no email fallback (#929), so there is no path on which
       // Stripe mints a Customer of its own.
-      checkoutUrl = await this.withCustomer(
-        chapter,
-        input.customerEmail,
-        async (customerId) => {
-          // Another officer may have just paid, before the webhook says so here.
-          if (await this.billingProvider.hasLiveSubscription(customerId)) {
-            throw new InvalidInputError(ALREADY_SUBSCRIBED);
-          }
-          return this.billingProvider.createCheckoutSession({
-            chapterId: input.chapterId,
-            customerId,
-            interval: input.interval,
-            successUrl: input.successUrl,
-            cancelUrl: input.cancelUrl,
-          });
-        },
-      );
+      checkoutUrl = await this.withCustomer(chapter, async (customerId) => {
+        // Another officer may have just paid, before the webhook says so here.
+        if (await this.billingProvider.hasLiveSubscription(customerId)) {
+          throw new InvalidInputError(ALREADY_SUBSCRIBED);
+        }
+        return this.billingProvider.createCheckoutSession({
+          chapterId: input.chapterId,
+          customerId,
+          customerEmail: input.customerEmail,
+          interval: input.interval,
+          successUrl: input.successUrl,
+          cancelUrl: input.cancelUrl,
+        });
+      });
     } catch (error) {
       if (error instanceof InvalidInputError) throw error;
       throw this.stripeUnavailable(
@@ -424,12 +436,11 @@ export class BillingService {
    */
   private async withCustomer<T>(
     chapter: Chapter,
-    email: string | undefined,
     call: (customerId: string) => Promise<T>,
   ): Promise<T> {
     const stored = chapter.stripe_customer_id;
     if (!stored) {
-      return call(await this.mintAndPersistCustomer(chapter, email));
+      return call(await this.mintAndPersistCustomer(chapter));
     }
     try {
       return await call(stored);
@@ -439,18 +450,19 @@ export class BillingService {
         `Stored Stripe customer ${stored} is unknown on this Stripe account; clearing and minting a replacement for chapter ${chapter.id}`,
       );
       await this.chapterRepo.update(chapter.id, { stripe_customer_id: null });
-      return call(await this.mintAndPersistCustomer(chapter, email));
+      return call(await this.mintAndPersistCustomer(chapter, stored));
     }
   }
 
   private async mintAndPersistCustomer(
     chapter: Chapter,
-    email: string | undefined,
+    replaces?: string,
   ): Promise<string> {
-    const customerId = await this.billingProvider.createCustomer(
-      chapter.name,
-      email,
-    );
+    const customerId = await this.billingProvider.createCustomer({
+      chapterId: chapter.id,
+      name: chapter.name,
+      replaces,
+    });
     await this.chapterRepo.update(chapter.id, {
       stripe_customer_id: customerId,
     });
@@ -487,7 +499,7 @@ export class BillingService {
       if (input.flow && !chapter.subscription_id) {
         throw new InvalidInputError('Chapter has no subscription to change.');
       }
-      return await this.billingProvider.createCustomerPortalSession({
+      const url = await this.billingProvider.createCustomerPortalSession({
         customerId: chapter.stripe_customer_id,
         customerEmail: input.customerEmail,
         returnUrl: input.returnUrl,
@@ -500,6 +512,12 @@ export class BillingService {
             }
           : {}),
       });
+      // Adding the first card is how a chapter that starts with a
+      // subscription sets out to pay (funnel step 6).
+      if (input.flow === 'update_card' && chapter.first_charge_pending) {
+        await this.activation.record(chapter.id, 'activation-checkout-started');
+      }
+      return url;
     } catch (error) {
       if (error instanceof InvalidInputError) throw error;
       throw this.stripeUnavailable(
@@ -652,6 +670,25 @@ export class BillingService {
       return;
     }
 
+    // The session doesn't carry the plan or its dates, and the event that does
+    // (`customer.subscription.created`) can arrive after this one and be
+    // dropped as older. So they are read from Stripe; when it can't answer,
+    // this fails and Stripe sends the event again. The card is moved here,
+    // before anything is dropped as old, because no other event moves it.
+    let subscription: SubscriptionWebhookObject | null = null;
+    if (subscriptionId) {
+      subscription = await this.billingProvider.getSubscription(subscriptionId);
+      if (!subscription || isEndedSubscription(subscription.status)) {
+        this.logger.warn(
+          `Chapter ${chapterId} completed checkout for subscription ` +
+            `${subscriptionId}, which has already ended; nothing to apply`,
+        );
+        return;
+      }
+      subscription =
+        await this.billingProvider.moveCardToCustomer(subscription);
+    }
+
     // FRA-242: ignore a redelivered/late checkout that predates a newer event
     // (e.g. Stripe retries an old checkout after the API restart cleared the
     // in-memory idempotency set, when the subscription has since moved on).
@@ -712,27 +749,9 @@ export class BillingService {
     const patch: SubscriptionWebhookPatch = {
       subscription_status: 'active',
     };
-    if (subscriptionId) {
-      // The session doesn't carry the plan or its dates, and the event that
-      // does (`customer.subscription.created`) can arrive after this one and
-      // be dropped as older. So they are read from Stripe; when it can't
-      // answer, this fails and Stripe sends the event again.
-      const subscription =
-        await this.billingProvider.getSubscription(subscriptionId);
-      if (!subscription || isEndedSubscription(subscription.status)) {
-        this.logger.warn(
-          `Chapter ${chapterId} completed checkout for subscription ` +
-            `${subscriptionId}, which has already ended; nothing to apply`,
-        );
-        return;
-      }
-      patch.subscription_id = subscriptionId;
-      Object.assign(
-        patch,
-        subscriptionTerms(
-          await this.billingProvider.moveCardToCustomer(subscription),
-        ),
-      );
+    if (subscription) {
+      patch.subscription_id = subscription.id;
+      Object.assign(patch, subscriptionTerms(subscription));
     }
     if (sessionCustomerId) {
       patch.stripe_customer_id = sessionCustomerId;
@@ -1073,11 +1092,10 @@ export class BillingService {
       chapter.subscription_id,
     );
     if (!subscription || isEndedSubscription(subscription.status)) return;
-    const terms = subscriptionTerms(subscription);
-    const owes =
-      subscription.status === 'past_due' ||
-      (subscription.status === 'paused' && terms.first_charge_pending);
-    if (owes && terms.card_on_file) {
+    const owes = ['past_due', 'unpaid', 'paused'].includes(
+      subscription.status ?? '',
+    );
+    if (owes && subscriptionTerms(subscription).card_on_file) {
       subscription = await this.billingProvider.collect(subscription.id);
     }
     const newStatus = this.mapStripeStatus(subscription.status ?? '');
@@ -1130,6 +1148,12 @@ export class BillingService {
     );
     if (!chapter) return;
 
+    // Money moved, whatever order its events arrive in (funnel step 7). The
+    // bill Stripe writes for free days is for nothing, and is not a payment.
+    if ((invoice.amount_paid ?? 0) > 0) {
+      await this.activation.record(chapter.id, 'activation-checkout-completed');
+    }
+
     // FRA-242: a stale invoice payment must not reactivate a chapter whose
     // subscription has since moved to a newer past_due/canceled state.
     if (this.isStaleWebhook(chapter, event, 'invoice.paid')) {
@@ -1148,7 +1172,9 @@ export class BillingService {
       chapter,
       event,
       'invoice.paid',
-      { activate_if: ['past_due', 'incomplete'] },
+      (chapter.subscription_status === 'canceled'
+        ? await this.returnedToPaying(subscriptionId)
+        : null) ?? { activate_if: ['past_due', 'incomplete'] },
     );
     if (!applied) return;
 
@@ -1161,6 +1187,26 @@ export class BillingService {
       // status-change alerts are limited to the subscription updated/deleted paths.
       this.logger.log(`Chapter ${chapter.id} activated via invoice payment`);
     }
+  }
+
+  /**
+   * What to store for a canceled chapter that a payment names: active, where
+   * Stripe says that subscription is live, because it came back through a
+   * checkout whose own event is still on its way. Otherwise null: a last bill
+   * paid on a subscription that is over changes nothing.
+   */
+  private async returnedToPaying(
+    subscriptionId: string,
+  ): Promise<SubscriptionWebhookPatch | null> {
+    const live = await this.billingProvider.getSubscription(subscriptionId);
+    if (!live || this.mapStripeStatus(live.status ?? '') !== 'active') {
+      return null;
+    }
+    return {
+      subscription_status: 'active',
+      past_due_since: null,
+      ...subscriptionTerms(live),
+    };
   }
 
   /**
@@ -1362,6 +1408,7 @@ export class BillingService {
       byCustomer.id,
       subscriptionId,
       byCustomer.subscription_id,
+      subscriptionTerms(current),
     );
     if (claimed) return claimed;
 
