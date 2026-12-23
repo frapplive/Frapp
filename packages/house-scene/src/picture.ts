@@ -1,15 +1,15 @@
-import { isInside, isSmall } from "./camera";
+import { mixHex } from "@repo/color";
+import { doorway, isInside, isSmall } from "./camera";
 import { PAPER, fade } from "./draw/colours";
-import { clamp, ease, lerp, once, span } from "./draw/maths";
+import { clamp, ease, lerp, span } from "./draw/maths";
 import { grainTile } from "./draw/paper";
 import { room } from "./room/room";
 import type { Parts } from "./scene-parts";
 import { garden } from "./street/garden";
 import { ground } from "./street/ground";
-import { house } from "./street/front";
+import { front, house } from "./street/front";
 import { sky } from "./street/sky";
 
-const grain = once(grainTile);
 const DARK = "#0b0614";
 
 /** One picture of wherever you are standing. */
@@ -19,6 +19,7 @@ export function picture(parts: Parts): void {
   const inside = isInside(parts);
   if (inside) {
     room(parts);
+    front(parts, doorway(parts));
     // Dim until its lights are up.
     ctx.fillStyle = fade(
       DARK,
@@ -46,7 +47,8 @@ export function picture(parts: Parts): void {
   ctx.fillStyle = edges;
   ctx.fillRect(0, 0, width, height);
 
-  const tooth = ctx.createPattern(grain(), "repeat");
+  stage.grain ??= grainTile();
+  const tooth = ctx.createPattern(stage.grain, "repeat");
   if (tooth) {
     ctx.save();
     ctx.globalCompositeOperation = "overlay";
@@ -64,7 +66,7 @@ export function picture(parts: Parts): void {
 /** The dark the words are read on. It is part of the picture, so it moves with it. */
 function shade({ stage, state }: Parts, inside: boolean): void {
   const { ctx, width, height } = stage;
-  const { frame, walk, snug } = state;
+  const { frame, walk, short } = state;
   const alpha = inside
     ? ease.soft(span(walk, 0.64, 0.96))
     : 1 - ease.soft(span(walk + state.dash, 0, 0.24));
@@ -74,21 +76,21 @@ function shade({ stage, state }: Parts, inside: boolean): void {
   const { ground } = PAPER;
   if (frame.left > 0) {
     // Words down the left, on a computer.
-    const across = frame.left + 200;
+    const across = frame.left + 220;
     ctx.fillStyle = stage.linear(
       0,
       0,
       across,
       0,
       [0, fade(ground, 0.86)],
-      [0.4, fade(ground, 0.86)],
-      [0.66, fade(ground, 0.5)],
+      [frame.left / across, fade(ground, 0.86)],
+      [(frame.left + 90) / across, fade(ground, 0.46)],
       [1, fade(ground, 0)],
     );
     ctx.fillRect(0, 0, across, height);
   } else {
     const words = height - frame.bottom;
-    const from = words - (inside ? lerp(56, 14, snug) : 74);
+    const from = words - (inside ? lerp(56, 14, short) : 74);
     const deep = Math.max(140, height - from);
     ctx.fillStyle = stage.linear(
       0,
@@ -114,17 +116,18 @@ function flood({ stage, state }: Parts): void {
   const { ctx, width, height } = stage;
   const [x, y] = stage.project([180, 196, 0]);
   const late = span(state.flood, 0.35, 0.9);
+  const corner = Math.hypot(Math.max(x, width - x), Math.max(y, height - y));
   ctx.save();
   ctx.globalAlpha = clamp(state.flood * 1.6);
   ctx.fillStyle = stage.radial(
     x,
     y,
-    lerp(20, height * 1.05, state.flood),
+    lerp(20, corner, state.flood),
     [0, "#fff1cf"],
-    [0.16, "rgba(255,214,140,.97)"],
-    [0.42, fade("#c9743f", lerp(0.7, 1, late))],
-    [0.72, fade("#4b3b86", lerp(0.6, 1, late))],
-    [1, fade("#1c1530", lerp(0.4, 1, late))],
+    [0.16, fade("#ffd68c", lerp(0.97, 1, late))],
+    [0.42, fade(mixHex("#c9743f", "#dd9450", late), lerp(0.7, 1, late))],
+    [0.72, fade(mixHex("#4b3b86", "#93525a", late), lerp(0.6, 1, late))],
+    [1, fade(mixHex("#1c1530", "#4a2b52", late), lerp(0.4, 1, late))],
   );
   ctx.fillRect(0, 0, width, height);
   ctx.restore();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aim, isInside } from "./camera";
+import { aim, doorway, isInside } from "./camera";
 import { Stage } from "./draw/stage";
 import { SceneState } from "./state";
 import type { HouseRoom } from "./view";
@@ -14,7 +14,11 @@ const SCREENS = [
 /** The way in, in the house's units: between the door's posts, from its arch to its step. */
 const DOORWAY = { left: 164.5, right: 195.5, top: 160, bottom: 200 };
 
-function standing(screen: (typeof SCREENS)[number], state: SceneState): Stage {
+function standing(
+  screen: (typeof SCREENS)[number],
+  state: SceneState,
+  bottom = 150,
+): Stage {
   const stage = new Stage({} as CanvasRenderingContext2D, "Figtree");
   stage.width = screen.width;
   stage.height = screen.height;
@@ -23,12 +27,18 @@ function standing(screen: (typeof SCREENS)[number], state: SceneState): Stage {
   state.frame = {
     top: 60,
     right: 0,
-    bottom: screen.left ? 40 : 150,
+    // As the apps give it: a phone's words never take the whole screen.
+    bottom: screen.left ? 40 : Math.min(bottom, screen.height - 190),
     left: screen.left,
   };
+  stage.elapsed = 1;
   aim({ stage, state, photos: null as never });
   return stage;
 }
+
+const HARDEST = SCREENS.flatMap((screen) =>
+  (["chapter", "council"] as HouseRoom[]).map((room) => ({ ...screen, room })),
+);
 
 describe("the way in", () => {
   it.each(
@@ -65,6 +75,29 @@ describe("the way in", () => {
     },
   );
 
+  it.each(HARDEST)(
+    "leaves the doorway behind little by little on $name, in the $room's room",
+    ({ room, ...screen }) => {
+      let [last, fading] = [1, 0];
+      // The walk is 2.6 seconds: a picture at a time.
+      for (let walk = 0.6; walk < 0.8; walk += 1 / 156) {
+        const state = new SceneState();
+        Object.assign(state, { walk, room, door: 1 });
+        const stage = standing(screen, state);
+        const parts = { stage, state, photos: null as never };
+        // What a sheet standing in the front wall is drawn at.
+        const there = !isInside(parts)
+          ? 1
+          : doorway(parts) * Math.min(1, Math.max(0, (-stage.eye.z - 7) / 14));
+        expect(last - there).toBeLessThan(0.3);
+        if (there > 0 && there < 1) fading++;
+        last = there;
+      }
+      expect(last).toBe(0);
+      expect(fading).toBeGreaterThan(5);
+    },
+  );
+
   it("never steps back", () => {
     let last = -Infinity;
     for (let walk = 0; walk <= 1.0001; walk += 0.01) {
@@ -73,6 +106,73 @@ describe("the way in", () => {
       const { eye } = standing(SCREENS[1]!, state);
       expect(eye.z).toBeGreaterThanOrEqual(last);
       last = eye.z;
+    }
+  });
+});
+
+describe("in the room", () => {
+  const BOTTOMS = [260, 330, 470];
+  /** How big the wall is, with the eye on something or on all of it. */
+  const wall = (
+    screen: (typeof SCREENS)[number],
+    look: Partial<SceneState>,
+    bottom: number,
+  ) => {
+    const state = Object.assign(new SceneState(), { walk: 1 }, look);
+    const stage = standing(screen, state, bottom);
+    return { stage, state, size: stage.scaleAt(300) };
+  };
+
+  it.each(
+    HARDEST.flatMap((screen) =>
+      BOTTOMS.map((bottom) => ({ ...screen, bottom })),
+    ),
+  )(
+    "never backs away from what is typed on $name, in the $room's room, with $bottom of words",
+    ({ bottom, room, ...screen }) => {
+      const whole = wall(screen, { room }, bottom);
+      const closer = wall(
+        screen,
+        { room, look: 1, lookY: 66, lookHeight: 96 },
+        bottom,
+      );
+      expect(closer.size).toBeGreaterThanOrEqual(whole.size - 1e-9);
+    },
+  );
+
+  it("leaves the eye where it is on a computer, where the whole wall is in view", () => {
+    const [whole, closer] = [{}, { look: 1, lookY: 66, lookHeight: 96 }].map(
+      (look) => wall(SCREENS[3]!, look, 0),
+    );
+    expect(closer?.stage.eye).toEqual(whole?.stage.eye);
+  });
+
+  it.each(SCREENS)(
+    "keeps your card clear of the words on $name while its name is typed",
+    (screen) => {
+      const seat = { title: "President", name: "Casey" };
+      const { stage, state } = wall(
+        screen,
+        {
+          room: "council",
+          seat,
+          look: 1,
+          atSeat: 1,
+          lookY: 122,
+          lookHeight: 176,
+        },
+        470,
+      );
+      const [, foot] = stage.project([180, 184, 146]);
+      expect(foot).toBeLessThanOrEqual(screen.height - state.frame.bottom);
+      expect(state.cleared).toBeLessThan(0.01);
+    },
+  );
+
+  it("clears the table away or leaves it, and never rests in between", () => {
+    for (let bottom = 150; bottom < 380; bottom += 5) {
+      const { state } = wall(SCREENS[0]!, { room: "council" }, bottom);
+      expect(state.cleared > 0.99 || state.cleared < 0.01).toBe(true);
     }
   });
 });

@@ -2,6 +2,7 @@ import { mixHex } from "@repo/color";
 import { PAPER, inkOn } from "../draw/colours";
 import { once } from "../draw/maths";
 import { box, cut, sheet } from "../draw/paper";
+import type { Stage } from "../draw/stage";
 import { twoLines } from "../letters";
 import type { Parts } from "../scene-parts";
 import type { HousePerson } from "../view";
@@ -34,7 +35,7 @@ export function onTheWall(parts: Parts): void {
     FRAMES.forEach(({ x, y }, i) => {
       const person = state.people[i] ?? null;
       const hungAt = person?.hungAt ?? state.framesAt + i * 0.045;
-      frame(parts, { x, y, ...FRAME }, i, person, hungAt);
+      frame(parts, { x, y, ...FRAME }, i, person?.id ?? "", person, hungAt);
     });
   yours(parts);
   bunting(parts);
@@ -56,15 +57,26 @@ function school({ stage, state }: Parts): void {
   ctx.fillRect(0, -10.5, 3.4, 21);
   ctx.fillStyle = inkOn(felt);
   ctx.textAlign = "left";
-  ctx.font = stage.font(900, 11);
-  const longest = lines.reduce((a, b) =>
-    ctx.measureText(b).width > ctx.measureText(a).width ? b : a,
-  );
-  const type = stage.fit(longest, 900, two ? 6.6 : 11, two ? 55 : 38);
+  const type = fitAll(stage, lines, 900, two ? 6.6 : 11, two ? 55 : 38);
   lines.forEach((line, i) =>
     ctx.fillText(line, 6.4, type * (two ? (i ? 1.06 : -0.22) : 0.35)),
   );
   ctx.restore();
+}
+
+/** The largest size up to `size` at which every line fits `room`; leaves the font set to it. */
+function fitAll(
+  stage: Stage,
+  lines: string[],
+  weight: number,
+  size: number,
+  room: number,
+): number {
+  const type = Math.min(
+    ...lines.map((line) => stage.fit(line, weight, size, room)),
+  );
+  stage.ctx.font = stage.font(weight, type);
+  return type;
 }
 
 /** The chapter and its year, in brass. */
@@ -74,26 +86,34 @@ function plaque(
 ): void {
   const { ctx } = stage;
   const size = stage.arrive(state.plaqueAt);
+  const lines = twoLines(title);
+  const two = lines.length > 1;
+  /** Half of how tall it is. */
+  const tall = two ? 11.4 : 9.5;
   ctx.save();
   ctx.translate(244, 104);
   ctx.scale(size, size);
   sheet(
     stage,
-    box(-27, -9.5, 54, 19, 2),
+    box(-27, -tall, 54, tall * 2, 2),
     mixHex("#a4823a", PAPER.gold, 0.35 + state.light * 0.5),
     1.4,
     0.4,
   );
   ctx.strokeStyle = "rgba(41,33,9,.4)";
   ctx.lineWidth = 0.5;
-  ctx.stroke(box(-25.2, -7.7, 50.4, 15.4, 1.2));
+  ctx.stroke(box(-25.2, 1.8 - tall, 50.4, tall * 2 - 3.6, 1.2));
   ctx.fillStyle = PAPER.goldInk;
   ctx.textAlign = "center";
-  const type = stage.fit(title, 700, line ? 7 : 8.5, 46);
-  ctx.fillText(title, 0, line ? -0.6 : type * 0.35);
+  const type = fitAll(stage, lines, 700, two ? 5.8 : line ? 7 : 8.5, 46);
+  if (two) {
+    const first = line ? -3.6 : type * 0.35 - 3.2;
+    lines.forEach((part, i) => ctx.fillText(part, 0, first + i * 5.9));
+  } else ctx.fillText(title, 0, line ? -0.6 : type * 0.35);
   if (line) {
-    stage.fit(line, 600, 5.2, 46);
-    ctx.fillText(line, 0, 5.6);
+    // The year is the small print, however long the chapter's name.
+    stage.fit(line, 600, Math.min(5.2, type * 0.82), 46);
+    ctx.fillText(line, 0, two ? 8 : 5.6);
   }
   ctx.restore();
 }
@@ -104,7 +124,7 @@ function yours(parts: Parts): void {
   if (!you) return;
   const { x, y, width, height } = YOURS;
   if (you.photo || (you.initials && !you.waiting)) {
-    frame(parts, YOURS, 0, you, you.hungAt);
+    frame(parts, YOURS, 0, "you", you, you.hungAt);
     return;
   }
   const { ctx, time } = parts.stage;
@@ -125,6 +145,7 @@ function frame(
   { stage, photos }: Parts,
   place: { x: number; y: number; width: number; height: number; edge: number },
   i: number,
+  who: string,
   person: Pick<HousePerson, "initials" | "photo"> | null,
   hungAt: number,
 ): void {
@@ -154,7 +175,7 @@ function frame(
     const inset = edge + 0.8;
     const wide = width - inset * 2;
     const high = height - inset * 2;
-    const photo = photos.of(person);
+    const photo = photos.of(who, person.photo);
     if (photo) ctx.drawImage(photo, inset, inset, wide, high);
     else {
       const paper = stage.tone(-0.25);

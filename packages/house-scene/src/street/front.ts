@@ -36,11 +36,13 @@ const COLUMNS = [126.5, 157.5, 195.5, 226.5];
 const BUSHES = [48, 72, 98, 262, 288, 312];
 const PORCH = 221.6;
 
-const front = once(() => ({
+const shapes = once(() => ({
   roof: cut("M24 101L58 50H302L336 101Z"),
   gable: cut("M118 99L180 56L242 99Z"),
   door: cut("M169 222V178a11 11 0 0 1 22 0V222Z"),
   doorframe: cut("M165 222V178a15 15 0 0 1 30 0V222Z"),
+  /** Everything but the way in. */
+  round: cut("M-900 -900H1300V900H-900ZM169 222V178a11 11 0 0 1 22 0V222Z"),
   lamp: cut("M176.4 117H183.6L185 125H175Z"),
   bushes: (
     [
@@ -60,7 +62,7 @@ const front = once(() => ({
 export function house(parts: Parts): void {
   const { stage, state } = parts;
   const { ctx, tone } = stage;
-  const { roof, gable, door, doorframe, lamp, bushes } = front();
+  const { roof, gable, door, lamp, bushes } = shapes();
 
   flag(parts);
   stage.plane(26, () => {
@@ -81,36 +83,7 @@ export function house(parts: Parts): void {
     }
     sheet(stage, box(56, 47.5, 248, 3.4, 1), PAPER.trimDark, 0.8);
   });
-  stage.plane(0, () => {
-    sheet(
-      stage,
-      box(38, 102, 284, 130),
-      stage.linear(0, 102, 0, 232, PAPER.wall, PAPER.wallLow),
-      2,
-    );
-    ctx.fillStyle = "rgba(8,4,16,.20)";
-    ctx.fillRect(118, 104, 124, 124);
-    sheet(stage, box(38, 152.6, 284, 2.6), "#54467c", 0.6);
-    for (const x of [88, 272]) {
-      sheet(
-        stage,
-        cut(`M${x - 12} 97V70L${x} 58L${x + 12} 70V97Z`),
-        PAPER.wall,
-        1.4,
-      );
-      sheet(
-        stage,
-        cut(
-          `M${x - 15.5} 72L${x} 56L${x + 15.5} 72L${x + 13} 74L${x} 61L${x - 13} 74Z`,
-        ),
-        PAPER.trim,
-        1,
-      );
-    }
-    WINDOWS.forEach((_, i) => pane(parts, i));
-    sheet(stage, box(31, 97.4, 298, 6, 1), PAPER.trim, 1.6, 0.2);
-    sheet(stage, doorframe, PAPER.trim, 1.2, 0.2);
-  });
+  stage.plane(0, () => wall(parts));
 
   stage.through(0, door, () => {
     if (state.door > 0.01) room(parts);
@@ -199,6 +172,55 @@ export function house(parts: Parts): void {
       "rgba(255,170,80,0)",
     ),
   );
+}
+
+/** The front wall, with its windows and the frame round the door. */
+function wall(parts: Parts): void {
+  const { stage } = parts;
+  const { ctx } = stage;
+  sheet(
+    stage,
+    box(38, 102, 284, 130),
+    stage.linear(0, 102, 0, 232, PAPER.wall, PAPER.wallLow),
+    2,
+  );
+  ctx.fillStyle = "rgba(8,4,16,.20)";
+  ctx.fillRect(118, 104, 124, 124);
+  sheet(stage, box(38, 152.6, 284, 2.6), "#54467c", 0.6);
+  for (const x of [88, 272]) {
+    sheet(
+      stage,
+      cut(`M${x - 12} 97V70L${x} 58L${x + 12} 70V97Z`),
+      PAPER.wall,
+      1.4,
+    );
+    sheet(
+      stage,
+      cut(
+        `M${x - 15.5} 72L${x} 56L${x + 15.5} 72L${x + 13} 74L${x} 61L${x - 13} 74Z`,
+      ),
+      PAPER.trim,
+      1,
+    );
+  }
+  WINDOWS.forEach((_, i) => pane(parts, i));
+  sheet(stage, box(31, 97.4, 298, 6, 1), PAPER.trim, 1.6, 0.2);
+  sheet(stage, shapes().doorframe, PAPER.trim, 1.2, 0.2);
+}
+
+/** All that is left of the house on its doorstep: the wall you are walking through, and the open door. */
+export function front(parts: Parts, there: number): void {
+  if (there <= 0) return;
+  const { stage } = parts;
+  const { ctx } = stage;
+  ctx.save();
+  ctx.globalAlpha *= there;
+  stage.plane(0, () => {
+    ctx.clip(shapes().round, "evenodd");
+    wall(parts);
+  });
+  stage.through(0, shapes().door, () => leaf(parts));
+  ctx.restore();
 }
 
 /** A window: its frame, the light in it, the curtains, and sometimes someone. */

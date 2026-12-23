@@ -94,14 +94,24 @@ function lamp({ stage, state }: Parts, x: number): void {
   });
 }
 
+/** The longest name that is written out on a council's flag; a longer one is its initials. */
+const WRITTEN_OUT = 12;
+
 /** The flag of the council this chapter is in. */
 function councilFlag({ stage, state }: Parts, name: string): void {
   const { ctx } = stage;
-  const x = 125;
   const since = stage.time - state.councilAt;
   const up = stage.reduced ? 1 : ease.out(clamp(since / 0.7));
   const open = stage.reduced ? 1 : ease.back(clamp((since - 0.35) / 0.6));
   const wave = Math.sin(stage.time * 1.3) * 0.5;
+  const text =
+    name.length > WRITTEN_OUT
+      ? name.replace(/(\S)\S*\s*/g, "$1").toUpperCase()
+      : name;
+  // Cut to its name, within reason, and stood where it flies clear of the mantel.
+  ctx.font = stage.font(900, 4.4);
+  const long = clamp(ctx.measureText(text).width + 6, 17.5, 26);
+  const x = 125 + 17.5 - long;
   stage.plane(282, () => {
     ctx.translate(0, (1 - up) * 20);
     ctx.globalAlpha *= clamp(since / 0.25);
@@ -109,12 +119,13 @@ function councilFlag({ stage, state }: Parts, name: string): void {
     sheet(stage, box(x - 0.8, 166, 1.6, 54), PAPER.pole, 0.8, 0.2);
     stage.dot(x, 165, 2, PAPER.gold);
     if (open <= 0) return;
+    const [a, b] = [long * 0.34, long * 0.63];
     ctx.translate(x + 0.8, 168);
     ctx.scale(open, 1);
     sheet(
       stage,
       cut(
-        `M0 0C6 ${-1.4 + wave} 11 ${1.6 - wave} 17.5 ${0.3 + wave}L15 ${7 + wave}L17.5 ${13.8 + wave}C11 ${15 - wave} 6 ${12 + wave} 0 13.5Z`,
+        `M0 0C${a} ${-1.4 + wave} ${b} ${1.6 - wave} ${long} ${0.3 + wave}L${long - 2.5} ${7 + wave}L${long} ${13.8 + wave}C${b} ${15 - wave} ${a} ${12 + wave} 0 13.5Z`,
       ),
       "#c9a227",
       1.3,
@@ -122,8 +133,8 @@ function councilFlag({ stage, state }: Parts, name: string): void {
     );
     ctx.fillStyle = PAPER.ink;
     ctx.textAlign = "center";
-    stage.fit(name, 900, 6.8, 13);
-    ctx.fillText(name, 7.7, 9.3);
+    const type = stage.fit(text, 900, 6.8, long - (long > 17.5 ? 6 : 4.5));
+    ctx.fillText(text, (long - 2.1) / 2, 6.9 + type * 0.35);
   });
 }
 

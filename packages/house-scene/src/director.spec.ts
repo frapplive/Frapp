@@ -196,3 +196,62 @@ describe("the room", () => {
     expect(state.accent).toBe("#23636E");
   });
 });
+
+describe("what the room holds", () => {
+  const FULL: HouseView = {
+    ...ROOM,
+    name: "Kappa",
+    things: ["rug", "chairs", "mantel", "lamp", "letter"],
+    frames: true,
+    flags: true,
+    school: "Cyprus-Rhodes",
+  };
+
+  it("is only what the new view says when you walk in from a house that held more", () => {
+    director.show(FULL);
+    director.show({ ...FULL, place: "street" });
+    run(1000);
+    director.show({ ...ROOM, room: "council" });
+    run(4000);
+    expect(state).toMatchObject({
+      walk: 1,
+      rug: 0,
+      chairs: 0,
+      lamp: 0,
+      mantel: 0,
+      letter: 0,
+      frames: 0,
+      flags: 0,
+      school: "",
+    });
+    expect(state.name).toHaveLength(0);
+  });
+
+  it("is all up at once when motion is reduced half way through", () => {
+    director.show(ROOM);
+    run(100);
+    director.show({
+      ...ROOM,
+      name: "Alpha Beta Gamma",
+      frames: true,
+      council: "IFC",
+    });
+    stage.reduce(true);
+    for (const letter of state.name)
+      expect(letter.born).toBeLessThan(stage.time);
+    expect(state.framesAt).toBeLessThan(stage.time);
+    expect(stage.time - state.councilAt).toBeGreaterThan(1);
+  });
+
+  it("doesn't hang your picture again when only its address is new", () => {
+    const you = { initials: "CC", photo: "https://a/1", waiting: false };
+    director.show({ ...ROOM, you });
+    run(100);
+    director.show({ ...ROOM, you: { ...you, photo: "https://a/1?t=2" } });
+    expect(state.you).toMatchObject({ photo: "https://a/1?t=2" });
+    const hungAt = state.you?.hungAt as number;
+    expect(hungAt).toBeLessThan(0);
+    director.show({ ...ROOM, you: { ...you, photo: null } });
+    expect(state.you?.hungAt).toBeGreaterThan(hungAt);
+  });
+});

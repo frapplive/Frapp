@@ -9,6 +9,8 @@ export type Letter = {
   lean: number;
   /** Where it hangs, once it has been placed. */
   at: { x: number; y: number; size: number } | null;
+  /** The line it is on, where changing lines means going up again. */
+  row?: number;
 };
 
 export type FallingLetter = Letter & { fell: number };

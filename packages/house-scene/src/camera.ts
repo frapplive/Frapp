@@ -1,11 +1,12 @@
-import { clamp, ease, lerp, span } from "./draw/maths";
-import { ROOM } from "./room/place";
+import { clamp, closing, ease, lerp, span } from "./draw/maths";
+import { ROOM, SEAT } from "./room/place";
 import type { Parts } from "./scene-parts";
 
 /** The doorstep, just in front of the house. */
 const STEP = -22;
-/** How much of the walk is spent getting to it. */
+/** How much of the walk is spent getting to it, and when the doorway is behind you. */
 const TO_THE_STEP = 0.64;
+const THROUGH = 0.72;
 /** The heights your eye is level with: the door, and the middle of the room's wall. */
 const DOOR = 193;
 const WALL = 132;
@@ -21,15 +22,22 @@ const TALL = { chapter: 172, council: 190, seated: 226 };
  */
 export function aim({ stage, state }: Parts): void {
   const { eye, unit, height } = stage;
-  const { walk, porch, frame, room, dash } = state;
+  const { walk, porch, frame, room, dash, atSeat } = state;
   const { top } = frame;
   const free = Math.max(90, height - frame.bottom - top);
   const within = (scale: number, low: number, high: number) =>
     clamp(scale, low * unit, high * unit);
-  state.snug =
+  state.short =
     room === "council" && walk > 0.99
       ? clamp((190 * unit - free) / (45 * unit))
       : 0;
+  const snug = state.short * (1 - atSeat);
+  // The table and the clock are there or they aren't: half of one is a smudge.
+  state.cleared = lerp(
+    state.cleared,
+    snug > 0.3 ? 1 : 0,
+    closing(stage.elapsed, 10),
+  );
 
   // Outside: the whole house over the words, or up at the porch.
   const whole = 1.13 * houseScale(stage.unit, free);
@@ -45,18 +53,28 @@ export function aim({ stage, state }: Parts): void {
   const tall =
     room === "chapter" ? TALL.chapter : state.seat ? TALL.seated : TALL.council;
   const wall = within((free - 6) / tall, 1, 1.72);
-  const detail = lerp(
-    within(free / state.lookHeight, 1, 1.5),
-    within(free / 78, 0.9, 1.4),
-    state.snug,
+  const detail = Math.max(
+    wall,
+    lerp(
+      within(free / state.lookHeight, 1, 1.5),
+      within(free / 78, 0.9, 1.4),
+      snug,
+    ),
   );
-  const looking = Math.max(state.look, state.snug);
+  // Where the whole wall is as big as the one thing on it would be, the eye stays put.
+  const closer = clamp((detail / wall - 1) / 0.12);
+  const looking = Math.max(state.look * closer, snug);
   const inside = lerp(wall, detail, looking);
-  const roomLevel = lerp(
+  let roomLevel = lerp(
     top + (WALL - ROOM.top) * wall + Math.max(2, (free - tall * wall) * 0.4),
-    top + free / 2 + (WALL - lerp(state.lookY, 73, state.snug)) * inside,
+    top + free / 2 + (WALL - lerp(state.lookY, 73, snug)) * inside,
     looking,
   );
+  // Your card stands nearer than the wall, so it is what the words would cover first.
+  const lens = stage.distanceFor(inside);
+  const card = (inside * lens) / (lens - (ROOM.back - SEAT.z));
+  const lowest = top + free - 10 - (SEAT.y - WALL) * card;
+  if (lowest < roomLevel) roomLevel = lerp(roomLevel, lowest, atSeat);
 
   const steps = ease.inOut(walk);
   eye.z = pace(walk, streetZ, ROOM.back - stage.distanceFor(inside));
@@ -98,6 +116,10 @@ function pace(walk: number, from: number, to: number): number {
   return lerp(STEP, to, ease.out((walk - TO_THE_STEP) / (1 - TO_THE_STEP)));
 }
 
-/** Whether you are through the door, so only the room is drawn. */
-export const isInside = ({ stage, state }: Parts): boolean =>
-  stage.eye.z >= STEP - 0.5 || state.walk > 0.999;
+/** Whether the room is all round you, with nothing of the street left to see. */
+export const isInside = ({ state }: Parts): boolean =>
+  state.walk >= TO_THE_STEP;
+
+/** How much of the doorway is still in front of you: 1 on the step, 0 once you are through. */
+export const doorway = ({ state }: Parts): number =>
+  1 - ease.soft(span(state.walk, TO_THE_STEP, THROUGH));

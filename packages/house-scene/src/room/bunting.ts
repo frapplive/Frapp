@@ -7,6 +7,7 @@ import type { Parts } from "../scene-parts";
 
 /** The middle of the name, on the wall. */
 const MIDDLE = 66;
+/** How far a string hangs down in its middle; less with small letters on it. */
 const SAG = 5;
 /** One line to the next, in letters. */
 const LEADING = 1.56;
@@ -51,20 +52,22 @@ export function bunting(parts: Parts): void {
   const ink = inkOn(tone(0));
   const leading = size * LEADING;
   const top = MIDDLE - (lines.length * leading) / 2;
+  const sag = SAG * Math.min(1, size / 22);
+  // One line to the next they hang alike, so a string's ends never lie on the letters above.
+  const long = Math.max(...lines.map(cells)) * size + 10;
   let count = 0;
   lines.forEach((line, row) => {
-    const width = cells(line) * size;
     const y = top + row * leading;
-    const left = 180 - width / 2;
-    string(stage, 180, y, width + 10);
+    const left = 180 - (cells(line) * size) / 2;
+    string(stage, 180, y, long, sag);
     let x = left;
     for (const word of line) {
       for (const letter of word) {
-        const u = (x + size / 2 - (left - 5)) / (width + 10);
+        const u = (x + size / 2 - (180 - long / 2)) / long;
         const at = place(
           letter,
           x + size / 2,
-          y + SAG * 4 * u * (1 - u),
+          y + sag * 4 * u * (1 - u),
           size,
           stage.elapsed,
         );
@@ -118,7 +121,7 @@ function empty(stage: Stage, alpha: number): void {
   const shape = flagShape(22);
   ctx.save();
   ctx.globalAlpha *= alpha;
-  string(stage, 180, y, 166);
+  string(stage, 180, y, 166, SAG);
   for (let i = 0; i < 7; i++) {
     const u = (i + 0.5) / 7;
     ctx.save();
@@ -154,7 +157,13 @@ function flag(
   ctx.fillText(character.toUpperCase(), 0, size * 0.74);
 }
 
-function string({ ctx }: Stage, x: number, y: number, width: number): void {
+function string(
+  { ctx }: Stage,
+  x: number,
+  y: number,
+  width: number,
+  sag: number,
+): void {
   const [left, right] = [x - width / 2, x + width / 2];
   ctx.strokeStyle = PAPER.cream;
   ctx.lineWidth = 0.8;
@@ -162,7 +171,7 @@ function string({ ctx }: Stage, x: number, y: number, width: number): void {
   ctx.moveTo(left - 3, y - 2);
   for (let i = 0; i <= 20; i++) {
     const u = i / 20;
-    ctx.lineTo(left + width * u, y + SAG * 4 * u * (1 - u));
+    ctx.lineTo(left + width * u, y + sag * 4 * u * (1 - u));
   }
   ctx.lineTo(right + 3, y - 2);
   ctx.stroke();

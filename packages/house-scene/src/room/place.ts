@@ -7,3 +7,6 @@ export const ROOM = {
   back: 300,
   near: 2,
 } as const;
+
+/** The card at your place in a council's room: the top of the table it stands on, and how far in. */
+export const SEAT = { y: 184, z: 146 } as const;

@@ -9,6 +9,8 @@ export type Stop = string | readonly [at: number, colour: string];
 
 /** The lens: how strongly things shrink with distance. */
 const LENS = 500;
+/** Longer than anything waits its turn to go up, and takes to get there, in seconds. */
+const WAITS = 5;
 
 /**
  * The canvas with a camera in front of it. Everything is drawn as flat sheets
@@ -33,6 +35,8 @@ export class Stage {
   /** Seconds since the last picture; 0 for a still. */
   elapsed = 0;
   reduced = false;
+  /** The tooth of the paper, laid over everything. Made again when a phone throws it away. */
+  grain: HTMLCanvasElement | null = null;
 
   constructor(
     public ctx: CanvasRenderingContext2D,
@@ -40,8 +44,16 @@ export class Stage {
     readonly family: string,
   ) {}
 
+  /** The device's own letters stand in for what the family hasn't got, such as Greek. */
   font(weight: number, size: number): string {
-    return `${weight} ${size}px ${this.family}`;
+    return `${weight} ${size}px ${this.family}, system-ui, sans-serif`;
+  }
+
+  /** Less motion, or as much as there was. */
+  reduce(reduced: boolean): void {
+    // Time stands still from here, so what was waiting its turn to go up goes up now.
+    if (reduced && !this.reduced) this.time += WAITS;
+    this.reduced = reduced;
   }
 
   /** One of the house's units in points, `z` away. */

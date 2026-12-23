@@ -1,7 +1,7 @@
 import { aim } from "./camera";
 import { Director } from "./director";
 import { toneOf } from "./draw/colours";
-import { clamp, closing } from "./draw/maths";
+import { type Follower, clamp, closing, follow } from "./draw/maths";
 import { Stage } from "./draw/stage";
 import { Pace } from "./pace";
 import { picture } from "./picture";
@@ -18,12 +18,16 @@ import type {
 
 /** The narrowest free space that is laid out as a computer's. */
 const WIDE = 600;
+/** The narrowest the house is ever drawn for. A window can shrink before the app says what is left free in it. */
+const NARROWEST = 160;
 /** What the walk leaves clear at the bottom, while no words are up. */
 const WALKING = 150;
 /** Standing still, the fire and the leaves need no more than 30 pictures a second. */
 const AT_REST = 1000 / 34;
 /** How long after a command something may still be dropping into place. */
 const LIVELY = 1600;
+/** How hard the picture is drawn after the free part of the screen: with the keyboard, and at a walk. */
+const PULL = { typing: 24, still: 14, arriving: 9, walking: 4 };
 
 /** How long the drawing waits for its letters before it goes ahead without them. */
 const LETTERING = 1500;
@@ -48,6 +52,11 @@ export class HouseScene {
   private target: HouseFrame | null = null;
   private place: HousePlace | null = null;
   private glanceAt = 0;
+  /** The free part of the screen's top and bottom, on their way to the target's. */
+  private readonly top: Follower = { at: 0, speed: 0 };
+  private readonly bottom: Follower = { at: 0, speed: 0 };
+  /** Just in from the walk, and not yet where the words are. */
+  private arriving = false;
   private request = 0;
   private last = 0;
   private livelyUntil = 0;
@@ -73,6 +82,8 @@ export class HouseScene {
     this.director = new Director(stage, state, (view) => this.settle(view));
     this.watcher = new ResizeObserver(() => this.resize());
     this.watcher.observe(canvas);
+    canvas.addEventListener("contextrestored", this.again);
+    document.addEventListener("visibilitychange", this.again);
     void lettering(family).then(() => {
       this.lettered = true;
       this.wake();
@@ -92,11 +103,12 @@ export class HouseScene {
         this.director.finish();
         break;
       case "motion":
-        this.parts.stage.reduced = command.reduced;
+        this.parts.stage.reduce(command.reduced);
         if (command.reduced) this.director.finish();
         break;
       case "pause":
         this.paused = command.paused;
+        this.last = 0;
         if (command.paused) this.report();
         break;
     }
@@ -113,8 +125,22 @@ export class HouseScene {
     this.over = true;
     this.report();
     this.watcher.disconnect();
+    this.canvas.removeEventListener("contextrestored", this.again);
+    document.removeEventListener("visibilitychange", this.again);
     cancelAnimationFrame(this.request);
   }
+
+  /**
+   * Back in front of someone. A phone may have thrown away every canvas in the
+   * meantime, and the time away is not a picture that came late.
+   */
+  private readonly again = (): void => {
+    if (document.hidden) return;
+    this.last = 0;
+    this.parts.stage.grain = null;
+    this.parts.photos.cutAgain();
+    this.wake();
+  };
 
   /** Whether there is anything to draw: a view, room for it, and letters to write it in. */
   private get ready(): boolean {
@@ -138,17 +164,23 @@ export class HouseScene {
   private readonly tick = (now: number): void => {
     this.request = 0;
     if (this.over || this.paused || !this.ready) return;
-    try {
-      this.frame(now);
-    } catch (error) {
-      this.stop();
-      this.tell({ type: "failed", message: String(error) });
-      return;
-    }
+    this.attempt(() => this.frame(now));
+    // Something in the picture may have asked for the next one already.
+    if (this.over || this.request) return;
     // With motion reduced it is a still between one change and the next.
     if (!this.parts.stage.reduced || this.stale || this.director.tweens.busy)
       this.request = requestAnimationFrame(this.tick);
   };
+
+  /** A drawing that can't go on says so, so the app can do without it. */
+  private attempt(draw: () => void): void {
+    try {
+      draw();
+    } catch (error) {
+      this.stop();
+      this.tell({ type: "failed", message: String(error) });
+    }
+  }
 
   private frame(now: number): void {
     const { stage } = this.parts;
@@ -159,15 +191,16 @@ export class HouseScene {
     this.last = now;
     this.stale = false;
 
-    const started = performance.now();
     const seconds = Math.min(0.05, gap / 1000);
     if (!stage.reduced) stage.time += seconds;
     stage.elapsed = stage.reduced || !this.drawn ? 1 : seconds;
     director.advance(now);
     this.settleFrame(stage.elapsed);
+    // The window has gone to a sharper screen, or this phone needs a less sharp picture.
+    if (stage.density !== this.density) this.size();
     this.paint();
-    if (gap) pace.frame(gap, performance.now() - started);
-    if (resting && pace.judge()) this.resize();
+    if (gap) pace.frame(gap, resting);
+    if (resting) pace.judge();
     if (!this.drawn) {
       this.drawn = true;
       // Once the browser has put it on the screen.
@@ -181,15 +214,25 @@ export class HouseScene {
     const { target, director } = this;
     if (!target) return;
     const { walking } = director;
-    const rate = walking ? 2.4 : director.typing ? 20 : 9;
-    const close = this.drawn ? closing(seconds, rate) : 1;
-    const bottom = walking ? Math.min(WALKING, target.bottom) : target.bottom;
-    const { frame } = state;
-    state.frame = {
-      ...target,
-      top: frame.top + (target.top - frame.top) * close,
-      bottom: frame.bottom + (bottom - frame.bottom) * close,
-    };
+    const { top, bottom } = this;
+    const floor = walking ? Math.min(WALKING, target.bottom) : target.bottom;
+    if (!this.drawn || this.parts.stage.reduced) {
+      Object.assign(top, { at: target.top, speed: 0 });
+      Object.assign(bottom, { at: floor, speed: 0 });
+    } else {
+      if (walking) this.arriving = true;
+      else if (Math.abs(bottom.at - floor) < 1) this.arriving = false;
+      const pull = walking
+        ? PULL.walking
+        : this.arriving
+          ? PULL.arriving
+          : director.typing
+            ? PULL.typing
+            : PULL.still;
+      follow(top, target.top, seconds, pull);
+      follow(bottom, floor, seconds, pull);
+    }
+    state.frame = { ...target, top: top.at, bottom: bottom.at };
     state.glance += (this.glanceAt - state.glance) * closing(seconds, 5);
   }
 
@@ -205,19 +248,30 @@ export class HouseScene {
     picture(this.parts);
   }
 
-  private resize(): void {
+  /** Canvas dots to a point: the screen's own, as far as this phone keeps up. */
+  private get density(): number {
+    return Math.min(devicePixelRatio || 1, this.pace.sharpness);
+  }
+
+  /** Makes the canvas the size of its box, which leaves it blank. */
+  private size(): void {
     const { stage } = this.parts;
     const { canvas } = this;
     stage.width = canvas.clientWidth;
     stage.height = canvas.clientHeight;
-    stage.density = Math.min(devicePixelRatio || 1, this.pace.sharpness);
+    stage.density = this.density;
     canvas.width = Math.round(stage.width * stage.density);
     canvas.height = Math.round(stage.height * stage.density);
     this.measure();
-    // A canvas goes blank when its size changes, so it is drawn again before anyone sees it.
+  }
+
+  private resize(): void {
+    if (this.over) return;
+    this.size();
+    // Drawn again before anyone sees it blank.
     if (this.drawn && this.ready) {
-      stage.elapsed = 0;
-      this.paint();
+      this.parts.stage.elapsed = 0;
+      this.attempt(() => this.paint());
     }
     this.wake();
   }
@@ -227,7 +281,7 @@ export class HouseScene {
     const { stage } = this.parts;
     if (!this.target) return;
     const { left, right } = this.target;
-    const free = stage.width - left - right;
+    const free = Math.max(NARROWEST, stage.width - left - right);
     stage.centre = left + free / 2;
     stage.unit =
       free < WIDE

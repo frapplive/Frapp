@@ -5,11 +5,11 @@ import { box, cut, sheet } from "../draw/paper";
 import { type Letter, breakLines, place, wordsOf } from "../letters";
 import type { Parts } from "../scene-parts";
 import { fadeBlank } from "./bunting";
-import { ROOM } from "./place";
+import { ROOM, SEAT } from "./place";
 
 const SIDES = [-1, 1] as const;
 /** The table: its top, its edges, its near end and its far one. */
-const TABLE = { y: 184, left: 138, right: 222, near: 128, far: 270 };
+const TABLE = { y: SEAT.y, left: 138, right: 222, near: 128, far: 270 };
 /** Chairs down each side, the furthest first. */
 const CHAIRS = [254, 212, 170] as const;
 /** A space between words, and one line to the next, in letters. */
@@ -34,9 +34,9 @@ export function council(parts: Parts): void {
     sconces(parts);
   });
   // On a short screen the form needs the room, so the table waits.
-  if (state.snug > 0.98) return;
+  if (state.cleared > 0.98) return;
   ctx.save();
-  ctx.globalAlpha *= 1 - state.snug;
+  ctx.globalAlpha *= 1 - state.cleared;
   if (state.chairs > 0.01) chairs(parts);
   table(parts);
   seat(parts);
@@ -91,6 +91,12 @@ function banner(parts: Parts): void {
     for (const word of line) {
       for (const letter of word) {
         const width = (widths.get(letter) ?? 0) * size;
+        // Print doesn't slide across print: on another line it is printed again.
+        if (letter.row !== row) {
+          if (letter.at) letter.born = Math.max(letter.born, time);
+          letter.at = null;
+          letter.row = row;
+        }
         const at = place(
           letter,
           x + width / 2,
@@ -119,8 +125,9 @@ function banner(parts: Parts): void {
 /** Over the table's far end. */
 function clock({ stage, state }: Parts): void {
   const { ctx } = stage;
+  if (state.cleared > 0.98) return;
   ctx.save();
-  ctx.globalAlpha *= 1 - state.snug;
+  ctx.globalAlpha *= 1 - state.cleared;
   sheet(stage, box(171, 112, 18, 18, 9), PAPER.gold, 1.2, 0.3);
   stage.dot(180, 121, 7, PAPER.card);
   ctx.strokeStyle = PAPER.ink;
@@ -137,7 +144,7 @@ function clock({ stage, state }: Parts): void {
 /** One for each chapter to come. They wait, furled, until the council is approved. */
 function flags({ stage, state }: Parts): void {
   const { ctx } = stage;
-  if (state.snug || state.flags <= 0) return;
+  if (state.short || state.flags <= 0) return;
   for (let i = 0; i < 4; i++) {
     const side = i % 2 ? 1 : -1;
     const x = 180 + side * (36 + (i >> 1) * 27);
@@ -267,9 +274,9 @@ function seat({ stage, state }: Parts): void {
   if (!state.seat) return;
   const { ctx, tone } = stage;
   const { title, name } = state.seat;
-  stage.plane(146, () => {
+  stage.plane(SEAT.z, () => {
     const size = stage.arrive(state.seatAt);
-    ctx.translate(180, TABLE.y);
+    ctx.translate(180, SEAT.y);
     ctx.scale(size, size);
     sheet(stage, shapes().seat, PAPER.card, 1.3, 0.4);
     ctx.fillStyle = tone(0);

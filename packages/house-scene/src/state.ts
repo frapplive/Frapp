@@ -44,6 +44,8 @@ export class SceneState {
   look = 0;
   lookY = 66;
   lookHeight = 92;
+  /** 1 while that is the card at your seat. */
+  atSeat = 0;
 
   /** -1 to 1: which way a mouse is, so the layers slide past each other. */
   glance = 0;
@@ -72,8 +74,10 @@ export class SceneState {
   seat: { title: string; name: string } | null = null;
   seatAt = 0;
 
-  /** A council's room on a short screen: 1 when only the banner is left over the form. */
-  snug = 0;
+  /** A council's room: 1 when the screen is so short that only the banner fits over the form. */
+  short = 0;
+  /** 1 when its table and clock have made way for that. */
+  cleared = 0;
 
   /** The free part of the screen, easing after the one the app gives. */
   frame: HouseFrame = { top: 56, right: 0, bottom: 200, left: 0 };

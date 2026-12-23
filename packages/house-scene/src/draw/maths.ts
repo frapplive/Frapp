@@ -16,6 +16,27 @@ export const span = (t: number, start: number, end: number): number =>
 export const closing = (seconds: number, rate: number): number =>
   1 - Math.exp(-seconds * rate);
 
+/** Something following a target: where it is, and how fast it is going. */
+export type Follower = { at: number; speed: number };
+
+/**
+ * Moves a follower on toward `target`. It starts from rest and lands without
+ * going past, however often the target moves on the way; `pull` is how hard
+ * it is drawn there. The sum is exact, so a late picture doesn't throw it.
+ */
+export function follow(
+  follower: Follower,
+  target: number,
+  seconds: number,
+  pull: number,
+): void {
+  const left = follower.at - target;
+  const push = (follower.speed + pull * left) * seconds;
+  const fade = Math.exp(-pull * seconds);
+  follower.at = target + (left + push) * fade;
+  follower.speed = (follower.speed - pull * push) * fade;
+}
+
 export type Ease = (t: number) => number;
 
 export const ease = {

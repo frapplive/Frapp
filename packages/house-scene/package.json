@@ -7,6 +7,7 @@
   "description": "The house everyone signs in at, drawn in cut paper on a canvas: one drawing for web and for the page the phone shows it in.",
   "exports": {
     ".": "./src/index.ts",
+    "./link": "./src/link.ts",
     "./view": "./src/view.ts",
     "./build-page": "./scripts/build-page.cjs"
   },

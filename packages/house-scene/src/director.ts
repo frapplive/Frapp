@@ -85,7 +85,7 @@ export class Director {
     }
     this.view = next;
     if (isOutside(view.place) && !isOutside(next.place)) {
-      this.goIn(next);
+      this.goIn(view, next);
       return;
     }
     if (isOutside(next.place)) this.atTheDoor(view, next);
@@ -156,7 +156,7 @@ export class Director {
   }
 
   /** The code was right, or Apple or Google said yes: the door opens. */
-  private goIn(next: HouseView): void {
+  private goIn(from: HouseView, next: HouseView): void {
     const { state } = this;
     this.go("bulbs", 0, 500);
     if (next.place === "through") {
@@ -173,7 +173,7 @@ export class Director {
     // until you are there: the eye may not turn to the wall while walking.
     this.goingIn = true;
     state.room = next.room;
-    this.furnish(null, next, true);
+    this.furnish(from, next, true);
     state.blank = next.name.trim() ? 0 : 1;
     this.go("door", 1, 700);
     this.go("walk", 1, WALK, {
@@ -267,12 +267,13 @@ export class Director {
     }));
     if (from?.you !== to.you) {
       const was = state.you;
+      // A picture gets a new address every half hour, so an address is no news.
       const isUp = ({
         photo,
         initials,
         waiting,
       }: NonNullable<HouseView["you"]>) =>
-        photo ?? (waiting || !initials ? null : "initials");
+        photo ? "photo" : waiting || !initials ? null : "initials";
       state.you = to.you && {
         ...to.you,
         hungAt: was && isUp(was) === isUp(to.you) ? was.hungAt : now,
@@ -319,6 +320,7 @@ export class Director {
       this.go("lookY", y, travel);
       this.go("lookHeight", height, travel);
     }
+    this.go("atSeat", to === "seat" ? 1 : 0, length);
     this.go("look", to ? 1 : 0, length);
   }
 
