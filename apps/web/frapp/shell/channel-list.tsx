@@ -46,7 +46,7 @@ import {
   useSidebarThreads,
   filtersWait,
 } from "@repo/hooks";
-import { useKeptHomePlaces } from "@repo/hooks/home-places";
+import { useChannelsLand, useKeptHomePlaces } from "@repo/hooks/home-places";
 import { useKeptShell, useWhileOut } from "@repo/hooks/kept-shell";
 import { onFirstTry } from "@repo/hooks/first-try";
 import {
@@ -202,6 +202,11 @@ export function ChannelList({
     return (channelId: string) => quietsPlainUnread(stylingMuted, channelId);
   }, [levels.data]);
   const preferences = useSidebarPreferences();
+  const filtersComing = filtersWait(preferences.filters, {
+    counts: unreadCounts,
+    levels,
+  });
+  useChannelsLand(places.landed, channelsQuery, headsComing || filtersComing);
   const setFilter = useSetSidebarFilter(SAVE_FAILED);
   const setCollapsed = useSetSidebarSectionCollapsed(SAVE_FAILED);
 
@@ -355,8 +360,8 @@ export function ChannelList({
   if (
     channelsQuery.data === undefined ||
     headsComing ||
-    places.waiting ||
-    filtersWait(preferences.filters, { counts: unreadCounts, levels })
+    filtersComing ||
+    places.waiting
   ) {
     return listOver(
       channelsQuery.isError ? (

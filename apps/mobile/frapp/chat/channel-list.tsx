@@ -35,7 +35,7 @@ import {
   type ChapterCategoryRow,
   useSidebarThreads,
 } from "@repo/hooks";
-import { useHomePlaces } from "@repo/hooks/home-places";
+import { useChannelsLand, useHomePlaces } from "@repo/hooks/home-places";
 import { useKeptShell, useWhileOut } from "@repo/hooks/kept-shell";
 import { onFirstTry } from "@repo/hooks/first-try";
 import {
@@ -174,7 +174,7 @@ export function ChannelList({
   // every row would move as they came.
   const headsComing = sectionHeads === undefined && onFirstTry(categoriesQuery);
   // On a first visit the list lands with the sections over it.
-  const { waiting } = useHomePlaces();
+  const { waiting, landed } = useHomePlaces();
   // The chapter's chat background, read with the list (in the app's first
   // batch where the list opens first), so a channel that follows it opens
   // on it rather than plain while its messages load (#8028).
@@ -204,6 +204,11 @@ export function ChannelList({
     return (channelId: string) => quietsPlainUnread(stylingMuted, channelId);
   }, [levels.data]);
   const preferences = useSidebarPreferences();
+  const filtersComing = filtersWait(preferences.filters, {
+    counts: unreadCounts,
+    levels,
+  });
+  useChannelsLand(landed, channelsQuery, headsComing || filtersComing);
   const setFilter = useSetSidebarFilter(SAVE_FAILED);
   const setCollapsed = useSetSidebarSectionCollapsed(SAVE_FAILED);
   const filterMenu = useMenu();
@@ -367,7 +372,7 @@ export function ChannelList({
     headsComing ||
     holding ||
     waiting ||
-    filtersWait(preferences.filters, { counts: unreadCounts, levels })
+    filtersComing
   ) {
     const body = channelsQuery.isError ? (
       <View style={styles.inset}>

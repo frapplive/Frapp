@@ -196,6 +196,27 @@ describe("the phone's channel list", () => {
     expect(labels()).toContain("announcements");
   });
 
+  it("says when it can be drawn, so the sections over it land with it (#8784)", async () => {
+    const landed = vi.fn();
+    const list = () => (
+      <HomePlacesProvider
+        value={{ held: {}, settled: vi.fn(), waiting: true, landed }}
+      >
+        <FrappUi>
+          <ChannelList onOpen={onOpen} />
+        </FrappUi>
+      </HomePlacesProvider>
+    );
+    chatList.channels = undefined;
+    await act(async () => {
+      tree = create(list());
+    });
+    expect(landed).not.toHaveBeenCalled();
+    chatList.channels = [channel("a", "announcements")];
+    await act(async () => tree!.update(list()));
+    expect(landed).toHaveBeenCalledExactlyOnceWith("channels");
+  });
+
   it("offers the swipe back to the last conversation on every row, to a screen reader (#7155)", async () => {
     const onSelect = vi.fn();
     await draw(false, { label: "Return to #rides", onSelect });

@@ -62,7 +62,7 @@ vi.mock("./setup-row", async () => {
       useEffect(() => state.setupMounted(), []);
       return (
         <HomePlace part="setup" state={state.setup}>
-          {null}
+          <p>Setup row</p>
         </HomePlace>
       );
     },
@@ -162,6 +162,9 @@ vi.mock("@repo/hooks", async () => {
       isError: state.channelsFailed,
       error: state.channelsFailed ? new TypeError("Failed to fetch") : null,
       isFetching: false,
+      failureCount: state.channelsFailed ? 1 : 0,
+      errorUpdateCount: state.channelsFailed ? 1 : 0,
+      fetchStatus: "fetching",
       refetch: vi.fn(),
     }),
     useCategories: () => ({
@@ -393,6 +396,27 @@ describe("the channel list", () => {
       </KeptShellContextProvider>,
     );
     expect(row()).toBeInTheDocument();
+  });
+
+  it("holds the sections back until the channels are in on a first visit, but not once they failed (#8784)", () => {
+    state.channels = undefined;
+    const list = () => <ChannelList openChannelId={null} onOpen={vi.fn()} />;
+    const { rerender, unmount } = render(list());
+    // Over the bars, they would push them down.
+    expect(screen.getByRole("status")).toBeInTheDocument();
+    expect(screen.queryByText("Setup row")).toBeNull();
+    state.channels = [channel("a", "announcements")];
+    rerender(list());
+    expect(screen.getByText("Setup row")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "announcements" }),
+    ).toBeInTheDocument();
+    unmount();
+
+    state.channels = undefined;
+    state.channelsFailed = true;
+    render(list());
+    expect(screen.getByText("Setup row")).toBeInTheDocument();
   });
 
   it("draws emoji in a channel's name as Noto's, keeping the words (#6735)", () => {

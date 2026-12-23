@@ -3,7 +3,11 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HomeHeights } from "./home-places";
-import { FIRST_VISIT_WAIT_MS, useKeptHomePlaces } from "./home-places";
+import {
+  FIRST_VISIT_WAIT_MS,
+  useChannelsLand,
+  useKeptHomePlaces,
+} from "./home-places";
 import {
   KEPT_HOME_PART,
   KeptShellContextProvider,
@@ -76,6 +80,38 @@ describe("where a section over the channels stands (#7607)", () => {
   });
 });
 
+describe("useChannelsLand", () => {
+  const read = {
+    data: undefined as unknown,
+    errorUpdateCount: 0,
+    failureCount: 0,
+    fetchStatus: "fetching" as "fetching" | "idle" | "paused",
+  };
+  it.each([
+    ["is out", read, false, false],
+    [
+      "is not asked yet",
+      { ...read, fetchStatus: "idle" as const },
+      false,
+      false,
+    ],
+    ["is in, but not what arranges it", { ...read, data: [] }, true, false],
+    ["is in", { ...read, data: [] }, false, true],
+    ["failed once", { ...read, failureCount: 1 }, true, true],
+    ["failed", { ...read, errorUpdateCount: 1 }, false, true],
+    [
+      "is paused offline",
+      { ...read, fetchStatus: "paused" as const },
+      false,
+      true,
+    ],
+  ])("when the channels' read %s", (_, channels, arranging, lands) => {
+    const landed = vi.fn();
+    renderHook(() => useChannelsLand(landed, channels, arranging));
+    expect(landed.mock.calls).toEqual(lands ? [["channels"]] : []);
+  });
+});
+
 describe("useKeptHomePlaces", () => {
   const drawn = (
     home: unknown,
@@ -133,14 +169,24 @@ describe("useKeptHomePlaces", () => {
         now.current.landed("now");
         now.current.landed("now");
         now.current.landed("setup");
+        now.current.landed("channels");
       });
       expect(now.current.waiting).toBe(true);
       act(() => now.current.landed("needs-you"));
       expect(now.current.waiting).toBe(false);
     });
 
+    it("waits for the channels past the sections' limit", () => {
+      const { result: now } = drawn(undefined, vi.fn());
+      act(() => void vi.advanceTimersByTime(FIRST_VISIT_WAIT_MS * 3));
+      expect(now.current.waiting).toBe(true);
+      act(() => now.current.landed("channels"));
+      expect(now.current.waiting).toBe(false);
+    });
+
     it("waits no longer than its limit for a slow one", () => {
       const { result: now } = drawn(undefined, vi.fn());
+      act(() => now.current.landed("channels"));
       act(() => void vi.advanceTimersByTime(FIRST_VISIT_WAIT_MS - 1));
       expect(now.current.waiting).toBe(true);
       act(() => void vi.advanceTimersByTime(1));
@@ -149,6 +195,7 @@ describe("useKeptHomePlaces", () => {
 
     it("counts the wait from when the sections are on screen", () => {
       const { result: now, rerender } = drawn(undefined, vi.fn(), false);
+      act(() => now.current.landed("channels"));
       act(() => void vi.advanceTimersByTime(FIRST_VISIT_WAIT_MS * 3));
       expect(now.current.waiting).toBe(true);
       rerender({ mounted: true });

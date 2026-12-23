@@ -1,5 +1,5 @@
 import { render } from "@testing-library/react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   HomePlacesProvider,
@@ -36,13 +36,13 @@ function Places({
   );
 }
 
+/** A first visit whose channels are in. */
 function First({ children }: { children: ReactNode }) {
   const [keep] = useState(() => vi.fn());
-  return (
-    <HomePlacesProvider value={useKeptHomePlaces(keep)}>
-      {children}
-    </HomePlacesProvider>
-  );
+  const places = useKeptHomePlaces(keep);
+  const { landed } = places;
+  useEffect(() => landed("channels"), [landed]);
+  return <HomePlacesProvider value={places}>{children}</HomePlacesProvider>;
 }
 
 const lastVisit = (home: HomeHeights | undefined) =>

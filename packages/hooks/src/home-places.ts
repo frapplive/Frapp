@@ -5,9 +5,11 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
 } from "react";
+import type { onFirstTry } from "./first-try";
 import {
   HOME_PARTS,
   useKeptShell,
@@ -38,11 +40,19 @@ export interface HomePlaces {
    * wait for each other, behind the channel list's own bars.
    */
   waiting: boolean;
-  /** A section's reads are no longer out: they are in, or one failed. */
-  landed: (part: HomePart) => void;
+  /** A section's reads, or the channels', are no longer out: in, or one failed. */
+  landed: (part: LandingPart) => void;
 }
 
-/** The longest a first visit's channels wait for the sections over them. */
+/** What a first visit draws together: the sections, and the channels under them. */
+export type LandingPart = HomePart | "channels";
+const LANDING_PARTS: readonly LandingPart[] = [...HOME_PARTS, "channels"];
+
+/**
+ * The longest a first visit's channels wait for the sections over them. The
+ * sections wait for the channels as long as their first read is out: over the
+ * list's bars, they would push those down.
+ */
 export const FIRST_VISIT_WAIT_MS = 1_000;
 
 const NO_PLACES: HomePlaces = {
@@ -82,8 +92,8 @@ export function useKeptHomePlaces(
 ): HomePlaces {
   const kept = useKeptShell()?.home;
   const places = useMemo(() => placesOver(kept ?? {}, keep), [kept, keep]);
-  const [out, setOut] = useState<readonly HomePart[]>(HOME_PARTS);
-  const landed = useCallback((part: HomePart) => {
+  const [out, setOut] = useState<readonly LandingPart[]>(LANDING_PARTS);
+  const landed = useCallback((part: LandingPart) => {
     setOut((parts) =>
       parts.includes(part) ? parts.filter((other) => other !== part) : parts,
     );
@@ -91,13 +101,38 @@ export function useKeptHomePlaces(
   const waiting = out.length > 0 && Object.keys(places.held).length === 0;
   useEffect(() => {
     if (!waiting || !mounted) return;
-    const wait = setTimeout(() => setOut([]), FIRST_VISIT_WAIT_MS);
+    const wait = setTimeout(
+      () => setOut((parts) => parts.filter((part) => part === "channels")),
+      FIRST_VISIT_WAIT_MS,
+    );
     return () => clearTimeout(wait);
   }, [waiting, mounted]);
   return useMemo(
     () => ({ ...places, waiting, landed }),
     [places, waiting, landed],
   );
+}
+
+/**
+ * Says the channels landed: their read answered with nothing else the list
+ * waits for (`arranging`), or it failed once or the device is offline. One
+ * not asked yet, before the chapter is known, is still coming.
+ */
+export function useChannelsLand(
+  landed: HomePlaces["landed"],
+  read: Parameters<typeof onFirstTry>[0],
+  arranging: boolean,
+): void {
+  const coming =
+    read.data === undefined
+      ? read.failureCount === 0 &&
+        !read.errorUpdateCount &&
+        read.fetchStatus !== "paused"
+      : arranging;
+  // Before paint, so a list opened again never flashes its bars.
+  useLayoutEffect(() => {
+    if (!coming) landed("channels");
+  }, [coming, landed]);
 }
 
 /** One section's place: the height to hold, and where it says its own. */
