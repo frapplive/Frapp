@@ -290,20 +290,22 @@ export function InviteFlow({ token }: { token: string }) {
   const startSignIn = useCallback(
     (next: JoinThen) => {
       rememberInviteToken(token, next);
+      // Each way in taken carries on, even after an earlier one did (#8793).
+      acted.current = false;
       setLocalThen(next);
       if (next === "join") setBusy(true);
     },
     [token],
   );
 
-  // A sign-in from here that was abandoned leaves the visitor signed out:
-  // nothing is held for it.
+  // A sign-in that was abandoned leaves the visitor signed out: nothing is
+  // held for it, whether it began here or before the app was closed (#8794).
   useEffect(() => {
-    if (status === "unauthenticated" && localThen !== null && busy) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- the provider's page closed with no session: let go of the hold
+    if (status === "unauthenticated" && busy) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the sign-in ended with no session: let go of the hold
       setBusy(false);
     }
-  }, [busy, localThen, status]);
+  }, [busy, status]);
 
   const signInAnotherWay = useCallback(async () => {
     setBusy(true);

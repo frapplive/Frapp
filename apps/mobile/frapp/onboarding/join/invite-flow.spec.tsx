@@ -241,6 +241,35 @@ describe("the phone's join from an invite", () => {
     expect(peekRememberedInviteThen()).toBe("join");
   });
 
+  it("offers the ways in again after a sign-in the app was closed on (#8794)", async () => {
+    rememberInviteToken("tok-north", "join");
+    draw();
+    await press.press(JOIN_WORDS.google);
+    expect(state.oauth).toHaveBeenCalledWith("google");
+  });
+
+  it("joins with a sign-in that follows an invite that couldn't be read", async () => {
+    rememberInviteToken("tok-north", "join");
+    state.details = read(undefined, new TypeError("Failed to fetch"));
+    draw();
+    const redraw = () =>
+      act(async () =>
+        tree!.update(
+          <FrappUi>
+            <InviteFlow token="tok-north" />
+          </FrappUi>,
+        ),
+      );
+    state.details = read(card());
+    await redraw();
+    await press.press(JOIN_WORDS.google);
+    state.status = "authenticated";
+    state.me = read({ id: "u-jordan", display_name: "Jordan Reyes" });
+    state.chapters = read([]);
+    await redraw();
+    expect(state.redeem).toHaveBeenCalledTimes(1);
+  });
+
   it("signed in: Join lights your room, then goes on to Your room after the beat", async () => {
     vi.useFakeTimers();
     state.status = "authenticated";
