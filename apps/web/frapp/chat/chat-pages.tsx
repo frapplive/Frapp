@@ -1,13 +1,7 @@
 "use client";
 
 import { failureLine } from "@repo/hooks/error-copy";
-import {
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import {
@@ -86,10 +80,7 @@ import { errorToast } from "../ui/toast";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { ConversationFrame } from "./conversation-frame";
 import { Conversation } from "./conversation";
-import {
-  hasNewMessageDraft,
-  subscribeNewMessageDrafts,
-} from "@repo/chat-core/first-message";
+import { useNewMessageDraftKept } from "@repo/hooks/use-new-message";
 import { S } from "../ui/symbol";
 import { MessagesListSkeleton } from "./messages-frame";
 import { NewMessagePane } from "./new-message-pane";
@@ -187,11 +178,7 @@ export function MessagesPage() {
   const writing = params.get(NEW_PARAM) !== null;
   const startNew = () => pushAddress({ [NEW_PARAM]: "1" });
   const stopNew = () => closeAddress([NEW_PARAM]);
-  const draftKept = useSyncExternalStore(
-    subscribeNewMessageDrafts,
-    () => hasNewMessageDraft(viewerId, chapterId),
-    () => false,
-  );
+  const draftKept = useNewMessageDraftKept(viewerId, chapterId);
 
   const latestById = useMemo(
     () =>

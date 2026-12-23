@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import { serviceEntriesFixture } from "@repo/hooks/profile-records-fixtures";
 import { profileOpening } from "@repo/hooks/profile-records";
+import { Toaster } from "../ui/toast";
 import { ProfilePane } from "./profile-pane";
 
 /**
@@ -40,6 +41,7 @@ vi.mock("@repo/hooks/use-point-words", () => ({
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => "/chat",
 }));
 vi.mock("../chat/chapter-modules", () => ({
   useChapterModules: () => ({
@@ -63,8 +65,19 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     },
     isError: false,
   }),
-  useRequestServiceProofUploadUrl: () => ({ mutateAsync: state.requestUpload }),
   putSignedUpload: state.put,
+}));
+// What the shared `useLogHoursForm` reads, mocked where each one lives.
+vi.mock("@repo/hooks/use-org-config", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useOrgConfig: () => ({
+    data: state.workflows ? { workflows: state.workflows } : undefined,
+  }),
+}));
+vi.mock("@repo/hooks/use-service-entries", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useCreateServiceEntry: () => ({ mutateAsync: state.create }),
+  useRequestServiceProofUploadUrl: () => ({ mutateAsync: state.requestUpload }),
 }));
 // Your study sessions and timer (#8758), with nothing pressed here.
 vi.mock("@repo/hooks/use-study-hours", async (importOriginal) => ({
@@ -95,7 +108,7 @@ vi.mock("@repo/hooks/own-custom-fields", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  usePermissionList: () => [],
+  usePermissionList: () => state.permissions,
 }));
 
 function dir() {
@@ -500,5 +513,58 @@ describe("Log hours", () => {
     await user.click(within(reopened).getByRole("button", { name: "Discard" }));
     expect(within(reopened).getByLabelText("What you did")).toHaveValue("");
     expect(within(reopened).queryByText("Draft restored")).toBeNull();
+  });
+
+  const start = async () => {
+    const user = userEvent.setup();
+    open();
+    render(<Toaster />);
+    await user.click(screen.getByRole("button", { name: HOURS }));
+    await user.click(screen.getByRole("button", { name: "Log hours" }));
+    const form = () =>
+      screen.getByRole("dialog", { name: "Log service hours" });
+    await user.type(within(form()).getByLabelText("What you did"), "Food bank");
+    return { user, form };
+  };
+
+  it("Cancel with something typed asks first; Discard throws it away", async () => {
+    const { user, form } = await start();
+    await user.click(within(form()).getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: "Keep editing" }));
+    expect(within(form()).getByLabelText("What you did")).toHaveValue(
+      "Food bank",
+    );
+    await user.click(within(form()).getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: "Discard" }));
+    expect(
+      screen.queryByRole("dialog", { name: "Log service hours" }),
+    ).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Log hours" }));
+    expect(within(form()).getByLabelText("What you did")).toHaveValue("");
+    expect(within(form()).queryByText("Draft restored")).toBeNull();
+  });
+
+  it("says why it didn't send, and Try again sends it", async () => {
+    state.create.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const { user, form } = await start();
+    await user.click(
+      within(form()).getByRole("button", { name: "Send for approval" }),
+    );
+    await user.click(await screen.findByRole("button", { name: "Try again" }));
+    expect(state.create).toHaveBeenCalledTimes(2);
+    expect(
+      screen.queryByRole("dialog", { name: "Log service hours" }),
+    ).toBeNull();
+  });
+
+  it("takes a picked file off again", async () => {
+    const { user, form } = await start();
+    await user.upload(
+      within(form()).getByLabelText("Add a photo or a file"),
+      new File(["x"], "slip.jpg", { type: "image/jpeg" }),
+    );
+    expect(within(form()).getByText("slip.jpg")).toBeInTheDocument();
+    await user.click(within(form()).getByRole("button", { name: /^Remove/ }));
+    expect(within(form()).queryByText("slip.jpg")).toBeNull();
   });
 });

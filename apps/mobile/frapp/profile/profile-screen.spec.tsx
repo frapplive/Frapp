@@ -98,7 +98,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
   useSetPickedRole: () => ({ mutate: state.pick, isPending: false }),
   usePermissionList: () => ["members:view"],
-  useUpdateUser: () => ({ mutateAsync: state.save, isPending: false }),
   useUserSettings: () => ({ data: state.settingsData }),
   useUpdateUserSettings: () => ({
     mutate: state.settings,
@@ -109,6 +108,12 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useRequestAvatarUploadUrl: () => ({ mutateAsync: vi.fn() }),
   useConfirmAvatar: () => ({ mutateAsync: vi.fn() }),
   useRemoveAvatar: () => ({ mutate: vi.fn() }),
+}));
+
+// Edit profile's save, mocked where the shared `useOwnProfileForm` reads it.
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useUpdateUser: () => ({ mutateAsync: state.save, isPending: false }),
 }));
 
 // Your nickname's row (#8231), off unless a test turns the chapter's on.
@@ -144,6 +149,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { FrappClientProvider } from "@repo/hooks";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
+import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
 import { EditProfileScreen } from "@/frapp/profile/edit-profile-screen";
 import {
   ProfileScreen,
@@ -663,6 +669,13 @@ describe("a custom status's Clear after on the phone", () => {
 });
 
 describe("Edit profile on the phone", () => {
+  beforeEach(() => {
+    vi.mocked(useRouter().canGoBack).mockReturnValue(true);
+  });
+  afterEach(() => {
+    vi.mocked(useRouter().canGoBack).mockReturnValue(false);
+  });
+
   it("draws a name the chapter set as a fact with a lock, not a greyed field (#7898 row 11)", async () => {
     state.me = { ...MAYA, display_name_locked: true };
     await draw(<EditProfileScreen focus={null} />);
@@ -678,6 +691,69 @@ describe("Edit profile on the phone", () => {
     await type("Major", "Economics");
     await press("Save");
     expect(state.save).toHaveBeenCalledWith({ major: "Economics" });
+    // Back at once, without waiting for the save.
+    expect(useRouter().back).toHaveBeenCalledTimes(1);
+  });
+
+  it("Save with nothing changed just goes back", async () => {
+    await draw(<EditProfileScreen focus={null} />);
+    await press("Save");
+    expect(state.save).not.toHaveBeenCalled();
+    expect(useRouter().back).toHaveBeenCalledTimes(1);
+  });
+
+  it("a failed save says so, and Try again sends it again", async () => {
+    state.save.mockRejectedValueOnce(new TypeError("Network request failed"));
+    await draw(
+      <>
+        <EditProfileScreen focus={null} />
+        <Toaster />
+      </>,
+    );
+    await type("Major", "Economics");
+    await press("Save");
+    expect(text()).toContain(OWN_PROFILE_WORDS.saveFailed);
+    await press("Try again");
+    expect(state.save).toHaveBeenCalledTimes(2);
+    expect(state.save).toHaveBeenLastCalledWith({ major: "Economics" });
+    expect(text()).not.toContain(OWN_PROFILE_WORDS.saveFailed);
+  });
+
+  it("a new save takes the last one's failure down at once", async () => {
+    state.save.mockRejectedValueOnce(new TypeError("Network request failed"));
+    state.save.mockReturnValueOnce(new Promise(() => {}));
+    await draw(
+      <>
+        <EditProfileScreen focus={null} />
+        <Toaster />
+      </>,
+    );
+    await type("Major", "Economics");
+    await press("Save");
+    expect(text()).toContain(OWN_PROFILE_WORDS.saveFailed);
+    await press("Save");
+    expect(text()).not.toContain(OWN_PROFILE_WORDS.saveFailed);
+  });
+
+  it("offers no Try again for a save that can't win", async () => {
+    state.save.mockRejectedValueOnce({ statusCode: 403, message: "No" });
+    await draw(
+      <>
+        <EditProfileScreen focus={null} />
+        <Toaster />
+      </>,
+    );
+    await type("Major", "Economics");
+    await press("Save");
+    expect(text()).toContain(OWN_PROFILE_WORDS.saveFailed);
+    expect(labels()).not.toContain("Try again");
+  });
+
+  it("writes a local phone number the way it reads once the field is left", async () => {
+    await draw(<EditProfileScreen focus={null} />);
+    await type("Phone", "5550142");
+    await act(async () => field("Phone").props.onBlur());
+    expect(field("Phone").props.value).toBe("555-0142");
   });
 
   it("the X with a change asks first and names it", async () => {
@@ -688,6 +764,14 @@ describe("Edit profile on the phone", () => {
     expect(text()).toContain("You changed your major and have not saved it.");
     await press("Keep editing");
     expect(field("Major").props.value).toBe("Computer Science and Economics");
+    await press("Close Edit profile");
+    await press("Discard");
+    expect(useRouter().back).toHaveBeenCalledTimes(1);
+    act(() => tree!.unmount());
+    // Thrown away, not kept.
+    await draw(<EditProfileScreen focus={null} />);
+    expect(text()).not.toContain("Draft restored");
+    expect(field("Major").props.value).toBe("Computer Science");
   });
 
   it("leaving keeps the draft, and opening again restores it", async () => {
@@ -697,6 +781,9 @@ describe("Edit profile on the phone", () => {
     await draw(<EditProfileScreen focus={null} />);
     expect(text()).toContain("Draft restored");
     expect(field("Major").props.value).toBe("Computer Science and Economics");
+    await press("Discard");
+    expect(text()).not.toContain("Draft restored");
+    expect(field("Major").props.value).toBe("Computer Science");
   });
 
   it("a kept draft follows a field another device changed, keeping only real edits", async () => {

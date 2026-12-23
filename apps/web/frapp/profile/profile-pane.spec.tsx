@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -68,7 +69,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
-  useUpdateUser: () => ({ mutateAsync: state.save, isPending: false }),
   useUserSettings: () => ({ data: state.settingsData }),
   useUpdateUserSettings: () => ({
     mutate: state.settings,
@@ -104,6 +104,7 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   usePermissionList: () => ["members:view"],
+  useUpdateUser: () => ({ mutateAsync: state.save, isPending: false }),
 }));
 vi.mock("@repo/hooks/use-nickname", () => ({
   useOwnNicknameRow: () => ({
@@ -520,6 +521,78 @@ describe("Edit profile", () => {
     expect(state.save).toHaveBeenCalledWith({ major: "Economics" });
   });
 
+  it("keeps Save greyed until something changed, and closes once it is saved", async () => {
+    let land = () => {};
+    state.save.mockReturnValueOnce(
+      new Promise<void>((resolve) => (land = resolve)),
+    );
+    const { user } = await edit();
+    const save = screen.getByRole("button", { name: "Save" });
+    expect(save).toBeDisabled();
+    await user.type(screen.getByLabelText("Major"), " and Economics");
+    expect(save).toBeEnabled();
+    await user.click(save);
+    // It waits for the save, then goes.
+    expect(screen.getByRole("heading", { name: "Edit profile" })).toBeTruthy();
+    await act(async () => land());
+    expect(screen.queryByRole("heading", { name: "Edit profile" })).toBeNull();
+  });
+
+  it("stays open on a failed save, and Try again sends what it says by then", async () => {
+    state.save.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const { user } = await edit();
+    render(<Toaster />);
+    const major = screen.getByLabelText("Major");
+    await user.type(major, " and Econ");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    const again = await screen.findByRole("button", { name: "Try again" });
+    expect(major).toHaveValue("Computer Science and Econ");
+    await user.type(major, "omics");
+    await user.click(again);
+    expect(state.save).toHaveBeenLastCalledWith({
+      major: "Computer Science and Economics",
+    });
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("heading", { name: "Edit profile" }),
+      ).toBeNull(),
+    );
+  });
+
+  it("a restored draft put back as it was just closes on Save", async () => {
+    const { user, view } = await edit();
+    await user.type(screen.getByLabelText("Major"), "s");
+    view.unmount();
+    open();
+    await user.type(screen.getByLabelText("Major"), "{Backspace}");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(state.save).not.toHaveBeenCalled();
+    expect(screen.queryByRole("heading", { name: "Edit profile" })).toBeNull();
+  });
+
+  it("closing the tab asks only while something would be lost", async () => {
+    const leaving = () => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const { user } = await edit();
+    expect(leaving()).toBe(false);
+    await user.type(screen.getByLabelText("Major"), "s");
+    expect(leaving()).toBe(true);
+    await user.type(screen.getByLabelText("Major"), "{Backspace}");
+    expect(leaving()).toBe(false);
+  });
+
+  it("writes a local phone number the way it reads once the field is left", async () => {
+    const { user } = await edit();
+    const phone = screen.getByLabelText("Phone");
+    await user.clear(phone);
+    await user.type(phone, "5550142");
+    await user.tab();
+    expect(phone).toHaveValue("555-0142");
+  });
+
   it("refuses a cleared first name on the field", async () => {
     const { user } = await edit();
     await user.clear(screen.getByLabelText("First name"));
@@ -545,6 +618,11 @@ describe("Edit profile", () => {
     );
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     await user.click(screen.getByRole("button", { name: "Discard" }));
+    expect(screen.queryByRole("heading", { name: "Edit profile" })).toBeNull();
+    // Thrown away, not kept: Profile no longer opens on it.
+    cleanup();
+    open();
+    expect(screen.queryByText("Draft restored")).toBeNull();
     expect(screen.queryByRole("heading", { name: "Edit profile" })).toBeNull();
   });
 

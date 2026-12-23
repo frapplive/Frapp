@@ -36,6 +36,7 @@ const page = vi.hoisted(() => ({
   blockStatus: "ready" as "ready" | "pending" | "unavailable",
   blocked: new Set<string>(),
   offline: false,
+  viewerId: "me" as string | null,
   startDm: vi.fn(),
   startGroup: vi.fn(),
 }));
@@ -57,13 +58,34 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useRecordMentionOptions: () => ({ options: [], isLoading: false }),
   useRequestChatUploadUrls: () => ({ mutateAsync: vi.fn() }),
   useUploadSignedUrl: () => ({ mutateAsync: vi.fn() }),
+}));
+// What the shared `useNewMessage` reads, mocked where each one lives.
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   useViewerUserId: () => "me",
-  useActiveChapterId: () => "chapter",
+}));
+vi.mock(
+  "../../../../packages/hooks/src/use-frapp-client",
+  async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    useActiveChapterId: () => "chapter",
+  }),
+);
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   useChapterRoster: () => ({
     ...page.roster,
     fetchStatus: "idle",
     refetch: page.refetchRoster,
   }),
+  useMemberDisplayNames: () => ({
+    byId: NAMES,
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
+}));
+vi.mock("@repo/hooks/use-chat-safety", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   useBlockedUserIds: () => ({
     ids: page.blocked,
     status: page.blockStatus,
@@ -71,11 +93,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     isPaused: false,
     retry: vi.fn(),
   }),
-  useMemberDisplayNames: () => ({
-    byId: NAMES,
-    avatarFor: () => null,
-    avatarTintFor: () => null,
-  }),
+}));
+vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   useGetOrCreateDm: () => ({ mutateAsync: page.startDm }),
   useCreateGroupDm: () => ({ mutateAsync: page.startGroup }),
 }));
@@ -89,7 +109,9 @@ vi.mock("@repo/hooks/task-mentions", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useRefreshTaskMentionsAfterSend: () => refreshTaskMentionsStub,
 }));
-vi.mock("@/lib/chat/viewer-id", () => ({ useChatViewerId: () => "me" }));
+vi.mock("@/lib/chat/viewer-id", () => ({
+  useChatViewerId: () => page.viewerId,
+}));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: page.offline }),
 }));
@@ -155,6 +177,7 @@ beforeEach(() => {
   page.blockStatus = "ready";
   page.blocked = new Set();
   page.offline = false;
+  page.viewerId = "me";
   page.startDm = vi.fn(async () => ({ id: "dm-new" }));
   page.startGroup = vi.fn(async () => ({ id: "group-new" }));
   onOpen.mockReset();
@@ -237,6 +260,12 @@ describe("who a new message is to", () => {
     ).toBeInTheDocument();
     expect(to()).toHaveValue("");
     expect(to()).toHaveFocus();
+    // Its X takes them out too, and the field keeps the focus.
+    const ravi = NEW_MESSAGE_WORDS.remove("Ravi Shah");
+    await userEvent.click(screen.getByRole("button", { name: ravi }));
+    expect(screen.queryByRole("button", { name: ravi })).toBeNull();
+    expect(to()).toHaveFocus();
+    await userEvent.type(to(), "ra{Enter}");
     // Someone picked is no longer offered.
     await userEvent.type(to(), "ra");
     expect(options()).toEqual(["Brandon Yee"]);
@@ -287,11 +316,14 @@ describe("who a new message is to", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it("offers nobody until the block list is read, and says so", () => {
+  it("offers nobody until the block list is read, and says so", async () => {
     page.blockStatus = "pending";
     open();
     expect(screen.queryAllByRole("option")).toEqual([]);
     expect(screen.getByText(DM_SEARCH_CHECKING_BLOCK_LIST)).toBeInTheDocument();
+    // Nobody is listed yet, which isn't nobody matching.
+    await userEvent.type(to(), "zzz");
+    expect(screen.queryByText(dmSearchNoMatches("zzz"))).toBeNull();
   });
 
   it("never offers a member you blocked", () => {
@@ -439,6 +471,28 @@ describe("sending a new message", () => {
 });
 
 describe("a new message left unsent", () => {
+  it("comes back once who is signed in is known, and keeps nothing under nobody", async () => {
+    page.viewerId = null;
+    const early = open([]);
+    await userEvent.type(box(), "written early");
+    expect(readNewMessageDraft(null, "chapter").text).toBe("");
+    early.unmount();
+
+    keepNewMessageDraft("me", "chapter", { to: ["ravi"], text: "hello" });
+    const pane = open([]);
+    expect(box()).toHaveValue("");
+    page.viewerId = "me";
+    pane.rerender(
+      <NewMessagePane
+        conversations={[]}
+        previewOf={() => ""}
+        onOpen={onOpen}
+        onClose={onClose}
+      />,
+    );
+    expect(box()).toHaveValue("hello");
+  });
+
   it("comes back as it was left", async () => {
     const first = open([]);
     await userEvent.type(to(), "ra{Enter}");

@@ -93,7 +93,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     roles: [],
     givableRolesFor: () => [],
   }),
-  useRequestServiceProofUploadUrl: () => ({ mutateAsync: vi.fn() }),
   // About's Pick your roles and More details (#7898), off here.
   usePickableRoles: () => ({
     roles: [],
@@ -103,6 +102,22 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     refetch: vi.fn(),
   }),
   useSetPickedRole: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+// What the shared `useLogHoursForm` reads, mocked where each one lives.
+vi.mock("@repo/hooks/use-org-config", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useOrgConfig: () => ({
+    data: state.workflows ? { workflows: state.workflows } : undefined,
+  }),
+}));
+vi.mock("@repo/hooks/use-service-entries", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useCreateServiceEntry: () => ({ mutateAsync: state.create }),
+  useRequestServiceProofUploadUrl: () => ({ mutateAsync: vi.fn() }),
+}));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  usePermissionList: () => state.permissions,
 }));
 vi.mock("@repo/hooks/own-custom-fields", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -121,6 +136,7 @@ import { ProfileScreen } from "@/frapp/profile/profile-screen";
 import { ServiceEntryScreen } from "@/frapp/profile/service-entry-screen";
 import { color } from "@/frapp/theme";
 import { FrappUi } from "@/frapp/ui/provider";
+import { Toaster } from "@/frapp/ui/toast";
 import { screenText } from "@/test/screen-text";
 
 let tree: ReactTestRenderer | undefined;
@@ -468,4 +484,68 @@ describe("Log hours", () => {
       }),
     );
   });
+
+  const start = async () => {
+    await draw(
+      <>
+        <ProfileScreen />
+        <Toaster />
+      </>,
+    );
+    await press(HOURS);
+    await press("Log hours");
+    await act(async () =>
+      field("What you did").props.onChangeText("Food bank"),
+    );
+  };
+  const labels = () =>
+    labelled().map((node) => node.props.accessibilityLabel as string);
+
+  it("a close keeps the draft: the next open says so, and Discard empties it", async () => {
+    await start();
+    await press("Close");
+    expect(() => field("What you did")).toThrow();
+    await press("Log hours");
+    expect(text()).toContain("Draft restored");
+    expect(field("What you did").props.value).toBe("Food bank");
+    await press("Discard");
+    expect(field("What you did").props.value).toBe("");
+    expect(text()).not.toContain("Draft restored");
+  });
+
+  it("says why a photo can't be proof, and takes a picked one off again", async () => {
+    await start();
+    state.pick.mockResolvedValueOnce({
+      status: "refused",
+      reason: "That photo is too large.",
+    });
+    await press("Add a photo");
+    expect(text()).toContain("That photo is too large.");
+    await press("Add a photo");
+    expect(text()).toContain("slip.jpg");
+    await press(/^Remove/);
+    expect(text()).not.toContain("slip.jpg");
+  });
+
+  it.each([
+    [true, 2],
+    [false, 1],
+  ])(
+    "a photo that didn't go up (may pass: %s) says why",
+    async (retryable, tries) => {
+      await start();
+      await press("Add a photo");
+      state.upload.mockResolvedValueOnce({
+        status: "refused",
+        reason: "The photo didn't go up.",
+        retryable,
+      });
+      await press("Send for approval");
+      expect(text()).toContain("The photo didn't go up.");
+      expect(state.create).not.toHaveBeenCalled();
+      expect(labels().includes("Try again")).toBe(retryable);
+      if (retryable) await press("Try again");
+      expect(state.upload).toHaveBeenCalledTimes(tries);
+    },
+  );
 });
