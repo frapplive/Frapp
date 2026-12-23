@@ -9,7 +9,7 @@
 // so every later run is cancelled before it starts, and a cancelled run raises
 // no alert. That happened: Production guardrails run 37337018741 started on
 // 2026-10-05 with zero steps, ignored its `timeout-minutes`, and was failed by
-// GitHub's 30-day limit on 2026-11-04. Staging conformance froze the same way.
+// GitHub's 30-day limit on 2026-11-04. Another watchdog froze the same way.
 // For 30 days neither watchdog checked anything, and nothing said so.
 //
 // A watchdog can't free itself: its own run is the one stuck in the queue. So
@@ -91,7 +91,6 @@ export const WATCHED_WORKFLOWS = [
   "production-release-pin.yml",
   "production-uptime.yml",
   "routine-heartbeat.yml",
-  "staging-conformance.yml",
   "supabase-quota.yml",
 ];
 

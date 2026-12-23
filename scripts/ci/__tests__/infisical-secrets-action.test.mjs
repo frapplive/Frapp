@@ -197,7 +197,6 @@ describe("Infisical call sites", () => {
       // production after an iPhone store build.
       ["app-review-seed.yml", "seed", "prod"],
       ["deploy-production.yml", "app-review-seed", "prod"],
-      ["staging-conformance.yml", "conformance", "staging"],
       ["production-auth-conformance.yml", "auth-conformance", "prod"],
       // The quota watch reads both projects, in the `automation` environment,
       // with each environment's own read-only token (#2531).
@@ -227,7 +226,7 @@ describe("Infisical call sites", () => {
       "the Infisical call-site roster changed. Each entry is file / job / slug; " +
         "update this list deliberately if a site legitimately moved.",
     );
-    assert.equal(actual.length, 17);
+    assert.equal(actual.length, 16);
   });
 
   it("passes a quoted literal slug at every site, so the env-slug gate can read it", () => {
@@ -260,17 +259,14 @@ describe("Infisical call sites", () => {
     }
   });
 
-  it("only the conformance watchdogs downgrade a missing credential to a warning", () => {
+  it("only the conformance watchdog downgrades a missing credential to a warning", () => {
     // Every other site fails closed on a missing credential, and must keep
-    // doing so. The two conformance watchdogs are the deliberate exception:
-    // they exist to REPORT credential drift, so they need the run to continue
-    // -- see their own comments and the input's.
-    const warnOnMissing = new Set([
-      "staging-conformance.yml",
-      "production-auth-conformance.yml",
-    ]);
+    // doing so. The conformance watchdog is the deliberate exception: it
+    // exists to REPORT credential drift, so it needs the run to continue --
+    // see its own comment and the input's.
+    const warnOnMissing = new Set(["production-auth-conformance.yml"]);
     for (const { name, text } of workflows) {
-      // Non-comment lines ONLY. staging-conformance.yml's own comment explains
+      // Non-comment lines ONLY. A watchdog's own comment can explain
       // why it passes `on-missing-credentials: warn`, and reading raw text let
       // that prose satisfy this assertion -- deleting the real input left the
       // suite green. Caught by mutation-checking this file, not by review.
