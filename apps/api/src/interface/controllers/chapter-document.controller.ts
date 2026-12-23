@@ -31,6 +31,12 @@ import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import { RequireModule } from '../decorators/module.decorator';
+import { ReadsEarly } from '../decorators/reads-early.decorator';
+import {
+  readDocumentFoldersEarly,
+  readDocumentsEarly,
+} from '../../infrastructure/supabase/resources-early-read';
+import { runWithEarlyReads } from '../../infrastructure/supabase/request-reads';
 import { VerifySessionLocally } from '../decorators/session-check.decorator';
 import { ThrottleFanOutWrite } from '../decorators/throttle-profiles.decorator';
 import {
@@ -258,6 +264,7 @@ export class ChapterDocumentController {
   }
 
   @Get()
+  @ReadsEarly(readDocumentsEarly)
   @ApiOperation({
     summary: 'List documents (optional folder and title search)',
   })
@@ -291,11 +298,10 @@ export class ChapterDocumentController {
       folderFilter || searchFilter
         ? { ...folderFilter, ...searchFilter }
         : undefined;
-    return this.chapterDocumentService.findByChapter(
-      chapterId,
-      userId,
-      filter,
-      { minutes: minutes === 'true' },
+    return runWithEarlyReads(() =>
+      this.chapterDocumentService.findByChapter(chapterId, userId, filter, {
+        minutes: minutes === 'true',
+      }),
     );
   }
 
@@ -381,13 +387,16 @@ export class ChapterDocumentController {
   // Enforced by `test/route-declaration-order.e2e-spec.ts` (#990).
 
   @Get('folders')
+  @ReadsEarly(readDocumentFoldersEarly)
   @ApiOperation({ summary: 'List document folders in display order' })
   @ApiOkResponse({ type: DocumentFolderDto, isArray: true })
   async listFolders(
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
   ) {
-    return this.chapterDocumentService.listFolders(chapterId, userId);
+    return runWithEarlyReads(() =>
+      this.chapterDocumentService.listFolders(chapterId, userId),
+    );
   }
 
   // Who can see (#3642 piece 1): what the picker offers, for anyone who sets

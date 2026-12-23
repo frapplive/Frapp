@@ -4,9 +4,10 @@ import { size } from "@repo/theme/tokens";
 import { dashboardRoutes } from "@/frapp/shell/route-pages";
 import {
   NOTIFICATION_PLACE,
+  notificationLook,
   type NotificationKind,
 } from "@repo/hooks/notification-rows";
-import { kindPage } from "./bell";
+import { entryAddress } from "./bell";
 import { chapterMenuEntries } from "./chapter-button";
 import { countLabel } from "./count";
 import {
@@ -139,9 +140,7 @@ describe("the shell's pages", () => {
         !["/[...missing]", "/billing", "/gallery"].includes(route) &&
         !route.startsWith("/meetings/"),
     );
-    expect(SHELL_PAGES.map((page) => page.path).sort()).toEqual(
-      served.sort(),
-    );
+    expect(SHELL_PAGES.map((page) => page.path).sort()).toEqual(served.sort());
   });
 
   it("finds a page by its address and by an address under it", () => {
@@ -280,10 +279,36 @@ describe("the notifications panel's pages, by kind", () => {
     other: null,
   };
 
+  /** A notice of each kind that names nothing finer than its page. */
+  const screen = (name: string) => ({ target: { screen: name } });
+  const notices: Record<NotificationKind, Record<string, unknown>> = {
+    mention: { ...screen("chat"), mentioned: true },
+    channel: { ...screen("chat"), chatKind: "channel" },
+    chat: screen("chat"),
+    announcement: { ...screen("chat"), chatKind: "announcement" },
+    dm: { ...screen("chat"), chatKind: "dm" },
+    group: { ...screen("chat"), chatKind: "group" },
+    join: screen("members"),
+    tasks: screen("tasks"),
+    events: screen("events"),
+    service: screen("service"),
+    points: screen("points"),
+    recap: screen("activity"),
+    billing: screen("billing"),
+    reports: screen("chat_reports"),
+    import: screen("discord_import"),
+    other: {},
+  };
+
   it("opens every kind where it opened before", () => {
     const kinds = Object.keys(NOTIFICATION_PLACE) as NotificationKind[];
     expect(kinds.sort()).toEqual(Object.keys(before).sort());
-    for (const kind of kinds)
-      expect([kind, kindPage(kind)]).toEqual([kind, before[kind]]);
+    for (const kind of kinds) {
+      const row = { id: "n", title: "", created_at: "", data: notices[kind] };
+      expect(notificationLook(row).kind).toBe(kind);
+      // Points and hours open their own tab of Profile (3D7, #7439).
+      const [page] = (entryAddress(row) ?? "").split("?open=");
+      expect([kind, page || null]).toEqual([kind, before[kind]]);
+    }
   });
 });

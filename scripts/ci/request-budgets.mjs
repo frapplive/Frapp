@@ -6,8 +6,7 @@
 // A move's key is `<app> <from> -> <to> (<visit>)`: its screens' names
 // (`moveScreenFor`) and whether the second visit, inside the cache's 30 s,
 // is the one counted. Each entry holds the counts recorded for it; one over
-// the budget below names the issue that brings it down (#7607 for page
-// requests, #7606 or #7607 for reads).
+// the budget below names the issue that brings it down.
 
 /**
  * What a move may ask without an issue (`spec/behavior/observability.md`
@@ -84,8 +83,8 @@ export function checkMoves(file, measured) {
   return { problems, lower };
 }
 
-/** The issue a new move over the budget is filed under, by what it asks. */
-export const OVER_BUDGET_ISSUES = { pageRequests: 7607, apiReads: 7606 };
+/** The issue a new move over the budget is filed under. */
+export const OVER_BUDGET_ISSUE = 7607;
 
 /**
  * The file with these moves written in, for a recording run
@@ -93,10 +92,9 @@ export const OVER_BUDGET_ISSUES = { pageRequests: 7607, apiReads: 7606 };
  * and what this run saw, so one quiet run can't write a count the next run
  * goes over; `{ lower: true }` (`REQUEST_BUDGET_RECORD=lower`) writes this
  * run's counts instead, to bring the file down after a fix. Issues are kept;
- * an entry over budget with none gets the one that owns what it asks too
- * much of (page requests first).
+ * an entry over budget with none gets `OVER_BUDGET_ISSUE`.
  */
-export function recordMoves(file, measured, { lower = false, issues = OVER_BUDGET_ISSUES } = {}) {
+export function recordMoves(file, measured, { lower = false, issue: newIssue = OVER_BUDGET_ISSUE } = {}) {
   const moves = { ...(file.moves ?? {}) };
   for (const [key, move] of mostPerKey(measured)) {
     const held = moves[key];
@@ -105,13 +103,9 @@ export function recordMoves(file, measured, { lower = false, issues = OVER_BUDGE
       apiReads: lower || !held ? move.apiReads : Math.max(held.apiReads, move.apiReads),
     };
     const budget = budgetFor(key);
-    const overOn =
-      counts.pageRequests > budget.pageRequests
-        ? "pageRequests"
-        : counts.apiReads > budget.apiReads
-          ? "apiReads"
-          : null;
-    const issue = held?.issue ?? (overOn ? issues[overOn] : undefined);
+    const over =
+      counts.pageRequests > budget.pageRequests || counts.apiReads > budget.apiReads;
+    const issue = held?.issue ?? (over ? newIssue : undefined);
     moves[key] = { ...counts, ...(issue ? { issue } : {}) };
   }
   const sorted = Object.fromEntries(
