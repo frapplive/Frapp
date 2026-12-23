@@ -20,9 +20,6 @@
  *   card asks after `PUSH_REMINDER_DELAY_MS` and one last time
  *   `PUSH_LAST_REMINDER_DELAY_MS` after that is closed (`shouldOfferReminder`).
  *   Then Settings is the only place.
- *
- * The same reasoning already shipped for location in
- * `components/study/location-primer-sheet.tsx` (s10) — this is its push sibling.
  */
 
 import AsyncStorage from "@react-native-async-storage/async-storage";

@@ -122,7 +122,6 @@ export const WEB_ADDRESS_PARAMS = {
     from: "from",
     class: "class",
     field: "field",
-    zone: "zone",
     member: "member",
   },
 } as const;
@@ -253,7 +252,6 @@ const SETTINGS_IDS = [
   P.settings.member,
   P.settings.class,
   P.settings.field,
-  P.settings.zone,
 ];
 
 /**

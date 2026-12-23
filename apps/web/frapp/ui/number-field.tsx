@@ -17,7 +17,7 @@ import { useFieldControl } from "./field";
  * follow-up after ··· [3] days") instead of a full-width field stacked
  * under a label. Before it, every number in Settings was a `TextField`.
  *
- * It takes digits only, up to `max`'s length; ↑ and ↓ step it within `min`
+ * It takes digits only, up to `max`'s length (or what `typed` keeps); ↑ and ↓ step it within `min`
  * and `max` (from empty, either lands on `min`), and there is no native
  * spinner. Enter and leaving it are the caller's commit (`onCommit`),
  * Escape its revert (`onRevert`): Settings saves on its own
@@ -41,6 +41,11 @@ export type NumberFieldProps = Omit<
   unit?: string;
   min?: number;
   max?: number;
+  /**
+   * For a number that isn't whole (hours to owe, "1.5"): what the box keeps
+   * of what was typed, in place of digits up to `max`'s length.
+   */
+  typed?: (text: string) => string;
   /** `small` (32) beside a row's title, `chip` (26) in a dense row. */
   size?: "small" | "chip";
   invalid?: boolean;
@@ -62,6 +67,7 @@ export function NumberField({
   unit,
   min = 0,
   max,
+  typed,
   size = "small",
   invalid = false,
   onCommit,
@@ -72,13 +78,17 @@ export function NumberField({
   ...props
 }: NumberFieldProps) {
   const field = useFieldControl();
-  const longest = max === undefined ? undefined : String(max).length;
+  // What `typed` keeps can be longer than its `max`: "1.25" of 500.
+  const longest = max === undefined || typed ? undefined : String(max).length;
   const step = (by: number) => {
-    // From an empty box either key lands on the least it takes.
-    let next = value === "" ? min : Number(value) + by;
+    // From an empty box, or a lone point, either key lands on the least it
+    // takes.
+    const from = /\d/.test(value) ? Number(value) : null;
+    let next = from === null ? min : from + by;
     if (next < min) next = min;
     if (max !== undefined && next > max) next = max;
-    onChange(String(next));
+    // Two places is the most a typed number keeps, and 2.3 - 1 has more.
+    onChange(String(typed ? Math.round(next * 100) / 100 : next));
   };
   const keys = (event: KeyboardEvent<HTMLInputElement>) => {
     onKeyDown?.(event);
@@ -101,7 +111,7 @@ export function NumberField({
     <span className={cn("fr:inline-flex fr:items-center fr:gap-2", className)}>
       <input
         type="text"
-        inputMode="numeric"
+        inputMode={typed ? "decimal" : "numeric"}
         autoComplete="off"
         id={field?.id}
         // The unit beside it is hidden from a screen reader, so the name
@@ -115,6 +125,10 @@ export function NumberField({
         value={value}
         onChange={(event) => {
           const next = event.target.value;
+          if (typed) {
+            onChange(typed(next));
+            return;
+          }
           if (!/^\d*$/.test(next)) return;
           if (longest !== undefined && next.length > longest) return;
           onChange(next);

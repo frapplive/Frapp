@@ -57,9 +57,9 @@ import { S } from "../ui/symbol";
  *
  * The top is `profile-top.tsx`: your photo as a poster (a large circle when
  * you have none), which opens Change photo; your name; your status as one
- * quiet line, which opens Set status; and your points and service hours as
- * two numbers, each opening its page here with a back arrow (3D6, #7438),
- * each only where the chapter uses its module. Under it one card: Bio,
+ * quiet line, which opens Set status; and your points, service hours and
+ * study hours as three numbers, each opening its page here with a back arrow
+ * (3D6, #7438), each only where the chapter uses its module. Under it one card: Bio,
  * Roles (three, then "and N more", opening the whole list and, for an
  * officer who may give roles, Add role), the facts you have, and your
  * chapter's own fields. Each fact you can change opens Edit profile on it.
@@ -119,7 +119,7 @@ export function ProfilePane({
   const hoursOn = ready && modules.isEnabled("hours");
   const tabs = profileTabs({ points: pointsOn, hours: hoursOn });
   const shownTab = tabs.includes(tab) ? tab : "about";
-  // The two numbers are the reads their pages lead with, so a number and
+  // The numbers are the reads their pages lead with, so a number and
   // the page it opens never disagree.
   const pointsRead = useMyPoints("semester", undefined, { enabled: pointsOn });
   const standing = useActivityStanding({ enabled: hoursOn });
@@ -197,17 +197,13 @@ export function ProfilePane({
     );
   }
 
-  // Points and Hours are pages of their own, opened from the two numbers,
+  // Points and Hours are pages of their own, opened from the numbers,
   // with a back arrow to your Profile (Paul, 2026-12-14), not tabs.
   if (shownTab !== "about") {
     return (
       <Pane width={width}>
         <PaneHeader
-          title={
-            shownTab === "points"
-              ? pointsTitle(words)
-              : WORDS.hours
-          }
+          title={shownTab === "points" ? pointsTitle(words) : WORDS.hours}
           compact
           back={{ to: WORDS.title, onBack: () => pickTab("about") }}
           onClose={back ? undefined : onClose}
@@ -217,7 +213,6 @@ export function ProfilePane({
             <PointsTab />
           ) : (
             <HoursTab
-              zonesOn={ready && modules.isEnabled("geofences")}
               onOpenEntry={setEntry}
               view={hoursView}
               onView={pickHoursView}
@@ -288,7 +283,20 @@ export function ProfilePane({
               ? [{ figure: figures.points, onOpen: () => pickTab("points") }]
               : []),
             ...(figures.hours
-              ? [{ figure: figures.hours, onOpen: () => pickTab("hours") }]
+              ? [
+                  {
+                    figure: figures.hours,
+                    onOpen: () => pickHoursView("service"),
+                  },
+                ]
+              : []),
+            ...(figures.study
+              ? [
+                  {
+                    figure: figures.study,
+                    onOpen: () => pickHoursView("study"),
+                  },
+                ]
               : []),
           ]}
         />

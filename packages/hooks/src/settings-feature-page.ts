@@ -89,13 +89,24 @@ export function featureTabs(page: SettingsPage): FeatureTab[] {
   }));
 }
 
+/**
+ * Points and hours' tabs before study and service hours shared one (#8758),
+ * which a kept link still names.
+ */
+const MOVED_TABS: ReadonlyMap<string, SettingsTabId> = new Map([
+  ["service", "hours"],
+  ["study", "hours"],
+]);
+
 /** The tab a `?tab=` value names on this page, else its first. */
 export function featureTabFrom(
   page: SettingsPage,
   value: string | string[] | null | undefined,
 ): FeatureTab {
   const tabs = featureTabs(page);
-  return tabs.find((tab) => tab.id === value) ?? tabs[0]!;
+  const named =
+    (typeof value === "string" ? MOVED_TABS.get(value) : undefined) ?? value;
+  return tabs.find((tab) => tab.id === named) ?? tabs[0]!;
 }
 
 /** A feature page by id: the window and the screen open it by this. */

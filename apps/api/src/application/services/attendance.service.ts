@@ -1040,6 +1040,10 @@ export class AttendanceService {
       excuse_reason: excuseReason,
       marked_by: markedBy,
       marked_at: new Date().toISOString(),
+      // Only someone who was there keeps the study time a Here gave (#8758).
+      ...(status === 'PRESENT' || status === 'LATE'
+        ? {}
+        : { study_minutes: null }),
     });
   }
 

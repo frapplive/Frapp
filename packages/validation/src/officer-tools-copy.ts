@@ -52,21 +52,3 @@ export function reportPreviewHeading(total: number | null, shown = 25): string {
     ? `${REPORTS_COPY.preview} · ${shown.toLocaleString("en-US")} of ${rows(total)}`
     : `${REPORTS_COPY.preview} · ${rows(total)}`;
 }
-
-/** Study zones' list and its map editor. */
-export const STUDY_ZONES_COPY = {
-  zones: "Zones",
-  /** At a zone row's end, for a zone switched off. */
-  off: "Off",
-  name: "Name",
-  earns: "Earns",
-  points: "Points",
-  every: "Every",
-  shortestSession: "Shortest session",
-  pauseGrace: "Pause grace",
-  /** Each Earns box's unit, plural. */
-  pointsUnit: "points",
-  minutesUnit: "minutes",
-  earnsFootnote:
-    "Shorter sessions earn nothing. A session left in the background past its grace ends.",
-} as const;

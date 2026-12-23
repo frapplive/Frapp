@@ -54,7 +54,6 @@ describe("which actions a member can use", () => {
       tasks: false,
       meetings: false,
       hours: false,
-      geofences: false,
       documents: false,
     };
     expect(
@@ -142,14 +141,15 @@ describe("which actions a member can use", () => {
     ).not.toContain("newTask");
   });
 
-  it("needs both hours and study zones for Study", () => {
+  it("needs hours, and nothing else, for Study", () => {
     const keys = (modules: Record<string, boolean>) =>
       availableQuickActions({
         permissions: ["members:view"],
         enabledModules: modules,
       });
-    expect(keys({ geofences: false })).not.toContain("study");
     expect(keys({ hours: false })).not.toContain("study");
+    // Study zones left with #8758: a chapter that had them off still studies.
+    expect(keys({ geofences: false })).toContain("study");
     expect(keys({})).toContain("study");
   });
 

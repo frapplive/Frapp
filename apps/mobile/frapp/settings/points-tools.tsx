@@ -10,74 +10,50 @@ import {
   pendingEntryMeta,
   useServiceReviewQueue,
   type PendingEntry,
-  STUDY_ZONES_WORDS,
-  STUDY_ZONE_RULES,
-  ZONE_NAME_MAX,
-  canSeeStudyZones,
   canViewServiceHistory,
   ledgerAccess,
   ledgerTitle,
   reviewedEntryMeta,
-  studyZoneLine,
-  studyZoneUnit,
-  studyZones,
   useAdjustPointsForm,
   usePointsLedger,
   useServiceHistory,
-  useStudyZoneForm,
-  useStudyZones,
   type AdjustCategory,
   type LedgerShow,
   type ReviewedOutcome,
-  type StudyZoneModel,
 } from "@repo/hooks/points-tools";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { featurePage } from "@repo/hooks/settings-feature-page";
 import { serviceSymbol } from "@repo/hooks/profile-records";
-import {
-  useGeofences,
-  usePermissionList,
-  type SettingsPageView,
-} from "@repo/hooks";
+import { usePermissionList, type SettingsPageView } from "@repo/hooks";
 import { settingTestId } from "@repo/hooks/settings-search";
-import {
-  CONTROL_WORDS,
-  LOCKED_WORDS,
-  type PointCategory,
-} from "@repo/validation";
+import { STUDY_HOURS_WORDS } from "@repo/hooks/study-hours";
+import type { PointCategory } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, space, text } from "../theme";
 import { Button } from "../ui/button";
-import { Dialog } from "../ui/dialog";
 import { Field, TextArea, TextField } from "../ui/field";
-import { NumberField } from "../ui/number-field";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
-import { LockedValue, ViewOnly } from "../ui/locked";
 import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { Choice } from "../ui/segments";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
-import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
 import { tellAs } from "../ui/toast";
 import { ReasonSheet } from "../tasks/task-sheets";
 import type { MenuEntry } from "../ui/menu";
 
 /**
- * The three tools of Settings › Chapter › Points and hours on the phone
- * (3F9, #7451), each its own screen pushed from its row: the points ledger
- * with Adjust points, the chapter's reviewed service hours, and its study
- * zones. New on the phone. The same words, filters and order as web's
+ * The tools of Settings › Chapter › Points and hours on the phone (3F9,
+ * #7451), each its own screen pushed from its row: the points ledger with
+ * Adjust points, and the chapter's service hours to review and reviewed. The
+ * same words, filters and order as web's
  * `apps/web/frapp/settings/points-tools.tsx`; the model is
- * `@repo/hooks/points-tools`.
- *
- * The phone has no map, so a zone's outline is drawn on the web, which the
- * Study zones screen says.
+ * `@repo/hooks/points-tools`. Study hours' screen is `study-hours.tsx`.
  */
 
 const PAGE = featurePage("points-and-hours");
@@ -352,7 +328,7 @@ function openOutside(url: string) {
   return Linking.openURL(url);
 }
 
-/** The service history's row under Service hours' Tools, for an approver. */
+/** The service history's row under Hours' Tools, for an approver. */
 export function ServiceHistoryRow() {
   const openView = useOpenView();
   if (!canViewServiceHistory(usePermissionList())) {
@@ -468,7 +444,7 @@ export function ServiceHistoryScreen() {
 // ── Waiting for review ──────────────────────────────────────────────────
 
 /**
- * Waiting for review's row under Service hours' Tools, for an approver
+ * Waiting for review's row under Hours' Tools, for an approver
  * (`service:approve`), with how many wait (#7897 row 12), web's
  * `ServiceReviewRow`.
  */
@@ -600,226 +576,24 @@ export function ServiceReviewScreen() {
   return <ToolScreen title={SERVICE_REVIEW_WORDS.title}>{body}</ToolScreen>;
 }
 
-// ── Study zones ─────────────────────────────────────────────────────────
+// ── Study hours ─────────────────────────────────────────────────────────
 
-/**
- * The zones' row under Study hours' Tools: a `geofences:manage` holder's to
- * change, a `members:view` holder's to read as facts (#2571).
- */
-export function StudyZonesRow() {
+/** Study hours' row under Hours' Tools, for whoever manages them (#8758). */
+export function StudyHoursRow() {
   const openView = useOpenView();
-  const sees = canSeeStudyZones(usePermissionList());
-  const query = useGeofences({ enabled: sees });
-  if (!sees) return null;
   return (
     <Row
       size="base"
-      setting="study-zones"
-      title={STUDY_ZONES_WORDS.title}
-      meta={
-        query.data !== undefined
-          ? STUDY_ZONES_WORDS.count(studyZones(query.data).length)
-          : undefined
-      }
+      setting="study-hours"
+      title={STUDY_HOURS_WORDS.title}
       trailing={opens}
-      onOpen={() => openView("study-zones")}
+      onOpen={() => openView("study-hours")}
     />
-  );
-}
-
-export function StudyZonesScreen() {
-  const zones = useStudyZones({ tell });
-  const { hold } = usePaidWriteHold();
-  const [editing, setEditing] = useState<StudyZoneModel | null>(null);
-  const { query, words } = zones;
-
-  // A role that can't change the zones reads them as facts (#2571); one
-  // that can't even list them gets the lock alone.
-  const readOnly = zones.canManage ? null : (
-    <View style={styles.viewOnly}>
-      <ViewOnly why={STUDY_ZONES_WORDS.cantChange} />
-    </View>
-  );
-  let body: ReactNode;
-  if (!zones.canSee) {
-    body = readOnly;
-  } else if (query.isError) {
-    body = (
-      <ErrorCard
-        title={STUDY_ZONES_WORDS.failed}
-        error={query.error}
-        onRetry={() => void query.refetch()}
-        retrying={query.isFetching}
-      />
-    );
-  } else if (query.isPending) {
-    body = <Loading label={STUDY_ZONES_WORDS.loading} />;
-  } else {
-    body = (
-      <View style={styles.stack}>
-        {readOnly}
-        {zones.zones.length === 0 ? (
-          <EmptyLine line={STUDY_ZONES_WORDS.none} />
-        ) : (
-          <Group>
-            {zones.zones.map((zone) => (
-              <Row
-                key={zone.id}
-                title={zone.name}
-                meta={studyZoneLine(zone, words)}
-                onOpen={zones.canManage ? () => setEditing(zone) : undefined}
-                trailing={
-                  zones.canManage ? (
-                    <Switch
-                      track="points-tools: zone name"
-                      label={`${zone.name}: ${STUDY_ZONES_WORDS.on}`}
-                      checked={zone.active}
-                      disabled={Boolean(hold)}
-                      onCheckedChange={(next) =>
-                        void zones.setActive(zone, next)
-                      }
-                    />
-                  ) : (
-                    <LockedValue why={STUDY_ZONES_WORDS.cantChange}>
-                      {zone.active ? LOCKED_WORDS.on : LOCKED_WORDS.off}
-                    </LockedValue>
-                  )
-                }
-              />
-            ))}
-          </Group>
-        )}
-        {zones.canManage ? (
-          <GroupNote>{STUDY_ZONES_WORDS.onWeb}</GroupNote>
-        ) : null}
-      </View>
-    );
-  }
-
-  return (
-    <ToolScreen title={STUDY_ZONES_WORDS.title}>
-      {body}
-      {editing ? (
-        <ZoneForm
-          key={editing.id}
-          zone={editing}
-          onClose={() => setEditing(null)}
-          onDelete={zones.remove}
-          deleting={zones.deleting}
-        />
-      ) : null}
-    </ToolScreen>
-  );
-}
-
-function ZoneForm({
-  zone,
-  onClose,
-  onDelete,
-  deleting,
-}: {
-  zone: StudyZoneModel;
-  onClose: () => void;
-  onDelete: (zone: StudyZoneModel) => Promise<boolean>;
-  deleting: boolean;
-}) {
-  const form = useStudyZoneForm({ zone, tell });
-  const { hold } = usePaidWriteHold();
-  const [confirming, setConfirming] = useState(false);
-  // The form owns its sheet, so a close asks before throwing typing away.
-  return (
-    <Sheet
-      open
-      onClose={onClose}
-      title={STUDY_ZONES_WORDS.edit}
-      changed={form.changed}
-      commit={{
-        label: STUDY_ZONES_WORDS.save,
-        unmet: hold ?? form.unmet,
-        pending: form.saving,
-        onPress: () =>
-          void form.save().then((done) => {
-            if (done) onClose();
-          }),
-      }}
-      options={
-        <Button
-          variant="quietDanger"
-          size="base"
-          label={STUDY_ZONES_WORDS.delete}
-          onPress={() => setConfirming(true)}
-        />
-      }
-    >
-      <View style={styles.form}>
-        <Field label={STUDY_ZONES_WORDS.name}>
-          <TextField
-            size="base"
-            value={form.draft.name}
-            maxLength={ZONE_NAME_MAX}
-            onChangeText={form.setName}
-          />
-        </Field>
-        <Group>
-          {STUDY_ZONE_RULES.map((rule) => (
-            <Row
-              key={rule.key}
-              size="base"
-              title={rule.label}
-              trailing={
-                <NumberField
-                  label={rule.label}
-                  value={form.draft.rules[rule.key]}
-                  onChange={(value) => form.setRule(rule.key, value)}
-                  unit={studyZoneUnit(
-                    rule.unit,
-                    form.draft.rules[rule.key],
-                    form.words,
-                  )}
-                />
-              }
-            />
-          ))}
-        </Group>
-        <GroupNote>{STUDY_ZONES_WORDS.earnsLine}</GroupNote>
-        <Dialog
-          track="points-tools: delete title"
-          open={confirming}
-          title={STUDY_ZONES_WORDS.deleteTitle(zone.name)}
-          line={STUDY_ZONES_WORDS.deleteLine}
-          onClose={() => setConfirming(false)}
-          actions={
-            <>
-              <Button
-                variant="quiet"
-                size="base"
-                label={CONTROL_WORDS.cancel}
-                onPress={() => setConfirming(false)}
-              />
-              <Button
-                variant="danger"
-                size="base"
-                label={STUDY_ZONES_WORDS.deleteConfirm}
-                pending={deleting}
-                unmet={hold}
-                onPress={() =>
-                  void onDelete(zone).then((done) => {
-                    setConfirming(false);
-                    if (done) onClose();
-                  })
-                }
-              />
-            </>
-          }
-        />
-      </View>
-    </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
   stack: { gap: space[4] },
-  viewOnly: { flexDirection: "row", justifyContent: "flex-end" },
   filters: {
     flexDirection: "row",
     flexWrap: "wrap",

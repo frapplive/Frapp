@@ -138,7 +138,7 @@ What the schema doesn't tell you:
 
 ### Points & Events
 
-- A transaction's category is one of `ATTENDANCE`, `ACADEMIC`, `SERVICE`, `FINE`, `MANUAL`, `STUDY` or `PREDICTION`.
+- A transaction's category is one of `ATTENDANCE`, `ACADEMIC`, `SERVICE`, `FINE`, `MANUAL`, `STUDY` or `PREDICTION`. Nothing writes `STUDY` since 2026-12-22 (#8758); old rows keep it.
 - The points ledger is only ever added to. A correction is a new row, and a balance is the sum of the rows: [`points.md`](../behavior/points.md).
 
 ### Communications

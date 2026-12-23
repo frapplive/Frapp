@@ -582,7 +582,8 @@ function ReadyBody({
         <MinutesStaleBanner editor={minutes.editor} />
       ) : null}
       <EventMinutes
-        startElsewhere={start.shown}
+        // A study session keeps no minutes, so there is no card to start them.
+        startElsewhere={start.shown || page.studySession}
         minutes={minutes}
         event={{
           id: page.event.id,
@@ -648,9 +649,9 @@ function EventHead({
   const color = eventColorOf(page.type?.color ?? null);
   // Where has a line of its own, with its pin, for everyone (Paul,
   // 2026-12-16: a clock by the time and a pin by the place "will give better
-  // hierarchy and readability"); under them, who posted the minutes and how
-  // many came.
-  const meta = [posted, came].filter(Boolean).join(" · ");
+  // hierarchy and readability"); under them, who posted the minutes, how many
+  // came, and your own hours at a study session.
+  const meta = [posted, came, page.ownStudy].filter(Boolean).join(" · ");
   const problemOf = (field: "name" | "where" | "details") =>
     editing?.problem?.field === field ? editing.problem.text : null;
   const when = page.when ? (

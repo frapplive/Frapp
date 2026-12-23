@@ -26,6 +26,7 @@ const row: components["schemas"]["AttendanceRosterRowDto"] = {
   marked_by_name: "Officer One",
   marked_at: "2026-11-15T19:05:00.000Z",
   check_in_time: null,
+  study_minutes: null,
   excuse: null,
 };
 
@@ -33,6 +34,7 @@ const roster: components["schemas"]["AttendanceRosterDto"] = {
   event_id: "event-1",
   closed: false,
   counts: { here: 1, late: 0, excused: 0, absent: 0, not_marked: 0 },
+  study_minutes: null,
   rows: [row],
 };
 
@@ -106,6 +108,33 @@ describe("useSetAttendanceMark", () => {
     });
     // A mark moves points, so the totals and the board re-read too.
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["points"] });
+    // And study hours, at an event that counts them.
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["study-hours"] });
+  });
+
+  it("sends how long they studied only when a host gave a time", async () => {
+    const client = { PUT: vi.fn().mockResolvedValue(ok(row)) };
+    const { result } = renderHook(() => useSetAttendanceMark(), {
+      wrapper: createHookWrapper({ client }),
+    });
+    const mark = { eventId: "event-1", userId: "member-1" };
+    await act(async () => {
+      await result.current.mutateAsync({
+        ...mark,
+        status: "PRESENT",
+        minutes: 90,
+      });
+      await result.current.mutateAsync({
+        ...mark,
+        status: "LATE",
+        minutes: null,
+      });
+    });
+    expect(client.PUT.mock.calls.map(([, { body }]) => body)).toEqual([
+      { status: "PRESENT", study_minutes: 90 },
+      // The API refuses `study_minutes` anywhere hours aren't counted.
+      { status: "LATE" },
+    ]);
   });
 
   it.each([
@@ -207,6 +236,7 @@ describe("takeAttendanceRefusal", () => {
       "attendance.mark.not_invited",
       "attendance.mark.own_excused",
       "attendance.mark.absent_by_officer",
+      "attendance.mark.excused_not_yours",
     ]) {
       expect(takeAttendanceRefusal({ code })).toEqual(expect.any(String));
     }

@@ -66,7 +66,7 @@ What someone changing events, the calendar or attendance has to know and can't g
 - <a id="start-now"></a>Start now moves only how early the window opens, not the start time, because a new start would move the series, the reminders and everyone's calendar.
 
 ## Attendance Management
-- <a id="take-attendance"></a>Whoever holds `events:update` takes attendance. The event's maker may too while it carries no points, or when nobody in the chapter holds the permission, because someone must always be able to (Paul, 2026-12-02). `organizerTakesAttendance` is that rule for both the button and the routes.
+- <a id="take-attendance"></a>Whoever holds `events:update` takes attendance. The event's maker may too while it carries no points, or when nobody in the chapter holds the permission, because someone must always be able to (Paul, 2026-12-02). `organizerTakesAttendance` is that rule for both the button and the routes. A session that counts study hours is stricter ([`study-hours.md` § A session a host marks](study-hours.md#a-session-a-host-marks)).
 - Late earns the same points as Here, and organizers mark themselves and earn like anyone (Paul, 2026-12-02).
 - A mark, its points and the member's excuse move in one database transaction. The ledger only gains rows. Undoing a mark adds a reversing row.
 - Clearing a mark after check-in has closed leaves an ABSENT row for someone the event required, because the absence sweep runs once per event and won't come back.

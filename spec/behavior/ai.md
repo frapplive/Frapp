@@ -45,7 +45,7 @@ These never reach a model. Every new AI path has to keep them out itself:
 
 - Direct messages and group messages, whatever a member or a channel has chosen.
 - Rush and prospective members, because rush can include people under 18 and a provider's terms bar that. No test covers every read.
-- Location: not the check-in zone and not where someone studied. Study time and an event's written place do go.
+- Location: not the check-in zone, and not the zone on a study session from before 2026-12-22. Study time and an event's written place do go.
 - Standards meetings.
 
 ## Whose access an AI run uses

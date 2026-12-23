@@ -21,6 +21,8 @@ const COLOR_DESCRIPTION =
   'The type’s hue on Activity and the Calendar, one of the six event-type hues (`EVENT_TYPE_HUES`). Null when nobody picked one: clients then give the type the chapter’s next unused hue, in list order.';
 const COLOR_KEY_DESCRIPTION =
   'The type’s colour in the new look: one of eight keys (`EVENT_TYPE_COLOR_KEYS`), each a token in `@repo/theme/tokens` (`eventTypeColor`). Every type carries one. Separate from `color`, which only the screens before the new look read.';
+const COUNTS_STUDY_HOURS_DESCRIPTION =
+  'Whether being marked Here or Late at an event of this type earns study hours.';
 import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
 import type { EventType } from '#domain/entities/event-type.entity';
 
@@ -62,6 +64,9 @@ export class EventTypeDto implements EventType {
     description: COLOR_KEY_DESCRIPTION,
   })
   color_key: string;
+
+  @ApiProperty({ description: COUNTS_STUDY_HOURS_DESCRIPTION })
+  counts_study_hours: boolean;
 
   @ApiProperty({
     description: "The type's place in the chapter's list, lowest first.",
@@ -125,6 +130,11 @@ export class CreateEventTypeDto {
   @ValidateIf((_object, value) => value !== undefined)
   @IsIn(EVENT_TYPE_COLOR_KEYS)
   color_key?: string;
+
+  @ApiPropertyOptional({ description: COUNTS_STUDY_HOURS_DESCRIPTION })
+  @IsOptional()
+  @IsStrictBoolean()
+  counts_study_hours?: boolean;
 }
 
 export class UpdateEventTypeDto {
@@ -165,4 +175,9 @@ export class UpdateEventTypeDto {
   @ValidateIf((_object, value) => value !== undefined)
   @IsIn(EVENT_TYPE_COLOR_KEYS)
   color_key?: string;
+
+  @ApiPropertyOptional({ description: COUNTS_STUDY_HOURS_DESCRIPTION })
+  @IsOptional()
+  @IsStrictBoolean()
+  counts_study_hours?: boolean;
 }

@@ -34,8 +34,8 @@ import {
   PointsLedgerScreen,
   ServiceHistoryScreen,
   ServiceReviewScreen,
-  StudyZonesScreen,
 } from "./points-tools";
+import { StudyHoursScreen } from "./study-hours";
 import { RecruitmentScreen, RecruitmentViewScreen } from "./recruitment-screen";
 import { ChapterIntelligenceScreen } from "./chapter-intelligence-screen";
 import { BillingScreen } from "./billing-screen";
@@ -63,6 +63,7 @@ export function SettingsPageScreen({
   straight = false,
   view,
   item,
+  semester,
   tab,
   can,
 }: {
@@ -71,8 +72,10 @@ export function SettingsPageScreen({
   straight?: boolean;
   /** A list the page opens as its own screen. */
   view?: string;
-  /** The tier, role or group that screen opens. */
+  /** The tier, role, group or person that screen opens. */
   item?: string;
+  /** The past semester a person's study hours are shown in. */
+  semester?: string;
   /** A feature page's tab (3F7, #7449). */
   tab?: string;
   /** One permission's Who can on a feature page. */
@@ -117,7 +120,8 @@ export function SettingsPageScreen({
   return (
     <Built
       view={opened}
-      item={settingsPageItem(item)}
+      item={settingsPageItem(item, view)}
+      semester={semester}
       tab={tab}
       can={can}
       straight={straight}
@@ -129,6 +133,7 @@ export function SettingsPageScreen({
 export type BuiltPageProps = {
   view?: SettingsPageView;
   item?: string;
+  semester?: string;
   /** A feature page's tab (3F7, #7449). */
   tab?: string;
   /** One permission's Who can on a feature page. */
@@ -208,13 +213,15 @@ export const BUILT_PAGE_SCREENS: Partial<
       <ResourcesScreen tab={tab} can={can} straight={straight} />
     ),
   // 3F9 (#7451): Points and hours, Recruitment, chapter Frapp Intelligence.
-  "points-and-hours": ({ view, tab, can, straight }) => {
+  "points-and-hours": ({ view, item, semester, tab, can, straight }) => {
     const metric = goalOfView(view);
     if (metric) return <GoalScreen metric={metric} />;
     if (view === "ledger") return <PointsLedgerScreen />;
     if (view === "service-history") return <ServiceHistoryScreen />;
     if (view === "service-review") return <ServiceReviewScreen />;
-    if (view === "study-zones") return <StudyZonesScreen />;
+    if (view === "study-hours") {
+      return <StudyHoursScreen item={item} semester={semester} />;
+    }
     return <PointsScreen tab={tab} can={can} straight={straight} />;
   },
   recruitment: ({ view, item, can, straight }) =>

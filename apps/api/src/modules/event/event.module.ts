@@ -8,8 +8,10 @@ import { EventTypeService } from '../../application/services/event-type.service'
 import { EventTypeController } from '../../interface/controllers/event-type.controller';
 import { SupabaseEventTypeRepository } from '../../infrastructure/supabase/repositories/supabase-event-type.repository';
 import { EVENT_TYPE_REPOSITORY } from '#domain/repositories/event-type.repository.interface';
+import { SupabaseAttendanceRepository } from '../../infrastructure/supabase/repositories/supabase-attendance.repository';
 import { SupabaseEventRepository } from '../../infrastructure/supabase/repositories/supabase-event.repository';
 import { SupabaseMemberRepository } from '../../infrastructure/supabase/repositories/supabase-member.repository';
+import { ATTENDANCE_REPOSITORY } from '#domain/repositories/attendance.repository.interface';
 import { EVENT_REPOSITORY } from '#domain/repositories/event.repository.interface';
 import { EVENT_CHECK_IN_SCREEN_REPOSITORY } from '#domain/repositories/event-check-in-screen.repository.interface';
 import { SupabaseEventCheckInScreenRepository } from '../../infrastructure/supabase/repositories/supabase-event-check-in-screen.repository';
@@ -46,6 +48,8 @@ import { ChannelAccessModule } from '../channel-access/channel-access.module';
     // choice AttendanceModule makes for the same repository, to avoid pulling
     // in ChapterModule's own import graph just for one lightweight token.
     { provide: MEMBER_REPOSITORY, useClass: SupabaseMemberRepository },
+    // Read-only here too: whether an event has given study hours (#8758).
+    { provide: ATTENDANCE_REPOSITORY, useClass: SupabaseAttendanceRepository },
     // Read-only here, for the event read's `check_in_needs_code` (#4808);
     // AttendanceModule owns the screens' writes. Bound locally for the same
     // reason as the member repository above.

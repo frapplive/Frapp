@@ -1,3 +1,4 @@
+import { addIsoDays } from '@repo/formatting';
 import {
   LAST_YEAR_SHIFT_DAYS,
   compareWithLastYear,
@@ -5,7 +6,6 @@ import {
   lastYearWindows,
   sameThing,
   seenThisYear,
-  shiftDate,
   titleKey,
   titleTokens,
   type LastYearTaskRecord,
@@ -50,9 +50,9 @@ describe('lastYearWindows', () => {
 
   it('keeps the weekday: a Saturday last year lines up with a Saturday', () => {
     const lastYear = new Date('2026-04-11T00:00:00Z'); // a Saturday
-    const shifted = new Date(shiftDate('2026-04-11', LAST_YEAR_SHIFT_DAYS));
+    const shifted = new Date(addIsoDays('2026-04-11', LAST_YEAR_SHIFT_DAYS));
     expect(shifted.getUTCDay()).toBe(lastYear.getUTCDay());
-    expect(shiftDate('2026-04-11', LAST_YEAR_SHIFT_DAYS)).toBe('2027-04-10');
+    expect(addIsoDays('2026-04-11', LAST_YEAR_SHIFT_DAYS)).toBe('2027-04-10');
   });
 });
 
