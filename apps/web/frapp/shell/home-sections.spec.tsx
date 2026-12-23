@@ -123,6 +123,14 @@ const rows = {
     detail: "Council invite",
     day: null,
   },
+  vote: {
+    kind: "bid-vote",
+    key: "bid-vote:v-1",
+    voteId: "v-1",
+    title: "Bid vote",
+    detail: "3 left",
+    day: "Tomorrow",
+  },
 } satisfies Record<string, NeedsYouRow>;
 
 const user = userEvent.setup();
@@ -295,6 +303,15 @@ describe("Needs you (#8301)", () => {
     await rightClick(/^Which night/);
     await pick(CHANNELS_HOME_WORDS.hide);
     expect(data.hide).toHaveBeenCalledWith(rows.poll);
+  });
+
+  it("opens the vote on bids, which can't be hidden", async () => {
+    data.list = { rows: [rows.vote], reminders: [] };
+    render(<Sections />);
+    await rightClick(/^Bid vote/);
+    expect(screen.queryByRole("menu")).toBeNull();
+    await press(/^Bid vote/);
+    expect(data.push).toHaveBeenCalledWith("/rush?vote=v-1");
   });
 
   it("clears a due reminder from its tick, without opening it", async () => {

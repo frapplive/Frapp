@@ -162,7 +162,12 @@ describe('ActivityController', () => {
 
   describe('needs you (#8301)', () => {
     it('hands the service the caller, the toggles and the time', async () => {
-      const view = { asks: [], council_invites: [], reminders: [] };
+      const view = {
+        asks: [],
+        council_invites: [],
+        reminders: [],
+        bid_vote: null,
+      };
       needsYouService.getNeedsYou.mockResolvedValue(view);
       const enabledModules = { polls: false };
 

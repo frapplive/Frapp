@@ -55,6 +55,7 @@ import { EventModule } from '../event/event.module';
 import { GoalsModule } from '../goals/goals.module';
 import { PointsModule } from '../points/points.module';
 import { RbacModule } from '../rbac/rbac.module';
+import { RushBidVoteModule } from '../rush-bid-vote/rush-bid-vote.module';
 import { ServiceEntryModule } from '../service-entry/service-entry.module';
 import { StudyModule } from '../study/study.module';
 import { TaskModule } from '../task/task.module';
@@ -86,6 +87,8 @@ import { TaskModule } from '../task/task.module';
     NotificationModule,
     // To do's minutes rows (#5949).
     MeetingModule,
+    // The running vote on bids in Needs you (#7674).
+    RushBidVoteModule,
     // A No on the AI sheet clears the words left on old nudge cards.
     AiConsentModule,
   ],

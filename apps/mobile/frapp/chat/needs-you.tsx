@@ -15,7 +15,12 @@ import {
 } from "@repo/hooks";
 import { CHANNELS_HOME_WORDS } from "@repo/validation";
 import { color, space } from "../theme";
-import { channelPath, taskPath, threadPath } from "../shell/places";
+import {
+  bidVotePath,
+  channelPath,
+  taskPath,
+  threadPath,
+} from "../shell/places";
 import { type Box, openBeside } from "../ui/beside";
 import { IconButton } from "../ui/button";
 import type { MenuEntry } from "../ui/menu";
@@ -33,6 +38,7 @@ import { REMIND_TIMES } from "./when-times";
 const KIND: Record<NeedsYouRow["kind"], { symbol: SymbolName; track: string }> =
   {
     task: { symbol: "task", track: "Needs you task" },
+    "bid-vote": { symbol: "vote", track: "Needs you bid vote" },
     poll: { symbol: "poll", track: "Needs you poll" },
     signup: { symbol: "signup", track: "Needs you sign-up" },
     headcount: { symbol: "signup", track: "Needs you headcount" },
@@ -59,6 +65,7 @@ const sayWrite = tellNoticeAs("needs-you: line");
 function pathOf(row: NeedsYouRow): string | null {
   if (row.kind === "council") return null;
   if (row.kind === "task") return taskPath(row.taskId);
+  if (row.kind === "bid-vote") return bidVotePath(row.voteId);
   if (row.kind === "reminder" && !row.opens) return null;
   return row.threadRootId
     ? threadPath(row.channelId, row.threadRootId, row.messageId)
@@ -67,10 +74,11 @@ function pathOf(row: NeedsYouRow): string | null {
 
 /**
  * Needs you on chat home (#8301; `useNeedsYou`, one rule with web): the
- * member's tasks that are due, the cards in chat they haven't answered, a
- * council's invite to answer and their reminders, soonest first, three until Show more. It folds like a
- * category, kept with the member's other folds, and is not there at all
- * when nothing waits.
+ * member's tasks that are due, a vote on bids waiting on them, the cards in
+ * chat they haven't answered, a council's invite to answer and their
+ * reminders, soonest first, three until Show more. It folds like a category,
+ * kept with the member's other folds, and is not there at all when nothing
+ * waits.
  *
  * A row opens its thing. A due reminder ends in a tick that clears it, and
  * one still to come, under the "2 reminders set" line, in an x. Press and
@@ -125,7 +133,12 @@ export function NeedsYou({
     row: NeedsYouRow,
     end: "tick" | "clear",
   ): MenuEntry[] | undefined => {
-    if (row.kind === "task" || row.kind === "council") return undefined;
+    if (
+      row.kind === "task" ||
+      row.kind === "bid-vote" ||
+      row.kind === "council"
+    )
+      return undefined;
     const path = pathOf(row);
     const open = () => {
       if (path) onOpenPath(path);

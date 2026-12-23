@@ -1,9 +1,22 @@
 /**
  * The keyboard focus ring every control in the new tree draws: the boards'
- * white ring, clear of the control, only for the keyboard.
+ * white ring, clear of the control, only for the keyboard. `focus-visible` is
+ * the theme's own, which holds it back after a mouse or a finger
+ * (`last-input.ts`). A field typed in never takes it: it draws its line in the
+ * chapter's colour, because typing in it is the keyboard's too.
+ *
+ * `outline-solid` is what draws it: `outline-none` takes the line's style away
+ * for the widths too, so a width and a colour alone show nothing.
  */
 export const FOCUS_CLASS =
-  "fr:outline-none fr:focus-visible:outline-3 fr:focus-visible:outline-offset-2 fr:focus-visible:outline-focus";
+  "fr:outline-none fr:focus-visible:outline-3 fr:focus-visible:outline-offset-2 fr:focus-visible:outline-focus fr:focus-visible:outline-solid";
+
+/**
+ * The same ring drawn just inside the edge, for a control that fills a box
+ * which cuts off what leaves it: a list that scrolls, a card with corners.
+ */
+export const FOCUS_INSIDE_CLASS =
+  "fr:outline-none fr:focus-visible:outline-3 fr:focus-visible:-outline-offset-3 fr:focus-visible:outline-focus fr:focus-visible:outline-solid";
 
 /**
  * The reach every small control in the new tree takes (#6940): where the

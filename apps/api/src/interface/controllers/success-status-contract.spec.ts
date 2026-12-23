@@ -74,7 +74,7 @@ describe('documented success status matches the sent one (#3085)', () => {
   it('reads the controllers it guards', () => {
     // A require that silently found nothing would pass every assertion below.
     expect(handlers.length).toBeGreaterThan(100);
-    expect(handlers.map((h) => h.name)).toContain('RushController.vote');
+    expect(handlers.map((h) => h.name)).toContain('RushController.bid');
   });
 
   it('documents, for every route that documents a success, the status Nest sends', () => {

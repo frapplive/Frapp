@@ -49,7 +49,7 @@ The concept this builds on is [#4192 § Concept](https://github.com/pdcarlson/Fr
 | D3 | `schools` is its own table. Its email domains are rows, and a verified domain belongs to exactly one school | Only a unique row can stop a second "school" receiving another's students |
 | D4 | `school_members` is a person's own record at a school, apart from `members` | Winston, 2026-11-11: a person belongs to their school directly and stays after leaving a chapter |
 | D5 | One `pnms` row per person per school, and a PNM needs no Frapp account | One record, many chapters' interest; a QR-code form works without the app |
-| D6 | `rush_candidates` is extended (`pnm_id`, `origin`, a separate `bid_state`), not replaced | Its API, chat commands and anonymous votes keep working, and shipped cards can't undo a new bid state |
+| D6 | `rush_candidates` is extended (`pnm_id`, `origin`, a separate `bid_state`), not replaced | Its API, chat commands and anonymous votes keep working, and shipped cards can't undo a new bid state. _Changed in #7674 by pdcarlson, 2026-12-22:_ those votes are gone; the chapter votes on bids instead ([`rush.md` § Voting on bids](../behavior/rush.md#voting-on-bids)) |
 | D7 | Only a PNM's own action, or their council registration, links a PNM to a chapter | A chapter can't make itself "interested" in someone and read their record |
 | D8 | Raw GPA lives in a restricted, encrypted table. Only security-definer functions reach it, and each one logs the read in the same transaction | Winston chose to store GPA "with extra care". Whether to store it at all is Paul's call ([§ 3.1](#31-the-call-for-paul)) |
 | D9 | The GPA keys are **explicit-grant only**: `*` doesn't satisfy them, and `roles:manage` can't grant them | Otherwise every council's admin, and anyone who can edit roles, reads GPAs |
@@ -393,8 +393,7 @@ alter table rush_candidates
     check (bid_state in ('none', 'extended', 'accepted', 'declined', 'expired', 'rescinded')),
   add column bid_expires_at timestamptz,     -- null since #8823; nothing reads it
   add column bid_verdict_at_extend text,     -- the eligibility verdict when the bid went out
-  add column closed_reason text,
-  add column final_vote_count integer;       -- copied from the ballots before they're purged
+  add column closed_reason text;
 create unique index rush_candidates_chapter_pnm_key
   on rush_candidates (chapter_id, pnm_id) where pnm_id is not null;
 
@@ -413,7 +412,7 @@ create table rush_stages (                   -- the chapter's own stages, each i
 **What the recruitment doc needs stored, and where.** That doc owns the behavior. This list is only the columns:
 - **Stage categories:** `rush_stages`. `rush_candidates.stage` keeps holding the stage key, as it does today, so existing rows keep working. Automatic moves read the category, never the label.
 - **Bid state:** a `bid_state` column, apart from the legacy `bid_status`. Four values are written: `none`, `extended` (bid given), `accepted` (joined) and `declined` (said no). The check still allows the older `expired` and `rescinded`. Shipped cards keep reading `bid_status`'s two values, mapped from `bid_state` (`extended` and `accepted` read as `extended`, the rest as `none`). [`rush.md` § Bids](../behavior/rush.md#bids) owns the behavior.
-- **Votes:** `final_vote_count`. The ballots in `rush_candidate_votes` are deleted after the season, so the count is copied to the row first.
+- **Votes:** nothing on `rush_candidates`. A vote on bids has its own tables (`rush_bid_votes`, `rush_bid_vote_*`), and a settled name's totals are on its `rush_bid_vote_names` row. _Changed in #7674 by pdcarlson, 2026-12-22:_ this asked for a `final_vote_count` column, to outlive the support vote's ballots; it was never added.
 - **Notes:** the recruitment doc's notes need a chapter key, `rush:read_notes`, separate from today's `rush:notes`. #4070's backfill (`20261111010000_rush_permissions_backfill.sql`) gave `rush:notes` to every role that held the member set, New Member and Alumni included. `rush:read_notes` goes to the top two starting tiers in `STARTING_ROLE_TIERS` for new chapters (Paul, 2026-11-11, following #4068 decision 9). For existing chapters, granting it is opt-in per chapter, per #4068 decision 9.
 
 **Identity.**
@@ -713,7 +712,7 @@ create trigger academic_record_access_log_append_only
 
 | Event | What happens |
 |---|---|
-| The season closes | An hourly scheduled sweep, the pattern of `ReportRetentionService` (`apps/api/src/application/services/report-retention.service.ts`), calls `purge_academic_records`. It deletes rows where `purge_after < now()`: the season's `closes_at` plus a council setting of 0 to 30 days, never more (the stricter rule, agreed with the recruitment and compliance drafts). Verdicts stay, and a `purge` row is logged per record. The same sweep copies each candidate's vote count to `final_vote_count` and then deletes the season's ballots |
+| The season closes | An hourly scheduled sweep, the pattern of `ReportRetentionService` (`apps/api/src/application/services/report-retention.service.ts`), calls `purge_academic_records`. It deletes rows where `purge_after < now()`: the season's `closes_at` plus a council setting of 0 to 30 days, never more (the stricter rule, agreed with the recruitment and compliance drafts). Verdicts stay, and a `purge` row is logged per record. The same sweep deletes any answers still kept from the season's votes on bids; each name's totals stay (#7674) |
 | 30 days after the season closes | The chapter's notes, ratings, contact logs, form answers and follow-ups are deleted. Stage, bid outcome and dates stay (the recruitment doc's rule) |
 | The season closes plus N days, for a PNM who never joined | `delete_pnm` runs for them. N is a council setting, default 180, so someone who rushes again next term keeps their history. These defaults are the recruitment doc's decision 7 for Paul |
 | PNM revokes their release | Revocation is immediate and prospective. `revoke_ferpa_release` deletes the record, resets the verdict to `pending` with `release_id` null, and logs `revoke_purge`. The council's eligibility officers are notified. Deleting rather than keeping is the hub's "safest default"; whether the law requires it is lawyer question 4 |

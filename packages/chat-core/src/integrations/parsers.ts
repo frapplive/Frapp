@@ -805,15 +805,11 @@ export function parseHoursArgs(args: string): ParseResult<HoursArgs> {
 }
 
 const RUSH_DISPLAY_NAME_MAX = 200;
-const RUSH_USAGE =
-  "Usage: add @candidate | vote <candidate-id> | bid @candidate";
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const RUSH_USAGE = "Usage: add @candidate | bid @candidate";
 
 /** Result of a successful parse for `/rush` (and vocab aliases). */
 export type RushArgs =
   | { action: "add"; displayName: string }
-  | { action: "vote"; candidateId?: string; candidateToken?: string }
   | { action: "bid"; candidateToken: string };
 
 function stripMention(token: string): string {
@@ -821,11 +817,10 @@ function stripMention(token: string): string {
 }
 
 /**
- * Parse `/<vocab> add|vote|bid`. Member-facing errors omit the hardcoded
+ * Parse `/<vocab> add|bid`. Member-facing errors omit the hardcoded
  * `/rush` token so a chapter that says "intake" is not toasted "rush".
  *
  * - `add` takes `@Name`, a quoted name, or the rest of the line.
- * - `vote` takes a candidate UUID, or a name token resolved at dispatch.
  * - `bid` takes `@Name` or a UUID (resolved at dispatch when not a UUID).
  */
 export function parseRushArgs(args: string): ParseResult<RushArgs> {
@@ -853,21 +848,6 @@ export function parseRushArgs(args: string): ParseResult<RushArgs> {
       };
     }
     return { ok: true, value: { action: "add", displayName } };
-  }
-
-  if (action === "vote") {
-    const rest = tokens.slice(1).join(" ").trim();
-    const token = stripMention(rest);
-    if (token.length === 0) {
-      return {
-        ok: false,
-        error: "A candidate id or name is required. " + RUSH_USAGE,
-      };
-    }
-    if (UUID_RE.test(token)) {
-      return { ok: true, value: { action: "vote", candidateId: token } };
-    }
-    return { ok: true, value: { action: "vote", candidateToken: token } };
   }
 
   if (action === "bid") {

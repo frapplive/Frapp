@@ -298,13 +298,18 @@ Properties are listed without `feature`, which every event carries. "Counts requ
 | Event                          | Recorded when                                                                                                                                      | Properties                           |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
 | `rush-candidate-added`         | A member adds a candidate. No name is sent                                                                                                         | `is_existing_user`, `posted_to_chat` |
-| `rush-candidate-voted`         | A member votes for a candidate. A repeat vote succeeds again and is recorded again, though the tally doesn't move                                  | —                                    |
 | `rush-candidate-bid`           | A member marks a bid given (`rush:bid`, [`rush.md` § Bids](rush.md#bids)). A repeat of this or any mark below succeeds again and is recorded again | —                                    |
 | `rush-candidate-bid-undone`    | A member marks a bid not given                                                                                                                     | —                                    |
 | `rush-candidate-said-no`       | A member marks that a prospect said no to a bid                                                                                                    | —                                    |
 | `rush-candidate-said-no-undone` | A member marks that a prospect didn't say no | — |
 | `rush-candidate-joined`        | A prospect is marked joined: by a member, or by redeeming an invite sent from their prospect                                                       | `by_hand`                            |
 | `rush-candidate-joined-undone` | A member marks a prospect not joined                                                                                                               | —                                    |
+| `rush-bid-vote-started` | A member starts a vote on bids. `mode` is `room` or `until` here, and `outside` for entered results. No event about a vote carries a result, a name or an answer | `mode`, `name_count` |
+| `rush-bid-vote-results-entered` | A member enters the results of a vote held elsewhere | `mode`, `name_count` |
+| `rush-bid-vote-ballot-cast` | A member answers on a name, or changes their answer. Which answer is never sent | `mode` |
+| `rush-bid-vote-closed` | A member closes voting on one name in the room, or on a whole day vote before its time. A day vote that closes at its time is not recorded, because nobody pressed anything. Both counts are what this one close did, so a repeated close sends 0 and 0 | `mode`, `settled_count`, `short_count` |
+| `rush-bid-vote-extended` | A member keeps a day vote's names that were short of quorum open another day | `mode`, `name_count` |
+| `rush-bid-vote-ended` | A member ends a vote | `mode`, `name_count`, `settled_count` |
 
 **Reports (`reports`)**
 

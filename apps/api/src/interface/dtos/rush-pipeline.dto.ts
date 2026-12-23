@@ -1,6 +1,7 @@
 import {
   ArrayMaxSize,
   ArrayMinSize,
+  ArrayUnique,
   IsArray,
   IsIn,
   IsInt,
@@ -18,6 +19,12 @@ import {
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  RUSH_BID_VOTE_NAMES_SEEN_BY,
+  RUSH_BID_VOTE_PASS_MAX,
+  RUSH_BID_VOTE_PASS_MIN,
+  RUSH_BID_VOTE_QUORUM_MAX,
+  RUSH_BID_VOTE_QUORUM_MIN,
+  RUSH_BID_VOTE_ROLES_MAX,
   RUSH_CLOSED_REASONS,
   RUSH_CONTACT_KINDS,
   RUSH_CONTACT_NOTE_MAX,
@@ -35,6 +42,7 @@ import {
   RUSH_STAGES_MAX,
   RUSH_TAG_LABEL_MAX,
   RUSH_TAGS_MAX,
+  type RushBidVoteNamesSeenBy,
   type RushClosedReason,
   type RushContactKind,
   type RushManualClosedReason,
@@ -60,6 +68,7 @@ import type {
   RushBidStatus,
 } from '#domain/entities/rush-candidate.entity';
 import type { AssertNever } from './drift-guard';
+import { RushCandidateBidVoteDto } from './rush-bid-vote.dto';
 import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
 
 export class RushStageDto implements RushStage {
@@ -313,12 +322,18 @@ export class RushPipelineCandidateDto
   viewer_rating: number | null;
 
   @ApiPropertyOptional({
-    description: 'Ballot count. Absent without `rush:view_results`.',
+    type: Number,
+    deprecated: true,
+    description: 'Never sent.',
   })
-  vote_count?: number;
+  vote_count?: never;
 
-  @ApiProperty()
-  viewer_has_voted: boolean;
+  @ApiProperty({
+    type: Boolean,
+    deprecated: true,
+    description: 'Always false: phones up to 0.20 require the field.',
+  })
+  viewer_has_voted: false;
 
   @ApiProperty({
     type: String,
@@ -401,6 +416,13 @@ export class RushPipelineCandidateDto
       'The newest invite to Frapp sent from this prospect and not turned off; null when there is none.',
   })
   invite: RushProspectInvite | null;
+
+  @ApiProperty({
+    type: [RushCandidateBidVoteDto],
+    description:
+      'What the chapter’s votes on them decided, oldest first. Empty on the caller’s own record.',
+  })
+  bid_votes: RushCandidateBidVoteDto[];
 }
 
 export class RushPipelineDto implements RushPipeline {
@@ -646,6 +668,45 @@ export class RushSettingsDto implements RushSettings {
       'Where the day’s sign-ups card is posted (#5985). Null posts none.',
   })
   card_channel_id: string | null;
+
+  @ApiProperty({
+    type: [String],
+    format: 'uuid',
+    description:
+      'The roles that vote on bids. The Actives role until others are picked; empty only when the chapter has none.',
+  })
+  vote_role_ids: string[];
+
+  @ApiProperty({
+    description: 'The members holding any of `vote_role_ids`, each once.',
+  })
+  vote_member_count: number;
+
+  @ApiProperty({
+    minimum: RUSH_BID_VOTE_QUORUM_MIN,
+    maximum: RUSH_BID_VOTE_QUORUM_MAX,
+    description:
+      'Percent of a name’s voters who must vote for it to be settled.',
+  })
+  vote_quorum_percent: number;
+
+  @ApiProperty({
+    minimum: RUSH_BID_VOTE_PASS_MIN,
+    maximum: RUSH_BID_VOTE_PASS_MAX,
+    description:
+      'Percent of the yes and no votes that must be yes to pass. 67 is two thirds exactly, and 50 is more than half.',
+  })
+  vote_pass_percent: number;
+
+  @ApiProperty()
+  vote_can_abstain: boolean;
+
+  @ApiProperty({
+    enum: RUSH_BID_VOTE_NAMES_SEEN_BY,
+    description:
+      'Who can see how each member voted, once a name is settled: nobody, whoever holds `rush:run_vote`, or everyone who can see the vote or the prospect.',
+  })
+  vote_names_seen_by: RushBidVoteNamesSeenBy;
 }
 
 /** A settings save: each field it names is written; one left out is kept. */
@@ -717,6 +778,52 @@ export class SaveRushSettingsDto implements RushSettingsPatch {
   @IsOptional()
   @IsUUID()
   card_channel_id?: string | null;
+
+  @ApiPropertyOptional({
+    type: [String],
+    format: 'uuid',
+    minItems: 1,
+    maxItems: RUSH_BID_VOTE_ROLES_MAX,
+    description:
+      'Roles of this chapter. A change here or below applies to names opened after it, never to one that is open.',
+  })
+  @ValidateIf((_dto, value) => value !== undefined)
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(RUSH_BID_VOTE_ROLES_MAX)
+  @ArrayUnique()
+  @IsUUID('all', { each: true })
+  vote_role_ids?: string[];
+
+  @ApiPropertyOptional({
+    minimum: RUSH_BID_VOTE_QUORUM_MIN,
+    maximum: RUSH_BID_VOTE_QUORUM_MAX,
+  })
+  @ValidateIf((_dto, value) => value !== undefined)
+  @IsInt()
+  @Min(RUSH_BID_VOTE_QUORUM_MIN)
+  @Max(RUSH_BID_VOTE_QUORUM_MAX)
+  vote_quorum_percent?: number;
+
+  @ApiPropertyOptional({
+    minimum: RUSH_BID_VOTE_PASS_MIN,
+    maximum: RUSH_BID_VOTE_PASS_MAX,
+  })
+  @ValidateIf((_dto, value) => value !== undefined)
+  @IsInt()
+  @Min(RUSH_BID_VOTE_PASS_MIN)
+  @Max(RUSH_BID_VOTE_PASS_MAX)
+  vote_pass_percent?: number;
+
+  @ApiPropertyOptional()
+  @ValidateIf((_dto, value) => value !== undefined)
+  @IsStrictBoolean()
+  vote_can_abstain?: boolean;
+
+  @ApiPropertyOptional({ enum: RUSH_BID_VOTE_NAMES_SEEN_BY })
+  @ValidateIf((_dto, value) => value !== undefined)
+  @IsIn(RUSH_BID_VOTE_NAMES_SEEN_BY)
+  vote_names_seen_by?: RushBidVoteNamesSeenBy;
 }
 
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;

@@ -30,7 +30,7 @@ import { remindEntry } from "../chat/remind-entry";
 import { taskPagePath } from "../tasks/task-paths";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_INSIDE_CLASS } from "../ui/focus";
 import { IconButton } from "../ui/icon-button";
 import { ContextMenu, type MenuEntry } from "../ui/menu";
 import { pressAttributes } from "../ui/press-name";
@@ -43,6 +43,7 @@ import { HomePlace } from "./home-place";
 import { HOME_ROW_CLASS, HOME_ROW_SYMBOL_CLASS, QuietLine } from "./home-row";
 import { LIST_HEADING_CLASS, ListHeading } from "./list-heading";
 import { useGoToConversation } from "./open-channel";
+import { bidVoteAddress } from "./pages";
 import { SetupRow } from "./setup-row";
 import { warmsAddress } from "./warms-address";
 
@@ -54,6 +55,7 @@ const KIND: Record<NeedsYouRow["kind"], { icon: SymbolIcon; track: string }> = {
   headcount: { icon: S.signup, track: "Needs you headcount" },
   form: { icon: S.signup, track: "Needs you form" },
   council: { icon: S.council, track: "Needs you council invite" },
+  "bid-vote": { icon: S.vote, track: "Needs you bid vote" },
   reminder: { icon: S.remind, track: "Needs you reminder" },
 };
 
@@ -139,7 +141,7 @@ function NowOrNext() {
               className={cn(
                 HOME_ROW_CLASS,
                 "fr:px-3 fr:py-1.5 fr:hover:bg-fill-hover",
-                FOCUS_CLASS,
+                FOCUS_INSIDE_CLASS,
               )}
             >
               <span className="fr:relative fr:shrink-0">
@@ -188,7 +190,8 @@ export function OnDot({ className }: { className?: string }) {
 
 /**
  * The member's tasks that are due, the cards in chat they haven't answered,
- * a council's invite to answer and their reminders, soonest first (`useNeedsYou`), three until Show more.
+ * a council's invite to answer, the vote on bids waiting on them and their
+ * reminders, soonest first (`useNeedsYou`), three until Show more.
  * A right click hides a card or moves a reminder; pointing at a due reminder
  * puts its tick where the day was.
  */
@@ -233,22 +236,29 @@ function NeedsYou() {
   }
 
   /** Where a row goes; `null` for an invite, which is answered here. */
-  const addressOf = (row: NeedsYouRow) =>
-    row.kind === "council"
-      ? null
-      : row.kind === "task"
-        ? taskPagePath(row.taskId)
-        : chatDeepLink(row);
+  const addressOf = (row: NeedsYouRow) => {
+    if (row.kind === "council") return null;
+    if (row.kind === "task") return taskPagePath(row.taskId);
+    return row.kind === "bid-vote"
+      ? bidVoteAddress(row.voteId)
+      : chatDeepLink(row);
+  };
   const open = (row: NeedsYouRow) => {
     if (row.kind === "council") return invite.open(row);
     const address = addressOf(row);
     if (!address) return;
-    if (row.kind === "task") router.push(address);
+    if (row.kind === "task" || row.kind === "bid-vote") router.push(address);
     else go(address);
   };
 
   const menuOf = (row: NeedsYouRow, due: boolean): MenuEntry[] => {
-    if (row.kind === "task" || row.kind === "council") return [];
+    // None can be put away: each leaves once it is done.
+    if (
+      row.kind === "task" ||
+      row.kind === "bid-vote" ||
+      row.kind === "council"
+    )
+      return [];
     if (row.kind !== "reminder") {
       return [
         {
@@ -391,7 +401,7 @@ function NeedsYouLine({
           HOME_ROW_CLASS,
           "fr:h-full fr:px-3 fr:aria-disabled:cursor-default",
           reminder && !due && "fr:pr-1",
-          FOCUS_CLASS,
+          FOCUS_INSIDE_CLASS,
         )}
       >
         <Icon aria-hidden="true" className={HOME_ROW_SYMBOL_CLASS} />

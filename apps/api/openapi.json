@@ -17760,53 +17760,7 @@
             "bearer": []
           }
         ],
-        "summary": "Get a candidate with live vote and bid status",
-        "tags": [
-          "Rush"
-        ]
-      }
-    },
-    "/v1/rush/candidates/{id}/vote": {
-      "post": {
-        "operationId": "RushController_vote_v1",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RushCandidateViewDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Cast a vote on a candidate (idempotent; a repeat vote returns 201 again, not a conflict)",
+        "summary": "Get a candidate with its live bid status",
         "tags": [
           "Rush"
         ]
@@ -19061,10 +19015,60 @@
         ]
       }
     },
+    "/v1/rush/candidates/{id}/vote": {
+      "post": {
+        "deprecated": true,
+        "operationId": "RetiredRushController_vote_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RushCandidateViewDto"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "This is no longer available."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Gone: the chapter votes on bids instead",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
     "/v1/rush/candidates/{id}/bid/accept": {
       "post": {
         "deprecated": true,
-        "operationId": "RetiredRushBidController_accept_v1",
+        "operationId": "RetiredRushController_accept_v1",
         "parameters": [
           {
             "name": "id",
@@ -19087,7 +19091,7 @@
             }
           },
           "410": {
-            "description": "This is no longer available. Update the app to mark who joined or said no."
+            "description": "This is no longer available."
           },
           "default": {
             "description": "Error",
@@ -19114,7 +19118,7 @@
     "/v1/rush/candidates/{id}/bid/confirm": {
       "post": {
         "deprecated": true,
-        "operationId": "RetiredRushBidController_confirm_v1",
+        "operationId": "RetiredRushController_confirm_v1",
         "parameters": [
           {
             "name": "id",
@@ -19137,7 +19141,7 @@
             }
           },
           "410": {
-            "description": "This is no longer available. Update the app to mark who joined or said no."
+            "description": "This is no longer available."
           },
           "default": {
             "description": "Error",
@@ -19164,7 +19168,7 @@
     "/v1/rush/candidates/{id}/bid/rescind": {
       "post": {
         "deprecated": true,
-        "operationId": "RetiredRushBidController_rescind_v1",
+        "operationId": "RetiredRushController_rescind_v1",
         "parameters": [
           {
             "name": "id",
@@ -19187,7 +19191,7 @@
             }
           },
           "410": {
-            "description": "This is no longer available. Update the app to mark who joined or said no."
+            "description": "This is no longer available."
           },
           "default": {
             "description": "Error",
@@ -19206,6 +19210,561 @@
           }
         ],
         "summary": "Gone: mark the bid not given instead",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/rush/bid-votes/running": {
+      "get": {
+        "operationId": "RushBidVoteController_running_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunningRushBidVoteDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The vote running now, for its voters and whoever runs votes",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/rush/bid-votes/{id}": {
+      "get": {
+        "operationId": "RushBidVoteController_get_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RushBidVoteDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "One vote, running or ended (404 for a caller who neither votes in it nor runs votes)",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/rush/bid-votes": {
+      "post": {
+        "operationId": "RushBidVoteController_start_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartRushBidVoteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RushBidVoteDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Put everyone who is Bid ready to a vote (409 when one is running or nobody is Bid ready)",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/rush/bid-votes/results": {
+      "post": {
+        "operationId": "RushBidVoteController_enterResults_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnterRushBidVoteResultsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RushBidVoteDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Enter the results of a vote held elsewhere (409 while a vote is running, or when someone isn’t Bid ready)",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/rush/bid-votes/names/{nameId}/ballot": {
+      "put": {
+        "operationId": "RushBidVoteController_cast_v1",
+        "parameters": [
+          {
+            "name": "nameId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CastRushBidVoteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RushBidVoteBallotDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Answer on an open name, or change the answer (409 once voting on it has closed)",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/rush/bid-votes/names/{nameId}/voters": {
+      "get": {
+        "operationId": "RushBidVoteController_voters_v1",
+        "parameters": [
+          {
+            "name": "nameId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RushBidVoteAnswersDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Who gave each answer on a settled name (403 when the rule it opened with keeps that from the caller)",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/rush/bid-votes/names/{nameId}/open": {
+      "post": {
+        "operationId": "RushBidVoteController_openName_v1",
+        "parameters": [
+          {
+            "name": "nameId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RushBidVoteDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "In the room: open a waiting or skipped name, or vote on a closed one again with today’s voters and rules and no ballots",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/rush/bid-votes/names/{nameId}/close": {
+      "post": {
+        "operationId": "RushBidVoteController_closeName_v1",
+        "parameters": [
+          {
+            "name": "nameId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClosedRushBidVoteDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "In the room: close voting on a name and settle it (409 short of quorum; idempotent)",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/rush/bid-votes/names/{nameId}/skip": {
+      "post": {
+        "operationId": "RushBidVoteController_skipName_v1",
+        "parameters": [
+          {
+            "name": "nameId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RushBidVoteDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "In the room: leave the open name without a result and open the next waiting one",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/rush/bid-votes/{id}/close": {
+      "post": {
+        "operationId": "RushBidVoteController_close_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClosedRushBidVoteDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Close a day vote before its time: names with quorum are settled, the rest are too few (idempotent)",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/rush/bid-votes/{id}/extend": {
+      "post": {
+        "operationId": "RushBidVoteController_extend_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RushBidVoteDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Keep a day vote’s names that were short of quorum open another day, with the same voters, rules and ballots",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/rush/bid-votes/{id}/end": {
+      "post": {
+        "operationId": "RushBidVoteController_end_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RushBidVoteDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "End a vote: settled names stand, the rest end without a result (409 for a day vote still open; idempotent)",
         "tags": [
           "Rush"
         ]
@@ -19472,7 +20031,7 @@
     },
     "/v1/rush/candidates/{id}/form/namesake": {
       "post": {
-        "description": "The hand-added prospect gains the PNM, the submissions, tags, notes, ratings, votes and contacts; this one is deleted. 409 `interest_form.namesake.gone` when no link is offered any more, `interest_form.namesake.has_bid` while this prospect is marked as given a bid or joined.",
+        "description": "The hand-added prospect gains the PNM, the submissions, tags, notes, ratings, votes and contacts; this one is deleted. 409 `interest_form.namesake.gone` when no link is offered any more, `interest_form.namesake.has_bid` while this prospect is marked as given a bid or joined, `interest_form.namesake.in_vote` while the chapter is voting on either of them.",
         "operationId": "InterestFormController_linkNamesake_v1",
         "parameters": [
           {
@@ -23742,7 +24301,7 @@
     },
     "/v1/activity/needs-you": {
       "get": {
-        "description": "The chat half of Needs you on Channels (`spec/behavior/activity.md` § Needs you). `asks`: open polls, sign-up sheets, headcounts and forms from others, in channels the caller can read, that they haven’t answered; soonest to close first, those with no closing time last, at most 25. A card with no closing time is left out once it is 14 days old, and one the caller hid (`PUT /v1/activity/snoozes`) while that lasts. Polls are left out while the chapter has Polls off. `council_invites`: councils that invited this chapter, for a caller who can answer (`chapter-config:manage`). `reminders`: the caller’s own message reminders, due ones newest first, then waiting ones soonest first. The caller’s tasks are not here; `GET /v1/tasks` serves them.",
+        "description": "The chat half of Needs you on Channels (`spec/behavior/activity.md` § Needs you). `asks`: open polls, sign-up sheets, headcounts and forms from others, in channels the caller can read, that they haven’t answered; soonest to close first, those with no closing time last, at most 25. A card with no closing time is left out once it is 14 days old, and one the caller hid (`PUT /v1/activity/snoozes`) while that lasts. Polls are left out while the chapter has Polls off. `council_invites`: councils that invited this chapter, for a caller who can answer (`chapter-config:manage`). `reminders`: the caller’s own message reminders, due ones newest first, then waiting ones soonest first. `bid_vote`: the running vote on bids (`spec/behavior/rush.md` § Voting on bids) while names in it wait on the caller. The caller’s tasks are not here; `GET /v1/tasks` serves them.",
         "operationId": "ActivityController_getNeedsYou_v1",
         "parameters": [],
         "responses": {
@@ -47114,11 +47673,13 @@
           },
           "vote_count": {
             "type": "number",
-            "description": "Ballot count. Voter names are never returned. Absent when the caller lacks `rush:view_results` (#4084); a client shows no count then, never 0."
+            "deprecated": true,
+            "description": "Never sent."
           },
           "viewer_has_voted": {
             "type": "boolean",
-            "description": "Whether the authenticated caller has already voted."
+            "deprecated": true,
+            "description": "Always false: phones up to 0.20 require the field."
           }
         },
         "required": [
@@ -47406,6 +47967,61 @@
           "pending"
         ]
       },
+      "RushCandidateBidVoteDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "not_passed"
+            ],
+            "nullable": true,
+            "description": "Null until the name is settled."
+          },
+          "closed_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the name was settled."
+          },
+          "yes_count": {
+            "type": "number",
+            "description": "Sent, with the other two counts, once the name is settled and only to a caller who holds `rush:run_vote` or may see the names. Left out on an entered result, which has no count."
+          },
+          "no_count": {
+            "type": "number"
+          },
+          "abstain_count": {
+            "type": "number"
+          },
+          "viewer_sees_names": {
+            "type": "boolean",
+            "description": "The caller may read who gave each answer (`GET /v1/rush/bid-votes/names/{nameId}/voters`)."
+          },
+          "names_seen_by": {
+            "type": "string",
+            "enum": [
+              "nobody",
+              "runner",
+              "everyone"
+            ],
+            "nullable": true,
+            "description": "The rule the name was voted on under. Null before it opens, and for an entered result."
+          },
+          "name_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "result",
+          "closed_at",
+          "viewer_sees_names",
+          "names_seen_by",
+          "name_id"
+        ]
+      },
       "RushPipelineCandidateDto": {
         "type": "object",
         "properties": {
@@ -47569,10 +48185,13 @@
           },
           "vote_count": {
             "type": "number",
-            "description": "Ballot count. Absent without `rush:view_results`."
+            "deprecated": true,
+            "description": "Never sent."
           },
           "viewer_has_voted": {
-            "type": "boolean"
+            "type": "boolean",
+            "deprecated": true,
+            "description": "Always false: phones up to 0.20 require the field."
           },
           "owner_id": {
             "type": "string",
@@ -47649,6 +48268,13 @@
                 "$ref": "#/components/schemas/RushProspectInviteDto"
               }
             ]
+          },
+          "bid_votes": {
+            "description": "What the chapter’s votes on them decided, oldest first. Empty on the caller’s own record.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RushCandidateBidVoteDto"
+            }
           }
         },
         "required": [
@@ -47689,7 +48315,8 @@
           "possible_duplicate_id",
           "sign_up",
           "withdrew",
-          "invite"
+          "invite",
+          "bid_votes"
         ]
       },
       "RushPipelineDto": {
@@ -48012,6 +48639,42 @@
             "format": "uuid",
             "nullable": true,
             "description": "Where the day’s sign-ups card is posted (#5985). Null posts none."
+          },
+          "vote_role_ids": {
+            "description": "The roles that vote on bids. The Actives role until others are picked; empty only when the chapter has none.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "vote_member_count": {
+            "type": "number",
+            "description": "The members holding any of `vote_role_ids`, each once."
+          },
+          "vote_quorum_percent": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Percent of a name’s voters who must vote for it to be settled."
+          },
+          "vote_pass_percent": {
+            "type": "number",
+            "minimum": 50,
+            "maximum": 100,
+            "description": "Percent of the yes and no votes that must be yes to pass. 67 is two thirds exactly, and 50 is more than half."
+          },
+          "vote_can_abstain": {
+            "type": "boolean"
+          },
+          "vote_names_seen_by": {
+            "type": "string",
+            "enum": [
+              "nobody",
+              "runner",
+              "everyone"
+            ],
+            "description": "Who can see how each member voted, once a name is settled: nobody, whoever holds `rush:run_vote`, or everyone who can see the vote or the prospect."
           }
         },
         "required": [
@@ -48023,7 +48686,13 @@
           "contacts_group_skipped",
           "contacts_role_id",
           "contacts_role_skipped",
-          "card_channel_id"
+          "card_channel_id",
+          "vote_role_ids",
+          "vote_member_count",
+          "vote_quorum_percent",
+          "vote_pass_percent",
+          "vote_can_abstain",
+          "vote_names_seen_by"
         ]
       },
       "SaveRushSettingsDto": {
@@ -48065,6 +48734,37 @@
             "format": "uuid",
             "nullable": true,
             "description": "A channel everyone who can read holds `rush:view`; null posts no card."
+          },
+          "vote_role_ids": {
+            "minItems": 1,
+            "maxItems": 25,
+            "description": "Roles of this chapter. A change here or below applies to names opened after it, never to one that is open.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "vote_quorum_percent": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "vote_pass_percent": {
+            "type": "number",
+            "minimum": 50,
+            "maximum": 100
+          },
+          "vote_can_abstain": {
+            "type": "boolean"
+          },
+          "vote_names_seen_by": {
+            "type": "string",
+            "enum": [
+              "nobody",
+              "runner",
+              "everyone"
+            ]
           }
         }
       },
@@ -48351,6 +49051,430 @@
           "bid_confirm_emailed",
           "bid_rescind_reason",
           "bid_invite_sent"
+        ]
+      },
+      "RushBidVoteNameDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "not_passed"
+            ],
+            "nullable": true,
+            "description": "Null until the name is settled."
+          },
+          "closed_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the name was settled."
+          },
+          "yes_count": {
+            "type": "number",
+            "description": "Sent, with the other two counts, once the name is settled and only to a caller who holds `rush:run_vote` or may see the names. Left out on an entered result, which has no count."
+          },
+          "no_count": {
+            "type": "number"
+          },
+          "abstain_count": {
+            "type": "number"
+          },
+          "viewer_sees_names": {
+            "type": "boolean",
+            "description": "The caller may read who gave each answer (`GET /v1/rush/bid-votes/names/{nameId}/voters`)."
+          },
+          "names_seen_by": {
+            "type": "string",
+            "enum": [
+              "nobody",
+              "runner",
+              "everyone"
+            ],
+            "nullable": true,
+            "description": "The rule the name was voted on under. Null before it opens, and for an entered result."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "candidate_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "round": {
+            "type": "number",
+            "description": "Goes up by one each time the name is voted on again. A `count` signal is for one round."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "open",
+              "too_few",
+              "closed",
+              "skipped",
+              "ended"
+            ],
+            "description": "`waiting` hasn’t opened; `open` takes answers; `closed` has a result; `too_few` closed short of quorum in a day vote and can be kept open; `skipped` was passed over and can be opened; `ended` ended without a result."
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "class_year": {
+            "type": "number",
+            "nullable": true
+          },
+          "owner_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The member who is the prospect’s main point of contact."
+          },
+          "owner_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "rating_average": {
+            "type": "number",
+            "nullable": true,
+            "description": "Left out, with `rating_count`, for a caller without `rush:view_results`; null when nobody has rated them."
+          },
+          "rating_count": {
+            "type": "number"
+          },
+          "eligible": {
+            "type": "number",
+            "nullable": true,
+            "description": "How many members may vote on the name. This and the four rules below are copied from the settings when the name opens, so they are null before that and on an entered result."
+          },
+          "quorum_needed": {
+            "type": "number",
+            "nullable": true,
+            "description": "How many must vote for the name to be settled."
+          },
+          "pass_percent": {
+            "type": "number",
+            "nullable": true,
+            "description": "Percent of the yes and no votes that must be yes to pass."
+          },
+          "can_abstain": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "voted": {
+            "type": "number",
+            "description": "How many have voted. While a name is open this is all anyone is told, whoever runs the vote included. 0 for a name that ended without a result, whose ballots are deleted, and for an entered result."
+          },
+          "viewer_can_answer": {
+            "type": "boolean",
+            "description": "The name is open and the caller is one of its voters."
+          },
+          "viewer_answer": {
+            "type": "string",
+            "enum": [
+              "yes",
+              "no",
+              "abstain"
+            ],
+            "nullable": true,
+            "description": "The caller’s own answer. Null once an anonymous name is settled, because its ballots are deleted."
+          }
+        },
+        "required": [
+          "result",
+          "closed_at",
+          "viewer_sees_names",
+          "names_seen_by",
+          "id",
+          "candidate_id",
+          "round",
+          "status",
+          "display_name",
+          "class_year",
+          "owner_id",
+          "owner_name",
+          "eligible",
+          "quorum_needed",
+          "pass_percent",
+          "can_abstain",
+          "voted",
+          "viewer_can_answer",
+          "viewer_answer"
+        ]
+      },
+      "RushBidVoteDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "room",
+              "until",
+              "outside"
+            ],
+            "description": "`room` opens one name at a time; `until` opens all of them and closes at `closes_at`; `outside` is a vote held elsewhere whose results were entered."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "ended"
+            ]
+          },
+          "closes_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When a day vote closes. Null for the other modes."
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "viewer_runs": {
+            "type": "boolean",
+            "description": "The caller holds `rush:run_vote`."
+          },
+          "names": {
+            "description": "In the vote’s order. A prospect who is the caller is left out.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RushBidVoteNameDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "mode",
+          "status",
+          "closes_at",
+          "started_at",
+          "viewer_runs",
+          "names"
+        ]
+      },
+      "RunningRushBidVoteDto": {
+        "type": "object",
+        "properties": {
+          "vote": {
+            "nullable": true,
+            "description": "Null when none is running, or when the caller neither votes in it nor holds `rush:run_vote`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RushBidVoteDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "vote"
+        ]
+      },
+      "StartRushBidVoteDto": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "room",
+              "until"
+            ]
+          },
+          "closes_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Required for `until`: from 5 minutes to 14 days from now. Not read for `room`."
+          }
+        },
+        "required": [
+          "mode"
+        ]
+      },
+      "RushBidVoteResultInputDto": {
+        "type": "object",
+        "properties": {
+          "candidate_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "passed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "candidate_id",
+          "passed"
+        ]
+      },
+      "EnterRushBidVoteResultsDto": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "minItems": 1,
+            "maxItems": 100,
+            "description": "Prospects who are Bid ready, each once.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RushBidVoteResultInputDto"
+            }
+          }
+        },
+        "required": [
+          "results"
+        ]
+      },
+      "CastRushBidVoteDto": {
+        "type": "object",
+        "properties": {
+          "answer": {
+            "type": "string",
+            "enum": [
+              "yes",
+              "no",
+              "abstain"
+            ],
+            "description": "Replaces the caller’s earlier answer while the name is open."
+          }
+        },
+        "required": [
+          "answer"
+        ]
+      },
+      "RushBidVoteBallotDto": {
+        "type": "object",
+        "properties": {
+          "voted": {
+            "type": "number",
+            "description": "How many have voted on the name."
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "room",
+              "until"
+            ],
+            "description": "The mode of the vote the name is in."
+          }
+        },
+        "required": [
+          "voted",
+          "mode"
+        ]
+      },
+      "RushBidVotePersonDto": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "display_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "display_name"
+        ]
+      },
+      "RushBidVoteAnswersDto": {
+        "type": "object",
+        "properties": {
+          "yes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RushBidVotePersonDto"
+            }
+          },
+          "no": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RushBidVotePersonDto"
+            }
+          },
+          "abstain": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RushBidVotePersonDto"
+            }
+          }
+        },
+        "required": [
+          "yes",
+          "no",
+          "abstain"
+        ]
+      },
+      "ClosedRushBidVoteDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "room",
+              "until",
+              "outside"
+            ],
+            "description": "`room` opens one name at a time; `until` opens all of them and closes at `closes_at`; `outside` is a vote held elsewhere whose results were entered."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "ended"
+            ]
+          },
+          "closes_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When a day vote closes. Null for the other modes."
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "viewer_runs": {
+            "type": "boolean",
+            "description": "The caller holds `rush:run_vote`."
+          },
+          "names": {
+            "description": "In the vote’s order. A prospect who is the caller is left out.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RushBidVoteNameDto"
+            }
+          },
+          "settled_count": {
+            "type": "number",
+            "description": "How many names this close settled. 0 when they had closed already."
+          },
+          "short_count": {
+            "type": "number",
+            "description": "How many names this close left short of quorum."
+          }
+        },
+        "required": [
+          "id",
+          "mode",
+          "status",
+          "closes_at",
+          "started_at",
+          "viewer_runs",
+          "names",
+          "settled_count",
+          "short_count"
         ]
       },
       "InterestFormOptionDto": {
@@ -53203,6 +54327,38 @@
           "created_at"
         ]
       },
+      "NeedsYouBidVoteDto": {
+        "type": "object",
+        "properties": {
+          "vote_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "room",
+              "until"
+            ]
+          },
+          "closes_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When a day vote closes. Null for a vote in the room."
+          },
+          "left": {
+            "type": "number",
+            "description": "How many names are open that the caller may answer and hasn’t: 1 or more."
+          }
+        },
+        "required": [
+          "vote_id",
+          "mode",
+          "closes_at",
+          "left"
+        ]
+      },
       "NeedsYouDto": {
         "type": "object",
         "properties": {
@@ -53226,12 +54382,23 @@
             "items": {
               "$ref": "#/components/schemas/ActivityReminderDto"
             }
+          },
+          "bid_vote": {
+            "nullable": true,
+            "description": "The running vote on bids while names in it wait on the caller’s answer. Null otherwise, with Recruitment off, for a council, and when it could not be read.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NeedsYouBidVoteDto"
+              }
+            ]
           }
         },
         "required": [
           "asks",
           "council_invites",
-          "reminders"
+          "reminders",
+          "bid_vote"
         ]
       },
       "ActivityArchiveDto": {

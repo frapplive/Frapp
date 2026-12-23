@@ -103,7 +103,6 @@ describe("rushProspectSideView", () => {
       canTag: true,
       canCreateTag: false,
       results: null,
-      showVotes: true,
       thinks: true,
     });
     expect(shown.stageOptions.map((option) => option.value)).toContain("bid");
@@ -112,7 +111,7 @@ describe("rushProspectSideView", () => {
   it("shows a role with results the rating summary and lets it create tags", () => {
     const shown = view({
       access: CHAIR,
-      candidate: candidate({ rating_count: 0, vote_count: 2 }),
+      candidate: candidate({ rating_count: 0 }),
     });
     expect(shown.results).toBe("No ratings yet");
     expect(shown.canCreateTag).toBe(true);
@@ -154,11 +153,8 @@ describe("rushProspectSideView", () => {
     ).toBe(false);
   });
 
-  it("says nothing of what the chapter thinks to a role that neither votes nor sees results", () => {
-    expect(view({ access: VIEWER })).toMatchObject({
-      thinks: false,
-      showVotes: false,
-    });
+  it("says nothing of what the chapter thinks to a role that neither rates nor sees results", () => {
+    expect(view({ access: VIEWER }).thinks).toBe(false);
   });
 });
 

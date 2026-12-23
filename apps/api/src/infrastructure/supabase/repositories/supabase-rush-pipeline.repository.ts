@@ -3,7 +3,8 @@ import type { RushClosedReason, RushContactKind } from '@repo/validation';
 import { SUPABASE_CLIENT } from '../supabase.provider';
 import type { FrappSupabaseClient } from '../database.types';
 import { SupabaseQueryError } from '../supabase-query-error';
-import { fetchCountedPages } from '../supabase.utils';
+import { fetchCountedPages, type PageReader } from '../supabase.utils';
+import { chunkIds } from '#domain/utils/chunk-ids';
 import type {
   IRushPipelineRepository,
   RushStageWrite,
@@ -25,6 +26,22 @@ import type {
   RushCandidateRow,
   RushCandidateTableRow,
 } from '#domain/entities/rush-candidate.entity';
+
+/**
+ * Every row of a paged read, or only those of `candidateIds`, whose lists are
+ * kept short enough for a request line. A candidate's rows come from one
+ * list, so the read's order holds within each candidate.
+ */
+async function readRows<T>(
+  candidateIds: readonly string[] | undefined,
+  page: (ids: string[] | undefined) => PageReader<T>,
+): Promise<T[]> {
+  const lists = candidateIds ? chunkIds(candidateIds) : [undefined];
+  const reads = await Promise.all(
+    lists.map((ids) => fetchCountedPages(page(ids), { pageSize: 1000 })),
+  );
+  return reads.flatMap(({ rows }) => rows);
+}
 
 @Injectable()
 export class SupabaseRushPipelineRepository implements IRushPipelineRepository {
@@ -103,23 +120,24 @@ export class SupabaseRushPipelineRepository implements IRushPipelineRepository {
     return this.listStages(chapterId);
   }
 
-  async listCandidates(chapterId: string): Promise<RushCandidateTableRow[]> {
-    // Paged, as the board's tag links, ratings and votes are: PostgREST caps a
+  async listCandidates(
+    chapterId: string,
+    candidateIds?: readonly string[],
+  ): Promise<RushCandidateTableRow[]> {
+    // Paged, as the board's tag links and ratings are: PostgREST caps a
     // response at 1000 rows with no error, and candidates accumulate across
     // every rush the chapter runs. `id` breaks a `created_at` tie. Stages and
     // tags stay one read: they are the chapter's own short configuration.
-    const { rows } = await fetchCountedPages(
-      (from, to, withCount) =>
-        this.supabase
-          .from('rush_candidates')
-          .select('*', withCount ? { count: 'exact' } : undefined)
-          .eq('chapter_id', chapterId)
-          .order('created_at', { ascending: false })
-          .order('id', { ascending: false })
-          .range(from, to),
-      { pageSize: 1000 },
-    );
-    return rows;
+    return readRows(candidateIds, (ids) => (from, to, withCount) => {
+      const query = this.supabase
+        .from('rush_candidates')
+        .select('*', withCount ? { count: 'exact' } : undefined)
+        .eq('chapter_id', chapterId);
+      return (ids ? query.in('id', ids) : query)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .range(from, to);
+    });
   }
 
   async findCandidate(
@@ -254,21 +272,22 @@ export class SupabaseRushPipelineRepository implements IRushPipelineRepository {
     if (error) throw new SupabaseQueryError(error);
   }
 
-  async listRatings(chapterId: string): Promise<RushCandidateRating[]> {
+  async listRatings(
+    chapterId: string,
+    candidateIds?: readonly string[],
+  ): Promise<RushCandidateRating[]> {
     // Paged: one row per candidate per rater passes PostgREST's 1000-row cap
     // within a single rush. The primary key orders it totally.
-    const { rows } = await fetchCountedPages(
-      (from, to, withCount) =>
-        this.supabase
-          .from('rush_candidate_ratings')
-          .select('*', withCount ? { count: 'exact' } : undefined)
-          .eq('chapter_id', chapterId)
-          .order('candidate_id', { ascending: true })
-          .order('rater_id', { ascending: true })
-          .range(from, to),
-      { pageSize: 1000 },
-    );
-    return rows;
+    return readRows(candidateIds, (ids) => (from, to, withCount) => {
+      const query = this.supabase
+        .from('rush_candidate_ratings')
+        .select('*', withCount ? { count: 'exact' } : undefined)
+        .eq('chapter_id', chapterId);
+      return (ids ? query.in('candidate_id', ids) : query)
+        .order('candidate_id', { ascending: true })
+        .order('rater_id', { ascending: true })
+        .range(from, to);
+    });
   }
 
   async upsertRating(
@@ -290,44 +309,28 @@ export class SupabaseRushPipelineRepository implements IRushPipelineRepository {
     if (error) throw new SupabaseQueryError(error);
   }
 
-  async listVotes(
+  async listFormSubmissions(
     chapterId: string,
-  ): Promise<{ candidate_id: string; voter_id: string }[]> {
-    // Paged: one row per candidate per voter passes PostgREST's 1000-row cap
-    // within a single rush. `id` orders it totally.
-    const { rows } = await fetchCountedPages(
-      (from, to, withCount) =>
-        this.supabase
-          .from('rush_candidate_votes')
-          .select(
-            'candidate_id, voter_id',
-            withCount ? { count: 'exact' } : undefined,
-          )
-          .eq('chapter_id', chapterId)
-          .order('id', { ascending: true })
-          .range(from, to),
-      { pageSize: 1000 },
-    );
-    return rows;
-  }
-
-  async listFormSubmissions(chapterId: string): Promise<RushFormSubmission[]> {
+    candidateIds?: readonly string[],
+  ): Promise<RushFormSubmission[]> {
     // Paged: a big rush's form passes PostgREST's 1000-row cap. `id` breaks a
     // tie between two sent at the same instant.
-    const { rows } = await fetchCountedPages(
-      (from, to, withCount) =>
-        this.supabase
+    const rows = await readRows(
+      candidateIds,
+      (ids) => (from, to, withCount) => {
+        const query = this.supabase
           .from('interest_form_submissions')
           .select(
             'candidate_id, link_candidate_id, class_year, referrer_user_id, referrer_text, created_at',
             withCount ? { count: 'exact' } : undefined,
           )
           .eq('chapter_id', chapterId)
-          .not('candidate_id', 'is', null)
+          .not('candidate_id', 'is', null);
+        return (ids ? query.in('candidate_id', ids) : query)
           .order('created_at', { ascending: false })
           .order('id', { ascending: true })
-          .range(from, to),
-      { pageSize: 1000 },
+          .range(from, to);
+      },
     );
     return rows.flatMap((row) =>
       row.candidate_id ? [{ ...row, candidate_id: row.candidate_id }] : [],

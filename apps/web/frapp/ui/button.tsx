@@ -95,6 +95,7 @@ const BUTTON_SIZE_CLASSES = {
   base: "fr:h-control fr:px-4",
   small: "fr:h-control-small fr:px-3.5",
 } as const satisfies Record<ButtonSize, string>;
+const BUTTON_SNUG_CLASS = "fr:h-control-small fr:px-2.5";
 
 type ButtonVariant = keyof typeof BUTTON_VARIANT_CLASSES;
 /** A button is `base` (36), or `small` (32). */
@@ -103,6 +104,11 @@ type ButtonSize = Extract<ControlSize, "base" | "small">;
 export type ButtonProps = ComponentPropsWithRef<"button"> & {
   variant?: ButtonVariant;
   size?: ButtonSize;
+  /**
+   * A `small` one with a little less room beside its words: one of a few
+   * that share a line in a narrow row, as a vote's three answers do.
+   */
+  snug?: boolean;
   /**
    * Why it can't be pressed yet. Greys it, shows the reason on hover, focus
    * and a press, and makes it the button's description. Pass `null`, not
@@ -142,6 +148,7 @@ const BUTTON_GLYPH_SIZE_CLASSES = {
 export function Button({
   variant = "quiet",
   size = "base",
+  snug = false,
   unmet,
   pending = false,
   asChild = false,
@@ -209,7 +216,9 @@ export function Button({
             // header's icon buttons are (#7817); a finger still gets 44.
             folded
               ? BUTTON_GLYPH_SIZE_CLASSES.small
-              : BUTTON_SIZE_CLASSES[size],
+              : snug
+                ? BUTTON_SNUG_CLASS
+                : BUTTON_SIZE_CLASSES[size],
             // `cn` doesn't merge, so the shrink is one or the other.
             tight && !folded ? "fr:min-w-0 fr:shrink" : "fr:shrink-0",
             FOCUS_CLASS,

@@ -1,5 +1,8 @@
 import { memberLabel } from '@repo/validation';
-import type { RushCandidateRow } from '#domain/entities/rush-candidate.entity';
+import type {
+  RushCandidateRow,
+  RushVoteRetiredFields,
+} from '#domain/entities/rush-candidate.entity';
 import type {
   RushBidRetiredFields,
   RushBidView,
@@ -19,6 +22,17 @@ export const RETIRED_BID_FIELDS: RushBidRetiredFields = Object.freeze({
   bid_confirm_emailed: false,
   bid_rescind_reason: null,
   bid_invite_sent: null,
+});
+
+/**
+ * What a candidate says of the one-tap vote, which nothing records. False,
+ * because true draws "Voted" on a phone that still has the button.
+ *
+ * @deprecated Phones up to 0.20 require the field. It goes once production's
+ * minimum version is above 0.20.0.
+ */
+export const RETIRED_VOTE_FIELDS: RushVoteRetiredFields = Object.freeze({
+  viewer_has_voted: false,
 });
 
 /** The member ids a {@link rushBidView} names. */

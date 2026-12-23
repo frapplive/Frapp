@@ -132,6 +132,23 @@ export function memberAddress(userId: string): string {
   return `${PLACE_PATHS.directory}?${WEB_ADDRESS_PARAMS.members.member}=${encodeURIComponent(userId)}`;
 }
 
+/**
+ * A prospect beside Recruitment's list, `/rush?prospect=<id>`: the bell's
+ * notice about them.
+ */
+export function prospectAddress(candidateId: string): string {
+  return `${PLACE_PATHS.recruitment}?${WEB_ADDRESS_PARAMS.rush.prospect}=${encodeURIComponent(candidateId)}`;
+}
+
+/**
+ * A vote on bids, `/rush?vote=<id>` (#7674): its notice, Needs you, and
+ * Recruitment itself. Whoever votes can open it, with or without the page
+ * it is under.
+ */
+export function bidVoteAddress(voteId: string): string {
+  return `${PLACE_PATHS.recruitment}?${WEB_ADDRESS_PARAMS.rush.vote}=${encodeURIComponent(voteId)}`;
+}
+
 /** Each page's title is the shared word the phone shows for it too (#6671). */
 export const SHELL_PAGES: readonly ShellPage[] = [
   { path: CHAT_PATH, title: SHELL_WORDS.chat, row: null, closes: false },

@@ -719,4 +719,14 @@ describe("a pane header's edge", () => {
     expect(screen.getByRole("banner")).toHaveClass(header);
     expect(screen.getByTestId("body")).toHaveClass(body);
   });
+
+  it("gives rows that need the room a side pane's edge (#7674)", () => {
+    render(
+      <Pane width="fill">
+        <PaneBody tight data-testid="body" />
+      </Pane>,
+    );
+    expect(screen.getByTestId("body")).toHaveClass("fr:px-side-pane-pad");
+    expect(screen.getByTestId("body")).not.toHaveClass("fr:px-pane-pad");
+  });
 });

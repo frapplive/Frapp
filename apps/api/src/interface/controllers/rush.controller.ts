@@ -16,11 +16,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import {
-  RushService,
-  type RushViewer,
-} from '../../application/services/rush.service';
-import { RbacService } from '../../application/services/rbac.service';
+import { RushService } from '../../application/services/rush.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
@@ -49,9 +45,6 @@ import { SystemPermissions } from '#domain/constants/permissions';
  * its own `rush:*` permission (#4070); `PermissionsGuard` requires the class
  * and handler lists together. The slash commands and the chat card call these
  * routes, so they carry the same gates.
- *
- * `rush:view_results` gates no route: it decides whether a candidate read,
- * vote or bid answers with `vote_count` (#4084), so it is resolved here.
  */
 @ApiTags('Rush')
 @ApiBearerAuth()
@@ -60,26 +53,7 @@ import { SystemPermissions } from '#domain/constants/permissions';
 @RequireModule('rush')
 @Controller('rush/candidates')
 export class RushController {
-  constructor(
-    private readonly rushService: RushService,
-    private readonly rbacService: RbacService,
-  ) {}
-
-  /**
-   * The caller, with their `rush:view_results` read started but not awaited,
-   * so it overlaps the service's candidate read. The empty `catch` only marks
-   * the rejection handled for a request that fails before the service awaits
-   * it; the service's own await still sees the rejection.
-   */
-  private viewer(chapterId: string, userId: string): RushViewer {
-    const canViewResults = this.rbacService.memberHasAnyPermission(
-      chapterId,
-      userId,
-      [SystemPermissions.RUSH_VIEW_RESULTS],
-    );
-    canViewResults.catch(() => undefined);
-    return { id: userId, canViewResults };
-  }
+  constructor(private readonly rushService: RushService) {}
 
   @Get()
   @RequirePermissions(SystemPermissions.RUSH_VIEW)
@@ -91,14 +65,9 @@ export class RushController {
   })
   async lookup(
     @CurrentChapterId() chapterId: string,
-    @CurrentUser('id') userId: string,
     @Query() query: LookupRushCandidateQueryDto,
   ) {
-    return this.rushService.findViewByName(
-      chapterId,
-      this.viewer(chapterId, userId),
-      query.name,
-    );
+    return this.rushService.findViewByName(chapterId, query.name);
   }
 
   @Get('matches')
@@ -117,18 +86,13 @@ export class RushController {
 
   @Get(':id')
   @RequirePermissions(SystemPermissions.RUSH_VIEW)
-  @ApiOperation({ summary: 'Get a candidate with live vote and bid status' })
+  @ApiOperation({ summary: 'Get a candidate with its live bid status' })
   @ApiOkResponse({ type: RushCandidateViewDto })
   async getOne(
     @CurrentChapterId() chapterId: string,
-    @CurrentUser('id') userId: string,
     @Param('id', ParseUUIDPipe) id: string,
   ) {
-    return this.rushService.findView(
-      id,
-      chapterId,
-      this.viewer(chapterId, userId),
-    );
+    return this.rushService.findView(id, chapterId);
   }
 
   @Post()
@@ -164,22 +128,6 @@ export class RushController {
     });
   }
 
-  @Post(':id/vote')
-  @RequirePermissions(SystemPermissions.RUSH_VOTE)
-  @ApiOperation({
-    summary:
-      'Cast a vote on a candidate (idempotent; a repeat vote returns 201 again, not a conflict)',
-  })
-  @ApiCreatedResponse({ type: RushCandidateViewDto })
-  @FeatureEvent('rush-candidate-voted')
-  async vote(
-    @CurrentChapterId() chapterId: string,
-    @CurrentUser('id') userId: string,
-    @Param('id', ParseUUIDPipe) id: string,
-  ) {
-    return this.rushService.vote(id, chapterId, this.viewer(chapterId, userId));
-  }
-
   @Post(':id/bid')
   @RequirePermissions(SystemPermissions.RUSH_BID)
   @ApiOperation({
@@ -193,6 +141,6 @@ export class RushController {
     @CurrentUser('id') userId: string,
     @Param('id', ParseUUIDPipe) id: string,
   ) {
-    return this.rushService.bid(id, chapterId, this.viewer(chapterId, userId));
+    return this.rushService.bid(id, chapterId, userId);
   }
 }

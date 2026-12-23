@@ -163,6 +163,7 @@ import UserMinus from "lucide-react-native/icons/user-minus";
 import UserPlus from "lucide-react-native/icons/user-plus";
 import Users from "lucide-react-native/icons/users";
 import Volleyball from "lucide-react-native/icons/volleyball";
+import Vote from "lucide-react-native/icons/vote";
 import Wallet from "lucide-react-native/icons/wallet";
 import WifiOff from "lucide-react-native/icons/wifi-off";
 import Wrench from "lucide-react-native/icons/wrench";
@@ -292,6 +293,7 @@ const ICON: Record<IconName, LucideIcon> = {
   star: Star,
   unstar: StarOff,
   poll: ChartNoAxesColumn,
+  vote: Vote,
   signup: ClipboardList,
   thumbsUp: ThumbsUp,
   thumbsDown: ThumbsDown,
@@ -429,12 +431,14 @@ export function Symbol({
     );
   }
   const Icon = ICON[name];
+  const filled = FILLED_SYMBOLS.includes(name);
   return (
     <Icon
       size={SIZE[step]}
       color={tint}
-      strokeWidth={STROKE}
-      fill={FILLED_SYMBOLS.includes(name) ? tint : "none"}
+      // A line over the fill would show twice as strong in a see-through tint.
+      strokeWidth={filled ? 0 : STROKE}
+      fill={filled ? tint : "none"}
       accessibilityElementsHidden
       importantForAccessibility="no"
     />

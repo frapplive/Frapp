@@ -716,6 +716,7 @@ describe("which addresses are gone back to", () => {
     ["meeting=m1", "meeting"],
     ["minutes=m1", "minutes"],
     ["folder=f1&document=d1", "document"],
+    ["vote=v1", "vote"],
     ["folder=f1", null],
   ])("%s draws a record in the page's place: %s", (query, cover) => {
     expect(coverAt(new URLSearchParams(query))).toBe(cover);

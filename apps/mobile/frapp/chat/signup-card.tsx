@@ -41,6 +41,7 @@ import {
   CardTitle,
   CardType,
 } from "../ui/message-card";
+import { ProgressBar } from "../ui/progress";
 import { Symbol } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
 import type { RowKit } from "./row-kit";
@@ -187,16 +188,11 @@ export function SignupCard({
                 </Text>
               </View>
               {percent !== null ? (
-                <View style={styles.track}>
-                  <View
-                    testID={action.held ? "signup-bar-mine" : "signup-bar"}
-                    style={[
-                      styles.fill,
-                      action.held ? styles.fillMine : styles.fillOther,
-                      { width: `${percent}%` },
-                    ]}
-                  />
-                </View>
+                <ProgressBar
+                  testID={action.held ? "signup-bar-mine" : "signup-bar"}
+                  share={percent / 100}
+                  fill={action.held ? color.text : color.controlMark}
+                />
               ) : null}
               {holders ? (
                 <Text numberOfLines={2} style={styles.holders}>
@@ -284,15 +280,6 @@ const styles = StyleSheet.create({
     color: color.textMuted,
     fontVariant: ["tabular-nums"],
   },
-  track: {
-    height: space[1],
-    overflow: "hidden",
-    borderRadius: radius.bar,
-    backgroundColor: color.fillActive,
-  },
-  fill: { height: "100%", borderRadius: radius.bar },
-  fillMine: { backgroundColor: color.text },
-  fillOther: { backgroundColor: color.controlMark },
   holders: { ...text("meta"), color: color.textMuted },
   link: { marginBottom: space[1], flexDirection: "row" },
   note: {

@@ -23,7 +23,8 @@ import {
 } from "./calendar-task-view";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 import { readsState, type ReadsState } from "./first-try";
-import { formatEventTime } from "./up-next";
+import { RUSH_BID_VOTE_WORDS, bidVoteClosesWords } from "./rush-bid-vote-words";
+import { dayInLine, formatEventTime } from "./up-next";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { useOwnOpenTasks } from "./use-tasks";
 import { useNowDate } from "./use-now";
@@ -31,16 +32,18 @@ import { useViewerUserId } from "./use-user";
 
 /**
  * Needs you, the section over the channel list on both apps (#8301;
- * `spec/behavior/activity.md` § Needs you): the member's own
- * tasks that are due, the cards in chat they haven't answered, the council
- * invites they can answer for the chapter, and their reminders. Worked out here once; the phone draws a row's `detail`, web's
- * narrower one its `day`.
+ * `spec/behavior/activity.md` § Needs you): the member's own tasks that are
+ * due, the cards in chat they haven't answered, the council invites they can
+ * answer for the chapter, the running vote on bids while names in it wait on
+ * them (#7674), and their reminders. Worked out here once; the phone draws a
+ * row's `detail`, web's narrower one its `day`.
  */
 
 export type NeedsYouRead = components["schemas"]["NeedsYouDto"];
 type Ask = components["schemas"]["NeedsYouAskDto"];
 type CouncilInvite = components["schemas"]["NeedsYouCouncilInviteDto"];
 type Reminder = components["schemas"]["ActivityReminderDto"];
+type BidVote = components["schemas"]["NeedsYouBidVoteDto"];
 
 /** Its root is shared with chat-core, whose card writes re-read it. */
 export const needsYouKeys = createChapterQueryKeys(NEEDS_YOU_QUERY_ROOT);
@@ -92,20 +95,23 @@ export type NeedsYouCouncilRow = RowWords & {
   councilName: string;
   recruits: boolean;
 };
+/** The running vote on bids. It leaves once answered or closed: no Hide. */
+export type NeedsYouBidVoteRow = RowWords & {
+  kind: "bid-vote";
+  voteId: string;
+};
 export type NeedsYouRow =
-  NeedsYouTaskRow | NeedsYouAskRow | NeedsYouCouncilRow | NeedsYouReminderRow;
+  | NeedsYouTaskRow
+  | NeedsYouAskRow
+  | NeedsYouCouncilRow
+  | NeedsYouBidVoteRow
+  | NeedsYouReminderRow;
 
 export interface NeedsYouList {
   /** What waits on the member now, soonest first. The heading counts these. */
   rows: NeedsYouRow[];
   /** Reminders still to come, soonest first. */
   reminders: NeedsYouReminderRow[];
-}
-
-/** "today", "yesterday", "Friday", "December 14": a day inside a line. */
-function dayInLine(at: Date, now: Date): string {
-  const day = formatDayHeading(at, now) ?? "";
-  return /^(Today|Tomorrow|Yesterday)$/.test(day) ? day.toLowerCase() : day;
 }
 
 function placeOf(channel: {
@@ -180,6 +186,27 @@ function councilRow(invite: CouncilInvite): Dated<NeedsYouRow> {
   };
 }
 
+/**
+ * "Bid vote · 3 left", with when it closes. In the room one name is open at a
+ * time and the chapter is waiting on it, so there is nothing to count and it
+ * comes first.
+ */
+function bidVoteRow(vote: BidVote, now: Date): Dated<NeedsYouRow> {
+  const closes = parseInstant(vote.closes_at);
+  const { title, left, votingNow } = RUSH_BID_VOTE_WORDS;
+  return {
+    at: closes?.getTime() ?? Number.NEGATIVE_INFINITY,
+    row: {
+      kind: "bid-vote",
+      key: `bid-vote:${vote.vote_id}`,
+      voteId: vote.vote_id,
+      title: closes ? `${title} · ${left(vote.left)}` : title,
+      detail: closes ? bidVoteClosesWords(closes, now) : votingNow,
+      day: closes ? formatDayHeading(closes, now) : CHANNELS_HOME_WORDS.now,
+    },
+  };
+}
+
 function reminderRow(
   reminder: Reminder,
   now: Date,
@@ -219,8 +246,8 @@ const soonest = (a: Dated<unknown>, b: Dated<unknown>) =>
 /**
  * The section's rows: tasks, unanswered cards, council invites and due reminders in one list,
  * soonest deadline first and those with none last; reminders still to come
- * apart. Between reads the clock moves it: a card that closed leaves, and a
- * reminder that comes due joins the rows.
+ * apart. Between reads the clock moves it: a card or a vote that closed
+ * leaves, and a reminder that comes due joins the rows.
  */
 export function needsYouList({
   tasks,
@@ -239,6 +266,10 @@ export function needsYouList({
   }
   // A copy this device kept from before invites were served has no list.
   rows.push(...(read?.council_invites ?? []).map(councilRow));
+  if (read?.bid_vote) {
+    const row = bidVoteRow(read.bid_vote, now);
+    if (read.bid_vote.closes_at === null || row.at > at) rows.push(row);
+  }
   const waiting: Dated<NeedsYouReminderRow>[] = [];
   for (const reminder of read?.reminders ?? []) {
     const due = Date.parse(reminder.remind_at) <= at;

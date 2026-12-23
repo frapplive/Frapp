@@ -13,7 +13,7 @@
  * The keys below are the values `apps/api` actually emits, found by grepping
  * `target: {` across its services: `chat`, `events`, `tasks`, `billing`,
  * `points`, `service`, `members`, `ai_suggestions`, `activity`, `rush`,
- * `chat_reports`.
+ * `bid_vote`, `chat_reports`.
  * `lib/more/notifications.ts` maps a
  * deliberately *wider* set to display labels, because a label that is merely
  * absent costs a member nothing. A route does: navigating somewhere on a guess
@@ -137,6 +137,8 @@ const ROUTES: Record<
     ...addressedScreen("/rush", WEB.rush.prospect),
     param: "candidateId",
   },
+  // The chapter's vote on bids (#7674): the vote's screen.
+  bid_vote: { ...addressedScreen("/rush", WEB.rush.vote), param: "voteId" },
 };
 
 /**

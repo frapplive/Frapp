@@ -1,6 +1,8 @@
 import { ApiProperty, getSchemaPath } from '@nestjs/swagger';
 import {
   EVENT_TIMINGS,
+  RUSH_BID_VOTE_START_MODES,
+  type RushBidVoteStartMode,
   TASK_EXTENSION_NEEDS_OFFICER,
   TASK_PROOF_KINDS,
   type TaskProofKind,
@@ -44,6 +46,7 @@ import { ChatMessageDto } from './chat.dto';
 import { TaskStatus } from '#domain/entities/task.entity';
 import { TaskGroupSummaryDto } from './task.dto';
 import type { ChannelType } from '#domain/entities/chat.entity';
+import type { RushBidVoteWaiting } from '#domain/entities/rush-bid-vote.entity';
 import {
   ACTIVITY_SECTIONS,
   ACTIVITY_WEEK_PARTS,
@@ -1707,6 +1710,28 @@ export class NeedsYouCouncilInviteDto implements CouncilInvite {
   created_at: string;
 }
 
+export class NeedsYouBidVoteDto implements RushBidVoteWaiting {
+  @ApiProperty({ format: 'uuid' })
+  vote_id: string;
+
+  @ApiProperty({ enum: RUSH_BID_VOTE_START_MODES })
+  mode: RushBidVoteStartMode;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'When a day vote closes. Null for a vote in the room.',
+  })
+  closes_at: string | null;
+
+  @ApiProperty({
+    description:
+      'How many names are open that the caller may answer and hasn’t: 1 or more.',
+  })
+  left: number;
+}
+
 export class NeedsYouDto implements NeedsYou {
   @ApiProperty({
     type: [NeedsYouAskDto],
@@ -1728,6 +1753,14 @@ export class NeedsYouDto implements NeedsYou {
       'The caller’s message reminders: due ones newest first, then waiting ones soonest first.',
   })
   reminders: ActivityReminderDto[];
+
+  @ApiProperty({
+    type: NeedsYouBidVoteDto,
+    nullable: true,
+    description:
+      'The running vote on bids while names in it wait on the caller’s answer. Null otherwise, with Recruitment off, for a council, and when it could not be read.',
+  })
+  bid_vote: NeedsYouBidVoteDto | null;
 }
 
 /**

@@ -30,6 +30,8 @@ const SCREENS_BY_PATHNAME: Record<string, readonly string[]> = {
   // Recruitment follow-ups and stale alerts (#5934).
   [PLACE_PATHS.recruitment]: ["rush"],
   [SHELL_PATHS.prospect]: ["rush"],
+  // A vote on bids (#7674), read by its own page alone.
+  [SHELL_PATHS.bidVote]: ["bid_vote"],
 };
 
 const NONE: readonly string[] = [];

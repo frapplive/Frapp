@@ -7,7 +7,7 @@ import { useAskHost } from "../ask/ask-host";
 import { FrappIntelligenceMark } from "../ask/wordmark";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_INSIDE_CLASS } from "../ui/focus";
 import { pressAttributes } from "../ui/press-name";
 import { HomePlace } from "./home-place";
 import {
@@ -67,7 +67,7 @@ function Rows({ panel }: { panel: ShellPanel }) {
         className={cn(
           "fr:mt-1.5 fr:flex fr:h-nav-row-dense fr:w-full fr:shrink-0 fr:cursor-pointer fr:items-center fr:rounded-control fr:border-0 fr:px-3 fr:text-left",
           markHeld ? "fr:bg-held" : "fr:bg-transparent fr:hover:bg-fill-hover",
-          FOCUS_CLASS,
+          FOCUS_INSIDE_CLASS,
         )}
       >
         <FrappIntelligenceMark size="body" />

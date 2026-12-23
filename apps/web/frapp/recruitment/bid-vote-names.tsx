@@ -1,0 +1,143 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import { useMemberDisplayNames } from "@repo/hooks";
+import type { RushBidVoteNamesTab } from "@repo/hooks/rush-bid-vote";
+import { RUSH_BID_VOTE_WORDS as WORDS } from "@repo/hooks/rush-bid-vote-words";
+import { useRushBidVoteNames } from "@repo/hooks/use-rush-bid-vote";
+import { space } from "@repo/theme/tokens";
+import type { RushBidVoteAnswer } from "@repo/validation";
+import { cn } from "../ui/cn";
+import { Face } from "../ui/face";
+import { Popover } from "../ui/popover";
+import { Tabs } from "../ui/segments";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+
+/** As many people as the panel shows before it scrolls. */
+const PEOPLE_SHOWN = 6;
+
+/**
+ * Who gave each answer on a name the chapter has voted on (#7674): Yes, No
+ * and Abstained, each with its count. On the vote's page, and in a popover
+ * from a row or from a prospect's history. Only somebody the vote shows its
+ * names to has a way in (`opensNames`), and the API answers nobody else.
+ *
+ * It is as tall as its longest list, so nothing around it moves between tabs.
+ */
+export function BidVoteNames({
+  nameId,
+  className,
+}: {
+  nameId: string;
+  /** The card it is drawn on, where it isn't in a popover. */
+  className?: string;
+}) {
+  const names = useRushBidVoteNames(nameId);
+  const [answer, setAnswer] = useState<RushBidVoteAnswer>("yes");
+  if (names.failed) {
+    return (
+      <ErrorCard
+        title={WORDS.namesFailed}
+        onRetry={names.tryAgain}
+        className="fr:w-full"
+      />
+    );
+  }
+  const { tabs } = names;
+  const longest = Math.max(1, ...(tabs ?? []).map((tab) => tab.people.length));
+  return (
+    <div className={cn("fr:pt-3.5 fr:text-left", className)}>
+      {tabs ? (
+        <Tabs
+          stretch={false}
+          label={WORDS.whoVoted}
+          value={answer}
+          onChange={setAnswer}
+          tabs={tabs.map((tab) => ({
+            value: tab.answer,
+            label: tab.label,
+            content: <People people={tab.people} longest={longest} />,
+          }))}
+        />
+      ) : (
+        // As tall as a full list under its tabs, so a popover opens on the
+        // side of its button that has the room.
+        <Skeleton label={WORDS.whoVoted}>
+          <SkeletonRow size="compact" />
+          <div className="fr:min-h-picker-list">
+            {Array.from({ length: PEOPLE_SHOWN }, (_, at) => (
+              <SkeletonRow key={at} size="compact" />
+            ))}
+          </div>
+        </Skeleton>
+      )}
+    </div>
+  );
+}
+
+function People({
+  people,
+  longest,
+}: {
+  people: RushBidVoteNamesTab["people"];
+  longest: number;
+}) {
+  const faces = useMemberDisplayNames();
+  return (
+    <div
+      style={{ minHeight: Math.min(longest, PEOPLE_SHOWN) * space[12] }}
+      className={cn(
+        "fr:max-h-picker-list fr:overflow-y-auto fr:overscroll-contain",
+        // More under the edge, and room to scroll the last one clear of it.
+        people.length > PEOPLE_SHOWN &&
+          "fr:mask-b-from-85% fr:mask-b-to-100% fr:pb-6",
+      )}
+    >
+      {people.length === 0 ? (
+        <EmptyLine>{WORDS.nobody}</EmptyLine>
+      ) : (
+        <ul className="fr:m-0 fr:list-none fr:p-0">
+          {people.map(({ user_id: id, display_name: name }) => (
+            <li
+              key={id}
+              className="fr:flex fr:h-12 fr:items-center fr:gap-3.5 fr:px-4"
+            >
+              <Face
+                size="medium"
+                name={name}
+                src={faces.avatarFor(id)}
+                tint={faces.avatarTintFor(id)}
+              />
+              <span className="fr:min-w-0 fr:truncate fr:text-body fr:text-text">
+                {name}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** The same, from the button that asks for it. */
+export function BidVoteNamesPopover({
+  nameId,
+  trigger,
+  align,
+}: {
+  nameId: string;
+  trigger: ReactNode;
+  align?: "start" | "center" | "end";
+}) {
+  return (
+    <Popover
+      trigger={trigger}
+      label={WORDS.whoVoted}
+      align={align}
+      width="memberCard"
+      padded={false}
+    >
+      <BidVoteNames nameId={nameId} />
+    </Popover>
+  );
+}

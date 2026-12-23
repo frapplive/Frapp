@@ -12,7 +12,7 @@ import type { ChatView } from "@/lib/chat/chat-links";
 import { withThread } from "../chat/side-pane";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_INSIDE_CLASS } from "../ui/focus";
 import { UnreadDot } from "./count";
 import {
   chatAddress,
@@ -91,7 +91,7 @@ export function ElbowRow({
           ROW_CLASS,
           lead === "face" && "fr:pl-12",
           ROW_CLASSES[state],
-          FOCUS_CLASS,
+          FOCUS_INSIDE_CLASS,
         )}
         {...props}
       >

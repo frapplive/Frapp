@@ -11,7 +11,7 @@ import { formatRushRatingAverage } from "@repo/validation";
 import { Face } from "../ui/face";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
-import { S } from "../ui/symbol";
+import { StarFigure } from "../ui/stars";
 
 /** A stage's bar, as a share of the fullest stage's, in percent. */
 function share(count: number, most: number): number {
@@ -122,15 +122,11 @@ export function RecruitmentSummary({
                   title={row.display_name}
                   onOpen={candidate ? () => onOpen(candidate) : undefined}
                   trailing={
-                    <span
-                      aria-label={`Rated ${formatRushRatingAverage(row.value)} from ${row.count}`}
-                      className="fr:flex fr:items-center fr:gap-1 fr:text-meta fr:text-text-muted fr:tabular-nums"
-                    >
-                      <S.star
-                        aria-hidden="true"
-                        className="fr:size-icon-small fr:fill-current"
+                    <span className="fr:text-meta fr:text-text-muted">
+                      <StarFigure
+                        average={formatRushRatingAverage(row.value)}
+                        label={`Rated ${formatRushRatingAverage(row.value)} from ${row.count}`}
                       />
-                      {formatRushRatingAverage(row.value)}
                     </span>
                   }
                 />
