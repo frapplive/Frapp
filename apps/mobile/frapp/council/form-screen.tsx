@@ -1,0 +1,308 @@
+import { useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import {
+  COUNCIL_FORM_WORDS as WORDS,
+  councilFormLeftOff,
+  councilFormStanding,
+  type CouncilFormPlace,
+} from "@repo/hooks/council-form";
+import { COUNCIL_RECRUITMENT_WORDS } from "@repo/hooks/council-recruitment";
+import {
+  useCouncilFormPage,
+  useNewCouncilCode,
+} from "@repo/hooks/use-council-form";
+import { councilRecruitmentAccess } from "@repo/hooks/use-council-recruitment-page";
+import {
+  CONTROL_WORDS,
+  INTEREST_FORM_LABEL_MAX_LENGTH,
+} from "@repo/validation";
+import { FormCode } from "../recruitment/form-code";
+import { WarnStrip } from "../recruitment/warn-strip";
+import { ConfirmDelete } from "../settings/roles-parts";
+import { useShellAccess } from "../shell/use-shell-access";
+import { color, size, space, text } from "../theme";
+import { Button } from "../ui/button";
+import { Dialog } from "../ui/dialog";
+import { useFailureToast } from "../ui/failure-toast";
+import { Field, TextField } from "../ui/field";
+import { Header } from "../ui/header";
+import type { MenuEntry } from "../ui/menu";
+import { Group, Row } from "../ui/row";
+import { Screen } from "../ui/screen";
+import { LinkButton, SectionHeader } from "../ui/section-header";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { tellAs } from "../ui/toast";
+import { CouncilNotice } from "./council-notice";
+
+/**
+ * The council's own sign-up form on the phone (#8802; board rp-4), web's
+ * `form-page.tsx` on the same page state (`useCouncilFormPage`), pushed from
+ * its Recruitment: the code to hold up, Share, and how many people each place
+ * brought in. A place shows its own code.
+ */
+export function CouncilFormScreen() {
+  const { access } = useShellAccess();
+  const { known, allowed, manage } = councilRecruitmentAccess(access);
+  const page = useCouncilFormPage({
+    allowed,
+    manage,
+    tell: tellAs("council-form"),
+  });
+  const { settings, shown } = page;
+  const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState<CouncilFormPlace | null>(null);
+  const [replacing, setReplacing] = useState(false);
+
+  const more: MenuEntry[] =
+    settings && manage
+      ? [
+          // Starting again is the strip's own button.
+          ...(settings.form.is_open
+            ? [
+                {
+                  label: WORDS.stop,
+                  icon: "pause" as const,
+                  onSelect: () => page.setOpen(false),
+                },
+              ]
+            : []),
+          {
+            label: WORDS.replace,
+            icon: "link",
+            danger: true,
+            onSelect: () => setReplacing(true),
+          },
+        ]
+      : [];
+
+  let body;
+  if (known && !allowed) {
+    body = <EmptyLine line={COUNCIL_RECRUITMENT_WORDS.noAccess} />;
+  } else if (!settings || !shown) {
+    body = page.query.isError ? (
+      <View style={styles.inset}>
+        <ErrorCard
+          title={WORDS.cantLoad}
+          error={page.query.error}
+          retrying={page.query.isFetching}
+          onRetry={() => void page.query.refetch()}
+        />
+      </View>
+    ) : (
+      <Skeleton label={WORDS.loading}>
+        <SkeletonRow lead="none" />
+        <SkeletonRow lead="none" />
+      </Skeleton>
+    );
+  } else {
+    const standing = councilFormStanding(settings);
+    const leftOff = councilFormLeftOff(settings);
+    const stopped = !settings.form.is_open;
+    const removable = manage && settings.labels.length > 0;
+    body = (
+      <View style={styles.body}>
+        {standing || leftOff ? (
+          <View style={[styles.inset, styles.strips]}>
+            {standing ? (
+              <WarnStrip
+                symbol={stopped ? "pause" : "calendar"}
+                lead={standing}
+                action={
+                  stopped && manage ? (
+                    <Button
+                      size="base"
+                      label={WORDS.start}
+                      pending={page.changing}
+                      onPress={() => page.setOpen(true)}
+                    />
+                  ) : undefined
+                }
+              />
+            ) : null}
+            {leftOff ? <WarnStrip symbol="home" lead={leftOff} /> : null}
+          </View>
+        ) : null}
+        <FormCode name={shown.name} path={shown.path} />
+        <View style={styles.section}>
+          <SectionHeader
+            title={WORDS.places}
+            count={page.total ?? undefined}
+            action={
+              page.canAddCode ? (
+                <LinkButton
+                  label={WORDS.newCode}
+                  onPress={() => setAdding(true)}
+                />
+              ) : undefined
+            }
+          />
+          <Group>
+            {page.places.map((place) => (
+              <Row
+                key={place.key}
+                size="base"
+                title={place.name}
+                track="council-form: place"
+                current={place.key === page.shownKey}
+                onOpen={place.path ? () => page.show(place.key) : undefined}
+                menu={
+                  manage && place.codeId
+                    ? [
+                        {
+                          label: WORDS.removeCode,
+                          icon: "delete",
+                          danger: true,
+                          onSelect: () => setRemoving(place),
+                        },
+                      ]
+                    : undefined
+                }
+                more
+                trailing={
+                  <>
+                    {page.total !== null ? (
+                      <Text style={styles.count}>
+                        {place.count.toLocaleString("en-US")}
+                      </Text>
+                    ) : page.notCounted ? (
+                      <Text
+                        style={styles.count}
+                        accessibilityLabel={WORDS.notCounted}
+                      >
+                        –
+                      </Text>
+                    ) : null}
+                    {/* The counts stay in one column beside a row with no "...". */}
+                    {removable && !(manage && place.codeId) ? (
+                      <View style={styles.noMenu} />
+                    ) : null}
+                  </>
+                }
+              />
+            ))}
+          </Group>
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <Screen
+      refreshable
+      keep="council-recruitment:form"
+      header={
+        <Header
+          lead="back"
+          title={WORDS.title}
+          backTo={COUNCIL_RECRUITMENT_WORDS.title}
+          more={more}
+        />
+      }
+    >
+      <CouncilNotice />
+      {body}
+      {adding ? (
+        <NewCode
+          onClose={() => setAdding(false)}
+          onAdded={(id) => {
+            setAdding(false);
+            if (id) page.show(id);
+          }}
+        />
+      ) : null}
+      <ConfirmDelete
+        open={removing !== null}
+        track="council-form: remove code"
+        words={{
+          title: removing ? WORDS.removeCodeTitle(removing.name) : "",
+          body: WORDS.removeCodeLine,
+          action: WORDS.removeCode,
+        }}
+        onClose={() => setRemoving(null)}
+        onConfirm={() => {
+          if (removing?.codeId) page.removeCode(removing.codeId);
+          setRemoving(null);
+        }}
+      />
+      <ConfirmDelete
+        open={replacing}
+        track="council-form: replace link"
+        words={{
+          title: WORDS.replaceTitle,
+          body: WORDS.replaceLine,
+          action: WORDS.replace,
+        }}
+        pending={page.replacing}
+        onClose={() => setReplacing(false)}
+        onConfirm={() => page.replaceLink(() => setReplacing(false))}
+      />
+    </Screen>
+  );
+}
+
+function NewCode({
+  onClose,
+  onAdded,
+}: {
+  onClose: () => void;
+  onAdded: (id: string | null) => void;
+}) {
+  const code = useNewCouncilCode(onAdded);
+  useFailureToast(code.failure, {
+    track: "council-form: add code failed",
+    retry: code.save,
+  });
+  const close = () => {
+    if (!code.pending) onClose();
+  };
+  return (
+    <Dialog
+      open
+      title={WORDS.newCode}
+      onClose={close}
+      actions={
+        <>
+          <Button
+            variant="quiet"
+            size="base"
+            label={CONTROL_WORDS.cancel}
+            onPress={close}
+          />
+          <Button
+            variant="main"
+            size="base"
+            label={WORDS.addCode}
+            pending={code.pending}
+            unmet={code.unmet}
+            onPress={code.save}
+          />
+        </>
+      }
+    >
+      <Field label={WORDS.newCodeField} error={code.problem}>
+        <TextField
+          value={code.place}
+          autoFocus
+          autoComplete="off"
+          maxLength={INTEREST_FORM_LABEL_MAX_LENGTH}
+          placeholder={WORDS.newCodePlaceholder}
+          onChangeText={code.set}
+          onSubmitEditing={code.save}
+        />
+      </Field>
+    </Dialog>
+  );
+}
+
+const styles = StyleSheet.create({
+  body: { gap: space[6], paddingBottom: space[6] },
+  inset: { paddingHorizontal: size.screenInset },
+  strips: { gap: space[2] },
+  section: { gap: space[1] },
+  noMenu: { width: size.control },
+  count: {
+    ...text("meta"),
+    color: color.textMuted,
+    fontVariant: ["tabular-nums"],
+  },
+});
