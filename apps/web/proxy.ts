@@ -33,6 +33,8 @@ export const PROTECTED_ROUTE_PREFIXES = [
   "/meetings",
   "/messages",
   "/rush",
+  // A council's Recruitment.
+  "/recruitment",
   "/photos",
   "/whats-new",
   "/chapters",
@@ -319,7 +321,7 @@ export const config = {
     "/dashboard/:path*",
     {
       source:
-        "/((?:members|events|documents|backwork|chat|billing|profile|settings|ask|meetings|messages|rush|photos|whats-new|chapters|setup|gallery)(?:/.*)?)",
+        "/((?:members|events|documents|backwork|chat|billing|profile|settings|ask|meetings|messages|rush|recruitment|photos|whats-new|chapters|setup|gallery)(?:/.*)?)",
       missing: [{ type: "header", key: "next-router-prefetch" }],
     },
   ],
