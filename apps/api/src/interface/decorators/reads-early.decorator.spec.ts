@@ -24,6 +24,7 @@ import { READS_EARLY_KEY } from './reads-early.decorator';
  * the list is spelled out for a reviewer to see.
  */
 const ROSTER = [
+  'GET bootstrap',
   'GET channels/:id/open',
   'POST channels/:id/messages',
   'POST channels/:id/read',

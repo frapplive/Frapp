@@ -484,12 +484,11 @@ export class ChatMentionService {
    *
    * By default (`useSharedRoster = false`), runs the single joined
    * `findChapterMemberIdentities` query so standalone callers (such as
-   * `GET /v1/channels/mention-roles` with or without `channel_id`, or partial
-   * bootstrap loads without `member_roster`) do not pay an extra sequential
+   * `GET /v1/channels/mention-roles` with or without `channel_id`) do not pay an extra sequential
    * round trip (`members` then `users`).
    *
    * When a caller that already reads the chapter roster in the same
-   * `runWithSharedReads` scope (`BootstrapService.load` with `member_roster`,
+   * `runWithSharedReads` scope (`BootstrapService.load`,
    * `ChatChannelOpenService.open`) explicitly passes `useSharedRoster: true`,
    * builds the rows from the shared `findByChapter` and
    * `findDisplayIdentitiesByIds` reads instead.

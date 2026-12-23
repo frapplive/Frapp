@@ -102,21 +102,39 @@ vi.mock("@repo/hooks/use-task-row-menu", () => ({
   useMarkDoneWithUndo: () => () => undefined,
   useQuickDueMove: () => () => undefined,
 }));
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
+vi.mock("@repo/hooks/use-tasks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-tasks")>()),
   useConfirmTask: () => ({ mutate: vi.fn(), isPending: false }),
-  useReleaseTask: () => ({ mutate: vi.fn(), isPending: false }),
   useDeleteTask: () => ({ mutate: vi.fn(), isPending: false }),
   useTasks: () => ({ data: [] }),
   useUpdateTask: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+vi.mock("@repo/hooks/use-open-tasks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-open-tasks")>()),
+  useReleaseTask: () => ({ mutate: vi.fn(), isPending: false }),
   useClaimOpenTask: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+vi.mock("@repo/hooks/use-events", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-events")>()),
   useDeleteEvent: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+vi.mock("@repo/hooks/use-now", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-now")>()),
   useNow: () => NOW.getTime(),
+}));
+vi.mock("@repo/hooks/calendar-view", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/calendar-view")>()),
   useCalendarData: () => state.data,
+}));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   useViewerUserId: () => "me",
   useMyPermissions: () => ({
     data: { permissions: ["members:view", "events:create", "tasks:manage"] },
   }),
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
   useMemberDisplayNames: () => ({
     nameFor: (id: string) => id,
     avatarFor: () => null,

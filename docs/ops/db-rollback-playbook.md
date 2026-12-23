@@ -271,7 +271,7 @@ built. Until it is, take the API off a change with the forward revert above.
 
 *Updated 2026-12-11 ([#7641](https://github.com/frapplive/Frapp/issues/7641), Paul's
 "test in prod mindset with a rollback setup", 2026-12-10):* one traffic move is now
-built and sanctioned. Every deploy watches the new API revision once it takes traffic.
+built and sanctioned. Every production deploy watches the new API revision once it takes traffic.
 If the revision fails, the deploy itself moves traffic back to the last revision that
 finished a clean watch, and fails its run, which raises its alert
 ([`cloud-run.md` § Watching a new revision](deployment/cloud-run.md#watching-a-new-revision-and-rolling-back)).

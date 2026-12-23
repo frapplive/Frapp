@@ -71,6 +71,8 @@ interface RequestReads {
   sealed: boolean;
   /** What {@link readEarly} started for this request's handler. */
   early?: Promise<ReadonlyMap<string, unknown>>;
+  /** When it did (`Date.now()`). */
+  earlySince?: number;
 }
 
 const storage = new AsyncLocalStorage<RequestReads>();
@@ -203,7 +205,18 @@ export function readEarly(
 ): void {
   const store = storage.getStore();
   if (!store || store.early) return;
+  store.earlySince = Date.now();
   store.early = load();
+}
+
+/**
+ * Drops what {@link readEarly} started, unless that was after `changedAt`: for
+ * a row it may hold that this request, or another a moment ago, has written.
+ * The handler then reads afresh.
+ */
+export function forgetEarlyReads(changedAt = Infinity): void {
+  const store = storage.getStore();
+  if (store && (store.earlySince ?? 0) <= changedAt) store.early = undefined;
 }
 
 /**

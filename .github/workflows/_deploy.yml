@@ -814,6 +814,8 @@ jobs:
           CLOUD_RUN_PROVIDER: ${{ steps.ids.outputs.cloud_run_provider }}
           CLOUD_RUN_MIN_INSTANCES: ${{ steps.ids.outputs.cloud_run_min_instances }}
           CLOUD_RUN_MAX_INSTANCES: ${{ steps.ids.outputs.cloud_run_max_instances }}
+          # 0 on staging, which nothing watches: its deploys keep no `known-good`.
+          API_WATCH_MINUTES: ${{ steps.ids.outputs.api_watch_minutes }}
           SERVICE_LABEL: ${{ inputs.environment == 'production' && 'frapp-api-prod' || 'frapp-api-staging' }} (Cloud Run)
           # The trusted ref's scripts, like the checks: which tree they run from
           # can't depend on whether the deployed commit predates them.
@@ -1010,9 +1012,9 @@ jobs:
       # api.frapp.live, and Sentry's new issues for the commit; when they fail,
       # traffic goes back to the revision tagged `known-good` and the job fails,
       # which raises *Deploy production failed* with this step named. A step of
-      # this job, not a job of its own, so its failure is the deploy's. Staging's watch is
-      # api-watch.yml, which holds no deploy slot. Why and what it can't see:
-      # scripts/ci/api-watch.mjs. Its verdict and rounds go to the step summary.
+      # this job, not a job of its own, so its failure is the deploy's. Staging
+      # isn't watched. Why, and what it can't see: scripts/ci/api-watch.mjs. Its
+      # verdict and rounds go to the step summary.
       #
       # `!cancelled()` and the Cloud Run step's own outcome, not the default
       # success(): a build that fails a check after its traffic moved (the

@@ -265,6 +265,7 @@ export class SupabaseAuthGuard implements CanActivate {
       authUserId: verified.sub,
       chapterId,
       params: request.params ?? {},
+      query: request.query ?? {},
     });
   }
 

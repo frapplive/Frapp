@@ -169,9 +169,6 @@ describe("Infisical call sites", () => {
     // Neither is a counting error, so no count catches them. This is the
     // roster the cutover actually has to preserve.
     const EXPECTED = [
-      // The staging API watch (#7641): the probes read the API host and the
-      // Sentry token from `staging`, in the `staging` environment.
-      ["api-watch.yml", "watch", "staging"],
       ["check-migration-drift.yml", "check-drift", "staging"],
       ["check-migration-drift.yml", "check-drift", "prod"],
       ["db-backup.yml", "backup-staging", "staging"],
@@ -202,9 +199,6 @@ describe("Infisical call sites", () => {
       ["deploy-production.yml", "app-review-seed", "prod"],
       ["staging-conformance.yml", "conformance", "staging"],
       ["production-auth-conformance.yml", "auth-conformance", "prod"],
-      // Staging app's `record` writes the Frapp Staging builds a tester can
-      // install into staging's database, with staging's service key (#6487).
-      ["staging-app.yml", "record", "staging"],
       // The quota watch reads both projects, in the `automation` environment,
       // with each environment's own read-only token (#2531).
       ["supabase-quota.yml", "quota", "staging"],
@@ -233,7 +227,7 @@ describe("Infisical call sites", () => {
       "the Infisical call-site roster changed. Each entry is file / job / slug; " +
         "update this list deliberately if a site legitimately moved.",
     );
-    assert.equal(actual.length, 19);
+    assert.equal(actual.length, 17);
   });
 
   it("passes a quoted literal slug at every site, so the env-slug gate can read it", () => {

@@ -347,13 +347,6 @@ describe('BootstrapService reads (#5755)', () => {
     );
   });
 
-  it('keeps the single joined members read for mention_roles when member_roster is not in scope', async () => {
-    await load(['mention_roles']);
-    const counts = readsByTable();
-    expect(counts.members).toBe(1);
-    expect(counts.users).toBeUndefined();
-  });
-
   it('shares the chapter roster and display-name reads when mention_roles and member_roster load together', async () => {
     await load(['mention_roles', 'member_roster']);
     const counts = readsByTable();

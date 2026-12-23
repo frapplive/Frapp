@@ -89,21 +89,18 @@
 //                      proven revision to go back to: a person decides
 //   superseded       — another revision took the traffic during the watch
 //   moved-by-hand    — traffic went back to `known-good` during the watch
-//   nothing-to-watch — the service doesn't serve this run's commit (the deploy
-//                      didn't move the API), or it is already proven
 //   error            — the watch itself broke (it couldn't read the service)
 // The output carries one word because the Infisical injection masks values
 // and the runner drops an output holding one (verify-sentry-sourcemaps.mjs).
 //
-// Env inputs: TARGET_ENVIRONMENT, DEPLOY_SHA (the commit the deploy shipped;
-// staging passes DEPLOY_TITLE, Deploy staging's run title, instead),
-// GCP_PROJECT_ID, GCP_REGION, CLOUD_RUN_SERVICE, CLOUD_RUN_DEPLOYER,
-// CLOUD_RUN_PROVIDER, API_HEALTHCHECK_URL, API_WATCH_MINUTES, TRUSTED_SHA (for
-// the client checks). Optional: WATCH_REVISION (production passes the revision
-// its deploy step made; staging finds it by commit), SENTRY_AUTH_TOKEN,
-// SENTRY_URL, SERVICE_LABEL, GITHUB_OUTPUT, GITHUB_STEP_SUMMARY.
+// Env inputs: TARGET_ENVIRONMENT, DEPLOY_SHA (the commit the deploy shipped),
+// WATCH_REVISION (the revision its deploy step made), GCP_PROJECT_ID,
+// GCP_REGION, CLOUD_RUN_SERVICE, CLOUD_RUN_DEPLOYER, CLOUD_RUN_PROVIDER,
+// API_HEALTHCHECK_URL, API_WATCH_MINUTES, TRUSTED_SHA (for the client checks).
+// Optional: SENTRY_AUTH_TOKEN, SENTRY_URL, SERVICE_LABEL, GITHUB_OUTPUT,
+// GITHUB_STEP_SUMMARY.
 //
-// Exits 0 on clean, superseded, moved-by-hand and nothing-to-watch; 1 otherwise.
+// Exits 0 on clean, superseded and moved-by-hand; 1 otherwise.
 // Unit tests: `scripts/ci/__tests__/api-watch.test.mjs`.
 
 import { appendFileSync } from "node:fs";
@@ -112,7 +109,6 @@ import {
   CANDIDATE_TAG,
   KNOWN_GOOD_TAG,
   REVISION,
-  getRevision,
   getService,
   servingTargets,
   taggedRevision,
@@ -123,7 +119,6 @@ import { deployerAccessToken } from "./lib/gcp.mjs";
 import { fetchWithRetry } from "./lib/http.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 import { createClock } from "./lib/polling.mjs";
-import { stagingRunSha } from "./lib/staging-run-title.mjs";
 import { SMOKE_RETRY_METHODS, runSmokeChecks } from "./smoke-deployed-api.mjs";
 import { DEFAULT_SENTRY_URL, SENTRY_ORG } from "./verify-sentry-sourcemaps.mjs";
 import { verifyServedCommit } from "./verify-served-commit.mjs";
@@ -142,10 +137,9 @@ export const VERDICTS = Object.freeze([
   "not-rolled-back",
   "superseded",
   "moved-by-hand",
-  "nothing-to-watch",
   "error",
 ]);
-export const PASSING_VERDICTS = new Set(["clean", "superseded", "moved-by-hand", "nothing-to-watch"]);
+export const PASSING_VERDICTS = new Set(["clean", "superseded", "moved-by-hand"]);
 
 const COMMIT = /^[0-9a-f]{40}$/;
 
@@ -395,35 +389,6 @@ async function moveKnownGood({ revision, readService, writeTraffic, clock, logge
   return `${KNOWN_GOOD_TAG} was NOT moved (${last}); it stays on the older proven revision`;
 }
 
-// ── Finding what to watch ────────────────────────────────────────────────────
-
-/** A revision's commit label, read from Cloud Run. */
-export async function revisionCommit({ name, revision, token, fetchImpl = fetch }) {
-  const body = await getRevision({ name, revision, token, fetchImpl });
-  return (body?.labels?.commit ?? "").toLowerCase();
-}
-
-/**
- * The revision to watch for `sha`: the one taking all traffic, when it runs
- * that commit and isn't already proven. Otherwise `{ revision: null, reason }`.
- */
-export async function findWatchTarget({ service, sha, readCommit }) {
-  const serving = servingTargets(service);
-  if (serving.length !== 1 || serving[0].percent !== 100) {
-    const now = serving.map((t) => `${t.revision} ${t.percent}%`).join(", ") || "nothing";
-    return { revision: null, reason: `no single revision takes all traffic (now: ${now})` };
-  }
-  const { revision } = serving[0];
-  const commit = await readCommit(revision);
-  if (commit !== sha.toLowerCase()) {
-    return { revision: null, reason: `${revision} serves ${commit || "an unlabelled commit"}, not ${sha}: this run moved no API traffic, or a newer deploy already has` };
-  }
-  if (taggedRevision(service, KNOWN_GOOD_TAG) === revision) {
-    return { revision: null, reason: `${revision} already finished a clean watch (it carries ${KNOWN_GOOD_TAG})` };
-  }
-  return { revision };
-}
-
 // ── Report ───────────────────────────────────────────────────────────────────
 
 function minutesSeconds(ms) {
@@ -438,7 +403,8 @@ export function summarize(result, { label = "API" } = {}) {
   const lines = [
     `### ${label}: API watch — \`${result.verdict}\``,
     "",
-    result.revision ? `Watched **${result.revision}**${result.minutes ? ` for up to ${result.minutes} minutes` : ""}.` : "Watched nothing.",
+    // Neither is there when the watch broke before its first round.
+    result.revision ? `Watched **${result.revision}** for up to ${result.minutes} minutes.` : "Watched nothing.",
     "",
     `**Verdict:** ${result.reason}.`,
   ];
@@ -502,10 +468,9 @@ function watchMinutes() {
 
 async function main() {
   const label = process.env.SERVICE_LABEL ?? "API";
-  // Production passes its commit; staging passes Deploy staging's run title,
-  // read by the one parser of it (lib/staging-run-title.mjs).
-  const sha = (process.env.DEPLOY_SHA || stagingRunSha({ display_title: process.env.DEPLOY_TITLE }) || "").toLowerCase();
-  if (!COMMIT.test(sha)) throw new Error(`Neither DEPLOY_SHA nor DEPLOY_TITLE names a full commit SHA (got "${sha}").`);
+  const sha = requireEnv("DEPLOY_SHA").toLowerCase();
+  if (!COMMIT.test(sha)) throw new Error(`DEPLOY_SHA must be a full commit SHA (got "${sha}").`);
+  const revision = requireEnv("WATCH_REVISION");
   const environment = requireEnv("TARGET_ENVIRONMENT");
   const minutes = watchMinutes();
   const healthUrl = requireEnv("API_HEALTHCHECK_URL");
@@ -521,28 +486,16 @@ async function main() {
 
   let result;
   try {
-    let revision = process.env.WATCH_REVISION || null;
-    if (!revision) {
-      const target = await findWatchTarget({
-        service: await readService(),
-        sha,
-        readCommit: (rev) => revisionCommit({ name, revision: rev, token }),
-      });
-      if (!target.revision) result = { verdict: "nothing-to-watch", reason: target.reason };
-      revision = target.revision;
-    }
-    if (revision) {
-      console.log(`[${label}] Watching ${revision} (${environment}, commit ${sha}) for ${minutes} minutes.`);
-      result = await watchRevision({
-        revision,
-        minutes,
-        readService,
-        probe: makeProbe({ healthUrl, sha, env: { ...process.env, TARGET_ENVIRONMENT: environment }, label }),
-        readSentry: () => readNewIssues({ token: process.env.SENTRY_AUTH_TOKEN, sha, environment, baseUrl: process.env.SENTRY_URL || DEFAULT_SENTRY_URL }),
-        writeTraffic: ({ traffic, etag, what }) =>
-          writeService({ name, body: { traffic, etag }, token, what, updateMask: "traffic", fetchImpl: fetch, clock: createClock(), logger: console }),
-      });
-    }
+    console.log(`[${label}] Watching ${revision} (${environment}, commit ${sha}) for ${minutes} minutes.`);
+    result = await watchRevision({
+      revision,
+      minutes,
+      readService,
+      probe: makeProbe({ healthUrl, sha, env: { ...process.env, TARGET_ENVIRONMENT: environment }, label }),
+      readSentry: () => readNewIssues({ token: process.env.SENTRY_AUTH_TOKEN, sha, environment, baseUrl: process.env.SENTRY_URL || DEFAULT_SENTRY_URL }),
+      writeTraffic: ({ traffic, etag, what }) =>
+        writeService({ name, body: { traffic, etag }, token, what, updateMask: "traffic", fetchImpl: fetch, clock: createClock(), logger: console }),
+    });
   } catch (error) {
     result = { verdict: "error", reason: `the watch itself failed: ${error.message}` };
   }
