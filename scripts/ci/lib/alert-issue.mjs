@@ -21,7 +21,7 @@
 // - `incident` is the lookup label for every alert. `/next` §0.2 treats it as
 //   never-claimable, which stops agent sessions picking an alert up as if it
 //   were backlog work. What an agent may do with one is in
-//   docs/ops/alert-routing.md § Escalation.
+//   frapp-internal/alerts/who-gets-paged.mdx.
 // - Every new or reopened alert is assigned to the owner. Assignment is a
 //   participating notification, so it reaches the owner under every
 //   repo-watch setting except Ignore; an unassigned issue reached them only if
@@ -33,7 +33,7 @@
 // file it, under any label but this module's.
 
 import { ghRequest } from "./github.mjs";
-import { ALERT_ROUTING } from "./ops-docs.mjs";
+import { ALERT_ESCALATION, privateDocUrl } from "./ops-docs.mjs";
 
 export const ALERT_LOOKUP_LABEL = "incident";
 export const ALERT_ASSIGNEE = "pdcarlson";
@@ -160,9 +160,9 @@ function warnUnassigned(issueNumber, why) {
  * Routine, a tool that doesn't load AGENTS.md) and no watchdog has to copy it.
  * The link is absolute because a relative path doesn't resolve in an issue.
  */
-export function withAgentNote(body, repo) {
+export function withAgentNote(body) {
   if (typeof body !== "string") return body;
-  const escalation = `https://github.com/${repo}/blob/main/${ALERT_ROUTING}#escalation`;
+  const escalation = privateDocUrl(ALERT_ESCALATION);
   return (
     `${body}\n\n---\n_Agents: triage and report on this alert. Don't act on its suggested fix or ` +
     `close it by hand; its watchdog closes it ([why](${escalation}))._`
@@ -186,15 +186,15 @@ export function markerLine(body, prefix) {
 const AGENT_NOTE = /\r?\n\r?\n---\r?\n_Agents: triage and report on this alert\.[^\r\n]*_\s*$/;
 
 /**
- * `body` with its agent note rebuilt from the current `ALERT_ROUTING` path, or
+ * `body` with its agent note rebuilt from the current `ALERT_ESCALATION` page, or
  * added when it has none (#3027). A reopen without `refreshBodyOnRaise` keeps
  * the body as first written, and its absolute `blob/main` link 404s once the
  * doc it names moves, so the part of the body this library owns is rewritten
  * on every reopen. `null` when the body needs no change.
  */
-function refreshedAgentNote(body, repo) {
+function refreshedAgentNote(body) {
   if (typeof body !== "string") return null;
-  const refreshed = withAgentNote(body.replace(AGENT_NOTE, ""), repo);
+  const refreshed = withAgentNote(body.replace(AGENT_NOTE, ""));
   return refreshed === body ? null : refreshed;
 }
 
@@ -340,7 +340,7 @@ export async function raiseAlert({
         // issue filed without it could never be found by `findAlertIssues`,
         // so every run would file a fresh duplicate and none would close.
         labels: [...alert.labels],
-        body: withAgentNote(buildIssueBody(null), repo),
+        body: withAgentNote(buildIssueBody(null)),
       },
     });
     return ok
@@ -373,9 +373,9 @@ export async function raiseAlert({
   // own PATCH after the reopen lands: a body GitHub rejects must not leave the
   // alert closed.
   if (refreshBodyOnRaise) {
-    patch.body = withAgentNote(buildIssueBody(reopened ? null : (target.body ?? null)), repo);
+    patch.body = withAgentNote(buildIssueBody(reopened ? null : (target.body ?? null)));
   }
-  const refreshedNote = reopened && !refreshBodyOnRaise ? refreshedAgentNote(target.body, repo) : null;
+  const refreshedNote = reopened && !refreshBodyOnRaise ? refreshedAgentNote(target.body) : null;
   if (Object.keys(patch).length > 0) {
     const { ok: patchOk } = await writeAssigned({
       token,

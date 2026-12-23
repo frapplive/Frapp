@@ -208,7 +208,7 @@ function buildProtectionPayload(branch) {
     },
     enforce_admins: true,
     // No required approving review on `main`, the
-    // owner merges. See docs/ops/github-branch-protection-runbook.md.
+    // owner merges. See frapp-internal/releases/branch-protection.mdx.
     required_pull_request_reviews: null,
     restrictions: null,
     required_linear_history: true,
@@ -711,7 +711,7 @@ async function main() {
         for (const line of queueLines) console.log(`  ${line}`);
         console.log(
           "    Set it in the repository ruleset for this branch (Settings, Rules, Rulesets): " +
-            "docs/ops/github-branch-protection-runbook.md § Merge queue.",
+            "frapp-internal/releases/merge-queue.mdx.",
         );
         if (verify) queueDriftedBranches.push(branch);
       }
@@ -733,7 +733,7 @@ async function main() {
       failures.push(
         `The merge queue does not match MERGE_QUEUE for: ${queueDriftedBranches.join(", ")}. ` +
           "No script applies it: the owner sets it in the branch's repository ruleset " +
-          "(docs/ops/github-branch-protection-runbook.md § Merge queue).",
+          "(frapp-internal/releases/merge-queue.mdx).",
       );
     }
     if (failures.length > 0) throw new Error(failures.join(" "));

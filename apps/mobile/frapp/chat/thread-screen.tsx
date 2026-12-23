@@ -11,6 +11,7 @@ import {
 import { FORMAL_CHAT_DENSITY } from "@repo/chat-core/density";
 import { decorateThread } from "@repo/chat-core/grouping";
 import { channelAllowsThreadReplies } from "@repo/chat-core/message-actions";
+import { reactionToggle } from "@repo/chat-core/reaction-spelling";
 import type { ChatMessage } from "@repo/chat-core/types";
 import type { MentionPick, MentionRolePick } from "@repo/validation";
 import {
@@ -24,6 +25,8 @@ import { threadTitle } from "@repo/hooks/chat-row-facts";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import { useThreadMessages } from "@repo/hooks/thread-messages";
+import { useMentionTargets } from "@repo/hooks/use-chat-row-people";
+import { useRosterLookups } from "@repo/hooks/use-roster-lookups";
 import {
   can,
   COMPOSER_WORDS,
@@ -69,11 +72,10 @@ import { useMessageActions } from "./message-actions";
 import { useMessageJump } from "./message-jump";
 import { useForwardFromThread } from "./use-forward";
 import { useReaderCount } from "./reader-count";
-import { useRosterLookups } from "./roster-lookups";
 import { JumpLine } from "./timeline";
 import { TypingRow } from "./typing-row";
 import { useReactorsSheet } from "./reactors-sheet";
-import { reactionToggle, useMentionTargets, useRowPeople } from "./row-people";
+import { useRowPeople } from "./row-people";
 
 /**
  * Unsent replies, by member and thread, for the app's life: going back to

@@ -494,7 +494,7 @@ export function productionChecks({
   if (builds.length === 0) {
     errors.push(
       `No store build of version ${runtime} is recorded in ${SHIPPED_BUILDS}, so this update would reach no ` +
-        "store binary. If a build of it shipped, merge the PR that records it first (mobile.md § 6.6); otherwise ship a build, not an update.",
+        "store binary. If a build of it shipped, merge the PR that records it first (frapp-internal/releases/phone-build-to-store.mdx); otherwise ship a build, not an update.",
     );
     return { errors, notes };
   }
@@ -648,7 +648,7 @@ export function uploadSourceMaps({ env, log, spawn = spawnSync, mobileDir = path
     log(
       "WARNING: the update is live, but its source maps weren't uploaded to Sentry, so its stack traces stay minified. " +
         `SENTRY_AUTH_TOKEN isn't in your shell (EAS keeps it Secret, which never reaches a local run). ` +
-        `To upload: set it for this shell, then in apps/mobile run \`${cmd}\` (mobile.md § 6.7).`,
+        `To upload: set it for this shell, then in apps/mobile run \`${cmd}\` (frapp-internal/releases/phone-updates.mdx).`,
     );
     return;
   }

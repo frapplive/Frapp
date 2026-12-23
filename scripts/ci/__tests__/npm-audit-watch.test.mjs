@@ -305,7 +305,7 @@ describe("main", () => {
 describe("the alert bodies", () => {
   it("point at the policy doc and the gate the PRs run", () => {
     const body = buildAuditIssueBody({ verdict: "failed", gate: { stdout: "", stderr: "x" }, runUrl: "" });
-    assert.match(body, /docs\/security\/security-fixes\.md/);
+    assert.match(body, /frapp-internal\/security-fixes\/npm-audit-failing\.mdx/);
     assert.match(body, /scripts\/check-npm-audit\.mjs/);
   });
 });

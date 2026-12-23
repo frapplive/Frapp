@@ -3,7 +3,7 @@
 Where Frapp runs, what puts a change there, and the rules for environments, releases and secrets that no single workflow shows.
 The old text is in Git history at `89bcc2a`.
 
-How each platform is run: [`docs/ops/deployment/`](../../docs/ops/deployment/). Which checks block: [`quality-gates.md`](../../docs/ci-cd/quality-gates.md).
+How each platform is run: `frapp-internal/releases/overview.mdx`. Which checks block: [`quality-gates.md`](../../docs/ci-cd/quality-gates.md).
 
 ## 1. Environment Matrix
 
@@ -41,7 +41,7 @@ Required checks are the arrays in [`required-checks.mjs`](../../scripts/ci/lib/r
 - Never write one of those ids into a workflow or an action. A test fails on it.
 - `scripts/run-migration.mjs` refuses to run when the project it was handed isn't the one this file names for that environment.
 - `check-migration-drift.yml` reads its project refs from Infisical on purpose. Don't move it to this file.
-- When a project is replaced, change its id here first. A new Supabase project also changes every other file that names the old ref ([`db-rollback-playbook.md` § Backup reality](../../docs/ops/db-rollback-playbook.md#backup-reality)).
+- When a project is replaced, change its id here first. A new Supabase project also changes every other file that names the old ref (`frapp-internal/database/backups.mdx` § Backup reality).
 
 ### Key Design Decisions
 
@@ -50,7 +50,7 @@ Required checks are the arrays in [`required-checks.mjs`](../../scripts/ci/lib/r
 
 ## 6. Continuous Deployment (CD)
 
-Both deploys run `_deploy.yml`. The order of the steps: [`ci-cd.md` § How Deployments Are Gated](../../docs/ops/deployment/ci-cd.md#how-deployments-are-gated). How to check one: [§ Deploy verification](../../docs/ops/deployment/ci-cd.md#deploy-verification).
+Both deploys run `_deploy.yml`. The order of the steps: `frapp-internal/releases/staging-deploy.mdx` § How Deployments Are Gated. How to check one: § Deploy verification (`frapp-internal/releases/deploy-checks.mdx`).
 
 - To rehearse a production deploy, dispatch it with `dry_run_only`. `scope: migrations-only` applies the migrations and stops.
 - The Vercel projects are not linked to Git, so only a workflow deploys the web app and landing (ADR-21). Keep `git.deploymentEnabled` and `ignoreCommand` in both `vercel.json` files. They do nothing while the projects are unlinked, but without them a relinked project follows dashboard settings nobody reviews.
@@ -59,7 +59,7 @@ Both deploys run `_deploy.yml`. The order of the steps: [`ci-cd.md` § How Deplo
 
 ### Mobile (EAS)
 
-Steps for building, submitting and updating: [`mobile.md`](../../docs/ops/deployment/mobile.md). The rules:
+Steps for building, submitting and updating: `frapp-internal/releases/phone-build-setup.mdx`. The rules:
 
 - Run EAS only as `npm run eas -- <command>`, which pins its version.
 - Build one platform per command. With `--platform all`, a failed iOS build hides the Android one.
@@ -99,7 +99,7 @@ Steps: [`SECRETS_MANAGEMENT.md`](../../docs/internal/environment/SECRETS_MANAGEM
 
 How to write one: [`CONTRIBUTING.md` § Database Migrations](../../CONTRIBUTING.md#database-migrations).
 
-- Never push a migration to staging or production by hand. Staging's run with the merge, production's with Deploy production. `scripts/run-migration.mjs` by hand is for recovery only ([`drift-and-ordering.md`](../../docs/ops/database/drift-and-ordering.md#--include-all-recovery-only)).
+- Never push a migration to staging or production by hand. Staging's run with the merge, production's with Deploy production. `scripts/run-migration.mjs` by hand is for recovery only (`frapp-internal/database/include-all.mdx`).
 - Migrations have no approval of their own (Paul, 2026-12-10). They go with the deploy.
 - The migrated database serves the old API until the new one is live, so a migration must work with both. The deploy stops if the running API can't start on it.
 - Before any migration, the deploy takes a fresh offsite dump, and stops if the dump fails (#8663).

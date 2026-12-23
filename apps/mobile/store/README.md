@@ -4,7 +4,7 @@ The text and answers the two store consoles ask for, kept next to the app so
 they are reviewed like code. Nothing here is read by a build; it is what a human
 pastes into App Store Connect and the Play Console when creating the listing
 (build and EAS environment procedure:
-[`docs/ops/deployment/mobile.md`](../../../docs/ops/deployment/mobile.md)
+`frapp-internal/releases/phone-build-setup.mdx`
 § 6 — it covers `eas` setup and the screenshot capture, and says nothing about listing
 fields or submission).
 
@@ -18,7 +18,7 @@ charcoal and gold, into `screenshots/app-store/` (1206 × 2622, the size the con
 `screenshots/google-play/` (1242 × 2208). No Ask screen, because production has none (#2259; the server's AI is off),
 and no Dues screen: dues and invoices were removed from the app on 2026-12-14
 ([#7928](https://github.com/frapplive/Frapp/issues/7928)). The procedure, the captions, and where the sizes come from are in
-[`mobile.md` § 6.4](../../../docs/ops/deployment/mobile.md#64-store-screenshots).
+`frapp-internal/releases/store-screenshots.mdx`.
 They are generated rather than committed (`screenshots/` is gitignored). Whether they
 have been uploaded is recorded on #2454 (App Store) and #2720 (Play), not here: until those
 issues close, assume not.
@@ -54,7 +54,7 @@ width, and the top three quarters above the app card), so the first, left-aligne
 lost its headline there and was replaced the same day.
 
 **App Store screenshot size.** 1206 × 2622, the size the console took on 2026-11-05; the
-pipeline renders it directly since 2026-11-12: [`mobile.md` § 6.4](../../../docs/ops/deployment/mobile.md#64-store-screenshots).
+pipeline renders it directly since 2026-11-12: `frapp-internal/releases/store-screenshots.mdx`.
 
 **The product is Frapp** ([ADR-25](../../../spec/architecture/adr/adr-25.md),
 2026-09-23). The App Store **listing** name is **`Frapp: Chapter Hub`**. The
@@ -582,7 +582,7 @@ disagrees with the paste above, the paste wins.
   - **Run Deploy production (landing, API and web) before submitting; there is no version of this answer to paste without it.** Two of its three sentences describe code that production didn't carry when this was written (2026-09-28: the API and landing both ran `7e47ec55`, built 2026-09-17). The zero-tolerance clause and the acceptance prompt are #2302 (§ Open before submitting, #2261). The officer queue is Chat Admin's Reported messages section and its remove route (#2311, #2492). After the deploy, check that https://frapp.live/terms carries the zero-tolerance clause and that the section renders on `app.frapp.live`. The same applies to the reviewer-account bullet above, whose Terms sentence describes the same clause.
   - The reviewer's account is the demo chapter's president, so it can open that queue, but only on web; the app itself has no report-review screen, so do not describe one.
 - Camera is used only to take a photo the member chooses to send in chapter chat, add to an album, or use as their profile photo, after they tap the camera in chat's message field or Take photo (#6464, 2026-12-01). Location is used only while the member tracks study hours, to confirm they are inside one of the chapter's study zones; there is no background location. These match the permission texts from 0.20.0 (`app.json`, #8227). *2026-12-22 (#8758):* the location sentence is true of builds up to 0.20.0 only. Study hours no longer use location, and nothing else in the new look reads it. *2026-12-18:* this bullet used to describe a Scan code check-in scanner, which the new look has no route to.
-- Sign in with Apple and Sign in with Google are offered on the sign-in screen (Guideline 4.8: Apple is required once Google is offered). Password and an emailed 6-digit code remain (the code since #6134; an emailed link before). **Tell App Review to sign in with the email and password supplied above (on the sign-in screen, tap Continue with email first) — and smoke-test that exact route on the TestFlight build first.** No sign-in from a store build has been exercised against `frapp-prod` yet, and its demo chapter is seeded only on the day of submission (#2309 readied the login on 2026-09-24), and [#2334](https://github.com/pdcarlson/Frapp/issues/2334) records that the Apple button can abort the app outright on the sign-in screen. An OAuth identity joins the seeded account **only when its email matches the seeded address** (GoTrue Automatic linking, [`deployment/supabase.md`](../../../docs/ops/deployment/supabase.md)); a reviewer who signs in with their own Apple or Google account — or with Hide My Email, whose relay address can never match — becomes a *new* user in no chapter. That is not a blank app: `resolveAuthGate` routes a member-less account to the **join** screen, which offers Paste for an invite (they were never given one) and a Create a chapter line, and a chapter founded there is free to start and can write everything ([`billing.md` § What a chapter pays](../../../spec/behavior/billing.md#what-a-chapter-pays)). Do not plan to rescue that with an invite — the first bullet's arithmetic holds here too: a token minted mid-review is usually dead before the reply lands. (Corrected 2026-09-22; this clause used to end "a reviewer still joins with the invite token after signing in". That is a real member's route — `redeem` binds whoever is signed in rather than matching the invite email, which is why the sign-in screen's Hide My Email promise is correct — and it is simply not the reviewer's, who is handed credentials rather than an invite. This note never asked for the hint to go; Paul took it off the sign-in screen on 2026-12-18 for the first impression, and the reviewer's route above doesn't use it.)
+- Sign in with Apple and Sign in with Google are offered on the sign-in screen (Guideline 4.8: Apple is required once Google is offered). Password and an emailed 6-digit code remain (the code since #6134; an emailed link before). **Tell App Review to sign in with the email and password supplied above (on the sign-in screen, tap Continue with email first) — and smoke-test that exact route on the TestFlight build first.** No sign-in from a store build has been exercised against `frapp-prod` yet, and its demo chapter is seeded only on the day of submission (#2309 readied the login on 2026-09-24), and [#2334](https://github.com/pdcarlson/Frapp/issues/2334) records that the Apple button can abort the app outright on the sign-in screen. An OAuth identity joins the seeded account **only when its email matches the seeded address** (GoTrue Automatic linking, `frapp-internal/services/google-apple-sign-in.mdx`); a reviewer who signs in with their own Apple or Google account — or with Hide My Email, whose relay address can never match — becomes a *new* user in no chapter. That is not a blank app: `resolveAuthGate` routes a member-less account to the **join** screen, which offers Paste for an invite (they were never given one) and a Create a chapter line, and a chapter founded there is free to start and can write everything ([`billing.md` § What a chapter pays](../../../spec/behavior/billing.md#what-a-chapter-pays)). Do not plan to rescue that with an invite — the first bullet's arithmetic holds here too: a token minted mid-review is usually dead before the reply lands. (Corrected 2026-09-22; this clause used to end "a reviewer still joins with the invite token after signing in". That is a real member's route — `redeem` binds whoever is signed in rather than matching the invite email, which is why the sign-in screen's Hide My Email promise is correct — and it is simply not the reviewer's, who is handed credentials rather than an invite. This note never asked for the hint to go; Paul took it off the sign-in screen on 2026-12-18 for the first impression, and the reviewer's route above doesn't use it.)
 - No in-app purchases and no digital goods. **The app takes no payment of any kind.** It has no dues, invoice or payment screen: dues and invoices were removed from both apps on 2026-12-14 ([#7928](https://github.com/frapplive/Frapp/issues/7928)), so nothing in a build from `main` after that opens a payment flow. Do not tell App Review the app takes dues, and do not argue guideline 3.1.5 from it. If a later build adds a payment screen back, this bullet and § Identity's Price row become false statements to App Review: change both in the same sitting as the privacy rows below. Chapter *subscriptions* to Frapp itself are bought on the web dashboard and are not offered, linked or mentioned in the app.
   > *Removed 2026-12-14 (#7936):* a long submitter note here explained the disabled "Pay now"
   > control, the Stripe footer and the EAS Stripe key behind the old Dues tab. That code is
@@ -955,7 +955,7 @@ Contacts, Installed apps, Web browsing, and the remaining Personal info types.
 
 ## Android-specific
 
-- Track for the first upload: **internal** (`eas.json` `submit.production.android.track`), then closed testing → production. Production stays locked until a closed test has run; the rule, the steps and the install links are in [`mobile.md` § 6.9](../../../docs/ops/deployment/mobile.md#69-production-testers-play-closed-test-and-testflight-beta) (#7335).
+- Track for the first upload: **internal** (`eas.json` `submit.production.android.track`), then closed testing → production. Production stays locked until a closed test has run; the rule, the steps and the install links are in `frapp-internal/releases/store-testers.mdx` (#7335).
 - Target audience: 18 and over (college students); not designed for children.
 
 > **Read this next to § Identity, which declares iOS 13+ and an Android content rating
@@ -998,7 +998,7 @@ compared against nothing. Why it blocks, and how it fails:
 install it, in a PR that adds one entry per build. When **Deploy production** submits the build
 (its `mobile_build` input), its `record` job opens that PR for you as soon as EAS accepts the
 submission, while Expo may still be uploading it
-([`mobile.md` § 6.6](../../../docs/ops/deployment/mobile.md#66-store-submission)). If that PR's
+(`frapp-internal/releases/phone-build-to-store.mdx`). If that PR's
 contract check fails, `main` already breaks the build just uploaded: fix it on `main` before
 the next production ship, or waive the route as below. A build uploaded by hand is recorded by
 hand:
@@ -1018,7 +1018,7 @@ hand:
 - An iOS and an Android build from the same commit are two entries, and are compared once.
 
 The newest entry per platform is also what each deploy's client check asks the API about
-([`ci-cd.md` § Deploy verification](../../../docs/ops/deployment/ci-cd.md#deploy-verification)): a
+(`frapp-internal/releases/deploy-checks.mdx`): a
 production minimum above it fails the deploy, so record a build before raising the minimum to it.
 
 **Drop an entry only once production's minimum for its platform is above it**, that is,

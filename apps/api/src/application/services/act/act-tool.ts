@@ -13,7 +13,7 @@ import type { ActPlan } from './act-prompt';
  * with `effect: 'propose'`.
  *
  * How a tool is kept inside the member's own authority
- * (`docs/security/ai-prompt-injection.md` C2, C3, C4, C5):
+ * (`frapp-internal/security/ai-injection-controls.mdx` C2, C3, C4, C5):
  *
  * - **It names the permission and module of the route it mirrors,** and
  *   `ActService` offers it to the planning call only when the member holds

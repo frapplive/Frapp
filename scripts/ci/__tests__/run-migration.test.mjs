@@ -10,8 +10,7 @@ import {
   runMigrationCli,
   validateInvocation,
 } from "../../run-migration.mjs";
-import { DRIFT_AND_ORDERING, ROLLBACK_PLAYBOOK } from "../lib/ops-docs.mjs";
-import { assertCitesSection } from "./helpers/doc-sections.mjs";
+import { FOREIGN_MIGRATION_ROW, INCLUDE_ALL, ROLLBACK_PLAYBOOK } from "../lib/ops-docs.mjs";
 
 // ── Doubles ─────────────────────────────────────────────────────────────────
 
@@ -232,7 +231,7 @@ test("--include-all is refused in CI unless deliberately allowed", () => {
   });
   assert.equal(refused.ok, false);
   assert.match(refused.message, /human recovery path/);
-  assertCitesSection(refused.message, DRIFT_AND_ORDERING, "--include-all");
+  assert.ok(refused.message.includes(INCLUDE_ALL));
 
   const allowed = validateInvocation({
     args: { env: "production", dryRun: false, includeAll: true },
@@ -261,7 +260,7 @@ test("--include-all outside CI passes the flag through to db push", () => {
   assert.equal(code, EXIT_OK);
   assert.ok(calls.includes("db push --include-all"));
   // The warning sends the operator to the recovery section before the push runs.
-  assertCitesSection(logged.join("\n"), DRIFT_AND_ORDERING, "--include-all");
+  assert.ok(logged.join("\n").includes(INCLUDE_ALL));
 });
 
 test("without --include-all the flag is never passed", () => {
@@ -352,8 +351,8 @@ test("a failing push exits 1 rather than throwing", () => {
   // A refused push (foreign or back-dated version) and failed SQL need different
   // docs: the rollback playbook has no ledger recovery.
   const printed = errors.join("\n");
-  assertCitesSection(printed, DRIFT_AND_ORDERING, "Reconciling a foreign migration row");
-  assertCitesSection(printed, DRIFT_AND_ORDERING, "--include-all");
+  assert.ok(printed.includes(FOREIGN_MIGRATION_ROW));
+  assert.ok(printed.includes(INCLUDE_ALL));
   assert.ok(printed.includes(ROLLBACK_PLAYBOOK), "names the rollback playbook for failed SQL");
 });
 

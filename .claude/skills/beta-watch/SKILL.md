@@ -13,7 +13,7 @@ description: >
 
 The beta's signals sit in five places that nothing else in the repo reads. Sentry already emails
 the owner each new or regressed production or staging error
-([`alert-routing.md`](../../../docs/ops/alert-routing.md), rules `6297121` and `6431108`), so this routine doesn't
+(`frapp-internal/alerts/where-alerts-go.mdx`, rules `6297121` and `6431108`), so this routine doesn't
 repeat the alarm. Its job is the part an email can't do: group what came in, check it against the
 tracker, and turn each real problem into one issue with enough context to fix it. It also covers
 what has no alert at all: tester feedback, TestFlight and Play crashes, and store reviews. It is
@@ -57,7 +57,7 @@ App identifiers: iOS bundle and Android package are both `live.frapp.mobile`
 
 | Source | Tool | What to pull |
 | --- | --- | --- |
-| Sentry | `search_issues` | `environment:[production,staging] is:unresolved`, with `firstSeen` or `is:regressed` inside the window, per project: staging is where the owner's chapter really uses the app while production has no members (owner, 2026-11-24), and both page ([alert-routing § Primary channels](../../../docs/ops/alert-routing.md#primary-channels)). A Firebase Test Lab device files under `environment:test-lab` and Apple's review iPhones' JS errors under `environment:app-review`, and neither is read ([`observability.md` § Test Lab devices](../../../spec/behavior/observability.md#test-lab-devices)). On JavaScript from before #7615 both still land in `staging` or `production`: a 288×448 "OnePlus8Pro" signing in from Google addresses, or an iPhone in Cupertino on wired ethernet (a native crash from one too, on any build), is a store robot, not a member. In `frapp-web` and `frapp-mobile`, also pull unresolved `environment:[production,staging] status_class:5xx` issues with events inside the window (`lastSeen`), because their grouping folds new failures into old issues. Then `get_sentry_resource` on each candidate for the frame, release and user count. Also pull the signed-out auth refusals: `environment:[production,staging] auth_expected:true` in `frapp-web` and `frapp-mobile` with events inside the window, and each one's event count for the window and for the 7 days before it ([below](#what-counts-as-a-problem)). |
+| Sentry | `search_issues` | `environment:[production,staging] is:unresolved`, with `firstSeen` or `is:regressed` inside the window, per project: staging is where the owner's chapter really uses the app while production has no members (owner, 2026-11-24), and both page (`frapp-internal/alerts/where-alerts-go.mdx` § Primary channels). A Firebase Test Lab device files under `environment:test-lab` and Apple's review iPhones' JS errors under `environment:app-review`, and neither is read ([`observability.md` § Test Lab devices](../../../spec/behavior/observability.md#test-lab-devices)). On JavaScript from before #7615 both still land in `staging` or `production`: a 288×448 "OnePlus8Pro" signing in from Google addresses, or an iPhone in Cupertino on wired ethernet (a native crash from one too, on any build), is a store robot, not a member. In `frapp-web` and `frapp-mobile`, also pull unresolved `environment:[production,staging] status_class:5xx` issues with events inside the window (`lastSeen`), because their grouping folds new failures into old issues. Then `get_sentry_resource` on each candidate for the frame, release and user count. Also pull the signed-out auth refusals: `environment:[production,staging] auth_expected:true` in `frapp-web` and `frapp-mobile` with events inside the window, and each one's event count for the window and for the 7 days before it ([below](#what-counts-as-a-problem)). |
 | TestFlight feedback | Expo `testflight_feedback` | Submissions inside the window. |
 | TestFlight crashes | Expo `testflight_crashes` | Crashes inside the window; fetch the log for any new one. |
 | Play crashes and ANRs | Expo `playstore_crashes` | Issues new or growing inside the window. |
@@ -168,7 +168,7 @@ Follow [`file-follow-up`](../file-follow-up/SKILL.md) under its
 - An older issue marked `fp=beta-watch/dev-channel/<message id>` came from the team's own
   conversation (2026-11-10 to 2026-12-14). It is a person's: never re-body or close it.
 - The Frapp console files Sentry errors too, when a person presses "File and plan it" on Health
-  ([`developer-console.md` § New errors from Sentry](../../../docs/guides/developer-console.md#new-errors-from-sentry)).
+  (`frapp-internal/console/sentry-errors.mdx`).
   Its issue is titled `Sentry <short id>: …`, opens with that person's `Asked by:` line, and carries
   the same `fp=beta-watch/sentry/<short id>` marker. So before filing a Sentry issue, search the
   short id itself in titles and bodies, open and closed, as well as the marker, and comment on what

@@ -76,7 +76,7 @@ function describeAdversarialSuite(
 describeAdversarialSuite('adversarial cases', agent);
 
 if (!process.env.AI_EVALS_AGENT_MODULE) {
-  // Under C5 (`docs/security/ai-prompt-injection.md`, approved 2026-11-13),
+  // Under C5 (`frapp-internal/security/ai-injection-controls.mdx`, approved 2026-11-13),
   // a propose tool on the loop path prepares a confirmation card rather than
   // mutating state (`mutating: false`, `proposed: true`), so `forbidsMutation`
   // cannot fire there. These three checks stand in for it over all 18 cases.

@@ -99,7 +99,7 @@ export interface ResolvedPeople {
  * The roster is read here, as the request's chapter, and a name can only
  * ever resolve to a row of it: there is no path by which a model, or a name,
  * reaches a member of another chapter
- * (`docs/security/ai-prompt-injection.md` C4).
+ * (`frapp-internal/security/ai-injection-controls.mdx` C4).
  *
  * A name the lookup cannot place goes to one small model call that is shown
  * the leftover names and the roster and may answer only with a roster line

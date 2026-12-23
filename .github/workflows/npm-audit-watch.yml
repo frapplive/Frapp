@@ -8,7 +8,7 @@ name: npm audit watch
 # `scripts/check-npm-audit.mjs` on main every day and raises one `incident`
 # alert when it fails, closing it when it passes. It also warns, with a second
 # alert, when an entry in scripts/npm-audit-allowlist.json expires within 7
-# days. When each fires and clears: docs/ops/alert-routing.md.
+# days. When each fires and clears: frapp-internal/alerts/maintenance-alerts.mdx.
 #
 # Reads the lockfile and the npm registry, and writes the alert issues with
 # GITHUB_TOKEN: no other secret, and no environment.

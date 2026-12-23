@@ -3,7 +3,7 @@ import { AUTH_ADMIN_ONLY } from "../rls-smoke.mjs";
 
 // ─── Policy inventory (#977) ────────────────────────────────────────────────
 //
-// `authorization-model.md` §4 heads its table "The policies that do exist (N
+// `frapp-internal/security/database-policies.mdx` heads its table "The policies that do exist (N
 // statements)". That number had drifted and was reconciled by hand, which is
 // precisely why it drifted again: nothing re-checked it. This checks it against
 // the catalog.
@@ -54,7 +54,7 @@ import { AUTH_ADMIN_ONLY } from "../rls-smoke.mjs";
   // `to authenticated` on the way changes neither name nor cmd. The policy
   // then binds `anon` on hosted, where `can_read_chat_message` is not
   // executable by anon: a read returns zero rows or raises 42501 depending on
-  // plan shape (security-fixes.md § the chat_message_actions tiers), and
+  // plan shape (frapp-internal/security-fixes/reaction-leak.mdx), and
   // `use-chat-channel.ts` discards the error. Naming the roles makes that edit
   // a REMOVED-and-ADDED pair instead of a silent pass.
   const res = await db.query(
@@ -120,7 +120,7 @@ import { AUTH_ADMIN_ONLY } from "../rls-smoke.mjs";
     drifted = true;
     miss();
     console.log(
-      "MISS  public policy inventory drifted from authorization-model.md §4" +
+      "MISS  public policy inventory drifted from frapp-internal/security/database-policies.mdx" +
         (added.length
           ? `\n        ↳ ADDED (a new policy widens access — update §4): ${added.join(", ")}`
           : "") +
@@ -136,7 +136,7 @@ import { AUTH_ADMIN_ONLY } from "../rls-smoke.mjs";
   }
   if (!drifted) {
     console.log(
-      `OK    public policy inventory matches authorization-model.md §4 (${got.length} here, ${EXPECTED_PUBLIC_POLICIES.length + HOSTED_ONLY_POLICIES} hosted)`,
+      `OK    public policy inventory matches frapp-internal/security/database-policies.mdx (${got.length} here, ${EXPECTED_PUBLIC_POLICIES.length + HOSTED_ONLY_POLICIES} hosted)`,
     );
   }
 }

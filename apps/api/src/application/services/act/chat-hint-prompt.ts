@@ -5,7 +5,7 @@ import { AI_A_CHAPTER } from '#domain/utils/ai-chapter-words';
  * own message). Bump the version when its text changes: it is stamped on
  * every ledger row and usage event.
  *
- * The member's message is the user turn (`ai-prompt-injection.md` C1). It is
+ * The member's message is the user turn (`frapp-internal/security/ai-injection-controls.mdx` C1). It is
  * their own words, read because they sent them. With it come the @-names it
  * mentioned that are the chapter's roles or tiers, and the names of the
  * chapter's recent events, so "we meet tomorrow" can be read as the meeting

@@ -2344,7 +2344,7 @@ test("rule off: a slot sweep does nothing at all", async () => {
 
 // main took 160000 while the PR's 150000 waited, so the PR's sorts before it.
 const MIG = "supabase/migrations/20261112150000_add_widgets.sql";
-const MIG_PAGE = "docs/ops/database/migrations/20261112150000_add_widgets.md";
+const SPEC_PAGE = "spec/behavior/widgets.md";
 const MAIN_MIG = "20261112160000_main_took_this.sql";
 // NOW is before main's newest version, so the fresh version is one second after it.
 const MOVED = "20261112160001_add_widgets";
@@ -2353,12 +2353,12 @@ const blobOf = (text) => ({ content: Buffer.from(text).toString("base64") });
 function renumberRoutes(pr, {
   files = [
     { filename: MIG, status: "added" },
-    { filename: MIG_PAGE, status: "added" },
+    { filename: SPEC_PAGE, status: "added" },
     { filename: "apps/api/src/widgets.ts", status: "modified" },
   ],
   texts = {
     [MIG]: "-- add widgets\ncreate table widgets ();\n",
-    [MIG_PAGE]: "# 20261112150000_add_widgets.sql\n\n## Promotion\n\n## Rollback\n",
+    [SPEC_PAGE]: "# Widgets\n\nAdded by 20261112150000_add_widgets.sql.\n",
     "apps/api/src/widgets.ts": "// schema: 20261112150000_add_widgets\nexport const x = 1;\n",
   },
   baseMigrations = [MAIN_MIG],
@@ -2416,9 +2416,8 @@ test("a clean PR whose migration sorts before main's is merged and renumbered wi
   assert.equal(tree.base_tree, "mergetree", "built on GitHub's test merge, so main's changes come along");
   const byPath = new Map(tree.tree.map((e) => [e.path, e]));
   assert.equal(byPath.get(MIG).sha, null, "the old migration is removed");
-  assert.equal(byPath.get(MIG_PAGE).sha, null, "and its old ledger page");
   assert.equal(byPath.get(`supabase/migrations/${MOVED}.sql`).sha, "blob0", "an unchanged file moves by blob");
-  assert.match(byPath.get(`docs/ops/database/migrations/${MOVED}.md`).content, new RegExp(`^# ${MOVED}\\.sql`));
+  assert.match(byPath.get(SPEC_PAGE).content, new RegExp(`Added by ${MOVED}\\.sql`));
   assert.match(byPath.get("apps/api/src/widgets.ts").content, new RegExp(`schema: ${MOVED}\\n`));
   assert.ok(!byPath.has(`supabase/migrations/${MAIN_MIG}`), "main's migration is not touched");
 
@@ -2476,10 +2475,10 @@ for (const [name, options, reason] of [
     {
       texts: {
         [MIG]: "-- add widgets\n",
-        [MIG_PAGE]: "# 20261112150000_add_widgets.sql\n\nselect * from ledger where version = '20261112150000';\n",
+        [SPEC_PAGE]: "# 20261112150000_add_widgets.sql\n\nselect * from widgets where version = '20261112150000';\n",
       },
     },
-    /still names an old version on its own, which may be main's migration: docs\/ops\/database\/migrations\/20261112150000_add_widgets\.md \(20261112150000\)/,
+    /still names an old version on its own, which may be main's migration: spec\/behavior\/widgets\.md \(20261112150000\)/,
   ],
 ]) {
   test(`no push, and the exact command instead, when ${name}`, async () => {

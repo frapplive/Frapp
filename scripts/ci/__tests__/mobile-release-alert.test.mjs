@@ -201,7 +201,7 @@ test("buildIssueBody points at the doc that has the fix", () => {
   const failed = needsOf({ "mobile-plan": "success", walk: "success", mobile: "failure", ota: "skipped" });
   const body = buildIssueBody(PRODUCTION_MOBILE_CONFIG, classify(PRODUCTION_MOBILE_CONFIG, failed, "auto"));
   assert.match(body, /eas -- credentials --platform ios/);
-  assert.match(body, /docs\/ops\/deployment\/mobile\.md/);
+  assert.match(body, /frapp-internal\/releases\/store-build-needs\.mdx/);
 });
 
 test("main refuses an unknown or missing ALERT_CONFIG", async () => {

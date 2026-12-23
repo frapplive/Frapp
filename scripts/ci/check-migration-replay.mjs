@@ -89,7 +89,7 @@ import { resilientFetch } from "./lib/http.mjs";
 import { openSnapshot } from "./lib/migration-snapshot.mjs";
 import { resolveSupabaseCli } from "./lib/supabase-cli-pin.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
-import { DRIFT_AND_ORDERING } from "./lib/ops-docs.mjs";
+import { FOREIGN_MIGRATION_ROW, INCLUDE_ALL } from "./lib/ops-docs.mjs";
 
 const MIGRATIONS_DIR = join(process.cwd(), "supabase", "migrations");
 // Files are moved here, not copied and deleted: a rename inside one filesystem
@@ -223,7 +223,7 @@ export function decideOutcome({ partition, replay, label = "production" }) {
         `${foreign.length} migration(s) are applied on ${label} but exist in no repo file. ` +
         `Its state cannot be faithfully reconstructed, so this gate cannot certify ` +
         `anything — and \`supabase db push\` will refuse to run in this state anyway. ` +
-        `Reconcile first: ${DRIFT_AND_ORDERING} § Reconciling a foreign migration row.`,
+        `Reconcile first: ${FOREIGN_MIGRATION_ROW}.`,
     };
   }
 
@@ -254,7 +254,7 @@ export function decideOutcome({ partition, replay, label = "production" }) {
         `both and can tell you.\n\n` +
         `If it is unapplied everywhere — the ordinary case for a migration still in review — ` +
         `rename it to a version after \`${newestApplied}\`, keeping its name. Otherwise read ` +
-        `${DRIFT_AND_ORDERING} § \`--include-all\` first.`,
+        `${INCLUDE_ALL} first.`,
     };
   }
 

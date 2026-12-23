@@ -93,7 +93,7 @@ name: Mobile build
 #     would judge production against the pre-ship snapshot all that time
 #     (`download-migration-snapshot`'s header).
 #
-# ── The trust split (ci-cd.md § The deploy job's trust split, #2801, #2824) ─
+# ── The trust split (frapp-internal/releases/deploy-job-trust.mdx, #2801, #2824) ─
 # `ios` and `android` check out the deployed commit and run nothing local
 # from it as a check: no `./.github/actions/…` action (it would load from the
 # deployed tree), and the steps that judge the result are inline shell, or the
@@ -126,7 +126,7 @@ name: Mobile build
 # summary says what to do with its record entry (ADR-24 I4: never a silent
 # skip). **Re-run failed jobs** builds only the platform that failed, with a
 # new build number, and refuses once production has shipped another commit
-# (`docs/ops/deployment/mobile.md` § 6.6).
+# (`frapp-internal/releases/phone-build-to-store.mdx`).
 
 on:
   workflow_call:
@@ -223,7 +223,7 @@ jobs:
             exit 1
           fi
           if [ "$HAS_EXPO_TOKEN" != "true" ]; then
-            echo "::error::EXPO_TOKEN did not reach this job. It is a secret of the automation environment, and a called job gets it only when its caller passes secrets: inherit. Production is live and tagged; nothing was built. The owner steps are in docs/ops/deployment/mobile.md § 6.6."
+            echo "::error::EXPO_TOKEN did not reach this job. It is a secret of the automation environment, and a called job gets it only when its caller passes secrets: inherit. Production is live and tagged; nothing was built. The owner steps are in frapp-internal/releases/store-build-needs.mdx."
             exit 1
           fi
 
@@ -280,7 +280,7 @@ jobs:
       # only dtrace-provider's, a no-op on Linux that bunyan loads optionally,
       # and protobufjs's, which only prints). eas-cli has none of its own, and
       # npm still links the `eas` bin.
-      # 24.8.0 was published 2026-09-24; it is the version `mobile.md` § 6.6's
+      # 24.8.0 was published 2026-09-24; it is the version `frapp-internal/releases/store-build-by-hand.mdx`'s
       # non-interactive table and this file's flags (`--local`, `--output`,
       # `--path`, `env:pull`, `--no-auto-testflight-setup`) were read from.
       # Move the two together, deliberately, re-reading `eas build --help` and
@@ -414,8 +414,7 @@ jobs:
       # The build-number reader comes from the trusted ref (`github.sha`, the
       # commit this workflow file was loaded from), not the tree being built:
       # run from that tree it would set a floor on what can be built, since a
-      # commit from before the script has none (ci-cd.md § The deploy job's
-      # trust split, #6628). The build step moves it out of the workspace
+      # commit from before the script has none (frapp-internal/releases/deploy-job-trust.mdx, #6628). The build step moves it out of the workspace
       # before `eas build --local` copies the project.
       - name: Check out the trusted build-number reader
         uses: actions/checkout@v7
@@ -649,7 +648,7 @@ jobs:
             exit 1
           fi
           if [ "$HAS_EXPO_TOKEN" != "true" ]; then
-            echo "::error::EXPO_TOKEN did not reach this job. It is a secret of the automation environment, and a called job gets it only when its caller passes secrets: inherit. Production is live and tagged; nothing was built. The owner steps are in docs/ops/deployment/mobile.md § 6.6."
+            echo "::error::EXPO_TOKEN did not reach this job. It is a secret of the automation environment, and a called job gets it only when its caller passes secrets: inherit. Production is live and tagged; nothing was built. The owner steps are in frapp-internal/releases/store-build-needs.mdx."
             exit 1
           fi
 
@@ -705,7 +704,7 @@ jobs:
       # only dtrace-provider's, a no-op on Linux that bunyan loads optionally,
       # and protobufjs's, which only prints). eas-cli has none of its own, and
       # npm still links the `eas` bin.
-      # 24.8.0 was published 2026-09-24; it is the version `mobile.md` § 6.6's
+      # 24.8.0 was published 2026-09-24; it is the version `frapp-internal/releases/store-build-by-hand.mdx`'s
       # non-interactive table and this file's flags (`--local`, `--output`,
       # `--path`, `env:pull`, `--no-auto-testflight-setup`) were read from.
       # Move the two together, deliberately, re-reading `eas build --help` and
@@ -875,8 +874,7 @@ jobs:
       # The build-number reader comes from the trusted ref (`github.sha`, the
       # commit this workflow file was loaded from), not the tree being built:
       # run from that tree it would set a floor on what can be built, since a
-      # commit from before the script has none (ci-cd.md § The deploy job's
-      # trust split, #6628). The build step moves it out of the workspace
+      # commit from before the script has none (frapp-internal/releases/deploy-job-trust.mdx, #6628). The build step moves it out of the workspace
       # before `eas build --local` copies the project.
       - name: Check out the trusted build-number reader
         uses: actions/checkout@v7

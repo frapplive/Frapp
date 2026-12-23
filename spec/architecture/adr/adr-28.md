@@ -158,7 +158,7 @@ under the AI epic, [#427](https://github.com/pdcarlson/Frapp/issues/427).
    *(Corrected 2026-11-16: the `frapp-ai-*` projects were not used. Staging's calls run from the
    frapp.live organization's nonprod project since 2026-11-15, and Paul moved hosting to Cloud Run
    the next day, so once each environment's API runs there, its calls run from the same project as the API
-   ([`cloud-run.md`](../../../docs/ops/deployment/cloud-run.md#secrets), #5228).)*
+   (`frapp-internal/services/api-identities.mdx` § Secrets, #5228).)*
 10. **Frapp owns the state.** No provider-side store holds chapter content: no File Search, no Files
     API, no managed retrieval corpus. No agent framework owns the loop or its memory. The usage
     ledger, the prompts, the search index, the job queue and the suggestions are Frapp's tables and
@@ -253,7 +253,7 @@ The catalog names the models. This table is a dated observation, not a pin.
   (three ways to capture, who can read minutes, Standards, audio retention),
   [`../README.md` §13](../README.md#13-ai-corpus-architecture-v1),
   [`positioning.md`](../../product/positioning.md), and the corpus, chat and citation parts of
-  [`ai-prompt-injection.md`](../../../docs/security/ai-prompt-injection.md).
+  `frapp-internal/security/ai-injection.mdx`.
 - Three rules in those specs go further than anything Paul was asked, because the specs could not
   be made consistent without them. Each is marked in place as the drafting session's, and is his to
   change: a meeting's minutes are read by the members its event invites, and are no longer posted

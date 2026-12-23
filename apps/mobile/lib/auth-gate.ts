@@ -17,7 +17,7 @@
  * - The hook is enabled on both hosted projects (#805's dashboard toggle,
  *   verified 2026-09-07 via Management API). It still issues no claim when the user
  *   has no membership — production is in that state until the first onboard
- *   — and `docs/ops/db-rollback-playbook.md` still disables the hook as the first
+ *   — and `frapp-internal/database-changes/2026-08/20260802120000-active-chapter-jwt-claim.mdx` still disables the hook as the first
  *   auth-incident mitigation, which returns every token to claim-absence.
  * - `ChapterGuard.resolveSoleChapter` (apps/api) treats that as normal: with
  *   neither claim nor `x-chapter-id` it auto-resolves a sole membership

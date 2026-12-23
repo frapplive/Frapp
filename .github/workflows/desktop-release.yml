@@ -2,7 +2,7 @@ name: Desktop release
 
 # Builds, signs and publishes a desktop app (apps/desktop, ADR-29), and moves
 # its update channels (#4843). The runbook is
-# docs/ops/deployment/desktop-releases.md.
+# frapp-internal/releases/desktop-app.mdx.
 #
 # There are two apps (apps/desktop/src/shared/variant.ts): Frapp Staging,
 # which opens app.staging.frapp.live and updates from staging's API and
@@ -335,7 +335,7 @@ jobs:
           [ "$HAS_API_KEY_ID" = "true" ] || missing+=(APPLE_API_KEY_ID)
           [ "$HAS_API_ISSUER" = "true" ] || missing+=(APPLE_API_ISSUER)
           if [ "${#missing[@]}" -gt 0 ]; then
-            echo "::error::The automation environment lacks: ${missing[*]} (docs/ops/deployment/desktop-releases.md, 2. Signing secrets)."
+            echo "::error::The automation environment lacks: ${missing[*]} (frapp-internal/releases/desktop-setup.mdx, 2. Signing secrets)."
             exit 1
           fi
 
@@ -360,7 +360,7 @@ jobs:
           [ "$HAS_ACCOUNT" = "true" ] || missing+=(AZURE_SIGNING_ACCOUNT)
           [ "$HAS_PROFILE" = "true" ] || missing+=(AZURE_SIGNING_PROFILE)
           if [ "${#missing[@]}" -gt 0 ]; then
-            echo "::error::The automation environment lacks: ${missing[*]} (docs/ops/deployment/desktop-releases.md, 2. Signing secrets)."
+            echo "::error::The automation environment lacks: ${missing[*]} (frapp-internal/releases/desktop-setup.mdx, 2. Signing secrets)."
             exit 1
           fi
 

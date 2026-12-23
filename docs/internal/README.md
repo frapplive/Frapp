@@ -7,16 +7,16 @@ Environment reference and the documentation conventions. Grouped by area.
   enforces; `diff-review` checks only the references a diff breaks.
 - **Decisions behind `AGENTS.md`:** [`decisions.md`](decisions.md) — the dated rulings `AGENTS.md` was
   cut down from (#8125), word for word, grouped by subject: who decided each rule, when and why.
-- **Drafts pending a decision:** [`school-layer-compliance-draft.md`](school-layer-compliance-draft.md) — DRAFT,
+- **Drafts pending a decision:** `frapp-internal/plans/school-overview.mdx` — DRAFT,
   not legal advice: FERPA release text, policy redlines, minors, DPA and HECVAT readiness for the
   school layer (#4192), pending Paul and counsel. Deleted once its pieces move to their owners.
 
 Which subfolder of `docs/internal/` owns which kind of change is stated once, in
 [`DOCUMENTATION_CONVENTIONS.md` § Where things go](DOCUMENTATION_CONVENTIONS.md#where-things-go).
 This index does not restate it; it only routes: [`environment/`](environment/README.md).
-Operations runbooks live in [`../ops/`](../ops/), CI and agent-infra notes in [`../ci-cd/`](../ci-cd/),
-security notes in [`../security/`](../security/README.md), and the report-service performance note in
-[`../performance/reports.md`](../performance/reports.md).
+CI and agent-infra notes live in [`../ci-cd/`](../ci-cd/), and the report-service performance note in
+[`../performance/reports.md`](../performance/reports.md). Operations runbooks and security notes are in
+`frapp-internal`.
 
 Design-system guidance moved to [`spec/ui/design-system/`](../../spec/ui/design-system/README.md) (Signet restructure).
 

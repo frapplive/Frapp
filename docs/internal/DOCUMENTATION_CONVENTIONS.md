@@ -36,12 +36,8 @@ Take the most specific row that matches. Inside its folder a topic is one file, 
 | How to contribute: branches, commits, pull requests, merge checks | root `CONTRIBUTING.md` |
 | Documentation conventions and internal reference that is not a runbook | `docs/internal/` |
 | CI / agent infra / automations | `docs/ci-cd/` — wake/babysit facts: [`pr-babysitting.md`](../ci-cd/pr-babysitting.md); Dependabot facts: [`dependency-updates.md`](../ci-cd/dependency-updates.md) |
-| Ops runbooks (DB rollback and backups, incidents, branch protection) | `docs/ops/` |
-| Database runbooks (migration promotion, drift and ordering checks, the promotion log) | `docs/ops/database/` — folder-as-index; cite a named leaf and heading, never `§N` |
-| Deploy runbook (providers, CI/CD gate, launch) | `docs/ops/deployment/` — folder-as-index; cite a named leaf and heading, never `§N` |
+| Runbooks (deploys, database, backups, incidents, branch protection), security notes, phone testing, the console's guide, research and plans that aren't built | The private repository `frapplive/frapp-internal`. Name a page there as `frapp-internal/<page>.mdx`, as a plain path and not a link. Never copy its text here |
 | Env reference / secrets / local-dev / cloud sandbox / agent credentials | `docs/internal/environment/` |
-| Security implementation notes / fixes log | `docs/security/` |
-| Mobile testing / smoke | `docs/mobile/` |
 | Performance measurements the code cannot carry (benchmarks, ceilings and why), one file per service; an optimization the code and its specs already show gets a code comment, not a note | `docs/performance/` |
 | Data-layer hook conventions (query keys, chapter scope, optimistic mutations) | `docs/hooks/` |
 | Work status / planning | **GitHub Issues** — not a doc; see [`../ci-cd/github-pm.md`](../ci-cd/github-pm.md) |
