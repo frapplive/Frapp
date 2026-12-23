@@ -21490,7 +21490,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The chapter, created and configured. */
+            /** @description The chapter, created and configured. `already_started` is true when the founder's earlier try at the same chapter made it, and nothing was made this time (#8873). */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -21499,6 +21499,13 @@ export interface operations {
             };
             /** @description `chapter.already_on_frapp`: a chapter on Frapp already links `directory_id`, so a second copy is refused (#6562). */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `chapter.still_opening`: another try at the same chapter, the caller's own or not, is still setting it up. Try again in a moment. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

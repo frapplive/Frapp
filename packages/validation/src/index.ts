@@ -398,6 +398,8 @@ export * from "./shell-places";
 export * from "./sign-up-links";
 export * from "./signed-upload";
 export * from "./similar-task";
+// The start funnel (#8874): steps, closed property sets, why a step failed.
+export * from "./start-funnel";
 export * from "./status-labels";
 // Study hours: the timer's cap, what a mark gives, and what can be owed (#8758).
 export * from "./study-hours";

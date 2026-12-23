@@ -280,6 +280,7 @@ export * from "./use-settings-pages";
 export * from "./use-settings-search-report";
 export * from "./use-setup-checklist";
 export * from "./use-smooth-text";
+export * from "./use-start-funnel";
 export * from "./use-study-hours";
 export * from "./use-suggestion-actions";
 export * from "./use-suggestions";

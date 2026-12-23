@@ -1,6 +1,8 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FrappClientProvider } from "@repo/hooks";
+import { fakeStartFunnel } from "@repo/hooks/test-start-funnel";
 import { SIGN_IN_WORDS } from "@repo/hooks/sign-in";
 import { JOIN_WORDS, SHELL_WORDS, START_COUNCIL_ENTRY } from "@repo/validation";
 
@@ -18,6 +20,8 @@ const state = vi.hoisted(() => ({
   push: vi.fn(),
   signOut: vi.fn(async () => undefined),
   email: "jordan@state.edu",
+  session: "signed-in",
+  chaptersError: null as unknown,
 }));
 
 vi.mock("next/navigation", () => ({
@@ -29,7 +33,12 @@ vi.mock("next/navigation", () => ({
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useCurrentUser: () => ({ data: { display_name: "Jordan Reyes" } }),
-  useAccessibleChapters: () => ({ data: state.memberships, isLoading: false }),
+  useAccessibleChapters: () => ({
+    data: state.chaptersError ? undefined : state.memberships,
+    isLoading: false,
+    isError: state.chaptersError !== null,
+    error: state.chaptersError,
+  }),
   useMyPermissions: () => ({
     data: { permissions: state.permissions },
     isLoading: false,
@@ -38,7 +47,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 }));
 vi.mock("./join-session", () => ({
   useJoinSession: () => ({
-    state: "signed-in",
+    state: state.session,
     user: { id: "u1", email: state.email },
     recheck: vi.fn(),
   }),
@@ -67,6 +76,8 @@ beforeEach(() => {
   state.offers = [];
   state.params = new URLSearchParams();
   state.email = "jordan@state.edu";
+  state.session = "signed-in";
+  state.chaptersError = null;
 });
 afterEach(cleanup);
 
@@ -212,6 +223,143 @@ describe("NoChapter", () => {
       expect(
         screen.queryByRole("heading", { name: SIGN_IN_WORDS.relayTitle }),
       ).toBeNull();
+    });
+  });
+
+  describe("the start funnel (#8874)", () => {
+    const funnelled = () => {
+      const funnel = fakeStartFunnel();
+      const page = () => (
+        <FrappClientProvider client={funnel.client}>
+          <NoChapter />
+        </FrappClientProvider>
+      );
+      const { rerender } = render(page());
+      return { ...funnel, rerender: () => rerender(page()) };
+    };
+    const reached = [
+      "start-choose-way-in",
+      { outcome: "reached", has_chapter: false },
+    ];
+    const refused = [
+      "start-choose-way-in",
+      { outcome: "failed", reason: "wrong_link", has_chapter: false },
+    ];
+    const went = (way: string, has_chapter = false) => [
+      "start-choose-way-in",
+      { outcome: "finished", way, has_chapter },
+    ];
+    /** A click on a link that leaves the page, without jsdom leaving it. */
+    const follow = async (name: string) => {
+      const stay = (event: Event) => event.preventDefault();
+      window.addEventListener("click", stay);
+      await userEvent.click(screen.getByRole("link", { name }));
+      window.removeEventListener("click", stay);
+    };
+
+    it("counts arriving once, however often it draws", () => {
+      const funnel = funnelled();
+      funnel.rerender();
+      expect(funnel.events()).toEqual([reached]);
+    });
+
+    it.each([
+      [JOIN_WORDS.startChapter, "start-chapter"],
+      [START_COUNCIL_ENTRY.action, "start-council"],
+    ])("counts %s as it leaves the page", async (name, way) => {
+      const funnel = funnelled();
+      await follow(name);
+      expect(funnel.events()).toEqual([reached, went(way)]);
+    });
+
+    it("counts an invite taken, never whose or where", async () => {
+      state.offers = [
+        {
+          token: "tok-casey",
+          chapter_name: "Kappa Tau Gamma",
+          invited_by: "Casey",
+        },
+      ];
+      const funnel = funnelled();
+      await userEvent.click(
+        screen.getByRole("button", { name: JOIN_WORDS.joinInvite }),
+      );
+      expect(funnel.events()).toEqual([reached, went("invite")]);
+      expect(funnel.sent()).not.toMatch(/tok-casey|Kappa|Casey/);
+    });
+
+    it("counts a pasted link when it opens and when it is refused, not the box", async () => {
+      const funnel = funnelled();
+      await userEvent.click(
+        screen.getByRole("button", { name: JOIN_WORDS.pasteLink }),
+      );
+      const box = screen.getByRole("textbox", { name: JOIN_WORDS.pasteLabel });
+      const send = screen.getByRole("button", { name: JOIN_WORDS.pasteOpen });
+      await userEvent.type(box, "https://example.com/rusty");
+      await userEvent.click(send);
+      expect(funnel.events()).toEqual([reached, refused]);
+
+      await userEvent.clear(box);
+      await userEvent.type(box, "https://app.frapp.live/join?token=rusty123");
+      await userEvent.click(send);
+      expect(funnel.events()).toEqual([reached, refused, went("paste-link")]);
+      expect(funnel.sent()).not.toContain("rusty");
+    });
+
+    it("says a member here for another chapter already has one", () => {
+      state.memberships = [
+        { chapter_id: "ch1", chapter: { name: "Kappa Tau Gamma" } },
+      ];
+      const funnel = funnelled();
+      expect(funnel.events()).toEqual([
+        ["start-choose-way-in", { outcome: "reached", has_chapter: true }],
+      ]);
+      expect(funnel.sent()).not.toContain("Kappa");
+    });
+
+    it("counts nothing for a member on the way past to their chapter", () => {
+      state.params = new URLSearchParams("from=sign-in");
+      state.memberships = [
+        { chapter_id: "ch1", chapter: { name: "Kappa Tau Gamma" } },
+      ];
+      expect(funnelled().events()).toEqual([]);
+    });
+
+    it("counts a failed read of their chapters once, with the reason", () => {
+      state.chaptersError = { statusCode: 503, message: "Casey's chapters" };
+      const funnel = funnelled();
+      funnel.rerender();
+      expect(funnel.events()).toEqual([
+        // The page still offers its ways in, so it was reached too. Whether
+        // they have a chapter is what it couldn't read.
+        ["start-choose-way-in", { outcome: "reached" }],
+        ["start-choose-way-in", { outcome: "failed", reason: "server" }],
+      ]);
+      expect(funnel.sent()).not.toContain("Casey");
+    });
+
+    it("sends nothing signed out", () => {
+      state.session = "signed-out";
+      expect(funnelled().events()).toEqual([]);
+    });
+
+    it("counts the ways in of an account that hid its email the same", async () => {
+      state.email = "k7q2x9mz@privaterelay.appleid.com";
+      const funnel = funnelled();
+      await follow(JOIN_WORDS.startChapter);
+      await userEvent.click(
+        screen.getByRole("button", { name: JOIN_WORDS.pasteLink }),
+      );
+      await userEvent.type(
+        screen.getByRole("textbox", { name: JOIN_WORDS.pasteLabel }),
+        "https://app.frapp.live/join?token=rusty123{Enter}",
+      );
+      expect(funnel.events()).toEqual([
+        reached,
+        went("start-chapter"),
+        went("paste-link"),
+      ]);
+      expect(funnel.sent()).not.toMatch(/k7q2x9mz|rusty/);
     });
   });
 });

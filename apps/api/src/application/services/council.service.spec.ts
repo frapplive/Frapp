@@ -167,7 +167,6 @@ describe('CouncilService.create', () => {
     expect(
       seed.roles.filter((r) => seed.founderAlsoHolds(r)).map((r) => r.name),
     ).toEqual(['Delegate']);
-    expect(seed.deleteOnFailure).toBe(true);
   });
 
   it("adds the founder's own title to the Executive board", async () => {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useIsFocused, useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import {
   ACCOUNT_PAGE_WORDS,
@@ -10,16 +10,22 @@ import {
   useCurrentUser,
   useListChapters,
   usePendingInvites,
+  useStartFunnel,
+  useStartStepFailed,
+  useStartStepReached,
 } from "@repo/hooks";
 import {
   JOIN_WORDS,
   SHELL_WORDS,
   START_COUNCIL_ENTRY,
   TERMS_PROMPT_COPY,
+  type StartWay,
 } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
+import { useConnection } from "@/lib/connection/use-connection";
 import { consumeRememberedInviteToken } from "@/lib/onboarding/invite-token";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
+import { isFirebaseTestLab } from "@/lib/test-lab";
 import { useDeleteAccountDialog } from "../../settings/delete-account-dialog";
 import { color, radius, space, text } from "../../theme";
 import { HOME_PATH } from "../../shell/places";
@@ -64,6 +70,9 @@ const SIGN_IN_PATH = "/sign-in";
  * knows the member by another address. Sign in another way leads (it signs
  * out to sign-in), then Paste a link and a quiet Start a chapter, with
  * Delete account kept for Apple's rule.
+ *
+ * The start funnel's `choose-way-in` (#8874): each way in it offers finishes
+ * the step.
  */
 export function NoChapter() {
   const router = useRouter();
@@ -75,6 +84,13 @@ export function NoChapter() {
   const [pasting, setPasting] = useState(false);
   const [asks, setAsks] = useState(0);
   const [leaving, setLeaving] = useState(false);
+  const { isOffline } = useConnection();
+  // Founding opens over this screen, so back here is a new arrival.
+  const inFront = useIsFocused();
+  const record = useStartFunnel({
+    app: "mobile",
+    enabled: signedIn && !isFirebaseTestLab(),
+  });
 
   // The remembered invite was this account's, not the next one's.
   const out = async () => {
@@ -108,6 +124,36 @@ export function NoChapter() {
     if (status === "unauthenticated") router.replace(SIGN_IN_PATH);
   }, [status, router]);
 
+  // The offers' read is allowed to fail: Paste a link still works.
+  const settled =
+    signedIn &&
+    !schoolPending &&
+    !chapters.isPending &&
+    !me.isPending &&
+    (!userId || !offers.isPending || offers.isError);
+  const memberships = Array.isArray(chapters.data) ? chapters.data : [];
+  const hasChapter = chapters.data ? memberships.length > 0 : undefined;
+  useStartStepReached(
+    record,
+    settled && !chapters.isError
+      ? { step: "choose-way-in", has_chapter: hasChapter }
+      : null,
+    inFront,
+  );
+  useStartStepFailed(
+    record,
+    "choose-way-in",
+    chapters.isError ? chapters.error : null,
+    isOffline,
+  );
+  const goBy = (way: StartWay) =>
+    record({
+      step: "choose-way-in",
+      outcome: "finished",
+      way,
+      has_chapter: hasChapter,
+    });
+
   if (signedIn && chapters.isError) {
     return (
       <JoinFrame
@@ -126,16 +172,8 @@ export function NoChapter() {
       />
     );
   }
-  // The offers' read is allowed to fail: Paste a link still works.
-  const settled =
-    signedIn &&
-    !schoolPending &&
-    !chapters.isPending &&
-    !me.isPending &&
-    (!userId || !offers.isPending || offers.isError);
   if (!settled) return <JoinHolding />;
 
-  const memberships = Array.isArray(chapters.data) ? chapters.data : [];
   const first = joinFirstName(
     (me.data as { display_name?: string | null } | undefined)?.display_name,
   );
@@ -201,7 +239,11 @@ export function NoChapter() {
               onPress={() => void out()}
             />
             {pasting ? (
-              <OtherLinkForm autoFocus />
+              <OtherLinkForm
+                autoFocus
+                record={record}
+                hasChapter={hasChapter}
+              />
             ) : (
               <Button
                 wide
@@ -212,7 +254,10 @@ export function NoChapter() {
             <Button
               wide
               label={JOIN_WORDS.startChapter}
-              onPress={() => router.push(FOUND_FLOW_PATH)}
+              onPress={() => {
+                goBy("start-chapter");
+                router.push(FOUND_FLOW_PATH);
+              }}
             />
             {leaveRow}
             {deleting.dialog}
@@ -253,7 +298,10 @@ export function NoChapter() {
                       size="small"
                       variant="main"
                       label={JOIN_WORDS.joinInvite}
-                      onPress={() => router.push(joinFlowPath(offer.token))}
+                      onPress={() => {
+                        goBy("invite");
+                        router.push(joinFlowPath(offer.token));
+                      }}
                     />
                   }
                 />
@@ -269,7 +317,12 @@ export function NoChapter() {
             }}
           />
           {pasting ? (
-            <OtherLinkForm autoFocus focusRequest={asks} />
+            <OtherLinkForm
+              autoFocus
+              focusRequest={asks}
+              record={record}
+              hasChapter={hasChapter}
+            />
           ) : (
             <Button
               wide
@@ -292,13 +345,17 @@ export function NoChapter() {
                 wide
                 label={JOIN_WORDS.startChapter}
                 // The founder's house (Cutover 4.4, #6562).
-                onPress={() => router.push(FOUND_FLOW_PATH)}
+                onPress={() => {
+                  goBy("start-chapter");
+                  router.push(FOUND_FLOW_PATH);
+                }}
               />
               {/* A council's officer starts it the same way (#5933). */}
               <Button
                 wide
                 label={START_COUNCIL_ENTRY.action}
                 onPress={() => {
+                  goBy("start-council");
                   void WebBrowser.openBrowserAsync(startCouncilUrl());
                 }}
               />

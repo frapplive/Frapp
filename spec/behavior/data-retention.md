@@ -105,7 +105,7 @@ A line marked *(untested)* is built but no test pins it.
 - An event that names no chapter is dropped only when every chapter the person is in has opted out. It is sent when one of them hasn't, or when they are in none, because there is no single chapter to check.
 - The identity endpoint still answers for an opted-out chapter, because Sentry uses the same ids. The opt-out stops events, not identity.
 - Events say what someone did, never what they wrote: no message, document or transcript text and no personal details.
-- The deletion workflow in PostHog finds people, not hashes, so events from an account that never got a person profile are not deleted. The API can confirm only that the forget was delivered. An end-to-end deletion is still unproven (#709).
+- The deletion workflow in PostHog finds people, not hashes, so events from an account that never got a person profile are not deleted. Anyone who stops before having a chapter is in that group, with what the [start funnel](observability.md#start-funnel) recorded. The API can confirm only that the forget was delivered. An end-to-end deletion is still unproven (#709).
 
 ### Replay, dual-capture, and production ingest
 

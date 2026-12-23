@@ -4,7 +4,9 @@ import { useRef, type CSSProperties } from "react";
 import {
   CHAPTER_PROFILE_WORDS,
   accentSwatchGroups,
+  useStartStepReached,
   type ChapterLogoUpload,
+  type RecordStartStep,
 } from "@repo/hooks";
 import { foundingChapterName, type FoundingChoice } from "@repo/hooks/founding";
 import {
@@ -35,6 +37,7 @@ const sameHex = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
  */
 export function ColourStep({
   choice,
+  record,
   logo,
   logoUrl,
   accent,
@@ -45,6 +48,7 @@ export function ColourStep({
   onOpen,
 }: {
   choice: FoundingChoice;
+  record: RecordStartStep;
   logo: ChapterLogoUpload | null;
   /** The waiting logo's preview address, for the mark. */
   logoUrl: string | null;
@@ -55,6 +59,7 @@ export function ColourStep({
   onBack: () => void;
   onOpen: () => void;
 }) {
+  useStartStepReached(record, { step: "choose-look" });
   const name = foundingChapterName(choice.identity);
   const groups = accentSwatchGroups(
     choice.matchedOrgName ?? choice.identity.name,
