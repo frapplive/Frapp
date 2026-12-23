@@ -11,6 +11,7 @@ import {
   EVENT_AGENDA_MAX,
   agendaCheckOffOpen,
   isDirectChannel,
+  midSentence,
   normalizeAgendaText,
   readEventAgenda,
   type EventAgendaItem,
@@ -138,7 +139,7 @@ export function channelMeetingLine(event: MeetingFields, now: Date): string {
 /** "Today", "Tomorrow" and "Yesterday" open a line; mid-line they are lower case. */
 function midLine(when: string): string {
   return /^(Today|Tomorrow|Yesterday)\b/.test(when)
-    ? when.charAt(0).toLowerCase() + when.slice(1)
+    ? midSentence(when)
     : when;
 }
 

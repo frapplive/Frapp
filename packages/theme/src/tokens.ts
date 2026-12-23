@@ -70,9 +70,10 @@ export const color = {
   /** The faint bubble a reply's quote sits in, in Bubbles (#8205). */
   replyFill: "rgba(255, 255, 255, 0.05)",
   /**
-   * The resting edge of a text field, a search field, a picker or the
-   * composer. Brighter than the boards' `.fld` (white at .18) so a field at
-   * rest clears 3:1 against every surface it sits on (#6684).
+   * The resting edge of a composer: chat's, Frapp Intelligence's and a
+   * prospect's notes. Brighter than the boards' `.fld` (white at .18) so it
+   * clears 3:1 against every surface it sits on (#6684). A text field and a
+   * search field take `fillControl` with no edge instead (#8315).
    */
   fieldEdge: "rgba(255, 255, 255, 0.36)",
   /**
@@ -80,7 +81,7 @@ export const color = {
    * place rather than a value. Quiet buttons and chips took `fillControl`
    * instead (#8315). Brighter than the boards' `.btn.gh` (white at .26,
    * about 2.3:1) so the edge clears 3:1 against every surface it sits on,
-   * as `fieldEdge` does for a field (#6912; .341 is the floor, on `held`).
+   * as `fieldEdge` does for a composer (#6912; .341 is the floor, on `held`).
    */
   controlEdge: "rgba(255, 255, 255, 0.36)",
   /**
@@ -89,26 +90,26 @@ export const color = {
    */
   sheetGrabber: "rgba(255, 255, 255, 0.26)",
   /**
-   * The ring of an empty check or radio, and a field's edge under the
-   * pointer, or a search or the composer that holds a value or focus.
+   * The ring of an empty check or radio, and a composer's edge while a file
+   * is held over it or Ask's is typed in.
    */
   controlMark: "rgba(255, 255, 255, 0.46)",
 
-  /** The fill of the composer, and of a field on web's desktop scale. */
+  /** The fill of a composer. */
   fillField: "rgba(255, 255, 255, 0.04)",
   /**
    * The one fill of every control that isn't the main action (#8315): a
    * quiet button, a picker's pill, a search box, a text field, a switch's
-   * track, a chip. No outline at rest; a focus or an error draws its edge.
-   * Web's text fields keep their own filled look, the faint tint over a line
-   * (`fillField`; Paul, 2026-12-16).
+   * track, a chip, on the phone and the web (web's text fields since Paul,
+   * 2026-12-22: "Round and filled on both"). No outline at rest; a focus or
+   * an error draws its edge.
    * Paul, 2026-12-19: four shapes of button and dropdown on one screen, "none
    * of which match". Revolut Business's Team screen draws every control as
    * one grey pill, which this follows.
    */
   fillControl: "rgba(255, 255, 255, 0.09)",
   /**
-   * No colour: the edge a phone control keeps, clear, so a focus or an error
+   * No colour: the edge a control keeps, clear, so a focus or an error
    * draws one without moving its words, and a `plain` button's fill (#8315).
    */
   clear: "rgba(0, 0, 0, 0)",
@@ -719,9 +720,9 @@ export const emoji = {
 } as const;
 
 /**
- * Corner radii. Panes are 20, groups 14, controls 12; `full` is a pill or a
- * circle. A chip is 8, and a button, a picker and a search field take the
- * control corner (#7573; until 2026-12-10 they were pills).
+ * Corner radii. Panes are 20, groups 14; `full` is a pill or a circle. A
+ * button, a picker and a one-line field are pills; what stretches past one
+ * line (a text area, a code's box) takes the control corner, 12.
  */
 export const radius = {
   pane: 20,
@@ -763,6 +764,12 @@ export const radius = {
    * beside it match (#7947). A field of several lines keeps `control`.
    */
   field: 9999,
+  /**
+   * A one-line field that grows a line at a time (a To, as its chips wrap):
+   * half its one line, so it opens as the pill the field beside it is and
+   * keeps that corner as it grows, as the composer does.
+   */
+  fieldGrows: size.controlLarge / 2,
   /**
    * The composer, and Ask's one-row box: a field that grows with its words.
    * Half the one-line box as drawn (the composer's 48 inside, plus a 1px
