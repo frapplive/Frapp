@@ -117,7 +117,6 @@ const CODE =
   "a one-time code's row, a day old at most when the next code is asked for";
 const KEPT_DETAILS = {
   "discord_connections.connected_discord_user_id": OPEN,
-  "discord_connections.connected_discord_username": OPEN,
   "discord_oauth_states.pending_discord_user_id": SWEPT,
   "discord_oauth_states.pending_discord_username": SWEPT,
   "google_calendar_connections.google_email":
@@ -129,7 +128,6 @@ const KEPT_DETAILS = {
   "interest_form_submissions.preferred_name": APPLICANT,
   "interest_form_verifications.email": CODE,
   "interest_form_verifications.ip_hash": CODE,
-  "invites.email": OPEN,
   "rush_bid_confirmations.email": "goes when the bid is answered or expires",
   "rush_candidates.display_name": OPEN,
   "waitlist_signups.email":

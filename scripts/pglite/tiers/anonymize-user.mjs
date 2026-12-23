@@ -20,6 +20,10 @@ console.log("\n=== Functional smoke: anonymize_user ===");
   const PCARD = "ffffffff-ffff-ffff-ffff-ffffffffffff"; // punctuation-name card
   const LATECARD = "99999999-9999-9999-9999-999999999999"; // card racing the scrub
   const OTHER = "77777777-7777-7777-7777-777777777777"; // the other member in a block pair
+  const C2 = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb2"; // a second chapter
+  const INVITE_OWN = "12121212-1212-1212-1212-121212121201"; // sent to the doomed user
+  const INVITE_JOINED = "12121212-1212-1212-1212-121212121202"; // they joined with it
+  const INVITE_THEIRS = "12121212-1212-1212-1212-121212121203"; // they sent it to someone else
   const CAND = "88888888-8888-8888-8888-888888888888"; // rush candidate the doomed user voted on
 
   // ─── change-ping tables stay writable without a `realtime` schema ──────────
@@ -182,6 +186,17 @@ console.log("\n=== Functional smoke: anonymize_user ===");
              ('${C}', gen_random_uuid(), 0, 'task', 'channel', '${CH}',
               '{"title":"Order shirts"}', 'order the shirts', '${OTHER}',
               'tasks:manage', now() + interval '14 days');
+      -- #8769: invites to the member's own address, one they joined with that
+      -- went to another address, and someone else's; and two connections.
+      insert into invites (id, token, chapter_id, role, expires_at, created_by, email)
+      values ('${INVITE_OWN}', 'own', '${C}', 'member', now() + interval '1 day', '${OTHER}', 'Doomed@Example.com'),
+             ('${INVITE_JOINED}', 'joined', '${C}', 'member', now() + interval '1 day', '${OTHER}', 'other-address@example.com'),
+             ('${INVITE_THEIRS}', 'theirs', '${C}', 'member', now() + interval '1 day', '${U}', 'friend@example.com');
+      update members set joined_via_invite_id = '${INVITE_JOINED}' where user_id = '${U}';
+      insert into chapters (id, name, university) values ('${C2}', 'Smoke 2', 'RPI');
+      insert into discord_connections (chapter_id, guild_id, guild_name, connected_by, connected_discord_username)
+      values ('${C}', '1', 'Ours', '${U}', 'doomed.discord'),
+             ('${C2}', '2', 'Theirs', '${OTHER}', 'other.discord');
       -- Rename before deletion: the content rewrite must key on the card's own
       -- payload snapshot ('Doomed User'), not the live display name.
       update users set display_name = 'D' where id = '${U}';
@@ -269,6 +284,22 @@ console.log("\n=== Functional smoke: anonymize_user ===");
         sql: `select (select count(*)::int from chat_sidebar_preferences where user_id = '${U}')
                    + (select count(*)::int from chat_sidebar_pins where user_id = '${U}') as leftovers`,
         ok: (rows) => rows.length === 1 && rows[0].leftovers === 0,
+      },
+      {
+        // #8769. `users_clear_contact_copies`, in both directions: the rows
+        // stay, and nobody else's address or name goes with them.
+        name: "contact copies cleared: the member's address on invites and their connected Discord name, and only theirs",
+        sql: `select (select json_object_agg(token, email order by token) from invites) as invites,
+                     (select json_object_agg(guild_name, connected_discord_username order by guild_name) from discord_connections) as discord`,
+        ok: (rows) =>
+          JSON.stringify(rows[0]?.invites) ===
+            JSON.stringify({
+              joined: null,
+              own: null,
+              theirs: "friend@example.com",
+            }) &&
+          JSON.stringify(rows[0]?.discord) ===
+            JSON.stringify({ Ours: null, Theirs: "other.discord" }),
       },
       {
         // #3785. The fifth hand copy of the delete block (20261110220000).
