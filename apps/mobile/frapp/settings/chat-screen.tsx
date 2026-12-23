@@ -242,6 +242,7 @@ export function BlockedMembersScreen() {
                   )
                 }
                 title={person.name}
+                wrap
                 meta={person.from === "suggestions" ? person.when : undefined}
                 trailing={
                   <Button
