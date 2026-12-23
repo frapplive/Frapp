@@ -111,13 +111,11 @@ function AlbumTitleForm({
         <>
           <Button
             variant="quiet"
-            size="base"
             label={CONTROL_WORDS.cancel}
             onPress={onClose}
           />
           <Button
             variant="main"
-            size="base"
             label={words}
             pending={pending}
             unmet={trimmed ? null : PHOTOS_COPY.albumTitle}
@@ -128,7 +126,6 @@ function AlbumTitleForm({
     >
       <Field label={PHOTOS_COPY.albumTitle} error={problem.error}>
         <TextField
-          size="base"
           autoFocus
           selectTextOnFocus
           value={title}
@@ -181,14 +178,12 @@ export function ConfirmDialog({
         <>
           <Button
             variant="quiet"
-            size="base"
             label={CONTROL_WORDS.cancel}
             onPress={onClose}
           />
           <Button
             track="album-dialogs: ask action"
             variant="danger"
-            size="base"
             label={ask?.action ?? ""}
             pending={pending}
             onPress={() => {

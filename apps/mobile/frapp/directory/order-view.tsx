@@ -401,13 +401,11 @@ function RenameDialog({
       actions={
         <>
           <Button
-            size="base"
             variant="quiet"
             label={CONTROL_WORDS.cancel}
             onPress={close}
           />
           <Button
-            size="base"
             variant="main"
             label={ORDER_WORDS.save}
             unmet={value.trim().length === 0 ? ORDER_WORDS.nameFirst : null}
@@ -417,7 +415,6 @@ function RenameDialog({
       }
     >
       <TextField
-        size="base"
         accessibilityLabel={ORDER_WORDS.rename}
         value={value}
         onChangeText={setTyped}
@@ -467,14 +464,12 @@ function DeleteClassDialog({
       actions={
         <>
           <Button
-            size="base"
             variant="quiet"
             label={CONTROL_WORDS.cancel}
             onPress={onClose}
           />
           <Button
             track="order-view: words action"
-            size="base"
             variant="danger"
             label={words.action}
             onPress={confirm}
@@ -535,13 +530,11 @@ export function AddClassDialog({
       actions={
         <>
           <Button
-            size="base"
             variant="quiet"
             label={CONTROL_WORDS.cancel}
             onPress={close}
           />
           <Button
-            size="base"
             variant="main"
             label={ORDER_WORDS.save}
             unmet={typed.trim().length === 0 ? ORDER_WORDS.nameFirst : null}
@@ -551,7 +544,6 @@ export function AddClassDialog({
       }
     >
       <TextField
-        size="base"
         accessibilityLabel={addPledgeClassLabel(classWord)}
         value={typed}
         onChangeText={setTyped}

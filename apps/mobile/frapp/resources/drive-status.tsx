@@ -65,7 +65,7 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={DRIVE_STATUS_WORDS.states[state]}
-        hitSlop={touchReach(size.control, { width: size.control })}
+        hitSlop={touchReach(size.controlLarge, { width: size.controlLarge })}
         style={styles.symbol}
         onPress={() => setOpen(true)}
       >
@@ -91,14 +91,12 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
             {state !== "lost" ? (
               <Button
                 variant="main"
-                size="base"
                 label={DRIVE_STATUS_WORDS.checkAgain}
                 pending={sync.isPending || connection.syncing}
                 onPress={ask}
               />
             ) : null}
             <Button
-              size="base"
               symbol="opens"
               label={DRIVE_STATUS_WORDS.openFolder}
               onPress={() =>
@@ -109,7 +107,6 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
             />
             {/* Drive's own settings: Settings › Chapter › Resources (3F8). */}
             <Button
-              size="base"
               symbol="settings"
               label={DRIVE_STATUS_WORDS.settings}
               onPress={() => {
@@ -186,13 +183,11 @@ function ConnectForm({ onClose }: { onClose: () => void }) {
         <>
           <Button
             variant="quiet"
-            size="base"
             label={RESOURCES_WORDS.cancel}
             onPress={onClose}
           />
           <Button
             variant="main"
-            size="base"
             label={DRIVE_STATUS_WORDS.connect}
             pending={connect.isPending}
             unmet={trimmed ? null : DRIVE_STATUS_WORDS.folderLink}
@@ -203,7 +198,6 @@ function ConnectForm({ onClose }: { onClose: () => void }) {
     >
       <Field label={DRIVE_STATUS_WORDS.folderLink} error={error}>
         <TextField
-          size="base"
           autoFocus
           value={link}
           placeholder={DRIVE_STATUS_WORDS.folderLinkPlaceholder}
@@ -223,8 +217,8 @@ function ConnectForm({ onClose }: { onClose: () => void }) {
 
 const styles = StyleSheet.create({
   symbol: {
-    width: size.control,
-    height: size.control,
+    width: size.controlLarge,
+    height: size.controlLarge,
     alignItems: "center",
     justifyContent: "center",
   },

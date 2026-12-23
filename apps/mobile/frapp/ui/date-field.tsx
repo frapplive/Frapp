@@ -79,7 +79,7 @@ export function DateField({
   placeholder,
   min,
   max,
-  size: step = "small",
+  size: step = "large",
   disabled = false,
   dashed = false,
   now,
@@ -178,7 +178,7 @@ export function TimeField({
   label,
   placeholder,
   anchor = "19:00",
-  size: step = "small",
+  size: step = "large",
   disabled = false,
 }: TimeFieldProps) {
   const field = useFieldControl();

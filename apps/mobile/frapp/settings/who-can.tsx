@@ -157,7 +157,7 @@ export function PermissionScreen({
                       <IconButton
                         track="who-can: take away"
                         symbol="close"
-                        size="base"
+                        size="small"
                         label={WHO_CAN_WORDS.takeAway(role.name)}
                         onPress={() => view.takeAway(role)}
                       />

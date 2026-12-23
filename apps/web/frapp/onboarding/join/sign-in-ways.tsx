@@ -188,9 +188,9 @@ export function SignInWays({
       </Button>
       {returning ? (
         <Button
-          variant="quiet"
+          variant="plain"
           size="small"
-          className="fr:self-center fr:border-transparent fr:bg-transparent fr:text-text-muted"
+          className="fr:self-center"
           disabled={held}
           onClick={() => setStage({ kind: "password" })}
         >
@@ -613,9 +613,9 @@ function CodeStep({
         </p>
       ) : (
         <Button
-          variant="quiet"
+          variant="plain"
           size="small"
-          className="fr:self-center fr:border-transparent fr:bg-transparent"
+          className="fr:self-center"
           pending={busy}
           onClick={() => void sendAgain()}
         >

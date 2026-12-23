@@ -12,7 +12,7 @@ import { rovingTarget } from "./roving";
 
 /**
  * The boards' segment (`.seg`), in its three jobs. One drawing: a rounded
- * track, the current segment on the held grey. Never the chapter's colour:
+ * track, the current segment a step lighter (`fill-thumb`). Never the chapter's colour:
  * a view is not a selection of a thing (Paul, 2026-12-01, #6445).
  *
  * - `ViewSwitch`: a page's views (Schedule, Month, Tasks; Mine, Whole
@@ -23,8 +23,9 @@ import { rovingTarget } from "./roving";
  * - `Choice`: two to four short answers that stay visible in a form or a row
  *   (Proof: None, Photo, Link; attendance: Here, Late, Excused).
  */
+/** On the control's fill, with no outline (#8315); the edge is kept, clear, so the heights hold. */
 const TRACK_CLASS =
-  "fr:rounded-button fr:border fr:border-line fr:bg-fill-hover fr:p-0.5";
+  "fr:rounded-button fr:border fr:border-transparent fr:bg-fill-control fr:p-0.5";
 
 /**
  * The track is the control: its outer height is a button's of the same
@@ -50,7 +51,7 @@ const SEGMENT_SIZE_CLASSES = {
 
 /** The held segment, by what holding it means. */
 const SEGMENT_HELD_CLASSES = {
-  plain: "fr:bg-held fr:text-text",
+  plain: "fr:bg-fill-thumb fr:text-text",
   ok: "fr:bg-ok-wash fr:text-ok",
   warn: "fr:bg-warn-wash fr:text-warn",
 } as const;

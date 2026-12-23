@@ -209,11 +209,7 @@ function SearchResults({
         autoFocus
       />
       {results}
-      <Button
-        variant="quiet"
-        className="fr:self-start fr:border-transparent fr:bg-transparent"
-        onClick={onNotListed}
-      >
+      <Button variant="plain" className="fr:self-start" onClick={onNotListed}>
         {FOUND_WORDS.notListed}
       </Button>
     </>
@@ -261,11 +257,7 @@ function OnFrappPanel({
               {FOUND_WORDS.pasteLink}
             </Button>
           )}
-          <Button
-            variant="quiet"
-            className="fr:w-full fr:border-transparent fr:bg-transparent"
-            onClick={onBack}
-          >
+          <Button variant="plain" className="fr:w-full" onClick={onBack}>
             {FOUND_WORDS.backToSearch}
           </Button>
         </>
@@ -350,11 +342,7 @@ function ByHandForm({
           >
             {FOUND_WORDS.next}
           </Button>
-          <Button
-            variant="quiet"
-            className="fr:w-full fr:border-transparent fr:bg-transparent"
-            onClick={onBack}
-          >
+          <Button variant="plain" className="fr:w-full" onClick={onBack}>
             {FOUND_WORDS.backToSearch}
           </Button>
         </form>

@@ -5,8 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * Inviting and who hasn't joined yet, on the phone (#6454 step 3D4;
  * R15Directory), web's `invite-dialog.spec.tsx` and `invited-list.spec.tsx`
  * as a sheet and a list: addresses become chips and a wrong one holds
- * Send; Send names the role; the link is copied, never shown; the Invited
- * rows say what happened, and Take it back asks first.
+ * Send; Joins as picks a base role and other roles (#8315); the link that
+ * grants those roles is copied, never shown; the Invited rows say what
+ * happened, and Take it back asks first.
  */
 const state = vi.hoisted(() => ({
   send: vi.fn(),
@@ -28,14 +29,26 @@ vi.mock("@/frapp/face-paint", () => ({
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useChapterAccent: () => null,
-  useInviteRoleChoices: () => ({
-    choices: [
-      { id: "nm", name: "New Member", label: "New Member" },
-      { id: "al", name: "Alumni", label: "Alumni" },
-    ],
-    defaultRole: "New Member",
-  }),
 }));
+vi.mock("@repo/hooks/invite-role-choices", async (importOriginal) => {
+  const NM = { id: "nm", name: "New Member", label: "New Member" };
+  const AL = { id: "al", name: "Alumni", label: "Alumni" };
+  const SC = { id: "sc", name: "Social Chair", label: "Social Chair" };
+  const EV = { id: "ev", name: "Everyone", label: "No role" };
+  const roles = {
+    choices: [EV, AL, NM, SC],
+    defaultRole: "New Member",
+    everyone: EV,
+    bases: [NM, AL],
+    extras: [SC],
+  };
+  return {
+    ...(await importOriginal<
+      typeof import("@repo/hooks/invite-role-choices")
+    >()),
+    useInviteRoleChoices: () => roles,
+  };
+});
 // The invite writes are mocked where they live, so the Invited list's shared
 // hook (`@repo/hooks/invited-list`) gets them too.
 vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
@@ -115,7 +128,7 @@ afterEach(() => {
 });
 
 describe("inviting on the phone", () => {
-  it("turns typed addresses into chips, holds Send on a wrong one, and sends at the role", async () => {
+  it("turns typed addresses into chips, holds Send on a wrong one, and sends at the default role", async () => {
     await draw(<InviteSheet open onClose={vi.fn()} chapterName="Northfield" />);
     expect(text()).toContain(WORDS.inviteTo("Northfield"));
     await act(async () => field().props.onChangeText("owen@example.edu "));
@@ -126,23 +139,81 @@ describe("inviting on the phone", () => {
     expect(state.send).not.toHaveBeenCalled();
 
     await press(WORDS.removeAddress("liam.ortiz@"));
-    expect(text()).toContain(WORDS.asRole("New Member"));
+    expect(text()).toContain("New Member");
     await press(WORDS.send(1));
     expect(state.send).toHaveBeenCalledWith(
-      { role: "New Member", emails: ["owen@example.edu"] },
+      { role: "New Member", extraRoles: [], emails: ["owen@example.edu"] },
       expect.anything(),
     );
   });
 
-  it("picks the role in the sheet's place", async () => {
+  it("picks a base role and other roles in the sheet's place, and sends with them all (#8315)", async () => {
     await draw(<InviteSheet open onClose={vi.fn()} chapterName="Northfield" />);
     expect(tree!.root.findByType(Sheet).props.cancel).toBe(true);
-    await press(/^As New Member/);
-    // The role list is a step inside the invite: its way back is the link
+    await press(/^New Member/);
+    expect(text()).toContain(WORDS.baseRole);
+    expect(text()).toContain(WORDS.inviteRoles);
+    // The roles are a step inside the invite: its way back is the link
     // under the title, so the head draws no Cancel that would close it all.
     expect(tree!.root.findByType(Sheet).props.cancel).toBe(false);
     await press("Alumni");
-    expect(text()).toContain(WORDS.asRole("Alumni"));
+    await press("Social Chair");
+    await press(WORDS.inviteTo("Northfield"));
+    expect(text()).toContain("Alumni, Social Chair");
+    await act(async () => field().props.onChangeText("owen@example.edu "));
+    await press(WORDS.send(1));
+    expect(state.send).toHaveBeenCalledWith(
+      {
+        role: "Alumni",
+        extraRoles: ["Social Chair"],
+        emails: ["owen@example.edu"],
+      },
+      expect.anything(),
+    );
+  });
+
+  it("joins with no base role as the roles ticked, Everyone beside them", async () => {
+    await draw(<InviteSheet open onClose={vi.fn()} chapterName="Northfield" />);
+    await press(/^New Member/);
+    await press(WORDS.noBaseRole);
+    await press("Social Chair");
+    await press(WORDS.inviteTo("Northfield"));
+    expect(text()).toContain("Social Chair");
+    await act(async () => field().props.onChangeText("owen@example.edu "));
+    await press(WORDS.send(1));
+    expect(state.send).toHaveBeenCalledWith(
+      // The first tick is the invite's own role; the redeem adds Everyone.
+      {
+        role: "Social Chair",
+        extraRoles: [],
+        emails: ["owen@example.edu"],
+      },
+      expect.anything(),
+    );
+  });
+
+  it("offers to make a link when no link grants these roles, and makes it with them", async () => {
+    state.links = [
+      {
+        role: "New Member",
+        extraRoles: ["Social Chair"],
+        status: "pending",
+        token: "secret-token",
+        expires_at: "2026-12-14T00:00:00Z",
+      },
+    ];
+    await draw(<InviteSheet open onClose={vi.fn()} chapterName="Northfield" />);
+    expect(
+      tree!.root.findAll(
+        (each) => each.props.accessibilityLabel === WORDS.copyLink,
+      ),
+    ).toHaveLength(0);
+    await press(WORDS.makeLink);
+    // Only the link for the very same roles would be replaced (#8315).
+    expect(state.makeLink).toHaveBeenCalledWith({
+      role: "New Member",
+      extraRoles: [],
+    });
   });
 
   it("copies the role's link, and never shows its token", async () => {
@@ -150,6 +221,7 @@ describe("inviting on the phone", () => {
       {
         id: "l1",
         role: "New Member",
+        extraRoles: [],
         status: "pending",
         token: "secret-token",
         expires_at: "2026-12-14T00:00:00Z",
@@ -169,6 +241,7 @@ describe("inviting on the phone", () => {
     const made = {
       id: "l9",
       role: "New Member",
+      extraRoles: [],
       status: "pending",
       token: "made-token",
       expires_at: "2026-12-14T00:00:00Z",
@@ -192,6 +265,7 @@ describe("inviting on the phone", () => {
       {
         id: "l1",
         role: "New Member",
+        extraRoles: [],
         status: "pending",
         token: "secret-token",
         expires_at: "2026-12-14T00:00:00Z",
@@ -210,6 +284,7 @@ describe("inviting on the phone", () => {
       {
         id: "l1",
         role: "New Member",
+        extraRoles: [],
         status: "pending",
         token: "secret-token",
         expires_at: "2026-12-14T00:00:00Z",
@@ -242,15 +317,16 @@ describe("inviting from a prospect's page", () => {
   it("opens with their address and the role, and sends their id with it", async () => {
     await drawFor();
     expect(text()).toContain("oscar@example.edu");
-    expect(text()).toContain(WORDS.asRole("Alumni"));
+    expect(find(/^Alumni/)).toBeTruthy();
     // What it opened with isn't the member's own work: a close asks nothing.
     expect(tree!.root.findByType(Sheet).props.changed).toBe(false);
     await press(WORDS.send(1));
     expect(state.send).toHaveBeenCalledWith(
       {
         role: "Alumni",
+        extraRoles: [],
         emails: ["oscar@example.edu"],
-        rush_candidate_id: "p1",
+        rushCandidateId: "p1",
       },
       expect.anything(),
     );
@@ -265,8 +341,8 @@ describe("inviting from a prospect's page", () => {
           node.props.children === RUSH_INVITE_ONE_ADDRESS,
       );
     await drawFor();
-    // It has its one address, so there is no field for a second.
-    expect(fields()).toHaveLength(0);
+    // It has its one address, so its field takes no second.
+    expect(field().props.editable).toBe(false);
     // The address can be swapped for another one, and a Cancel in between
     // has nothing to lose.
     await press(WORDS.removeAddress("oscar@example.edu"));
@@ -311,7 +387,8 @@ describe("inviting from a prospect's page", () => {
     await press(WORDS.makeLink);
     expect(state.makeOwnLink).toHaveBeenCalledWith({
       role: "Alumni",
-      rush_candidate_id: "p1",
+      extraRoles: [],
+      rushCandidateId: "p1",
     });
     expect(state.makeLink).not.toHaveBeenCalled();
     expect(Clipboard.setStringAsync).toHaveBeenCalledWith(
@@ -322,7 +399,7 @@ describe("inviting from a prospect's page", () => {
   it("starts empty at the usual role for someone a member added", async () => {
     await drawFor({ email: null, role: null });
     expect(field().props.placeholder).toBe(RUSH_INVITE_ADDRESS_HINT);
-    expect(text()).toContain(WORDS.asRole("New Member"));
+    expect(find(/^New Member/)).toBeTruthy();
     await press(WORDS.send(0));
     expect(state.send).not.toHaveBeenCalled();
   });

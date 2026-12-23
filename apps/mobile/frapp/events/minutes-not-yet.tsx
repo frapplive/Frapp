@@ -136,7 +136,7 @@ function MinutesNotYetSlot({
             onOpen={() => router.push(minutesPath(state.meetingId))}
             trailing={
               <Button
-                size="base"
+                size="small"
                 label={MINUTES_NOT_YET_COPY.open}
                 onPress={() => router.push(minutesPath(state.meetingId))}
               />
@@ -200,7 +200,7 @@ function AskRow({
         trailing={
           done ? (
             <Button
-              size="base"
+              size="small"
               label={MINUTES_NOT_YET_COPY.asked}
               accessibilityLabel={MINUTES_NOT_YET_COPY.askedLabel}
               unmet={MINUTES_NOT_YET_COPY.askedWord}
@@ -208,7 +208,7 @@ function AskRow({
             />
           ) : (
             <Button
-              size="base"
+              size="small"
               label={MINUTES_NOT_YET_COPY.ask}
               pending={state.asking}
               onPress={() => void ask()}
@@ -339,7 +339,6 @@ function StartCard({
         <View style={styles.actions}>
           <Button
             variant="main"
-            size="base"
             label={MINUTES_NOT_YET_COPY.draft}
             unmet={draftUnmet}
             pending={card.drafting}
@@ -347,14 +346,12 @@ function StartCard({
           />
           {recordable && onRecord ? (
             <Button
-              size="base"
               label={MINUTES_NOT_YET_COPY.record}
               pending={card.starting}
               onPress={record}
             />
           ) : null}
           <Button
-            size="base"
             label={MINUTES_NOT_YET_COPY.uploadTranscript}
             // Held while the notes load or a draft runs; grey with Draft's
             // word when the chapter has drafting off.

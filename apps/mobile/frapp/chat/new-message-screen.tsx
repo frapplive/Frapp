@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AccessibilityInfo,
-  Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from "react-native";
@@ -45,16 +43,9 @@ import {
 import { useConnection } from "@/lib/connection/use-connection";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { channelPath } from "../shell/places";
-import {
-  color,
-  entryText,
-  radius,
-  scrollbar,
-  size,
-  space,
-  text,
-} from "../theme";
+import { scrollbar, size, space } from "../theme";
 import { Chip } from "../ui/chip";
+import { ToField } from "../ui/to-field";
 import { Face } from "../ui/face";
 import { Header, TitleMark } from "../ui/header";
 import { Group, Row } from "../ui/row";
@@ -308,20 +299,11 @@ export function NewMessageScreen() {
             composer stays at the foot, under the list of people. */}
         <InRoom>
           <View style={styles.toWrap}>
-            {/* A press anywhere in the field is a press in its box. */}
-            <Pressable
-              accessible={false}
-              onPress={() => input.current?.focus()}
-              style={styles.to}
-            >
-              <Text
-                style={styles.toLabel}
-                accessibilityElementsHidden
-                importantForAccessibility="no"
-              >
-                {NEW_MESSAGE_WORDS.to}
-              </Text>
-              {picked.map((userId) => (
+            <ToField
+              label={NEW_MESSAGE_WORDS.to}
+              inputLabel={NEW_MESSAGE_WORDS.to}
+              inputRef={input}
+              chips={picked.map((userId) => (
                 <Chip
                   key={userId}
                   label={nameOf(userId)}
@@ -337,36 +319,24 @@ export function NewMessageScreen() {
                   removeLabel={NEW_MESSAGE_WORDS.remove(nameOf(userId))}
                 />
               ))}
-              <TextInput
-                ref={input}
-                value={query}
-                onChangeText={setQuery}
-                // Backspace in an empty box takes the last person back.
-                onKeyPress={(event) => {
-                  if (
-                    event.nativeEvent.key === "Backspace" &&
-                    query === "" &&
-                    picked.length > 0
-                  ) {
-                    setPicked(picked.slice(0, -1));
-                  }
-                }}
-                onSubmitEditing={takeFirst}
-                submitBehavior="submit"
-                autoFocus
-                autoCorrect={false}
-                autoCapitalize="words"
-                spellCheck={false}
-                accessibilityLabel={NEW_MESSAGE_WORDS.to}
-                placeholder={
-                  picked.length === 0
-                    ? NEW_MESSAGE_WORDS.toPlaceholder
-                    : undefined
-                }
-                placeholderTextColor={color.textFaint}
-                style={styles.toInput}
-              />
-            </Pressable>
+              value={query}
+              onChangeText={setQuery}
+              // Backspace in an empty box takes the last person back.
+              onBackspaceEmpty={() => {
+                if (picked.length > 0) setPicked(picked.slice(0, -1));
+              }}
+              onSubmitEditing={takeFirst}
+              submitBehavior="submit"
+              autoFocus
+              autoCorrect={false}
+              autoCapitalize="words"
+              spellCheck={false}
+              placeholder={
+                picked.length === 0
+                  ? NEW_MESSAGE_WORDS.toPlaceholder
+                  : undefined
+              }
+            />
           </View>
           <ScrollView
             style={styles.fill}
@@ -488,36 +458,6 @@ const styles = StyleSheet.create({
   toWrap: {
     paddingHorizontal: size.screenInset,
     paddingBottom: space[2],
-  },
-  // The field's own edge and fill, as `TextField` draws them, grown to hold
-  // the people picked.
-  to: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: space[1.5],
-    minHeight: size.controlLarge,
-    paddingHorizontal: size.controlInset,
-    paddingVertical: space[1.5],
-    borderRadius: radius.control,
-    borderWidth: 1,
-    borderColor: color.fieldEdge,
-    backgroundColor: color.fillField,
-  },
-  toLabel: {
-    ...text("label"),
-    color: color.textMuted,
-    paddingRight: space[1],
-  },
-  toInput: {
-    flexGrow: 1,
-    flexShrink: 1,
-    // Room to type a name beside the last chip before the box wraps.
-    minWidth: "30%",
-    height: size.chip,
-    padding: 0,
-    ...entryText("body"),
-    color: color.text,
   },
   list: { gap: space[2], paddingBottom: space[3] },
   section: { gap: space[1] },

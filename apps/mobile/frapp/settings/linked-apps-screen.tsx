@@ -255,7 +255,7 @@ function AppRow({
           {action ? (
             <Button
               track="linked-apps-screen: action label"
-              size="base"
+              size="small"
               label={action.label}
               accessibilityLabel={`${action.label} ${title}`}
               pending={action.pending}
@@ -289,7 +289,7 @@ function FailedRow({
       meta={line}
       trailing={
         <Button
-          size="base"
+          size="small"
           label={ERROR_CARD_WORDS.retry}
           accessibilityLabel={`${ERROR_CARD_WORDS.retry}: ${line}`}
           pending={retrying}
@@ -366,13 +366,13 @@ function CalendarAppsRow() {
         trailing={
           <View style={styles.trailing}>
             <Button
-              size="base"
+              size="small"
               label={LINKED_APPS_WORDS.copyLink}
               pending={link.isFetching}
               onPress={() => void copy()}
             />
             <MoreMenu
-              size="base"
+              size="small"
               label={LINKED_APPS_WORDS.more(LINKED_APPS_WORDS.calendarApps)}
               entries={[
                 {
@@ -413,12 +413,10 @@ function CalendarAppsRow() {
         actions={
           <>
             <Button
-              size="base"
               label={CONTROL_WORDS.cancel}
               onPress={() => setAsking(false)}
             />
             <Button
-              size="base"
               variant="danger"
               label={CALENDAR_LINK_COPY.resetConfirm}
               pending={reset.isPending}

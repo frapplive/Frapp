@@ -241,7 +241,7 @@ export function BlockedMembersScreen() {
                 meta={person.from === "suggestions" ? person.when : undefined}
                 trailing={
                   <Button
-                    size="base"
+                    size="small"
                     label={CHAT_PAGE_WORDS.unblock}
                     accessibilityLabel={`${CHAT_PAGE_WORDS.unblock} ${person.name}`}
                     onPress={() => setAsking(person)}

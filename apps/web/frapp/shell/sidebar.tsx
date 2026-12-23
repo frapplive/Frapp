@@ -190,7 +190,7 @@ export const Sidebar = memo(function Sidebar({
             <IconButton
               label={SHELL_WORDS.search}
               onClick={onSearch}
-              edge="outlined"
+              surface="filled"
             >
               <S.search aria-hidden="true" />
             </IconButton>

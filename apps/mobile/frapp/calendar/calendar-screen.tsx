@@ -229,7 +229,6 @@ export function CalendarScreen({
             view === "tasks" ? (
               canGive ? (
                 <NewButton
-                  size="base"
                   thing={CALENDAR_WORDS.task}
                   unmet={hold.hold}
                   onPress={() => router.push(SHELL_PATHS.taskNew)}
@@ -237,7 +236,6 @@ export function CalendarScreen({
               ) : undefined
             ) : canCreate ? (
               <NewButton
-                size="base"
                 thing={CALENDAR_WORDS.event}
                 unmet={hold.hold}
                 onPress={() => router.push(newEventPath())}

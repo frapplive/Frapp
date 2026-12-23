@@ -232,6 +232,7 @@ function FolderAccessForm({
                   </Text>
                 ) : (
                   <Picker
+                    size="small"
                     label={row.name}
                     value={shownLevel(row, state.everyoneElse)}
                     options={accessLevelOptions(
@@ -255,7 +256,6 @@ function FolderAccessForm({
       action={
         <Button
           variant="main"
-          size="base"
           label={RESOURCES_WORDS.save}
           pending={form.pending}
           onPress={form.submit}
@@ -274,6 +274,7 @@ function FolderAccessForm({
           wrap
           trailing={
             <Picker<EveryoneElse>
+              size="small"
               label={ACCESS_WORDS.everyoneElse}
               value={state.everyoneElse}
               options={accessLevelOptions<EveryoneElse>(["view", "none"])}
@@ -380,7 +381,6 @@ function FileAccessForm({
       action={
         <Button
           variant="main"
-          size="base"
           label={RESOURCES_WORDS.save}
           pending={form.pending}
           unmet={form.unmet}

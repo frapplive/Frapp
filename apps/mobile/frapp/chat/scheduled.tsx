@@ -187,12 +187,10 @@ export function ScheduledLine({
         actions={
           <>
             <Button
-              size="base"
               label={SCHEDULE_COPY.cancel}
               onPress={() => setStep({ kind: "list" })}
             />
             <Button
-              size="base"
               variant="danger"
               label={SCHEDULE_COPY.delete}
               pending={removing}

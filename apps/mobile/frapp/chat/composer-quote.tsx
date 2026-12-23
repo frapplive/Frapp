@@ -83,7 +83,7 @@ export function ComposerQuote({
       >
         <IconButton
           symbol={anatomy.glyph.remove}
-          size="base"
+          size="small"
           label={quote.remove}
           // Fixed wording (`composerQuote`), so each kind is recorded as itself.
           track={quote.remove}

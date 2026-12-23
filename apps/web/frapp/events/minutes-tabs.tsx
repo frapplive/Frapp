@@ -626,7 +626,6 @@ function DraftTaskRow({
             onChange={(who) => onChange((item) => withActionItemWho(item, who))}
           />
           <DateField
-            size="chip"
             label={copy.due(row.title)}
             placeholder={copy.addDate}
             value={row.due}

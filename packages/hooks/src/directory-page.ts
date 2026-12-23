@@ -25,6 +25,7 @@ import {
   type RankableRole,
   type TierPositions,
 } from "@repo/validation";
+import { grantedRoleNames } from "./invite-role-choices";
 import {
   fraternalOrderComparator,
   fraternalRank,
@@ -611,6 +612,8 @@ function dayWords(at: string | null | undefined, now: Date): string | null {
 /** The fields of an Invited row its line reads (`InvitedRowDto`). */
 export type InvitedLineRow = {
   role: string;
+  /** The other roles it gives (#8315), named after `role` on the line. */
+  extraRoles?: readonly string[];
   email: string | null;
   reusable: boolean;
   status: "pending" | "joined" | "expired";
@@ -635,7 +638,8 @@ export function invitedRowTitle(row: InvitedLineRow): string {
 /**
  * An Invited row's one line (R15Directory): the role it grants, then what
  * happened and when, and who sent it ("you" for the viewer).
- * - Waiting: "As New Member · Sent today by you"; a link says how many used
+ * - Waiting: "As New Member · Sent today by you", or "As New Member, Social
+ *   Chair · …" when it gives other roles too; a link says how many used
  *   it ("Used 2 times") once someone has, else who made it.
  * - Joined: "Joined Saturday, November 28 · Invited by Cole Hartman".
  * - Ran out: "As New Member · Ran out Sunday, November 22".
@@ -649,7 +653,7 @@ export function invitedRowLine(
     viewerId && row.invited_by_id === viewerId
       ? "you"
       : row.invited_by_name.trim() || null;
-  const role = `As ${row.role}`;
+  const role = `As ${grantedRoleNames(row.role, row.extraRoles ?? []).join(", ")}`;
   if (row.status === "joined") {
     const when = dayWords(row.joined_at, now);
     return [
@@ -742,7 +746,15 @@ export const DIRECTORY_WORDS = {
   alumni: "Alumni",
   /** Everyone who isn't an alumnus (Paul, 2026-12-17). */
   all: "All",
+  /**
+   * What All holds, under it in the phone's list picker (#8315): "Brothers
+   * and new members", so All never reads as the same list as Actives.
+   */
+  allHolds: (actives: string, newMembers: string) =>
+    `${actives} and ${newMembers.toLowerCase()}`,
   invited: "Invited",
+  /** What Invited holds, under it in the phone's list picker (#8315). */
+  invitedHolds: "Waiting to join",
   /** "Search 18 brothers": a list's count and its name, lower-cased. */
   searchList: (count: number, label: string) =>
     `Search ${count} ${label.toLowerCase()}`,
@@ -761,6 +773,10 @@ export const DIRECTORY_WORDS = {
   needsBaseRole: "Needs a base role",
   searchInvited: "Search invites",
   sortBy: "Sort by",
+  /** The chip a sort other than A to Z leaves under the search (#8315). */
+  sortedBy: (sort: string) => `Sorted by ${sort}`,
+  /** Its X: back to A to Z. */
+  clearSort: (sort: string) => `Stop sorting by ${sort}`,
   loading: "Loading the directory",
   /** R15Directory: what a search that found nobody looked through. */
   nobodyNamed: (query: string) => `Nobody named ${query}`,
@@ -885,15 +901,29 @@ export const DIRECTORY_WORDS = {
   notAddresses: (count: number) => `${count} addresses unfinished`,
   tooManyAddresses: (max: number) => `Over ${max} addresses`,
   addAddressFirst: "Address needed",
-  asRole: (role: string) => `As ${role}`,
-  send: (count: number) => (count > 0 ? `Send ${count}` : "Send"),
+  pickRoleFirst: "Role needed",
+  /** The invite's address line's label (#8315). */
+  to: "To",
+  /** The roles a new member joins with, and the picker it opens (#8315). */
+  joinsAs: "Joins as",
+  baseRole: "Base role",
+  inviteRoles: "Roles",
+  noBaseRole: "No base role",
+  send: (count: number) =>
+    count === 0
+      ? "Send"
+      : count === 1
+        ? "Send 1 invite"
+        : `Send ${count} invites`,
   sent: (count: number) =>
     count === 1 ? "Invite sent" : `${count} invites sent`,
   sendFailed: "Couldn't send the invites",
   someNotSent: (count: number) =>
     count === 1 ? "1 invite wasn't sent" : `${count} invites weren't sent`,
-  linkTitle: "A link anyone can join with",
-  linkLine: (role: string, until: string) => `${role} · ${until}`,
+  /** The other way in, under the addresses (#8315). */
+  orShareLink: "Or share a link",
+  linkTitle: "Invite link",
+  linkLine: (roles: string, until: string) => `Joins as ${roles} · ${until}`,
   makeLink: "Make a link",
   makeLinkFailed: "Couldn't make the link",
   linkLoadFailed: "Couldn't load the link",

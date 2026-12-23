@@ -292,7 +292,7 @@ function DefaultRoleRow({
       meta={picker.meta}
       trailing={
         <Picker<string>
-          size="chip"
+          size="small"
           label={WORDS.defaultRole}
           value={picker.value}
           options={picker.options}

@@ -201,7 +201,6 @@ function EmojiGrid({ onPick }: { onPick: (emoji: string) => void }) {
       <View style={styles.head}>
         <View style={styles.fill}>
           <SearchField
-            size="base"
             value={search}
             onChange={setSearch}
             placeholder={CHAT_PICKER_WORDS.searchEmoji}
@@ -318,7 +317,7 @@ function EmojiGrid({ onPick }: { onPick: (emoji: string) => void }) {
           <IconButton
             track="emoji-picker: section name"
             key={section.key}
-            size="base"
+            size="small"
             symbol={SECTION_SYMBOL[section.name] ?? "smileys"}
             label={section.name}
             tone={!searching && index === topSection ? "on" : "plain"}

@@ -385,7 +385,7 @@ function RowView({
         symbol="more"
         label={moreLabel(title)}
         track={recorded ? `${recorded}: more` : "Row more"}
-        size="base"
+        size="small"
         held={thing.isOpen}
         onPress={thing.open}
       />

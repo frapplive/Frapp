@@ -33,9 +33,15 @@ import {
   invitedListUserIds,
   nameInvitedList,
   type InvitedList,
+  type ListedInvite,
 } from './invited-list';
 import type { RankContext } from '#domain/utils/rank-context';
-import { inviteRefusal, everyoneRoleOf } from '#domain/utils/invite-reach';
+import {
+  extraRoleRefusal,
+  inviteRefusal,
+  everyoneRoleOf,
+  MAX_INVITE_EXTRA_ROLES,
+} from '#domain/utils/invite-reach';
 import {
   DAILY_LIMIT_WINDOW_MS,
   INVITE_EMAILS_PER_CHAPTER_PER_DAY,
@@ -104,6 +110,12 @@ export interface InvitePreview {
    * answers 403 and `/mine` leaves it out.
    */
   role: string | null;
+  /**
+   * The other roles joining grants beside `role` (#8315), by their current
+   * names: those the redeem would still grant ({@link grantedExtraRoles}).
+   * Empty when it grants none, and on a link that doesn't work.
+   */
+  extra_roles: string[];
   expires_at: string;
 }
 
@@ -208,11 +220,12 @@ export const DEAD_INVITE_DETAILS_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** One row of `GET /v1/invites`: the stored invite plus its status. */
-function toListItem(invite: Invite, now: Date): InviteListItem {
+function toListItem(invite: ListedInvite, now: Date): InviteListItem {
   return {
     id: invite.id,
     token: invite.token,
     role: invite.role,
+    extra_roles: invite.extra_roles,
     email: invite.email ?? null,
     status: inviteStatus(invite, now),
     expires_at: invite.expires_at,
@@ -233,6 +246,11 @@ export interface InviteListItem {
   id: string;
   token: string;
   role: string;
+  /**
+   * The other roles it grants beside `role` (#8315), by their current names;
+   * a role deleted since is left out.
+   */
+  extra_roles: string[];
   email: string | null;
   status: InviteStatus;
   expires_at: string;
@@ -351,6 +369,7 @@ export class InviteService {
     role: Role,
     email: string | null = null,
     reusable = false,
+    extraRoles: readonly Role[] = [],
     rushCandidateId: string | null = null,
   ): Partial<Invite> {
     const expiresAt = new Date();
@@ -365,6 +384,7 @@ export class InviteService {
       // and installed phone builds read the name.
       role: role.name,
       role_id: role.id,
+      extra_role_ids: extraRoles.map((extra) => extra.id),
       expires_at: expiresAt.toISOString(),
       created_by: createdBy,
       email,
@@ -421,7 +441,8 @@ export class InviteService {
     chapterId: string,
     requested: string | undefined,
     inviterUserId: string,
-  ): Promise<{ role: Role; context: RankContext }> {
+    requestedExtras?: readonly string[],
+  ): Promise<{ role: Role; extras: Role[]; context: RankContext }> {
     const [resolved, context] = await Promise.all([
       this.resolveInviteRoleName(chapterId, requested),
       this.rbac.getRankContext(chapterId, inviterUserId),
@@ -438,7 +459,8 @@ export class InviteService {
     }
     const picked = existingInviteRole(context, role);
     assertInviteRoleWithinReach(context, picked);
-    return { role: picked, context };
+    const extras = resolveExtraRoles(context, picked, requestedExtras);
+    return { role: picked, extras, context };
   }
 
   /**
@@ -455,13 +477,16 @@ export class InviteService {
     userId: string,
   ): Promise<{
     visible: (invite: Invite) => boolean;
-    /** The invite with `role` reading its role's current name (#7613). */
-    current: (invite: Invite) => Invite;
+    /**
+     * The invite with `role` reading its role's current name (#7613), and
+     * its other roles' current names (#8315).
+     */
+    current: (invite: Invite) => ListedInvite;
   }> {
     const context = await this.rbac.getRankContext(chapterId, userId);
     return {
       visible: visibilityIn(context),
-      current: (invite) => withCurrentRoleName(context, invite),
+      current: (invite) => listedIn(context, invite),
     };
   }
 
@@ -542,6 +567,7 @@ export class InviteService {
     chapterId: string,
     createdBy: string,
     requestedRole?: string,
+    requestedExtras?: readonly string[],
     prospect: InviteProspect | null = null,
   ): Promise<InviteListItem> {
     // No billing check here by design — subscription state is enforced at the
@@ -550,10 +576,11 @@ export class InviteService {
     // `incomplete` chapter may mint, per the Chunk 03 wedge) but this route is
     // also @GraceBlocked(), which blocks minting on `past_due` even inside the
     // 3-day grace window. `canceled` blocks it too.
-    const { role } = await this.resolveInviteRole(
+    const { role, extras } = await this.resolveInviteRole(
       chapterId,
       requestedRole,
       createdBy,
+      requestedExtras,
     );
     if (prospect) await this.requireProspect(prospect, chapterId, createdBy);
     const data = this.prepareInviteData(
@@ -562,6 +589,7 @@ export class InviteService {
       role,
       null,
       false,
+      extras,
       prospect?.candidateId ?? null,
     );
     const invite = await this.inviteRepo.create(data);
@@ -570,7 +598,7 @@ export class InviteService {
     await this.activation.record(chapterId, 'activation-first-invite-created', {
       batch_size: 1,
     });
-    return toListItem(invite, new Date());
+    return toListItem(withExtraNames(invite, extras), new Date());
   }
 
   /**
@@ -622,42 +650,66 @@ export class InviteService {
     const link =
       defaultRole === null
         ? null
-        : (links.find((item) => item.role === defaultRole) ?? null);
+        : // The default role's own link: the one with no other roles, which
+          // is also the one members pass on (`findMyChapterLinkShare`).
+          (links.find(
+            (item) =>
+              item.role === defaultRole && item.extra_roles.length === 0,
+          ) ?? null);
     return { link, links, defaultRole };
   }
 
   /**
    * A new chapter link for `requestedRole` (the chapter's default invite role
-   * when none is named, as before #5633), replacing that role's current one:
-   * the old link stops working the moment the new one exists, so an officer
-   * who thinks a link spread too far makes a new one. Other roles' links are
-   * untouched. The role must be one the caller could invite someone into
+   * when none is named, as before #5633) plus `requestedExtras`, replacing
+   * the live link that grants exactly those roles: the old link stops working
+   * the moment the new one exists, so an officer who thinks a link spread too
+   * far makes a new one. Links for any other set of roles are untouched
+   * (#8315): a New Member link and a New Member + Social Chair link live side
+   * by side. Each role must be one the caller could invite someone into
    * (`resolveInviteRole`, 403 otherwise), as for a personal invite.
    */
   async createChapterLink(
     chapterId: string,
     createdBy: string,
     requestedRole?: string,
+    requestedExtras?: readonly string[],
   ): Promise<InviteListItem> {
-    // `resolveInviteRole` refuses a role above the caller, and the link it
-    // replaces grants that same role, so it is always one they may stop.
-    const [{ role, context }, links] = await Promise.all([
-      this.resolveInviteRole(chapterId, requestedRole, createdBy),
+    // The link it replaces grants exactly the roles `resolveInviteRole` just
+    // let the caller give, so it is always one they may see and stop.
+    const [resolved, links] = await Promise.all([
+      this.resolveInviteRole(
+        chapterId,
+        requestedRole,
+        createdBy,
+        requestedExtras,
+      ),
       this.inviteRepo.findChapterLinks(chapterId),
     ]);
+    const { role, context } = resolved;
+    // Sorted by id, so the same set is always the same stored array and the
+    // one-link-per-set indexes see two officers making it as one.
+    const extras = [...resolved.extras].sort((a, b) =>
+      a.id.localeCompare(b.id),
+    );
+    const extraIds = extras.map((extra) => extra.id);
     // By the role it grants, not the name it was made under (#7613): a link
     // made before the role was renamed is still that role's link.
     const current = links.find(
-      (link) => inviteRoleIn(context, link)?.id === role.id,
+      (link) =>
+        inviteRoleIn(context, link)?.id === role.id &&
+        sameIds(link.extra_role_ids, extraIds),
     );
-    // The database still allows one live link per stored NAME
-    // (`invites_one_chapter_link_per_role`, kept so the #7613 migration only
+    // The database allows one live link per stored NAME and set too
+    // (`invites_one_chapter_link_per_roles`, kept so the #7613 migration only
     // adds). Another role's link made under this name, before that role was
     // renamed, would refuse the insert below; refuse first, before this
-    // role's own link is turned off, rather than leave it with none.
+    // set's own link is turned off, rather than leave it with none.
     const holder = links.find(
       (link) =>
-        link.role === role.name && inviteRoleIn(context, link)?.id !== role.id,
+        link.role === role.name &&
+        sameIds(link.extra_role_ids, extraIds) &&
+        inviteRoleIn(context, link)?.id !== role.id,
     );
     if (holder) {
       throw new ConflictError({
@@ -669,16 +721,16 @@ export class InviteService {
     let invite: Invite;
     try {
       invite = await this.inviteRepo.create(
-        this.prepareInviteData(chapterId, createdBy, role, null, true),
+        this.prepareInviteData(chapterId, createdBy, role, null, true, extras),
       );
     } catch (error) {
-      // Another officer made one for this role at the same moment
-      // (`invites_one_chapter_link_per_role_id`, or the name index above).
+      // Another officer made one for these roles at the same moment
+      // (`invites_one_chapter_link_per_role_ids`, or the name index above).
       if (isUniqueViolation(error)) {
         throw new ConflictError({
           code: 'invite.chapter_link_conflict',
           message:
-            'Another officer just made a chapter link for this role. Reload to see it.',
+            'Another officer just made a chapter link for these roles. Reload to see it.',
         });
       }
       throw error;
@@ -686,7 +738,13 @@ export class InviteService {
     await this.activation.record(chapterId, 'activation-first-invite-created', {
       batch_size: 1,
     });
-    return toListItem(invite, new Date());
+    return toListItem(
+      withExtraNames(
+        invite,
+        extraRolesIn(context, { extra_role_ids: extraIds }),
+      ),
+      new Date(),
+    );
   }
 
   /**
@@ -709,6 +767,7 @@ export class InviteService {
     createdBy: string,
     requestedRole: string | undefined,
     emails: string[],
+    requestedExtras?: readonly string[],
     prospect: InviteProspect | null = null,
   ): Promise<BulkEmailInviteResult> {
     const uniqueEmails = dedupeEmails(emails);
@@ -717,10 +776,11 @@ export class InviteService {
         'An invite sent from a prospect goes to one email address.',
       );
     }
-    const { role, context } = await this.resolveInviteRole(
+    const { role, extras, context } = await this.resolveInviteRole(
       chapterId,
       requestedRole,
       createdBy,
+      requestedExtras,
     );
     if (prospect) await this.requireProspect(prospect, chapterId, createdBy);
 
@@ -733,6 +793,7 @@ export class InviteService {
         role,
         email,
         false,
+        extras,
         prospect?.candidateId ?? null,
       ),
     );
@@ -815,7 +876,9 @@ export class InviteService {
 
     const now = new Date();
     return {
-      invites: invites.map((invite) => toListItem(invite, now)),
+      invites: invites.map((invite) =>
+        toListItem(withExtraNames(invite, extras), now),
+      ),
       failed,
     };
   }
@@ -844,6 +907,7 @@ export class InviteService {
         token: data.token as string,
         role: data.role as string,
         role_id: data.role_id ?? null,
+        extra_role_ids: data.extra_role_ids ?? [],
         expires_at: data.expires_at as string,
         email: data.email as string,
         rush_candidate_id: data.rush_candidate_id ?? null,
@@ -946,8 +1010,8 @@ export class InviteService {
    * relabelled it would otherwise leave redeemers with no role at all.
    */
   private async resolveRedeemRole(invite: Invite) {
-    const { role, refusal } = await this.resolveRedeemRoles(invite);
-    return { role, refused: refusal !== null };
+    const { role, extras, refusal } = await this.resolveRedeemRoles(invite);
+    return { role, extras, refused: refusal !== null };
   }
 
   /**
@@ -958,6 +1022,12 @@ export class InviteService {
    * the whole chapter, and an officer gives the base role. Until 2026-11-21 a
    * role carrying no `members:view` came with the old Member role, which
    * landed the joiner as a full member.
+   *
+   * Then the invite's other roles (#8315), each checked as the invite's own
+   * role is, against its sender's reach now ({@link grantedExtraRoles}). One
+   * that no longer passes (deleted, made a base role, given `*`, or out of a
+   * demoted sender's reach) is dropped, not refused: the join still lands
+   * with the invite's own role, and an officer can give the rest.
    */
   private async resolveRedeemRoles(invite: Invite) {
     // The inviter's reach as it stands now, not when they sent the invite
@@ -981,10 +1051,16 @@ export class InviteService {
     const refusal = senderCanInvite
       ? inviteRefusal(context, role)
       : 'The sender of this invite can no longer invite members.';
-    if (!role) return { role, roleIds: [] as string[], refusal };
+    if (!role) {
+      return { role, extras: [] as Role[], roleIds: [] as string[], refusal };
+    }
+    const extras = senderCanInvite
+      ? grantedExtraRoles(context, invite, role)
+      : [];
     const roleIds = [role.id];
     if (everyone && everyone.id !== role.id) roleIds.push(everyone.id);
-    return { role, roleIds, refusal };
+    roleIds.push(...extras.map((extra) => extra.id));
+    return { role, extras, roleIds, refusal };
   }
 
   /**
@@ -1091,6 +1167,7 @@ export class InviteService {
       details: {
         ...described.preview,
         role: live ? described.preview.role : null,
+        extra_roles: live ? described.preview.extra_roles : [],
         state,
         chapter_id: invite.chapter_id,
         member_count: memberCount,
@@ -1142,8 +1219,10 @@ export class InviteService {
    * `GET /v1/invites/chapter-link/mine`): any member can pass the chapter's
    * link on, and the person who opens their copy sees who saved them a seat.
    * The copy is of the live link for the chapter's default invite role
-   * (`resolveInviteRoleName`), made the first time it is asked for and the
-   * same one after. Null when there is no such link to copy: none was made,
+   * (`resolveInviteRoleName`) alone, made the first time it is asked for and
+   * the same one after. Never of a link that gives other roles too (#8315):
+   * any member may pass this copy on, so it grants nothing a member couldn't
+   * already see everyone hold. Null when there is no such link to copy: none was made,
    * it expired or was turned off, or its sender can no longer grant its role
    * (the redeem would refuse it). Only an officer makes the link itself.
    */
@@ -1169,10 +1248,12 @@ export class InviteService {
     const defaultRole = roles.find((role) => role.name === defaultRoleName);
     // By the role it grants, as `createChapterLink` finds a role's link: the
     // id when the link carries one, its stored name otherwise (#7613).
-    const parent = live.find((link) =>
-      link.role_id
-        ? link.role_id === defaultRole?.id
-        : link.role === defaultRoleName,
+    const parent = live.find(
+      (link) =>
+        (link.extra_role_ids ?? []).length === 0 &&
+        (link.role_id
+          ? link.role_id === defaultRole?.id
+          : link.role === defaultRoleName),
     );
     if (!parent) return null;
     const { role, refusal } = await this.resolveRedeemRoles(parent);
@@ -1264,7 +1345,7 @@ export class InviteService {
     refused: boolean;
     locked: boolean;
   } | null> {
-    const [chapter, inviter, { role, refused }] = await Promise.all([
+    const [chapter, inviter, { role, extras, refused }] = await Promise.all([
       this.chapterRepo.findById(invite.chapter_id),
       this.userRepo.findById(invite.created_by),
       this.resolveRedeemRole(invite),
@@ -1277,6 +1358,7 @@ export class InviteService {
       accent_color: chapter.accent_color,
       invited_by: inviter?.display_name ?? null,
       role: shownInviteRole(role),
+      extra_roles: extras.map((extra) => extra.name),
       expires_at: invite.expires_at,
     };
     return { preview, refused, locked: isSubscriptionHardLocked(chapter) };
@@ -1863,6 +1945,109 @@ function existingInviteRole(context: RankContext, roleName: string): Role {
 }
 
 /**
+ * The other roles a new invite gives beside `primary` (#8315), from the names
+ * the caller sent: deduplicated, at most {@link MAX_INVITE_EXTRA_ROLES}, each
+ * one of the chapter's roles (400 `invite.role_unknown`, as for the invite's
+ * own role), never Everyone, a base role or `primary` itself (400
+ * `invite.extra_role_invalid`), and within the caller's reach as the invite's
+ * own role must be (403, `inviteRefusal`).
+ */
+function resolveExtraRoles(
+  context: RankContext,
+  primary: Role,
+  requested: readonly string[] | undefined,
+): Role[] {
+  if (!requested || requested.length === 0) return [];
+  const names = [...new Set(requested.map((name) => name.trim()))];
+  if (names.length > MAX_INVITE_EXTRA_ROLES) {
+    throw new InvalidInputError({
+      code: 'invite.extra_roles_too_many',
+      message: `An invite can give at most ${MAX_INVITE_EXTRA_ROLES} roles beside its own.`,
+    });
+  }
+  return names.map((name) => {
+    const role = existingInviteRole(context, name);
+    const refusal = extraRoleRefusal(context, role, primary);
+    if (refusal?.kind === 'invalid') {
+      throw new InvalidInputError({
+        code: 'invite.extra_role_invalid',
+        message: refusal.message,
+      });
+    }
+    if (refusal) throw new NotAllowedError(refusal.message);
+    return role;
+  });
+}
+
+/**
+ * The chapter's roles among `invite`'s other roles (#8315), in the chapter's
+ * own role order (a link stores them sorted by id), each once. An id that
+ * names no role in this read (a role deleted since) is left out. Ids compare
+ * lower-cased, as the guard's do.
+ */
+function extraRolesIn(
+  context: RankContext,
+  invite: Pick<Invite, 'extra_role_ids'>,
+): Role[] {
+  const ids = new Set(
+    (invite.extra_role_ids ?? []).map((id) => id.toLowerCase()),
+  );
+  return context.roles.filter((role) => ids.has(role.id.toLowerCase()));
+}
+
+/** Whether two lists of role ids hold the same ids, in any order. */
+function sameIds(
+  left: readonly string[] | null | undefined,
+  right: readonly string[],
+): boolean {
+  const a = new Set((left ?? []).map((id) => id.toLowerCase()));
+  const b = new Set(right.map((id) => id.toLowerCase()));
+  return a.size === b.size && [...a].every((id) => b.has(id));
+}
+
+/**
+ * The other roles a redeem grants (#8315): those of {@link extraRolesIn} that
+ * still pass the create rule (`extraRoleRefusal`) against `context`, the
+ * sender's reach now, beside the invite's own role as the redeem resolves it.
+ */
+function grantedExtraRoles(
+  context: RankContext,
+  invite: Pick<Invite, 'extra_role_ids'>,
+  primary: Role | undefined,
+): Role[] {
+  return extraRolesIn(context, invite).filter(
+    (role) => extraRoleRefusal(context, role, primary) === null,
+  );
+}
+
+/** A just-made invite as the lists show it, with its other roles' names. */
+function withExtraNames(invite: Invite, extras: readonly Role[]): ListedInvite {
+  return { ...invite, extra_roles: extras.map((role) => role.name) };
+}
+
+/**
+ * `invite` as a list shows it: its role's current name (#7613) and its other
+ * roles' current names (#8315), leaving out one the redeem drops whoever
+ * sent it (deleted, Everyone, a base role, the invite's own role, or one
+ * carrying `*`). So the list never names a role joining won't give, and
+ * "Send again", which sends these names back, never asks for one the create
+ * refuses.
+ */
+function listedIn(context: RankContext, invite: Invite): ListedInvite {
+  const primary = inviteRoleIn(context, invite) ?? everyoneRoleOf(context);
+  return {
+    ...withCurrentRoleName(context, invite),
+    extra_roles: extraRolesIn(context, invite)
+      .filter((role) => {
+        if (role.permissions.includes(WILDCARD)) return false;
+        const refusal = extraRoleRefusal(context, role, primary);
+        return refusal === null || refusal.kind === 'reach';
+      })
+      .map((role) => role.name),
+  };
+}
+
+/**
  * The role an invite card or email names for an invite granting `role`.
  * Joining with only the Everyone role (#4191) joins as nobody in particular,
  * so it, like no role at all, is named as none.
@@ -1936,17 +2121,33 @@ function redeemedRole(
 /**
  * Whether the caller in `context` may see, copy and revoke an invite
  * (`InviteService.inviteVisibility`): a `*` holder any, anyone else one whose
- * redeem grants a role they could invite someone into.
+ * redeem grants only roles they could invite someone into: its own role, and
+ * each of its other roles the redeem would grant (#8315). Copying a link
+ * hands out everything it gives, so an officer never gets a link carrying a
+ * role above them. An other role the redeem drops whoever sent it (Everyone,
+ * a base role, the invite's own role, one carrying `*`) hides nothing.
  */
 function visibilityIn(context: RankContext): (invite: Invite) => boolean {
   if (context.reach.wildcard) return () => true;
   const visibleByRole = new Map<string, boolean>();
   return (invite) => {
-    // Keyed as `inviteRoleIn` resolves: by id when the invite has one.
-    const key = invite.role_id ? `id:${invite.role_id}` : `name:${invite.role}`;
+    // Keyed as `inviteRoleIn` resolves: by id when the invite has one, then
+    // by its other roles.
+    const extras = [...(invite.extra_role_ids ?? [])].sort().join(',');
+    const key = `${invite.role_id ? `id:${invite.role_id}` : `name:${invite.role}`}|${extras}`;
     let visible = visibleByRole.get(key);
     if (visible === undefined) {
-      visible = inviteRefusal(context, redeemedRole(context, invite)) === null;
+      const primary = inviteRoleIn(context, invite) ?? everyoneRoleOf(context);
+      visible =
+        inviteRefusal(context, redeemedRole(context, invite)) === null &&
+        extraRolesIn(context, invite).every((role) => {
+          const refusal = extraRoleRefusal(context, role, primary);
+          return (
+            refusal === null ||
+            refusal.kind === 'invalid' ||
+            role.permissions.includes(WILDCARD)
+          );
+        });
       visibleByRole.set(key, visible);
     }
     return visible;

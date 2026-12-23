@@ -9,9 +9,10 @@ import {
 import { InviteDialog } from "./invite-dialog";
 
 /**
- * Inviting (R15Directory, #6454 3D4): addresses become chips, a bad one
- * holds Send and says why, Send names how many and the role, and the
- * chapter's link is the other way in.
+ * Inviting (R15Directory, #6454 3D4; #8315): addresses become chips, a bad
+ * one holds Send and says why, Send names how many, Joins as picks a base
+ * role and other roles, and the chapter's link that grants those roles is
+ * the other way in.
  */
 
 const state = vi.hoisted(() => ({
@@ -26,20 +27,29 @@ vi.mock("../ui/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
 }));
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
-  useInviteRoleChoices: () => ({
-    choices: [
-      { id: "nm", name: "New Member", label: "New Member" },
-      { id: "act", name: "Actives", label: "Actives" },
-    ],
+vi.mock("@repo/hooks/invite-role-choices", async (importOriginal) => {
+  const NM = { id: "nm", name: "New Member", label: "New Member" };
+  const ACT = { id: "act", name: "Actives", label: "Actives" };
+  const SC = { id: "sc", name: "Social Chair", label: "Social Chair" };
+  const EV = { id: "ev", name: "Everyone", label: "No role" };
+  const roles = {
+    choices: [EV, ACT, NM, SC],
     defaultRole: "New Member",
-  }),
-  useEmailInvites: () => ({ mutate: state.send, isPending: false }),
-}));
-// The link row's reads sit past the barrel (`use-invite-link`).
+    everyone: EV,
+    bases: [NM, ACT],
+    extras: [SC],
+  };
+  return {
+    ...(await importOriginal<
+      typeof import("@repo/hooks/invite-role-choices")
+    >()),
+    useInviteRoleChoices: () => roles,
+  };
+});
+// The draft's writes and the link row's reads sit past the barrel.
 vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-invites")>()),
+  useEmailInvites: () => ({ mutate: state.send, isPending: false }),
   useChapterLinks: () => ({
     data: { links: state.links, defaultRole: "New Member" },
   }),
@@ -67,7 +77,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("InviteDialog", () => {
-  it("turns typed addresses into chips and sends them at the role picked", async () => {
+  it("turns typed addresses into chips and sends them at the default role", async () => {
     open();
     expect(
       screen.getByRole("dialog", { name: "Invite to Northfield" }),
@@ -77,11 +87,44 @@ describe("InviteDialog", () => {
     expect(
       screen.getByRole("button", { name: "Remove owen@example.edu" }),
     ).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Send 2" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Send 2 invites" }),
+    );
     expect(state.send).toHaveBeenCalledWith(
       {
         role: "New Member",
+        extraRoles: [],
         emails: ["owen@example.edu", "marcus@example.edu"],
+      },
+      expect.anything(),
+    );
+  });
+
+  it("picks a base role and other roles in the dialog's place, and sends with them all", async () => {
+    open();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Joins as, New Member" }),
+    );
+    await userEvent.click(screen.getByRole("radio", { name: "Actives" }));
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Social Chair" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(
+      screen.getByRole("button", { name: "Joins as, Actives, Social Chair" }),
+    ).toBeInTheDocument();
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Email addresses" }),
+      "owen@example.edu ",
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Send 1 invite" }),
+    );
+    expect(state.send).toHaveBeenCalledWith(
+      {
+        role: "Actives",
+        extraRoles: ["Social Chair"],
+        emails: ["owen@example.edu"],
       },
       expect.anything(),
     );
@@ -98,15 +141,29 @@ describe("InviteDialog", () => {
     expect(state.send).not.toHaveBeenCalled();
   });
 
-  it("offers Make a link when the role has none, and Copy link when it does", async () => {
+  it("offers Make a link when no link grants these roles, and Copy when one does", async () => {
+    state.links = [
+      {
+        id: "l0",
+        role: "New Member",
+        extraRoles: ["Social Chair"],
+        status: "pending",
+        token: "other",
+        expires_at: "2026-12-07T12:00:00Z",
+      },
+    ];
     open();
     await userEvent.click(screen.getByRole("button", { name: "Make a link" }));
-    expect(state.makeLink).toHaveBeenCalledWith({ role: "New Member" });
+    expect(state.makeLink).toHaveBeenCalledWith({
+      role: "New Member",
+      extraRoles: [],
+    });
     cleanup();
     state.links = [
       {
         id: "l1",
         role: "New Member",
+        extraRoles: [],
         status: "pending",
         token: "tok",
         expires_at: "2026-12-07T12:00:00Z",
@@ -116,7 +173,9 @@ describe("InviteDialog", () => {
     expect(
       screen.getByRole("button", { name: "Copy the link" }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/New Member · Works until/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Joins as New Member · Works until/),
+    ).toBeInTheDocument();
   });
 
   it("copies the link that Make a link makes, and the button says how it went (#8554)", async () => {
@@ -229,7 +288,9 @@ describe("InviteDialog", () => {
       screen.getByRole("textbox", { name: "Email addresses" }),
       "owen@example.edu ",
     );
-    await userEvent.click(screen.getByRole("button", { name: "Send 1" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Send 1 invite" }),
+    );
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(
       screen.queryByRole("dialog", { name: "Discard your changes?" }),
@@ -251,14 +312,17 @@ describe("InviteDialog", () => {
       />,
     );
     expect(
-      screen.getByRole("button", { name: /As Actives/ }),
+      screen.getByRole("button", { name: "Joins as, Actives" }),
     ).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Send 1" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Send 1 invite" }),
+    );
     expect(state.send).toHaveBeenCalledWith(
       {
         role: "Actives",
+        extraRoles: [],
         emails: ["oscar@example.edu"],
-        rush_candidate_id: "p1",
+        rushCandidateId: "p1",
       },
       expect.anything(),
     );
@@ -302,7 +366,8 @@ describe("InviteDialog", () => {
     ).toBeInTheDocument();
     expect(state.makeOwnLink).toHaveBeenCalledWith({
       role: "New Member",
-      rush_candidate_id: "p1",
+      extraRoles: [],
+      rushCandidateId: "p1",
     });
     expect(state.makeLink).not.toHaveBeenCalled();
     expect(write).toHaveBeenCalledWith(
@@ -344,7 +409,7 @@ describe("InviteDialog", () => {
       />,
     );
     expect(
-      screen.getByRole("button", { name: /As New Member/ }),
+      screen.getByRole("button", { name: "Joins as, New Member" }),
     ).toBeInTheDocument();
     expect(
       screen.getByPlaceholderText(RUSH_INVITE_ADDRESS_HINT),

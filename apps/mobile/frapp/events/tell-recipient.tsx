@@ -42,7 +42,7 @@ export function TellRecipientChip({
   return (
     <>
       <PickerPill
-        size="chip"
+        size="small"
         label={MINUTES_DRAFT_COPY.tellTo(row.message)}
         shown={shown}
         placeholder={MINUTES_DRAFT_COPY.pickWhoToTell}
