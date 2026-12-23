@@ -100,6 +100,7 @@ describeIntegration("An organizer's attendance marks under concurrency", () => {
       checkInTime: null,
       absentWhenCleared: false,
       keepOthersAbsent: false,
+      studyMinutes: null,
     });
 
   const allHere = (userIds: string[]) =>
@@ -111,6 +112,7 @@ describeIntegration("An organizer's attendance marks under concurrency", () => {
       pointValue: 10,
       eventName: 'Chapter',
       checkInTime: null,
+      studyMinutes: null,
     });
 
   async function earned(userId: string): Promise<number> {

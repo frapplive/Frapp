@@ -27,7 +27,8 @@ import { buildPollMessage } from "./polls";
  *
  * Since #7627 the two shells differ where Paul asked them to: the phone's
  * box stacks into two rows while the member writes and offers the camera
- * and the mic, and web's stays one row with neither. So the box and its
+ * and the mic, and web's has neither and stays one row unless it is too
+ * narrow for one (#8151; its own spec draws that). So the box and its
  * shape are written out per surface, and `inputFor` adds what a surface
  * offers to a state's input. A state only one surface can reach (the phone
  * listening) names it in `only`.
@@ -46,7 +47,10 @@ export const COMPOSER_SIZED_PARTS = {
   box: "height",
 } as const;
 
-/** What each surface's shell hands the model, whatever the state. */
+/**
+ * What each surface's shell hands the model, whatever the state. Web's is a
+ * box with room for one row.
+ */
 export const COMPOSER_SURFACES: Record<
   ComposerSurface,
   Pick<ComposerInput, "stacks" | "offers">
@@ -63,13 +67,15 @@ export type ComposerState = {
   only?: ComposerSurface;
   expect: {
     parts: readonly ComposerPart[];
+    /** What is replied to, changed, forwarded or posted sits at the box's top. */
+    quote?: true;
     /** The photos waiting sit in a row at the top of the box. */
     uploads?: true;
     /** A card waits inside the box, over the words. */
     card?: true;
     /** The box's parts start to end on each surface (stacked: the field first). */
     box: Record<ComposerSurface, readonly ComposerBoxPart[]>;
-    /** The phone's shape; web's is always one row. */
+    /** The phone's shape; web's, with room, is one row. */
     shape: ComposerShape;
     send: "ready" | "off";
     press: SendPress;
@@ -303,10 +309,44 @@ export const COMPOSER_STATES: readonly ComposerState[] = [
     },
   ),
   state(
+    "replying",
+    { text: W.typed, target: "reply" },
+    {
+      parts: ["box"],
+      quote: true,
+      box: {
+        web: ["plus", "field", "send"],
+        phone: ["field", "plus", "mic", "send"],
+      },
+      shape: "stacked",
+      send: "ready",
+      press: "send",
+      glyph: "send",
+    },
+  ),
+  state(
+    "replying with a photo",
+    { text: W.typed, target: "reply", files: 1, uploading: true },
+    {
+      parts: ["box"],
+      quote: true,
+      uploads: true,
+      box: {
+        web: ["plus", "field", "send"],
+        phone: ["field", "plus", "mic", "send"],
+      },
+      shape: "stacked",
+      send: "off",
+      press: "say",
+      glyph: "send",
+    },
+  ),
+  state(
     "editing",
     { text: W.edited, target: "edit" },
     {
-      parts: ["target", "box"],
+      parts: ["box"],
+      quote: true,
       box: { web: ["field", "send"], phone: ["field", "mic", "send"] },
       shape: "stacked",
       send: "ready",
@@ -318,7 +358,8 @@ export const COMPOSER_STATES: readonly ComposerState[] = [
     "forward waiting",
     { target: "forward" },
     {
-      parts: ["target", "box"],
+      parts: ["box"],
+      quote: true,
       box: { web: ["field", "send"], phone: ["field", "send"] },
       shape: "stacked",
       send: "ready",
@@ -330,7 +371,8 @@ export const COMPOSER_STATES: readonly ComposerState[] = [
     "answer waiting to post",
     { target: "ask" },
     {
-      parts: ["target", "box"],
+      parts: ["box"],
+      quote: true,
       box: { web: ["field", "send"], phone: ["field", "send"] },
       shape: "stacked",
       send: "ready",

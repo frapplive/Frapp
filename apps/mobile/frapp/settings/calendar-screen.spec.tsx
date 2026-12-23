@@ -9,6 +9,8 @@ const state = vi.hoisted(() => ({
   save: vi.fn(async () => true),
   remove: vi.fn(async () => true),
   offline: false,
+  hoursOn: true,
+  set: vi.fn(),
 }));
 
 // The chapter's word for points (#7551): "points" unless a test sets its own.
@@ -72,9 +74,19 @@ vi.mock("@repo/hooks", async () => {
         full: false,
       };
     },
-    useEventTypeForm: ({ type }: { type: { name: string } | null }) => ({
-      draft: { name: type?.name ?? "", points: "0", required: false },
-      set: vi.fn(),
+    useEventTypeForm: ({
+      type,
+    }: {
+      type: { name: string; counts_study_hours?: boolean } | null;
+    }) => ({
+      draft: {
+        name: type?.name ?? "",
+        points: "0",
+        required: false,
+        study: type?.counts_study_hours ?? false,
+      },
+      set: state.set,
+      hoursOn: state.hoursOn,
       unmet: type ? null : "Give the type a name.",
       nameMax: 60,
       saving: false,
@@ -110,6 +122,7 @@ describe("the phone's Chapter › Calendar", () => {
     state.types = [SOCIAL];
     state.failed = false;
     state.offline = false;
+    state.hoursOn = true;
     pointWords.current = { point: "point", points: "points" };
   });
   afterEach(() => {
@@ -183,6 +196,34 @@ describe("the phone's Chapter › Calendar", () => {
     await press("Social");
     await press("Save");
     expect(state.save).toHaveBeenCalled();
+  });
+
+  it("sets whether a type counts as study hours, where the chapter keeps hours (#8758)", async () => {
+    state.types = [
+      SOCIAL,
+      { ...SOCIAL, id: "t3", name: "Library", counts_study_hours: true },
+    ];
+    const label = "Counts as study hours";
+    const study = () =>
+      tree!.root.findAll(
+        (node) =>
+          node.props.accessibilityLabel === label &&
+          typeof node.props.onValueChange === "function",
+      )[0];
+    await draw(<CalendarEventTypesScreen />);
+    await press("Library");
+    expect(study()!.props.value).toBe(true);
+    act(() => tree!.unmount());
+    await draw(<CalendarEventTypesScreen />);
+    await press("Social");
+    expect(study()!.props.value).toBe(false);
+    await act(async () => study()!.props.onValueChange(true));
+    expect(state.set).toHaveBeenCalledWith({ study: true });
+    act(() => tree!.unmount());
+    state.hoursOn = false;
+    await draw(<CalendarEventTypesScreen />);
+    await press("Social");
+    expect(screenText(tree!)).not.toContain(label);
   });
 
   it("deletes a type only after asking", async () => {

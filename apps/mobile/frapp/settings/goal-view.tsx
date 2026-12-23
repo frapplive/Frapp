@@ -23,9 +23,9 @@ const PAGE_TITLE = featurePage("points-and-hours").title;
 /**
  * One goal of Settings › Chapter › Points and hours on the phone (3F9,
  * #7451), pushed from its tab's Goal row (`&view=goal-points`,
- * `goal-service`, `goal-study`): everyone's goal, then any role held to its
- * own, and a picker that sets another role apart. The same words and order
- * as web's `apps/web/frapp/settings/goal-view.tsx`.
+ * `goal-service`): everyone's goal, then any role held to its own, and a
+ * picker that sets another role apart. The same words and order as web's
+ * `apps/web/frapp/settings/goal-view.tsx`.
  */
 export function GoalScreen({ metric }: { metric: GoalMetric }) {
   const { isOffline } = useConnection();

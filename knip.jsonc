@@ -7,12 +7,8 @@
   "workspaces": {
     ".": {
       // Scripts run by hand, from CI workflows or from npm scripts.
-      "entry": [
-        "scripts/**/*.{mjs,cjs,js,ts}",
-        "supabase/functions/*/index.ts",
-        "supabase/functions/**/*.test.ts",
-      ],
-      "project": ["scripts/**/*.{mjs,cjs,js,ts}", "supabase/functions/**/*.ts"],
+      "entry": ["scripts/**/*.{mjs,cjs,js,ts}"],
+      "project": ["scripts/**/*.{mjs,cjs,js,ts}"],
       "ignoreDependencies": [
         // Run after `node scripts/infisical.mjs run --` in `dev:stack`, which knip doesn't parse.
         "concurrently",

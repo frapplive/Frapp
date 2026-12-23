@@ -140,14 +140,12 @@ Workflows read these from Infisical when they run, through the `infisical-secret
 | --- | --- | --- | --- |
 | `API_HEALTHCHECK_URL` | `https://api-staging.frapp.live/health` | `https://api.frapp.live/health` | Must end in `/health`: the deploy checks strip it to find the API |
 | `SUPABASE_PROJECT_REF` | set | set | Supabase dashboard → Settings → General → Reference ID. Must match `.github/environments.json` |
-| `SUPABASE_ACCESS_TOKEN` | set | set | A read-only token for that one project (below). Not the one that deploys functions |
-| `SUPABASE_FUNCTIONS_DEPLOY_TOKEN` | set | set | Deploys the Edge Functions (below). Missing, a run that has a function to deploy stops at "Check the config before anything is written" |
+| `SUPABASE_ACCESS_TOKEN` | set | set | A read-only token for that one project (below) |
 | `SUPABASE_DB_PASSWORD` | set | set | The database password. Always needed: without it the pinned CLI dies with `42501: permission denied to alter role`, an upstream bug ([supabase/cli#5091](https://github.com/supabase/cli/issues/5091)) that looks like a privilege problem |
 
-To make either token: https://supabase.com/dashboard/account/tokens → **Generate new token** → Resource access **Project** → pick the one project (`frapp-staging` or `frapp-prod`) → set the permissions → copy it into that environment.
+To make the token: https://supabase.com/dashboard/account/tokens → **Generate new token** → Resource access **Project** → pick the one project (`frapp-staging` or `frapp-prod`) → set the permission below → copy it into that environment.
 
 - `SUPABASE_ACCESS_TOKEN`: the **Read-only** preset. `supabase-quota.yml` also needs **Disk Config** and **Database** read; without one its alert reports HTTP 403.
-- `SUPABASE_FUNCTIONS_DEPLOY_TOKEN`: **Edge Functions** read-write, and nothing else.
 
 Supabase tokens expire, so note the date when you make one. Staging's current `SUPABASE_ACCESS_TOKEN` expires on 2027-09-01. Renew it before then, because staging deploys stop without it.
 
@@ -209,8 +207,6 @@ These are set for the API by the platform or the deploy. Never set them yourself
 | --- | --- | --- |
 | `DEPLOYED_GIT_COMMIT`, and its old name `RENDER_GIT_COMMIT` until [#7312](https://github.com/frapplive/Frapp/issues/7312) | The deploy | The commit `/health` reports and Sentry's release |
 | `K_SERVICE`, `K_REVISION` | Cloud Run | Knowing it runs on Cloud Run, and labelling speed data |
-
-The Edge Function `discord-attachment-copy` reads `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_SECRET_KEYS`, which Supabase gives every function.
 
 ### apps/web (Next.js — Vercel)
 

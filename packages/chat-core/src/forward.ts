@@ -93,7 +93,7 @@ export function forwardTargetLine(target: ForwardTarget): string {
 }
 
 /**
- * Whether the strip above the composer may name who wrote the waiting
+ * Whether the composer may name who wrote the waiting
  * message (#6524): never a copy the viewer's block list hides, and only
  * where there is someone to name. One rule for web and the phone.
  */

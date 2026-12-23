@@ -1930,7 +1930,7 @@ export function Conversation({
               chat.edit(messageId, text, null, mentionPicks, rolePicks)
             }
             // A failure rejects: the composer keeps what waits and the
-            // note, and says why under the field. The strip going is all a
+            // note, and says why under the field. The message leaving the box is all a
             // screen reader would otherwise get.
             onForward={async (messageId, note, mentionPicks) => {
               await pass.forward(messageId, note, mentionPicks);

@@ -150,9 +150,8 @@ export function taskQuickDues(now: Date): TaskQuickDue[] {
 
 /**
  * The edit a quick due day sends: the task form's own save
- * (`taskFormSave`), so a quick day keeps the task's time, refuses a time
- * already past and asks This task or All upcoming on a repeating copy
- * exactly as Edit does.
+ * (`taskFormSave`), so a quick day keeps the task's time and refuses a time
+ * already past, exactly as Edit does.
  */
 export function taskQuickDueSave(
   task: TaskRowModel,

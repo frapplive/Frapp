@@ -1,11 +1,6 @@
 /**
- * Whether a point is inside a zone's outline: the one check the API runs on
- * every study session and every zoned event check-in, and the one the phone
- * runs to say "You're here" before a member taps Start.
- *
- * It lives here so the server and the phone run the same code. Two copies of
- * the anti-proxy check that drift apart would have the phone promise a start
- * the server refuses.
+ * Whether a point is inside a zone's outline: the check the API runs on every
+ * event check-in with a zone (`apps/api/src/domain/utils/geofence.ts`).
  */
 
 export type OutlinePoint = { lat: number; lng: number };
@@ -57,4 +52,17 @@ export function isValidZoneOutline(zone: unknown): zone is OutlinePoint[] {
         Number.isFinite((point as OutlinePoint).lng),
     )
   );
+}
+
+const EARTH_RADIUS_M = 6_371_008.8;
+const toRad = (deg: number) => (deg * Math.PI) / 180;
+
+/** Great-circle distance between two points, in meters. */
+export function distanceMeters(a: OutlinePoint, b: OutlinePoint): number {
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(h)));
 }

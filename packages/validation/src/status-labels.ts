@@ -39,14 +39,6 @@ export const STATUS_LABELS = {
     APPROVED: "Excused",
     DECLINED: "Declined",
   },
-  /** `study_sessions.status`. */
-  studySession: {
-    ACTIVE: "Active",
-    COMPLETED: "Completed",
-    EXPIRED: "Expired",
-    PAUSED_EXPIRED: "Expired while paused",
-    LOCATION_INVALID: "Outside zone",
-  },
   /** `invoices.status`, plus the derived `OVERDUE`. */
   invoice: {
     DRAFT: "Draft",

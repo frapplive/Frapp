@@ -5,7 +5,6 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { assertOnMain, commitCount, main, plan, signedName, versionFor } from "../plan-desktop-release.mjs";
-import { trustedArtifact } from "../plan-staging-app.mjs";
 
 const FP = "0123456789abcdef";
 const OLD = "fedcba9876543210";
@@ -100,28 +99,6 @@ test("the commit count is the last page of a one-per-page history", async () => 
   await assert.rejects(
     commitCount({ sha: "a", repository: "o/r", token: "t", fetchImpl: async () => response(404, {}), sleep: async () => {} }),
     /404/,
-  );
-});
-
-test("only a live artifact from this repository's own run on main counts, newest first", async () => {
-  const artifact = (over) => ({
-    name: "n",
-    expired: false,
-    created_at: "2026-11-30T00:00:00Z",
-    workflow_run: { id: 1, head_branch: "main", repository_id: 7, head_repository_id: 7 },
-    ...over,
-  });
-  const artifacts = [
-    artifact({ workflow_run: { id: 2, head_branch: "feature", repository_id: 7, head_repository_id: 7 }, created_at: "2026-12-01T00:00:00Z" }),
-    artifact({ expired: true, created_at: "2026-12-02T00:00:00Z" }),
-    artifact({}),
-    artifact({ workflow_run: { id: 3, head_branch: "main", repository_id: 7, head_repository_id: 7 }, created_at: "2026-11-30T05:00:00Z" }),
-  ];
-  const found = await trustedArtifact({ name: "n", repository: "o/r", repositoryId: 7, token: "t", fetchImpl: async () => response(200, { artifacts }) });
-  assert.equal(found.workflow_run.id, 3);
-  assert.equal(
-    await trustedArtifact({ name: "n", repository: "o/r", repositoryId: 7, token: "t", fetchImpl: async () => response(200, { artifacts: [] }) }),
-    null,
   );
 });
 

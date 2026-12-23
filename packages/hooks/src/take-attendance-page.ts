@@ -5,17 +5,20 @@ import { useQueryClient } from "@tanstack/react-query";
 import { dayDelta, formatClockShort } from "@repo/formatting";
 import { foldForSearch } from "./channel-members";
 import { memberLabel } from "./display-names";
-import {
-  EVENT_PAGE_WORDS,
-  useEventPage,
-  type EventDetail,
-} from "./event-page";
+import { EVENT_PAGE_WORDS, useEventPage, type EventDetail } from "./event-page";
 import {
   fraternalRank,
   rollCallComparator,
   usesFraternalOrder,
   type FraternalRankMember,
 } from "./fraternal-order";
+import { durationWords } from "./profile-records";
+import { canManageStudyHours, thisStudyWeek } from "./study-hours";
+import {
+  studyMarkedHere,
+  studyMarking,
+  type StudyMarking,
+} from "./study-marking";
 import { useMembers } from "./use-members";
 import { useNow } from "./use-now";
 import { usePledgeClasses } from "./use-pledge-classes";
@@ -30,7 +33,8 @@ import {
   type AttendanceRoster,
   type AttendanceRosterRow,
 } from "./use-take-attendance";
-import { useViewerUserId } from "./use-user";
+import { useStudyHoursWeek } from "./use-study-hours";
+import { useMyPermissions, useViewerUserId } from "./use-user";
 import type { Tell } from "./use-failure-line";
 
 export { rollCallComparator } from "./fraternal-order";
@@ -57,6 +61,11 @@ export { rollCallComparator } from "./fraternal-order";
  *
  * A mark shows at once (roll call is a tap per person) and goes back if the
  * server refuses it; the write's own invalidation then re-reads what stands.
+ *
+ * At an event that counts study hours (`study` set, #8758) a row is one
+ * press, Here, which gives the whole session's hours, and the hours it gave,
+ * which can be changed or taken back; a mark that gave none shows as the mark
+ * it is (`study-marking.ts`).
  */
 
 /** The three marks an organizer gives, in the row's order. */
@@ -228,7 +237,17 @@ export interface TakeAttendancePerson {
   avatarUrl: string | null;
   /** The held choice, or `null` (unmarked, or the sweep's absent). */
   mark: TakeAttendanceMark | null;
+  /** The mark is their own check-in, which no organizer has set over. */
+  checkedIn: boolean;
   line: TakeAttendanceLine | null;
+  /**
+   * The study time their mark gave, in minutes, or `null` when it gave none:
+   * at most events, and here before a host has marked them (their own
+   * check-in gives none).
+   */
+  minutes: number | null;
+  /** "2 hours", for `minutes`. */
+  length: string | null;
   /**
    * Whether a mark can be set: false for someone the event no longer
    * invites, whose standing mark can only be cleared (the spec's rule).
@@ -236,8 +255,11 @@ export interface TakeAttendancePerson {
   invited: boolean;
 }
 
-/** The filter above the list: Everyone, or Not marked. */
-export type TakeAttendanceFilter = "everyone" | "not_marked";
+/**
+ * The filter above the list: Everyone, or Not marked; at an event that counts
+ * study hours, Everyone or Here.
+ */
+export type TakeAttendanceFilter = "everyone" | "not_marked" | "here";
 
 export interface TakeAttendanceList {
   /** Everyone, in the roll call's order. Rows never reorder on a mark. */
@@ -249,6 +271,8 @@ export interface TakeAttendanceList {
   numbered: boolean;
   /** Not marked's count: no mark, or counted absent. */
   notMarked: number;
+  /** Here's count at a study event: who a host has as here. */
+  here: number;
   /** The ids Mark all here sends: invited, with no mark. */
   markAllIds: string[];
   /** "38 here · 1 late · 1 excused · 10 not marked". */
@@ -308,7 +332,12 @@ export function takeAttendanceList(
       place: ranks?.get(row.user_id) ?? null,
       avatarUrl: row.avatar_url ?? null,
       mark: markOf(row),
+      checkedIn:
+        markOf(row) !== null && !row.marked_by && row.check_in_time !== null,
       line: takeAttendanceLine(row, viewerId, now),
+      minutes: row.study_minutes,
+      length:
+        row.study_minutes === null ? null : durationWords(row.study_minutes),
       invited: row.invited,
     };
   });
@@ -317,6 +346,7 @@ export function takeAttendanceList(
     people,
     numbered: ranks !== null,
     notMarked: unmarked.length,
+    here: people.filter(studyMarkedHere).length,
     markAllIds: unmarked
       .filter((person) => person.invited)
       .map((person) => person.userId),
@@ -329,7 +359,7 @@ export function takeAttendanceList(
  * The rows the filter shows, in the list's order. Under Not marked, `kept`
  * holds who was marked during this visit while it was picked: they stay in
  * place, marked, until the filter is picked again, so a row never leaves
- * from under the thumb.
+ * from under the thumb. Under Here, the same for who was taken off.
  */
 export function takeAttendanceShown(
   list: Pick<TakeAttendanceList, "people">,
@@ -338,7 +368,9 @@ export function takeAttendanceShown(
 ): TakeAttendancePerson[] {
   if (filter === "everyone") return list.people;
   return list.people.filter(
-    (person) => person.mark === null || kept.has(person.userId),
+    (person) =>
+      kept.has(person.userId) ||
+      (filter === "here" ? studyMarkedHere(person) : person.mark === null),
   );
 }
 
@@ -396,6 +428,10 @@ export type TakeAttendancePage =
       shown: TakeAttendancePerson[];
       /** A tap on one of a row's three choices. */
       tap: (userId: string, mark: TakeAttendanceMark) => void;
+      /** Set at an event that counts study hours, which draws its own rows. */
+      study: StudyMarking | null;
+      /** Gives someone study time (Here), or `null` to take it back. */
+      give: (userId: string, minutes: number | null) => void;
       markAllHere: () => void;
       markingAll: boolean;
     };
@@ -503,9 +539,12 @@ export function useTakeAttendancePage(
 ): TakeAttendancePage {
   const page = useEventPage(eventId);
   const viewerId = useViewerUserId();
+  const permissions = useMyPermissions();
   const now = new Date(useNow());
   const open =
-    page.status === "ready" && page.canTakeAttendance && page.phase !== "upcoming";
+    page.status === "ready" &&
+    page.canTakeAttendance &&
+    page.phase !== "upcoming";
   // The page's own read (`useEventPage` reads it under the same rule), so
   // this is one request, kept in one cache entry.
   const roster = useAttendanceRoster(eventId, { enabled: open });
@@ -519,6 +558,25 @@ export function useTakeAttendancePage(
   // Who was marked under Not marked during this visit, kept in place until
   // the filter is picked again.
   const [kept, setKept] = useState<ReadonlySet<string>>(() => new Set());
+
+  // Who owes hours the week this event is in, for a host who manages them.
+  const studyMinutes = roster.data?.study_minutes ?? null;
+  const seesOwed =
+    studyMinutes !== null && canManageStudyHours(permissions.data?.permissions);
+  const eventWeek =
+    page.status === "ready"
+      ? thisStudyWeek(new Date(page.event.start_time))
+      : "";
+  const owed = useStudyHoursWeek(eventWeek, { enabled: seesOwed });
+  // Known before the list draws, so nobody moves into the group above.
+  const owedSettled =
+    studyMinutes === null ||
+    ((permissions.data !== undefined || permissions.isError) &&
+      (!seesOwed || owed.data !== undefined || owed.isError));
+  // Drawn as one list because that read failed, it stays one list, though a
+  // mark reads it again: the rows would regroup under the thumb.
+  const [oneList, setOneList] = useState(false);
+  if (seesOwed && owed.isError && !owed.data && !oneList) setOneList(true);
 
   const orderSettled =
     (members.data !== undefined || members.isError) &&
@@ -581,31 +639,40 @@ export function useTakeAttendancePage(
   }
   // The order waits for its reads (they are the Directory's, usually kept),
   // so the list never reshuffles under a thumb; a failed one reads by name.
-  if (!orderSettled || !list) return { status: "loading" };
+  if (!orderSettled || !owedSettled || !list) return { status: "loading" };
 
-  const tap = (userId: string, tapped: TakeAttendanceMark) => {
+  const send = (
+    userId: string,
+    status: AttendanceMark,
+    minutes: number | null,
+  ) => {
     const current = shown.rows.find((row) => row.user_id === userId);
-    if (!current) return;
-    const status = nextMark(markOf(current), tapped);
     // Someone the event no longer invites can only be cleared.
-    if (!current.invited && status !== null) return;
+    if (!current || (!current.invited && status !== null)) return;
     const change: Partial<AttendanceRosterRow> =
       status === null
-        ? { status: null, marked_by: null, marked_by_name: null, marked_at: null }
+        ? {
+            status: null,
+            marked_by: null,
+            marked_by_name: null,
+            marked_at: null,
+            study_minutes: null,
+          }
         : {
             status,
             marked_by: viewerId,
             marked_by_name: null,
             marked_at: new Date().toISOString(),
+            study_minutes: minutes,
           };
-    if (filter === "not_marked" && !kept.has(userId)) {
+    if (filter !== "everyone" && !kept.has(userId)) {
       setKept(new Set([...kept, userId]));
     }
     const token = marks.start([userId], change);
     // `mutateAsync`, not `mutate`'s own callbacks: those run only for the
     // latest call, so a tap that fails after a later one would never go back.
     setMark
-      .mutateAsync({ eventId, userId, status })
+      .mutateAsync({ eventId, userId, status, minutes })
       .then((row) => marks.succeed(token, new Map([[userId, row]])))
       .catch((error: unknown) => {
         marks.fail(token);
@@ -614,6 +681,11 @@ export function useTakeAttendancePage(
           "failed",
         );
       });
+  };
+
+  const tap = (userId: string, tapped: TakeAttendanceMark) => {
+    const current = shown.rows.find((row) => row.user_id === userId);
+    if (current) send(userId, nextMark(markOf(current), tapped), null);
   };
 
   const markAllHere = () => {
@@ -670,6 +742,23 @@ export function useTakeAttendancePage(
     },
     shown: takeAttendanceShown(list, filter, kept),
     tap,
+    study:
+      studyMinutes === null
+        ? null
+        : studyMarking(
+            studyMinutes,
+            (seesOwed && !oneList && owed.data) || null,
+            eventWeek === thisStudyWeek(now),
+            now,
+          ),
+    give: (userId, minutes) => {
+      if (minutes === null) return send(userId, null, null);
+      // How long someone was here doesn't say they came on time.
+      const late = shown.rows.some(
+        (row) => row.user_id === userId && row.status === "LATE",
+      );
+      send(userId, late ? "LATE" : "PRESENT", minutes);
+    },
     markAllHere,
     markingAll,
   };

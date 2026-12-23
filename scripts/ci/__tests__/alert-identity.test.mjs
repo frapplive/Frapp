@@ -11,7 +11,6 @@ import {
   raiseAlert,
   resolveAlert,
 } from "../lib/alert-issue.mjs";
-import * as apiWatchAlert from "../api-watch-alert.mjs";
 import * as checkMigrationDrift from "../check-migration-drift.mjs";
 import * as clockAheadTests from "../clock-ahead-tests.mjs";
 import * as deployAlert from "../deploy-alert.mjs";
@@ -61,7 +60,6 @@ function codeLines(source) {
 // serve two workflows from one table, and sentry-sourcemaps-alert.mjs one alert
 // per project and environment.
 const FLAT = {
-  "api-watch-alert": apiWatchAlert,
   "check-migration-drift": checkMigrationDrift,
   "clock-ahead-tests": clockAheadTests,
   "deploy-on-merge": deployOnMerge,
@@ -83,7 +81,7 @@ const ALERTS = [
     script: "deploy-alert",
     alert: config.alert,
   })),
-  // One alert per app release workflow: Staging app and Deploy production's.
+  // One alert per app release workflow: Desktop release and Deploy production's.
   ...Object.values(mobileReleaseAlert.ALERT_CONFIGS).map((config) => ({
     name: `mobile-release-alert:${config.name}`,
     script: "mobile-release-alert",

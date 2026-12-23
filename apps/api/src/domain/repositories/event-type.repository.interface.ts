@@ -21,7 +21,12 @@ export interface IEventTypeRepository {
     data: Partial<
       Pick<
         EventType,
-        'name' | 'point_value' | 'is_mandatory' | 'color' | 'color_key'
+        | 'name'
+        | 'point_value'
+        | 'is_mandatory'
+        | 'color'
+        | 'color_key'
+        | 'counts_study_hours'
       >
     >,
   ): Promise<EventType | null | undefined>;

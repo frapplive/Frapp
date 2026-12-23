@@ -146,12 +146,15 @@ export function ViewHead({
   title,
   lead,
   menu,
+  action,
 }: {
   backTo: string;
   onBack: () => void;
   title?: string;
   lead?: ReactNode;
   menu?: readonly MenuEntry[];
+  /** The view's one worded action, at the title's right: "Add people". */
+  action?: ReactNode;
 }) {
   return (
     <div className="fr:flex fr:flex-col fr:gap-2">
@@ -178,6 +181,7 @@ export function ViewHead({
               size="small"
             />
           ) : null}
+          {action}
         </div>
       ) : null}
     </div>

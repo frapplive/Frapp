@@ -123,6 +123,7 @@ describe('AttendanceService', () => {
       checkInAtomic: jest.fn(),
       rollCallCheckInAtomic: jest.fn(),
       undoRollCallCheckIn: jest.fn(),
+      anyStudyMinutes: jest.fn(),
       setMarkAtomic: jest.fn(),
       markHereAtomic: jest.fn(),
     };
@@ -1352,9 +1353,41 @@ describe('AttendanceService', () => {
         excuse_reason: 'Family emergency',
         marked_by: 'admin-1',
         marked_at: expect.any(String),
+        // Someone excused has no study time to keep (#8758).
+        study_minutes: null,
       });
       expect(result).toEqual(updated);
     });
+
+    it.each([
+      ['PRESENT', true],
+      ['LATE', true],
+      ['ABSENT', false],
+    ] as const)(
+      'a change to %s keeps the study time a host gave: %s',
+      async (status, kept) => {
+        mockEventRepo.findById.mockResolvedValue(baseEvent);
+        mockAttendanceRepo.findByEventAndUser.mockResolvedValue({
+          ...baseAttendance,
+          study_minutes: 90,
+        });
+        mockAttendanceRepo.update.mockResolvedValue(baseAttendance);
+
+        await service.updateStatus(
+          'evt-1',
+          'user-1',
+          'ch-1',
+          status,
+          null,
+          'admin-1',
+        );
+
+        const [, patch] = mockAttendanceRepo.update.mock.calls[0];
+        // Left out of the write, it stands; null takes it away.
+        expect('study_minutes' in patch).toBe(!kept);
+        if (!kept) expect(patch.study_minutes).toBeNull();
+      },
+    );
 
     it('should throw NotFoundException when event does not exist', async () => {
       mockEventRepo.findById.mockResolvedValue(null);

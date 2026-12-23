@@ -2,6 +2,7 @@ import { CHAPTER_DOCUMENT_REPOSITORY } from '#domain/repositories/chapter-docume
 import { FrappLinkChecker } from '../../src/application/services/frapp-link/frapp-link-checker.service';
 import { frappLinkRepoMocks } from './frapp-link-repos.fixture';
 import { Test, TestingModule } from '@nestjs/testing';
+import { ATTENDANCE_REPOSITORY } from '#domain/repositories/attendance.repository.interface';
 import { EVENT_REPOSITORY } from '#domain/repositories/event.repository.interface';
 import type { IEventRepository } from '#domain/repositories/event.repository.interface';
 import type { Event } from '#domain/entities/event.entity';
@@ -121,12 +122,12 @@ export async function createEventServiceFixture() {
   const mockRbacService: {
     memberHasAnyPermission: jest.Mock;
     getAlumniRoleId: jest.Mock;
-    findUserIdsWithPermissions: jest.Mock;
+    findUserIdsWithAnyPermissions: jest.Mock;
   } = {
     memberHasAnyPermission: jest.fn().mockResolvedValue(false),
     getAlumniRoleId: jest.fn().mockResolvedValue(null),
     // Someone in the chapter can edit events, as in nearly every chapter.
-    findUserIdsWithPermissions: jest.fn().mockResolvedValue(['officer-1']),
+    findUserIdsWithAnyPermissions: jest.fn().mockResolvedValue(['officer-1']),
   };
 
   // Every type id a test sends is one of the chapter's unless it says not.
@@ -140,6 +141,7 @@ export async function createEventServiceFixture() {
       is_mandatory: true,
       color: null,
       color_key: 'amber',
+      counts_study_hours: false,
       position: 1,
       created_at: '2026-11-11T00:00:00.000Z',
       updated_at: '2026-11-11T00:00:00.000Z',
@@ -147,6 +149,11 @@ export async function createEventServiceFixture() {
     create: jest.fn(),
     update: jest.fn(),
     delete: jest.fn(),
+  };
+
+  // Nobody has study hours from an event unless a test says so (#8758).
+  const mockAttendanceRepo: { anyStudyMinutes: jest.Mock } = {
+    anyStudyMinutes: jest.fn().mockResolvedValue(false),
   };
 
   // No officer's screen is live unless a test says so (#4808).
@@ -172,6 +179,7 @@ export async function createEventServiceFixture() {
       EventTypeService,
       { provide: EVENT_TYPE_REPOSITORY, useValue: mockEventTypeRepo },
       { provide: EVENT_REPOSITORY, useValue: mockEventRepo },
+      { provide: ATTENDANCE_REPOSITORY, useValue: mockAttendanceRepo },
       { provide: NotificationService, useValue: mockNotificationService },
       { provide: USER_REPOSITORY, useValue: mockUserRepo },
       { provide: MEMBER_REPOSITORY, useValue: mockMemberRepo },
@@ -187,6 +195,7 @@ export async function createEventServiceFixture() {
   return {
     service: module.get(EventService),
     mockEventRepo,
+    mockAttendanceRepo,
     mockNotificationService,
     mockUserRepo,
     mockMemberRepo,

@@ -22,7 +22,6 @@ import { NotificationService } from './notification.service';
 import { NotificationActionService } from './notification-action.service';
 import { RbacService } from './rbac.service';
 import { ReleaseRingService } from './release-ring.service';
-import { StudyService } from './study.service';
 import { UserService } from './user.service';
 
 /** Who the sections are read for: the guarded caller and chapter. */
@@ -64,7 +63,6 @@ function sectionReaders(s: {
   backgrounds: ChatBackgroundService;
   blocks: ChatBlockService;
   events: EventService;
-  geofences: StudyService;
   documents: ChapterDocumentService;
 }) {
   return {
@@ -135,8 +133,11 @@ function sectionReaders(s: {
     /** `GET /v1/events` */
     events: ({ userId, chapterId }: Caller) =>
       s.events.findByChapter(chapterId, userId),
-    /** `GET /v1/geofences` */
-    geofences: ({ chapterId }: Caller) => s.geofences.listGeofences(chapterId),
+    /**
+     * Retired with study zones (#8758): always empty, for the mobile builds
+     * in the stores that still ask (`StudyZoneController`).
+     */
+    geofences: () => Promise.resolve([]),
     /** `GET /v1/documents` with no folder or search */
     documents: ({ userId, chapterId }: Caller) =>
       s.documents.findByChapter(chapterId, userId, undefined),
@@ -232,7 +233,7 @@ export const BOOTSTRAP_SECTION_PARTS: Record<
   bookmarks: [],
   roles: ['people'],
   events: ['events', 'people'],
-  geofences: ['geofences'],
+  geofences: [],
   // Its own function reads the list (#7606).
   documents: [],
   documents_any: ['files', 'people'],
@@ -342,7 +343,6 @@ export class BootstrapService {
     backgrounds: ChatBackgroundService,
     blocks: ChatBlockService,
     events: EventService,
-    geofences: StudyService,
     documents: ChapterDocumentService,
   ) {
     this.readers = sectionReaders({
@@ -364,7 +364,6 @@ export class BootstrapService {
       backgrounds,
       blocks,
       events,
-      geofences,
       documents,
     });
   }

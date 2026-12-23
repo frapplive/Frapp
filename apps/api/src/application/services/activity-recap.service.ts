@@ -1,19 +1,17 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { isModuleEnabled } from '@repo/validation';
+import { addIsoDays } from '@repo/formatting';
+import { FALLBACK_TIME_ZONE, isModuleEnabled } from '@repo/validation';
 import { ATTENDANCE_REPOSITORY } from '#domain/repositories/attendance.repository.interface';
 import type { IAttendanceRepository } from '#domain/repositories/attendance.repository.interface';
 import { TaskStatus } from '#domain/entities/task.entity';
 import { LIST_QUERY_LIMIT_MAX } from '#domain/constants/list-query-limits';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
-import {
-  defaultWeekStart,
-  endedStudyMinutes,
-} from './activity-standing.service';
+import { defaultWeekStart } from './activity-standing.service';
 import { EventService } from './event.service';
 import type { EnabledModules } from './module-gate';
 import { PointsService } from './points.service';
 import { ServiceEntryService } from './service-entry.service';
-import { StudyService } from './study.service';
+import { StudyHoursService } from './study-hours.service';
 import { TaskService } from './task.service';
 
 /** The parts of the recap, as `unavailable` names them. */
@@ -45,7 +43,7 @@ export interface ActivityRecap {
   points: number | null;
   /** Service minutes logged for that week's days, not rejected. Hours off: `null`. */
   service_minutes: number | null;
-  /** Minutes from study sessions that started that week and ended. Hours off: `null`. */
+  /** Study minutes that counted that week. Hours off: `null`. */
   study_minutes: number | null;
   unavailable: RecapPart[];
 }
@@ -70,11 +68,6 @@ const isoDay = (at: Date) => at.toISOString().slice(0, 10);
  */
 function calendarDay(localMidnight: Date): string {
   return isoDay(new Date(localMidnight.getTime() + DAY_MS / 2));
-}
-
-/** `YYYY-MM-DD` plus `days`. */
-function addDays(day: string, days: number): string {
-  return isoDay(new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS));
 }
 
 /**
@@ -123,7 +116,7 @@ export class ActivityRecapService {
     private readonly eventService: EventService,
     private readonly pointsService: PointsService,
     private readonly serviceEntryService: ServiceEntryService,
-    private readonly studyService: StudyService,
+    private readonly studyHours: StudyHoursService,
     @Inject(ATTENDANCE_REPOSITORY)
     private readonly attendanceRepo: IAttendanceRepository,
   ) {}
@@ -136,6 +129,8 @@ export class ActivityRecapService {
       weekStart?: Date;
       lastWeekStart?: Date;
       firstDay?: string;
+      /** The client's, for study at an event set by day. */
+      timeZone?: string;
       now?: Date;
     } = {},
   ): Promise<ActivityRecap> {
@@ -182,7 +177,13 @@ export class ActivityRecapService {
         part('service', 'hours', () =>
           this.readService(chapterId, userId, window),
         ),
-        part('study', 'hours', () => this.readStudy(chapterId, userId, window)),
+        part('study', 'hours', () =>
+          this.studyHours.minutesIn(chapterId, userId, {
+            from: window.start,
+            to: window.end,
+            timeZone: options.timeZone ?? FALLBACK_TIME_ZONE,
+          }),
+        ),
       ]);
 
     return {
@@ -284,7 +285,7 @@ export class ActivityRecapService {
     { firstDay }: Window,
   ): Promise<number> {
     const startDate = firstDay;
-    const endDate = addDays(firstDay, 6);
+    const endDate = addIsoDays(firstDay, 6);
     const entries = await this.serviceEntryService.findByChapterFiltered(
       chapterId,
       { userId, startDate, endDate },
@@ -296,20 +297,6 @@ export class ActivityRecapService {
           (entry.status === 'APPROVED' || entry.status === 'PENDING'),
       )
       .reduce((sum, entry) => sum + entry.duration_minutes, 0);
-  }
-
-  /** Study sessions that started in the week and have ended, as the Study screen counts. */
-  private async readStudy(
-    chapterId: string,
-    userId: string,
-    { start, end }: Window,
-  ): Promise<number> {
-    const sessions = await this.studyService.listSessionsStartedSince(
-      userId,
-      chapterId,
-      start,
-    );
-    return endedStudyMinutes(sessions, end);
   }
 }
 

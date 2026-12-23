@@ -10,10 +10,9 @@ import { PollController } from '../controllers/poll.controller';
 import { BackworkController } from '../controllers/backwork.controller';
 import { ChapterDocumentController } from '../controllers/chapter-document.controller';
 import { ReportController } from '../controllers/report.controller';
-import {
-  StudyGeofenceController,
-  StudySessionController,
-} from '../controllers/study.controller';
+import { StudyHoursController } from '../controllers/study-hours.controller';
+import { StudySessionController } from '../controllers/study-session.controller';
+import { StudyZoneController } from '../controllers/study-zone.controller';
 import { ChatController } from '../controllers/chat.controller';
 import { MemberController } from '../controllers/member.controller';
 import { PledgeClassController } from '../controllers/pledge-class.controller';
@@ -55,7 +54,7 @@ describe('RequireModule', () => {
       ['BackworkController', BackworkController, 'backwork'],
       ['ChapterDocumentController', ChapterDocumentController, 'documents'],
       ['ReportController', ReportController, 'reports'],
-      ['StudyGeofenceController', StudyGeofenceController, 'geofences'],
+      ['StudyHoursController', StudyHoursController, 'hours'],
       ['StudySessionController', StudySessionController, 'hours'],
     ])('%s gates on the %s module', (_name, controller, moduleKey) => {
       expect(moduleOf(controller)).toBe(moduleKey);
@@ -71,6 +70,8 @@ describe('RequireModule', () => {
       ['MemberController', MemberController],
       ['InviteController', InviteController],
       ['PledgeClassController', PledgeClassController],
+      // Retired (#8758): an empty list for the builds still in the stores.
+      ['StudyZoneController', StudyZoneController],
       // Subscription recovery paths: a chapter must be able to reach billing
       // and pay its invoices while locked. nav-config deliberately leaves
       // /billing ungated for the same reason.

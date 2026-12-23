@@ -15,8 +15,8 @@ import { composerCardKey, type ComposerCard } from "./composer-card";
 /**
  * How a reply draws who it answers (#8205): their face (a photo, else their
  * tint) and their role's colour. The sent quote (`replyQuote` in
- * `@repo/hooks/reply-quotes`) and the composer's strip both build it with
- * `replyAuthorLook`, so the strip looks like the quote it becomes. `Src` is
+ * `@repo/hooks/reply-quotes`) and the composer's own both build it with
+ * `replyAuthorLook`, so what waits looks like the quote it becomes. `Src` is
  * a photo's address, or the phone's bundled crest for Frapp's own post.
  */
 export type ReplyAuthorLook<Src = string | number> = {
@@ -32,7 +32,7 @@ export type ComposerTarget =
    * `messageId` is the message itself, and the send carries it as it is:
    * a reply to a reply quotes the reply it answers (#8205). `author` is how
    * the sent reply's quote will draw them (#8205): their face and their
-   * role's colour, so the strip looks like the quote it becomes.
+   * role's colour, so what waits looks like the quote it becomes.
    */
   | {
       kind: "reply";
@@ -62,7 +62,7 @@ export type ComposerTarget =
    * A Frapp Intelligence answer drawn here for its asker alone, waiting to
    * be posted for everyone here (#7370): its turn in the Ask conversation,
    * the question, and the answer's one line. What not everyone here can
-   * open is the post's to say (`useAskPostStage`), not the strip's.
+   * open is the post's to say (`useAskPostStage`), not the quote's.
    */
   | { kind: "ask"; turnId: string; question: string; text: string }
   /**
@@ -73,8 +73,8 @@ export type ComposerTarget =
   | { kind: "card"; card: ComposerCard };
 
 /**
- * What waits, as one key: a strip opening, or one waiting changing, is a new
- * key, so a shell can tell a send's answer is still about what waits.
+ * What waits, as one key: one starting to wait, or the one waiting changing,
+ * is a new key, so a shell can tell a send's answer is still about what waits.
  * Empty with nothing waiting.
  */
 export function composerTargetKey(target: ComposerTarget | null): string {

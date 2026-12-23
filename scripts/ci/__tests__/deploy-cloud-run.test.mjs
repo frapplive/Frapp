@@ -12,6 +12,7 @@ import {
   candidateHealthUrl,
   injectedNames,
   deployCloudRun,
+  deployOptions,
   pinnedSecrets,
   revisionName,
   servingTargets,
@@ -92,6 +93,7 @@ const baseArgs = (overrides = {}) => ({
   provider: PROVIDER,
   minInstances: 0,
   maxInstances: 1,
+  watched: true,
   image: `us-east4-docker.pkg.dev/nonprod-1/frapp/api@sha256:${"a".repeat(64)}`,
   sha: SHA,
   healthUrl: "https://api-staging.frapp.live/health",
@@ -173,7 +175,7 @@ describe("what the deploy takes", () => {
 
 describe("traffic", () => {
   it("sends a first deploy straight to the latest revision", () => {
-    assert.deepEqual(trafficForDeploy(null, "frapp-api-new"), [{ type: "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST", percent: 100 }]);
+    assert.deepEqual(trafficForDeploy(null, "frapp-api-new", { watched: true }), [{ type: "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST", percent: 100 }]);
   });
 
   it("keeps traffic where it is and tags the new revision at 0%", () => {
@@ -183,7 +185,7 @@ describe("traffic", () => {
     };
     // With no known-good tag yet, the revision serving before the move gets
     // it, so the first watch has somewhere to roll back to (#7641).
-    assert.deepEqual(trafficForDeploy(existing, "frapp-api-new"), [
+    assert.deepEqual(trafficForDeploy(existing, "frapp-api-new", { watched: true }), [
       { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-old", percent: 100, tag: KNOWN_GOOD_TAG },
       { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-new", percent: 0, tag: CANDIDATE_TAG },
     ]);
@@ -197,7 +199,7 @@ describe("traffic", () => {
       ],
     };
     assert.equal(knownGoodFor(existing), "frapp-api-a");
-    assert.deepEqual(trafficForDeploy(existing, "frapp-api-c"), [
+    assert.deepEqual(trafficForDeploy(existing, "frapp-api-c", { watched: true }), [
       { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-b", percent: 100 },
       { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-a", percent: 0, tag: KNOWN_GOOD_TAG },
       { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-c", percent: 0, tag: CANDIDATE_TAG },
@@ -212,7 +214,24 @@ describe("traffic", () => {
       ],
     };
     assert.equal(knownGoodFor(existing), null);
-    assert.ok(trafficForDeploy(existing, "frapp-api-c").every((t) => t.tag !== KNOWN_GOOD_TAG));
+    assert.ok(trafficForDeploy(existing, "frapp-api-c", { watched: true }).every((t) => t.tag !== KNOWN_GOOD_TAG));
+  });
+
+  it("keeps no known-good on a service nothing watches, and drops one it finds (#7643)", () => {
+    const existing = {
+      trafficStatuses: [
+        { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-b", percent: 100 },
+        { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-a", tag: KNOWN_GOOD_TAG },
+      ],
+    };
+    const traffic = trafficForDeploy(existing, "frapp-api-c", { watched: false });
+    assert.deepEqual(traffic, [
+      { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-b", percent: 100 },
+      { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-c", percent: 0, tag: CANDIDATE_TAG },
+    ]);
+    assert.deepEqual(trafficForPromotion(traffic, "frapp-api-c"), [
+      { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-c", percent: 100 },
+    ]);
   });
 
   it("moves all traffic on promotion and keeps known-good where it was", () => {
@@ -308,6 +327,16 @@ describe("deployCloudRun", () => {
     assert.deepEqual(writes[1].body.template, writes[0].body.template);
     assert.equal(writes[1].body.etag, '"e2"');
     assert.equal(result.url, "https://api-staging.frapp.live/health");
+  });
+
+  it("leaves only the new revision on a service nothing watches (#7643)", async () => {
+    const { fetchImpl, calls } = google();
+    const verify = async () => ({ status: "success", message: "ok" });
+    const result = await deployCloudRun(baseArgs({ fetchImpl, verify, watched: false }));
+    const writes = calls.filter((c) => c.method === "PATCH");
+    assert.deepEqual(writes[1].body.traffic, [
+      { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: result.revision, percent: 100 },
+    ]);
   });
 
   it("leaves traffic on the old revision, and drops the tag, when the new one never serves the commit", async () => {
@@ -439,6 +468,29 @@ describe("deployCloudRun", () => {
     await deployCloudRun(baseArgs({ fetchImpl, verify, resolveHost }));
     assert.deepEqual(checked, []);
     assert.equal(calls.filter((c) => c.method === "PATCH").length, 1);
+  });
+});
+
+describe("deployOptions", () => {
+  const STEP_ENV = {
+    GCP_PROJECT_ID: "nonprod-1",
+    GCP_REGION: "us-east4",
+    CLOUD_RUN_SERVICE: "frapp-api",
+    CLOUD_RUN_RUNTIME: "runtime@example",
+    CLOUD_RUN_DEPLOYER: DEPLOYER,
+    CLOUD_RUN_PROVIDER: PROVIDER,
+    CLOUD_RUN_MIN_INSTANCES: "0",
+    CLOUD_RUN_MAX_INSTANCES: "1",
+    API_WATCH_MINUTES: "10",
+    IMAGE_REF: baseArgs().image,
+    DEPLOY_SHA: SHA,
+    API_HEALTHCHECK_URL: "https://api.frapp.live/health",
+  };
+
+  it("a deploy is watched, and so keeps known-good, exactly when its environment sets minutes", () => {
+    assert.equal(deployOptions(STEP_ENV).watched, true);
+    assert.equal(deployOptions({ ...STEP_ENV, API_WATCH_MINUTES: "0" }).watched, false);
+    assert.throws(() => deployOptions({ ...STEP_ENV, API_WATCH_MINUTES: "ten" }), /API_WATCH_MINUTES must be a whole number/);
   });
 });
 

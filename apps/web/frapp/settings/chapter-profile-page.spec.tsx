@@ -503,7 +503,7 @@ describe("Council profile", () => {
     const said = container.textContent ?? "";
     expect(said).toContain("Interfraternity Council");
     expect(said).toContain("Rensselaer Polytechnic Institute");
-    expect(said).toContain("Unverified");
+    expect(said).toContain("Pending approval");
     expect(said).toContain("Logo");
     expect(said).toContain("Accent color");
     for (const chapterOnly of [

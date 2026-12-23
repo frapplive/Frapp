@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CronExpression } from '@nestjs/schedule';
+import { addIsoDays } from '@repo/formatting';
 import { ReportedCron } from './reported-cron.decorator';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
@@ -50,7 +51,6 @@ import {
   joinFacts,
 } from '../services/push-copy';
 import { localClock, localDateKey } from '../services/local-clock';
-import { shiftDate } from '#domain/utils/last-year-comparison';
 import {
   buildChapterPalette,
   chapterPaletteColumns,
@@ -1010,8 +1010,8 @@ export class ScheduledJobsService {
         );
         if (todayKey === null) continue;
         if (
-          task.due_date > shiftDate(todayKey, DUE_SOON_LEAD_DAYS) ||
-          task.due_date < shiftDate(todayKey, -OVERDUE_LOOKBACK_DAYS)
+          task.due_date > addIsoDays(todayKey, DUE_SOON_LEAD_DAYS) ||
+          task.due_date < addIsoDays(todayKey, -OVERDUE_LOOKBACK_DAYS)
         ) {
           continue;
         }

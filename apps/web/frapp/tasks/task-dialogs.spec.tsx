@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TaskRowModel } from "@repo/hooks/task-page";
 import { AskMoreTimeDialog, ReasonDialog } from "./task-dialogs";
 
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
+vi.mock("@repo/hooks/use-task-extensions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-task-extensions")>()),
   useRequestTaskExtension: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("../ui/toast", async (importOriginal) => ({

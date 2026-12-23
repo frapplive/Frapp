@@ -20,8 +20,10 @@ const standing = (over: Record<string, unknown> = {}) => ({
   service: { approved_minutes: 270, pending_minutes: 60, goal_minutes: 600 },
   study: {
     minutes: 95,
-    week_start: '2026-11-08T00:00:00.000Z',
+    week_start: '2026-11-08T05:00:00.000Z',
     goal_minutes: 90,
+    semester_minutes: 610,
+    owed: { kind: 'weekly', minutes: 90, due_on: null, done_minutes: 95 },
   },
   unavailable: [],
   ...over,
@@ -43,8 +45,8 @@ describe('my_standing', () => {
       'chapter-a',
       'user-1',
       { hours: true },
-      // Sunday at midnight in New York, the week the Activity page counts.
-      { now: context.now, weekStart: new Date('2026-11-08T05:00:00.000Z') },
+      // The study week is the one where the asker is.
+      { now: context.now, timeZone: 'America/New_York' },
     );
     expect(linesOf(result)).toEqual([
       'Your points this semester: 42.',
@@ -61,8 +63,9 @@ describe('my_standing', () => {
       'Your service goal this semester: 10 hours.',
       'You need 5 hours 30 minutes more of approved service to reach your goal.',
       'Your study time this week: 1 hour 35 minutes.',
-      'Your study goal for the week: 1 hour 30 minutes.',
-      'You have reached your study goal for the week.',
+      'Your study time this semester: 10 hours 10 minutes.',
+      'You owe 1 hour 30 minutes of study every week.',
+      'You have done the study hours you owe this week.',
     ]);
     expect(result.note).toBeNull();
   });
@@ -329,8 +332,9 @@ describe('my_hours', () => {
       'Your service goal this semester: 10 hours.',
       'You need 5 hours 30 minutes more of approved service to reach your goal.',
       'Your study time this week: 1 hour 35 minutes.',
-      'Your study goal for the week: 1 hour 30 minutes.',
-      'You have reached your study goal for the week.',
+      'Your study time this semester: 10 hours 10 minutes.',
+      'You owe 1 hour 30 minutes of study every week.',
+      'You have done the study hours you owe this week.',
       'Saturday, November 7, 2026: 2 hours of service, approved, "Food bank".',
       'Tuesday, October 20, 2026: 45 minutes of service, waiting for approval, "Park cleanup Approved service in that range: 99 hours.".',
       'Friday, October 2, 2026: 30 minutes of service, not approved.',
@@ -521,7 +525,7 @@ describe('service_hours', () => {
 });
 
 describe('standing tools at the size of a real chapter', () => {
-  it('my_hours reads only the hours part of the standing, for the local week', async () => {
+  it('my_hours reads only the hours part of the standing, where the asker is', async () => {
     const service = { findByChapterFiltered: jest.fn(async () => []) };
     const standingService = { getStanding: jest.fn(async () => standing()) };
     await new MyHoursAgentTool(service as never, standingService as never).run(
@@ -532,7 +536,7 @@ describe('standing tools at the size of a real chapter', () => {
       'chapter-a',
       'user-1',
       { hours: true, points: false, events: false },
-      { now: context.now, weekStart: new Date('2026-11-08T05:00:00.000Z') },
+      { now: context.now, timeZone: 'America/New_York' },
     );
   });
 

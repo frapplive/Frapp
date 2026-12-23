@@ -2,20 +2,12 @@ import {
   isValidZoneOutline,
   pointInPolygon as sharedPointInPolygon,
 } from '@repo/validation';
-import type { GeofenceCoordinate } from '../entities/study.entity';
+import type { GeofenceCoordinate } from '../entities/geofence.entity';
 
 /**
- * Ray-casting point-in-polygon test, and the check that a stored zone is a
- * usable polygon.
- *
- * Three consumers share one implementation, which lives in `@repo/validation`
- * (`zone-geometry.ts`): study sessions (`study.service.ts`, which validates a
- * member is inside a `study_geofences` polygon on start / heartbeat / stop),
- * event check-in (`attendance.service.ts`, which validates the scanner is
- * inside an event's `check_in_zone`), and the phone's s10 screen, which says
- * "You're here" before Start. Two divergent implementations of the anti-proxy
- * check is precisely the failure the geofence exists to prevent: the phone
- * would promise a start the server refuses.
+ * Ray-casting point-in-polygon test, for event check-in
+ * (`attendance.service.ts`): whether the member stands inside the event's
+ * `check_in_zone`. The code is in `@repo/validation` (`zone-geometry.ts`).
  *
  * Fewer than three points is not a degenerate polygon that should pass — it is
  * a zone that cannot contain anything, and returning `false` keeps a malformed

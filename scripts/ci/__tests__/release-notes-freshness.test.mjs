@@ -98,7 +98,6 @@ describe("memberFacingChanges", () => {
       "packages/validation/src/notification-categories.ts",
       "supabase/migrations/20261109000000_x.sql",
       "supabase/data-fixes/20261108_fix.sql",
-      "supabase/functions/copy-attachment/index.ts",
       "apps/mobile/app.config.js",
       "apps/web/next.config.js",
       "apps/web/tailwind.config.ts",

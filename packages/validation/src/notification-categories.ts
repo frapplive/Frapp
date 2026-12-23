@@ -69,10 +69,9 @@ import {
  *   a new invite" (#5625); "role change" sends nothing yet.
  *
  * `default` is the fallback the service substitutes when a payload omits a
- * category — never a member preference. There is no `study` category at all
- * despite `spec/behavior/notifications.md` listing three Study triggers; those
- * are local notifications fired on-device, and `StudyService` calls neither
- * `notifyUser` nor `notifyChapter`.
+ * category — never a member preference. There is no `study` category: "Your
+ * study hours were set" (`StudyHoursService`) goes under `service`, the hours
+ * switch a member already has.
  *
  * ## `defaultEnabled` is not read off the trigger table
  *

@@ -84,66 +84,6 @@ Follow the internal promotion and rollback runbooks when promoting schema change
 - `docs/ops/database/promotion.md`
 - `docs/ops/db-rollback-playbook.md`
 
-### Edge Functions
-
-The repo has one Supabase Edge Function, `discord-attachment-copy` (`supabase/functions/`). It copies
-a Discord bot import's attachments from Discord's CDN into the `chat-archive` bucket, so the bytes
-never pass through the API ([ADR-26](../../../spec/architecture/adr/adr-26.md), #2848).
-The API's `SupabaseArchiveMediaCopier` is its only caller.
-
-**How it deploys.** Only through CI, never by hand. `_deploy.yml` runs
-`scripts/ci/deploy-edge-functions.mjs` after the migrations and before the API:
-
-- on staging, every run whose plan is not `stale`;
-- on production, a real `full` run.
-
-The script checks the injected `SUPABASE_PROJECT_REF` against `.github/environments.json`, as the
-migrations do. It then runs `supabase functions deploy <name> --use-api --project-ref <ref>` for
-each function, so Supabase bundles it and the job needs no Docker. Order and gating:
-[CI/CD § How Deployments Are Gated](ci-cd.md#how-deployments-are-gated).
-
-**Its credential.** `SUPABASE_FUNCTIONS_DEPLOY_TOKEN`, one per Infisical environment. It is a
-scoped access token for that environment's project alone, with only the **Edge Functions**
-read-write permission. The read-only `SUPABASE_ACCESS_TOKEN` cannot deploy a function.
-[`ENV_REFERENCE.md` § CD Secrets](../../internal/environment/ENV_REFERENCE.md#cd-secrets-deploy-workflows-only)
-says how to mint it. When it is missing, the deploy refuses the run before anything is written, at
-**Check the config before anything is written**, wherever this step would deploy a function: staging
-unless its plan is `stale`, and every production `full` run, dry runs included
-([#3112](https://github.com/pdcarlson/Frapp/issues/3112)).
-
-**Its settings.**
-
-- **`verify_jwt = false`**, in `supabase/config.toml`, which the deploy reads. The function checks the
-  caller's service credential itself, and that check also accepts the newer `sb_secret_…` keys, which
-  the platform's JWT check refuses.
-- **How it checks the caller** (`callerVerdict` in `handler.ts`). A key that matches the function's own
-  `SUPABASE_SERVICE_ROLE_KEY` or one of its `SUPABASE_SECRET_KEYS` byte for byte is accepted with no
-  network call. Any other key goes to Auth's admin API (`/auth/v1/admin/users`, the exact query is in
-  `callerVerdict`) and is accepted only on a 200, which Auth gives a service credential and nothing else,
-  whatever its bytes. That second step exists because on staging the API's legacy key matched neither of
-  the function's, so every copy got a 401 (#2981). Auth answering 401 or 403 makes the request a 401.
-  Auth answering anything else, failing, or not answering within `AUTH_CHECK_TIMEOUT_MS` makes it a 503
-  that names the cause, which the API retries and logs. Storage writes always use the function's own
-  key, never the caller's.
-- **No secrets of its own.** It reads the platform's default `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
-  and `SUPABASE_SECRET_KEYS`.
-- **No region pin.** `frapp-prod` is in `us-east-2`, which Edge Functions do not offer as an
-  invocation region.
-
-**Limits it is built around** (Supabase [`functions/limits`](https://supabase.com/docs/guides/functions/limits),
-read 2026-09-29): 256 MB of memory, 2 s of CPU per request with async I/O excluded, and a
-**150 s request idle timeout**, past which the caller gets a 504. So a call works to its own time and
-byte budget, answers well before that, and hands back what it did not get to as `deferred` for the API
-to send again. The budgets, and why each is set where it is, are the constants at the top of
-`supabase/functions/discord-attachment-copy/handler.ts`.
-
-**To check it is deployed:** Supabase MCP `list_edge_functions` for the project, or the dashboard's
-**Edge Functions** page. Its logs are there too. Every deploy that ships also calls it once the way
-the API does, with the key Infisical holds for the API, and fails when it refuses that key
-([`ci-cd.md` § Deploy verification](ci-cd.md#deploy-verification), #2990). A bot import whose copy service is missing or
-refusing the API fails with *"Could not copy attachments into the archive: the copy service
-answered …"* on the job.
-
 ### Collect Keys
 
 For each project, note its URL, `https://<project-ref>.supabase.co` (`SUPABASE_URL` /
@@ -456,7 +396,7 @@ Observation 2026-09-10 for the first two Google rows, **2026-09-13 for the Apple
 
 Why: the browser flow opens the Supabase authorize URL, so iOS asks `"Frapp" Wants to Use "<project-ref>.supabase.co" to Sign In` and Android shows that host in a Custom Tab. With Google's SDK, iOS asks for `google.com` and Android shows Google's account sheet. The app passes the SDK's ID token to `signInWithIdToken`, as native Sign in with Apple already does. Written 2026-11-06 from Google's and Supabase's docs, before anyone ran the steps; correct it from the consoles when they are run.
 
-1. **iOS client.** Google Cloud project `signet-frapp` → Google Auth Platform → Clients → Create client → type **iOS**, bundle ID `live.frapp.mobile`. Record its client ID in `apps/mobile/app.json` → `expo.extra.googleSignIn.iosClientId`. Frapp Staging is a separate app (`live.frapp.mobile.staging`), and Google ties an iOS client to one bundle ID, so it needs its own iOS client, recorded in `STAGING_GOOGLE_SIGN_IN` in `apps/mobile/app.config.js`, which the staging variant uses in place of `app.json`'s (2026-11-21). *2026-11-24: made by the owner as "iOS Client (staging)" in `signet-frapp`, Client ID `661618060468-60r0l5n3vck4g04u5n2p7ep3t4h1q67n.apps.googleusercontent.com` (his screenshot), and recorded there.* A change to `app.config.js` moves the staging runtime (`stagingRuntimeVersion` in `scripts/eas-update.mjs`), so `staging-app.yml` builds and uploads new Frapp Staging binaries after the next staging deploy on its own. Until it exists, every Google sign-in in Frapp Staging opens the `supabase.co` sheet. `app.config.js` then adds the package's config plugin with the reversed ID as a URL scheme (and lists it in `LSApplicationQueriesSchemes`), so this takes a **native build**. An update that sets the ID is safe but does nothing on a binary built without it: the app asks `canOpenURL` whether its own binary registers the scheme and stays on the browser flow when it doesn't, because Google's SDK crashes a release build that lacks it.
+1. **iOS client.** Google Cloud project `signet-frapp` → Google Auth Platform → Clients → Create client → type **iOS**, bundle ID `live.frapp.mobile`. Record its client ID in `apps/mobile/app.json` → `expo.extra.googleSignIn.iosClientId`. Frapp Staging is a separate app (`live.frapp.mobile.staging`), and Google ties an iOS client to one bundle ID, so it needs its own iOS client, recorded in `STAGING_GOOGLE_SIGN_IN` in `apps/mobile/app.config.js`, which the staging variant uses in place of `app.json`'s (2026-11-21). *2026-11-24: made by the owner as "iOS Client (staging)" in `signet-frapp`, Client ID `661618060468-60r0l5n3vck4g04u5n2p7ep3t4h1q67n.apps.googleusercontent.com` (his screenshot), and recorded there.* Nothing builds Frapp Staging since 2026-12-22 ([`mobile.md` § 6.8](mobile.md#68-frapp-staging)), so a change to either staging ID reaches no installed copy. Until the client exists, every Google sign-in in Frapp Staging opens the `supabase.co` sheet. `app.config.js` then adds the package's config plugin with the reversed ID as a URL scheme (and lists it in `LSApplicationQueriesSchemes`), so this takes a **native build**. An update that sets the ID is safe but does nothing on a binary built without it: the app asks `canOpenURL` whether its own binary registers the scheme and stays on the browser flow when it doesn't, because Google's SDK crashes a release build that lacks it.
 2. **Android client.** Same place, type **Android**, package `live.frapp.mobile`, SHA-1 of the Play **app signing** key (Play Console → App integrity → App signing), which signs every install from Play, internal testing included. A build installed outside Play (an EAS preview APK) is signed with the upload key instead and needs a second Android client with that SHA-1 (`npm run eas -- credentials`, from the repo root). Record one Android client's ID in `expo.extra.googleSignIn.androidClientId`. Frapp Staging needs its own Android client too, for package `live.frapp.mobile.staging` and its own signing key's SHA-1, recorded in `STAGING_GOOGLE_SIGN_IN`. *2026-11-24: made by the owner as "Android Client (staging)", Client ID `661618060468-mgt5cpb7s6m796u998tf821s8k8v3mbo.apps.googleusercontent.com`, and recorded there.* The SDK never reads it: Android signs in against the Web client, and Google matches the app by package and SHA-1. The field is the switch, because without the Android client every attempt ends in `DEVELOPER_ERROR` after the member has picked an account. Android needs no native config, so an update can turn it on for any binary built with the package; one built before it falls back to the browser.
 3. **Supabase Client IDs.** On `frapp-staging` and `frapp-prod` → Authentication → Providers → Google → **Client IDs**: add the iOS client ID after the Web client ID, comma-separated, Web client first. iOS tokens carry the iOS client as their audience; Android tokens carry the Web client named in `app.json`'s `webClientId`. That is staging's Web client, which `frapp-prod` no longer lists (2026-11-17), so on prod Android needs `app.json`'s `webClientId` changed to the production Web client first ([#4148](https://github.com/frapplive/Frapp/issues/4148)). The staging variant already names staging's (`STAGING_GOOGLE_SIGN_IN`, 2026-11-21); `frapp-staging`'s Client IDs take the staging iOS client.
 4. **Skip nonce check: On**, same page, both projects. The free SDK can't hand Supabase a raw nonce, and Google's iOS SDK puts its own nonce in the token, which Supabase rejects with the check on. Supabase's Google guide says to enable it for iOS. The cost: Supabase then accepts any unexpired Google ID token (about an hour) whose audience is in Client IDs, with nothing tying it to the request, so a leaked token can be replayed, and a token whose audience both projects list (the iOS client from step 3) works on both. Step 3 widens the same door: the iOS client is a public client, so another app could run Google sign-in with it and trade the token for a Frapp session, which a nonce would not stop either. Native Apple sign-in keeps its own nonce either way.

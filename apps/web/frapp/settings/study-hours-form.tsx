@@ -1,0 +1,226 @@
+"use client";
+
+import { useId } from "react";
+import { useMemberDisplayNames } from "@repo/hooks";
+import {
+  STUDY_HOURS_WORDS as WORDS,
+  studyAddLabel,
+  studyHoursTyped,
+} from "@repo/hooks/study-hours";
+import {
+  useStudyHoursForm,
+  type StudyHoursFormFor,
+} from "@repo/hooks/study-hours-page";
+import { localIsoDate } from "@repo/formatting";
+import { STUDY_REQUIREMENT_MINUTES_MAX } from "@repo/validation";
+import { usePaidWriteHold } from "../chat/chapter-modules";
+import { AboutMark } from "../ui/about-mark";
+import { Button } from "../ui/button";
+import { Checkbox } from "../ui/checkbox";
+import { Chip } from "../ui/chip";
+import { DateField } from "../ui/date-field";
+import { Dialog, DialogCancel } from "../ui/dialog";
+import { Face } from "../ui/face";
+import { SearchField } from "../ui/field";
+import { NumberField } from "../ui/number-field";
+import { Group } from "../ui/row";
+import { Choice } from "../ui/segments";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { tellAs } from "../ui/toast";
+
+const tell = tellAs("study-hours-form: line");
+
+type Form = ReturnType<typeof useStudyHoursForm>;
+
+/**
+ * Who owes hours (#8758): people picked here, or the one person it opened
+ * on, how many hours, and every week or once by a day. Saving replaces what
+ * each of them owed. The phone's sheet is
+ * `apps/mobile/frapp/settings/study-hours-form.tsx`; the draft is
+ * `useStudyHoursForm`.
+ */
+export function StudyHoursForm({
+  about,
+  onClose,
+}: {
+  about: StudyHoursFormFor;
+  onClose: () => void;
+}) {
+  const id = useId();
+  const { hold } = usePaidWriteHold();
+  const form = useStudyHoursForm({ about, tell, onSaved: onClose });
+  return (
+    <Dialog
+      open
+      track="Who owes study hours"
+      size="wide"
+      title={form.picking ? WORDS.formTitle : WORDS.change}
+      mark={<AboutMark mark="lock" word={WORDS.private} />}
+      line={about === "new" ? undefined : about.name}
+      changed={form.changed}
+      busy={form.saving}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      actions={
+        <>
+          <DialogCancel disabled={form.saving} />
+          <Button
+            type="submit"
+            form={id}
+            variant="main"
+            track="Save study hours"
+            unmet={hold ?? form.unmet}
+            pending={form.saving}
+          >
+            {form.picking ? studyAddLabel(form.draft.userIds.size) : WORDS.save}
+          </Button>
+        </>
+      }
+    >
+      <div className="fr:flex fr:flex-col fr:gap-3.5">
+        {/* Outside the form, so Enter in the search doesn't save it. */}
+        {form.picking ? <Who form={form} /> : null}
+        <form
+          id={id}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!hold) form.save();
+          }}
+        >
+          <Amount form={form} />
+        </form>
+      </div>
+    </Dialog>
+  );
+}
+
+/**
+ * One height however many are found, so the dialog, and the search in it,
+ * stay still while a name is typed.
+ */
+const PEOPLE_CLASS = "fr:h-picker-list fr:overflow-y-auto";
+
+/** Who: a search, the groups one press picks, then everyone, each ticked. */
+function Who({ form }: { form: Form }) {
+  const { read, found, groups, draft } = form;
+  const { avatarTintFor } = useMemberDisplayNames();
+  if (read.data === undefined) {
+    return read.isError ? (
+      <ErrorCard
+        title={WORDS.peopleFailed}
+        error={read.error}
+        onRetry={() => void read.refetch()}
+        retrying={read.isFetching}
+      />
+    ) : (
+      <div className={PEOPLE_CLASS}>
+        <Skeleton label={WORDS.formTitle}>
+          <Group>
+            <SkeletonRow size="compact" />
+            <SkeletonRow size="compact" />
+            <SkeletonRow size="compact" />
+          </Group>
+        </Skeleton>
+      </div>
+    );
+  }
+  return (
+    <>
+      <SearchField
+        size="base"
+        value={form.find}
+        onChange={form.setFind}
+        label={WORDS.find}
+        placeholder={WORDS.find}
+        autoFocus
+      />
+      <div className="fr:flex fr:flex-wrap fr:gap-2">
+        {groups.map((group) => (
+          <Chip
+            key={group.key}
+            track={`Study hours pick: ${group.key}`}
+            pressed={group.on}
+            onPress={() => form.toggleGroup(group.key)}
+          >
+            {`${group.label} ${group.count}`}
+          </Chip>
+        ))}
+      </div>
+      <div className={PEOPLE_CLASS}>
+        {found.length === 0 ? (
+          <EmptyLine>{WORDS.nobodyFound}</EmptyLine>
+        ) : (
+          <Group role="group" aria-label={WORDS.formTitle}>
+            {found.map((person) => (
+              <Checkbox
+                key={person.userId}
+                boxAt="end"
+                track="Study hours pick: person"
+                checked={draft.userIds.has(person.userId)}
+                onCheckedChange={() => form.toggle(person.userId)}
+                className="fr:min-h-row-compact fr:border-t fr:border-line fr:px-control-inset fr:first:border-t-0"
+              >
+                <span className="fr:flex fr:items-center fr:gap-3 fr:py-1">
+                  <Face
+                    size="small"
+                    name={person.name}
+                    src={person.avatarUrl}
+                    tint={avatarTintFor(person.userId)}
+                  />
+                  <span className="fr:min-w-0 fr:flex-1 fr:truncate">
+                    {person.name}
+                  </span>
+                  {person.owes ? (
+                    <span className="fr:shrink-0 fr:text-meta fr:text-text-muted">
+                      {person.owes}
+                    </span>
+                  ) : null}
+                </span>
+              </Checkbox>
+            ))}
+          </Group>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** How many, and every week or once by a day. */
+function Amount({ form }: { form: Form }) {
+  const { draft, set } = form;
+  return (
+    <div className="fr:flex fr:flex-wrap fr:items-center fr:justify-between fr:gap-3">
+      <NumberField
+        label={WORDS.howMany}
+        unit={draft.hours === "1" ? WORDS.hour : WORDS.hours}
+        typed={studyHoursTyped}
+        min={1}
+        max={STUDY_REQUIREMENT_MINUTES_MAX / 60}
+        value={draft.hours}
+        onChange={(hours) => set({ hours })}
+      />
+      <span className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
+        {draft.kind === "once" ? (
+          <DateField
+            label={WORDS.dueDay}
+            placeholder={WORDS.pickDay}
+            value={draft.dueOn}
+            min={localIsoDate(form.today)}
+            now={form.today}
+            onChange={(dueOn) => set({ dueOn })}
+          />
+        ) : null}
+        <Choice
+          label={WORDS.howOften}
+          value={draft.kind}
+          onChange={(kind) => set({ kind })}
+          options={[
+            { value: "weekly", label: WORDS.weekly },
+            { value: "once", label: WORDS.once },
+          ]}
+        />
+      </span>
+    </div>
+  );
+}

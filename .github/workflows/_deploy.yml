@@ -358,7 +358,6 @@ jobs:
         env:
           TARGET_ENVIRONMENT: staging
           CHECK_API_BOOT: ${{ steps.plan.outputs.deploy }}
-          DEPLOYS_FUNCTIONS: ${{ steps.plan.outputs.plan != 'stale' }}
           VERIFIES_API: ${{ steps.plan.outputs.verify_sha != '' }}
           BACKS_UP: ${{ steps.pending.outputs.count != '0' }}
           ENV_BASELINE: ${{ runner.temp }}/env-names-before-infisical.json
@@ -372,7 +371,6 @@ jobs:
         env:
           TARGET_ENVIRONMENT: production
           CHECK_API_BOOT: ${{ inputs.scope != 'migrations-only' }}
-          DEPLOYS_FUNCTIONS: ${{ inputs.scope != 'migrations-only' }}
           VERIFIES_API: "true"
           BACKS_UP: ${{ steps.pending.outputs.count != '0' }}
           ENV_BASELINE: ${{ runner.temp }}/env-names-before-infisical.json
@@ -726,8 +724,8 @@ jobs:
               echo ""
               echo "Still unrehearsed, and reachable only on a real run: the migration apply, the"
               echo "API deploy (the push to Google's registry, the new revision and its candidate"
-              echo "check), the served-commit check, the client checks (CORS, the minimum app"
-              echo "version, the attachment-copy function), and the Vercel upload."
+              echo "check), the served-commit check, the client checks (CORS and the minimum"
+              echo "app version), and the Vercel upload."
               echo ""
               echo "One difference inside the build itself: a real run compiles with"
               echo "\`SENTRY_AUTH_TOKEN\` when Infisical \`prod\` holds it, and then uploads source"
@@ -784,21 +782,6 @@ jobs:
         if: ${{ inputs.environment == 'production' && !inputs.dry_run }}
         run: git diff --quiet HEAD -- supabase/config.toml
 
-      # After the migrations, before the API that calls them (#2848, ADR-26). Never
-      # on `stale`, which would roll a function back. The hashFiles guard keeps a
-      # rollback to a commit from before the functions working.
-      - name: Deploy the Edge Functions (staging)
-        if: ${{ inputs.environment == 'staging' && steps.plan.outputs.plan != 'stale' && hashFiles('supabase/functions/*/index.ts') != '' }}
-        env:
-          TARGET_ENVIRONMENT: staging
-        run: node scripts/ci/deploy-edge-functions.mjs
-
-      - name: Deploy the Edge Functions (production)
-        if: ${{ inputs.environment == 'production' && !inputs.dry_run && inputs.scope != 'migrations-only' && hashFiles('supabase/functions/*/index.ts') != '' }}
-        env:
-          TARGET_ENVIRONMENT: production
-        run: node scripts/ci/deploy-edge-functions.mjs
-
       # The image built above, pushed to the project's own registry and deployed
       # as a new revision that takes traffic only once `candidate.<API host>`,
       # the load balancer's way to it, serves this commit (deploy-cloud-run.mjs,
@@ -831,6 +814,8 @@ jobs:
           CLOUD_RUN_PROVIDER: ${{ steps.ids.outputs.cloud_run_provider }}
           CLOUD_RUN_MIN_INSTANCES: ${{ steps.ids.outputs.cloud_run_min_instances }}
           CLOUD_RUN_MAX_INSTANCES: ${{ steps.ids.outputs.cloud_run_max_instances }}
+          # 0 on staging, which nothing watches: its deploys keep no `known-good`.
+          API_WATCH_MINUTES: ${{ steps.ids.outputs.api_watch_minutes }}
           SERVICE_LABEL: ${{ inputs.environment == 'production' && 'frapp-api-prod' || 'frapp-api-staging' }} (Cloud Run)
           # The trusted ref's scripts, like the checks: which tree they run from
           # can't depend on whether the deployed commit predates them.
@@ -871,7 +856,7 @@ jobs:
           TRUSTED_CI: ${{ runner.temp }}/trusted-ci
         run: node "$TRUSTED_CI/verify-served-commit.mjs"
 
-      # What the API's clients ask (#3113, #2990), judged against the trusted ref:
+      # What the API's clients ask (#3113), judged against the trusted ref:
       # docs/ops/deployment/ci-cd.md § Deploy verification.
       - name: Check the API answers its clients (staging)
         if: steps.plan.outputs.verify_sha != ''
@@ -1027,9 +1012,9 @@ jobs:
       # api.frapp.live, and Sentry's new issues for the commit; when they fail,
       # traffic goes back to the revision tagged `known-good` and the job fails,
       # which raises *Deploy production failed* with this step named. A step of
-      # this job, not a job of its own, so its failure is the deploy's. Staging's watch is
-      # api-watch.yml, which holds no deploy slot. Why and what it can't see:
-      # scripts/ci/api-watch.mjs. Its verdict and rounds go to the step summary.
+      # this job, not a job of its own, so its failure is the deploy's. Staging
+      # isn't watched. Why, and what it can't see: scripts/ci/api-watch.mjs. Its
+      # verdict and rounds go to the step summary.
       #
       # `!cancelled()` and the Cloud Run step's own outcome, not the default
       # success(): a build that fails a check after its traffic moved (the

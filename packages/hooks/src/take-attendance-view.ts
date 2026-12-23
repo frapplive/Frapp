@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { STUDY_MARKING_WORDS, type StudyMarking } from "./study-marking";
 import {
   findTakeAttendanceNames,
   TAKE_ATTENDANCE_MARKS,
@@ -35,9 +36,10 @@ export function useTakeAttendanceFind(
   return { query, setQuery, found: findTakeAttendanceNames(list, query) };
 }
 
-/** The filter above the list: Everyone N | Not marked N. */
+/** The filter above the list: Everyone N | Not marked N, or Here N for study. */
 export function takeAttendanceFilters(
-  list: Pick<TakeAttendanceList, "total" | "notMarked">,
+  list: Pick<TakeAttendanceList, "total" | "notMarked" | "here">,
+  study: StudyMarking | null,
 ): readonly { value: TakeAttendanceFilter; label: string; count: number }[] {
   return [
     {
@@ -45,11 +47,13 @@ export function takeAttendanceFilters(
       label: TAKE_ATTENDANCE_WORDS.everyone,
       count: list.total,
     },
-    {
-      value: "not_marked",
-      label: TAKE_ATTENDANCE_WORDS.notMarked,
-      count: list.notMarked,
-    },
+    study
+      ? { value: "here", label: STUDY_MARKING_WORDS.here, count: list.here }
+      : {
+          value: "not_marked",
+          label: TAKE_ATTENDANCE_WORDS.notMarked,
+          count: list.notMarked,
+        },
   ];
 }
 

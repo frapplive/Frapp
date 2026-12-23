@@ -69,10 +69,9 @@ import { AttendanceController } from '../controllers/attendance.controller';
 import { BackworkController } from '../controllers/backwork.controller';
 import { PointsController } from '../controllers/points.controller';
 import { ChapterDocumentController } from '../controllers/chapter-document.controller';
-import {
-  StudyGeofenceController,
-  StudySessionController,
-} from '../controllers/study.controller';
+import { StudyHoursController } from '../controllers/study-hours.controller';
+import { StudySessionController } from '../controllers/study-session.controller';
+import { StudyZoneController } from '../controllers/study-zone.controller';
 import { ReportController } from '../controllers/report.controller';
 import { AlumniController } from '../controllers/alumni.controller';
 import { SemesterRolloverController } from '../controllers/semester-rollover.controller';
@@ -143,8 +142,9 @@ describe('subscription decorator wiring', () => {
     BackworkController,
     PointsController,
     ChapterDocumentController,
-    StudyGeofenceController,
+    StudyHoursController,
     StudySessionController,
+    StudyZoneController,
     ReportController,
     AlumniController,
     SemesterRolloverController,

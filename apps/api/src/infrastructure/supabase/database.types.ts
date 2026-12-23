@@ -78,12 +78,16 @@ import type {
   ChatSidebarPin,
   ChatSidebarPreferences,
   ChatThreadFollow,
+  ClaimedCouncilReviewMail,
   ClassMemberOrder,
   CorpusCandidate,
   CorpusSource,
   CouncilChapter,
   CouncilPnmAccessLogRow,
   CouncilRecruitmentSeason,
+  CouncilReview,
+  CouncilReviewFacts,
+  DecideCouncilReviewResult,
   DiscordAuthorLink,
   DiscordOAuthState,
   Event,
@@ -127,6 +131,7 @@ import type {
   NewFrappPreview,
   Notification,
   NotificationPreference,
+  OpenCouncilReviewResult,
   OpenTask,
   PhotoAlbum,
   PhotoAlbumPhoto,
@@ -165,7 +170,10 @@ import type {
   StagingAppBuild,
   StagingAppRuntime,
   StripeWebhookEvent,
-  StudyGeofence,
+  StudyHourRequirement,
+  StudyHoursEntry,
+  StudyHoursTotals,
+  StudyRequirementKind,
   StudySession,
   Task,
   TaskExtensionRequest,
@@ -315,6 +323,7 @@ export interface Database {
       council_chapters: TableDefinition<CouncilChapter>;
       council_pnm_access_log: TableDefinition<CouncilPnmAccessLogRow>;
       council_recruitment_seasons: TableDefinition<CouncilRecruitmentSeason>;
+      council_reviews: TableDefinition<CouncilReview>;
       discord_author_links: TableDefinition<DiscordAuthorLink>;
       discord_oauth_states: TableDefinition<DiscordOAuthState>;
       event_agenda_suggestion_runs: TableDefinition<EventAgendaSuggestionRun>;
@@ -398,7 +407,7 @@ export interface Database {
       /** `20261202205044` (#6487): the runtime staging last published an update for. */
       staging_app_runtime: TableDefinition<StagingAppRuntime>;
       stripe_webhook_events: TableDefinition<StripeWebhookEvent>;
-      study_geofences: TableDefinition<StudyGeofence>;
+      study_hour_requirements: TableDefinition<StudyHourRequirement>;
       study_sessions: TableDefinition<StudySession>;
       task_extension_requests: TableDefinition<TaskExtensionRequest>;
       task_groups: TableDefinition<TaskGroup>;
@@ -790,6 +799,14 @@ export interface Database {
         Returns: CorpusSource[];
       };
       /**
+       * `20261222210842` (#8756). Council review emails that are due, each
+       * claimed for one try.
+       */
+      claim_council_review_mail: {
+        Args: { p_limit: number; p_council_id?: string };
+        Returns: ClaimedCouncilReviewMail[];
+      };
+      /**
        * `20261113040008` (#3322) — Google Calendar connections to sync or
        * clean up next, each leased; `returns setof google_calendar_connections`.
        */
@@ -924,6 +941,10 @@ export interface Database {
         };
         Returns: 'written' | 'other_chapter' | 'not_member' | 'missing';
       };
+      council_review_facts: {
+        Args: { p_council_id: string };
+        Returns: CouncilReviewFacts | null;
+      };
       /**
        * `20261202161540` (#6449) — `returns jsonb`. Makes a folder inside
        * another, named under it and starting with its three lists, under the
@@ -1017,6 +1038,10 @@ export interface Database {
         };
         Returns: Task[];
       };
+      decide_council_review: {
+        Args: { p_link_hash: string; p_actor: string; p_decision: string };
+        Returns: DecideCouncilReviewResult;
+      };
       /**
        * `20261113040003` (#3735) — move a PENDING excuse to a decision and
        * write the attendance it implies in the same transaction. Empty when
@@ -1092,6 +1117,11 @@ export interface Database {
         Args: { p_user_id: string; p_verification_id: string };
         Returns: undefined;
       };
+      /** `20261222211308` (#8758). Takes a member off the study list; false when they weren't on it. */
+      end_study_hour_requirement: {
+        Args: { p_chapter_id: string; p_user_id: string; p_week: string };
+        Returns: boolean;
+      };
       /**
        * `20261112165000` (#4310) — the run for (chapter, kind, dedupe key),
        * new or existing; `returns setof ai_runs`.
@@ -1151,26 +1181,6 @@ export interface Database {
           p_left_out_author_ids?: string[] | null;
         };
         Returns: boolean;
-      };
-      /**
-       * `20261113040001` — finish a study session behind a compare-and-set on
-       * status, watermark and pause, and write its STUDY award in the same
-       * transaction. Empty when the compare-and-set lost.
-       */
-      finish_study_session: {
-        Args: {
-          p_session_id: string;
-          p_chapter_id: string;
-          p_expected_last_heartbeat_at: string;
-          p_expected_paused_at: string | null;
-          p_status: 'COMPLETED' | 'PAUSED_EXPIRED';
-          p_end_time: string;
-          p_last_heartbeat_at: string;
-          p_total_foreground_minutes: number;
-          p_points: number;
-          p_description: string;
-        };
-        Returns: StudySession[];
       };
       /**
        * `20261106210000`. Each channel's latest message that is not deleted
@@ -1454,6 +1464,8 @@ export interface Database {
           p_point_value: number;
           p_event_name: string;
           p_check_in_time: string | null;
+          /** `20261222211308`: the study time each mark gives, or null. */
+          p_study_minutes: number | null;
         };
         Returns: string[];
       };
@@ -1509,6 +1521,14 @@ export interface Database {
           p_actor: string;
         };
         Returns: Json;
+      };
+      /**
+       * `20261222210842` (#8756) — `returns jsonb`. What a council review
+       * link is about, refused to someone in the council.
+       */
+      open_council_review_link: {
+        Args: { p_link_hash: string; p_actor: string };
+        Returns: OpenCouncilReviewResult;
       };
       /** `20261116135639` (#5133) — pays a settled market, or re-pays a paid one whose winner changed. */
       pay_prediction_market: {
@@ -1699,7 +1719,6 @@ export interface Database {
                 unread?: Database['public']['Functions']['get_channel_unread_counts']['Returns'];
                 blocked_user_ids?: string[];
                 events?: Event[];
-                geofences?: StudyGeofence[];
                 files?: Partial<ChapterDocument>[];
                 restricted_folders?: Partial<ChapterDocumentFolder>[];
                 notices?: Notification[];
@@ -2250,6 +2269,8 @@ export interface Database {
           p_only_unmarked: boolean;
           p_absent_when_cleared: boolean;
           p_keep_others_absent: boolean;
+          /** `20261222211308`: the study time a Here gives, or null. */
+          p_study_minutes: number | null;
         };
         Returns: AttendanceMarkWrite;
       };
@@ -2284,6 +2305,23 @@ export interface Database {
           p_actor: string;
         };
         Returns: Json;
+      };
+      /**
+       * `20261222211308` (#8758). Sets the same study hours for each member
+       * named; returns the ids whose hours changed.
+       */
+      set_study_hour_requirements: {
+        Args: {
+          p_chapter_id: string;
+          p_user_ids: string[];
+          p_minutes: number;
+          p_kind: StudyRequirementKind;
+          p_due_on: string | null;
+          p_week: string;
+          p_today: string;
+          p_set_by: string;
+        };
+        Returns: string[];
       };
       /**
        * `20261112165020` (#714) — settles a hold with the call's real counts
@@ -2362,6 +2400,29 @@ export interface Database {
           p_cooldown_seconds: number;
         };
         Returns: Json;
+      };
+      /** `20261222211308` (#8758). Every study session that counts, newest first, as one value. */
+      study_hours_entries: {
+        Args: {
+          p_chapter_id: string;
+          p_from: string | null;
+          p_to: string | null;
+          p_user_ids: string[] | null;
+          p_timer_cap: number;
+          p_time_zone: string;
+        };
+        Returns: StudyHoursEntry[];
+      };
+      /** `20261222211308` (#8758). Each member's sessions and minutes, and how many were hosted. */
+      study_hours_totals: {
+        Args: {
+          p_chapter_id: string;
+          p_from: string | null;
+          p_to: string | null;
+          p_timer_cap: number;
+          p_time_zone: string;
+        };
+        Returns: StudyHoursTotals;
       };
       /** `20261125005308` (#5977). The whole interest-form submission, in one transaction. */
       submit_interest_form: {
