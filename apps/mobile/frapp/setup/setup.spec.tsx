@@ -12,17 +12,8 @@ const h = vi.hoisted(() => ({
   row: null as unknown,
   setup: {} as unknown,
   hide: vi.fn(),
-  browser: vi.fn(async () => ({})),
-  toast: vi.fn(),
 }));
 
-vi.mock("expo-web-browser", () => ({ openBrowserAsync: h.browser }));
-vi.mock("@/frapp/ui/toast", async () => ({
-  ...(await import("@repo/hooks/test-toasts")).fakeToasts(h.toast),
-}));
-vi.mock("@/lib/onboarding/chapter-wizard/invite-link", () => ({
-  webAppOrigin: () => "https://app.example.com",
-}));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -34,7 +25,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useHideSetup: () => h.hide,
 }));
 
-import { studyZonesAddress } from "@repo/hooks/points-tools";
 import { SETUP_CHECKLIST_WORDS as WORDS } from "@repo/validation";
 import { SetupRow } from "@/frapp/setup/setup-row";
 import { SetupScreen } from "@/frapp/setup/setup-screen";
@@ -60,7 +50,6 @@ const ROWS = [
   line("roles", false, WORDS.onlyYouHaveOne),
   line("event", false, WORDS.noEvent),
   line("document", false, WORDS.noDocument),
-  line("study-zone", false, WORDS.noZone),
 ];
 const list = (rows: Line[]) => {
   const done = rows.filter((row) => row.done).length;
@@ -114,7 +103,7 @@ describe("the setup row atop Chat", () => {
   it("says how far along it is, and opens the page", async () => {
     h.row = { title: "Set up Northfield", list: list(ROWS) };
     await draw(<SetupRow onOpenPath={open} />);
-    expect(text()).toContain("1 of 5 done");
+    expect(text()).toContain("1 of 4 done");
     await press(/^Set up Northfield/);
     expect(open).toHaveBeenCalledWith(SHELL_PATHS.setup);
   });
@@ -129,8 +118,8 @@ describe("the setup page", () => {
   it("draws a part of the bar for each line, and each line's state in words", async () => {
     await draw(<SetupScreen />);
     expect(text()).toContain("Set up Northfield");
-    expect(text()).toContain("1 of 5 done");
-    expect(parts()).toHaveLength(5);
+    expect(text()).toContain("1 of 4 done");
+    expect(parts()).toHaveLength(4);
     await press("Bring them in, done, 12 here, 6 invites waiting");
     expect(router.push).toHaveBeenCalledWith(DIRECTORY_INVITE_PATH);
   });
@@ -142,48 +131,6 @@ describe("the setup page", () => {
     await draw(<SetupScreen />);
     await press(label);
     expect(router.push).toHaveBeenCalledWith(path);
-  });
-
-  it("sends the first study zone to the web, which can draw one", async () => {
-    await draw(<SetupScreen />);
-    await press("Add a study zone, not done, No zones yet · On the web");
-    expect(h.browser).toHaveBeenCalledWith(
-      `https://app.example.com${studyZonesAddress()}`,
-    );
-    expect(router.push).not.toHaveBeenCalled();
-  });
-
-  it("asks again when that browser is closed", async () => {
-    let close: () => void = () => {};
-    h.browser.mockReturnValueOnce(
-      new Promise((resolve) => {
-        close = () => resolve({});
-      }),
-    );
-    const retry = vi.fn();
-    h.setup = setup({ retry });
-    await draw(<SetupScreen />);
-    await press(/^Add a study zone/);
-    expect(retry).not.toHaveBeenCalled();
-    await act(async () => close());
-    expect(retry).toHaveBeenCalledOnce();
-  });
-
-  it("says so when the browser won't open", async () => {
-    h.browser.mockRejectedValueOnce(new Error("no browser"));
-    await draw(<SetupScreen />);
-    await press(/^Add a study zone/);
-    expect(h.toast).toHaveBeenCalledWith(
-      expect.objectContaining({ line: WORDS.openFailed, tone: "error" }),
-    );
-  });
-
-  it("opens the phone's own zones once there is one", async () => {
-    h.setup = setup({ list: list([line("study-zone", true, "Library")]) });
-    await draw(<SetupScreen />);
-    await press("Add a study zone, done, Library");
-    expect(h.browser).not.toHaveBeenCalled();
-    expect(router.push).toHaveBeenCalledTimes(1);
   });
 
   it("offers a retry when its read fails", async () => {

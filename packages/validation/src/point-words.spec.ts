@@ -25,7 +25,6 @@ import {
   pointsCountOf,
   pointsTitle,
 } from "./point-words";
-import { studyZoneRulesLine } from "./study-zone-shape";
 import {
   EVENT_TYPE_DELETE_CONSEQUENCE,
   EVENT_TYPE_POINTS_INVALID,
@@ -139,19 +138,13 @@ describe("the chapter's word for points (#7551)", () => {
     ]);
   });
 
-  it("says an event type's points, a zone's rate and the type copy in it", () => {
+  it("says an event type's points and the type copy in it", () => {
     expect(
       describeEventTypeSets({ point_value: 1, is_mandatory: true }, MERITS),
     ).toBe("1 merit · Required");
     expect(
       describeEventTypeSets({ point_value: 0, is_mandatory: false }, MERITS),
     ).toBe("No merits");
-    expect(
-      studyZoneRulesLine(
-        { points_per_interval: 1, minutes_per_point: 60 },
-        MERITS,
-      ),
-    ).toBe("1 merit an hour");
     expect(eventTypeDeleteConsequence(MERITS)).toBe(
       "Its events keep their merits and lose the type.",
     );

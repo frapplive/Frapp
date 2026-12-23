@@ -18,10 +18,8 @@
  * deep link here trades a 2.1 finding for a 3.1.1 one.
  *
  * This also *removes* purchase-path copy that shipped before: `check-in.tsx`
- * and the study errors module (now `packages/hooks/src/study/errors.ts`)
- * relayed the server's own message on their 403
- * arms, which for an `incomplete` chapter reads "…complete checkout to use
- * this feature."
+ * relayed the server's own message on its 403 arm, which for an `incomplete`
+ * chapter reads "…complete checkout to use this feature."
  *
  * THE GATE IS WRITES-ONLY. `chapter.guard.ts` returns early for
  * `GET/HEAD/OPTIONS`, so reads are never refused and no read surface needs a
@@ -95,12 +93,10 @@ export const SUBSCRIPTION_REFUSAL_COPY = {
     "Your chapter's subscription isn't active, so hours can't be reviewed. An officer can sort this out for the chapter.",
   checkIn:
     "Your chapter's subscription isn't active, so check-in isn't available. An officer can sort this out for the chapter.",
-  study:
-    "Your chapter's subscription isn't active, so study sessions can't be recorded. An officer can sort this out for the chapter.",
   /**
    * `POST /v1/service-entries` (#2410). Arguably the refusal a new founder
-   * meets first: study needs a zone and check-in needs an event, while logging
-   * service hours needs neither.
+   * meets first: check-in needs an event, while logging service hours needs
+   * nothing set up.
    */
   serviceHours:
     "Your chapter's subscription isn't active, so service hours can't be logged. An officer can sort this out for the chapter.",
@@ -113,35 +109,4 @@ export const SUBSCRIPTION_REFUSAL_COPY = {
   /** `POST /v1/google-drive/sync`, the Drive folder's Sync now (#5583). */
   drive:
     "Your chapter's subscription isn't active, so Google Drive can't sync. An officer can sort this out for the chapter.",
-  /**
-   * Pause, resume, heartbeat and stop — a session that is ALREADY RUNNING.
-   *
-   * Deliberately different from `study`, and the wording has been wrong in
-   * both directions, so the reasoning is worth keeping.
-   *
-   * It must not say study "can't be recorded": the session is still active
-   * server-side, and if an officer resolves the billing quickly the member's
-   * time is credited in full. A member who reads "nothing was recorded" and
-   * walks away loses time they would otherwise have kept.
-   *
-   * It must not promise the time is safe either, which is what this string
-   * said first. `stop` is paid-ops on the same controller, so the member
-   * cannot end the session to bank it; meanwhile every refused heartbeat
-   * leaves `last_heartbeat_at` behind, and `StudyService` closes a session
-   * stale by more than `HEARTBEAT_STALE_MINUTES` (10) as **EXPIRED**, which
-   * `spec/behavior/study-sessions.md` says awards nothing. So "its time is
-   * safe" is true for about ten minutes and false afterwards, and there is
-   * nothing the member can do either way.
-   *
-   * What is left is the honest middle: name the state, name the actor, and
-   * say the credit is at risk without implying the member can rescue it.
-   *
-   * It also avoids "until an officer fixes it", which would be a third wrong
-   * claim: past the stale window nothing an officer does credits the session,
-   * and a session that was already `paused_at` is settled `PAUSED_EXPIRED`
-   * **with** points by a plain GET, so there the officer is irrelevant. "May
-   * not be credited" is true in all three cases, which is why it hedges.
-   */
-  studySession:
-    "Your chapter's subscription isn't active, so that didn't save. An officer needs to sort it out — study time tracked now may not be credited.",
 } as const;

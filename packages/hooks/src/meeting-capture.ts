@@ -110,8 +110,9 @@ type Ready = Extract<EventPage, { status: "ready" }>;
  * The Minutes bar on a meeting's page (R7Phones 5): shown while the
  * meeting is on, the chapter keeps minutes, nobody has posted them, and
  * the viewer may record minutes (`meetings:record`, as starting them any
- * way takes). It says who is writing them, if anyone. `null` when it
- * doesn't show, or the page hasn't loaded.
+ * way takes). It says who is writing them, if anyone. A study session offers
+ * none until someone has started them. `null` when it doesn't show, or the
+ * page hasn't loaded.
  */
 export function useMinutesBar(page: Ready | null): {
   /** Who is writing them; null while nobody is (no "Nobody yet": Paul, 2026-12-15). */
@@ -148,6 +149,7 @@ export function useMinutesBar(page: Ready | null): {
   }[];
   const own = rows.filter((row) => row.event_id === page.event.id);
   if (own.some((row) => row.status === "posted")) return null;
+  if (page.studySession && own.length === 0) return null;
   const draft = own.find((row) => row.status === "draft") ?? null;
   let line: string | null = null;
   if (draft?.created_by && draft.created_by === viewerId) {

@@ -4,12 +4,10 @@ import { useState, type ReactNode } from "react";
 import {
   useActivityStanding,
   useDeleteServiceEntry,
-  useGeofences,
   useGetServiceProofUrl,
   useMemberDisplayNames,
   usePermissionList,
   useServiceEntries,
-  useStudySessions,
   useViewerUserId,
 } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
@@ -22,16 +20,13 @@ import {
   serviceEntryTitle,
   serviceSymbol,
   serviceSymbolDetail,
-  STUDY_ROWS_SHOWN,
-  studyLine,
   type HoursHeadline,
   type HoursView,
   type ServiceEntryModel,
 } from "@repo/hooks/profile-records";
 import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
 import { useOpenWhenAsked } from "@repo/hooks/use-open-when-asked";
-import { selectSessions } from "@repo/hooks/study/session";
-import { selectZoneNames } from "@repo/hooks/study/zones";
+import { useMyStudyPage } from "@repo/hooks/study-hours-page";
 import { can, moreLabel } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
@@ -43,24 +38,24 @@ import { Group, Row } from "../ui/row";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
-import { errorToast, toast } from "../ui/toast";
+import { errorToast, tellAs, toast } from "../ui/toast";
 import { useLogHours } from "./log-hours-dialog";
-import { usePointWords } from "@repo/hooks/use-point-words";
+import { StudyList } from "./study-list";
 import { S } from "../ui/symbol";
+
+const tell = tellAs("hours-tab: study line");
 
 /**
  * Your Profile's Hours tab (#6454 step 3D6, #7438; R9bHours, R15Profile):
  * two numbers, approved service hours this semester (against the chapter's
- * goal, only where it set one) and study hours this week, then one list at
- * a time under a Service / Study switch.
+ * goal, only where it set one) and study hours (against what you owe, or
+ * this semester's when you owe none), then one list at a time under a
+ * Service / Study switch.
  *
  * Service entries wear their state as a symbol, the word on hover (a green
  * check, a yellow clock, a red cross), and open to the entry's own page in
- * this pane (`ServiceEntryPane`). Study rows are `studyLine`, the rule the
- * phone's list draws too: no symbol unless the session credited nothing,
- * since study has no approval (Paul, 2026-11-28), and the newest
- * `STUDY_ROWS_SHOWN`. The web lists sessions without starting one, which
- * only the phone can.
+ * this pane (`ServiceEntryPane`). Study is the solo timer and your sessions
+ * (`study-list.tsx`, #8758).
  *
  * The switch's place is the pane's, so an address opens Hours on Service
  * or Study (`?open=service|study`, 3D7 #7439), and New's Log hours
@@ -69,15 +64,12 @@ import { S } from "../ui/symbol";
  * The phone's `frapp/profile/hours-tab.tsx` draws the same, in this order.
  */
 export function HoursTab({
-  zonesOn,
   onOpenEntry,
   view,
   onView,
   logRequested = false,
   onLogOpened,
 }: {
-  /** Whether study zones are on, so a session can be named by its place. */
-  zonesOn: boolean;
   onOpenEntry: (entry: ServiceEntryModel) => void;
   view: HoursView;
   onView: (view: HoursView) => void;
@@ -86,22 +78,18 @@ export function HoursTab({
   /** Called once the asked-for form is open, to drop the mark. */
   onLogOpened?: () => void;
 }) {
-  const words = usePointWords();
   const standing = useActivityStanding();
   const viewerId = useViewerUserId();
   const entriesQuery = useServiceEntries(viewerId ?? undefined, undefined, {
     enabled: Boolean(viewerId),
   });
-  const studyQuery = useStudySessions();
-  const zones = useGeofences({ enabled: zonesOn });
+  const study = useMyStudyPage({ tell });
   const log = useLogHours();
   // Filing an entry is `service:log`, as the legacy log screens gate it.
   const mayLog = can("service:log", usePermissionList());
   useOpenWhenAsked(logRequested && mayLog, () => log.open(), onLogOpened);
   const heads = hoursHeadlines(standing.data);
   const entries = serviceEntries(entriesQuery.data);
-  const sessions = selectSessions(studyQuery.data);
-  const zoneNames = selectZoneNames(zones.data);
 
   return (
     <div className="fr:flex fr:flex-col fr:gap-4">
@@ -136,7 +124,7 @@ export function HoursTab({
               value: "study",
               label: WORDS.study,
               count:
-                studyQuery.data === undefined ? undefined : sessions.length,
+                study.query.data === undefined ? undefined : study.rows.length,
             },
           ]}
         />
@@ -171,51 +159,8 @@ export function HoursTab({
             ))}
           </Group>
         )
-      ) : studyQuery.isError && studyQuery.data === undefined ? (
-        <ErrorCard
-          title={WORDS.hoursFailed}
-          error={studyQuery.error}
-          onRetry={() => void studyQuery.refetch()}
-          retrying={studyQuery.isFetching}
-        />
-      ) : studyQuery.data === undefined ? (
-        <Loading />
-      ) : sessions.length === 0 ? (
-        <EmptyLine>{WORDS.noStudy}</EmptyLine>
       ) : (
-        <Group aria-label={WORDS.study}>
-          {sessions.slice(0, STUDY_ROWS_SHOWN).map((session) => {
-            const line = studyLine(
-              session,
-              session.geofenceId
-                ? (zoneNames.get(session.geofenceId) ?? null)
-                : null,
-              new Date(),
-              words,
-            );
-            return (
-              <Row
-                key={line.id}
-                title={line.title}
-                meta={line.meta}
-                trailing={
-                  <>
-                    <span className="fr:text-meta fr:text-text-muted">
-                      {line.duration}
-                    </span>
-                    {line.noCredit ? (
-                      <StatusSymbol
-                        status="excused"
-                        word={line.noCredit.word}
-                        detail={line.noCredit.detail}
-                      />
-                    ) : null}
-                  </>
-                }
-              />
-            );
-          })}
-        </Group>
+        <StudyList page={study} />
       )}
       {log.dialog}
     </div>

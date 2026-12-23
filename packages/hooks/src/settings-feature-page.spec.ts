@@ -39,6 +39,14 @@ describe("a feature page", () => {
     expect(featureTabFrom(page, null).id).toBe("chat");
   });
 
+  it.each(["study", "service"])(
+    "opens Hours from a kept link to its old %s tab",
+    (gone) => {
+      const page = featurePage("points-and-hours");
+      expect(featureTabFrom(page, gone).id).toBe("hours");
+    },
+  );
+
   it("says what an off switch brings back, and nothing about the role", () => {
     const polls = featureTabFrom(featurePage("chapter-chat"), "polls").module!;
     expect(featureSwitchLine(polls, true)).toBeUndefined();

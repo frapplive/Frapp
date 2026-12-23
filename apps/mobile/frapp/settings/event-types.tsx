@@ -9,7 +9,9 @@ import { eventTypeColorKeyOrNull } from "@repo/validation";
 import { EventDot } from "../ui/chip";
 import { Field } from "../ui/field";
 import { NumberField } from "../ui/number-field";
+import { Group, Row } from "../ui/row";
 import { Choice } from "../ui/segments";
+import { Switch } from "../ui/switch";
 import { TypesListScreen, type UseTypeForm } from "./types-list";
 
 /**
@@ -17,8 +19,8 @@ import { TypesListScreen, type UseTypeForm } from "./types-list";
  * #7450): the same list, form, words and order as web's
  * `apps/web/frapp/settings/event-types.tsx`. Drawn by the shared types list
  * (`types-list.tsx`, #7922), which this kind feeds its colour dot, its
- * describe line and its Points and Attendance fields. The model is
- * `@repo/hooks`' `event-types-settings.ts`.
+ * describe line and its Points, Attendance and study hours (#8758) fields.
+ * The model is `@repo/hooks`' `event-types-settings.ts`.
  */
 export function EventTypesScreen({ backTo }: { backTo: string }) {
   const settings = useEventTypesSettings();
@@ -44,7 +46,10 @@ const ATTENDANCE = [
   { value: "required", label: WORDS.required },
 ] as const;
 
-/** An event type's form: its name, then Points and Attendance. */
+/**
+ * An event type's form: its name, then Points and Attendance, and whether a
+ * mark at one gives study hours, where the chapter keeps hours (#8758).
+ */
 const useEventTypeFormView: UseTypeForm<EventType> = (args) => {
   const words = usePointWords();
   const form = useEventTypeForm(args);
@@ -74,6 +79,21 @@ const useEventTypeFormView: UseTypeForm<EventType> = (args) => {
           onChange={(next) => form.set({ required: next === "required" })}
           options={ATTENDANCE}
         />
+        {form.hoursOn ? (
+          <Group>
+            <Row
+              size="base"
+              title={WORDS.study}
+              trailing={
+                <Switch
+                  label={WORDS.study}
+                  checked={form.draft.study}
+                  onCheckedChange={(study) => form.set({ study })}
+                />
+              }
+            />
+          </Group>
+        ) : null}
       </>
     ),
   };

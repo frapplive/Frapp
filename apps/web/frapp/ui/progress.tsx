@@ -79,3 +79,35 @@ export function ProgressParts({
     </div>
   );
 }
+
+/**
+ * How far along something is, as one thin bar. Drawing only: the figure
+ * beside it, or the row it sits in, says it in words.
+ */
+export function ProgressBar({
+  share,
+  fillClass = "fr:bg-text",
+  className,
+}: {
+  /** From 0 to 1. */
+  share: number;
+  fillClass?: string;
+  className?: string;
+}) {
+  const width = `${Math.min(1, Math.max(0, share)) * 100}%`;
+  return (
+    <span
+      aria-hidden="true"
+      data-part="progress-bar"
+      className={cn(
+        "fr:block fr:h-1 fr:overflow-hidden fr:rounded-bar fr:bg-fill-active",
+        className,
+      )}
+    >
+      <span
+        className={cn("fr:block fr:h-full fr:rounded-bar", fillClass)}
+        style={{ width }}
+      />
+    </span>
+  );
+}

@@ -20,6 +20,7 @@ import { EmojiText } from "../ui/emoji";
 import { FOCUS_CLASS } from "../ui/focus";
 import { LinkButton } from "../ui/section-header";
 import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";
+import { ProgressBar } from "../ui/progress";
 import { useChapterModules } from "./chapter-modules";
 import type { RowKit } from "./row-kit";
 
@@ -151,15 +152,10 @@ export function PollCard({
                   {CHAT_CARD_WORDS.tally(count, share)}
                 </span>
               </span>
-              <span className="fr:block fr:h-1 fr:overflow-hidden fr:rounded-bar fr:bg-fill-active">
-                <span
-                  className={cn(
-                    "fr:block fr:h-full fr:rounded-bar",
-                    picked ? FILL_MINE_CLASS : FILL_OTHER_CLASS,
-                  )}
-                  style={{ width: `${share}%` }}
-                />
-              </span>
+              <ProgressBar
+                share={share / 100}
+                fillClass={picked ? FILL_MINE_CLASS : FILL_OTHER_CLASS}
+              />
             </button>
           );
         })}

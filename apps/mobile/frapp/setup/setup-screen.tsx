@@ -1,15 +1,12 @@
 import { useEffect } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
 import {
   settingsPageById,
   useSetupChecklist,
   type SetupRow,
 } from "@repo/hooks";
-import { studyZonesAddress } from "@repo/hooks/points-tools";
 import { SETUP_CHECKLIST_WORDS, type SetupLineKey } from "@repo/validation";
-import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import {
   DIRECTORY_INVITE_PATH,
   HOME_PATH,
@@ -26,7 +23,6 @@ import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "../ui/symbol";
-import { errorToast } from "../ui/toast";
 import { useHideSetupEntry } from "./setup-row";
 
 /** The real screen each line's work is done on. */
@@ -35,10 +31,6 @@ const OPENS: Readonly<Record<SetupLineKey, string>> = {
   roles: settingsPageRoute(settingsPageById("roles")),
   event: newEventPath(),
   document: resourceUploadPath(null),
-  "study-zone": settingsPageRoute(settingsPageById("points-and-hours"), {
-    tab: "study",
-    view: "study-zones",
-  }),
 };
 
 /**
@@ -83,7 +75,7 @@ export function SetupScreen() {
         {setup.list ? (
           <Group>
             {setup.list.rows.map((row) => (
-              <SetupLine key={row.key} row={row} onBack={setup.retry} />
+              <SetupLine key={row.key} row={row} />
             ))}
           </Group>
         ) : setup.failed ? (
@@ -104,46 +96,23 @@ export function SetupScreen() {
   );
 }
 
-/** `onBack` runs when the browser a line opened over the app is closed. */
-function SetupLine({ row, onBack }: { row: SetupRow; onBack: () => void }) {
+function SetupLine({ row }: { row: SetupRow }) {
   const open = useShellNav();
-  // The phone lists zones but can't draw one, so the first one is the web's.
-  const onWeb = row.key === "study-zone" && !row.done;
   const words = SETUP_CHECKLIST_WORDS;
-  const meta = onWeb ? `${row.meta} · ${words.onTheWeb}` : row.meta;
   return (
     <Row
       track={`Setup ${row.key}`}
       lead={<LineMark done={row.done} />}
       emphasis={row.done ? "read" : "normal"}
       title={row.title}
-      meta={meta}
+      meta={row.meta}
       label={[
         row.title,
         row.done ? words.lineDone : words.lineNotDone,
-        meta,
+        row.meta,
       ].join(", ")}
-      trailing={
-        <Symbol
-          name={onWeb ? "browser" : "open"}
-          size="small"
-          tint={color.textFaint}
-        />
-      }
-      onOpen={() => {
-        if (!onWeb) {
-          open(OPENS[row.key]);
-          return;
-        }
-        void WebBrowser.openBrowserAsync(
-          `${webAppOrigin()}${studyZonesAddress()}`,
-        ).then(onBack, () =>
-          errorToast({
-            line: words.openFailed,
-            track: "Open on the web failed",
-          }),
-        );
-      }}
+      trailing={<Symbol name="open" size="small" tint={color.textFaint} />}
+      onOpen={() => open(OPENS[row.key])}
     />
   );
 }

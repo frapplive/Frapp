@@ -68,7 +68,9 @@ export const SystemPermissions = {
   BACKWORK_UPLOAD: 'backwork:upload',
   BACKWORK_ADMIN: 'backwork:admin',
 
-  GEOFENCES_MANAGE: 'geofences:manage',
+  // The stored string is from when this managed study zones (#8758). Roles
+  // hold it, so it keeps its name.
+  STUDY_HOURS_MANAGE: 'geofences:manage',
 
   POLLS_CREATE: 'polls:create',
   POLLS_VIEW_ALL: 'polls:view_all',

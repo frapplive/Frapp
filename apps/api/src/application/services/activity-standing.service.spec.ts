@@ -7,7 +7,7 @@ import {
 import type { Event } from '#domain/entities/event.entity';
 import type { EventAttendance } from '#domain/entities/event-attendance.entity';
 import type { ServiceEntry } from '#domain/entities/service-entry.entity';
-import type { StudySession } from '#domain/entities/study.entity';
+import type { MemberStudyHours } from './study-hours.service';
 
 const CHAPTER = 'chapter-1';
 const ME = 'user-me';
@@ -75,18 +75,16 @@ const entry = (overrides: Partial<ServiceEntry>): ServiceEntry =>
     ...overrides,
   }) as ServiceEntry;
 
-const session = (overrides: Partial<StudySession>): StudySession =>
-  ({
-    id: 'session-1',
-    chapter_id: CHAPTER,
-    user_id: ME,
-    geofence_id: 'zone-1',
-    status: 'COMPLETED',
-    start_time: at(-DAY),
-    end_time: at(-DAY + HOUR),
-    total_foreground_minutes: 60,
-    ...overrides,
-  }) as StudySession;
+/** What `StudyHoursService.summary` answers for a member who owes nothing. */
+const studyHours = (
+  overrides: Partial<MemberStudyHours> = {},
+): MemberStudyHours => ({
+  week_start: '2026-11-08',
+  week_minutes: 0,
+  semester_minutes: 0,
+  owed: null,
+  ...overrides,
+});
 
 function build(
   options: {
@@ -98,13 +96,9 @@ function build(
     /** Event ids the member's excuse is still pending on. */
     pendingExcuses?: string[];
     entries?: ServiceEntry[];
-    sessions?: StudySession[];
+    study?: MemberStudyHours;
     since?: Date | null;
-    goals?: {
-      points: number | null;
-      service: number | null;
-      study: number | null;
-    };
+    goals?: { points: number | null; service: number | null };
   } = {},
 ) {
   const pointsService = {
@@ -119,9 +113,7 @@ function build(
     findByChapterFiltered: jest.fn().mockResolvedValue(options.entries ?? []),
   };
   const studyService = {
-    listSessionsStartedSince: jest
-      .fn()
-      .mockResolvedValue(options.sessions ?? []),
+    summary: jest.fn().mockResolvedValue(options.study ?? studyHours()),
   };
   const eventService = {
     findByChapter: jest.fn().mockResolvedValue(options.events ?? []),
@@ -132,9 +124,7 @@ function build(
   const goalService = {
     goalsForMember: jest
       .fn()
-      .mockResolvedValue(
-        options.goals ?? { points: null, service: null, study: null },
-      ),
+      .mockResolvedValue(options.goals ?? { points: null, service: null }),
   };
   const memberRepo = {
     findByUserAndChapter: jest.fn().mockResolvedValue({
@@ -182,8 +172,8 @@ function build(
 const read = (
   service: ActivityStandingService,
   modules: Record<string, boolean> | null = null,
-  weekStart?: Date,
-) => service.getStanding(CHAPTER, ME, modules, { now: NOW, weekStart });
+  timeZone?: string,
+) => service.getStanding(CHAPTER, ME, modules, { now: NOW, timeZone });
 
 describe('ActivityStandingService', () => {
   let reportSpy: jest.SpyInstance;
@@ -661,35 +651,42 @@ describe('ActivityStandingService', () => {
   });
 
   describe('study', () => {
-    it("sums ended sessions that started in the client's week", async () => {
-      const weekStart = new Date('2026-11-08T05:00:00.000Z');
+    it("serves the member's week, semester and what they owe", async () => {
+      const owed = {
+        kind: 'weekly' as const,
+        minutes: 180,
+        due_on: null,
+        done_minutes: 70,
+      };
       const { service, studyService } = build({
-        sessions: [
-          session({ id: 'in-week', total_foreground_minutes: 50 }),
-          session({
-            id: 'expired',
-            status: 'EXPIRED',
-            total_foreground_minutes: 20,
-          }),
-          session({
-            id: 'running',
-            status: 'ACTIVE',
-            total_foreground_minutes: 30,
-          }),
-        ],
+        study: studyHours({ week_minutes: 70, semester_minutes: 640, owed }),
       });
-      expect((await read(service, null, weekStart)).study).toEqual({
+      expect((await read(service, null, 'America/New_York')).study).toEqual({
         minutes: 70,
-        week_start: weekStart.toISOString(),
-        goal_minutes: null,
+        // Sunday 8 Nov at midnight where the member is.
+        week_start: '2026-11-08T05:00:00.000Z',
+        goal_minutes: 180,
+        semester_minutes: 640,
+        owed,
       });
-      // The week bound is the query's, and the read is the one that settles
-      // nothing (so a hot read never writes).
-      expect(studyService.listSessionsStartedSince).toHaveBeenCalledWith(
-        ME,
-        CHAPTER,
-        weekStart,
-      );
+      expect(studyService.summary).toHaveBeenCalledWith(CHAPTER, ME, {
+        now: NOW,
+        timeZone: 'America/New_York',
+      });
+    });
+
+    it('calls an amount owed once no weekly goal', async () => {
+      const owed = {
+        kind: 'once' as const,
+        minutes: 300,
+        due_on: '2026-11-30',
+        done_minutes: 60,
+      };
+      const { service } = build({ study: studyHours({ owed }) });
+      expect((await read(service)).study).toMatchObject({
+        goal_minutes: null,
+        owed,
+      });
     });
 
     it('defaults the week to last Sunday at midnight UTC', () => {
@@ -707,16 +704,15 @@ describe('ActivityStandingService', () => {
   });
 
   describe('goals', () => {
-    it("carries the member's goal on points, service and study", async () => {
+    it("carries the member's goal on points and service", async () => {
       const { service, goalService } = build({
         roleIds: [PLEDGE_ROLE],
         board: [{ user_id: ME, total: 12 }],
-        goals: { points: 40, service: 600, study: 360 },
+        goals: { points: 40, service: 600 },
       });
       const standing = await read(service);
       expect(standing.points?.goal).toBe(40);
       expect(standing.service?.goal_minutes).toBe(600);
-      expect(standing.study?.goal_minutes).toBe(360);
       expect(goalService.goalsForMember).toHaveBeenCalledWith(CHAPTER, [
         PLEDGE_ROLE,
       ]);
@@ -729,7 +725,7 @@ describe('ActivityStandingService', () => {
       goalService.goalsForMember.mockRejectedValue(new Error('db'));
       const standing = await read(service);
       expect(standing.points).toMatchObject({ total: 12, goal: null });
-      expect(standing.study?.goal_minutes).toBeNull();
+      expect(standing.service?.goal_minutes).toBeNull();
       expect(standing.unavailable).toEqual([]);
       expect(reportSpy).toHaveBeenCalledWith(
         expect.anything(),
@@ -792,16 +788,14 @@ describe('ActivityStandingService', () => {
       });
       expect(pointsService.getLeaderboard).not.toHaveBeenCalled();
       expect(eventService.findByChapter).not.toHaveBeenCalled();
-      expect(studyService.listSessionsStartedSince).not.toHaveBeenCalled();
+      expect(studyService.summary).not.toHaveBeenCalled();
     });
 
     it('names a part that fails and serves the others', async () => {
       const { service, studyService } = build({
         board: [{ user_id: ME, total: 5 }],
       });
-      studyService.listSessionsStartedSince.mockRejectedValue(
-        new Error('boom'),
-      );
+      studyService.summary.mockRejectedValue(new Error('boom'));
       const standing = await read(service);
       expect(standing.study).toBeNull();
       expect(standing.unavailable).toEqual(['study']);

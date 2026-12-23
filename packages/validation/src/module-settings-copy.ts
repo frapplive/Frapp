@@ -67,12 +67,6 @@ export const GOAL_METRIC_COPY: Readonly<
     suffix: "hours",
     saved: "Service hours goal saved",
   },
-  study: {
-    label: "Study hours goal",
-    hint: "Study hours each member works toward each week, Sunday to Saturday. Leave it empty for no goal.",
-    suffix: "hours a week",
-    saved: "Study hours goal saved",
-  },
 };
 
 /** The words of a goal's own page (#1062, #6030). */

@@ -158,7 +158,8 @@ type RowProps = {
    * whose title is a sentence ("Flag adjustments of this many points or
    * more") beside a number box at its end (#7573), on a phone too narrow
    * for both on one line; or a row of the sign-ups card in chat, whose
-   * referrer has to read whole (#5985). Every other row keeps one line.
+   * referrer has to read whole (#5985); or a study hours row, whose name and
+   * place sit beside a wide figure (#8758). Every other row keeps one line.
    */
   wrap?: boolean;
   /**

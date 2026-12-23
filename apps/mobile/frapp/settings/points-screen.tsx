@@ -1,10 +1,11 @@
 import { StyleSheet, View } from "react-native";
-import type { FeatureTab } from "@repo/hooks";
+import { usePermissionList, type FeatureTab } from "@repo/hooks";
 import {
   POINTS_HOURS_WORDS as WORDS,
   RULE_BOUNDS,
   TAB_GOAL,
   goalView,
+  pointsHoursAccess,
   ruleProblem,
   rulesFootnote,
   useGoalRow,
@@ -27,22 +28,19 @@ import {
   PointsLedgerRow,
   ServiceHistoryRow,
   ServiceReviewRow,
-  StudyZonesRow,
+  StudyHoursRow,
 } from "./points-tools";
 import { FEATURE_PAGE_WORDS } from "@repo/hooks/settings-feature-page";
-import {
-  usePointsToolShown,
-  type PointsToolView,
-} from "@repo/hooks/points-tools";
+import { usePointsToolShown } from "@repo/hooks/points-tools";
 import { settingTestId } from "@repo/hooks/settings-search";
 
 /**
  * Settings › Chapter › Points and hours on the phone (3F9, #7451;
  * R12Phones): the same tabs, sections, words and order as web's
  * `apps/web/frapp/settings/points-page.tsx`. Points' Rules are the two
- * limits on points added or taken by hand; Service hours' are the point
- * rate and the proof switch. A tab's goal is its own screen
- * (`&view=goal-points`, `goal-view.tsx`).
+ * limits on points added or taken by hand; Hours' are service hours' point
+ * rate and proof switch, with Study hours in its Tools (#8758). A tab's
+ * goal is its own screen (`&view=goal-points`, `goal-view.tsx`).
  */
 export function PointsScreen({
   tab,
@@ -53,37 +51,37 @@ export function PointsScreen({
   can?: string;
   straight?: boolean;
 }) {
+  const { reads } = pointsHoursAccess(usePermissionList());
   return (
     <FeaturePageScreen
       id="points-and-hours"
       tab={tab}
       can={can}
       straight={straight}
-      parts={pointsParts}
+      parts={(shown) => pointsParts(shown, reads)}
     />
   );
 }
 
-function pointsParts(tab: FeatureTab) {
+/**
+ * What a tab holds. Its rules and goal are left out whole for someone who
+ * can't read them, so a chair who only manages study hours gets no heading
+ * over nothing (#8758).
+ */
+function pointsParts(tab: FeatureTab, reads: boolean) {
   const metric = tab.id ? TAB_GOAL[tab.id] : undefined;
-  const goal = metric ? <GoalRow metric={metric} /> : undefined;
+  const goal = metric && reads ? <GoalRow metric={metric} /> : undefined;
   if (tab.id === "points") {
     return {
-      rules: <PointsRulesGroup />,
+      rules: reads ? <PointsRulesGroup /> : undefined,
       goal,
-      more: <ToolsSection view="ledger" />,
-    };
-  }
-  if (tab.id === "service") {
-    return {
-      rules: <ServiceRulesGroup />,
-      goal,
-      more: <ToolsSection view="service-history" />,
+      more: <PointsTools />,
     };
   }
   return {
+    rules: reads ? <ServiceRulesGroup /> : undefined,
     goal,
-    more: <ToolsSection view="study-zones" />,
+    more: <HoursTools />,
   };
 }
 
@@ -180,7 +178,7 @@ function PointsRulesGroup() {
   );
 }
 
-/** Service hours › Rules: the point rate and the proof switch. */
+/** Hours › Rules: the point rate and the proof switch. */
 function ServiceRulesGroup() {
   const { isOffline } = useConnection();
   const rules = usePointsHoursRules();
@@ -236,7 +234,6 @@ function ServiceRulesGroup() {
 const GOAL_MARK: Readonly<Record<GoalMetric, string>> = {
   points: settingTestId("points-goal"),
   service: settingTestId("service-goals"),
-  study: settingTestId("study-goals"),
 };
 
 /** A tab's Goal: one row with everyone's goal, pushing the goal's screen. */
@@ -271,22 +268,33 @@ const styles = StyleSheet.create({
 });
 
 /**
- * A tab's Tools: the tool's row, under its heading, drawn only for a viewer
- * who has the tool, as web's page draws it.
+ * A tab's Tools, each row drawn only for a viewer who has the tool, as web's
+ * page draws them: rows are siblings, so the group rules a line between them.
  */
-function ToolsSection({ view }: { view: PointsToolView }) {
-  const shown = usePointsToolShown(view);
-  if (!shown) return null;
+function PointsTools() {
+  if (!usePointsToolShown("ledger")) return null;
   return (
     <View>
       <SectionHeader title={FEATURE_PAGE_WORDS.sections.tools} />
       <Group>
-        {/* Siblings, not a fragment: the group draws a line between each
-            of its children. */}
-        {view === "ledger" ? <PointsLedgerRow /> : null}
-        {view === "service-history" ? <ServiceReviewRow /> : null}
-        {view === "service-history" ? <ServiceHistoryRow /> : null}
-        {view === "study-zones" ? <StudyZonesRow /> : null}
+        <PointsLedgerRow />
+      </Group>
+    </View>
+  );
+}
+
+/** Hours' Tools: who owes study hours, then the approver's service hours. */
+function HoursTools() {
+  const study = usePointsToolShown("study-hours");
+  const service = usePointsToolShown("service-history");
+  if (!study && !service) return null;
+  return (
+    <View>
+      <SectionHeader title={FEATURE_PAGE_WORDS.sections.tools} />
+      <Group>
+        {study ? <StudyHoursRow /> : null}
+        {service ? <ServiceReviewRow /> : null}
+        {service ? <ServiceHistoryRow /> : null}
       </Group>
     </View>
   );

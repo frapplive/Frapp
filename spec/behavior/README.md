@@ -27,7 +27,7 @@ the targets resolve — so add the row in the same change that adds the topic fi
 | Chapter billing (Stripe), grace periods, dues        | [`billing.md`](billing.md)                 |
 | Chat (channels, DMs, messages, slash commands)       | [`chat/`](chat/README.md)                  |
 | Notifications and chat push                          | [`notifications.md`](notifications.md)     |
-| Study sessions and geofences                         | [`study-sessions.md`](study-sessions.md)   |
+| Study hours                                          | [`study-hours.md`](study-hours.md)         |
 | Events, attendance, recurring events, calendar       | [`events.md`](events.md)                   |
 | Onboarding, invites, signed-in devices               | [`onboarding.md`](onboarding.md)           |
 | Photos (chapter photo albums)                        | [`photos.md`](photos.md)                   |

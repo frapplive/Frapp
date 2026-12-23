@@ -1,4 +1,4 @@
-import type { GeofenceCoordinate } from './study.entity';
+import type { GeofenceCoordinate } from './geofence.entity';
 import type {
   EventAgendaItem,
   EventAttachment,
@@ -77,10 +77,6 @@ export interface Event {
    * `null` means the event has no geofence and check-in skips the zone test.
    * A **malformed** value is not the same thing and must fail closed — validate
    * with `isValidZone` (`domain/utils/geofence.ts`) rather than truthiness.
-   *
-   * Shares `GeofenceCoordinate` with study sessions so one `pointInPolygon`
-   * serves both; the events column is deliberately independent of
-   * `study_geofences`, whose rows carry study-only scoring config.
    */
   check_in_zone: GeofenceCoordinate[] | null;
   /** Human-readable name for `check_in_zone`, rendered on the s18 status line. */

@@ -27,7 +27,7 @@ A line marked *(untested)* is built but no test pins it.
   - Creating a channel needs `channels:create`. Editing or deleting one, and pinning, need `channels:manage`.
   - Creating an event needs `events:create`. Creating a poll needs `polls:create`.
   - Asking a prediction needs `predictions:create`. Confirming one needs `predictions:manage`.
-  - Study geofences need `geofences:manage`.
+  - Setting what a member owes in study hours, and reading anyone else's, needs `geofences:manage` ([`study-hours.md`](study-hours.md#who-owes-hours)).
   - Starting minutes needs `meetings:record`. Deleting them needs `meetings:delete`, checked in the service and not on the route, because an author may delete their own unposted draft.
   - Uploading to Backwork needs `backwork:upload`. Deleting a department, professor or resource needs `backwork:admin`.
 

@@ -25,6 +25,8 @@ export interface IAttendanceRepository {
    * checked in to the events a member made (#4792).
    */
   findByEvents(eventIds: readonly string[]): Promise<EventAttendance[]>;
+  /** Whether a mark at any of these events gave study time (#8758). */
+  anyStudyMinutes(eventIds: readonly string[]): Promise<boolean>;
   createMany(data: Partial<EventAttendance>[]): Promise<EventAttendance[]>;
   update(id: string, data: Partial<EventAttendance>): Promise<EventAttendance>;
   /**
@@ -108,6 +110,8 @@ export interface AttendanceMarkArgs {
    * then answers `changed: false` with that row.
    */
   keepOthersAbsent: boolean;
+  /** The study time a Here or Late gives (#8758), or null for none. */
+  studyMinutes: number | null;
 }
 
 /** What {@link IAttendanceRepository.markHereAtomic} writes. */

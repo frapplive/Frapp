@@ -12,35 +12,22 @@ import {
   pendingEntryMeta,
   useServiceReviewQueue,
   type PendingEntry,
-  NEW_STUDY_ZONE,
-  STUDY_ZONES_WORDS,
-  canSeeStudyZones,
   canViewServiceHistory,
   ledgerAccess,
   ledgerTitle,
   reviewedEntryMeta,
-  studyZoneLine,
-  studyZoneOutlineAddress,
-  studyZones,
-  studyZonesAddress,
   useAdjustPointsForm,
   usePointsLedger,
   useServiceHistory,
-  useStudyZones,
   type AdjustCategory,
   type LedgerShow,
   type ReviewedOutcome,
 } from "@repo/hooks/points-tools";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { serviceSymbol } from "@repo/hooks/profile-records";
-import {
-  useCurrentChapter,
-  useGeofences,
-  usePermissionList,
-} from "@repo/hooks";
+import { usePermissionList } from "@repo/hooks";
 import { settingMark } from "@repo/hooks/settings-search";
-import { LOCKED_WORDS, type PointCategory } from "@repo/validation";
-import { goWithinPage } from "@/lib/address/address";
+import type { PointCategory } from "@repo/validation";
 import { downloadBlob } from "../download";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { Button } from "../ui/button";
@@ -53,29 +40,21 @@ import {
 import { Field, TextArea, TextField } from "../ui/field";
 import { Picker } from "../ui/picker";
 import { MoreMenu } from "../ui/menu";
-import { LockedValue, ViewOnly } from "../ui/locked";
 import { Group, Row } from "../ui/row";
 import { ReasonDialog } from "../tasks/task-dialogs";
 import { Choice } from "../ui/segments";
 import { EmptyLine, ErrorCard, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
-import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
 import { tellAs } from "../ui/toast";
 import { RowValue } from "./notifications-page";
-import { StudyZoneEditor } from "./zone-editor";
 
 /**
- * The three tools of Settings › Chapter › Points and hours (3F9, #7451):
- * the chapter's points ledger with Adjust points, its reviewed service
- * hours, and its study zones. Each is a row the page puts under Tools and a
- * view it opens inside the window (`?view=ledger`, `?view=service-history`,
- * `?view=study-zones`).
- *
- * Rebuilt from today's `points-ledger.tsx`, `service-history.tsx` and
- * `study-zones-manager.tsx`. A zone opens its map editor in place
- * (`zone-editor.tsx`, #7713); the phone, with no map, edits a zone's name
- * and Earns only.
+ * Two tools of Settings › Chapter › Points and hours (3F9, #7451): the
+ * chapter's points ledger with Adjust points, and its service hours, to
+ * review and reviewed. Each is a row the page puts under Tools and a view
+ * it opens inside the window (`?view=ledger`, `?view=service-history`).
+ * Study hours, the third, is `study-hours.tsx`.
  *
  * The phone's screens are `apps/mobile/frapp/settings/points-tools.tsx`;
  * the model, words and checks are `@repo/hooks/points-tools`.
@@ -606,157 +585,6 @@ export function ServiceReviewView() {
           failed={SERVICE_REVIEW_WORDS.rejectFailed}
         />
       ) : null}
-    </div>
-  );
-}
-
-// ── Study zones ─────────────────────────────────────────────────────────
-
-/**
- * The zones' row under Study hours' Tools: a `geofences:manage` holder's to
- * change, a `members:view` holder's to read as facts (#2571).
- */
-export function StudyZonesRow({ onOpen }: { onOpen: () => void }) {
-  const sees = canSeeStudyZones(usePermissionList());
-  const query = useGeofences({ enabled: sees });
-  if (!sees) return null;
-  return (
-    <Row
-      setting="study-zones"
-      title={STUDY_ZONES_WORDS.title}
-      onOpen={onOpen}
-      trailing={
-        <>
-          {query.data !== undefined ? (
-            <RowValue>
-              {STUDY_ZONES_WORDS.count(studyZones(query.data).length)}
-            </RowValue>
-          ) : null}
-          <Opens />
-        </>
-      }
-    />
-  );
-}
-
-/**
- * The zones, each with its switch, and New zone. A zone, or New zone, opens
- * its map editor in place (#7713); `item` (`?item=<id|new>`, as
- * `studyZoneOutlineAddress` writes it) opens straight to one. The address
- * follows the editor, so a reload or a shared link opens the same place.
- */
-export function StudyZonesView({ item }: { item?: string }) {
-  const zones = useStudyZones({ tell });
-  const { hold } = usePaidWriteHold();
-  const [drawing, setDrawing] = useState<string | null>(item ?? null);
-  const campus =
-    (useCurrentChapter().data as { university?: string | null } | undefined)
-      ?.university ?? null;
-  const { query, words } = zones;
-
-  const open = (next: string | null) => {
-    setDrawing(next);
-    goWithinPage(
-      next === null
-        ? studyZonesAddress()
-        : studyZoneOutlineAddress(next === NEW_STUDY_ZONE ? null : next),
-      "replace",
-    );
-  };
-
-  // A role that can't change the zones reads them as facts (#2571); one
-  // that can't even list them gets the lock alone.
-  const readOnly = zones.canManage ? null : (
-    <div className="fr:flex fr:justify-end fr:px-1">
-      <ViewOnly why={STUDY_ZONES_WORDS.cantChange} />
-    </div>
-  );
-  if (!zones.canSee) return readOnly;
-  if (query.isPending) return <Loading />;
-  if (query.isError) {
-    return (
-      <ErrorCard
-        title={STUDY_ZONES_WORDS.failed}
-        error={query.error}
-        onRetry={() => void query.refetch()}
-        retrying={query.isFetching}
-      />
-    );
-  }
-
-  if (drawing !== null && zones.canManage) {
-    const zone =
-      drawing === NEW_STUDY_ZONE
-        ? null
-        : (zones.zones.find((each) => each.id === drawing) ?? undefined);
-    if (zone === undefined) {
-      return (
-        <EmptyLine
-          action={
-            <Button size="small" onClick={() => open(null)}>
-              {STUDY_ZONES_WORDS.title}
-            </Button>
-          }
-        >
-          {STUDY_ZONES_WORDS.gone}
-        </EmptyLine>
-      );
-    }
-    return (
-      <StudyZoneEditor
-        key={drawing}
-        zone={zone}
-        zones={zones.zones}
-        campus={campus}
-        onClose={() => open(null)}
-        onDelete={zones.remove}
-        deleting={zones.deleting}
-      />
-    );
-  }
-
-  return (
-    <div className="fr:flex fr:flex-col fr:gap-3">
-      {zones.canManage ? (
-        <div>
-          <Button unmet={hold ?? null} onClick={() => open(NEW_STUDY_ZONE)}>
-            <S.plus aria-hidden="true" className="fr:size-icon-small" />
-            {STUDY_ZONES_WORDS.newZone}
-          </Button>
-        </div>
-      ) : (
-        readOnly
-      )}
-      {zones.zones.length === 0 ? (
-        <EmptyLine>{STUDY_ZONES_WORDS.none}</EmptyLine>
-      ) : (
-        <Group aria-label={STUDY_ZONES_WORDS.title}>
-          {zones.zones.map((zone) => (
-            <Row
-              key={zone.id}
-              title={zone.name}
-              meta={studyZoneLine(zone, words)}
-              onOpen={zones.canManage ? () => open(zone.id) : undefined}
-              trailing={
-                zones.canManage ? (
-                  <Switch
-                    track="points-tools: zone name"
-                    label={`${zone.name}: ${STUDY_ZONES_WORDS.on}`}
-                    checked={zone.active}
-                    disabled={Boolean(hold)}
-                    title={hold ?? undefined}
-                    onCheckedChange={(next) => void zones.setActive(zone, next)}
-                  />
-                ) : (
-                  <LockedValue why={STUDY_ZONES_WORDS.cantChange}>
-                    {zone.active ? LOCKED_WORDS.on : LOCKED_WORDS.off}
-                  </LockedValue>
-                )
-              }
-            />
-          ))}
-        </Group>
-      )}
     </div>
   );
 }

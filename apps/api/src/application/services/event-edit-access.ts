@@ -21,7 +21,10 @@ import type { UpdateEventInput } from './event-input';
  * (`eventCarriesOfficerSettings`), the creator also leaves alone who is
  * invited, On the calendar only, a repeating event's times (a series time
  * change rebuilds its upcoming meetings) and deleting it, since each of
- * those changes who an officer's rule reaches. `EventService.assertMayUpdate`
+ * those changes who an officer's rule reaches. Once a mark at their event has
+ * given study hours (#8758), a creator who doesn't manage those leaves alone
+ * when it starts, its type and deleting it, since each would move or erase
+ * hours others earned. `EventService.assertMayUpdate`
  * and `assertMayDelete` apply the rule; the routes carry only
  * `members:view`, because a route permission can't say "or made this event".
  */
@@ -32,7 +35,9 @@ export type EventEditRefusal =
   | 'requirements'
   | 'officerSet'
   | 'deleteOfficerSet'
-  | 'showsIn';
+  | 'showsIn'
+  | 'gaveHours'
+  | 'deleteGaveHours';
 
 /** Who is refused what, each a 403 with its own code. */
 export function eventEditRefusal(kind: EventEditRefusal): NotAllowedError {
@@ -73,6 +78,18 @@ export function eventEditRefusal(kind: EventEditRefusal): NotAllowedError {
         message:
           'Only someone who can edit events picks the channel an event shows in.',
       });
+    case 'gaveHours':
+      return new NotAllowedError({
+        code: 'event.study_hours_locked',
+        message:
+          'People have study hours from this event, so an officer who can edit events, or whoever manages study hours, changes its time or type.',
+      });
+    case 'deleteGaveHours':
+      return new NotAllowedError({
+        code: 'event.delete_study_hours_locked',
+        message:
+          'People have study hours from this event, so an officer who can delete events, or whoever manages study hours, deletes it.',
+      });
   }
 }
 
@@ -106,6 +123,32 @@ const SERIES_TIME_FIELDS = [
 /** Whether the patch moves when a series' meetings happen. */
 export function editMovesSeries(patch: UpdateEventInput): boolean {
   return SERIES_TIME_FIELDS.some((key) => patch[key] !== undefined);
+}
+
+/**
+ * Whether the patch moves study hours already given at `row`, or takes the
+ * event out of what whoever manages them looks after: another start, another
+ * type, or On the calendar only. A series edit's times are one meeting's, so
+ * for a series sending any at all counts, as {@link editMovesSeries} does.
+ */
+export function editMovesStudyHours(
+  patch: UpdateEventInput,
+  row: Pick<
+    Event,
+    'start_time' | 'timing' | 'start_date' | 'event_type_id' | 'calendar_only'
+  >,
+  scope: 'instance' | 'series',
+): boolean {
+  return (
+    (scope === 'series' && editMovesSeries(patch)) ||
+    (patch.start_time !== undefined &&
+      Date.parse(patch.start_time) !== Date.parse(row.start_time)) ||
+    (patch.timing !== undefined && patch.timing !== row.timing) ||
+    (patch.start_date !== undefined && patch.start_date !== row.start_date) ||
+    (patch.event_type_id !== undefined &&
+      patch.event_type_id !== row.event_type_id) ||
+    (patch.calendar_only === true && !row.calendar_only)
+  );
 }
 
 function sameIds(

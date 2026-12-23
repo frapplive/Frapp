@@ -209,7 +209,7 @@ Properties are listed without `feature`, which every event carries. "Counts requ
 | `attendance-marked`          | An officer sets a member's attendance. `status` is the attendance enum; counts requests                                                                                                                                                          | `status`, `has_excuse`                                                                   |
 | `attendance-marked-by-hand`  | An officer marks several members at once after a meeting nobody checked in to ([`events.md` § Attendance Management](events.md#attendance-management)). `status` is the status given; `count` is how many were sent                    | `status`, `count`                                                                        |
 | `attendance-roll-call`       | An officer ticks a member off in an event's roll call, or unticks a tick ([`events.md` § Attendance Management](events.md#attendance-management)). `ticked` is true for a tick, false for an untick                                                                      | `ticked`                                                                                 |
-| `attendance-mark-set`        | An event's organizer sets or clears one person's mark on Take attendance ([`events.md` § Take attendance](events.md#take-attendance)). `status` is `PRESENT`, `LATE`, `EXCUSED`, or `CLEARED`; counts requests                                   | `status`                                                                                 |
+| `attendance-mark-set`        | An event's organizer sets or clears one person's mark on Take attendance ([`events.md` § Take attendance](events.md#take-attendance)). `status` is `PRESENT`, `LATE`, `EXCUSED`, or `CLEARED`; `study_minutes_set` is whether the organizer picked the study time by hand; counts requests | `status`, `study_minutes_set`                                                            |
 | `attendance-marked-all-here` | An organizer presses Mark all here. `count` is how many it marked, not how many were sent: anyone already marked or not invited is left out                                                                                                      | `count`                                                                                  |
 | `event-excuse-sent`          | A member sends an excuse for an event that requires them ([`events.md` § Excuses](events.md#excuses))                                                                                                                                            | none                                                                                     |
 | `event-excuse-edited`        | A member edits their own excuse's reason (a declined one is sent again)                                                                                                                                                                          | none                                                                                     |
@@ -255,18 +255,15 @@ Properties are listed without `feature`, which every event carries. "Counts requ
 
 **Service and study hours (`hours`)**
 
-| Event                    | Recorded when                                                               | Properties                                        |
-| ------------------------ | --------------------------------------------------------------------------- | ------------------------------------------------- |
-| `service-hours-logged`   | A member logs service hours                                                 | `duration_minutes`, `has_proof`, `posted_to_chat` |
-| `service-hours-reviewed` | An officer approves or rejects an entry                                     | `status`, `has_comment`                           |
-| `study-session-started`  | A member starts a study session. No location or geofence is sent            | —                                                 |
-| `study-session-stopped`  | A member stops one. `outcome` is `completed`, `expired` or `paused_expired` | `outcome`, `duration_minutes`                     |
-
-**Geofences (`geofences`)**
-
-| Event              | Recorded when                                                      | Properties |
-| ------------------ | ------------------------------------------------------------------ | ---------- |
-| `geofence-created` | An officer draws a study geofence. No coordinates or name are sent | —          |
+| Event                    | Recorded when                                                                                                                                                             | Properties                                        |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `service-hours-logged`   | A member logs service hours                                                                                                                                               | `duration_minutes`, `has_proof`, `posted_to_chat` |
+| `service-hours-reviewed` | An officer approves or rejects an entry                                                                                                                                   | `status`, `has_comment`                           |
+| `study-session-started`  | A member starts their study timer ([`study-hours.md`](study-hours.md#on-your-own)). A Start while one runs counts again                                                   | —                                                 |
+| `study-session-stopped`  | A member stops it. `outcome` is the session's status, `completed`. A timer that ran its 3 hours and was never stopped records nothing                                     | `outcome`, `duration_minutes`                     |
+| `study-session-removed`  | A timer session is taken off someone's hours, by them or by whoever manages study hours                                                                                   | —                                                 |
+| `study-hours-set`        | Someone sets the study hours one or more members owe. `kind` is `weekly` or `once`; `minutes` the amount; `count` how many members it changed. Who they are is never sent | `kind`, `minutes`, `count`                        |
+| `study-hours-cleared`    | A member is taken off the list of who owes study hours                                                                                                                    | —                                                 |
 
 **Chat (`chat`) and announcements (`announcements`)**
 

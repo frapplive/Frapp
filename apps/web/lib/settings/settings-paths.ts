@@ -3,10 +3,9 @@ import { ONE_SHOT_ADDRESS_PARAMS } from "@repo/validation";
  * Where the officer tools live on web: inside Chapter settings, on the page
  * of the module each belongs to (#3837).
  *
- * Chat admin, Study zones and Reports each had a full-width
- * route of their own, and opening one from Chapter settings dropped the rail
- * and brought chat back beside it (Paul, 2026-11-12: "I DO NOT WANT" that,
- * "phase those out"). Their old routes only redirect here now, so anything
+ * Chat admin and Reports each had a full-width route of their own, and
+ * opening one from Chapter settings dropped the rail and brought chat back
+ * beside it (Paul, 2026-11-12: "I DO NOT WANT" that, "phase those out"). Their old routes only redirect here now, so anything
  * that links to a tool links to one of these instead of bouncing through the
  * redirect.
  */
@@ -89,10 +88,4 @@ export const REPORTS_SETTINGS_PATH = moduleSettingsHref("reports", "reports");
 export const POINTS_SETTINGS_PATH = moduleSettingsHref(
   "points",
   "points-ledger",
-);
-
-/** The zone list, opened from the Study zones page's row. */
-export const STUDY_ZONES_SETTINGS_PATH = moduleSettingsHref(
-  "geofences",
-  "study-zones",
 );
