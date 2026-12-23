@@ -133,8 +133,6 @@ Add these as **environment** secrets (Settings → Environments → the environm
 - **The first one wants the Client ID, not the ID on the identity's Details page,** whatever its name says. The wrong one gives `401 Invalid credentials`, which looks like a revoked credential.
 - The same pair goes in all four environments: `automation`, `staging`, `production` and `production-backup`. A new client secret has to be updated in each.
 
-**Optional, `staging` only:** `STAGING_SMOKE_USER_EMAIL` and `STAGING_SMOKE_USER_PASSWORD`, for `staging-conformance.yml`'s sign-in check, which reports SKIPPED without them. Use a dedicated staging-only account that belongs to **exactly one chapter**. With none, the check fails and blames a healthy sign-in hook.
-
 Everything else a workflow needs, such as `SUPABASE_ACCESS_TOKEN`, comes from Infisical. Don't make GitHub copies.
 
 #### Troubleshooting: an Infisical injection fails with `401 Invalid credentials`
@@ -147,7 +145,7 @@ Look at the step before it, `Verify Infisical credentials are configured`:
 | Passes with a whitespace warning | The pasted value has a stray space or line break | Paste both secrets into GitHub again, before you rotate anything |
 | Passes cleanly | Infisical rejected the pair | Check whether it ever worked (next table) before you rotate |
 
-`staging-conformance.yml` and `production-auth-conformance.yml` differ on purpose. A missing secret there is a warning and the job carries on, so read the warning before you decide the pair was rejected.
+`production-auth-conformance.yml` differs on purpose. A missing secret there is a warning and the job carries on, so read the warning before you decide the pair was rejected.
 
 If the step passed cleanly, open the machine identity in Infisical:
 
@@ -213,7 +211,7 @@ An automatic rollback goes back to the `known-good` API revision, which still ho
 ## Audit
 
 - Infisical → Audit Log shows every secret access. Look for a pattern you don't expect.
-- Both syncs should report Synced. A Failed one is a real incident. `staging-conformance.yml` checks this daily. It skips a sync stuck in Pending, so look yourself after a rotation.
+- Both syncs should report Synced. A Failed one is a real incident. `production-auth-conformance.yml` checks production's daily, and nothing checks staging's. It skips a sync stuck in Pending, so look yourself after a rotation.
 
 ## Provider API token sanity checks (operations)
 

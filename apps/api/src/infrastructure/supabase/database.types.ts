@@ -167,8 +167,6 @@ import type {
   SemesterArchive,
   ServiceEntry,
   ServiceLeaderboardRow,
-  StagingAppBuild,
-  StagingAppRuntime,
   StripeWebhookEvent,
   StudyHourRequirement,
   StudyHoursEntry,
@@ -402,10 +400,6 @@ export interface Database {
       schools: TableDefinition<School>;
       semester_archives: TableDefinition<SemesterArchive>;
       service_entries: TableDefinition<ServiceEntry>;
-      /** `20261202205044` (#6487): Frapp Staging binaries a tester can install. */
-      staging_app_builds: TableDefinition<StagingAppBuild>;
-      /** `20261202205044` (#6487): the runtime staging last published an update for. */
-      staging_app_runtime: TableDefinition<StagingAppRuntime>;
       stripe_webhook_events: TableDefinition<StripeWebhookEvent>;
       study_hour_requirements: TableDefinition<StudyHourRequirement>;
       study_sessions: TableDefinition<StudySession>;
