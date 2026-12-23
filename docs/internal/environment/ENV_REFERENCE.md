@@ -31,16 +31,15 @@ A changed value reaches the API at its next deploy and a web or landing build at
 | `SUPABASE_URL` | `http://127.0.0.1:54321` | set | set | The project's origin: Supabase dashboard → Settings → API → Project URL |
 | `SUPABASE_SERVICE_ROLE_KEY` | set | set | set | A secret key (`sb_secret_…`) or the legacy `service_role` key: Settings → API Keys. It bypasses RLS, so it never goes under a public prefix. The API refuses to boot on a client key or an unresolved `${…}` |
 | `SUPABASE_ANON_KEY` | set | set | set | The publishable key (`sb_publishable_…`) or the legacy anon key, from the same screen. The API doesn't read it: web takes it through `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and the App Review seed reads `prod`'s |
-| `STRIPE_SECRET_KEY` | staging's | set, test mode | set, live mode | Stripe dashboard → Developers → API keys. It must be from the account and mode that hold `STRIPE_PRICE_ID` |
+| `STRIPE_SECRET_KEY` | staging's | set, test mode | set, live mode | Stripe dashboard → Developers → API keys. Its account and mode must hold Frapp Pro's Prices ([`integrations.md` § 7](../../ops/deployment/integrations.md#7-stripe-setup)) |
 | `STRIPE_WEBHOOK_SECRET` | staging's, or the one `stripe listen` prints | set | set | Stripe dashboard → Developers → Webhooks → the environment's endpoint → Signing secret |
-| `STRIPE_PRICE_ID` | staging's | set | set | The subscription's Price. One from another account or mode passes the "is it set" check and fails the boot check below |
 | `API_URL` | `http://localhost:3001` | `https://api-staging.frapp.live` | `https://api.frapp.live` | The bare origin: no `/v1` and no trailing slash. The SDK's paths already carry `/v1`, so adding it gives `/v1/v1/…` |
 | `APP_URL` | `http://localhost:3000` | `https://app.staging.frapp.live` | `https://app.frapp.live` | The web dashboard's origin, used in invite emails, check-in codes and the Discord return. Unset falls back to production's. Against the production database, any other value fails boot |
 
 - Local Supabase values: `npm run -s supabase -- status -o env`.
 - To receive Stripe webhooks on a laptop, run `stripe listen --forward-to localhost:3001/v1/webhooks/stripe` and start the API with the signing secret it prints. Staging's endpoint can't reach you.
-- Use the main account's own test mode for `dev` and `staging`, not a separate Stripe sandbox: a sandbox is another account, and the Price isn't in it.
-- At boot the API looks the Price up in Stripe and refuses to start when the account doesn't have it or it is inactive. With a public `API_URL` it also refuses when the account has no webhook endpoint at all. It skips both checks when `STRIPE_SECRET_KEY` doesn't look like a real `sk_test_` or `sk_live_` key, which is how CI, OpenAPI export and the cloud sandbox run on placeholders.
+- Use the main account's own test mode for `dev` and `staging`, not a separate Stripe sandbox: a sandbox is another account, and the Prices aren't in it.
+- At boot the API looks up Frapp Pro's two Prices by lookup key and refuses to start when the account doesn't have one, or has it at another amount. With a public `API_URL` it also refuses when the account has no webhook endpoint at all. It skips both checks when `STRIPE_SECRET_KEY` doesn't look like a real `sk_test_` or `sk_live_` key, which is how CI, OpenAPI export and the cloud sandbox run on placeholders.
 - A healthy boot does not prove `STRIPE_WEBHOOK_SECRET` right: nothing can check its value until Stripe sends an event. An endpoint that is disabled, on another host or missing an event type is only logged, and the API still boots. Setting the endpoint up: [`integrations.md` § 7](../../ops/deployment/integrations.md#7-stripe-setup).
 - Google and Apple sign-in secrets are not variables. They live on each Supabase project ([`supabase.md`](../../ops/deployment/supabase.md#auth-oauth-providers-google-and-apple)); don't add a copy here.
 
@@ -198,7 +197,7 @@ Next inlines only `NEXT_PUBLIC_*` names into a bundle, so web and landing need t
 
 ### apps/api (NestJS — Cloud Run)
 
-The API reads the [canonical grid](#canonical-variables--the-complete-grid) from its environment, then `.env.local`, then `.env`. Five names are required to boot: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `STRIPE_PRICE_ID`.
+The API reads the [canonical grid](#canonical-variables--the-complete-grid) from its environment, then `.env.local`, then `.env`. Four names are required to boot: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`.
 
 `SENTRY_AUTH_TOKEN` is one organization token, in `staging` and `prod`, that uploads source maps for the API image, web and landing. The deploy also reads it to watch a new revision and to check the maps arrived. Without it a build succeeds and its stack traces stay minified. Never put it in the Dockerfile as an `ENV`, and give it no public prefix.
 

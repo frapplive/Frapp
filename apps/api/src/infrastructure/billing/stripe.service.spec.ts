@@ -1,8 +1,10 @@
 import { ConfigService } from '@nestjs/config';
+import { STRIPE_API_VERSION } from './stripe-client';
 import { StripeBillingService } from './stripe.service';
 import {
   chargeIdFromLatestCharge,
   declineReasonFromLastPaymentError,
+  type CreateCheckoutParams,
 } from '#domain/adapters/billing.interface';
 import Stripe from 'stripe';
 
@@ -31,7 +33,6 @@ describe('StripeBillingService', () => {
     configService = {
       getOrThrow: jest.fn((key: string) => {
         if (key === 'STRIPE_SECRET_KEY') return 'test_secret_key';
-        if (key === 'STRIPE_PRICE_ID') return 'test_price_id';
         if (key === 'STRIPE_WEBHOOK_SECRET') return 'test_webhook_secret';
         throw new Error(`Unexpected config key: ${key}`);
       }),
@@ -48,144 +49,402 @@ describe('StripeBillingService', () => {
   it('should be defined', () => {
     expect(service).toBeDefined();
     expect(configService.getOrThrow).toHaveBeenCalledWith('STRIPE_SECRET_KEY');
-    expect(configService.getOrThrow).toHaveBeenCalledWith('STRIPE_PRICE_ID');
     expect(configService.getOrThrow).toHaveBeenCalledWith(
       'STRIPE_WEBHOOK_SECRET',
     );
   });
 
-  describe('createCustomer', () => {
-    it('should create a customer and return their id', async () => {
-      const email = 'test@example.com';
-      const name = 'Test User';
-      const expectedId = 'cus_123';
+  it('pins the API version, so an SDK bump alone never changes a request (#1022)', () => {
+    expect(Stripe).toHaveBeenCalledWith(
+      'test_secret_key',
+      expect.objectContaining({ apiVersion: STRIPE_API_VERSION }),
+    );
+  });
 
+  describe('createCustomer', () => {
+    it.each([
+      ['with an email', 'test@example.com', { email: 'test@example.com' }],
+      ['without one', undefined, {}],
+    ])('creates one %s', async (_label, email, sent) => {
       stripeMock.customers = {
-        create: jest.fn().mockResolvedValue({ id: expectedId }),
+        create: jest.fn().mockResolvedValue({ id: 'cus_123' }),
       } as any;
 
-      const result = await service.createCustomer(email, name);
-
-      expect(result).toBe(expectedId);
-      expect(stripeMock.customers.create).toHaveBeenCalledWith({ email, name });
+      expect(await service.createCustomer('Alpha', email)).toBe('cus_123');
+      expect(stripeMock.customers.create).toHaveBeenCalledWith({
+        name: 'Alpha',
+        ...sent,
+      });
     });
   });
 
-  describe('createCheckoutSession', () => {
-    it('should create a checkout session and return the url', async () => {
-      const params = {
-        chapterId: 'chap_123',
-        customerId: 'cus_existing',
-        successUrl: 'https://example.com/success',
-        cancelUrl: 'https://example.com/cancel',
-        grantTrial: true,
-      };
-      const expectedUrl = 'https://checkout.stripe.com/c/pay/cs_test_123';
+  /** Stripe's Prices, as the lookup key filter returns them. */
+  const mockPrices = () => {
+    stripeMock.prices = {
+      list: jest.fn(({ lookup_keys: [key] }: { lookup_keys: string[] }) =>
+        Promise.resolve({ data: [{ id: `price_for_${key}` }] }),
+      ),
+    } as any;
+  };
 
+  describe('createCheckoutSession', () => {
+    const params: CreateCheckoutParams = {
+      chapterId: 'chapter-123',
+      customerId: 'cus_existing',
+      interval: 'month',
+      successUrl: 'https://example.com/success',
+      cancelUrl: 'https://example.com/cancel',
+    };
+    const url = 'https://checkout.stripe.com/c/pay/cs_test_123';
+
+    beforeEach(() => {
+      mockPrices();
       stripeMock.checkout = {
         sessions: {
-          create: jest.fn().mockResolvedValue({ url: expectedUrl }),
+          create: jest.fn().mockResolvedValue({ url }),
+          list: jest.fn().mockResolvedValue({ data: [] }),
+          expire: jest.fn().mockResolvedValue({}),
         },
       } as any;
+    });
 
-      const result = await service.createCheckoutSession(params);
+    const sent = () =>
+      (stripeMock.checkout.sessions.create as jest.Mock).mock.calls[0][0];
 
-      expect(result).toBe(expectedUrl);
-      expect(stripeMock.checkout.sessions.create).toHaveBeenCalledWith({
+    it('opens a checkout for the chapter and returns its url', async () => {
+      expect(await service.createCheckoutSession(params)).toBe(url);
+      // Never `customer_email`: given an email
+      // Stripe mints another Customer, which is how one chapter came to have
+      // two customers and two live subscriptions (#929).
+      expect(sent()).toEqual({
         mode: 'subscription',
-        // The chapter's own customer, never an email (#929). Passing an email
-        // made Stripe mint a fresh Customer per checkout, so a repeat checkout
-        // could not be recognised as the same chapter and the previous
-        // subscription was orphaned.
-        customer: params.customerId,
-        line_items: [{ price: 'test_price_id', quantity: 1 }],
-        subscription_data: { trial_period_days: 14 },
+        customer: 'cus_existing',
+        line_items: [{ price: 'price_for_frapp_pro_monthly', quantity: 1 }],
         success_url: params.successUrl,
         cancel_url: params.cancelUrl,
         metadata: { chapter_id: params.chapterId },
       });
     });
 
-    const checkoutParams = (grantTrial: boolean) => ({
-      chapterId: 'chapter-123',
-      customerId: 'cus_existing',
-      successUrl: 'https://example.com/success',
-      cancelUrl: 'https://example.com/cancel',
-      grantTrial,
+    it('sells the year at the yearly Price', async () => {
+      await service.createCheckoutSession({ ...params, interval: 'year' });
+
+      expect(sent().line_items).toEqual([
+        { price: 'price_for_frapp_pro_yearly', quantity: 1 },
+      ]);
     });
 
-    const capturedSessionArgs = () =>
-      (stripeMock.checkout.sessions.create as jest.Mock).mock.calls[0][0];
+    it('closes the checkouts left open first, so two tabs never make two plans', async () => {
+      (stripeMock.checkout.sessions.list as jest.Mock).mockResolvedValue({
+        data: [{ id: 'cs_old' }],
+      });
 
-    const mockCheckout = () => {
-      stripeMock.checkout = {
-        sessions: {
-          create: jest
-            .fn()
-            .mockResolvedValue({ url: 'https://checkout.stripe.com/c/pay/x' }),
-        },
+      await service.createCheckoutSession(params);
+
+      expect(stripeMock.checkout.sessions.list).toHaveBeenCalledWith(
+        expect.objectContaining({ customer: 'cus_existing', status: 'open' }),
+      );
+      expect(stripeMock.checkout.sessions.expire).toHaveBeenCalledWith(
+        'cs_old',
+      );
+    });
+
+    it('opens none when the one left open was just paid', async () => {
+      (stripeMock.checkout.sessions.list as jest.Mock).mockResolvedValue({
+        data: [{ id: 'cs_old' }],
+      });
+      (stripeMock.checkout.sessions.expire as jest.Mock).mockRejectedValue(
+        new Error(
+          'Only Checkout Sessions with a status of open can be expired',
+        ),
+      );
+
+      await expect(service.createCheckoutSession(params)).rejects.toThrow();
+      expect(stripeMock.checkout.sessions.create).not.toHaveBeenCalled();
+    });
+
+    it('fails, naming the lookup key, when Stripe has no such Price', async () => {
+      (stripeMock.prices.list as jest.Mock).mockResolvedValue({ data: [] });
+
+      await expect(service.createCheckoutSession(params)).rejects.toThrow(
+        'frapp_pro_monthly',
+      );
+    });
+  });
+
+  describe('hasLiveSubscription', () => {
+    it.each([
+      ['active', true],
+      ['trialing', true],
+      ['past_due', true],
+      ['paused', true],
+      ['incomplete', false],
+      ['incomplete_expired', false],
+      ['canceled', false],
+    ])('a customer whose only subscription is %s: %s', async (status, live) => {
+      stripeMock.subscriptions = {
+        list: jest.fn().mockResolvedValue({ data: [{ status }] }),
       } as any;
+
+      expect(await service.hasLiveSubscription('cus_123')).toBe(live);
+    });
+  });
+
+  describe('the subscription a chapter starts with (#8877)', () => {
+    const activeUntil = new Date('2027-09-01T04:00:00.000Z');
+    const params = {
+      chapterId: 'chapter-123',
+      customerId: 'cus_1',
+      activeUntil,
     };
+    const opened = { id: 'sub_new', status: 'trialing' };
 
-    it('opens the 14-day trial the landing page sells when grantTrial (#913)', async () => {
-      mockCheckout();
+    beforeEach(() => {
+      mockPrices();
+      stripeMock.subscriptions = {
+        list: jest.fn().mockResolvedValue({ data: [] }),
+        create: jest.fn().mockResolvedValue(opened),
+        retrieve: jest.fn().mockResolvedValue({
+          id: 'sub_1',
+          status: 'trialing',
+          items: { data: [{ id: 'si_1' }] },
+        }),
+        update: jest.fn().mockResolvedValue(opened),
+        resume: jest.fn().mockResolvedValue({}),
+      } as any;
+      stripeMock.invoices = {
+        list: jest.fn().mockResolvedValue({ data: [{ id: 'in_1' }] }),
+        pay: jest.fn().mockResolvedValue({}),
+      } as any;
+    });
 
-      await service.createCheckoutSession(checkoutParams(true));
+    it('takes no card, charges nothing before the date and pauses without one', async () => {
+      expect(await service.startSubscription(params)).toBe(opened);
+      expect(stripeMock.subscriptions.create).toHaveBeenCalledWith(
+        {
+          customer: 'cus_1',
+          items: [{ price: 'price_for_frapp_pro_monthly' }],
+          trial_end: activeUntil.getTime() / 1000,
+          trial_settings: {
+            end_behavior: { missing_payment_method: 'pause' },
+          },
+          metadata: { chapter_id: 'chapter-123' },
+          expand: ['customer'],
+        },
+        { idempotencyKey: 'start-subscription-cus_1' },
+      );
+    });
 
-      // Asserted on its own because the trial cannot be carried by the Price:
-      // Stripe exposes no writable trial field there, so if this argument is
-      // dropped, swapping STRIPE_PRICE_ID cannot restore it and every chapter
-      // is charged on day zero while the site still advertises a free trial.
-      expect(capturedSessionArgs().subscription_data).toEqual({
-        trial_period_days: 14,
+    it('answers with the one the customer already has', async () => {
+      (stripeMock.subscriptions.list as jest.Mock).mockResolvedValue({
+        data: [
+          { id: 'sub_old', status: 'canceled' },
+          { id: 'sub_1', status: 'trialing' },
+        ],
+      });
+
+      expect(await service.startSubscription(params)).toMatchObject({
+        id: 'sub_1',
+      });
+      expect(stripeMock.subscriptions.create).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['trialing', { proration_behavior: 'none' }],
+      // Stripe refuses the setting on a paused one (seen in test mode).
+      ['paused', {}],
+    ])('changes the interval of a %s one', async (status, sent) => {
+      (stripeMock.subscriptions.retrieve as jest.Mock).mockResolvedValue({
+        id: 'sub_1',
+        status,
+        items: { data: [{ id: 'si_1' }] },
+      });
+
+      await service.setInterval('sub_1', 'year');
+
+      expect(stripeMock.subscriptions.update).toHaveBeenCalledWith('sub_1', {
+        items: [{ id: 'si_1', price: 'price_for_frapp_pro_yearly' }],
+        ...sent,
+        expand: ['customer'],
       });
     });
 
-    it('omits the trial entirely when grantTrial is false', async () => {
-      mockCheckout();
+    it('resumes a paused one and pays the invoice that makes', async () => {
+      (stripeMock.invoices.list as jest.Mock)
+        .mockResolvedValueOnce({ data: [] })
+        .mockResolvedValueOnce({ data: [{ id: 'in_new' }] });
+      (stripeMock.subscriptions.retrieve as jest.Mock).mockResolvedValueOnce({
+        id: 'sub_1',
+        status: 'paused',
+      });
 
-      await service.createCheckoutSession(checkoutParams(false));
+      await service.collect('sub_1');
 
-      // Absent, not `trial_period_days: 0`. Omitting the key is the
-      // unambiguous way to say "no trial", so a repeat checkout is an ordinary
-      // immediate charge without depending on how Stripe treats a zero.
-      expect(capturedSessionArgs()).not.toHaveProperty('subscription_data');
+      expect(stripeMock.subscriptions.resume).toHaveBeenCalledWith('sub_1');
+      expect(stripeMock.invoices.pay).toHaveBeenCalledWith('in_new');
     });
 
-    it('never sends customer_email, so Stripe cannot mint a second customer (#929)', async () => {
-      // The regression guard for this issue's root cause. `customer` and
-      // `customer_email` are mutually exclusive at Stripe, and an email always
-      // creates a new Customer — which is how one chapter ended up with two
-      // customer records and two live subscriptions.
-      mockCheckout();
+    it('pays the invoice a declined card left, without resuming twice', async () => {
+      await service.collect('sub_1');
 
-      await service.createCheckoutSession(checkoutParams(false));
+      expect(stripeMock.subscriptions.resume).not.toHaveBeenCalled();
+      expect(stripeMock.invoices.pay).toHaveBeenCalledWith('in_1');
+    });
 
-      expect(capturedSessionArgs()).not.toHaveProperty('customer_email');
-      expect(capturedSessionArgs()).toHaveProperty('customer', 'cus_existing');
+    it('charges nothing when the bill was just paid', async () => {
+      (stripeMock.invoices.list as jest.Mock).mockResolvedValueOnce({
+        data: [],
+      });
+      (stripeMock.subscriptions.retrieve as jest.Mock).mockResolvedValueOnce({
+        id: 'sub_1',
+        status: 'active',
+      });
+
+      expect(await service.collect('sub_1')).toMatchObject({
+        status: 'active',
+      });
+      expect(stripeMock.subscriptions.resume).not.toHaveBeenCalled();
+      expect(stripeMock.invoices.pay).not.toHaveBeenCalled();
+    });
+
+    it("moves a checkout's card to the customer, and leaves one without alone", async () => {
+      stripeMock.customers = { update: jest.fn() } as any;
+      const bare = { id: 'sub_1', customer: { id: 'cus_1' } };
+      expect(await service.moveCardToCustomer(bare)).toBe(bare);
+      expect(stripeMock.customers.update).not.toHaveBeenCalled();
+
+      await service.moveCardToCustomer({
+        ...bare,
+        default_payment_method: 'pm_1',
+      });
+      expect(stripeMock.customers.update).toHaveBeenCalledWith('cus_1', {
+        invoice_settings: { default_payment_method: 'pm_1' },
+      });
+      expect(stripeMock.subscriptions.update).toHaveBeenCalledWith('sub_1', {
+        default_payment_method: '',
+        expand: ['customer'],
+      });
+    });
+
+    it('answers with the subscription when the card is declined, and fails when Stripe does', async () => {
+      const pay = stripeMock.invoices.pay as jest.Mock;
+      pay.mockRejectedValueOnce(
+        new Stripe.errors.StripeCardError({ type: 'card_error' } as never),
+      );
+      expect(await service.collect('sub_1')).toMatchObject({
+        id: 'sub_1',
+      });
+
+      const outage = new Error('connection reset');
+      pay.mockRejectedValueOnce(outage);
+      await expect(service.collect('sub_1')).rejects.toBe(outage);
+    });
+  });
+
+  describe('getSubscription', () => {
+    it('is null for one Stripe does not have', async () => {
+      stripeMock.subscriptions = {
+        retrieve: jest
+          .fn()
+          .mockRejectedValue(stripeInvalidRequestError('resource_missing')),
+      } as any;
+
+      expect(await service.getSubscription('sub_gone')).toBeNull();
+    });
+
+    it('fails when Stripe does, so the webhook is sent again', async () => {
+      const error = new Error('connection reset');
+      stripeMock.subscriptions = {
+        retrieve: jest.fn().mockRejectedValue(error),
+      } as any;
+
+      await expect(service.getSubscription('sub_123')).rejects.toBe(error);
     });
   });
 
   describe('createCustomerPortalSession', () => {
-    it('should create a customer portal session and return the url', async () => {
-      const params = {
-        customerId: 'cus_123',
-        returnUrl: 'https://example.com/account',
-      };
-      const expectedUrl = 'https://billing.stripe.com/p/session/test_123';
+    const params = {
+      customerId: 'cus_123',
+      returnUrl: 'https://example.com/account',
+    };
+    const url = 'https://billing.stripe.com/p/session/test_123';
 
+    beforeEach(() => {
+      mockPrices();
       stripeMock.billingPortal = {
-        sessions: {
-          create: jest.fn().mockResolvedValue({ url: expectedUrl }),
-        },
+        sessions: { create: jest.fn().mockResolvedValue({ url }) },
       } as any;
+      stripeMock.subscriptions = {
+        retrieve: jest
+          .fn()
+          .mockResolvedValue({ items: { data: [{ id: 'si_1' }] } }),
+      } as any;
+    });
 
-      const result = await service.createCustomerPortalSession(params);
+    const sent = () =>
+      (stripeMock.billingPortal.sessions.create as jest.Mock).mock.calls[0][0];
 
-      expect(result).toBe(expectedUrl);
-      expect(stripeMock.billingPortal.sessions.create).toHaveBeenCalledWith({
-        customer: params.customerId,
+    it("opens on the portal's own page without a flow", async () => {
+      expect(await service.createCustomerPortalSession(params)).toBe(url);
+      expect(sent()).toEqual({
+        customer: 'cus_123',
         return_url: params.returnUrl,
+      });
+    });
+
+    it.each([
+      ['has none', null, 1],
+      ['has one', 'first@example.com', 0],
+    ])(
+      'keeps the email given when the customer %s',
+      async (_l, email, calls) => {
+        stripeMock.customers = {
+          retrieve: jest.fn().mockResolvedValue({ email }),
+          update: jest.fn(),
+        } as any;
+
+        await service.createCustomerPortalSession({
+          ...params,
+          customerEmail: 'treasurer@example.com',
+        });
+
+        expect(stripeMock.customers.update).toHaveBeenCalledTimes(calls);
+      },
+    );
+
+    it.each([
+      ['update_card' as const, { type: 'payment_method_update' }],
+      [
+        'cancel' as const,
+        {
+          type: 'subscription_cancel',
+          subscription_cancel: { subscription: 'sub_1' },
+        },
+      ],
+      [
+        'go_yearly' as const,
+        {
+          type: 'subscription_update_confirm',
+          subscription_update_confirm: {
+            subscription: 'sub_1',
+            items: [
+              { id: 'si_1', price: 'price_for_frapp_pro_yearly', quantity: 1 },
+            ],
+          },
+        },
+      ],
+    ])('opens %s and comes back to Frapp after it', async (kind, flow) => {
+      await service.createCustomerPortalSession({
+        ...params,
+        flow: { kind, subscriptionId: 'sub_1' },
+      });
+
+      expect(sent().flow_data).toEqual({
+        ...flow,
+        after_completion: {
+          type: 'redirect',
+          redirect: { return_url: params.returnUrl },
+        },
       });
     });
   });

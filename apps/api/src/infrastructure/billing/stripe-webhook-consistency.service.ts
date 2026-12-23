@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import Stripe from 'stripe';
+import type Stripe from 'stripe';
+import { createStripeClient } from './stripe-client';
 import { shouldSkipStripePriceConsistency } from './stripe-price-consistency';
 import {
   expectedWebhookUrl,
@@ -90,7 +91,7 @@ export class StripeWebhookConsistencyService implements OnModuleInit {
 
     let endpoints: Stripe.WebhookEndpoint[];
     try {
-      const stripe = new Stripe(secret, {
+      const stripe = createStripeClient(secret, {
         timeout: WEBHOOK_LIST_TIMEOUT_MS,
         maxNetworkRetries: 0,
       });

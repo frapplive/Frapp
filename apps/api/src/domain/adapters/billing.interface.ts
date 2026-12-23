@@ -1,3 +1,5 @@
+import { BILLING_INTERVALS, type BillingInterval } from '@repo/validation';
+
 export const BILLING_PROVIDER = 'BILLING_PROVIDER';
 
 export interface CreateCheckoutParams {
@@ -17,18 +19,35 @@ export interface CreateCheckoutParams {
   customerId: string;
   successUrl: string;
   cancelUrl: string;
-  /**
-   * Whether this checkout may open a free trial. Decided by the caller, which
-   * is the only layer that can see the chapter's billing history — the trial is
-   * once per chapter, not once per checkout session, and nothing downstream can
-   * tell a first subscription from a fifth.
-   */
-  grantTrial: boolean;
+  /** Monthly or yearly, which picks the Price. */
+  interval: BillingInterval;
 }
+
+export interface StartSubscriptionParams {
+  chapterId: string;
+  customerId: string;
+  /** Stripe charges, or pauses a chapter with no card, on this date. */
+  activeUntil: Date;
+}
+
+/**
+ * Where in Stripe's portal a session opens. Without one it opens on the
+ * portal's own page: the card, the receipts and the plan.
+ */
+export const BILLING_PORTAL_FLOWS = [
+  'update_card',
+  'go_yearly',
+  'cancel',
+] as const;
+
+export type BillingPortalFlow = (typeof BILLING_PORTAL_FLOWS)[number];
 
 export interface CreateCustomerPortalParams {
   customerId: string;
+  /** Set on the customer only if it has none. */
+  customerEmail?: string;
   returnUrl: string;
+  flow?: { kind: BillingPortalFlow; subscriptionId: string };
 }
 
 interface BaseWebhookEvent<TType extends string, TObject> {
@@ -44,6 +63,8 @@ interface BaseWebhookEvent<TType extends string, TObject> {
   api_version?: string | null;
   data: {
     object: TObject;
+    /** On an `*.updated` event, the fields that changed, as they were. */
+    previous_attributes?: Record<string, unknown>;
   };
 }
 
@@ -55,6 +76,14 @@ export interface CheckoutSessionWebhookObject {
   customer?: string | { id: string } | null;
 }
 
+/** A customer, as far as billing reads it. */
+export interface CustomerWebhookObject {
+  id: string;
+  invoice_settings?: {
+    default_payment_method?: string | { id: string } | null;
+  } | null;
+}
+
 export interface SubscriptionWebhookObject {
   id: string;
   status?: string;
@@ -62,7 +91,87 @@ export interface SubscriptionWebhookObject {
   // object only under explicit expansion, or null for a deleted customer —
   // normalize via customerIdFrom. Read by `findChapterBySubscription`'s
   // customer fallback (#1738).
-  customer?: string | { id: string } | null;
+  customer?: string | CustomerWebhookObject | null;
+  default_payment_method?: string | { id: string } | null;
+  start_date?: number;
+  trial_start?: number | null;
+  // When it ends, once canceled. Stripe sets `cancel_at` for a dated end and
+  // `cancel_at_period_end` for "when this period is over"; either can be the
+  // one a cancel sends.
+  cancel_at?: number | null;
+  cancel_at_period_end?: boolean;
+  // Since API version 2025-03-31.basil the period is on the item, not the
+  // subscription (#3281). A Frapp Pro subscription has exactly one.
+  items?: {
+    data: Array<{
+      current_period_start?: number;
+      current_period_end?: number;
+      price?: { recurring?: { interval?: string } | null };
+    }>;
+  };
+}
+
+/** What a subscription says about money and dates, as `chapters` stores it. */
+export interface SubscriptionTerms {
+  billing_interval: BillingInterval | null;
+  current_period_end: string | null;
+  subscription_ends_at: string | null;
+  first_charge_pending: boolean;
+  /** Left out where the subscription doesn't say. */
+  card_on_file?: boolean;
+}
+
+/**
+ * Whether Stripe has a card to charge. A card saved in the portal is the
+ * customer's and one saved in checkout is the subscription's, so a payload
+ * that names its customer by id only can say yes and never no.
+ */
+function cardOnFile(
+  subscription: SubscriptionWebhookObject,
+): boolean | undefined {
+  if (subscription.default_payment_method) return true;
+  const { customer } = subscription;
+  if (!customer || typeof customer === 'string') return undefined;
+  return Boolean(customer.invoice_settings?.default_payment_method);
+}
+
+/**
+ * The terms a Stripe subscription carries. One without its item says nothing
+ * about them, so it changes nothing rather than clearing what is stored.
+ *
+ * Every chapter's subscription opens with no charge until a date, which Stripe
+ * calls a trial (#8877). `first_charge_pending` is that opening stretch, still
+ * running or paused at its end: free months given later start a new trial, so
+ * theirs doesn't begin with the subscription.
+ */
+export function subscriptionTerms(
+  subscription: SubscriptionWebhookObject,
+): Partial<SubscriptionTerms> {
+  const iso = (seconds: number | null | undefined) =>
+    seconds ? new Date(seconds * 1000).toISOString() : null;
+  const item = subscription.items?.data[0];
+  if (!item) return {};
+  const interval = item.price?.recurring?.interval;
+  const periodEnd = iso(item.current_period_end);
+  const card = cardOnFile(subscription);
+  return {
+    billing_interval:
+      BILLING_INTERVALS.find((known) => known === interval) ?? null,
+    current_period_end: periodEnd,
+    subscription_ends_at:
+      iso(subscription.cancel_at) ??
+      (subscription.cancel_at_period_end ? periodEnd : null),
+    first_charge_pending:
+      (subscription.status === 'trialing' ||
+        subscription.status === 'paused') &&
+      subscription.trial_start === subscription.start_date,
+    ...(card === undefined ? {} : { card_on_file: card }),
+  };
+}
+
+/** Stripe's statuses for a subscription that is over and can't come back. */
+export function isEndedSubscription(status: string | undefined): boolean {
+  return status === 'canceled' || status === 'incomplete_expired';
 }
 
 /**
@@ -180,6 +289,7 @@ export type WebhookEvent =
   | BaseWebhookEvent<'checkout.session.completed', CheckoutSessionWebhookObject>
   | BaseWebhookEvent<'customer.subscription.updated', SubscriptionWebhookObject>
   | BaseWebhookEvent<'customer.subscription.deleted', SubscriptionWebhookObject>
+  | BaseWebhookEvent<'customer.updated', CustomerWebhookObject>
   | BaseWebhookEvent<'invoice.paid', InvoiceWebhookObject>
   | BaseWebhookEvent<'payment_intent.succeeded', PaymentIntentWebhookObject>
   | BaseWebhookEvent<
@@ -209,8 +319,45 @@ export interface PaymentIntentResult {
 }
 
 export interface IBillingProvider {
-  createCustomer(email: string, name: string): Promise<string>;
+  createCustomer(name: string, email?: string): Promise<string>;
+  /**
+   * Opens a chapter's subscription with no card: nothing is charged until its
+   * date, and with still no card then Stripe pauses it instead of billing.
+   * Asked twice, it answers with the first one.
+   */
+  startSubscription(
+    params: StartSubscriptionParams,
+  ): Promise<SubscriptionWebhookObject>;
+  /** Changes how often it pays, with no charge and the date left alone. */
+  setInterval(
+    subscriptionId: string,
+    interval: BillingInterval,
+  ): Promise<SubscriptionWebhookObject>;
+  /**
+   * Charges the customer's card for what the subscription owes today, starting
+   * one that was paused first. A declined card leaves the bill open for the
+   * next one, which is an answer and not a failure.
+   */
+  collect(subscriptionId: string): Promise<SubscriptionWebhookObject>;
+  /**
+   * Makes the card a checkout saved on the subscription the customer's. Stripe
+   * charges a subscription's own card first, so one left there would go on
+   * being charged after the chapter changed its card in the portal.
+   */
+  moveCardToCustomer(
+    subscription: SubscriptionWebhookObject,
+  ): Promise<SubscriptionWebhookObject>;
+  /**
+   * Opens a checkout and closes any other the chapter left open, so two
+   * officers can't both finish one.
+   */
   createCheckoutSession(params: CreateCheckoutParams): Promise<string>;
+  /** Whether the customer holds a subscription Stripe still bills. */
+  hasLiveSubscription(customerId: string): Promise<boolean>;
+  /** With its customer expanded. Null when Stripe has no such subscription. */
+  getSubscription(
+    subscriptionId: string,
+  ): Promise<SubscriptionWebhookObject | null>;
   createCustomerPortalSession(
     params: CreateCustomerPortalParams,
   ): Promise<string>;

@@ -12,3 +12,8 @@ export function lastBillingDay(at: string | null | undefined): string | null {
     ? localDateIn(new Date(new Date(at).getTime() - 1), BILLING_TIME_ZONE)
     : null;
 }
+
+/** The day an instant falls on, `YYYY-MM-DD`, on the billing clock. */
+export function billingDay(at: string | null | undefined): string | null {
+  return at ? localDateIn(new Date(at), BILLING_TIME_ZONE) : null;
+}

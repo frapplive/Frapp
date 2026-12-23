@@ -1,12 +1,15 @@
 "use client";
 
+import { useState } from "react";
 import { MODULE_CATALOG } from "@repo/org-archetypes";
 import { formatDay, localIsoDate } from "@repo/formatting";
 import {
   can,
   FOUNDING_CHAPTER_COUNT,
+  FRAPP_PRO_PRICES,
   isBetaOffModule,
   isSubscriptionStatus,
+  type BillingInterval,
   type ChapterBillingStart,
   type StatusSymbolName,
   type SubscriptionStatus,
@@ -18,24 +21,22 @@ import {
   useBillingStatus,
   useCreateCheckout,
   useCreatePortal,
+  useSetBillingInterval,
 } from "./use-billing";
 import { useCurrentChapter } from "./use-chapters";
 import { useCurrentUser, useMyPermissions } from "./use-user";
 
 /**
- * Settings › Chapter › Plan and billing in the new Frapp (3F10, #7452), the
- * words and rules web's page (`apps/web/frapp/settings/billing-page.tsx`)
- * and the phone's screen (`apps/mobile/frapp/settings/billing-screen.tsx`)
- * share.
+ * Settings › Chapter › Plan and billing in the new Frapp (3F10, #7452;
+ * Frapp Pro's monthly and yearly plans, #8877), the words and rules web's
+ * page (`apps/web/frapp/settings/billing-page.tsx`) and the phone's screen
+ * (`apps/mobile/frapp/settings/billing-screen.tsx`) share.
  *
- * The owner's decision for this page: the screens move and no billing
- * behaviour changes. Every rule here is today's page's
- * (`apps/web/components/billing/`), read off its specs, with the same calls
- * and the same words. Dues and member invoices have no front end (Paul,
- * 2026-12-14, #7928). The phone is read-only: it shows the plan and its
- * status, and never a checkout, payment, upgrade
- * or Stripe portal control (paying outside the App Store is the owner's
- * call), only a row saying the plan is managed on the web.
+ * Dues and member invoices have no front end (Paul, 2026-12-14, #7928). The
+ * phone is read-only: it shows the plan's dates, and never a price, a
+ * checkout, payment, upgrade or Stripe portal control (paying outside the
+ * App Store is the owner's call), only a row saying the plan is managed on
+ * the web.
  */
 
 // Today's Plan and billing path and Stripe's way back live in
@@ -60,18 +61,44 @@ export const PLAN_BILLING_WORDS = {
   freeUntil: (day: string) => `Free until ${day}`,
   freeEnded: (day: string) => `Free period ended ${day}`,
   nothingToPay: "Nothing to pay",
+  /** What a plan costs, whole dollars: "$39". */
+  price: (interval: BillingInterval) =>
+    `$${FRAPP_PRO_PRICES[interval].cents / 100}`,
+  paid: { month: "Frapp Pro, monthly", year: "Frapp Pro, yearly" },
+  charge: (price: string, day: string) => `${price} on ${day}`,
+  firstChargeOn: (day: string, price: string) =>
+    `First charge ${day} · ${price}`,
+  /** The phone's line for a plan that goes on, with no price. */
+  renews: (day: string) => `Renews ${day}`,
+  ends: (day: string) => `Ends ${day}`,
+  readOnlyAfter: "Read-only after that",
+  addCard: "Add card",
+  goYearly: "Go yearly",
+  change: "Change",
+  keepPlan: "Keep plan",
+  firstCharge: "First charge",
+  firstChargeValue: (day: string, price: string) => `${day} · ${price}`,
+  today: "Today",
+  pay: "Pay",
+  payChoice: {
+    month: "Monthly",
+    year: `Yearly, $${FRAPP_PRO_PRICES.year.cents / 100}`,
+  },
+  receipts: "Receipts",
+  cancelPlan: "Cancel plan",
   statusReadFailed: "Couldn't load this chapter's Stripe details.",
   retry: "Retry",
-  manage: "Manage in Stripe",
   updatePayment: "Update payment method",
   restart: "Restart subscription",
   completeCheckout: "Complete checkout",
   askUpdatePayment: "Ask an officer to update the payment method.",
+  askAddCard: "Ask an officer to add a card.",
   askRestart: "Ask an officer to restart the subscription.",
   askCompleteCheckout: "Ask an officer to complete checkout.",
   checkoutFailed: "Couldn't start checkout",
   emailMissing: "Your account email hasn't loaded yet. Retry in a moment.",
   portalFailed: "Couldn't open billing portal",
+  intervalFailed: "Couldn't change how the chapter pays",
   tryAgain: "Try again in a moment.",
   noCheckoutUrl: "Checkout did not return a URL.",
   noPortalUrl: "Billing portal did not return a URL.",
@@ -79,12 +106,8 @@ export const PLAN_BILLING_WORDS = {
     "This chapter's subscription is canceled and the chapter is read-only.",
   pastDueBanner:
     "This chapter's subscription is past due. Write actions stay blocked until payment clears.",
-  planDetails: "Plan details",
+  more: "More",
   modules: (count: number) => `${count} modules`,
-  cancelTitle: "Cancel or close",
-  nothingToCancel: "There is no subscription to cancel.",
-  cancelInStripe: (action: string) =>
-    `To cancel, open ${action} above. Stripe asks you to confirm before anything changes.`,
   closeBefore: "To close the chapter for good, write to",
   closeAfter: "Its history is kept, locked for editing.",
   /** The phone's one row in place of every Stripe control. */
@@ -155,47 +178,93 @@ export function lapseBanner(status: SubscriptionStatus | null): string | null {
   return null;
 }
 
-/** The plan's reads that say what the chapter pays, off `/v1/billing/status`. */
+/** What the chapter's subscription says, off `/v1/billing/status`. */
 export type PlanTerms = {
   subscription_id?: string | null;
   billing_start?: ChapterBillingStart | null;
   founding_number?: number | null;
   active_through?: string | null;
+  billing_interval?: BillingInterval | null;
+  card_on_file?: boolean;
+  /** Still on the days it started with, or paused at their end. */
+  first_charge_pending?: boolean;
+  next_charge_on?: string | null;
+  ends_on?: string | null;
 };
 
+/** The days a chapter starts with ended, and it added no card. */
+function startEnded(
+  status: SubscriptionStatus | null,
+  terms: PlanTerms,
+  now: Date,
+): boolean {
+  return (
+    status === "past_due" ||
+    (!!terms.active_through && terms.active_through < localIsoDate(now))
+  );
+}
+
 /**
- * How a chapter with everything on and no subscription reads (#8877): its
- * founding number or its first 30 days with the date that ends, or nothing
- * to pay. `null` for a chapter that pays, and while the terms are unread.
+ * How the plan reads (#8877): the day it ends once it is canceled, the days
+ * it started with while it has them, what it pays and when, or nothing to
+ * pay. The phone's lines (`priced` false) leave out the plan's name and its
+ * price. `null` for a lapsed chapter, and where the terms are unread.
  */
-export function freePlan(
+export function planLines(
   status: SubscriptionStatus | null,
   terms: PlanTerms | undefined,
+  priced: boolean,
   now: Date = new Date(),
 ): { name: string; meta: string } | null {
-  if (status !== "active" || !terms || terms.subscription_id) return null;
-  const {
-    billing_start: start,
-    founding_number: number,
-    active_through: end,
-  } = terms;
-  const day = formatDay(end, now);
-  if (!end || !day || !start || start === "on_us") {
+  if (!terms) return null;
+  const pending = Boolean(terms.first_charge_pending);
+  if (status !== "active" && !(status === "past_due" && pending)) return null;
+
+  const ends = formatDay(terms.ends_on, now);
+  if (ends) {
+    return {
+      name: PLAN_BILLING_WORDS.ends(ends),
+      meta: PLAN_BILLING_WORDS.readOnlyAfter,
+    };
+  }
+
+  const interval = terms.billing_interval ?? "month";
+  const price = PLAN_BILLING_WORDS.price(interval);
+  const next = formatDay(terms.next_charge_on, now);
+  const last = formatDay(terms.active_through, now);
+  if (pending && last) {
+    const name =
+      terms.billing_start === "founding" && terms.founding_number
+        ? PLAN_BILLING_WORDS.founding(terms.founding_number)
+        : PLAN_BILLING_WORDS.firstDays;
+    if (startEnded(status, terms, now)) {
+      return { name, meta: PLAN_BILLING_WORDS.freeEnded(last) };
+    }
+    return {
+      name,
+      meta:
+        priced && terms.card_on_file && next
+          ? PLAN_BILLING_WORDS.firstChargeOn(next, price)
+          : PLAN_BILLING_WORDS.freeUntil(last),
+    };
+  }
+
+  if (!terms.subscription_id) {
     return {
       name: PLAN_BILLING_WORDS.pro,
       meta: PLAN_BILLING_WORDS.nothingToPay,
     };
   }
-  return {
-    name:
-      start === "founding" && number
-        ? PLAN_BILLING_WORDS.founding(number)
-        : PLAN_BILLING_WORDS.firstDays,
-    meta:
-      end < localIsoDate(now)
-        ? PLAN_BILLING_WORDS.freeEnded(day)
-        : PLAN_BILLING_WORDS.freeUntil(day),
-  };
+  if (!next) return null;
+  return priced
+    ? {
+        name: PLAN_BILLING_WORDS.paid[interval],
+        meta: PLAN_BILLING_WORDS.charge(price, next),
+      }
+    : {
+        name: PLAN_BILLING_WORDS.proOnPhone,
+        meta: PLAN_BILLING_WORDS.renews(next),
+      };
 }
 
 /** The meta line under a plan: its status, and when a lapse began. */
@@ -215,90 +284,101 @@ export function planMeta(input: {
     .join(" · ");
 }
 
+/** Where in Stripe a press goes: its checkout, or its portal on one task. */
+export type StripeHandoff =
+  | { to: "checkout"; interval: BillingInterval }
+  | { to: "portal"; flow?: "update_card" | "go_yearly" | "cancel" };
+
 export type PlanAction = {
-  kind: "portal" | "checkout";
+  /** Checkout asks how to pay first, so the page adds the interval. */
+  to: { to: "checkout" } | Extract<StripeHandoff, { to: "portal" }>;
   label: string;
   main: boolean;
   /** What a viewer without `billing:manage` reads; `null` where nothing is blocked. */
   ask: string | null;
 };
 
+const checkoutAction = (label: string, ask: string | null): PlanAction => ({
+  to: { to: "checkout" },
+  label,
+  main: true,
+  ask,
+});
+
 /**
- * The plan's one action, split by status (#929): past due goes to the
- * Portal (a second checkout would bill twice), canceled and incomplete to
- * checkout, active to the Portal once the billing read shows a subscription
- * (the Portal refuses a chapter with no customer, and a free one has none).
- * An unresolved status gets none: it is most likely a slow read.
+ * The plan's one action, split by status (#929): canceled and incomplete go
+ * to checkout, and a chapter that holds a subscription to the Portal, where a
+ * second one can't be bought. A chapter with nothing to pay gets none, nor
+ * does an active one whose terms are unread: that is most likely a slow read.
  */
 export function planAction(
   status: SubscriptionStatus | null,
-  subscribed: boolean,
+  terms: PlanTerms | undefined,
 ): PlanAction | null {
-  if (status === null) return null;
-  if (status === "active") {
-    return subscribed
-      ? {
-          kind: "portal",
-          label: PLAN_BILLING_WORDS.manage,
-          main: false,
-          ask: null,
-        }
-      : null;
+  if (status === null || terms?.billing_start === "on_us") return null;
+  if (status === "canceled") {
+    return checkoutAction(
+      PLAN_BILLING_WORDS.restart,
+      PLAN_BILLING_WORDS.askRestart,
+    );
   }
+  if (status === "incomplete") {
+    return checkoutAction(
+      PLAN_BILLING_WORDS.completeCheckout,
+      PLAN_BILLING_WORDS.askCompleteCheckout,
+    );
+  }
+  const portal = (
+    label: string,
+    flow?: Extract<StripeHandoff, { to: "portal" }>["flow"],
+    { main = false, ask = null }: { main?: boolean; ask?: string | null } = {},
+  ): PlanAction => ({
+    to: { to: "portal", ...(flow ? { flow } : {}) },
+    label,
+    main,
+    ask,
+  });
+  const needsCard = terms?.first_charge_pending && !terms.card_on_file;
   if (status === "past_due") {
-    return {
-      kind: "portal",
-      label: PLAN_BILLING_WORDS.updatePayment,
-      main: true,
-      ask: PLAN_BILLING_WORDS.askUpdatePayment,
-    };
+    return needsCard
+      ? portal(PLAN_BILLING_WORDS.addCard, "update_card", {
+          main: true,
+          ask: PLAN_BILLING_WORDS.askAddCard,
+        })
+      : portal(PLAN_BILLING_WORDS.updatePayment, "update_card", {
+          main: true,
+          ask: PLAN_BILLING_WORDS.askUpdatePayment,
+        });
   }
-  return status === "canceled"
-    ? {
-        kind: "checkout",
-        label: PLAN_BILLING_WORDS.restart,
-        main: true,
-        ask: PLAN_BILLING_WORDS.askRestart,
-      }
-    : {
-        kind: "checkout",
-        label: PLAN_BILLING_WORDS.completeCheckout,
-        main: true,
-        ask: PLAN_BILLING_WORDS.askCompleteCheckout,
-      };
+  if (!terms) return null;
+  if (terms.ends_on) return portal(PLAN_BILLING_WORDS.keepPlan);
+  if (needsCard) {
+    return portal(PLAN_BILLING_WORDS.addCard, "update_card", { main: true });
+  }
+  if (terms.first_charge_pending) {
+    return portal(PLAN_BILLING_WORDS.change, "update_card");
+  }
+  if (!terms.subscription_id) return null;
+  return terms.billing_interval === "month"
+    ? portal(PLAN_BILLING_WORDS.goYearly, "go_yearly")
+    : portal(PLAN_BILLING_WORDS.change);
 }
 
-/**
- * Cancel or close's first line: how to stop paying, by the plan the chapter
- * is on. `loading` while the billing read hasn't answered, so it never
- * guesses; `none` where the read failed and says nothing about a subscription.
- */
-export type CancelLine =
-  | { kind: "loading" }
-  | { kind: "none" }
-  | { kind: "nothing" }
-  | { kind: "stripe"; line: string };
-
-export function cancelLine(input: {
-  status: SubscriptionStatus | null;
-  subscriptionId: string | null | undefined;
-  billingRead: "pending" | "paused" | "success" | "error";
-}): CancelLine {
-  const { status, subscriptionId, billingRead } = input;
-  if (status === "incomplete" || status === "canceled")
-    return { kind: "nothing" };
-  if (billingRead === "pending") return { kind: "loading" };
-  if (subscriptionId) {
-    return {
-      kind: "stripe",
-      line: PLAN_BILLING_WORDS.cancelInStripe(
-        status === "past_due"
-          ? PLAN_BILLING_WORDS.updatePayment
-          : PLAN_BILLING_WORDS.manage,
-      ),
-    };
-  }
-  return billingRead === "success" ? { kind: "nothing" } : { kind: "none" };
+/** When a card added now is first charged, and what: "September 1 · $39". */
+export function firstCharge(
+  status: SubscriptionStatus | null,
+  terms: PlanTerms | undefined,
+  interval: BillingInterval,
+  now: Date = new Date(),
+): string {
+  const later =
+    status === "active" && terms && !startEnded(status, terms, now)
+      ? formatDay(terms.next_charge_on, now)
+      : null;
+  return PLAN_BILLING_WORDS.firstChargeValue(
+    later ?? PLAN_BILLING_WORDS.today,
+    PLAN_BILLING_WORDS.price(interval),
+  );
 }
 
 /** The plan table's name: what a paid chapter has, sold to the rest. */
@@ -347,7 +427,10 @@ export function planMatrixModuleCount(): number {
   );
 }
 
-type BillingStatusRead = PlanTerms & { subscription_status?: string };
+type BillingStatusRead = PlanTerms & {
+  subscription_status?: string;
+  stripe_customer_id?: string | null;
+};
 
 /**
  * Whether the viewer may open Plan and billing (`billing:view`, the Billing
@@ -371,9 +454,10 @@ export function usePlanBillingAccess(): "pending" | "open" | "closed" {
  * Plan and billing's reads, as both apps draw them. The status is the
  * chapter record's (the one every gate reads), falling back to the billing
  * read for display only; the billing read is `billing:view`, so its failure
- * is said only to a viewer who holds that.
+ * is said only to a viewer who holds that. `priced` is web's: the phone
+ * shows dates and never a price.
  */
-export function usePlanBilling(isOffline: boolean) {
+export function usePlanBilling(isOffline: boolean, priced: boolean) {
   const chapter = useCurrentChapter();
   const billing = useBillingStatus();
   const permissionsRead = useMyPermissions();
@@ -390,7 +474,11 @@ export function usePlanBilling(isOffline: boolean) {
   const pastDueSince = data?.past_due_since ?? null;
   const billingData = billing.data as BillingStatusRead | undefined;
   const shownStatus = status ?? billingData?.subscription_status ?? null;
-  const free = freePlan(status, billing.isSuccess ? billingData : undefined);
+  const terms = billing.isSuccess ? billingData : undefined;
+  const lines = planLines(status, terms, priced);
+  const action = planAction(status, terms);
+  const pending = Boolean(terms?.first_charge_pending) && !terms?.ends_on;
+  const checksOut = action?.to.to === "checkout";
   const billingPaused = billing.isPending && billing.fetchStatus === "paused";
   const chapterPending = chapter.isPending && chapter.fetchStatus !== "idle";
 
@@ -420,21 +508,36 @@ export function usePlanBilling(isOffline: boolean) {
     canManage: can("billing:manage", permissions),
     permissionsKnown: permissionsRead.isSuccess,
     isOffline,
-    banner: lapseBanner(status),
-    name: free?.name ?? planName(status),
-    meta: free?.meta ?? planMeta({ status: shownStatus, pastDueSince }),
-    action: planAction(status, Boolean(billingData?.subscription_id)),
-    cancel: cancelLine({
-      status,
-      subscriptionId: billingData?.subscription_id,
-      billingRead: billing.isSuccess
-        ? "success"
-        : billing.isError
-          ? "error"
-          : billingPaused
-            ? "paused"
-            : "pending",
-    }),
+    banner: pending ? null : lapseBanner(status),
+    name: lines?.name ?? planName(status),
+    meta: lines?.meta ?? planMeta({ status: shownStatus, pastDueSince }),
+    action,
+    /**
+     * How the chapter will pay, while it can still pick with no money moving:
+     * before its first charge, or on its way to checkout. After that, Go
+     * yearly asks Stripe.
+     */
+    choice: pending
+      ? {
+          saved: billingData?.billing_interval ?? "month",
+          /** Said in the plan's own row once there is a card. */
+          showCharge: !terms?.card_on_file,
+        }
+      : checksOut
+        ? { saved: null, showCharge: true }
+        : null,
+    /** What the "First charge" row says for a way to pay. */
+    firstCharge: (interval: BillingInterval) =>
+      firstCharge(status, terms, interval),
+    /** Stripe has receipts once it has charged. */
+    hasReceipts:
+      Boolean(billingData?.stripe_customer_id) &&
+      terms !== undefined &&
+      !terms.first_charge_pending,
+    /** Nothing to cancel until there is a card to charge. */
+    canCancel:
+      (status === "active" || status === "past_due") &&
+      Boolean(terms?.subscription_id && !terms.ends_on && terms.card_on_file),
   };
 }
 
@@ -449,10 +552,9 @@ function urlOf(result: unknown, missing: string): string {
 }
 
 /**
- * The two Stripe hand-offs, web only, sending exactly what today's plan
- * panel sends: checkout with the caller's email and the round-trip pair,
- * the Portal with its return. Each resolves to the address to go to, or
- * rejects with the toast's line.
+ * The two Stripe hand-offs, web only: checkout with the caller's email, how
+ * they chose to pay and the round-trip pair, the Portal with its task and its
+ * return. Each resolves to the address to go to, or to the toast's line.
  */
 export function useStripeHandoff() {
   const currentUser = useCurrentUser();
@@ -461,10 +563,10 @@ export function useStripeHandoff() {
   return {
     pending: checkout.isPending || portal.isPending,
     async start(
-      kind: PlanAction["kind"],
+      handoff: StripeHandoff,
       origin: string,
     ): Promise<{ url: string } | { failed: string }> {
-      if (kind === "checkout") {
+      if (handoff.to === "checkout") {
         const email = (currentUser.data as { email?: string } | undefined)
           ?.email;
         if (!email) {
@@ -475,6 +577,7 @@ export function useStripeHandoff() {
         try {
           const result = await checkout.mutateAsync({
             customer_email: email,
+            interval: handoff.interval,
             success_url: billingReturnUrl(origin, "success"),
             cancel_url: billingReturnUrl(origin, "cancelled"),
           });
@@ -486,14 +589,43 @@ export function useStripeHandoff() {
         }
       }
       try {
+        const email = (currentUser.data as { email?: string } | undefined)
+          ?.email;
         const result = await portal.mutateAsync({
           return_url: billingReturnUrl(origin, "returned"),
+          ...(email ? { customer_email: email } : {}),
+          ...(handoff.flow ? { flow: handoff.flow } : {}),
         });
         return { url: urlOf(result, PLAN_BILLING_WORDS.noPortalUrl) };
       } catch (error) {
         return {
           failed: `${PLAN_BILLING_WORDS.portalFailed}. ${errorCopy(error, PLAN_BILLING_WORDS.tryAgain)}`,
         };
+      }
+    },
+  };
+}
+
+/**
+ * Monthly or yearly, web only. The pick shows at once; `set` resolves to the
+ * toast's line when it couldn't be saved. With nothing saved yet (a chapter
+ * on its way to checkout) the pick is the page's own, and checkout sends it.
+ */
+export function useBillingInterval(saved: BillingInterval | null) {
+  const save = useSetBillingInterval();
+  const [picked, setPicked] = useState<BillingInterval>("month");
+  return {
+    interval: save.isPending ? save.variables : (saved ?? picked),
+    async set(interval: BillingInterval): Promise<string | null> {
+      if (saved === null) {
+        setPicked(interval);
+        return null;
+      }
+      try {
+        await save.mutateAsync(interval);
+        return null;
+      } catch (error) {
+        return `${PLAN_BILLING_WORDS.intervalFailed}. ${errorCopy(error, PLAN_BILLING_WORDS.tryAgain)}`;
       }
     },
   };

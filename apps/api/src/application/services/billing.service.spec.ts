@@ -59,6 +59,7 @@ import { SystemRoleKeys } from '#domain/constants/permissions';
 import { BILLING_PROVIDER } from '#domain/adapters/billing.interface';
 import type {
   IBillingProvider,
+  SubscriptionWebhookObject,
   WebhookEvent,
 } from '#domain/adapters/billing.interface';
 import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.interface';
@@ -227,6 +228,49 @@ describe('BillingService', () => {
   const MISSING_CHAPTER_ID = '55555555-5555-4555-8555-555555555555';
   const checkoutChapter: Chapter = { ...baseChapter, id: CHECKOUT_CHAPTER_ID };
 
+  /** A founding chapter as the database creates it: a date, and no Stripe. */
+  const startingChapter: Chapter = {
+    ...baseChapter,
+    stripe_customer_id: null,
+    subscription_status: 'active',
+    billing_start: 'founding',
+    founding_number: 7,
+    current_period_end: '2027-09-01T04:00:00+00:00',
+  };
+  const seconds = (iso: string) => Date.parse(iso) / 1000;
+  /** Its subscription at Stripe, before the first charge. */
+  const openingSubscription = (
+    over: Partial<SubscriptionWebhookObject> = {},
+  ): SubscriptionWebhookObject => ({
+    id: 'sub_open',
+    status: 'trialing',
+    start_date: seconds('2027-01-10T17:00:00.000Z'),
+    trial_start: seconds('2027-01-10T17:00:00.000Z'),
+    customer: { id: 'cus_new', invoice_settings: {} },
+    items: {
+      data: [
+        {
+          current_period_end: seconds('2027-09-01T04:00:00.000Z'),
+          price: { recurring: { interval: 'month' } },
+        },
+      ],
+    },
+    ...over,
+  });
+  const withCard = {
+    customer: {
+      id: 'cus_new',
+      invoice_settings: { default_payment_method: 'pm_1' },
+    },
+  };
+  const openingTerms = {
+    billing_interval: 'month',
+    current_period_end: '2027-09-01T04:00:00.000Z',
+    subscription_ends_at: null,
+    first_charge_pending: true,
+    card_on_file: false,
+  };
+
   beforeEach(async () => {
     // The Sentry mock lives at module scope because jest.mock's factory owns
     // it, and the jest config sets neither `resetMocks` nor `restoreMocks`.
@@ -242,7 +286,18 @@ describe('BillingService', () => {
     mockBillingProvider = {
       createCustomer: jest.fn(),
       createCheckoutSession: jest.fn(),
+      hasLiveSubscription: jest.fn().mockResolvedValue(false),
+      getSubscription: jest.fn(async (id: string) => ({
+        id,
+        status: 'active',
+      })),
       createCustomerPortalSession: jest.fn(),
+      startSubscription: jest.fn(),
+      setInterval: jest.fn(),
+      collect: jest.fn(),
+      moveCardToCustomer: jest.fn((subscription) =>
+        Promise.resolve(subscription),
+      ),
       createPaymentIntent: jest.fn(),
       getPaymentIntent: jest.fn(),
       cancelPaymentIntent: jest.fn(),
@@ -260,6 +315,7 @@ describe('BillingService', () => {
       findBySubscriptionId: jest.fn(),
       findByCustomerId: jest.fn(),
       claimSubscriptionId: jest.fn(),
+      findAwaitingSubscription: jest.fn().mockResolvedValue([]),
       updatePaletteIfSeedUnchanged: jest.fn(),
       findCouncilBySchoolAndType: jest.fn(),
       wasUsed: jest.fn().mockResolvedValue(false),
@@ -379,6 +435,51 @@ describe('BillingService', () => {
         billing_start: null,
         founding_number: null,
         active_through: null,
+        billing_interval: null,
+        card_on_file: false,
+        first_charge_pending: false,
+        next_charge_on: null,
+        ends_on: null,
+      });
+    });
+
+    it('says when the card is next charged, as a day in New York (#8877)', async () => {
+      mockChapterRepo.findById.mockResolvedValue({
+        ...baseChapter,
+        billing_interval: 'month',
+        // 11 PM on the 31st there, already the 1st in UTC.
+        current_period_end: '2027-11-01T03:00:00.000Z',
+      });
+
+      expect(await service.getChapterBillingStatus('ch-1')).toMatchObject({
+        billing_interval: 'month',
+        next_charge_on: '2027-10-31',
+        ends_on: null,
+      });
+    });
+
+    it('says the last day, and no next charge, once a plan is set to end', async () => {
+      mockChapterRepo.findById.mockResolvedValue({
+        ...baseChapter,
+        billing_interval: 'month',
+        current_period_end: '2027-11-01T04:00:00.000Z',
+        subscription_ends_at: '2027-11-01T04:00:00.000Z',
+      });
+
+      expect(await service.getChapterBillingStatus('ch-1')).toMatchObject({
+        next_charge_on: null,
+        ends_on: '2027-10-31',
+      });
+    });
+
+    it('reads a chapter whose subscription is not open yet as one that is', async () => {
+      mockChapterRepo.findById.mockResolvedValue(startingChapter);
+
+      expect(await service.getChapterBillingStatus('ch-1')).toMatchObject({
+        first_charge_pending: true,
+        card_on_file: false,
+        active_through: '2027-08-31',
+        next_charge_on: '2027-09-01',
       });
     });
 
@@ -416,6 +517,7 @@ describe('BillingService', () => {
       const result = await service.createCheckoutSession({
         chapterId: 'ch-1',
         customerEmail: 'admin@example.com',
+        interval: 'month',
         successUrl: 'http://localhost:3000/success',
         cancelUrl: 'http://localhost:3000/cancel',
       });
@@ -429,7 +531,7 @@ describe('BillingService', () => {
         customerId: 'cus_123',
         successUrl: 'http://localhost:3000/success',
         cancelUrl: 'http://localhost:3000/cancel',
-        grantTrial: true,
+        interval: 'month',
       });
       // Activation funnel step 6 (#267).
       expect(mockActivation.record).toHaveBeenCalledWith(
@@ -438,32 +540,42 @@ describe('BillingService', () => {
       );
     });
 
-    it('withholds the trial from a chapter that has already held a subscription (#913)', async () => {
-      // A canceled chapter still reaches checkout — the guard rejects
-      // `active` and `past_due`, not `canceled`. `grantTrial` is what stops
-      // it collecting another 14 free
-      // days, and it has to be: it is keyed on our own record of having held a
-      // subscription, not on what Stripe infers from a Customer. Without this,
-      // every such call would hand out another trial, indefinitely.
+    it.each([
+      [
+        'a chapter that never pays',
+        { subscription_status: 'canceled', billing_start: 'on_us' },
+        false,
+        'This chapter has nothing to pay.',
+      ],
+      [
+        'one that has not been charged yet, which has a subscription (#8877)',
+        { subscription_status: 'active', billing_start: 'founding' },
+        false,
+        /billing portal/,
+      ],
+      [
+        'one Stripe already bills, before the webhook says so',
+        { subscription_status: 'canceled', subscription_id: 'sub_previous' },
+        true,
+        /billing portal/,
+      ],
+    ] as const)('refuses %s', async (_label, chapter, live, message) => {
       mockChapterRepo.findById.mockResolvedValue({
         ...baseChapter,
-        subscription_status: 'canceled',
-        subscription_id: 'sub_previous',
+        ...chapter,
       });
-      mockBillingProvider.createCheckoutSession.mockResolvedValue(
-        'https://checkout.stripe.com/session456',
-      );
+      mockBillingProvider.hasLiveSubscription.mockResolvedValue(live);
 
-      await service.createCheckoutSession({
-        chapterId: 'ch-1',
-        customerEmail: 'admin@example.com',
-        successUrl: 'http://localhost:3000/success',
-        cancelUrl: 'http://localhost:3000/cancel',
-      });
-
-      expect(mockBillingProvider.createCheckoutSession).toHaveBeenCalledWith(
-        expect.objectContaining({ grantTrial: false }),
-      );
+      await expect(
+        service.createCheckoutSession({
+          chapterId: 'ch-1',
+          customerEmail: 'admin@example.com',
+          interval: 'year',
+          successUrl: 'http://localhost:3000/success',
+          cancelUrl: 'http://localhost:3000/cancel',
+        }),
+      ).rejects.toThrow(message);
+      expect(mockBillingProvider.createCheckoutSession).not.toHaveBeenCalled();
     });
 
     it('does not record checkout-started when Stripe fails to issue a session (#267)', async () => {
@@ -476,6 +588,7 @@ describe('BillingService', () => {
         service.createCheckoutSession({
           chapterId: 'ch-1',
           customerEmail: 'admin@example.com',
+          interval: 'month',
           successUrl: 'http://localhost:3000/success',
           cancelUrl: 'http://localhost:3000/cancel',
         }),
@@ -502,13 +615,14 @@ describe('BillingService', () => {
       await service.createCheckoutSession({
         chapterId: 'ch-1',
         customerEmail: 'admin@example.com',
+        interval: 'month',
         successUrl: 'http://localhost:3000/success',
         cancelUrl: 'http://localhost:3000/cancel',
       });
 
       expect(mockBillingProvider.createCustomer).toHaveBeenCalledWith(
-        'admin@example.com',
         'Alpha Chapter',
+        'admin@example.com',
       );
       expect(mockChapterRepo.update).toHaveBeenCalledWith('ch-1', {
         stripe_customer_id: 'cus_new',
@@ -536,6 +650,7 @@ describe('BillingService', () => {
         service.createCheckoutSession({
           chapterId: 'ch-1',
           customerEmail: 'admin@example.com',
+          interval: 'month',
           successUrl: 'http://localhost:3000/success',
           cancelUrl: 'http://localhost:3000/cancel',
         }),
@@ -561,6 +676,7 @@ describe('BillingService', () => {
           service.createCheckoutSession({
             chapterId: 'ch-1',
             customerEmail: 'admin@example.com',
+            interval: 'month',
             successUrl: 'http://localhost:3000/success',
             cancelUrl: 'http://localhost:3000/cancel',
           }),
@@ -594,6 +710,7 @@ describe('BillingService', () => {
         service.createCheckoutSession({
           chapterId: 'ch-1',
           customerEmail: 'admin@example.com',
+          interval: 'month',
           successUrl: 'http://localhost:3000/success',
           cancelUrl: 'http://localhost:3000/cancel',
         }),
@@ -620,6 +737,7 @@ describe('BillingService', () => {
         service.createCheckoutSession({
           chapterId: 'ch-1',
           customerEmail: 'admin@example.com',
+          interval: 'month',
           successUrl: 'http://localhost:3000/success',
           cancelUrl: 'http://localhost:3000/cancel',
         }),
@@ -645,6 +763,7 @@ describe('BillingService', () => {
       await service.createCheckoutSession({
         chapterId: 'ch-1',
         customerEmail: 'admin@example.com',
+        interval: 'month',
         successUrl: 'http://localhost:3000/success',
         cancelUrl: 'http://localhost:3000/cancel',
       });
@@ -660,6 +779,7 @@ describe('BillingService', () => {
       const activeChapter = {
         ...baseChapter,
         subscription_status: 'active' as const,
+        subscription_id: 'sub_running',
       };
       mockChapterRepo.findById.mockResolvedValue(activeChapter);
 
@@ -667,6 +787,7 @@ describe('BillingService', () => {
         service.createCheckoutSession({
           chapterId: 'ch-1',
           customerEmail: 'admin@example.com',
+          interval: 'month',
           successUrl: 'http://localhost:3000/success',
           cancelUrl: 'http://localhost:3000/cancel',
         }),
@@ -682,6 +803,7 @@ describe('BillingService', () => {
         service.createCheckoutSession({
           chapterId: 'ch-missing',
           customerEmail: 'admin@example.com',
+          interval: 'month',
           successUrl: 'http://localhost:3000/success',
           cancelUrl: 'http://localhost:3000/cancel',
         }),
@@ -698,6 +820,7 @@ describe('BillingService', () => {
         service.createCheckoutSession({
           chapterId: 'ch-1',
           customerEmail: 'admin@example.com',
+          interval: 'month',
           successUrl: 'http://localhost:3000/success',
           cancelUrl: 'http://localhost:3000/cancel',
         }),
@@ -723,6 +846,7 @@ describe('BillingService', () => {
         .createCheckoutSession({
           chapterId: 'ch-1',
           customerEmail: 'admin@example.com',
+          interval: 'month',
           successUrl: 'http://localhost:3000/success',
           cancelUrl: 'http://localhost:3000/cancel',
         })
@@ -758,6 +882,7 @@ describe('BillingService', () => {
       const result = await service.createCheckoutSession({
         chapterId: 'ch-1',
         customerEmail: 'admin@example.com',
+        interval: 'month',
         successUrl: 'http://localhost:3000/success',
         cancelUrl: 'http://localhost:3000/cancel',
       });
@@ -768,8 +893,8 @@ describe('BillingService', () => {
       });
       expect(mockBillingProvider.createCustomer).toHaveBeenCalledTimes(1);
       expect(mockBillingProvider.createCustomer).toHaveBeenCalledWith(
-        'admin@example.com',
         'Alpha Chapter',
+        'admin@example.com',
       );
       expect(mockChapterRepo.update).toHaveBeenNthCalledWith(2, 'ch-1', {
         stripe_customer_id: 'cus_new',
@@ -819,6 +944,7 @@ describe('BillingService', () => {
         .createCheckoutSession({
           chapterId: 'ch-1',
           customerEmail: 'admin@example.com',
+          interval: 'month',
           successUrl: 'http://localhost:3000/success',
           cancelUrl: 'http://localhost:3000/cancel',
         })
@@ -845,6 +971,7 @@ describe('BillingService', () => {
       service.createCheckoutSession({
         chapterId: 'ch-1',
         customerEmail: 'admin@example.com',
+        interval: 'month',
         successUrl: 'http://localhost:3000/success',
         cancelUrl: 'http://localhost:3000/cancel',
       }),
@@ -855,6 +982,302 @@ describe('BillingService', () => {
     );
 
     loggerErrorSpy.mockRestore();
+  });
+
+  describe('the subscription every chapter starts with (#8877)', () => {
+    beforeEach(() => {
+      jest.useFakeTimers({ now: new Date('2027-01-10T17:00:00.000Z') });
+      mockBillingProvider.createCustomer.mockResolvedValue('cus_new');
+      mockBillingProvider.startSubscription.mockResolvedValue(
+        openingSubscription(),
+      );
+      mockChapterRepo.claimSubscriptionId.mockImplementation(
+        async (_id, subscriptionId, _expected, terms) => ({
+          ...startingChapter,
+          ...terms,
+          stripe_customer_id: 'cus_new',
+          subscription_id: subscriptionId,
+        }),
+      );
+    });
+    afterEach(() => jest.useRealTimers());
+
+    it('is active until the date the database gave the chapter, and is stored with its terms', async () => {
+      await service.startSubscription(startingChapter);
+
+      expect(mockBillingProvider.createCustomer).toHaveBeenCalledWith(
+        'Alpha Chapter',
+        undefined,
+      );
+      expect(mockBillingProvider.startSubscription).toHaveBeenCalledWith({
+        chapterId: 'ch-1',
+        customerId: 'cus_new',
+        activeUntil: new Date('2027-09-01T04:00:00.000Z'),
+      });
+      expect(mockChapterRepo.claimSubscriptionId).toHaveBeenCalledWith(
+        'ch-1',
+        'sub_open',
+        null,
+        openingTerms,
+      );
+    });
+
+    it('gives a chapter whose date already passed the hour Stripe needs', async () => {
+      await service.startSubscription({
+        ...startingChapter,
+        current_period_end: '2027-01-01T05:00:00.000Z',
+      });
+
+      expect(mockBillingProvider.startSubscription).toHaveBeenCalledWith(
+        expect.objectContaining({
+          activeUntil: new Date('2027-01-10T18:00:00.000Z'),
+        }),
+      );
+    });
+
+    it.each([
+      ['it has one', { subscription_id: 'sub_1' }],
+      ['it was canceled', { subscription_status: 'canceled' }],
+      ['it is on us', { billing_start: 'on_us', current_period_end: null }],
+      ['it is a test chapter', { synthetic: true }],
+    ] as const)('opens none when %s', async (_label, chapter) => {
+      const asked = { ...startingChapter, ...chapter };
+
+      expect(await service.startSubscription(asked)).toBe(asked);
+      expect(mockBillingProvider.startSubscription).not.toHaveBeenCalled();
+      expect(mockBillingProvider.createCustomer).not.toHaveBeenCalled();
+    });
+
+    it('goes on to the next chapter when one fails, and reports it', async () => {
+      const other = { ...startingChapter, id: 'ch-2' };
+      mockChapterRepo.findAwaitingSubscription.mockResolvedValue([
+        startingChapter,
+        other,
+      ]);
+      mockBillingProvider.startSubscription
+        .mockRejectedValueOnce(new Error('Stripe is down'))
+        .mockResolvedValueOnce(openingSubscription());
+
+      expect(await service.startMissingSubscriptions()).toEqual({
+        started: 1,
+        failed: 1,
+      });
+      expect(mockChapterRepo.claimSubscriptionId).toHaveBeenCalledTimes(1);
+      expect(mockChapterRepo.claimSubscriptionId.mock.calls[0][0]).toBe('ch-2');
+    });
+
+    it('is opened first when someone adds a card before the sweep ran', async () => {
+      mockChapterRepo.findById.mockResolvedValue(startingChapter);
+      mockBillingProvider.createCustomerPortalSession.mockResolvedValue(
+        'https://billing.stripe.com/card',
+      );
+
+      await service.createPortalSession({
+        chapterId: 'ch-1',
+        returnUrl: 'http://localhost:3000/billing',
+        customerEmail: 'admin@example.com',
+        flow: 'update_card',
+      });
+
+      expect(
+        mockBillingProvider.createCustomerPortalSession,
+      ).toHaveBeenCalledWith({
+        customerId: 'cus_new',
+        customerEmail: 'admin@example.com',
+        returnUrl: 'http://localhost:3000/billing',
+        flow: { kind: 'update_card', subscriptionId: 'sub_open' },
+      });
+    });
+
+    it('switches to yearly before the first charge and answers with the new terms', async () => {
+      mockChapterRepo.findById.mockResolvedValue(startingChapter);
+      const yearly = openingSubscription();
+      yearly.items!.data[0].price = { recurring: { interval: 'year' } };
+      mockBillingProvider.setInterval.mockResolvedValue(yearly);
+      mockChapterRepo.update.mockImplementation(async (_id, patch) => ({
+        ...startingChapter,
+        ...patch,
+      }));
+
+      expect(await service.setInterval('ch-1', 'year')).toMatchObject({
+        billing_interval: 'year',
+        next_charge_on: '2027-09-01',
+      });
+      expect(mockBillingProvider.setInterval).toHaveBeenCalledWith(
+        'sub_open',
+        'year',
+      );
+    });
+
+    it('sends a chapter that has been charged to the portal to switch', async () => {
+      mockChapterRepo.findById.mockResolvedValue({
+        ...startingChapter,
+        subscription_id: 'sub_1',
+        first_charge_pending: false,
+      });
+
+      await expect(service.setInterval('ch-1', 'year')).rejects.toThrow(
+        InvalidInputError,
+      );
+      expect(mockBillingProvider.setInterval).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a card saved in the portal, on customer.updated (#8877)', () => {
+    const saved = (over: Partial<WebhookEvent> = {}): WebhookEvent =>
+      ({
+        id: 'evt_card',
+        type: 'customer.updated',
+        created: seconds('2027-02-01T17:00:00.000Z'),
+        data: {
+          object: { id: 'cus_new' },
+          previous_attributes: {
+            invoice_settings: { default_payment_method: null },
+          },
+        },
+        ...over,
+      }) as WebhookEvent;
+    const chapter: Chapter = {
+      ...startingChapter,
+      stripe_customer_id: 'cus_new',
+      subscription_id: 'sub_open',
+      last_stripe_webhook_at: null,
+    };
+
+    beforeEach(() => {
+      mockChapterRepo.findByCustomerId.mockResolvedValue(chapter);
+    });
+
+    it('is stored, and nothing is charged before the date', async () => {
+      mockBillingProvider.getSubscription.mockResolvedValue(
+        openingSubscription(withCard),
+      );
+
+      await service.handleWebhookEvent(saved());
+
+      expect(mockChapterRepo.applySubscriptionWebhook).toHaveBeenCalledWith(
+        'ch-1',
+        '2027-02-01T17:00:00.000Z',
+        {
+          subscription_status: 'active',
+          past_due_since: null,
+          ...openingTerms,
+          card_on_file: true,
+        },
+      );
+      expect(mockBillingProvider.collect).not.toHaveBeenCalled();
+    });
+
+    it('is stored even when a newer event was applied first', async () => {
+      mockChapterRepo.findByCustomerId.mockResolvedValue({
+        ...chapter,
+        last_stripe_webhook_at: '2027-02-01T17:00:05.000Z',
+      });
+      mockBillingProvider.getSubscription.mockResolvedValue(
+        openingSubscription(withCard),
+      );
+
+      await service.handleWebhookEvent(saved());
+
+      expect(mockChapterRepo.applySubscriptionWebhook).toHaveBeenCalledWith(
+        'ch-1',
+        '2027-02-01T17:00:05.000Z',
+        expect.objectContaining({ card_on_file: true }),
+      );
+    });
+
+    it('starts a chapter that was paused for having none', async () => {
+      mockBillingProvider.getSubscription.mockResolvedValue(
+        openingSubscription({ status: 'paused', ...withCard }),
+      );
+      mockBillingProvider.collect.mockResolvedValue(
+        openingSubscription({ status: 'active', ...withCard }),
+      );
+
+      await service.handleWebhookEvent(saved());
+
+      expect(mockBillingProvider.collect).toHaveBeenCalledWith('sub_open');
+      expect(mockChapterRepo.applySubscriptionWebhook).toHaveBeenCalledWith(
+        'ch-1',
+        expect.any(String),
+        expect.objectContaining({
+          subscription_status: 'active',
+          first_charge_pending: false,
+        }),
+      );
+    });
+
+    it('pays the bill the last card was declined for', async () => {
+      mockBillingProvider.getSubscription.mockResolvedValue(
+        openingSubscription({ status: 'past_due', ...withCard }),
+      );
+      mockBillingProvider.collect.mockResolvedValue(
+        openingSubscription({ status: 'active', ...withCard }),
+      );
+
+      await service.handleWebhookEvent(saved());
+
+      expect(mockBillingProvider.collect).toHaveBeenCalledWith('sub_open');
+      expect(mockChapterRepo.applySubscriptionWebhook).toHaveBeenCalledWith(
+        'ch-1',
+        expect.any(String),
+        expect.objectContaining({
+          subscription_status: 'active',
+          past_due_since: null,
+        }),
+      );
+    });
+
+    it.each([
+      ['a paused chapter still has none', { status: 'paused' }],
+      ['a chapter took its declined card off', { status: 'past_due' }],
+      [
+        'the pause came after the chapter had paid',
+        {
+          status: 'paused',
+          trial_start: seconds('2028-06-01T04:00:00.000Z'),
+          ...withCard,
+        },
+      ],
+    ])('charges nothing when %s', async (_label, over) => {
+      mockBillingProvider.getSubscription.mockResolvedValue(
+        openingSubscription(over),
+      );
+
+      await service.handleWebhookEvent(saved());
+
+      expect(mockBillingProvider.collect).not.toHaveBeenCalled();
+      expect(mockChapterRepo.applySubscriptionWebhook).toHaveBeenCalledWith(
+        'ch-1',
+        expect.any(String),
+        expect.objectContaining({ subscription_status: 'past_due' }),
+      );
+    });
+
+    it('ignores any other change to a customer', async () => {
+      await service.handleWebhookEvent(
+        saved({
+          data: {
+            object: { id: 'cus_new' },
+            previous_attributes: { email: null },
+          },
+        }),
+      );
+
+      expect(mockBillingProvider.getSubscription).not.toHaveBeenCalled();
+      expect(mockChapterRepo.applySubscriptionWebhook).not.toHaveBeenCalled();
+    });
+
+    it('is sent again when a newer event lands while it is read', async () => {
+      mockBillingProvider.getSubscription.mockResolvedValue(
+        openingSubscription(withCard),
+      );
+      mockChapterRepo.applySubscriptionWebhook.mockResolvedValue(null);
+
+      await expect(service.handleWebhookEvent(saved())).rejects.toThrow(
+        UnavailableError,
+      );
+    });
   });
 
   describe('createPortalSession', () => {
@@ -2066,8 +2489,115 @@ describe('BillingService', () => {
         {
           subscription_status: 'canceled',
           past_due_since: null,
+          subscription_ends_at: new Date(event.created * 1000).toISOString(),
+          first_charge_pending: false,
         },
       );
+    });
+
+    it('stores the plan and its dates from customer.subscription.updated (#8877)', async () => {
+      const at = (iso: string) => Date.parse(iso) / 1000;
+      const running = {
+        ...baseChapter,
+        subscription_status: 'active' as const,
+        subscription_id: 'sub_123',
+      };
+      mockChapterRepo.findBySubscriptionId.mockResolvedValue(running);
+      mockChapterRepo.applySubscriptionWebhook.mockResolvedValue({
+        ...running,
+        previous_subscription_status: 'active',
+      });
+
+      await service.handleWebhookEvent({
+        id: 'evt_sub_terms',
+        type: 'customer.subscription.updated',
+        created: at('2027-10-03T12:00:00.000Z'),
+        data: {
+          object: {
+            id: 'sub_123',
+            status: 'active',
+            cancel_at_period_end: true,
+            items: {
+              data: [
+                {
+                  current_period_end: at('2027-11-01T04:00:00.000Z'),
+                  price: { recurring: { interval: 'month' } },
+                },
+              ],
+            },
+          },
+        },
+      });
+
+      expect(mockChapterRepo.applySubscriptionWebhook).toHaveBeenCalledWith(
+        'ch-1',
+        '2027-10-03T12:00:00.000Z',
+        {
+          subscription_status: 'active',
+          past_due_since: null,
+          billing_interval: 'month',
+          current_period_end: '2027-11-01T04:00:00.000Z',
+          subscription_ends_at: '2027-11-01T04:00:00.000Z',
+          first_charge_pending: false,
+        },
+      );
+    });
+
+    it("makes the checkout's card the customer's, where the portal changes it", async () => {
+      const paid = openingSubscription({
+        status: 'active',
+        default_payment_method: 'pm_checkout',
+      });
+      mockChapterRepo.findById.mockResolvedValue(checkoutChapter);
+      mockBillingProvider.getSubscription.mockResolvedValue(paid);
+      mockBillingProvider.moveCardToCustomer.mockResolvedValue({
+        ...paid,
+        default_payment_method: null,
+        ...withCard,
+      });
+
+      await service.handleWebhookEvent({
+        id: 'evt_checkout_card',
+        type: 'checkout.session.completed',
+        created: Date.now(),
+        data: {
+          object: {
+            metadata: { chapter_id: CHECKOUT_CHAPTER_ID },
+            subscription: 'sub_open',
+            customer: 'cus_123',
+          },
+        },
+      });
+
+      expect(mockBillingProvider.moveCardToCustomer).toHaveBeenCalledWith(paid);
+      expect(mockChapterRepo.applySubscriptionWebhook).toHaveBeenCalledWith(
+        CHECKOUT_CHAPTER_ID,
+        expect.any(String),
+        expect.objectContaining({ card_on_file: true }),
+      );
+    });
+
+    it('leaves a chapter alone when its checkout names a plan that already ended', async () => {
+      mockChapterRepo.findById.mockResolvedValue(checkoutChapter);
+      mockBillingProvider.getSubscription.mockResolvedValue({
+        id: 'sub_over',
+        status: 'canceled',
+      });
+
+      await service.handleWebhookEvent({
+        id: 'evt_checkout_over',
+        type: 'checkout.session.completed',
+        created: Date.now(),
+        data: {
+          object: {
+            metadata: { chapter_id: CHECKOUT_CHAPTER_ID },
+            subscription: 'sub_over',
+            customer: 'cus_123',
+          },
+        },
+      });
+
+      expect(mockChapterRepo.applySubscriptionWebhook).not.toHaveBeenCalled();
     });
 
     it('should reactivate past_due chapter on invoice.paid', async () => {

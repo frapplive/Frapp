@@ -5,10 +5,11 @@
 1. Go to https://dashboard.stripe.com/test → Developers → API keys.
 2. Copy `sk_test_...` → use as `STRIPE_SECRET_KEY` for staging API.
 3. Create a webhook endpoint pointing at `https://api-staging.frapp.live/v1/webhooks/stripe`,
-   and enable **exactly these six event types**:
+   and enable **exactly these seven event types**:
 
    ```
    checkout.session.completed
+   customer.updated
    customer.subscription.updated
    customer.subscription.deleted
    invoice.paid
@@ -46,14 +47,35 @@
    a fallback. The SDK's pinned version shapes only outbound requests.
 
 4. Copy the webhook signing secret → `STRIPE_WEBHOOK_SECRET`.
-5. Create a Product + Price → copy price ID → `STRIPE_PRICE_ID`.
-6. Save the customer portal settings (Settings → Billing → Customer portal), even
-   if you keep Stripe's defaults. The API opens a portal session with no
-   `configuration` (`createCustomerPortalSession` in
+5. Create the product **Frapp Pro** with two recurring USD Prices, and give each its
+   lookup key. The API finds them by that key, so no Price id is stored anywhere. The
+   amounts and keys are `FRAPP_PRO_PRICES` in
+   [`packages/validation/src/chapter-billing.ts`](../../../packages/validation/src/chapter-billing.ts),
+   and the API won't start when Stripe's differ:
+
+   | Price | Lookup key |
+   | ----- | ---------- |
+   | $39.00 every month | `frapp_pro_monthly` |
+   | $390.00 every year | `frapp_pro_yearly` |
+
+   To change a price, make a new Price with a new lookup key first, then change both in
+   the constant. Leave the old Price active and its key where it is: builds that are
+   still running, or that production is rolled back to, look for it when they start.
+   Chapters already paying keep the old Price until they are moved.
+6. Set the customer portal (Settings → Billing → Customer portal), and save it:
+
+   | Setting | Value | Why |
+   | ------- | ----- | --- |
+   | Payment methods | On | Adding a card, and fixing a declined one |
+   | Invoice history | On | Receipts |
+   | Cancellations | On, at the end of the billing period | The chapter keeps what it paid for |
+   | Switch plans | On, with both Frapp Pro Prices | "Go yearly"; without it Stripe refuses that page |
+   | Switching during free time | Keep the free time (`trial_update_behavior: continue_trial`) | Stripe's default ends a chapter's free months and charges it when it goes yearly |
+   | Prorations | Charge the difference right away | A chapter going yearly pays then, and sees the amount first |
+
+   The API opens a portal session with no `configuration` (`createCustomerPortalSession` in
    [`stripe.service.ts`](../../../apps/api/src/infrastructure/billing/stripe.service.ts)),
-   so Stripe uses the mode's saved default and refuses the session when there is
-   none, and "Manage billing" 503s. Whether test mode has one saved has not been
-   checked: [#2762](https://github.com/pdcarlson/Frapp/issues/2762).
+   so Stripe uses the mode's saved default and refuses the session when there is none.
 
 ### 7.2 Live Mode (Production)
 
@@ -61,7 +83,7 @@ Same steps but toggle to Live mode in Stripe dashboard. Requires business verifi
 
 **Live mode is a separate object graph.** Its webhook endpoints, products and prices are
 distinct from test mode's. So "an endpoint exists at `api.frapp.live`" seen in test
-mode says nothing about live mode, and the six event types above must be enabled again,
+mode says nothing about live mode, and the seven event types above must be enabled again,
 by hand, on the live endpoint. Agent sessions cannot check this: their Stripe access is
 test-mode only.
 
@@ -94,9 +116,9 @@ was not matched to it; of these settings, staging depends only on the portal (§
 | Branding | Icon | `packages/brand-assets/assets/signet-emblem-B-1024.png` (the crest on its charcoal tile) |
 | Branding | Logo | **Empty; the owner's call** ([#2669](https://github.com/pdcarlson/Frapp/issues/2669)). It waited on a lockup that says Frapp. `packages/brand-assets/assets/frapp-lockup.svg` does since ADR-25 step 5 ([#2580](https://github.com/pdcarlson/Frapp/issues/2580)), but it is drawn for the dark page header: the crest has no tile and the word is `currentColor`, so on Stripe's light header it would show a bare gold crest beside black text. The Logo needs a raster made for a light background, or the Icon alone, which carries the tile. |
 | Branding | Brand color / accent color | `#1A1A1A` (the mark field) / `#EFB63B` (house gold), per [`brand-identity.md` § 2](../../../spec/ui/brand-identity.md#2-the-mark) |
-| Billing → Customer portal | Features | Stripe's defaults: update payment method, invoice history, update billing info, cancel. Updating the payment method is how a `past_due` chapter recovers ([`billing.md`](../../../spec/behavior/billing.md)), and Billing promises invoices ([`surfaces.md`](../../../spec/product/surfaces.md)). The portal header and redirect link are empty, because the API passes `return_url` on every session. |
+| Billing → Customer portal | Features | Stripe's defaults on 2026-09-24: update payment method, invoice history, update billing info, cancel. Frapp Pro needs switching plans too (§ 7.1 step 6). Updating the payment method is how a `past_due` chapter recovers ([`billing.md`](../../../spec/behavior/billing.md)), and Billing promises invoices ([`surfaces.md`](../../../spec/product/surfaces.md)). The portal header and redirect link are empty, because the API passes `return_url` on every session. |
 | Business → Customer emails | Successful payments, refunds | On (were off) |
-| Billing → Subscriptions and emails | Trial-ends reminder (7 days), upcoming renewals, expiring cards, card payment failures, bank debit failures | All on (all were off). The trial reminder covers a checkout that opens a trial (`TRIAL_PERIOD_DAYS` in `stripe.service.ts`); a new chapter's own free period is Frapp's, and Stripe knows nothing of it. |
+| Billing → Subscriptions and emails | Trial-ends reminder (7 days), upcoming renewals, expiring cards, card payment failures, bank debit failures | All on (all were off). Stripe calls every chapter's free days a trial, so its trial reminder goes to a chapter whose Stripe customer has an email, which it gets the first time someone opens the portal. |
 | Billing → Subscriptions and emails | Payment method updates | A link to a Stripe-hosted page (was "mix of both (Legacy)", with every custom link pointing at the `www.frapp.live` homepage) |
 | Billing → Subscriptions and emails | Include a link for customers to manage their subscriptions | On (was off) |
 

@@ -81,7 +81,7 @@ Full context, network policy, and troubleshooting: [`CLOUD_SANDBOX.md`](./CLOUD_
 | Env var | Purpose |
 | ------- | ------- |
 | `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` | Docker Hub login (read-only token) to avoid anonymous pull rate limits |
-| `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` / `STRIPE_PRICE_ID` | Test-mode Stripe keys; if absent the bringup writes non-empty placeholders so the API still boots |
+| `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` | Test-mode Stripe keys; if absent the bringup writes non-empty placeholders so the API still boots |
 | `FRAPP_CLOUD_SANDBOX` | **Optional.** Forces SessionStart auto-bringup. Normally unnecessary — the setup script writes `/etc/frapp-cloud-sandbox`, which the hook auto-detects |
 
 > Sub-agents are **not** pinned to a model — `.claude/settings.json` no longer sets

@@ -22,6 +22,8 @@ import type { SubscriptionStatus } from "@repo/validation";
  */
 export const ACTIVATION_POLL_INTERVAL_MS = 3_000;
 export const ACTIVATION_POLL_ATTEMPTS = 10;
+/** How often the page reads again after the Portal, with nothing to wait on. */
+export const SETTLE_POLL_ATTEMPTS = 3;
 
 export type CheckoutOutcome = "success" | "cancelled" | "returned" | null;
 
@@ -83,7 +85,13 @@ export function useCheckoutReturn(
   const queryClient = useQueryClient();
   const awaiting = awaitingStripe(outcome, status);
   const [attempt, setAttempt] = useState(0);
-  const polling = awaiting && attempt < ACTIVATION_POLL_ATTEMPTS;
+  // Back from the Portal with nothing lapsed, what changed there (a card, the
+  // year, a cancel) comes over the same webhook, so the page reads again a few
+  // times and says nothing about it.
+  const settling = outcome === "returned" && status === "active";
+  const polling =
+    (awaiting && attempt < ACTIVATION_POLL_ATTEMPTS) ||
+    (settling && attempt < SETTLE_POLL_ATTEMPTS);
 
   /*
    * Whether this visit watched the chapter go from not-active to active.

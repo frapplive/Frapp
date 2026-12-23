@@ -12,6 +12,7 @@ import type { SubscriptionStatus } from "@repo/validation";
 import {
   ACTIVATION_POLL_ATTEMPTS,
   ACTIVATION_POLL_INTERVAL_MS,
+  SETTLE_POLL_ATTEMPTS,
   CHECKOUT_RETURN_WORDS as WORDS,
   awaitingStripe,
   readCheckoutOutcome,
@@ -122,6 +123,14 @@ describe("Stripe's return", () => {
     expect(lapsed.result.current.waitLine).toBe(WORDS.checkingUpdate);
     lapsed.rerender({ outcome: "returned", status: "active" });
     expect(lapsed.result.current.cleared).toBe(true);
+  });
+
+  it("reads again a few times after the Portal, and says nothing about it", () => {
+    const { result } = mount("returned", "active");
+    for (let i = 0; i < SETTLE_POLL_ATTEMPTS + 2; i += 1) tick();
+    expect(invalidate).toHaveBeenCalledTimes(SETTLE_POLL_ATTEMPTS * 2);
+    expect(result.current.awaiting).toBe(false);
+    expect(result.current.cleared).toBe(false);
   });
 
   it("says a cancelled checkout, except to a past-due chapter", () => {

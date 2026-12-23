@@ -41,7 +41,7 @@ app.infisical.com
 | Name | Value |
 | ---- | ----- |
 | `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` | The account's username (not its email) and a **read-only** access token. They lift Docker Hub's anonymous pull limit |
-| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID` | Restricted **test-mode** values. Without them the API boots on placeholders and billing calls fail |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Restricted **test-mode** values. Without them the API boots on placeholders and billing calls fail |
 | `INFISICAL_SERVICE_TOKEN`, `INFISICAL_PROJECT_ID` | [`AGENT_CREDENTIALS.md`](./AGENT_CREDENTIALS.md) |
 | `FRAPP_CLOUD_SANDBOX` | Optional. Set to `1` to force bringup where the setup script hasn't left its marker, `/etc/frapp-cloud-sandbox` |
 
