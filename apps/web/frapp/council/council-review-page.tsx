@@ -17,9 +17,10 @@ import {
   councilStarterLine,
   meetingWhenLabel,
 } from "@repo/validation";
-import { FrappMark, JoinHeading } from "../onboarding/join/join-frame";
+import { JoinHeading } from "../onboarding/join/join-frame";
 import { useJoinSession } from "../onboarding/join/join-session";
 import { SignInWays } from "../onboarding/join/sign-in-ways";
+import { FrappLockup } from "../onboarding/onboarding-frame";
 import {
   keepTokenForReturn,
   useReturnedToken,
@@ -73,7 +74,7 @@ export function CouncilReviewPage() {
     return (
       <Frame>
         <JoinHeading
-          mark={<FrappMark />}
+          mark={<FrappLockup />}
           title={WORDS.title}
           line={WORDS.signInLine}
         />
