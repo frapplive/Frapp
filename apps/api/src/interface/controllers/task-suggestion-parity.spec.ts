@@ -26,6 +26,13 @@ describe('a suggested task and the task form (#4313)', () => {
     }));
     await new TaskController(
       { create: fromForm } as never,
+      { create: fromForm } as never,
+      { create: fromForm } as never,
+      { create: fromForm } as never,
+      { create: fromForm } as never,
+      { create: fromForm } as never,
+      { create: fromForm } as never,
+      { create: fromForm } as never,
       {} as never,
       {} as never,
       {} as never,
@@ -40,6 +47,8 @@ describe('a suggested task and the task form (#4313)', () => {
       ...input,
     }));
     const accepting = new TaskSuggestionKind(
+      { create: fromSuggestion } as never,
+      { create: fromSuggestion } as never,
       { create: fromSuggestion } as never,
       {} as never,
       {} as never,

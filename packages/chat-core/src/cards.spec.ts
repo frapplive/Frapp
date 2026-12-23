@@ -31,7 +31,7 @@ const EVENT = {
   created_at: "2026-11-01T12:00:00.000Z",
 };
 
-/** The shape `TaskService.postTaskCard` posts. */
+/** The shape `TaskCardService.postTaskCard` posts. */
 const TASK = {
   task_id: "task-1",
   title: "Fix the laundry room door",

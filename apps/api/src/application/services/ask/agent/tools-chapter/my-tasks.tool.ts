@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { TaskStatus } from '#domain/entities/task.entity';
 import { MemberService } from '../../../member.service';
-import { TaskService } from '../../../task.service';
+import { TaskReadService } from '../../../task-read.service';
 import type {
   AgentReadTool,
   AgentToolContext,
@@ -63,7 +63,7 @@ export class MyTasksAgentTool implements AgentReadTool<Args> {
   readonly reading = 'Reading your tasks';
 
   constructor(
-    private readonly tasks: TaskService,
+    private readonly taskReads: TaskReadService,
     private readonly members: MemberService,
   ) {}
 
@@ -72,7 +72,7 @@ export class MyTasksAgentTool implements AgentReadTool<Args> {
     const done = args.status === 'done';
     // `false` keeps the read to the asker whoever they are.
     const [mine, roster] = await Promise.all([
-      this.tasks.list(chapterId, userId, false, {
+      this.taskReads.list(chapterId, userId, false, {
         confirmed: done,
         limit: done ? DONE_LIMIT : READ_LIMIT,
       }),

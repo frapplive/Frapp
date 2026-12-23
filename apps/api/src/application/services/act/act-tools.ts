@@ -647,7 +647,7 @@ export class CreateTaskActTool implements ActTool {
       .slice(0, TASK_SUBTASKS_MAX);
     // A repeat (#6666) is for one member, or for whoever the officer picks
     // on the card, and counts from the task's day, as the task route
-    // requires (`TaskService.checkedRepeat`). Only Ask's tool loop asks for
+    // requires (`TaskCreateService.checkedRepeat`). Only Ask's tool loop asks for
     // one (`plan.task`), and it refuses the rest before drafting
     // (`act-agent-tools.ts`); the one-shot planner's `repeats` is an
     // event's.

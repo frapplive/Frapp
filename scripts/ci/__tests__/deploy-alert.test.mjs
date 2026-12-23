@@ -1915,7 +1915,7 @@ test("deployNeverStarted reads this attempt's deploy job, and says when it can't
       fetchImpl: withJobs(jobs).fetchImpl,
       ...overrides,
     });
-  const validate = { name: "Confirm and validate the SHA", run_attempt: 1, steps: ranSteps };
+  const validate = { name: "Validate the SHA", run_attempt: 1, steps: ranSteps };
   // The expanded call's name, with no steps: it ran nothing.
   assert.equal(await read([validate, deployJob({ conclusion: "failure" })]), true);
   assert.equal(await read([validate, deployJob({ steps: [] })]), true);

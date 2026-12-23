@@ -1,5 +1,6 @@
 import { ActivityService } from './activity.service';
-import { TaskService } from './task.service';
+import { TaskReadService } from './task-read.service';
+import { TaskViewService } from './task-view.service';
 import { SupabaseTaskRepository } from '../../infrastructure/supabase/repositories/supabase-task.repository';
 import { SupabaseOpenTaskRepository } from '../../infrastructure/supabase/repositories/supabase-open-task.repository';
 import { SystemPermissions } from '#domain/constants/permissions';
@@ -13,7 +14,7 @@ import {
 
 /**
  * How many reads one Activity load makes (#5746). The task section runs the
- * real `TaskService` over the real Supabase repositories on the tenant-scope
+ * real `TaskReadService` over the real Supabase repositories on the tenant-scope
  * fake, so every PostgREST request and RPC it would send is counted. Its
  * lists come from one function, `activity_task_reads` (#6061), whose answer
  * the fake can't work out: each spec serves what the function returns for
@@ -315,17 +316,16 @@ function load(permissions: string[]) {
   // The assignees' zones, read only for a task whose day may be over in one
   // zone and not another (#8008).
   const timeZonesFor = stub(new Map());
-  const taskService = new TaskService(
+  const taskReads = new TaskReadService(
     taskRepo,
     {} as never,
-    userRepo as never,
-    { timeZonesFor } as never,
-    {} as never,
-    {} as never,
-    audiences as never,
     openTaskRepo,
-    {} as never,
     extensionRepo as never,
+    new TaskViewService(
+      taskRepo,
+      { timeZonesFor } as never,
+      audiences as never,
+    ),
   );
   // Every other read the page makes, one PostgREST request each, except a
   // read by ids given none, which the repositories answer without a request.
@@ -377,7 +377,7 @@ function load(permissions: string[]) {
   // Presents the reminder rows the member read returned; it reads nothing.
   const remindersListFor = stub([]);
   const service = new ActivityService(
-    taskService,
+    taskReads,
     { pendingWithMemberNames: reads.pendingWithMemberNames } as never,
     {
       activityReads: reads.activityReads,

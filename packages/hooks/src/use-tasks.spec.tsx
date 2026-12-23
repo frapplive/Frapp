@@ -117,7 +117,7 @@ function cachedListRow(queryClient: QueryClient) {
 }
 
 describe("deriveDisplayStatus", () => {
-  // Mirrors `toDisplayStatus` in apps/api/src/application/services/task.service.ts.
+  // Mirrors `toDisplayStatus` in apps/api/src/application/services/task-view.service.ts.
   it.each([
     ["TODO", "2026-08-16", "2026-08-17", "OVERDUE"],
     ["IN_PROGRESS", "2026-08-16", "2026-08-17", "OVERDUE"],

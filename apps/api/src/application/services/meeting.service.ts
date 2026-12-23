@@ -2055,7 +2055,7 @@ export class MeetingService {
    * The members these minutes' meeting invites who can read them (#7889:
    * the folder's lists too), the poster included: what "everyone" on an
    * action item means when the minutes post (Paul, 2026-12-02, #6449). Who of them can be given a task
-   * is the task rule's to say (`TaskService.activeAmong`). Empty for minutes
+   * is the task rule's to say (`TaskAudienceService.activeAmong`). Empty for minutes
    * whose event is gone.
    */
   async invitedMemberIds(
