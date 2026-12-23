@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import {
   EVENT_FORM_LABELS,
   eventFormDraftDuplicate,
@@ -14,9 +14,8 @@ import {
   editableEventOf,
   eventEditOpensFor,
 } from "@repo/hooks/event-edit-target";
-import { taskDuplicateSeed } from "@repo/hooks/task-page";
+import { useTaskDuplicate } from "@repo/hooks/use-task-form";
 import { useTaskPage } from "@repo/hooks/use-task-page";
-import { useWhoDirectory } from "@repo/hooks/use-who-directory";
 import { TASK_FORM_LABELS } from "@repo/chat-core/task-form";
 import {
   can,
@@ -337,7 +336,7 @@ function EventEditPlace({
 
 /**
  * A task's Duplicate (#7897, `?new=task&duplicate=<id>`): New task filled
- * in from it once its page has read it (`taskDuplicateSeed`). A task that
+ * in from it once its page has read it (`useTaskDuplicate`). A task that
  * can't be read says so and leaves; Calendar shows while it reads.
  */
 function DuplicateTaskPlace({
@@ -347,7 +346,7 @@ function DuplicateTaskPlace({
   taskId: string;
   onLeave: () => void;
 }) {
-  const page = useTaskPage(taskId);
+  const { page, duplicate } = useTaskDuplicate(taskId);
   const failed = page.status === "gone" || page.status === "error";
   const leave = useRef(onLeave);
   useEffect(() => {
@@ -358,28 +357,8 @@ function DuplicateTaskPlace({
     errorToast({ line: TASK_FORM_LABELS.cantOpen });
     leave.current();
   }, [failed]);
-  const who = useWhoDirectory();
-  const [now] = useState(() => new Date());
-  // The form keeps what it opens on, so it waits for the group's people
-  // and the viewer's From choices rather than opening on half of them.
-  if (page.status !== "ready" || page.peopleReading || who.sets === "loading") {
-    return <CalendarPage />;
-  }
-  return (
-    <NewTaskPane
-      width="fill"
-      duplicate={{
-        taskId,
-        seed: taskDuplicateSeed(
-          page.task,
-          page.people?.rows.map((person) => person.userId) ?? [],
-          now,
-          (entry) => who.followers.some((choice) => choice.entry === entry),
-        ),
-      }}
-      onClose={onLeave}
-    />
-  );
+  if (!duplicate) return <CalendarPage />;
+  return <NewTaskPane width="fill" duplicate={duplicate} onClose={onLeave} />;
 }
 
 /**

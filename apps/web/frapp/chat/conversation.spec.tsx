@@ -3663,7 +3663,7 @@ describe("an answer waiting to be posted here (#7370)", () => {
     );
   });
 
-  it("hands the composer the strip, its post, and a remove that gives the post up", () => {
+  it("hands the composer the answer, its post, and a remove that gives the post up", () => {
     const askPost = {
       lines: ["L"],
       warned: false,

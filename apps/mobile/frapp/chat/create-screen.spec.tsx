@@ -58,6 +58,8 @@ vi.mock("@repo/hooks/use-who-directory", () => ({
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   useViewerUserId: () => "u1",
+
+  useMyPermissions: () => ({ data: { permissions: state.permissions } }),
 }));
 // `use-frapp-client` is a .tsx module the package's `./*` export doesn't map.
 vi.mock(
@@ -80,19 +82,33 @@ vi.mock("@repo/hooks/use-events", async (importOriginal) => ({
   useCreateEvent: () => ({ mutateAsync: state.createEvent }),
   useUpdateEvent: () => ({ mutateAsync: vi.fn() }),
 }));
-vi.mock("@repo/hooks", () => ({
+vi.mock("@repo/hooks/use-chapter-accent", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chapter-accent")>()),
   useChapterAccent: () => null,
-  useViewerUserId: () => "u1",
-  useActiveChapterId: () => "ch1",
-  useNow: () => Date.now(),
-  useEventTypes: () => ({ data: [] }),
-  useCreateEvent: () => ({ mutateAsync: state.createEvent }),
-  useUpdateEvent: () => ({ mutateAsync: vi.fn() }),
+}));
+// A .tsx file, which the package path can't name.
+vi.mock(
+  "../../../../packages/hooks/src/use-frapp-client",
+  async (importOriginal) => ({
+    ...(await importOriginal<Record<string, unknown>>()),
+    useActiveChapterId: () => "ch1",
+  }),
+);
+vi.mock("@repo/hooks/use-tasks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-tasks")>()),
   useCreateTask: () => ({ mutateAsync: state.createTask }),
-  useCreateOpenTask: () => ({ mutateAsync: vi.fn() }),
   useUpdateTask: () => ({ mutateAsync: vi.fn() }),
-  useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+}));
+vi.mock("@repo/hooks/use-open-tasks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-open-tasks")>()),
+  useCreateOpenTask: () => ({ mutateAsync: vi.fn() }),
+}));
+vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chapters")>()),
   useCurrentChapter: () => ({ data: null, fetchStatus: "idle" }),
+}));
+vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/chapter-gates")>()),
   useChapterModulesRead: () => ({
     status: state.modules,
     isEnabled: (key: string) => key !== "polls" || state.pollsOn,
@@ -100,6 +116,9 @@ vi.mock("@repo/hooks", () => ({
     retry: vi.fn(),
   }),
   paidWriteHold: () => ({ hold: state.paidHold, loading: false }),
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
   useMemberDisplayNames: () => ({
     // Not in name order, so a list that skipped its sort would show it.
     byId: { u2: "Sam Ortiz", u1: "Alex Rivera" },
@@ -107,6 +126,9 @@ vi.mock("@repo/hooks", () => ({
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
+}));
+vi.mock("@repo/hooks/chat-record-writes", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/chat-record-writes")>()),
   withChatRecordRefresh: async (
     _client: unknown,
     kind: string,

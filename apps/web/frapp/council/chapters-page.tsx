@@ -30,6 +30,7 @@ import {
   COUNCIL_HOME_COPY,
   CONTROL_WORDS,
   can,
+  councilPending,
   hasCouncilChapters,
   moreLabel,
   nothingMatchesLine,
@@ -254,7 +255,14 @@ export function ChaptersPage() {
 
         {view.invited && sets.invited.length > 0 ? (
           <section className="fr:flex fr:flex-col fr:gap-2">
-            <SectionHeader title={COPY.invited} count={sets.invited.length} />
+            <SectionHeader
+              title={
+                councilPending(council?.review)
+                  ? COPY.invitedHeld
+                  : COPY.invited
+              }
+              count={sets.invited.length}
+            />
             <Group>
               {sets.invited.map((row) => (
                 <ChapterRow
@@ -278,12 +286,6 @@ export function ChaptersPage() {
               ))}
             </Group>
           </section>
-        ) : null}
-
-        {view.unverifiedNote && council && !council.verified ? (
-          <p className="fr:m-0 fr:text-meta fr:text-text-muted">
-            {COPY.unverified}
-          </p>
         ) : null}
       </>
     );

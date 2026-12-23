@@ -214,7 +214,7 @@ describe("an answer asked from a channel", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("is checked, waits in the strip with its warning, posts, and the note follows", async () => {
+  it("is checked, waits in the box with its warning, posts, and the note follows", async () => {
     let answerCheck!: (value: unknown) => void;
     state.post
       .mockImplementationOnce(
@@ -287,7 +287,7 @@ describe("an answer asked from a channel", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("puts the action back when the strip's Cancel drops it, posting nothing", async () => {
+  it("puts the action back when its Cancel drops it, posting nothing", async () => {
     state.post.mockResolvedValueOnce({
       data: { posted: false, restricted: [] },
       response: { ok: true, status: 200 },

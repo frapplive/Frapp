@@ -753,7 +753,7 @@ describe("a thread on the phone", () => {
       );
       // Never sent as a reply of its own.
       expect(state.thread.send).not.toHaveBeenCalled();
-      // The strip closes, the box is the thread's again, and the tasks the
+      // The edit leaves, the box is the thread's again, and the tasks the
       // new words link are read again (#7062).
       expect(screenText(tree!)).not.toContain(COMPOSER_WORDS.editing);
       expect(field().props.value).toBe("");

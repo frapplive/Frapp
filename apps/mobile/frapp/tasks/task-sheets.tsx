@@ -1,120 +1,69 @@
-import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import {
-  useDeclineTaskExtension,
-  useRejectTask,
-  useRequestTaskExtension,
-} from "@repo/hooks";
-import { failureLine } from "@repo/hooks/error-copy";
-import {
-  extensionAsk,
-  extensionAskedLine,
-  extensionDraftOf,
-} from "@repo/hooks/task-more-time";
 import type { TaskRowModel } from "@repo/hooks/task-page";
+import {
+  useAskMoreTime,
+  useDeclineAsk,
+  useReasonForm,
+  useSendBackAsk,
+  type ReasonAsk,
+} from "@repo/hooks/use-task-asks";
 import { TASK_PAGE_WORDS } from "@repo/hooks/use-task-page";
 import {
   CONTROL_WORDS,
   TASK_EXTENSION_REASON_MAX_LENGTH,
-  TASK_SEND_BACK_REASON_MAX,
 } from "@repo/validation";
 import { color, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { DateField, TimeField } from "../ui/date-field";
 import { Dialog } from "../ui/dialog";
-import {
-  actionFailure,
-  useFailureToast,
-  type ActionFailure,
-} from "../ui/failure-toast";
+import { useFailureToast } from "../ui/failure-toast";
 import { TextArea } from "../ui/field";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 
 /**
  * The task screen's sheets, web's dialogs (`apps/web/frapp/tasks/
- * task-dialogs.tsx`) with their words in their order: one reason before it
- * sends (Send back, Decline), Ask for more time, and the one destructive
- * question (Take off this task, Delete).
+ * task-dialogs.tsx`) over the same `@repo/hooks/use-task-asks`: one reason
+ * before it sends (Send back, Decline), Ask for more time, and the one
+ * destructive question (Take off this task, Delete).
  */
 export function ReasonSheet({
   open,
   onClose,
-  title,
-  line,
-  label,
-  placeholder,
-  unmet,
-  commit,
-  maxLength,
-  pending,
-  onSend,
-  failed = TASK_PAGE_WORDS.failed,
-}: {
-  open: boolean;
-  onClose: () => void;
-  title: string;
-  line?: string;
-  label: string;
-  placeholder: string;
-  /** Why Send waits for a reason; left out, the reason is optional. */
-  unmet?: string;
-  commit: string;
-  maxLength: number;
-  pending: boolean;
-  onSend: (reason: string) => Promise<void>;
-  /** What a refused send says, before the error's own words. */
-  failed?: string;
-}) {
-  const [reason, setReason] = useState("");
-  const [failure, setFailure] = useState<ActionFailure | null>(null);
-  const trimmed = reason.trim();
-  const close = () => {
-    if (pending) return;
-    setFailure(null);
-    onClose();
-  };
-  const submit = async () => {
-    if ((!trimmed && unmet) || pending) return;
-    setFailure(null);
-    try {
-      await onSend(trimmed);
-      setReason("");
-      onClose();
-    } catch (error) {
-      setFailure(actionFailure(error, failureLine(error, failed)));
-    }
-  };
-  useFailureToast(failure, {
+  ...ask
+}: ReasonAsk & { open: boolean; onClose: () => void }) {
+  const { title, line, label, placeholder, commit, maxLength, pending } = ask;
+  const form = useReasonForm({ ...ask, onClose });
+  useFailureToast(form.failure, {
     track: "task-sheets: send failed",
-    retry: () => void submit(),
+    retry: () => void form.submit(),
   });
   return (
     <Sheet
       track="task-sheets: title"
       open={open}
-      onClose={close}
+      onClose={form.close}
       title={title}
       height="fit"
-      changed={trimmed !== ""}
+      changed={form.changed}
       commit={{
         label: commit,
         track: "task-sheets: commit",
-        unmet: trimmed || !unmet ? null : unmet,
+        unmet: form.unmet,
         pending,
-        onPress: () => void submit(),
+        onPress: () => void form.submit(),
       }}
     >
       <View style={styles.sheet}>
         {/* A sentence, often longer than the head's one meta line. */}
         {line ? <Text style={styles.meta}>{line}</Text> : null}
         <TextArea
-          value={reason}
+          value={form.reason}
           autoFocus
           placeholder={placeholder}
           accessibilityLabel={label}
           maxLength={maxLength}
-          onChangeText={setReason}
+          onChangeText={form.setReason}
         />
       </View>
     </Sheet>
@@ -132,22 +81,11 @@ export function SendBackSheet({
   open: boolean;
   onClose: () => void;
 }) {
-  const reject = useRejectTask();
   return (
     <ReasonSheet
       open={open}
       onClose={onClose}
-      title={TASK_PAGE_WORDS.sendBackTitle}
-      line={name}
-      label={TASK_PAGE_WORDS.sendBackLabel}
-      placeholder={TASK_PAGE_WORDS.sendBackPlaceholder}
-      unmet={TASK_PAGE_WORDS.sendBackUnmet}
-      commit={TASK_PAGE_WORDS.sendBack}
-      maxLength={TASK_SEND_BACK_REASON_MAX}
-      pending={reject.isPending}
-      onSend={async (comment) => {
-        await reject.mutateAsync({ id: taskId, body: { comment } });
-      }}
+      {...useSendBackAsk({ taskId, name })}
     />
   );
 }
@@ -165,27 +103,16 @@ export function DeclineSheet({
   open: boolean;
   onClose: () => void;
 }) {
-  const decline = useDeclineTaskExtension();
   return (
     <ReasonSheet
       open={open}
       onClose={onClose}
-      title={TASK_PAGE_WORDS.declineTitle}
-      line={name}
-      label={TASK_PAGE_WORDS.declineLabel}
-      placeholder={TASK_PAGE_WORDS.declinePlaceholder}
-      unmet={TASK_PAGE_WORDS.declineUnmet}
-      commit={TASK_PAGE_WORDS.decline}
-      maxLength={TASK_EXTENSION_REASON_MAX_LENGTH}
-      pending={decline.isPending}
-      onSend={async (reason) => {
-        await decline.mutateAsync({ taskId, requestId, reason });
-      }}
+      {...useDeclineAsk({ taskId, requestId, name })}
     />
   );
 }
 
-/** Ask for more time (R3Phones' More time): a new due, and why. */
+/** Ask for more time (R3Phones' More time), by `useAskMoreTime`. */
 export function AskMoreTimeSheet({
   task,
   now,
@@ -197,61 +124,29 @@ export function AskMoreTimeSheet({
   open: boolean;
   onClose: () => void;
 }) {
-  const request = useRequestTaskExtension();
-  const [opening] = useState(() => extensionDraftOf(task, now));
-  const [draft, setDraft] = useState(opening);
-  const [reason, setReason] = useState("");
-  const changed =
-    reason.trim() !== "" ||
-    draft?.date !== opening?.date ||
-    draft?.time !== opening?.time;
-  const [problem, setProblem] = useState<string | null>(null);
-  const [failure, setFailure] = useState<ActionFailure | null>(null);
-  const close = () => {
-    if (request.isPending) return;
-    setProblem(null);
-    setFailure(null);
-    onClose();
-  };
-  const submit = async () => {
-    if (!draft || request.isPending) return;
-    const ask = extensionAsk(task, draft, reason, now);
-    if (!ask.ok) {
-      setProblem(ask.problem);
-      return;
-    }
-    setProblem(null);
-    setFailure(null);
-    try {
-      const result = await request.mutateAsync({ id: task.id, body: ask.body });
-      toast({
-        line: extensionAskedLine(result, now),
-        track: "task-sheets: extension asked line",
-      });
-      setReason("");
-      onClose();
-    } catch (error) {
-      setFailure(
-        actionFailure(error, failureLine(error, TASK_PAGE_WORDS.failed)),
-      );
-    }
-  };
-  useFailureToast(failure, {
+  const ask = useAskMoreTime({
+    task,
+    now,
+    say: (line) => toast({ line, track: "task-sheets: extension asked line" }),
+    onClose,
+  });
+  const { draft, setDraft, problem } = ask;
+  useFailureToast(ask.failure, {
     track: "task-sheets: ask failed",
-    retry: () => void submit(),
+    retry: () => void ask.submit(),
   });
   return (
     <Sheet
       open={open}
-      onClose={close}
+      onClose={ask.close}
       title={TASK_PAGE_WORDS.askTitle}
       height="fit"
-      changed={changed}
+      changed={ask.changed}
       commit={{
         label: TASK_PAGE_WORDS.send,
-        unmet: reason.trim() ? null : TASK_PAGE_WORDS.askReasonUnmet,
-        pending: request.isPending,
-        onPress: () => void submit(),
+        unmet: ask.unmet,
+        pending: ask.pending,
+        onPress: () => void ask.submit(),
       }}
     >
       <View style={styles.sheet}>
@@ -274,14 +169,11 @@ export function AskMoreTimeSheet({
           </View>
         ) : null}
         <TextArea
-          value={reason}
+          value={ask.reason}
           placeholder={TASK_PAGE_WORDS.askReasonPlaceholder}
           accessibilityLabel={TASK_PAGE_WORDS.askReasonLabel}
           maxLength={TASK_EXTENSION_REASON_MAX_LENGTH}
-          onChangeText={(next) => {
-            setReason(next);
-            if (problem) setProblem(null);
-          }}
+          onChangeText={ask.typeReason}
         />
         {problem ? (
           <Text accessibilityLiveRegion="polite" style={styles.problem}>

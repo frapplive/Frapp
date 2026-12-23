@@ -18,10 +18,7 @@ import {
   useCreatePortal,
 } from "./use-billing";
 import { useCurrentChapter } from "./use-chapters";
-import {
-  useCurrentUser,
-  useMyPermissions,
-} from "./use-user";
+import { useCurrentUser, useMyPermissions } from "./use-user";
 
 /**
  * Settings › Chapter › Plan and billing in the new Frapp (3F10, #7452), the
@@ -38,9 +35,6 @@ import {
  * or Stripe portal control (paying outside the App Store is the owner's
  * call), only a row saying the plan is managed on the web.
  */
-
-/** Where a chapter writes to change a plan Frapp set, or to close for good. */
-export const FRAPP_TEAM_EMAIL = "team@frapp.live";
 
 // Today's Plan and billing path and Stripe's way back live in
 // `./billing-paths`, with no reads, so today's web shares them.
@@ -350,7 +344,9 @@ export function usePlanBilling(isOffline: boolean) {
   const billingData = billing.data as BillingStatusRead | undefined;
   const shownStatus = status ?? billingData?.subscription_status ?? null;
   const complimentary =
-    status === "active" && billing.isSuccess && !billingData?.stripe_customer_id;
+    status === "active" &&
+    billing.isSuccess &&
+    !billingData?.stripe_customer_id;
   const billingPaused = billing.isPending && billing.fetchStatus === "paused";
   const chapterPending = chapter.isPending && chapter.fetchStatus !== "idle";
 
@@ -363,8 +359,7 @@ export function usePlanBilling(isOffline: boolean) {
     /** Neither read has answered: the plan holds its shape. */
     loading: chapterPending && billing.isPending && !billingPaused,
     /** Both reads failed with nothing to show. */
-    failed:
-      chapter.isError && !data && !billing.isSuccess && !billingPaused,
+    failed: chapter.isError && !data && !billing.isSuccess && !billingPaused,
     retry: () => {
       void chapter.refetch();
       void billing.refetch();
@@ -453,4 +448,3 @@ export function useStripeHandoff() {
     },
   };
 }
-

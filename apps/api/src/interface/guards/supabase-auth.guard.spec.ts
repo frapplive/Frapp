@@ -63,6 +63,7 @@ describe('SupabaseAuthGuard', () => {
     const request = {
       headers,
       params: { id: 'route-param' },
+      query: { include: 'user' },
       supabaseUser: undefined as unknown,
       jwtClaims: undefined as unknown,
     };
@@ -449,6 +450,7 @@ describe('SupabaseAuthGuard', () => {
             authUserId: claims.sub,
             chapterId: CHAPTER,
             params: { id: 'route-param' },
+            query: { include: 'user' },
           });
           answer({ id: claims.sub });
           await verdict;

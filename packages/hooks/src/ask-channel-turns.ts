@@ -146,7 +146,7 @@ const NOTHING_TO_POST: Pick<AskAnswer, "report_receipt" | "read_chat"> = {
 };
 
 /**
- * "Post for everyone here" for one channel, staged in its composer's strip
+ * "Post for everyone here" for one channel, staged in its composer
  * (#7370). Pressing the action under a turn (`stage`) asks the server who
  * else here could open what it drew on (`flow.stage` "checking", said on the
  * action); the answer then waits over the field, with the warning when there
@@ -268,7 +268,7 @@ export function useAskPostStage({
  *
  * - `post`: the action, with the last check's failure beside it if it failed.
  * - `checking`: "Checking who can open the sources", in the action's place.
- * - `waiting`: nothing; the answer waits in the composer's strip, with its ×.
+ * - `waiting`: nothing; the answer waits in the composer, with its ×.
  * - `stays`: no action, and `reason` in its place.
  * - `none`: nothing to post.
  */
@@ -310,7 +310,7 @@ export function askStagedLine(answer: AskAnswer | null | undefined): string {
   );
 }
 
-/** What a composer draws and does for an answer waiting in its strip. */
+/** What a composer draws and does for an answer waiting in it. */
 export interface AskPostInComposer {
   /** Under the answer's line: what posting does and what not everyone can open. */
   lines: readonly string[];
@@ -321,7 +321,7 @@ export interface AskPostInComposer {
 }
 
 /**
- * "Post for everyone here" wired to a conversation's composer strip
+ * "Post for everyone here" wired to a conversation's composer
  * (#7370), the same on web and the phone. Once the check comes back the
  * answer waits in the strip as `target` "ask" (`setTarget`); the strip's ×
  * (`cancel`), or another strip taking its place, drops it; and Send posts
@@ -367,7 +367,7 @@ export function useAskPostInComposer({
       setTarget(null);
     }
   }
-  // Another strip (a reply, an edit, a forward) took the answer's place.
+  // Another target (a reply, an edit, a forward) took the answer's place.
   // One already being posted is let finish: the post can't be called back.
   const cancelStage = stage.cancel;
   const replaced =

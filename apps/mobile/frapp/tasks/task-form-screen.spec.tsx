@@ -43,19 +43,48 @@ vi.mock("@sentry/react-native", () => ({ captureException: vi.fn() }));
 vi.mock("@/frapp/chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: null, loading: false }),
 }));
-vi.mock("@repo/hooks", () => ({
+vi.mock("@repo/hooks/use-chapter-accent", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chapter-accent")>()),
   useChapterAccent: () => null,
+}));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   useViewerUserId: () => "u1",
-  useActiveChapterId: () => "ch1",
-  useNow: () => Date.now(),
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+}));
+// A .tsx file, which the package path can't name.
+vi.mock(
+  "../../../../packages/hooks/src/use-frapp-client",
+  async (importOriginal) => ({
+    ...(await importOriginal<Record<string, unknown>>()),
+    useActiveChapterId: () => "ch1",
+  }),
+);
+vi.mock("@repo/hooks/use-now", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-now")>()),
+  useNow: () => Date.now(),
+}));
+vi.mock("@repo/hooks/use-event-types", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-event-types")>()),
   useEventTypes: () => ({ data: [] }),
+}));
+vi.mock("@repo/hooks/use-events", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-events")>()),
   useCreateEvent: () => ({ mutateAsync: vi.fn() }),
   useUpdateEvent: () => ({ mutateAsync: vi.fn() }),
+}));
+vi.mock("@repo/hooks/use-tasks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-tasks")>()),
   useCreateTask: () => ({ mutateAsync: state.createTask }),
-  useCreateOpenTask: () => ({ mutateAsync: state.createOpenTask }),
   useUpdateTask: () => ({ mutateAsync: state.updateTask }),
+}));
+vi.mock("@repo/hooks/use-open-tasks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-open-tasks")>()),
+  useCreateOpenTask: () => ({ mutateAsync: state.createOpenTask }),
   useUpdateOpenTask: () => ({ mutateAsync: state.updateOpenTask }),
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
   // The card a conversation's New task puts in the box names its person.
   useMemberDisplayNames: () => ({ nameFor: () => "" }),
 }));
