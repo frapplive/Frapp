@@ -1,7 +1,7 @@
 import {
   hasSharedRead,
   readEarly,
-  readMessageRowsShared,
+  readCoveredRows,
   readOncePerRequest,
   readOnceShared,
   readSharedInBurst,
@@ -358,9 +358,9 @@ describe('request reads', () => {
       expect(read).toHaveBeenCalledTimes(1);
     });
 
-    describe('rows on messages', () => {
+    describe('rows that hang off ids', () => {
       const kept = {
-        messageIds: ['m1', 'm2', 'm3'],
+        ids: ['m1', 'm2', 'm3'],
         rows: [
           { id: 1, message_id: 'm1' },
           { id: 2, message_id: 'm2' },
@@ -371,7 +371,7 @@ describe('request reads', () => {
         runWithRequestReads('GET', () => {
           readEarly(rows([['rows', kept]]));
           return runWithEarlyReads(() =>
-            readMessageRowsShared('rows', messageIds, read),
+            readCoveredRows('rows', 'message_id', messageIds, read),
           );
         });
 

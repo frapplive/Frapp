@@ -36,6 +36,13 @@ export function isCouncilType(value: unknown): value is CouncilType {
 export const RECRUITMENT_MODELS = ["open_bidding", "formal", "none"] as const;
 export type RecruitmentModel = (typeof RECRUITMENT_MODELS)[number];
 
+export function isRecruitmentModel(value: unknown): value is RecruitmentModel {
+  return (
+    typeof value === "string" &&
+    (RECRUITMENT_MODELS as readonly string[]).includes(value)
+  );
+}
+
 /**
  * The `org_archetype` a council row stores: a marker only, never a chapter
  * archetype (`school-layer.md` § 2.3). The database refuses it on a chapter
@@ -81,13 +88,26 @@ export interface CouncilProfile {
 /** Every member's floor: the baseline every member route needs (`rbac.md`). */
 const MEMBER_FLOOR = ["members:view"] as const;
 
-/** What the Executive board tier adds (`school-layer.md` § 5.3). */
+/**
+ * What the Executive board tier adds (`school-layer.md` § 5.3). Not the
+ * recruitment list: it names who is talking to which chapter, and council
+ * officers are in those chapters, so only the President and the VP
+ * Recruitment open it until the council gives it to someone else (#8788).
+ */
 const EXECUTIVE_BOARD = [
   ...MEMBER_FLOOR,
-  "council:recruitment_view",
   "council:announce",
   "council:calendar_manage",
   "council:chapters_manage",
+] as const;
+
+/** The President's: the recruitment list, read only. */
+const RECRUITMENT_READER = ["council:recruitment_view"] as const;
+
+/** The VP Recruitment's: the list, its seasons, merges and phone numbers. */
+const RECRUITMENT_LEAD = [
+  ...RECRUITMENT_READER,
+  "council:recruitment_manage",
 ] as const;
 
 const ADMIN_KEY = "admin";
@@ -171,10 +191,8 @@ const PROFILES: Record<CouncilType, CouncilProfile> = {
     tiers: THREE_TIERS,
     roles: [
       councilAdmin(),
-      title("president", "President", 0),
-      title("vp_recruitment", "VP Recruitment", 0, [
-        "council:recruitment_manage",
-      ]),
+      title("president", "President", 0, RECRUITMENT_READER),
+      title("vp_recruitment", "VP Recruitment", 0, RECRUITMENT_LEAD),
       title("vp_judicial", "VP Judicial", 0),
       title("treasurer", "Treasurer", 0),
       title("secretary", "Secretary", 0),
@@ -196,10 +214,8 @@ const PROFILES: Record<CouncilType, CouncilProfile> = {
     ],
     roles: [
       councilAdmin(),
-      title("president", "President", 0),
-      title("vp_recruitment", "VP Recruitment", 0, [
-        "council:recruitment_manage",
-      ]),
+      title("president", "President", 0, RECRUITMENT_READER),
+      title("vp_recruitment", "VP Recruitment", 0, RECRUITMENT_LEAD),
       title("vp_recruitment_counselors", "VP Recruitment Counselors", 0, [
         "council:counselors_manage",
       ]),
@@ -223,7 +239,7 @@ const PROFILES: Record<CouncilType, CouncilProfile> = {
     tiers: THREE_TIERS,
     roles: [
       councilAdmin(),
-      title("president", "President", 0),
+      title("president", "President", 0, RECRUITMENT_READER),
       title("vice_president", "Vice President", 0),
       title("secretary", "Secretary", 0),
       title("treasurer", "Treasurer", 0),
@@ -243,7 +259,7 @@ const PROFILES: Record<CouncilType, CouncilProfile> = {
     tiers: THREE_TIERS,
     roles: [
       councilAdmin(),
-      title("president", "President", 0),
+      title("president", "President", 0, RECRUITMENT_READER),
       title("vice_president", "Vice President", 0),
       title("secretary", "Secretary", 0),
       title("treasurer", "Treasurer", 0),
@@ -262,7 +278,7 @@ const PROFILES: Record<CouncilType, CouncilProfile> = {
     tiers: THREE_TIERS,
     roles: [
       councilAdmin(),
-      title("president", "President", 0),
+      title("president", "President", 0, RECRUITMENT_READER),
       title("vice_president", "Vice President", 0),
       title("secretary", "Secretary", 0),
       title("treasurer", "Treasurer", 0),

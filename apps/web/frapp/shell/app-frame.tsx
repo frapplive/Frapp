@@ -23,6 +23,7 @@ import { FRAME_DEFAULT_CSS } from "./frame-copy-css";
 import { shellPageFor } from "./pages";
 import {
   CHAPTERS_ROW,
+  COUNCIL_RECRUITMENT_ROW,
   NAV_ROW_BASE_CLASS,
   NAV_ROW_CLASSES,
   PLACE_ROWS,
@@ -100,7 +101,12 @@ const MARK_BAR_CLASS =
 function SidebarFrame() {
   const currentRow = shellPageFor(usePathname())?.row ?? null;
   const [messages, ...places] = PLACE_ROWS;
-  const rows = [messages!, CHAPTERS_ROW, ...places].map((row) => ({
+  const rows = [
+    messages!,
+    COUNCIL_RECRUITMENT_ROW,
+    CHAPTERS_ROW,
+    ...places,
+  ].map((row) => ({
     ...row,
     state: row.row === currentRow ? ("current" as const) : ("rest" as const),
   }));

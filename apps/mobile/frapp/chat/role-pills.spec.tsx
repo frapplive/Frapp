@@ -13,6 +13,12 @@ vi.mock("react-native", async () => {
     await import("@/test/react-native-stub");
   return { ...reactNativeStub, FlatList: RenderingFlatList };
 });
+vi.mock("@repo/hooks/use-class-words", () => ({
+  useClassWords: () => ({
+    classTerm: "Pledge class",
+    orderTerm: "Fraternal order",
+  }),
+}));
 vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-who-choices")>()),
   useWhoChoices: () => ({

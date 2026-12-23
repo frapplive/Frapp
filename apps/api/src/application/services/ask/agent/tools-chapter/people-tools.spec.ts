@@ -242,7 +242,7 @@ describe('roster', () => {
       tool().run({ role: '', group: 'Physics' }, context),
     ).resolves.toMatchObject({
       sources: [],
-      note: expect.stringMatching(/^No pledge class or class year/),
+      note: expect.stringMatching(/^No class or class year/),
     });
   });
 

@@ -26,6 +26,8 @@ import { READS_EARLY_KEY } from './reads-early.decorator';
 const ROSTER = [
   'GET bootstrap',
   'GET channels/:id/open',
+  'GET documents',
+  'GET documents/folders',
   'POST channels/:id/messages',
   'POST channels/:id/read',
 ];

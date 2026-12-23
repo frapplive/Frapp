@@ -3,7 +3,7 @@
 #
 # Single source of truth for the gitleaks version used by all three secret-scan
 # call sites: the local pre-commit hook, `npm run ci:local-gate`, and the CI
-# `secret-scan` job. Idempotent — a no-op when the pinned version is already cached.
+# `ci-scripts-tests` job. Idempotent — a no-op when the pinned version is already cached.
 #
 # Override the version with GITLEAKS_VERSION=x.y.z (e.g. to test an upgrade).
 # This pinned cache is the source of truth; scan-secrets.mjs falls back to a compatible

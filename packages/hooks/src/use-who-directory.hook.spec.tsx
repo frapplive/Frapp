@@ -110,6 +110,37 @@ describe("useWhoDirectory (#5502)", () => {
     expect(reads("/v1/roles")).toBe(2);
   });
 
+  it("heads the viewer's class with the chapter's own word (#8818)", async () => {
+    const client = clientAnswering({
+      ...SETS,
+      "/v1/members": ROSTER,
+      "/v1/members/roster": ROSTER,
+      "/v1/groups": [
+        {
+          id: "g-1",
+          name: "Spring 2027",
+          kind: "pledge_class",
+          member_ids: ["u-1"],
+        },
+      ],
+      "/v1/users/me": { id: "u-1" },
+      "/v1/chapters/current": { vocabulary: { class: "Line" } },
+    });
+    const wrapper = createHookWrapper({
+      client,
+      chapterId: "chapter-1",
+      userId: "u-1",
+    });
+
+    const { result } = renderHook(() => useWhoDirectory(), { wrapper });
+
+    await waitFor(() =>
+      expect(result.current.followers.map((each) => each.heading)).toEqual([
+        "Line",
+      ]),
+    );
+  });
+
   it("reads nothing about the chapter while it isn't enabled", () => {
     const client = clientAnswering({ "/v1/members/roster": ROSTER, ...SETS });
     const wrapper = createHookWrapper({ client, chapterId: "chapter-1" });

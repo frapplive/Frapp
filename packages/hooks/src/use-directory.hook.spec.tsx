@@ -171,7 +171,7 @@ function setUp({
 }: { permissions?: string[]; tiers?: unknown } = {}) {
   vi.mocked(useViewerUserId).mockReturnValue("u2");
   vi.mocked(useCurrentChapter).mockReturnValue(
-    read({ name: "Northfield", kind: "chapter" }),
+    read({ name: "Northfield", kind: "chapter", org_archetype: "ifc" }),
   );
   vi.mocked(useMembers).mockReturnValue(read(MEMBERS));
   vi.mocked(useMemberSearch).mockReturnValue(read(undefined));

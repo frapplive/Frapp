@@ -36,6 +36,7 @@ import {
   DismissDuplicateDto,
   DuplicatePairDto,
   MasterListDto,
+  MasterListQueryDto,
   MergedPnmsDto,
   MergePnmsDto,
   PnmPhoneDto,
@@ -51,12 +52,12 @@ const RECRUITMENT_OFF =
 /**
  * A council's PNM records (#5974, `school-layer.md` § 2.5, § 3.3, § 4.2
  * rule 4). Council kind only (§ 4.2 rule 1), `@FreeTier` for the pilot
- * (§ 1). The master list is the council's own registrations for a term, for
- * PNMs at its own school, with interests limited to its accepted chapters;
- * an unverified council, or one with no accepted chapter, gets an empty
- * list. While a season isn't closed, interests are counts only (Winston,
- * 2026-11-11). Every read of a record is logged in `council_pnm_access_log`;
- * a phone number needs `council:recruitment_manage` (Paul, 2026-11-11).
+ * (§ 1). The master list is the council's own registrations for a season, for
+ * PNMs at its own school, each with the forms they filled out and the member
+ * chapters they picked (Paul, 2026-12-22, #8788); a council Frapp hasn't
+ * approved gets an empty list. Every read of a record is
+ * logged in `council_pnm_access_log`; a phone number needs
+ * `council:recruitment_manage` (Paul, 2026-11-11).
  */
 @ApiTags('Council recruitment')
 @ApiBearerAuth()
@@ -67,24 +68,11 @@ const RECRUITMENT_OFF =
 export class CouncilRecruitmentController {
   constructor(private readonly pnms: PnmService) {}
 
-  @Get('seasons')
-  @RequirePermissions(SystemPermissions.COUNCIL_RECRUITMENT_VIEW)
-  @ApiOperation({
-    summary: "The council's recruitment seasons",
-    description: `Newest first. ${RECRUITMENT_OFF}`,
-  })
-  @ApiOkResponse({ type: [RecruitmentSeasonDto] })
-  listSeasons(
-    @CurrentChapterId() councilId: string,
-  ): Promise<RecruitmentSeasonDto[]> {
-    return this.pnms.listSeasons(councilId);
-  }
-
   @Post('seasons')
   @RequirePermissions(SystemPermissions.COUNCIL_RECRUITMENT_MANAGE)
   @ApiOperation({
     summary: 'Add a recruitment season',
-    description: `409 \`council.season_exists\` for a term the council already has; 400 when it closes before it opens. ${RECRUITMENT_OFF}`,
+    description: `409 \`council.season_exists\` for a term the council already has; 400 when it closes before it opens. It opens and closes on its dates. ${RECRUITMENT_OFF}`,
   })
   @ApiCreatedResponse({ type: RecruitmentSeasonDto })
   createSeason(
@@ -97,7 +85,7 @@ export class CouncilRecruitmentController {
   @Patch('seasons/:term')
   @RequirePermissions(SystemPermissions.COUNCIL_RECRUITMENT_MANAGE)
   @ApiOperation({
-    summary: 'Change a season: its dates, status or retention',
+    summary: 'Change a season: its dates or retention',
     description: `404 \`council.season_not_found\`. ${RECRUITMENT_OFF}`,
   })
   @ApiOkResponse({ type: RecruitmentSeasonDto })
@@ -112,16 +100,16 @@ export class CouncilRecruitmentController {
   @Get('pnms')
   @RequirePermissions(SystemPermissions.COUNCIL_RECRUITMENT_VIEW)
   @ApiOperation({
-    summary: "The council's master list for a season",
-    description: `Shared fields, never a phone number. Counts only until the season is closed. 404 \`council.season_not_found\`. ${RECRUITMENT_OFF}`,
+    summary: "The council's Recruitment page for a season",
+    description: `Every candidate with the forms they filled out and the chapters they picked, and each member chapter's counts. Without \`term\`, the open season, else the next, else the last; \`season\` is null when there is none. Never a phone number, a chapter's pipeline, or who has a bid. Logged per candidate. 404 \`council.season_not_found\`. ${RECRUITMENT_OFF}`,
   })
   @ApiOkResponse({ type: MasterListDto })
   masterList(
     @CurrentChapterId() councilId: string,
     @CurrentUser('id') userId: string,
-    @Query() query: SeasonTermParamDto,
+    @Query() query: MasterListQueryDto,
   ): Promise<MasterListDto> {
-    return this.pnms.masterList(councilId, userId, query.term);
+    return this.pnms.masterList(councilId, userId, query.term ?? null);
   }
 
   @Get('pnms/:pnmId/phone')

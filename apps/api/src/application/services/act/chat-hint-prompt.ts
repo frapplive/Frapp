@@ -1,3 +1,5 @@
+import { AI_A_CHAPTER } from '#domain/utils/ai-chapter-words';
+
 /**
  * The chat hint's one prompt (#6296, `spec/behavior/ai.md` § Hints on your
  * own message). Bump the version when its text changes: it is stamped on
@@ -17,7 +19,7 @@
 
 /** The answer for "this message names no event". */
 export const CHAT_HINT_NO_EVENT = 'none';
-export const CHAT_HINT_PROMPT_VERSION = 'chat.hint@v2';
+export const CHAT_HINT_PROMPT_VERSION = 'chat.hint@v3';
 
 /** What a hint may offer the member, by what they could make by hand. */
 export interface ChatHintActions {
@@ -41,7 +43,7 @@ export function chatHintSystem(
     actions.task ? 'a to-do it asks someone to do' : null,
   ].filter(Boolean);
   return [
-    `You read one chat message a member of a fraternity or sorority chapter just sent, to see whether it names ${offered.join(', or ')}.`,
+    `You read one chat message a member of ${AI_A_CHAPTER} just sent, to see whether it names ${offered.join(', or ')}.`,
     ...(actions.event
       ? [
           `When it names a gathering (a meeting, a practice, a dinner, an event, "we meet tomorrow at 9pm"), answer with the action "create_event" and its details.`,

@@ -1,45 +1,44 @@
-// One-trip Resources reads, today = Way A = Way B (#7606, PROOF ONLY).
+// The Resources lists read in one call, with the answers they had (#7606).
 //
-// `GET /v1/documents` and `GET /v1/documents/folders` read through
-// `ChapterDocumentService` three ways: today's (TypeScript decides who sees
-// what, several PostgREST calls), Way A (one `.rpc()` to a SQL function that
-// decides it) and Way B (the same statement over a direct Postgres
-// connection, as a login that may read only what it names). This seeds two
-// chapters, one of them with a limited member, and holds all three to the
-// same answer, byte for byte as the API would send it, for each viewer and
-// each query the screens send; and holds A and B to one database trip and no
-// other call.
+// `GET /v1/documents` and `GET /v1/documents/folders` start `read_resources`
+// beside the session check and judge its rows by the same rules as rows read
+// one table at a time. This seeds two chapters, one with a limited member, and
+// holds the two ways to the same answer, byte for byte as the API would send
+// it, for each viewer; and holds the early one to that one call.
 //
-// Run: `npm run test:integration -w apps/api -- resources-one-trip` (needs a
-// local Supabase stack with migration 20261211033614 applied; skips cleanly
-// without a stack). CI runs it in the advisory `api-integration-tests` job (docs/guides/testing.md §6a).
+// Run: `npm run test:integration -w apps/api -- resources-early` (needs a local
+// Supabase stack; skips cleanly without one).
 
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
-import { Client } from 'pg';
-import { ChapterDocumentService } from '../../src/application/services/chapter-document.service';
+import {
+  ChapterDocumentService,
+  type LeveledFolder,
+  type ListedDocument,
+} from '../../src/application/services/chapter-document.service';
 import { ChapterDocumentModule } from '../../src/modules/chapter-document/chapter-document.module';
 import { SupabaseModule } from '../../src/modules/supabase/supabase.module';
 import { countTrips } from '../../src/infrastructure/observability/request-trips';
-import { RESOURCES_DATABASE_URL_ENV } from '../../src/infrastructure/resources/pg-resources.reader';
+import {
+  startEarlyRead,
+  type EarlyRead,
+} from '../../src/infrastructure/supabase/early-reads';
+import {
+  readDocumentFoldersEarly,
+  readDocumentsEarly,
+} from '../../src/infrastructure/supabase/resources-early-read';
+import {
+  runWithEarlyReads,
+  runWithRequestReads,
+} from '../../src/infrastructure/supabase/request-reads';
 import type { FrappSupabaseClient } from '../../src/infrastructure/supabase/database.types';
 import { createServiceRoleClient, describeIntegration } from './stack';
 
-/** The local stack's database, as `supabase status` prints it. */
-const LOCAL_DATABASE_URL =
-  process.env.SUPABASE_DB_URL ??
-  'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
-
-type Path = 'today' | 'a' | 'b';
-const PATHS: readonly Path[] = ['today', 'a', 'b'];
-
-describeIntegration('One-trip Resources reads: today = A = B (#7606)', () => {
+describeIntegration('Resources lists in one call (#7606)', () => {
   let supabase: FrappSupabaseClient;
-  let admin: Client;
-  const services = {} as Record<Path, ChapterDocumentService>;
-  const closers: (() => Promise<void>)[] = [];
-  const readerLogin = `resources_reader_test_${randomBytes(4).toString('hex')}`;
+  let service: ChapterDocumentService;
+  let close: () => Promise<void>;
 
   const chapterId = randomUUID();
   const otherChapterId = randomUUID();
@@ -49,6 +48,7 @@ describeIntegration('One-trip Resources reads: today = A = B (#7606)', () => {
   const outsider = randomUUID(); // a member of the other chapter only
   const eventsOfficer = randomUUID(); // `events:update`, no `meetings:edit`
   const activeChair = randomUUID(); // the same role, and an Active
+  const authIdOf = new Map<string, string>();
   const users = [
     president,
     limited,
@@ -172,40 +172,15 @@ describeIntegration('One-trip Resources reads: today = A = B (#7606)', () => {
     return meetingId;
   }
 
-  async function serviceOn(path: Path): Promise<ChapterDocumentService> {
-    process.env.RESOURCES_READ_PATH = path;
-    const moduleRef = await Test.createTestingModule({
-      imports: [
-        ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true }),
-        SupabaseModule,
-        ChapterDocumentModule,
-      ],
-    }).compile();
-    closers.push(() => moduleRef.close());
-    return moduleRef.get(ChapterDocumentService);
-  }
-
   beforeAll(async () => {
     supabase = createServiceRoleClient();
-
-    // Way B's login: a member of `resources_reader`, made here as the real
-    // one is made by hand (its password is a secret), and dropped after.
-    admin = new Client({ connectionString: LOCAL_DATABASE_URL });
-    await admin.connect();
-    const password = randomBytes(16).toString('hex');
-    await admin.query(
-      `create role ${readerLogin} login password '${password}' in role resources_reader`,
-    );
-    const url = new URL(LOCAL_DATABASE_URL);
-    url.username = readerLogin;
-    url.password = password;
-    process.env[RESOURCES_DATABASE_URL_ENV] = url.toString();
+    for (const user of users) authIdOf.set(user, randomUUID());
 
     await insert(
       'chapters',
       [chapterId, otherChapterId].map((chapter) => ({
         id: chapter,
-        name: `one-trip-${chapter.slice(0, 8)}`,
+        name: `resources-${chapter.slice(0, 8)}`,
         university: 'Integration Test University',
       })),
     );
@@ -213,8 +188,8 @@ describeIntegration('One-trip Resources reads: today = A = B (#7606)', () => {
       'users',
       users.map((user, index) => ({
         id: user,
-        supabase_auth_id: randomUUID(),
-        email: `one-trip-${user}@example.test`,
+        supabase_auth_id: authIdOf.get(user),
+        email: `resources-${user}@example.test`,
         display_name: `Reader ${index + 1}`,
         // A class year makes a group, which opens no list (only a pledge
         // class does, `groupKindOpensChannels`).
@@ -397,6 +372,25 @@ describeIntegration('One-trip Resources reads: today = A = B (#7606)', () => {
     await file('Other chapter file', 'Open', outsider, {}, otherChapterId);
     await file('Other chapter exec', 'Exec only', outsider, {}, otherChapterId);
 
+    // Read by someone its folder leaves out, through its added readers, which
+    // is also what shows them that folder (#7890).
+    await file('Exec file for Brothers', 'Exec only', president, {
+      also_seen_by: [role(id.memberRole)],
+    });
+    // Uploaded to an event: whoever the event invites reads them (#7974).
+    await folder('Event files', { who_can_see: [tier(id.execTier)] });
+    const formal = await event('Formal');
+    await file('Formal flyer', 'Event files', president, { event_id: formal });
+    // A deleted event's files stay, and keep the id that leads nowhere.
+    await file('Old flyer', 'Event files', president, {
+      event_id: randomUUID(),
+    });
+    const board = await event('Board retreat', {
+      required_role_ids: [id.secretaryRole],
+      others_invited: false,
+    });
+    await file('Retreat plan', 'Event files', president, { event_id: board });
+
     // Minutes: an open one-off, a repeating meeting everyone is invited to,
     // one limited to the Secretary role, one the limited member is named out
     // of, one with no event, and a draft.
@@ -447,11 +441,19 @@ describeIntegration('One-trip Resources reads: today = A = B (#7606)', () => {
     );
     await minutes(await event('Retreat'), 'Draft minutes', 'draft');
 
-    for (const path of PATHS) services[path] = await serviceOn(path);
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true }),
+        SupabaseModule,
+        ChapterDocumentModule,
+      ],
+    }).compile();
+    close = () => moduleRef.close();
+    service = moduleRef.get(ChapterDocumentService);
   });
 
   afterAll(async () => {
-    for (const close of closers) await close();
+    await close?.();
     if (supabase) {
       const chapters = [chapterId, otherChapterId];
       await supabase
@@ -474,29 +476,49 @@ describeIntegration('One-trip Resources reads: today = A = B (#7606)', () => {
       await supabase.from('chapters').delete().in('id', chapters);
       await supabase.from('users').delete().in('id', users);
     }
-    if (admin) {
-      await admin.query(`drop role if exists ${readerLogin}`).catch(() => {});
-      await admin.end();
-    }
-    delete process.env.RESOURCES_READ_PATH;
-    delete process.env[RESOURCES_DATABASE_URL_ENV];
   });
 
-  /** Each path's answer, as the API would send it, and the calls it made. */
-  async function readAll<T>(
-    read: (service: ChapterDocumentService) => Promise<T>,
+  /**
+   * One request's read by `viewer`, with `early` started as the guard starts
+   * it, or not. The answer is as the API would send it.
+   */
+  function request<T>(
+    viewer: string,
+    early: EarlyRead | null,
+    read: () => Promise<T>,
   ) {
-    const out = {} as Record<Path, { json: string; db: number; other: number }>;
-    for (const path of PATHS) {
-      const { result, trips } = await countTrips(() => read(services[path]));
-      out[path] = {
-        json: JSON.stringify(result),
-        db: trips.db,
-        other: trips.auth + trips.storage + trips.other,
-      };
-    }
-    return out;
+    return runWithRequestReads('GET', async () => {
+      const { result, trips } = await countTrips(async () => {
+        if (early) {
+          startEarlyRead(early, supabase, {
+            authUserId: authIdOf.get(viewer)!,
+            chapterId,
+            params: {},
+            query: {},
+          });
+        }
+        return runWithEarlyReads(read);
+      });
+      return { json: JSON.stringify(result), trips };
+    });
   }
+
+  type Listed = Parameters<ChapterDocumentService['findByChapter']>[2];
+  const listDocuments = (
+    viewer: string,
+    early: boolean,
+    withMinutes = true,
+    filter?: Listed,
+  ) =>
+    request(viewer, early ? readDocumentsEarly : null, () =>
+      service.findByChapter(chapterId, viewer, filter, {
+        minutes: withMinutes,
+      }),
+    );
+  const listFolders = (viewer: string, early: boolean) =>
+    request(viewer, early ? readDocumentFoldersEarly : null, () =>
+      service.listFolders(chapterId, viewer),
+    );
 
   const viewers = (): [string, string][] => [
     ['the president', president],
@@ -506,55 +528,66 @@ describeIntegration('One-trip Resources reads: today = A = B (#7606)', () => {
     ['an events chair who is an Active', activeChair],
   ];
 
-  const documentQueries: [
-    string,
-    Parameters<ChapterDocumentService['findByChapter']>[2],
-    boolean,
-  ][] = [
-    ['every file, with minutes', undefined, true],
-    ['every file, without minutes', undefined, false],
-    ['one folder', { folder: 'Open' }, true],
-    ['the top level', { folder: null }, true],
-    ['a search holding % and _', { search: '50%_' }, true],
-    ['a search holding *', { search: 'Budget*q3' }, true],
-    ['a search in a folder', { folder: 'Exec only', search: 'notes' }, true],
-  ];
+  // `ChapterGuard` reads the caller's membership and roles and keeps them for
+  // the request, which this spec leaves out, so each list makes those itself.
+  const GUARDS_OWN = 2;
 
   describe.each(viewers())('for %s', (_label, viewer) => {
-    it.each(documentQueries)(
-      'lists documents (%s) the same three ways, in one trip on A and B',
-      async (_name, filter, withMinutes) => {
-        const out = await readAll((service) =>
-          service.findByChapter(chapterId, viewer, filter, {
-            minutes: withMinutes,
-          }),
-        );
-        expect(out.a.json).toBe(out.today.json);
-        expect(out.b.json).toBe(out.today.json);
-        expect(out.a.db).toBe(1);
-        expect(out.b.db).toBe(1);
-        expect(out.a.other).toBe(0);
-        expect(out.b.other).toBe(0);
-      },
-    );
+    it.each([
+      ['with minutes', true],
+      ['without minutes', false],
+    ])('lists every file %s the same in one call', async (_name, minutes) => {
+      const separate = await listDocuments(viewer, false, minutes);
+      const early = await listDocuments(viewer, true, minutes);
+      expect(early.json).toBe(separate.json);
+      expect(early.trips.db).toBeLessThanOrEqual(1 + GUARDS_OWN);
+      expect(separate.trips.db).toBeGreaterThan(early.trips.db);
+    });
 
-    it('lists folders the same three ways, in one trip on A and B', async () => {
-      const out = await readAll((service) =>
-        service.listFolders(chapterId, viewer),
-      );
-      expect(out.a.json).toBe(out.today.json);
-      expect(out.b.json).toBe(out.today.json);
-      expect(out.a.db).toBe(1);
-      expect(out.b.db).toBe(1);
+    it('lists the folders the same in one call', async () => {
+      const separate = await listFolders(viewer, false);
+      const early = await listFolders(viewer, true);
+      expect(early.json).toBe(separate.json);
+      expect(early.trips.db).toBeLessThanOrEqual(1 + GUARDS_OWN);
     });
   });
 
+  it.each<[string, Listed & object]>([
+    ['one folder', { folder: 'Open' }],
+    ['the top level', { folder: null }],
+    ['a search', { search: '50%_' }],
+  ])('never answers %s with every file', async (_name, filter) => {
+    const separate = await listDocuments(limited, false, true, filter);
+    const early = await listDocuments(limited, true, true, filter);
+    expect(early.json).toBe(separate.json);
+  });
+
+  it('reads no early rows for a folder or a search, nor for a caller outside the chapter', async () => {
+    const ask = (user: string, query: Record<string, unknown>) => ({
+      authUserId: authIdOf.get(user)!,
+      chapterId,
+      params: {},
+      query,
+    });
+    for (const query of [{ folder: '' }, { search: 'x' }]) {
+      const rows = await readDocumentsEarly(supabase, ask(president, query));
+      expect(rows.size).toBe(0);
+    }
+    for (const read of [readDocumentsEarly, readDocumentFoldersEarly]) {
+      expect((await read(supabase, ask(outsider, {}))).size).toBe(0);
+      expect((await read(supabase, ask(president, {}))).size).toBeGreaterThan(
+        0,
+      );
+    }
+  });
+
+  const filesFor = async (viewer: string) =>
+    JSON.parse((await listDocuments(viewer, true)).json) as ListedDocument[];
+  const foldersFor = async (viewer: string) =>
+    JSON.parse((await listFolders(viewer, true)).json) as LeveledFolder[];
+
   it('exercises the rules: what the limited member sees, and nothing of the other chapter', async () => {
-    const titles = (
-      await services.b.findByChapter(chapterId, limited, undefined, {
-        minutes: true,
-      })
-    ).map((doc) => doc.title);
+    const titles = (await filesFor(limited)).map((doc) => doc.title);
     expect(titles).toEqual(
       expect.arrayContaining([
         'Bylaws',
@@ -570,6 +603,8 @@ describeIntegration('One-trip Resources reads: today = A = B (#7606)', () => {
         'Retro',
         'Alpha handout',
         'Held in members',
+        'Exec file for Brothers',
+        'Formal flyer',
       ]),
     );
     for (const hidden of [
@@ -583,15 +618,16 @@ describeIntegration('One-trip Resources reads: today = A = B (#7606)', () => {
       'Other chapter file',
       'Other chapter exec',
       'Class year handout',
+      'Retreat plan',
     ]) {
       expect(titles).not.toContain(hidden);
     }
-    const held = (
-      await services.b.findByChapter(chapterId, limited, undefined, {})
-    ).find((doc) => doc.title === 'Held in exec');
+    const held = (await filesFor(limited)).find(
+      (doc) => doc.title === 'Held in exec',
+    );
     expect(held?.drive_held_folder_id).toBeNull();
 
-    const folders = await services.b.listFolders(chapterId, limited);
+    const folders = await foldersFor(limited);
     const levels = Object.fromEntries(
       folders.map((f) => [f.name, `${f.my_level}/${f.my_can_add}`]),
     );
@@ -604,23 +640,25 @@ describeIntegration('One-trip Resources reads: today = A = B (#7606)', () => {
       'Role managed': 'manage/true',
       'Tier edits': 'edit/true',
     });
-    expect(levels).not.toHaveProperty('Exec only');
+    // Shown only to find the files inside it they were given.
+    expect(levels).toMatchObject({
+      'Exec only': 'view/false',
+      'Event files': 'view/false',
+    });
     expect(levels).not.toHaveProperty('Class of 2027');
-    const recordedRow = (
-      await services.b.findByChapter(chapterId, limited, undefined, {
-        minutes: true,
-      })
-    ).find((doc) => doc.title === 'Retro');
+    const recordedRow = (await filesFor(limited)).find(
+      (doc) => doc.title === 'Retro',
+    );
     expect(recordedRow?.minutes?.recorded).toBe(true);
     // The President's role id is stored upper-case and still counts.
-    const presidentLevels = await services.b.listFolders(chapterId, president);
+    const presidentLevels = await foldersFor(president);
     expect(presidentLevels.every((f) => f.my_level === 'manage')).toBe(true);
     expect(presidentLevels.map((f) => f.name)).toContain('Class of 2027');
     expect(folders.every((f) => f.chapter_id === chapterId)).toBe(true);
 
     // The repeating exec meeting's folder shows only to whoever sees its minutes.
     const seriesFor = async (viewer: string) =>
-      (await services.b.listFolders(chapterId, viewer))
+      (await foldersFor(viewer))
         .map((f) => f.name)
         .filter((name) => name.startsWith('Minutes /'));
     expect(await seriesFor(limited)).toEqual(['Minutes / Weekly chapter']);
@@ -639,7 +677,7 @@ describeIntegration('One-trip Resources reads: today = A = B (#7606)', () => {
     expect(await seriesFor(eventsOfficer)).toEqual([]);
   });
 
-  it('shows no minutes anywhere while the chapter has Meetings off, the same three ways', async () => {
+  it('shows no minutes anywhere while the chapter has Meetings off', async () => {
     const setMeetings = async (on: boolean) =>
       ok(
         'enabled_modules',
@@ -653,30 +691,15 @@ describeIntegration('One-trip Resources reads: today = A = B (#7606)', () => {
     await setMeetings(false);
     try {
       for (const viewer of [president, limited, eventsOfficer, activeChair]) {
-        const docs = await readAll((service) =>
-          service.findByChapter(chapterId, viewer, undefined, {
-            minutes: true,
-          }),
+        const separate = await listDocuments(viewer, false);
+        expect(separate.json).not.toContain('"minutes":{');
+        expect((await listDocuments(viewer, true)).json).toBe(separate.json);
+        expect((await listFolders(viewer, true)).json).toBe(
+          (await listFolders(viewer, false)).json,
         );
-        expect(docs.a.json).toBe(docs.today.json);
-        expect(docs.b.json).toBe(docs.today.json);
-        expect(docs.today.json).not.toContain('"minutes":{');
-        const folders = await readAll((service) =>
-          service.listFolders(chapterId, viewer),
-        );
-        expect(folders.a.json).toBe(folders.today.json);
-        expect(folders.b.json).toBe(folders.today.json);
       }
     } finally {
       await setMeetings(true);
     }
-  });
-
-  it('answers a non-member nothing but what is open to everyone, the same three ways', async () => {
-    const out = await readAll((service) =>
-      service.findByChapter(chapterId, outsider, undefined, { minutes: true }),
-    );
-    expect(out.a.json).toBe(out.today.json);
-    expect(out.b.json).toBe(out.today.json);
   });
 });

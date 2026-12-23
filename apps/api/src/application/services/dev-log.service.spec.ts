@@ -21,6 +21,24 @@ import {
 } from './dev-log.service';
 import { RELEASE_NOTES, releaseNoteLineCount } from '@repo/validation';
 
+// Notes of this spec's own: CI doesn't run it when only the real list changes (#8814).
+jest.mock('@repo/validation', () => ({
+  ...jest.requireActual<typeof import('@repo/validation')>('@repo/validation'),
+  RELEASE_NOTES: [
+    {
+      date: '2026-12-03',
+      title: 'Newest',
+      changes: ['Polls can close early.'],
+    },
+    {
+      date: '2026-12-02',
+      title: 'Before it',
+      changes: ['Events now show who is going.'],
+      web: ['The roster now sorts by last name.'],
+    },
+  ],
+}));
+
 const TOKEN = 'a'.repeat(64);
 const CHAPTER_ID = '11111111-1111-4111-8111-111111111111';
 const CHANNEL_ID = '22222222-2222-4222-8222-222222222222';

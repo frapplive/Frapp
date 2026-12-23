@@ -32,7 +32,7 @@ export type BidEmailPicture = {
  * window waiting beside the door (#6566), the line in Paul's words, one
  * button, when it's open until and who sent it, and Paul's footer. Nothing
  * asks for a reply, and it carries no reply-to: a prospect texts the
- * brother who gave the bid (Paul, 2026-12-14).
+ * member who gave the bid (Paul, 2026-12-14).
  */
 export function bidEmail(
   params: SendBidEmailParams,
@@ -62,7 +62,7 @@ export function bidEmail(
         : []),
       {
         kind: 'line',
-        text: BID_WORDS.emailLine(clipName(params.firstName), className),
+        text: BID_WORDS.emailLine(clipName(params.firstName), named, className),
       },
       { kind: 'button', label: BID_WORDS.openBid, url: params.bidUrl },
       ...(until ? [{ kind: 'note' as const, text: until }] : []),

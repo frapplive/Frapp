@@ -11,12 +11,9 @@
 // phone testers read. Play caps a language's notes at 500 characters, so the
 // script says when the store block is longer and prints a short version to
 // use there (the title plus as many lines as fit). Both blocks are
-// `releaseNoteStoreText` in the notes file.
-import {
-  RELEASE_NOTES,
-  releaseNoteStoreText,
-  releaseNoteText,
-} from "../packages/validation/src/release-notes.ts";
+// `releaseNoteStoreText` in release-note-rules.ts, beside the notes.
+import { releaseNoteStoreText, releaseNoteText } from "../packages/validation/src/release-note-rules.ts";
+import { RELEASE_NOTES } from "../packages/validation/src/release-notes.ts";
 
 const PLAY_LIMIT = 500;
 

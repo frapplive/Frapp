@@ -1570,7 +1570,7 @@ test("a skipped or neutral required check counts as a pass", async () => {
   // Path-gated required jobs conclude `skipped` on most PRs (ADR-15).
   const runs = checkRuns({
     "web-tests": { conclusion: "skipped" },
-    "landing-fold": { conclusion: "neutral" },
+    "web-app-walk": { conclusion: "neutral" },
   });
   const prs = [autoPr(41), autoPr(52)];
   const { calls } = await sweep({
@@ -2037,8 +2037,8 @@ test("readRequiredChecks: the newest run of a re-run check decides", async () =>
 
 test("readRequiredChecks: a never-reported check is missing; a non-required failure does not count", async () => {
   const runs = [
-    ...checkRuns().filter((run) => run.name !== "landing-fold"),
-    { name: "migration-lock-safety", status: "completed", conclusion: "failure" },
+    ...checkRuns().filter((run) => run.name !== "web-app-walk"),
+    { name: "console-machine", status: "completed", conclusion: "failure" },
   ];
   assert.equal(await stateOf({ check_runs: runs }), "missing");
   assert.equal(await stateOf({ check_runs: [] }), "missing");

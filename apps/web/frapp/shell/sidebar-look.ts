@@ -37,7 +37,7 @@ export const PLACES: Record<
 const ROW_PLACES = ["messages", "calendar", "resources"] as const;
 export const MORE_PLACES = ["directory", "recruitment", "photos"] as const;
 
-/** A row the sidebar draws: one of the places, or a council's Chapters. */
+/** A row the sidebar draws: one of the places, or one of a council's own. */
 export type NavRow = {
   key: string;
   href: string;
@@ -66,8 +66,18 @@ export const CHAPTERS_ROW: NavRow = {
   name: COUNCIL_CHAPTERS_COPY.title,
 };
 
+/** A council's Recruitment (#8788), ahead of its Chapters. */
+export const COUNCIL_RECRUITMENT_ROW: NavRow = {
+  key: "council-recruitment",
+  href: PAGE_PATHS.councilRecruitment,
+  icon: S.recruitment,
+  row: "council-recruitment",
+  name: SHELL_PLACE_NAMES.recruitment,
+};
+
 /** The key of every row a member may not have, for the frame's copy. */
 export const FRAME_ROWS = [
+  "council-recruitment",
   "chapters",
   "calendar",
   "resources",

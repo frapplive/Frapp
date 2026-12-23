@@ -11,7 +11,7 @@ import {
   workflowSteps,
 } from "./helpers/workflow-yaml.mjs";
 
-// Pins how the three required Playwright jobs get Chromium's OS packages, in
+// Pins how the required Playwright job gets Chromium's OS packages, in
 // .github/actions/playwright-os-deps. The Ubuntu apt mirrors have failed
 // these jobs three ways: Hash Sum mismatches on Google's unused chrome source
 // (#2015), a two-hour hang (#3129), and a DNS outage on 2026-11-11 that held
@@ -25,11 +25,12 @@ const INSTALL_DEPS = "npx playwright install-deps chromium";
 const DRY_RUN = "npx playwright install-deps --dry-run chromium";
 const HASH_CHECK_DISABLE =
   /Check-Valid-Until\s*=\s*false|Acquire::https::Verify-Peer\s*=\s*false|--allow-unauthenticated|APT::Get::AllowUnauthenticated/i;
-const JOBS = {
-  "web-responsive-floor": "npm run test:floor -w apps/web",
-  "landing-fold": "npm run test:fold -w apps/landing",
-  "web-app-walk": "bash scripts/ci/web-walk.sh app-walk",
-};
+const JOB = "web-app-walk";
+const SUITES = [
+  "npm run test:floor -w apps/web",
+  "npm run test:fold -w apps/landing",
+  "bash scripts/ci/web-walk.sh app-walk",
+];
 
 function at(text, needle, from = 0) {
   const i = text.indexOf(needle, from);
@@ -140,23 +141,24 @@ describe("Playwright OS deps install without the apt mirrors when it can", () =>
     );
   });
 
-  it("is what both Playwright jobs run, bounded, before their suites", () => {
-    const steps = workflowSteps(join(WORKFLOW_DIR, "ci.yml"));
-    for (const [jobId, suite] of Object.entries(JOBS)) {
-      const own = steps.filter((step) => step.jobId === jobId);
-      const callsAction = usesLocalAction("playwright-os-deps");
-      const deps = own.findIndex((step) =>
-        step.body.split("\n").some((line) => callsAction.test(line)),
-      );
+  it("is what the Playwright job runs, bounded, before its suites", () => {
+    const own = workflowSteps(join(WORKFLOW_DIR, "ci.yml")).filter(
+      (step) => step.jobId === JOB,
+    );
+    const callsAction = usesLocalAction("playwright-os-deps");
+    const deps = own.findIndex((step) =>
+      step.body.split("\n").some((line) => callsAction.test(line)),
+    );
+    assert.notEqual(
+      deps,
+      -1,
+      `${JOB} must install OS deps through playwright-os-deps`,
+    );
+    assert.match(own[deps].body, /^\s+timeout-minutes:\s*\d+\s*$/m);
+    for (const suite of SUITES) {
       const tests = own.findIndex((step) => step.body.includes(suite));
-      assert.notEqual(
-        deps,
-        -1,
-        `${jobId} must install OS deps through playwright-os-deps`,
-      );
-      assert.notEqual(tests, -1, `${jobId} must still run ${suite}`);
-      assert.ok(deps < tests, `${jobId} installs OS deps before ${suite}`);
-      assert.match(own[deps].body, /^\s+timeout-minutes:\s*\d+\s*$/m);
+      assert.notEqual(tests, -1, `${JOB} must still run ${suite}`);
+      assert.ok(deps < tests, `${JOB} installs OS deps before ${suite}`);
     }
   });
 

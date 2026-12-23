@@ -20,16 +20,6 @@ export const RLS_EXEMPT_TABLES = new Set([]);
 // default-deny tier's catalog check (`tiers/chat-black-box.mjs`).
 export const AUTH_ADMIN_ONLY = "{supabase_auth_admin}";
 
-// The other role lists that bind no client (#7606, PROOF ONLY until Paul picks
-// a way there): `resources_reader` is the read-only role the API's direct
-// Postgres connection logs in under. No PostgREST request can assume it, since
-// `authenticator` is not a member of it, so its `using (true)` SELECT policies
-// reach no client. Deleted with the policies if Way B loses.
-export const SERVER_ONLY_ROLES = new Set([
-  AUTH_ADMIN_ONLY,
-  "{resources_reader}",
-]);
-
 export const RLS_SMOKE = [
   {
     name: "RLS enabled on chat_channels + default-deny (no policies)",

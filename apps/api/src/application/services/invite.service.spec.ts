@@ -29,6 +29,7 @@ import * as Sentry from '@sentry/nestjs';
 import {
   DEAD_INVITE_DETAILS_DAYS,
   InviteService,
+  JOIN_BODY,
   NO_BASE_ROLE_JOIN_BODY,
   inviteStatus,
   verifiedEmailOf,
@@ -2407,7 +2408,7 @@ describe('InviteService', () => {
       expect(mockNotificationService.notifyMembers).toHaveBeenCalledWith(
         'ch-1',
         ['user-officer'],
-        expect.objectContaining({ body: 'New member of the chapter' }),
+        expect.objectContaining({ body: JOIN_BODY }),
       );
     });
 

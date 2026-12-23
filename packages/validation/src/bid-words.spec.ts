@@ -35,11 +35,11 @@ describe("BID_WORDS", () => {
     expect(BID_WORDS.emailSubject("Northfield")).toBe(
       "Northfield is offering you a bid",
     );
-    expect(BID_WORDS.emailLine("Leo", "Spring 2027")).toBe(
-      "Leo, the brothers you met at rush saved you a room in the Spring 2027 class.",
+    expect(BID_WORDS.emailLine("Leo", "Northfield", "Spring 2027")).toBe(
+      "Leo, the people you met at Northfield saved you a room in the Spring 2027 class.",
     );
-    expect(BID_WORDS.emailLine(null, null)).toBe(
-      "The brothers you met at rush saved you a room.",
+    expect(BID_WORDS.emailLine(null, null, null)).toBe(
+      "The people you met saved you a room.",
     );
     expect(BID_WORDS.openUntil("2026-12-20T17:00:00Z", "Dev Shah")).toBe(
       "Open until December 20 · Dev",
@@ -70,9 +70,9 @@ describe("BID_WORDS", () => {
     );
   });
 
-  it("writes Paul's footer, which asks for no reply", () => {
+  it("writes the footer, which asks for no reply", () => {
     expect(bidEmailFooter("Northfield")).toBe(
-      "This bid comes from the brothers of Northfield.",
+      "This bid comes from the members of Northfield.",
     );
   });
 

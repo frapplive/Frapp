@@ -93,10 +93,23 @@ export function directorySearchWords(
       return WORDS.searchAlumni(dir.counts.alumni);
     case "all":
       return WORDS.searchPeople(dir.counts.all);
+    // The seeded role is "New Member", and "Search 6 new member" reads wrong.
     case "new":
-      return WORDS.searchList(dir.counts.newMembers, dir.labels.newMembers);
+      return WORDS.searchPeople(dir.counts.newMembers);
     default:
       return WORDS.searchList(dir.counts.actives, dir.labels.actives);
+  }
+}
+
+/** An empty list's line. New members come and go, so theirs is "right now". */
+export function directoryEmptyWords(dir: Pick<Directory, "list">): string {
+  switch (dir.list) {
+    case "alumni":
+      return WORDS.noAlumni;
+    case "new":
+      return WORDS.emptyNow;
+    default:
+      return WORDS.emptyYet;
   }
 }
 

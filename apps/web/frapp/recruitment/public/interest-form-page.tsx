@@ -486,6 +486,7 @@ function DetailsStep({
         referrer: form.ask_referrer ? referrer.trim() || null : null,
         source_label: form.source_label,
         agree: true,
+        consent_version: form.consent.version,
       },
       {
         onSuccess: onDone,

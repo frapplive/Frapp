@@ -140,19 +140,27 @@ describe("WhoFinder choices and toggling for channel access (#8451)", () => {
     { kind: "person" as const, id: "u2", name: "Zoe Adams" },
   ];
 
-  it("lists non-hidden tiers, roles, pledge classes, then people from useWhoChoices, and omits people when allowPeople is false", () => {
+  it("lists non-hidden tiers, roles, classes, then people from useWhoChoices, and omits people when allowPeople is false", () => {
     const all = channelWhoChoices(options, people, { allowPeople: true });
     expect(all.map((c) => `${c.kind}:${c.id}:${c.section}`)).toEqual([
       "role:tier:t1:Tiers",
       "role:role:r2:Roles",
       "role:role:r1:Roles",
-      "role:group:g1:Pledge classes",
+      "role:group:g1:Classes",
       "person:u1:People",
       "person:u2:People",
     ]);
     const noPeople = channelWhoChoices(options, people, { allowPeople: false });
     expect(noPeople.some((c) => c.kind === "person")).toBe(false);
     expect(noPeople).toHaveLength(4);
+  });
+
+  it("heads the classes with the chapter's own word (#8818)", () => {
+    const [group] = channelWhoChoices(options, people, {
+      allowPeople: false,
+      classTerm: "Line",
+    }).filter((c) => c.id.startsWith("group:"));
+    expect(group?.section).toBe("Line");
   });
 
   it("toggles entries and refuses to untick the last remaining entry", () => {

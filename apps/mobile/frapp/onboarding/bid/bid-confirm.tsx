@@ -234,7 +234,9 @@ export function BidConfirm({ token }: { token: string }) {
     title = BID_WORDS.confirmedTitle;
     panel = (
       <>
-        <PanelLine>{BID_WORDS.confirmedLine}</PanelLine>
+        <PanelLine>
+          {BID_WORDS.confirmedLine(seatCard?.masked_email ?? null)}
+        </PanelLine>
         {signedIn ? null : <SignInWays onStart={() => undefined} />}
       </>
     );

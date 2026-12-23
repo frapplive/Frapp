@@ -25,11 +25,16 @@ import {
 
 /**
  * The sidebar's own rows (Paul, 2026-11-30: More holds Directory and
- * Recruitment; 2026-12-11: and Photos). A council's space has a Chapters
- * row after Messages (3H step 3, #7695), on web only.
+ * Recruitment; 2026-12-11: and Photos). A council's space has
+ * Recruitment (#8788) and Chapters (3H step 3, #7695) after Messages.
  */
 export type ShellRowId =
-  "messages" | "chapters" | "calendar" | "resources" | "more";
+  | "messages"
+  | "council-recruitment"
+  | "chapters"
+  | "calendar"
+  | "resources"
+  | "more";
 
 export type ShellPage = {
   /** The address a member sees. */
@@ -102,6 +107,11 @@ export const PAGE_PATHS = {
    * itself (`hasCouncilChapters`), as the phone's council page does (#8307).
    */
   chapters: "/chapters",
+  /**
+   * A council's Recruitment, its master list (#8788). A chapter's is a place
+   * of its own (`PLACE_PATHS.recruitment`), at `/rush`.
+   */
+  councilRecruitment: "/recruitment",
   /** The officer setup checklist (#6563), opened from its row in the sidebar. */
   setup: "/setup",
 } as const;
@@ -132,6 +142,12 @@ export const SHELL_PAGES: readonly ShellPage[] = [
     title: SHELL_PLACE_NAMES.messages,
     row: "messages",
     closes: false,
+  },
+  {
+    path: PAGE_PATHS.councilRecruitment,
+    title: SHELL_PLACE_NAMES.recruitment,
+    row: "council-recruitment",
+    closes: true,
   },
   {
     path: PAGE_PATHS.chapters,

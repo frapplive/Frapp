@@ -68,7 +68,18 @@ export const INTEREST_FORM_AGREE_BOX = "agree_18";
  * change to {@link interestFormConsentText}'s words: the stored version
  * must name the words the person saw.
  */
-export const INTEREST_FORM_CONSENT_VERSION = "2026-11-24";
+export const INTEREST_FORM_CONSENT_VERSION = "2026-12-22";
+
+/**
+ * Every version a person can have read, oldest first. A submission sends back
+ * the one its page showed, so a page opened before the words changed is
+ * recorded under the words it had (#8788). One that names none is a page from
+ * before pages sent it: the first.
+ */
+export const INTEREST_FORM_CONSENT_VERSIONS = [
+  "2026-11-24",
+  INTEREST_FORM_CONSENT_VERSION,
+] as const;
 
 /** The required box, word for word (Paul approved, #5932, 2026-11-24). */
 export const INTEREST_FORM_AGREE_LABEL = "I agree, and I'm 18 or older";
@@ -91,7 +102,8 @@ export interface ConsentNames {
 /**
  * The consent and privacy text above the submit button
  * (`ifc-recruitment.md` § Consent and privacy text), approved by Paul on
- * #5932 (2026-11-24). Legal copy: don't reword it here, change the spec
+ * #5932 (2026-11-24), with what the council sees and shares reworded on
+ * 2026-12-22 (#8788). Legal copy: don't reword it here, change the spec
  * first and bump {@link INTEREST_FORM_CONSENT_VERSION}.
  *
  * How the draft's placeholders fill:
@@ -123,7 +135,7 @@ export function interestFormConsentText(names: ConsentNames): ConsentRun[] {
       runs.push({ text: "the council it joins" });
     }
     runs.push({
-      text: `, which keeps one recruitment list for ${names.school}. The council sees how many chapters you've signed up with, and which one you join. Other chapters don't see that you signed up here.`,
+      text: `, which keeps one recruitment list for ${names.school}. The council sees which chapters you picked, and which one you join. It can share these details with staff at ${names.school}. Other chapters don't see that you signed up here.`,
     });
   }
   runs.push({
