@@ -1,36 +1,29 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import QRCode from "qrcode";
 import { codeOf, statusOf } from "@repo/api-sdk";
 import {
   askForLinkHref,
-  arrivedHouse,
   askForNewLinkCopy,
   deadInviteCopy,
   EXISTING_MEMBER_COPY,
-  joinErrorCopy,
-  joinFirstName,
-  joinInviteFrom,
-  joinRedeemBody,
+  inviteHeadingWords,
   invitePanelLine,
-  possibleExistingMemberLine,
-  redeemChapterId,
+  joinFirstName,
   useAccessibleChapters,
-  useActiveChapterId,
   useAskForNewLink,
   useCurrentUser,
-  useHouse,
   useInviteCardViewed,
   useInviteDetails,
   useInviteFunnel,
-  useRedeemInvite,
   type InviteDetails,
   type JoinInvite,
 } from "@repo/hooks";
+import type { JoinThen } from "@repo/hooks/join-mark";
+import { useInviteJoin } from "@repo/hooks/use-invite-join";
 import {
-  inviteJoinFailureReason,
   JOIN_WORDS,
   LOADING_WORDS,
   mintJoinUrl,
@@ -47,7 +40,6 @@ import {
   readJoinThen,
   rememberJoinMark,
   WELCOME_PATH,
-  type JoinThen,
 } from "@/lib/auth/join-visit";
 import { useSelectChapter } from "@/lib/auth/select-chapter";
 import { signOutCurrentSession } from "@/lib/auth/session";
@@ -57,11 +49,7 @@ import { HOME_PATH } from "../../routes";
 import { useConfirmDropUploads } from "../../shell/confirm-drop-uploads";
 import { Button } from "../../ui/button";
 import { Face } from "../../ui/face";
-import {
-  actionFailure,
-  type ActionFailure,
-  useFailureToast,
-} from "../../ui/failure-toast";
+import { useFailureToast } from "../../ui/failure-toast";
 import { ErrorCard, Skeleton, SkeletonLine } from "../../ui/states";
 import { House } from "../house";
 import { JoinFrame, JoinHeading } from "./join-frame";
@@ -73,15 +61,14 @@ import { SignInWays, TermsLine } from "./sign-in-ways";
  * `/join` opened with an invite (Cutover 4.2, #6560; boards `M-Join` 1,
  * `N-InviteStates`, `N-WebDesktop`'s laptop invite): the chapter's house
  * before any account, "<Sharer> saved you a seat", and the ways in, where one
- * tap is the sign-in and the join together. Replaces today's invite card
- * (`components/join/join-with-invite.tsx`) for a previewer, on the same
- * rules:
+ * tap is the sign-in and the join together. When it joins, asks or refuses
+ * is `useInviteJoin` in `@repo/hooks/use-invite-join`, which the phone reads
+ * too; this draws it:
  *
  * - A way in returns here marked `then=join`, and the join runs only when
  *   this browser also left its own mark (`joinThenFor`), so a crafted link
  *   never joins anyone. The mark is read once on arrival and taken off the
- *   address. The only gate above this page is the preview switch, which
- *   hands the same address, mark included, to today's page if it refuses.
+ *   address.
  * - Joined, your window lights with a ring (`arriving`), the
  *   count turns over, and after a beat the flow goes on to Your room.
  * - Already in the chapter: your room lit, "Open <chapter>", never a second
@@ -99,7 +86,6 @@ export function InviteFlow({ token }: { token: string }) {
   const { isOffline } = useNetwork();
   const selectChapter = useSelectChapter();
   const { confirmDrop, dialog: confirmDropDialog } = useConfirmDropUploads();
-  const redeem = useRedeemInvite();
   const ask = useAskForNewLink();
   const details = useInviteDetails(token);
   const session = useJoinSession();
@@ -111,24 +97,10 @@ export function InviteFlow({ token }: { token: string }) {
   const phone = usePhonePlatform();
   const { app, installUrl } = useAppInstall(phone);
 
-  // Read once, on arrival: what a sign-in from this page came back to do.
-  const [arrivedThen] = useState(() => joinThenFor(token, searchParams));
-  const [localThen, setLocalThen] = useState<JoinThen | null>(null);
-  const then = localThen ?? arrivedThen;
-  const [busy, setBusy] = useState(() => then === "join");
-  const [joinFailure, setJoinFailure] = useState<
-    (ActionFailure & { asNew: boolean }) | null
-  >(null);
-  const [existingLine, setExistingLine] = useState<string | null>(null);
-  const [arrived, setArrived] = useState(false);
-  // Set while this screen's own join runs. The new membership can be read
-  // before the join is done, and the card would turn into "already a member".
-  const [moving, setMoving] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
   const [asked, setAsked] = useState(false);
   const [askFailed, setAskFailed] = useState<string | null>(null);
   const [pasteOpen, setPasteOpen] = useState(false);
-  const acted = useRef(false);
 
   // The mark comes off the address at once, so a refresh or Back never
   // repeats it (lesson 212: read and strip a return before anything else).
@@ -141,31 +113,6 @@ export function InviteFlow({ token }: { token: string }) {
   }, []);
 
   const invite = details.data;
-  const memberships = Array.isArray(chapters.data) ? chapters.data : [];
-  const membership = invite
-    ? (memberships.find((each) => each.chapter_id === invite.chapter_id) ??
-      null)
-    : null;
-  const viewerMemberId = moving ? null : membership?.member_id;
-  // Already a member: your own house, lit, even on a dead link. The house
-  // read is the active chapter's, so it stands in only when that is the
-  // invite's chapter.
-  const activeChapterId = useActiveChapterId();
-  const ownHouseHere =
-    !!membership && !!invite && activeChapterId === invite.chapter_id;
-  const ownHouse = useHouse({ enabled: ownHouseHere });
-  const ownHouseData = ownHouseHere ? (ownHouse.data ?? null) : null;
-  const joinInvite = useMemo(
-    () =>
-      invite
-        ? joinInviteFrom(invite, {
-            viewerMemberId,
-            ownHouse: ownHouseData,
-          })
-        : null,
-    [invite, viewerMemberId, ownHouseData],
-  );
-
   useInviteCardViewed(
     record,
     invite && (session.state === "signed-out" || signedIn)
@@ -180,84 +127,6 @@ export function InviteFlow({ token }: { token: string }) {
     },
     [router],
   );
-
-  const openChapter = useCallback(
-    async (chapterId: string) => {
-      setBusy(true);
-      if (!(await confirmDrop("switch"))) {
-        setBusy(false);
-        return;
-      }
-      await selectChapter(chapterId);
-      goOn(HOME_PATH);
-    },
-    [confirmDrop, goOn, selectChapter],
-  );
-
-  const join = useCallback(
-    async (card: InviteDetails, { asNew = false } = {}) => {
-      setBusy(true);
-      setJoinFailure(null);
-      try {
-        // Joining switches chapter, which ends this tab's bulk upload.
-        if (!(await confirmDrop("switch"))) {
-          setBusy(false);
-          return;
-        }
-        setMoving(true);
-        const result = await redeem.mutateAsync(
-          joinRedeemBody(token, { checkExistingMember: !asNew }),
-        );
-        record({ step: "joined" });
-        await selectChapter(redeemChapterId(result) ?? card.chapter_id);
-        // Your room lights; the flow goes on after a beat.
-        setArrived(true);
-      } catch (error) {
-        setMoving(false);
-        const existing = possibleExistingMemberLine(error);
-        if (existing) {
-          setExistingLine(existing);
-          setBusy(false);
-          return;
-        }
-        // Already in, from another tab or an earlier visit: open it.
-        if (statusOf(error) === 409) {
-          await selectChapter(card.chapter_id);
-          goOn(HOME_PATH);
-          return;
-        }
-        record({
-          step: "join-failed",
-          reason: inviteJoinFailureReason(statusOf(error), isOffline),
-        });
-        setJoinFailure({
-          ...actionFailure(error, joinErrorCopy(error)),
-          asNew,
-        });
-        setBusy(false);
-        if (statusOf(error) === 410) void details.refetch();
-      }
-    },
-    [
-      confirmDrop,
-      details,
-      goOn,
-      isOffline,
-      record,
-      redeem,
-      selectChapter,
-      token,
-    ],
-  );
-
-  useEffect(() => {
-    if (!arrived) return;
-    const timer = window.setTimeout(
-      () => goOn(WELCOME_PATH),
-      timing.arrivedBeat,
-    );
-    return () => window.clearTimeout(timer);
-  }, [arrived, goOn]);
 
   const askForLink = useCallback(async () => {
     setAskFailed(null);
@@ -280,70 +149,54 @@ export function InviteFlow({ token }: { token: string }) {
     }
   }, [ask, chapters, isOffline, record, token]);
 
-  useFailureToast(joinFailure, {
-    track: "invite-flow: join failed",
-    retry: () => {
-      if (invite) void join(invite, { asNew: joinFailure?.asNew });
+  const flow = useInviteJoin({
+    token,
+    details,
+    memberships: chapters.data,
+    membershipsPending: chapters.isLoading,
+    signedIn,
+    isOffline,
+    record,
+    arrivedThen: () => joinThenFor(token, searchParams),
+    mark: {
+      clear: clearJoinMark,
+      take: () => {
+        clearJoinMark();
+        return true;
+      },
     },
+    onAskReturn: () => void askForLink(),
+    // Switching chapter ends this tab's bulk upload.
+    confirmSwitch: () => confirmDrop("switch"),
+    selectChapter,
+    goHome: () => goOn(HOME_PATH),
+    goToRoom: () => goOn(WELCOME_PATH),
+    arrivedBeat: timing.arrivedBeat,
+  });
+  const { joinInvite, house, step, busy, existingLine } = flow;
+
+  useFailureToast(flow.failure, {
+    track: "invite-flow: join failed",
+    retry: flow.retry,
   });
   useFailureToast(askFailed ? { line: askFailed, retry: true } : null, {
     track: "invite-flow: ask failed",
     retry: () => void askForLink(),
   });
 
-  // What a sign-in from this page came back to do, done once.
-  useEffect(() => {
-    if (acted.current || then === null) return;
-    if (details.isError) {
-      acted.current = true;
-      clearJoinMark();
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- acts once on the sign-in's return; each branch starts or releases the hold
-      setBusy(false);
-      return;
-    }
-    if (!signedIn || !invite || chapters.isLoading) return;
-    acted.current = true;
-    clearJoinMark();
-    if (membership) {
-      setBusy(false);
-    } else if (then === "join" && invite.state === "live") {
-      void join(invite);
-    } else {
-      setBusy(false);
-      if (then === "ask" && invite.state !== "live") void askForLink();
-    }
-  }, [
-    askForLink,
-    chapters.isLoading,
-    details.isError,
-    invite,
-    join,
-    membership,
-    signedIn,
-    then,
-  ]);
+  const signedInHere = (next: JoinThen) => {
+    flow.carryOn(next);
+    session.recheck();
+  };
 
-  const signedInHere = useCallback(
-    (next: JoinThen) => {
-      // Each way in taken carries on, even after an earlier one did (#8793).
-      acted.current = false;
-      setLocalThen(next);
-      if (next === "join") setBusy(true);
-      session.recheck();
-    },
-    [session],
-  );
-
-  const signInAnotherWay = useCallback(async () => {
-    setBusy(true);
-    try {
-      await signOutCurrentSession({ scope: "local" });
-    } finally {
-      setExistingLine(null);
-      setBusy(false);
-      session.recheck();
-    }
-  }, [session]);
+  const signInAnotherWay = () =>
+    flow.signInAnotherWay(async () => {
+      try {
+        await signOutCurrentSession({ scope: "local" });
+      } finally {
+        session.recheck();
+      }
+    });
 
   // ── Reading the invite or the session ──────────────────────────────────
   if (details.isLoading || session.state === "checking") {
@@ -395,15 +248,15 @@ export function InviteFlow({ token }: { token: string }) {
     );
   }
 
-  if (!invite || !joinInvite) return null;
+  if (!invite || !joinInvite || !house) return null;
 
   const firstName = joinFirstName(
     (me.data as { display_name?: string | null } | undefined)?.display_name,
   );
-  const memberCase = joinInvite.case === "already-member";
-  const live = invite.state === "live";
   const offerApp =
-    phone !== null && live && then === null && !memberCase && !arrived;
+    phone !== null &&
+    flow.then === null &&
+    (step === "existing" || step === "join");
 
   const heading = (
     <InviteHeading
@@ -413,8 +266,6 @@ export function InviteFlow({ token }: { token: string }) {
     />
   );
 
-  // The house as it stands: your window lit once you're in.
-  const house = arrivedHouse(joinInvite, arrived);
   const drawHouse = (width: number) => (
     <House
       counts={house.counts}
@@ -435,11 +286,11 @@ export function InviteFlow({ token }: { token: string }) {
   );
 
   let panel: React.ReactNode;
-  if (arrived) {
+  if (step === "arrived") {
     panel = counts
       ? countLine(JOIN_WORDS.homeCount(counts.home, counts.total))
       : null;
-  } else if (memberCase) {
+  } else if (step === "member") {
     panel = (
       <>
         {counts
@@ -450,13 +301,13 @@ export function InviteFlow({ token }: { token: string }) {
           variant="main"
           className="fr:w-full"
           pending={busy}
-          onClick={() => void openChapter(invite.chapter_id)}
+          onClick={flow.open}
         >
           {JOIN_WORDS.open(invite.chapter_name)}
         </Button>
       </>
     );
-  } else if (!live) {
+  } else if (step === "dead") {
     panel = (
       <DeadPanel
         invite={invite}
@@ -498,7 +349,7 @@ export function InviteFlow({ token }: { token: string }) {
         ) : null}
       </>
     );
-  } else if (existingLine) {
+  } else if (step === "existing") {
     panel = (
       <>
         <p className="fr:m-0 fr:text-label fr:font-semibold fr:text-text">
@@ -516,7 +367,7 @@ export function InviteFlow({ token }: { token: string }) {
         <Button
           className="fr:w-full"
           pending={busy}
-          onClick={() => void join(invite, { asNew: true })}
+          onClick={() => flow.join({ asNew: true })}
         >
           {EXISTING_MEMBER_COPY.joinAsNew}
         </Button>
@@ -535,7 +386,7 @@ export function InviteFlow({ token }: { token: string }) {
               variant="main"
               className="fr:w-full"
               pending={busy}
-              onClick={() => void join(invite)}
+              onClick={() => flow.join()}
             >
               {busy
                 ? JOIN_WORDS.joining(invite.chapter_name)
@@ -578,71 +429,26 @@ function InviteHeading({
   joinInvite: JoinInvite;
   firstName: string | null;
 }) {
-  const eyebrow = JOIN_WORDS.eyebrow(invite.chapter_name, invite.university);
+  const words = inviteHeadingWords(invite, joinInvite, firstName);
   const sharer = joinInvite.sharerName;
-  const sharerFace = sharer ? (
-    <Face
-      name={sharer}
-      src={joinInvite.sharer?.avatar_url ?? null}
-      size="small"
+  return (
+    <JoinHeading
+      eyebrow={words.eyebrow}
+      title={words.title}
+      lead={
+        !words.faced ? undefined : sharer ? (
+          <Face
+            name={sharer}
+            src={joinInvite.sharer?.avatar_url ?? null}
+            size="small"
+          />
+        ) : (
+          <Face name={invite.chapter_name} shape="thing" size="small" />
+        )
+      }
+      line={words.line}
     />
-  ) : (
-    <Face name={invite.chapter_name} shape="thing" size="small" />
   );
-  switch (joinInvite.case) {
-    case "already-member": {
-      const { mine } = joinInvite;
-      return (
-        <JoinHeading
-          eyebrow={eyebrow}
-          title={JOIN_WORDS.memberTitle(firstName)}
-          line={
-            mine
-              ? JOIN_WORDS.memberLine(mine.joinedAt, mine.className)
-              : invite.chapter_name
-          }
-        />
-      );
-    }
-    case "expired":
-      return (
-        <JoinHeading
-          eyebrow={eyebrow}
-          title={JOIN_WORDS.expiredTitle}
-          lead={sharerFace}
-          line={
-            sharer
-              ? JOIN_WORDS.expiredSharerLine(sharer, invite.sent_at)
-              : JOIN_WORDS.chapterLine(invite.chapter_name, invite.member_count)
-          }
-        />
-      );
-    case "no-sharer":
-      return (
-        <JoinHeading
-          eyebrow={eyebrow}
-          title={JOIN_WORDS.noSharerTitle}
-          lead={sharerFace}
-          line={JOIN_WORDS.chapterLine(
-            invite.chapter_name,
-            invite.member_count,
-          )}
-        />
-      );
-    default:
-      return (
-        <JoinHeading
-          eyebrow={eyebrow}
-          title={JOIN_WORDS.liveTitle(sharer ?? invite.chapter_name)}
-          lead={sharerFace}
-          line={JOIN_WORDS.sharerLine(
-            sharer ?? invite.chapter_name,
-            joinInvite.sharer?.role_title ?? null,
-            invite.sent_at,
-          )}
-        />
-      );
-  }
 }
 
 /**
