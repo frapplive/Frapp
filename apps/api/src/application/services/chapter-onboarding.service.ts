@@ -147,6 +147,8 @@ export interface ChapterOnboardingInput {
   org_archetype?: string;
   /** `chapter_directory` row id when the wizard matched a listed chapter. */
   directory_id?: string;
+  /** The school picked for a chapter added by hand; a directory row wins. */
+  school_id?: string;
   branding?: ChapterBrandingInput;
   /** The admin accepted the Terms of Service and Privacy Policy. See above. */
   accept_terms_privacy: boolean;
@@ -158,8 +160,8 @@ export interface ChapterOnboardingInput {
  *  1. materialize the chapter config from the archetype seed,
  *  2. create the chapter (+ default roles / channels via
  *     ChapterService.create) and, before its founder moves in, seed the
- *     archetype's default custom fields and, for a directory match, propose
- *     the chapter's school link (#5929),
+ *     archetype's default custom fields and link the school the founder
+ *     picked (#5929),
  *  3. post a one-time welcome system_audit message into #general,
  *  4. for manual-entry chapters (no directory match), record a
  *     chapter_directory_requests row so the curated seed can be backfilled.
@@ -336,18 +338,24 @@ export class ChapterOnboardingService {
         error: err,
       }),
     );
-    // The Find step matched a directory row: propose the chapter's link to
-    // that row's school, which an officer confirms later (#5929,
-    // school-layer.md § 2.4 and § 7 step 3). Nothing about the chapter
-    // changes until then, so a failure here is reported and moves on.
-    if (dto.directory_id) {
+    // Picking the school in set-up confirms it: the founder is the chapter's
+    // officer (school-layer.md § 2.4). It joins no council; it lets the
+    // school's councils find the chapter, and once the school has a verified
+    // email domain the chapter's interest form takes only its addresses. A
+    // failure here is reported and moves on, since an officer can link the
+    // school in Settings.
+    if (dto.directory_id || dto.school_id) {
       await this.schools
-        .proposeLinkFromDirectory(chapterId, dto.directory_id, userId)
+        .linkFoundersSchool(
+          chapterId,
+          { directoryId: dto.directory_id, schoolId: dto.school_id },
+          userId,
+        )
         .catch((err) =>
           reportCaughtFailure(this.logger, {
             level: 'warning',
             site: 'onboarding-school-link',
-            message: "Failed to propose the chapter's school link",
+            message: "Failed to link the chapter's school",
             error: err,
           }),
         );

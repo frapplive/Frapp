@@ -286,3 +286,69 @@ describe('SupabaseInterestFormRepository — two chapters', () => {
     ).resolves.toBeNull();
   });
 });
+
+describe('findPlace (#8875)', () => {
+  const CHECKED = '00000000-0000-4000-8000-00000000d001';
+  const NO_DOMAIN = '00000000-0000-4000-8000-00000000d002';
+  const COUNCIL = '00000000-0000-4000-8000-00000000d003';
+
+  // Both chapters are at the school given, and in its approved council.
+  const placeAt = (schoolId: string, domainStatus = 'verified') => {
+    const harness = createTenantHarness({
+      untenantedTables: ['schools', 'school_email_domains', 'chapters'],
+      collisionExempt: { school_chapters: ['id'], council_chapters: ['id'] },
+      tables: {
+        school_chapters: [CHAPTER_A, CHAPTER_B].map((chapter_id) => ({
+          school_id: schoolId,
+          chapter_id,
+          status: 'active',
+          created_at: STAMP,
+        })),
+        council_chapters: [CHAPTER_A, CHAPTER_B].map((chapter_id) => ({
+          council_id: COUNCIL,
+          chapter_id,
+          status: 'accepted',
+        })),
+        schools: [
+          { id: CHECKED, name: 'Checked University', status: 'verified' },
+          { id: NO_DOMAIN, name: 'Seeded University', status: 'unverified' },
+        ],
+        school_email_domains: [
+          { school_id: CHECKED, domain: 'checked.edu', status: domainStatus },
+        ],
+        chapters: [
+          {
+            id: COUNCIL,
+            name: 'Checked IFC',
+            kind: 'council',
+            council_school_id: schoolId,
+            council_verified_at: STAMP,
+            recruitment_model: 'open_bidding',
+          },
+        ],
+      },
+    });
+    return new SupabaseInterestFormRepository(harness.client).findPlace(
+      CHAPTER_A,
+    );
+  };
+
+  it('names the school and council an address can be checked for', async () => {
+    await expect(placeAt(CHECKED)).resolves.toEqual({
+      schools: [
+        { id: CHECKED, name: 'Checked University', domains: ['checked.edu'] },
+      ],
+      council: { id: COUNCIL, name: 'Checked IFC' },
+    });
+  });
+
+  it.each([
+    ['a school with no domain', NO_DOMAIN, 'verified'],
+    ['a school whose domain is only proposed', CHECKED, 'proposed'],
+  ])('counts %s as no school', async (_what, schoolId, domainStatus) => {
+    await expect(placeAt(schoolId, domainStatus)).resolves.toEqual({
+      schools: [],
+      council: null,
+    });
+  });
+});
