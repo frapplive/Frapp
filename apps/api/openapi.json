@@ -11986,7 +11986,14 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterBillingStatusDto"
+                }
+              }
+            }
           },
           "default": {
             "description": "Error",
@@ -43201,6 +43208,57 @@
           "description",
           "metadata",
           "created_at"
+        ]
+      },
+      "ChapterBillingStatusDto": {
+        "type": "object",
+        "properties": {
+          "subscription_status": {
+            "type": "string",
+            "enum": [
+              "incomplete",
+              "active",
+              "past_due",
+              "canceled"
+            ]
+          },
+          "stripe_customer_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "subscription_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "billing_start": {
+            "type": "string",
+            "enum": [
+              "founding",
+              "new",
+              "on_us"
+            ],
+            "nullable": true,
+            "description": "The terms the chapter started on: one of the first chapters, a later one, or never charged."
+          },
+          "founding_number": {
+            "type": "number",
+            "nullable": true,
+            "description": "Which founding chapter this is, 1 to 25. Null on every other chapter."
+          },
+          "free_through": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The last day the chapter is free without a card (US Eastern). Null when it is never charged."
+          }
+        },
+        "required": [
+          "subscription_status",
+          "stripe_customer_id",
+          "subscription_id",
+          "billing_start",
+          "founding_number",
+          "free_through"
         ]
       },
       "CreateCheckoutDto": {

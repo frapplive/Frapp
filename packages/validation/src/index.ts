@@ -52,6 +52,7 @@ export * from "./backwork";
 // ── Backwork course names and nicknames (#3848) ──
 export * from "./backwork-courses";
 export * from "./beta-off-modules";
+export * from "./chapter-billing";
 // A member's birthday (#4959): its rules, its words, and where it falls.
 export * from "./birthday";
 export * from "./channel-access-lists";

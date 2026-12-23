@@ -4,6 +4,17 @@ What someone changing billing, the Stripe webhook or AI spend has to know and ca
 
 A line marked *(untested)* is built but no test pins it.
 
+## What a chapter pays
+
+Paul's picks of 2026-12-22 and 2026-12-23 (#8877). The price and the offer are in [`positioning.md` § Paid tier](../product/positioning.md#paid-tier-frapp-pro).
+
+- Every chapter carries its own terms from the moment it starts: `billing_start`, its `founding_number` and the last day it is free, `free_through`. No switch in the code decides billing for every chapter at once, and who gets updates first (the beta ring) has nothing to do with it.
+- The first 25 chapters are founding ones, free through August 31, 2027. A later chapter gets 30 days. Neither gives a card to start.
+- The database hands out the founding numbers as a chapter is inserted, one start at a time, because two chapters reading "24 so far" at once would both be number 25. A start that fails gives its number back.
+- A council, the App Review demo chapter and the deploy walk's chapter are `on_us`: not charged, no date, and no founding number used up. A council gets a price of its own, not picked yet (#8877).
+- A chapter in its free period is `active` with no subscription. Every gate and every shipped app reads `active` as "everything works", so the free period needs no status of its own.
+- Not built yet (#8877): nothing happens when `free_through` passes, a chapter can't add a card before then, and there is no yearly plan or summer off. What was picked: a chapter that isn't paying keeps chat and can read everything else; a declined card gets 3 days; $390 a year covers all twelve months, and a monthly chapter may take June and July off, with chat only and no charge.
+
 ## The chapter subscription
 
 - One Price, one line item, `quantity: 1`. A new `STRIPE_PRICE_ID` may change the amount and nothing else, because a per-seat or tiered Price would always bill its first tier against a quantity of 1.
@@ -11,11 +22,10 @@ A line marked *(untested)* is built but no test pins it.
 - `trialing` is stored as `active` on purpose. A chapter on trial is a full one to every gate, so there is no trial status to add.
 - A chapter gets one trial, ever, keyed on our own record that it once held a subscription. Don't key it on status or on what Stripe infers from the customer, because a chapter can return to `canceled` many times and each return would collect another free trial.
 - When there is no trial, send no trial field at all rather than a zero-day trial, so nothing depends on how Stripe treats zero.
-- New chapters start `active` with no Stripe customer while chapter billing is off for the beta. That is not a paid subscription and not a bug.
 
 ## Webhook Reliability
 
-- Stripe's webhooks are the source of truth for subscription status. No other path writes it, apart from the `active` a new chapter starts with while billing is off *(untested)*.
+- Stripe's webhooks are the source of truth for subscription status. No other path writes it, apart from the `active` a new chapter starts with.
 - Processing is at least once, on purpose. A crash after the side effects replays the event, because losing a billing event is worse than applying one twice, so every handler must be safe to run again.
 - A delivery that finds the event already being processed gets a 503, never an ack. An ack would tell Stripe it was delivered while the first attempt can still fail, and nothing would retry it.
 - The event-id claim and the `last_stripe_webhook_at` ordering mark are two separate guards. The mark lets a same-second event through on purpose, so it cannot remove duplicates.

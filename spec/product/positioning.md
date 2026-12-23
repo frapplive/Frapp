@@ -4,7 +4,7 @@ The chat-first product (see [`spec/README.md`](../README.md#active-work)) invert
 
 _Changed 2026-11-24 (Paul, [#5943](https://github.com/pdcarlson/Frapp/issues/5943)): "not behind a separate nav tab" no longer holds as written. Chat is still the spine, but Activity, Calendar, Resources and Directory are places of their own, one per question: [§ Three questions](#three-questions)._
 
-The paid tier gates the ops integrations (events with check-in, dues invoicing, points ledger, reports) and the AI features (meeting transcription/summary, Q&A over chapter content). The free tier — unlimited chat, unlimited members, unlimited chapters — is the wedge. Delivery sequencing lives in **GitHub Issues**, not a chunk roadmap; [`spec/README.md`](../README.md#active-work) is the index. This spec captures positioning, not ship state.
+Starting is free, and one paid plan covers everything ([§ Starting is free](#starting-is-free), [§ Paid tier](#paid-tier-frapp-pro)). A chapter that isn't paying keeps its chat. Delivery sequencing lives in **GitHub Issues**, not a chunk roadmap; [`spec/README.md`](../README.md#active-work) is the index. This spec captures positioning, not ship state.
 
 ## Three questions
 
@@ -42,22 +42,22 @@ Chat is the one thing Frapp has to be best at, and "does this make chat better?"
 
 _Changed 2026-11-24 (Paul, [#5943](https://github.com/pdcarlson/Frapp/issues/5943)): until then this section said every UX decision routes through that one question, and that ops "exist primarily as inline chat artifacts, not as separate destinations". The test for a screen or a feature is now [§ Three questions](#three-questions), under which a task also lives on the member's Activity and an event on the Calendar. It also said web's home is a chat catch-up; web lands on the last channel ([`surfaces.md`](surfaces.md))._
 
-## Free tier (the wedge)
+## Starting is free
 
-The free tier is a real, ungated product, not a teaser:
+- **Unlimited members, no credit card.** Anyone can sign up, start a chapter, invite members and use everything without touching Stripe.
+- **The first 25 chapters are free through August 31, 2027.** The number is given out when a chapter starts and shown on its Plan and billing page.
+- **Every chapter after them gets everything for 30 days** (Paul, 2026-12-23).
+- **A chapter that isn't paying keeps chat.** "They keep chat only while not paying. Everything else is read only" (Paul, 2026-12-23). Recording and Frapp Intelligence are off until it pays. Built in [#8877](https://github.com/frapplive/Frapp/issues/8877); until then no chapter is locked when its free time ends.
 
-- **Unlimited chat, unlimited members, unlimited chapters. No credit card.** Anyone can sign up, create a chapter, invite members, and chat without ever touching Stripe.
-- Drives adoption among casual chapters who currently use GroupMe.
-- Always-on free modules: chat, members (directory + invites), announcements, audit log, chapter settings.
+_Changed 2026-12-23 (Paul): this section was "Free tier (the wedge)", a free product for good with chat, members, announcements, the audit log and chapter settings._
 
-## Paid tier (Chapter Pro)
+## Paid tier (Frapp Pro)
 
-A per-chapter monthly subscription unlocks the ops integrations and AI:
+One plan for the whole chapter, with everything in it, Frapp Intelligence included. It is called Frapp Pro so another tier can be added later (Paul, 2026-12-23).
 
-- **$149 per chapter / month, USD, flat.** One price for the chapter regardless of member count — no per-seat component and no quantity tiers. This was the number the Signet site sold on its pricing section and in its JSON-LD offer. The waitlist site that replaced it on 2026-12-09 ([#6138](https://github.com/frapplive/Frapp/issues/6138)) shows no price: its only price-like claims are the founding offer, a first semester free for the first 25 chapters, and the referral's two free months on the Chapters page ([`spec/ui/landing/README.md`](../ui/landing/README.md)). When pricing returns to the site it states this number, and moving it then means moving the site in the same change.
+- **$39 a month, or $390 a year, per chapter, USD, flat.** One price however many members it has. The year costs ten months and covers all twelve, the summer included. A chapter paying monthly can take June and July off instead: no charge, chat only, and it comes back by itself on August 1. The site states the same numbers, and moving them means moving the site in the same change. _(Was $149 a month until 2026-12-22.)_
+- Frapp Intelligence past everyday use is an optional top-up whose price isn't set.
 - The flatness is load-bearing in the code, not only in the positioning: per-seat billing, quantity tiers and per-chapter price variation are code changes, not a different Stripe Price. Why: [`billing.md` § The chapter subscription](../behavior/billing.md#the-chapter-subscription).
-- Events with QR check-in, points ledger, dues invoicing / Stripe collection, custom workflows, exports/reports, backwork library, and the AI features (meeting transcription/summary, Q&A over chapter content).
-- **14-day trial, opened at checkout, once per chapter.** The trial begins when the chapter subscribes, not when it first activates a paid module — activation-triggered trials would need module-activation state that does not exist. A chapter that has already held a subscription is charged immediately on any later checkout. Stripe reports the window as `trialing`, which maps to `active`, so a trialing chapter is fully active to every permission gate. A card is collected up front; the first charge lands on day 15. Set by `subscription_data.trial_period_days` on the Checkout Session — Stripe's Price object has no writable trial field, so this cannot ride on `STRIPE_PRICE_ID`.
 - Disabling a paid module hides its slash commands and its dashboard page; data is preserved and restored on re-enable.
 
 ## Vocabulary-first
@@ -78,7 +78,7 @@ Officer changes (dues, modules, roles) post into a `#chapter-audit` system chann
 
 The first-officer flow is school search → chapter search → archetype confirm → invite members. A new officer types something like "Sigma Phi Epsilon @ UCLA" and the wizard autofills chapter identity (Greek letters, designation, school short, founded year, default colors) from a curated Greek-life directory. Target: under 90 seconds from signup to a chapter the officer can use, for a chapter that exists in the directory. Subsequent ops setup (enabling paid modules, configuring dues, setting workflows) is optional and surfaced as inline nudges rather than a mandatory gate.
 
-**The wizard finishes on `/billing`, not chat** (on chat while chapter billing is off for the beta, 2026-11-15). The target above used to read "to first chat message", which the wizard served literally; it no longer does. Why, and the store constraint that keeps checkout web-only, are owned by [`../behavior/onboarding.md`](../behavior/onboarding.md) § First-Officer Onboarding Wizard. It remains a landing rather than a gate, so the "inline nudges rather than a mandatory gate" rule above still holds. The paired `activation-first-chat-message` milestone in [`../behavior/observability.md`](../behavior/observability.md) is unchanged and still measures the first human message; expect it to trail signup by the time spent on checkout, which is the honest reading rather than a funnel regression. While chapter billing is off for the beta there is no checkout on the path, so it shouldn't trail.
+**The wizard finishes on chat.** A new chapter has everything and nothing to pay yet, so checkout is not on the path ([`billing.md` § What a chapter pays](../behavior/billing.md#what-a-chapter-pays)). The paired `activation-first-chat-message` milestone in [`../behavior/observability.md`](../behavior/observability.md) measures the first human message.
 
 ## Full chapter theming
 

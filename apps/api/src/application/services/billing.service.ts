@@ -44,6 +44,16 @@ import {
   UnavailableError,
 } from '#domain/errors/domain-error';
 
+/** What Plan and billing reads. */
+export type ChapterBillingStatus = Pick<
+  Chapter,
+  'subscription_status' | 'stripe_customer_id' | 'subscription_id'
+> & {
+  billing_start: NonNullable<Chapter['billing_start']> | null;
+  founding_number: number | null;
+  free_through: string | null;
+};
+
 export interface CreateCheckoutInput {
   chapterId: string;
   customerEmail: string;
@@ -140,7 +150,9 @@ export class BillingService {
     private readonly activation: ActivationService,
   ) {}
 
-  async getChapterBillingStatus(chapterId: string) {
+  async getChapterBillingStatus(
+    chapterId: string,
+  ): Promise<ChapterBillingStatus> {
     const chapter = await this.chapterRepo.findById(chapterId);
     if (!chapter) {
       throw new NotFoundError('Chapter not found');
@@ -150,6 +162,9 @@ export class BillingService {
       subscription_status: chapter.subscription_status,
       stripe_customer_id: chapter.stripe_customer_id,
       subscription_id: chapter.subscription_id,
+      billing_start: chapter.billing_start ?? null,
+      founding_number: chapter.founding_number ?? null,
+      free_through: chapter.free_through ?? null,
     };
   }
 

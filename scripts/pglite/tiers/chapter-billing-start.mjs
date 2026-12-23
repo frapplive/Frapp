@@ -1,0 +1,222 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { db, miss } from "../harness.mjs";
+
+// ─── What a chapter starts on (#8877) ───────────────────────────────────────
+//
+// `chapters_start_billing` gives each new chapter its terms. What each
+// scenario catches:
+// - the first 25 get the numbers 1 to 25, once each, and the next gets none
+//   and 30 days, so the offer can't run past 25;
+// - the count here is the one the apps print (`FOUNDING_CHAPTERS`);
+// - a chapter whose start failed gives its number back;
+// - a council and a synthetic chapter take no number and have nothing to pay;
+// - terms that contradict themselves are refused;
+// - the migration's own backfill numbers the chapter people use first, and
+//   gives a made-up one no number.
+//
+// The numbers are one pool for the whole database, so this tier runs inside a
+// transaction that starts by freeing every number, and rolls back.
+
+const scenarios = [];
+const check = (name, got, want) =>
+  scenarios.push({
+    name,
+    got: JSON.stringify(got),
+    want: JSON.stringify(want),
+  });
+const rows = async (sql, params = []) => (await db.query(sql, params)).rows;
+const TERMS = `billing_start, founding_number, free_through::text as free_through`;
+const start = async (name, columns = {}) => {
+  const keys = ["name", "university", ...Object.keys(columns)];
+  const values = [name, "Billing U", ...Object.values(columns)];
+  const [row] = await rows(
+    `insert into chapters (${keys.join(", ")})
+     values (${keys.map((_, i) => `$${i + 1}`).join(", ")})
+     returning id, ${TERMS}`,
+    values,
+  );
+  return row;
+};
+const refusal = async (columns) => {
+  await db.exec("savepoint refused");
+  try {
+    await start("Contradiction", columns);
+    return "accepted";
+  } catch (e) {
+    return /chapters_billing_start_terms/.test(String(e?.message))
+      ? "refused"
+      : String(e?.message);
+  } finally {
+    await db.exec("rollback to savepoint refused");
+  }
+};
+
+const constants = readFileSync(
+  new URL(
+    "../../../packages/validation/src/chapter-billing.ts",
+    import.meta.url,
+  ),
+  "utf8",
+);
+const FOUNDING = Number(/FOUNDING_CHAPTERS = (\d+)/.exec(constants)?.[1]);
+
+await db.exec("begin");
+try {
+  await db.exec(
+    `update chapters set billing_start = 'on_us', founding_number = null, free_through = null`,
+  );
+  const [{ day, founding_end, month_end }] = await rows(
+    `select d::text as day, greatest(date '2027-08-31', d + 30)::text as founding_end,
+            (d + 30)::text as month_end
+       from (select (now() at time zone 'America/New_York')::date as d) t`,
+  );
+  // The offer closes on its own date; past it this tier has only later
+  // chapters to check.
+  const open = day <= "2027-08-31";
+
+  const [school] = await rows(
+    `insert into schools (name, short_name) values ('Billing U', 'BU') returning id`,
+  );
+  const council = await start("A council", {
+    kind: "council",
+    council_type: "ifc",
+    council_school_id: school.id,
+    recruitment_model: "none",
+    org_archetype: "council",
+  });
+  check(
+    "a council has nothing to pay and takes no number",
+    [council.billing_start, council.founding_number, council.free_through],
+    ["on_us", null, null],
+  );
+  const walk = await start("A synthetic one", {
+    synthetic: true,
+    analytics_opt_out: true,
+  });
+  check(
+    "a synthetic chapter has nothing to pay and takes no number",
+    [walk.billing_start, walk.founding_number, walk.free_through],
+    ["on_us", null, null],
+  );
+
+  if (open) {
+    const first = [];
+    for (let i = 0; i < FOUNDING; i += 1)
+      first.push(await start(`Chapter ${i}`));
+    check(
+      "the first chapters are numbered in order, up to the count the apps print",
+      first.map((c) => c.founding_number),
+      Array.from({ length: FOUNDING }, (_, i) => i + 1),
+    );
+    check(
+      "a founding chapter is free through August 31, 2027",
+      [...new Set(first.map((c) => `${c.billing_start} ${c.free_through}`))],
+      [`founding ${founding_end}`],
+    );
+    const after = await start("One too many");
+    check(
+      "the next chapter gets 30 days and no number",
+      [after.billing_start, after.founding_number, after.free_through],
+      ["new", null, month_end],
+    );
+    await db.query(`delete from chapters where id = $1`, [first[2].id]);
+    check(
+      "a start that failed gives its number back",
+      (await start("Second try")).founding_number,
+      3,
+    );
+  }
+
+  check(
+    "a founding chapter without a number is refused",
+    await refusal({ billing_start: "founding", free_through: "2027-08-31" }),
+    "refused",
+  );
+  check(
+    "a chapter on us with an end date is refused",
+    await refusal({ billing_start: "on_us", free_through: "2027-08-31" }),
+    "refused",
+  );
+  check(
+    "terms nobody named are refused",
+    await refusal({ billing_start: "trial", free_through: "2027-08-31" }),
+    "refused",
+  );
+
+  // The backfill, run again as the migration has it, over two old chapters.
+  const dir = new URL("../../../supabase/migrations/", import.meta.url);
+  const file = readdirSync(dir).find((f) =>
+    f.endsWith("_chapter_billing_start.sql"),
+  );
+  const sql = readFileSync(new URL(file, dir), "utf8");
+  const backfill = sql.slice(
+    sql.indexOf("with ranked as ("),
+    sql.indexOf("-- The rules ---"),
+  );
+  await db.exec(`
+    delete from members where chapter_id in (select id from chapters where university = 'Billing U');
+    alter table chapters drop constraint chapters_billing_start_terms;
+    alter table chapters alter column billing_start drop not null;
+    update chapters set billing_start = 'on_us', founding_number = null, free_through = null;
+  `);
+  const madeUp = await start("Made up, and older");
+  const used = await start("In real use", {
+    stripe_customer_id: "cus_test8877",
+    subscription_id: "sub_test8877",
+  });
+  await db.exec(`
+    update chapters set billing_start = null, founding_number = null, free_through = null,
+           created_at = case when id = '${madeUp.id}' then now() - interval '1 year' else created_at end
+     where id in ('${madeUp.id}', '${used.id}');
+    with people as (
+      insert into users (supabase_auth_id, email, display_name)
+      select gen_random_uuid(), 'billing-' || n || '@example.test', 'Person ' || n
+        from generate_series(1, 6) n
+      returning id
+    ), numbered as (select id, row_number() over () as n from people)
+    insert into members (user_id, chapter_id)
+    select id, case when n = 1 then '${madeUp.id}'::uuid else '${used.id}'::uuid end from numbered;
+  `);
+  await db.exec(backfill);
+  const terms = async (id) =>
+    (
+      await rows(
+        `select ${TERMS}, stripe_customer_id, subscription_id from chapters where id = $1`,
+        [id],
+      )
+    )[0];
+  check(
+    "the backfill makes the chapter people use number 1, and clears its dead Stripe ids",
+    await terms(used.id),
+    {
+      billing_start: "founding",
+      founding_number: 1,
+      free_through: "2027-08-31",
+      stripe_customer_id: null,
+      subscription_id: null,
+    },
+  );
+  check(
+    "the backfill gives a chapter with one person no number",
+    (await terms(madeUp.id)).billing_start,
+    "on_us",
+  );
+} catch (e) {
+  miss();
+  console.log(
+    `MISS  the chapter billing tier ran (#8877)\n        ↳ ${String(e?.message ?? e).split("\n")[0]}`,
+  );
+} finally {
+  await db.exec("rollback");
+}
+
+for (const s of scenarios) {
+  if (s.got === s.want) {
+    console.log(`OK    ${s.name} (#8877)`);
+  } else {
+    miss();
+    console.log(
+      `MISS  ${s.name} (#8877)\n        ↳ expected ${s.want}, got ${s.got}`,
+    );
+  }
+}

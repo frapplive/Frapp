@@ -125,7 +125,7 @@ function PlanScreen({ plan, straight }: { plan: Plan; straight: boolean }) {
                   />
                 }
                 title={plan.name}
-                meta={[label, plan.meta].filter(Boolean).join(" · ")}
+                meta={plan.meta}
               />
             </Group>
             {/* A fact, not a row that looks pressable but does nothing

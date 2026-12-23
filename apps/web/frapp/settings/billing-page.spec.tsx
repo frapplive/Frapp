@@ -96,7 +96,10 @@ describe("Plan and billing", () => {
     setStatus("active");
     state.chapter.isPending = false;
     state.chapter.isError = false;
-    state.billing.data = { stripe_customer_id: "cus_1" };
+    state.billing.data = {
+      stripe_customer_id: "cus_1",
+      subscription_id: "sub_1",
+    };
     state.billing.isPending = false;
     state.billing.isSuccess = true;
     state.billing.isError = false;
@@ -231,14 +234,23 @@ describe("Plan and billing", () => {
     ).toBeNull();
   });
 
-  it("drops Manage in Stripe for a chapter Frapp turned on, and says so", () => {
-    state.billing.data = { stripe_customer_id: null };
+  it("shows a founding chapter its number and last free day, with nothing to manage", () => {
+    state.billing.data = {
+      stripe_customer_id: null,
+      subscription_id: null,
+      billing_start: "founding",
+      founding_number: 7,
+      free_through: "2099-08-31",
+    };
     render(<BillingPage />);
+    expect(screen.getByText("Founding chapter, 7 of 25")).toBeInTheDocument();
+    expect(screen.getByText("Free until August 31, 2099")).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Manage in Stripe" }),
     ).toBeNull();
-    expect(screen.getByText(/Turned on by Frapp/)).toBeInTheDocument();
-    expect(screen.getByText(/nothing to cancel in Stripe/)).toBeInTheDocument();
+    expect(
+      screen.getByText("There is no subscription to cancel."),
+    ).toBeInTheDocument();
   });
 
   it("offers a retry on a failed Stripe read only to a billing:view holder", () => {
