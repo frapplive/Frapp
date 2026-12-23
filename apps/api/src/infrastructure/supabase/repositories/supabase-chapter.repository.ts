@@ -14,12 +14,16 @@ import {
   type SubscriptionWebhookPatch,
 } from '#domain/repositories/chapter.repository.interface';
 import { Chapter } from '#domain/entities/chapter.entity';
+import type { SubscriptionTerms } from '#domain/adapters/billing.interface';
 import { SupabaseQueryError } from '../supabase-query-error';
 import { readOnceShared } from '../request-reads';
 import { sharedReadKeys } from '../shared-read-keys';
 import { fetchAllPages } from '../supabase.utils';
 import { chapterWasUsed } from './chapter-was-used';
 import { forgetRequestContext } from '../request-context-cache';
+
+/** Rows per page of the chapters with no Stripe subscription yet (#8877). */
+const AWAITING_SUBSCRIPTION_PAGE = 200;
 
 /**
  * Rows per page of the birthday sweep's chapter list (#4959), and of the
@@ -176,6 +180,23 @@ export class SupabaseChapterRepository implements IChapterRepository {
     return chapters;
   }
 
+  async findAwaitingSubscription(): Promise<Chapter[]> {
+    return fetchAllPages(
+      (from, to, withCount) =>
+        this.supabase
+          .from('chapters')
+          .select('*', withCount ? { count: 'exact' } : undefined)
+          .is('subscription_id', null)
+          .eq('subscription_status', 'active')
+          .in('billing_start', ['founding', 'new'])
+          .eq('synthetic', false)
+          .not('current_period_end', 'is', null)
+          .order('id', { ascending: true })
+          .range(from, to),
+      { pageSize: AWAITING_SUBSCRIPTION_PAGE },
+    );
+  }
+
   async findBySubscriptionId(subscriptionId: string): Promise<Chapter | null> {
     const { data, error } = await this.supabase
       .from('chapters')
@@ -202,26 +223,28 @@ export class SupabaseChapterRepository implements IChapterRepository {
     chapterId: string,
     subscriptionId: string,
     expectedSubscriptionId: string | null,
+    terms: Partial<SubscriptionTerms> = {},
   ): Promise<Chapter | null> {
     const patch: TablesUpdate<'chapters'> = {
+      ...terms,
       subscription_id: subscriptionId,
     };
 
     // Pin the stored id we read, plus refuse to steal a live subscription.
     // Two `.neq` filters rather than `NOT IN`: the tenant-scope harness (and
-    // PostgREST) AND them, and `incomplete`/`canceled` pass both. Same live
-    // pair `createCheckoutSession` refuses to reopen.
-    let query = this.supabase
+    // PostgREST) AND them, and `incomplete`/`canceled` pass both. A chapter
+    // that stores no id has none to steal, whatever its status (#8877).
+    const pinned = this.supabase
       .from('chapters')
       .update(patch)
-      .eq('id', chapterId)
-      .neq('subscription_status', 'active')
-      .neq('subscription_status', 'past_due');
-
-    query =
+      .eq('id', chapterId);
+    const query =
       expectedSubscriptionId === null
-        ? query.is('subscription_id', null)
-        : query.eq('subscription_id', expectedSubscriptionId);
+        ? pinned.is('subscription_id', null)
+        : pinned
+            .eq('subscription_id', expectedSubscriptionId)
+            .neq('subscription_status', 'active')
+            .neq('subscription_status', 'past_due');
 
     const { data, error } = await query.select('*');
     if (error) throw new SupabaseQueryError(error);

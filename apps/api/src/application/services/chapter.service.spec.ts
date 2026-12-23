@@ -143,6 +143,7 @@ describe('ChapterService', () => {
       findBySubscriptionId: jest.fn(),
       findByCustomerId: jest.fn(),
       claimSubscriptionId: jest.fn(),
+      findAwaitingSubscription: jest.fn(),
       updatePaletteIfSeedUnchanged: jest.fn(),
       findCouncilBySchoolAndType: jest.fn(),
       wasUsed: jest.fn().mockResolvedValue(false),
