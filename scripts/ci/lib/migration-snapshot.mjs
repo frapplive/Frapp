@@ -6,7 +6,7 @@
 // `migration-drift-gate.yml` runs on `pull_request`, and for a same-repository
 // PR GitHub runs the workflow definition from the PR's own head. So whatever
 // credential a PR job can read, any branch can read, by editing the workflow or
-// adding a new one. The three migration gates used to inject Infisical `prod`
+// adding a new one. The migration gates used to inject Infisical `prod`
 // for one thing: `GET /v1/projects/{ref}/database/migrations`. The account-level
 // Supabase token that answered it then also drove production.
 //
@@ -218,10 +218,8 @@ export function loadSnapshot(
 
 /**
  * `loadSnapshot` for the named environments of `.github/environments.json`,
- * which is what every gate wants: their refs, the snapshot's fetch stand-in, a
- * log line, and `capturedMs`, the moment the state was read. The drift gate's
- * grace clock runs from now, and `capturedMs` only words its report: whether a
- * Deploy staging run has overtaken the snapshot comes from the download action.
+ * which is what every gate wants: their refs, the snapshot's fetch stand-in and
+ * a log line.
  */
 export function openSnapshot(path, names, { nowMs = Date.now(), environments, readFile } = {}) {
   const refs = {};
@@ -238,7 +236,6 @@ export function openSnapshot(path, names, { nowMs = Date.now(), environments, re
   return {
     ...loaded,
     refs,
-    capturedMs: Date.parse(loaded.snapshot.capturedAt),
     description: describeSnapshot(loaded.snapshot, loaded.ageHours),
   };
 }

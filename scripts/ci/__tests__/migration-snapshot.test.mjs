@@ -33,7 +33,7 @@ const STAGING_APPLIED = [
 ];
 const PRODUCTION_APPLIED = [{ version: "00000000000000", name: "initial_schema" }];
 
-const quiet = { log: () => {}, error: () => {}, writeSummary: () => {}, sleepImpl: async () => {} };
+const quiet = { log: () => {}, error: () => {}, writeSummary: () => {} };
 
 function sample(overrides = {}) {
   return buildSnapshot({
@@ -341,7 +341,7 @@ test("a project with no token is an invocation error that names its variable", a
 
 // ── openSnapshot ────────────────────────────────────────────────────────────
 
-test("openSnapshot resolves refs by environment name and reports the capture time", () => {
+test("openSnapshot resolves refs by environment name and says when the state was captured", () => {
   const text = JSON.stringify(sample());
   const opened = openSnapshot("x.json", ["staging", "production"], {
     nowMs: NOW,
@@ -349,7 +349,6 @@ test("openSnapshot resolves refs by environment name and reports the capture tim
     readFile: () => text,
   });
   assert.deepEqual(opened.refs, { staging: STAGING_REF, production: PRODUCTION_REF });
-  assert.equal(opened.capturedMs, Date.parse("2026-09-23T10:00:00.000Z"));
   assert.match(opened.description, /captured 2026-09-23T10:00:00.000Z \(2\.0h old\)/);
 });
 
@@ -366,9 +365,8 @@ test("only the required gates off main wait on a stale snapshot", () => {
   // The download action's `on-stale: wait` polls for a post-deploy publish and
   // fails when its budget runs out. On a push to main that failure would be a
   // red REQUIRED check on a main commit, one validate-deploy-sha.mjs refuses
-  // to deploy and nothing re-runs. The wait would also hold main's
-  // non-cancellable concurrency group open. So push and dispatch runs, and the
-  // report-only drift job, must `use` the snapshot as it is.
+  // to deploy and nothing re-runs. So runs on main must `use` the snapshot as it
+  // is.
   const workflow = readFileSync(
     new URL("../../../.github/workflows/migration-drift-gate.yml", import.meta.url),
     "utf8",
@@ -379,7 +377,6 @@ test("only the required gates off main wait on a stale snapshot", () => {
   // Keyed on the ref, not the event: a dispatch on a PR's branch reports check
   // runs on the PR's head too, so it must wait like the pull_request run.
   assert.deepEqual(settings, [
-    "use",
     "${{ github.ref != 'refs/heads/main' && 'wait' || 'use' }}",
     "${{ github.ref != 'refs/heads/main' && 'wait' || 'use' }}",
   ]);

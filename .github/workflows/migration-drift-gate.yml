@@ -1,34 +1,28 @@
 name: Migration drift gate
 
-# Does staging actually hold every migration on `main`, and is anything this
-# change introduces out of order?
+# Will the migrations this change adds apply to the databases they are headed
+# for? Both jobs are REQUIRED checks:
 #
-# Two jobs, two postures, and the difference matters: `migration-order` is the
-# REQUIRED check, and `migration-drift` REPORTS ONLY. Drift was required once
-# and was demoted for the reason `scripts/ci/lib/required-checks.mjs` records --
-# it asserts something about main and staging that the PR in front of it
-# neither contains nor can change, which makes it a merge-freeze switch rather
-# than a gate.
+#   * `migration-order`: does one of them sort before a version staging or
+#     production has already applied? The CLI refuses that outright.
+#   * `migration-replay`: do they apply to a database rebuilt at production's
+#     state?
 #
-# The incident: two migrations merged to main and were never applied to
-# staging. Every workflow stayed green, because nothing in CI has ever asserted
-# anything about a deployed database — CI proves the code compiles and the tests
-# pass, and a database dozens of migrations behind is invisible to all of it.
-#
-# `check-migration-drift.yml` already detects this, but on a daily schedule and
-# by filing an issue. That is the right shape for a slow watchdog and the wrong
-# shape for a thing that must be impossible to miss: an issue has to be opened
-# to be read. This gate turns the same fact into a red X on every open PR --
-# visible without anyone opening anything, though since the demotion above it
-# no longer blocks the merge.
+# The name is older than that. The workflow began as `migration-drift`, a
+# report on whether staging held every migration on `main`. That job was demoted
+# from the required checks after #1373, because a pull request can neither
+# contain nor change its answer, and removed on 2026-12-23 (#2832). The daily
+# `check-migration-drift.yml` asks the same of staging and production and files
+# an issue. The name stays: `deploy-on-merge.yml`, `pr-base-sync.yml` and
+# `ci-wake.yml` listen for it.
 #
 # ── No secrets, like ci.yml (#2518) ─────────────────────────────────────────
 # Nothing in this workflow touches `secrets.*`, and nothing may. For a
 # same-repository pull request GitHub runs the workflow definitions from the
 # PR's own branch, so a secret any job here can read is a secret every branch
-# can read, by editing this file or adding a new one. All three jobs once
-# injected Infisical (`prod` for two of them) for a single Management API read,
-# and the account-level token behind it then also drove production.
+# can read, by editing this file or adding a new one. These jobs once injected
+# Infisical for a single Management API read, and the account-level token behind
+# it then also drove production.
 #
 # They now read the migration snapshot that `migration-snapshot.yml` publishes
 # from `main`, downloaded by `.github/actions/download-migration-snapshot` with
@@ -40,18 +34,13 @@ name: Migration drift gate
 # Deliberate, and the opposite of an oversight. A required check on a workflow
 # skipped by a workflow-level `paths:` filter never reports at all and sits
 # "Pending" forever, blocking every PR that does not touch those paths. (A
-# JOB-level `if:` is the safe form — a skipped job reports Success. The
-# fork guards these jobs carried until #2518 used that form for exactly this
-# reason; a job-level condition added later must too.)
+# JOB-level `if:` is the safe form — a skipped job reports Success.) So each job
+# always runs and decides for itself whether the change touches migrations.
 # https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks
 #
-# It is also correct on the merits: drift is a property of main and staging, not
-# of the PR's diff. A PR that touches no SQL is exactly as blocked by a
-# drifting staging as one that does — the schema its tests ran against is wrong
-# either way.
-#
-# Semantics live in scripts/ci/check-migration-drift-gate.mjs.
-# Unit tests: scripts/ci/__tests__/ (run via `npm run test:ci-scripts`).
+# Semantics: scripts/ci/check-migration-order.mjs and
+# scripts/ci/check-migration-replay.mjs. Unit tests: scripts/ci/__tests__/ (run
+# via `npm run test:ci-scripts`).
 
 on:
   pull_request:
@@ -62,9 +51,8 @@ on:
   # required, so they must report on the queue's test commit. `migration-replay`
   # measures against `merge_group.base_sha` as a PR is against its base;
   # `migration-order` against `main`'s tip, and the entry's own migrations
-  # against `merge_group.base_sha` as well (its job). `migration-drift` skips
-  # there: it reports on main and staging, which the PR already showed.
-  # Pinned by merge-queue-triggers.test.mjs.
+  # against `merge_group.base_sha` as well (its job). Pinned by
+  # merge-queue-triggers.test.mjs.
   merge_group:
     types: [checks_requested]
   # On demand, so `migration-replay`'s expensive path can be exercised without
@@ -90,11 +78,11 @@ permissions:
 
 concurrency:
   # Neither job here can leave anything half-done outside its own runner:
-  # `migration-drift` is a read-only assertion, and `migration-replay` writes
-  # only to the disposable Supabase stack it started on that runner, which is
-  # thrown away with it. Nothing in this workflow ever sends SQL to a deployed
-  # database, so a superseded PR run has no cleanup to do and no reason to
-  # finish, and main runs are safe to run side by side.
+  # `migration-order` only reads, and `migration-replay` writes only to the
+  # disposable Supabase stack it started on that runner, which is thrown away
+  # with it. Nothing in this workflow ever sends SQL to a deployed database, so a
+  # superseded PR run has no cleanup to do and no reason to finish, and main runs
+  # are safe to run side by side.
   #
   # On a PR ref the group is the ref, and a new push cancels the old run. On
   # main the group is the commit, so main runs never share one (2026-11-11).
@@ -116,70 +104,6 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  migration-drift:
-    # Report-only, and about main and staging rather than the change: a merge
-    # queue run would only repeat the PR's answer, or go red on a staging deploy
-    # in flight beside a queue that cannot act on it. A skipped job reports
-    # Success, and nothing requires this one anyway.
-    if: github.event_name != 'merge_group'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      # Reads the published migration snapshot (the download step below).
-      actions: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          # Full history: the gate dates each migration by when it landed on
-          # main, which a shallow clone cannot answer.
-          fetch-depth: 0
-
-      - name: Fetch main
-        run: git fetch --no-tags origin main:refs/remotes/origin/main
-
-      - name: Setup Node
-        uses: ./.github/actions/node-setup
-        with:
-          install: none
-
-      # Exports MIGRATION_SNAPSHOT, the downloaded file's path, and
-      # MIGRATION_SNAPSHOT_STAGING_DEPLOY. `use`: this job reports and does not
-      # gate, so it never waits on a publish. It still notices a lagging one: a
-      # migration past grace, read from a snapshot a Deploy staging run has
-      # overtaken, turns it red as `stale`, saying why. While that Deploy
-      # staging run is still landing (running, or its publish not in yet), a
-      # migration merged under DRIFT_GATE_DEPLOY_ALLOWANCE_MINUTES ago reads as
-      # `applying`: a warning, not a red X (2026-11-14).
-      - name: Download the migration snapshot
-        uses: ./.github/actions/download-migration-snapshot
-        with:
-          on-stale: use
-
-      # When each commit reached main. A merge queue commit is stamped when the
-      # queue built it, up to its whole CI run earlier, which used up the grace
-      # before any deploy could start (2026-12-10). Best-effort: without the
-      # file the gate dates by commit time, as before.
-      - name: Read when main's commits landed
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if ! gh api "repos/${GITHUB_REPOSITORY}/activity?ref=refs/heads/main&per_page=100" > "${RUNNER_TEMP}/main-landings.json"; then
-            echo "::warning::Could not read main's branch activity; dating migrations by commit time."
-            echo "[]" > "${RUNNER_TEMP}/main-landings.json"
-          fi
-          echo "DRIFT_GATE_LANDINGS=${RUNNER_TEMP}/main-landings.json" >> "$GITHUB_ENV"
-
-      - name: Check migration drift against staging
-        env:
-          # Staging's ref comes from .github/environments.json; its applied
-          # state from the snapshot.
-          DRIFT_GATE_MAIN_REF: refs/remotes/origin/main
-          DRIFT_GATE_GRACE_MINUTES: "30"
-          DRIFT_GATE_DEPLOY_ALLOWANCE_MINUTES: "90"
-        run: node scripts/ci/check-migration-drift-gate.mjs --snapshot "$MIGRATION_SNAPSHOT"
-
   # ── Production migration replay ─────────────────────────────────────────
   # REQUIRED check: do the migrations this PR adds actually apply to the
   # database they are about to be applied to?
@@ -208,10 +132,10 @@ jobs:
   # touches neither passes in seconds without starting Docker.
   migration-replay:
     runs-on: ubuntu-latest
-    # Off main this job can wait up to 25 minutes for the migration snapshot
-    # (`download-migration-snapshot`, `on-stale: wait`), then start a Supabase
-    # stack whose ghcr.io pulls retry with 6 minutes of backoff. 50 covers
-    # both with headroom; workflow-timeouts.test.mjs pins the wait (#3129).
+    # Off main this job can wait for the migration snapshot (`on-stale: wait`,
+    # whose budget is `download-migration-snapshot`'s WAIT_SECONDS), then start a
+    # Supabase stack whose ghcr.io pulls retry with 6 minutes of backoff. 50
+    # covers both with headroom; workflow-timeouts.test.mjs pins the wait (#3129).
     timeout-minutes: 50
     permissions:
       contents: read
@@ -296,8 +220,9 @@ jobs:
       # replays a recorded state instead.
       # `wait` on anything but main (a pull request, a merge queue entry, or a
       # dispatch on a PR's branch, whose checks land on the PR's head too), where
-      # the snapshot gates a merge. A push to main has already merged: waiting there would only
-      # risk a red required check on a main commit (see the action's header).
+      # the snapshot gates a merge. A push to main has already merged: waiting
+      # there would only risk a red required check on a main commit (see the
+      # action's header).
       - name: Download the migration snapshot
         if: steps.touched.outputs.run == 'true' && !inputs.replay_fixture
         uses: ./.github/actions/download-migration-snapshot
@@ -390,8 +315,8 @@ jobs:
   # #1373 replay from a recorded state): scripts/ci/__tests__/.
   migration-order:
     runs-on: ubuntu-latest
-    # Off main this job can wait up to 25 minutes for the migration snapshot
-    # (`on-stale: wait`); the check itself takes seconds (#3129).
+    # Off main this job can wait for the migration snapshot, as migration-replay
+    # above can; the check itself takes seconds (#3129).
     timeout-minutes: 35
     permissions:
       contents: read
@@ -526,7 +451,7 @@ jobs:
           # this step passes `on-stale: use`. It does NOT exercise this gate's
           # reading of the snapshot: head and base are both `main` on a dispatch
           # from main, so the script returns through its fast path before
-          # loading the file. The migration-drift job on the same dispatch
+          # loading the file. The migration-replay job on the same dispatch
           # does read and validate it.
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"

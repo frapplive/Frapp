@@ -9,11 +9,10 @@
 // Why only that workflow. A re-run keeps the original run's commit, which for a
 // pull request is GitHub's test merge with `main` as `main` stood then, so a
 // re-run of CI cannot pick up a fix that has since landed on `main`. The gate's
-// three jobs read state that is fresh at run time: the published migration
-// snapshot (staging's and production's applied migrations), and for
-// `migration-drift` also live `origin/main`. `migration-order` and
-// `migration-replay` still measure the PR against its frozen base, so a gate red
-// because that base is stale needs `npm run merge:main`, not a re-run. When a
+// jobs read state that is fresh at run time: the published migration snapshot
+// (staging's and production's applied migrations). They still measure the PR
+// against its frozen base, so a gate red because that base is stale needs
+// `npm run merge:main`, not a re-run. When a
 // deploy is stuck (a migration-order race, #4795, #5958), the gate goes red on
 // every PR and stays red after the deploy recovers, until each PR pushes again.
 //

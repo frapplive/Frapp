@@ -8,8 +8,8 @@
 
 /**
  * The dated log of what each hosted database was promoted to, and the ledger
- * `check:migration-safety` reads. Point a reader at procedure through the two
- * constants below, never through this one.
+ * `check:migration-safety` reads. Point a reader at procedure through
+ * DRIFT_AND_ORDERING or ROLLBACK_PLAYBOOK, never through this one.
  */
 export const PROMOTION_LOG = "docs/ops/database/promotion-log.md";
 
@@ -21,12 +21,9 @@ export const PROMOTION_LOG = "docs/ops/database/promotion-log.md";
  */
 export const MIGRATION_LEDGER_DIR = "docs/ops/database/migrations";
 
-/** How a migration reaches staging and production, and the checks around it. */
-export const PROMOTION_RUNBOOK = "docs/ops/database/promotion.md";
-
 /**
- * What `migration-order` and `migration-drift` judge, and the two recoveries a
- * red one can need: `--include-all`, and reconciling a foreign migration row.
+ * What the migration checks judge, and the two recoveries a red one can
+ * need: `--include-all`, and reconciling a foreign migration row.
  */
 export const DRIFT_AND_ORDERING = "docs/ops/database/drift-and-ordering.md";
 
