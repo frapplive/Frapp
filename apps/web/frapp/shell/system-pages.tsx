@@ -2,15 +2,14 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { LOADING_WORDS, NOT_FOUND_WORDS } from "@repo/validation";
-import { ConversationFrame } from "../chat/conversation-frame";
-import { MessagesFrame } from "../chat/messages-frame";
 import { HOME_PATH } from "../routes";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Group } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, Skeleton, SkeletonLine, SkeletonRow } from "../ui/states";
-import { CHAT_PATH, PLACE_PATHS, shellPageFor } from "./pages";
+import { PAGE_FRAMES } from "./page-frames";
+import { shellPageFor } from "./pages";
 
 /**
  * The new Frapp's system pages inside the shell (3H, #7693; boards
@@ -49,15 +48,15 @@ export function FrappNotFound() {
 /**
  * A page loading: its header is drawn at once, named for the page the
  * address belongs to when the shell knows it, and its body is the still
- * shape of its rows, so nothing jumps when they land. Each page's own
- * loading shape takes over once its code is in.
+ * shape of its rows, so nothing jumps when they land. A page with a loading shape of
+ * its own is drawn in it (`PAGE_FRAMES`), so its code landing changes
+ * nothing on screen.
  */
 export function FrappLoading() {
   const page = shellPageFor(usePathname());
   const title = page?.title;
-  // A conversation is messages from the bottom up, never a list of rows.
-  if (page?.path === CHAT_PATH) return <ConversationFrame />;
-  if (page?.path === PLACE_PATHS.messages) return <MessagesFrame />;
+  const Own = page ? PAGE_FRAMES[page.path] : undefined;
+  if (Own) return <Own />;
   return (
     <Pane>
       {title ? <PaneHeader title={title} /> : null}

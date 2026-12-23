@@ -1,5 +1,6 @@
 "use client";
 
+import { ResourcesBars } from "./resources-bars";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useDeferredValue, useEffect, useState, type ReactNode } from "react";
 import {
@@ -45,7 +46,7 @@ import { FilterButton, PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { ViewSwitch } from "../ui/segments";
 import { LinkButton } from "../ui/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine, ErrorCard } from "../ui/states";
 import { S } from "../ui/symbol";
 import { BackworkCleanupPane } from "./backwork/backwork-cleanup";
 import { BackworkView } from "./backwork/backwork-view";
@@ -338,13 +339,7 @@ export function ResourcesPage() {
       />
     );
   } else if (!data.index) {
-    body = (
-      <Skeleton label={RESOURCES_WORDS.loading}>
-        <SkeletonRow lead="thing" />
-        <SkeletonRow lead="thing" />
-        <SkeletonRow lead="thing" />
-      </Skeleton>
-    );
+    body = <ResourcesBars />;
   } else if (place === null) {
     body = (
       <EmptyLine

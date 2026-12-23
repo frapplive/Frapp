@@ -6,6 +6,7 @@ import {
   tidyNickname,
 } from "@repo/validation";
 import { errorCopy } from "./error-copy";
+import { onFirstTry } from "./first-try";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 
 /** The viewer's own nickname read, per chapter (#8231). */
@@ -74,6 +75,8 @@ export function useOwnNicknameRow(options?: { enabled?: boolean }) {
   const value = read.data?.nickname ?? null;
   return {
     shown: read.data?.enabled === true,
+    /** Whether the chapter shows nicknames is still being read. */
+    coming: onFirstTry(read),
     label: NICKNAME_COPY.label,
     value,
     pending: set.isPending,

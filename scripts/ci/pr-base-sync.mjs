@@ -33,7 +33,7 @@
 //      — every open PR would otherwise receive the same comment saying the same
 //      thing, up to MAX_PRS of them per merge to main. That is the noise this
 //      watchdog exists to prevent, so the token case raises ONE alert issue
-//      instead (the deploy-alert.mjs / staging-conformance.mjs pattern) and
+//      instead (the deploy-alert.mjs pattern) and
 //      clears the stale per-PR comments. A later sweep that actually updates a
 //      branch closes it.
 //

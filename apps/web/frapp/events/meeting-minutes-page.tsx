@@ -25,13 +25,8 @@ import type { MenuEntry } from "../ui/menu";
 import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { Tabs } from "../ui/segments";
-import {
-  EmptyLine,
-  ErrorCard,
-  Skeleton,
-  SkeletonLine,
-  SkeletonRow,
-} from "../ui/states";
+import { EmptyLine, ErrorCard } from "../ui/states";
+import { RecordBars } from "../ui/record-bars";
 import { minutesTabPanels } from "./minutes-tabs";
 import {
   SuggestedTaskCard,
@@ -150,12 +145,7 @@ export function MeetingMinutesPage({ meetingId }: { meetingId: string }) {
             onRetry={minutes.retry}
           />
         ) : (
-          <Skeleton label={MINUTES_PAGE_COPY.loading}>
-            <SkeletonLine />
-            <SkeletonLine />
-            <SkeletonRow />
-            <SkeletonRow />
-          </Skeleton>
+          <RecordBars label={MINUTES_PAGE_COPY.loading} />
         )}
       </PaneBody>
       {minutesMenu.dialogs}

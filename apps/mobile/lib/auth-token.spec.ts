@@ -1,56 +1,58 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const store = new Map<string, string>();
-
-vi.mock("./secure-store", () => ({
-  getItemAsync: vi.fn(async (key: string) => store.get(key) ?? null),
-  setItemAsync: vi.fn(async (key: string, value: string) => {
-    store.set(key, value);
-  }),
-  deleteItemAsync: vi.fn(async (key: string) => {
-    store.delete(key);
-  }),
+const saved = vi.hoisted(() => ({
+  read: vi.fn(async (): Promise<unknown> => null),
 }));
+vi.mock("./supabase", () => ({
+  getSupabaseClient: () => ({}),
+  readPersistedSession: saved.read,
+}));
+const deleteItemAsync = vi.hoisted(() => vi.fn(async () => undefined));
+vi.mock("./secure-store", () => ({ deleteItemAsync }));
 
-const {
-  clearAuthToken,
-  readAuthToken,
-  writeAuthToken,
-} = await import("./auth-token");
+/** The module as a launch starts it: nobody known to be signed in or out. */
+async function launch() {
+  vi.resetModules();
+  return import("./auth-token");
+}
 
-describe("auth-token memory vs SecureStore", () => {
-  beforeEach(async () => {
-    store.clear();
-    await clearAuthToken();
+describe("auth-token", () => {
+  beforeEach(() => {
+    saved.read.mockReset().mockResolvedValue({ access_token: "saved" });
   });
 
-  afterEach(() => {
-    vi.clearAllMocks();
+  it("answers with the saved session's token until the provider knows", async () => {
+    const { readAuthToken, setAuthToken } = await launch();
+    await expect(readAuthToken()).resolves.toBe("saved");
+    setAuthToken("current");
+    await expect(readAuthToken()).resolves.toBe("current");
   });
 
-  it("returns the in-process token before SecureStore finishes", async () => {
-    const SecureStore = await import("./secure-store");
-    let release: () => void = () => {};
-    vi.mocked(SecureStore.setItemAsync).mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          release = () => resolve();
-        }),
-    );
-
-    const write = writeAuthToken("access-token-b");
-    await expect(readAuthToken()).resolves.toBe("access-token-b");
-    release();
-    await write;
-  });
-
-  it("does not send the previous token after clear, even if delete fails", async () => {
-    await writeAuthToken("access-token-a");
-    const SecureStore = await import("./secure-store");
-    vi.mocked(SecureStore.deleteItemAsync).mockRejectedValueOnce(
-      new Error("keystore down"),
-    );
-    await clearAuthToken();
+  it("never answers with the saved token after a sign-out", async () => {
+    const { readAuthToken, setAuthToken } = await launch();
+    setAuthToken(null);
     await expect(readAuthToken()).resolves.toBeNull();
+  });
+
+  it("answers with the provider's token when it lands during the read", async () => {
+    const { readAuthToken, setAuthToken } = await launch();
+    const reading = readAuthToken();
+    setAuthToken("next member");
+    await expect(reading).resolves.toBe("next member");
+  });
+
+  it("tells every listener, one that leaves as it is told included", async () => {
+    const { setAuthToken, subscribeToAuthToken } = await launch();
+    const second = vi.fn();
+    const leave = subscribeToAuthToken(() => leave());
+    subscribeToAuthToken(second);
+    setAuthToken("a");
+    expect(second).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't fail the launch when the old copy can't be deleted", async () => {
+    const { deleteOldTokenCopy } = await launch();
+    deleteItemAsync.mockRejectedValueOnce(new Error("locked"));
+    await expect(deleteOldTokenCopy()).resolves.toBeUndefined();
   });
 });

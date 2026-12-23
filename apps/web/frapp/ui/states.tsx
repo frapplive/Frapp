@@ -157,24 +157,117 @@ export function SkeletonLine({
   );
 }
 
-/** A face that is loading. */
-export function SkeletonFace() {
+/** A face that is loading: a row's, a member's card's or your Profile's. */
+export function SkeletonFace({
+  size = "medium",
+}: {
+  size?: keyof typeof SKELETON_FACE_CLASSES;
+}) {
   return (
     <span
       aria-hidden="true"
-      className="fr:block fr:size-face-medium fr:shrink-0 fr:rounded-full fr:bg-fill-active"
+      className={cn(
+        "fr:block fr:shrink-0 fr:rounded-full fr:bg-fill-active",
+        SKELETON_FACE_CLASSES[size],
+      )}
     />
   );
 }
 
-/** A row that is loading: its lead's shape, its title and its meta line. */
+const SKELETON_FACE_CLASSES = {
+  small: "fr:size-face-small",
+  medium: "fr:size-face-medium",
+  card: "fr:size-face-card",
+  portrait: "fr:size-face-portrait",
+} as const;
+
+/** One bar in the middle of a line of words, holding that line's height. */
+export function SkeletonWords({
+  width,
+  size = "title",
+}: {
+  width?: keyof typeof SKELETON_WIDTH_CLASSES;
+  size?: keyof typeof SKELETON_WORDS_CLASSES;
+}) {
+  return (
+    <span
+      className={cn(
+        "fr:flex fr:h-lh fr:items-center",
+        SKELETON_WORDS_CLASSES[size],
+      )}
+    >
+      <SkeletonLine
+        width={width}
+        size={size === "meta" || size === "label" ? "meta" : "title"}
+        className={size === "display" ? "fr:h-5" : undefined}
+      />
+    </span>
+  );
+}
+
+const SKELETON_WORDS_CLASSES = {
+  display: "fr:text-display",
+  heading: "fr:text-title",
+  title: "fr:text-body",
+  label: "fr:text-label",
+  meta: "fr:text-meta",
+} as const;
+
+/** The head of one record that is loading (an event's, a task's): what it is, its name large, when, and a quiet line. */
+export function SkeletonHead() {
+  return (
+    <div aria-hidden="true" className="fr:flex fr:flex-col fr:gap-1">
+      <SkeletonWords size="label" width="short" />
+      <SkeletonWords size="display" width="long" />
+      <SkeletonWords width="medium" />
+      <SkeletonWords size="label" width="short" />
+    </div>
+  );
+}
+
+/** A control that is loading: a switch, a picker, a search field. */
+export function SkeletonControl({
+  size = "base",
+  className,
+}: {
+  size?: "large" | "base" | "small" | "chip";
+  /** Its width. */
+  className: string;
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "fr:block fr:shrink-0 fr:rounded-button fr:bg-fill-hover",
+        SKELETON_CONTROL_CLASSES[size],
+        className,
+      )}
+    />
+  );
+}
+
+const SKELETON_CONTROL_CLASSES = {
+  large: "fr:h-control-large",
+  base: "fr:h-control",
+  small: "fr:h-control-small",
+  chip: "fr:h-chip",
+} as const;
+
+/**
+ * A row that is loading: its lead's shape, its title and its meta line, at
+ * the height of the `Row` it becomes.
+ */
 export function SkeletonRow({
   lead = "person",
   size = "base",
+  meta = size === "base",
   width = "medium",
 }: {
-  lead?: "person" | "thing" | "none";
+  /** `time` is a day's row (`TimeRow`), `circle` a task's. */
+  lead?: "person" | "thing" | "time" | "circle" | "none";
   size?: "base" | "compact";
+  /** Whether that row has a line under its title. */
+  meta?: boolean;
   width?: keyof typeof SKELETON_WIDTH_CLASSES;
 }) {
   return (
@@ -183,18 +276,38 @@ export function SkeletonRow({
       aria-hidden="true"
       className={cn(
         "fr:flex fr:items-center fr:gap-3.5 fr:border-t fr:border-line fr:px-control-inset fr:first:border-t-0",
-        size === "base" ? "fr:h-row" : "fr:h-row-compact",
+        size === "base"
+          ? "fr:min-h-row fr:py-2"
+          : "fr:min-h-row-compact fr:py-1",
       )}
     >
       {lead === "none" ? null : lead === "person" ? (
         <SkeletonFace />
+      ) : lead === "time" ? (
+        <span className="fr:block fr:w-time-column fr:shrink-0">
+          <SkeletonLine width="long" />
+        </span>
+      ) : lead === "circle" ? (
+        <span className="fr:block fr:size-icon fr:shrink-0 fr:rounded-full fr:border-2 fr:border-fill-active" />
       ) : (
         <span className="fr:block fr:size-face-medium fr:shrink-0 fr:rounded-tile fr:bg-fill-active" />
       )}
-      <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:gap-2">
-        <SkeletonLine width={width} />
-        {size === "base" ? <SkeletonLine width="short" size="meta" /> : null}
+      <div className="fr:min-w-0 fr:flex-1">
+        <SkeletonWords width={width} />
+        {meta ? <SkeletonWords width="short" size="meta" /> : null}
       </div>
+    </div>
+  );
+}
+
+/** A section's title that is loading, in `SectionHeader`'s own height. */
+export function SkeletonHeading() {
+  return (
+    <div
+      aria-hidden="true"
+      className="fr:flex fr:min-h-control-small fr:items-center"
+    >
+      <SkeletonLine width="short" />
     </div>
   );
 }

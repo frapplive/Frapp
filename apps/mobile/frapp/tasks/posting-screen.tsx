@@ -23,18 +23,13 @@ import {
 } from "../shell/places";
 import { color, size, space, text } from "../theme";
 import { Button } from "../ui/button";
+import { RecordBars } from "../ui/record-bars";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import {
-  EmptyLine,
-  ErrorCard,
-  Skeleton,
-  SkeletonLine,
-  SkeletonRow,
-} from "../ui/states";
+import { EmptyLine, ErrorCard } from "../ui/states";
 import { tellAs, toast } from "../ui/toast";
 import { ConfirmStep } from "./task-sheets";
 import { TaskHeadView } from "./task-head";
@@ -160,15 +155,7 @@ function PostingScreenBody({
 }) {
   switch (page.status) {
     case "loading":
-      return (
-        <View style={styles.inset}>
-          <Skeleton label={POSTING_PAGE_WORDS.loading}>
-            <SkeletonLine />
-            <SkeletonLine />
-            <SkeletonRow />
-          </Skeleton>
-        </View>
-      );
+      return <RecordBars label={POSTING_PAGE_WORDS.loading} />;
     case "gone":
       return (
         <View style={[styles.inset, styles.gone]}>

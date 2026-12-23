@@ -707,7 +707,8 @@ try {
           ('public.interest_form_school_for(uuid, text)'),
           ('public.replace_interest_form(uuid, text, uuid)'),
           ('public.preview_interest_form_withdrawal(text)'),
-          ('public.withdraw_interest_form(text, text)')
+          ('public.withdraw_interest_form(text, text)'),
+          ('public.delete_recruitment_information(uuid[], text, uuid)')
         ) as f(name)
        where r.rolname in ('anon', 'authenticated')
          and has_function_privilege(r.rolname, f.name, 'execute')`)

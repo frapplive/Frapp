@@ -48,8 +48,10 @@ To run it, start the API on the demo seed (CI uses `scripts/ci/demo-stack.sh`) a
 
 ```bash
 PLAYWRIGHT_BASE_URL=http://localhost:3000 APP_WALK=1 npx playwright test app-walk
-PLAYWRIGHT_BASE_URL=http://localhost:3000 FLOOR_SIGN_IN=1 npx playwright test responsive-floor document-fit nav-fit composer-width
+PLAYWRIGHT_BASE_URL=http://localhost:3000 FLOOR_SIGN_IN=1 npx playwright test responsive-floor document-fit nav-fit composer-width holds-still
 ```
+
+`holds-still` opens twelve pages with their API reads landing apart and fails when something already drawn moves (#7607). It names what moved. To fix it, hold the place of what landed above.
 
 A new screen is walked only once you add it to the lists in `tests/visual/app-walk.spec.ts`. A green walk says nothing about the phone app, wrong content on a screen that loads, a break that needs several steps, or a fault that a retry hides.
 

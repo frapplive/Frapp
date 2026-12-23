@@ -84,7 +84,7 @@ The list of jobs and how to watch them: [`api-process.md` § In-process schedule
 
 - The app's screens are in `apps/mobile/frapp/`. Dark only (`userInterfaceStyle` in `app.json`).
 - It keeps no active chapter of its own. It reads the chapter from the token: [`multi-tenancy.md`](../behavior/multi-tenancy.md).
-- The session is kept in the keychain in pieces, because one entry can't hold it whole.
+- One module owns the saved session, `lib/session-store.ts`. The app answers from memory, and the keychain holds the session in pieces, because one entry can't hold it whole. The pieces keep the layout older builds wrote: a phone can run older JavaScript again, and it has to find the session.
 - Building, updating over the air and testing: [`docs/mobile/`](../../docs/mobile/) and [`mobile.md`](../../docs/ops/deployment/mobile.md).
 
 ### 3.4 Landing (`apps/landing`)

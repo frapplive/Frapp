@@ -270,9 +270,8 @@ Three consequences worth carrying:
   no secret is needed, because `/health` answers `200` without a working database ([Health Check](api-process.md#health-check)). Read the
   count off that array rather than from here: a total typed into prose has no mechanism to keep it
   true, and this sentence has already been wrong once for that reason.
-- **A refused cache write doesn't fail the job.** The build exports its layers to the GitHub
-  Actions cache with `ignore-error=true`, so a write GitHub refuses after a good build is a warning
-  (#6823: one dropped #6819 from the merge queue). A failed build still fails the step.
+- **It builds from nothing every time.** Keeping the layers in the GitHub Actions cache took over two
+  minutes a run to save, and on 2026-12-22 only 5 builds in 99 found them (#8796).
 
 **What this gate can't see:** the deploy job's own build of the merged commit, and whether that revision starts on Cloud Run with the real secrets. `deploy-staging.yml` builds and deploys after the merge and checks the new revision before it takes traffic ([Deploy verification](#deploy-verification)), and alerts when it fails. It can't gate a merge, because it runs after one; building the same Dockerfile here is what can. (Until #5228 that build was Render's.)
 

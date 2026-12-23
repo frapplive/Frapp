@@ -8,6 +8,7 @@ import {
   logHoursBody,
   logHoursUnmet,
   pointsRecord,
+  ownProfileComing,
   profileFigures,
   profileDoorFor,
   profileDoorOf,
@@ -437,5 +438,50 @@ describe("the numbers under your name (Paul, 2026-12-14)", () => {
         hours: { on: true, standing: undefined },
       }),
     ).toEqual({ points: null, hours: null, study: null });
+  });
+});
+
+describe("ownProfileComing (#7607)", () => {
+  const read = (fetchStatus: "fetching" | "paused", failureCount = 0) => ({
+    data: undefined,
+    errorUpdateCount: 0,
+    failureCount,
+    fetchStatus,
+  });
+  const out = read("fetching");
+  const offline = read("paused");
+  const landed = { coming: false };
+  const at = (patch: Partial<Parameters<typeof ownProfileComing>[0]> = {}) =>
+    ownProfileComing({
+      modules: "ready",
+      points: offline,
+      standing: offline,
+      directory: landed,
+      member: offline,
+      details: landed,
+      ...patch,
+    });
+
+  it("holds the numbers together, and the card's rows together", () => {
+    expect(at()).toEqual({ figuresComing: false, cardComing: false });
+    for (const patch of [
+      { modules: "loading" },
+      { points: out },
+      { standing: out },
+    ])
+      expect(at(patch)).toEqual({ figuresComing: true, cardComing: false });
+    for (const patch of [
+      { directory: { coming: true } },
+      { member: out },
+      { details: { coming: true } },
+    ])
+      expect(at(patch)).toEqual({ figuresComing: false, cardComing: true });
+  });
+
+  it("holds nothing for a read that failed once", () => {
+    const retrying = read("fetching", 1);
+    expect(
+      at({ points: retrying, standing: retrying, member: retrying }),
+    ).toEqual({ figuresComing: false, cardComing: false });
   });
 });

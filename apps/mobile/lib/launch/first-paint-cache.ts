@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { QueryClient } from "@tanstack/react-query";
-import { emptyCache, mergeServerRows } from "@repo/chat-core/cache";
+import { emptyCache, mergeKeptTail } from "@repo/chat-core/cache";
 import {
   FIRST_CHUNK_CHANNEL_LIMIT,
   FIRST_CHUNK_MAX_AGE_MS,
@@ -12,10 +12,11 @@ import {
   chatMessagesKey,
   type ChannelCache,
   type RawChatMessage,
+  type RawChatMessageAction,
 } from "@repo/chat-core/types";
 import { CHANNEL_LIST_KEY } from "@repo/hooks";
 import {
-  type KEPT_OPEN_PART,
+  type KeptOwnPart,
   type KeptShellPartName,
 } from "@repo/hooks/kept-shell";
 import {
@@ -23,7 +24,7 @@ import {
   keptChatBackgroundEntries,
   type KeptChatBackground,
 } from "@repo/hooks/kept-chat-backgrounds";
-import { sessionStorageAdapter } from "@/lib/supabase";
+import { sessionStore } from "@/lib/session-store";
 import { CHANNEL_MESSAGES_GC_TIME } from "@repo/chat-core/channel-cache-life";
 import { holdBlockFloor } from "./kept-block-floor";
 
@@ -52,7 +53,7 @@ import { holdBlockFloor } from "./kept-block-floor";
  * ## What it holds
  *
  * - **`/v1/users/me`, whole, in the keychain** (SecureStore, through the
- *   session's own chunked adapter). Web keeps only the viewer's `users.id`
+ *   session's own store, `lib/session-store.ts`). Web keeps only the viewer's `users.id`
  *   and never seeds `["user","me"]`, because a partial profile there would be
  *   a worse bug than a slow one; the phone's chat runtime, chat home's launch
  *   jump and the thread all read `users.id` through `["user","me"]`
@@ -64,7 +65,7 @@ import { holdBlockFloor } from "./kept-block-floor";
  * - **The channel list** (`["channels"]`), exactly as the query holds it.
  * - **Message tails**: the newest confirmed rows of the last few channels the
  *   member opened, in the wire shape at {@link TAIL_ROW_FORMAT}, rehydrated
- *   through `mergeServerRows`.
+ *   through `mergeKeptTail`.
  * - **Each recently opened channel's background**: its paint key (never a
  *   signed photo address), for a conversation opened before the channel list
  *   (#8037, `@repo/hooks/kept-chat-backgrounds`). Never seeded into a query;
@@ -107,7 +108,7 @@ type ScopedPart =
   | "tails"
   | "backgrounds"
   | KeptShellPartName
-  | typeof KEPT_OPEN_PART;
+  | KeptOwnPart;
 
 export interface KeptAnswer<T> {
   cachedAt: number;
@@ -119,6 +120,8 @@ export interface KeptTail {
   cachedAt: number;
   rowFormat: number;
   rows: RawChatMessage[];
+  /** What was on those rows; absent from a tail an older build wrote. */
+  actions?: RawChatMessageAction[];
 }
 
 export interface FirstPaint {
@@ -255,7 +258,7 @@ export async function readFirstPaint(
   try {
     const parts: ScopedPart[] = ["channels", "blocks", "tails", "backgrounds"];
     const [me, rows] = await Promise.all([
-      sessionStorageAdapter.getItem(ME_KEY),
+      sessionStore.getItem(ME_KEY),
       AsyncStorage.multiGet(
         parts.map((part) => firstPaintKey(userId, chapterId, part)),
       ),
@@ -309,7 +312,7 @@ export function writeKeptMe(
   cachedAt: number,
 ): void {
   write(writeGeneration, async () =>
-    sessionStorageAdapter.setItem(
+    sessionStore.setItem(
       ME_KEY,
       JSON.stringify({
         format: FIRST_PAINT_FORMAT,
@@ -460,7 +463,7 @@ export function seedFirstPaint(
     seedQuery(
       queryClient,
       key,
-      mergeServerRows(existing ?? emptyCache(), tail.rows),
+      mergeKeptTail(existing ?? emptyCache(), tail),
       tail.cachedAt,
     );
   }
@@ -476,7 +479,7 @@ export function forgetFirstPaint(): void {
   holdBlockFloor(null);
   forgetKeptChatBackgrounds();
   void Promise.resolve()
-    .then(() => sessionStorageAdapter.removeItem(ME_KEY))
+    .then(() => sessionStore.removeItem(ME_KEY))
     .catch(() => undefined);
   void Promise.resolve()
     .then(() => AsyncStorage.getAllKeys())

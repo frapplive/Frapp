@@ -54,6 +54,11 @@ export function useChannelMemberGroups(channelId: string, query: string) {
     names,
     rows,
     groups,
-    searchable: rows.length > MEMBER_SEARCH_THRESHOLD,
+    // Until the readers are in, by the chapter's size: most channels are
+    // everyone's, so the search's place is held for them, and held too while
+    // that size isn't known.
+    searchable: members.data
+      ? rows.length > MEMBER_SEARCH_THRESHOLD
+      : names.isPending || Object.keys(byId).length > MEMBER_SEARCH_THRESHOLD,
   };
 }

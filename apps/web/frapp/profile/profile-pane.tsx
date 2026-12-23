@@ -1,5 +1,6 @@
 "use client";
 
+import { CardBars, ProfileBars } from "./profile-bars";
 import { useState, type ReactElement } from "react";
 import {
   useActivityStanding,
@@ -19,6 +20,7 @@ import {
   type OwnFact,
 } from "@repo/hooks/own-profile";
 import {
+  ownProfileComing,
   profileFigures,
   profileTabs,
   type ProfileDoor,
@@ -35,7 +37,7 @@ import { type MenuEntry } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Group } from "../ui/row";
-import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "../ui/states";
 import { cn } from "../ui/cn";
 import { EditProfile, useHasOwnProfileDraft } from "./edit-profile";
 import { HoursTab, ServiceEntryPane } from "./hours-tab";
@@ -96,7 +98,8 @@ export function ProfilePane({
   const words = usePointWords();
   const me = useCurrentUser();
   const profile = ownProfileOf(me.data);
-  const member = useMemberByUserId(profile?.id ?? "").data;
+  const memberRead = useMemberByUserId(profile?.id ?? "");
+  const member = memberRead.data;
   // A draft kept from an earlier visit opens Edit again (R9bDraft).
   const draftWaiting = useHasOwnProfileDraft();
   const [editing, setEditing] = useState<{ focus: string | null } | null>(() =>
@@ -123,6 +126,14 @@ export function ProfilePane({
   // the page it opens never disagree.
   const pointsRead = useMyPoints("semester", undefined, { enabled: pointsOn });
   const standing = useActivityStanding({ enabled: hoursOn });
+  const { figuresComing, cardComing } = ownProfileComing({
+    modules: modules.status,
+    points: pointsRead,
+    standing,
+    directory: dir,
+    member: memberRead,
+    details,
+  });
 
   if (!profile) {
     return (
@@ -137,10 +148,7 @@ export function ProfilePane({
           {me.isError ? (
             <EmptyLine>{WORDS.loadFailed}</EmptyLine>
           ) : (
-            <Skeleton label={WORDS.loading}>
-              <SkeletonRow lead="person" />
-              <SkeletonRow lead="none" />
-            </Skeleton>
+            <ProfileBars />
           )}
         </PaneBody>
       </Pane>
@@ -278,6 +286,7 @@ export function ProfilePane({
           photoUrl={profile.photoUrl}
           photoEntries={photo.entries(Boolean(profile.photoUrl))}
           onCustomStatus={() => setAsking("status")}
+          figuresComing={figuresComing}
           figures={[
             ...(figures.points
               ? [{ figure: figures.points, onOpen: () => pickTab("points") }]
@@ -300,15 +309,19 @@ export function ProfilePane({
               : []),
           ]}
         />
-        <Card
-          bio={profile.bio}
-          roles={roles}
-          canAddRole={Boolean(addRole)}
-          onRoles={() => setAsking("roles")}
-          facts={facts}
-          onEdit={(focus) => setEditing({ focus })}
-          details={details.rows}
-        />
+        {cardComing ? (
+          <CardBars />
+        ) : (
+          <Card
+            bio={profile.bio}
+            roles={roles}
+            canAddRole={Boolean(addRole)}
+            onRoles={() => setAsking("roles")}
+            facts={facts}
+            onEdit={(focus) => setEditing({ focus })}
+            details={details.rows}
+          />
+        )}
       </PaneBody>
       {photo.input}
       {details.editors}

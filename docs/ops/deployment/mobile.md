@@ -853,11 +853,6 @@ and an invite link opened on a phone then walks the tester from getting the app 
 invite in it
 ([`spec/behavior/onboarding.md` § Invite Token Rules](../../../spec/behavior/onboarding.md#invite-token-rules)).
 
-**Phones left on an old runtime (#6487).** Staging's automatic minimum for Frapp Staging (`stagingFloor`
-in `apps/api/src/domain/utils/staging-floor.ts`) reads the runtime and builds the removed workflow
-recorded in `staging_app_runtime` and `staging_app_builds`. Nothing writes them now, so it answers
-from the last record.
-
 ### 6.9 Production testers: Play closed test and TestFlight beta
 
 How the store app (`live.frapp.mobile`, App Store `ascAppId` 6812025642) takes testers

@@ -2,7 +2,11 @@ import { useEffect } from "react";
 import { hashKey, useQueryClient, type Query } from "@tanstack/react-query";
 import { statusOf } from "@repo/api-sdk";
 import { selectMessages } from "@repo/chat-core/cache";
-import { TAIL_ROW_FORMAT, toCacheableRows } from "@repo/chat-core/first-chunk";
+import {
+  TAIL_ROW_FORMAT,
+  toCacheableActions,
+  toCacheableRows,
+} from "@repo/chat-core/first-chunk";
 import {
   chatMessagesChannelId,
   chatMessagesKey,
@@ -137,11 +141,13 @@ export function useFirstPaintCacheRuntime(): void {
         const cache = queryClient.getQueryData<ChannelCache>(
           chatMessagesKey(channelId),
         );
-        const rows = toCacheableRows(selectMessages(cache));
+        const messages = selectMessages(cache);
+        const rows = toCacheableRows(messages);
         if (rows.length > 0) {
           tails = withTail(tails, {
             channelId,
             rows,
+            actions: toCacheableActions(messages),
             cachedAt: now,
             rowFormat: TAIL_ROW_FORMAT,
           });

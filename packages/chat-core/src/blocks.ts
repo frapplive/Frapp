@@ -53,6 +53,7 @@ import {
   chatThreadKey,
   chatThreadRepliesIds,
   chatThreadRepliesKey,
+  emojiFromActionType,
   type ChannelCache,
   type ChatMessage,
   type ForwardedFrom,
@@ -415,6 +416,28 @@ export function visibleReactions(
     if (shown.length > 0) visible[actionType] = shown;
   }
   return hidden ? visible : reactions;
+}
+
+/**
+ * How many reaction chips `visibleReactions` holds back only because the block
+ * list is still loading: a row draws that many bars, so its chips land in
+ * place instead of pushing the rows under it. Says how many, never whose or
+ * which. None once the list is ready or couldn't load.
+ */
+export function reactionChipsComing(
+  reactions: ReactionState,
+  blockState: BlockState,
+  viewerId: string | null,
+): number {
+  if (blockState.status !== "loading") return 0;
+  const shown = visibleReactions(reactions, blockState, viewerId);
+  return Object.entries(reactions).filter(
+    ([actionType, userIds]) =>
+      emojiFromActionType(actionType) !== null &&
+      !shown[actionType] &&
+      Array.isArray(userIds) &&
+      userIds.some((userId) => !blockState.ids.has(userId)),
+  ).length;
 }
 
 /**

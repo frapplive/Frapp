@@ -41,7 +41,7 @@ a successful deploy, and nothing noticed for 171 days (#1273). Five causes recur
 4. **Dashboard state isn't code.** Render auto-deploy and branch, Vercel env scopes, the
    Infisical→Vercel syncs and the Supabase Auth settings are dashboard-only. They are checked after
    the fact by `production-guardrails.mjs`, `staging-conformance.mjs` and
-   `production-auth-conformance.mjs`. At `be19721` those are 414, 1,445 and 356 lines (`wc -l`). The
+   `production-auth-conformance.mjs`. *(Corrected 2026-12-22 ([#7643](https://github.com/frapplive/Frapp/issues/7643)): `staging-conformance.mjs` is gone; its Auth and Infisical checks run on production.)* At `be19721` those are 414, 1,445 and 356 lines (`wc -l`). The
    deploy and ops layer as a whole is about 16,000 lines before tests: `scripts/ci` has 12,926
    non-test `.mjs` lines, plus deploy workflow YAML and composite actions (digest 01).
 5. **What gets verified isn't what ships.** CI, Render staging and Render production each build

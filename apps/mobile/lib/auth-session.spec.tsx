@@ -12,8 +12,8 @@ type AuthChangeHandler = (
 ) => void;
 
 const mockState = vi.hoisted(() => ({
-  /** Backing store for the mocked SecureStore — key -> value. */
-  secureStore: new Map<string, string>(),
+  /** What the phone holds saved, as `session-store.ts` answers it. */
+  saved: new Map<string, string>(),
   /** Session returned by getSession() on mount. */
   initialSession: null as {
     access_token: string;
@@ -62,17 +62,22 @@ const reportAuthFailure = vi.hoisted(() => vi.fn());
 
 vi.mock("./sentry/auth-failures", () => ({ reportAuthFailure }));
 
-vi.mock("expo-secure-store", () => ({
-  getItemAsync: vi.fn(
-    async (key: string) => mockState.secureStore.get(key) ?? null,
-  ),
-  setItemAsync: vi.fn(async (key: string, value: string) => {
-    mockState.secureStore.set(key, value);
-  }),
-  deleteItemAsync: vi.fn(async (key: string) => {
-    mockState.secureStore.delete(key);
-  }),
+vi.mock("./session-store", () => ({
+  sessionStore: {
+    getItem: vi.fn(async (key: string) => mockState.saved.get(key) ?? null),
+    setItem: (key: string, value: string) =>
+      void mockState.saved.set(key, value),
+    removeItem: (key: string) => void mockState.saved.delete(key),
+  },
 }));
+
+const keychain = vi.hoisted(() => ({
+  getItemAsync: vi.fn(async () => null),
+  setItemAsync: vi.fn(async () => undefined),
+  deleteItemAsync: vi.fn(async () => undefined),
+}));
+
+vi.mock("expo-secure-store", () => keychain);
 
 vi.mock("expo-linking", () => ({
   useURL: vi.fn(() => mockState.deepLinkUrl),
@@ -182,13 +187,10 @@ vi.mock("./supabase", async () => {
 
 import { AuthSessionProvider, useAuthSession } from "./auth-session";
 import { RETURN_FAILED_COPY } from "./auth-providers";
-import { AUTH_TOKEN_STORAGE_KEY, readAuthToken } from "./auth-token";
+import { readAuthToken } from "./auth-token";
+import { sessionStore } from "./session-store";
 import { useIsApiAuthenticated } from "./use-is-api-authenticated";
-import {
-  getSupabaseClient,
-  readPersistedSession,
-  sessionStorageAdapter,
-} from "./supabase";
+import { getSupabaseClient, readPersistedSession } from "./supabase";
 import {
   SIGN_IN_REFRESH_UNREACHABLE_MESSAGE,
   STALE_OAUTH_RETURN_COPY,
@@ -247,26 +249,8 @@ const SESSION = {
   user: { email: "officer@university.edu" },
 };
 
-beforeEach(async () => {
-  // Re-seat the Map-backed implementations: the hostile-keystore tests replace
-  // them with rejections, and clearAllMocks() clears calls but not
-  // implementations, so without this they leak into whatever runs next.
-  const SecureStore = await import("expo-secure-store");
-  vi.mocked(SecureStore.getItemAsync).mockImplementation(
-    async (key: string) => mockState.secureStore.get(key) ?? null,
-  );
-  vi.mocked(SecureStore.setItemAsync).mockImplementation(
-    async (key: string, value: string) => {
-      mockState.secureStore.set(key, value);
-    },
-  );
-  vi.mocked(SecureStore.deleteItemAsync).mockImplementation(
-    async (key: string) => {
-      mockState.secureStore.delete(key);
-    },
-  );
-
-  mockState.secureStore.clear();
+beforeEach(() => {
+  mockState.saved.clear();
   mockState.initialSession = null;
   mockState.initialError = null;
   mockState.authChangeHandlers = [];
@@ -298,44 +282,43 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("AuthSessionProvider — token persistence", () => {
-  it("writes the access token to the key the API SDK reads when a session arrives", async () => {
+describe("AuthSessionProvider — the API client's token", () => {
+  it("hands the API client the access token when a session arrives, and saves no copy of it", async () => {
     const { result } = renderHook(() => useAuthSession(), { wrapper });
 
     await waitFor(() => expect(result.current.status).toBe("unauthenticated"));
-    expect(mockState.secureStore.get(AUTH_TOKEN_STORAGE_KEY)).toBeUndefined();
+    expect(await readAuthToken()).toBeNull();
 
     await act(async () => {
       emitAuthChange(SESSION);
     });
 
-    await waitFor(() =>
-      expect(mockState.secureStore.get(AUTH_TOKEN_STORAGE_KEY)).toBe(
-        "access-token-1",
-      ),
+    await waitFor(async () =>
+      expect(await readAuthToken()).toBe("access-token-1"),
     );
     expect(result.current.status).toBe("authenticated");
     expect(result.current.email).toBe("officer@university.edu");
+    expect(keychain.setItemAsync).not.toHaveBeenCalled();
+    // The copy builds before #8738 kept goes at the first launch after them.
+    expect(keychain.deleteItemAsync).toHaveBeenCalledWith(
+      "frapp.mobile.auth-token",
+    );
   });
 
-  it("re-mirrors a refreshed access token", async () => {
+  it("hands on a refreshed access token", async () => {
     mockState.initialSession = SESSION;
     const { result } = renderHook(() => useAuthSession(), { wrapper });
 
-    await waitFor(() =>
-      expect(mockState.secureStore.get(AUTH_TOKEN_STORAGE_KEY)).toBe(
-        "access-token-1",
-      ),
+    await waitFor(async () =>
+      expect(await readAuthToken()).toBe("access-token-1"),
     );
 
     await act(async () => {
       emitAuthChange({ ...SESSION, access_token: "access-token-2" });
     });
 
-    await waitFor(() =>
-      expect(mockState.secureStore.get(AUTH_TOKEN_STORAGE_KEY)).toBe(
-        "access-token-2",
-      ),
+    await waitFor(async () =>
+      expect(await readAuthToken()).toBe("access-token-2"),
     );
     expect(result.current.status).toBe("authenticated");
   });
@@ -344,10 +327,8 @@ describe("AuthSessionProvider — token persistence", () => {
     mockState.initialSession = SESSION;
     const { result } = renderHook(() => useAuthSession(), { wrapper });
 
-    await waitFor(() =>
-      expect(mockState.secureStore.get(AUTH_TOKEN_STORAGE_KEY)).toBe(
-        "access-token-1",
-      ),
+    await waitFor(async () =>
+      expect(await readAuthToken()).toBe("access-token-1"),
     );
 
     queryClient.setQueryData(ACCOUNT_AGNOSTIC_KEY, ["outgoing-member-row"]);
@@ -356,9 +337,7 @@ describe("AuthSessionProvider — token persistence", () => {
       await result.current.signOut();
     });
 
-    await waitFor(() =>
-      expect(mockState.secureStore.has(AUTH_TOKEN_STORAGE_KEY)).toBe(false),
-    );
+    expect(await readAuthToken()).toBeNull();
     expect(mockState.signOutCalls).toBe(1);
     expect(result.current.status).toBe("unauthenticated");
     expect(result.current.chapterId).toBeNull();
@@ -373,10 +352,8 @@ describe("AuthSessionProvider — token persistence", () => {
     mockState.initialSession = SESSION;
     const { result } = renderHook(() => useAuthSession(), { wrapper });
 
-    await waitFor(() =>
-      expect(mockState.secureStore.get(AUTH_TOKEN_STORAGE_KEY)).toBe(
-        "access-token-1",
-      ),
+    await waitFor(async () =>
+      expect(await readAuthToken()).toBe("access-token-1"),
     );
 
     queryClient.setQueryData(ACCOUNT_AGNOSTIC_KEY, ["outgoing-member-row"]);
@@ -396,9 +373,7 @@ describe("AuthSessionProvider — token persistence", () => {
 
     // A token left behind here would keep the SDK sending a Bearer header for a
     // session the member believes they ended.
-    await waitFor(() =>
-      expect(mockState.secureStore.has(AUTH_TOKEN_STORAGE_KEY)).toBe(false),
-    );
+    expect(await readAuthToken()).toBeNull();
     expect(result.current.status).toBe("unauthenticated");
     // The cache drop is on the same always-run path as the token clear, so a
     // failed remote revoke must not leave the previous member's rows behind.
@@ -450,13 +425,9 @@ describe("AuthSessionProvider — cold start offline (#5935)", () => {
   };
   const offline = () => new AuthRetryableFetchError("Failed to fetch", 0);
 
-  /**
-   * Left by an earlier launch: written to the keychain itself, because the
-   * adapter answers from memory for a session this process saved.
-   */
+  /** Left by an earlier launch. */
   function storeSession(session: unknown = STORED) {
-    mockState.secureStore.set("sb-test-auth-token", "1");
-    mockState.secureStore.set("sb-test-auth-token.0", JSON.stringify(session));
+    mockState.saved.set("sb-test-auth-token", JSON.stringify(session));
   }
 
   function emit(event: string, session: typeof STORED | null) {
@@ -486,7 +457,6 @@ describe("AuthSessionProvider — cold start offline (#5935)", () => {
 
   it("still signs out when Auth refuses the refresh token, whatever is stored", async () => {
     storeSession();
-    mockState.secureStore.set(AUTH_TOKEN_STORAGE_KEY, TOKEN_1);
     mockState.initialError = new AuthApiError(
       "Invalid Refresh Token: Refresh Token Not Found",
       400,
@@ -515,11 +485,9 @@ describe("AuthSessionProvider — cold start offline (#5935)", () => {
     const held = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const SecureStore = await import("expo-secure-store");
-    const read = vi.mocked(SecureStore.getItemAsync).getMockImplementation()!;
-    vi.mocked(SecureStore.getItemAsync).mockImplementation(async (key) => {
-      if (key.startsWith("sb-test-auth-token")) await held;
-      return read(key);
+    vi.mocked(sessionStore.getItem).mockImplementation(async (key) => {
+      await held;
+      return mockState.saved.get(key) ?? null;
     });
 
     const { result } = renderHook(() => useAuthSession(), { wrapper });
@@ -533,6 +501,9 @@ describe("AuthSessionProvider — cold start offline (#5935)", () => {
     // Long enough for the provisional read too.
     await new Promise((resolve) => setTimeout(resolve, 900));
     expect(result.current.status).toBe("unauthenticated");
+    vi.mocked(sessionStore.getItem).mockImplementation(
+      async (key) => mockState.saved.get(key) ?? null,
+    );
   });
 
   it("doesn't hold the launch on a slow refresh: the stored session stands in, then the answer wins", async () => {
@@ -592,7 +563,7 @@ describe("readPersistedSession", () => {
     const { createClient } = await import("@supabase/supabase-js");
     const real = createClient("https://abcdefgh.supabase.co", "anon-key", {
       auth: {
-        storage: sessionStorageAdapter,
+        storage: sessionStore,
         persistSession: true,
         autoRefreshToken: false,
         detectSessionInUrl: false,
@@ -600,7 +571,7 @@ describe("readPersistedSession", () => {
     });
     const key = (real.auth as unknown as { storageKey: string }).storageKey;
     expect(key).toBe("sb-abcdefgh-auth-token");
-    await sessionStorageAdapter.setItem(
+    sessionStore.setItem(
       key,
       JSON.stringify({
         access_token: TOKEN_1,
@@ -767,9 +738,8 @@ describe("AuthSessionProvider — chapter context", () => {
       });
     });
 
-    // Child effects run before the parent token-mirror effect. If the
-    // Bearer were only written in that parent effect, this sample would
-    // still be User A's token.
+    // Child effects run before the provider's. If the Bearer were only set in
+    // one of the provider's effects, this sample would still be User A's token.
     expect(seen).toContainEqual({
       userId: "user-2",
       token: TOKEN_2_OTHER_USER,
@@ -1068,7 +1038,7 @@ describe("AuthSessionProvider — sign-in", () => {
       ).rejects.toMatchObject({ message: "Invalid login credentials" });
     });
 
-    expect(mockState.secureStore.has(AUTH_TOKEN_STORAGE_KEY)).toBe(false);
+    expect(await readAuthToken()).toBeNull();
   });
 
   it("reports a refused sign-in by its error, never the credentials (#3832)", async () => {
@@ -1112,7 +1082,7 @@ describe("AuthSessionProvider — sign-in", () => {
       { email: "officer@university.edu" },
     ]);
     expect(result.current.status).toBe("unauthenticated");
-    expect(mockState.secureStore.has(AUTH_TOKEN_STORAGE_KEY)).toBe(false);
+    expect(await readAuthToken()).toBeNull();
   });
 });
 
@@ -1742,33 +1712,6 @@ describe("AuthSessionProvider — OAuth", () => {
   });
 });
 
-describe("sessionStorageAdapter — hostile keystore", () => {
-  it("does not let a SecureStore write failure break sign-in", async () => {
-    const SecureStore = await import("expo-secure-store");
-    vi.mocked(SecureStore.setItemAsync).mockRejectedValue(
-      new Error("Could not decrypt the item in SecureStore"),
-    );
-
-    // supabase-js awaits these inside _saveSession with no catch, so a rejection
-    // here would surface out of signInWithPassword and lock the member out.
-    await expect(
-      sessionStorageAdapter.setItem("sb-auth", "session"),
-    ).resolves.toBeUndefined();
-    await expect(
-      sessionStorageAdapter.removeItem("sb-auth"),
-    ).resolves.toBeUndefined();
-  });
-
-  it("reads as absent when SecureStore throws", async () => {
-    const SecureStore = await import("expo-secure-store");
-    vi.mocked(SecureStore.getItemAsync).mockRejectedValue(
-      new Error("keystore unavailable"),
-    );
-
-    await expect(sessionStorageAdapter.getItem("sb-auth")).resolves.toBeNull();
-  });
-});
-
 describe("AuthSessionProvider — unconfigured build", () => {
   it("settles unauthenticated instead of throwing when env vars are missing", async () => {
     mockState.configured = false;
@@ -1814,55 +1757,6 @@ describe("useIsApiAuthenticated", () => {
     });
 
     await waitFor(() => expect(result.current.isApiAuthenticated).toBe(false));
-  });
-});
-
-describe("sessionStorageAdapter", () => {
-  /**
-   * What the next launch reads: a new copy of the module, which has only what
-   * is in storage. The running app answers from the session it last wrote.
-   */
-  async function readOnNextLaunch(key: string): Promise<string | null> {
-    vi.resetModules();
-    const nextLaunch =
-      await vi.importActual<typeof import("./supabase")>("./supabase");
-    return nextLaunch.sessionStorageAdapter.getItem(key);
-  }
-
-  it("round-trips a session larger than the SecureStore 2048-byte limit", async () => {
-    const value = JSON.stringify({ access_token: "a".repeat(4000) });
-
-    await sessionStorageAdapter.setItem("sb-auth", value);
-
-    // Proof it actually chunked rather than storing one oversized value.
-    expect(mockState.secureStore.get("sb-auth")).toBe("7");
-    for (const stored of mockState.secureStore.values()) {
-      expect(stored.length).toBeLessThanOrEqual(600);
-    }
-    await expect(readOnNextLaunch("sb-auth")).resolves.toBe(value);
-  });
-
-  it("drops leftover chunks when a shorter value replaces a longer one", async () => {
-    await sessionStorageAdapter.setItem("sb-auth", "x".repeat(2400));
-    await sessionStorageAdapter.setItem("sb-auth", "short");
-
-    await expect(readOnNextLaunch("sb-auth")).resolves.toBe("short");
-    expect(mockState.secureStore.has("sb-auth.1")).toBe(false);
-  });
-
-  it("reads a torn write as absent rather than as truncated JSON", async () => {
-    await sessionStorageAdapter.setItem("sb-auth", "y".repeat(2400));
-    mockState.secureStore.delete("sb-auth.2");
-
-    await expect(readOnNextLaunch("sb-auth")).resolves.toBeNull();
-  });
-
-  it("removes every chunk", async () => {
-    await sessionStorageAdapter.setItem("sb-auth", "z".repeat(2400));
-    await sessionStorageAdapter.removeItem("sb-auth");
-
-    expect(mockState.secureStore.size).toBe(0);
-    await expect(sessionStorageAdapter.getItem("sb-auth")).resolves.toBeNull();
   });
 });
 

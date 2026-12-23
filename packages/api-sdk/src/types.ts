@@ -7930,7 +7930,7 @@ export interface paths {
         };
         /**
          * Get the caller’s release ring
-         * @description The caller's own ring when an officer set one, else beta for an active member of a beta chapter, else stable. The apps read it with their first screen, as `GET /v1/bootstrap`'s `release_ring`.
+         * @description The caller's own ring when an officer set one, else beta for a member of a beta chapter, else stable. The apps read it with their first screen, as `GET /v1/bootstrap`'s `release_ring`.
          */
         get: operations["ReleaseRingController_get_v1"];
         put?: never;

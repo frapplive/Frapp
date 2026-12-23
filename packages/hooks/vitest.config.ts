@@ -1,6 +1,8 @@
 import { defineConfig } from 'vitest/config'
+import { sharedWorker } from '../../scripts/vitest/shared-worker.mjs'
 
 export default defineConfig({
+  plugins: [sharedWorker()],
   test: {
     environment: 'jsdom',
     globals: true,

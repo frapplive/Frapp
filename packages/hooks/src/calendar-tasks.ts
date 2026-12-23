@@ -12,8 +12,6 @@ import {
   TASK_STATUS_LABELS,
 } from "./task-card";
 import type { CalendarBirthday } from "./calendar-birthdays";
-import { useTasks } from "./use-tasks";
-import { useViewerUserId } from "./use-user";
 
 /**
  * Tasks on the Events calendar (#4144): the viewer's own tasks on their due
@@ -439,16 +437,17 @@ export function openTasksByMeeting(
   return counts;
 }
 
-/** The calendar's tasks for the signed-in member, from the shared tasks query. */
-export function useCalendarTasks(): { items: CalendarTask[] } {
-  const tasksQuery = useTasks();
-  const viewerUserId = useViewerUserId();
+/** The calendar's tasks for `viewerUserId`, from the rows of a tasks read. */
+export function useCalendarTasks(
+  rows: unknown,
+  viewerUserId: string | null,
+): CalendarTask[] {
   // A task with only a date turns overdue when the day changes here.
   const day = localIsoDate(new Date());
   return useMemo(
-    () => ({ items: selectCalendarTasks(tasksQuery.data, viewerUserId) }),
+    () => selectCalendarTasks(rows, viewerUserId),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [tasksQuery.data, viewerUserId, day],
+    [rows, viewerUserId, day],
   );
 }
 

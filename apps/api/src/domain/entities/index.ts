@@ -76,7 +76,6 @@ export * from './scheduled-notification-dispatch.entity';
 export * from './school.entity';
 export * from './semester-archive.entity';
 export * from './service-entry.entity';
-export * from './staging-app-build.entity';
 export * from './stripe-webhook-event.entity';
 export * from './study-hour-requirement.entity';
 export * from './study.entity';
