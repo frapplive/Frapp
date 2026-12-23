@@ -681,7 +681,6 @@ function Tasks({
               }
             />
             <DateField
-              size="chip"
               label={COPY.due}
               placeholder={COPY.noDate}
               value={item.due_date}

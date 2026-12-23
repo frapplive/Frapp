@@ -349,7 +349,6 @@ function PollScreen({
           <View key={option.key} style={styles.option}>
             <View style={styles.fill}>
               <TextField
-                size="base"
                 value={option.text}
                 maxLength={POLL_OPTION_MAX_LENGTH}
                 accessibilityLabel={CREATE_CARD_WORDS.option(index + 1)}
@@ -363,7 +362,6 @@ function PollScreen({
               <IconButton
                 track="create-screen: remove option"
                 symbol="close"
-                size="base"
                 label={CREATE_CARD_WORDS.removeOption(index + 1)}
                 onPress={() => kept.update(removePollOption(draft, option.key))}
               />
@@ -384,7 +382,7 @@ function PollScreen({
         title={CREATE_CARD_WORDS.closes}
         trailing={
           <Picker<PollCloseChoice>
-            size="chip"
+            size="small"
             label={CREATE_CARD_WORDS.closes}
             value={closes}
             options={POLL_CLOSE_CHOICES.map((choice) => ({

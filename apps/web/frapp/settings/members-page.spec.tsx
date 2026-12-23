@@ -24,6 +24,7 @@ const state = vi.hoisted(() => ({
   joinLinks: [] as {
     id: string;
     role: string;
+    extraRoles?: string[];
     token: string;
     status: string;
     expires_at: string;
@@ -288,6 +289,7 @@ describe("Members and invites", () => {
       {
         id: "l1",
         role: "Alumni",
+        extraRoles: [],
         token: "tok-alumni",
         status: "pending",
         expires_at: "2026-12-28T17:00:00Z",
@@ -295,6 +297,7 @@ describe("Members and invites", () => {
       {
         id: "l2",
         role: "New Member",
+        extraRoles: [],
         token: "tok-new",
         status: "pending",
         expires_at: "2026-12-28T17:00:00Z",

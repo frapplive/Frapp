@@ -147,13 +147,11 @@ export function SchoolSection() {
         actions={
           <>
             <Button
-              size="base"
               variant="quiet"
               label={CONTROL_WORDS.cancel}
               onPress={stop.cancel}
             />
             <Button
-              size="base"
               variant="danger"
               label={WORDS.stop}
               pending={stop.pending}

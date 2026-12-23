@@ -325,10 +325,9 @@ function OwedWeek({
         onClose={off.close}
         actions={
           <>
-            <Button size="base" label={WORDS.cancel} onPress={off.close} />
+            <Button label={WORDS.cancel} onPress={off.close} />
             <Button
               variant="danger"
-              size="base"
               label={WORDS.takeOff}
               pending={off.pending}
               onPress={off.confirm}
@@ -514,7 +513,7 @@ function StudyPersonScreen({
             trailing={
               person.can_owe ? (
                 <Button
-                  size="base"
+                  size="small"
                   label={WORDS.changeShort}
                   accessibilityLabel={WORDS.change}
                   unmet={hold}

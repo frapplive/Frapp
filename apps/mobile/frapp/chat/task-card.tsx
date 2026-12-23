@@ -166,7 +166,7 @@ export function TaskCard({
         </CardLine>
         {start ? (
           <Button
-            size="base"
+            size="small"
             label={TASK_ACTION_LABELS.start}
             unmet={unmet}
             pending={busy}
@@ -175,7 +175,7 @@ export function TaskCard({
         ) : null}
         {complete ? (
           <Button
-            size="base"
+            size="small"
             label={TASK_ACTION_LABELS.complete}
             unmet={unmet}
             pending={busy}
@@ -184,7 +184,7 @@ export function TaskCard({
         ) : null}
         {confirm ? (
           <Button
-            size="base"
+            size="small"
             label={TASK_ACTION_LABELS.confirm}
             unmet={unmet}
             pending={busy}

@@ -193,7 +193,6 @@ function EditProfileForm({
           action={
             <Button
               variant="main"
-              size="base"
               label={WORDS.save}
               pending={save.isPending}
               onPress={submit}

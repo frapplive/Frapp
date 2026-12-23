@@ -192,7 +192,6 @@ function WebLink({
       <View style={styles.commit}>
         <Button
           variant="main"
-          size="base"
           label={FRAPP_LINK_COPY.attach}
           track="Attach: web link"
           unmet={unmet}

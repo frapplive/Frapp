@@ -38,7 +38,10 @@ async function draw(outline: "live" | "soon" | null) {
       typeof node.type === "string" &&
       flat(node.props.style).minHeight !== undefined,
   )[0]!;
-  return { label: press.props.accessibilityLabel, style: flat(row.props.style) };
+  return {
+    label: press.props.accessibilityLabel,
+    style: flat(row.props.style),
+  };
 }
 
 /** web's `day-list.spec.tsx`: the outline is the sign; words only for a reader. */

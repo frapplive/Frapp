@@ -642,7 +642,7 @@ describe("the segment", () => {
         onChange={onChange}
       />,
     );
-    expect(drawnStyle(pressable("Month")).backgroundColor).toBe(color.held);
+    expect(drawnStyle(pressable("Month")).backgroundColor).toBe(color.fillThumb);
     expect(inkOf("Month")).toBe(color.text);
     expect(inkOf("Schedule")).toBe(color.textMuted);
     expect(pressable("Month").props.accessibilityState).toMatchObject({
@@ -722,8 +722,9 @@ describe("a chip", () => {
   it("a chip that is on wears the chapter's colour", async () => {
     const onPress = vi.fn();
     await draw(<Chip label="Following" pressed onPress={onPress} />);
+    // A chip that toggles is a control (#8315): the tint, with no edge.
     expect(drawnStyle(pressable("Following"))).toMatchObject({
-      borderColor: accent.border,
+      borderColor: color.clear,
       backgroundColor: accent.subtleBg,
     });
     expect(inkOf("Following")).toBe(accent.text);
@@ -1023,11 +1024,13 @@ describe("a field", () => {
       </Field>,
     );
     const input = () => tree!.root.findByType("TextInput" as never);
-    expect(flat(input().props.style).borderColor).toBe(color.fieldEdge);
+    // Filled with no edge at rest (#8315): focus draws the edge.
+    expect(flat(input().props.style).borderColor).toBe(color.clear);
+    expect(flat(input().props.style).backgroundColor).toBe(color.fillControl);
     act(() => input().props.onFocus({}));
     expect(flat(input().props.style).borderColor).toBe(accent.text);
     act(() => input().props.onBlur({}));
-    expect(flat(input().props.style).borderColor).toBe(color.fieldEdge);
+    expect(flat(input().props.style).borderColor).toBe(color.clear);
     expect(onBlur).toHaveBeenCalledTimes(1);
   });
 
@@ -1058,7 +1061,7 @@ describe("a field", () => {
       <SearchField value="" onChange={onChange} placeholder="Find a name" />,
     );
     expect(pressables(CONTROL_WORDS.clearSearch)).toHaveLength(0);
-    // The bordered box the search input sits in.
+    // The box the search input sits in.
     const box = () => {
       let node = tree!.root.findByType("TextInput" as never).parent;
       while (node && flat(node.props.style).borderWidth === undefined) {
@@ -1066,11 +1069,12 @@ describe("a field", () => {
       }
       return node!;
     };
-    expect(flat(box().props.style).borderColor).toBe(color.fieldEdge);
+    // Filled with no edge (#8315), holding text or not: the X says it holds some.
+    expect(flat(box().props.style).borderColor).toBe(color.clear);
     await draw(
       <SearchField value="mar" onChange={onChange} placeholder="Find a name" />,
     );
-    expect(flat(box().props.style).borderColor).toBe(color.controlMark);
+    expect(flat(box().props.style).borderColor).toBe(color.clear);
     act(() => pressable(CONTROL_WORDS.clearSearch).props.onPress());
     expect(onChange).toHaveBeenCalledWith("");
   });
@@ -1351,7 +1355,6 @@ describe("the Filter button", () => {
     );
     const button = pressable("Filter, 2 on");
     expect(drawnStyle(button)).toMatchObject({
-      borderColor: accent.border,
       backgroundColor: accent.subtleBg,
     });
     expect(texts()).toEqual([CONTROL_WORDS.filter, "2"]);
@@ -1999,12 +2002,9 @@ describe("a press that commits or answers", () => {
     for (const label of ["More time", "Following", "2 hours", "Discard"]) {
       const rest = drawnStyle(pressable(label)).backgroundColor;
       const held = drawnStyle(pressable(label), true).backgroundColor;
-      expect(held, label).toBe(color.fillActive);
-      expect(rest, label).not.toBe(color.fillActive);
+      expect(held, label).toBe(color.fillControlPressed);
+      expect(rest, label).not.toBe(color.fillControlPressed);
     }
-    expect(drawnStyle(pressable("Following"), true).borderColor).toBe(
-      accent.border,
-    );
   });
 
   it("a button that opens a menu draws a chevron and says when it's open (#8758)", async () => {
@@ -2023,7 +2023,7 @@ describe("a press that commits or answers", () => {
     await draw(button(true));
     expect(pressable("2 hours").props.accessibilityState.expanded).toBe(true);
     expect(drawnStyle(pressable("2 hours")).backgroundColor).toBe(
-      color.fillActive,
+      color.fillControlPressed,
     );
   });
 
@@ -2056,9 +2056,7 @@ describe("the header", () => {
         onLead={vi.fn()}
         // Handed over out of order on purpose: the header owns the order.
         more={[{ label: "Subscribe", icon: "link", onSelect: vi.fn() }]}
-        action={
-          <Button variant="main" size="base" label="Save" onPress={vi.fn()} />
-        }
+        action={<Button variant="main" label="Save" onPress={vi.fn()} />}
         filter={<FilterButton>{null}</FilterButton>}
         search={<IconButton symbol="search" label="Search" onPress={vi.fn()} />}
       />,

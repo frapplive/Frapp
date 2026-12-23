@@ -217,8 +217,8 @@ export function NoChapter() {
           {current ? (
             <Button
               track="no-chapter: open"
-              variant="quiet"
-              className="fr:w-full fr:border-transparent fr:bg-transparent"
+              variant="plain"
+              className="fr:w-full"
               onClick={() => router.replace(HOME_PATH)}
             >
               {JOIN_WORDS.open(current)}
@@ -227,8 +227,8 @@ export function NoChapter() {
             <Button
               track="no-chapter: "
               asChild
-              variant="quiet"
-              className="fr:w-full fr:border-transparent fr:bg-transparent"
+              variant="plain"
+              className="fr:w-full"
             >
               {/* The founder's house (Cutover 4.4, #6562). */}
               <a href={FOUND_PATH}>{JOIN_WORDS.startChapter}</a>
@@ -238,17 +238,17 @@ export function NoChapter() {
             <Button
               track="no-chapter: "
               asChild
-              variant="quiet"
-              className="fr:w-full fr:border-transparent fr:bg-transparent"
+              variant="plain"
+              className="fr:w-full"
             >
               {/* A council's officer starts it the same way (#5933). */}
               <a href={START_COUNCIL_PATH}>{START_COUNCIL_ENTRY.action}</a>
             </Button>
           )}
           <Button
-            variant="quiet"
+            variant="plain"
             size="small"
-            className="fr:self-center fr:border-transparent fr:bg-transparent"
+            className="fr:self-center"
             pending={leave.leaving === "sign-out"}
             onClick={signOut}
           >
@@ -320,11 +320,7 @@ function RelayAccount({
               {JOIN_WORDS.pasteLink}
             </Button>
           )}
-          <Button
-            asChild
-            variant="quiet"
-            className="fr:w-full fr:border-transparent fr:bg-transparent"
-          >
+          <Button asChild variant="plain" className="fr:w-full">
             <a href={FOUND_PATH}>{JOIN_WORDS.startChapter}</a>
           </Button>
         </>

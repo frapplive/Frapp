@@ -658,13 +658,14 @@ checks out the shipped commit, runs `npm ci`, installs the pinned eas-cli (`node
 --version`), checks the tree is exactly that commit, and only then runs:
 
 ```bash
-npm run eas -- update --channel production --platform <planned> --non-interactive \
+npm run eas -- update --channel beta --platform <planned> --non-interactive \
   --message "Deploy production <sha> <run url>"
 ```
 
 The guard below re-checks everything the plan checked, so a refused publish reds the job and
 reaches no phone. Production stays live and tagged either way. The job's summary says what was
-published and how to check or roll it back. Source maps upload only when the `automation`
+published and how to check or roll it back. Stable's phones get the same update later, when
+**Promote** runs ([`release-rings.md` § Releasing](../../../spec/behavior/release-rings.md#releasing)). Source maps upload only when the `automation`
 environment holds a `SENTRY_AUTH_TOKEN` secret (an organization-level Sentry auth token, the same
 kind § 6.3 sets in EAS); without one the update ships with minified stack traces, and the summary
 says so. A re-run publishes the same commit again, which is harmless.
@@ -681,10 +682,11 @@ publish from the new tag:
 git fetch --tags origin
 git checkout "$(git tag --list 'v*' --sort=-version:refname | head -n 1)"
 npm ci
-npm run eas -- update --channel production --message "$(git rev-parse HEAD) <what changed>"
-FROM=production TO=beta EXPECT=$(git rev-parse HEAD) node scripts/ci/copy-app-update.mjs   # the beta ring's phones
+npm run eas -- update --channel beta --message "$(git rev-parse HEAD) <what changed>"
 git switch main   # afterwards
 ```
+
+Keep the commit in the message: Promote and Roll back read it to tell which release an update is.
 
 **The guard that runs is the checked-out release's own copy.** A release older than the guard
 (`v0.8.1` and earlier) has none, and `npm run eas -- update` there is a bare, unsafe `eas update`.
@@ -724,7 +726,7 @@ traps a bare `eas update` falls into (eas-cli 24.8.0 source, read 2026-11-05, #3
 - **How far an update reaches.** The store app's `runtimeVersion` uses the `appVersion` policy, so an
   update reaches every installed build whose `expo.version` matches, on that channel. If native code
   changed since one of those builds, the update calls a module the binary lacks, and the app
-  crashes at launch. For `production`, the guard reads every store build of the current
+  crashes at launch. For `production` and `beta`, the guard reads every store build of the current
   `expo.version` from `apps/mobile/store/shipped-builds.json`. It refuses unless `app.json`,
   `app.config.js`, the native source under `apps/mobile/targets/` and `apps/mobile/modules/`, and every native package's
   lockfile version match that build's commit. When it
@@ -732,7 +734,7 @@ traps a bare `eas update` falls into (eas-cli 24.8.0 source, read 2026-11-05, #3
   [`spec/environments/README.md` § Mobile (EAS)](../../../spec/environments/README.md#mobile-eas):
   bump `expo.version` and ship a store build (§ 6.6). The new version starts a runtime that the
   next updates can reach.
-- **What gets published.** For `production`, the tree must be clean and `HEAD` must be the latest
+- **What gets published.** For both, the tree must be clean and `HEAD` must be the latest
   `v*` tag. The store-build records are read from `origin/main`, because a tag's own builds are
   recorded by a PR that merges after the tag. `--branch`, `--auto`, `--skip-bundler` and `--input-dir` are refused, because each
   publishes somewhere other than the channel, or a bundle the guard didn't shape.
@@ -794,47 +796,30 @@ pill with the store prompt.
   `$screen` down by `app_update_id` to see how far an update has reached. Named product events
   (`task-created` and the rest) go through the API (`POST /v1/analytics/events`) and don't carry
   them.
-- **EAS**: `npm run eas -- update:list --branch production` lists the groups; the Expo dashboard
+- **EAS**: `npm run eas -- update:list --branch production` (or `beta`) lists the groups; the Expo dashboard
   shows each group's launches and crashes.
 
 #### Rolling back
 
-Run **Roll back the app update** in GitHub Actions
-([`mobile-rollback.yml`](../../../.github/workflows/mobile-rollback.yml)) from `main`, with:
+Run **Roll back** in GitHub Actions ([`roll-back.yml`](../../../.github/workflows/roll-back.yml)) with
+`beta` or `stable`. It takes that ring's web app and phones back together
+([`release-rings.md` § Going back](../../../spec/behavior/release-rings.md#going-back)). Phones get the
+update they had before, or the JavaScript inside their store build when there is none that old, and
+pick it up the way they pick up an update (above). It needs no laptop.
 
-- **`runtime_version`**: the `expo.version` the bad update went to (`0.12.0`, say). Only phones on
-  that version are affected.
-- **`to`**: `store_build` sends those phones back to the JavaScript inside their store build.
-  `update_group` republishes an earlier update group instead; copy its ID from the Expo dashboard
-  (Updates, the `production` or `beta` branch) into **`group`**. The job refuses a group from any
-  other branch, or one that wasn't built for `runtime_version`, because a copy keeps the group's
-  own version, whatever the form says.
-- **`ring`**: `everyone` (the default), or only `beta`'s or only `stable`'s phones. A deploy gives
-  both rings the same update, so a bad one is on both.
-- **`platform`**: `all`, `ios` or `android`.
+The next Deploy production publish replaces what beta was given. So set `PRODUCTION_AUTO_DEPLOY` to
+`off` until the fix has merged, and ship by hand with `mobile_build: none` if you must ship before it.
 
-It publishes no new bundle, so it skips the guard, and it needs no laptop. It runs eas-cli from
-the release production serves (the newest `vX.Y.Z` tag), and refuses a tag whose commit isn't on
-`main`. Phones pick it up the way they pick up an update (above). The next Deploy production publish replaces it, so fix forward
-before shipping again, or ship with `mobile_build: none`. `auto` is the default, so pick `none`
-on purpose. While `PRODUCTION_AUTO_DEPLOY` is `on` the next merge would replace it too, so the
-rollback refuses to run until you set that variable to `off`; set it back once the fix has merged.
-
-From a laptop, the same two commands, once per channel, are `npm run eas --
-update:roll-back-to-embedded --channel <channel> --runtime-version <version>` and `npm run eas --
-update:republish --group <id> --destination-channel <channel>` (eas-cli 24.8.0's flags).
-
-The `preview` and `development` channels go through the same argument and env handling. There
-are no store-build records for those channels, so the native check is skipped there.
+From a laptop, for one app version on one channel: `npm run eas -- update:roll-back-to-embedded
+--channel <channel> --runtime-version <version>` or `npm run eas -- update:republish --group <id>
+--destination-channel <channel>` (eas-cli 24.8.0's flags).
 
 The `beta` channel is the beta release ring's
 ([`release-rings.md` § On the phone](../../../spec/behavior/release-rings.md#on-the-phone)). The
 store app asks for it when its member is on beta, so the guard publishes to it exactly as to
-`production` (same environment, env and checks). Deploy production publishes to `production` and
-then copies that update to `beta`
-([`scripts/ci/copy-app-update.mjs`](../../../scripts/ci/copy-app-update.mjs)); after a publish by
-hand, make the same copy: `FROM=production TO=beta EXPECT=<sha> node scripts/ci/copy-app-update.mjs`,
-where `EXPECT` is any text in the update's message.
+`production` (same environment, env and checks). The `preview` and `development` channels go through
+the same argument and env handling. There are no store-build records for those, so the native check
+is skipped there.
 
 ### 6.8 Frapp Staging
 

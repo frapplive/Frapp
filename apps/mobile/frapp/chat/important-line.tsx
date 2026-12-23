@@ -73,7 +73,7 @@ export function ImportantLine({
           <Symbol name="arrowUp" size="small" tint={color.text} />
         </Pressable>
         <IconButton
-          size="base"
+          size="small"
           symbol="close"
           label={IMPORTANT_STRIP_DISMISS_LABEL}
           onPress={strip.dismiss}

@@ -268,8 +268,8 @@ function ReminderEnd({
 }) {
   return end === "tick" ? (
     <IconButton
-      surface="edged"
-      size="base"
+      surface="filled"
+      size="small"
       symbol="check"
       label={CHANNELS_HOME_WORDS.doneWith(row.title)}
       track="Reminder done"
@@ -277,7 +277,7 @@ function ReminderEnd({
     />
   ) : (
     <IconButton
-      size="base"
+      size="small"
       symbol="close"
       label={CHANNELS_HOME_WORDS.clearReminderOf(row.title)}
       track="Clear reminder"

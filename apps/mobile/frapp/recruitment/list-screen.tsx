@@ -221,7 +221,7 @@ export function RecruitmentListScreen() {
         action={
           access.add ? (
             <Button
-              size="base"
+              size="small"
               variant="quiet"
               label={RUSH_BOARD_WORDS.addOne}
               unmet={hold.hold}
@@ -310,7 +310,6 @@ export function RecruitmentListScreen() {
           action={
             access.add && entry.show ? (
               <NewButton
-                size="base"
                 thing={RUSH_BOARD_WORDS.prospect}
                 unmet={hold.hold}
                 onPress={() => setAdding(true)}

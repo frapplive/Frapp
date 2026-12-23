@@ -87,7 +87,6 @@ export function WhoFinder({
   return (
     <View style={styles.body}>
       <SearchField
-        size="base"
         autoFocus
         label={search}
         placeholder={search}
@@ -147,7 +146,6 @@ export function WhoFinder({
         <View style={styles.foot}>
           <Button
             variant="main"
-            size="base"
             label={submit.label}
             track={submit.track}
             unmet={submit.unmet}

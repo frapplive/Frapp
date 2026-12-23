@@ -95,7 +95,7 @@ export function RolePickerCard({
             </View>
             {row.action === "closed" ? null : (
               <Button
-                size="base"
+                size="small"
                 label={
                   row.action === "join"
                     ? MORE_CARD_WORDS.join

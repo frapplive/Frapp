@@ -173,7 +173,7 @@ export function ChaptersScreen() {
                   trailing={
                     <>
                       <Button
-                        size="base"
+                        size="small"
                         label={COPY.accept}
                         accessibilityLabel={`${COPY.accept}: ${row.chapter.name}`}
                         track={COPY.accept}
@@ -183,7 +183,7 @@ export function ChaptersScreen() {
                       {/* One rare step: a quiet button that asks first,
                           never a "..." holding one item (#7900). */}
                       <IconButton
-                        size="base"
+                        size="small"
                         symbol="close"
                         label={`${COPY.decline}: ${row.chapter.name}`}
                         track={COPY.decline}
@@ -219,7 +219,7 @@ export function ChaptersScreen() {
                     trailing={
                       entries.length > 0 ? (
                         <MoreMenu
-                          size="base"
+                          size="small"
                           label={moreLabel(row.chapter.name)}
                           track="Chapter actions"
                           entries={entries}
@@ -251,7 +251,7 @@ export function ChaptersScreen() {
                   emphasis="read"
                   trailing={
                     <IconButton
-                      size="base"
+                      size="small"
                       symbol="close"
                       label={`${COPY.cancelInvite}: ${row.chapter.name}`}
                       track={COPY.cancelInvite}
@@ -306,13 +306,11 @@ export function ChaptersScreen() {
         actions={
           <>
             <Button
-              size="base"
               variant="quiet"
               label={CONTROL_WORDS.cancel}
               onPress={steps.dismiss}
             />
             <Button
-              size="base"
               variant="danger"
               label={asking?.words.confirm ?? ""}
               track="Confirm chapter step"

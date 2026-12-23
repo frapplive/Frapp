@@ -88,10 +88,17 @@ export function useInvitableRoleIds(options?: { enabled?: boolean }) {
   });
 }
 
+/**
+ * A chapter link as `useChapterLinks` reads it: the API's row, plus the other
+ * roles it grants beside `role` (#8315) as `extraRoles`, by their current
+ * names.
+ */
+export type ChapterLink = InviteListItem & { extraRoles: string[] };
+
 /** What `useChapterLinks` reads (#5633). */
 export type ChapterLinkView = {
-  /** Live and expired, at most one per role, newest first. */
-  links: InviteListItem[];
+  /** Live and expired, at most one per set of roles (#8315), newest first. */
+  links: ChapterLink[];
   /**
    * The role a link made with no role gets, as the API resolves it for the
    * caller; null when they can invite into none. The pickers start on it.
@@ -112,7 +119,10 @@ export function chapterLinksQuery(
       });
       if (error) throw error;
       return {
-        links: data.links,
+        links: data.links.map((link): ChapterLink => ({
+          ...link,
+          extraRoles: link.extra_roles ?? [],
+        })),
         defaultRole: data.default_role,
       } satisfies ChapterLinkView;
     },
@@ -124,7 +134,7 @@ export function chapterLinksQuery(
  * The chapter links (#3353, Paul 2026-11-19: "One chapter link, 7 days"):
  * links an officer posts where the chapter will see them, such as its
  * Discord. Anyone who opens one joins at the role the officer picked for it
- * (#5633: "Officer picks it per link"), one live link per role, until it
+ * (#5633: "Officer picks it per link"), one live link per set of roles (#8315), until it
  * expires or an officer turns it off (`useRevokeInvite`). Newest first; an
  * expired one comes back with `status: "expired"`. Under the
  * `["invites", chapterId]` prefix, so every invite write refreshes it.
@@ -138,9 +148,25 @@ export function useChapterLinks(options?: { enabled?: boolean }) {
   });
 }
 
+/**
+ * One row of the Directory's Invited list: the API's row, plus the other
+ * roles it grants beside `role` (#8315) as `extraRoles`, by their current
+ * names.
+ */
+export type InvitedRow = components["schemas"]["InvitedRowDto"] & {
+  extraRoles: string[];
+};
+
 /** `GET /v1/invites/invited`: the Directory's Invited list (#6454). */
-export type InvitedListResponse = components["schemas"]["InvitedListDto"];
-export type InvitedRow = components["schemas"]["InvitedRowDto"];
+export type InvitedListResponse = {
+  waiting: InvitedRow[];
+  recent: InvitedRow[];
+};
+
+/** A row with its other roles under the name the hooks read (#8315). */
+function invitedRowOf(row: components["schemas"]["InvitedRowDto"]): InvitedRow {
+  return { ...row, extraRoles: row.extra_roles ?? [] };
+}
 
 /** The read useInvitedList makes, for a screen that loads it ahead (#7605). */
 export function invitedListQuery(
@@ -154,7 +180,10 @@ export function invitedListQuery(
         signal,
       });
       if (error) throw error;
-      return data;
+      return {
+        waiting: data.waiting.map(invitedRowOf),
+        recent: data.recent.map(invitedRowOf),
+      };
     },
     staleTime: 60_000,
   });
@@ -184,33 +213,53 @@ export function useInvitedList(options?: { enabled?: boolean }) {
 /**
  * A new chapter link for `role` (the chapter's default invite role when
  * left out); that role's link before it stops working at once, and other
- * roles' links are untouched (#5633).
+ * roles' links are untouched (#5633). `extraRoles` are other roles joining
+ * with it grants beside `role` (#8315), by name; sent only when there are
+ * some, so a body-less make still reads as before.
  */
+/** Whether two lists of role names hold the same names, in any order. */
+function sameNames(left: readonly string[], right: readonly string[]) {
+  return (
+    left.length === right.length && left.every((name) => right.includes(name))
+  );
+}
+
 export function useCreateChapterLink() {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: ["invites", "create-chapter-link"],
-    mutationFn: async (input?: { role?: string }) => {
+    mutationFn: async (input?: { role?: string; extraRoles?: string[] }) => {
       const { data, error } = await client.POST("/v1/invites/chapter-link", {
-        body: input?.role ? { role: input.role } : {},
+        body: {
+          ...(input?.role ? { role: input.role } : {}),
+          ...(input?.extraRoles?.length
+            ? { extra_roles: input.extraRoles }
+            : {}),
+        },
       });
       if (error) throw error;
       return data;
     },
     onSuccess: (made) => {
-      // The new link takes its role's place at once, so the screen that made
-      // it can say it was copied without waiting for the read below (#8554).
+      // The new link takes the place of the one for the same roles at once,
+      // so the screen that made it can say it was copied without waiting for
+      // the read below (#8554). A link for any other set of roles stays live
+      // (#8315).
+      const fresh: ChapterLink = {
+        ...made,
+        extraRoles: made.extra_roles ?? [],
+      };
+      const sameRoles = (link: ChapterLink) =>
+        link.role === fresh.role &&
+        sameNames(link.extraRoles, fresh.extraRoles);
       queryClient.setQueryData(
         chapterLinksQuery(client, chapterId).queryKey,
         (view) =>
           view && {
             ...view,
-            links: [
-              made,
-              ...view.links.filter((link) => link.role !== made.role),
-            ],
+            links: [fresh, ...view.links.filter((link) => !sameRoles(link))],
           },
       );
       queryClient.invalidateQueries({ queryKey: ["invites", chapterId] });
@@ -284,31 +333,65 @@ export function useCreateProspectLink() {
   const changed = useInvitesChanged();
   return useMutation({
     mutationKey: ["invites", "create-prospect-link"],
-    mutationFn: async (body: { role: string; rush_candidate_id: string }) => {
-      const { data, error } = await client.POST("/v1/invites", { body });
+    mutationFn: async ({
+      role,
+      extraRoles,
+      rushCandidateId,
+    }: {
+      role: string;
+      /** Other roles joining grants beside `role` (#8315), by name. */
+      extraRoles: readonly string[];
+      rushCandidateId: string;
+    }) => {
+      const { data, error } = await client.POST("/v1/invites", {
+        body: {
+          role,
+          ...(extraRoles.length ? { extra_roles: [...extraRoles] } : {}),
+          rush_candidate_id: rushCandidateId,
+        },
+      });
       if (error) throw error;
       return data;
     },
-    onSuccess: (_link, body) => changed(body.rush_candidate_id),
+    onSuccess: (_link, body) => changed(body.rushCandidateId),
   });
 }
 
+/**
+ * Email each address an invite at `role` (the chapter's default invite role
+ * when left out), plus `extraRoles`, other roles joining grants beside it
+ * (#8315), by name. `extra_roles` is sent only when there are some.
+ */
 export function useEmailInvites() {
   const client = useFrappClient();
   const changed = useInvitesChanged();
   return useMutation({
     mutationKey: ["invites", "email-invites"],
-    mutationFn: async (body: {
+    mutationFn: async ({
+      role,
+      extraRoles,
+      emails,
+      rushCandidateId,
+    }: {
       role?: string;
+      /** Other roles joining grants beside `role` (#8315), by name. */
+      extraRoles?: string[];
       emails: string[];
       /** The prospect it was sent from, whom the join marks (one address). */
-      rush_candidate_id?: string;
+      rushCandidateId?: string;
     }) => {
-      const { data, error } = await client.POST("/v1/invites/email", { body });
+      const { data, error } = await client.POST("/v1/invites/email", {
+        body: {
+          ...(role !== undefined ? { role } : {}),
+          ...(extraRoles?.length ? { extra_roles: extraRoles } : {}),
+          emails,
+          ...(rushCandidateId ? { rush_candidate_id: rushCandidateId } : {}),
+        },
+      });
       if (error) throw error;
       return data;
     },
-    onSuccess: (_answer, body) => changed(body.rush_candidate_id),
+    onSuccess: (_answer, body) => changed(body.rushCandidateId),
   });
 }
 

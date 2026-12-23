@@ -96,12 +96,10 @@ export function useConversationActions({
         actions={
           <>
             <Button
-              size="base"
               label={CONTROL_WORDS.cancel}
               onPress={() => setLeaving(null)}
             />
             <Button
-              size="base"
               variant={group ? "danger" : "main"}
               label={
                 group
@@ -248,15 +246,13 @@ function NameConversationDialog({
         <>
           {form.canRemove ? (
             <Button
-              size="base"
               label={CONVERSATION_MENU_WORDS.nameRemove}
               pending={form.sending === "remove"}
               onPress={form.remove}
             />
           ) : null}
-          <Button size="base" label={CONTROL_WORDS.cancel} onPress={onClose} />
+          <Button label={CONTROL_WORDS.cancel} onPress={onClose} />
           <Button
-            size="base"
             variant="main"
             label={CONVERSATION_MENU_WORDS.nameSave}
             unmet={form.unmet}
@@ -268,7 +264,6 @@ function NameConversationDialog({
     >
       <Field label={CONVERSATION_MENU_WORDS.nameField} error={form.problem}>
         <TextField
-          size="base"
           value={form.draft}
           placeholder={CONVERSATION_MENU_WORDS.namePlaceholder}
           autoFocus

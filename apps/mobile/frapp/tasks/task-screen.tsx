@@ -181,7 +181,6 @@ export function TaskScreen({ taskId }: { taskId: string }) {
                 {lone ? (
                   <IconButton
                     track="task-screen: lone label"
-                    size="base"
                     symbol={lone.icon}
                     label={lone.label}
                     onPress={lone.onSelect}
@@ -189,7 +188,6 @@ export function TaskScreen({ taskId }: { taskId: string }) {
                 ) : null}
                 {ready?.controls.edit ? (
                   <Button
-                    size="base"
                     label={TASK_PAGE_WORDS.edit}
                     unmet={hold.hold}
                     onPress={() => router.push(taskEditPath(ready.task.id))}
@@ -445,7 +443,7 @@ function TaskSteps({
             {moves.canEdit ? (
               <IconButton
                 track="task-screen: remove step"
-                size="base"
+                size="small"
                 symbol="close"
                 label={TASK_PAGE_WORDS.removeStep(step.title)}
                 onPress={() => moves.remove(step)}
@@ -886,7 +884,7 @@ function People({
                 {/* The main answer is the row's button, as web's (#7897). */}
                 {person.review ? (
                   <Button
-                    size="base"
+                    size="small"
                     variant="main"
                     label={TASK_PAGE_WORDS.confirm}
                     unmet={hold.hold}
@@ -896,7 +894,7 @@ function People({
                 ) : null}
                 {person.extensionId ? (
                   <Button
-                    size="base"
+                    size="small"
                     label={TASK_PAGE_WORDS.approve}
                     pending={acting === `approve:${person.taskId}`}
                     onPress={() => answers.approve(person)}

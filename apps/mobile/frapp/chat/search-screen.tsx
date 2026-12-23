@@ -286,7 +286,7 @@ export function SearchScreen({ channelId }: { channelId: string }) {
             />
           ) : null}
           <Picker
-            size="chip"
+            size="small"
             label={SIDE_PANE_WORDS.from}
             value={from}
             onChange={setFrom}
@@ -298,7 +298,7 @@ export function SearchScreen({ channelId }: { channelId: string }) {
             }
           />
           <Picker<SearchDatePreset>
-            size="chip"
+            size="small"
             label={SIDE_PANE_WORDS.date}
             value={date.preset}
             onChange={(preset) =>
@@ -313,7 +313,7 @@ export function SearchScreen({ channelId }: { channelId: string }) {
         {date.preset === "custom" ? (
           <View style={styles.filterRow}>
             <DateField
-              size="chip"
+              size="small"
               label={SIDE_PANE_WORDS.dateFrom}
               placeholder={SIDE_PANE_WORDS.dateFrom}
               value={date.from ?? null}
@@ -322,7 +322,7 @@ export function SearchScreen({ channelId }: { channelId: string }) {
               }
             />
             <DateField
-              size="chip"
+              size="small"
               label={SIDE_PANE_WORDS.dateTo}
               placeholder={SIDE_PANE_WORDS.dateTo}
               value={date.to ?? null}

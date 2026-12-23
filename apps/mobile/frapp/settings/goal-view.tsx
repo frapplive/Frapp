@@ -88,7 +88,7 @@ export function GoalScreen({ metric }: { metric: GoalMetric }) {
                   <IconButton
                     track="goal-view: remove role"
                     symbol="close"
-                    size="base"
+                    size="small"
                     label={WORDS.removeRole(row.name, goal.label)}
                     onPress={() =>
                       void goal.removeRole(row).then((landed) => {

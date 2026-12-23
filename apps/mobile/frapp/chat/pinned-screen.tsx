@@ -264,7 +264,7 @@ function PinnedMessage({
         <View style={styles.fill} />
         {entries ? (
           <MoreMenu
-            size="base"
+            size="small"
             label={moreLabel(SIDE_PANE_WORDS.pinOf(author))}
             entries={entries}
           />

@@ -31,7 +31,7 @@ export function NotificationsCard() {
           <Text style={styles.body}>{NOTIFICATIONS_CARD_WORDS.body}</Text>
         </View>
         <IconButton
-          size="base"
+          size="small"
           symbol="close"
           label={NOTIFICATIONS_CARD_WORDS.close}
           onPress={reminder.dismiss}
@@ -40,7 +40,7 @@ export function NotificationsCard() {
       <View style={styles.action}>
         <Button
           variant="main"
-          size="base"
+          size="small"
           label={
             reminder.action === "settings"
               ? NOTIFICATIONS_CARD_WORDS.openSettings

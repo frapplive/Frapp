@@ -67,7 +67,6 @@ export function LinkMeeting({
       <View style={styles.pill}>
         <Button
           variant="quietOn"
-          size="base"
           symbol="calendar"
           label={C.link}
           onPress={() => link.setOpen(true)}
@@ -161,7 +160,6 @@ function AddStep({
       <AddRow label={C.name}>
         <View style={styles.fill}>
           <TextField
-            size="base"
             autoFocus
             accessibilityLabel={C.name}
             placeholder={C.namePlaceholder}
@@ -193,7 +191,6 @@ function AddStep({
       <View style={styles.commit}>
         <Button
           variant="main"
-          size="base"
           label={C.addAndLink}
           unmet={form.unmet}
           pending={linking}

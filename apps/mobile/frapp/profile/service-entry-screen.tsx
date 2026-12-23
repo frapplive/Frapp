@@ -102,13 +102,11 @@ export function useEntryActions(
         <>
           <Button
             variant="quiet"
-            size="base"
             label={WORDS.cancel}
             onPress={() => setAsking(false)}
           />
           <Button
             variant="danger"
-            size="base"
             label={WORDS.withdraw}
             pending={remove.isPending}
             onPress={() => {
@@ -216,7 +214,7 @@ export function ServiceEntryScreen({ entryId }: { entryId: string }) {
               trailing={
                 <Button
                   variant="quiet"
-                  size="base"
+                  size="small"
                   label={WORDS.view}
                   onPress={actions.viewProof}
                 />
@@ -228,7 +226,6 @@ export function ServiceEntryScreen({ entryId }: { entryId: string }) {
           <View style={[styles.inset, styles.start]}>
             <Button
               variant="quiet"
-              size="base"
               label={WORDS.logAgain}
               onPress={() => log.open(logAgainDraft(entry))}
             />

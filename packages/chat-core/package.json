@@ -20,7 +20,7 @@
     "@repo/org-archetypes": "*",
     "@repo/validation": "*",
     "@supabase/supabase-js": "^2.120.1",
-    "@tanstack/react-query": "^5.108.8"
+    "@tanstack/react-query": "^5.108.9"
   },
   "devDependencies": {
     "@repo/eslint-config": "*",

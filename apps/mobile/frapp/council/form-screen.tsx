@@ -110,7 +110,7 @@ export function CouncilFormScreen() {
                 action={
                   stopped && manage ? (
                     <Button
-                      size="base"
+                      size="small"
                       label={WORDS.start}
                       pending={page.changing}
                       onPress={() => page.setOpen(true)}
@@ -264,13 +264,11 @@ function NewCode({
         <>
           <Button
             variant="quiet"
-            size="base"
             label={CONTROL_WORDS.cancel}
             onPress={close}
           />
           <Button
             variant="main"
-            size="base"
             label={WORDS.addCode}
             pending={code.pending}
             unmet={code.unmet}

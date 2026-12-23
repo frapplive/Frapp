@@ -11947,6 +11947,8 @@ export interface components {
              * @description The prospect this invite is sent from, whom redeeming it marks joined. Needs `rush:bid` too (403 otherwise), with Recruitment on. 404 when they aren’t this chapter’s, 409 when they withdrew.
              */
             rush_candidate_id?: string;
+            /** @description Other roles joining grants beside `role` (#8315), by name; duplicates are ignored, at most 20. Each must be one of the chapter's roles (400 `invite.role_unknown`), never the Everyone role, a base role (New Member, Actives, Alumni) or `role` itself (400 `invite.extra_role_invalid`), and within the caller's reach as `role` must be (403). Redeem checks each again against the sender's reach then and leaves out any that no longer passes. */
+            extra_roles?: string[];
         };
         /**
          * @description pending: still joinable. joined: someone joined with it. expired: unused past expires_at. revoked: an officer revoked it.
@@ -11959,6 +11961,8 @@ export interface components {
             token: string;
             /** @description The role name joining grants */
             role: string;
+            /** @description The other roles joining grants beside `role` (#8315), by their current names; a role deleted since is left out. */
+            extra_roles: string[];
             /** @description The address the invite was emailed to, or null for a share-link invite */
             email: string | null;
             /** @description pending: still joinable. joined: someone joined with it. expired: unused past expires_at. revoked: an officer revoked it. */
@@ -11982,7 +11986,7 @@ export interface components {
         ChapterLinkShareDto: {
             /** @description The copy's token. Clients build the join link from it, as from any invite token; whoever opens it sees who shared it. */
             token: string;
-            /** @description The role joining with it grants. */
+            /** @description The role joining with it grants. Only the default role's link with no other roles is ever shared this way (#8315). */
             role: string;
             /**
              * Format: date-time
@@ -11997,10 +12001,14 @@ export interface components {
         CreateChapterLinkDto: {
             /** @description The role the link grants. Role name to assign: one of the chapter's roles (400 otherwise), ranked below the caller and never one carrying `*` (403 otherwise; #1830). Omit to use the chapter's configured default invite role. Making a link for a role turns off that role's old link only. */
             role?: string;
+            /** @description Other roles joining grants beside `role` (#8315), by name; duplicates are ignored, at most 20. Each must be one of the chapter's roles (400 `invite.role_unknown`), never the Everyone role, a base role (New Member, Actives, Alumni) or `role` itself (400 `invite.extra_role_invalid`), and within the caller's reach as `role` must be (403). Redeem checks each again against the sender's reach then and leaves out any that no longer passes. */
+            extra_roles?: string[];
         };
         BulkEmailInviteDto: {
             /** @description Role name to assign: one of the chapter's roles (400 otherwise), ranked below the caller and never one carrying `*` (403 otherwise; #1830). Omit to use the chapter's configured default invite role. */
             role?: string;
+            /** @description Other roles joining grants beside `role` (#8315), by name; duplicates are ignored, at most 20. Each must be one of the chapter's roles (400 `invite.role_unknown`), never the Everyone role, a base role (New Member, Actives, Alumni) or `role` itself (400 `invite.extra_role_invalid`), and within the caller's reach as `role` must be (403). Redeem checks each again against the sender's reach then and leaves out any that no longer passes. */
+            extra_roles?: string[];
             /** @description Email addresses to invite, one invite token per address */
             emails: string[];
             /**
@@ -12028,6 +12036,8 @@ export interface components {
             invited_by: string | null;
             /** @description The role name joining grants, or null when it names none: the invite grants only the Everyone role every member holds (#4191), or the invite role is gone and the chapter has no Everyone role to fall back to */
             role: string | null;
+            /** @description The other roles joining grants beside `role` (#8315), by their current names: only those the redeem would still grant. Empty when there are none, and on a link that does not work. */
+            extra_roles: string[];
             expires_at: string;
         };
         RedeemInviteDto: {
@@ -12047,6 +12057,8 @@ export interface components {
             invited_by: string | null;
             /** @description The role name joining grants, or null when it names none: the invite grants only the Everyone role every member holds (#4191), or the invite role is gone and the chapter has no Everyone role to fall back to */
             role: string | null;
+            /** @description The other roles joining grants beside `role` (#8315), by their current names: only those the redeem would still grant. Empty when there are none, and on a link that does not work. */
+            extra_roles: string[];
             expires_at: string;
             /**
              * Format: uuid
@@ -12067,6 +12079,8 @@ export interface components {
             token: string;
             /** @description The role name joining grants */
             role: string;
+            /** @description The other roles joining grants beside `role` (#8315), by their current names; a role deleted since is left out. */
+            extra_roles: string[];
             /** @description The address it was emailed to, or null for a link */
             email: string | null;
             /** @description True for a chapter link, which many people join with. */
@@ -12162,6 +12176,8 @@ export interface components {
             invited_by: string | null;
             /** @description The role name joining grants, or null when it names none: the invite grants only the Everyone role every member holds (#4191), or the invite role is gone and the chapter has no Everyone role to fall back to */
             role: string | null;
+            /** @description The other roles joining grants beside `role` (#8315), by their current names: only those the redeem would still grant. Empty when there are none, and on a link that does not work. */
+            extra_roles: string[];
             expires_at: string;
             /** @description Who saved the visitor a seat (#6560): the member whose copy of the chapter link this is, or a personal invite's sender, while they are still in the chapter. Null for a chapter link nobody shared, or one whose sharer has left: the chapter's mark stands in. */
             sharer: components["schemas"]["InviteSharerDto"] | null;

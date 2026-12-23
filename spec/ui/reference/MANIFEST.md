@@ -38,6 +38,7 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 
 - Dark only until after the beta (2026-11-30).
 - Turned down: a ladder of grey surfaces, and removing the pages beside chat.
+- Controls are two heights on the phone (44 standing alone, 32 inside a row or a line of chips) and three looks on both apps: white for the one main action, a grey fill with no outline for every other control, and glass only for a phone header's round buttons and the tab bar. This replaces the boards' outlined quiet buttons and pills (2026-12-19, #8315).
 
 ### Navigation
 
@@ -63,6 +64,7 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 ### Directory, Profile and Settings
 
 - Invited people are listed in Directory (2026-11-30).
+- On the phone the Directory picks its list from one Lists dropdown with each list's count, first in the row under the search, then Filter, which holds Sort. This replaces the switch under the header and the Sort pill (2026-12-19, #8315). Web keeps its switch in the header.
 - A member opens as a card floating beside what you pressed, in chat and in Directory. It replaces the side pane on R8Member and R8Exec and the page on R8Phones (2026-12-17).
 - Profile has no tabs. Your photo is a poster at the top, Points and Service hours are two numbers that each open a page, and one card holds the rest. A gear replaces "...". This replaces the layout on R9bBeside, R9bRecord, R9bHours, R9bPhones and R15Profile (2026-12-14).
 - Study hours were rebuilt, so the Study half of R15Profile, R15Empty and R9bRecord and the Study hours tab on R12Chapter and R12Phones no longer hold. A host marks who came to a session, the timer runs on the web and the phone, your study hours are a third number at the top of Profile, and study zones, points for studying and the weekly goal are gone (2026-12-22, #8758). What it does now: [`study-hours.md`](../../behavior/study-hours.md).

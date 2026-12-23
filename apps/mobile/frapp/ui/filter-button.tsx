@@ -10,7 +10,8 @@ type FilterButtonProps = {
   count?: number;
   /**
    * `symbol` is the round glass button a `Header` carries; `worded` is the
-   * quiet base (36) button, for a row of filters in a pane.
+   * quiet button (44), for a row of controls on a screen (the Directory's
+   * list picker and Filter, #8315).
    */
   form?: "symbol" | "worded";
   /** The sheet's head, when a page names its filters: "Shown on Calendar". */
@@ -48,7 +49,6 @@ export function FilterButton({
         />
       ) : (
         <Button
-          size="base"
           variant={on ? "quietOn" : "quiet"}
           symbol="filter"
           label={CONTROL_WORDS.filter}

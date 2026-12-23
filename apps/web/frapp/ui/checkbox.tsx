@@ -23,7 +23,7 @@ import { pressAttributes, wordsOf } from "./press-name";
  * press on them ticks it, and a link among them still opens.
  */
 const BOX_BASE_CLASS =
-  "fr:peer fr:cursor-pointer fr:appearance-none fr:rounded-mark fr:transition-colors fr:disabled:cursor-default fr:disabled:opacity-disabled";
+  "fr:peer fr:cursor-pointer fr:appearance-none fr:transition-colors fr:disabled:cursor-default fr:disabled:opacity-disabled";
 
 export function Checkbox({
   checked,
@@ -77,6 +77,7 @@ export function Checkbox({
           className={cn(
             MARK_BOX_CLASS,
             BOX_BASE_CLASS,
+            "fr:rounded-mark",
             checked ? MARK_TICKED_CLASS : MARK_EMPTY_CLASS,
             FOCUS_CLASS,
             REACH_CLASS,
@@ -93,6 +94,58 @@ export function Checkbox({
           boxAt === "end" && "fr:min-w-0 fr:flex-1",
         )}
       >
+        {children}
+      </label>
+    </div>
+  );
+}
+
+/**
+ * One answer of several where only one is picked: the browser's own radio,
+ * drawn as `ChoiceMark`'s round mark, with its words as its label. Give
+ * the answers one `name`, inside a `role="radiogroup"` with a name. First
+ * needed by the invite's base role (#8315), over the roles' ticks.
+ */
+export function Radio({
+  name,
+  checked,
+  onPick,
+  children,
+  className,
+}: {
+  name: string;
+  checked: boolean;
+  onPick: () => void;
+  /** The words it answers, as its label. */
+  children: ReactNode;
+  className?: string;
+}) {
+  const id = useId();
+  return (
+    <div className={cn("fr:flex fr:items-start fr:gap-3", className)}>
+      <span className="fr:relative fr:mt-px fr:flex fr:size-icon fr:shrink-0">
+        <input
+          id={id}
+          type="radio"
+          name={name}
+          checked={checked}
+          onChange={(event) => {
+            if (event.target.checked) onPick();
+          }}
+          className={cn(
+            MARK_BOX_CLASS,
+            BOX_BASE_CLASS,
+            "fr:rounded-full",
+            checked ? MARK_TICKED_CLASS : MARK_EMPTY_CLASS,
+            FOCUS_CLASS,
+            REACH_CLASS,
+          )}
+        />
+        {checked ? (
+          <MarkTick className="fr:pointer-events-none fr:absolute fr:inset-0 fr:m-auto" />
+        ) : null}
+      </span>
+      <label htmlFor={id} className="fr:cursor-pointer fr:text-body">
         {children}
       </label>
     </div>

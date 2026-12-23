@@ -5,7 +5,7 @@ import {
   movedList,
   newestPledgeClass,
 } from "./members-settings";
-import type { InviteListItem } from "./use-invites";
+import type { ChapterLink } from "./use-invites";
 
 const CONFIG = ["chapter-config:view", "chapter-config:manage"];
 
@@ -71,8 +71,8 @@ describe("membersPageRows", () => {
 });
 
 describe("liveChapterLinks", () => {
-  const link = (id: string, status: InviteListItem["status"]) =>
-    ({ id, status }) as InviteListItem;
+  const link = (id: string, status: ChapterLink["status"]) =>
+    ({ id, status }) as ChapterLink;
 
   it("keeps only the links that still work", () => {
     expect(

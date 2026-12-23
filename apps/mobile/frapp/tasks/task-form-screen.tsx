@@ -360,7 +360,6 @@ function TaskFormFrame({
             <Button
               track="task-form-screen: action label"
               variant="main"
-              size="base"
               label={form.actionLabel}
               unmet={unmet}
               pending={pending}
@@ -629,7 +628,7 @@ function StepsRows({
             <IconButton
               track="task-form-screen: remove step"
               symbol="close"
-              size="base"
+              size="small"
               label={TASK_FORM_LABELS.removeStep(step)}
               onPress={() => onChange(steps.filter((_, at) => at !== index))}
             />

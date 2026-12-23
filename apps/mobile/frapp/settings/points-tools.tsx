@@ -128,21 +128,21 @@ export function PointsLedgerScreen() {
         {ledger.policyLine ? <GroupNote>{ledger.policyLine}</GroupNote> : null}
         <View style={styles.filters}>
           <Picker<PointCategory | "ALL">
-            size="chip"
+            size="small"
             label={POINTS_LEDGER_WORDS.category}
             value={ledger.filters.category}
             options={ledger.categoryOptions}
             onChange={(category) => ledger.set({ category })}
           />
           <Picker<string>
-            size="chip"
+            size="small"
             label={POINTS_LEDGER_WORDS.member}
             value={ledger.filters.member}
             options={ledger.memberOptions}
             onChange={(member) => ledger.set({ member })}
           />
           <Picker<LedgerShow>
-            size="chip"
+            size="small"
             label={POINTS_LEDGER_WORDS.show}
             value={ledger.filters.show}
             options={LEDGER_SHOW_OPTIONS}
@@ -154,7 +154,6 @@ export function PointsLedgerScreen() {
             <Button
               track="points-tools: adjust"
               variant="quiet"
-              size="base"
               symbol="plus"
               label={POINTS_LEDGER_WORDS.adjust(words)}
               unmet={hold}
@@ -178,7 +177,7 @@ export function PointsLedgerScreen() {
               ledger.empty.clears ? (
                 <Button
                   variant="quiet"
-                  size="base"
+                  size="small"
                   label={POINTS_LEDGER_WORDS.clearFilters}
                   onPress={ledger.clear}
                 />
@@ -211,7 +210,6 @@ export function PointsLedgerScreen() {
           <View style={styles.paging}>
             <Button
               variant="quiet"
-              size="base"
               label={POINTS_LEDGER_WORDS.newer}
               unmet={ledger.canGoNewer ? null : POINTS_LEDGER_WORDS.newer}
               pending={query.isFetching}
@@ -219,7 +217,6 @@ export function PointsLedgerScreen() {
             />
             <Button
               variant="quiet"
-              size="base"
               label={POINTS_LEDGER_WORDS.older}
               unmet={ledger.canGoOlder ? null : POINTS_LEDGER_WORDS.noneOlder}
               pending={query.isFetching}
@@ -297,7 +294,6 @@ export function AdjustSheet({
         )}
         <Field label={ADJUST_WORDS.amount}>
           <TextField
-            size="base"
             keyboardType="numbers-and-punctuation"
             value={form.draft.amount}
             onChangeText={(amount) => form.set({ amount })}
@@ -370,14 +366,14 @@ export function ServiceHistoryScreen() {
         {history.reviewed.length > 0 ? (
           <View style={styles.filters}>
             <Picker<string>
-              size="chip"
+              size="small"
               label={SERVICE_HISTORY_WORDS.member}
               value={history.member}
               options={history.memberOptions}
               onChange={history.setMember}
             />
             <Picker<ReviewedOutcome>
-              size="chip"
+              size="small"
               label={SERVICE_HISTORY_WORDS.outcome}
               value={history.outcome}
               options={SERVICE_OUTCOME_OPTIONS}
@@ -396,7 +392,7 @@ export function ServiceHistoryScreen() {
             action={
               <Button
                 variant="quiet"
-                size="base"
+                size="small"
                 label={SERVICE_HISTORY_WORDS.clearFilters}
                 onPress={history.clear}
               />
@@ -539,7 +535,7 @@ export function ServiceReviewScreen() {
                     <View style={styles.trailing}>
                       <StatusSymbol status={symbol.status} word={symbol.word} />
                       <Button
-                        size="base"
+                        size="small"
                         label={SERVICE_REVIEW_WORDS.approve}
                         pending={approving === entry.id}
                         onPress={async () => {

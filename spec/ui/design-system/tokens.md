@@ -25,6 +25,7 @@ The components drawn from these tokens are in [`frapp-ui.md`](frapp-ui.md). [`fo
 - **The chapter's colour.** On the phone, read it from `useAccent()`. Never import `accent` from the theme, because that is Frapp's house gold and stays gold in every chapter. On web the `accent-*` classes follow the chapter on their own.
 - **House gold** is only for where Frapp speaks as itself. It is not the mark's gold ([`../brand-identity.md` § 2](../brand-identity.md#2-the-mark)).
 - **Radius.** A button, a picker and a one-line field are fully round (Paul, 2026-12-14, [#7947](https://github.com/frapplive/Frapp/issues/7947)). A field of several lines takes `control`, and the composer takes `composer`, because a fully round box stretches into a capsule as its text grows.
+- **Control fills** (Paul, 2026-12-19, #8315). `fill-control` is the one fill of every control that isn't the main action, with no outline at rest: a quiet button, a dropdown, search, the phone's fields, a switch's track, a toggle chip. `fill-control-pressed` is it pressed or open, `fill-control-hover` under the pointer on web, and `fill-thumb` a switch's held segment over its track. `clear` is the edge a phone control keeps so focus or an error can draw one without moving its words. `field-edge` stays only as web's field underline and the composer's edge; `control-edge` only dashes an empty dropdown ([`frapp-ui.md` § Three looks](frapp-ui.md#three-looks)).
 - **Density** is each member's own setting, kept on their account, and it changes spacing only, never corners (Paul, 2026-12-14, #7947).
   - The sets are stored as `soft`, `balanced` and `crisp` and shown as Comfortable, Standard and Compact. Never rename the stored ones, because members' picks are saved under them.
   - No component reads a set. Build to the tokens, and look at a screen in Compact as well as Comfortable.
@@ -48,7 +49,7 @@ Take the token nearest to what a board draws. These are the ones where the neare
 | Radius 16 and 18 | `group` 14 |
 | An odd spacing (5, 7, 9, 11, 13) | The even step on either side |
 | Text at 60% to 82% white | `text-muted`, or `text` when it is the thing being read |
-| A field's edge at 18% white, a quiet button's at 26% | `field-edge` and `control-edge`, both 36%. The boards' own fall short of 3:1 |
+| A field's edge at 18% white, a quiet button's at 26% | No edge since #8315: the control's grey fill (`fill-control`). Web's field underline and an empty dropdown's dashes take `field-edge` and `control-edge`, both 36%, because the boards' own fall short of 3:1 |
 | Dialog `#19181d`, sheet `#1a191f` | `raised` |
 | Gold `#e8be62` and `#e7c27a` | `house-gold` |
 | Glass at 62% | `chrome-glass` 56% |

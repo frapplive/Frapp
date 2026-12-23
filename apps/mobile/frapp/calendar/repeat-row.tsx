@@ -132,7 +132,7 @@ export function RepeatPanel({
             <Text style={styles.words}>{REPEAT_PANEL_WORDS.every}</Text>
             <View style={styles.small}>
               <TextField
-                size="base"
+                size="small"
                 keyboardType="number-pad"
                 accessibilityLabel={REPEAT_PANEL_WORDS.everyLabel}
                 value={draft.intervalInput}
@@ -145,7 +145,7 @@ export function RepeatPanel({
           </>
         ) : null}
         <Picker
-          size="chip"
+          size="small"
           label={REPEAT_PANEL_WORDS.unit}
           value={draft.preset}
           options={repeatUnitChoices(draft.intervalInput)}
@@ -183,7 +183,7 @@ export function RepeatPanel({
         <View style={styles.line}>
           <Text style={styles.words}>{REPEAT_PANEL_WORDS.ends}</Text>
           <Picker
-            size="chip"
+            size="small"
             label={REPEAT_PANEL_WORDS.ends}
             value={draft.endKind}
             options={repeatEndChoices(owner)}
@@ -193,7 +193,7 @@ export function RepeatPanel({
           />
           {draft.endKind === "until" ? (
             <DateField
-              size="chip"
+              size="small"
               label={REPEAT_PANEL_WORDS.endsOn}
               value={draft.until || null}
               onChange={(until) => onChange(repeatPanel.until(draft, until))}
@@ -203,7 +203,7 @@ export function RepeatPanel({
             <>
               <View style={styles.small}>
                 <TextField
-                  size="base"
+                  size="small"
                   keyboardType="number-pad"
                   accessibilityLabel={REPEAT_PANEL_WORDS.endsAfter}
                   value={draft.countInput}

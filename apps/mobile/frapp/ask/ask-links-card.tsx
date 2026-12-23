@@ -156,7 +156,7 @@ function LinkItem({
   const more = (
     <MoreMenu
       label={moreLabel(row.name)}
-      size="base"
+      size="small"
       side="above"
       entries={item.actions.filter((action) => action !== button).map(entryOf)}
     />
@@ -187,7 +187,7 @@ function LinkItem({
             <View />
           ) : button === "add" ? (
             <Button
-              size="base"
+              size="small"
               symbol="newFolder"
               label={ASK_LINK_WORDS.addToDocuments}
               onPress={file}

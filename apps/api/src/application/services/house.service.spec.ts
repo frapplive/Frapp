@@ -39,6 +39,7 @@ function invite(id: string, extra: Partial<Invite> = {}): Invite {
     chapter_id: CHAPTER,
     role: 'member',
     role_id: null,
+    extra_role_ids: [],
     expires_at: LATER,
     created_by: 'user-a',
     used_at: null,

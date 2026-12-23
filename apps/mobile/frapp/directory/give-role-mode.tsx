@@ -62,7 +62,6 @@ export function GiveRoleBar({
         options={
           mode.failedIds.length > 0 ? (
             <Button
-              size="base"
               variant="quiet"
               label={WORDS.retryFailed}
               pending={mode.pending}
