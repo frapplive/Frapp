@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   me: undefined as Record<string, unknown> | undefined,
   member: undefined as Record<string, unknown> | undefined,
   save: vi.fn(),
+  saving: false,
   settings: vi.fn(),
   signOut: vi.fn(),
   settingsData: { status: "online" } as Record<string, unknown>,
@@ -50,6 +51,10 @@ vi.mock("@/frapp/chat/chapter-modules", () => ({
     isEnabled: () => true,
     retry: vi.fn(),
   }),
+}));
+const space = vi.hoisted(() => ({ council: false }));
+vi.mock("@/frapp/shell/use-shell-access", () => ({
+  useShellAccess: () => space,
 }));
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({ signOut: state.signOut }),
@@ -94,7 +99,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
   useSetPickedRole: () => ({ mutate: state.pick, isPending: false }),
   usePermissionList: () => ["members:view"],
-  useUpdateUser: () => ({ mutateAsync: state.save, isPending: false }),
   useUserSettings: () => ({ data: state.settingsData }),
   useUpdateUserSettings: () => ({
     mutate: state.settings,
@@ -105,6 +109,12 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useRequestAvatarUploadUrl: () => ({ mutateAsync: vi.fn() }),
   useConfirmAvatar: () => ({ mutateAsync: vi.fn() }),
   useRemoveAvatar: () => ({ mutate: vi.fn() }),
+}));
+
+// Edit profile's save, mocked where the shared `useOwnProfileForm` reads it.
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useUpdateUser: () => ({ mutateAsync: state.save, isPending: state.saving }),
 }));
 
 // Your nickname's row (#8231), off unless a test turns the chapter's on.
@@ -140,6 +150,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { FrappClientProvider } from "@repo/hooks";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
+import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
+import { birthdayDraftProblem } from "@repo/validation";
 import { EditProfileScreen } from "@/frapp/profile/edit-profile-screen";
 import {
   ProfileScreen,
@@ -253,6 +265,7 @@ beforeEach(() => {
   state.fields = undefined;
   state.nickname = { shown: false, value: null };
   state.save.mockResolvedValue({});
+  state.saving = false;
   state.settings.mockResolvedValue({});
   dropAllKeptDrafts();
 });
@@ -319,10 +332,19 @@ describe("your Profile tab", () => {
       "Settings",
       "Appearance",
       "What's new",
+      "Suggestions for Frapp",
       "Gallery",
       "Glass test",
       "Sign out",
     ]);
+  });
+
+  it("has no Suggestions for Frapp in a council's space, which has no board (#8869)", async () => {
+    space.council = true;
+    await draw(<ProfileScreen />);
+    await press("Settings");
+    space.council = false;
+    expect(menuLabels()).not.toContain("Suggestions for Frapp");
   });
 
   it("keeps the test screens off a release build", () => {
@@ -650,6 +672,13 @@ describe("a custom status's Clear after on the phone", () => {
 });
 
 describe("Edit profile on the phone", () => {
+  beforeEach(() => {
+    vi.mocked(useRouter().canGoBack).mockReturnValue(true);
+  });
+  afterEach(() => {
+    vi.mocked(useRouter().canGoBack).mockReturnValue(false);
+  });
+
   it("draws a name the chapter set as a fact with a lock, not a greyed field (#7898 row 11)", async () => {
     state.me = { ...MAYA, display_name_locked: true };
     await draw(<EditProfileScreen focus={null} />);
@@ -665,6 +694,160 @@ describe("Edit profile on the phone", () => {
     await type("Major", "Economics");
     await press("Save");
     expect(state.save).toHaveBeenCalledWith({ major: "Economics" });
+    // Back at once, without waiting for the save.
+    expect(useRouter().back).toHaveBeenCalledTimes(1);
+  });
+
+  it("says it saved, and shows Save busy meanwhile", async () => {
+    await draw(
+      <>
+        <EditProfileScreen focus={null} />
+        <Toaster />
+      </>,
+    );
+    expect(text()).not.toContain("Draft restored");
+    await type("Major", "Economics");
+    await press("Save");
+    expect(text()).toContain(OWN_PROFILE_WORDS.saved);
+    act(() => tree!.unmount());
+    state.saving = true;
+    await draw(<EditProfileScreen focus={null} />);
+    const save = pressables().find(
+      (node) => node.props.accessibilityLabel === "Save",
+    )!;
+    expect(save.props.accessibilityState.busy).toBe(true);
+  });
+
+  it("saves and goes back once for two presses in the same moment", async () => {
+    await draw(<EditProfileScreen focus={null} />);
+    await type("Major", "Economics");
+    const save = pressables().find(
+      (node) => node.props.accessibilityLabel === "Save",
+    )!;
+    await act(async () => {
+      save.props.onPress();
+      save.props.onPress();
+    });
+    expect(state.save).toHaveBeenCalledTimes(1);
+    expect(useRouter().back).toHaveBeenCalledTimes(1);
+  });
+
+  it("goes nowhere when there is nothing to go back to", async () => {
+    vi.mocked(useRouter().canGoBack).mockReturnValue(false);
+    await draw(<EditProfileScreen focus={null} />);
+    await press("Save");
+    expect(useRouter().back).not.toHaveBeenCalled();
+  });
+
+  it("sends each field as itself", async () => {
+    state.me = { ...MAYA, graduation_year: 2020, birthday_year: 2002 };
+    await draw(<EditProfileScreen focus={null} />);
+    await type("First name", "May");
+    await type("Last name", "Kimura");
+    await type("Phone", "5185550199");
+    // Written the way it reads as it is typed.
+    expect(field("Phone").props.value).toBe("(518) 555-0199");
+    await type("Major", "Economics");
+    await type("Graduating", "2021");
+    await type("Day", "9");
+    await type("Year, optional", "2001");
+    const share = tree!.root.findAll(
+      (node) =>
+        node.props.accessibilityLabel === OWN_PROFILE_WORDS.shareBirthday &&
+        typeof node.props.onValueChange === "function",
+    )[0]!;
+    await act(async () => share.props.onValueChange(true));
+    await type("Bio", "Hello.");
+    await type("Pronouns", "she/her");
+    await type("City", "Troy");
+    await type("Company", "Acme");
+    await press("Save");
+    expect(state.save).toHaveBeenCalledWith({
+      first_name: "May",
+      last_name: "Kimura",
+      phone: "+15185550199",
+      major: "Economics",
+      graduation_year: 2021,
+      birthday_month: 3,
+      birthday_day: 9,
+      birthday_year: 2001,
+      birthday_visibility: "chapter",
+      bio: "Hello.",
+      pronouns: "she/her",
+      current_city: "Troy",
+      current_company: "Acme",
+    });
+  });
+
+  it("says a wrong birthday under Birthday once Save is pressed", async () => {
+    await draw(<EditProfileScreen focus={null} />);
+    await type("Day", "45");
+    const problem = birthdayDraftProblem(3, 45, null);
+    expect(text()).not.toContain(problem!.message);
+    await press("Save");
+    expect(state.save).not.toHaveBeenCalled();
+    expect(text()).toContain(problem!.message);
+  });
+
+  it("Save with nothing changed just goes back", async () => {
+    await draw(<EditProfileScreen focus={null} />);
+    await press("Save");
+    expect(state.save).not.toHaveBeenCalled();
+    expect(useRouter().back).toHaveBeenCalledTimes(1);
+  });
+
+  it("a failed save says so, and Try again sends it again", async () => {
+    state.save.mockRejectedValueOnce(new TypeError("Network request failed"));
+    await draw(
+      <>
+        <EditProfileScreen focus={null} />
+        <Toaster />
+      </>,
+    );
+    await type("Major", "Economics");
+    await press("Save");
+    expect(text()).toContain(OWN_PROFILE_WORDS.saveFailed);
+    await press("Try again");
+    expect(state.save).toHaveBeenCalledTimes(2);
+    expect(state.save).toHaveBeenLastCalledWith({ major: "Economics" });
+    expect(text()).not.toContain(OWN_PROFILE_WORDS.saveFailed);
+  });
+
+  it("a new save takes the last one's failure down at once", async () => {
+    state.save.mockRejectedValueOnce(new TypeError("Network request failed"));
+    state.save.mockReturnValueOnce(new Promise(() => {}));
+    await draw(
+      <>
+        <EditProfileScreen focus={null} />
+        <Toaster />
+      </>,
+    );
+    await type("Major", "Economics");
+    await press("Save");
+    expect(text()).toContain(OWN_PROFILE_WORDS.saveFailed);
+    await press("Save");
+    expect(text()).not.toContain(OWN_PROFILE_WORDS.saveFailed);
+  });
+
+  it("offers no Try again for a save that can't win", async () => {
+    state.save.mockRejectedValueOnce({ statusCode: 403, message: "No" });
+    await draw(
+      <>
+        <EditProfileScreen focus={null} />
+        <Toaster />
+      </>,
+    );
+    await type("Major", "Economics");
+    await press("Save");
+    expect(text()).toContain(OWN_PROFILE_WORDS.saveFailed);
+    expect(labels()).not.toContain("Try again");
+  });
+
+  it("writes a local phone number the way it reads once the field is left", async () => {
+    await draw(<EditProfileScreen focus={null} />);
+    await type("Phone", "5550142");
+    await act(async () => field("Phone").props.onBlur());
+    expect(field("Phone").props.value).toBe("555-0142");
   });
 
   it("the X with a change asks first and names it", async () => {
@@ -675,6 +858,14 @@ describe("Edit profile on the phone", () => {
     expect(text()).toContain("You changed your major and have not saved it.");
     await press("Keep editing");
     expect(field("Major").props.value).toBe("Computer Science and Economics");
+    await press("Close Edit profile");
+    await press("Discard");
+    expect(useRouter().back).toHaveBeenCalledTimes(1);
+    act(() => tree!.unmount());
+    // Thrown away, not kept.
+    await draw(<EditProfileScreen focus={null} />);
+    expect(text()).not.toContain("Draft restored");
+    expect(field("Major").props.value).toBe("Computer Science");
   });
 
   it("leaving keeps the draft, and opening again restores it", async () => {
@@ -684,6 +875,9 @@ describe("Edit profile on the phone", () => {
     await draw(<EditProfileScreen focus={null} />);
     expect(text()).toContain("Draft restored");
     expect(field("Major").props.value).toBe("Computer Science and Economics");
+    await press("Discard");
+    expect(text()).not.toContain("Draft restored");
+    expect(field("Major").props.value).toBe("Computer Science");
   });
 
   it("a kept draft follows a field another device changed, keeping only real edits", async () => {

@@ -413,7 +413,7 @@ const codeOnly = (overrides) =>
   });
 
 // The bodies the docs say to paste are the repo's own files (#6566,
-// docs/ops/deployment/supabase.md § Auth email templates): judged here by the
+// frapp-internal/services/sign-in-emails.mdx): judged here by the
 // same check the daily run uses, so a file that would fail it fails CI first.
 test("the repo's Supabase templates pass the code-only check as pasted", async () => {
   const file = (name) =>
@@ -583,7 +583,7 @@ test("the body check fails closed on the product name: comments, Outlook blocks,
       fetchImpl: async () => codeOnlyConfig({ mailer_templates_magic_link_content: `${leftover}<h2>Sign in to Frapp</h2>${link}` }),
     });
     assert.equal(result.status, FAIL, leftover);
-    assert.match(result.detail, /supabase\.md § Auth settings/);
+    assert.match(result.detail, /frapp-internal\/services\/supabase-auth-settings\.mdx/);
   }
 });
 

@@ -1,5 +1,5 @@
 # Maestro workspace for the device smoke flows. How to run them, and what they cover:
-# docs/mobile/testing.md § Automated flows (Maestro) and docs/mobile/device-pass.md.
+# frapp-internal/phone/automated-flows.mdx and frapp-internal/phone/device-pass.mdx.
 flows:
   - "flows/*"
 executionOrder:

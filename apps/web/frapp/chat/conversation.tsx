@@ -2,8 +2,7 @@
 
 import { failureLine } from "@repo/hooks/error-copy";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import type { ViewerImage } from "@repo/chat-core/attachments";
+import { useRouter } from "next/navigation";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
 import {
   reactionChipsComing,
@@ -13,66 +12,28 @@ import {
 import {
   replyTarget,
   type ComposerTarget,
-  editTargetFor,
 } from "@repo/chat-core/composer-target";
 import { setChannelLocked } from "@repo/chat-core/density";
-import {
-  forwardTargetLine,
-  forwardTargetNamesAuthor,
-  forwardTargetOf,
-  type ForwardTarget,
-} from "@repo/chat-core/forward";
-import { decorateThread } from "@repo/chat-core/grouping";
+import type { ForwardTarget } from "@repo/chat-core/forward";
 import {
   channelAllowsReplies,
   channelAllowsThreadReplies,
   channelAllowsThreads,
   copyableText,
-  rosterMembership,
 } from "@repo/chat-core/message-actions";
-import {
-  closableCardKind,
-  messageMenuInputFor,
-} from "@repo/chat-core/message-menu";
-import {
-  FIND_TIME_LINK_FAILED_TITLE,
-  findTimeNotLinkedLine,
-} from "@repo/chat-core/find-times";
-import {
-  findTimeSchedule,
-  type FindTimeSchedule,
-  type FindTimeScheduleLink,
-} from "@repo/chat-core/find-time-schedule";
-import {
-  stageForward,
-  takeStagedForward,
-} from "@repo/chat-core/staged-forward";
-import { takeStagedCard } from "@repo/chat-core/staged-card";
-import {
-  chatMessagesKey,
-  reactionActionType,
-  type ChatMessage,
-} from "@repo/chat-core/types";
+import { stageForward } from "@repo/chat-core/staged-forward";
+import { chatMessagesKey, type ChatMessage } from "@repo/chat-core/types";
 import { loadedReachesCursor } from "@repo/chat-core/deleted";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  movedInArrivals,
   useAskPostInComposer,
   useAskPostStage,
-  otherMemberId,
   resolveAuthorLabel,
-  useHouse,
   useChannelMembers,
-  useChannels,
-  useChapterRoster,
   useMemberDisplayNames,
   useMyPermissions,
-  useRemindMe,
   useRosterCatchUp,
-  useViewerUserId,
   useImportantMessages,
-  canSetChannelBackground,
-  canSetChannelDisplayLock,
   conversationTitle,
   useComposerSendLater,
   useCategories,
@@ -82,64 +43,33 @@ import {
   type ChapterCategoryRow,
 } from "@repo/hooks";
 import {
-  canAddMessageToAgenda,
   useChannelMeeting,
   useMessageToAgenda,
 } from "@repo/hooks/channel-meeting";
 import {
   FORWARD_DONE_ANNOUNCEMENT,
-  FORWARD_UNAVAILABLE_BODY,
   type ForwardDestination,
 } from "@repo/hooks/forward-destinations";
 import { useChannelPass } from "@repo/hooks/channel-pass";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import { useReplyQuotes } from "@repo/hooks/reply-quotes";
+import { useWaitingForward } from "@repo/hooks/use-waiting-forward";
 import { useAlbumOffer } from "@repo/hooks/use-photo-burst-offer";
-import { useStagedWords } from "@repo/hooks/use-staged-words";
 import {
-  CONTROL_WORDS,
-  backLabel,
   can,
   channelTakesCardAnswers,
   isDirectChannel,
   CHANNEL_VIEW_WORDS,
-  CHAT_DETAILS_PANE,
-  COMPOSER_CARD_WORDS,
   COMPOSER_WORDS,
-  CONVERSATION_MENU_WORDS,
   documentWebHref,
-  draftWithMention,
   eventWebHref,
   minutesWebHref,
-  MESSAGE_MENU_WORDS,
-  mentionPickLabel,
   NO_DRAFT_PICKS,
-  ONE_SHOT_ADDRESS_PARAMS,
-  SIDE_PANE_WORDS,
-  withMentionPick,
-  moreLabel,
-  TOAST_UNDO_WORD,
 } from "@repo/validation";
-import {
-  PLUS_MENU_CREATE_ROWS,
-  plusCreateForms,
-} from "@repo/chat-core/plus-menu";
-import { awayWordOf } from "@repo/hooks/presence-status";
-import { useChapterPresenceContext } from "@/lib/providers/chapter-presence-provider";
 import { useNetwork } from "@/lib/providers/network-provider";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { useChatDensity } from "@/lib/chat/chat-density";
-import {
-  closeAddress,
-  consumeAddressParam,
-  pushAddress,
-} from "@/lib/address/address";
-import {
-  CHAT_MESSAGE_PARAM,
-  CHAT_THREAD_PARAM,
-  chatDeepLink,
-} from "@/lib/chat/chat-links";
 import { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { blockListNotice } from "@repo/chat-core/block-copy";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
@@ -148,123 +78,61 @@ import {
   chatAddress,
   CONVERSATION_PATHS,
   useGoToConversation,
-  useOpenChannelDesk,
 } from "../shell/open-channel";
 import { useChannelRowMenus } from "../shell/channel-menu";
-import { useWindowForm } from "../shell/use-window-form";
-import { Face } from "../ui/face";
 import { useFailureToast } from "../ui/failure-toast";
-import { IconButton } from "../ui/icon-button";
-import { MoreMenu } from "../ui/menu";
+import type { MenuEntry } from "../ui/menu";
 import { Pane } from "../ui/pane";
-import { PaneHeader } from "../ui/pane-header";
 import { copyText as copyWords } from "../ui/copy";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { ConversationSkeleton } from "./conversation-skeleton";
-import { errorToast, tellAs, tellNoticeAs, toast } from "../ui/toast";
-import { toastLine } from "../root/toast-bridge";
+import { errorToast, tellAs, toast } from "../ui/toast";
 import { MakeAlbumDialog } from "./album-offer";
 import { useChapterModules } from "./chapter-modules";
-import { MeetingHeaderCard, MeetingPane } from "./meeting-pane";
 import { useConversationBackground } from "@repo/hooks/conversation-background";
 import { ChatBackground } from "./chat-background";
-import {
-  CloseCardDialog,
-  ClosePollDialog,
-  closablePoll,
-  type ClosingCard,
-} from "./close-poll-dialog";
-import {
-  Composer,
-  ComposerClosed,
-  ComposerHeld,
-  type ComposerCreate,
-  type ComposerSlash,
-} from "./composer";
+import { Composer, ComposerClosed, ComposerHeld } from "./composer";
 import { EventInviteDialog } from "./event-invite-dialog";
 import { ScheduledLine } from "./scheduled";
+import { useAskAboutRow } from "../ask/ask-from";
 import {
   useChannelAsk,
   useChannelAskStore,
   useDismissChannelTurn,
 } from "../ask/ask-in-channel";
 import {
-  keepCreateDraft,
-  useKeptCreateKinds,
-  useWaitingCard,
-} from "@repo/hooks/create-drafts";
-import {
-  composerCardOfflineHold,
-  composerCardSendError,
   gifComposerCard,
   type ComposerCard,
 } from "@repo/chat-core/composer-card";
-import { announcementsChannelOf } from "@repo/hooks/chapter-chat-model";
-import { useDocumentChannelReach } from "@repo/hooks/use-documents";
-import {
-  eventReachNotice,
-  sharedEventIdOf,
-  useEventChannelReach,
-  waitingCardWarn,
-} from "@repo/hooks/use-event-reach";
 import { taskPagePath } from "../tasks/task-paths";
-import type { DispatchResult } from "@repo/chat-core/dispatch";
-import { rosterResolver } from "@repo/chat-core/match-member";
-import { slashRunOutcome } from "@repo/chat-core/slash-step";
 import * as Sentry from "@sentry/nextjs";
-import { CreatePane } from "./create-pane";
-import { DeleteMessageDialog } from "./delete-dialog";
-import { DetailsPane } from "./details-pane";
-import {
-  sendFirstMessage,
-  takeFirstMessage,
-} from "@repo/chat-core/first-message";
-import { S } from "../ui/symbol";
-import { ForwardPicker } from "./forward-picker";
 import { BlockListLine } from "./block-list-line";
 import { ImportantLine } from "./important-line";
 import { SignedInCard } from "../onboarding/welcome-back/signed-in-card";
-import { MembersPane } from "./members-pane";
-import { LinksPane } from "./links-pane";
 import { OverBackgroundContext } from "./over-background";
 import { JumpLine } from "./jump-line";
 import { useMessageJump } from "./message-jump";
 import { useMessageExtras } from "./message-extras";
-import { messageMenu } from "./message-menu";
 import type { RowKit } from "./message-row";
-import { PinnedPane } from "./pinned-pane";
-import { RemindDialog } from "./remind-dialog";
-import { ReportDialog } from "./report-dialog";
 import { useOpenMark, useReadCursor, useReceipt } from "./read-cursor";
-import { SearchPane, type SearchHit } from "./search-pane";
 import { MemberPopout, useMemberPopout } from "./member-popout";
-import { useMentionTargets, useRowPeople } from "./row-people";
-import {
-  sidePaneFor,
-  useMembersShown,
-  type AskedPane,
-  type OpenForm,
-} from "./side-pane";
-import { FormPagePane } from "./form-pages";
-import { NewEventPane } from "../events/event-form";
-import { ThreadPane, type ThreadTools } from "./thread-pane";
+import { useRowPeople } from "./row-people";
+import type { ThreadTools } from "./thread-pane";
 import { useComposerMentions } from "./composer-mentions";
 import { Timeline } from "./timeline";
+import { useRosterLookups } from "@repo/hooks/use-roster-lookups";
+import { useMentionTargets } from "@repo/hooks/use-chat-row-people";
+import { useMovedIn } from "@repo/hooks/use-moved-in";
+import { useConversationRows } from "@repo/hooks/use-conversation-rows";
+import { useConversationDraft } from "@repo/hooks/use-conversation-draft";
+import { useComposerCard } from "@repo/hooks/use-composer-card";
+import { reactionToggle } from "@repo/chat-core/reaction-spelling";
+import { ConversationHeader } from "./conversation-header";
+import { ConversationSide } from "./conversation-side";
+import { copyLink, useConversationMenu } from "./use-conversation-menu";
+import { useConversationPanes } from "./use-conversation-panes";
+import { useComposerPlus } from "./use-composer-plus";
 import { TypingRow } from "./typing-row";
-
-/** When a reminder will come, or why it couldn't be set. */
-const sayReminder = tellNoticeAs("conversation: reminder");
-
-/**
- * What closing a thread takes off the address: `thread=`, and the
- * `message=` beside it, which names a reply in that thread (#7194). Left
- * behind, that reply would become a jump in the timeline, which never holds
- * it, and end on "can't reach".
- */
-const THREAD_PARAMS = [CHAT_THREAD_PARAM, CHAT_MESSAGE_PARAM] as const;
-
-/** The one-shot mark that opens a pane as the conversation opens (#6450). */
-const PANE_MARK = ONE_SHOT_ADDRESS_PARAMS.pane;
 
 /**
  * One conversation (R6Chat, R6DMs): its header, its messages and the
@@ -278,9 +146,9 @@ const PANE_MARK = ONE_SHOT_ADDRESS_PARAMS.pane;
  *
  * The three dots are a real menu on every conversation (#7899), the same
  * rows as its right click in the sidebar (`useChannelRowMenus`): its
- * details, how it notifies you, its pinned messages, then the way out. A conversation New message has
- * just started sends the words written there as it opens
- * (`takeFirstMessage`).
+ * details, how it notifies you, its pinned messages, then the way out. A
+ * conversation New message has just started sends the words written there as
+ * it opens (`useConversationDraft`).
  *
  * A message the address names (`&message=`: a link, a notification, a
  * search hit from another conversation) is gone to as the conversation
@@ -296,6 +164,12 @@ const PANE_MARK = ONE_SHOT_ADDRESS_PARAMS.pane;
  * channel topic (`useChatChannel`), the outbox that sends what was written
  * offline, the block list, and the read cursor. This draws them; it changes
  * none of them.
+ *
+ * What the phone's conversation decides the same way is shared
+ * (`@repo/hooks/use-conversation-rows` and the hooks imported beside it).
+ * Web's own parts are the files beside this one: which pane is open
+ * (`useConversationPanes`), the message menu (`useConversationMenu`), what
+ * the composer makes (`useComposerPlus`), the header and the pane drawn.
  */
 export function Conversation({
   channel,
@@ -311,7 +185,8 @@ export function Conversation({
   const channelId = channel.id;
   const viewerId = useChatViewerId();
   const names = useMemberDisplayNames();
-  const presence = useChapterPresenceContext();
+  const { nameFor, isMember, markDeparted } = useRosterLookups();
+  const { isOffline } = useNetwork();
   const chat = useChatChannel(channelId);
   const direct = isDirectChannel(channel);
   const title = direct
@@ -323,18 +198,7 @@ export function Conversation({
   const mentions = useComposerMentions(channelId);
   // Who moved in lately, as room tiles in the chapter's default channel
   // (Cutover 4.2, #6560): drawn from the house's `joined_at`, never stored.
-  const house = useHouse({ enabled: channel.is_default === true });
-  const movedIn = useMemo(
-    () =>
-      channel.is_default && house.data
-        ? movedInArrivals(house.data.members)
-        : undefined,
-    [channel.is_default, house.data],
-  );
-  const other = channel.type === "DM" ? otherMemberId(channel, viewerId) : null;
-  // The hook's own callbacks are stable; the object around them is not, so
-  // the rows' kit depends on these and not on it.
-  const { nameFor, avatarFor, avatarTintFor } = names;
+  const movedIn = useMovedIn(channel.is_default === true);
   const { react, unreact, retry, discard, setPinned } = chat;
   const queryClient = useQueryClient();
 
@@ -377,147 +241,19 @@ export function Conversation({
   const threadHeld = threadRepliesOpen ? hold : null;
   const canReplyInThread = threadRepliesOpen && !threadHeld;
 
-  // The pane beside: a thread the address names, else the one asked for
-  // from the header (Search, Pinned, the channel's details), else Members
-  // where the member left it open. A channel opens with its members
-  // (R6Chat); a group conversation, and any conversation in a narrow
-  // window, only when asked.
-  const params = useSearchParams();
   const router = useRouter();
   const go = useGoToConversation();
-  const narrow = useWindowForm() !== "wide";
-  const hasMembers = channel.type !== "DM";
-  const [membersShown, setMembersShown] = useMembersShown();
-  const [membersHere, setMembersHere] = useState(false);
-  // The pane asked for: one state, so anything that asks for a pane, or
-  // gives the middle back, replaces another. A member's card is no pane: it
-  // floats beside the name that opened it (`MemberPopout`).
-  // A form a card opened (#7590 part 3b) is one of them too.
-  // So is New event from a Find a time's Schedule (#7590).
-  const [asking, setAsking] = useState<
-    AskedPane | { form: OpenForm } | { schedule: FindTimeSchedule } | null
-  >(null);
-  // Bumped when a typed command fills a form, so the form opens on it.
-  const [seeded, setSeeded] = useState(0);
-  const asked = typeof asking === "string" ? asking : null;
-  const form =
-    typeof asking === "object" && asking && "form" in asking
-      ? asking.form
-      : null;
-  const scheduling =
-    typeof asking === "object" && asking && "schedule" in asking
-      ? asking.schedule
-      : null;
-  const setAsked = setAsking;
+  // The pane beside: a thread, who is in it, a search, a form, its details.
+  const panes = useConversationPanes({ channel, direct, threads });
+  const { side, named, openThread, openForm, scheduleFindTime } = panes;
   const popout = useMemberPopout();
-  const remembers = !narrow && !direct;
-  // The card waiting in the box (#8187): kept with this conversation's
-  // words while the member is elsewhere, shown when no reply, edit or
-  // forward holds the box.
-  const [waitingCard, setWaitingCard] = useWaitingCard<ComposerCard>(
-    viewerId,
-    channelId,
-  );
-  const side = sidePaneFor({
-    threadId: params.get(CHAT_THREAD_PARAM),
-    threads,
-    hasMembers,
-    membersShown: remembers ? membersShown : membersHere,
-    asked,
-    form,
-    schedule: scheduling,
-    channel: !direct,
-  });
-  // The waiting card's own form is open again (Edit poll): only its form
-  // can open while a card waits, since the plus greys the rest.
-  const cardFormOpen =
-    waitingCard !== null && waitingCard.made && side?.kind === waitingCard.kind;
-  const membersOpen = side?.kind === "members";
-  const setMembers = (shown: boolean) =>
-    remembers ? setMembersShown(shown) : setMembersHere(shown);
-  // Opening is a step in history; closing goes Back over it when this tab
-  // pushed it, as today's chat does, so Back never lands on the same page.
-  // A thread takes the pane from a profile, which doesn't come back after.
-  const openThread = useCallback(
-    (message: ChatMessage) => {
-      setAsking((now) => (typeof now === "object" ? null : now));
-      pushAddress({ [CHAT_THREAD_PARAM]: message.id });
-    },
-    [setAsking],
-  );
-  const closeThread = () => closeAddress(THREAD_PARAMS);
-  // A header symbol opens its pane, and closes it when it is the one open.
-  // Over a thread it takes the pane, and the thread closes.
-  const ask = (kind: AskedPane) => {
-    if (side?.kind === "thread") {
-      closeThread();
-      setAsked(kind);
-    } else setAsked(side?.kind === kind ? null : kind);
-  };
-  // The sidebar asked for one of this conversation's panes (#7833, #7899):
-  // its right click's Channel details or Pinned messages. Open it here, over
-  // a thread as the header would.
-  const { paneAsked, paneOpened } = useOpenChannelDesk();
-  const paneHere =
-    paneAsked?.channelId === channel.id &&
-    !(direct && paneAsked.pane === "details")
-      ? paneAsked.pane
-      : null;
-  const [paneTaken, setPaneTaken] = useState<AskedPane | null>(null);
-  if (paneHere !== paneTaken) {
-    setPaneTaken(paneHere);
-    if (paneHere) setAsked(paneHere);
-  }
-  useEffect(() => {
-    if (!paneHere) return;
-    if (params.get(CHAT_THREAD_PARAM)) closeAddress(THREAD_PARAMS);
-    paneOpened();
-  }, [paneHere, paneOpened, params]);
-  // An old link to one channel's settings (`/settings?channel=`, today's
-  // Chat admin; #6450) lands here marked `pane=details`: the details open,
-  // as the sidebar's Channel details opens them, and the one-shot mark
-  // comes off the address, so a reload or Back doesn't open them again.
-  const detailsMarked = !direct && params.get(PANE_MARK) === CHAT_DETAILS_PANE;
-  const [markTaken, setMarkTaken] = useState(false);
-  if (detailsMarked !== markTaken) {
-    setMarkTaken(detailsMarked);
-    if (detailsMarked) setAsked(CHAT_DETAILS_PANE);
-  }
-  useEffect(() => {
-    if (detailsMarked) consumeAddressParam(PANE_MARK, CHAT_DETAILS_PANE);
-  }, [detailsMarked]);
-  const showMembers = () => {
-    if (side?.kind === "thread") closeThread();
-    setAsked(null);
-    setMembers(true);
-  };
-  // Members a Block proved have left (the API's "not a member"), so Block
-  // stops being offered for them, as today's chat does.
-  const [departed, setDeparted] = useState<ReadonlySet<string>>(
-    () => new Set(),
-  );
-  const markDeparted = useCallback(
-    (userId: string) => setDeparted((held) => new Set(held).add(userId)),
-    [],
-  );
-  const isMember = useMemo(
-    () =>
-      rosterMembership(
-        {
-          byId: names.byId,
-          isPending: names.isPending,
-          isError: names.isError,
-        },
-        departed,
-      ),
-    [names.byId, names.isPending, names.isError, departed],
-  );
 
   const { thread, blockState, blockList } = useThreadBlockList(
     chat.messages,
     viewerId,
   );
-  const rows = useMemo(() => decorateThread(thread.rows), [thread.rows]);
+  const drawn = useConversationRows(chat, thread);
+  const { rows, newestKey, onlyDeletedLoaded } = drawn;
   // Someone who joined after the roster loaded is named above their message.
   useRosterCatchUp([], chat.messages);
   // Who wrote each row and what its people open (#7602), and a reply's
@@ -535,45 +271,50 @@ export function Conversation({
     authorOf: people.authorOf,
   });
 
-  // A loaded window whose every message was deleted draws no rows, so no
-  // timeline is there to find the list short and read older ones: read them
-  // here, page by page, until a message to draw arrives or the history runs
-  // out, as the phone does (#7421).
-  const onlyDeletedLoaded =
-    rows.length === 0 && thread.heldCount === 0 && chat.messages.length > 0;
-  const pageForDrawable =
-    onlyDeletedLoaded &&
-    chat.hasOlder &&
-    !chat.isLoadingOlder &&
-    !chat.olderError;
-  const loadOlderForDrawable = chat.loadOlder;
-  useEffect(() => {
-    if (pageForDrawable) void loadOlderForDrawable();
-  }, [pageForDrawable, loadOlderForDrawable]);
-  const byId = useMemo(
-    () => new Map(chat.messages.map((message) => [message.id, message])),
-    [chat.messages],
-  );
-
   const [target, setTarget] = useState<ComposerTarget | null>(null);
+  // The card waiting in the box (#8187), shown when no reply, edit or
+  // forward holds it.
+  const waiting = useComposerCard({
+    channelId,
+    viewerId,
+    canPost,
+    inFront: true,
+    isOffline,
+    covered: target !== null,
+    nameOf: people.nameOf,
+    sendCard: chat.sendCard,
+    toasts: { toast, errorToast },
+    warningTrack: "conversation: answer warning",
+    report: (cause, tags) => Sentry.captureException(cause, { tags }),
+  });
+  const { card: waitingCard, setCard: setWaitingCard } = waiting;
+  // The waiting card's own form is open again (Edit poll): only its form
+  // can open while a card waits, since the plus greys the rest.
+  const cardFormOpen =
+    waitingCard !== null && waitingCard.made && side?.kind === waitingCard.kind;
   const composerTarget: ComposerTarget | null =
     target ?? (waitingCard ? { kind: "card", card: waitingCard } : null);
 
   // `@Frapp` from this conversation's composer (#4713, #7370): the question
   // is asked, not sent, and its answer is drawn here for this member alone,
   // under the message that is newest now. Null for a member without Ask.
-  const channelAsk = useChannelAsk();
-  const newestKey = rows.at(-1)?.row.message.client_message_id ?? null;
+  const channelAsk = useChannelAsk(channelId);
   const composerAsk = useMemo(
     () =>
       channelAsk
         ? {
             busy: channelAsk.busy,
             send: (question: string) =>
-              channelAsk.send(channelId, question, newestKey),
+              channelAsk.send({
+                // The server names no direct conversation, so nor does its
+                // question's chip.
+                channelName: direct ? null : channel.name,
+                question,
+                after: newestKey,
+              }),
           }
         : null,
-    [channelAsk, channelId, newestKey],
+    [channelAsk, direct, channel.name, newestKey],
   );
   // "Post for everyone here": checked from the turn, then waiting in the
   // strip until Send posts it, with what was written going after it.
@@ -621,13 +362,7 @@ export function Conversation({
       window.removeEventListener("drop", refuse);
     };
   }, []);
-  const [deleting, setDeleting] = useState<ChatMessage | null>(null);
-  // The message Forward was picked on, while its picker asks where.
-  const [forwarding, setForwarding] = useState<ForwardTarget | null>(null);
-  const [closingPoll, setClosingPoll] = useState<ChatMessage | null>(null);
-  const [closingCard, setClosingCard] = useState<ClosingCard | null>(null);
   const modules = useChapterModules();
-  const { pollsGate } = modules;
 
   // The channel's next meeting (#7689): its card in the header, its pane
   // beside the chat, and a message onto its agenda. A channel's own
@@ -650,7 +385,7 @@ export function Conversation({
       ),
     [addMessageToAgenda, blockState, viewerId],
   );
-  const openMeeting = useCallback(() => setAsked("meeting"), [setAsked]);
+  const { openMeeting } = panes;
   const agenda = useMemo(
     () =>
       meeting
@@ -662,74 +397,23 @@ export function Conversation({
         : null,
     [meeting, addToAgenda, openMeeting],
   );
-  const [reporting, setReporting] = useState<string | null>(null);
-  const [reminding, setReminding] = useState<string | null>(null);
-
   // Going to one message: the one the address names as the conversation
   // opens, a pin, a search hit, a reply's quote.
-  const drawnIds = useMemo(
-    () => new Set(thread.rows.map((row) => row.message.id)),
-    [thread.rows],
-  );
-  const { loadOlder, loadNewer } = chat;
-  // Beside `thread=`, `message=` is a reply in that thread (#4975), which
-  // this timeline never holds: the thread pane scrolls to it instead
-  // (#7194), and takes it off the address once it has.
-  const threadNamed = params.get(CHAT_THREAD_PARAM);
-  const named = threadNamed ? null : params.get(CHAT_MESSAGE_PARAM);
-  const threadSeek = threadNamed ? params.get(CHAT_MESSAGE_PARAM) : null;
-  const threadSought = useCallback(
-    (messageId: string) => consumeAddressParam(CHAT_MESSAGE_PARAM, messageId),
-    [],
-  );
-  // The live read of who is signed in, not the id kept from the last
-  // visit: until it answers, the rows may be the kept screenful.
-  const liveViewerId = useViewerUserId();
   const jumping = useMessageJump({
     named,
-    ready: liveViewerId !== null && !chat.isCatchingUp,
-    messages: chat.messages,
-    drawnIds,
-    isLoading: chat.isLoading,
-    // Only a conversation with nothing to show: rows are still gone to when
-    // a later read of them failed.
-    loadError: Boolean(chat.loadError) && chat.messages.length === 0,
-    hasOlder: chat.hasOlder,
-    isLoadingOlder: chat.isLoadingOlder,
-    olderError: Boolean(chat.olderError),
-    loadOlder,
-    loadNewer,
+    ...drawn.jump,
   });
   const { jumpTo } = jumping;
-  // A message the address names is gone to in the conversation, so in a
-  // narrow window a pane asked for from the header gives the middle back
-  // as the link arrives. Taken as it is first seen, here and not in an
-  // effect, like the jump itself.
-  const [namedSeen, setNamedSeen] = useState<string | null>(null);
-  if (named !== namedSeen) {
-    setNamedSeen(named);
-    if (named && narrow) setAsked(null);
-  }
-  // From a pane: in a narrow window the pane covers the conversation, so it
-  // gives the middle back first.
+  // From a pane: in a narrow window it covers the conversation.
   const goTo = (messageId: string) => {
-    if (narrow) setAsked(null);
+    panes.giveMiddleBack();
     jumpTo(messageId);
   };
-  const openHit = (hit: SearchHit) => {
-    if (hit.channelId === channelId) goTo(hit.messageId);
-    // Another conversation: its own address, with the message to go to. A
-    // direct one named on `/chat` moves to Messages, as every link does.
-    else go(chatDeepLink(hit));
-  };
-
-  const remind = useRemindMe(sayReminder);
 
   // The header's ⋯ (#7899): the same rows, order and questions as the
   // conversation's own right click in the sidebar and on Messages
   // (`useChannelRowMenus`), less what the header shows as symbols of its
   // own (a channel's Pinned).
-  const group = channel.type === "GROUP_DM";
   const unreadCounts = sidebarUnreadCounts(useChannelUnreadCounts());
   const categories = useCategories().data;
   const headerMenu = useChannelRowMenus({
@@ -737,11 +421,12 @@ export function Conversation({
     categories: (categories ?? []) as ChapterCategoryRow[],
     isUnread: (id) => (unreadCounts?.get(id)?.unreadCount ?? 0) > 0,
     // A row opens its pane; it never closes one.
-    onDetails: () => (side?.kind === "details" ? undefined : ask("details")),
+    onDetails: () =>
+      side?.kind === "details" ? undefined : panes.toggle("details"),
     onPinnedMessages: () =>
-      side?.kind === "pinned" ? undefined : ask("pinned"),
+      side?.kind === "pinned" ? undefined : panes.toggle("pinned"),
     // A group's people, as its header has no Members symbol.
-    onPeople: showMembers,
+    onPeople: panes.showMembers,
     conversations: {
       titleOf: () => title,
       // It has left the member's list: Messages shows the list again.
@@ -750,59 +435,32 @@ export function Conversation({
     // New channel in its category belongs to the list, not one channel.
     omit: direct ? ["new-channel"] : ["pinned-messages", "new-channel"],
   });
-  const headerEntries = headerMenu.entriesFor(channel);
+  // Ask first (#8548), with this channel attached. A direct conversation has
+  // none: the server reads no record for one.
+  const askAbout = useAskAboutRow("channel", direct ? null : channelId);
+  const channelRows = headerMenu.entriesFor(channel);
+  const headerEntries: MenuEntry[] = askAbout
+    ? [askAbout, "separator", ...channelRows]
+    : channelRows;
 
   const authorName = useCallback(
     (message: Pick<ChatMessage, "sender_id" | "author_name">) =>
-      resolveAuthorLabel(message, names.nameFor, null),
-    [names.nameFor],
+      resolveAuthorLabel(message, nameFor, null),
+    [nameFor],
   );
 
-  // Mention (#7590): `@Name ` at the end of the draft, with the member as
-  // its pick, the body the `@` list would have written (today's Mention).
-  // The draft is read when Mention is picked, not as the menu is built, so
-  // typing doesn't rebuild every row's menu.
-  const { draft, draftReady, setDraft, draftPicks, setDraftPicks } = chat;
-  const draftNow = useRef({ draft, draftPicks });
-  useEffect(() => {
-    draftNow.current = { draft, draftPicks };
-  }, [draft, draftPicks]);
-
-  // The words New message was sent with: this conversation's first send,
-  // or its next, through the same outbox as any other. They weren't written
-  // in this composer, so a draft waiting in it is left alone. Taken once
-  // the viewer is known, since a send without one queues nothing. If they
-  // can't be queued they stay New message's kept draft, and go into this
-  // composer too when it is empty (`sendFirstMessage`, #7064).
-  const { send } = chat;
-  useEffect(() => {
-    if (!viewerId) return;
-    const first = takeFirstMessage(channelId, viewerId);
-    if (!first) return;
-    void sendFirstMessage(first, {
-      send,
-      composerEmpty: () => !draftNow.current.draft.trim(),
-      putInComposer: setDraft,
-      toast: tellAs("conversation: line"),
-    });
-  }, [channelId, viewerId, send, setDraft]);
-
-  const mentionSender = useCallback(
-    (message: ChatMessage, name: string) => {
-      const held = draftNow.current;
-      const next = draftWithMention(held.draft, name);
-      if (next === null || !message.sender_id) return;
-      setDraft(next);
-      setDraftPicks({
-        ...held.draftPicks,
-        people: withMentionPick(held.draftPicks.people, {
-          user_id: message.sender_id,
-          label: mentionPickLabel(name),
-        }),
-      });
-    },
-    [setDraft, setDraftPicks],
-  );
+  // New message's first words, words sent here from an answer, and Mention.
+  const mentionSender = useConversationDraft({
+    channelId,
+    viewerId,
+    canPost,
+    canSend: viewerId !== null,
+    wordsReady: chat.draftReady,
+    chat,
+    setDraftPicks: chat.setDraftPicks,
+    tellFirstMessage: tellAs("conversation: line"),
+    toast,
+  });
   // Today's other rows on a message: Flag, the GIF star, Remove preview,
   // and Time out, Mute and Block on someone else's (#7590). An edit open in
   // the composer holds its field, so Mention waits until it closes.
@@ -825,53 +483,21 @@ export function Conversation({
   // above that conversation's composer. Picked for another conversation, it
   // is held for the moment it takes to open (`staged-forward`); the
   // conversation is keyed by its channel, so this one takes it as it mounts.
-  const waitToForward = (waiting: ForwardTarget) => {
-    // The picker offers what `can_post` doesn't refuse; this conversation
-    // has a composer only where the member may post. Where the two differ
-    // there is nowhere for the message to wait, and it says so rather than
-    // dropping it unseen.
-    if (!canPost) {
-      errorToast({ line: FORWARD_UNAVAILABLE_BODY });
-      return;
-    }
-    const { sender_id, author_name } = waiting.preview;
-    setTarget({
-      kind: "forward",
-      messageId: waiting.messageId,
-      // A copy the member's block list hides isn't named either.
-      name: forwardTargetNamesAuthor(waiting)
-        ? authorName({ sender_id, author_name })
-        : null,
-      text: forwardTargetLine(waiting),
-    });
-  };
-  // Taken in an effect, once: the names are read as it arrives.
-  const takeForward = useRef(waitToForward);
-  useEffect(() => {
-    takeForward.current = waitToForward;
+  const waitToForward = useWaitingForward({
+    channelId,
+    canWait: canPost,
+    inFront: true,
+    nameFor,
+    setTarget,
+    errorToast,
   });
-  useEffect(() => {
-    const waiting = takeStagedForward(channelId);
-    if (waiting) takeForward.current(waiting);
-  }, [channelId]);
-  const startForward = useCallback(
-    (message: ChatMessage) =>
-      setForwarding(
-        forwardTargetOf(message, true, blockState, viewerId) ?? null,
-      ),
-    [blockState, viewerId],
-  );
-  const forwardTo = (destination: ForwardDestination) => {
-    const waiting = forwarding;
-    setForwarding(null);
-    if (!waiting) return;
+  const forwardTo = (
+    waiting: ForwardTarget,
+    destination: ForwardDestination,
+  ) => {
     if (destination.id === channelId) {
-      // Here: a thread covering the conversation gives the middle back.
-      if (narrow) {
-        if (side?.kind === "thread") closeThread();
-        setAsked(null);
-        setMembers(false);
-      }
+      // Here: a pane covering the conversation gives the middle back.
+      panes.uncover();
       waitToForward(waiting);
       return;
     }
@@ -882,31 +508,6 @@ export function Conversation({
   // once (`useChannelPass`).
   const pass = useChannelPass(channelId);
 
-  // A task, event, document or posted minutes sent here from its own menu
-  // (#8187, Send in chat): picked there, it waits in this box as a card,
-  // taken as the conversation mounts (`staged-card`). Where the member
-  // can't post, it says so.
-  const waitWithCard = (card: ComposerCard) => {
-    if (!canPost) {
-      errorToast({ line: COMPOSER_CARD_WORDS.unavailable });
-      return;
-    }
-    setWaitingCard(card);
-  };
-  const takeCard = useRef(waitWithCard);
-  useEffect(() => {
-    takeCard.current = waitWithCard;
-  });
-  useEffect(() => {
-    const card = takeStagedCard(channelId);
-    if (card) takeCard.current(card);
-  }, [channelId]);
-  useStagedWords(channelId, draftReady, {
-    canPost,
-    draft: () => draftNow.current.draft,
-    setDraft,
-    refuse: () => toast({ line: COMPOSER_CARD_WORDS.unavailable }),
-  });
   // What a sent item's Open goes to: its own page, which already exists.
   const openSentItem = (card: ComposerCard) => {
     if (!card.recordId) return;
@@ -918,25 +519,6 @@ export function Conversation({
       router.push(minutesWebHref(card.recordId));
     }
   };
-  // A document's "2 of 30 here can't open this": sending it never changes
-  // who can, so the box says so before Send.
-  const reach = useDocumentChannelReach(
-    waitingCard?.kind === "document" ? waitingCard.recordId : null,
-    channelId,
-  ).data;
-  // An event's "Zach isn't invited, so it shows as a private event." (#8279),
-  // with Invite for a sender who may add them.
-  const sharedEventId = sharedEventIdOf(waitingCard);
-  const eventReach = useEventChannelReach(sharedEventId, channelId).data;
-  const eventNotice = eventReachNotice(eventReach, people.nameOf);
-  const [inviting, setInviting] = useState(false);
-  const cardWarn = waitingCardWarn({
-    card: waitingCard,
-    event: eventNotice,
-    document: reach,
-    onInvite: () => setInviting(true),
-  });
-
   const startReply = useCallback(
     (message: ChatMessage) =>
       setTarget(
@@ -945,210 +527,36 @@ export function Conversation({
     [authorName, people, setTarget],
   );
 
-  const menuOf = useCallback(
-    (
-      message: ChatMessage,
-      photos?: readonly ViewerImage[],
-      pressedFileId?: string | null,
-    ) => {
-      // The rules both apps share (#6997), Copy text's masking among them.
-      const { actions, copyText, rows } = messageMenuInputFor(
-        message,
-        viewerId,
-        {
-          isMember,
-          canReply,
-          canPost,
-          canManageChannel: canManage,
-          inAuditLog: isAuditLog,
-          blockState,
-          threads,
-          forwardIn: "rare",
-        },
-      );
-      if (!actions.canOpen) return [];
-      const more = extrasFor(message, actions);
-      // A sign-up, form or Find a time its poster or a channel manager may
-      // close early (#7590), where the conversation takes answers, as Close
-      // poll is offered. Nothing in the audit log is closed.
-      const closeCard =
-        !isAuditLog && takesAnswers
-          ? closableCardKind(message, viewerId, Date.now(), canManage)
-          : null;
-      // In a direct conversation too, Pin is offered as today (Paul,
-      // 2026-12-03, #6450): its pinned list opens from its three dots.
-      return messageMenu({
-        ...more,
-        ...rows,
-        actions,
-        copyText,
-        // Download (#7567): the photos of a message that is still there.
-        photos: message.is_deleted ? [] : photos,
-        pressedFileId,
-        sentAt: message.created_at,
-        canClosePoll:
-          !isAuditLog &&
-          takesAnswers &&
-          closablePoll(message, viewerId, {
-            pollsGate,
-            canManageChannels: canManage,
-          }),
-        closeCard,
-        // The channel's next meeting takes any message that has words and
-        // isn't on its agenda yet, until the meeting is over (#7689). Read
-        // the clock lazily when the menu opens so 30s ticks never rebuild kit.
-        canAddToAgenda:
-          !!meeting &&
-          canAddMessageToAgenda(meeting, new Date(), message, copyText),
-        on: {
-          ...more.on,
-          addToAgenda: () => addToAgenda(message),
-          reply: () => startReply(message),
-          thread: () => openThread(message),
-          edit: () => setTarget(editTargetFor(message)),
-          copyText: () =>
-            copyWords(
-              copyText ?? "",
-              MESSAGE_MENU_WORDS.copied,
-              "Copy message",
-            ),
-          togglePinned: () =>
-            void setPinned(message.id, !message.is_pinned).catch(
-              () => undefined,
-            ),
-          markUnread: () => markUnread(message.id),
-          copyLink: () => copyLink(channelId, message.id),
-          remind: (at) => remind(message.id, at),
-          remindPick: () => setReminding(message.id),
-          report: () => setReporting(message.id),
-          delete: () => setDeleting(message),
-          closePoll: () => setClosingPoll(message),
-          closeCard: closeCard
-            ? () => setClosingCard({ message, kind: closeCard })
-            : undefined,
-          forward: () => startForward(message),
-        },
-      });
-    },
-    [
-      meeting,
-      addToAgenda,
-      extrasFor,
-      startForward,
-      pollsGate,
-      remind,
-      viewerId,
-      isMember,
-      canReply,
-      canPost,
-      canManage,
-      isAuditLog,
-      blockState,
-      takesAnswers,
-      setPinned,
-      markUnread,
-      channelId,
-      threads,
-      openThread,
-      startReply,
-      setTarget,
-      setDeleting,
-      setReporting,
-    ],
-  );
+  const menu = useConversationMenu({
+    channelId,
+    viewerId,
+    blockState,
+    isMember,
+    canPost,
+    canReply,
+    canManage,
+    isAuditLog,
+    takesAnswers,
+    threads,
+    chat,
+    extrasFor,
+    meeting,
+    addToAgenda,
+    markUnread,
+    openThread,
+    startReply,
+    startEdit: setTarget,
+    forwardTo,
+  });
+  const { menuOf, remind, remindPick, report, startForward } = menu;
 
-  // The plus's Poll, Event and Task (#6450 step 3c): the board's rows,
-  // greyed and left out by the shared model, each opening its form in the
-  // pane beside. Opening one over a thread takes the pane, as the header's
-  // panes do; its draft waits while anything else holds the pane.
-  const { isOffline } = useNetwork();
   const sendLater = useComposerSendLater(channelId, isOffline);
-  const keptKinds = useKeptCreateKinds(viewerId, channelId);
-  const create: ComposerCreate = {
-    context: {
-      rows: PLUS_MENU_CREATE_ROWS,
-      forms: plusCreateForms(permissions, permissionsRead.isError),
-      moduleStatus: modules.status,
-      isModuleEnabled: modules.isEnabled,
-      offline: isOffline,
-      // Read only by the footer, which the new plus doesn't draw.
-      roleRetryHint: "",
-    },
-    drafts: keptKinds,
-    onOpen: (kind, seed) => {
-      // A typed command's details fill the form (#7873), as today's chat
-      // fills it: kept as the form's draft, and the form opened afresh.
-      if (seed !== undefined) {
-        keepCreateDraft(viewerId, channelId, kind, seed);
-        setSeeded((count) => count + 1);
-      }
-      if (side?.kind === "thread") closeThread();
-      setAsked(kind);
-    },
-  };
-
-  // Slash commands (#7873): run as today's web chat runs them, through the
-  // same dispatch, `/announce` into the chapter's announcements channel and
-  // `@member` read against the roster.
-  const channelsRead = useChannels();
-  const announcements = useMemo(
-    () =>
-      Array.isArray(channelsRead.data)
-        ? announcementsChannelOf(
-            channelsRead.data as {
-              id: string;
-              name: string;
-              type: string;
-              is_read_only?: boolean | null;
-              can_post?: boolean | null;
-            }[],
-          )
-        : undefined,
-    [channelsRead.data],
-  );
-  const roster = useChapterRoster();
-  const resolveMember = useMemo(
-    () => rosterResolver(roster.data),
-    [roster.data],
-  );
-  const { dispatchSlash } = chat;
-  const slash: ComposerSlash = {
-    gate: {
-      offline: isOffline,
-      moduleStatus: modules.status,
-      isModuleEnabled: modules.isEnabled,
-      canAnnounce: announcements?.can_post !== false,
-      permissions,
-    },
-    resolveMember,
-    run: async (command, args) => {
-      let result: DispatchResult;
-      try {
-        result = await dispatchSlash(
-          command,
-          args,
-          announcements?.id ?? null,
-          resolveMember,
-        );
-      } catch (error) {
-        // `/poll` and `/announce` reject when the outbox refuses the row:
-        // nothing went, so it reads as not run, and is reported.
-        Sentry.captureException(error, {
-          tags: { slash_command: command.name },
-        });
-        result = { ok: false };
-      }
-      const outcome = slashRunOutcome(result, command);
-      if (outcome.failure !== null) return outcome;
-      if (outcome.lasting)
-        toast({
-          line: outcome.lasting,
-          track: "conversation: lasting",
-          lasting: true,
-        });
-      return null;
-    },
-  };
+  const { create, slash, seeded } = useComposerPlus({
+    channelId,
+    viewerId,
+    dispatchSlash: chat.dispatchSlash,
+    openForm: panes.openPane,
+  });
 
   // The album offer under a burst of the member's own photos (#6462): a
   // channel's own conversation only, never a thread, a pin or a search hit.
@@ -1188,35 +596,6 @@ export function Conversation({
       openPopout({ userId, anchor, side: "left" }),
     [openPopout],
   );
-  // Read when a card is pressed: the rows' kit must not change with the
-  // address, or every message is drawn again on each move.
-  const threadOpen = useRef(false);
-  useEffect(() => {
-    threadOpen.current = threadNamed !== null;
-  }, [threadNamed]);
-  // A form card's Fill or Responses takes the pane.
-  const openForm = useCallback(
-    (message: ChatMessage, view: OpenForm["view"]) => {
-      if (threadOpen.current) closeAddress([CHAT_THREAD_PARAM]);
-      setAsking({ form: { message, view } });
-    },
-    [setAsking],
-  );
-  // Gives the pane back: one function, so a pane that leaves by itself (a
-  // form deleted while it is open) calls it once.
-  const closeAsked = useCallback(() => setAsking(null), [setAsking]);
-  // A Find a time's Schedule (#6335, #7590): New event filled in from the
-  // card and that time takes the pane as a profile does, from a thread too.
-  const scheduleFindTime = useCallback(
-    (message: ChatMessage, optionId: string) => {
-      const schedule = findTimeSchedule(message, optionId);
-      if (!schedule) return;
-      if (threadOpen.current) closeAddress([CHAT_THREAD_PARAM]);
-      setAsking({ schedule });
-    },
-    [setAsking],
-  );
-
   // This browser's density here: its pick, the channel's own, or Cozy in
   // an Always-formal channel (`useChatDensity`, § Chat density). The open
   // channel's row says whether it is Always formal, copied into the store
@@ -1250,11 +629,7 @@ export function Conversation({
       canReply,
       startReply,
       canReact: canReply,
-      toggleReaction: (message, emoji) => {
-        const reactors = message.reactions[reactionActionType(emoji)] ?? [];
-        const mine = !!viewerId && reactors.includes(viewerId);
-        void (mine ? unreact(message.id, emoji) : react(message.id, emoji));
-      },
+      toggleReaction: reactionToggle(viewerId, react, unreact),
       retry: (message) => void retry(message.client_message_id),
       discard: (message) => void discard(message.client_message_id),
       openThread: threads ? openThread : null,
@@ -1333,8 +708,8 @@ export function Conversation({
       copy: (text, done) => copyWords(text, done, "Copy message"),
       copyLink: (messageId) => copyLink(channelId, messageId),
       remind,
-      remindPick: setReminding,
-      report: setReporting,
+      remindPick,
+      report,
       act: kit.act ? answer : null,
       memberCount: readers,
       closePoll: (id, root) => closePoll(id, root),
@@ -1371,6 +746,8 @@ export function Conversation({
       setPinned,
       channelId,
       remind,
+      remindPick,
+      report,
       kit.act,
       answer,
       readers,
@@ -1382,253 +759,36 @@ export function Conversation({
     ],
   );
 
-  const otherLine = other ? presence.lineOf(other) : null;
-
-  // In a narrow window the pane beside takes the conversation's place, and
-  // its back arrow returns to it.
   const heading = direct ? title : `# ${title}`;
-  const backToConversation = narrow
-    ? {
-        to: heading,
-        onBack: () =>
-          side?.kind === "thread"
-            ? closeThread()
-            : side?.kind === "members"
-              ? setMembers(false)
-              : setAsked(null),
+  const sidePane = side ? (
+    <ConversationSide
+      side={side}
+      panes={panes}
+      channel={channel}
+      title={title}
+      heading={heading}
+      direct={direct}
+      viewerId={viewerId}
+      permissions={permissions}
+      canManage={canManage}
+      isAuditLog={isAuditLog}
+      chat={chat}
+      tools={threadTools}
+      meeting={meeting}
+      seeded={seeded}
+      editingCard={cardFormOpen ? waitingCard : null}
+      stageCard={setWaitingCard}
+      onGo={goTo}
+      onOpenMember={openMember}
+      openMemberId={
+        popout.target?.side === "left" ? popout.target.userId : null
       }
-    : undefined;
-  // The pinned messages the conversation holds: the pinned list is read
-  // again when someone pins or unpins while it is open.
-  const loadedPins = useMemo(
-    () =>
-      chat.messages
-        .filter((message) => message.is_pinned && !message.is_deleted)
-        .map((message) => message.id)
-        .join(","),
-    [chat.messages],
-  );
-  // Links the event a Schedule made to its card (`scheduleFindTime` toasts
-  // its own refusal). One made whose answer lost its id stands on the
-  // calendar unlinked, and says so; a create whose answer was lost said
-  // already that it may exist.
-  const linkScheduled = (
-    link: FindTimeScheduleLink,
-    eventId: string | null,
-    name: string,
-  ) => {
-    if (eventId) {
-      void chat.scheduleFindTime({ ...link, eventId }).catch(() => undefined);
-    } else if (name) {
-      errorToast({
-        line: toastLine(
-          FIND_TIME_LINK_FAILED_TITLE,
-          findTimeNotLinkedLine(name),
-        ),
-        track: "conversation: toast line",
-      });
-    }
-  };
-  const sidePane =
-    side?.kind === "thread" ? (
-      <ThreadPane
-        key={side.rootId}
-        channelId={channelId}
-        name={title}
-        direct={direct}
-        rootId={side.rootId}
-        heldRoot={byId.get(side.rootId) ?? null}
-        tools={threadTools}
-        seek={threadSeek}
-        onSought={threadSought}
-        onClose={closeThread}
-        back={backToConversation}
-      />
-    ) : side?.kind === "members" ? (
-      <MembersPane
-        onOpenMember={openMember}
-        openId={popout.target?.side === "left" ? popout.target.userId : null}
-        channelId={channelId}
-        title={group ? CONVERSATION_MENU_WORDS.people : undefined}
-        onClose={() => setMembers(false)}
-        back={backToConversation}
-      />
-    ) : side?.kind === "search" ? (
-      <SearchPane
-        channelId={channelId}
-        name={title}
-        direct={direct}
-        onOpen={openHit}
-        onClose={() => setAsked(null)}
-        back={backToConversation}
-      />
-    ) : side?.kind === "links" ? (
-      <LinksPane
-        channelId={channelId}
-        onClose={() => setAsked(null)}
-        back={backToConversation}
-      />
-    ) : side?.kind === "pinned" ? (
-      <PinnedPane
-        channelId={channelId}
-        loadedPins={loadedPins}
-        canManage={canManage}
-        isAuditLog={isAuditLog}
-        onGo={goTo}
-        onUnpin={(messageId) =>
-          void setPinned(messageId, false)
-            .then(() =>
-              // The row leaves the list: say so, with the way back.
-              toast({
-                line: SIDE_PANE_WORDS.unpinned,
-                action: {
-                  label: TOAST_UNDO_WORD,
-                  // Said when it lands: Ctrl+Z can run it from anywhere.
-                  onAction: () =>
-                    void setPinned(messageId, true)
-                      .then(() => toast({ line: SIDE_PANE_WORDS.repinned }))
-                      .catch(() => undefined),
-                },
-              }),
-            )
-            .catch(() => undefined)
-        }
-        onClose={() => setAsked(null)}
-        back={backToConversation}
-      />
-    ) : side?.kind === "poll" ||
-      side?.kind === "event" ||
-      side?.kind === "task" ? (
-      <CreatePane
-        key={`${channelId}:${side.kind}:${seeded}:${cardFormOpen ? "edit" : "new"}`}
-        kind={side.kind}
-        channelId={channelId}
-        viewerId={viewerId}
-        stage={(card) => setWaitingCard(card)}
-        editing={cardFormOpen ? waitingCard?.draft : undefined}
-        posts={{
-          poll: (poll) => chat.sendPoll(channelId, poll),
-          event: (input) => chat.postEvent(channelId, input),
-          task: (input) => chat.postTask(channelId, input),
-          findTime: (card) => chat.sendFindTime(channelId, card),
-        }}
-        onClose={() => setAsked(null)}
-        back={backToConversation}
-      />
-    ) : side?.kind === "schedule" ? (
-      <NewEventPane
-        key={side.schedule.template.key}
-        template={{ ...side.schedule.template, track: chat.trackEventCard }}
-        viewerId={viewerId}
-        onClose={closeAsked}
-        onCreated={(eventId, name) => {
-          closeAsked();
-          linkScheduled(side.schedule.link, eventId, name);
-        }}
-        back={backToConversation}
-      />
-    ) : side?.kind === "form" ? (
-      <FormPagePane
-        // The conversation's live copy, so a close or a delete reaches it.
-        live={byId.get(side.message.id)}
-        pressed={side.message}
-        view={side.view}
-        onClose={closeAsked}
-        back={backToConversation}
-      />
-    ) : side?.kind === "meeting" ? (
-      // A meeting that ended while its pane was open leaves with it.
-      meeting ? (
-        <MeetingPane
-          key={meeting.id}
-          eventId={meeting.id}
-          onClose={() => setAsked(null)}
-          back={backToConversation}
-        />
-      ) : null
-    ) : side?.kind === "details" ? (
-      <DetailsPane
-        channel={channel}
-        canManage={canManage}
-        canLockDisplay={canSetChannelDisplayLock(
-          channel,
-          viewerId,
-          permissions,
-        )}
-        canSetBackground={canSetChannelBackground(channel, permissions)}
-        onSeeMembers={showMembers}
-        onSeeList={setAsked}
-        onClose={() => setAsked(null)}
-        back={backToConversation}
-      />
-    ) : null;
-
-  const dialogs = (
-    <>
-      <DeleteMessageDialog
-        message={deleting}
-        onClose={() => setDeleting(null)}
-        onDelete={(message) =>
-          void chat.delete(message.id).catch(() => undefined)
-        }
-      />
-      <ClosePollDialog
-        message={closingPoll}
-        onClose={() => setClosingPoll(null)}
-        onConfirm={(message) =>
-          void chat
-            .closePoll(message.id, message.thread_root_id)
-            .catch(() => undefined)
-        }
-      />
-      <CloseCardDialog
-        closing={closingCard}
-        onClose={() => setClosingCard(null)}
-        onConfirm={({ message, kind }) =>
-          void chat
-            .closeCard(message.id, message.thread_root_id, kind)
-            .catch(() => undefined)
-        }
-      />
-      <ReportDialog messageId={reporting} onClose={() => setReporting(null)} />
-      {sharedEventId && eventReach ? (
-        <EventInviteDialog
-          open={inviting && eventNotice !== null}
-          onClose={() => setInviting(false)}
-          eventId={sharedEventId}
-          eventName={waitingCard?.face.title ?? ""}
-          reach={eventReach}
-          nameOf={people.nameOf}
-        />
-      ) : null}
-      {extras.node}
-      <ForwardPicker
-        open={forwarding !== null}
-        viewerId={viewerId}
-        onPick={forwardTo}
-        onClose={() => setForwarding(null)}
-      />
-      {headerMenu.dialogs}
-      <MakeAlbumDialog
-        channelId={channelId}
-        burst={album.making}
-        onClose={album.closeDialog}
-        onMade={album.onMade}
-      />
-      <RemindDialog
-        open={reminding !== null}
-        onClose={() => setReminding(null)}
-        onPick={(at) => {
-          if (reminding) remind(reminding, at);
-          setReminding(null);
-        }}
-      />
-    </>
-  );
-
+    />
+  ) : null;
   // Narrow, the pane beside takes the middle and the conversation waits
   // hidden under it, so going back finds the timeline where it was.
-  const covered = narrow && sidePane !== null;
+  const covered =
+    panes.narrow && side !== null && !(side.kind === "meeting" && !meeting);
 
   // Who is typing, under the last message (or the empty line), less anyone
   // the viewer blocked. A one-to-one conversation's header already names
@@ -1647,110 +807,17 @@ export function Conversation({
     // row reads its `@` words against the same names (#7602).
     <MentionChipTargetsContext.Provider value={mentionTargets}>
       <Pane ref={pane} aria-label={title} hidden={covered}>
-        <PaneHeader
-          title={direct ? title : `# ${title}`}
-          lead={
-            back || other || group ? (
-              <>
-                {back ? (
-                  <IconButton
-                    label={backLabel(back.to)}
-                    word={CONTROL_WORDS.back}
-                    onClick={back.onBack}
-                    className="fr:-ml-2.5"
-                  >
-                    <S.back aria-hidden="true" />
-                  </IconButton>
-                ) : null}
-                {other ? (
-                  <Face
-                    name={title}
-                    src={names.avatarFor(other)}
-                    tint={names.avatarTintFor(other)}
-                    size="medium"
-                    away={awayWordOf(presence, other)}
-                  />
-                ) : null}
-                {group ? (
-                  // A group's first faces, overlapping (R15Messages): the
-                  // title beside them already names the people.
-                  <span className="fr:flex fr:-space-x-2" aria-hidden="true">
-                    {(channel.member_ids ?? [])
-                      .filter((id) => id !== viewerId)
-                      .slice(0, GROUP_FACES_SHOWN)
-                      .map((id) => (
-                        <Face
-                          key={id}
-                          name={nameFor(id)}
-                          src={avatarFor(id)}
-                          tint={avatarTintFor(id)}
-                          size="medium"
-                          className="fr:ring-2 fr:ring-pane"
-                        />
-                      ))}
-                  </span>
-                ) : null}
-              </>
-            ) : undefined
-          }
-          meta={
-            other
-              ? (otherLine ?? undefined)
-              : group
-                ? CONVERSATION_MENU_WORDS.peopleCount(
-                    (channel.member_ids ?? []).length,
-                  )
-                : memberCount !== null
-                  ? CHANNEL_VIEW_WORDS.memberCount(memberCount)
-                  : undefined
-          }
-          // R6Chat's order: Search, Pinned, Members, then the three dots.
-          // A direct conversation has Search and the three dots (R6DMs),
-          // which hold its people and its pinned list.
-          panes={
-            <>
-              {meeting ? (
-                <MeetingHeaderCard
-                  meeting={meeting}
-                  pressed={side?.kind === "meeting"}
-                  onPress={() => ask("meeting")}
-                />
-              ) : null}
-              <IconButton
-                label={SIDE_PANE_WORDS.search}
-                aria-pressed={side?.kind === "search"}
-                onClick={() => ask("search")}
-              >
-                <S.search aria-hidden="true" />
-              </IconButton>
-              {direct ? null : (
-                <IconButton
-                  label={SIDE_PANE_WORDS.pinned}
-                  aria-pressed={side?.kind === "pinned"}
-                  onClick={() => ask("pinned")}
-                >
-                  <S.pin aria-hidden="true" />
-                </IconButton>
-              )}
-              {hasMembers && !direct ? (
-                <IconButton
-                  label={SIDE_PANE_WORDS.members}
-                  aria-pressed={membersOpen}
-                  onClick={() =>
-                    membersOpen ? setMembers(false) : showMembers()
-                  }
-                >
-                  <S.people aria-hidden="true" />
-                </IconButton>
-              ) : null}
-              <MoreMenu
-                label={
-                  direct ? CONVERSATION_MENU_WORDS.more : moreLabel(heading)
-                }
-                entries={headerEntries}
-              />
-            </>
-          }
+        <ConversationHeader
+          channel={channel}
+          title={title}
+          heading={heading}
+          direct={direct}
+          viewerId={viewerId}
+          back={back}
+          memberCount={memberCount}
+          meeting={meeting}
+          entries={headerEntries}
+          panes={panes}
         />
         <BlockListLine
           status={blockList.status}
@@ -1860,7 +927,7 @@ export function Conversation({
             }
             card={{
               editing: cardFormOpen,
-              warn: cardWarn,
+              warn: waiting.warn,
               onEdit: () => {
                 if (!waitingCard) return;
                 const kind = waitingCard.kind;
@@ -1869,39 +936,14 @@ export function Conversation({
                   return;
                 }
                 if (kind === "poll" || kind === "event" || kind === "task") {
-                  if (side?.kind === "thread") closeThread();
-                  setAsked(kind);
+                  panes.openPane(kind);
                 }
               },
               onRemove: () => {
-                if (cardFormOpen) setAsked(null);
+                if (cardFormOpen) panes.close();
                 setWaitingCard(null);
               },
-              onSend: async (note, mentionPicks) => {
-                if (!waitingCard) return;
-                const answer = await chat.sendCard(waitingCard, {
-                  content: note,
-                  mentionPicks,
-                });
-                if (!answer.ok) {
-                  // An outbox refusal's cause goes to error reporting, as the
-                  // poll form's did.
-                  if ("cause" in answer && answer.cause) {
-                    Sentry.captureException(answer.cause, {
-                      tags: { chat_send: "composer_card" },
-                    });
-                  }
-                  throw composerCardSendError(answer);
-                }
-                if ("warning" in answer && answer.warning) {
-                  toast({
-                    line: answer.warning,
-                    track: "conversation: answer warning",
-                    lasting: true,
-                  });
-                }
-                setWaitingCard(null);
-              },
+              onSend: waiting.send,
               // A GIF from the plus waits as a card, to go with words.
               onStageGif: (gif) => setWaitingCard(gifComposerCard(gif)),
             }}
@@ -1950,9 +992,7 @@ export function Conversation({
             hold={
               isOffline && target?.kind === "forward"
                 ? COMPOSER_WORDS.forwardOffline
-                : isOffline && !target && waitingCard
-                  ? composerCardOfflineHold(waitingCard)
-                  : null
+                : waiting.hold
             }
             create={create}
             mentions={mentions}
@@ -1975,7 +1015,16 @@ export function Conversation({
       </Pane>
       {sidePane}
       <MemberPopout target={popout.target} onClose={popout.close} />
-      {dialogs}
+      {menu.node}
+      {waiting.invite ? <EventInviteDialog {...waiting.invite} /> : null}
+      {extras.node}
+      {headerMenu.dialogs}
+      <MakeAlbumDialog
+        channelId={channelId}
+        burst={album.making}
+        onClose={album.closeDialog}
+        onMade={album.onMade}
+      />
     </MentionChipTargetsContext.Provider>
   );
 }
@@ -1983,16 +1032,4 @@ export function Conversation({
 /** An album's address on Photos (`spec/ui/web-dashboard/README.md` § Addresses). */
 function albumAddress(albumId: string): string {
   return `/photos?album=${encodeURIComponent(albumId)}`;
-}
-
-/** How many faces stand before a group conversation's name (R15Messages). */
-const GROUP_FACES_SHOWN = 3;
-
-/** Copies a message's link: it opens the conversation at that message. */
-function copyLink(channelId: string, messageId: string) {
-  copyWords(
-    `${window.location.origin}${chatDeepLink({ channelId, messageId })}`,
-    MESSAGE_MENU_WORDS.linkCopied,
-    "Copy message link",
-  );
 }

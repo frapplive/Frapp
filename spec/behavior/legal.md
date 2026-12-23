@@ -43,6 +43,7 @@ The pages themselves are the record of what they say. Their wording is approved 
 - These wording changes moved only the pin and are still pending Paul's ruling. If he rules one material, the date and the version move:
   - the meeting recorder's microphone and the Scan code camera (2026-11-13, #4763), moved on the logo's precedent
   - tap recording and photos on Ask questions (both 2026-12-19, #8469)
+  - who reads a suggestion and who sees the name on it (2026-12-23, #8869)
   - the pass of 2026-11-16: push-token device details, task photos, the study zone map's providers, Ask's 90-day record, and more kinds of data sent to AI
   - dictation in chat (2026-11-21)
   - the record of what a member changed in a suggestion (2026-11-22)

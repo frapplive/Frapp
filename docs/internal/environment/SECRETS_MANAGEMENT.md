@@ -67,7 +67,7 @@ As set up on 2026-11-16. If the dashboard differs, the dashboard is right: fix t
 
 To see or edit them: Infisical → Integrations → **Secret Syncs**. To make one again, first add its connection under **App Connections**, then **Add Sync** with the values above.
 
-The developer console has its own Infisical project and its own sync into `frapp-console`: [`developer-console.md` § Secrets](../../guides/developer-console.md#secrets).
+The developer console has its own Infisical project and its own sync into `frapp-console`: `frapp-internal/console/secrets.mdx`.
 
 **No sync goes to Vercel, and none should be made again** (Paul, 2026-09-24 and 2026-09-28, [#834](https://github.com/pdcarlson/Frapp/issues/834)). One would copy the whole environment, database passwords included, into a frontend project. A Preview sync also fails, because it needs a Git branch and the Vercel projects are not connected to Git on purpose ([ADR-21](../../../spec/architecture/adr/adr-21.md)).
 
@@ -75,9 +75,9 @@ The API left Render on 2026-11-17. Removing the two old Render syncs (`render-ap
 
 #### Cloud Run API: synced to Secret Manager
 
-- The connections are `gcp-nonprod` and `gcp-prod`. Each uses Service Account Impersonation of the account that [`scripts/gcp/bootstrap.sh`](../../../scripts/gcp/bootstrap.sh) makes with `--infisical-org-id` ([`cloud-run.md` § Setup](../../ops/deployment/cloud-run.md#setup-once-per-project)).
+- The connections are `gcp-nonprod` and `gcp-prod`. Each uses Service Account Impersonation of the account that [`scripts/gcp/bootstrap.sh`](../../../scripts/gcp/bootstrap.sh) makes with `--infisical-org-id` (`frapp-internal/services/cloud-run-setup.mdx`).
 - Both syncs run automatically and have **secret deletion protection on**. Keep it on: a running revision is pinned to a secret's version, and deleting the secret would stop new copies of that revision from starting. So a value removed from Infisical stays in Secret Manager, and the next deploy leaves it out.
-- A change reaches the API only at its next deploy, which pins the current versions ([`cloud-run.md` § Secrets](../../ops/deployment/cloud-run.md#secrets)).
+- A change reaches the API only at its next deploy, which pins the current versions (`frapp-internal/services/api-identities.mdx` § Secrets).
 - The API doesn't read Infisical when it starts, on purpose (Paul, 2026-11-16). Infisical's free plan can't limit an identity to one environment, so staging's would also read production's values. Look at it again if production gets its own Infisical project or the plan gains custom roles.
 
 #### GitHub Actions is not a sync
@@ -186,7 +186,7 @@ What picks up a change, and when:
 | Web and landing | Re-run the **Deploy staging** run for `main`'s tip, or the next merge that changes either app | Dispatch **Deploy production** |
 | A GitHub workflow | Its next run | Its next run |
 
-An automatic rollback goes back to the `known-good` API revision, which still holds the secret versions from its own deploy, revoked ones included ([`cloud-run.md`](../../ops/deployment/cloud-run.md#watching-a-new-revision-and-rolling-back)).
+An automatic rollback goes back to the `known-good` API revision, which still holds the secret versions from its own deploy, revoked ones included (`frapp-internal/releases/api-rollback.mdx`).
 
 ## Emergency Procedures
 

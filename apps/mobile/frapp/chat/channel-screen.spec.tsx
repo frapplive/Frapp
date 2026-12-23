@@ -104,6 +104,8 @@ const state = vi.hoisted(() => ({
   /** What the merge made of a loaded cache, and of none. */
   mergedInto: [] as unknown[],
   offline: false,
+  /** The house, for who moved in (#6560). */
+  house: undefined as undefined | { members: Record<string, unknown>[] },
   /** Save to Photos (#7567): each message's files, and what was saved. */
   attachments: {} as Record<string, unknown[]>,
   savedPhotos: [] as unknown[],
@@ -165,6 +167,8 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
     isFetching: false,
     refetch: state.refetchChannels,
   }),
+  // Imported authors' own pictures (#1231): none here.
+  useAuthorAvatars: () => ({ data: undefined }),
 }));
 // Not a public path of `@repo/hooks`, so mocked by its file.
 vi.mock(
@@ -181,6 +185,18 @@ vi.mock(
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   usePermissionList: () => state.permissions,
+  useViewerUserId: () => "u2",
+}));
+// The default channel's moved-in tiles (#6560): their own spec covers them.
+vi.mock("@repo/hooks/use-house", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-house")>()),
+  useHouse: ({ enabled }: { enabled?: boolean } = {}) => ({
+    data: enabled ? state.house : undefined,
+  }),
+}));
+vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-roles")>()),
+  useMentionRoles: () => ({ data: [{ name: "Treasurer" }] }),
 }));
 // What the header's menu opens beside it has its own specs; here, the rows.
 // Delete channel's typed-name dialog is drawn for real: where it lands after
@@ -204,9 +220,16 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => {
             typistLabelFor: (id: string) =>
               ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
             nicknameFor: () => null,
+            nameFor: (id: string) =>
+              ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
+            chatNameFor: (id: string) =>
+              ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
             avatarFor: () => null,
             avatarTintFor: () => null,
+            roleColorFor: (id: string) => state.roleColors[id] ?? null,
           },
+    useChapterRoster: (...args: Parameters<typeof real.useChapterRoster>) =>
+      liveRoster.on ? real.useChapterRoster(...args) : { data: [] },
     useRosterCatchUp: (...args: Parameters<typeof real.useRosterCatchUp>) => {
       if (liveRoster.on) real.useRosterCatchUp(...args);
     },
@@ -218,6 +241,7 @@ vi.mock("./system-avatar", () => ({ systemAvatar: () => 1 }));
 // Who may ask (#7997): off unless a test turns it on, so each ⋯ reads as
 // it did for a member without Frapp Intelligence.
 const askAccess = vi.hoisted(() => ({ current: "no" as "yes" | "no" }));
+const startThread = vi.hoisted(() => vi.fn(() => "t-new"));
 vi.mock("@/frapp/ask/ask-access", () => ({
   useMayAsk: () => askAccess.current,
 }));
@@ -297,6 +321,8 @@ vi.mock("@repo/hooks/use-chat-background", async () => ({
   useChatBackground: (channelId: string | null) => ({
     data: channelId ? state.background[channelId] : undefined,
   }),
+  useHolidayFlair: () => state.flairOn,
+  useHanukkahCandles: () => null,
 }));
 vi.mock("@repo/hooks/use-chapters", async () => ({
   ...(await vi.importActual<typeof import("@repo/hooks/use-chapters")>(
@@ -317,6 +343,9 @@ vi.mock("@repo/hooks", async () => {
   const useNew = await vi.importActual<
     typeof import("@repo/hooks/use-new-messages")
   >("@repo/hooks/use-new-messages");
+  const { arrivalDays, placeMovedIn } = await vi.importActual<
+    typeof import("@repo/hooks/join-steps")
+  >("@repo/hooks/join-steps");
   const rowActions = await vi.importActual<
     typeof import("@repo/hooks/channel-row-actions")
   >("@repo/hooks/channel-row-actions");
@@ -341,11 +370,14 @@ vi.mock("@repo/hooks", async () => {
       "@repo/validation",
     );
   return {
+    arrivalDays,
+    placeMovedIn,
     ASK_TURNS_ABOVE_ALL: "",
     // Send later's hook schedules through the API (`scheduled.spec.tsx`).
     useComposerSendLater: () => ({ offline: false, schedule: vi.fn() }),
     useComposerHold: () => state.hold,
     useImportantMessages: () => state.important,
+    useAskThreads: () => ({ startThread }),
     // Asking Frapp here has its own spec (`ask/ask-in-channel.spec`).
     useAskPostStage: () => ({
       turnId: null,
@@ -400,9 +432,6 @@ vi.mock("@repo/hooks", async () => {
     ...useNew,
     MARK_AS_READ_LABEL: rowActions.MARK_AS_READ_LABEL,
     useChapterAccent: () => null,
-    // The default channel's moved-in tiles (#6560): their own spec covers them.
-    useHouse: () => ({ data: undefined }),
-    movedInArrivals: () => [],
     // The composer's plus (#6995): its own spec covers it.
     useRequestChatUploadUrls: () => ({ mutateAsync: vi.fn() }),
     useGifAvailability: () => ({ available: false, provider: "" }),
@@ -430,10 +459,7 @@ vi.mock("@repo/hooks", async () => {
       enabled: boolean,
     ) => ({ data: enabled ? state.attachments[messageId] : undefined }),
     useReportMessage: () => ({ mutate: state.report, isPending: false }),
-    CHAT_REPORT_DETAILS_MAX_LENGTH: 500,
     useCurrentChapter: () => ({ data: undefined }),
-    // Imported authors' own pictures (#1231): none here.
-    useAuthorAvatars: () => ({ data: undefined }),
     useChannels: () => ({
       data: state.channels,
       isError: false,
@@ -442,21 +468,7 @@ vi.mock("@repo/hooks", async () => {
     }),
     FrappClientProvider,
     useRosterCatchUp: members.useRosterCatchUp,
-    useMemberDisplayNames: () =>
-      liveRoster.on
-        ? members.useMemberDisplayNames()
-        : {
-            byId: { u1: "Jordan Ellis", u2: "Sam Rivera", u3: "Ava Stone" },
-            nameFor: (id: string) =>
-              ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
-            chatNameFor: (id: string) =>
-              ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
-            avatarFor: () => null,
-            avatarTintFor: () => null,
-            roleColorFor: (id: string) => state.roleColors[id] ?? null,
-          },
-    useHolidayFlair: () => state.flairOn,
-    useHanukkahCandles: () => null,
+    useMemberDisplayNames: members.useMemberDisplayNames,
     useChapterRoster: () => ({ data: [] }),
     useChannelMembers: (_id: string, options?: { enabled?: boolean }) => {
       // Only the screen's own count read passes options; the composer's `@`
@@ -464,7 +476,6 @@ vi.mock("@repo/hooks", async () => {
       if (options) state.membersEnabled.push(options.enabled ?? true);
       return { data: state.members };
     },
-    useMentionRoles: () => ({ data: [{ name: "Treasurer" }] }),
     useMentionPickerSources: () => ({
       members: state.pickerMembers,
       roles: [],
@@ -799,7 +810,7 @@ import {
   albumMadeLine,
   channelAlbumLine,
 } from "@repo/validation";
-import { albumPath, askAboutPath } from "@/frapp/shell/places";
+import { albumPath, askThreadPath } from "@/frapp/shell/places";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { FrappClientProvider } from "@repo/hooks";
@@ -931,6 +942,7 @@ describe("a channel on the phone", () => {
     state.merged = [];
     state.mergedInto = [];
     state.offline = false;
+    state.house = undefined;
     takeStagedForward("nowhere");
     takeStagedCard("nowhere");
     state.setReminder.mockReset();
@@ -3054,6 +3066,28 @@ describe("a channel on the phone", () => {
     });
   });
 
+  it("shows who moved in, in the default channel alone (#6560)", async () => {
+    state.house = {
+      members: [
+        {
+          id: "mem-9",
+          display_name: "Zoe Park",
+          joined_at: new Date(Date.now() - 60_000).toISOString(),
+        },
+      ],
+    };
+    const general = { id: "ch1", name: "general", type: "TEXT" };
+    state.channels = [general];
+    await draw();
+    expect(tree!.root.findByType(Timeline).props.movedIn).toBeUndefined();
+    act(() => tree?.unmount());
+    state.channels = [{ ...general, is_default: true }];
+    await draw();
+    expect(tree!.root.findByType(Timeline).props.movedIn).toMatchObject([
+      { id: "mem-9", name: "Zoe Park" },
+    ]);
+  });
+
   /**
    * #8187: a task, event or document sent here from its own menu waits in
    * the box as a card, already made: Open goes to it, never a form.
@@ -3113,6 +3147,82 @@ describe("a channel on the phone", () => {
       expect(invite.props).toMatchObject({ open: true, eventId: "ev-1" });
       eventReach.value = undefined;
       invite.props = null;
+    });
+
+    const send = () =>
+      pressables().find(
+        (node) => node.props.accessibilityLabel === COMPOSER_WORDS.send,
+      )!;
+    const waits = () => screenText(tree!).includes("Bylaws");
+
+    it("goes with the words under it, and leaves the box only once it is sent", async () => {
+      const sendCard = vi
+        .fn()
+        .mockResolvedValueOnce({ ok: false, error: "No" })
+        .mockResolvedValueOnce({ ok: true });
+      state.chat = { ...state.chat, sendCard, draft: "Read this" };
+      stageCard("ch1", BYLAWS());
+      await draw();
+      await press(COMPOSER_WORDS.send);
+      expect(sendCard).toHaveBeenLastCalledWith(
+        expect.objectContaining({ kind: "document", recordId: "doc-1" }),
+        { content: "Read this", mentionPicks: [] },
+      );
+      expect(waits()).toBe(true);
+      await press(COMPOSER_WORDS.send);
+      expect(sendCard).toHaveBeenCalledTimes(2);
+      expect(waits()).toBe(false);
+    });
+
+    it("is taken out of the box by its remove", async () => {
+      stageCard("ch1", BYLAWS());
+      await draw();
+      await press(
+        COMPOSER_CARD_WORDS.remove(COMPOSER_CARD_WORDS.thing.document),
+      );
+      expect(waits()).toBe(false);
+    });
+
+    it("is held offline, since it has no outbox, but a reply over it isn't", async () => {
+      state.offline = true;
+      state.chat = { ...state.chat, draft: "Six works" };
+      stageCard("ch1", BYLAWS());
+      await draw();
+      expect(send().props.disabled).toBe(true);
+      const row = pressables().find(
+        (node) =>
+          typeof node.props.onLongPress === "function" &&
+          String(node.props.accessibilityLabel).includes(
+            "Who's driving Friday?",
+          ),
+      )!;
+      await act(async () => row.props.onLongPress());
+      await press(MESSAGE_MENU_WORDS.reply);
+      expect(waits()).toBe(false);
+      expect(send().props.disabled).toBeFalsy();
+    });
+
+    it("waits for this conversation to be the one in front", async () => {
+      await draw();
+      act(() => blur());
+      stageCard("ch1", BYLAWS());
+      stageWords("ch1", "https://forms.gle/abc");
+      await act(async () => state.rerender());
+      expect(waits()).toBe(false);
+      expect(state.chat.setDraft).not.toHaveBeenCalled();
+      await act(async () => refocus());
+      expect(waits()).toBe(true);
+      expect(state.chat.setDraft).toHaveBeenCalledWith("https://forms.gle/abc");
+    });
+
+    it("says so where the member can't post", async () => {
+      state.channels = [
+        { id: "ch1", name: "general", type: "TEXT", can_post: false },
+      ];
+      stageCard("ch1", BYLAWS());
+      await draw();
+      expect(waits()).toBe(false);
+      expect(state.toasts).toContain(COMPOSER_CARD_WORDS.unavailable);
     });
 
     it("opens the document's own screen from its card", async () => {
@@ -4089,7 +4199,7 @@ describe("a channel on the phone", () => {
         )
         .map((node) => node.props.accessibilityLabel as string);
 
-    it("opens Ask with the channel attached from its More, after Search (#7997)", async () => {
+    it("starts a thread with the channel attached from its More, after Search (#7997)", async () => {
       askAccess.current = "yes";
       try {
         await draw();
@@ -4100,8 +4210,11 @@ describe("a channel on the phone", () => {
         ]);
         await press(ASK_ROW_COPY.ask_here);
         expect(expoRouter.useRouter().push).toHaveBeenCalledWith(
-          askAboutPath("channel", "ch1"),
+          askThreadPath("t-new"),
         );
+        expect(startThread).toHaveBeenCalledWith({
+          from: { kind: "channel", id: "ch1" },
+        });
       } finally {
         askAccess.current = "no";
       }

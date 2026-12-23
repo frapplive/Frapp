@@ -1,21 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { useRouter } from "expo-router";
-import {
-  forwardTargetLine,
-  forwardTargetNamesAuthor,
-  type ForwardTarget,
-} from "@repo/chat-core/forward";
-import {
-  stageForward,
-  takeStagedForward,
-} from "@repo/chat-core/staged-forward";
-import { resolveAuthorLabel, useMemberDisplayNames } from "@repo/hooks";
+import type { ForwardTarget } from "@repo/chat-core/forward";
+import { stageForward } from "@repo/chat-core/staged-forward";
+import { useMemberDisplayNames } from "@repo/hooks";
 import { useChannelPass } from "@repo/hooks/channel-pass";
 import {
   FORWARD_DONE_ANNOUNCEMENT,
-  FORWARD_UNAVAILABLE_BODY,
   type ForwardDestination,
 } from "@repo/hooks/forward-destinations";
+import { useWaitingForward } from "@repo/hooks/use-waiting-forward";
 import { COMPOSER_WORDS, type MentionPick } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { asRoute } from "@/lib/href";
@@ -49,11 +42,7 @@ export function useForward({
   channelId: string;
   /** The conversation is the screen in front (`useIsFocused`). */
   focused: boolean;
-  /**
-   * The conversation has a composer for the message to wait above. The
-   * picker offers what `can_post` doesn't refuse; where the two differ it
-   * says so rather than dropping the message unseen.
-   */
+  /** The conversation has a composer (`useWaitingForward`). */
   canWait: boolean;
   /** The forward is in the timeline: take the list to it. */
   onLanded: () => void;
@@ -78,45 +67,26 @@ export function useForward({
   const { nameFor } = useMemberDisplayNames();
   const [target, setTarget] = useState<ComposerTarget | null>(null);
 
-  const waitToForward = (waiting: ForwardTarget) => {
-    if (!canWait) {
-      errorToast({ line: FORWARD_UNAVAILABLE_BODY });
-      return;
-    }
-    const { sender_id, author_name } = waiting.preview;
-    setTarget({
-      kind: "forward",
-      messageId: waiting.messageId,
-      // A copy the member's block list hides isn't named either.
-      name: forwardTargetNamesAuthor(waiting)
-        ? resolveAuthorLabel({ sender_id, author_name }, nameFor, null)
-        : null,
-      text: forwardTargetLine(waiting),
-    });
-  };
-  // Taken in an effect, once, each time this conversation comes to the
-  // front: the names are read as it arrives. Taking lets go of one staged
-  // for any other conversation.
-  const wait = useRef(waitToForward);
-  useEffect(() => {
-    wait.current = waitToForward;
+  // Taken each time this conversation comes to the front, or picked for here.
+  const wait = useWaitingForward({
+    channelId,
+    canWait,
+    inFront: focused,
+    nameFor,
+    setTarget,
+    errorToast,
   });
-  useEffect(() => {
-    if (!focused) return;
-    const waiting = takeStagedForward(channelId);
-    if (waiting) wait.current(waiting);
-  }, [channelId, focused]);
 
   const forwardTo = useCallback(
     (waiting: ForwardTarget, destination: ForwardDestination) => {
       if (destination.id === channelId) {
-        wait.current(waiting);
+        wait(waiting);
         return;
       }
       stageForward(destination.id, waiting);
       router.push(channelPath(destination.id));
     },
-    [channelId, router],
+    [channelId, router, wait],
   );
 
   // One key per forward as written, the row into the timeline at once

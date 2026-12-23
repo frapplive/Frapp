@@ -1,6 +1,7 @@
 import { joinNames } from "./ai-copy";
 import type { GoalMetric } from "./chapter-goals";
 import type { MeetingSectionKey } from "./meetings";
+import type { RushBidVoteNamesSeenBy } from "./rush-bid-vote";
 
 /**
  * The words a module page of Chapter settings says (#6030), on web and the
@@ -143,12 +144,45 @@ function daysWord(days: number): string {
 }
 
 /**
- * Recruitment's module page (#5924, #5934, #6030), on web and the phone: its
- * follow-up days, its Joining and Sign-ups picks, and its Stages and Tags
- * pages.
+ * Recruitment's module page (#5924, #5934, #6030, #7674), on web and the
+ * phone: its rules for voting on bids, its follow-up days, its Joining and
+ * Sign-ups picks, and its Stages and Tags pages.
  */
 export const RUSH_SETTINGS_COPY = {
   roleCantChange: "Your role can't change this.",
+  voting: {
+    heading: "Voting on bids",
+    who: "Who votes",
+    /** Read with a role in Who votes: "Actives, 47 people". */
+    whoSpoken: (role: string, people: number) =>
+      `${role}, ${people === 1 ? "1 person" : `${people} people`}`,
+    /** Who votes once more roles are picked than its pill can name. */
+    whoCount: (roles: number) => (roles === 1 ? "1 role" : `${roles} roles`),
+    /** The one role left is held: a vote needs somebody. */
+    whoLast: "One role has to vote",
+    whoFull: (max: number) => `Up to ${max} roles`,
+    quorum: "Quorum",
+    /** Under Quorum: how many people it comes to. */
+    quorumOf: (needed: number, voters: number) => `${needed} of ${voters}`,
+    pass: "Yes votes to pass",
+    percent: "%",
+    percentRange: (min: number, max: number) =>
+      `Pick from ${min} to ${max} percent.`,
+    abstain: "Members can abstain",
+    namesSeenBy: "Who can see who voted",
+    namesSeenByOptions: {
+      nobody: "Nobody",
+      runner: "Whoever runs the vote",
+      everyone: "Every member",
+    } satisfies Record<RushBidVoteNamesSeenBy, string>,
+    failed: {
+      who: "Couldn't change who votes",
+      quorum: "Couldn't save the quorum",
+      pass: "Couldn't save the yes votes to pass",
+      abstain: "Couldn't change whether members can abstain",
+      namesSeenBy: "Couldn't change who can see who voted",
+    },
+  },
   staleDays: {
     label: "Needs follow-up after",
     hint: "Days without a logged contact",

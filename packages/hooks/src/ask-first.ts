@@ -95,8 +95,10 @@ type AskTarget = { userId: string; name: string };
 /** What an ask-first dialog says and does: `useAskFirst`'s words and write. */
 export type AskFirstWords = {
   title: string;
-  line: string;
+  line?: string;
   commit: string;
+  /** What it does can't be undone: the commit is drawn red. */
+  danger?: boolean;
   done: string;
   failed: string;
   failedBody?: string;

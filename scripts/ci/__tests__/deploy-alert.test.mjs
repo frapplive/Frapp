@@ -1611,7 +1611,7 @@ test("an escalated run says 'did not run' on EVERY surface, not just the summary
   }
 
   // The diagnosis has to reach the durable artifact, not only the run page:
-  // the issue outlives log retention and is what alert-routing.md links to.
+  // the issue outlives log retention and is what frapp-internal/alerts/deploy-alerts.mdx links to.
   assert.match(issueBody, /the two have drifted apart/);
 });
 

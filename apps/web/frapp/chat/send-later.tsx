@@ -12,13 +12,11 @@ import {
   sendLaterPresets,
 } from "@repo/hooks";
 import { Button } from "../ui/button";
-import { DateField } from "../ui/date-field";
+import { DayAndTime } from "../ui/day-and-time";
 import { Dialog } from "../ui/dialog";
-import { Field } from "../ui/field";
 import { IconButton } from "../ui/icon-button";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { S } from "../ui/symbol";
-import { TimeField } from "../ui/time-field";
 
 /**
  * Send later (R15Messages): a clock beside Send once there is something to
@@ -104,7 +102,7 @@ function PickTime({
     const now = new Date();
     return {
       parts: scheduleParts(schedulePresets(now)[0]!.at),
-      ...scheduleDayRange(now),
+      days: scheduleDayRange(now),
     };
   });
   const [date, setDate] = useState(initial.parts.date);
@@ -126,23 +124,16 @@ function PickTime({
           .finally(() => setBusy(false));
       }}
     >
-      <div className="fr:flex fr:gap-3">
-        <Field label={SCHEDULE_COPY.date} className="fr:flex-1">
-          <DateField
-            value={date || null}
-            onChange={setDate}
-            min={initial.first}
-            max={initial.last}
-          />
-        </Field>
-        <Field
-          label={SCHEDULE_COPY.time}
-          className="fr:flex-1"
-          error={date && time ? problem : null}
-        >
-          <TimeField value={time || null} onChange={setTime} anchor="09:00" />
-        </Field>
-      </div>
+      <DayAndTime
+        labels={SCHEDULE_COPY}
+        date={date}
+        time={time}
+        days={initial.days}
+        onDate={setDate}
+        onTime={setTime}
+        anchor="09:00"
+        problem={problem}
+      />
       <div className="fr:flex fr:justify-end fr:gap-2">
         <Button type="button" variant="quiet" onClick={onClose}>
           {SCHEDULE_COPY.cancel}

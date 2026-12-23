@@ -814,6 +814,10 @@ describe("Frapp in the phone's @ list", () => {
     await focus();
     await type("@");
     expect(options()[0]).toContain("Frapp");
+    // Its mark is two words of its own; the row is heard by what it types.
+    expect(rows()[0]!.props.accessibilityLabel).toBe(
+      `Frapp, ${ASK_COPY.mention_hint}`,
+    );
     expect(options()[0]).toContain(ASK_COPY.mention_hint);
     act(() => tree?.unmount());
 

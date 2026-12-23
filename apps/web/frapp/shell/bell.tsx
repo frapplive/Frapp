@@ -20,12 +20,15 @@ import {
 } from "@repo/hooks/use-notification-list";
 import {
   NOTIFICATIONS_WORDS,
+  SUGGESTION_WORDS,
   eventWebHref,
   minutesWebHref,
   notificationsLabel,
+  suggestionPath,
   type ShellPlace,
 } from "@repo/validation";
 import { chatDeepLink } from "@/lib/chat/chat-links";
+import { FrappFace } from "../suggestions/parts";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
@@ -40,8 +43,10 @@ import {
   CHAT_PATH,
   PAGE_PATHS,
   PLACE_PATHS,
+  bidVoteAddress,
   memberAddress,
   profilePath,
+  prospectAddress,
 } from "./pages";
 import { useShellAccess } from "./use-shell-access";
 import {
@@ -69,6 +74,7 @@ const PLACE_PAGE: Record<NotificationPlace, string> = {
   directory: PLACE_PATHS.directory,
   calendar: PLACE_PATHS.calendar,
   profile: PAGE_PATHS.profile,
+  recruitment: PLACE_PATHS.recruitment,
 };
 
 /** The address of what a notice opens (`notificationDestination`). */
@@ -79,6 +85,8 @@ function destinationAddress(opens: NotificationDestination): string {
       return chatDeepLink(opens);
     case "reports":
       return REPORT_QUEUE_PATH;
+    case "suggestion":
+      return suggestionPath(opens.suggestionId);
     case "event":
       return eventWebHref(opens.eventId);
     case "task":
@@ -97,6 +105,10 @@ function destinationAddress(opens: NotificationDestination): string {
       return profilePath(opens.door);
     case "service-review":
       return serviceReviewWebPath();
+    case "bid-vote":
+      return bidVoteAddress(opens.voteId);
+    case "prospect":
+      return prospectAddress(opens.candidateId);
     case "place":
       return PLACE_PAGE[opens.place];
   }
@@ -124,9 +136,12 @@ export function entryAddress(
  * (`notificationNoticeGlyph` in `@repo/hooks`): the shared rule says which
  * glyph a kind wears, and this says how the new tree draws it, the same
  * meanings as the phone's `NOTICE_SYMBOLS`, so a new glyph fails the type
- * check until it has a symbol.
+ * check until it has a symbol. Frapp's own notice wears its mark instead.
  */
-const NOTICE_SYMBOLS: Record<NotificationNoticeGlyph, SymbolIcon> = {
+const NOTICE_SYMBOLS: Record<
+  Exclude<NotificationNoticeGlyph, "frapp">,
+  SymbolIcon
+> = {
   tasks: S.done,
   events: S.calendar,
   billing: S.billing,
@@ -136,6 +151,8 @@ const NOTICE_SYMBOLS: Record<NotificationNoticeGlyph, SymbolIcon> = {
   folder: S.folder,
   activity: S.activity,
   announcement: S.announcement,
+  vote: S.vote,
+  recruitment: S.recruitment,
   notifications: S.notifications,
 };
 
@@ -223,8 +240,13 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
         </h3>
         {items.map((item) => {
           const { unread, person, title, body, time } = item;
-          const around = titleAroundName(title, person?.name ?? null);
-          const Symbol = NOTICE_SYMBOLS[notificationNoticeGlyph(item.kind)];
+          const glyph = notificationNoticeGlyph(item.kind);
+          const fromFrapp = glyph === "frapp";
+          const around = titleAroundName(
+            title,
+            fromFrapp ? SUGGESTION_WORDS.frapp : (person?.name ?? null),
+          );
+          const Symbol = fromFrapp ? null : NOTICE_SYMBOLS[glyph];
           // A row read from here stays a button until the panel closes, so
           // the focus a keyboard press left on it isn't dropped to the page.
           const pressable =
@@ -245,10 +267,12 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
                     size="medium"
                     badge={kindBadge(item.kind)}
                   />
-                ) : (
+                ) : Symbol ? (
                   <Face name={null} shape="notice" size="medium">
                     <Symbol aria-hidden="true" className="fr:size-icon-small" />
                   </Face>
+                ) : (
+                  <FrappFace size="medium" />
                 )}
               </span>
               <span className="fr:min-w-0 fr:flex-1">

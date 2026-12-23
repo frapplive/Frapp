@@ -85,8 +85,8 @@ for (const [name, stack] of Object.entries({ pane: SOLID.pane, raised: SOLID.rai
   add("A pressed row or control", "text", color.text, `pressed on ${name}`, [...stack, color.fillActive]);
   add("A pressed row's meta line", "text-muted", color.textMuted, `pressed on ${name}`, [...stack, color.fillActive]);
   add("A view that is not the current one", "text-muted", color.textMuted, `the switch's track on ${name}`, [...stack, color.fillHover]);
-  add("Typed text in a field", "text", color.text, `a field on ${name}`, [...stack, color.fillField]);
-  add("A field's placeholder", "text-faint", color.textFaint, `a field on ${name}`, [...stack, color.fillField]);
+  add("Typed text in a field", "text", color.text, `a field on ${name}`, [...stack, color.fillControl]);
+  add("A field's placeholder", "text-faint", color.textFaint, `a field on ${name}`, [...stack, color.fillControl]);
   add("A link, a section's action", "accent-text", accent.text, name, stack);
   add("Discard, in red words", "bad", color.bad, name, stack);
   add("A chip that is complete", "ok", color.ok, `the ok wash on ${name}`, [...stack, color.okWash]);
@@ -101,8 +101,8 @@ add("A menu's destructive row", "bad", color.bad, "float", SOLID.float);
 add("A menu's destructive row, highlighted", "bad", color.bad, "highlight on float", [color.float, color.fillActive]);
 add("An error toast's symbol", "bad", color.bad, "float", SOLID.float);
 add("A toast's action", "accent-text", accent.text, "float", SOLID.float);
-add("Typed text in a popover's field", "text", color.text, "a field on float", [color.float, color.fillField]);
-add("A placeholder in a popover's field", "text-faint", color.textFaint, "a field on float", [color.float, color.fillField]);
+add("Typed text in a popover's field", "text", color.text, "a field on float", [color.float, color.fillControl]);
+add("A placeholder in a popover's field", "text-faint", color.textFaint, "a field on float", [color.float, color.fillControl]);
 add("A chip that is on, inside a popover", "accent-text", accent.text, "the chapter's tint", [accent.subtleBg]);
 add("A day outside the month, in the date picker", "text-faint", color.textFaint, "float", SOLID.float);
 add("A day outside the month, under the pointer", "text-faint", color.textFaint, "hover on float", [color.float, color.fillHover]);
@@ -134,6 +134,13 @@ add("Code on your own chat bubble", "text", color.text, "raised, on the chapter'
 // eyebrow, on the window's ground and on a pane.
 add("Frapp's gold eyebrow on a join page", "house-gold", color.houseGold, "ground", [color.ground]);
 add("Frapp's gold eyebrow on a join page", "house-gold", color.houseGold, "pane", SOLID.pane);
+// The second word of Frapp Intelligence's mark (#8548), beside words
+// already measured: its pane's header, an answer's frame in a channel, and
+// a picker's row (the `@` list, Search), highlighted or not.
+const MARK = "The gold half of Frapp Intelligence's name";
+add(MARK, "house-gold", color.houseGold, "the private frame on pane", [...SOLID.pane, color.houseGoldPrivate]);
+add(MARK, "house-gold", color.houseGold, "float", SOLID.float);
+add(MARK, "house-gold", color.houseGold, "highlight on float", [color.float, color.fillActive]);
 
 // Faces without a photo.
 faceTint.forEach((tint, index) =>
@@ -174,6 +181,11 @@ for (const backdrop of glassBackdrops()) {
   // The open page's row and the phone's selected tab sit on the solid held
   // grey (#6707), so the wash under the glass can't lighten them.
   add("The sidebar row of the open page", "accent-text", accent.text, "the held lens on glass", [...stack, color.held]);
+  // Frapp Intelligence's row in the channel list, and what it opened (#8548).
+  add(MARK, "house-gold", color.houseGold, "glass, over the wash", stack);
+  add(MARK, "house-gold", color.houseGold, "hover on glass", [...stack, color.fillHover]);
+  add(MARK, "house-gold", color.houseGold, "the held lens on glass", [...stack, color.held]);
+  add("The sidebar row of the thread beside the page", "text", color.text, "the held lens on glass", [...stack, color.held]);
   add("The connection mark, offline", "bad", color.bad, "glass, over the wash", stack);
   add("The connection mark, slow", "warn", color.warn, "glass, over the wash", stack);
   // Your face in the collapsed sidebar, away (#6680). The rail's button has

@@ -9,9 +9,10 @@ import { ChapterModule } from '../chapter/chapter.module';
 import { ChannelAccessModule } from '../channel-access/channel-access.module';
 import { RushSettingsService } from '../../application/services/rush-settings.service';
 import { InviteModule } from '../invite/invite.module';
+import { RushBidVoteModule } from '../rush-bid-vote/rush-bid-vote.module';
 import { RushMarkModule } from '../rush-mark/rush-mark.module';
 import { RushMarkController } from '../../interface/controllers/rush-mark.controller';
-import { RetiredRushBidController } from '../../interface/controllers/retired-rush-bid.controller';
+import { RetiredRushController } from '../../interface/controllers/retired-rush.controller';
 import { SupabaseChatChannelRepository } from '../../infrastructure/supabase/repositories/supabase-chat-channel.repository';
 import { SupabaseChatMessageRepository } from '../../infrastructure/supabase/repositories/supabase-chat-message.repository';
 import {
@@ -37,6 +38,7 @@ import { NotificationModule } from '../notification/notification.module';
     // someone into.
     InviteModule,
     RushMarkModule,
+    RushBidVoteModule,
     // NotificationModule → the readers' time zones and the notice when the
     // card channel stops being private enough (#5985).
     NotificationModule,
@@ -45,7 +47,7 @@ import { NotificationModule } from '../notification/notification.module';
     RushController,
     RushPipelineController,
     RushMarkController,
-    RetiredRushBidController,
+    RetiredRushController,
   ],
   providers: [
     RushService,

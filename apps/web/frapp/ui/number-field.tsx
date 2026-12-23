@@ -3,10 +3,10 @@
 import type { ComponentPropsWithRef, KeyboardEvent } from "react";
 import { cn } from "./cn";
 import {
-  FILLED_FIELD_CLASS,
-  FILLED_FOCUS_CLASS,
-  FILLED_HOVER_CLASS,
-  FILLED_INVALID_CLASS,
+  FIELD_FOCUS_CLASS,
+  FIELD_INVALID_CLASS,
+  FIELD_LINE_CLASS,
+  FIELD_REST_CLASS,
 } from "./filled-field";
 import { useFieldControl } from "./field";
 
@@ -139,11 +139,11 @@ export function NumberField({
           onCommit?.();
         }}
         className={cn(
-          "fr:w-number-field fr:min-w-0 fr:px-2.5 fr:text-right fr:font-sans fr:text-text fr:tabular-nums fr:outline-none fr:placeholder:text-text-faint fr:disabled:cursor-default fr:disabled:opacity-disabled fr:disabled:hover:border-line-strong fr:disabled:hover:bg-fill-field",
-          FILLED_FIELD_CLASS,
-          FILLED_HOVER_CLASS,
-          FILLED_FOCUS_CLASS,
-          FILLED_INVALID_CLASS,
+          "fr:w-number-field fr:min-w-0 fr:px-2.5 fr:text-right fr:font-sans fr:text-text fr:tabular-nums fr:outline-none fr:placeholder:text-text-faint fr:disabled:cursor-default fr:disabled:opacity-disabled",
+          FIELD_LINE_CLASS,
+          FIELD_REST_CLASS,
+          FIELD_FOCUS_CLASS,
+          FIELD_INVALID_CLASS,
           SIZE_CLASSES[size],
         )}
         {...props}

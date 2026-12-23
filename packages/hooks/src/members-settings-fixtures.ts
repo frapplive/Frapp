@@ -79,9 +79,6 @@ export function membersHookMocks(
     joinLinks?: unknown[];
     turn: Fn;
     fields: Record<string, unknown>[] | undefined;
-    updateField: Fn;
-    createField: Fn;
-    deleteField: Fn;
     classes: { id: string; name: string }[] | undefined;
     moveClass?: Fn;
     members: Record<string, unknown>[] | undefined;
@@ -115,7 +112,9 @@ export function membersHookMocks(
       on: state.config?.nicknames_enabled !== false,
       pending: state.pendingKeys?.has("nicknames_enabled") ?? false,
       set: async (on: boolean) => {
-        await (state.patch as (body: unknown) => unknown)({ nicknames_enabled: on });
+        await (state.patch as (body: unknown) => unknown)({
+          nicknames_enabled: on,
+        });
         return true;
       },
     }),
@@ -129,9 +128,6 @@ export function membersHookMocks(
     }),
     useInviteRoleChoices: () => ({ choices: [], defaultRole: undefined }),
     useCustomFields: () => ({ data: state.fields }),
-    useUpdateCustomField: () => mutation(state.updateField),
-    useCreateCustomField: () => mutation(state.createField),
-    useDeleteCustomField: () => mutation(state.deleteField),
     useClassWords: () => ({
       classTerm: "Pledge class",
       orderTerm: "Fraternal order",
@@ -154,5 +150,19 @@ export function membersHookMocks(
     useRenamePledgeClass: () => mutation(state.renameClass ?? fn()),
     useGroups: () => ({ data: state.groups ?? [] }),
     useSetGroupMentionable: () => mutation(state.setMentionable ?? fn()),
+  };
+}
+
+/** The member field writes (`use-custom-fields`), mocked for both specs. */
+export function memberFieldWriteMocks(state: {
+  updateField: Fn;
+  createField: Fn;
+  deleteField: Fn;
+}) {
+  const mutation = (mutateAsync: Fn) => ({ mutateAsync, isPending: false });
+  return {
+    useUpdateCustomField: () => mutation(state.updateField),
+    useCreateCustomField: () => mutation(state.createField),
+    useDeleteCustomField: () => mutation(state.deleteField),
   };
 }

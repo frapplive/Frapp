@@ -310,7 +310,7 @@ export const RLS_SMOKE = [
     // Its only policy, `_select_own`, found the caller through a `users`
     // subselect, which sees no rows under RLS, so it never matched. No client
     // reads the table, so it was dropped rather than rewritten. A new policy
-    // here needs a client that reads the table (authorization-model.md).
+    // here needs a client that reads the table (frapp-internal/security/access-tests.mdx).
     sql: `select count(*)::int as n
             from pg_policy p join pg_class c on c.oid = p.polrelid
            where c.relname = 'chat_notification_preferences'`,

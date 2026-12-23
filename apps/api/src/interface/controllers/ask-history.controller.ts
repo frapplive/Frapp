@@ -43,7 +43,7 @@ const NOT_FOUND = {
 };
 
 /**
- * Ask History (#7363, #7364, `spec/behavior/ai.md` § One conversation): the
+ * Ask History (#7363, #7364, `spec/behavior/ai.md` § Threads): the
  * caller's kept chats with Frapp. Only the caller's own, by every route:
  * the service keys each read and write by the caller and their chapter.
  *

@@ -7,7 +7,7 @@ import { AI_A_CHAPTER } from '#domain/utils/ai-chapter-words';
  * changes: the version is stamped on every ledger row and usage event.
  *
  * Everything here is an operator instruction and goes in the system channel.
- * The officer's request is the user turn (`ai-prompt-injection.md` C1).
+ * The officer's request is the user turn (`frapp-internal/security/ai-injection-controls.mdx` C1).
  *
  * **What the planning call is shown: the officer's own words and the list of
  * actions they may take. Nothing else.** No chat, no document, no roster, no

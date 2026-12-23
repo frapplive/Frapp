@@ -2,7 +2,11 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { NeedsYouList, NeedsYouRow, NowOrNext } from "@repo/hooks";
-import { CHANNELS_HOME_WORDS, eventWebHref } from "@repo/validation";
+import {
+  CHANNELS_HOME_WORDS,
+  COUNCIL_INVITE_WORDS,
+  eventWebHref,
+} from "@repo/validation";
 import { chatDeepLink } from "@/lib/chat/chat-links";
 import { taskPagePath } from "../tasks/task-paths";
 
@@ -23,6 +27,12 @@ const data = vi.hoisted(() => ({
   remind: vi.fn(),
   push: vi.fn(),
   state: "in",
+  invite: {
+    asking: null as { title: string; line: string } | null,
+    open: vi.fn(),
+    close: vi.fn(),
+    answer: vi.fn(),
+  },
 }));
 
 vi.mock("next/navigation", () => ({
@@ -50,6 +60,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     clear: data.clear,
     remind: data.remind,
   }),
+  useCouncilInvite: () => data.invite,
   useSidebarPreferences: () => ({ collapsed: data.collapsed }),
   useSetSidebarSectionCollapsed: () => ({ mutate: data.fold }),
 }));
@@ -102,6 +113,24 @@ const rows = {
     detail: "Sign-up in events",
     day: null,
   },
+  council: {
+    kind: "council",
+    key: "council:link-1",
+    linkId: "link-1",
+    councilName: "Interfraternity Council",
+    recruits: true,
+    title: "Interfraternity Council",
+    detail: "Council invite",
+    day: null,
+  },
+  vote: {
+    kind: "bid-vote",
+    key: "bid-vote:v-1",
+    voteId: "v-1",
+    title: "Bid vote",
+    detail: "3 left",
+    day: "Tomorrow",
+  },
 } satisfies Record<string, NeedsYouRow>;
 
 const user = userEvent.setup();
@@ -115,6 +144,10 @@ const pick = (name: string) =>
 beforeEach(() => {
   data.shown = null;
   data.list = null;
+  data.invite.asking = null;
+  data.invite.open.mockClear();
+  data.invite.close.mockClear();
+  data.invite.answer.mockClear();
   data.kind = "chapter";
   data.collapsed = new Set();
   for (const spy of [
@@ -215,12 +248,70 @@ describe("Needs you (#8301)", () => {
     ]);
   });
 
+  it("opens a council's invite as a question, going nowhere", async () => {
+    data.list = { rows: [rows.council], reminders: [] };
+    render(<Sections />);
+    expect(button(/^Interfraternity Council/)).toHaveTextContent(
+      COUNCIL_INVITE_WORDS.tag,
+    );
+    await press(/^Interfraternity Council/);
+    expect(data.invite.open).toHaveBeenCalledWith(rows.council);
+    expect(data.push).not.toHaveBeenCalled();
+    await rightClick(/^Interfraternity Council/);
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it.each([
+    [COUNCIL_INVITE_WORDS.join, "accepted"],
+    [COUNCIL_INVITE_WORDS.decline, "declined"],
+  ])("answers the invite with %s", async (word, answer) => {
+    data.list = { rows: [rows.council], reminders: [] };
+    data.invite.asking = {
+      title: "Join Interfraternity Council?",
+      line: COUNCIL_INVITE_WORDS.sees(true),
+    };
+    render(<Sections />);
+    const dialog = screen.getByRole("dialog", {
+      name: "Join Interfraternity Council?",
+    });
+    expect(dialog).toHaveTextContent(COUNCIL_INVITE_WORDS.sees(true));
+    await user.click(within(dialog).getByRole("button", { name: word }));
+    expect(data.invite.answer).toHaveBeenCalledWith(answer);
+  });
+
+  it.each([
+    ["Escape", () => user.keyboard("{Escape}")],
+    [
+      COUNCIL_INVITE_WORDS.later,
+      () =>
+        user.click(
+          screen.getByRole("button", { name: COUNCIL_INVITE_WORDS.later }),
+        ),
+    ],
+  ])("leaves the invite waiting on %s", async (_how, leave) => {
+    data.list = { rows: [rows.council], reminders: [] };
+    data.invite.asking = { title: "Join?", line: "" };
+    render(<Sections />);
+    await leave();
+    expect(data.invite.close).toHaveBeenCalled();
+    expect(data.invite.answer).not.toHaveBeenCalled();
+  });
+
   it("hides a card from its right click", async () => {
     data.list = { rows: [rows.poll], reminders: [] };
     render(<Sections />);
     await rightClick(/^Which night/);
     await pick(CHANNELS_HOME_WORDS.hide);
     expect(data.hide).toHaveBeenCalledWith(rows.poll);
+  });
+
+  it("opens the vote on bids, which can't be hidden", async () => {
+    data.list = { rows: [rows.vote], reminders: [] };
+    render(<Sections />);
+    await rightClick(/^Bid vote/);
+    expect(screen.queryByRole("menu")).toBeNull();
+    await press(/^Bid vote/);
+    expect(data.push).toHaveBeenCalledWith("/rush?vote=v-1");
   });
 
   it("clears a due reminder from its tick, without opening it", async () => {

@@ -1,5 +1,10 @@
 import { Pressable, StyleSheet, View } from "react-native";
-import { accentSwatchGroups, FOUNDER_COUNTS } from "@repo/hooks";
+import {
+  accentSwatchGroups,
+  FOUNDER_COUNTS,
+  useStartStepReached,
+  type RecordStartStep,
+} from "@repo/hooks";
 import type { AccentSwatch } from "@repo/hooks/chapter-identity";
 import {
   foundingChapterName,
@@ -24,6 +29,7 @@ import { TermsLine } from "../join/sign-in-ways";
  */
 export function ColourStep({
   choice,
+  record,
   logoUri,
   opening,
   onPick,
@@ -33,6 +39,7 @@ export function ColourStep({
   onOpen,
 }: {
   choice: FoundingChoice;
+  record: RecordStartStep;
   /** The logo picked on the device, not yet sent. */
   logoUri: string | null;
   opening: boolean;
@@ -42,6 +49,7 @@ export function ColourStep({
   onBack: () => void;
   onOpen: () => void;
 }) {
+  useStartStepReached(record, { step: "choose-look" });
   const name = foundingChapterName(choice.identity);
   const groups = accentSwatchGroups(
     choice.matchedOrgName ?? choice.identity.name,

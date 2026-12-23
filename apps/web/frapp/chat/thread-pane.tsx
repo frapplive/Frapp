@@ -28,7 +28,8 @@ import {
 import { reactionChipsComing, visibleReactions } from "@repo/chat-core/blocks";
 import { decorateThread } from "@repo/chat-core/grouping";
 import { useMessageJump } from "@repo/hooks/message-jump";
-import { reactionActionType, type ChatMessage } from "@repo/chat-core/types";
+import { reactionToggle } from "@repo/chat-core/reaction-spelling";
+import type { ChatMessage } from "@repo/chat-core/types";
 import {
   COMPOSER_WORDS,
   MESSAGE_MENU_WORDS,
@@ -46,6 +47,7 @@ import { Button } from "../ui/button";
 import type { MenuEntry } from "../ui/menu";
 import { cn } from "../ui/cn";
 import { Pane, paneEdgeClass } from "../ui/pane";
+import { paneEscape } from "../ui/pane-escape";
 import { PaneHeader } from "../ui/pane-header";
 import { scrollWithin } from "../ui/scroll-within";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
@@ -463,12 +465,11 @@ export function ThreadPane({
       canReply: false,
       startReply: () => undefined,
       canReact: canReply,
-      toggleReaction: (message, emoji) => {
-        const reactors = message.reactions[reactionActionType(emoji)] ?? [];
-        const mine = !!viewerId && reactors.includes(viewerId);
-        const write = mine ? unreact : react;
-        void settle(message.id, write(message.id, emoji, rootOf(message.id)));
-      },
+      toggleReaction: reactionToggle(
+        viewerId,
+        (id, emoji) => settle(id, react(id, emoji, rootOf(id))),
+        (id, emoji) => settle(id, unreact(id, emoji, rootOf(id))),
+      ),
       retry: (message) =>
         void retry(message.client_message_id).then(({ error }) =>
           notSent(error),
@@ -733,17 +734,8 @@ export function ThreadPane({
       ref={pane}
       width={back ? "fill" : "side"}
       aria-label={SIDE_PANE_WORDS.thread}
-      // Escape closes the thread, or goes back from it in a narrow window,
-      // as today's does, once nothing inside (a menu, an edit) has used it.
-      onKeyDown={(event) => {
-        if (event.key !== "Escape" || event.defaultPrevented) return;
-        if (event.nativeEvent.isComposing) return;
-        // A menu or a dialog drawn elsewhere still bubbles its keys here
-        // through React; its own Escape closes only it.
-        if (!event.currentTarget.contains(event.target as Node)) return;
-        event.preventDefault();
-        (back?.onBack ?? onClose)();
-      }}
+      // Escape closes the thread, or goes back from it in a narrow window.
+      onKeyDown={paneEscape(back?.onBack ?? onClose)}
     >
       <PaneHeader
         compact

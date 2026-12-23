@@ -10,9 +10,13 @@ import { useEffect, useState } from "react";
  */
 export function useDebouncedValue<T>(value: T, delayMs: number): T {
   const [debounced, setDebounced] = useState(value);
+  // Nothing is waiting: setting the same value again would still draw the
+  // screen once more, a moment after it opened.
+  const settled = Object.is(value, debounced);
   useEffect(() => {
+    if (settled) return;
     const id = setTimeout(() => setDebounced(value), delayMs);
     return () => clearTimeout(id);
-  }, [value, delayMs]);
+  }, [value, settled, delayMs]);
   return debounced;
 }

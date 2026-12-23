@@ -705,6 +705,7 @@ describe("which addresses are gone back to", () => {
     ["/settings", "", true],
     ["/settings/chapter", "", true],
     ["/whats-new", "", true],
+    ["/suggestions", "suggestion=s1", true],
     ["/chat", "channel=c1", false],
   ])("%s?%s is only passed through: %s", (path, query, passing) => {
     expect(isPassing(path, new URLSearchParams(query))).toBe(passing);
@@ -716,6 +717,7 @@ describe("which addresses are gone back to", () => {
     ["meeting=m1", "meeting"],
     ["minutes=m1", "minutes"],
     ["folder=f1&document=d1", "document"],
+    ["vote=v1", "vote"],
     ["folder=f1", null],
   ])("%s draws a record in the page's place: %s", (query, cover) => {
     expect(coverAt(new URLSearchParams(query))).toBe(cover);

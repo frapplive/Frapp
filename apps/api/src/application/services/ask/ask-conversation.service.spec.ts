@@ -1,4 +1,8 @@
-import { ASK_STREAM_VERSION, type AskStreamEvent } from '@repo/validation';
+import {
+  ASK_STREAM_VERSION,
+  type AskAttachedShown,
+  type AskStreamEvent,
+} from '@repo/validation';
 import type { ActOutcome } from '../act/act-tool';
 import {
   AskConversationService,
@@ -60,6 +64,7 @@ function build(options: {
   saved?: { id: string; title: string } | null;
   authors?: string[];
   reads?: AskHistoryRead[];
+  attached?: AskAttachedShown[];
 }) {
   const askService = {
     ask: jest.fn(async function* (given: AskInput) {
@@ -71,11 +76,12 @@ function build(options: {
         WRITING,
         DONE,
       ]) {
-        // As `AskService` does from its `keep`: what was read.
-        if (event.type === 'done')
+        // As `AskService` does before a turn's last event: what was read.
+        if (event.type === 'done' || event.type === 'act')
           given.onSourcesRead?.({
             authorIds: options.authors ?? [],
             reads: options.reads ?? [],
+            ...(options.attached ? { attached: options.attached } : {}),
           });
         yield event;
       }
@@ -216,6 +222,21 @@ describe('AskConversationService', () => {
           chatAuthorIds: [],
           reads: [],
         }),
+      );
+    });
+
+    it('saves a card with its chips, and names no author for a consent sweep to take it out by (#8548)', async () => {
+      const attached: AskAttachedShown[] = [
+        { kind: 'channel', id: 'ch-1', name: 'general' },
+      ];
+      const { run, history } = build({
+        events: [START, SEARCHING, CARD],
+        authors: ['author-1'],
+        attached,
+      });
+      await run({ save: { conversationId: null } });
+      expect(history.save).toHaveBeenCalledWith(
+        expect.objectContaining({ attached, chatAuthorIds: [] }),
       );
     });
 

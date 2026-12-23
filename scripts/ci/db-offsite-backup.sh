@@ -67,7 +67,7 @@ check_destination() {
         echo "Check that the four secrets still exist in Infisical and that the"
         echo "injection step(s) above authenticated; see"
         echo "docs/internal/environment/SECRETS_MANAGEMENT.md and"
-        echo "docs/ops/db-rollback-playbook.md § Backups: what exists."
+        echo "frapp-internal/database/backups.mdx § Backups: what exists."
       } >> "$GITHUB_STEP_SUMMARY"
     fi
     echo "::error::Offsite backup secrets missing from the job env (missing:$missing). Provisioned 2026-08-27 (#1287) — check Infisical, do not re-provision."
@@ -124,6 +124,13 @@ case "$MODE" in
     export AWS_ACCESS_KEY_ID="$BACKUP_S3_ACCESS_KEY_ID"
     export AWS_SECRET_ACCESS_KEY="$BACKUP_S3_SECRET_ACCESS_KEY"
     export AWS_DEFAULT_REGION="${BACKUP_S3_REGION:-auto}"
+    # Each file goes up in one request. The CLI would cut anything over 8 MB
+    # into parts, and R2 now and then loses one and refuses the finished upload
+    # (InvalidPart), which stopped two deploys and a nightly backup in December
+    # 2026 (#8891). R2 takes just under 5 GiB in one request; a bigger file
+    # still goes in parts.
+    export AWS_CONFIG_FILE="${RUNNER_TEMP:-/tmp}/db-offsite-backup.aws-config"
+    printf '[default]\ns3 =\n  multipart_threshold = 4GB\n' > "$AWS_CONFIG_FILE"
     DEST="s3://$BACKUP_S3_BUCKET/$ENVIRONMENT/$LABEL/"
     aws s3 cp "$OUT_DIR/$LABEL/" "$DEST" \
       --endpoint-url "$BACKUP_S3_ENDPOINT" --recursive --only-show-errors

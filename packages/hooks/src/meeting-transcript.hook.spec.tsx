@@ -26,7 +26,7 @@ vi.mock("./use-user", () => ({ usePermissionList: () => [] }));
 import { useSendMeetingTranscript } from "./meeting-transcript";
 
 /**
- * Upload a meeting transcript from a Start minutes menu (#8045 step 5): the
+ * Upload a transcript from a Start minutes menu (#8045 step 5): the
  * transcript goes under the officer's notes, the notes are saved first, and
  * the draft is asked for against the version read after that save.
  */

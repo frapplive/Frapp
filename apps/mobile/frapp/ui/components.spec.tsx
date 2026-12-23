@@ -33,6 +33,7 @@ import {
   UNSAVED_CHANGES_WORDS,
 } from "@repo/validation";
 import { errorCopy } from "@repo/hooks/error-copy";
+import { PHONE_PRESS_NAME_PROP } from "@repo/observability";
 import {
   accent,
   color,
@@ -46,6 +47,7 @@ import {
   text,
 } from "@/frapp/theme";
 import { screenText } from "@/test/screen-text";
+import { AnswerPills } from "@/frapp/ui/answer-pills";
 import { Button, IconButton, NewButton } from "@/frapp/ui/button";
 import { Chip } from "@/frapp/ui/chip";
 import { Beside, besidePosition } from "@/frapp/ui/beside";
@@ -57,13 +59,20 @@ import { FilterButton } from "@/frapp/ui/filter-button";
 import { Header, TitleMark } from "@/frapp/ui/header";
 import { wordPosition } from "@/frapp/ui/hover-word";
 import { LongPress, Menu, MoreMenu } from "@/frapp/ui/menu";
-import { matchingOptions, Picker, PICKER_SEARCH_PAST } from "@/frapp/ui/picker";
+import {
+  matchingOptions,
+  MultiPicker,
+  Picker,
+  PICKER_SEARCH_PAST,
+} from "@/frapp/ui/picker";
+import { ProgressBar } from "@/frapp/ui/progress";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Group, RadioGroup, RadioRow, Row } from "@/frapp/ui/row";
 import { LinkButton, SectionHeader } from "@/frapp/ui/section-header";
 import { Choice, Tabs, ViewSwitch } from "@/frapp/ui/segments";
 import { Sheet } from "@/frapp/ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "@/frapp/ui/states";
+import { Stars } from "@/frapp/ui/stars";
 import { StatusSymbol } from "@/frapp/ui/status-symbol";
 import { Switch } from "@/frapp/ui/switch";
 import { dismissToast, errorToast, toast, Toaster } from "@/frapp/ui/toast";
@@ -261,6 +270,20 @@ describe("a face", () => {
     const thing = tree!.root.findByProps({ accessibilityLabel: "general" });
     expect(flat(thing.props.style).backgroundColor).toBe(color.fillActive);
     expect(drawnSymbol(thing).name).toBe("channel");
+  });
+
+  it("draws a person whose name isn't said as a symbol in their tint (#8869)", async () => {
+    await draw(
+      <Face name="Another chapter" symbol="person" tint={faceTint[1]} />,
+    );
+    const face = tree!.root.findByProps({
+      accessibilityLabel: "Another chapter",
+    });
+    expect(flat(face.props.style).backgroundColor).toBe(faceTint[1].fill);
+    expect(drawnSymbol(face)).toMatchObject({
+      name: "person",
+      color: faceTint[1].text,
+    });
   });
 
   it("away fades the fill, never the letters, and says the word (#6680)", async () => {
@@ -625,6 +648,33 @@ describe("a section header", () => {
   });
 });
 
+describe("a row with something under its words (#7674)", () => {
+  it("reads its words as one, and leaves what is under them to itself", async () => {
+    const onPress = vi.fn();
+    await draw(
+      <Group>
+        <Row
+          lead={<Face name="Owen Bradley" />}
+          title="Owen Bradley"
+          meta="Sophomore"
+          trailing={<Text>4.5</Text>}
+          under={<Button label="Yes" onPress={onPress} />}
+        />
+      </Group>,
+    );
+    const words = tree!.root.find(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessible === true &&
+        node.props.accessibilityLabel === "Owen Bradley, Sophomore",
+    );
+    expect(words.findAllByType(Button)).toEqual([]);
+    expect(texts()).toContain("4.5");
+    act(() => pressable("Yes").props.onPress());
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("the segment", () => {
   const views = [
     { value: "schedule", label: "Schedule" },
@@ -642,7 +692,9 @@ describe("the segment", () => {
         onChange={onChange}
       />,
     );
-    expect(drawnStyle(pressable("Month")).backgroundColor).toBe(color.fillThumb);
+    expect(drawnStyle(pressable("Month")).backgroundColor).toBe(
+      color.fillThumb,
+    );
     expect(inkOf("Month")).toBe(color.text);
     expect(inkOf("Schedule")).toBe(color.textMuted);
     expect(pressable("Month").props.accessibilityState).toMatchObject({
@@ -892,6 +944,142 @@ describe("a picker", () => {
     // (apps/web/frapp/ui/picker.spec.tsx), so both apps leave the same rows.
     expect(matchingOptions(options, "ice")).toEqual([]);
     expect(matchingOptions(options, "resident")).toEqual([]);
+  });
+});
+
+describe("a picker of several (#7674)", () => {
+  const roles = [
+    {
+      value: "actives",
+      label: "Actives",
+      count: 47,
+      spoken: "Actives, 47 people",
+      held: "One role has to vote",
+    },
+    {
+      value: "alumni",
+      label: "Alumni",
+      count: 12,
+      spoken: "Alumni, 12 people",
+    },
+  ] as const;
+
+  it("stays open, ticks each on its own press, and says why one is held", async () => {
+    const onToggle = vi.fn();
+    await draw(
+      <MultiPicker
+        label="Who votes"
+        shown="Actives"
+        options={roles}
+        picked={(role) => role === "actives"}
+        onToggle={onToggle}
+      />,
+    );
+    act(() => pressable("Who votes, Actives").props.onPress());
+    expect(texts()).toEqual(expect.arrayContaining(["47", "12"]));
+    const held = "Actives, 47 people. One role has to vote";
+    expect(pressable(held).props.accessibilityRole).toBe("checkbox");
+    expect(pressable(held).props.accessibilityState).toEqual({ checked: true });
+    act(() => pressable(held).props.onPress());
+    expect(onToggle).not.toHaveBeenCalled();
+    expect(texts()).toContain("One role has to vote");
+    act(() => pressable("Alumni, 12 people").props.onPress());
+    expect(onToggle).toHaveBeenCalledWith("alumni");
+    expect(texts()).not.toContain("One role has to vote");
+    expect(pressables("Alumni, 12 people")).toHaveLength(1);
+  });
+});
+
+describe("an answer in pills (#7674)", () => {
+  const pills = (onPick = vi.fn()) => (
+    <AnswerPills
+      label="Your vote on Owen Bradley"
+      track="Bid vote: answer"
+      options={[
+        { answer: "yes", label: "Yes", picked: true },
+        { answer: "no", label: "No", picked: false },
+      ]}
+      onPick={onPick}
+    />
+  );
+
+  it("fills the one picked, and picks another in one press", async () => {
+    const onPick = vi.fn();
+    await draw(pills(onPick));
+    expect(drawnStyle(pressable("Yes")).backgroundColor).toBe(color.mainButton);
+    expect(inkOf("Yes")).toBe(color.onMainButton);
+    expect(pressable("Yes").props.accessibilityState).toEqual({
+      checked: true,
+    });
+    act(() => pressable("Yes").props.onPress());
+    expect(onPick).not.toHaveBeenCalled();
+    expect(Haptics.selectionAsync).not.toHaveBeenCalled();
+    act(() => pressable("No").props.onPress());
+    expect(onPick).toHaveBeenCalledWith("no");
+    // An answer given is felt, once.
+    expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it("records every answer under one name", async () => {
+    await draw(pills());
+    expect(
+      ["Yes", "No"].map(
+        (label) =>
+          tree!.root.find((node) => node.props.accessibilityLabel === label)
+            .props[PHONE_PRESS_NAME_PROP],
+      ),
+    ).toEqual(["Bid vote: answer", "Bid vote: answer"]);
+  });
+});
+
+describe("a bar", () => {
+  const drawnFill = () =>
+    flat(
+      tree!.root.find(
+        (node) => typeof node.type === "string" && node.props.testID === "bar",
+      ).props.style,
+    );
+
+  it("fills its share, and never past either end", async () => {
+    for (const [share, width] of [
+      [0.25, "25%"],
+      [1.5, "100%"],
+      [-1, "0%"],
+    ] as const) {
+      await draw(<ProgressBar testID="bar" share={share} />);
+      expect(drawnFill().width).toBe(width);
+    }
+  });
+
+  it("marks the point it has to reach, in words over the tick (#7674)", async () => {
+    await draw(
+      <ProgressBar
+        share={0.4}
+        size="thick"
+        mark={{ share: 0.5, label: "24 needed" }}
+      />,
+    );
+    expect(texts()).toContain("24 needed");
+    const [tick] = tree!.root.findAllByProps({ testID: "progress-mark" });
+    expect(flat(tick!.props.style).left).toBe("50%");
+  });
+});
+
+describe("a rating to read (#7674)", () => {
+  it("lights as many stars as it is given, and says the rest in figures", async () => {
+    await draw(
+      <Stars lit={4} average="4.5" count="14 ratings" label="Rated 4.5 of 5" />,
+    );
+    expect(drawnSymbols(tree!.root).map((star) => star.color)).toEqual([
+      ...Array.from({ length: 4 }, () => color.text),
+      color.textOff,
+    ]);
+    expect(texts()).toEqual(["4.5", "14 ratings"]);
+    expect(
+      tree!.root.findAllByProps({
+        accessibilityLabel: "Rated 4.5 of 5, 14 ratings",
+      }).length,
+    ).toBeGreaterThan(0);
   });
 });
 
@@ -2127,6 +2315,48 @@ describe("the header", () => {
     ]);
     act(() => pressable("Details of # general").props.onPress());
     expect(onTitle).toHaveBeenCalledTimes(1);
+  });
+
+  it("floating, draws a screen's two things in one piece of glass, in More's place (#8548)", async () => {
+    const [threads, start] = [vi.fn(), vi.fn()];
+    await draw(
+      <Header
+        floating
+        title="Frapp Intelligence"
+        titleMark={<Text>Its own mark</Text>}
+        lead="back"
+        backTo="Chat"
+        onLead={vi.fn()}
+        pair={[
+          {
+            symbol: "history",
+            label: "All threads",
+            track: "All threads",
+            onPress: threads,
+          },
+          {
+            symbol: "compose",
+            label: "New thread",
+            track: "New thread",
+            onPress: start,
+          },
+        ]}
+      />,
+    );
+    expect(order()).toEqual(["Back to Chat", "All threads", "New thread"]);
+    act(() => pressable("All threads").props.onPress());
+    act(() => pressable("New thread").props.onPress());
+    expect(threads).toHaveBeenCalledTimes(1);
+    expect(start).toHaveBeenCalledTimes(1);
+    // The mark is drawn; the title is still what is read out.
+    expect(screenText(tree!)).toContain("Its own mark");
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.accessibilityLabel === "Frapp Intelligence",
+      ),
+    ).toHaveLength(1);
   });
 
   it("floating, keeps room for the way back and More beside a long title", async () => {

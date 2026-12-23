@@ -44,7 +44,7 @@ import { proposedTaskRepeatRule } from './act-tools';
  *   is missing, in words written here.
  *
  * What is different from a typed request, and why it is allowed
- * (`docs/security/ai-prompt-injection.md` C3 and C5 as changed 2026-11-13):
+ * (`frapp-internal/security/ai-injection-controls.mdx` C3 and C5 as changed 2026-11-13):
  * the model naming the action has read the chapter's text, so a planted
  * message can lead to a card. A card changes nothing. The asker sees what it
  * would do, and Confirm checks their permission again.

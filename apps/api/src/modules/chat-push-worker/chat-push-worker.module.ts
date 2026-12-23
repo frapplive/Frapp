@@ -28,7 +28,7 @@ import { ProfilePhotoModule } from '../profile-photo/profile-photo.module';
  * Push worker (ADR-09). Runs in-process on the API; the
  * `OnApplicationBootstrap` lifecycle on `ChatPushWorkerService` opens the
  * Supabase Realtime subscription on `chat_messages`. Scaling watermark for a
- * standalone split is documented in `docs/ops/deployment/api-process.md`.
+ * standalone split is documented in `frapp-internal/services/chat-push-worker.mdx`.
  *
  * Imports `NotificationModule` to reuse the preference-aware,
  * quiet-hours-aware Expo fanout; `ChapterModule` to access

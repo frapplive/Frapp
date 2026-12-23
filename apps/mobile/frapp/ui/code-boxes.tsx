@@ -125,8 +125,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: radius.control,
     borderWidth: 1,
-    borderColor: color.fieldEdge,
-    backgroundColor: color.fillField,
+    // The field's fill, no outline at rest (#8315).
+    borderColor: color.clear,
+    backgroundColor: color.fillControl,
   },
   lit: { borderColor: color.houseGold, backgroundColor: color.houseGoldWash },
   invalid: { borderColor: color.badEdge },

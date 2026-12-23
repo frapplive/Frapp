@@ -16,15 +16,4 @@ export interface IRushCandidateRepository {
       created_at?: string;
     },
   ): Promise<RushCandidate>;
-  insertVote(
-    candidateId: string,
-    chapterId: string,
-    voterId: string,
-  ): Promise<'inserted' | 'duplicate'>;
-  countVotes(candidateId: string, chapterId: string): Promise<number>;
-  viewerHasVoted(
-    candidateId: string,
-    chapterId: string,
-    voterId: string,
-  ): Promise<boolean>;
 }

@@ -58,6 +58,15 @@ export class ChapterOnboardingDto {
   @IsUUID()
   directory_id?: string;
 
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      "The chapter's school (`GET /v1/schools`), for a chapter added by hand. Linked and confirmed as the founder. Ignored with `directory_id`, whose row names its own school.",
+  })
+  @IsOptional()
+  @IsUUID()
+  school_id?: string;
+
   @ApiPropertyOptional({ type: () => BrandingDto })
   @IsOptional()
   @ValidateNested()

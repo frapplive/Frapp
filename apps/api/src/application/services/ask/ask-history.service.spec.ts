@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import {
-  ASK_HISTORY_COPY,
+  ASK_THREADS_COPY,
   type AskAnswer,
   type AskAttachedShown,
 } from '@repo/validation';
@@ -192,11 +192,10 @@ function memoryStore() {
       const row = conversations.find((c) => c.id === id);
       if (row) row.last_opened_at = now.toISOString();
     },
-    rename: async (id, owner, sealedTitle, now) => {
+    rename: async (id, owner, sealedTitle) => {
       const row = conversations.find((c) => c.id === id && owns(c, owner));
       if (!row) return false;
       row.sealed_title = sealedTitle;
-      row.updated_at = now.toISOString();
       return true;
     },
     deleteConversation: async (id, owner) =>
@@ -911,6 +910,22 @@ describe('AskHistoryService', () => {
     });
   });
 
+  describe('when it last changed (#8548)', () => {
+    const later = new Date(NOW.getTime() + 60 * 60 * 1000);
+
+    it('moves when a turn is added, and not when the chat is opened or renamed', async () => {
+      const { service, saveAnswer } = build();
+      const saved = await saveAnswer(ME);
+      const updated = async () => (await service.list(ME, later))[0].updated_at;
+      await service.read(saved!.id, ME, later, null);
+      const renamed = await service.rename(saved!.id, ME, 'Dues', later);
+      expect(renamed.updated_at).toBe(NOW.toISOString());
+      expect(await updated()).toBe(NOW.toISOString());
+      await saveAnswer(ME, { conversationId: saved!.id, at: later });
+      expect(await updated()).toBe(later.toISOString());
+    });
+  });
+
   describe('each way a chat goes', () => {
     it('the member deletes one', async () => {
       const { service, saveAnswer, memory } = build();
@@ -1054,7 +1069,7 @@ describe('AskHistoryService', () => {
       );
       // Every chip goes: what is left names nothing it read.
       expect(chat.turns[0].answer!.sources).toEqual([]);
-      expect(ASK_HISTORY_COPY.removedAnswer).toBe(
+      expect(ASK_THREADS_COPY.removedAnswer).toBe(
         'This answer used something you can no longer open.',
       );
 
@@ -1438,6 +1453,92 @@ describe('AskHistoryService', () => {
         lookups.channels.filterAccessibleChannelIds,
       ).not.toHaveBeenCalled();
       expect(lookups.corpus.readableAmong).not.toHaveBeenCalled();
+    });
+
+    describe('a question asked in a channel (#8548)', () => {
+      const EXEC_CHIP: AskAttachedShown = {
+        kind: 'channel',
+        id: 'ch-exec',
+        name: 'exec',
+      };
+      const saveCard = (
+        service: AskHistoryService,
+        attached: AskAttachedShown[] = [EXEC_CHIP],
+      ) =>
+        service.save({
+          owner: ME,
+          conversationId: null,
+          question: 'Make a task',
+          outcome: { card: { status: 'proposed', suggestion_id: 'sg-1' } },
+          chatAuthorIds: [],
+          reads: [],
+          attached,
+          now: NOW,
+        });
+
+      it('loses the channel’s name with its answer once the owner loses the channel', async () => {
+        const { saveAnswer, service, memory, world } = build();
+        const saved = await saveAnswer(ME, {
+          attached: [EXEC_CHIP],
+          reads: [{ type: 'message', channel_id: 'ch-exec', message_id: null }],
+        });
+        expect(
+          (await service.read(saved!.id, ME, NOW, null)).turns[0].attached,
+        ).toEqual([EXEC_CHIP]);
+        world.channels.delete('ch-exec');
+        const chat = await service.read(saved!.id, ME, NOW, null);
+        expect(chat.turns[0].removed).toBe(true);
+        expect(chat.turns[0]).not.toHaveProperty('attached');
+        expect(stored(memory)).not.toHaveProperty('attached');
+      });
+
+      it('keeps a card’s chip while the channel opens, then drops only the chip, for good', async () => {
+        const { service, memory, world } = build();
+        const saved = await saveCard(service);
+        expect(
+          (await service.read(saved!.id, ME, NOW, null)).turns[0].attached,
+        ).toEqual([EXEC_CHIP]);
+        world.channels.delete('ch-exec');
+        const [turn] = (await service.read(saved!.id, ME, NOW, null)).turns;
+        expect(turn).not.toHaveProperty('attached');
+        // The card and the question are the member's own and stay.
+        expect(turn).toMatchObject({
+          question: 'Make a task',
+          card: { status: 'proposed', suggestion_id: 'sg-1' },
+          removed: false,
+        });
+        expect(stored(memory)).not.toHaveProperty('attached');
+      });
+
+      it('withholds a card’s chip for this response only when its check cannot be read', async () => {
+        const { service, memory, world } = build();
+        const saved = await saveCard(service);
+        const before = memory.turns[0].sealed;
+        world.down.add('channels');
+        expect(
+          (await service.read(saved!.id, ME, NOW, null)).turns[0],
+        ).not.toHaveProperty('attached');
+        expect(memory.turns[0].sealed).toBe(before);
+        world.down.clear();
+        expect(
+          (await service.read(saved!.id, ME, NOW, null)).turns[0].attached,
+        ).toEqual([EXEC_CHIP]);
+      });
+
+      it('checks an attached event and task by their own rules', async () => {
+        const { service, world } = build();
+        const saved = await saveCard(service, [
+          { kind: 'event', id: 'ev-1', name: 'Formal' },
+          { kind: 'task', id: 'task-mine', name: 'Book the hall' },
+        ]);
+        expect(
+          (await service.read(saved!.id, ME, NOW, null)).turns[0].attached,
+        ).toHaveLength(2);
+        world.events.delete('ev-1');
+        expect(
+          (await service.read(saved!.id, ME, NOW, null)).turns[0],
+        ).not.toHaveProperty('attached');
+      });
     });
 
     describe('a check that cannot be read', () => {

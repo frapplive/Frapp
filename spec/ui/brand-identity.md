@@ -21,7 +21,7 @@ Tokens are in [`design-system/tokens.md`](design-system/tokens.md), and a chapte
 - **"Signet" is the old design system's internal name.** It never appears in user-visible text, and the new tree never uses it. [The sweep](cutover.md#the-sweep-pr) removes it from the code and renames the mark's files. The mark itself does not change.
 - **"Legacy Frapp" means the retired pre-Signet visuals and code** (bone, bronze, Geist, `#2563EB`), not the product name.
 - **Code identifiers are frapp permanently:** the repo and package names (`@repo/*`); `frapp.live` and its subdomains, including `app.frapp.live` and `api.frapp.live`, the API origin every mobile binary bakes in; the `frapp://` scheme; the Expo slug `frapp`; the Sentry org `frapp-live`; and `live.frapp.mobile` as both the iOS bundle id and the Android package, which the stores fix on the first upload.
-- **The staging variant has its own three names** (Paul, 2026-11-13, [#2511](https://github.com/frapplive/Frapp/issues/2511)): the home-screen name `Frapp Staging`, the scheme `frapp-staging://`, and `live.frapp.mobile.staging` as its iOS bundle id and Android package. They are as permanent as the production ones. Everything else is shared: the Expo slug, the EAS project and the Sentry org. It is for the people who build Frapp and for beta testing ([`docs/ops/deployment/mobile.md` § 6.8](../../docs/ops/deployment/mobile.md#68-frapp-staging)).
+- **The staging variant has its own three names** (Paul, 2026-11-13, [#2511](https://github.com/frapplive/Frapp/issues/2511)): the home-screen name `Frapp Staging`, the scheme `frapp-staging://`, and `live.frapp.mobile.staging` as its iOS bundle id and Android package. They are as permanent as the production ones. Everything else is shared: the Expo slug, the EAS project and the Sentry org. It is for the people who build Frapp and for beta testing (`frapp-internal/releases/frapp-staging-app.mdx`).
 
 ---
 
@@ -43,6 +43,8 @@ The default chapter seed has the same value as the mark's gold but is a separate
 The mark and logo **MUST NOT** take the chapter accent, ever. Chapter theming recolors product UI. The brand itself never retints.
 
 > **One exception, Paul's, 2026-11-13 ([#4702](https://github.com/frapplive/Frapp/issues/4702)): the crest as the icon for Frapp Intelligence takes the chapter accent**, because there it is an icon and not the brand's signature. No live screen draws it today: Frapp Intelligence's symbol is a sparkle (`ask` in `packages/theme/src/symbols.ts`). The mark everywhere else stays the fixed gold on charcoal.
+>
+> Changed in #8548 by Paul, 2026-12-22: Frapp Intelligence is drawn as its name, a wordmark with no icon, so nothing uses this exception. "Frapp" is semibold in the text colour and "Intelligence" is light in `house-gold`, never the chapter's accent. A settings or menu row, which has to have a symbol, takes a plain one. The sparkle now means only something Frapp suggested (`suggested` in `symbols.ts`).
 
 ### Banned logo vocabulary
 

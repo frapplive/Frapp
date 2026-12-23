@@ -169,6 +169,7 @@ describe("useKeptHomePlaces", () => {
         now.current.landed("now");
         now.current.landed("now");
         now.current.landed("setup");
+        now.current.landed("ask");
         now.current.landed("channels");
       });
       expect(now.current.waiting).toBe(true);

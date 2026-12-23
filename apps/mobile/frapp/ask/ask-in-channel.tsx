@@ -20,12 +20,11 @@ import {
   type ChannelAskCore,
 } from "@repo/hooks";
 import { ASK_COPY, ASK_POST_COPY, type AskAccess } from "@repo/validation";
-import { useAiSurfaces } from "@/lib/ai/availability";
 import { useAskSourceOpener } from "@/lib/ask/use-ask-source-opener";
 import { color, radius, size, space, text } from "../theme";
 import { Button } from "../ui/button";
-import { Symbol } from "../ui/symbol";
 import { touchReach } from "../ui/touch";
+import { useMayAsk } from "./ask-access";
 import { AskTurn } from "./ask-answer";
 import {
   AskOpenersProvider,
@@ -33,6 +32,7 @@ import {
   sayCantOpenSource,
 } from "./ask-sources";
 import { useMeetGate } from "./meet-sheet";
+import { FrappIntelligenceMark } from "./wordmark";
 
 /**
  * `@Frapp` in a channel of the phone's new chat, answered to the asker alone
@@ -41,19 +41,19 @@ import { useMeetGate } from "./meet-sheet";
  * way. Today's phone does the same in `components/ask/ask-in-channel.tsx`,
  * which this replaces for the new look.
  *
- * The turn is one of the one Ask conversation (`AskConversationHost`), so
- * the Ask page shows it too; it is never a row of the channel's messages.
- * What asking needs is held once above the new tree's screens
- * (`ChannelAskBridge`, in `FrappShell`), as web's `AskHost` holds it: the
- * conversation changes with every word an answer streams, and a channel's
- * screen that read it would redraw whole for each one. The screen reads only
+ * The turns asked in a channel are one of the member's threads
+ * (`AskThreadsHost`), so a follow-up here builds on the last answer and the
+ * thread is in their list too (#8548); none is ever a row of the channel's
+ * messages. What asking needs is held once above the new tree's screens
+ * (`ChannelAskBridge`, in `FrappShell`), as web's `AskHost` holds it: a
+ * thread changes with every word an answer streams, and a channel's screen
+ * that read it would redraw whole for each one. The screen reads only
  * what doesn't change as an answer streams (`useChannelAsk`), and each
  * turn's row reads its own turn (`@repo/hooks` `ask-channel-turns`).
  */
 const AccessContext = createContext<AskAccess>("no");
 const StoreContext = createContext<AskTurnsStore | null>(null);
 const CoreContext = createContext<ChannelAskCore | null>(null);
-/** A source of this turn's didn't open: its owner's id. */
 /** The channel's "Post for everyone here", given by its screen. */
 const StageContext = createContext<AskPostStage | null>(null);
 
@@ -63,7 +63,7 @@ const StageContext = createContext<AskPostStage | null>(null);
  * whether the member has Ask comes in; without Ask they read `null`.
  */
 export function ChannelAskBridge({ children }: { children: ReactNode }) {
-  const access = useAiSurfaces().askAccess;
+  const access = useMayAsk();
   const enabled = access === "yes";
   const { ensureConsent, consentSheet } = useMeetGate();
   const { store, core } = useChannelAskCore({ enabled, gate: ensureConsent });
@@ -102,8 +102,15 @@ export interface ChannelAsk {
   dismiss: (id: string) => void;
 }
 
-/** Asking from one channel's screen (#7370). */
-export function useChannelAsk(channelId: string): ChannelAsk {
+/**
+ * Asking from one channel's screen (#7370). `channelName` is what the
+ * question's chip says it was asked in: null in a direct conversation, which
+ * has no name of its own.
+ */
+export function useChannelAsk(
+  channelId: string,
+  channelName: string | null,
+): ChannelAsk {
   const access = useContext(AccessContext);
   const store = useContext(StoreContext);
   const core = useContext(CoreContext);
@@ -113,12 +120,18 @@ export function useChannelAsk(channelId: string): ChannelAsk {
     () =>
       coreSend
         ? (question: string, after: string | null) =>
-            coreSend(channelId, question, after)
+            coreSend({ channelId, channelName, question, after })
         : null,
-    [coreSend, channelId],
+    [coreSend, channelId, channelName],
   );
   const dismiss = useCallback((id: string) => dismissTurn?.(id), [dismissTurn]);
-  return { access, send, busy: core?.busy ?? false, store, dismiss };
+  return {
+    access,
+    send,
+    busy: core?.busyChannels.has(channelId) ?? false,
+    store,
+    dismiss,
+  };
 }
 
 /**
@@ -182,8 +195,8 @@ export function AskTurnsUnder({ rowKey }: { rowKey: string }) {
 /**
  * One turn, drawn among a channel's messages for the member who asked it
  * (R11Phones frame 5): a dashed frame of the house gold across the
- * messages' width, the crest, "Frapp Intelligence" and "Only you can see
- * this", the question quoted, then the answer, with Post for everyone here
+ * messages' width, Frapp Intelligence's mark and "Only you can see this",
+ * the question quoted, then the answer, with Post for everyone here
  * and Dismiss under it.
  */
 export const ChannelAskTurn = memo(function ChannelAskTurn({
@@ -203,8 +216,7 @@ export const ChannelAskTurn = memo(function ChannelAskTurn({
         accessibilityRole="header"
         accessibilityLabel={`${ASK_COPY.name}. ${ASK_COPY.only_you}.`}
       >
-        <Symbol name="ask" size="small" tint={color.houseGold} />
-        <Text style={styles.name}>{ASK_COPY.name}</Text>
+        <FrappIntelligenceMark size="body" />
         <Text style={styles.caption}>{ASK_COPY.only_you}</Text>
       </View>
       {/* The member's own words: no message of theirs was posted. */}
@@ -215,7 +227,10 @@ export const ChannelAskTurn = memo(function ChannelAskTurn({
         quoted
         exchange={exchange}
         cards={core.conversation}
-        busy={core.busy && exchange.phase !== "working"}
+        busy={
+          exchange.phase !== "working" &&
+          core.busyChannels.has(exchange.origin?.channelId ?? "")
+        }
         onRetry={() => core.retry(exchange.id)}
         onThinkHarder={() => core.retry(exchange.id, true)}
         onAnswerConsent={() => core.retry(exchange.id)}
@@ -292,11 +307,10 @@ const styles = StyleSheet.create({
   },
   head: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "baseline",
     flexWrap: "wrap",
     gap: space[2],
   },
-  name: { ...text("body", "semibold"), color: color.text },
   caption: { ...text("meta"), color: color.textMuted },
   quote: {
     borderLeftWidth: 2,

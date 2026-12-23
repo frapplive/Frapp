@@ -67,6 +67,14 @@ export const POINTS_REASON_MAX_LENGTH = 500;
 export const CHAT_MESSAGE_CONTENT_MAX_LENGTH = 10_000;
 
 /**
+ * What a reporter can add in their own words, about a message or a suggestion.
+ * `chat_message_reports_details_len` and `suggestion_reports_details_check`
+ * hold the same number, so a report can't be used to store things; past it is
+ * a 400 here rather than a check violation surfacing as a 500.
+ */
+export const REPORT_DETAILS_MAX_LENGTH = 1_000;
+
+/**
  * A text's length as the API's `@MaxLength` counts it (class-validator's
  * `isLength`, from `validator`): an emoji written as a surrogate pair is one
  * character, and so is a character with its emoji or text presentation

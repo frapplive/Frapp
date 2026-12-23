@@ -152,7 +152,7 @@ interface AskRun {
    * (#7425): what the member had open, and the channels the answer may name.
    */
   contextReads?: readonly AskHistoryRead[];
-  /** The records the member attached that were read, as History's chips name them. */
+  /** The records History's chips name: attached, or the channel asked from. */
   attached?: readonly AskAttachedShown[];
 }
 
@@ -482,7 +482,7 @@ function marksText(
  *
  * A question runs the tool loop (`AgentLoopService`, epic #4898), and each
  * rule is here, in the product, not in a prompt
- * (`docs/security/ai-prompt-injection.md` C1 to C8):
+ * (`frapp-internal/security/ai-injection-controls.mdx` C1 to C8):
  *
  * 1. **Only reads the asker may make.** A tool is offered only after its
  *    route's permission and module were checked for the asker, runs with the
@@ -848,6 +848,8 @@ export class AskService {
         ? outcome.cards[outcome.cards.length - 1]
         : undefined);
     if (inPlace) {
+      // The chips of a saved card turn come from here (#8548).
+      this.tellSourcesRead(input, entries, run);
       // Nothing is kept and no receipt is made, as for a typed request.
       await traced({
         kind: 'ended',
@@ -1140,7 +1142,8 @@ export class AskService {
 
   /**
    * Tells Ask History what a settled answer read
-   * (`AskInput.onSourcesRead`). Every answer that is shown passes here.
+   * (`AskInput.onSourcesRead`). Every answer that is shown, and every card
+   * in place of one, passes here.
    */
   private tellSourcesRead(
     input: AskInput,

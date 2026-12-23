@@ -46,7 +46,7 @@ const state = vi.hoisted(() => ({
   liveRecordings: [] as { event_id: string; user_id: string }[],
   liveRecordingsRead: [] as boolean[],
   toast: vi.fn(),
-  /** Upload a meeting transcript from Start minutes (#8045 step 5). */
+  /** Upload a transcript from Start minutes (#8045 step 5). */
   meetingNotes: true,
   startMinutes: vi.fn(),
   sendTranscript: vi.fn(),
@@ -98,6 +98,7 @@ vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock("expo-router", () => ({
+  useFocusEffect: () => undefined,
   useRouter: () => ({ back: vi.fn(), push: state.push }),
 }));
 // Marking is `take-attendance.spec.tsx`'s; here it only stands in People.
@@ -136,7 +137,7 @@ vi.mock("@repo/hooks/start-minutes", () => ({
   MinutesStartError: class extends Error {},
   useStartMinutes: () => ({ start: state.startMinutes, isPending: false }),
 }));
-// Upload a meeting transcript (#8045): what it sends is the hook's own
+// Upload a transcript (#8045): what it sends is the hook's own
 // spec's; here, that the menu picks, starts the minutes and hands it on.
 vi.mock("@repo/hooks/meeting-transcript", () => ({
   useSendMeetingTranscript: () => ({
@@ -261,6 +262,7 @@ vi.mock("@repo/hooks/use-members", () => ({
 // Who may ask (#7997): off unless a test turns it on, so each ⋯ reads as
 // it did for a member without Frapp Intelligence.
 const askAccess = vi.hoisted(() => ({ current: "no" as "yes" | "no" }));
+const startThread = vi.hoisted(() => vi.fn(() => "t-new"));
 vi.mock("@/frapp/ask/ask-access", () => ({
   useMayAsk: () => askAccess.current,
 }));
@@ -277,6 +279,7 @@ vi.mock("@repo/hooks", async () => {
   });
   return {
     ...names,
+    useAskThreads: () => ({ startThread }),
     EVENT_PEOPLE_SHOWN: 8,
     useChapterAccent: () => null,
     useCurrentChapter: () => ({ data: undefined }),
@@ -340,7 +343,7 @@ import {
   type MeetingActionItem,
 } from "@repo/validation";
 import { ASK_COPY as ASK_ROW_COPY } from "@repo/validation";
-import { askAboutPath } from "@/frapp/shell/places";
+import { askThreadPath } from "@/frapp/shell/places";
 import { EventScreen } from "@/frapp/events/event-page";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -1104,7 +1107,7 @@ describe("an event's screen on the phone", () => {
     expect(state.removeMinutes).not.toHaveBeenCalled();
   });
 
-  it("opens Ask with the event attached from its ⋯ (#7997)", async () => {
+  it("starts a thread with the event attached from its ⋯ (#7997)", async () => {
     askAccess.current = "yes";
     try {
       state.permissions = ["members:view"];
@@ -1119,7 +1122,10 @@ describe("an event's screen on the phone", () => {
       await openMore();
       expect(labelled("Copy link").length).toBeGreaterThan(0);
       await press(ASK_ROW_COPY.ask_here);
-      expect(state.push).toHaveBeenCalledWith(askAboutPath("event", "e1"));
+      expect(startThread).toHaveBeenCalledWith({
+        from: { kind: "event", id: "e1" },
+      });
+      expect(state.push).toHaveBeenCalledWith(askThreadPath("t-new"));
     } finally {
       askAccess.current = "no";
       state.permissions = [];
@@ -1905,7 +1911,7 @@ describe("an event's screen on the phone", () => {
     expect(bar.props.options.props.label).toBe("Take attendance");
     expect(bar.props.options.props.variant).toBeUndefined();
     // Behind it, Paul's three ways (2026-12-15): Record with "Add your own
-    // notes" under it, Own notes only, Upload a meeting transcript.
+    // notes" under it, Own notes only, Upload a transcript.
     const [menu] = barMenus();
     expect(
       (menu!.props.entries as { label: string; detail?: string }[]).map(
@@ -1963,7 +1969,7 @@ describe("an event's screen on the phone", () => {
     state.minutesBar = null;
   });
 
-  it("offers no Upload a meeting transcript where drafting is off (#8045)", async () => {
+  it("offers no Upload a transcript where drafting is off (#8045)", async () => {
     state.page = ready({ phase: "live", attendanceAction: "Take attendance" });
     state.minutesBar = { line: null, draftId: null };
     state.meetingNotes = false;
@@ -2087,7 +2093,7 @@ describe("an event's screen on the phone", () => {
     const bar = tree!.root.find((node) => node.props.main !== undefined);
     expect(bar.props.main.label).toBe(MINUTES_BAR_WORDS.start);
     // No microphone on it, and no Record behind it: Own notes only and
-    // Upload a meeting transcript stay (Paul, 2026-12-15).
+    // Upload a transcript stay (Paul, 2026-12-15).
     expect(bar.props.main.symbol).toBeUndefined();
     const [menu] = barMenus();
     expect(

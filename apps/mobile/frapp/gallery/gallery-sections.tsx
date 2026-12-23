@@ -4,9 +4,11 @@ import {
   CONTROL_WORDS,
   moreLabel,
   nothingMatchesLine,
+  rushRatingStars,
   TOAST_UNDO_WORD,
 } from "@repo/validation";
 import { color, radius, size, space, text } from "../theme";
+import { AnswerPills } from "../ui/answer-pills";
 import { BulletBox } from "../ui/bullet-box";
 import { Button, IconButton, NewButton } from "../ui/button";
 import { Chip, EventDot } from "../ui/chip";
@@ -20,7 +22,9 @@ import { Glass, type GlassMode } from "../ui/glass";
 import { GlassTabBar, type Tab, useFloatingBarRoom } from "../ui/glass-tab-bar";
 import { Header } from "../ui/header";
 import { LongPress, type MenuEntry, MoreMenu } from "../ui/menu";
-import { Picker } from "../ui/picker";
+import { MultiPicker, Picker } from "../ui/picker";
+import { ProgressBar } from "../ui/progress";
+import { useAccent } from "../ui/provider";
 import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice, Tabs } from "../ui/segments";
@@ -35,6 +39,7 @@ import {
 } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { LockedValue, ViewOnly } from "../ui/locked";
+import { StarFigure, Stars } from "../ui/stars";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
@@ -61,6 +66,26 @@ const GLASS_MODES: readonly {
   { mode: "tinted", label: "Near solid", where: "Older Android, the tab bar" },
   { mode: "solid", label: "Solid", where: "Reduce Transparency" },
 ];
+
+type Answer = "yes" | "no" | "abstain";
+const ANSWERS: readonly { answer: Answer; label: string }[] = [
+  { answer: "yes", label: "Yes" },
+  { answer: "no", label: "No" },
+  { answer: "abstain", label: "Abstain" },
+];
+
+/** Who votes, and how many hold each role. */
+const VOTERS = [
+  { role: "Actives", people: 47 },
+  { role: "New Member", people: 12 },
+  { role: "Alumni", people: 31 },
+] as const;
+
+/** A turnout past its quorum and one short of it. */
+const TURNOUT = {
+  met: { share: 31 / 47, mark: { share: 24 / 47, label: "Quorum 24" } },
+  short: { share: 19 / 47, mark: { share: 24 / 47, label: "Quorum 24" } },
+};
 
 /** Glass, buttons, symbols, faces and chips. */
 export function Controls({
@@ -249,6 +274,9 @@ export function Controls({
           <Face name="Devin Okafor" tint={tintOf(4)} size="large" />
           <Face name="Marcus Hale" tint={tintOf(0)} size="large" />
         </Line>
+        <Line>
+          <Face name="Maya Kim" tint={tintOf(3)} size="stage" />
+        </Line>
         <Note>
           Away: the fill fades, the letters stay readable, the word is read out
         </Note>
@@ -421,6 +449,7 @@ function GallerySortable({ say }: { say: Say }) {
 }
 
 export function Lists({ say }: { say: Say }) {
+  const accent = useAccent();
   const [folded, setFolded] = useState(false);
   const [state, setState] = useState<Loading>("loaded");
   const [tab, setTab] = useState<"about" | "points" | "hours">("about");
@@ -630,6 +659,23 @@ export function Lists({ say }: { say: Say }) {
         />
       </Section>
 
+      <Section title="Progress and stars">
+        <Stack>
+          <ProgressBar share={TURNOUT.met.share} />
+          <ProgressBar size="thick" fill={accent.primary} {...TURNOUT.met} />
+          <ProgressBar size="thick" fill={color.warn} {...TURNOUT.short} />
+        </Stack>
+        <Line>
+          <Stars
+            lit={rushRatingStars(4.5)}
+            average="4.5"
+            count="14 ratings"
+            label="Rated 4.5 of 5"
+          />
+          <StarFigure average="4.5" label="Rated 4.5 of 5" />
+        </Line>
+      </Section>
+
       <Section title="Empty, loading, and a part that failed">
         <Line>
           <Choice
@@ -746,6 +792,8 @@ export function Forms({ say }: { say: Say }) {
   const [types, setTypes] = useState<readonly string[]>(["Chapter"]);
   const [draft, setDraft] = useState(true);
   const [pinnedToTop, setPinnedToTop] = useState(true);
+  const [voters, setVoters] = useState<readonly string[]>(["Actives"]);
+  const [answer, setAnswer] = useState<Answer | null>("yes");
   const guard = useUnsavedGuard({
     changed: major !== "Computer Science",
     line: "You changed your major and have not saved it.",
@@ -871,6 +919,31 @@ export function Forms({ say }: { say: Say }) {
           />
         </Line>
         <Note>Past eight choices the list gets a search line</Note>
+        <Line>
+          <MultiPicker
+            label="Who votes"
+            shown={voters.length === 1 ? voters[0]! : `${voters.length} roles`}
+            picked={(role) => voters.includes(role)}
+            onToggle={(role) =>
+              setVoters((before) =>
+                before.includes(role)
+                  ? before.filter((each) => each !== role)
+                  : [...before, role],
+              )
+            }
+            options={VOTERS.map(({ role, people }) => ({
+              value: role,
+              label: role,
+              count: people,
+              spoken: `${role}, ${people} people`,
+              held:
+                voters.length === 1 && voters[0] === role
+                  ? "One role has to vote"
+                  : undefined,
+            }))}
+          />
+        </Line>
+        <Note>Several at once: it stays open, and the last one is held</Note>
         <Note>Small (32), inside a row</Note>
         <Group>
           <Row
@@ -950,6 +1023,38 @@ export function Forms({ say }: { say: Say }) {
                   { value: "late", label: "Late", tone: "warn" },
                   { value: "excused", label: "Excused" },
                 ]}
+              />
+            }
+          />
+        </Group>
+      </Section>
+
+      <Section title="Answer pills">
+        <Line>
+          <AnswerPills
+            label="Your vote on Maya Kim"
+            track="gallery: answer"
+            size="stage"
+            options={ANSWERS.map((each) => ({
+              ...each,
+              picked: each.answer === answer,
+            }))}
+            onPick={setAnswer}
+          />
+        </Line>
+        <Group>
+          <Row
+            title="Maya Kim"
+            meta="Sophomore"
+            under={
+              <AnswerPills
+                label="Your vote on Maya Kim"
+                track="gallery: answer"
+                options={ANSWERS.map((each) => ({
+                  ...each,
+                  picked: each.answer === answer,
+                }))}
+                onPick={setAnswer}
               />
             }
           />

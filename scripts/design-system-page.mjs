@@ -341,8 +341,9 @@ const KNOWN_GROUPS = [
 ];
 /**
  * The `size` keys the page lists as Layout: the window, its panes, the
- * floating layers' widths and the photo viewer's side zones. Every other
- * size is a control's, a row's or a mark's, and stays in Size.
+ * floating layers' widths, the photo viewer's side zones and what a stage
+ * keeps under its name. Every other size is a control's, a row's or a
+ * mark's, and stays in Size.
  */
 const LAYOUT_SIZES = new Set([
   "windowInset",
@@ -381,6 +382,7 @@ const LAYOUT_SIZES = new Set([
   "sidePane",
   "pickerList",
   "viewerSide",
+  "stageFoot",
 ]);
 
 /** The glass keys that are colours, and the name `frapp.css` gives each. */

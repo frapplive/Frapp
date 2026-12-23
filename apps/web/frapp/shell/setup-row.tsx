@@ -5,7 +5,7 @@ import { useHideSetup, useSetupRow, useSetupRowState } from "@repo/hooks";
 import { SETUP_CHECKLIST_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_INSIDE_CLASS } from "../ui/focus";
 import { ContextMenu, type MenuEntry } from "../ui/menu";
 import { pressAttributes } from "../ui/press-name";
 import { ProgressRing } from "../ui/progress";
@@ -55,7 +55,7 @@ export function SetupRow() {
           className={cn(
             "fr:flex fr:w-full fr:min-w-0 fr:shrink-0 fr:cursor-pointer fr:items-center fr:gap-2.5 fr:rounded-control fr:border-0 fr:px-3 fr:py-1.5 fr:text-left fr:transition-colors",
             open ? "fr:bg-held" : "fr:bg-fill-hover fr:hover:bg-fill-active",
-            FOCUS_CLASS,
+            FOCUS_INSIDE_CLASS,
           )}
         >
           <ProgressRing

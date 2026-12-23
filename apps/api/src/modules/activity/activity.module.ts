@@ -45,6 +45,8 @@ import {
   CHAT_MESSAGE_ACTION_REPOSITORY,
   CHAT_MESSAGE_REPOSITORY,
 } from '#domain/repositories/chat.repository.interface';
+import { AFFILIATION_REPOSITORY } from '#domain/repositories/affiliation.repository.interface';
+import { SupabaseAffiliationRepository } from '../../infrastructure/supabase/repositories/supabase-affiliation.repository';
 import { AuthModule } from '../auth/auth.module';
 import { ChatBlockModule } from '../chat-block/chat-block.module';
 import { ChannelAccessModule } from '../channel-access/channel-access.module';
@@ -53,6 +55,7 @@ import { EventModule } from '../event/event.module';
 import { GoalsModule } from '../goals/goals.module';
 import { PointsModule } from '../points/points.module';
 import { RbacModule } from '../rbac/rbac.module';
+import { RushBidVoteModule } from '../rush-bid-vote/rush-bid-vote.module';
 import { ServiceEntryModule } from '../service-entry/service-entry.module';
 import { StudyModule } from '../study/study.module';
 import { TaskModule } from '../task/task.module';
@@ -84,6 +87,8 @@ import { TaskModule } from '../task/task.module';
     NotificationModule,
     // To do's minutes rows (#5949).
     MeetingModule,
+    // The running vote on bids in Needs you (#7674).
+    RushBidVoteModule,
     // A No on the AI sheet clears the words left on old nudge cards.
     AiConsentModule,
   ],
@@ -100,6 +105,11 @@ import { TaskModule } from '../task/task.module';
     ActivityService,
     // What waits on the caller in chat, for Channels (#8301).
     ActivityNeedsYouService,
+    // Its council invites (#8875).
+    {
+      provide: AFFILIATION_REPOSITORY,
+      useClass: SupabaseAffiliationRepository,
+    },
     // To do's minutes rows (#5949), read through `MeetingService` in one
     // round trip (#6061 step 2).
     ActivityMinutesService,

@@ -25,7 +25,7 @@ function run(args, env = {}, { objects = 4 } = {}) {
     const bin = join(dir, "bin");
     mkdirSync(bin);
     const log = join(dir, "calls.log");
-    writeFileSync(join(bin, "aws"), `#!/bin/bash\necho "aws $*" >> "${log}"\nif [ "$2" = "ls" ]; then for i in $(seq 1 ${objects}); do echo "obj$i"; done; fi\n`);
+    writeFileSync(join(bin, "aws"), `#!/bin/bash\necho "aws $*" >> "${log}"\n[ "$2" != cp ] || cp "$AWS_CONFIG_FILE" "${join(dir, "aws.config")}"\nif [ "$2" = "ls" ]; then for i in $(seq 1 ${objects}); do echo "obj$i"; done; fi\n`);
     chmodSync(join(bin, "aws"), 0o755);
     const dump = join(dir, "db-backup.sh");
     writeFileSync(dump, `#!/bin/bash\necho "dump $*" >> "${log}"\n`);
@@ -50,7 +50,13 @@ function run(args, env = {}, { objects = 4 } = {}) {
     } catch {
       /* nothing ran */
     }
-    return { code: result.status, out: `${result.stdout}${result.stderr}`, calls, summary: readFileSync(summary, "utf8") };
+    let awsConfig = "";
+    try {
+      awsConfig = readFileSync(join(dir, "aws.config"), "utf8");
+    } catch {
+      /* nothing was uploaded */
+    }
+    return { code: result.status, out: `${result.stdout}${result.stderr}`, calls, awsConfig, summary: readFileSync(summary, "utf8") };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -105,6 +111,15 @@ describe("db-offsite-backup.sh", () => {
     assert.match(calls[1], new RegExp(`^aws s3 cp .*/backups/${label}/ s3://frapp-backups/staging/${label}/ --endpoint-url https://r2.example`));
     assert.match(calls[2], new RegExp(`^aws s3 ls s3://frapp-backups/staging/${label}/`));
     assert.match(out, new RegExp(`label=${label}\\n?$`));
+  });
+
+  it("sends each file in one request, because R2 loses parts (#8891)", () => {
+    const { code, out, awsConfig } = run(["dump", "staging", "2026-12-11T08-00-00Z"], {
+      ...DESTINATION,
+      SUPABASE_PROJECT_REF: refOf("staging"),
+    });
+    assert.equal(code, 0, out);
+    assert.equal(awsConfig, "[default]\ns3 =\n  multipart_threshold = 4GB\n");
   });
 
   it("fails when the read-back finds fewer than four objects", () => {

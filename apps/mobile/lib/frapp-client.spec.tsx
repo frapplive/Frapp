@@ -74,16 +74,16 @@ vi.mock("@repo/hooks", async () => ({
       {children}
     </div>
   ),
-  // The Ask conversation it holds is `use-ask.spec.tsx`'s; here it has to
-  // be over the whole app, and to be told whose it is.
-  AskConversationProvider: ({
+  // The Ask threads it holds are `ask-threads.spec.tsx`'s; here they have
+  // to be over the whole app, and to be told whose they are.
+  AskThreadsProvider: ({
     scope,
     children,
   }: {
     scope: string;
     children: React.ReactNode;
   }) => (
-    <div data-testid="ask-conversation" data-scope={scope}>
+    <div data-testid="ask-threads" data-scope={scope}>
       {children}
     </div>
   ),
@@ -141,24 +141,22 @@ beforeEach(() => {
   mockState.supabase = null;
 });
 
-describe("FrappProvider holds the one Ask conversation (#4713)", () => {
+describe("FrappProvider holds the member's Ask threads (#4713, #8548)", () => {
   const app = () => (
     <FrappProvider>
       <div data-testid="screens" />
     </FrappProvider>
   );
 
-  it("puts it over every screen, so the Ask sheet and a channel read the same one", () => {
-    // Without it each reader would hold a conversation of its own: a
-    // question asked with `@Frapp` would be missing from the Ask sheet.
+  it("puts it over every screen, so Ask and a channel read the same ones", () => {
+    // Without it each reader would hold threads of its own: a question
+    // asked with `@Frapp` would be missing from Ask.
     mockState.chapterId = "chapter-a";
     mockState.userId = "user-1";
     const view = render(app());
-    expect(view.getAllByTestId("ask-conversation")).toHaveLength(1);
+    expect(view.getAllByTestId("ask-threads")).toHaveLength(1);
     expect(
-      view
-        .getByTestId("ask-conversation")
-        .contains(view.getByTestId("screens")),
+      view.getByTestId("ask-threads").contains(view.getByTestId("screens")),
     ).toBe(true);
   });
 
@@ -167,7 +165,7 @@ describe("FrappProvider holds the one Ask conversation (#4713)", () => {
     mockState.userId = "user-1";
     const view = render(app());
     const scope = () =>
-      view.getByTestId("ask-conversation").getAttribute("data-scope");
+      view.getByTestId("ask-threads").getAttribute("data-scope");
     const first = scope();
     mockState.chapterId = "chapter-b";
     view.rerender(app());

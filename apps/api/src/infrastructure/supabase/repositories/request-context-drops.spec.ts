@@ -87,7 +87,7 @@ describe('writes that drop the held request context (#7465)', () => {
     ['roles reordered', () => roles.reorder(CHAPTER, [], []), CHAPTER],
     ['a role deleted', () => roles.delete(CHAPTER, 'r'), CHAPTER],
     ['the chapter changed', () => chapters.update(CHAPTER, {}), CHAPTER],
-    ['the chapter deleted', () => chapters.deleteById(CHAPTER), CHAPTER],
+    ['the chapter deleted', () => chapters.deleteUnopened(CHAPTER), CHAPTER],
     [
       'a subscription webhook applied',
       () =>

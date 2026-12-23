@@ -31,6 +31,7 @@ import {
   type FrappLink,
   type PointWords,
   type StatusSymbolName,
+  midSentence,
   madeEvent,
 } from "@repo/validation";
 import { onFirstTry } from "./first-try";
@@ -183,7 +184,7 @@ export const EVENT_PAGE_WORDS = {
     tentative: EVENT_TENTATIVE_LABEL,
     calendarOnly: EVENT_CALENDAR_ONLY_LABEL,
     repeats: (cadence: string) =>
-      `Repeats ${cadence.charAt(0).toLowerCase()}${cadence.slice(1)}`,
+      `Repeats ${midSentence(cadence)}`,
     points: (points: string) => points,
   },
   /** A person's mark on People (#7897), as their symbol's word. */

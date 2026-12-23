@@ -11,8 +11,8 @@ import {
 import {
   useAskSignal,
   useSmoothText,
-  type AskConversation,
   type AskExchange,
+  type AskTurnActions,
 } from "@repo/hooks";
 import {
   askAnswerNotes,
@@ -28,7 +28,7 @@ import {
   ASK_EFFORT_COPY,
   ASK_FEEDBACK_COPY,
   ASK_FEEDBACK_REASONS,
-  ASK_HISTORY_COPY,
+  ASK_THREADS_COPY,
   askQuestionShown,
   askUnavailableLine,
   askUnavailableOffersRetry,
@@ -55,7 +55,6 @@ import { ReportAnswerDialog } from "./report-answer-dialog";
 import {
   AskSourceList,
   AskSourcesButton,
-  AskSourcesFold,
   CitationMarker,
   SourceOpened,
 } from "./ask-sources";
@@ -237,7 +236,7 @@ export function AskTurn({
         {exchange.removed ? (
           // A kept answer taken out (#7425): one line, naming nothing it read.
           <p className="fr:m-0 fr:text-body fr:text-text-muted">
-            {ASK_HISTORY_COPY.removedAnswer}
+            {ASK_THREADS_COPY.removedAnswer}
           </p>
         ) : null}
         {exchange.keptCard ? (
@@ -315,7 +314,7 @@ export function AskTurn({
 
 /** What a turn's cards change in the conversation. */
 export type AskTurnCards = Pick<
-  AskConversation,
+  AskTurnActions,
   "setProposal" | "resolveProposal" | "resolveCard"
 >;
 
@@ -368,16 +367,20 @@ function AnswerBody({
     );
   }
   // The sources fold into the row of actions (Paul, 2026-12-15).
-  const actions = askId ? (
-    <AnswerActions
-      key={askId}
-      askId={askId}
-      answer={answer}
-      busy={busy}
-      onThinkHarder={onThinkHarder}
-      sources={answer.status === "answered" ? answer.sources : NO_SOURCES}
-    />
-  ) : null;
+  const words =
+    answer.status === "answered" &&
+    (answer.text !== "" || answer.sources.length > 0);
+  const actions =
+    askId || words ? (
+      <AnswerActions
+        key={askId ?? "kept"}
+        askId={askId}
+        answer={answer}
+        busy={busy}
+        onThinkHarder={onThinkHarder}
+        sources={answer.status === "answered" ? answer.sources : NO_SOURCES}
+      />
+    ) : null;
   if (answer.status === "refused") {
     return (
       <>
@@ -421,7 +424,7 @@ function AnswerBody({
       <Notes answer={answer} />
       <AskContacts answer={answer} />
       {cards}
-      {actions ?? <AskSourcesFold sources={answer.sources} />}
+      {actions}
     </>
   );
   return answer.ask_id ? (
@@ -582,7 +585,8 @@ const ANSWER_NAME = "this answer";
  * with Think harder and Report this. Under it, what a thumbs down opens:
  * why, in one press, and the offer to send the answer to the Frapp team.
  * The thumbs are drawn only for an answer whose turn the server kept a
- * trace of (`answer.ask_id`).
+ * trace of (`answer.ask_id`), and "..." only while the turn has its id to
+ * report: an answer read back has Copy and its sources.
  */
 function AnswerActions({
   askId,
@@ -591,7 +595,7 @@ function AnswerActions({
   onThinkHarder,
   sources = NO_SOURCES,
 }: {
-  askId: string;
+  askId: string | null;
   answer: AskAnswer;
   busy: boolean;
   onThinkHarder?: () => void;
@@ -668,7 +672,13 @@ function AnswerActions({
             </IconButton>
           </>
         ) : null}
-        <MoreMenu label={moreLabel(ANSWER_NAME)} size="small" entries={more} />
+        {askId ? (
+          <MoreMenu
+            label={moreLabel(ANSWER_NAME)}
+            size="small"
+            entries={more}
+          />
+        ) : null}
         {sources.length > 0 ? (
           <span className="fr:ml-1.5">
             <AskSourcesButton
@@ -721,7 +731,7 @@ function AnswerActions({
           ) : null}
         </div>
       ) : null}
-      {reporting ? (
+      {reporting && askId ? (
         <ReportAnswerDialog
           askId={askId}
           receipt={answer.report_receipt ?? null}

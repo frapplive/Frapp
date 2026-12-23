@@ -1,4 +1,5 @@
 import { can, type AskAccess } from "@repo/validation";
+import { onFirstTry, type ReadsState } from "./first-try";
 import { useActStatus } from "./use-act";
 import {
   aiAvailableFrom,
@@ -34,6 +35,12 @@ export interface AiSurfaces {
    */
   askAccess: AskAccess;
   /**
+   * Where the reads behind `askAccess` stand, for what holds its place until
+   * they answer (`home-places.ts`): `missing` when it is `unknown` and none
+   * is out for the first time, so nothing waits on a read that failed.
+   */
+  askReads: ReadsState;
+  /**
    * Catch me up (#3946): Ask is on, and the president has turned on channel
    * messages as a source.
    */
@@ -64,13 +71,20 @@ export function useAiSurfaces({ council }: AiSurfacesInput): AiSurfaces {
     : undefined;
   const permissions = permissionsRead ?? [];
   const mayUse = available === true && can("ai:use", permissions);
+  const askAccess = askAccessFrom({
+    available,
+    ask: settings.data?.ask,
+    permissions: permissionsRead,
+  });
   return {
     available,
-    askAccess: askAccessFrom({
-      available,
-      ask: settings.data?.ask,
-      permissions: permissionsRead,
-    }),
+    askAccess,
+    askReads:
+      askAccess !== "unknown"
+        ? "in"
+        : [consent, settings, permissionsQuery].some(onFirstTry)
+          ? "coming"
+          : "missing",
     ready:
       available === false ||
       consent.isError ||

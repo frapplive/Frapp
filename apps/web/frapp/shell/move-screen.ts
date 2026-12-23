@@ -10,7 +10,6 @@ import { WEB_ADDRESS_PARAMS, webAddressRow } from "@repo/validation";
  */
 export const ROUTE_WORDS: ReadonlySet<string> = new Set([
   "appearance",
-  "ask",
   "backwork",
   "bid",
   "chapter",
@@ -38,6 +37,7 @@ export const ROUTE_WORDS: ReadonlySet<string> = new Set([
   "setup",
   "sign-in",
   "start-council",
+  "suggestions",
   "transcript",
   "upload",
   "welcome",

@@ -5,7 +5,7 @@
 #   npm run eas -- workflow:run .eas/workflows/device-smoke.yml
 #
 # What it checks and what it needs (the smoke account's two MAESTRO_ variables
-# in the EAS "preview" environment): docs/mobile/testing.md § Automated flows.
+# in the EAS "preview" environment): frapp-internal/phone/automated-flows.mdx.
 name: Device smoke flows
 
 jobs:

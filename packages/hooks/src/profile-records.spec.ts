@@ -1,3 +1,7 @@
+import {
+  SERVICE_RECEIPT_REQUIRED_CODE,
+  SERVICE_RECEIPT_REQUIRED_MESSAGE,
+} from "@repo/validation";
 import { describe, expect, it } from "vitest";
 import {
   durationWords,
@@ -14,8 +18,10 @@ import {
   profileDoorOf,
   profileOpening,
   profileTabs,
+  proofPathRefusedOf,
   proofRequired,
   readServiceEntry,
+  receiptRequiredOf,
   serviceEntries,
   serviceEntryMeta,
   serviceEntryTitle,
@@ -233,9 +239,9 @@ describe("the two numbers", () => {
       done_minutes: 120,
     } as const;
     expect(studied({ owed }).spoken).toBe("2 of 6 study hours by January 31");
-    expect(
-      studied({ owed: { ...owed, due_on: "2027-08-31" } }).spoken,
-    ).toBe("2 of 6 study hours by August 31, 2027");
+    expect(studied({ owed: { ...owed, due_on: "2027-08-31" } }).spoken).toBe(
+      "2 of 6 study hours by August 31, 2027",
+    );
   });
 
   it("says the semester's study hours when you owe none", () => {
@@ -483,5 +489,73 @@ describe("ownProfileComing (#7607)", () => {
     expect(
       at({ points: retrying, standing: retrying, member: retrying }),
     ).toEqual({ figuresComing: false, cardComing: false });
+  });
+});
+
+/** What the API's `AllExceptionsFilter` sends. */
+function wireError(statusCode: number, message: string) {
+  return { statusCode, error: "Error", message, requestId: "req_test" };
+}
+
+describe("receiptRequiredOf", () => {
+  /** What `AllExceptionsFilter` sends for the receipt policy's throw. */
+  const receiptMissing = (statusCode: number, code?: string) => ({
+    ...wireError(statusCode, SERVICE_RECEIPT_REQUIRED_MESSAGE),
+    ...(code === undefined ? {} : { code }),
+  });
+
+  it("recognises the receipt policy's 400 by its code", () => {
+    // The literal, not the constant: an installed build keeps matching what
+    // it shipped with, so renaming the code must fail here first.
+    expect(
+      receiptRequiredOf(receiptMissing(400, "service_entry.receipt_required")),
+    ).toBe(true);
+    expect(SERVICE_RECEIPT_REQUIRED_CODE).toBe(
+      "service_entry.receipt_required",
+    );
+  });
+
+  it("recognises it whatever the message says", () => {
+    expect(
+      receiptRequiredOf({
+        ...receiptMissing(400, SERVICE_RECEIPT_REQUIRED_CODE),
+        message: "Attach a receipt to log these hours.",
+      }),
+    ).toBe(true);
+  });
+
+  it.each([
+    ["another 400", wireError(400, "description is required")],
+    ["the same words on a 400 without the code", receiptMissing(400)],
+    [
+      "the code on another status",
+      receiptMissing(403, SERVICE_RECEIPT_REQUIRED_CODE),
+    ],
+    ["a network error", new Error("Network request failed")],
+  ])("ignores %s", (_label, error) => {
+    expect(receiptRequiredOf(error)).toBe(false);
+  });
+});
+
+describe("proofPathRefusedOf", () => {
+  it.each([
+    "proof_path must be a proof file you uploaded in this chapter",
+    "proof_path does not reference an uploaded proof file",
+  ])("reads the create's 400 %j as the path refused", (message) => {
+    expect(proofPathRefusedOf(wireError(400, message))).toBe(true);
+  });
+
+  it.each([
+    [
+      "the receipt policy's 400",
+      {
+        ...wireError(400, SERVICE_RECEIPT_REQUIRED_MESSAGE),
+        code: SERVICE_RECEIPT_REQUIRED_CODE,
+      },
+    ],
+    ["a server failure", wireError(500, "Internal server error")],
+    ["a network error", new Error("Network request failed")],
+  ])("leaves the path alone on %s", (_label, error) => {
+    expect(proofPathRefusedOf(error)).toBe(false);
   });
 });

@@ -39,7 +39,7 @@ const RATE_LIMIT_REASONS = new Set([
  * Reads `GOOGLE_CALENDAR_CLIENT_ID` and `GOOGLE_CALENDAR_CLIENT_SECRET`, an
  * OAuth client of type Web application in the `signet-frapp` Google Cloud
  * project, separate from the sign-in client Supabase holds
- * (`docs/ops/deployment/integrations.md` § 7B. Google Calendar). Errors carry
+ * (`frapp-internal/services/google-calendar.mdx`). Errors carry
  * Google's short reason and status, never a token or a response body.
  */
 @Injectable()

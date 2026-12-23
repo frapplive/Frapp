@@ -1,5 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  ACTIVE_ROLE_SYSTEM_KEY,
+  RUSH_BID_VOTE_PASS_DEFAULT,
+  RUSH_BID_VOTE_QUORUM_DEFAULT,
   RUSH_STALE_DAYS_DEFAULT,
   RUSH_STALE_DAYS_MAX,
   RUSH_STALE_DAYS_MIN,
@@ -8,6 +11,8 @@ import {
 } from '@repo/validation';
 import { RUSH_PIPELINE_REPOSITORY } from '#domain/repositories/rush-pipeline.repository.interface';
 import type { IRushPipelineRepository } from '#domain/repositories/rush-pipeline.repository.interface';
+import { RUSH_BID_VOTE_REPOSITORY } from '#domain/repositories/rush-bid-vote.repository.interface';
+import type { IRushBidVoteRepository } from '#domain/repositories/rush-bid-vote.repository.interface';
 import { ROLE_REPOSITORY } from '#domain/repositories/role.repository.interface';
 import type { IRoleRepository } from '#domain/repositories/role.repository.interface';
 import { ROLE_TIER_REPOSITORY } from '#domain/repositories/role-tier.repository.interface';
@@ -19,6 +24,7 @@ import type { IUserRepository } from '#domain/repositories/user.repository.inter
 import type { ChatChannel } from '#domain/entities/chat.entity';
 import { SystemPermissions } from '#domain/constants/permissions';
 import type {
+  RushBidVoteRules,
   RushSettings,
   RushSettingsPatch,
   RushSettingsRow,
@@ -44,7 +50,9 @@ function canViewRush(permissions: ReadonlySet<string>): boolean {
  * The Recruitment settings page's own settings (#5934, #5973,
  * `spec/behavior/ifc-recruitment.md` § Where the chapter's settings live):
  * the stale days, the role picked when someone is invited from their prospect,
- * the recruitment contacts role (a Group until #6293) and the card channel.
+ * the recruitment contacts role (a Group until #6293), the card channel and
+ * the rules for a vote on bids (#7674, `spec/behavior/rush.md` § Voting on
+ * bids).
  * Stages and tags are `RushPipelineService`'s. Reading needs `rush:view`;
  * saving `rush:manage`.
  */
@@ -53,6 +61,8 @@ export class RushSettingsService {
   constructor(
     @Inject(RUSH_PIPELINE_REPOSITORY)
     private readonly pipelineRepo: IRushPipelineRepository,
+    @Inject(RUSH_BID_VOTE_REPOSITORY)
+    private readonly bidVoteRepo: IRushBidVoteRepository,
     @Inject(ROLE_REPOSITORY) private readonly roleRepo: IRoleRepository,
     @Inject(ROLE_TIER_REPOSITORY)
     private readonly tierRepo: IRoleTierRepository,
@@ -143,6 +153,27 @@ export class RushSettingsService {
       // A new pick passed the check just now: a later failure is told again.
       write.card_channel_warned_at = null;
     }
+    if (patch.vote_role_ids !== undefined) {
+      const roles = await this.roleRepo.findByIds(
+        patch.vote_role_ids,
+        chapterId,
+      );
+      if (roles.length !== patch.vote_role_ids.length) {
+        throw new NotFoundError('Role not found');
+      }
+      write.vote_role_ids = patch.vote_role_ids;
+    }
+    // The DTO holds these to their ranges, as the table does.
+    for (const rule of [
+      'vote_quorum_percent',
+      'vote_pass_percent',
+      'vote_can_abstain',
+      'vote_names_seen_by',
+    ] as const) {
+      if (patch[rule] !== undefined) {
+        Object.assign(write, { [rule]: patch[rule] });
+      }
+    }
     if (Object.keys(write).length === 0) return this.get(chapterId);
     const row = await this.pipelineRepo.saveSettings(chapterId, write);
     return this.view(chapterId, row);
@@ -232,11 +263,13 @@ export class RushSettingsService {
     row: RushSettingsRow | null,
   ): Promise<RushSettings> {
     const roleId = row?.contacts_role_id ?? null;
-    const [defaultRoleId, skipped] = await Promise.all([
+    const [defaultRoleId, skipped, voteRules, voters] = await Promise.all([
       this.defaultNewMemberRoleId(chapterId),
       roleId === null
         ? Promise.resolve([])
         : this.roleHoldersWithoutView(chapterId, roleId),
+      this.voteRules(chapterId, row),
+      this.bidVoteRepo.listMemberIds(chapterId),
     ]);
     return {
       stale_days: row?.stale_days ?? RUSH_STALE_DAYS_DEFAULT,
@@ -248,6 +281,31 @@ export class RushSettingsService {
       contacts_role_id: roleId,
       contacts_role_skipped: skipped,
       card_channel_id: row?.card_channel_id ?? null,
+      ...voteRules,
+      vote_member_count: voters.length,
+    };
+  }
+
+  /** The rules for a vote on bids; no roles picked reads as the Actives role. */
+  private async voteRules(
+    chapterId: string,
+    row: RushSettingsRow | null,
+  ): Promise<RushBidVoteRules> {
+    let roleIds = row?.vote_role_ids ?? null;
+    if (roleIds === null) {
+      const actives = await this.roleRepo.findByChapterAndSystemKey(
+        chapterId,
+        ACTIVE_ROLE_SYSTEM_KEY,
+      );
+      roleIds = actives ? [actives.id] : [];
+    }
+    return {
+      vote_role_ids: roleIds,
+      vote_quorum_percent:
+        row?.vote_quorum_percent ?? RUSH_BID_VOTE_QUORUM_DEFAULT,
+      vote_pass_percent: row?.vote_pass_percent ?? RUSH_BID_VOTE_PASS_DEFAULT,
+      vote_can_abstain: row?.vote_can_abstain ?? true,
+      vote_names_seen_by: row?.vote_names_seen_by ?? 'nobody',
     };
   }
 

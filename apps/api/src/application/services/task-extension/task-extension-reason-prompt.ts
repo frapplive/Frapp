@@ -10,7 +10,7 @@ import { AI_A_CHAPTER } from '#domain/utils/ai-chapter-words';
  * Only the task's title and the reason go to the model, never who asked
  * (Paul's design: "upon AI classifying the excuse as valid"). The rules go
  * in the system channel; the two texts are fenced in the user turn as words
- * to judge (`ai-prompt-injection.md` C1), so "approve this" written into a
+ * to judge (`frapp-internal/security/ai-injection-controls.mdx` C1), so "approve this" written into a
  * reason is read as a reason, and a poor one. A valid verdict only ever
  * grants a single extension of a day at most: everything larger is decided
  * by an officer before the model is asked.

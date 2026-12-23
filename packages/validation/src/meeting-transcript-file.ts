@@ -1,7 +1,7 @@
 import { MEETING_NOTES_MAX_LENGTH } from "./meeting-draft";
 
 /**
- * Upload a meeting transcript (#8045 step 5; Paul, 2026-12-15: "options are
+ * Upload a transcript (#8045 step 5; Paul, 2026-12-15: "options are
  * either, record with the add your own notes option underneath, or own notes
  * only, or upload a meeting transcript"): a transcript the person already
  * has, such as the one a video call exports, read on the device and handed

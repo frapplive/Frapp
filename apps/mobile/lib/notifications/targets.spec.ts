@@ -171,6 +171,12 @@ describe("resolveNotificationTarget", () => {
       ],
       [payload({ screen: "events", eventId: "r1" }), "/events", "event=r1"],
       [payload({ screen: "rush", candidateId: "r1" }), "/rush", "prospect=r1"],
+      [payload({ screen: "bid_vote", voteId: "r1" }), "/rush", "vote=r1"],
+      [
+        payload({ screen: "suggestions", suggestionId: "r1" }),
+        "/suggestions",
+        "suggestion=r1",
+      ],
       [
         payload({ screen: "tasks", taskId: "r1", view: "review" }),
         "/activity",

@@ -6,22 +6,30 @@ import {
   interestFormStatus,
   shownStageCount,
   staleDaysProblem,
+  useBidVoteSettings,
   useRecruitmentAccess,
   useRecruitmentSettings,
+  votePassProblem,
+  voteQuorumProblem,
   type RecruitmentOption,
 } from "@repo/hooks/recruitment-settings";
 import {
   LOCKED_WORDS,
+  RUSH_BID_VOTE_PASS_MAX,
+  RUSH_BID_VOTE_PASS_MIN,
+  RUSH_BID_VOTE_QUORUM_MAX,
+  RUSH_BID_VOTE_QUORUM_MIN,
   RUSH_STALE_DAYS_MAX,
   RUSH_STALE_DAYS_MIN,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { AboutMark } from "../ui/about-mark";
 import { LockedValue } from "../ui/locked";
-import { Picker } from "../ui/picker";
+import { MultiPicker, Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, SkeletonRow } from "../ui/states";
+import { Switch } from "../ui/switch";
 import { tellAs } from "../ui/toast";
 import {
   FeaturePage,
@@ -39,8 +47,9 @@ import { S } from "../ui/symbol";
 /**
  * Settings › Chapter › Recruitment (3F9, #7451; R12Chapter): today's
  * Recruitment module page moved over, nothing added (Paul, 2026-12-10). The
- * module's switch, then Rules (the follow-up days, the role someone is
- * invited as, who hears about sign-ups and where their card goes),
+ * module's switch, then Rules (how the chapter votes on bids, the follow-up
+ * days, the role someone is invited as, who hears about sign-ups and where
+ * their card goes),
  * Tools (the interest form, the stages and the tags, each a view in the
  * window: `?view=interest-form|stages|tags`, one question `&item=`), and
  * Who can, where reading notes is a permission like the rest.
@@ -97,7 +106,7 @@ function recruitmentParts(
   return { rules: <Rules />, tools: <Tools open={open} /> };
 }
 
-/** The days, typed in place, and the three picks. */
+/** Voting on bids, the days, typed in place, and the three picks. */
 function Rules() {
   const { isOffline } = useNetwork();
   const page = useRecruitmentSettings({ tell });
@@ -144,6 +153,7 @@ function Rules() {
           onSave={page.saveStaleDays}
         />
       </Group>
+      <VotingOnBids />
       {picks ? (
         <>
           <div className="fr:flex fr:flex-col fr:gap-1">
@@ -207,6 +217,114 @@ function Rules() {
           </div>
         </>
       ) : null}
+    </div>
+  );
+}
+
+/** How the chapter votes on bids (#7674): one control for each rule. */
+function VotingOnBids() {
+  const { isOffline } = useNetwork();
+  const page = useBidVoteSettings({ tell });
+  const { access, roles, vote } = page;
+  if (!vote) return null;
+  const words = WORDS.voting;
+  const locked = access.manage ? false : WORDS.cantChange;
+  const { who, quorum, pass, namesSeenBy } = vote;
+  const rolesFailed = roles.isError ? WORDS.joining.rolesFailed : undefined;
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-1">
+      <SectionHeader title={words.heading} />
+      <Group>
+        <Row
+          setting={settingId("bid-vote-voters")}
+          title={words.who}
+          trailing={
+            locked ? (
+              <LockedValue why={locked}>
+                {who.value ?? rolesFailed ?? LOCKED_WORDS.notSet}
+              </LockedValue>
+            ) : (
+              <MultiPicker<string>
+                label={words.who}
+                shown={who.value}
+                placeholder={rolesFailed ?? WORDS.joining.pick}
+                disabled={isOffline || !roles.isSuccess}
+                align="end"
+                options={who.options.map((role) => ({
+                  value: role.id,
+                  label: role.label,
+                  count: role.people ?? undefined,
+                  spoken: role.spoken,
+                  held: role.held ?? undefined,
+                }))}
+                picked={(id) =>
+                  who.options.some((role) => role.id === id && role.picked)
+                }
+                onToggle={page.toggleRole}
+              />
+            )
+          }
+        />
+        <SavedNumberRow
+          setting={settingId("bid-vote-quorum")}
+          title={words.quorum}
+          meta={quorum.of ?? undefined}
+          value={String(quorum.percent)}
+          unit={words.percent}
+          min={RUSH_BID_VOTE_QUORUM_MIN}
+          max={RUSH_BID_VOTE_QUORUM_MAX}
+          required
+          check={voteQuorumProblem}
+          disabled={isOffline}
+          locked={locked}
+          onSave={page.saveQuorum}
+        />
+        <SavedNumberRow
+          setting={settingId("bid-vote-pass")}
+          title={words.pass}
+          value={String(pass.percent)}
+          unit={words.percent}
+          min={RUSH_BID_VOTE_PASS_MIN}
+          max={RUSH_BID_VOTE_PASS_MAX}
+          required
+          check={votePassProblem}
+          disabled={isOffline}
+          locked={locked}
+          onSave={page.savePass}
+        />
+        <Row
+          setting={settingId("bid-vote-abstain")}
+          title={words.abstain}
+          trailing={
+            <Switch
+              label={words.abstain}
+              track="Bid vote: members can abstain"
+              checked={vote.abstain}
+              disabled={isOffline}
+              locked={locked || undefined}
+              onCheckedChange={page.setAbstain}
+            />
+          }
+        />
+        <Row
+          setting={settingId("bid-vote-names")}
+          title={words.namesSeenBy}
+          trailing={
+            locked ? (
+              <LockedValue why={locked}>{namesSeenBy.label}</LockedValue>
+            ) : (
+              <Picker
+                label={words.namesSeenBy}
+                value={namesSeenBy.value}
+                options={namesSeenBy.options}
+                disabled={isOffline}
+                align="end"
+                onChange={page.pickNamesSeenBy}
+              />
+            )
+          }
+        />
+      </Group>
     </div>
   );
 }

@@ -26,7 +26,6 @@ const state = vi.hoisted(() => ({
   setFollowUp: vi.fn(),
   clearFollowUp: vi.fn(),
   rate: vi.fn(),
-  vote: vi.fn(),
   changeTags: vi.fn(),
   createTag: vi.fn(),
   form: null as unknown,
@@ -64,10 +63,6 @@ vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
     change: state.changeTags,
     isPending: false,
   }),
-}));
-vi.mock("@repo/hooks/use-rush", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks/use-rush")>()),
-  useVoteRushCandidate: () => ({ mutate: state.vote, isPending: false }),
 }));
 vi.mock("@repo/hooks/use-interest-form", () => ({
   useCandidateForm: () => ({
@@ -131,7 +126,6 @@ function prospect(overrides: Partial<RushPipelineCandidate> = {}) {
     rating_average: 4.4,
     rating_count: 12,
     viewer_rating: 3,
-    vote_count: 13,
     last_contact_on: TODAY,
     ...overrides,
   });
@@ -314,7 +308,7 @@ describe("ProspectSide", () => {
     expect(state.clearFollowUp).toHaveBeenCalledWith("p1", expect.anything());
   });
 
-  it("rates with a star and votes", async () => {
+  it("rates with a star, and shows everyone's rating to view results", async () => {
     const user = userEvent.setup();
     renderSide({ permissions: RESULTS });
     await user.click(screen.getByRole("button", { name: "5 of 5" }));
@@ -322,21 +316,14 @@ describe("ProspectSide", () => {
       { candidateId: "p1", rating: 5 },
       expect.anything(),
     );
-    await user.click(screen.getByRole("button", { name: "Vote" }));
-    expect(state.vote).toHaveBeenCalledWith("p1", expect.anything());
     expect(screen.getByText("★ 4.4 · 12 ratings")).toBeInTheDocument();
-    expect(screen.getByText("13")).toBeInTheDocument();
   });
 
-  it("hides everyone's rating and the vote count without view results", () => {
-    renderSide({
-      permissions: MEMBER,
-      candidate: prospect({ viewer_has_voted: true }),
-    });
-    expect(screen.getByText("Voted")).toBeInTheDocument();
+  it("hides everyone's rating without view results", () => {
+    renderSide({ permissions: MEMBER });
+    expect(screen.getByRole("button", { name: "5 of 5" })).toBeInTheDocument();
     expect(screen.queryByText("Everyone")).toBeNull();
     expect(screen.queryByText(/4\.4/)).toBeNull();
-    expect(screen.queryByText("13")).toBeNull();
   });
 
   it("adds and removes tags, and a chair creates one", async () => {
@@ -488,7 +475,6 @@ describe("ProspectSide", () => {
       screen.queryByRole("button", { name: "Clear follow-up" }),
     ).toBeNull();
     expect(screen.queryByRole("button", { name: "5 of 5" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Vote" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Remove Soccer" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Add a tag/ })).toBeNull();
     expect(screen.getByText("You rated 3 of 5")).toBeInTheDocument();

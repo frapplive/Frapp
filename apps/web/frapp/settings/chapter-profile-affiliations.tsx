@@ -33,7 +33,7 @@ import {
   OPTION_EMPTY_CLASS,
   OPTION_LIST_CLASS,
   OPTION_ROW_CLASS,
-  OPTION_SEARCH_CLASS,
+  OptionSearch,
 } from "../ui/picker";
 import { Popover } from "../ui/popover";
 import { Group, Row } from "../ui/row";
@@ -380,11 +380,10 @@ function SchoolPicker({
         shouldFilter={false}
         className="fr:outline-none"
       >
-        <Command.Input
+        <OptionSearch
           value={letters}
           onValueChange={setLetters}
           placeholder={COPY.findSchool}
-          className={OPTION_SEARCH_CLASS}
         />
         <Command.List className={OPTION_LIST_CLASS}>
           {status ? (

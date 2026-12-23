@@ -31,6 +31,8 @@ import type {
 } from '#domain/entities/council-chapter.entity';
 import type { SchoolChapterStatus } from '#domain/entities/school.entity';
 import { InterestFormService } from './interest-form.service';
+import { heldInvite } from './council-invites';
+import { linkSchoolAsOfficer } from './school-link';
 import { ConflictError, NotFoundError } from '#domain/errors/domain-error';
 
 export interface AffiliationSchoolView {
@@ -183,11 +185,7 @@ export class AffiliationService {
     };
   }
 
-  /**
-   * The chapter's officer names their school. Every path into a school
-   * starts at `proposed` and an officer of the chapter confirms it (§ 2.4);
-   * here the officer proposing is the one confirming, so both steps run.
-   */
+  /** The chapter's officer names their school (`linkSchoolAsOfficer`). */
   async linkSchool(
     chapterId: string,
     actor: string,
@@ -195,25 +193,14 @@ export class AffiliationService {
   ): Promise<AffiliationSchoolView> {
     const school = await this.schools.findById(schoolId);
     if (!school || school.status === 'suspended') throw notFound();
-    const proposed = await this.affiliations.proposeSchoolLink(
+    const confirmed = await linkSchoolAsOfficer(
+      this.affiliations,
       chapterId,
       schoolId,
       actor,
     );
-    const live = await this.affiliations.findLiveSchoolLinks(chapterId);
-    const link = live.find((row) => row.school_id === schoolId);
-    if (!link) throw notFound();
-    if (!proposed && link.status === 'active') throw exists();
-    const confirmed =
-      link.status === 'active'
-        ? { ok: true as const, link }
-        : await this.affiliations.setSchoolLinkStatus(
-            chapterId,
-            link.id,
-            'active',
-            actor,
-          );
     if (!confirmed.ok) throw refusal(confirmed.reason);
+    if (confirmed.already) throw exists();
     return {
       link_id: confirmed.link.id,
       status: confirmed.link.status,
@@ -389,15 +376,6 @@ export class AffiliationService {
     }
     return linkView(result.link);
   }
-}
-
-/** An invite from a council that isn't approved yet. */
-function heldInvite(link: CouncilChapter, council: TenantListing): boolean {
-  return (
-    link.status === 'proposed' &&
-    link.proposed_by_side === 'council' &&
-    council.council_verified_at === null
-  );
 }
 
 function linkView(link: CouncilChapter): CouncilLinkView {

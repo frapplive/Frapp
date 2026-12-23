@@ -13,7 +13,6 @@ export type RushMarkWrite = Partial<
     | 'bid_state'
     | 'bid_extended_at'
     | 'bid_extended_by'
-    | 'bid_expires_at'
     | 'bid_answered_at'
     | 'bid_answered_by'
     | 'bid_answered_via'

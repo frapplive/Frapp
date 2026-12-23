@@ -325,7 +325,7 @@ export function buildService({ runtimeAccount, image, revision, sha, minInstance
           image,
           ports: [{ name: "http1", containerPort: CONTAINER_PORT }],
           // cpuIdle false is instance-based billing: the CPU stays on between
-          // requests, which the sweeps and chat workers need (cloud-run.md).
+          // requests, which the sweeps and chat workers need (frapp-internal/services/api-server.mdx).
           resources: { limits: { cpu: "1", memory: "1Gi" }, cpuIdle: false, startupCpuBoost: true },
           env: [
             // /health's `commit`, which every deploy check reads. Images built
@@ -474,7 +474,7 @@ export async function deployCloudRun({
       } catch (error) {
         throw new Error(
           `${host} doesn't resolve (${error.code ?? error.message}), so the new revision couldn't be checked before it ` +
-            `takes traffic. Add the candidateRecord scripts/gcp/load-balancer.sh prints (cloud-run.md § Address). Nothing was written.`,
+            `takes traffic. Add the candidateRecord scripts/gcp/load-balancer.sh prints (frapp-internal/services/api-address.mdx). Nothing was written.`,
         );
       }
     }

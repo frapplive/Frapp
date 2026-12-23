@@ -16,7 +16,7 @@ import type { AiSuggestionChangeWords } from '../../ai-suggestion-change-log.ser
  *   anyone else's words.
  *
  * It is data beside the question, never system text, so nothing in it is
- * an instruction (`docs/security/ai-prompt-injection.md` C1).
+ * an instruction (`frapp-internal/security/ai-injection-controls.mdx` C1).
  */
 
 export const ASK_EDITS_SOURCE_ID = 'edits';

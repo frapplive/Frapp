@@ -7,13 +7,15 @@ import {
   REPORT_ALREADY_TITLE,
   REPORT_FORM_PROMPT,
   REPORT_FORM_TITLE,
+  REPORT_REASON_BLANK,
   REPORT_REASON_NEEDED,
   REPORT_REASON_OPTIONS,
   REPORT_SEND_LABEL,
   REPORT_SENT_BODY,
   REPORT_SENT_TITLE,
 } from "@repo/chat-core/report-copy";
-import { CHAT_REPORT_DETAILS_MAX_LENGTH, useReportMessage } from "@repo/hooks";
+import { useReportMessage } from "@repo/hooks";
+import { REPORT_DETAILS_MAX_LENGTH } from "@repo/validation";
 import { toastLine } from "../root/toast-bridge";
 import { Button } from "../ui/button";
 import { Dialog, DialogCancel } from "../ui/dialog";
@@ -21,7 +23,7 @@ import { Field, TextArea } from "../ui/field";
 import { Picker } from "../ui/picker";
 import { errorToast, toast } from "../ui/toast";
 
-type ChatReportReason = (typeof REPORT_REASON_OPTIONS)[number]["reason"];
+export type ReportReason = (typeof REPORT_REASON_OPTIONS)[number]["reason"];
 
 const REASONS = REPORT_REASON_OPTIONS.map(({ reason, label }) => ({
   value: reason,
@@ -41,50 +43,82 @@ export function ReportDialog({
   messageId: string | null;
   onClose: () => void;
 }) {
-  const [reason, setReason] = useState<ChatReportReason | null>(null);
-  const [details, setDetails] = useState("");
   const report = useReportMessage();
+  return (
+    <ReportForm
+      open={messageId !== null}
+      title={REPORT_FORM_TITLE}
+      track="Report message"
+      pending={report.isPending}
+      onClose={onClose}
+      onSend={(reason, details, close) => {
+        if (!messageId) return;
+        report.mutate(
+          { messageId, reason, details },
+          {
+            onSuccess: (result) => {
+              toast({
+                line: result.alreadyReported
+                  ? toastLine(REPORT_ALREADY_TITLE, REPORT_ALREADY_BODY)
+                  : toastLine(REPORT_SENT_TITLE, REPORT_SENT_BODY),
+              });
+              close();
+            },
+            onError: (error) =>
+              errorToast({
+                line: messageReportProblem(error),
+                track: "report-dialog: toast line",
+              }),
+          },
+        );
+      }}
+    />
+  );
+}
+
+/** The form itself, whatever is being reported and whoever reads it. */
+export function ReportForm({
+  open,
+  title,
+  track,
+  pending,
+  onSend,
+  onClose,
+}: {
+  open: boolean;
+  title: string;
+  /** What it is recorded under when it opens and closes. */
+  track: string;
+  pending: boolean;
+  /** `close` once it has gone: a failure keeps what was written. */
+  onSend: (reason: ReportReason, details: string, close: () => void) => void;
+  onClose: () => void;
+}) {
+  const [reason, setReason] = useState<ReportReason | null>(null);
+  const [details, setDetails] = useState("");
   const close = () => {
     setReason(null);
     setDetails("");
     onClose();
   };
-  const send = () => {
-    if (!messageId || !reason) return;
-    report.mutate(
-      { messageId, reason, details },
-      {
-        onSuccess: (result) => {
-          toast({
-            line: result.alreadyReported
-              ? toastLine(REPORT_ALREADY_TITLE, REPORT_ALREADY_BODY)
-              : toastLine(REPORT_SENT_TITLE, REPORT_SENT_BODY),
-          });
-          close();
-        },
-        onError: (error) =>
-          errorToast({
-            line: messageReportProblem(error),
-            track: "report-dialog: toast line",
-          }),
-      },
-    );
-  };
   return (
     <Dialog
-      open={messageId !== null}
-      onOpenChange={(open) => (open ? undefined : close())}
+      track={track}
+      open={open}
+      onOpenChange={(next) => (next ? undefined : close())}
       changed={reason !== null || details !== ""}
-      busy={report.isPending}
-      title={REPORT_FORM_TITLE}
+      busy={pending}
+      title={title}
       actions={
         <>
           <DialogCancel />
           <Button
             variant="main"
             unmet={reason ? null : REPORT_REASON_NEEDED}
-            pending={report.isPending}
-            onClick={send}
+            pending={pending}
+            onClick={() => {
+              if (reason) onSend(reason, details, close);
+            }}
           >
             {REPORT_SEND_LABEL}
           </Button>
@@ -98,11 +132,12 @@ export function ReportDialog({
             onChange={setReason}
             options={REASONS}
             label={REPORT_FORM_PROMPT}
+            placeholder={REPORT_REASON_BLANK}
           />
         </Field>
         <TextArea
           value={details}
-          maxLength={CHAT_REPORT_DETAILS_MAX_LENGTH}
+          maxLength={REPORT_DETAILS_MAX_LENGTH}
           onChange={(event) => setDetails(event.target.value)}
         />
       </div>

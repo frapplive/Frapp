@@ -50,8 +50,11 @@ export interface IRushPipelineRepository {
     stages: readonly RushStageWrite[],
   ): Promise<RushStage[]>;
 
-  /** With the PNM link, for the board's `origin`. */
-  listCandidates(chapterId: string): Promise<RushCandidateTableRow[]>;
+  /** With the PNM link, for the board's `origin`. All, or only `candidateIds`. */
+  listCandidates(
+    chapterId: string,
+    candidateIds?: readonly string[],
+  ): Promise<RushCandidateTableRow[]>;
   /** One candidate's whole row, the PNM link included, or null. */
   findCandidate(
     candidateId: string,
@@ -77,7 +80,11 @@ export interface IRushPipelineRepository {
     tagIds: readonly string[],
   ): Promise<void>;
 
-  listRatings(chapterId: string): Promise<RushCandidateRating[]>;
+  /** Every candidate's, or only those of `candidateIds`. */
+  listRatings(
+    chapterId: string,
+    candidateIds?: readonly string[],
+  ): Promise<RushCandidateRating[]>;
   upsertRating(
     candidateId: string,
     chapterId: string,
@@ -85,16 +92,15 @@ export interface IRushPipelineRepository {
     rating: number,
   ): Promise<void>;
 
-  /** Every ballot in the chapter, voter ids included, for counting only. */
-  listVotes(
-    chapterId: string,
-  ): Promise<{ candidate_id: string; voter_id: string }[]>;
-
   /**
    * Every interest-form submission that has a prospect, newest first: who
-   * signed up and when, and which namesakes are offered (#5985).
+   * signed up and when, and which namesakes are offered (#5985). With
+   * `candidateIds`, only theirs, newest first for each.
    */
-  listFormSubmissions(chapterId: string): Promise<RushFormSubmission[]>;
+  listFormSubmissions(
+    chapterId: string,
+    candidateIds?: readonly string[],
+  ): Promise<RushFormSubmission[]>;
 
   /**
    * Every invite sent from a prospect, newest first, without the ones turned

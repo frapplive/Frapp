@@ -371,8 +371,7 @@ export function readAnnouncementBody(message: ChatMessage): string | null {
  * A `kind:"rush"` payload, or `null` without the candidate id, the candidate's
  * name and the adder's name. `bid_status` is always the creation-time
  * `"none"` (`RushService.create` makes every candidate with no bid): a card
- * takes the bid, the vote count and the viewer's vote from the candidate
- * itself, never from this. `stage` defaults to `"new"`.
+ * takes the bid from the candidate itself, never from this. `stage` defaults to `"new"`.
  */
 export function readRushPayload(message: ChatMessage): RushPayload | null {
   const r = recordOf(message);

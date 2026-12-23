@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import {
   CHECKOUT_RETURN_WORDS,
   readCheckoutOutcome,
@@ -197,7 +197,7 @@ function PlanRow({
               />
             }
             title={<span id="plan-panel-heading">{plan.name}</span>}
-            meta={[label, plan.meta].filter(Boolean).join(" · ")}
+            meta={plan.meta}
             trailing={
               stripeReturn.awaiting ? (
                 stripeReturn.exhausted ? (
@@ -318,15 +318,9 @@ const email = (
 
 /** How to stop paying and how to close the chapter: prose, never a button. */
 function CancelOrClose({ cancel }: { cancel: Plan["cancel"] }) {
-  let first: ReactNode = null;
+  let first: string | null = null;
   if (cancel.kind === "nothing") first = WORDS.nothingToCancel;
   else if (cancel.kind === "stripe") first = cancel.line;
-  else if (cancel.kind === "frapp")
-    first = (
-      <>
-        {WORDS.frappTurnedOn} {email}.
-      </>
-    );
   return (
     <section
       id="plan-cancel-or-close"

@@ -1,12 +1,15 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { usePathname } from "next/navigation";
+import { Suspense, type ReactNode } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useMarkNotificationScreensSeen, useMyChatTimeout } from "@repo/hooks";
 import { useGateOpen } from "@repo/hooks/kept-gate";
+import { isModuleEnabled } from "@repo/validation";
 import { useFrappUser } from "@/lib/auth/use-frapp-user";
-import { notificationScreensForPath } from "./seen-screens";
+import { notificationScreensAt } from "./seen-screens";
+import { useBidVoteLive } from "./use-bid-vote-live";
 import { usePageVisible } from "./use-page-visible";
+import { useShellAccess } from "./use-shell-access";
 import { ChatProvider } from "@/lib/chat/chat-provider";
 import { useChatRealtimeBinding } from "@/lib/chat/use-chat-realtime-binding";
 import { ChapterPresenceProvider } from "@/lib/providers/chapter-presence-provider";
@@ -25,6 +28,9 @@ import { ToastBridge } from "../root/toast-bridge";
  *   (`realtime-resilience`). One manager per browser, whichever app shows.
  * - **The bell**, re-read on each change ping for the member's
  *   notifications, as today's shell does.
+ * - **The vote on bids** (`useBidVoteLive`, #7674): one listener for every
+ *   door to it and its page, in a chapter with Recruitment on. A council
+ *   votes on no bids.
  * - **Presence**: who is online, and your own status kept in step across
  *   your tabs and devices (`ChapterPresenceProvider`), gated on the link,
  *   never on `/health` (rule 7).
@@ -70,9 +76,27 @@ function LiveBindings() {
     invalidate: [["notifications"]],
     enabled: Boolean(userId),
   });
+  const { access } = useShellAccess();
+  useBidVoteLive(
+    access.kind === "chapter" && isModuleEnabled(access.enabledModules, "rush"),
+  );
+  return (
+    <>
+      {/* Its own boundary, since it reads the query. */}
+      <Suspense fallback={null}>
+        <ReadsNotices enabled={Boolean(userId)} />
+      </Suspense>
+      <ToastBridge />
+    </>
+  );
+}
+
+/** Reads the notices about what is on screen, while the tab is showing. */
+function ReadsNotices({ enabled }: { enabled: boolean }) {
   const visible = usePageVisible();
-  useMarkNotificationScreensSeen(notificationScreensForPath(usePathname()), {
-    enabled: visible && Boolean(userId),
-  });
-  return <ToastBridge />;
+  useMarkNotificationScreensSeen(
+    notificationScreensAt(usePathname(), useSearchParams()),
+    { enabled: enabled && visible },
+  );
+  return null;
 }

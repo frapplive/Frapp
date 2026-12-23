@@ -23,7 +23,7 @@ This is the **behavior** part of the #4192 design. Three sibling designs own the
 - **Tables, columns, RLS and the permission registry's council scope:** the data-model design. Councils are `chapters` rows with `kind = 'council'`, linked to chapters through affiliation tables.
   - It follows **Paul's #4068 decision 11**: a chapter pushes data up, and a parent never reads a chapter live. Finances, chat, and a chapter's prospect notes and votes have no path up.
   - Table names below are placeholders from the [concept comment](https://github.com/pdcarlson/Frapp/issues/4192#issuecomment-6804509311): `pnms`, `pnm_interests`, `pnm_academic_records`, `rush_candidates.pnm_id`.
-  - **Needed from it:** each of those tables, plus the consent and release records, grade encryption, the widened stage and bid state, PNM attendance, a stored vote count, and the council permission scope.
+  - **Needed from it:** each of those tables, plus the consent and release records, grade encryption, the widened stage and bid state, PNM attendance, and the council permission scope.
 
 **Naming.** On the council side this file says "council", never "IFC", in keys and in data. The archetype key `ifc` already means *a fraternity that is a member of an IFC*.
 
@@ -103,7 +103,7 @@ Every rule below is checked against this week, not against one PNM and one chapt
 | The same evening | Recruitment chair | Splits the day's 40 new names among recruiters | Laptop, web | Bulk-assign owners from the list; filter by "New" and by QR label |
 | Every day | Each recruiter | Texts their 5 to 10 prospects outside Frapp, then logs "texted" in two taps | Phone | Log a contact from the candidate row in two taps, with no form to fill |
 | Event night | 2 brothers at the door | Mark 20 to 40 PNMs present as they arrive | Phone | Search the PNM roster by first name and tap; works with one hand; repeat taps are harmless |
-| Chapter meeting | Whole chapter | Talks through the `bid_ready` list and votes | Phones in the room | One-tap vote on each candidate; results only to `rush:view_results` |
+| Chapter meeting | Whole chapter | Talks through the `bid_ready` list and votes | Phones in the room | One name at a time, answered on a phone; how it's going stays hidden until the name closes ([`rush.md` § Voting on bids](rush.md#voting-on-bids)) |
 | Bid night | President or recruitment chair | Gives 10 to 20 bids outside Frapp and marks each one given | Phone or laptop | One tap on each prospect, with an undo |
 | The whole season | Council VP of Recruitment | Watches registration, verdicts and bid counts | Laptop, web | Every candidate with the form they filled out, and bids as counts per chapter ([below](#council-officers-are-also-chapter-members)) |
 
@@ -239,7 +239,7 @@ Winston deferred this ([answer 5](https://github.com/pdcarlson/Frapp/issues/4192
 
 ### Chapters with no school
 
-- A chapter with no school has no domain list. Its form accepts **any email**, verified by the same one-time code.
+- A chapter with no school has no domain list. Its form accepts **any email**, verified by the same one-time code. A chapter whose school has no verified email domain yet counts as one with no school, until the domain is added (#8875).
 - The PNM is matched only within that chapter, so there is no master list and no `school_members` row.
 - The PNM reaches [their own view](#the-pnms-own-view) through the link in their confirmation email. That view shows just this chapter.
 - **When the chapter later joins a school,** candidates from a school domain are linked on the PNM's next form submission or sign-in, not before.
@@ -318,7 +318,7 @@ _(Built 2026-11-24, #5977.)_ What the build does, and where it differs from the 
 - **Chapters with no school** keep no `pnms` row: the chapter's own submissions are the match (by email), and the candidate has no `pnm_id`. When the chapter joins a school, its next submission from that address links the candidate to the school-wide record.
 - **Push-up** registers the PNM for the council's open season when the chapter's link is accepted, the council verified and recruiting. With no open season, the form feeds the chapter only. Accepting the link, or opening a season, pushes the chapter's earlier form PNMs up and emails each one newly on the list. An email that doesn't go out stays owed on the PNM's interest (`push_up_email_due_at`, `push_up_email_attempts`) and a sweep every 30 minutes tries it again: six tries in all, 30 minutes, 30 minutes, 1, 2 and 4 hours apart. After the sixth it stays recorded as not sent. One whose interest was withdrawn, or whose council registration is gone or withdrawn, is dropped unsent (#5985, 2026-12-21).
 - **A hand-added namesake** is stored on the submission for the chapter to confirm, and the referrer text names a member only when exactly one matches.
-- **Confirming them** (`rush:add`, #5985, 2026-12-21): `POST /v1/rush/candidates/:id/form/namesake` folds the form-created prospect into the hand-added one (`link_interest_form_namesake`, one transaction). The hand-added row gains `pnm_id` and keeps its own owner, follow-up, stage and bid. It takes the form one's owner or follow-up where it has none, the form one's stage while its own is still a New one, and whichever last contact is later. A form prospect given a bid or joined is refused (`409 interest_form.namesake.has_bid`): that mark is undone first (`rush:bid`), never lost by a link. One who said no doesn't block it. The submissions, notes and logged contacts move to it; tags, ratings and votes move too, and where it already has one from the same tag or member, its own is kept. Then the form-created row is deleted, and every other offer of that hand-added row is cleared. `DELETE` on the same path dismisses the offer and keeps both. `POST /v1/rush/candidates/:id/form/referrer` confirms the suggested member on the newest submission (`referrer_confirmed_at`, `referrer_confirmed_by`); `DELETE` drops the match and keeps the text. Each answers `409` with `interest_form.namesake.gone` or `interest_form.referrer.gone` when there is nothing left to decide. After a link, a repeat submission updates the hand-added prospect and keeps the name a member typed. At a chapter with no school, it finds the prospect through the address's earlier submission. It offers no link again (#8496).
+- **Confirming them** (`rush:add`, #5985, 2026-12-21): `POST /v1/rush/candidates/:id/form/namesake` folds the form-created prospect into the hand-added one (`link_interest_form_namesake`, one transaction). The hand-added row gains `pnm_id` and keeps its own owner, follow-up, stage and bid. It takes the form one's owner or follow-up where it has none, the form one's stage while its own is still a New one, and whichever last contact is later. A form prospect given a bid or joined is refused (`409 interest_form.namesake.has_bid`): that mark is undone first (`rush:bid`), never lost by a link. One who said no doesn't block it. While the chapter is voting on a bid for either one, the link is refused (`409 interest_form.namesake.in_vote`, #7674) until that name has a result or the vote ends. The submissions, notes and logged contacts move to it; tags, ratings and old support votes move too, and where it already has one from the same tag or member, its own is kept. So do the results of votes on bids: when both were in one vote, a result is kept over none, and the hand-added row's over the other's. Then the form-created row is deleted, and every other offer of that hand-added row is cleared. `DELETE` on the same path dismisses the offer and keeps both. `POST /v1/rush/candidates/:id/form/referrer` confirms the suggested member on the newest submission (`referrer_confirmed_at`, `referrer_confirmed_by`); `DELETE` drops the match and keeps the text. Each answers `409` with `interest_form.namesake.gone` or `interest_form.referrer.gone` when there is nothing left to decide. After a link, a repeat submission updates the hand-added prospect and keeps the name a member typed. At a chapter with no school, it finds the prospect through the address's earlier submission. It offers no link again (#8496).
 - **On both apps** (#5985, 2026-12-21): both prospects of an offered link say "Possible duplicate" on top of their page, and carry its symbol on the board, the List, the phone's list and today's sign-ups until their work is over (the pipeline's `possible_duplicate_id`, sent on both). The board and the phone's list show one symbol a prospect, so a follow-up that is due shows first. Compare (`rush:add`, not while paid writes are held, never on one's own prospect) puts the two side by side with what a merge drops crossed out, a bid on the sign-up and the viewer's own second rating included, then offers Different people or Merge. A merge can't be undone; it opens the prospect that remains, with a note or contact half-written about the other. The member the form matched is answered in Details, beside their name: yes, or not them, which still takes back a yes. The API refuses all four answers from the member the prospect is linked to (`403`), and the first two from the member the hand-added one is. A hand-added prospect shows the form's answers once a sign-up is merged into them.
 - **The day's sign-ups card** (#5985, 2026-12-21) is a `rush_signups` message in the card channel ([`rush.md` § Settings](rush.md#settings)), written by `RushSignupsCardService`:
   - **One a day.** The day's first sign-up posts it and each later one moves its `newest_at`, which is how a card on screen knows to read again. A sign-up is a prospect's first stored submission, so sending the form again adds nothing and one who withdrew and signs up again is on the new day's card. The day is the one most of the channel's readers are in, at the time the submission was stored. A card a moderator deletes stays deleted; the next day's is posted as usual.
@@ -467,9 +467,10 @@ Chat keeps working, and the card links to the candidate's page.
 
 ### Voting
 
-- **The existing vote stays.** It's anonymous, one per member and one click: support ([`rush.md` § Voting and Bids](rush.md#voting-and-bids)). Seeing the count needs `rush:view_results` (wired by #4084, [`rush.md` § Permissions](rush.md#permissions)).
+- **The existing vote stays.** It's anonymous, one per member and one click: support. Seeing the count needs `rush:view_results` (wired by #4084, [`rush.md` § Permissions](rush.md#permissions)).
+  - _Changed in #7674 by pdcarlson, 2026-12-22:_ it is gone, count included. The chapter votes on bids instead, by its own rules ([`rush.md` § Voting on bids](rush.md#voting-on-bids)).
 - **Voting closes when the season closes.** At deletion ([§ Retention](#retention-and-deletion)), the count is first copied onto the candidate, in a column the data-model design adds. The ballots are then deleted, so the count survives, and the closed season can't be voted on again.
-- **A formal vote on bids** comes next in [#7674](https://github.com/frapplive/Frapp/issues/7674).
+  - _Changed in #7674 by pdcarlson, 2026-12-22:_ there is no count to copy. A vote on bids keeps each name's totals from the moment it is settled.
 
 ### Bids
 
@@ -479,7 +480,7 @@ Joining from an invite creates a normal membership. The candidate stays as recru
 
 ### Name lookup
 
-**Built in #5973:** the lookup's 409 ([`rush.md` § Voting and Bids](rush.md#voting-and-bids)). **The picker** came with #5985: the new web chat's box lists the matches and runs the command for the one picked, but no member reaches it until #8499 runs `/rush` in the new chat. The unique index changes to unlinked candidates only with the slice that adds `pnm_id`, since until then every candidate is unlinked and the rule is already the one below.
+**Built in #5973:** the lookup's 409 ([`rush.md` § Candidates](rush.md#candidates)). **The picker** came with #5985: the new web chat's box lists the matches and runs the command for the one picked, but no member reaches it until #8499 runs `/rush` in the new chat. The unique index changes to unlinked candidates only with the slice that adds `pnm_id`, since until then every candidate is unlinked and the rule is already the one below.
 
 Before #5973, `GET /v1/rush/candidates?name=` and `/rush vote|bid <name>` relied on names being unique in a chapter (`rush_candidates_chapter_name_key`, and `findByNameKey`'s single-row read). Form submissions can bring in two different "Jake Smith"s, so:
 
@@ -488,7 +489,7 @@ Before #5973, `GET /v1/rush/candidates?name=` and `/rush vote|bid <name>` relied
 
 ### Dashboard
 
-**Built in #5973:** the counts by stage, open, mine, needs follow-up, follow-ups due, bids given, joined, and the gated ratings and votes ([`rush.md` § Funnel](rush.md#funnel)). The rest joins with the slices that record it.
+**Built in #5973:** the counts by stage, open, mine, needs follow-up, follow-ups due, bids given, joined, and the gated ratings ([`rush.md` § Funnel](rush.md#funnel)). The rest joins with the slices that record it.
 
 The funnel [`rush.md` § Funnel](rush.md#funnel) describes. It shows:
 - counts by stage, in the chapter's order;
@@ -499,7 +500,7 @@ The funnel [`rush.md` § Funnel](rush.md#funnel) describes. It shows:
 - sources: form, QR label, event, referrer;
 - the next council date.
 
-All of it needs `rush:view`, except vote counts and rating averages, which need `rush:view_results`.
+All of it needs `rush:view`, except rating averages, which need `rush:view_results`.
 
 ### Where the chapter's settings live
 
@@ -508,6 +509,7 @@ All of it needs `rush:view`, except vote counts and rating averages, which need 
 Every chapter-side setting in this design goes on the **Recruitment module page** in Chapter settings, the one-page-per-module layout from #4073 (switch, rules that save, who can), in the settings-rows shape since #6030: a setting typed in place is a row, and a list of its own (the stages, the tags) is a row that opens its own page with a way back. Nothing here adds a second recruitment settings screen. The page holds:
 
 - the interest form: open or closed, blurb, questions, QR labels, replace form;
+- how the chapter votes on bids (built in #7674, [`rush.md` § Settings](rush.md#settings));
 - stages and their categories, tags, and the stale-days setting;
 - the recruitment contacts role and the card channel;
 - the new-member role picked when someone is invited from their prospect;
@@ -526,8 +528,9 @@ This is what each key gates in this design. Today's meaning of each key is in [`
 | `rush:add` | Add a candidate; move stages; log contacts; claim an unowned candidate; mark PNM attendance; set follow-ups; confirm a candidate↔PNM link or a referrer match. **New label: "Add and work prospects"** |
 | `rush:notes` | Write notes; tag candidates |
 | `rush:read_notes` (**new**) | Read notes. On for the top two starting tiers in new chapters; opt-in for existing ones ([`rush.md` § Notes](rush.md#notes)) |
-| `rush:vote` | Vote; rate |
-| `rush:view_results` | Vote counts, rating averages |
+| `rush:vote` | Rate |
+| `rush:view_results` | Rating averages |
+| `rush:run_vote` (**new**, #7674) | Run a vote on bids, enter a result, see how many said yes and no. Only the President until the chapter grants it |
 | `rush:bid` | Mark a bid given, said no or joined, and undo a mark |
 | `rush:manage` | Open, close, edit or replace the form; QR labels; the recruitment contacts role; the card channel; the new-member role; stages, tags and the stale-days setting; assign owners; merge candidates; delete; CSV export |
 
@@ -749,7 +752,7 @@ The school reads what the council ticks for it on [its own page](#the-schools-pa
 
 **Chapter-private pipeline data**
 - **Deleted 30 days after season close:** notes, ratings, contact logs, form answers and follow-ups.
-- **Votes:** the count is first copied to the candidate ([§ Voting](#voting)), then the ballots are deleted.
+- **Votes on bids:** each settled name's totals stay, and any answers still kept are deleted ([§ Voting](#voting)).
 - **Kept:** stage, bid outcome and dates, for the chapter's own year-over-year numbers.
 
 Notes about a PNM who became a brother shouldn't follow them into membership. The default is [decision 7](#decisions-for-paul).
@@ -846,6 +849,7 @@ Each of these is on the [AGENTS.md raise-first list](../../AGENTS.md#adr-discipl
 5. **Council billing. Decided: free for our IFC's pilot, priced later.** Winston says someone on the IFC pays; the price is set after the pilot. The SMS phase would add a cost.
 6. **Revisiting [#4068 decision 12](rush.md#permissions). Decided: no further tightening.**
    - Every member keeps today's vote and bid by default; chapters tighten it themselves.
+     - _Changed in #7674 by pdcarlson, 2026-12-22:_ that vote is gone. A chapter picks the roles that vote on bids, its Actives until it does, and only the President runs a vote until the chapter grants `rush:run_vote` ([`rush.md` § Voting on bids](rush.md#voting-on-bids)).
    - The one change is that a recorded acceptance waits for the PNM or a holder of `rush:manage` to confirm it ([§ Bids](#bids)), because its effects reach other chapters.
      - _Changed in #8823 by pdcarlson, 2026-12-22:_ there is no recorded acceptance any more. A holder of `rush:bid` marks someone joined, and can undo it ([`rush.md` § Bids](rush.md#bids)).
    - `rush:read_notes` follows decision 9's defaults ([`rush.md` § Notes](rush.md#notes)).

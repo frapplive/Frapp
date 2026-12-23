@@ -5,7 +5,10 @@ import {
   DIRECTORY_MIN_QUERY_LENGTH,
   useChapterDirectorySearch,
   useDebouncedValue,
+  useStartStepFailed,
+  useStartStepReached,
   type ChapterDirectoryResult,
+  type RecordStartStep,
 } from "@repo/hooks";
 import {
   choiceByHand,
@@ -17,6 +20,7 @@ import {
 import { ARCHETYPES } from "@repo/org-archetypes";
 import { timing } from "@repo/theme/tokens";
 import { FOUND_WORDS } from "@repo/validation";
+import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../../ui/button";
 import { cn } from "../../ui/cn";
 import { Face } from "../../ui/face";
@@ -42,21 +46,34 @@ const KIND_OPTIONS: readonly PickerOption<string>[] = Object.values(
  * row already on Frapp leads to joining it, never to founding a second
  * copy (#6562); "Not listed" describes the chapter by hand, which lands on
  * the same colour step.
+ *
+ * Two steps of the start funnel (#8874): the search with its on-Frapp panel
+ * is `find-chapter`, which that panel is a failure of, and the form is
+ * `describe-chapter`.
  */
 export function FindStep({
   previous,
+  record,
   onChoose,
 }: {
   /** The choice before this one, so a row picked over it undoes what it set. */
   previous: FoundingChoice | null;
+  record: RecordStartStep;
   onChoose: (choice: FoundingChoice) => void;
 }) {
   const [mode, setMode] = useState<Mode>({ kind: "search" });
   const [query, setQuery] = useState("");
+  useStartStepReached(record, {
+    step: mode.kind === "by-hand" ? "describe-chapter" : "find-chapter",
+  });
 
   if (mode.kind === "on-frapp") {
     return (
-      <OnFrappPanel row={mode.row} onBack={() => setMode({ kind: "search" })} />
+      <OnFrappPanel
+        row={mode.row}
+        onBack={() => setMode({ kind: "search" })}
+        record={record}
+      />
     );
   }
   if (mode.kind === "by-hand") {
@@ -64,7 +81,10 @@ export function FindStep({
       <ByHandForm
         seed={query.trim()}
         onBack={() => setMode({ kind: "search" })}
-        onNext={onChoose}
+        onNext={(choice) => {
+          record({ step: "describe-chapter", outcome: "finished" });
+          onChoose(choice);
+        }}
       />
     );
   }
@@ -83,13 +103,33 @@ export function FindStep({
         <>
           <SearchResults
             query={query}
+            record={record}
             onQuery={setQuery}
-            onRow={(row) =>
-              row.on_frapp
-                ? setMode({ kind: "on-frapp", row })
-                : onChoose(choiceFromDirectoryRow(row, previous))
-            }
-            onNotListed={() => setMode({ kind: "by-hand" })}
+            onRow={(row) => {
+              if (row.on_frapp) {
+                record({
+                  step: "find-chapter",
+                  outcome: "failed",
+                  reason: "already_on_frapp",
+                });
+                setMode({ kind: "on-frapp", row });
+                return;
+              }
+              record({
+                step: "find-chapter",
+                outcome: "finished",
+                how: "directory",
+              });
+              onChoose(choiceFromDirectoryRow(row, previous));
+            }}
+            onNotListed={() => {
+              record({
+                step: "find-chapter",
+                outcome: "finished",
+                how: "by-hand",
+              });
+              setMode({ kind: "by-hand" });
+            }}
           />
         </>
       }
@@ -106,11 +146,13 @@ export function FindStep({
  */
 function SearchResults({
   query,
+  record,
   onQuery,
   onRow,
   onNotListed,
 }: {
   query: string;
+  record: RecordStartStep;
   onQuery: (query: string) => void;
   onRow: (row: ChapterDirectoryResult) => void;
   onNotListed: () => void;
@@ -122,6 +164,13 @@ function SearchResults({
   const rows = Array.isArray(search.data) ? search.data : [];
   // An earlier query's answer, kept while this one's is out.
   const stale = search.isPlaceholderData && search.isFetching;
+  const { isOffline } = useNetwork();
+  useStartStepFailed(
+    record,
+    "find-chapter",
+    asked && search.isError ? search.error : null,
+    isOffline,
+  );
 
   let results: React.ReactNode = null;
   if (asked && search.isError) {
@@ -223,9 +272,11 @@ function SearchResults({
 function OnFrappPanel({
   row,
   onBack,
+  record,
 }: {
   row: ChapterDirectoryResult;
   onBack: () => void;
+  record: RecordStartStep;
 }) {
   const [pasting, setPasting] = useState(false);
   const name = directoryRowName(row);
@@ -247,7 +298,7 @@ function OnFrappPanel({
             {FOUND_WORDS.onFrappLine}
           </p>
           {pasting ? (
-            <OtherLinkForm autoFocus />
+            <OtherLinkForm autoFocus record={record} />
           ) : (
             <Button
               variant="main"

@@ -15,7 +15,7 @@ import {
 import { memberAvatarTint } from "@repo/theme/member-avatar-tint";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import { useEffect, useMemo, useRef } from "react";
-import { AskConversationHost } from "./ask/ask-conversation";
+import { AskThreadsHost } from "./ask/ask-threads";
 import { KeptShellProvider } from "./launch/kept-shell-provider";
 import { readAuthToken } from "./auth-token";
 import { readClientApp, readClientVersion } from "./client-version";
@@ -199,8 +199,8 @@ export function FrappProvider({ children }: { children: React.ReactNode }) {
             <KeptShellProvider>
               {/* Each event's type hue, read once for every row (#5311). */}
               <EventHueProvider>
-                {/* The one Ask conversation, above every place that shows it. */}
-                <AskConversationHost>{children}</AskConversationHost>
+                {/* The member's Ask threads, above every place that shows one. */}
+                <AskThreadsHost>{children}</AskThreadsHost>
               </EventHueProvider>
             </KeptShellProvider>
           </PermissionPreviewProvider>

@@ -8,7 +8,7 @@
  * model); the bake-off
  * (#4311) puts real providers behind the same contract.
  *
- * Threat model: `docs/security/ai-prompt-injection.md`
+ * Threat model: `frapp-internal/security/ai-injection.mdx`
  * Spec: `spec/architecture/README.md` §13 (AI Corpus Architecture) → Evals
  */
 

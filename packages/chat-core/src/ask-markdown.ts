@@ -48,7 +48,7 @@ import { flattenMessageMarkdown } from "./reply-preview";
  *   over chapter documents and messages any member can write, so a planted
  *   `[the dues page](url)` would be a link in Frapp's own voice whose address
  *   the reader can't see, and one that carries the asker's data out in its
- *   query string (`docs/security/ai-prompt-injection.md`). So no address the
+ *   query string (`frapp-internal/security/ai-injection.mdx`). So no address the
  *   model wrote is a link. The server lists the ones that stand word for word
  *   in a source the answer cites (`AskAnswer.links`), and each of those
  *   becomes a `span` the client draws as a pill with the name the server

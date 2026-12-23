@@ -80,6 +80,30 @@ describe("Row", () => {
   });
 });
 
+describe("Row's under", () => {
+  it("puts its controls in the title's own column, not under the face (#7674)", () => {
+    render(
+      <Group>
+        <Row
+          lead={<span>Face</span>}
+          title="Owen"
+          trailing={<span>4.5</span>}
+          under={<button>Yes</button>}
+        />
+      </Group>,
+    );
+    const owen = screen.getByRole("listitem");
+    // Beside the face is one column: the title's line, then the controls.
+    const [face, column] = owen.children;
+    expect(face).toHaveTextContent("Face");
+    expect(owen.children).toHaveLength(2);
+    expect([...column!.children].map((line) => line.textContent)).toEqual([
+      "Owen4.5",
+      "Yes",
+    ]);
+  });
+});
+
 describe("RadioGroup and RadioRow", () => {
   it("is one named radio group of rows, each radio named by its title and described by its line", () => {
     render(<Which />);
@@ -150,6 +174,32 @@ describe("RadioGroup and RadioRow", () => {
     expect(onChange).toHaveBeenCalledWith("upcoming");
   });
 
+  it("holds a control in its row, whose press is its own, and keeps the check's room (#7674)", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const onTime = vi.fn();
+    const { container } = render(
+      <RadioGroup label="Start a vote" plain value="room" onChange={onChange}>
+        <RadioRow value="room" title="In the room" />
+        <RadioRow
+          value="until"
+          title="Open until"
+          control={<button onClick={onTime}>8:00 PM</button>}
+        />
+      </RadioGroup>,
+    );
+    // Neither boxed nor ruled: the popover round it is the box.
+    for (const row of screen.getAllByRole("listitem")) {
+      expect(row.className).not.toContain("fr:border-t");
+    }
+    expect(container.querySelector(".fr\\:rounded-group")).toBeNull();
+    const time = screen.getByRole("button", { name: "8:00 PM" });
+    expect(time.parentElement!.nextElementSibling).toHaveClass("fr:size-icon");
+    await user.click(time);
+    expect(onTime).toHaveBeenCalledTimes(1);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("leaves a key held with a modifier to the browser", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
@@ -169,9 +219,11 @@ describe("Row's wrap", () => {
         <Row title="Short name" href="/b" />
       </Group>,
     );
-    expect(screen.getByRole("link", { name: "Long name" }).className).toContain(
-      "line-clamp-2",
-    );
+    // On a box inside it: a button doesn't clamp its own words.
+    expect(screen.getByText("Long name").className).toContain("line-clamp-2");
+    expect(
+      screen.getByRole("link", { name: "Long name" }).className,
+    ).not.toContain("truncate");
     expect(
       screen.getByRole("link", { name: "Short name" }).className,
     ).toContain("truncate");

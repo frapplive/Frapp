@@ -10,11 +10,11 @@
 // replace it. The monitor adds a same-day signal in Sentry, which is
 // where ADR-24's pager (Discord, being built in #2505) will read from; until
 // then an issue reaches the owner only through Sentry's email rule, and
-// alert-routing.md says what is proven of that. `error` lands the moment the job
+// frapp-internal/alerts/backup-monitor.mdx says what is proven of that. `error` lands the moment the job
 // ends, a run that never starts is reported missed once `checkin_margin`
 // passes, and a run whose closing check-in never arrives (a lost runner) is
 // reported timed out after `max_runtime`. One failed night therefore raises
-// both, and docs/ops/alert-routing.md says so.
+// both, and frapp-internal/alerts/backup-monitor.mdx says so.
 //
 // ── The protocol ────────────────────────────────────────────────────────────
 // Sentry's HTTP check-in endpoint, derived from the project's DSN
@@ -40,7 +40,7 @@
 // monitoring blip. What a lost check-in costs depends on whether the monitor
 // exists yet. Once one check-in has landed, a night whose check-ins never
 // arrive is reported missed. Before that, nothing in Sentry notices, and only
-// the freshness watch above covers the job; alert-routing.md records how to
+// the freshness watch above covers the job; frapp-internal/alerts/backup-monitor.mdx records how to
 // confirm the monitor exists.
 //
 // Usage:
@@ -85,7 +85,7 @@ export const MONITORS = {
     // 11-29, not by 19:00Z on 11-30 (FRAPP-API-6), 12-01's at 03:10Z on
     // 12-02, but 12-03's at 07:54Z. Its runs check in too, so a quiet
     // monitor does not prove the dispatch fired, and a miss has other causes
-    // than a failed dispatch (docs/ops/alert-routing.md lists them). Sentry
+    // than a failed dispatch (frapp-internal/alerts/backup-monitor.mdx lists them). Sentry
     // caps the margin at 40,320 (28 days).
     checkinMarginMinutes: 180,
     maxRuntimeMinutes: 30,

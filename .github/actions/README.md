@@ -113,7 +113,7 @@ action file is not on disk yet when the runner resolves it.
   dies with `Can't find 'action.yml'` — that is the rollback path, failing exactly when it is
   reached for — and deploying a newer one silently uses *that commit's* copy of whatever the action
   pins. Call local actions from the trusted ref
-  ([`ci-cd.md` § The deploy job's trust split](../../docs/ops/deployment/ci-cd.md#the-deploy-jobs-trust-split)). A
+  (`frapp-internal/releases/deploy-job-trust.mdx`). A
   later `actions/checkout`, a first one with a `ref:`, `git switch`, `git reset --hard` and
   `git worktree` all count as moving the tree, and the guard rejects a local-action call after any
   of them. The one move back it accepts is `_deploy.yml`'s: `git checkout --force --detach

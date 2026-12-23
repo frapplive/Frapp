@@ -72,7 +72,13 @@ const list = (
 ) =>
   needsYouList({
     tasks: dueTasks(readTaskRows(tasks), "me", now),
-    read: { asks: [], reminders: [], ...read },
+    read: {
+      asks: [],
+      council_invites: [],
+      reminders: [],
+      bid_vote: null,
+      ...read,
+    },
     now,
   });
 
@@ -97,6 +103,44 @@ describe("needsYouList (#8301)", () => {
       "poll:formal",
       "poll:shirts",
     ]);
+  });
+
+  it("puts a council's invite by the day it came, above what closes later", () => {
+    const { rows } = list({
+      asks: [ask("formal"), ask("shirts", { closes_at: null })],
+      council_invites: [
+        {
+          link_id: "link-1",
+          council_name: "Interfraternity Council",
+          recruits: true,
+          created_at: at(21, 9).toISOString(),
+        },
+      ],
+      reminders: [reminder("contract")],
+    });
+    expect(rows.map((row) => row.key)).toEqual([
+      "council:link-1",
+      "reminder:contract",
+      "poll:formal",
+      "poll:shirts",
+    ]);
+    expect(rows[0]).toMatchObject({
+      kind: "council",
+      title: "Interfraternity Council",
+      detail: "Council invite",
+      day: null,
+      recruits: true,
+    });
+  });
+
+  it("draws a copy kept from before invites were served", () => {
+    const kept = { asks: [ask("formal")], reminders: [] } as unknown;
+    const { rows } = needsYouList({
+      tasks: [],
+      read: kept as NeedsYouRead,
+      now: NOW,
+    });
+    expect(rows.map((row) => row.key)).toEqual(["poll:formal"]);
   });
 
   it("says what each row is and when, the phone's line and web's day", () => {
@@ -151,6 +195,48 @@ describe("needsYouList (#8301)", () => {
     expect(list(read, [], at(22, 17)).rows).toHaveLength(0);
   });
 
+  it("says what is left in the vote on bids, and when it closes", () => {
+    const vote = {
+      vote_id: "v1",
+      mode: "until",
+      closes_at: at(22, 20).toISOString(),
+      left: 3,
+    } as const;
+    const row = (now = NOW) => list({ bid_vote: vote }, [], now).rows[0];
+    expect(row()).toEqual({
+      kind: "bid-vote",
+      key: "bid-vote:v1",
+      voteId: "v1",
+      title: "Bid vote \u00b7 3 left",
+      detail: "Closes tomorrow at 8:00 PM",
+      day: "Tomorrow",
+    });
+    expect(row(at(22, 9))?.detail).toBe("Closes today at 8:00 PM");
+    // It is due by its closing time among the rest, and leaves with it.
+    expect(
+      list({ asks: [ask("formal")], bid_vote: vote }).rows.map(
+        (each) => each.kind,
+      ),
+    ).toEqual(["poll", "bid-vote"]);
+    expect(row(at(22, 20))).toBeUndefined();
+  });
+
+  it("puts a vote happening in the room first, with nothing to count", () => {
+    const { rows } = list(
+      {
+        bid_vote: { vote_id: "v1", mode: "room", closes_at: null, left: 1 },
+      },
+      [task("agenda", { due_date: "2026-12-20" })],
+    );
+    expect(rows[0]).toMatchObject({
+      kind: "bid-vote",
+      title: "Bid vote",
+      detail: "Voting now",
+      day: "Now",
+    });
+    expect(rows).toHaveLength(2);
+  });
+
   it("holds reminders to come apart until they are due", () => {
     const read = {
       reminders: [
@@ -202,7 +288,9 @@ function setup(write: ReturnType<typeof vi.fn>) {
   const queryClient = createTestQueryClient();
   queryClient.setQueryData<NeedsYouRead>(KEY, {
     asks: [ask("formal"), ask("dinner", { kind: "headcount" })],
+    council_invites: [],
     reminders: [reminder("contract")],
+    bid_vote: null,
   });
   const wrapper = createHookWrapper({
     client: { PUT: write, DELETE: write },

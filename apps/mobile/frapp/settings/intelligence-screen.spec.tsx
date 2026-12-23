@@ -155,7 +155,7 @@ describe("the phone's Frapp Intelligence settings", () => {
     state.consent = { answer: "no" };
     await draw();
     expect(toggle().props.value).toBe(false);
-    expect(screenText(tree!)).not.toContain("Delete your History");
+    expect(screenText(tree!)).not.toContain("Delete your threads");
     await act(async () => toggle().props.onValueChange(true));
     expect(state.ensureConsent).toHaveBeenCalled();
     expect(state.notNow).not.toHaveBeenCalled();
@@ -180,29 +180,29 @@ describe("the phone's Frapp Intelligence settings", () => {
     });
   });
 
-  it("asks before deleting your History, then says how many went", async () => {
+  it("asks before deleting your threads, then says how many went", async () => {
     state.deleteAll.mockResolvedValue(3);
     await draw();
-    await press("Delete your History");
+    await press("Delete your threads");
     const said = screenText(tree!);
-    expect(said).toContain("Delete your History?");
-    expect(said).toContain("Every chat you've had with Frapp in Northfield");
+    expect(said).toContain("Delete your threads?");
+    expect(said).toContain("Every thread you've had with Frapp in Northfield");
     expect(state.deleteAll).not.toHaveBeenCalled();
     await confirmDelete();
     expect(state.deleteAll).toHaveBeenCalled();
     expect(state.toast).toHaveBeenCalledWith(
-      expect.objectContaining({ line: "Deleted 3 chats" }),
+      expect.objectContaining({ line: "Deleted 3 threads" }),
     );
   });
 
   it("says a deletion that failed", async () => {
     state.deleteAll.mockRejectedValue(new Error("500"));
     await draw();
-    await press("Delete your History");
+    await press("Delete your threads");
     await confirmDelete();
     expect(state.toast).toHaveBeenCalledWith(
       expect.objectContaining({
-        line: "Couldn't delete your History.",
+        line: "Couldn't delete your threads.",
         tone: "error",
       }),
     );
@@ -245,7 +245,7 @@ describe("the phone's Frapp Intelligence settings", () => {
     await draw();
     const said = screenText(tree!);
     expect(said).not.toContain("Your role can't change");
-    expect(said).not.toContain("Delete your History");
+    expect(said).not.toContain("Delete your threads");
   });
 
   it("says a failed read with a retry, and offline without one", async () => {

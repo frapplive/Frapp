@@ -65,7 +65,7 @@ Requires Expo Go on a device or emulator; not usable on typical headless VMs.
 Infisical `dev` holds no `EXPO_PUBLIC_*` name, by rule
 ([`ENV_REFERENCE.md` § References](./ENV_REFERENCE.md#references--framework-specific-names)), so
 write the mobile values to `apps/mobile/.env.local` first:
-[`docs/mobile/testing.md` § Provide the environment](../../mobile/testing.md#1-provide-the-environment)
+`frapp-internal/phone/run-on-device.mdx` § 1. Provide the environment
 lists them and says what a phone needs instead of `127.0.0.1`.
 
 ## Fallback without Infisical

@@ -1702,7 +1702,7 @@ describe("invite links open the app (#4002)", () => {
 });
 
 // The device pass's automated half (`.eas/workflows/device-smoke.yml`,
-// docs/mobile/testing.md § Automated flows) builds with the `e2e` profile. The
+// frapp-internal/phone/automated-flows.mdx) builds with the `e2e` profile. The
 // Maestro flows sign in with the staging smoke account and post to #general,
 // so this profile must never point at production or carry signing
 // credentials: a build from it is an emulator or simulator app only.

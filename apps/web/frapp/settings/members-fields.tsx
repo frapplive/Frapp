@@ -1,37 +1,29 @@
 "use client";
 
-import { failureLine } from "@repo/hooks/error-copy";
 import { useState } from "react";
 import {
   MEMBERS_PAGE_WORDS as WORDS,
   SETTINGS_WINDOW_WORDS,
-  useCreateCustomField,
-  useDeleteCustomField,
-  useMemberFieldOrder,
-  useUpdateCustomField,
-  type UpdateCustomFieldInput,
 } from "@repo/hooks";
 import {
+  MEMBER_FIELD_CHOICE_MAX_LENGTH,
+  MEMBER_FIELD_TYPE_OPTIONS,
+  MEMBER_FIELD_VISIBILITY_OPTIONS,
+  memberFieldChoices,
+  memberFieldMeta,
+  useDeleteMemberField,
+  useMemberFieldEditor,
+  useMemberFieldList,
+  useNewMemberField,
+} from "@repo/hooks/member-fields-view";
+import {
   CONTROL_WORDS,
-  EMPTY_FIELD_DRAFT,
   MEMBER_FIELD_LABEL_MAX_LENGTH,
   MEMBER_FIELD_TYPE_LABEL,
-  MEMBER_FIELD_TYPES,
-  MEMBER_FIELD_VISIBILITIES,
-  MEMBER_FIELD_VISIBILITY_LABEL,
   MEMBER_FIELDS_COPY,
-  addChoice,
-  createFieldBody,
-  deleteMemberFieldConfirm,
-  memberFieldFacts,
-  newFieldBlocker,
-  parseMaxLength,
-  withChoices,
-  withMaxLength,
   type ChapterCustomField,
   type CustomFieldType,
   type CustomFieldVisibility,
-  type NewFieldDraft,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
@@ -55,7 +47,7 @@ import {
   useRefuseOffline,
 } from "./members-parts";
 import { RowValue } from "./notifications-page";
-import { SavedField, SavedNumberRow, savedOrSaid } from "./saved-field";
+import { SavedField, SavedNumberRow } from "./saved-field";
 
 /** `item` for the empty field "Add a field" opens. */
 export const NEW_FIELD = "new";
@@ -87,12 +79,7 @@ export function MemberFieldsView({
   onBack: () => void;
 }) {
   const [open, setOpen] = useState<string | null>(item ?? null);
-  const order = useMemberFieldOrder((error: unknown) =>
-    errorToast({
-      line: failureLine(error, WORDS.orderFailed),
-      track: "members-fields: order failed",
-    }),
-  );
+  const order = useMemberFieldList({ errorToast });
   const remove = useDeleteField(() => setOpen(null));
 
   if (!allowed) {
@@ -108,7 +95,7 @@ export function MemberFieldsView({
   if (open === NEW_FIELD) {
     return (
       <NewField
-        existingKeys={saved.map((field) => field.key)}
+        existing={saved}
         onBack={() => setOpen(null)}
         onCreated={setOpen}
       />
@@ -207,7 +194,7 @@ function FieldList({
         key: field.id,
         label: field.label,
         title: <OpenName name={field.label} onOpen={() => onOpen(field.id)} />,
-        meta: `${memberFieldFacts(field)} · ${MEMBER_FIELD_VISIBILITY_LABEL[field.visibility]}`,
+        meta: memberFieldMeta(field),
         // Its one action is a button, not a one-item menu (#7900).
         trailing: (
           <IconButton
@@ -237,43 +224,28 @@ function FieldList({
   );
 }
 
-/** Delete, confirmed, from a row's menu or a field's "...". */
+/** Delete's question, asked from a row or from the field itself. */
 function useDeleteField(onDeleted: () => void) {
-  const del = useDeleteCustomField();
   const refuseOffline = useRefuseOffline();
-  const [asking, setAsking] = useState<ChapterCustomField | null>(null);
-  const [open, setOpen] = useState(false);
-  const words = deleteMemberFieldConfirm(asking?.label ?? "");
-  const confirm = () => {
-    if (!asking) return;
-    const field = asking;
-    setOpen(false);
-    if (refuseOffline()) return;
-    del
-      .mutateAsync(field.id)
-      .then(onDeleted)
-      .catch((error: unknown) =>
-        errorToast({
-          line: failureLine(error, WORDS.deleteFailed(field.label)),
-          track: "members-fields: delete failed",
-        }),
-      );
-  };
+  const { ask, open, close, words, confirm } = useDeleteMemberField({
+    errorToast,
+    refuseOffline,
+    onDeleted,
+  });
   return {
-    ask: (field: ChapterCustomField) => {
-      setAsking(field);
-      setOpen(true);
-    },
+    ask,
     dialog: (
       <Dialog
         track="members-fields: words title"
         open={open}
-        onOpenChange={setOpen}
+        onOpenChange={(next) => {
+          if (!next) close();
+        }}
         title={words.title}
         line={words.body}
         actions={
           <>
-            <Button variant="quiet" onClick={() => setOpen(false)}>
+            <Button variant="quiet" onClick={close}>
               {CONTROL_WORDS.cancel}
             </Button>
             <Button
@@ -290,20 +262,10 @@ function useDeleteField(onDeleted: () => void) {
   };
 }
 
-const TYPE_OPTIONS = MEMBER_FIELD_TYPES.map((type) => ({
-  value: type,
-  label: MEMBER_FIELD_TYPE_LABEL[type],
-}));
-
-const VISIBILITY_OPTIONS = MEMBER_FIELD_VISIBILITIES.map((visibility) => ({
-  value: visibility,
-  label: MEMBER_FIELD_VISIBILITY_LABEL[visibility],
-}));
-
 /**
  * One field: its name, then what it asks and who sees it, each saved the
  * moment it changes. The type is fixed once made, since the API can't
- * change it. Delete is the header's "...", red and last.
+ * change it. Delete is a button in the header, and asks first.
  */
 function FieldEditor({
   field,
@@ -312,24 +274,13 @@ function FieldEditor({
   field: ChapterCustomField;
   onDelete: () => void;
 }) {
-  const update = useUpdateCustomField();
   const refuseOffline = useRefuseOffline();
   const { isOffline } = useNetwork();
-  const save = (body: UpdateCustomFieldInput, failed: string) => {
-    if (refuseOffline()) return;
-    update.mutateAsync({ id: field.id, body }).catch((error: unknown) =>
-      errorToast({
-        line: failureLine(error, failed),
-        track: "members-fields: failed",
-      }),
-    );
-  };
-  // What a field that saves on its own sends: it says its own failure.
-  const saveText = (body: UpdateCustomFieldInput, failed: string) =>
-    isOffline
-      ? Promise.resolve(WORDS.offline)
-      : savedOrSaid(() => update.mutateAsync({ id: field.id, body }), failed);
-  const changeFailed = WORDS.changeFailed(field.label);
+  const edit = useMemberFieldEditor(field, {
+    errorToast,
+    refuseOffline,
+    isOffline,
+  });
   return (
     <div className="fr:flex fr:flex-col fr:gap-4">
       <SectionHeader
@@ -350,7 +301,7 @@ function FieldEditor({
         maxLength={MEMBER_FIELD_LABEL_MAX_LENGTH}
         required
         disabled={isOffline}
-        onSave={(label) => saveText({ label }, WORDS.renameFailed(field.label))}
+        onSave={edit.rename}
       />
       <Group>
         <Row
@@ -367,9 +318,9 @@ function FieldEditor({
               align="end"
               label={MEMBER_FIELDS_COPY.visibleTo}
               value={field.visibility}
-              options={VISIBILITY_OPTIONS}
+              options={MEMBER_FIELD_VISIBILITY_OPTIONS}
               disabled={isOffline}
-              onChange={(visibility) => save({ visibility }, changeFailed)}
+              onChange={edit.setVisibility}
             />
           }
         />
@@ -377,51 +328,32 @@ function FieldEditor({
           label={MEMBER_FIELDS_COPY.required}
           checked={field.required}
           disabled={isOffline}
-          onChange={(required) => save({ required }, changeFailed)}
+          onChange={edit.setRequired}
         />
         <SwitchRow
           label={MEMBER_FIELDS_COPY.sensitive}
           checked={field.sensitive}
           disabled={isOffline}
-          onChange={(sensitive) => save({ sensitive }, changeFailed)}
+          onChange={edit.setSensitive}
         />
         {field.type === "text" ? (
           <SavedNumberRow
             size="compact"
             title={MEMBER_FIELDS_COPY.maxLength}
-            value={String(field.options?.max_length ?? "")}
+            value={edit.maxLength}
             placeholder={MEMBER_FIELDS_COPY.noLimit}
-            check={(next) =>
-              parseMaxLength(next) === undefined
-                ? MEMBER_FIELDS_COPY.maxLengthFloor
-                : null
-            }
+            check={edit.checkMaxLength}
             disabled={isOffline}
-            onSave={(next) =>
-              saveText(
-                {
-                  options: withMaxLength(
-                    field.options,
-                    parseMaxLength(next) ?? null,
-                  ),
-                },
-                changeFailed,
-              )
-            }
+            onSave={edit.saveMaxLength}
           />
         ) : null}
       </Group>
       {field.type === "select" ? (
         <OptionsList
-          choices={field.options?.choices ?? []}
+          choices={edit.choices}
           keepOne
           disabled={isOffline}
-          onChange={(next) =>
-            save(
-              { options: withChoices(field.options, next) },
-              WORDS.optionsFailed,
-            )
-          }
+          onChange={edit.setChoices}
         />
       ) : null}
     </div>
@@ -478,7 +410,7 @@ function LengthField({
 
 /**
  * A pick-one field's options: one row each, dragged into order, removed
- * from its menu, and "Add an option" last. Each change saves the whole
+ * with its button, and "Add an option" last. Each change saves the whole
  * list, which the API takes in place of the old one; a made field keeps at
  * least one, since a pick-one field must offer one.
  */
@@ -493,53 +425,40 @@ function OptionsList({
   disabled: boolean;
   onChange: (next: string[]) => void;
 }) {
+  const list = memberFieldChoices({ choices, keepOne, disabled, onChange });
   return (
     <section className="fr:flex fr:flex-col fr:gap-1">
       <SectionHeader title={MEMBER_FIELDS_COPY.options} />
       <Sortable
         label={MEMBER_FIELDS_COPY.options}
-        movable={!disabled && choices.length > 1}
+        movable={list.movable}
         gripSpace
-        onMove={(from, to) => {
-          const next = [...choices];
-          const [moved] = next.splice(from, 1);
-          if (moved === undefined) return;
-          next.splice(to, 0, moved);
-          onChange(next);
-        }}
+        onMove={list.move}
         rows={choices.map((choice) => ({
           key: choice,
           label: choice,
           title: choice,
           // The last choice of a field that keeps one has no Remove, as
           // the phone's list (#7900).
-          trailing:
-            disabled || (keepOne && choices.length <= 1) ? undefined : (
-              <IconButton
-                size="small"
-                label={WORDS.remove(choice)}
-                word={CONTROL_WORDS.remove}
-                onClick={() =>
-                  onChange(choices.filter((entry) => entry !== choice))
-                }
-              >
-                <S.close aria-hidden="true" />
-              </IconButton>
-            ),
+          trailing: list.removable ? (
+            <IconButton
+              size="small"
+              label={WORDS.remove(choice)}
+              word={CONTROL_WORDS.remove}
+              onClick={() => list.remove(choice)}
+            >
+              <S.close aria-hidden="true" />
+            </IconButton>
+          ) : undefined,
         }))}
       >
         <AddLine
           label={MEMBER_FIELDS_COPY.addOption}
           placeholder={MEMBER_FIELDS_COPY.addOption}
-          maxLength={120}
+          maxLength={MEMBER_FIELD_CHOICE_MAX_LENGTH}
           gripSpace
           disabled={disabled}
-          onAdd={(typed) => {
-            const next = addChoice(choices, typed);
-            if (next.length === choices.length) return false;
-            onChange(next);
-            return true;
-          }}
+          onAdd={list.add}
         />
       </Sortable>
     </section>
@@ -553,44 +472,24 @@ function OptionsList({
  * first.
  */
 function NewField({
-  existingKeys,
+  existing,
   onBack,
   onCreated,
 }: {
-  existingKeys: readonly string[];
+  existing: readonly ChapterCustomField[];
   onBack: () => void;
   onCreated: (id: string) => void;
 }) {
-  const create = useCreateCustomField();
   const refuseOffline = useRefuseOffline();
-  const [draft, setDraft] = useState<NewFieldDraft>(EMPTY_FIELD_DRAFT);
-  const set = (patch: Partial<NewFieldDraft>) =>
-    setDraft((current) => ({ ...current, ...patch }));
-  const missing = newFieldBlocker(draft);
-  const guard = useUnsavedGuard({
-    changed: JSON.stringify(draft) !== JSON.stringify(EMPTY_FIELD_DRAFT),
-  });
-  const submit = () => {
-    if (missing || create.isPending || refuseOffline()) return;
-    create
-      .mutateAsync(
-        createFieldBody(
-          draft,
-          existingKeys.map((key) => ({ key })),
-        ),
-      )
-      .then((made) => {
-        const id = (made as { id?: string } | undefined)?.id;
-        if (id) onCreated(id);
-        else onBack();
-      })
-      .catch((error: unknown) =>
-        errorToast({
-          line: failureLine(error, WORDS.addFieldFailed),
-          track: "members-fields: add field failed",
-        }),
-      );
-  };
+  const { draft, set, setType, missing, changed, pending, submit } =
+    useNewMemberField({
+      existing,
+      errorToast,
+      refuseOffline,
+      onCreated,
+      onUnnamed: onBack,
+    });
+  const guard = useUnsavedGuard({ changed });
   return (
     <section className="fr:flex fr:flex-col fr:gap-1">
       <BackLink
@@ -605,7 +504,7 @@ function NewField({
               variant="main"
               size="small"
               unmet={missing}
-              pending={create.isPending}
+              pending={pending}
               onClick={submit}
             >
               {MEMBER_FIELDS_COPY.createField}
@@ -636,9 +535,8 @@ function NewField({
                 align="end"
                 label={MEMBER_FIELDS_COPY.type}
                 value={draft.type}
-                options={TYPE_OPTIONS}
-                // What only the old type used goes, so it can't come back.
-                onChange={(type) => set({ type, choices: [], maxLength: "" })}
+                options={MEMBER_FIELD_TYPE_OPTIONS}
+                onChange={setType}
               />
             }
           />
@@ -651,7 +549,7 @@ function NewField({
                 align="end"
                 label={MEMBER_FIELDS_COPY.visibleTo}
                 value={draft.visibility}
-                options={VISIBILITY_OPTIONS}
+                options={MEMBER_FIELD_VISIBILITY_OPTIONS}
                 onChange={(visibility) => set({ visibility })}
               />
             }

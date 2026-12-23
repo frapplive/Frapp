@@ -40,6 +40,7 @@ import {
   schoolWrongDomainLine,
   type ConsentRun,
   type TenantKind,
+  runsRecruitment,
 } from '@repo/validation';
 import { chapterCardMarkText } from '#domain/utils/chapter-card-mark';
 import { EMAIL_PROVIDER } from '#domain/adapters/email.interface';
@@ -323,7 +324,7 @@ function isCouncil(tenant: Chapter): boolean {
 function hasForm(tenant: Chapter | null): tenant is Chapter {
   if (!tenant) return false;
   return isCouncil(tenant)
-    ? !!tenant.recruitment_model && tenant.recruitment_model !== 'none'
+    ? runsRecruitment(tenant.recruitment_model)
     : chapterTakesInterest(tenant);
 }
 
@@ -578,6 +579,13 @@ export class InterestFormService {
         code: INTEREST_FORM_REFUSAL.namesakeHasBid,
         message:
           'This prospect was given a bid or joined. Undo that before linking them.',
+      });
+    }
+    if (result.reason === 'vote_running') {
+      throw new ConflictError({
+        code: INTEREST_FORM_REFUSAL.namesakeInVote,
+        message:
+          'The chapter is voting on one of them. Link them once the vote ends.',
       });
     }
     throw namesakeGone();

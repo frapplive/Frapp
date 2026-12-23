@@ -55,7 +55,7 @@ run-name: "${{ inputs.dry_run_only == true && 'DRY RUN · ' || '' }}${{ inputs.s
 # ── An empty `sha` (#3114) ──────────────────────────────────────────────────
 # Leave `sha` empty and `validate` picks the commit with
 # `scripts/ci/resolve-deploy-sha.mjs`. Which commit it picks is
-# `docs/ops/database/promotion.md` § Production: one path, two scopes. Here,
+# `frapp-internal/database/how-migrations-ship.mdx` § Production: one path, two scopes. Here,
 # the wiring: that SHA then takes the same "Validate the commit" step a pasted
 # one does and becomes `validate`'s `sha` output, so `deploy`, `release`,
 # `mobile` and `deploy-outcome` can't tell the two modes apart. The commit is
@@ -114,7 +114,7 @@ run-name: "${{ inputs.dry_run_only == true && 'DRY RUN · ' || '' }}${{ inputs.s
 # reaching the refusal later, mid-run, with less explanation — not reaching a
 # different outcome. Recovery from either is a human act by design (decision 7:
 # `--include-all` is human-run, never set by a workflow) and is documented at
-# `docs/ops/database/drift-and-ordering.md` § `--include-all`.
+# `frapp-internal/database/include-all.mdx`.
 #
 # The case that IS a genuine gap: a non-transactional partial apply — say
 # `CREATE INDEX CONCURRENTLY` leaving objects behind with no history row. The
@@ -124,7 +124,7 @@ run-name: "${{ inputs.dry_run_only == true && 'DRY RUN · ' || '' }}${{ inputs.s
 #
 # ── The shipping job ────────────────────────────────────────────────────────
 # Migrate + deploy + verify are one job, `_deploy.yml`'s, the one staging runs
-# too (epic #2802, #2805): ci-cd.md has the order and the trust split, and
+# too (epic #2802, #2805): frapp-internal/releases/staging-deploy.mdx has the order and the trust split, and
 # production's layers are its steps named `inputs.environment ==
 # 'production'`.
 #
@@ -493,7 +493,7 @@ jobs:
   # `ota` and `app-review-seed` wait for `deploy` and `release`, and each checks for
   # itself that the commit is the latest `v*` tag.
   #
-  # The trust split (ci-cd.md § The deploy job's trust split): this job holds
+  # The trust split (frapp-internal/releases/deploy-job-trust.mdx): this job holds
   # no secret and names no environment. The script and the registry are the
   # dispatched `main`'s. The shipped commit is a second checkout whose
   # dependencies install with `--ignore-scripts`; the native check reads that
@@ -1001,7 +1001,7 @@ jobs:
             exit 1
           fi
           if [ "$DEPLOY_RESULT" != "success" ]; then
-            echo "::error::Production deploy did not succeed ($DEPLOY_RESULT). Read the failing step above; if migrations were applied, docs/ops/db-rollback-playbook.md owns recovery."
+            echo "::error::Production deploy did not succeed ($DEPLOY_RESULT). Read the failing step above; if migrations were applied, frapp-internal/database/when-to-roll-back.mdx owns recovery."
             exit 1
           fi
 

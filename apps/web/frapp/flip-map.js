@@ -113,7 +113,9 @@ export const WEB_FLIP_MAP = Object.freeze({
   // School and council is Chapter profile's page of that name (#7712).
   "/affiliations": redirect("/settings/chapter/profile?view=type"),
   "/alumni": redirect("/members?tab=alumni"),
-  "/ask": HOME,
+  // Frapp Intelligence opens beside the page and has no address of its own
+  // (#8548).
+  "/ask": redirect(FIRST_PAGE),
   // Backwork is Resources' Backwork view; the old panels go to theirs
   // (#7713): clean-up to the view's own, and the single-file Upload to the
   // bulk upload, which takes any document (#7835).

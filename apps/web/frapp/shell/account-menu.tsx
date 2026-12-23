@@ -5,7 +5,11 @@ import { useCurrentUser, useMemberAvatarPaint } from "@repo/hooks";
 import { useKeptShell, useWhileOut } from "@repo/hooks/kept-shell";
 import { MEMBER_STATUS_LABEL } from "@repo/hooks/member-status";
 import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
-import { SHELL_WORDS, TERMS_PROMPT_COPY } from "@repo/validation";
+import {
+  SHELL_WORDS,
+  SUGGESTION_WORDS,
+  TERMS_PROMPT_COPY,
+} from "@repo/validation";
 import { signOutCurrentSession } from "@/lib/auth/session";
 import { useWhatsNewUnread } from "@/lib/whats-new-unread";
 import { StatusDialog } from "../profile/status-dialog";
@@ -21,6 +25,7 @@ import { UnreadDot } from "./count";
 import { ownStatusEntries, useOwnStatus } from "./own-status";
 import { PAGE_PATHS } from "./pages";
 import { usePrefetchPages } from "./use-prefetch-pages";
+import { useShellAccess } from "./use-shell-access";
 
 export const ACCOUNT_MENU_WORDS = {
   /** Under What's new while an entry waits to be read. */
@@ -36,8 +41,8 @@ const ACCOUNT_RAIL_BUTTON_CLASS =
 /**
  * Your own menu at the foot of the sidebar (R10MenuB, "yours only"): your
  * status, Set a custom status (#7898 row 8, in the words of the status
- * pill's menu on your Profile), your Profile, your Settings and Appearance, then What's new and
- * Sign out.
+ * pill's menu on your Profile), your Profile, your Settings and Appearance, then What's new,
+ * Suggestions for Frapp and Sign out.
  * The chapter's things are not here: they open from the chapter's name
  * (Paul, 2026-11-30, 11:36 AM).
  *
@@ -54,6 +59,7 @@ export function AccountMenu({
 }) {
   const { confirmDrop, dialog: dropDialog } = useConfirmDropUploads();
   const whatsNewUnread = useWhatsNewUnread();
+  const { access } = useShellAccess();
   const me = useCurrentUser();
   // Your name and face, as this browser last saw them until the read answers.
   const kept = useWhileOut(me, useKeptShell()?.me);
@@ -125,6 +131,16 @@ export function AccountMenu({
       trailing: whatsNewUnread ? <UnreadDot /> : undefined,
       onSelect: () => onOpen(PAGE_PATHS.whatsNew),
     },
+    // A council's space has no board: the API serves it to chapters (#8869).
+    ...(access.kind === "council"
+      ? []
+      : [
+          {
+            label: SUGGESTION_WORDS.door,
+            icon: <S.suggestions aria-hidden="true" />,
+            onSelect: () => onOpen(PAGE_PATHS.suggestions),
+          } satisfies MenuEntry,
+        ]),
     {
       label: SHELL_WORDS.signOut,
       icon: <S.leave aria-hidden="true" />,

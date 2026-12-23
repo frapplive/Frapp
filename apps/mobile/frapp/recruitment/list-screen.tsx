@@ -6,12 +6,16 @@ import {
   RUSH_BOARD_WORDS,
   rushProspectCounts,
   rushWorkSections,
+  useNowDate,
+  useQueryOnline,
   useRushPipeline,
   useViewerUserId,
   type RushPipelineCandidate,
 } from "@repo/hooks";
 import { onFirstTry } from "@repo/hooks/first-try";
 import { useKeptView } from "@repo/hooks/kept-view";
+import { bidVoteBanner, bidVoteLink } from "@repo/hooks/rush-bid-vote";
+import { bidReadyCandidates } from "@repo/hooks/rush-bid-vote-start";
 import { useRushEntry } from "@repo/hooks/rush-entry";
 import { useRushMarks } from "@repo/hooks/rush-marks";
 import { rushCanMarkJoined } from "@repo/hooks/rush-prospect-actions";
@@ -23,18 +27,19 @@ import {
   rushLivePicks,
   type RushFilterPicks,
 } from "@repo/hooks/rush-filter-rows";
+import { useRunningRushBidVote } from "@repo/hooks/use-rush-bid-vote";
 import { asRoute } from "@/lib/href";
 import { createStoredPreference } from "@/lib/stored-preference";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import { prospectPath, SHELL_PATHS } from "../shell/places";
+import { bidVotePath, prospectPath, SHELL_PATHS } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { size, space } from "../theme";
+import { color, size, space } from "../theme";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button, NewButton } from "../ui/button";
 import { FilterButton } from "../ui/filter-button";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
-import { Group } from "../ui/row";
+import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { ViewSwitch } from "../ui/segments";
@@ -46,7 +51,9 @@ import {
   SkeletonHeading,
   SkeletonRow,
 } from "../ui/states";
+import { Symbol } from "../ui/symbol";
 import { AddProspectSheet } from "./add-prospect-sheet";
+import { BidVoteStartSheet } from "./bid-vote-start-sheet";
 import { MARK_SAYS } from "./failed";
 import { MoveQuestion, useRecruitmentMover } from "./move-sheet";
 import { ProspectRows } from "./prospect-rows";
@@ -87,6 +94,10 @@ export function resetRecruitmentViewForTests(): void {
  * (`rush:add`), as the Summary's "Yours" is. The chair (`rush:manage`) gets
  * a third view, **Board** (`StageBoard`).
  *
+ * While the chapter votes on bids (#7674) one row over every view opens the
+ * vote, for whoever answers in it or runs votes. Whoever runs votes also has
+ * "Start a vote" in the "..." menu and at Bid ready's heading on the Board.
+ *
  * The list is three sections in the order to work them (`rushWorkSections`):
  * Due, Going quiet and On track, each saying it is empty in its own line.
  * The view picked is kept on this phone.
@@ -108,6 +119,7 @@ export function RecruitmentListScreen() {
     RUSH_NO_FILTERS,
   );
   const [adding, setAdding] = useState(false);
+  const [starting, setStarting] = useState(false);
   const mover = useRecruitmentMover();
   const today = localIsoDate(new Date());
 
@@ -185,10 +197,51 @@ export function RecruitmentListScreen() {
       : []),
   ];
 
+  const now = useNowDate();
+  const offline = !useQueryOnline();
+  const { data: held, isFetched } = useRunningRushBidVote({
+    enabled: entry.show,
+  });
+  const running = held?.vote;
+  const banner = running ? bidVoteBanner(running, now) : null;
+  const bidReady = data ? bidReadyCandidates(candidates, data.stages) : [];
+  const voteLink = data
+    ? bidVoteLink({
+        runs: access.runVote,
+        running,
+        fetched: isFetched,
+        ready: bidReady.length,
+        offline,
+      })
+    : null;
+  const openVote = (voteId: string) => nav(bidVotePath(voteId));
+  const startWhy =
+    voteLink?.opens === "start" ? (hold.hold ?? voteLink.why) : null;
+  const vote = voteLink && {
+    label: voteLink.label,
+    disabled:
+      voteLink.opens === "start" && (voteLink.disabled || startWhy !== null),
+    why: startWhy,
+    open: () =>
+      voteLink.opens === "vote" ? openVote(voteLink.voteId) : setStarting(true),
+  };
+
   const openProspect = (candidate: RushPipelineCandidate) =>
     nav(prospectPath(candidate.id));
   const more: MenuEntry[] = access.view
     ? [
+        ...(vote
+          ? [
+              {
+                label: vote.label,
+                track: "Bid vote: open from the menu",
+                icon: "vote" as const,
+                detail: vote.why ?? undefined,
+                disabled: vote.disabled,
+                onSelect: vote.open,
+              },
+            ]
+          : []),
         {
           label: RUSH_BOARD_WORDS.signups,
           icon: "checkIn",
@@ -242,6 +295,7 @@ export function RecruitmentListScreen() {
         canMove={canMove}
         staleDays={data.stale_days}
         today={today}
+        vote={vote}
         onOpen={openProspect}
         onMove={mover.request}
         onMarkJoined={(candidate) =>
@@ -322,9 +376,27 @@ export function RecruitmentListScreen() {
     >
       <View style={styles.body}>
         {/* Its place stands while the list loads, so the rows land on their bars. */}
-        {working || data === undefined ? (
-          <View style={styles.inset}>
-            <ActiveFilterChips filters={filters} />
+        {banner || working || data === undefined ? (
+          <View style={styles.top}>
+            {banner ? (
+              <Group>
+                <Row
+                  track="Bid vote: open from the top row"
+                  lead={<Symbol name="vote" tint={color.textMuted} />}
+                  title={banner.title}
+                  meta={banner.detail}
+                  trailing={
+                    <Symbol name="open" size="small" tint={color.textMuted} />
+                  }
+                  onOpen={() => openVote(banner.voteId)}
+                />
+              </Group>
+            ) : null}
+            {filterCount > 0 ? (
+              <View style={styles.inset}>
+                <ActiveFilterChips filters={filters} />
+              </View>
+            ) : null}
           </View>
         ) : null}
         {body}
@@ -333,6 +405,16 @@ export function RecruitmentListScreen() {
         <AddProspectSheet open={adding} onClose={() => setAdding(false)} />
       ) : null}
       <MoveQuestion mover={mover} />
+      {starting ? (
+        <BidVoteStartSheet
+          ready={bidReady}
+          onClose={() => setStarting(false)}
+          onStarted={(voteId) => {
+            setStarting(false);
+            openVote(voteId);
+          }}
+        />
+      ) : null}
     </Screen>
   );
 }
@@ -361,6 +443,7 @@ function ListSkeleton({ board }: { board: boolean }) {
 
 const styles = StyleSheet.create({
   body: { gap: space[4] },
+  top: { gap: space[4] },
   inset: { paddingHorizontal: size.screenInset },
   // As `StageBoard` spaces its chips.
   stages: {

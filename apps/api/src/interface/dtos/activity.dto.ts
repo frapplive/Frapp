@@ -1,6 +1,8 @@
 import { ApiProperty, getSchemaPath } from '@nestjs/swagger';
 import {
   EVENT_TIMINGS,
+  RUSH_BID_VOTE_START_MODES,
+  type RushBidVoteStartMode,
   TASK_EXTENSION_NEEDS_OFFICER,
   TASK_PROOF_KINDS,
   type TaskProofKind,
@@ -44,6 +46,7 @@ import { ChatMessageDto } from './chat.dto';
 import { TaskStatus } from '#domain/entities/task.entity';
 import { TaskGroupSummaryDto } from './task.dto';
 import type { ChannelType } from '#domain/entities/chat.entity';
+import type { RushBidVoteWaiting } from '#domain/entities/rush-bid-vote.entity';
 import {
   ACTIVITY_SECTIONS,
   ACTIVITY_WEEK_PARTS,
@@ -77,6 +80,7 @@ import type {
   NeedsYou,
   NeedsYouAsk,
 } from '../../application/services/activity-needs-you.service';
+import type { CouncilInvite } from '../../application/services/council-invites';
 import type {
   ActivityNow,
   ActivityEvent,
@@ -1685,6 +1689,49 @@ export class NeedsYouAskDto implements NeedsYouAsk {
   created_at: string;
 }
 
+export class NeedsYouCouncilInviteDto implements CouncilInvite {
+  @ApiProperty({
+    format: 'uuid',
+    description:
+      'The link `PATCH /v1/chapter/affiliations/councils/{linkId}` answers.',
+  })
+  link_id: string;
+
+  @ApiProperty()
+  council_name: string;
+
+  @ApiProperty({
+    description:
+      'Whether the council would see who fills out the chapter’s interest form, its bids given and who joins: it runs recruitment, and the chapter has a form.',
+  })
+  recruits: boolean;
+
+  @ApiProperty({ format: 'date-time' })
+  created_at: string;
+}
+
+export class NeedsYouBidVoteDto implements RushBidVoteWaiting {
+  @ApiProperty({ format: 'uuid' })
+  vote_id: string;
+
+  @ApiProperty({ enum: RUSH_BID_VOTE_START_MODES })
+  mode: RushBidVoteStartMode;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'When a day vote closes. Null for a vote in the room.',
+  })
+  closes_at: string | null;
+
+  @ApiProperty({
+    description:
+      'How many names are open that the caller may answer and hasn’t: 1 or more.',
+  })
+  left: number;
+}
+
 export class NeedsYouDto implements NeedsYou {
   @ApiProperty({
     type: [NeedsYouAskDto],
@@ -1694,11 +1741,26 @@ export class NeedsYouDto implements NeedsYou {
   asks: NeedsYouAskDto[];
 
   @ApiProperty({
+    type: [NeedsYouCouncilInviteDto],
+    description:
+      'Councils that invited this chapter and wait on its answer, newest first. Only for a caller with `chapter-config:manage`; empty for everyone else, and while the council is pending approval.',
+  })
+  council_invites: NeedsYouCouncilInviteDto[];
+
+  @ApiProperty({
     type: [ActivityReminderDto],
     description:
       'The caller’s message reminders: due ones newest first, then waiting ones soonest first.',
   })
   reminders: ActivityReminderDto[];
+
+  @ApiProperty({
+    type: NeedsYouBidVoteDto,
+    nullable: true,
+    description:
+      'The running vote on bids while names in it wait on the caller’s answer. Null otherwise, with Recruitment off, for a council, and when it could not be read.',
+  })
+  bid_vote: NeedsYouBidVoteDto | null;
 }
 
 /**

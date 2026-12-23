@@ -63,6 +63,26 @@ vi.mock("../ui/toast", async (importOriginal) => ({
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: state.offline }),
 }));
+vi.mock("@repo/hooks/members-settings", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useMemberFieldOrder: () => ({
+    read: {
+      data: state.fields,
+      isError: state.fieldsFailed,
+      error: new Error("nope"),
+      refetch: vi.fn(),
+    },
+    fields: state.fields ?? [],
+    saving: false,
+    move: state.moveField,
+  }),
+}));
+vi.mock("@repo/hooks/use-custom-fields", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(
+    await import("@repo/hooks/members-settings-fixtures")
+  ).memberFieldWriteMocks(state),
+}));
 vi.mock("@repo/hooks", async () => {
   const { membersHookMocks } =
     await import("@repo/hooks/members-settings-fixtures");
@@ -91,17 +111,6 @@ vi.mock("@repo/hooks", async () => {
         failed: false,
       }
     ),
-    useMemberFieldOrder: () => ({
-      read: {
-        data: state.fields,
-        isError: state.fieldsFailed,
-        error: new Error("nope"),
-        refetch: vi.fn(),
-      },
-      fields: state.fields ?? [],
-      saving: false,
-      move: state.moveField,
-    }),
   };
 });
 
@@ -478,6 +487,37 @@ describe("Members and invites", () => {
       });
     });
 
+    it("saves Sensitive as itself, and who can see the field", async () => {
+      render(<MembersPage context={context()} view="fields" item="f1" />);
+      await userEvent.click(screen.getByRole("switch", { name: "Sensitive" }));
+      await userEvent.click(screen.getByRole("button", { name: /Visible to/ }));
+      const other = (await screen.findAllByRole("option")).find(
+        (option) => option.getAttribute("aria-selected") !== "true",
+      )!;
+      await userEvent.click(other);
+      expect(state.updateField.mock.calls.map(([sent]) => sent)).toEqual([
+        { id: "f1", body: { sensitive: true } },
+        { id: "f1", body: { visibility: expect.any(String) } },
+      ]);
+    });
+
+    it("adds and removes a pick-one field's options", async () => {
+      state.fields![1] = {
+        ...state.fields![1],
+        type: "select",
+        options: { choices: ["S", "M"] },
+      };
+      render(<MembersPage context={context()} view="fields" item="f2" />);
+      await userEvent.type(
+        screen.getByRole("textbox", { name: "Add an option" }),
+        "L{Enter}",
+      );
+      await userEvent.click(screen.getByRole("button", { name: "Remove S" }));
+      expect(
+        state.updateField.mock.calls.map(([sent]) => sent.body.options.choices),
+      ).toEqual([["S", "M", "L"], ["M"]]);
+    });
+
     it("deletes a field only after asking", async () => {
       render(<MembersPage context={context()} view="fields" item="f2" />);
       // Delete is the field's one action: a button, not a ⋯ (#7900).
@@ -496,7 +536,13 @@ describe("Members and invites", () => {
     });
 
     it("holds Add field until the field has a name, then makes it", async () => {
-      state.createField.mockResolvedValue({ id: "f3" });
+      state.createField.mockImplementation(async () => {
+        state.fields = [
+          ...state.fields!,
+          { ...state.fields![0], id: "f3", key: "major", label: "Major" },
+        ];
+        return { id: "f3" };
+      });
       render(<MembersPage context={context()} view="fields" item="new" />);
       const add = screen.getByRole("button", { name: "Add field" });
       await userEvent.click(add);
@@ -509,6 +555,10 @@ describe("Members and invites", () => {
       expect(state.createField).toHaveBeenCalledWith(
         expect.objectContaining({ label: "Major", type: "text" }),
       );
+      // Made, it opens in the empty field's place.
+      expect(
+        await screen.findByRole("button", { name: "Delete field" }),
+      ).toBeInTheDocument();
     });
   });
 

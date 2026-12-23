@@ -39,6 +39,44 @@ const STATUS_COLOR_CLASSES: Readonly<Record<StatusSymbolName, string>> = {
   duplicate: "fr:text-warn",
 };
 
+/**
+ * The status's picture alone, in its colour, for where its word is already
+ * written beside it ("Passed" on a vote's page) or read with the row it is
+ * in. Anywhere else it is a `StatusSymbol`, which carries the word.
+ */
+export function StatusGlyph({
+  status,
+  large = false,
+}: {
+  status: StatusSymbolName;
+  /** Beside a line set larger than a row's title. */
+  large?: boolean;
+}) {
+  const className = cn(
+    "fr:shrink-0",
+    large ? "fr:size-icon-large" : "fr:size-icon",
+    STATUS_COLOR_CLASSES[status],
+  );
+  if (status === "duplicate") {
+    return <S.possibleDuplicate aria-hidden="true" className={className} />;
+  }
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <circle cx="12" cy="12" r="9" />
+      <path d={STATUS_GLYPHS[status]} />
+    </svg>
+  );
+}
+
 export function StatusSymbol({
   status,
   word,
@@ -61,29 +99,12 @@ export function StatusSymbol({
         data-status={status}
         className={cn(
           "fr:grid fr:size-status-button fr:shrink-0 fr:cursor-default fr:place-items-center fr:rounded-full fr:border-0 fr:bg-transparent fr:p-0",
-          STATUS_COLOR_CLASSES[status],
           FOCUS_CLASS,
           REACH_CLASS,
           className,
         )}
       >
-        {status === "duplicate" ? (
-          <S.possibleDuplicate aria-hidden="true" className="fr:size-icon" />
-        ) : (
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="fr:size-icon"
-          >
-            <circle cx="12" cy="12" r="9" />
-            <path d={STATUS_GLYPHS[status]} />
-          </svg>
-        )}
+        <StatusGlyph status={status} />
       </button>
     </HoverWord>
   );

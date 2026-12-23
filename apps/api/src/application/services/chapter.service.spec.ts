@@ -1,22 +1,14 @@
+jest.mock('@sentry/nestjs', () => ({
+  ...jest.requireActual<typeof import('@sentry/nestjs')>('@sentry/nestjs'),
+  captureException: jest.fn(),
+}));
+
+import * as Sentry from '@sentry/nestjs';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Logger } from '@nestjs/common';
 import { deriveChapterPalette } from '@repo/chapter-theme';
 import * as chapterTheme from '@repo/chapter-theme';
 import { CHAPTER_SEED, ChapterService } from './chapter.service';
-
-// Drives `CHAPTER_BILLING_BETA_OFF` per test, so the billing-on branch of
-// `create` runs too and turning billing back on stays a one-line change.
-let mockChapterBillingOff = true;
-jest.mock('@repo/validation', () => {
-  const actual: Record<string, unknown> =
-    jest.requireActual('@repo/validation');
-  return {
-    ...actual,
-    get CHAPTER_BILLING_BETA_OFF() {
-      return mockChapterBillingOff;
-    },
-  };
-});
 import { toChapterMemberView } from './chapter-member-view';
 import { ChapterAuditLogService } from './chapter-audit-log.service';
 import {
@@ -143,7 +135,8 @@ describe('ChapterService', () => {
     mockChapterRepo = {
       findById: jest.fn(),
       findByIds: jest.fn(),
-      findStartedAtByUserSince: jest.fn().mockResolvedValue([]),
+      findStartedByUserSince: jest.fn().mockResolvedValue([]),
+      findByDirectoryId: jest.fn().mockResolvedValue(null),
       isAnalyticsOptedOut: jest.fn(),
       findWithBirthdayChannel: jest.fn(),
       findForRecapPush: jest.fn(),
@@ -152,7 +145,8 @@ describe('ChapterService', () => {
       claimSubscriptionId: jest.fn(),
       updatePaletteIfSeedUnchanged: jest.fn(),
       findCouncilBySchoolAndType: jest.fn(),
-      deleteById: jest.fn().mockResolvedValue(undefined),
+      wasUsed: jest.fn().mockResolvedValue(false),
+      deleteUnopened: jest.fn().mockResolvedValue(true),
       applySubscriptionWebhook: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
@@ -812,10 +806,10 @@ describe('ChapterService', () => {
     });
   });
 
-  // Chapter billing is off for the beta (CHAPTER_BILLING_BETA_OFF, Paul
-  // 2026-11-15): a new chapter starts active, whatever the config carries,
-  // instead of the schema's `incomplete` that refuses every paid-ops write.
-  it('starts a new chapter active while chapter billing is off for the beta', async () => {
+  // A chapter starts in its free period (#8877), whatever the config carries,
+  // not at the schema's `incomplete`, which refuses every paid-ops write. The
+  // period itself is the database's to set, so nothing here names it.
+  it('starts a new chapter with everything working', async () => {
     const chapter = chapterFixture();
     mockChapterRepo.create.mockResolvedValue(chapter);
     mockRoleRepo.createMany.mockResolvedValueOnce(
@@ -831,32 +825,6 @@ describe('ChapterService', () => {
     expect(mockChapterRepo.create).toHaveBeenCalledWith(
       expect.objectContaining({ subscription_status: 'active' }),
     );
-  });
-
-  it('leaves a new chapter to the schema default once chapter billing is back', async () => {
-    mockChapterBillingOff = false;
-    try {
-      const chapter = chapterFixture();
-      mockChapterRepo.create.mockResolvedValue(chapter);
-      mockRoleRepo.createMany.mockResolvedValueOnce(
-        mockSystemRolesForChapter(chapter.id),
-      );
-
-      await service.create('user-1', {
-        name: 'Alpha',
-        university: 'State U',
-        config: {},
-      });
-
-      // No status at all: the column's `incomplete` default applies, and the
-      // web wizard then lands the founder on checkout (#2297).
-      expect(mockChapterRepo.create).toHaveBeenCalledWith({
-        name: 'Alpha',
-        university: 'State U',
-      });
-    } finally {
-      mockChapterBillingOff = true;
-    }
   });
 
   it('should assign creator as President on chapter creation', async () => {
@@ -892,41 +860,86 @@ describe('ChapterService', () => {
     });
   });
 
-  // #5933: a council's seed deletes its row when seeding fails, so a half-made
-  // council never holds its type at its school; a chapter's keeps the row.
+  // #5933, #8873: a half-made tenant would hold its directory row, or its
+  // council type, with nobody in it, and refuse its founder's next try.
   describe('a seed that fails after the tenant row exists', () => {
-    const failingSeed = (deleteOnFailure: boolean) => ({
-      ...CHAPTER_SEED,
-      deleteOnFailure,
-    });
+    const start = () =>
+      service.create('user-1', {
+        name: 'Alpha',
+        university: 'State U',
+        config: {},
+      });
     beforeEach(() => {
       mockChapterRepo.create.mockResolvedValue(
-        chapterFixture({ id: 'council-1', subscription_status: 'active' }),
+        chapterFixture({ id: 'half-made', subscription_status: 'active' }),
       );
-      mockRoleTierRepo.createMany.mockRejectedValue(new Error('pool down'));
+    });
+    const stopsPartway = () =>
+      mockRoleTierRepo.createMany.mockRejectedValueOnce(new Error('pool down'));
+
+    it('deletes the row and rethrows', async () => {
+      stopsPartway();
+      await expect(start()).rejects.toThrow('pool down');
+      expect(mockChapterRepo.deleteUnopened).toHaveBeenCalledWith('half-made');
     });
 
-    it('deletes the row and rethrows when the seed asks', async () => {
-      await expect(
-        service.create(
-          'user-1',
-          { name: 'RPI IFC', university: 'RPI', config: {} },
-          failingSeed(true),
-        ),
-      ).rejects.toThrow('pool down');
-      expect(mockChapterRepo.deleteById).toHaveBeenCalledWith('council-1');
+    it('still says what failed when the delete fails too', async () => {
+      stopsPartway();
+      mockChapterRepo.deleteUnopened.mockRejectedValueOnce(
+        new Error('still down'),
+      );
+      await expect(start()).rejects.toThrow('pool down');
+      expect(Sentry.captureException).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'still down' }),
+        expect.objectContaining({
+          tags: expect.objectContaining({ caught_at: 'tenant-seed-cleanup' }),
+        }),
+      );
     });
 
-    it("keeps a chapter's row, as before", async () => {
-      await expect(
-        service.create(
-          'user-1',
-          { name: 'Alpha', university: 'State U', config: {} },
-          failingSeed(false),
-        ),
-      ).rejects.toThrow('pool down');
-      expect(mockChapterRepo.deleteById).not.toHaveBeenCalled();
+    // The founder moves in last, so a tenant that refuses to be deleted is
+    // whole: only the answer to that last write was lost.
+    it('answers the tenant when its founder did get in', async () => {
+      mockRoleRepo.createMany.mockResolvedValueOnce(
+        mockSystemRolesForChapter('half-made'),
+      );
+      mockMemberRepo.create.mockRejectedValueOnce(new Error('fetch failed'));
+      mockChapterRepo.deleteUnopened.mockResolvedValueOnce(false);
+      await expect(start()).resolves.toMatchObject({ id: 'half-made' });
+      expect(Sentry.captureException).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'fetch failed' }),
+        expect.objectContaining({
+          tags: expect.objectContaining({
+            caught_at: 'tenant-seed-answer-lost',
+          }),
+        }),
+      );
     });
+  });
+
+  // A second try reads "the founder is in it" as "it is whole" (#8873).
+  it('moves the founder in last', async () => {
+    const chapter = chapterFixture({ subscription_status: 'active' });
+    mockChapterRepo.create.mockResolvedValue(chapter);
+    mockRoleRepo.createMany.mockResolvedValueOnce(
+      mockSystemRolesForChapter(chapter.id),
+    );
+    const beforeFounder = jest.fn().mockResolvedValue(undefined);
+    await service.create(
+      'user-1',
+      { name: 'Alpha', university: 'State U', config: {} },
+      { ...CHAPTER_SEED, beforeFounder },
+    );
+    expect(beforeFounder).toHaveBeenCalledWith(chapter);
+    const [membership] = mockMemberRepo.create.mock.invocationCallOrder;
+    for (const earlier of [
+      mockRoleTierRepo.createMany,
+      mockRoleRepo.createMany,
+      mockChannelRepo.createMany,
+      beforeFounder,
+    ]) {
+      expect(earlier.mock.invocationCallOrder.at(-1)).toBeLessThan(membership);
+    }
   });
 
   it('should create default channels on chapter creation', async () => {

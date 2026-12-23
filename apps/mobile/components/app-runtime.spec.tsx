@@ -28,6 +28,9 @@ vi.mock("@/lib/connection/use-connection", () => ({
 vi.mock("@/lib/notifications/use-badge-sync", () => ({
   useBadgeSyncRuntime: () => calls.push("badge"),
 }));
+vi.mock("@/lib/notifications/use-bid-vote-live", () => ({
+  useBidVoteLiveRuntime: () => calls.push("bid-vote-live"),
+}));
 vi.mock("@/lib/notifications/use-deleted-push-sweep", () => ({
   useDeletedPushSweepRuntime: () => calls.push("deleted-push-sweep"),
 }));
@@ -73,6 +76,12 @@ describe("AppRuntime", () => {
     calls.length = 0;
     renderHook(() => AppRuntime());
     expect(calls).toContain("notification-sync");
+  });
+
+  it("hears the chapter's vote on bids, on one listener (#7674)", () => {
+    calls.length = 0;
+    renderHook(() => AppRuntime());
+    expect(calls.filter((call) => call === "bid-vote-live")).toHaveLength(1);
   });
 
   it("takes pushes of messages deleted while the app was closed out of the tray (#5154)", () => {

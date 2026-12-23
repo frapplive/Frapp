@@ -41,6 +41,7 @@ import { useFailureToast } from "../ui/failure-toast";
 import { TextArea, TextField } from "../ui/field";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
+import { ProgressBar } from "../ui/progress";
 import { RadioGroup, RadioRow } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
@@ -477,11 +478,11 @@ function FormResponsesScreen({
                                 {`${choice.count} · ${percent}%`}
                               </Text>
                             </View>
-                            <View style={styles.track}>
-                              <View
-                                style={[styles.fill, { width: `${percent}%` }]}
-                              />
-                            </View>
+                            <ProgressBar
+                              testID="form-bar"
+                              share={percent / 100}
+                              fill={color.controlMark}
+                            />
                           </View>
                         );
                       })}
@@ -643,17 +644,6 @@ const styles = StyleSheet.create({
     ...text("label"),
     color: color.textMuted,
     fontVariant: ["tabular-nums"],
-  },
-  track: {
-    height: space[1],
-    borderRadius: radius.bar,
-    overflow: "hidden",
-    backgroundColor: color.fillActive,
-  },
-  fill: {
-    height: "100%",
-    borderRadius: radius.bar,
-    backgroundColor: color.controlMark,
   },
   texts: { gap: space[1] },
   textAnswer: {

@@ -128,7 +128,7 @@ interface WebhookEventRow {
  * at the same store is precisely the "API restarted / second instance"
  * scenario that the old in-process `Set` could not survive. The SQL itself is
  * verified against real Postgres — see the FRA-23 notes in
- * `docs/ops/database/promotion-log.md`.
+ * `frapp-internal/database-changes/index.mdx`.
  */
 function createWebhookEventRepo(
   store: Map<string, WebhookEventRow>,
@@ -252,7 +252,8 @@ describe('BillingService', () => {
     mockChapterRepo = {
       findById: jest.fn(),
       findByIds: jest.fn(),
-      findStartedAtByUserSince: jest.fn().mockResolvedValue([]),
+      findStartedByUserSince: jest.fn().mockResolvedValue([]),
+      findByDirectoryId: jest.fn().mockResolvedValue(null),
       isAnalyticsOptedOut: jest.fn(),
       findWithBirthdayChannel: jest.fn(),
       findForRecapPush: jest.fn(),
@@ -261,7 +262,8 @@ describe('BillingService', () => {
       claimSubscriptionId: jest.fn(),
       updatePaletteIfSeedUnchanged: jest.fn(),
       findCouncilBySchoolAndType: jest.fn(),
-      deleteById: jest.fn().mockResolvedValue(undefined),
+      wasUsed: jest.fn().mockResolvedValue(false),
+      deleteUnopened: jest.fn().mockResolvedValue(true),
       applySubscriptionWebhook: jest
         .fn()
         .mockImplementation(
@@ -374,6 +376,24 @@ describe('BillingService', () => {
         subscription_status: 'incomplete',
         stripe_customer_id: 'cus_123',
         subscription_id: null,
+        billing_start: null,
+        founding_number: null,
+        active_through: null,
+      });
+    });
+
+    it("carries a founding chapter's number and the day it is active through (#8877)", async () => {
+      mockChapterRepo.findById.mockResolvedValue({
+        ...baseChapter,
+        billing_start: 'founding',
+        founding_number: 7,
+        current_period_end: '2027-09-01T04:00:00+00:00',
+      });
+
+      expect(await service.getChapterBillingStatus('ch-1')).toMatchObject({
+        billing_start: 'founding',
+        founding_number: 7,
+        active_through: '2027-08-31',
       });
     });
 

@@ -2,6 +2,7 @@
 
 import {
   useMutation,
+  useMutationState,
   useQuery,
   useQueryClient,
   queryOptions,
@@ -678,6 +679,24 @@ export function useRushSettings(options?: { enabled?: boolean }) {
   });
 }
 
+const saveSettingsKey = (chapterId: string | null) =>
+  ["rush", chapterId, "save-settings"] as const;
+
+/**
+ * Every settings save still on its way, as one patch, or `null` for none.
+ * Saves are sent one at a time, so several can wait at once: they are laid
+ * over each other in the order they were made, and the newest pick of a
+ * setting is the one a page shows.
+ */
+export function useRushSettingsSaving(): RushSettingsPatch | null {
+  const chapterId = useActiveChapterId();
+  const waiting = useMutationState({
+    filters: { mutationKey: saveSettingsKey(chapterId), status: "pending" },
+    select: (mutation) => mutation.state.variables as RushSettingsPatch,
+  });
+  return waiting.length > 0 ? Object.assign({}, ...waiting) : null;
+}
+
 /**
  * Save the fields named, leaving the rest (`rush:manage`). The answer is the
  * whole settings, written straight into the settings read; the pipeline
@@ -689,7 +708,10 @@ export function useSaveRushSettings() {
   const queryClient = useQueryClient();
   const invalidate = useRushInvalidate();
   return useMutation({
-    mutationKey: ["rush", "save-settings"],
+    // `useRushSettingsSaving` finds the saves on their way by it.
+    mutationKey: saveSettingsKey(chapterId),
+    // One at a time, so of two quick changes the later one is what stays.
+    scope: { id: "rush-save-settings" },
     mutationFn: async (patch: RushSettingsPatch) => {
       const { data, error } = await client.PUT("/v1/rush/settings", {
         body: patch,

@@ -1,6 +1,7 @@
 "use client";
 
 import * as RadixDialog from "@radix-ui/react-dialog";
+import { matchWords } from "@repo/hooks/lit-words";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Fragment,
@@ -44,7 +45,7 @@ import { timing } from "@repo/theme/tokens";
 import { SHELL_WORDS } from "@repo/validation";
 import { goWithinPage } from "@/lib/address/address";
 import { AnalyticsContext } from "@/lib/providers/analytics-provider";
-import { lit, matchWords } from "../chat/search-pane";
+import { lit } from "../chat/search-pane";
 import { CHAT_PATH, shellPageFor } from "../shell/pages";
 import { useOpenedOver, useReturnTo } from "../shell/place-address";
 import { usePrefetchPages } from "../shell/use-prefetch-pages";

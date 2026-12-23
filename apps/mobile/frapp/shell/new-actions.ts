@@ -10,10 +10,7 @@ import {
 } from "./places";
 
 /**
- * What New starts on the phone, for the two places that list it: the plus
- * sheet's tiles (`plus-sheet.tsx`) and the Ask page's quiet buttons under its
- * field (`frapp/ask/new-actions.tsx`, 3E5, #7366). One list and one address
- * per action, so the two can't drift.
+ * What New starts on the phone: the plus sheet's tiles (`plus-sheet.tsx`).
  *
  * The actions are the app's one New list (`availableNewActions`, which web's
  * New reads too) less Host check-in (`plusSheetActions`), in the shared
