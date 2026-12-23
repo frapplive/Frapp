@@ -47,6 +47,50 @@ describe("NumberField", () => {
     expect(box).toHaveValue("12");
   });
 
+  // Hours to owe (#8758): what the box keeps is `typed`'s to say.
+  describe("a number that isn't whole", () => {
+    function Hours({ start = "", max }: { start?: string; max?: number }) {
+      const [value, setValue] = useState(start);
+      return (
+        <NumberField
+          label="How many hours"
+          typed={(text) => text.replace(/[^\d.]/g, "")}
+          min={1}
+          max={max}
+          value={value}
+          onChange={setValue}
+        />
+      );
+    }
+
+    it("keeps the point, and asks a phone for the pad that has one", async () => {
+      render(<Hours />);
+      const box = screen.getByRole("textbox");
+      await userEvent.type(box, "1a.5h");
+      expect(box).toHaveValue("1.5");
+      expect(box).toHaveAttribute("inputmode", "decimal");
+    });
+
+    it("steps by one from where it is, with no long tail", async () => {
+      render(<Hours start="2.3" />);
+      const box = screen.getByRole("textbox");
+      box.focus();
+      await userEvent.keyboard("{ArrowDown}");
+      expect(box).toHaveValue("1.3");
+    });
+
+    it("steps from a lone point to the least it takes, and never past the most", async () => {
+      render(<Hours max={500} />);
+      const box = screen.getByRole("textbox");
+      await userEvent.type(box, ".{ArrowUp}");
+      expect(box).toHaveValue("1");
+      await userEvent.clear(box);
+      // Longer than "500", which its digits must not be cut to.
+      await userEvent.type(box, "499.75{ArrowUp}");
+      expect(box).toHaveValue("500");
+    });
+  });
+
   it("steps with the arrow keys, inside min and max", async () => {
     render(<Held start="29" />);
     const box = screen.getByRole("textbox");
@@ -67,7 +111,7 @@ describe("NumberField", () => {
   });
 
   // In a form with no commit of its own, Enter is the form's, as a text
-  // field's is (the event type and study zone dialogs).
+  // field's is (the event type and study hours dialogs).
   it("leaves Enter to its form when it has no commit", async () => {
     const onSubmit = vi.fn((event: React.FormEvent) => event.preventDefault());
     render(

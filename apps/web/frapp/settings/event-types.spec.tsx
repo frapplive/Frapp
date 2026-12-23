@@ -1,12 +1,12 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   permissions: ["*"] as string[],
   types: [] as unknown[] | undefined,
   failed: false,
+  modules: {} as Record<string, boolean>,
   create: vi.fn(),
   update: vi.fn(),
   remove: vi.fn(),
@@ -30,70 +30,30 @@ vi.mock("../ui/toast", async (importOriginal) => ({
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: state.offline }),
 }));
-vi.mock("@repo/hooks", async () => {
-  const actual =
-    await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
-  const settings = await vi.importActual<
-    typeof import("@repo/hooks/event-types-settings")
-  >("@repo/hooks/event-types-settings");
-  return {
-    ...actual,
-    useEventTypesSettings: () => {
-      const types = (state.types ?? []) as never[];
-      return {
-        query: {
-          data: state.types,
-          isPending: state.types === undefined && !state.failed,
-          isError: state.failed,
-          isFetching: false,
-          error: new TypeError("Failed to fetch"),
-          refetch: vi.fn(),
-        },
-        types,
-        canManage: settings.canManageEventTypes(state.permissions),
-        full: types.length >= 30,
-      };
-    },
-    useEventTypeForm: ({
-      type,
-      types,
-      tell,
-    }: {
-      type: {
-        id: string;
-        name: string;
-        point_value: number;
-        is_mandatory: boolean;
-      } | null;
-      types: never[];
-      tell: (line: string) => void;
-    }) => {
-      const [draft, setDraft] = useState({
-        name: type?.name ?? "",
-        points: String(type?.point_value ?? 0),
-        required: type?.is_mandatory ?? false,
-      });
-      return {
-        draft,
-        set: (patch: object) => setDraft((d) => ({ ...d, ...patch })),
-        unmet: settings.eventTypeDraftUnmet(draft, type as never, types),
-        nameMax: 60,
-        saving: false,
-        deleting: false,
-        save: async () => {
-          if (type) state.update(type.id, draft);
-          else state.create(draft);
-          return true;
-        },
-        remove: async () => {
-          const ok = await state.remove(type?.id);
-          if (!ok) tell("Couldn't delete the type.");
-          return ok;
-        },
-      };
-    },
-  };
-});
+// The page's model is the real one (`@repo/hooks/event-types-settings`):
+// only its reads and writes are stood in for.
+vi.mock("@repo/hooks/use-event-types", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useEventTypes: () => ({
+    data: state.types,
+    isPending: state.types === undefined && !state.failed,
+    isError: state.failed,
+    isFetching: false,
+    error: new TypeError("Failed to fetch"),
+    refetch: vi.fn(),
+  }),
+  useCreateEventType: () => ({ mutateAsync: state.create, isPending: false }),
+  useUpdateEventType: () => ({ mutateAsync: state.update, isPending: false }),
+  useDeleteEventType: () => ({ mutateAsync: state.remove, isPending: false }),
+}));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+}));
+vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useCurrentChapter: () => ({ data: { enabled_modules: state.modules } }),
+}));
 
 import { EventTypesRow, EventTypesView } from "./event-types";
 
@@ -102,6 +62,7 @@ const social = {
   name: "Social",
   point_value: 5,
   is_mandatory: false,
+  counts_study_hours: false,
   color_key: "coral",
 };
 const meeting = {
@@ -109,6 +70,15 @@ const meeting = {
   name: "Chapter meeting",
   point_value: 0,
   is_mandatory: true,
+  counts_study_hours: false,
+  color_key: "sky",
+};
+const study = {
+  id: "t3",
+  name: "Study",
+  point_value: 1,
+  is_mandatory: false,
+  counts_study_hours: true,
   color_key: "sky",
 };
 
@@ -118,20 +88,17 @@ describe("Settings › Chapter › Calendar › Event types", () => {
     state.types = [social, meeting];
     state.failed = false;
     state.offline = false;
-    state.create.mockReset();
-    state.update.mockReset();
-    state.remove.mockReset();
+    state.modules = {};
+    state.create.mockReset().mockResolvedValue({});
+    state.update.mockReset().mockResolvedValue({});
+    state.remove.mockReset().mockResolvedValue({});
     toast.mockReset();
     pointWords.current = { point: "point", points: "points" };
   });
 
   it("says each type's points in the chapter's word, one and many (#7551)", async () => {
     pointWords.current = { point: "merit", points: "merits" };
-    state.types = [
-      social,
-      meeting,
-      { ...social, id: "t3", name: "Study", point_value: 1 },
-    ];
+    state.types = [social, meeting, { ...study, counts_study_hours: false }];
     render(<EventTypesView />);
     expect(screen.getByText("5 merits")).toBeInTheDocument();
     expect(screen.getByText("1 merit")).toBeInTheDocument();
@@ -169,9 +136,44 @@ describe("Settings › Chapter › Calendar › Event types", () => {
     );
     expect(state.create).toHaveBeenCalledWith({
       name: "Philanthropy",
-      points: "0",
-      required: true,
+      point_value: 0,
+      is_mandatory: true,
+      counts_study_hours: false,
     });
+  });
+
+  it("says which types count as study hours, and turns one on (#8758)", async () => {
+    state.types = [social, study];
+    render(<EventTypesView />);
+    expect(screen.getByText("1 point · Study hours")).toBeInTheDocument();
+    await userEvent.click(screen.getByText("Social"));
+    const dialog = screen.getByRole("dialog");
+    const counts = within(dialog).getByRole("switch", {
+      name: "Counts as study hours",
+    });
+    expect(counts).toHaveAttribute("aria-checked", "false");
+    await userEvent.click(counts);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(state.update).toHaveBeenCalledWith({
+      id: "t1",
+      body: {
+        name: "Social",
+        point_value: 5,
+        is_mandatory: false,
+        counts_study_hours: true,
+      },
+    });
+  });
+
+  it("offers no study hours in a chapter with Hours off", async () => {
+    state.modules = { hours: false };
+    render(<EventTypesView />);
+    await userEvent.click(screen.getByText("Social"));
+    expect(
+      within(screen.getByRole("dialog")).queryByRole("switch", {
+        name: "Counts as study hours",
+      }),
+    ).toBeNull();
   });
 
   it("holds a name another type has", async () => {
@@ -193,15 +195,18 @@ describe("Settings › Chapter › Calendar › Event types", () => {
     await userEvent.clear(points);
     await userEvent.type(points, "8");
     await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-    expect(state.update).toHaveBeenCalledWith("t1", {
-      name: "Social",
-      points: "8",
-      required: false,
+    expect(state.update).toHaveBeenCalledWith({
+      id: "t1",
+      body: {
+        name: "Social",
+        point_value: 8,
+        is_mandatory: false,
+        counts_study_hours: false,
+      },
     });
   });
 
   it("deletes a type only after asking", async () => {
-    state.remove.mockResolvedValue(true);
     render(<EventTypesView />);
     await userEvent.click(screen.getByText("Social"));
     const dialog = screen.getByRole("dialog");

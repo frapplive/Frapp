@@ -50,10 +50,11 @@ export function serviceEntriesFixture() {
 /**
  * The reads both Profile specs give `vi.mock("@repo/hooks")`: who you are,
  * Luke's name, your status, 164 points with two lines behind them, three
- * hours approved of a five-hour goal, and the service entries and writes
- * from `source`, read when they are called. Import it inside the mock's
- * factory (`await import(...)`), which is hoisted above the spec's own
- * imports; `viewerId` is read lazily for the same reason.
+ * hours approved of a five-hour goal, six and a half studied this semester
+ * with none owed, and the service entries and writes from `source`, read when
+ * they are called. Import it inside the mock's factory (`await import(...)`),
+ * which is hoisted above the spec's own imports; `viewerId` is read lazily
+ * for the same reason.
  */
 export function profileRecordsMocks(
   source: {
@@ -115,7 +116,13 @@ export function profileRecordsMocks(
           pending_minutes: 60,
           goal_minutes: 300,
         },
-        study: { minutes: 390, week_start: "", goal_minutes: null },
+        study: {
+          minutes: 120,
+          week_start: "",
+          goal_minutes: null,
+          semester_minutes: 390,
+          owed: null,
+        },
         unavailable: [],
       },
     }),

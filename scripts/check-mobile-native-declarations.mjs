@@ -44,6 +44,8 @@
 //    Info.plist, except a linked-only key App Store Connect demands for a
 //    linked library's API: its `linkedBy` pod must still be linked and use
 //    the symbol, and the app must never make the request its text disowns.
+//    The other exception is a `retired` one: its feature is gone, and it leaves
+//    with the next `expo.version`, the first change that may touch native inputs.
 //    `UIBackgroundModes` is exactly IOS_BACKGROUND_MODES.
 // 2. Android declarations. The app manifest declares exactly
 //    ANDROID_RUNTIME_PERMISSIONS plus ANDROID_TEMPLATE_PERMISSIONS, and marks
@@ -111,6 +113,17 @@ const RECORDER_DEVICE = "apps/mobile/lib/minutes/recorder/device.ts";
 const DICTATION_SPEECH = "apps/mobile/lib/dictation/speech.ts";
 /** Where Take photo asks for the camera, for chat and albums (#6464). */
 const CAMERA_PHOTO = { file: "apps/mobile/lib/chat/attachment-upload.ts", call: "requestCameraPermissionsAsync(" };
+/**
+ * Location: study zones asked for it, and they went in #8758. Its declarations stay while the
+ * app is on this `expo.version`, because check-mobile-native-version.mjs refuses a native change
+ * under a version the stores already have. `retiredProblems` fails the change that moves the
+ * version until they are out (#8773).
+ */
+const RETIRED_LOCATION = {
+  with: "0.20.0",
+  issue: "#8773",
+  requestCalls: ["requestForegroundPermissionsAsync(", "requestBackgroundPermissionsAsync("],
+};
 
 /**
  * Every iOS purpose string the binary ships, keyed by its Info.plist key.
@@ -130,6 +143,9 @@ const CAMERA_PHOTO = { file: "apps/mobile/lib/chat/attachment-upload.ts", call: 
  * expo-secure-store links Face ID, both declined then (Face ID still is; the
  * microphone key is now requested by the meeting recorder). So an entry is
  * added when Apple names the key, not for every symbol a library links.
+ *
+ * A `retired` entry also has `requestedBy: null`: the feature that asked is
+ * gone, and the declaration goes with the next `expo.version`.
  *
  * Plugin options that are load-bearing, which the checks below catch changing:
  *   - Four plugins write NSMicrophoneUsageDescription: expo-audio (the meeting
@@ -171,10 +187,9 @@ export const IOS_PURPOSE_STRINGS = new Map([
   [
     "NSLocationWhenInUseUsageDescription",
     {
-      // Study zones only since #8191 (2026-12-18): the new look has no
-      // member check-in and no host code (#7005).
       text: "Frapp uses your location only while you track study hours, to confirm you are inside one of your chapter's study zones.",
-      requestedBy: { file: "apps/mobile/lib/location.ts", call: "requestForegroundPermissionsAsync(" },
+      requestedBy: null,
+      retired: RETIRED_LOCATION,
     },
   ],
   [
@@ -267,8 +282,8 @@ export const ANDROID_RUNTIME_PERMISSIONS = new Map([
   ["android.permission.FOREGROUND_SERVICE", { file: RECORDER_DEVICE, call: "allowsBackgroundRecording" }],
   ["android.permission.FOREGROUND_SERVICE_MICROPHONE", { file: RECORDER_DEVICE, call: "allowsBackgroundRecording" }],
   ["android.permission.CAMERA", CAMERA_PHOTO],
-  ["android.permission.ACCESS_FINE_LOCATION", { file: "apps/mobile/lib/location.ts", call: "requestForegroundPermissionsAsync(" }],
-  ["android.permission.ACCESS_COARSE_LOCATION", { file: "apps/mobile/lib/location.ts", call: "requestForegroundPermissionsAsync(" }],
+  ["android.permission.ACCESS_FINE_LOCATION", { retired: RETIRED_LOCATION }],
+  ["android.permission.ACCESS_COARSE_LOCATION", { retired: RETIRED_LOCATION }],
 ]);
 
 /**
@@ -368,7 +383,9 @@ export function purposeStringProblems(infoPlist, roster = IOS_PURPOSE_STRINGS) {
   }
   for (const [key, entry] of roster) {
     if (shipped.includes(key)) continue;
-    if (!entry.linkedBy) {
+    if (entry.retired) {
+      problems.push(`iOS ships no ${key}: its feature is gone, so take the entry off the roster too (${entry.retired.issue})`);
+    } else if (!entry.linkedBy) {
       problems.push(
         `iOS ships no ${key}, but ${entry.requestedBy.file} requests the permission: iOS terminates an app that asks without a purpose string`,
       );
@@ -448,8 +465,8 @@ export function requesterProblems(readSource, rosters = [IOS_PURPOSE_STRINGS, AN
   const problems = [];
   for (const roster of rosters) {
     for (const [key, entry] of roster) {
-      // A linked-only purpose string has no requester; linkedApiProblems checks it.
-      if (entry.linkedBy) continue;
+      // Neither has a requester: linkedApiProblems and retiredProblems check them.
+      if (entry.linkedBy || entry.retired) continue;
       // `alsoRequestedBy`: a second surface asking for the same permission.
       for (const { file, call } of [entry.requestedBy ?? entry, ...(entry.alsoRequestedBy ?? [])]) {
         const source = readSource(file);
@@ -460,6 +477,32 @@ export function requesterProblems(readSource, rosters = [IOS_PURPOSE_STRINGS, AN
             `${key}: ${file} no longer calls ${call.replace(/\($/, "")}. If the feature is gone, drop the permission and its roster entry; if the call moved, update requestedBy`,
           );
         }
+      }
+    }
+  }
+  return problems;
+}
+
+/**
+ * Problems with the roster's retired entries, given the app's `expo.version` and its sources
+ * (`{ file, text }`). One is allowed only on the version it retired under, and only while nothing
+ * asks for the permission.
+ */
+export function retiredProblems({ version, sources }, rosters = [IOS_PURPOSE_STRINGS, ANDROID_RUNTIME_PERMISSIONS]) {
+  const problems = [];
+  for (const [key, { retired }] of rosters.flatMap((roster) => [...roster])) {
+    if (!retired) continue;
+    if (version !== retired.with) {
+      problems.push(
+        `${key}: its feature is gone and expo.version is now ${version}, so it leaves in this change: take out the package and plugin that declare it, then its roster entry (${retired.issue})`,
+      );
+    }
+    for (const { file, text } of sources) {
+      for (const call of retired.requestCalls) {
+        if (!text.includes(call) || !withoutComments(text).includes(call)) continue;
+        problems.push(
+          `${key}: ${file} calls ${call.replace(/\($/, "")}, but the roster says its feature is gone. Write a purpose for the new one and give the entry a requestedBy instead of retired`,
+        );
       }
     }
   }
@@ -566,10 +609,13 @@ export function androidPermissionProblems(
     ];
   }
   const problems = [];
-  for (const permission of runtime.keys()) {
-    if (!entries.some((entry) => entry.name === permission && !entry.remove)) {
-      problems.push(`the Android manifest doesn't declare ${permission}, which a screen requests at runtime`);
-    }
+  for (const [permission, entry] of runtime) {
+    if (entries.some(({ name, remove }) => name === permission && !remove)) continue;
+    problems.push(
+      entry.retired
+        ? `the Android manifest doesn't declare ${permission}: its feature is gone, so take the entry off the roster too (${entry.retired.issue})`
+        : `the Android manifest doesn't declare ${permission}, which a screen requests at runtime`,
+    );
   }
   const declared = [...new Set(entries.filter((entry) => !entry.remove).map((entry) => entry.name))].sort();
   const removals = [...new Set(entries.filter((entry) => entry.remove).map((entry) => entry.name))].sort();
@@ -859,6 +905,7 @@ export function main(root = process.cwd(), run = expoCli(root)) {
     );
   }
 
+  const sources = appSources(root);
   const readSource = (file) => {
     const path = join(root, file);
     return existsSync(path) ? readFileSync(path, "utf8") : null;
@@ -881,7 +928,8 @@ export function main(root = process.cwd(), run = expoCli(root)) {
       ...purposeStringProblems(modResults.ios.infoPlist),
       ...backgroundModeProblems(modResults.ios.infoPlist),
       ...requesterProblems(readSource),
-      ...linkedApiProblems({ pods, sources: appSources(root) }),
+      ...retiredProblems({ version: config.version, sources }),
+      ...linkedApiProblems({ pods, sources }),
       ...androidPermissionProblems(modResults.android.manifest),
       ...requiredReasonProblems(scanned, declared, { reactNativeCore }),
       ...swiftPackageProblems(scanned, modResults.ios.podfileProperties),

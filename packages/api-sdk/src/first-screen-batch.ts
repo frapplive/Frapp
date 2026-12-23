@@ -35,7 +35,6 @@ const SECTION_BY_PATH: Readonly<Record<string, BootstrapSection>> = {
   "/v1/gifs/availability": "gif_availability",
   "/v1/roles": "roles",
   "/v1/events": "events",
-  "/v1/geofences": "geofences",
   "/v1/documents": "documents",
   "/v1/documents/any": "documents_any",
   "/v1/members/roster": "member_roster",
@@ -142,9 +141,9 @@ const SHELL_SECTIONS: ReadonlySet<BootstrapSection> = new Set([
 
 /**
  * Reads a screen makes only once an earlier one has answered: What's new
- * once the user is known, the nav's "not set up yet" check (geofences,
- * whether any document exists) once permissions are. Fetching them with the
- * read they wait on spares the open a second bootstrap call a few hundred
+ * once the user is known, the nav's "not set up yet" check (whether any
+ * document exists) once permissions are. Fetching them with the read they
+ * wait on spares the open a second bootstrap call a few hundred
  * milliseconds later.
  *
  * The documents check is `documents_any`, not the whole `documents` list
@@ -153,7 +152,7 @@ const SHELL_SECTIONS: ReadonlySet<BootstrapSection> = new Set([
  */
 const COMPANIONS: Partial<Record<BootstrapSection, BootstrapSection[]>> = {
   user: ["whats_new"],
-  permissions: ["geofences", "documents_any"],
+  permissions: ["documents_any"],
 };
 
 /**
@@ -207,8 +206,8 @@ function stashKey(
  * Companion answers on their way, by stash key, settled once their layer has
  * answered and stashed them. A split open sends companions with the page
  * layer, while the reads that want them fire once the shell layer answers
- * (the setup checklist's geofences and documents check wait on permissions): such a
- * read waits for its companion instead of sending a batch of its own (#5049).
+ * (the setup checklist's documents check waits on permissions): such a read
+ * waits for its companion instead of sending a batch of its own (#5049).
  */
 const inFlight = new Map<string, Promise<void>>();
 
@@ -348,7 +347,7 @@ export function createFirstScreenBatchMiddleware(options: {
    * batch goes out whole, as before the split. Companions are worked out for
    * the whole batch, so none is fetched twice, and each rides the layer that
    * shares its kind: What's new with the shell, the nav's "not set up yet"
-   * reads (geofences, documents_any) with the page, so the shell's answer never
+   * read (documents_any) with the page, so the shell's answer never
    * waits on them.
    */
   const send = (batch: Batch) => {

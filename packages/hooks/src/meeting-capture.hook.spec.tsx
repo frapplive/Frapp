@@ -210,6 +210,15 @@ describe("the Minutes bar", () => {
     state.meetings = [draft("u-tess", "posted")];
     expect(renderHook(() => useMinutesBar(page("live"))).result.current).toBeNull();
   });
+
+  it("offers none at a study session, but still opens ones already started (#8758)", () => {
+    const session = { ...page("live"), studySession: true } as Ready;
+    expect(renderHook(() => useMinutesBar(session)).result.current).toBeNull();
+    state.meetings = [draft("u-me")];
+    expect(
+      renderHook(() => useMinutesBar(session)).result.current?.draftId,
+    ).toBe("m-u-me");
+  });
 });
 
 describe("notes taken while recording", () => {

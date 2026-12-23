@@ -97,11 +97,20 @@ describe("Search settings, as members type it", () => {
       .map((match) => match.hint);
     expect(hints).toContain("Chapter chat");
     expect(hints).not.toContain("Chapter chat · Chat");
-    expect(
-      search("service hours goal")
+    const hintOf = (query: string, id: string) =>
+      search(query)
         .flatMap((group) => group.matches)
-        .find((match) => match.entry.id === "service-goals")?.hint,
-    ).toBe("Points and hours · Service hours");
+        .find((match) => match.entry.id === id)?.hint;
+    expect(hintOf("service hours goal", "service-goals")).toBe(
+      "Points and hours",
+    );
+    expect(hintOf("event types", "event-types")).toBe("Calendar · Events");
+  });
+
+  it("finds who owes study hours by what an officer would call it (#8758)", () => {
+    for (const query of ["study hours", "scholarship", "who owes"]) {
+      expect(drawn(search(query))).toContain("study-hours");
+    }
   });
 });
 

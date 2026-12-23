@@ -18,6 +18,8 @@ const state = vi.hoisted(() => ({
   markAll: vi.fn(),
   setFilter: vi.fn(),
   back: vi.fn(),
+  give: vi.fn(),
+  pushed: [] as string[],
 }));
 
 vi.mock("react-native", async () => {
@@ -29,6 +31,9 @@ vi.mock("@/frapp/face-paint", () => ({
 }));
 vi.mock("expo-router", () => ({
   useRouter: () => ({ back: state.back, push: vi.fn() }),
+}));
+vi.mock("@/frapp/shell/use-shell-nav", () => ({
+  useShellNav: () => (route: string) => state.pushed.push(route),
 }));
 vi.mock("@repo/hooks/take-attendance-page", async () => {
   const actual = await vi.importActual<
@@ -48,9 +53,11 @@ vi.mock("@repo/hooks", async () => {
   };
 });
 
+import { studyMarking } from "@repo/hooks/study-marking";
 import { TAKE_ATTENDANCE_WORDS } from "@repo/hooks/take-attendance-page";
 import { AttendanceMarking } from "@/frapp/events/take-attendance";
 import { FrappUi } from "@/frapp/ui/provider";
+import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 
 type Ready = Extract<TakeAttendancePage, { status: "ready" }>;
@@ -88,6 +95,7 @@ describe("Take attendance on the phone", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     state.page = { status: "loading" };
+    state.pushed = [];
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -239,5 +247,165 @@ describe("Take attendance on the phone", () => {
     };
     await draw();
     expect(screenText(tree!)).toContain(TAKE_ATTENDANCE_WORDS.closed.not_yours);
+  });
+
+  describe("at an event that counts study hours (#8758)", () => {
+    const controls = pressByLabel(() => tree!);
+    const NOW = new Date(2027, 0, 20, 20);
+    const owes = (userId: string, done: number) => ({
+      user_id: userId,
+      display_name: userId,
+      avatar_url: null,
+      owed: {
+        kind: "weekly" as const,
+        minutes: 180,
+        due_on: null,
+        done_minutes: done,
+      },
+      sessions: [],
+    });
+    /** Two hours long; who owes only for a host who manages study hours. */
+    const hosting = ({ manages = true, thisWeek = true } = {}) =>
+      studyMarking(
+        120,
+        manages
+          ? {
+              week_start: "2027-01-17",
+              members: [owes("Caleb Rhodes", 0), owes("Marcus Hale", 112)],
+            }
+          : null,
+        thisWeek,
+        NOW,
+      );
+    const people = () => [
+      person("Ben Carver"),
+      person("Marcus Hale", "PRESENT", { minutes: 120, length: "2 hours" }),
+      person("Caleb Rhodes"),
+      person("Devin Okafor", null, {
+        line: { text: "Asked to be excused · Away", tone: "warn" },
+      }),
+    ];
+    const session = (over: Partial<Ready> = {}): Ready =>
+      takeAttendanceReadyFixture(people(), {
+        title: TAKE_ATTENDANCE_WORDS.take,
+        when: "Today, Wednesday, January 20",
+        setFilter: state.setFilter,
+        tap: state.tap,
+        markAllHere: state.markAll,
+        give: state.give,
+        study: hosting(),
+        ...over,
+      });
+
+    it("puts who owes hours first, with how far along they are, then everyone else", async () => {
+      state.page = session();
+      await draw();
+      const lines = screenText(tree!).split("\n");
+      const order = [
+        "Owe hours this week",
+        "Marcus Hale",
+        "1.8 of 3 hours",
+        "Caleb Rhodes",
+        "0 of 3 hours",
+        "Everyone else",
+        "Ben Carver",
+        "Devin Okafor",
+      ].map((line) => lines.indexOf(line));
+      expect(order.every((index) => index >= 0)).toBe(true);
+      expect([...order].sort((a, b) => a - b)).toEqual(order);
+    });
+
+    it("has no tally, no Late and no Mark all here: each mark gives hours", async () => {
+      state.page = session();
+      await draw();
+      const text = screenText(tree!);
+      expect(text).not.toContain("not marked");
+      expect(text).not.toContain("Late");
+      expect(controls.find(/^Mark all/)).toHaveLength(0);
+      await controls.press(/^Here/);
+      expect(state.setFilter).toHaveBeenCalledWith("here");
+    });
+
+    it("gives the whole session with one press on Here", async () => {
+      state.page = session();
+      await draw();
+      await controls.press("Mark Ben Carver here");
+      expect(state.give).toHaveBeenCalledWith("Ben Carver", 120);
+    });
+
+    it("changes how long, or takes it back, from the hours beside a name", async () => {
+      state.page = session();
+      await draw();
+      const hours = "Marcus Hale, 2 hours. Change how long";
+      expect(controls.find("Mark Marcus Hale here")).toHaveLength(0);
+      await controls.press(hours);
+      await controls.press("1 hour");
+      expect(state.give).toHaveBeenLastCalledWith("Marcus Hale", 60);
+      await controls.press(hours);
+      await controls.press("Not here");
+      expect(state.give).toHaveBeenLastCalledWith("Marcus Hale", null);
+    });
+
+    it("changes or clears a mark that gave no hours", async () => {
+      state.page = session({
+        shown: [
+          person("Ben Carver", "LATE"),
+          person("Devin Okafor", "EXCUSED"),
+        ],
+      });
+      await draw();
+      expect(controls.find(/^Mark .* here$/)).toHaveLength(0);
+      await controls.press("Ben Carver, Late. Change how long");
+      await controls.press("1 hour");
+      expect(state.give).toHaveBeenLastCalledWith("Ben Carver", 60);
+      await controls.press("Devin Okafor, Excused. Change how long");
+      await controls.press("Not here");
+      expect(state.give).toHaveBeenLastCalledWith("Devin Okafor", null);
+    });
+
+    it("opens the week from the heading, only for an event in this one", async () => {
+      state.page = session();
+      await draw();
+      await controls.press("See the week");
+      expect(state.pushed).toEqual([
+        expect.stringContaining("view=study-hours"),
+      ]);
+      act(() => tree!.unmount());
+      state.page = session({ study: hosting({ thisWeek: false }) });
+      await draw();
+      expect(screenText(tree!)).toContain("Owe hours that week");
+      expect(controls.find("See the week")).toHaveLength(0);
+    });
+
+    it("tells a host who doesn't manage study hours nothing about who owes", async () => {
+      state.page = session({ study: hosting({ manages: false }) });
+      await draw();
+      const text = screenText(tree!);
+      expect(text).not.toContain("Owe hours");
+      expect(text).not.toContain("of 3 hours");
+      expect(controls.find("See the week")).toHaveLength(0);
+      await controls.press("Mark Caleb Rhodes here");
+      expect(state.give).toHaveBeenCalledWith("Caleb Rhodes", 120);
+    });
+
+    it("says nobody is here yet under Here", async () => {
+      state.page = session({ filter: "here", shown: [] });
+      await draw();
+      expect(screenText(tree!)).toContain("Nobody is marked here yet.");
+    });
+
+    it("leaves someone no longer invited only Not here", async () => {
+      const gone = person("Owen Park", "PRESENT", {
+        minutes: 120,
+        length: "2 hours",
+        invited: false,
+      });
+      state.page = session({ shown: [gone] });
+      await draw();
+      await controls.press("Owen Park, 2 hours. Change how long");
+      expect(controls.find("1 hour")).toHaveLength(0);
+      await controls.press("Not here");
+      expect(state.give).toHaveBeenCalledWith("Owen Park", null);
+    });
   });
 });

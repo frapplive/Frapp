@@ -57,8 +57,8 @@ describe("Points and hours' model (3F9, #7451)", () => {
     expect(ruleProblem("0", 1, 10)).toBe("Use a whole number from 1.");
     expect(ruleProblem("11", 1, 10)).toBe("Use 10 or less.");
     expect(ruleProblem("4", 1, 10)).toBeNull();
-    expect(goalProblem("study", "")).toBeNull();
-    expect(goalProblem("study", "81")).toBe("Use 80 or less.");
+    expect(goalProblem("service", "")).toBeNull();
+    expect(goalProblem("service", "501")).toBe("Use 500 or less.");
   });
 
   it("says a goal's value in its unit, and the roles that differ", () => {
@@ -71,8 +71,8 @@ describe("Points and hours' model (3F9, #7451)", () => {
     expect(
       goalValue("service", { everyone: 1200, roles: [{}, {}] }, DEFAULT),
     ).toBe("20 hours, 2 roles differ");
-    expect(goalValue("study", { everyone: 60, roles: [] }, DEFAULT)).toBe(
-      "1 hour a week",
+    expect(goalValue("service", { everyone: 60, roles: [] }, DEFAULT)).toBe(
+      "1 hour",
     );
     expect(goalText("service", 600)).toBe("10");
     expect(goalText("points", null)).toBe("");
@@ -80,7 +80,8 @@ describe("Points and hours' model (3F9, #7451)", () => {
 
   it("maps goals to their views and back", () => {
     expect(goalView("service")).toBe("goal-service");
-    expect(goalOfView("goal-study")).toBe("study");
+    expect(goalOfView("goal-service")).toBe("service");
+    expect(goalOfView("study-hours")).toBeNull();
     expect(goalOfView("ledger")).toBeNull();
   });
 

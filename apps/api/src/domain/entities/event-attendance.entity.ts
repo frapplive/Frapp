@@ -22,6 +22,13 @@ export interface EventAttendance {
    * row read before the column, still fits.
    */
   marked_at?: string | null;
+  /**
+   * The study time a host's Here gave (#8758), in minutes. Null when the
+   * event's type counts no study hours, on a member's own check-in and on any
+   * other mark. Optional so a fixture, or a row read before the column, still
+   * fits.
+   */
+  study_minutes?: number | null;
   created_at: string;
 }
 

@@ -90,8 +90,7 @@ export type SettingsTabId =
   | "events"
   | "tasks"
   | "points"
-  | "service"
-  | "study"
+  | "hours"
   | "documents"
   | "backwork";
 
@@ -133,10 +132,10 @@ export const SETTINGS_PAGE_VIEWS = [
   "service-history",
   // #7897 row 12: pending service hours, approved or rejected here.
   "service-review",
-  "study-zones",
+  // #8758: who owes study hours, and one person's (`item`).
+  "study-hours",
   "goal-points",
   "goal-service",
-  "goal-study",
   "interest-form",
   "stages",
   "tags",
@@ -287,7 +286,6 @@ const MODULE_KEYWORDS: Readonly<Record<string, readonly string[]>> = {
   events: ["calendar", "rsvp", "attendance", "check in", "check-in"],
   points: ["leaderboard", "ledger"],
   hours: ["service", "study hours", "volunteer", "community service"],
-  geofences: ["geofence", "study", "library", "map"],
   tasks: ["todo", "to do", "assignments", "chores"],
   polls: ["vote", "voting", "survey"],
   meetings: ["minutes", "agenda", "notes", "chapter meeting"],
@@ -309,8 +307,7 @@ export const MODULE_HOMES: Readonly<Record<string, SettingHome>> = {
   events: { page: "calendar", tab: "events" },
   tasks: { page: "calendar", tab: "tasks" },
   points: { page: "points-and-hours", tab: "points" },
-  hours: { page: "points-and-hours", tab: "service" },
-  geofences: { page: "points-and-hours", tab: "study" },
+  hours: { page: "points-and-hours", tab: "hours" },
   meetings: { page: "meetings" },
   documents: { page: "resources", tab: "documents" },
   backwork: { page: "resources", tab: "backwork" },
@@ -1142,7 +1139,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Service hours rules",
     area: "chapter",
     section: "Service hours",
-    home: { page: "points-and-hours", tab: "service" },
+    home: { page: "points-and-hours", tab: "hours" },
     keywords: [
       "minutes per point",
       "hours to points",
@@ -1166,7 +1163,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Service hours goal",
     area: "chapter",
     section: "Service hours",
-    home: { page: "points-and-hours", tab: "service", view: "goal-service" },
+    home: { page: "points-and-hours", tab: "hours", view: "goal-service" },
     keywords: ["goal", "target", "requirement", "minimum", "quota"],
     requires: CONFIG,
     betaModule: "hours",
@@ -1182,39 +1179,25 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     },
   },
   {
-    id: "study-goals",
-    label: "Study hours goal",
+    id: "study-hours",
+    label: "Study hours",
     area: "chapter",
-    section: "Service hours",
-    home: { page: "points-and-hours", tab: "study", view: "goal-study" },
-    keywords: ["goal", "target", "requirement", "study hours", "weekly"],
-    requires: CONFIG,
-    betaModule: "hours",
-    web: {
-      page: "hours",
-      anchor: "settings-module-study-goals",
-      params: { page: "goal-study" },
-    },
-    phone: {
-      screen: "/module-settings",
-      params: { module: "hours", page: "goal-study" },
-      chapterOnly: true,
-    },
-  },
-  {
-    id: "study-zones",
-    label: "Study zones",
-    area: "chapter",
-    section: "Study zones",
-    home: { page: "points-and-hours", tab: "study", view: "study-zones" },
-    keywords: ["geofence", "map", "library", "study area", "location"],
+    section: "Study hours",
+    home: { page: "points-and-hours", tab: "hours", view: "study-hours" },
+    newSettingsOnly: true,
+    keywords: [
+      "who owes",
+      "required hours",
+      "weekly",
+      "scholarship",
+      "academic",
+      "probation",
+      "library",
+      "timer",
+    ],
     requires: ["geofences:manage"],
-    module: "geofences",
-    web: {
-      page: "geofences",
-      anchor: "settings-module-geofences-zones",
-      params: { page: "study-zones" },
-    },
+    module: "hours",
+    web: { page: "hours" },
   },
   {
     id: "points-rules",
@@ -1288,7 +1271,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     section: "Service hours",
     home: {
       page: "points-and-hours",
-      tab: "service",
+      tab: "hours",
       view: "service-review",
     },
     newSettingsOnly: true,
@@ -1304,7 +1287,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     section: "Service hours",
     home: {
       page: "points-and-hours",
-      tab: "service",
+      tab: "hours",
       view: "service-history",
     },
     newSettingsOnly: true,

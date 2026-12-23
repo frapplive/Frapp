@@ -34,6 +34,7 @@ import {
 } from '../decorators/feature-event.decorator';
 import {
   CurrentChapterId,
+  CurrentEnabledModules,
   CurrentUser,
 } from '../decorators/current-user.decorator';
 import {
@@ -102,6 +103,7 @@ export class EventController {
     @CurrentChapterId() chapterId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser('id') userId: string,
+    @CurrentEnabledModules() modules: Record<string, boolean> | null,
   ): Promise<EventDetailResponseDto> {
     const event = await this.eventService.findById(id, chapterId, userId);
     // Additive (#4808): whether check-in now needs the officer's code, so web
@@ -112,7 +114,7 @@ export class EventController {
       // Who may take attendance and decide excuses (#7000), from the
       // server's one rule, so the client never copies it. Never fails the
       // read either (`organizerPowers`).
-      this.eventService.organizerPowers(event, chapterId, userId),
+      this.eventService.organizerPowers(event, chapterId, userId, modules),
     ]);
     return { ...event, check_in_needs_code: checkInNeedsCode, ...powers };
   }
@@ -235,7 +237,7 @@ export class EventController {
   @ApiOperation({
     summary: 'Update an event',
     description:
-      "An `events:update` holder edits any event. Whoever made the event edits it too while they are still a member who can see it, but without `events:update` they can't change its points, whether everyone must come, the roles or people it requires, or turn on On the calendar only for an event with points or required for everyone (403 `event.requirements_officers_only`), or change or clear the channel it shows in (403 `event.shows_in_officers_only`). Once an officer has given the event (or, for `scope` series, the head or any meeting not yet begun) points or made people required, they also can't change who else is invited, On the calendar only, or a series' times (403 `event.officer_settings_locked`). Anyone else gets 403 `event.edit_not_yours`, the same for an event that isn't there or that they can't see.",
+      "An `events:update` holder edits any event. Whoever made the event edits it too while they are still a member who can see it, but without `events:update` they can't change its points, whether everyone must come, the roles or people it requires, or turn on On the calendar only for an event with points or required for everyone (403 `event.requirements_officers_only`), or change or clear the channel it shows in (403 `event.shows_in_officers_only`). Once an officer has given the event (or, for `scope` series, the head or any meeting not yet begun) points or made people required, they also can't change who else is invited, On the calendar only, or a series' times (403 `event.officer_settings_locked`). Once attendance there has given study hours, a creator who doesn't hold `geofences:manage` can't change when it starts, its type, or turn on On the calendar only (403 `event.study_hours_locked`). Anyone else gets 403 `event.edit_not_yours`, the same for an event that isn't there or that they can't see.",
   })
   async update(
     @CurrentChapterId() chapterId: string,
@@ -314,7 +316,7 @@ export class EventController {
   @ApiOperation({
     summary: 'Delete an event, or cancel a recurring series from now forward',
     description:
-      "An `events:delete` holder deletes any event, and whoever made the event deletes it while they are still a member who can see it, unless an officer gave it (or, for `scope` series, any meeting the delete removes) points or made people required (403 `event.delete_officers_only`). Anyone else gets 403 `event.delete_not_yours`, the same for an event that isn't there or that they can't see.",
+      "An `events:delete` holder deletes any event, and whoever made the event deletes it while they are still a member who can see it, unless an officer gave it (or, for `scope` series, any meeting the delete removes) points or made people required (403 `event.delete_officers_only`), or attendance there gave study hours and they don't hold `geofences:manage` (403 `event.delete_study_hours_locked`). Anyone else gets 403 `event.delete_not_yours`, the same for an event that isn't there or that they can't see.",
   })
   async delete(
     @CurrentChapterId() chapterId: string,

@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { AttendanceMarkService } from './attendance-mark.service';
 import { EventExcuseService } from './event-excuse.service';
+import { EventTypeService } from './event-type.service';
 import { RbacService } from './rbac.service';
 import { ATTENDANCE_REPOSITORY } from '#domain/repositories/attendance.repository.interface';
 import { EVENT_REPOSITORY } from '#domain/repositories/event.repository.interface';
@@ -54,9 +55,10 @@ describe('AttendanceMarkService', () => {
   let rbac: {
     memberHasAnyPermission: jest.Mock;
     getAlumniRoleId: jest.Mock;
-    findUserIdsWithPermissions: jest.Mock;
+    findUserIdsWithAnyPermissions: jest.Mock;
   };
   let excuses: { notifyDecision: jest.Mock };
+  let eventTypes: { countsStudyHours: jest.Mock };
 
   /** An event that started `startedMinutesAgo` ago and runs an hour. */
   const eventStarted = (
@@ -206,12 +208,20 @@ describe('AttendanceMarkService', () => {
       memberHasAnyPermission: jest.fn().mockResolvedValue(false),
       getAlumniRoleId: jest.fn().mockResolvedValue('role-alumni'),
       // The chapter has officers who can take any event's attendance.
-      findUserIdsWithPermissions: jest.fn().mockResolvedValue(['organizer']),
+      findUserIdsWithAnyPermissions: jest.fn().mockResolvedValue(['organizer']),
     };
     // The organizer made the event and holds events:update, as whoever makes
     // a chapter meeting worth points does.
     officerIs('organizer');
     excuses = { notifyDecision: jest.fn().mockResolvedValue(undefined) };
+    // Only an event of the Study type counts study hours.
+    eventTypes = {
+      countsStudyHours: jest
+        .fn()
+        .mockImplementation((typeId: string | null | undefined) =>
+          Promise.resolve(typeId === 'type-study'),
+        ),
+    };
 
     const module = await Test.createTestingModule({
       providers: [
@@ -223,6 +233,7 @@ describe('AttendanceMarkService', () => {
         { provide: USER_REPOSITORY, useValue: userRepo },
         { provide: RbacService, useValue: rbac },
         { provide: EventExcuseService, useValue: excuses },
+        { provide: EventTypeService, useValue: eventTypes },
       ],
     }).compile();
     service = module.get(AttendanceMarkService);
@@ -268,13 +279,13 @@ describe('AttendanceMarkService', () => {
       // Paul, 2026-12-02: "you never want an event with nobody able to take
       // attendance".
       eventRepo.findById.mockResolvedValue(chairsEvent({ point_value: 10 }));
-      rbac.findUserIdsWithPermissions.mockResolvedValue([]);
+      rbac.findUserIdsWithAnyPermissions.mockResolvedValue([]);
 
       await expect(
         service.setMark('evt-1', 'ch-1', 'ben', 'PRESENT', 'chair'),
       ).resolves.toMatchObject({ status: 'PRESENT' });
-      expect(rbac.findUserIdsWithPermissions).toHaveBeenCalledWith('ch-1', [
-        SystemPermissions.EVENTS_UPDATE,
+      expect(rbac.findUserIdsWithAnyPermissions).toHaveBeenCalledWith('ch-1', [
+        [SystemPermissions.EVENTS_UPDATE],
       ]);
       expect(attendanceRepo.setMarkAtomic).toHaveBeenCalledWith(
         expect.objectContaining({ markedBy: 'chair', pointValue: 10 }),
@@ -285,7 +296,7 @@ describe('AttendanceMarkService', () => {
       await service.setMark('evt-1', 'ch-1', 'ben', 'PRESENT', 'organizer');
       eventRepo.findById.mockResolvedValue(chairsEvent());
       await service.setMark('evt-1', 'ch-1', 'ben', 'PRESENT', 'chair');
-      expect(rbac.findUserIdsWithPermissions).not.toHaveBeenCalled();
+      expect(rbac.findUserIdsWithAnyPermissions).not.toHaveBeenCalled();
     });
 
     it("lets an events:update holder who didn't make the event", async () => {
@@ -390,6 +401,8 @@ describe('AttendanceMarkService', () => {
         // change anyone's ABSENT.
         absentWhenCleared: false,
         keepOthersAbsent: false,
+        // A chapter meeting gives no study hours.
+        studyMinutes: null,
       });
     });
 
@@ -707,8 +720,263 @@ describe('AttendanceMarkService', () => {
         marked_by_name: 'Tess Vaughn',
         marked_at: '2026-12-07T00:02:00.000Z',
         check_in_time: null,
+        study_minutes: null,
         excuse: null,
       });
+    });
+  });
+
+  // #8758: a host's mark at an event of a type that counts is the proof of an
+  // hour, so who may give one is held to the same rule as points.
+  describe('an event that gives study hours', () => {
+    /** Two hours in the library, worth no points, made by the chair. */
+    const studyEvent = (over: Partial<Event> = {}): Event => {
+      const event = chairsEvent({ event_type_id: 'type-study', ...over });
+      return {
+        ...event,
+        end_time: new Date(
+          Date.parse(event.start_time) + 2 * HOUR,
+        ).toISOString(),
+      };
+    };
+    /** Makes this user hold "Manage study hours" and nothing else. */
+    const studyChairIs = (userId: string) =>
+      rbac.memberHasAnyPermission.mockImplementation(
+        (_chapter: string, who: string, permissions: string[]) =>
+          Promise.resolve(
+            who === userId &&
+              permissions.includes(SystemPermissions.STUDY_HOURS_MANAGE),
+          ),
+      );
+
+    it('gives the whole session to someone marked Here or Late', async () => {
+      eventRepo.findById.mockResolvedValue(studyEvent());
+      for (const status of ['PRESENT', 'LATE'] as const) {
+        await service.setMark('evt-1', 'ch-1', 'ben', status, 'organizer');
+        expect(attendanceRepo.setMarkAtomic).toHaveBeenLastCalledWith(
+          expect.objectContaining({ status, studyMinutes: 120 }),
+        );
+      }
+    });
+
+    it('gives what the host picked instead, for someone who left early', async () => {
+      eventRepo.findById.mockResolvedValue(studyEvent());
+      attendanceRepo.setMarkAtomic.mockResolvedValue({
+        changed: true,
+        attendance: attendance({ study_minutes: 45 }),
+        excuse_approved: false,
+      });
+      await expect(
+        service.setMark('evt-1', 'ch-1', 'ben', 'PRESENT', 'organizer', 45),
+      ).resolves.toMatchObject({ status: 'PRESENT', study_minutes: 45 });
+      expect(attendanceRepo.setMarkAtomic).toHaveBeenCalledWith(
+        expect.objectContaining({ studyMinutes: 45 }),
+      );
+    });
+
+    it('leaves out study time sent for an event that gives none', async () => {
+      // The type may have changed under an open list, so the mark still lands.
+      await service.setMark('evt-1', 'ch-1', 'ben', 'PRESENT', 'organizer', 60);
+      expect(attendanceRepo.setMarkAtomic).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 'PRESENT', studyMinutes: null }),
+      );
+    });
+
+    it('gives everyone marked at once the whole session', async () => {
+      eventRepo.findById.mockResolvedValue(studyEvent());
+      await service.markAllHere('evt-1', 'ch-1', ['ben'], 'organizer');
+      expect(attendanceRepo.markHereAtomic).toHaveBeenCalledWith(
+        expect.objectContaining({ userIds: ['ben'], studyMinutes: 120 }),
+      );
+    });
+
+    it('tells the host what Here gives, and what each mark gave', async () => {
+      eventRepo.findById.mockResolvedValue(studyEvent());
+      attendanceRepo.findByEvent.mockResolvedValue([
+        attendance({ id: 'a1', user_id: 'ben', study_minutes: 45 }),
+        attendance({ id: 'a2', user_id: 'devin', status: 'EXCUSED' }),
+      ]);
+
+      const roster = await service.getRoster('evt-1', 'ch-1', 'organizer');
+
+      expect(roster.study_minutes).toBe(120);
+      const minutesOf = Object.fromEntries(
+        roster.rows.map((row) => [row.user_id, row.study_minutes]),
+      );
+      expect(minutesOf).toMatchObject({ ben: 45, devin: null, marcus: null });
+    });
+
+    it.each([
+      ['the list', () => service.getRoster('evt-1', 'ch-1', 'chair')],
+      [
+        'a mark',
+        () => service.setMark('evt-1', 'ch-1', 'chair', 'PRESENT', 'chair'),
+      ],
+      [
+        'mark all here',
+        () => service.markAllHere('evt-1', 'ch-1', ['chair'], 'chair'),
+      ],
+    ])(
+      'refuses %s to the member who made it, who could otherwise give themselves hours',
+      async (_what, call) => {
+        eventRepo.findById.mockResolvedValue(studyEvent());
+        await expect(refusal(call())).resolves.toMatchObject({
+          code: 'attendance.organizer_only',
+          message: expect.stringContaining('gives study hours'),
+        });
+        expect(attendanceRepo.setMarkAtomic).not.toHaveBeenCalled();
+        expect(attendanceRepo.markHereAtomic).not.toHaveBeenCalled();
+      },
+    );
+
+    describe('with nobody in the chapter who can edit events or manage study hours', () => {
+      beforeEach(() => {
+        eventRepo.findById.mockResolvedValue(studyEvent());
+        rbac.findUserIdsWithAnyPermissions.mockResolvedValue([]);
+      });
+
+      it('lets that member take it, and looks for both', async () => {
+        await expect(
+          service.setMark('evt-1', 'ch-1', 'ben', 'PRESENT', 'chair'),
+        ).resolves.toMatchObject({ status: 'PRESENT' });
+        expect(attendanceRepo.setMarkAtomic).toHaveBeenCalledWith(
+          expect.objectContaining({ userId: 'ben', studyMinutes: 120 }),
+        );
+        expect(rbac.findUserIdsWithAnyPermissions).toHaveBeenCalledWith(
+          'ch-1',
+          [
+            [SystemPermissions.EVENTS_UPDATE],
+            [SystemPermissions.STUDY_HOURS_MANAGE],
+          ],
+        );
+      });
+
+      it('marks them Here at their own session and gives them no hours', async () => {
+        await service.setMark(
+          'evt-1',
+          'ch-1',
+          'chair',
+          'PRESENT',
+          'chair',
+          720,
+        );
+        expect(attendanceRepo.setMarkAtomic).toHaveBeenCalledWith(
+          expect.objectContaining({ userId: 'chair', studyMinutes: null }),
+        );
+      });
+
+      it('gives everyone but them the session when all are marked at once', async () => {
+        memberRepo.findByChapter.mockResolvedValue(
+          members(['chair'], ['ben'], ['devin']),
+        );
+        await expect(
+          service.markAllHere(
+            'evt-1',
+            'ch-1',
+            ['ben', 'chair', 'devin'],
+            'chair',
+          ),
+        ).resolves.toEqual({
+          marked: ['ben', 'devin', 'chair'],
+          already_marked: 0,
+          not_invited: 0,
+        });
+        expect(
+          attendanceRepo.markHereAtomic.mock.calls.map(
+            ([mark]: [{ userIds: string[]; studyMinutes: number | null }]) => [
+              mark.userIds,
+              mark.studyMinutes,
+            ],
+          ),
+        ).toEqual([
+          [['ben', 'devin'], 120],
+          [['chair'], null],
+        ]);
+      });
+    });
+
+    it('reads the type with the chapter’s modules, so Hours off gives none', async () => {
+      const off = { hours: false };
+      eventRepo.findById.mockResolvedValue(studyEvent());
+      eventTypes.countsStudyHours.mockResolvedValue(false);
+
+      const roster = await service.getRoster('evt-1', 'ch-1', 'chair', off);
+
+      expect(roster.study_minutes).toBeNull();
+      expect(eventTypes.countsStudyHours).toHaveBeenCalledWith(
+        'type-study',
+        'ch-1',
+        off,
+      );
+    });
+
+    describe('someone here only because they manage study hours', () => {
+      beforeEach(() => {
+        eventRepo.findById.mockResolvedValue(studyEvent());
+        studyChairIs('officer');
+        excuseRepo.findByEvent.mockResolvedValue([excuse()]);
+        excuseRepo.findByEventAndUser.mockResolvedValue(excuse());
+      });
+
+      it('never reads why anyone asked to be excused', async () => {
+        const roster = await service.getRoster('evt-1', 'ch-1', 'officer');
+        expect(roster.rows.map(({ excuse: sent }) => sent)).toEqual(
+          roster.rows.map(() => null),
+        );
+        await expect(
+          service.setMark('evt-1', 'ch-1', 'devin', 'PRESENT', 'officer'),
+        ).resolves.toMatchObject({ excuse: null });
+      });
+
+      it('excuses nobody', async () => {
+        await expect(
+          refusal(
+            service.setMark('evt-1', 'ch-1', 'devin', 'EXCUSED', 'officer'),
+          ),
+        ).resolves.toMatchObject({ code: 'attendance.mark.excused_not_yours' });
+        expect(attendanceRepo.setMarkAtomic).not.toHaveBeenCalled();
+      });
+    });
+
+    it('lets whoever manages study hours take one they did not make', async () => {
+      eventRepo.findById.mockResolvedValue(studyEvent());
+      studyChairIs('officer');
+      await expect(
+        service.setMark('evt-1', 'ch-1', 'ben', 'PRESENT', 'officer'),
+      ).resolves.toMatchObject({ status: 'PRESENT' });
+      // Not an officer over events, so an Absent someone else set stands.
+      expect(attendanceRepo.setMarkAtomic).toHaveBeenCalledWith(
+        expect.objectContaining({ studyMinutes: 120, keepOthersAbsent: true }),
+      );
+    });
+
+    it('leaves one that carries points to an officer over events', async () => {
+      eventRepo.findById.mockResolvedValue(studyEvent({ point_value: 10 }));
+      studyChairIs('officer');
+      await expect(
+        refusal(service.setMark('evt-1', 'ch-1', 'ben', 'PRESENT', 'officer')),
+      ).resolves.toMatchObject({
+        code: 'attendance.organizer_only',
+        message: expect.stringContaining('carries points') as string,
+      });
+      expect(attendanceRepo.setMarkAtomic).not.toHaveBeenCalled();
+    });
+
+    it('does not let them take an event that gives none', async () => {
+      studyChairIs('officer');
+      await expect(
+        refusal(service.getRoster('evt-1', 'ch-1', 'officer')),
+      ).resolves.toMatchObject({ code: 'attendance.organizer_only' });
+    });
+
+    it("answers 404 to them for a session they can't see", async () => {
+      eventRepo.findById.mockResolvedValue(
+        studyEvent({ required_role_ids: ['role-exec'], others_invited: false }),
+      );
+      studyChairIs('officer');
+      await expect(
+        service.getRoster('evt-1', 'ch-1', 'officer'),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 
@@ -741,6 +1009,7 @@ describe('AttendanceMarkService', () => {
         pointValue: 10,
         eventName: 'Chapter meeting',
         checkInTime: expect.any(String),
+        studyMinutes: null,
       });
     });
 

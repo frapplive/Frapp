@@ -76,7 +76,7 @@ export type ComposerSchedule = {
   scheduled: () => void;
   /** Whether the reply that went is still the one staged. */
   replyStaged: () => boolean;
-  /** Takes the reply strip down. */
+  /** Takes the reply back out of the box. */
   cancelReply: () => void;
 };
 

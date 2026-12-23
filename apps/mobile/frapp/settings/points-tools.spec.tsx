@@ -10,13 +10,9 @@ const state = vi.hoisted(() => ({
   members: [] as unknown[],
   entries: [] as unknown[] | undefined,
   entriesFailed: false,
-  zones: [] as unknown[] | undefined,
-  zonesFailed: false,
   adjust: vi.fn(),
   proof: vi.fn(),
   review: vi.fn(),
-  update: vi.fn(),
-  remove: vi.fn(),
   hold: null as string | null,
   pushed: [] as string[],
 }));
@@ -71,7 +67,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useChapterAccent: () => null,
   useMyPermissions: permissions,
   usePermissionList: () => state.permissions,
-  useGeofences: () => query(state.zones, state.zonesFailed),
 }));
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -119,12 +114,6 @@ vi.mock("@repo/hooks/use-service-entries", async (importOriginal) => ({
     isPending: false,
   }),
 }));
-vi.mock("@repo/hooks/use-study", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  useGeofences: () => query(state.zones, state.zonesFailed),
-  useUpdateGeofence: () => ({ mutateAsync: state.update, isPending: false }),
-  useDeleteGeofence: () => ({ mutateAsync: state.remove, isPending: false }),
-}));
 
 import {
   PointsLedgerRow,
@@ -133,22 +122,11 @@ import {
   ServiceHistoryScreen,
   ServiceReviewRow,
   ServiceReviewScreen,
-  StudyZonesRow,
-  StudyZonesScreen,
+  StudyHoursRow,
 } from "@/frapp/settings/points-tools";
 import { Linking } from "react-native";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
-
-const library = {
-  id: "z1",
-  name: "Main library",
-  is_active: true,
-  points_per_interval: 1,
-  minutes_per_point: 30,
-  min_session_minutes: 15,
-  pause_grace_minutes: 5,
-};
 
 /** Settings › Chapter › Points and hours' tools on the phone (3F9, #7451). */
 describe("the phone's Points and hours tools", () => {
@@ -193,16 +171,12 @@ describe("the phone's Points and hours tools", () => {
       { id: "e4", user_id: "me", date: "2026-11-24", status: "PENDING" },
     ];
     state.entriesFailed = false;
-    state.zones = [library];
-    state.zonesFailed = false;
     state.hold = null;
     state.pushed = [];
     for (const mock of [
       state.adjust,
       state.review,
       state.proof,
-      state.update,
-      state.remove,
       state.transactionsCall,
       toast,
     ]) {
@@ -411,95 +385,9 @@ describe("the phone's Points and hours tools", () => {
     });
   });
 
-  describe("Study zones", () => {
-    it("counts the zones on its row", async () => {
-      await draw(<StudyZonesRow />);
-      expect(said()).toContain("1 zone");
-    });
-
-    it("lists each zone and says drawing is on the web", async () => {
-      await draw(<StudyZonesScreen />);
-      expect(said()).toContain("Main library");
-      expect(said()).toContain("1 point every 30 minutes · 15 minute minimum");
-      expect(said()).toContain("Drawing a zone is on the web.");
-    });
-
-    it("turns a zone off", async () => {
-      state.update.mockResolvedValue({});
-      await draw(<StudyZonesScreen />);
-      const toggle = withProps(
-        (props) =>
-          props.label === "Main library: On" && "onCheckedChange" in props,
-      );
-      await act(async () =>
-        (toggle.props.onCheckedChange as (next: boolean) => void)(false),
-      );
-      expect(state.update).toHaveBeenCalledWith({
-        id: "z1",
-        body: { is_active: false },
-      });
-    });
-
-    it("renames a zone", async () => {
-      state.update.mockResolvedValue({});
-      await draw(<StudyZonesScreen />);
-      await act(async () => (row("Main library").props.onOpen as () => void)());
-      const name = withProps(
-        (props) => props.value === "Main library" && "onChangeText" in props,
-      );
-      await act(async () =>
-        (name.props.onChangeText as (value: string) => void)("Science library"),
-      );
-      await act(async () => (button("Save").props.onPress as () => void)());
-      expect(state.update).toHaveBeenCalledWith({
-        id: "z1",
-        body: { name: "Science library" },
-      });
-    });
-
-    it("deletes a zone only after asking", async () => {
-      state.remove.mockResolvedValue({});
-      await draw(<StudyZonesScreen />);
-      await act(async () => (row("Main library").props.onOpen as () => void)());
-      await act(async () =>
-        (button("Delete zone").props.onPress as () => void)(),
-      );
-      expect(state.remove).not.toHaveBeenCalled();
-      await act(async () => (button("Delete").props.onPress as () => void)());
-      expect(state.remove).toHaveBeenCalledWith("z1");
-    });
-
-    it("holds the switch while writes can't be made", async () => {
-      state.hold = "You're offline";
-      await draw(<StudyZonesScreen />);
-      const toggle = withProps(
-        (props) =>
-          props.label === "Main library: On" && "onCheckedChange" in props,
-      );
-      expect(toggle.props.disabled).toBe(true);
-    });
-
-    it("shows a role that can't manage zones the zones as facts, and a failed read", async () => {
-      state.permissions = ["members:view"];
-      await draw(<StudyZonesScreen />);
-      expect(said()).toContain("View only");
-      expect(said()).toContain("Main library");
-      expect(said()).not.toContain("Your role can't manage study zones.");
-      expect(row("Main library").props.onOpen).toBeUndefined();
-      // No live switch for a reader: the On or Off is a fact.
-      expect(
-        tree!.root.findAll(
-          (node) =>
-            typeof node.type !== "string" &&
-            "onCheckedChange" in (node.props as Record<string, unknown>),
-        ),
-      ).toHaveLength(0);
-      act(() => tree?.unmount());
-      state.permissions = ["*"];
-      state.zones = undefined;
-      state.zonesFailed = true;
-      await draw(<StudyZonesScreen />);
-      expect(said()).toContain("Couldn't load the study zones.");
-    });
+  it("opens who owes study hours from its row (#8758)", async () => {
+    await draw(<StudyHoursRow />);
+    await act(async () => (row("Study hours").props.onOpen as () => void)());
+    expect(state.pushed[0]).toContain("view=study-hours");
   });
 });

@@ -152,12 +152,15 @@ describe("settings search", () => {
 
   it("leaves out AI without AI, and a tool while its module is off", () => {
     expect(ids("ai", { ...PRESIDENT, aiAvailable: false })).toEqual([]);
-    const zonesOff = {
-      ...PRESIDENT,
-      isModuleEnabled: (key: string) => key !== "geofences",
+    // Who owes study hours, in the new Settings only (#8758).
+    const all = { ...PRESIDENT, newSettings: true };
+    const hoursOff = {
+      ...all,
+      isModuleEnabled: (key: string) => key !== "hours",
     };
-    expect(ids("study zones", zonesOff)).not.toContain("study-zones");
-    expect(ids("study zones", zonesOff)).toContain("module-geofences");
+    expect(ids("study hours", all)).toContain("study-hours");
+    expect(ids("study hours", hoursOff)).not.toContain("study-hours");
+    expect(ids("study hours", hoursOff)).toContain("module-hours");
   });
 
   it("lists only what web opens on web, and everything on the phone", () => {

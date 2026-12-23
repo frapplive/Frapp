@@ -32,8 +32,7 @@ export class ChapterSetupLineDto {
   @ApiProperty({
     type: String,
     nullable: true,
-    description:
-      'The name of the event, document or study zone that finished the line.',
+    description: 'The name of the event or document that finished the line.',
   })
   name: string | null;
 

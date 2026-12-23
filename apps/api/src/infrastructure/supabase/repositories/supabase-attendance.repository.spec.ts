@@ -135,6 +135,7 @@ describe('SupabaseAttendanceRepository — tenant scope', () => {
         checkInTime: null,
         absentWhenCleared: true,
         keepOthersAbsent: true,
+        studyMinutes: 90,
       }),
     );
 
@@ -157,6 +158,7 @@ describe('SupabaseAttendanceRepository — tenant scope', () => {
         p_only_unmarked: false,
         p_absent_when_cleared: true,
         p_keep_others_absent: true,
+        p_study_minutes: 90,
       },
     });
   });
@@ -173,6 +175,7 @@ describe('SupabaseAttendanceRepository — tenant scope', () => {
       checkInTime: null,
       absentWhenCleared: false,
       keepOthersAbsent: false,
+      studyMinutes: null,
     });
 
     expect(harness.rpcCalls[0].args).toMatchObject({ p_status: null });
@@ -188,6 +191,7 @@ describe('SupabaseAttendanceRepository — tenant scope', () => {
         pointValue: 10,
         eventName: 'Chapter meeting',
         checkInTime: '2026-09-01T18:05:00.000Z',
+        studyMinutes: 120,
       }),
     );
 
@@ -198,6 +202,7 @@ describe('SupabaseAttendanceRepository — tenant scope', () => {
         p_event_id: EVENT_B,
         p_user_ids: [USER_SHARED],
         p_chapter_id: CHAPTER_B,
+        p_study_minutes: 120,
       },
     });
 
@@ -210,6 +215,7 @@ describe('SupabaseAttendanceRepository — tenant scope', () => {
         pointValue: 10,
         eventName: 'Chapter meeting',
         checkInTime: null,
+        studyMinutes: null,
       }),
     ).resolves.toEqual([]);
     expect(harness.rpcCalls).toHaveLength(1);
@@ -267,6 +273,33 @@ describe('SupabaseAttendanceRepository — tenant scope', () => {
     // One request per chunk: each chunk's first page is counted, and holds
     // every row it matched, so no empty page follows (#5756).
     expect(harness.ops).toHaveLength(2);
+  });
+
+  it('anyStudyMinutes says whether a mark at any of these events gave hours', async () => {
+    const rows = seed();
+    const given = createTenantHarness({
+      tables: {
+        ...rows,
+        event_attendance: rows.event_attendance.map((row) => ({
+          ...row,
+          study_minutes: row.id === ATTEND_A ? 60 : null,
+        })),
+      },
+      untenantedTables: ['event_attendance'],
+    });
+    const reads = new SupabaseAttendanceRepository(given.client);
+
+    await expect(reads.anyStudyMinutes([EVENT_A])).resolves.toBe(true);
+    // The same member's mark at the other event gave none.
+    await expect(reads.anyStudyMinutes([EVENT_B])).resolves.toBe(false);
+    await expect(reads.anyStudyMinutes([])).resolves.toBe(false);
+    // Past the first chunk of 100 ids.
+    const many = Array.from(
+      { length: 150 },
+      (_, index) =>
+        `0c000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+    );
+    await expect(reads.anyStudyMinutes([...many, EVENT_A])).resolves.toBe(true);
   });
 
   it('update stays inside the caller chapter and filters on the row id alone', async () => {

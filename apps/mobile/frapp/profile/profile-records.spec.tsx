@@ -3,11 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * Your Profile's Points and Hours on the phone (#6454 step 3D6, #7438;
- * R15Profile; two numbers that open pages, Paul 2026-12-14), web's
- * `profile-records.spec.tsx`: a number only where its module is on, every line behind the points, service entries as
- * symbols, Study as the study panel, a not-approved entry opened to who
- * said no and their words, Withdraw asked first, and Log hours greyed until
- * proof when the chapter asks.
+ * R15Profile; numbers that open pages, Paul 2026-12-14), web's
+ * `profile-records.spec.tsx`: a number only where its module is on, every
+ * line behind the points, service entries as symbols, a not-approved entry
+ * opened to who said no and their words, Withdraw asked first, and Log hours
+ * greyed until proof when the chapter asks. What the Study list draws is
+ * `study-list.spec.tsx`'s (#8758).
  */
 const state = vi.hoisted(() => ({
   modules: new Set<string>(["points", "hours"]),
@@ -19,7 +20,6 @@ const state = vi.hoisted(() => ({
   proofUrl: vi.fn(),
   pick: vi.fn(),
   upload: vi.fn(),
-  studySession: null as { id: string } | null,
 }));
 
 // The chapter's word for points (#7551): "points" unless a test sets its own.
@@ -60,17 +60,14 @@ vi.mock("@/lib/more/service-proof", async (importOriginal) => ({
   pickProofPhoto: state.pick,
   uploadProofPhoto: state.upload,
 }));
-vi.mock("@/frapp/profile/study-panel", async () => {
+vi.mock("@/frapp/profile/study-list", async () => {
   const { Text } = await import("react-native");
-  return {
-    StudyPanel: () => <Text>The study panel</Text>,
-    // The session is the Profile screen's (#7438); here only whether one runs.
-    useProfileStudy: () => ({
-      study: { session: state.studySession },
-      primer: null,
-    }),
-  };
+  return { StudyList: () => <Text>The study list</Text> };
 });
+vi.mock("@repo/hooks/study-hours-page", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/study-hours-page")>()),
+  useMyStudyPage: () => ({ query: { data: {} }, rows: [] }),
+}));
 vi.mock("@repo/hooks/use-nickname", () => ({
   useOwnNicknameRow: () => ({ shown: false, value: null, pending: false }),
 }));
@@ -93,7 +90,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     roles: [],
     givableRolesFor: () => [],
   }),
-  useStudySessions: () => ({ data: [], isError: false }),
   useRequestServiceProofUploadUrl: () => ({ mutateAsync: vi.fn() }),
   // About's Pick your roles and More details (#7898), off here.
   usePickableRoles: () => ({
@@ -155,14 +151,15 @@ const press = async (label: string | RegExp) => {
     node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
   );
 };
-/** The two numbers under your name, by what each says aloud. */
-const FIGURE = /^[\d,]+( [a-z]+| service hours)$/;
+/** The numbers under your name, by what each says aloud. */
+const FIGURE = /^[\d,.]+ (points|merits|(service|study) hours.*)$/;
 const figureLabels = () =>
   labelled()
     .map((node) => node.props.accessibilityLabel as string)
     .filter((label) => FIGURE.test(label));
 const POINTS = /^[\d,]+ (points|merits)$/;
 const HOURS = /^[\d,]+ service hours$/;
+const STUDY = /^[\d,.]+ study hours/;
 /** The back arrow at the top of a Points or Hours page. */
 const back = () => press("Back to Profile");
 const menuLabels = () =>
@@ -205,7 +202,6 @@ beforeEach(() => {
   state.modules = new Set(["points", "hours"]);
   state.permissions = ["service:log"];
   state.workflows = undefined;
-  state.studySession = null;
   state.entries = serviceEntriesFixture();
   state.create.mockResolvedValue({});
   state.pick.mockResolvedValue({
@@ -227,24 +223,37 @@ afterEach(() => {
   tree = undefined;
 });
 
-describe("the two numbers", () => {
+describe("the numbers under your name", () => {
   it("sit under your name, one only where its module is on, with no tabs", async () => {
     await draw(<ProfileScreen />);
-    expect(figureLabels()).toHaveLength(2);
+    expect(figureLabels()).toHaveLength(3);
     expect(figureLabels()[0]).toMatch(POINTS);
     expect(figureLabels()[1]).toMatch(HOURS);
+    expect(figureLabels()[2]).toMatch(STUDY);
     expect(
       tree!.root.findAll((node) => node.props.accessibilityRole === "tab"),
     ).toHaveLength(0);
     act(() => tree!.unmount());
     state.modules = new Set(["hours"]);
     await draw(<ProfileScreen />);
-    expect(figureLabels()).toHaveLength(1);
+    expect(figureLabels()).toHaveLength(2);
     expect(figureLabels()[0]).toMatch(HOURS);
+    expect(figureLabels()[1]).toMatch(STUDY);
     act(() => tree!.unmount());
     state.modules = new Set();
     await draw(<ProfileScreen />);
     expect(figureLabels()).toEqual([]);
+  });
+
+  it("each open their own page, the two hours on their own list (#8758)", async () => {
+    await draw(<ProfileScreen />);
+    await press(STUDY);
+    expect(text()).toContain("The study list");
+    await back();
+    // Service hours after Study: never the list last looked at.
+    await press(HOURS);
+    expect(text()).not.toContain("The study list");
+    expect(text()).toContain("Campus cleanup");
   });
 });
 
@@ -296,11 +305,11 @@ describe("Hours", () => {
     );
   });
 
-  it("Study shows the study panel", async () => {
+  it("Study shows the study list, with no Log hours", async () => {
     await draw(<ProfileScreen />);
     await press(HOURS);
     await press("Study, 0");
-    expect(text()).toContain("The study panel");
+    expect(text()).toContain("The study list");
     expect(text()).not.toContain("Log hours");
   });
 });
@@ -313,14 +322,14 @@ describe("a page from the route (3D7, #7439)", () => {
     expect(onPoints()).toBe(true);
     act(() => tree!.unmount());
     await draw(<ProfileScreen opening={profileOpening("study")} />);
-    expect(text()).toContain("The study panel");
+    expect(text()).toContain("The study list");
   });
 
   it("falls back to your page when the chapter turned that module off", async () => {
     state.modules = new Set(["hours"]);
     await draw(<ProfileScreen opening={profileOpening("points")} />);
     expect(onPoints()).toBe(false);
-    expect(figureLabels()).toHaveLength(1);
+    expect(figureLabels()).toHaveLength(2);
   });
 
   it("moves to the page a new route names, and says a picked page back", async () => {
@@ -366,29 +375,6 @@ describe("a page from the route (3D7, #7439)", () => {
     );
     expect(text()).not.toContain("Log service hours");
     expect(onLogOpened).not.toHaveBeenCalled();
-  });
-});
-
-describe("a running study session", () => {
-  it("says Study back to the route when it shows a session, so a later notice still moves it (3D7)", async () => {
-    state.studySession = { id: "session-1" };
-    const onDoor = vi.fn();
-    await draw(
-      <ProfileScreen opening={profileOpening("points")} onDoor={onDoor} />,
-    );
-    expect(text()).toContain("The study panel");
-    expect(onDoor).toHaveBeenLastCalledWith("study");
-  });
-
-  it("opens Profile on Hours, on Study, so a live session is never hidden", async () => {
-    state.studySession = { id: "session-1" };
-    await draw(<ProfileScreen />);
-    expect(text()).toContain("The study panel");
-  });
-
-  it("otherwise Profile opens on About", async () => {
-    await draw(<ProfileScreen />);
-    expect(text()).not.toContain("The study panel");
   });
 });
 

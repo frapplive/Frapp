@@ -13,11 +13,16 @@ import { emojiImagePath, splitEmoji } from "@repo/chat-core/emoji-image";
  * An image that can't load (an emoji newer than the set, or no connection)
  * leaves the system's own glyph in its place.
  */
+// The image stands in the line after the characters and is pulled back over
+// them. Laid over the box instead (`absolute`), a sliver of it showed past the
+// ellipsis of a line cut short, which hides what is in the line but not a
+// layer over it (#8755); in a grid, a copy put each emoji on a line of its own.
 const BOX_CLASS =
-  "fr:relative fr:inline-block fr:size-emoji fr:overflow-hidden fr:text-center fr:align-text-bottom fr:leading-none";
-const UNDER_CLASS = "fr:text-transparent";
+  "fr:inline-block fr:size-emoji fr:overflow-hidden fr:text-left fr:align-text-bottom fr:leading-none fr:whitespace-nowrap";
+const UNDER_CLASS =
+  "fr:inline-block fr:size-full fr:text-center fr:align-top fr:text-transparent";
 const IMAGE_CLASS =
-  "fr:pointer-events-none fr:absolute fr:inset-0 fr:size-full fr:select-none";
+  "fr:pointer-events-none fr:-ml-emoji fr:inline-block fr:size-full fr:align-top fr:select-none";
 
 export function Emoji({ emoji }: { emoji: string }) {
   // Which emoji failed, not whether: a row that is reused for another emoji

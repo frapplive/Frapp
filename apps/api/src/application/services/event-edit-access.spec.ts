@@ -6,6 +6,7 @@ import {
   type EventServiceFixture,
 } from '#test/helpers/event-service.fixture';
 import { creatorEditRefusal } from './event-edit-access';
+import type { UpdateEventInput } from './event-input';
 
 /**
  * Paul, 2026-12-16 ("Yes, creators can edit theirs"): whoever made an event
@@ -130,6 +131,71 @@ describe('who may change an event', () => {
         }),
         'event.edit_not_yours',
       );
+    });
+  });
+
+  /**
+   * #8758: a mark at a study event is an hour someone earned, so the member
+   * who made it can't move those hours to another week, or erase them.
+   */
+  describe('an event whose attendance gave study hours', () => {
+    const edit = (patch: UpdateEventInput) =>
+      fixture.service.assertMayUpdate('evt-1', 'ch-1', 'creator-1', patch);
+
+    beforeEach(() => {
+      fixture.mockEventRepo.findById.mockResolvedValue(theirs);
+      fixture.mockMemberRepo.findByUserAndChapter.mockResolvedValue(member);
+      fixture.mockAttendanceRepo.anyStudyMinutes.mockResolvedValue(true);
+    });
+
+    it.each<[string, UpdateEventInput]>([
+      ['its start', { start_time: '2026-02-19T18:00:00.000Z' }],
+      ['its type', { event_type_id: 'type-social' }],
+      ['whether it has a time', { timing: 'all_day' }],
+      ['On the calendar only', { calendar_only: true }],
+    ])('keeps its creator from changing %s', async (_what, patch) => {
+      await refusedWith(edit(patch), 'event.study_hours_locked');
+      expect(fixture.mockAttendanceRepo.anyStudyMinutes).toHaveBeenCalledWith([
+        'evt-1',
+      ]);
+    });
+
+    it('leaves them the rest, and a form that sends its start back unchanged', async () => {
+      await expect(
+        edit({
+          name: 'Study night',
+          location: 'Library',
+          start_time: theirs.start_time,
+          event_type_id: theirs.event_type_id,
+        }),
+      ).resolves.toBeUndefined();
+    });
+
+    it('keeps its creator from deleting it', async () => {
+      await refusedWith(
+        fixture.service.assertMayDelete('evt-1', 'ch-1', 'creator-1'),
+        'event.delete_study_hours_locked',
+      );
+    });
+
+    it('leaves both to a creator who manages study hours', async () => {
+      holds(SystemPermissions.STUDY_HOURS_MANAGE);
+      await expect(
+        edit({ start_time: '2026-02-19T18:00:00.000Z' }),
+      ).resolves.toBeUndefined();
+      await expect(
+        fixture.service.assertMayDelete('evt-1', 'ch-1', 'creator-1'),
+      ).resolves.toBeUndefined();
+    });
+
+    it('leaves both to its creator while nobody has hours from it', async () => {
+      fixture.mockAttendanceRepo.anyStudyMinutes.mockResolvedValue(false);
+      await expect(
+        edit({ start_time: '2026-02-19T18:00:00.000Z' }),
+      ).resolves.toBeUndefined();
+      await expect(
+        fixture.service.assertMayDelete('evt-1', 'ch-1', 'creator-1'),
+      ).resolves.toBeUndefined();
     });
   });
 

@@ -37,12 +37,10 @@ export function activePreview(
  * own while the officer reads (marking a channel, a thread, Activity, a
  * nudge or a notification read or seen, registering this device for
  * pushes, the What's new marker, product analytics), the officer's own
- * work that keeps running underneath the preview (a study session's
- * heartbeat, pause and resume, so it isn't expired and its points lost;
- * a minutes recording's live marker), and leaving the new Frapp's preview
- * switch. They change nothing a preview is meant to show, and refusing
- * them would leave unread badges stuck, end a study session unpaid, or
- * trap the officer. Anything else is something the officer did, and a
+ * work that keeps running underneath the preview (a minutes recording's
+ * live marker), and leaving the new Frapp's preview switch. They change
+ * nothing a preview is meant to show, and refusing them would leave unread
+ * badges stuck or trap the officer. Anything else is something the officer did, and a
  * preview is for looking.
  */
 const BOOKKEEPING_WRITES = [
@@ -54,7 +52,6 @@ const BOOKKEEPING_WRITES = [
   /\/v1\/push-tokens(\/[^/]+)?$/,
   /\/v1\/users\/me\/(whats-new|new-frapp)$/,
   /\/v1\/analytics\/events$/,
-  /\/v1\/study-sessions\/(heartbeat|pause|resume)$/,
   /\/v1\/meetings\/[^/]+\/live-recording$/,
 ];
 

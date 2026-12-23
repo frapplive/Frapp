@@ -138,6 +138,17 @@ describe("a meeting's agenda", () => {
     expect(container.textContent).toBe("");
   });
 
+  it("offers no agenda at a study session, and still shows one that has items (#8758)", () => {
+    const session = { ...page(true), studySession: true };
+    state.agenda = [];
+    const { container } = render(<EventAgenda page={session} />);
+    expect(container.textContent).toBe("");
+    cleanup();
+    state.agenda = ITEMS;
+    render(<EventAgenda page={session} />);
+    expect(within(list("Agenda")).getAllByRole("listitem")).toHaveLength(3);
+  });
+
   it("links an item that came from chat back to its message", () => {
     state.agenda = [
       {

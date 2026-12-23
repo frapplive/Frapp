@@ -17,12 +17,16 @@ const state = vi.hoisted(() => ({
 const toast = vi.hoisted(() => vi.fn());
 
 // The tools' rows and screens have their own spec (`points-tools.spec.tsx`).
-vi.mock("./points-tools", () => ({
-  PointsLedgerRow: () => null,
-  ServiceHistoryRow: () => null,
-  ServiceReviewRow: () => null,
-  StudyZonesRow: () => null,
-}));
+vi.mock("./points-tools", async () => {
+  const { createElement } = await import("react");
+  const row = (name: string) => () => createElement("Text", null, name);
+  return {
+    PointsLedgerRow: row("Ledger row"),
+    ServiceHistoryRow: row("Service history row"),
+    ServiceReviewRow: row("Service review row"),
+    StudyHoursRow: row("Study hours row"),
+  };
+});
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -121,7 +125,6 @@ const CONFIG = {
 const GOALS = {
   points: { everyone: 120, roles: [] },
   service: { everyone: 1200, roles: [{ role_id: "r2", target: null }] },
-  study: { everyone: null, roles: [] },
 };
 
 /** Settings › Chapter › Points and hours on the phone (3F9, #7451). */
@@ -210,7 +213,7 @@ describe("the phone's Chapter › Points and hours", () => {
   });
 
   it("shows Service hours' rate and flips the proof switch", async () => {
-    await draw(<PointsScreen tab="service" />);
+    await draw(<PointsScreen tab="hours" />);
     expect(screenText(tree!)).toContain("A 3-hour shift earns 6 points");
     await act(async () =>
       control("Ask for proof", "onValueChange").props.onValueChange(true),
@@ -222,7 +225,7 @@ describe("the phone's Chapter › Points and hours", () => {
 
   it("says a failed proof switch", async () => {
     state.patch.mockRejectedValue(new Error("boom"));
-    await draw(<PointsScreen tab="service" />);
+    await draw(<PointsScreen tab="hours" />);
     await act(async () =>
       control("Ask for proof", "onValueChange").props.onValueChange(true),
     );
@@ -234,18 +237,47 @@ describe("the phone's Chapter › Points and hours", () => {
   });
 
   it("pushes a goal's own screen from its row", async () => {
-    await draw(<PointsScreen tab="study" />);
-    expect(screenText(tree!)).not.toContain("Rules");
+    await draw(<PointsScreen tab="hours" />);
     await act(async () =>
       tree!.root
         .find(
           (node) =>
             typeof node.props.onOpen === "function" &&
-            node.props.title === "Study hours goal",
+            node.props.title === "Service hours goal",
         )
         .props.onOpen(),
     );
-    expect(state.pushed[0]).toContain("view=goal-study");
+    expect(state.pushed[0]).toContain("view=goal-service");
+  });
+
+  it("has two tabs, and Hours' tools start with who owes study hours", async () => {
+    await draw(<PointsScreen tab="hours" />);
+    const said = screenText(tree!);
+    expect(said).toContain("Points");
+    expect(said).toContain("Hours");
+    expect(said).not.toContain("Study hours goal");
+    expect(said.indexOf("Study hours row")).toBeGreaterThan(-1);
+    expect(said.indexOf("Study hours row")).toBeLessThan(
+      said.indexOf("Service review row"),
+    );
+  });
+
+  it("shows whoever only manages study hours their tool and no empty heading", async () => {
+    state.permissions = ["geofences:manage"];
+    await draw(<PointsScreen tab="hours" />);
+    const said = screenText(tree!);
+    expect(said).toContain("Study hours row");
+    expect(said).not.toContain("Service review row");
+    expect(said).not.toContain("Rules");
+    expect(said).not.toContain("Goal");
+  });
+
+  it("offers no study hours tool to a role that can't manage them", async () => {
+    state.permissions = ["service:approve"];
+    await draw(<PointsScreen tab="hours" />);
+    const said = screenText(tree!);
+    expect(said).toContain("Service history row");
+    expect(said).not.toContain("Study hours row");
   });
 
   it("locks the rules for a role that can't change them", async () => {
@@ -298,7 +330,7 @@ describe("the phone's Chapter › Points and hours", () => {
     it("says a failed read", async () => {
       state.goals = null;
       state.goalsFailed = true;
-      await draw(<GoalScreen metric="study" />);
+      await draw(<GoalScreen metric="service" />);
       expect(screenText(tree!)).toContain("Couldn't load the goals.");
     });
 

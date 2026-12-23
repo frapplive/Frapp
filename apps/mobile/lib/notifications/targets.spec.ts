@@ -36,6 +36,10 @@ describe("resolveNotificationTarget", () => {
     expect(resolveNotificationTarget(payload({ screen: "service" }))).toEqual({
       pathname: "/service-hours",
     });
+    // What study hours you owe (#8758).
+    expect(
+      resolveNotificationTarget(payload({ screen: "service", view: "study" })),
+    ).toEqual({ pathname: "/study" });
     expect(resolveNotificationTarget(payload({ screen: "members" }))).toEqual({
       pathname: "/directory",
     });

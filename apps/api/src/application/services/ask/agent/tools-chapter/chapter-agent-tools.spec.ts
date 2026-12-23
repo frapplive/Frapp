@@ -199,7 +199,7 @@ const READS = new Set([
 const WRITERS = [
   /\/chat\.service'/,
   /\/notification\.service'/,
-  /\/study\.service'/,
+  /\/study-(hours|timer)\.service'/,
   /repository\.interface'/,
   /infrastructure\//,
 ];

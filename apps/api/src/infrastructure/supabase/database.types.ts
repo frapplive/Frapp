@@ -169,7 +169,10 @@ import type {
   StagingAppBuild,
   StagingAppRuntime,
   StripeWebhookEvent,
-  StudyGeofence,
+  StudyHourRequirement,
+  StudyHoursEntry,
+  StudyHoursTotals,
+  StudyRequirementKind,
   StudySession,
   Task,
   TaskExtensionRequest,
@@ -403,7 +406,7 @@ export interface Database {
       /** `20261202205044` (#6487): the runtime staging last published an update for. */
       staging_app_runtime: TableDefinition<StagingAppRuntime>;
       stripe_webhook_events: TableDefinition<StripeWebhookEvent>;
-      study_geofences: TableDefinition<StudyGeofence>;
+      study_hour_requirements: TableDefinition<StudyHourRequirement>;
       study_sessions: TableDefinition<StudySession>;
       task_extension_requests: TableDefinition<TaskExtensionRequest>;
       task_groups: TableDefinition<TaskGroup>;
@@ -1149,6 +1152,11 @@ export interface Database {
         };
         Returns: unknown;
       };
+      /** `20261222211308` (#8758). Takes a member off the study list; false when they weren't on it. */
+      end_study_hour_requirement: {
+        Args: { p_chapter_id: string; p_user_id: string; p_week: string };
+        Returns: boolean;
+      };
       /**
        * `20261112165000` (#4310) — the run for (chapter, kind, dedupe key),
        * new or existing; `returns setof ai_runs`.
@@ -1208,26 +1216,6 @@ export interface Database {
           p_left_out_author_ids?: string[] | null;
         };
         Returns: boolean;
-      };
-      /**
-       * `20261113040001` — finish a study session behind a compare-and-set on
-       * status, watermark and pause, and write its STUDY award in the same
-       * transaction. Empty when the compare-and-set lost.
-       */
-      finish_study_session: {
-        Args: {
-          p_session_id: string;
-          p_chapter_id: string;
-          p_expected_last_heartbeat_at: string;
-          p_expected_paused_at: string | null;
-          p_status: 'COMPLETED' | 'PAUSED_EXPIRED';
-          p_end_time: string;
-          p_last_heartbeat_at: string;
-          p_total_foreground_minutes: number;
-          p_points: number;
-          p_description: string;
-        };
-        Returns: StudySession[];
       };
       /**
        * `20261106210000`. Each channel's latest message that is not deleted
@@ -1511,6 +1499,8 @@ export interface Database {
           p_point_value: number;
           p_event_name: string;
           p_check_in_time: string | null;
+          /** `20261222211308`: the study time each mark gives, or null. */
+          p_study_minutes: number | null;
         };
         Returns: string[];
       };
@@ -1773,7 +1763,6 @@ export interface Database {
                 unread?: Database['public']['Functions']['get_channel_unread_counts']['Returns'];
                 blocked_user_ids?: string[];
                 events?: Event[];
-                geofences?: StudyGeofence[];
                 files?: Partial<ChapterDocument>[];
                 restricted_folders?: Partial<ChapterDocumentFolder>[];
                 notices?: Notification[];
@@ -2302,6 +2291,8 @@ export interface Database {
           p_only_unmarked: boolean;
           p_absent_when_cleared: boolean;
           p_keep_others_absent: boolean;
+          /** `20261222211308`: the study time a Here gives, or null. */
+          p_study_minutes: number | null;
         };
         Returns: AttendanceMarkWrite;
       };
@@ -2336,6 +2327,23 @@ export interface Database {
           p_actor: string;
         };
         Returns: Json;
+      };
+      /**
+       * `20261222211308` (#8758). Sets the same study hours for each member
+       * named; returns the ids whose hours changed.
+       */
+      set_study_hour_requirements: {
+        Args: {
+          p_chapter_id: string;
+          p_user_ids: string[];
+          p_minutes: number;
+          p_kind: StudyRequirementKind;
+          p_due_on: string | null;
+          p_week: string;
+          p_today: string;
+          p_set_by: string;
+        };
+        Returns: string[];
       };
       /**
        * `20261112165020` (#714) — settles a hold with the call's real counts
@@ -2414,6 +2422,29 @@ export interface Database {
           p_cooldown_seconds: number;
         };
         Returns: Json;
+      };
+      /** `20261222211308` (#8758). Every study session that counts, newest first, as one value. */
+      study_hours_entries: {
+        Args: {
+          p_chapter_id: string;
+          p_from: string | null;
+          p_to: string | null;
+          p_user_ids: string[] | null;
+          p_timer_cap: number;
+          p_time_zone: string;
+        };
+        Returns: StudyHoursEntry[];
+      };
+      /** `20261222211308` (#8758). Each member's sessions and minutes, and how many were hosted. */
+      study_hours_totals: {
+        Args: {
+          p_chapter_id: string;
+          p_from: string | null;
+          p_to: string | null;
+          p_timer_cap: number;
+          p_time_zone: string;
+        };
+        Returns: StudyHoursTotals;
       };
       /** `20261125005308` (#5977). The whole interest-form submission, in one transaction. */
       submit_interest_form: {

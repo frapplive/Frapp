@@ -49,6 +49,20 @@ describe("NumberField", () => {
     expect(onChange.mock.calls).toEqual([["12"]]);
   });
 
+  it("takes a decimal point where the caller keeps one (#8758)", () => {
+    const onChange = vi.fn();
+    const box = draw(
+      <NumberField
+        value=""
+        typed={(text) => text.replace(/[^\d.]/g, "")}
+        onChange={onChange}
+      />,
+    );
+    expect(box.props.keyboardType).toBe("decimal-pad");
+    act(() => box.props.onChangeText("1.5h"));
+    expect(onChange).toHaveBeenCalledWith("1.5");
+  });
+
   it("commits on leaving and on Done", () => {
     const onCommit = vi.fn();
     const box = draw(

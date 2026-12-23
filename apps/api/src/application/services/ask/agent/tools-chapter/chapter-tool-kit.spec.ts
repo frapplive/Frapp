@@ -1,9 +1,7 @@
 import { askerContext } from '#test/helpers/agent-tool.fixture';
 import {
-  duration,
   fitRows,
   listSourceId,
-  localWeekStart,
   matchByName,
   matchPerson,
   People,
@@ -70,21 +68,6 @@ describe('readWindow', () => {
     expect(window.shortened).toBe(false);
   });
 
-  it('starts the week on Sunday where the asker is', () => {
-    expect(localWeekStart(context).toISOString()).toBe(
-      '2026-11-08T05:00:00.000Z',
-    );
-    // 5 PM Saturday in Los Angeles is already Sunday in UTC.
-    expect(
-      localWeekStart(
-        askerContext({
-          now: new Date('2026-11-15T01:00:00.000Z'),
-          timeZone: 'America/Los_Angeles',
-        }),
-      ).toISOString(),
-    ).toBe('2026-11-08T08:00:00.000Z');
-  });
-
   it('never reads longer than the tool allows', () => {
     const window = readWindow(
       { from: '2000-01-01', to: '2030-01-01' },
@@ -146,10 +129,7 @@ describe('fitRows', () => {
 });
 
 describe('the words a result is written in', () => {
-  it('writes hours, rates and member text one way', () => {
-    expect(duration(0)).toBe('0 minutes');
-    expect(duration(61)).toBe('1 hour 1 minute');
-    expect(duration(120)).toBe('2 hours');
+  it('writes rates and member text one way', () => {
     expect(percent(1, 3)).toBe('33%');
     expect(percent(0, 0)).toBeNull();
     expect(quoted('Say "hi"\nand “bye”')).toBe(`"Say 'hi' and 'bye'"`);
