@@ -11,6 +11,12 @@ const state = vi.hoisted(() => ({
   shape: "soft" as "soft" | "balanced" | "crisp",
   saveSettings: vi.fn<(body: object, callbacks?: Callbacks) => void>(),
 }));
+const access = vi.hoisted(() => ({
+  kind: "chapter" as "chapter" | "council",
+}));
+vi.mock("./use-shell-access", () => ({
+  useShellAccess: () => ({ access }),
+}));
 const toast = vi.hoisted(() => vi.fn());
 
 const prefetch = vi.hoisted(() => vi.fn());
@@ -64,11 +70,18 @@ const rowWords = (menu: HTMLElement) =>
 describe("your menu", () => {
   beforeEach(() => {
     state.unread = false;
+    access.kind = "chapter";
     state.shape = "soft";
     state.saveSettings.mockReset();
     toast.mockReset();
   });
-  it("keeps Status, Profile, Settings, Appearance, What's new and Sign out", async () => {
+  it("has no Suggestions for Frapp in a council's space, which has no board (#8869)", async () => {
+    access.kind = "council";
+    const { menu } = await openMenu();
+    expect(rowWords(menu)).not.toContain("Suggestions for Frapp");
+  });
+
+  it("keeps Status, Profile, Settings, Appearance, What's new, Suggestions for Frapp and Sign out", async () => {
     const { menu } = await openMenu();
     expect(rowWords(menu)).toEqual([
       "Online",
@@ -77,6 +90,7 @@ describe("your menu", () => {
       "Settings",
       "Appearance",
       "What's new",
+      "Suggestions for Frapp",
       "Sign out",
     ]);
   });
@@ -99,7 +113,7 @@ describe("your menu", () => {
     ).toContain("New since you last looked");
   });
 
-  it("opens Profile, Settings and What's new at their pages", async () => {
+  it("opens Profile, Settings, What's new and the board at their pages", async () => {
     const onOpen = vi.fn();
     const user = userEvent.setup();
     render(<AccountMenu form="full" onOpen={onOpen} />);
@@ -107,6 +121,7 @@ describe("your menu", () => {
       ["Profile", "/profile"],
       ["Settings", "/settings"],
       ["What's new", "/whats-new"],
+      ["Suggestions for Frapp", "/suggestions"],
     ] as const) {
       await user.click(
         screen.getByRole("button", { name: "Jordan Hale, your menu" }),

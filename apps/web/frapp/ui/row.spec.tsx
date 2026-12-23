@@ -219,9 +219,11 @@ describe("Row's wrap", () => {
         <Row title="Short name" href="/b" />
       </Group>,
     );
-    expect(screen.getByRole("link", { name: "Long name" }).className).toContain(
-      "line-clamp-2",
-    );
+    // On a box inside it: a button doesn't clamp its own words.
+    expect(screen.getByText("Long name").className).toContain("line-clamp-2");
+    expect(
+      screen.getByRole("link", { name: "Long name" }).className,
+    ).not.toContain("truncate");
     expect(
       screen.getByRole("link", { name: "Short name" }).className,
     ).toContain("truncate");

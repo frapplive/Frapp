@@ -285,6 +285,9 @@ describe("the phone shell's table of where things open", () => {
         SHELL_PATHS.photoAlbum,
         // The setup checklist is a chapter's (#6563).
         SHELL_PATHS.setup,
+        // The suggestions board reads names by chapter (#8869).
+        SHELL_PATHS.suggestions,
+        SHELL_PATHS.suggestion,
       ].sort(),
     );
   });

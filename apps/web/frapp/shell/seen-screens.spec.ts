@@ -16,6 +16,7 @@ describe("notificationScreensAt", () => {
     expect(notificationScreensAt("/activity")).toEqual([]);
     // Suggested tasks are reviewed under their minutes too.
     expect(notificationScreensAt("/meetings/abc")).toEqual(["ai_suggestions"]);
+    expect(notificationScreensAt("/suggestions")).toEqual(["suggestions"]);
   });
 
   it("reads a vote on bids on its own page, and nothing else of Recruitment", () => {

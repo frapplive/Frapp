@@ -127,6 +127,7 @@ describe('SchoolService', () => {
       sendInterestFormReceiptEmail: jest.fn().mockResolvedValue(true),
       sendCouncilFormReceiptEmail: jest.fn().mockResolvedValue(true),
       sendInterestFormPushedUpEmail: jest.fn().mockResolvedValue(true),
+      sendSuggestionEmail: jest.fn().mockResolvedValue(true),
     };
     service = new SchoolService(repo, email);
   });

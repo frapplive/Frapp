@@ -14,4 +14,14 @@ describe("landing privacy copy", () => {
     expect(source).toContain("Session replay is not recorded in production");
     expect(source).not.toMatch(/session replay is enabled/i);
   });
+
+  it("says who reads a suggestion and who sees the name on it, in the owner's words (#8869)", () => {
+    const source = readFileSync(
+      join(process.cwd(), "app/privacy/page.tsx"),
+      "utf8",
+    );
+    expect(source).toContain(
+      "Members of other chapters can read the suggestions and comments you post. Your name, there and on your upvotes, shows only to your own chapter and to us.",
+    );
+  });
 });

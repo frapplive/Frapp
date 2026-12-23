@@ -15,7 +15,11 @@
  * inside Chapter settings too (#3837), so it marks its own rows read while it
  * is open (`ReadNotices` in `settings/chapter-chat-page.tsx`).
  */
-import { MINUTES_LINK_PATH_PREFIX, WEB_ADDRESS_PARAMS } from "@repo/validation";
+import {
+  MINUTES_LINK_PATH_PREFIX,
+  SUGGESTIONS_PATH,
+  WEB_ADDRESS_PARAMS,
+} from "@repo/validation";
 import { PAGE_PATHS, PLACE_PATHS } from "./pages";
 
 const SCREENS_BY_ROUTE: readonly (readonly [string, readonly string[]])[] = [
@@ -33,6 +37,8 @@ const SCREENS_BY_ROUTE: readonly (readonly [string, readonly string[]])[] = [
   [PLACE_PATHS.directory, ["members"]],
   // Recruitment follow-ups and stale alerts (#5934) open on the pipeline.
   [PLACE_PATHS.recruitment, ["rush"]],
+  // What Frapp answered or built (#8869), on the board it is on.
+  [SUGGESTIONS_PATH, ["suggestions"]],
 ];
 
 /** A vote on bids stands in Recruitment's place, so it reads its own alone. */

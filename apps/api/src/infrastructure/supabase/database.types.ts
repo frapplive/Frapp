@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { FrappLink } from '@repo/validation';
+import type { FrappLink, SuggestionCard } from '@repo/validation';
 import type {
   ActivityCardReads,
   ActivityItemRead,
@@ -80,6 +80,7 @@ import type {
   ChatThreadFollow,
   ClaimedCouncilReviewMail,
   ClaimedCouncilSchoolMail,
+  ClaimedSuggestionMail,
   ClassMemberOrder,
   CorpusCandidate,
   CorpusSource,
@@ -174,6 +175,14 @@ import type {
   StudyHoursTotals,
   StudyRequirementKind,
   StudySession,
+  SuggestionAudience,
+  SuggestionBlockRow,
+  SuggestionCommentRow,
+  SuggestionListResult,
+  SuggestionReadResult,
+  SuggestionReportRow,
+  SuggestionRow,
+  SuggestionUpvoteRow,
   Task,
   TaskExtensionRequest,
   TaskGroup,
@@ -413,6 +422,11 @@ export interface Database {
       stripe_webhook_events: TableDefinition<StripeWebhookEvent>;
       study_hour_requirements: TableDefinition<StudyHourRequirement>;
       study_sessions: TableDefinition<StudySession>;
+      suggestion_blocks: TableDefinition<SuggestionBlockRow>;
+      suggestion_comments: TableDefinition<SuggestionCommentRow>;
+      suggestion_reports: TableDefinition<SuggestionReportRow>;
+      suggestion_upvotes: TableDefinition<SuggestionUpvoteRow>;
+      suggestions: TableDefinition<SuggestionRow>;
       task_extension_requests: TableDefinition<TaskExtensionRequest>;
       task_groups: TableDefinition<TaskGroup>;
       task_photos: TableDefinition<TaskPhoto>;
@@ -900,6 +914,11 @@ export interface Database {
           claim_outcome: StripeWebhookClaimOutcome;
           claim_attempts: number;
         }[];
+      };
+      /** `20261223174453` (#8869). New suggestions and reports to email Frapp's team about, each once a try. */
+      claim_suggestion_mail: {
+        Args: { p_limit: number; p_id?: string };
+        Returns: ClaimedSuggestionMail[];
       };
       /**
        * `20261222155801`. Marks read the chat notifications a channel read, or
@@ -2585,6 +2604,66 @@ export interface Database {
           p_withdraw_ttl_seconds: number;
         };
         Returns: Json;
+      };
+      /** `20261223174453` (#8869). Who hears about a suggestion, by chapter. */
+      suggestion_audience: {
+        Args: { p_id: string; p_upvoters: boolean; p_except_id: string };
+        Returns: SuggestionAudience[];
+      };
+      /** `20261223174453` (#8869). Null past the day's limit. */
+      suggestion_create: {
+        Args: {
+          p_chapter_id: string;
+          p_user_id: string;
+          p_title: string;
+          p_details: string | null;
+          p_daily_limit: number;
+        };
+        Returns: string | null;
+      };
+      /** `20261223174453` (#8869). False when it isn't this writer's. */
+      suggestion_delete: {
+        Args: { p_id: string; p_author_id: string };
+        Returns: boolean;
+      };
+      /** `20261223174453` (#8869). One page of the board as this viewer may see it. */
+      suggestion_list: {
+        Args: {
+          p_chapter_id: string;
+          p_user_id: string;
+          p_team: boolean;
+          p_view: string;
+          p_query: string | null;
+          p_limit: number;
+          p_offset: number;
+        };
+        Returns: SuggestionListResult;
+      };
+      /** `20261223174453` (#8869). What already asks for the same thing. */
+      suggestion_matches: {
+        Args: {
+          p_chapter_id: string;
+          p_user_id: string;
+          p_team: boolean;
+          p_text: string;
+          p_limit: number;
+        };
+        Returns: SuggestionCard[];
+      };
+      /** `20261223174453` (#8869). False when either is gone or already merged. */
+      suggestion_merge: {
+        Args: { p_id: string; p_into_id: string };
+        Returns: boolean;
+      };
+      /** `20261223174453` (#8869). One suggestion and its comments as this viewer may see them. */
+      suggestion_read: {
+        Args: {
+          p_chapter_id: string;
+          p_user_id: string;
+          p_team: boolean;
+          p_id: string;
+        };
+        Returns: SuggestionReadResult;
       };
       /**
        * `20261208005050` (#5746). Everything a task read attaches to its
