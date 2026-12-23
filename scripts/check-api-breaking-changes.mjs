@@ -9,7 +9,8 @@
  *
  * `--shipped <registry>` compares it against the contract each shipped mobile
  * binary was built from, one `git show <sha>:apps/api/openapi.json` per SHA in
- * `apps/mobile/store/shipped-builds.json`. BLOCKING (#2619).
+ * `apps/mobile/store/shipped-builds.json`, and against what stable
+ * runs, by its `stable/v*` tags. BLOCKING (#2619, #7341).
  *
  * ## Why this is separate from `check:api-contract`
  *
@@ -29,8 +30,9 @@
  *
  * ## Why the base comparison reports rather than blocks
  *
- * `apps/web` regenerates from this repo and deploys with the change, so a
- * breaking change ships atomically with the web client that adapts to it. The
+ * `apps/web` regenerates from this repo and reaches the beta ring with the
+ * change, so there a breaking change ships with the web client that adapts to
+ * it (stable's older one is the shipped comparison's). The
  * project is also mid-rebuild (legacy Frapp → Signet design system), where
  * removing endpoints is the intended work, not an accident. A hard gate on the
  * base diff would fire constantly on correct changes.
@@ -45,7 +47,11 @@
  * renamed in the next each look fine against their own base. Comparing
  * against the contract **as shipped** can.
  *
- * With no builds listed it passes and says it compared against nothing, and
+ * What stable runs is the same kind of consumer: the API moves at every merge,
+ * and stable's web app and phone update only at Promote. The release it runs is
+ * compared, and the one Roll back would put it on.
+ *
+ * With nothing to compare it passes and says it compared against nothing, and
  * needs no oasdiff. With builds listed, nothing reads as a skipped green
  * (ADR-24 I4): a missing oasdiff, an invalid registry, a SHA whose contract
  * can't be read, or oasdiff failing to run each fail the check.
@@ -58,7 +64,9 @@
  * A break to a route no shipped binary calls (a web-only route) is waived by a
  * line in `apps/mobile/store/api-breaking-ignore.txt`, handed to oasdiff's
  * `--err-ignore` with its `#` comment lines removed first: oasdiff has no
- * comment syntax, so a commented-out entry would otherwise still waive. When a
+ * comment syntax, so a commented-out entry would otherwise still waive. A break
+ * to a route stable's apps don't call is waived by a line that starts with
+ * `[stable]`, and neither kind waives the other. When a
  * SHA may be dropped from the registry, and the ignore file's format:
  * apps/mobile/store/README.md § Shipped builds and the API contract.
  *
@@ -76,13 +84,14 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isInvokedDirectly } from "./ci/lib/invoked-directly.mjs";
+import { releases, stableReleases } from "./ci/lib/release-rings.mjs";
 import { compareRegistries, parseRegistry } from "./ci/lib/shipped-builds-registry.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SPEC_PATH = "apps/api/openapi.json";
 const OASDIFF_BIN = path.join(REPO_ROOT, ".cache", "oasdiff", "oasdiff");
 const IGNORE_PATH = "apps/mobile/store/api-breaking-ignore.txt";
-
+const STABLE = "[stable]";
 
 function getArg(name) {
   const idx = process.argv.indexOf(name);
@@ -180,16 +189,20 @@ export function baselinesFor(builds) {
  * oasdiff's `--err-ignore` has no comment syntax: any line holding
  * `METHOD /path` and the change text waives that change, `#` or not. So the
  * file oasdiff reads is these lines only, and `#` means what it looks like.
+ * `[stable]` lines are for what stable runs and the rest for the shipped
+ * builds; `onStable` picks which.
  */
-export function waiverLines(text) {
+export function waiverLines(text, { onStable = false } = {}) {
   return text
     .split(/\r?\n/)
     .map((line) => line.trim())
-    .filter((line) => line !== "" && !line.startsWith("#"));
+    .filter((line) => line !== "" && !line.startsWith("#") && line.startsWith(STABLE) === onStable)
+    .map((line) => (onStable ? line.slice(STABLE.length).trim() : line));
 }
 
 /**
- * The blocking comparison against every shipped build's contract.
+ * The blocking comparison against every shipped build's contract, and that of
+ * each release in `stable` (`[{ tag, sha }]`).
  *
  * Dependencies are injected so the tests can drive every branch without git
  * history or an oasdiff binary.
@@ -198,12 +211,13 @@ export function waiverLines(text) {
  * head keeps every base entry (`compareRegistries`), and a lost or rewritten
  * entry fails it as a break does.
  *
- * @returns {0 | 1 | 2} 0 = compatible with every shipped build (or none
+ * @returns {0 | 1 | 2} 0 = compatible with everything shipped (or nothing
  *   listed), 1 = at least one breaking change or lost entry, 2 = the check
  *   could not run
  */
 export function checkShipped({
   registryText,
+  stable = [],
   registryLabel,
   baseRegistryText,
   baseLabel = "the base branch's registry",
@@ -260,7 +274,10 @@ export function checkShipped({
     }
   }
 
-  const baselines = baselinesFor(registry.builds);
+  const baselines = [
+    ...baselinesFor(registry.builds).map((b) => ({ ...b, onStable: false })),
+    ...stable.map(({ tag, sha }) => ({ sha, labels: [tag], onStable: true })),
+  ];
   if (baselines.length === 0) {
     log(
       `No shipped mobile builds are listed in ${registryLabel}, so this compared against nothing. ` +
@@ -281,16 +298,20 @@ export function checkShipped({
     return 2;
   }
   const dir = workDir();
-  const waivers = ignoreText === null ? [] : waiverLines(ignoreText);
-  let ignore;
-  if (waivers.length > 0) {
-    ignore = path.join(dir, "err-ignore.txt");
-    writeFileSync(ignore, `${waivers.join("\n")}\n`, "utf8");
-  }
+  const ignoreFile = (name, options) => {
+    const waivers = ignoreText === null ? [] : waiverLines(ignoreText, options);
+    if (waivers.length === 0) return undefined;
+    const file = path.join(dir, name);
+    writeFileSync(file, `${waivers.join("\n")}\n`, "utf8");
+    return file;
+  };
+  const ignoreBuilds = ignoreFile("err-ignore.txt");
+  const ignoreStable = ignoreFile("err-ignore-stable.txt", { onStable: true });
   let failed = false;
-  let broken = false;
-  for (const { sha, labels } of baselines) {
+  const broken = { builds: false, stable: false };
+  for (const { sha, labels, onStable } of baselines) {
     const names = labels.join(", ");
+    const what = onStable ? "stable's release" : "shipped mobile build(s)";
     const spec = specAt(sha);
     if (spec === null) {
       log(
@@ -304,44 +325,52 @@ export function checkShipped({
     const basePath = path.join(dir, `${sha}.json`);
     writeFileSync(basePath, spec, "utf8");
 
-    const result = oasdiff({ bin: oasdiffBin, basePath, headPath, ignorePath: ignore });
+    const result = oasdiff({ bin: oasdiffBin, basePath, headPath, ignorePath: onStable ? ignoreStable : ignoreBuilds });
     if (result.status === "error") {
       log(`::error::oasdiff failed to run against ${sha} (${names}).`);
       error(result.output);
       failed = true;
     } else if (result.status === "breaking") {
       log(
-        `::error::Breaking API change(s) against shipped mobile build(s) ${names} (built from ${sha}).`,
+        `::error::Breaking API change(s) against ${what} ${names} (built from ${sha}).`,
       );
       log("");
       log(`Breaking API changes against ${names} (${sha}):`);
       log("");
       log(result.output);
       log("");
-      broken = true;
+      broken[onStable ? "stable" : "builds"] = true;
     } else {
       log(`Compatible with ${names} (${sha}).`);
       // Exit 0 with output means WARN-level changes only (a removed optional
       // response field, say). They don't block, but a reviewer should see them.
       if (result.output !== "" && !/^No breaking changes/i.test(result.output)) {
         log(
-          `::warning::Lower-severity API changes against shipped mobile build(s) ${names} (${sha}). ` +
-            "Not blocking; check the shipped binary tolerates each one.",
+          `::warning::Lower-severity API changes against ${what} ${names} (${sha}). ` +
+            "Not blocking; check that it tolerates each one.",
         );
         log(result.output);
       }
     }
   }
 
-  if (broken) {
+  if (broken.builds) {
     log(
       "Every install of those builds keeps the API calls it was built with. Keep the route, field or " +
         `parameter, or, if no shipped binary uses it, waive the change in ${IGNORE_PATH}. ` +
         "See apps/mobile/store/README.md § Shipped builds and the API contract.",
     );
   }
+  if (broken.stable) {
+    log(
+      "Members on stable keep that web app, and that update on their phones, until the next Promote, and this API reaches them as soon as it merges. " +
+        "Ship the apps without the call first, keep the route, field or parameter until two releases that don't use it " +
+        `have been promoted, then remove it. If neither that web app nor that phone app used it, waive the change in ${IGNORE_PATH} on a line ` +
+        `that starts with ${STABLE}.`,
+    );
+  }
   if (failed) return 2;
-  return broken || lost ? 1 : 0;
+  return broken.builds || broken.stable || lost ? 1 : 0;
 }
 
 function mainBase(base) {
@@ -474,9 +503,16 @@ function main() {
     console.log(`::error::Cannot read ${shipped}: ${e.message}`);
     return 2;
   }
+  const git = (args) => execFileSync("git", args, { cwd: REPO_ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  // Every deploy leaves a tag, so none at all means they weren't fetched, and stable's would be missing in silence.
+  if (releases({ git }).length === 0) {
+    console.log("::error::This checkout has no v* tags, so what stable runs can't be read. Fetch them (git fetch --tags), then re-run.");
+    return 2;
+  }
   const ignorePath = path.join(REPO_ROOT, IGNORE_PATH);
   return checkShipped({
     registryText,
+    stable: stableReleases({ git }),
     registryLabel: shipped,
     baseRegistryText,
     baseLabel: `${shipped} at the base (${registryBase?.slice(0, 12)})`,

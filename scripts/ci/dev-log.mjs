@@ -70,7 +70,7 @@ export const SKIPPED_LABELS = ["routine-state", ALERT_LOOKUP_LABEL];
  */
 export const DEPLOY_JOB = "Migrate, then ship Render + Vercel";
 export const STORE_CONFIRM_JOB = "Confirm the store uploads finished (waits out Expo's queue)";
-export const OTA_UPDATE_JOB = "Publish the OTA update to the production channel";
+export const OTA_UPDATE_JOB = "Publish the OTA update to the beta channel";
 export const DRY_RUN_TITLE = "DRY RUN";
 export const MIGRATIONS_ONLY_SCOPE = "migrations-only";
 

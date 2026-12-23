@@ -40,7 +40,8 @@ import { defineAlert, FAILED_RESULTS, findAlertIssuesDetailed, raiseAlert, resol
 import { requireEnv } from "./lib/env.mjs";
 import { ghCaller } from "./lib/github.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
-import { API_IMAGE_PATHS, FRONTEND_BUILD_PATHS, gitChangedPaths, gitIsAncestor } from "./plan-staging-deploy.mjs";
+import { isAncestor } from "./lib/release-rings.mjs";
+import { API_IMAGE_PATHS, FRONTEND_BUILD_PATHS, gitChangedPaths } from "./plan-staging-deploy.mjs";
 import { BRANCH_PREFIX as RECORD_BRANCH_PREFIX } from "./record-shipped-builds.mjs";
 import { neverShipped } from "./release-notes-freshness.mjs";
 import { resolveDeploySha } from "./resolve-deploy-sha.mjs";
@@ -89,7 +90,7 @@ export function triedCommit(run) {
 /** Whether `sha` is an ancestor of `than`. A commit git doesn't have was never on `main`, so nothing is older than it. */
 function isOlder(sha, than) {
   try {
-    return gitIsAncestor(sha, than);
+    return isAncestor({ sha, of: than });
   } catch {
     return false;
   }
@@ -155,7 +156,7 @@ async function phoneMode({ gh, repo }) {
   return pulls.some(({ head }) => head.repo?.full_name === repo && head.ref.startsWith(RECORD_BRANCH_PREFIX)) ? "none" : "update";
 }
 
-async function listRuns({ gh, repo }) {
+export async function listRuns({ gh, repo }) {
   const data = await gh("GET", `/repos/${repo}/actions/workflows/${DEPLOY_WORKFLOW}/runs?per_page=50`);
   if (!Array.isArray(data?.workflow_runs)) throw new Error("GitHub's list of Deploy production runs has no workflow_runs.");
   return data.workflow_runs;

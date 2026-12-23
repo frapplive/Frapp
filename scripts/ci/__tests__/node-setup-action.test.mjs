@@ -37,7 +37,7 @@ import {
 //   * The action installs only for a mode that asks. The per-job guards (the
 //     watchdogs' "no npm ci") read only the job, not the action it calls, so an
 //     install added inside the action would reach every one of them unseen.
-//   * No job holding a secret installs dependencies through it.
+//   * No job holding a secret runs a dependency's install scripts through it.
 //
 // Where each call may run is the other half, and lives in
 // `infisical-secrets-action.test.mjs` § "local actions resolve at every call
@@ -52,10 +52,9 @@ const ACTION = join(ACTION_DIR, NAME, "action.yml");
 // tagged, `_mobile-build.yml` the one being built for the stores (#3111),
 // `_mobile-update.yml` the one published as an OTA update,
 // `deploy-production.yml`'s `mobile-plan` the one it reads to choose between
-// them, `desktop-release.yml` the one a staging deploy shipped (its `build`
-// and `sign`, #6409), and `mobile-rollback.yml` the release production
-// serves, whose app config eas-cli reads to roll an update back. Asserted to still do so below,
-// so the list can't outlive its reason.
+// them, and `desktop-release.yml` the one a staging deploy shipped (its `build`
+// and `sign`, #6409). Asserted to still do so below, so the list can't outlive
+// its reason.
 const EXCEPTIONS = [
   "_deploy.yml",
   "release.yml",
@@ -63,14 +62,13 @@ const EXCEPTIONS = [
   "_mobile-update.yml",
   "deploy-production.yml",
   "desktop-release.yml",
-  "mobile-rollback.yml",
 ];
 
 // Sets Node up through the action, then moves to the commit it walks and installs
 // that commit's own lockfile, where the action would load from the moved tree (#8687).
 const MOVED_TREE_INSTALLS = ["mobile-emulator-proof.yml"];
 
-const INSTALL_MODES = ["ci", "none", "omit-dev"];
+const INSTALL_MODES = ["ci", "no-scripts", "none", "omit-dev"];
 
 const codeLines = (text) => text.split(/\r?\n/).filter((l) => !/^\s*#/.test(l));
 
@@ -161,7 +159,8 @@ describe("node-setup composite action", () => {
     const installing = steps.filter((step) => shellLines(step).some(runsInstall));
     assert.ok(installing.length >= 2, "node-setup installs for ci and omit-dev");
     for (const step of installing) {
-      assert.match(ifOf(step) ?? "", /inputs\.install == '(ci|omit-dev)'/, `an install runs only for its mode:\n${step}`);
+      if (/no-scripts/.test(ifOf(step))) assert.match(step, /npm ci --ignore-scripts/, "no-scripts runs none");
+      assert.match(ifOf(step) ?? "", /inputs\.install == '(ci|omit-dev|no-scripts)'/, `an install runs only for its mode:\n${step}`);
     }
     const restore = steps.find((step) => /uses:\s*actions\/cache\/restore@/.test(step));
     assert.ok(restore, "node-setup restores node_modules");
@@ -341,11 +340,11 @@ describe("node-setup call sites", () => {
   // install before any step uses their secrets (the Infisical injection, the
   // EXPO_TOKEN steps), and are hand-written, outside this rule; #2824 and
   // #3125 track isolating them.
-  it("no job holding a secret installs through it", () => {
+  it("no job holding a secret runs an install script through it", () => {
     const offenders = calls()
-      .filter((c) => c.holdsSecrets && c.install !== "none")
+      .filter((c) => c.holdsSecrets && !["none", "no-scripts"].includes(c.install))
       .map((c) => `${c.where}: install: ${c.install}`);
-    assert.deepEqual(offenders, [], "a job that holds a secret calls node-setup with `install: none`");
+    assert.deepEqual(offenders, [], "a job that holds a secret calls node-setup with `install: none`, or `no-scripts` when it needs packages");
     assert.ok(
       calls().filter((c) => c.holdsSecrets).length >= 10,
       "expected the secret-bearing call sites (the production watchdogs among them); the secret reader broke",

@@ -147,10 +147,14 @@ export function vercelBuildArgs({ target }) {
  * requests - try again in 24 hours`; on the production path that error lands
  * in the upload step, AFTER the migration has applied and Render has shipped.
  * The CLI's own error text for the per-file path suggests exactly this flag.
+ *
+ * `--skip-domain` leaves app.frapp.live and www.frapp.live on the build they
+ * serve: a deploy reaches beta, and `move-web-ring.mjs` gives this upload to
+ * everyone at Promote (#7341).
  */
 export function vercelDeployArgs({ target, sha, ref = "main" }) {
   const args = ["deploy", "--prebuilt", "--archive=tgz", "--yes"];
-  if (target === VERCEL_TARGET_PRODUCTION) args.push("--prod");
+  if (target === VERCEL_TARGET_PRODUCTION) args.push("--prod", "--skip-domain");
   if (sha) args.push("--meta", `githubCommitSha=${sha}`);
   if (ref) args.push("--meta", `githubCommitRef=${ref}`);
   return args;
