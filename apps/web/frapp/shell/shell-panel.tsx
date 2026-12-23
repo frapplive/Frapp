@@ -74,21 +74,6 @@ const threadOf = (view: ShellPanelView | null): string | null =>
       : null;
 
 /**
- * The control that is being pressed, or the button whose menu holds it: the
- * menu is gone by the time the panel closes.
- */
-function pressedNow(): HTMLElement | null {
-  const active = document.activeElement;
-  const menu = active?.closest('[role="menu"]');
-  const pressed = menu
-    ? document.getElementById(menu.getAttribute("aria-labelledby") ?? "")
-    : active;
-  return pressed instanceof HTMLElement && pressed !== document.body
-    ? pressed
-    : null;
-}
-
-/**
  * Holds which view the panel shows, above every page, so moving between
  * pages keeps it. It is remembered and not addressed
  * (`spec/ui/web-dashboard/README.md` § Addresses): a reload closes it. A
@@ -132,7 +117,13 @@ export function ShellPanelProvider({ children }: { children: ReactNode }) {
 
   const panel = useMemo<ShellPanel>(() => {
     const show = (next: ShellPanelView | null) => {
-      if (next && showing.current === null) opener.current = pressedNow();
+      if (next && showing.current === null) {
+        const pressed = document.activeElement;
+        opener.current =
+          pressed instanceof HTMLElement && pressed !== document.body
+            ? pressed
+            : null;
+      }
       setHeld((was) => (was.view === next ? was : { ...was, view: next }));
     };
     return {
