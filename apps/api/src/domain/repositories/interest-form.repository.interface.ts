@@ -3,6 +3,7 @@ import type {
   ChapterInterestFormLabel,
   ClaimedPushUpEmail,
   ConfirmInterestFormCodeResult,
+  CouncilInterestFormState,
   InterestFormSubmission,
   InterestFormVerification,
   InterestFormWithdrawalPreview,
@@ -12,6 +13,7 @@ import type {
   LinkInterestFormNamesakeResult,
   PushUpChapterFormResult,
   StartInterestFormCodeResult,
+  SubmitCouncilInterestFormResult,
   SubmitInterestFormResult,
 } from '../entities/interest-form.entity';
 import type { FormQuestion } from '../utils/form-card-rules';
@@ -53,13 +55,14 @@ export interface IInterestFormRepository {
   /** The chapter's live form, or null. */
   findLiveForm(chapterId: string): Promise<ChapterInterestForm | null>;
   /**
-   * Creates the chapter's live form, closed. When another request made it
-   * first (the one-live index), answers that one.
+   * Creates the chapter's live form. When another request made it first (the
+   * one-live index), answers that one.
    */
   createForm(
     chapterId: string,
     slug: string,
     actor: string,
+    isOpen: boolean,
   ): Promise<ChapterInterestForm>;
   updateForm(
     formId: string,
@@ -146,6 +149,29 @@ export interface IInterestFormRepository {
     withdrawTokenHash: string;
     withdrawTtlSeconds: number;
   }): Promise<SubmitInterestFormResult>;
+  /** A council's form but the form itself; null when it isn't a council. */
+  findCouncilState(councilId: string): Promise<CouncilInterestFormState | null>;
+  /** The listed chapters a verified address is already interested in. */
+  findCouncilPicks(councilId: string, email: string): Promise<string[]>;
+  /** The whole submission of a council's form, in one transaction. */
+  submitToCouncil(params: {
+    formId: string;
+    verificationId: string;
+    proofHash: string;
+    firstName: string;
+    lastName: string;
+    preferredName: string | null;
+    classYear: number | null;
+    phone: string | null;
+    chapterIds: string[];
+    /** Unticked: withdrawn from, unless they joined. */
+    leftChapterIds: string[];
+    sourceLabel: string | null;
+    consentVersion: string;
+    consentBoxes: string[];
+    withdrawTokenHash: string;
+    withdrawTtlSeconds: number;
+  }): Promise<SubmitCouncilInterestFormResult>;
 
   previewWithdrawal(tokenHash: string): Promise<InterestFormWithdrawalPreview>;
   withdraw(

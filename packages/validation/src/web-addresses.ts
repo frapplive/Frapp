@@ -104,11 +104,13 @@ export const WEB_ADDRESS_PARAMS = {
   members: { tab: "tab", member: "member", sort: "sort" },
   rush: { view: "view", prospect: "prospect" },
   // A council's Recruitment (#8788): the candidate or the chapter beside it.
-  // `season` is the season it is read in, once one is picked by name.
+  // `season` is the season it is read in, once one is picked by name, and
+  // `form=1` is the council's own sign-up form (#8802), in the list's place.
   councilRecruitment: {
     candidate: "candidate",
     chapter: "chapter",
     season: "season",
+    form: "form",
   },
   // Photos (#6263): the album open in place of the grid, and its Add photos
   // view in the album's panel (`panel=add`, `DOCKED_PANELS.photos`).
@@ -283,6 +285,12 @@ const COUNCIL_RECRUITMENT_SCREENS: readonly FrappAddress[] = [
       [P.councilRecruitment.chapter]: "chapter",
       [P.councilRecruitment.season]: "season",
     },
+  },
+  {
+    when: [P.councilRecruitment.form],
+    pathname: "/council-form",
+    params: {},
+    implied: [P.councilRecruitment.form],
   },
 ];
 

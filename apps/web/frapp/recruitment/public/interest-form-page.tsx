@@ -7,12 +7,15 @@ import {
   useStartInterestFormCode,
   useSubmitInterestForm,
   useVerifyInterestFormCode,
+  type InterestFormSubmitted,
   type InterestFormVerified,
   type PublicInterestForm,
 } from "@repo/hooks";
 import { useFieldFailure } from "@repo/hooks/use-failure-line";
 import type { FormQuestion } from "@repo/chat-core/forms";
+import { formatWeekdayDay } from "@repo/formatting";
 import {
+  COUNCIL_FORM_COPY,
   INTEREST_FORM_CODE_LENGTH,
   INTEREST_FORM_CODE_RESEND_SECONDS,
   INTEREST_FORM_COPY as COPY,
@@ -38,6 +41,7 @@ import {
 import { Field, TextField } from "../../ui/field";
 import { ErrorCard, SkeletonLine, Skeleton } from "../../ui/states";
 import { CodeBoxes } from "../../ui/code-boxes";
+import { ChapterPicks } from "./chapter-picks";
 import { PublicHeader, PublicNotice } from "./public-header";
 import { QuestionField, type QuestionAnswer } from "./question-field";
 
@@ -53,6 +57,10 @@ type FormDraft = {
   phone: string;
   referrer: string;
   answers: Answers;
+  /** On a council's form, the chapters ticked. */
+  chapterIds: readonly string[];
+  /** The ones the page arrived ticked with: unticking one leaves that chapter. */
+  arrivedTicked: readonly string[];
   agree: boolean;
 };
 
@@ -67,6 +75,9 @@ function draftFromPrefill(verified: InterestFormVerified): FormDraft {
     phone: prefill?.phone ?? "",
     referrer: "",
     answers: {},
+    // What they picked before, on any form: leaving one ticked keeps it.
+    chapterIds: verified.chapter_ids,
+    arrivedTicked: verified.chapter_ids,
     agree: false,
   };
 }
@@ -89,6 +100,9 @@ function optional(label: string): string {
  * 3. the approved consent text above the button, never behind a link, and
  *    the required "I agree, and I'm 18 or older".
  *
+ * A council's form (#8802) is the same page with its chapters to tick, and
+ * says when its season opens while it isn't open.
+ *
  * Its words are today's page's, exactly (`INTEREST_FORM_COPY`): the
  * privacy and consent lines are Paul's to change, so this step changes the
  * look and nothing a prospect reads.
@@ -103,7 +117,7 @@ export function InterestFormPage({
   const form = usePublicInterestForm(slug, src);
   const [verified, setVerified] = useState<InterestFormVerified | null>(null);
   const [draft, setDraft] = useState<FormDraft | null>(null);
-  const [done, setDone] = useState<string | null>(null);
+  const [done, setDone] = useState<InterestFormSubmitted | null>(null);
   // Why the page went back to the email step: a proof that timed out.
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -126,14 +140,33 @@ export function InterestFormPage({
     );
   }
   const data = form.data;
+  const council = data.kind === "council";
 
   return (
     <div className="fr:flex fr:flex-col fr:gap-6">
       <PublicHeader chapter={data.chapter} />
       {done ? (
-        <PublicNotice title={COPY.doneTitle} body={done} />
+        council ? (
+          <CouncilDone council={data.chapter.name} chapters={done.chapters} />
+        ) : (
+          <PublicNotice
+            title={COPY.doneTitle}
+            body={interestFormDoneLine(data.chapter.name)}
+          />
+        )
       ) : !data.is_open ? (
-        <PublicNotice title={COPY.closedTitle} body={COPY.closedBody} />
+        <PublicNotice
+          title={council ? COUNCIL_FORM_COPY.closedTitle : COPY.closedTitle}
+          body={
+            !council
+              ? COPY.closedBody
+              : data.opens_at
+                ? COUNCIL_FORM_COPY.opens(
+                    formatWeekdayDay(data.opens_at, new Date()) ?? "",
+                  )
+                : COUNCIL_FORM_COPY.closedBody
+          }
+        />
       ) : (
         <>
           {data.blurb ? (
@@ -154,9 +187,10 @@ export function InterestFormPage({
                 setNotice(COPY.checkTimedOut);
                 setVerified(null);
               }}
-              onDone={() => {
+              onChaptersChanged={() => void form.refetch()}
+              onDone={(submitted) => {
                 setDraft(null);
-                setDone(interestFormDoneLine(data.chapter.name));
+                setDone(submitted);
               }}
             />
           ) : (
@@ -180,6 +214,37 @@ export function InterestFormPage({
         </>
       )}
     </div>
+  );
+}
+
+/** Signed up on a council's form: the chapters that have their details now. */
+function CouncilDone({
+  council,
+  chapters,
+}: {
+  council: string;
+  chapters: readonly string[];
+}) {
+  return (
+    <PublicNotice
+      title={COUNCIL_FORM_COPY.doneTitle}
+      body={
+        chapters.length > 0
+          ? COUNCIL_FORM_COPY.doneChapters(chapters.length)
+          : COUNCIL_FORM_COPY.doneNone(council)
+      }
+    >
+      {chapters.length > 0 ? (
+        <ul className="fr:m-0 fr:mb-3 fr:flex fr:list-none fr:flex-col fr:gap-1 fr:p-0 fr:text-body fr:text-text">
+          {chapters.map((name) => (
+            <li key={name}>{name}</li>
+          ))}
+        </ul>
+      ) : null}
+      <p className="fr:m-0 fr:text-body fr:text-text-muted">
+        {COUNCIL_FORM_COPY.doneEmailed}
+      </p>
+    </PublicNotice>
   );
 }
 
@@ -406,7 +471,7 @@ function VerifyStep({
   );
 }
 
-/** Step 2: the fixed fields, the chapter's questions, consent. */
+/** Step 2: the fixed fields, a council's chapters, the questions, consent. */
 function DetailsStep({
   slug,
   form,
@@ -414,6 +479,7 @@ function DetailsStep({
   draft,
   onDraftChange,
   onTimedOut,
+  onChaptersChanged,
   onDone,
 }: {
   slug: string;
@@ -422,7 +488,9 @@ function DetailsStep({
   draft: FormDraft;
   onDraftChange: (update: (current: FormDraft) => FormDraft) => void;
   onTimedOut: () => void;
-  onDone: () => void;
+  /** A picked chapter left the form meanwhile: read the list again. */
+  onChaptersChanged: () => void;
+  onDone: (submitted: InterestFormSubmitted) => void;
 }) {
   const submit = useSubmitInterestForm(slug);
   const {
@@ -433,9 +501,27 @@ function DetailsStep({
     phone,
     referrer,
     answers,
+    chapterIds,
+    arrivedTicked,
     agree,
   } = draft;
+  const council = form.kind === "council";
+  // One that left the form since it was ticked is no longer a pick.
+  const picked = form.chapters
+    .map((chapter) => chapter.id)
+    .filter((id) => chapterIds.includes(id));
   const [problems, setProblems] = useState<Record<string, string>>({});
+  const box = useRef<HTMLFormElement>(null);
+  // The button is a long way under the first field: go to what stopped it.
+  useEffect(() => {
+    const first = box.current?.querySelector<HTMLElement>(
+      "[aria-invalid], [data-problem]",
+    );
+    const control = first?.matches("input, textarea")
+      ? first
+      : first?.querySelector<HTMLElement>("input, textarea, button");
+    control?.focus();
+  }, [problems]);
   const [failure, setFailure] = useState<ActionFailure | null>(null);
   const questions = form.questions as FormQuestion[];
 
@@ -483,6 +569,16 @@ function DetailsStep({
         class_year: classYear.trim() ? Number(classYear.trim()) : null,
         phone: phone.trim() || null,
         answers: cleaned,
+        ...(council
+          ? {
+              chapter_ids: picked,
+              left_chapter_ids: form.chapters
+                .map((chapter) => chapter.id)
+                .filter(
+                  (id) => arrivedTicked.includes(id) && !picked.includes(id),
+                ),
+            }
+          : {}),
         referrer: form.ask_referrer ? referrer.trim() || null : null,
         source_label: form.source_label,
         agree: true,
@@ -494,6 +590,9 @@ function DetailsStep({
           if (codeOf(error) === INTEREST_FORM_REFUSAL.badProof) {
             onTimedOut();
             return;
+          }
+          if (codeOf(error) === INTEREST_FORM_REFUSAL.chaptersChanged) {
+            onChaptersChanged();
           }
           setFailure(
             actionFailure(
@@ -510,7 +609,12 @@ function DetailsStep({
   }
 
   return (
-    <form className="fr:flex fr:flex-col fr:gap-5" onSubmit={send} noValidate>
+    <form
+      ref={box}
+      className="fr:flex fr:flex-col fr:gap-5"
+      onSubmit={send}
+      noValidate
+    >
       <p className="fr:m-0 fr:text-label fr:text-text-muted">
         {verified.email}
       </p>
@@ -570,6 +674,14 @@ function DetailsStep({
         </Field>
       </div>
 
+      {council && form.chapters.length > 0 ? (
+        <ChapterPicks
+          chapters={form.chapters}
+          picked={picked}
+          onChange={(chapterIds) => patch({ chapterIds })}
+        />
+      ) : null}
+
       {questions.length > 0 ? (
         <ol className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-5 fr:p-0">
           {questions.map((question, index) => (
@@ -612,7 +724,10 @@ function DetailsStep({
           ),
         )}
       </p>
-      <div className="fr:flex fr:flex-col fr:gap-2">
+      <div
+        data-problem={problems.agree ? true : undefined}
+        className="fr:flex fr:flex-col fr:gap-2"
+      >
         <div className="fr:rounded-group fr:border fr:border-line fr:bg-raised fr:p-3">
           <Checkbox
             track="interest-form-page: agree label"
@@ -630,8 +745,15 @@ function DetailsStep({
       </div>
 
       <div>
-        <Button type="submit" variant="main" pending={submit.isPending}>
-          {submit.isPending ? COPY.submitting : COPY.submit}
+        <Button
+          track="interest-form-page: sign up"
+          type="submit"
+          variant="main"
+          pending={submit.isPending}
+        >
+          {submit.isPending
+            ? (council ? COUNCIL_FORM_COPY : COPY).submitting
+            : (council ? COUNCIL_FORM_COPY : COPY).submit}
         </Button>
       </div>
     </form>

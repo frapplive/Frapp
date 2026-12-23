@@ -939,6 +939,16 @@ export interface Database {
         };
         Returns: 'written' | 'other_chapter' | 'not_member' | 'missing';
       };
+      /** `20261223045600` (#8802). The listed chapters an address already picked. */
+      council_interest_form_picks: {
+        Args: { p_council_id: string; p_email: string };
+        Returns: string[];
+      };
+      /** `20261223045600` (#8802). What a council's form and its settings read. */
+      council_interest_form_state: {
+        Args: { p_council_id: string };
+        Returns: Json;
+      };
       council_master_list: {
         Args: {
           p_council_id: string;
@@ -2438,6 +2448,27 @@ export interface Database {
           p_time_zone: string;
         };
         Returns: StudyHoursTotals;
+      };
+      /** `20261223045600` (#8802). A council form's submission, in one transaction. */
+      submit_council_interest_form: {
+        Args: {
+          p_form_id: string;
+          p_verification_id: string;
+          p_proof_hash: string;
+          p_first_name: string;
+          p_last_name: string;
+          p_preferred_name: string | null;
+          p_class_year: number | null;
+          p_phone: string | null;
+          p_chapter_ids: string[];
+          p_left_ids: string[];
+          p_source_label: string | null;
+          p_consent_version: string;
+          p_consent_boxes: string[];
+          p_withdraw_token_hash: string;
+          p_withdraw_ttl_seconds: number;
+        };
+        Returns: Json;
       };
       /** `20261125005308` (#5977). The whole interest-form submission, in one transaction. */
       submit_interest_form: {
