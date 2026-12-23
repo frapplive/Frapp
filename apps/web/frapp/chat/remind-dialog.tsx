@@ -5,6 +5,7 @@ import { addIsoDays, localIsoDate } from "@repo/formatting";
 import {
   customReminderProblem,
   MESSAGE_REMINDER_MAX_AHEAD_DAYS,
+  REMINDER_MORNING_TIME,
   reminderEntryToDate,
 } from "@repo/hooks/use-message-reminders";
 import { CONTROL_WORDS, REMINDER_WORDS } from "@repo/validation";
@@ -53,7 +54,7 @@ function RemindForm({
   const [day, setDay] = useState<string | null>(() =>
     addIsoDays(localIsoDate(opened), 1),
   );
-  const [time, setTime] = useState<string | null>("09:00");
+  const [time, setTime] = useState<string | null>(REMINDER_MORNING_TIME);
   const [problem, setProblem] = useState<string | null>(null);
   const set = () => {
     const at = day && time ? reminderEntryToDate(`${day}T${time}`) : null;
@@ -88,7 +89,7 @@ function RemindForm({
         <Field label={REMINDER_WORDS.time}>
           <TimeField
             value={time}
-            anchor={time ?? "09:00"}
+            anchor={time ?? REMINDER_MORNING_TIME}
             onChange={(next) => {
               setProblem(null);
               setTime(next || null);

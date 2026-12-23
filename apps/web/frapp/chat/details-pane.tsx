@@ -1,55 +1,33 @@
 "use client";
 
-import { failureLine } from "@repo/hooks/error-copy";
 import { onFirstTry } from "@repo/hooks/first-try";
-import { useMemo, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
   CHANNEL_EDIT_WORDS,
   CHANNEL_LOOK_WORDS,
   CHAPTER_CHAT_WORDS,
   CHAPTER_PROFILE_WORDS,
-  channelBackgroundPicker,
   channelDisplayPicker,
-  channelAccessPills,
-  channelCategoryPicker,
-  channelDefaultLevelPicker,
   memberLabel,
   settingsPageById,
   settingsPagePath,
-  useCategories,
-  useChannelAccessNames,
-  useChannelAlbumRow,
-  useChannelDetailsEdit,
   useChannelMembers,
-  useChapterChatBackground,
-  useChatReports,
-  useChatBackground,
   useMemberDisplayNames,
-  useNotificationLevel,
-  usePermissionList,
   useSetChannelBackground,
-  useSetChannelDisplayLock,
-  useSetChannelPinned,
-  useSidebarPinsKnown,
-  useSidebarPreferences,
   CHANNEL_NAME_MAX,
   CHANNEL_DESCRIPTION_MAX,
 } from "@repo/hooks";
-import { setChannelLocked } from "@repo/chat-core/density";
 import {
-  channelAccessSummaryLine,
-  matchesCategoryAccess,
-  takesChannelAccessLists,
-  type ChannelAccessQuestion,
-} from "@repo/hooks/channel-access";
-import { chatToolAccess } from "@repo/hooks/chapter-chat-model";
+  useAlwaysFormal,
+  useChannelBackgroundChoice,
+  useChannelDetails,
+  useChannelDetailsSettings,
+  type DetailsSay,
+} from "@repo/hooks/use-channel-details";
 import {
   CHANNEL_SETTINGS_COPY,
   LINKS_PANE_WORDS,
   SIDE_PANE_WORDS,
-  categoryAccessStatus,
-  channelAlbumLine,
-  matchCategoryLabel,
 } from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import {
@@ -80,13 +58,17 @@ import {
 import { StatusSymbol } from "../ui/status-symbol";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
-import { errorToast, tellNoticeAs } from "../ui/toast";
+import { errorToast, dismissToast, toast } from "../ui/toast";
 import { useBackgroundPick } from "./background-photo-pick";
 import { RolePills } from "./role-pills";
 import { Fact } from "./fact";
 import { notificationEntries } from "./notification-entries";
 
-const TELL_SAVED = tellNoticeAs("details-pane: edit");
+/** How this pane says a change was made, or failed. */
+const SAY: DetailsSay = {
+  toasts: { toast, errorToast, dismissToast },
+  from: "details-pane",
+};
 
 /** How many faces stand for the members before "and 41 more". */
 const FACES_SHOWN = 6;
@@ -118,6 +100,9 @@ const SECTION_CLASS =
  *
  * What a setting means is a small symbol beside it, its words on hover
  * (`AboutMark`), not a caption under it (#7899 row 18).
+ *
+ * What it reads, what may be changed and what a change says are
+ * `useChannelDetails`, which the phone's details share (#7060).
  *
  * Everyone reads the pills, each in its role's colour (Paul's pick, 12-13,
  * replacing "role names are an officer's to read"). There's no "Made" row
@@ -151,112 +136,38 @@ export function DetailsPane({
   const channelId = channel.id;
   const title = `# ${channel.name}`;
   const { byId, avatarFor, avatarTintFor } = useMemberDisplayNames();
-  // The audit log is Frapp's own: read here, never changed (#3909).
-  const editing = canManage && channel.is_audit_log !== true;
-
-  // How it notifies you.
-  const notify = useNotificationLevel(channelId, (error) =>
-    errorToast({
-      line: failureLine(error, SIDE_PANE_WORDS.notificationsFailed),
-      track: "details-pane: notifications failed",
-    }),
-  );
-
-  // Whether it is pinned to the top of your list.
-  const { pinnedIds } = useSidebarPreferences();
-  const pinsKnown = useSidebarPinsKnown();
-  const setPinned = useSetChannelPinned({
-    onError: (error) =>
-      errorToast({
-        line: failureLine(error, SIDE_PANE_WORDS.pinToTopFailed),
-        track: "details-pane: pin to top failed",
-      }),
-  }).mutate;
-
-  // The channel's own, changed in place by whoever may.
-  const edit = useChannelDetailsEdit(channel, TELL_SAVED);
-  const see = edit.shown("who_can_see");
-  const post = edit.shown("who_can_post");
-  const lists = takesChannelAccessLists(channel);
-  const names = useChannelAccessNames(
-    channelId,
-    canManage,
-    see !== null || post !== null || editing,
-  );
-  const categories = useCategories();
-  const categoryRows = useMemo(
-    () =>
-      Array.isArray(categories.data)
-        ? (categories.data as { id: string; name: string }[])
-        : [],
-    [categories.data],
-  );
-  const categoryId = edit.shown("category_id");
-  const categoryPicker = channelCategoryPicker(categoryRows, categoryId);
-  // The channel's category isn't read yet, so its two rows stand as bars.
-  const categoryComing = categoryId !== null && onFirstTry(categories);
-  const category = categoryRows.find((entry) => entry.id === categoryId);
-  const album = useChannelAlbumRow(channelId, see);
-  const matches =
-    lists && category
-      ? matchesCategoryAccess(see, post, category as CategoryAccess)
-      : null;
-  // The chat reports the API shows whoever reviews them
-  // (`chat-report.controller.ts`: members:view and channels:manage).
-  const { reviews } = chatToolAccess(usePermissionList());
-  const reports = useChatReports("open", channelId, reviews);
+  const details = useChannelDetails(channel, { canManage, ...SAY });
+  const { editing, edit, notify, pin, reviews, reports, category } = details;
+  const matching = details.categoryAccess;
 
   const members = useChannelMembers(channelId);
   const people = members.data ?? [];
 
-  const access = (question: ChannelAccessQuestion) => {
-    const list = question === "see" ? see : post;
-    const field = question === "see" ? "who_can_see" : "who_can_post";
-    const pills = (
-      <RolePills
-        question={question}
-        everyone={list === null}
-        pills={channelAccessPills(list, names.options, byId)}
-        options={names.options}
-        coming={names.coming}
-        disabled={edit.busy}
-        summary={
-          editing && lists
-            ? channelAccessSummaryLine(
-                question,
-                list,
-                names.options,
-                names.known,
-              )
-            : undefined
-        }
-        onChange={
-          editing && lists ? (next) => void edit.change(field, next) : undefined
-        }
-      />
-    );
-    // A private channel made read-only before #3722 kept the roles that
-    // could post there; the pills' Open to everyone is only for channels
-    // that take lists, so it opens to everyone in it from here (today's
-    // "Let everyone in it post"). It can't be narrowed.
-    if (question === "post" && editing && !lists && list !== null) {
-      return (
+  const access = ({
+    label,
+    privately,
+    pills,
+    letEveryonePost,
+  }: typeof details.see) => (
+    <Fact label={label}>
+      {privately !== null ? (
+        <span className="fr:text-label">{privately}</span>
+      ) : letEveryonePost ? (
         <span className="fr:flex fr:flex-col fr:items-start fr:gap-1">
-          {pills}
+          <RolePills {...pills} />
           <LinkButton
             size="meta"
             disabled={edit.busy}
-            onClick={() =>
-              void edit.change("who_can_post", null, { undo: false })
-            }
+            onClick={letEveryonePost}
           >
             {CHANNEL_SETTINGS_COPY.letEveryonePost}
           </LinkButton>
         </span>
-      );
-    }
-    return pills;
-  };
+      ) : (
+        <RolePills {...pills} />
+      )}
+    </Fact>
+  );
   const links = onSeeList ? () => onSeeList("links") : null;
 
   // The pane's one edge: its own in a side pane, `panePad` when it fills (#6769).
@@ -281,30 +192,22 @@ export function DetailsPane({
             <div className="fr:flex fr:flex-col fr:gap-2">
               <SavedField
                 label={CHANNEL_SETTINGS_COPY.name}
-                value={edit.shown("name")}
+                value={details.name}
                 required
                 maxLength={CHANNEL_NAME_MAX}
-                onSave={async (next) =>
-                  (await edit.change("name", next, { quiet: true }))
-                    ? true
-                    : CHANNEL_EDIT_WORDS.failed
-                }
+                onSave={details.saveName}
               />
               <SavedField
                 label={CHANNEL_SETTINGS_COPY.description}
-                value={edit.shown("description") ?? ""}
+                value={details.description ?? ""}
                 maxLength={CHANNEL_DESCRIPTION_MAX}
                 placeholder={CHANNEL_EDIT_WORDS.descriptionPlaceholder}
-                onSave={async (next) =>
-                  (await edit.change("description", next, { quiet: true }))
-                    ? true
-                    : CHANNEL_EDIT_WORDS.failed
-                }
+                onSave={details.saveDescription}
               />
             </div>
-          ) : channel.description ? (
+          ) : details.description ? (
             <p className="fr:m-0 fr:text-label fr:break-words fr:text-text">
-              <EmojiText text={channel.description} />
+              <EmojiText text={details.description} />
             </p>
           ) : null}
 
@@ -329,9 +232,9 @@ export function DetailsPane({
                   }
                   title={CHANNEL_EDIT_WORDS.reports}
                   meta={
-                    reports.data !== undefined ? (
-                      CHAPTER_CHAT_WORDS.openReports(reports.data.length)
-                    ) : onFirstTry(reports) ? (
+                    reports.count !== undefined ? (
+                      CHAPTER_CHAT_WORDS.openReports(reports.count)
+                    ) : reports.coming ? (
                       <SkeletonWords size="meta" width="short" />
                     ) : undefined
                   }
@@ -369,9 +272,9 @@ export function DetailsPane({
               </span>
               <Switch
                 label={SIDE_PANE_WORDS.pinToTop}
-                checked={pinnedIds.has(channelId)}
-                disabled={!pinsKnown}
-                onCheckedChange={(pinned) => setPinned({ channelId, pinned })}
+                checked={pin.pinned}
+                disabled={!pin.known}
+                onCheckedChange={pin.set}
               />
             </div>
             <DisplayRows channelId={channelId} canLock={canLockDisplay} />
@@ -381,26 +284,10 @@ export function DetailsPane({
           <h2 className={SECTION_CLASS}>{SIDE_PANE_WORDS.theChannel}</h2>
           <Group role="group" aria-label={SIDE_PANE_WORDS.theChannel}>
             <dl className="fr:m-0">
-              <Fact label={SIDE_PANE_WORDS.whoCanSee}>
-                {lists || see !== null ? (
-                  access("see")
-                ) : (
-                  <span className="fr:text-label">
-                    {CHANNEL_SETTINGS_COPY.privateSee}
-                  </span>
-                )}
-              </Fact>
-              <Fact label={SIDE_PANE_WORDS.whoCanPost}>
-                {lists || post !== null ? (
-                  access("post")
-                ) : (
-                  <span className="fr:text-label">
-                    {CHANNEL_SETTINGS_COPY.privatePost}
-                  </span>
-                )}
-              </Fact>
+              {access(details.see)}
+              {access(details.post)}
               <Fact label={SIDE_PANE_WORDS.category}>
-                {categoryComing ? (
+                {category.coming ? (
                   <Skeleton label={CHANNEL_EDIT_WORDS.categoryLoading}>
                     {editing ? (
                       <SkeletonControl
@@ -416,41 +303,30 @@ export function DetailsPane({
                     size="chip"
                     label={SIDE_PANE_WORDS.category}
                     disabled={edit.busy}
-                    value={categoryPicker.value}
-                    options={categoryPicker.options}
-                    onChange={(next) =>
-                      void edit.change(
-                        "category_id",
-                        categoryPicker.saved(next),
-                      )
-                    }
+                    value={category.value}
+                    options={category.options}
+                    onChange={category.onChange}
                   />
                 ) : (
-                  <span className="fr:text-label">
-                    {category?.name ?? SIDE_PANE_WORDS.noCategory}
-                  </span>
+                  <span className="fr:text-label">{category.name}</span>
                 )}
               </Fact>
-              {categoryComing && lists ? (
+              {matching?.coming ? (
                 <Fact label={CHANNEL_SETTINGS_COPY.access}>
                   <SkeletonWords size="label" width="medium" />
                 </Fact>
-              ) : category && matches !== null ? (
+              ) : matching ? (
                 <Fact label={CHANNEL_SETTINGS_COPY.access}>
                   <span className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
-                    <StatusSymbol
-                      {...categoryAccessStatus(category.name, matches)}
-                    />
-                    {editing && !matches ? (
+                    <StatusSymbol {...matching.status} />
+                    {matching.match ? (
                       <LinkButton
                         track="details-pane: match category label"
                         size="meta"
                         disabled={edit.busy}
-                        onClick={() =>
-                          void edit.matchCategory(category as CategoryAccess)
-                        }
+                        onClick={matching.match.onMatch}
                       >
-                        {matchCategoryLabel(category.name)}
+                        {matching.match.label}
                       </LinkButton>
                     ) : null}
                   </span>
@@ -460,7 +336,7 @@ export function DetailsPane({
           </Group>
 
           {editing ? (
-            <ChannelSettingsGroup channel={channel} edit={edit} album={album} />
+            <ChannelSettingsGroup channel={channel} edit={edit} />
           ) : null}
 
           {onFirstTry(members) ? (
@@ -516,12 +392,6 @@ export function DetailsPane({
   );
 }
 
-/** A category as Match reads it: its who can see and post. */
-type CategoryAccess = {
-  who_can_see?: readonly string[] | null;
-  who_can_post?: readonly string[] | null;
-};
-
 /**
  * Where a channel's Reports row goes: Settings › Chapter › Chat's report
  * queue, showing only this channel's (`?item=`, #7899 row 14).
@@ -551,21 +421,11 @@ function Opens() {
 function ChannelSettingsGroup({
   channel,
   edit,
-  album,
 }: {
   channel: ChatChannel;
-  edit: ReturnType<typeof useChannelDetailsEdit>;
-  album: ReturnType<typeof useChannelAlbumRow>;
+  edit: ReturnType<typeof useChannelDetails>["edit"];
 }) {
-  const levelPicker = channelDefaultLevelPicker(
-    channel,
-    edit.shown("default_notification_level"),
-  );
-  const albumLine = channelAlbumLine({
-    following: album.following,
-    open: album.open,
-    albumTitle: album.album?.title ?? null,
-  });
+  const { level, album } = useChannelDetailsSettings(channel, edit, SAY);
   return (
     <>
       <h2 className={SECTION_CLASS}>{CHANNEL_EDIT_WORDS.settings}</h2>
@@ -579,14 +439,9 @@ function ChannelSettingsGroup({
             align="end"
             label={CHANNEL_EDIT_WORDS.defaultNotifications}
             disabled={edit.busy}
-            value={levelPicker.value}
-            options={levelPicker.options}
-            onChange={(next) =>
-              void edit.change(
-                "default_notification_level",
-                levelPicker.saved(next),
-              )
-            }
+            value={level.value}
+            options={level.options}
+            onChange={level.onChange}
           />
         </SettingRow>
         <SettingRow
@@ -613,10 +468,10 @@ function ChannelSettingsGroup({
             }
           />
         </SettingRow>
-        {album.shown || album.coming ? (
+        {album ? (
           <SettingRow
             title={CHANNEL_EDIT_WORDS.keepPhotoAlbum}
-            about={albumLine ?? undefined}
+            about={album.about ?? undefined}
           >
             {album.coming ? (
               <SkeletonControl size="chip" className="fr:w-control" />
@@ -625,18 +480,7 @@ function ChannelSettingsGroup({
                 label={CHANNEL_EDIT_WORDS.keepPhotoAlbum}
                 checked={album.following}
                 disabled={album.busy}
-                onCheckedChange={(next) =>
-                  void album.set(next).then((error) => {
-                    if (error)
-                      errorToast({
-                        line: failureLine(
-                          error,
-                          CHANNEL_SETTINGS_COPY.photoAlbumFailed,
-                        ),
-                        track: "details-pane: photo album failed",
-                      });
-                  })
-                }
+                onCheckedChange={album.set}
               />
             )}
           </SettingRow>
@@ -700,7 +544,7 @@ function AlwaysFormalRow({
   channelId: string;
   locked: boolean;
 }) {
-  const setLock = useSetChannelDisplayLock();
+  const formal = useAlwaysFormal(channelId, SAY);
   return (
     <SettingRow
       title={CHANNEL_LOOK_WORDS.alwaysFormal}
@@ -709,23 +553,8 @@ function AlwaysFormalRow({
       <Switch
         label={CHANNEL_LOOK_WORDS.alwaysFormal}
         checked={locked}
-        disabled={setLock.isPending}
-        onCheckedChange={(next) =>
-          setLock.mutate(
-            { id: channelId, locked: next },
-            {
-              onSuccess: () => setChannelLocked(channelId, next),
-              onError: (error) =>
-                errorToast({
-                  line: failureLine(
-                    error,
-                    CHANNEL_LOOK_WORDS.alwaysFormalFailed,
-                  ),
-                  track: "details-pane: always formal failed",
-                }),
-            },
-          )
-        }
+        disabled={formal.pending}
+        onCheckedChange={formal.set}
       />
     </SettingRow>
   );
@@ -739,15 +568,9 @@ function AlwaysFormalRow({
  * share). A save that fails says why and the pick goes back.
  */
 function BackgroundRow({ channelId }: { channelId: string }) {
-  const read = useChatBackground(channelId);
-  const chapterDefault = useChapterChatBackground();
+  const { picker, coming } = useChannelBackgroundChoice(channelId);
   const set = useSetChannelBackground();
   const { isOffline } = useNetwork();
-  const picker = channelBackgroundPicker({
-    channel: read.data,
-    chapterDefault: chapterDefault.data,
-    now: new Date(),
-  });
   const { picking, pick, replacePhoto, fileInput } = useBackgroundPick<string>(
     (value, photo) =>
       set.mutateAsync({ channelId, background: picker.saved(value), photo }),
@@ -758,7 +581,7 @@ function BackgroundRow({ channelId }: { channelId: string }) {
         title={CHANNEL_LOOK_WORDS.background}
         about={CHANNEL_LOOK_WORDS.backgroundLine}
       >
-        {onFirstTry(read) || onFirstTry(chapterDefault) ? (
+        {coming ? (
           <SkeletonControl size="chip" className="fr:w-time-column" />
         ) : (
           <Picker<string>

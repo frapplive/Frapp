@@ -65,12 +65,58 @@ vi.mock("@repo/hooks/record-mentions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/record-mentions")>()),
   useRecordMention: () => ({ data: data.documentRead }),
 }));
+vi.mock("@repo/hooks/use-now", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-now")>()),
+  useNow: () => data.now,
+}));
+vi.mock("@repo/hooks/use-event-types", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-event-types")>()),
+  useEventTypes: () => ({ data: data.eventTypes }),
+}));
+vi.mock("@repo/hooks/use-event-excuses", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-event-excuses")>()),
+  useRequiredOfViewer: () => () => data.required,
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
+  useMemberDisplayNames: () => ({
+    avatarFor: (id: string) => (id === "a" ? "https://x.test/a.png" : null),
+    avatarTintFor: () => ({ fill: "rgb(1, 2, 3)", text: "rgb(4, 5, 6)" }),
+  }),
+}));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  useMyPermissions: () => ({ data: { permissions: data.permissions } }),
+}));
+vi.mock("@repo/hooks/use-attendance", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-attendance")>()),
+  useAttendance: (id: string) => {
+    data.attendanceIds.push(id);
+    return { data: id ? data.roster : undefined };
+  },
+}));
+vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chapters")>()),
+  useCurrentChapter: () => ({
+    data: data.chapter,
+    isError: data.chapterError,
+    isPending: data.chapterPending,
+    fetchStatus: data.chapterFetch,
+    refetch: data.refetchChapter,
+  }),
+}));
+vi.mock("@repo/hooks/use-tasks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-tasks")>()),
+  useTask: (id: string) => {
+    data.taskIds.push(id);
+    return { data: id ? data.task : undefined };
+  },
+  useUpdateTaskStatus: () => ({ mutate: data.updateStatus, isPending: false }),
+  useConfirmTask: () => ({ mutate: data.confirmTask, isPending: false }),
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useChapterAccent: () => null,
-  useNow: () => data.now,
-  useEvent: () => data.event,
-  useEventTypes: () => ({ data: data.eventTypes }),
   // The minutes card's stripe (#7285), read from the same event and types.
   useEventTypeColorKey: () => {
     const typeId = (
@@ -83,30 +129,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
       : undefined;
     return type?.color_key ?? null;
   },
-  useRequiredOfViewer: () => () => data.required,
-  useMemberDisplayNames: () => ({
-    avatarFor: (id: string) => (id === "a" ? "https://x.test/a.png" : null),
-    avatarTintFor: () => ({ fill: "rgb(1, 2, 3)", text: "rgb(4, 5, 6)" }),
-  }),
-  useMyPermissions: () => ({ data: { permissions: data.permissions } }),
-  useAttendance: (id: string) => {
-    data.attendanceIds.push(id);
-    return { data: id ? data.roster : undefined };
-  },
-  useCurrentChapter: () => ({
-    data: data.chapter,
-    isError: data.chapterError,
-    isPending: data.chapterPending,
-    fetchStatus: data.chapterFetch,
-    refetch: data.refetchChapter,
-  }),
-  useTask: (id: string) => {
-    data.taskIds.push(id);
-    return { data: id ? data.task : undefined };
-  },
-  useUpdateTaskStatus: () => ({ mutate: data.updateStatus, isPending: false }),
-  useConfirmTask: () => ({ mutate: data.confirmTask, isPending: false }),
-  useRecordMention: () => ({ data: data.documentRead }),
 }));
 
 import type { BlockState } from "@repo/chat-core/blocks";

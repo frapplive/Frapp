@@ -37,6 +37,9 @@ export const MESSAGE_REMINDER_MAX_AHEAD_DAYS = 365;
 /** The hour of day "Tomorrow" and "Next week" land on, as Slack's do. */
 const REMINDER_MORNING_HOUR = 9;
 
+/** That hour as a time field holds it: what a picked day opens on. */
+export const REMINDER_MORNING_TIME = `${String(REMINDER_MORNING_HOUR).padStart(2, "0")}:00`;
+
 /**
  * When a preset reminds, in the member's own time zone: "Tomorrow" is 9:00
  * AM tomorrow, "Next week" 9:00 AM next Monday.

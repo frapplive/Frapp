@@ -1,5 +1,6 @@
 "use client";
 
+import { matchWords } from "@repo/hooks/lit-words";
 import {
   useEffect,
   useId,
@@ -55,7 +56,7 @@ import {
   readNewMessageDraft,
   stageFirstMessage,
 } from "@repo/chat-core/first-message";
-import { lit, matchWords } from "./search-pane";
+import { lit } from "./search-pane";
 
 /** How many conversations sit over the people: they come first, not instead. */
 const CONVERSATIONS_SHOWN = 3;
