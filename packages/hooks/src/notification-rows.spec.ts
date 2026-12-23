@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { SYSTEM_SENDER_ID } from "@repo/validation";
 import {
   groupNotificationsBySource,
   notificationBadgeLook,
   notificationChatTarget,
+  notificationDestination,
   notificationItemTarget,
   notificationNoticeGlyph,
   isTileKind,
@@ -503,6 +505,124 @@ describe("notificationItemTarget (#8376)", () => {
     ).toBeNull();
     expect(notificationItemTarget({ data: {} })).toBeNull();
     expect(notificationItemTarget({})).toBeNull();
+  });
+});
+
+describe("notificationDestination", () => {
+  const everywhere = { isMember: (id: string) => id === "u-1" };
+  const nowhere = { ...everywhere, hasPlace: () => false };
+  const opens = (
+    data: Record<string, unknown>,
+    options: Parameters<typeof notificationDestination>[1] = everywhere,
+    chat_message_id: string | null = null,
+  ) =>
+    notificationDestination(
+      { title: "Notice", data, chat_message_id },
+      options,
+    );
+  const at = (screen: string, rest: Record<string, unknown> = {}) => ({
+    target: { screen, ...rest },
+  });
+
+  it("names the thing a Calendar notice is about, before its page", () => {
+    expect(opens(at("events", { eventId: "e1", meetingId: "m1" }))).toEqual({
+      to: "event",
+      eventId: "e1",
+    });
+    expect(opens(at("tasks", { taskId: "t1" }))).toEqual({
+      to: "task",
+      taskId: "t1",
+    });
+    expect(opens(at("tasks", { openTaskId: "p1" }))).toEqual({
+      to: "posting",
+      postingId: "p1",
+    });
+    expect(opens(at("events", { meetingId: "m1" }))).toEqual({
+      to: "minutes",
+      meetingId: "m1",
+      suggested: false,
+    });
+    expect(opens(at("events"))).toEqual({ to: "place", place: "calendar" });
+    // Only an event notice's minutes are its own.
+    expect(opens(at("tasks", { meetingId: "m1" }))).toEqual({
+      to: "place",
+      place: "calendar",
+    });
+  });
+
+  it("opens suggested tasks on their minutes, or Calendar's Tasks", () => {
+    expect(
+      opens(at("ai_suggestions", { sourceType: "meeting", sourceId: "m1" })),
+    ).toEqual({ to: "minutes", meetingId: "m1", suggested: true });
+    expect(
+      opens(at("ai_suggestions", { sourceType: "event", sourceId: "e1" })),
+    ).toEqual({ to: "tasks" });
+  });
+
+  it("opens a member, your Points or Hours, or Waiting for review", () => {
+    expect(opens({ ...at("members"), memberUserId: "u-1" })).toEqual({
+      to: "member",
+      userId: "u-1",
+    });
+    expect(opens({ ...at("members"), memberUserId: "u-2" })).toEqual({
+      to: "place",
+      place: "directory",
+    });
+    expect(opens(at("points"))).toEqual({ to: "profile", door: "points" });
+    expect(opens(at("service"))).toEqual({ to: "profile", door: "service" });
+    // What study hours you owe (#8758).
+    expect(opens(at("service", { view: "study" }))).toEqual({
+      to: "profile",
+      door: "study",
+    });
+    expect(opens(at("activity", { view: "hours" }))).toEqual({
+      to: "service-review",
+    });
+  });
+
+  it("goes nowhere a member's shell doesn't have, but always to Chat and Profile", () => {
+    expect(opens(at("events", { eventId: "e1" }), nowhere)).toBeNull();
+    expect(opens(at("events", { meetingId: "m1" }), nowhere)).toBeNull();
+    expect(opens(at("ai_suggestions"), nowhere)).toBeNull();
+    expect(
+      opens({ ...at("members"), memberUserId: "u-1" }, nowhere),
+    ).toBeNull();
+    expect(opens({ ...at("chat"), chatKind: "dm" }, nowhere)).toBeNull();
+    expect(opens(at("chat"), nowhere)).toEqual({ to: "place", place: "chat" });
+    expect(opens(at("points"), nowhere)).toEqual({
+      to: "profile",
+      door: "points",
+    });
+    // The report queue is in Settings, not one of the shell's places.
+    expect(opens(at("chat_reports"), nowhere)).toEqual({ to: "reports" });
+    // Each place is asked for by name.
+    const calendarOnly = { hasPlace: (place: string) => place === "calendar" };
+    expect(opens(at("events"), calendarOnly)).not.toBeNull();
+    expect(opens(at("members"), calendarOnly)).toBeNull();
+    expect(opens(at("billing"))).toBeNull();
+    expect(opens({})).toBeNull();
+  });
+
+  it("names a conversation, its message and thread, and whether the shell has its place", () => {
+    const chat = at("chat", { channelId: "c1", threadRootId: "root" });
+    expect(opens(chat, everywhere, "m1")).toEqual({
+      to: "chat",
+      channelId: "c1",
+      messageId: "m1",
+      threadRootId: "root",
+      inShell: true,
+    });
+    const inShell = (
+      data: Record<string, unknown>,
+      options?: Parameters<typeof notificationDestination>[1],
+    ) => {
+      const found = opens(data, options);
+      return found?.to === "chat" ? found.inShell : undefined;
+    };
+    expect(inShell({ ...chat, chatKind: "dm" }, nowhere)).toBe(false);
+    expect(inShell({ ...chat, chatKind: "channel" }, nowhere)).toBe(true);
+    // A message Frapp itself sent has no place.
+    expect(inShell({ ...chat, senderId: SYSTEM_SENDER_ID })).toBe(false);
   });
 });
 
