@@ -104,7 +104,7 @@ layers are that job's steps named `inputs.environment == 'production'`:
 > updated_). Re-run the **Release** workflow with the live SHA. Job ids on that run were `deploy` /
 > `release` / `report` (`needs:` keys those); the UI labels now say migrate-then-ship,
 > mint-tag, and summarize. **Amended 2026-09-08:** an unscoped `validate` job now runs first
-> (confirm / trim / `validate-deploy-sha.mjs`); `release` and `report` still consume
+> (trim / `validate-deploy-sha.mjs`); `release` and `report` still consume
 > `needs.deploy.outputs.*`.
 >
 > **Amended 2026-09-14** — both claims this paragraph used to make about `run-name` and
