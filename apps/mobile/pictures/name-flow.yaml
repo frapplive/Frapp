@@ -9,26 +9,12 @@ appId: live.frapp.mobile
     visible: "Have a password\\?"
     timeout: 90000
 - tapOn: "Have a password\\?"
-- extendedWaitUntil:
-    visible:
-      id: "sign-in-email"
-    timeout: 30000
 - waitForAnimationToEnd:
     timeout: 5000
-- retry:
-    maxRetries: 3
-    commands:
-      - tapOn:
-          id: "sign-in-email"
-      - eraseText: 40
-      - inputText: "marcus.ellison@example.com"
-      - assertVisible: "marcus.ellison@example.com"
-- tapOn:
-    id: "sign-in-password"
+- inputText: "marcus.ellison@example.com"
+- pressKey: Enter
 - inputText: "DemoShowcase!2026"
 - tapOn: "Sign in"
-- waitForAnimationToEnd:
-    timeout: 10000
 - extendedWaitUntil:
     visible: "Your room"
     timeout: 60000
