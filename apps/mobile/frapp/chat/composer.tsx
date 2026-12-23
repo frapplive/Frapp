@@ -163,8 +163,9 @@ export type ComposerCardControls = {
  *
  * What shows, in what order, and what Send does is the shared composer
  * model (`@repo/chat-core/composer-model`, #7626), web's too, and every
- * size and colour is the composer's anatomy (`composerAnatomy`). This file
- * keeps the composer's state and what a send does; what is drawn is in
+ * size and colour is the composer's anatomy (`composerAnatomy`). What the
+ * field holds and what a send does is `@repo/hooks/use-composer`, web's too.
+ * This file joins them to the phone's parts; what is drawn is in
  * files of its own (#8655): the box and its place over the keyboard
  * (`composer-box.tsx`), the field (`composer-field.tsx`), the plus, camera,
  * mic and Send (`composer-tools.tsx`), and what is read over the box

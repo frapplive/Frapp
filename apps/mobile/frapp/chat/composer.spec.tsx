@@ -1522,6 +1522,22 @@ describe("a reply or an edit waiting above the field on the phone", () => {
     expect(byLabel(COMPOSER_WORDS.stopEditing)).toHaveLength(1);
   });
 
+  it("holds an over-long edit before anything is sent, and drops the line once a reply is picked (#8837)", async () => {
+    const onSaveEdit = vi.fn(async () => undefined);
+    const line = tooLongRefusal(
+      "your message",
+      CHAT_MESSAGE_CONTENT_MAX_LENGTH,
+    );
+    await draw({ target: EDIT, onSaveEdit });
+    await type("a".repeat(CHAT_MESSAGE_CONTENT_MAX_LENGTH + 1));
+    await press(COMPOSER_WORDS.saveEdit);
+    expect(onSaveEdit).not.toHaveBeenCalled();
+    expect(said()).toContain(line);
+    // The line was about the edit, not the reply picked over it.
+    await draw({ target: REPLY, onSaveEdit });
+    expect(said()).not.toContain(line);
+  });
+
   it("saves the change, leaves the draft alone, and closes", async () => {
     const onSaveEdit = vi.fn(async () => undefined);
     const onCancelTarget = vi.fn();

@@ -185,7 +185,8 @@ import { useChannelAskAccess } from "../ask/ask-in-channel";
  * What shows, in what order, and what Send does is the shared composer
  * model (`@repo/chat-core/composer-model`, #7626), the phone's too, and
  * every size and colour is the composer's anatomy (`composerAnatomy`): this
- * file draws them and keeps its own state. Lines about the send (a hold,
+ * file draws them. What the field holds and what a send does is
+ * `@repo/hooks/use-composer`, the phone's too. Lines about the send (a hold,
  * what it needs, why a press didn't go) sit over the box, as the phone's
  * do.
  */

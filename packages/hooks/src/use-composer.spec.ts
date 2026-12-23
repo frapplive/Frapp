@@ -6,7 +6,13 @@ import {
   type ComposerTarget,
   composerTargetKey,
 } from "@repo/chat-core/composer-target";
-import { ASK_COPY, COMPOSER_WORDS, type DraftPicks } from "@repo/validation";
+import {
+  ASK_COPY,
+  CHAT_MESSAGE_CONTENT_MAX_LENGTH,
+  COMPOSER_WORDS,
+  type DraftPicks,
+  tooLongRefusal,
+} from "@repo/validation";
 import type { ComposerSendLater } from "./composer-send-later";
 import { SCHEDULE_COPY } from "./scheduled-message-times";
 import {
@@ -94,6 +100,11 @@ const app = {
   waiting: 0,
 };
 const PICKS: DraftPicks = { people: [], links: [] };
+/** Words that hold a person, a role and a link, and what they go out as. */
+const PICKED = "@Alice Park @Cabinet +Ride list";
+const PICKED_BODY = "@Alice Park @Cabinet <task:1>";
+const PERSON = { user_id: "u-alice", label: "Alice Park" };
+const ROLE = { kind: "role" as const, id: "r-cabinet", label: "Cabinet" };
 
 function composer(initial: Options = {}) {
   return renderHook(
@@ -117,8 +128,9 @@ function composer(initial: Options = {}) {
         } as ComposerModel,
         picks: {
           bodyFor: (words) => words.replace("+Ride list", "<task:1>"),
-          picksFor: () => [],
-          rolePicksFor: () => [],
+          // By the words as typed: the labels are gone from what is sent.
+          picksFor: (words) => (words.includes(PICKED) ? [PERSON] : []),
+          rolePicksFor: (words) => (words.includes(PICKED) ? [ROLE] : []),
           heldPicks: () => PICKS,
           restorePicks: app.restorePicks,
           clearPicks: app.clearPicks,
@@ -400,6 +412,60 @@ describe("useComposerSend (#8837)", () => {
     expect(toasts.show.mock.calls[0]![1]).toBe("composer: card failed");
   });
 
+  it("names who was picked, whatever the words go out with", async () => {
+    app.onSaveEdit.mockResolvedValue(undefined);
+    app.onForward.mockResolvedValue(undefined);
+    app.onSendCard.mockResolvedValue(undefined);
+    const press = async (target: ComposerTarget | null, send = {}) => {
+      const { result } = composer({ target, draft: PICKED, send });
+      if (target?.kind === "edit") act(() => result.current.write(PICKED));
+      await act(async () => result.current.send());
+    };
+    await press(null);
+    expect(app.onSend).toHaveBeenCalledWith({
+      body: PICKED_BODY,
+      mentionPicks: [PERSON],
+      rolePicks: [ROLE],
+      words: PICKED,
+    });
+    await press(editOf("m2", "Old"));
+    expect(app.onSaveEdit).toHaveBeenCalledWith(
+      "m2",
+      PICKED_BODY,
+      [PERSON],
+      [ROLE],
+    );
+    await press(FORWARD);
+    expect(app.onForward).toHaveBeenCalledWith(FORWARD.messageId, PICKED_BODY, [
+      PERSON,
+    ]);
+    await press(CARD);
+    expect(app.onSendCard).toHaveBeenCalledWith(PICKED_BODY, [PERSON]);
+    const post = vi.fn();
+    await press(
+      { kind: "ask", turnId: "t1", question: "When?", text: "Friday" },
+      { askPost: { lines: [], warned: false, posting: false, post } },
+    );
+    expect(post).toHaveBeenCalledWith(PICKED_BODY, [PERSON]);
+  });
+
+  it("holds an over-long edit only where the app asks for it", async () => {
+    app.onSaveEdit.mockResolvedValue(undefined);
+    const long = "a".repeat(CHAT_MESSAGE_CONTENT_MAX_LENGTH + 1);
+    const press = async (send: Options["send"]) => {
+      const { result } = composer({ target: editOf("m2", "Old"), send });
+      act(() => result.current.write(long));
+      await act(async () => result.current.send());
+      return result.current.held;
+    };
+    expect(await press({ holdsLongEdit: true })).toBe(
+      tooLongRefusal("your message", CHAT_MESSAGE_CONTENT_MAX_LENGTH),
+    );
+    expect(app.onSaveEdit).not.toHaveBeenCalled();
+    expect(await press({})).toBeNull();
+    expect(app.onSaveEdit).toHaveBeenCalledTimes(1);
+  });
+
   it("asks Frapp instead of sending, and lets a reply go", () => {
     const { result } = composer({
       target: REPLY,
@@ -564,6 +630,23 @@ describe("Send later (#8837)", () => {
     expect(app.drop).toHaveBeenCalledWith(["photo"]);
     expect(app.onCancelTarget).toHaveBeenCalledTimes(1);
     expect(mentions.refreshed).toEqual(["See <task:1>"]);
+  });
+
+  it("schedules a title as the heading it sends, with who was picked", async () => {
+    const schedule = vi.fn(async () => undefined);
+    const { result } = composer({
+      draft: `/title ${PICKED}`,
+      sendLater: later(schedule),
+      send: { commands: { slash: null, formWhy: () => null } },
+    });
+    await act(async () => result.current.scheduleAt(AT));
+    expect(schedule).toHaveBeenCalledWith(
+      expect.objectContaining({
+        text: `# ${PICKED_BODY}`,
+        mentionPicks: [PERSON],
+        rolePicks: [ROLE],
+      }),
+    );
   });
 
   it("leaves another reply picked while it was out", async () => {
