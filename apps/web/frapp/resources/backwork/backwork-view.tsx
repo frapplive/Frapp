@@ -126,13 +126,14 @@ export function BackworkView({
       <>
         <div className="fr:flex fr:shrink-0 fr:items-center fr:gap-2">
           <SearchField
+            size="base"
             className="fr:min-w-0 fr:flex-1"
             value={typed}
             onChange={setTyped}
             placeholder={BACKWORK_WORDS.searchAll(library.rows.length)}
           />
           {search.filterRows.length > 0 ? (
-            <FilterButton count={search.filterCount}>
+            <FilterButton size="base" count={search.filterCount}>
               <FilterRowsBody filters={search.filterRows} />
             </FilterButton>
           ) : null}

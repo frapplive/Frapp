@@ -215,12 +215,12 @@ export interface MinutesStartCard {
   drafting: boolean;
   draft: () => Promise<void>;
   /**
-   * Upload a meeting transcript (#8045 step 5): the transcript goes under
+   * Upload a transcript (#8045 step 5): the transcript goes under
    * what is in the box, after a blank line, and the minutes are drafted from
    * it. A refusal leaves it in the box and says why.
    */
   addTranscript: (transcript: string) => Promise<void>;
-  /** Upload a meeting transcript can be pressed: grey on Draft's terms and while the notes load. */
+  /** Upload a transcript can be pressed: grey on Draft's terms and while the notes load. */
   canAddTranscript: boolean;
   /** From the pick until the draft request answers. */
   addingTranscript: boolean;
@@ -251,8 +251,8 @@ export interface MinutesStartCard {
 
 /**
  * The start card's work (R15Meetings, "The same meeting, for whoever takes
- * the minutes"): the notes box, Draft the minutes, Upload a meeting
- * transcript, Own notes only, and
+ * the minutes"): the notes box, Draft the minutes, Upload a transcript,
+ * Own notes only, and
  * the note-takers. The first keystroke, by-hand press or added note-taker
  * starts the minutes (`useStartMinutes`), then carries on. A note-taker
  * someone added writes notes only.
@@ -317,7 +317,7 @@ export function useMinutesStartCard({
     null,
   );
   // A start that failed isn't tried again on every keystroke: only a press
-  // (Draft, Own notes only, Upload a meeting transcript, Add a note-taker)
+  // (Draft, Own notes only, Upload a transcript, Add a note-taker)
   // tries again.
   const [startFailed, setStartFailed] = useState(false);
   const queryClient = useQueryClient();

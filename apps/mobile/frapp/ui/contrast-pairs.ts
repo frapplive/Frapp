@@ -147,7 +147,7 @@ for (const [depth, points] of Object.entries(WASH_DEPTHS)) {
 }
 
 // A search field on the wash (`onWash`): its own solid floor, then its light.
-const searchField = [SEARCH_FLOOR_ON_WASH, color.fillField];
+const searchField = [SEARCH_FLOOR_ON_WASH, color.fillControl];
 add(
   "A search field's typed text",
   "text",
