@@ -415,14 +415,14 @@ describe("the phone's Members and invites", () => {
     const said = screenText(tree!);
     expect(said).not.toContain("Add Pledge class");
     expect(said).not.toContain("Add a member");
-    await press("Order and classes are in the Directory");
+    await press("Pledge class and order are in the Directory");
     expect(router.push).toHaveBeenCalledWith("/directory?sort=order%3Aasc");
   });
 
   it("opens an old link to one class on the list", async () => {
     await draw(<MembersPageScreen view="classes" item="c2" />);
     expect(screenText(tree!)).toContain(
-      "Order and classes are in the Directory",
+      "Pledge class and order are in the Directory",
     );
   });
 });

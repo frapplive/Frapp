@@ -148,13 +148,13 @@ describe('the onboarding emails in the new look (#6566)', () => {
     expect(`${html}${text}`).not.toMatch(/[Ͱ-Ͽ\u{1F300}-\u{1FAFF}☀-➿]/u);
   });
 
-  it('keeps the bid email in Paul’s words, with its picture first when there is one', () => {
+  it('says the bid email’s lines, with its picture first when there is one', () => {
     expect(renderEmail(bidEmail(bid, null)).text.split('\n\n')).toEqual([
       'Northfield',
-      'Leo, the brothers you met at rush saved you a room in the Spring 2027 class.',
+      'Leo, the people you met at Northfield saved you a room in the Spring 2027 class.',
       'Open your bid: https://app.frapp.live/bid#t',
       'Open until February 15 · Dev',
-      'This bid comes from the brothers of Northfield.',
+      'This bid comes from the members of Northfield.',
       'Sent by Frapp for Northfield',
     ]);
     const pictured = renderEmail(

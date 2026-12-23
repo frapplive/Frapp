@@ -30,31 +30,32 @@ export type ChannelAccessQuestion = "see" | "post";
 /**
  * Only a pledge class's automatic list can open a channel (a class year or a
  * major never does, `groupKindOpensChannels`), and manual groups are gone
- * (#6290), so the `group` kind reads as what it is now (#6317).
+ * (#6290), so the `group` kind reads as what it is now (#6317): "Classes",
+ * since "Pledge classes" is only some chapters' word for them (#8818).
  */
 const KIND_HEADINGS: Record<string, string> = {
   tier: "Tiers",
   role: "Roles",
-  group: "Pledge classes",
+  group: "Classes",
   user: "People",
 };
 
 const KIND_WORDS: Record<string, string> = {
   tier: "tier",
   role: "role",
-  group: "pledge class",
+  group: "class",
   user: "person",
 };
 
 /**
- * One of a kind, in a sentence: "Find a tier, role or pledge class". A kind
+ * One of a kind, in a sentence: "Find a tier, role or class". A kind
  * this build doesn't know reads as its own name.
  */
 export function channelAccessKindWord(kind: string): string {
   return KIND_WORDS[kind] ?? kind.toLowerCase();
 }
 
-/** "tier, role or pledge class": kinds read as alternatives, in list order. */
+/** "tier, role or class": kinds read as alternatives, in list order. */
 export function channelAccessKindsPhrase(kinds: readonly string[]): string {
   const words = [...new Set(kinds)]
     .sort(compareChannelAccessKinds)
@@ -64,8 +65,8 @@ export function channelAccessKindsPhrase(kinds: readonly string[]): string {
 }
 
 /**
- * "tier, role or pledge class": the kinds these options hold, for a sentence
- * that asks for one, so a chapter with no pledge classes reads "tier or role".
+ * "tier, role or class": the kinds these options hold, for a sentence
+ * that asks for one, so a chapter with no classes reads "tier or role".
  */
 export function channelAccessOptionsPhrase(
   options: readonly Pick<ChannelAccessOption, "kind">[],
@@ -78,8 +79,14 @@ const KIND_ORDER = ["tier", "role", "group", "user"];
 /**
  * A kind's heading in a picker. A kind this build doesn't know (a newer
  * API's) still shows, under its own name, so a new kind needs no change here.
+ * `classTerm` is the chapter's own word for a class (`useClassWords`), drawn
+ * as typed.
  */
-export function channelAccessKindHeading(kind: string): string {
+export function channelAccessKindHeading(
+  kind: string,
+  classTerm?: string,
+): string {
+  if (kind === "group" && classTerm) return classTerm;
   return KIND_HEADINGS[kind] ?? kind.charAt(0).toUpperCase() + kind.slice(1);
 }
 

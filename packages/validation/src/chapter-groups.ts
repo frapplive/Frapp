@@ -20,12 +20,15 @@ export type ChapterGroupKind = (typeof CHAPTER_GROUP_KINDS)[number];
  * "Group", since manual groups are gone (#6290) and what is left is a pledge
  * class, a class year or a major, each named for what it is, as Greek-life
  * rosters (OmegaFi, GreekTrack) and campus directories (Handshake, LinkedIn's
- * alumni search) label the same facts.
+ * alumni search) label the same facts. A constant can't read the chapter, so
+ * a pledge class is "Class" here: "Pledge class" is only some chapters' word
+ * for it (#8818), and a screen that has the chapter says its own
+ * (`useClassWords`).
  */
 export const CHAPTER_GROUP_KIND_LABELS: Readonly<
   Record<ChapterGroupKind, string>
 > = {
-  pledge_class: "Pledge class",
+  pledge_class: "Class",
   class_year: "Class year",
   major: "Major",
 };

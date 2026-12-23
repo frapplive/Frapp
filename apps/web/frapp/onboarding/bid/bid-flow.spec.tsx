@@ -190,9 +190,7 @@ describe("the bid page, signed out", () => {
     expect(
       screen.getByText("Dev P., Recruitment chair · open until February 15"),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText("Sign in with your rush email, l•••@state.edu"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Sign in with l•••@state.edu")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Continue with Apple" }),
     ).toBeInTheDocument();
