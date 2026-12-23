@@ -17,7 +17,7 @@ import { BILLING_INTERVALS, FRAPP_PRO_PRICES } from '@repo/validation';
  */
 
 export const STRIPE_PRICE_ACCOUNT_MISMATCH_MESSAGE =
-  "STRIPE_SECRET_KEY's Stripe account must hold Frapp Pro's Prices — see integrations.md § 7";
+  "STRIPE_SECRET_KEY's Stripe account must hold Frapp Pro's Prices — see frapp-internal/services/stripe.mdx";
 
 /**
  * Exact secrets the repo plants so Nest can boot without Stripe. Keep in lockstep

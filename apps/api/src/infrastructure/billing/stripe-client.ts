@@ -8,7 +8,7 @@ import Stripe from 'stripe';
  * reads what changed and moves it.
  *
  * It says nothing about webhook payloads: those follow the endpoint's own
- * version (`docs/ops/deployment/integrations.md` § 7.1).
+ * version (`frapp-internal/services/stripe.mdx` § 7.1).
  */
 export const STRIPE_API_VERSION = '2026-12-16.endive' as const;
 
