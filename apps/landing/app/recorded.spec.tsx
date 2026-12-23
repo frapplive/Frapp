@@ -49,13 +49,13 @@ const PAGES: [string, () => React.ReactNode][] = [
   ["/compare/discord", CompareDiscordPage],
   ["/changelog", ChangelogPage],
   ["/support", SupportPage],
-  ["(not found)", NotFound],
+  ["/no-such-page", NotFound],
 ];
 
 /** The page view that follows a link to another page is its record. */
 const leadsToAPage = (el: Element, route: string) => {
   const href = el.getAttribute("href") ?? "";
-  return /^\/[^#]*$/.test(href) && !(href === "/" && route === "/");
+  return /^\/[^#]*$/.test(href) && href !== route;
 };
 
 const name = (el: Element) =>
@@ -84,6 +84,7 @@ afterEach(async () => {
 
 describe("every press leaves a trace (#8871)", () => {
   it.each(PAGES)("%s", async (route, Page) => {
+    window.history.replaceState(null, "", route);
     const { adapter, calls } = createMemoryPostHogAdapter();
     bindPostHogAdapterForTests(adapter);
     await act(async () => root.render(<Page />));
@@ -115,4 +116,25 @@ describe("every press leaves a trace (#8871)", () => {
     }
     expect(silent).toEqual([]);
   });
+});
+
+it("sends your treasurer to Pricing, not to Home", async () => {
+  const copied: string[] = [];
+  vi.stubGlobal("navigator", {
+    clipboard: { writeText: async (url: string) => void copied.push(url) },
+  });
+  await act(async () => root.render(<PricingPage />));
+  for (const label of [
+    "Send it to your treasurer",
+    "Share with your exec board",
+  ])
+    await act(async () =>
+      [...document.querySelectorAll("button")]
+        .find((b) => b.textContent!.includes(label))!
+        .click(),
+    );
+  expect(copied).toEqual([
+    `${window.location.origin}/pricing`,
+    `${window.location.origin}/pricing`,
+  ]);
 });

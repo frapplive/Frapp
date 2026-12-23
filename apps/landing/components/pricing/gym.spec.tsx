@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   bindPostHogAdapterForTests,
@@ -82,7 +83,32 @@ describe("how many people are in your chapter (#8871)", () => {
     expect(JSON.stringify(recorded())).not.toContain("90");
   });
 
+  it("records a number picked just before the visitor leaves", async () => {
+    await moveTo(90);
+    await act(async () => window.dispatchEvent(new Event("pagehide")));
+    expect(recorded()).toHaveLength(1);
+    await moveTo(70);
+    await act(async () => root.render(null));
+    expect(recorded()).toHaveLength(2);
+    await wait(2_000);
+    expect(recorded()).toHaveLength(2);
+  });
+
+  it("counts everybody when the slider moved before the script was ready", async () => {
+    await act(async () => root.unmount());
+    const page = document.getElementById("gym")!;
+    page.innerHTML = renderToString(<Gym />);
+    slider().value = "60";
+    await act(async () => {
+      root = hydrateRoot(page, <Gym />);
+    });
+    expect(slider().value).toBe("60");
+    expect(score()).toEqual(["60", "$39", "65¢"]);
+  });
+
   it("puts the number back when a touch on it turns out to be a scroll", async () => {
+    await moveTo(90);
+    await wait(2_000);
     await act(async () => {
       slider().dispatchEvent(new Event("pointerdown", { bubbles: true }));
     });
@@ -90,8 +116,8 @@ describe("how many people are in your chapter (#8871)", () => {
     await act(async () => {
       slider().dispatchEvent(new Event("pointercancel", { bubbles: true }));
     });
-    expect(score()[0]).toBe("48");
+    expect(score()[0]).toBe("90");
     await wait(2_000);
-    expect(recorded()).toHaveLength(0);
+    expect(recorded()).toHaveLength(1);
   });
 });

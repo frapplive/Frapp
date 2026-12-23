@@ -16,7 +16,12 @@ const THINGS = {
   books: "M-14 40V18h6v22ZM-7 40V14h5v26ZM-1 40V20h6v20ZM7 40 4 17l6-1 3 24Z",
   laptop: "M-15 40v-4h30v4ZM-11 35V19h22v16Z",
 };
-type View = { people: number[]; thing?: [keyof typeof THINGS, number] };
+/** The people in a window by where each one stands, and what's beside them. */
+type View = {
+  people: number[];
+  thing?: [keyof typeof THINGS, number];
+  width?: number;
+};
 
 /** Who is up in each month's window. */
 const VIEWS: readonly View[] = [
@@ -34,28 +39,39 @@ const VIEWS: readonly View[] = [
   { people: [30], thing: ["plant", 70] },
 ];
 
-/** Everybody in the long window, from its middle outward, so a phone shows a full one too. */
+/** Who is up in the long window, in groups. A narrow screen shows the first ones that fit. */
 const ALL_YEAR: readonly View[] = [
-  { people: [560, 596, 666], thing: ["laptop", 630] },
-  { people: [450, 520], thing: ["plant", 486] },
-  { people: [716, 744, 806], thing: ["books", 776] },
-  { people: [330, 356, 410], thing: ["lamp", 384] },
-  { people: [862, 932], thing: ["laptop", 896] },
-  { people: [196, 268], thing: ["books", 230] },
-  { people: [986, 1014], thing: ["plant", 1048] },
-  { people: [92, 120], thing: ["laptop", 156] },
+  { people: [14, 50, 120], thing: ["laptop", 84], width: 134 },
+  { people: [14, 84], thing: ["plant", 50], width: 98 },
+  { people: [14, 42, 104], thing: ["books", 74], width: 118 },
+  { people: [14, 40, 94], thing: ["lamp", 68], width: 108 },
+  { people: [14, 84], thing: ["laptop", 48], width: 98 },
+  { people: [14, 86], thing: ["books", 48], width: 100 },
+  { people: [14, 42], thing: ["plant", 76], width: 90 },
+  { people: [14, 42], thing: ["laptop", 78], width: 95 },
 ];
 
-function Seen({ people, thing }: View) {
+function Seen({
+  people,
+  thing,
+  width = 96,
+  children,
+}: View & { children?: React.ReactNode }) {
   return (
-    <>
+    <svg
+      viewBox={`0 0 ${width} 40`}
+      preserveAspectRatio="xMidYMax"
+      style={{ aspectRatio: `${width} / 40` }}
+      aria-hidden="true"
+    >
       {people.map((x) => (
         <Figure key={x} x={x} y={40} headY={14} scale={0.71} />
       ))}
       {thing ? (
         <path d={THINGS[thing[0]]} transform={`translate(${thing[1]})`} />
       ) : null}
-    </>
+      {children}
+    </svg>
   );
 }
 
@@ -63,12 +79,10 @@ function Seen({ people, thing }: View) {
 function Pane({
   order,
   price,
-  width = 96,
   children,
 }: {
   order: number;
   price: React.ReactNode;
-  width?: number;
   children: React.ReactNode;
 }) {
   return (
@@ -78,13 +92,7 @@ function Pane({
     >
       <div className={styles.light}>
         <b>{price}</b>
-        <svg
-          viewBox={`0 0 ${width} 40`}
-          preserveAspectRatio={`xMidYMax ${width > 96 ? "slice" : "meet"}`}
-          aria-hidden="true"
-        >
-          {children}
-        </svg>
+        <div className={styles.people}>{children}</div>
       </div>
     </div>
   );
@@ -104,14 +112,15 @@ function Month({ name, order }: { name: string; order: number }) {
           </>
         }
       >
-        <Seen {...view} />
-        {/* The lights are out and somebody is still in chat. */}
-        {off ? (
-          <path
-            className={styles.phone}
-            d={`M${view.people[0]! + 8} 24h7v11h-7Z`}
-          />
-        ) : null}
+        <Seen {...view}>
+          {/* The lights are out and somebody is still in chat. */}
+          {off ? (
+            <path
+              className={styles.phone}
+              d={`M${view.people[0]! + 8} 24h7v11h-7Z`}
+            />
+          ) : null}
+        </Seen>
       </Pane>
       <span>{name}</span>
     </li>
@@ -178,8 +187,8 @@ export function SchoolYear() {
           </h2>
           <p className={`${words.say} ${words.beside}`}>
             The year costs the same as ten months. If you pay by the month, you
-            can take June and July off and pay nothing. You keep chat, and the
-            rest comes back on August 1.
+            can take June and July off and pay nothing. You keep chat, and
+            everything else is read only until August 1.
           </p>
         </div>
         <LitOnceSeen className={styles.building}>
@@ -197,10 +206,9 @@ export function SchoolYear() {
             <Pane
               order={MONTHS.length}
               price={`${YEARLY_PRICE} for all twelve months`}
-              width={1120}
             >
-              {ALL_YEAR.map((view) => (
-                <Seen key={view.people[0]} {...view} />
+              {ALL_YEAR.map((view, group) => (
+                <Seen key={group} {...view} />
               ))}
             </Pane>
           </div>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Crest } from "../site/crest";
 import { FlipButton, FrappCard } from "../site/frapp-card";
+import { PageLink } from "../site/recorded-link";
 import { SiteShell } from "../site/site-shell";
 import { ROUTES } from "../../lib/site";
 import { Glow } from "../site/glow";
@@ -118,15 +119,16 @@ export function ComparePage({ other }: { other: Other }) {
       <section className="wrap vs-head" aria-labelledby="vs-title">
         <nav className="seg" aria-label="Compare with">
           {(["groupme", "discord"] as const).map((o) => (
-            <Link
+            <PageLink
               key={o}
+              surface="page"
               href={
                 o === "groupme" ? ROUTES.compareGroupMe : ROUTES.compareDiscord
               }
               aria-current={o === other ? "page" : undefined}
             >
               {PAGES[o].name}
-            </Link>
+            </PageLink>
           ))}
         </nav>
         <h1 className="d" id="vs-title">

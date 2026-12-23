@@ -68,7 +68,7 @@ const shape = (points: [number, number][], fill: string): Shape => ({
   fill,
 });
 
-export function layOut({ width, stair, narrowing, rows }: Plan) {
+function layOut({ width, stair, narrowing, rows }: Plan) {
   const [front] = rows[0]!;
   const last = rows.length;
   const rises = rows.map(([size]) => 1.63 * size + 3);
@@ -191,7 +191,6 @@ export function layOut({ width, stair, narrowing, rows }: Plan) {
   const back = across(last);
   return {
     viewBox: `0 ${tenth(highest - 7)} ${width} ${tenth(height - highest + 7)}`,
-    seats: seated,
     frame: shape(
       [
         [0, height],

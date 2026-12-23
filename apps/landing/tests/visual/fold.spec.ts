@@ -187,6 +187,16 @@ test("a press beside the open menu closes it", async ({ page }) => {
   await expect(menu).not.toHaveAttribute("open", "");
 });
 
+test("a press on the page you're on goes to the top", async ({ page }) => {
+  await open(page, "/pricing", 1440, 900);
+  await page.getByRole("contentinfo").scrollIntoViewIfNeeded();
+  await page
+    .getByRole("contentinfo")
+    .getByRole("link", { name: "Pricing" })
+    .click();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+});
+
 test("the logo works every time, and arrives at once", async ({ page }) => {
   await open(page, "/", 1440, 900);
   const logo = page
@@ -213,17 +223,39 @@ test("Pricing in the nav opens the Pricing page", async ({ page }) => {
   );
 });
 
-test("the number of people follows a finger", async ({ page }) => {
-  await open(page, "/pricing", 390, 844);
-  const people = page.getByRole("slider", { name: "People in your chapter" });
-  await people.scrollIntoViewIfNeeded();
-  const box = (await people.boundingBox())!;
-  await page.mouse.click(box.x + box.width - 14, box.y + box.height / 2);
-  await expect(people).toHaveValue("200");
-  await expect(people).toHaveAttribute(
-    "aria-valuetext",
-    "200 people, 20¢ a person a month",
-  );
+test.describe("with a finger", () => {
+  test.use({ hasTouch: true });
+
+  test("a tap picks the number of people, and scrolling past it doesn't", async ({
+    page,
+  }) => {
+    await open(page, "/pricing", 390, 844);
+    const people = page.getByRole("slider", { name: "People in your chapter" });
+    await people.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    const box = (await people.boundingBox())!;
+    const y = box.y + box.height / 2;
+    await page.touchscreen.tap(box.x + box.width - 14, y);
+    await expect(people).toHaveValue("200");
+    await expect(people).toHaveAttribute(
+      "aria-valuetext",
+      "200 people, 20¢ a person a month",
+    );
+
+    // Touches one at a time: Chromium's own scroll gesture moves no page here.
+    const scrolled = () => page.evaluate(() => window.scrollY);
+    const before = await scrolled();
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", up = 0) =>
+      cdp.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: type === "touchEnd" ? [] : [{ x: box.x + 14, y: y - up }],
+      });
+    await touch("touchStart");
+    for (let up = 20; up <= 200; up += 20) await touch("touchMove", up);
+    await touch("touchEnd");
+    await expect.poll(scrolled).toBeGreaterThan(before + 100);
+    await expect(people).toHaveValue("200");
+  });
 });
 
 test.describe("from the keyboard", () => {

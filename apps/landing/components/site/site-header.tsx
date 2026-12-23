@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { captureLandingCta } from "../../lib/posthog/client";
@@ -8,7 +7,7 @@ import type { LandingCta } from "../../lib/posthog/events";
 import { FEATURES, ROUTES } from "../../lib/site";
 import { Crest } from "./crest";
 import { Glyph } from "./glyph";
-import { RecordedLink } from "./recorded-link";
+import { PageLink, RecordedLink } from "./recorded-link";
 import styles from "./site-header.module.css";
 import { StartLink } from "./start-link";
 
@@ -132,10 +131,15 @@ export function SiteHeader({
   const place = useNavPlace(header);
   const current = (href: string) => (pathname === href ? "page" : undefined);
   const features = FEATURES.map((f) => (
-    <Link key={f.href} href={f.href} aria-current={current(f.href)}>
+    <PageLink
+      key={f.href}
+      href={f.href}
+      surface="header"
+      aria-current={current(f.href)}
+    >
       <Glyph name={f.glyph} />
       {f.name}
-    </Link>
+    </PageLink>
   ));
   const signIn = (className?: string) => (
     <RecordedLink

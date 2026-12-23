@@ -80,11 +80,13 @@ The same campus building, for the person who has to put Frapp in a budget (Paul,
 
 A chapter that doesn't pay keeps chat, and can read everything else but not change it (Paul, 2026-12-23). The page says what is offered before billing charges this way ([#8877](https://github.com/frapplive/Frapp/issues/8877)), and the first 25 chapters aren't charged until September 2027.
 
+When the 25th chapter starts, the price heading and the answers at the exec board's table stop being true for the next one, so they change that day.
+
 ### Two compositions
 
 Home, Pricing, the nav and the endings are one markup that reflows, with their styles beside each component. The feature pages, Chapters and Apps are still drawn twice: a wide composition at 1024 and up on a 1440 frame that scales in steps, and a phone one below 1024 (`.only-wide`, `.only-narrow` in [`app/site.css`](../../../apps/landing/app/site.css)). They move to Home's look one at a time.
 
-[`tests/visual/fold.spec.ts`](../../../apps/landing/tests/visual/fold.spec.ts) checks the built site: no sideways scroll on any page from 320 to 1920 wide, the headline and button of Home and Pricing in the first screen on a laptop and a phone, every room lit under reduced motion, the nav out of the way at the end of a page, the logo arriving at once every time it's pressed, and the menu, the questions, the number of people and the start form from the keyboard.
+[`tests/visual/fold.spec.ts`](../../../apps/landing/tests/visual/fold.spec.ts) checks the built site: no sideways scroll on any page from 320 to 1920 wide, the headline and button of Home and Pricing in the first screen on a laptop and a phone, every room lit under reduced motion, the nav out of the way at the end of a page, the logo arriving at once every time it's pressed, the number of people by touch, and the menu, the questions, the number of people and the start form from the keyboard.
 
 ### What the frames may draw
 

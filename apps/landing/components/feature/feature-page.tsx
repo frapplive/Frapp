@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { AskScene } from "../scenes/ask-scene";
 import { ChannelsPanelScene, ChannelsScene } from "../scenes/chat-scene";
 import { DocumentsScene } from "../scenes/documents-scene";
@@ -6,6 +5,7 @@ import { EventsScene } from "../scenes/events-scene";
 import { MinutesSceneNarrow, MinutesScenePanel } from "../scenes/minutes-scene";
 import { TasksScene } from "../scenes/tasks-scene";
 import { Crest } from "../site/crest";
+import { PageLink } from "../site/recorded-link";
 import { SiteShell } from "../site/site-shell";
 import { StartLink } from "../site/start-link";
 import { landingAuthUrls } from "../../lib/auth-urls";
@@ -114,13 +114,14 @@ export function FeaturePage({ feature }: { feature: FeatureKey }) {
       <section className="wrap feature-hero" aria-labelledby="feature-title">
         <nav className="feat" aria-label="Features">
           {FEATURES.map((f) => (
-            <Link
+            <PageLink
               key={f.href}
               href={f.href}
+              surface="page"
               aria-current={f.href === copy.path ? "page" : undefined}
             >
               {f.name}
-            </Link>
+            </PageLink>
           ))}
         </nav>
         <h1 className="d" id="feature-title">

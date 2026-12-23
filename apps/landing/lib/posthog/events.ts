@@ -15,6 +15,7 @@ export const LANDING_CTA_EVENT = "landing-cta-clicked";
  */
 export const LANDING_CTAS = [
   "go-home",
+  "back-to-top",
   "log-in",
   "start-chapter",
   "see-pricing",

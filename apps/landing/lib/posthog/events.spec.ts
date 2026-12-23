@@ -13,6 +13,7 @@ describe("landing analytics event names", () => {
     expect(LANDING_SHARE_EVENT).toBe("landing-share-ended");
     expect(LANDING_CTAS).toEqual([
       "go-home",
+      "back-to-top",
       "log-in",
       "start-chapter",
       "see-pricing",

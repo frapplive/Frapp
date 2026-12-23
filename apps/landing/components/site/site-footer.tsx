@@ -1,9 +1,8 @@
-import Link from "next/link";
 import { landingAuthUrls } from "../../lib/auth-urls";
 import type { LandingCta } from "../../lib/posthog/events";
 import { FEATURES, FOOTER_LINE, PLATFORMS, ROUTES } from "../../lib/site";
 import { Crest } from "./crest";
-import { RecordedLink } from "./recorded-link";
+import { PageLink, RecordedLink } from "./recorded-link";
 import styles from "./site-footer.module.css";
 
 /** `cta` records a link no page view on this site follows. */
@@ -27,7 +26,9 @@ function Column({ title, links }: { title: string; links: FooterLink[] }) {
                 {l.name}
               </RecordedLink>
             ) : (
-              <Link href={l.href}>{l.name}</Link>
+              <PageLink href={l.href} surface="footer">
+                {l.name}
+              </PageLink>
             )}
           </li>
         ))}
@@ -53,7 +54,9 @@ export function SiteFooter() {
   ];
   return (
     <>
-      <footer className={styles.footer} data-nav-end>
+      {/* The role is written out because the last room holds this footer, and
+          a footer inside a section is no landmark of its own. */}
+      <footer role="contentinfo" className={styles.footer} data-nav-end>
         <div className={styles.columns}>
           <div className={styles.first}>
             <RecordedLink

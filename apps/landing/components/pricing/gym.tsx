@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { captureLandingCta } from "../../lib/posthog/client";
 import { MONTHLY_DOLLARS, PRICE } from "../../lib/site";
 import { Room } from "../building/room";
@@ -22,17 +22,33 @@ function eachPays(people: number): string {
 /** The gym: how many people are in your chapter, and what that makes it each. */
 export function Gym() {
   const [people, setPeople] = useState(TO_START);
+  const input = useRef<HTMLInputElement>(null);
+  const picked = useRef(TO_START);
   const recorded = useRef(TO_START);
   const beforeTouch = useRef(TO_START);
   const slider = useId();
+
+  const record = useCallback(() => {
+    if (picked.current === recorded.current) return;
+    recorded.current = picked.current;
+    captureLandingCta("set-people", "page");
+  }, []);
   useEffect(() => {
-    if (people === recorded.current) return;
-    const settled = window.setTimeout(() => {
-      recorded.current = people;
-      captureLandingCta("set-people", "page");
-    }, SETTLED_MS);
+    picked.current = people;
+    const settled = window.setTimeout(record, SETTLED_MS);
     return () => window.clearTimeout(settled);
-  }, [people]);
+  }, [people, record]);
+  useEffect(() => {
+    // The slider works before this script does, so it may already have moved.
+    setPeople(Number(input.current!.value));
+    // Leaving before the number settles counts too. PostHog sends what it holds
+    // when the page is hidden, so this has to come first.
+    window.addEventListener("pagehide", record, { capture: true });
+    return () => {
+      window.removeEventListener("pagehide", record, { capture: true });
+      record();
+    };
+  }, [record]);
   const each = eachPays(people);
   return (
     <Room className={styles.gym} labelledBy="gym-title">
@@ -46,6 +62,7 @@ export function Gym() {
             <div className={styles.people}>
               <label htmlFor={slider}>People in your chapter</label>
               <input
+                ref={input}
                 id={slider}
                 type="range"
                 min={FEWEST_PEOPLE}

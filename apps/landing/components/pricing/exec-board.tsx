@@ -1,3 +1,4 @@
+import { FOUNDING_CHAPTER_COUNT } from "@repo/validation";
 import { MONTHLY_PRICE, YEARLY_PRICE } from "../../lib/site";
 import { Bust } from "../building/bust";
 import { tintFor, YOU } from "../building/people";
@@ -27,7 +28,7 @@ const QUESTIONS = [
   },
   {
     who: "TV",
-    asks: "Are there still spots in the first 25?",
+    asks: `Are there still spots in the first ${FOUNDING_CHAPTER_COUNT}?`,
     answer: `Yes. Your chapter gets one when you set it up. Once they're gone, a new chapter is free for 30 days, then it's ${MONTHLY_PRICE}.`,
   },
 ];
