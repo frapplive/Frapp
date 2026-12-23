@@ -90,49 +90,49 @@ describe("Frapp Intelligence", () => {
     state.notNow.mockResolvedValue(undefined);
   });
 
-  it("on: the switch, then Delete your History", () => {
+  it("on: the switch, then Delete your threads", () => {
     render(<IntelligencePage />);
     expect(
       screen.getByRole("switch", { name: "Frapp Intelligence" }),
     ).toHaveAttribute("aria-checked", "true");
     expect(
-      screen.getByRole("button", { name: "Delete your History" }),
+      screen.getByRole("button", { name: "Delete your threads" }),
     ).toBeInTheDocument();
   });
 
-  it("asks before deleting your History, then says how many went", async () => {
+  it("asks before deleting your threads, then says how many went", async () => {
     state.deleteAll.mockImplementation(
       (_: unknown, { onSuccess }: { onSuccess: (count: number) => void }) =>
         onSuccess(3),
     );
     render(<IntelligencePage />);
     await userEvent.click(
-      screen.getByRole("button", { name: "Delete your History" }),
+      screen.getByRole("button", { name: "Delete your threads" }),
     );
     expect(state.deleteAll).not.toHaveBeenCalled();
-    const dialog = screen.getByRole("dialog", { name: "Delete your History?" });
+    const dialog = screen.getByRole("dialog", { name: "Delete your threads?" });
     expect(dialog).toHaveTextContent("in Northfield");
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Delete" }),
     );
     expect(state.deleteAll).toHaveBeenCalled();
     expect(toast).toHaveBeenCalledWith(
-      expect.objectContaining({ line: "Deleted 3 chats" }),
+      expect.objectContaining({ line: "Deleted 3 threads" }),
     );
   });
 
-  it("says when deleting your History failed", async () => {
+  it("says when deleting your threads failed", async () => {
     state.deleteAll.mockImplementation(
       (_: unknown, { onError }: { onError: () => void }) => onError(),
     );
     render(<IntelligencePage />);
     await userEvent.click(
-      screen.getByRole("button", { name: "Delete your History" }),
+      screen.getByRole("button", { name: "Delete your threads" }),
     );
     await userEvent.click(screen.getByRole("button", { name: "Delete" }));
     expect(toast).toHaveBeenCalledWith(
       expect.objectContaining({
-        line: "Couldn't delete your History.",
+        line: "Couldn't delete your threads.",
         tone: "error",
       }),
     );
@@ -142,7 +142,7 @@ describe("Frapp Intelligence", () => {
     state.consent = { answer: "no" };
     state.ensureConsent.mockResolvedValue(true);
     render(<IntelligencePage />);
-    expect(screen.queryByText("Delete your History")).toBeNull();
+    expect(screen.queryByText("Delete your threads")).toBeNull();
     await userEvent.click(
       screen.getByRole("switch", { name: "Frapp Intelligence" }),
     );

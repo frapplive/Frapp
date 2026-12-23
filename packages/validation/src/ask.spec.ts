@@ -9,6 +9,7 @@ import {
   ASK_STREAM_VERSION,
   ASK_HISTORY_ANSWER_MAX_LENGTH,
   ASK_HISTORY_MAX_TURNS,
+  ASK_NAME_PARTS,
   ASK_QUESTION_MAX_LENGTH,
   ASK_SUGGESTION_NAME_MAX,
   AskSuggestionSchema,
@@ -50,6 +51,14 @@ const answer: AskAnswer = {
   truncated: false,
   saved: false,
 };
+
+describe("the wordmark's parts (#8548)", () => {
+  it("read together as the product's name", () => {
+    expect(`${ASK_NAME_PARTS.first} ${ASK_NAME_PARTS.second}`).toBe(
+      ASK_COPY.name,
+    );
+  });
+});
 
 describe("the Ask stream format", () => {
   it("round-trips every event through its frame", () => {

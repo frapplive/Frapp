@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { formatEventRelativeWhen } from "@repo/formatting";
 import {
@@ -19,6 +19,56 @@ import { useFrappClient } from "./use-frapp-client";
 import { useEvent, useEvents } from "./use-events";
 import { useTask, useTasks } from "./use-tasks";
 
+/** What a field holds beside its words. A new object only when it changes. */
+interface AskFieldHeld {
+  /** What the + attached. */
+  picked: readonly AskAttachedShown[];
+  /** The opened record's key, once its X took it off. */
+  dropped: string | null;
+  photos: readonly AskPhotoChip[];
+}
+
+/**
+ * One thread's field, held outside the screen that draws it
+ * (`ask-thread-store.ts`), so going to another thread or to All threads and
+ * back leaves it as it was, with an upload still running or done.
+ */
+export interface AskFieldStore {
+  subscribe: (listener: () => void) => () => void;
+  get: () => AskFieldHeld;
+  set: (change: (now: AskFieldHeld) => AskFieldHeld) => void;
+  /** Each photo's upload, kept to try again. */
+  jobs: Map<string, () => Promise<string>>;
+  tries: Map<string, number>;
+}
+
+const EMPTY_FIELD: AskFieldHeld = { picked: [], dropped: null, photos: [] };
+
+export function createAskFieldStore(): AskFieldStore {
+  let held = EMPTY_FIELD;
+  const listeners = new Set<() => void>();
+  return {
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    get: () => held,
+    set: (change) => {
+      const next = change(held);
+      if (next === held) return;
+      held = next;
+      for (const listener of [...listeners]) listener();
+    },
+    jobs: new Map(),
+    tries: new Map(),
+  };
+}
+
+const useField = (field: AskFieldStore) =>
+  useSyncExternalStore(field.subscribe, field.get, field.get);
+
 /**
  * What Ask's field carries with a question (Paul, 2026-12-19: "attach chats
  * or events as they want"): the record the page or screen opened Ask beside
@@ -30,19 +80,23 @@ import { useTask, useTasks } from "./use-tasks";
  * - What the + attached goes with the question it was attached to.
  * - At most {@link ASK_ATTACHED_MAX}: the + says so once the field is full.
  */
-export function useAskAttachments(opened: AskAttachedShown | null) {
-  const [picked, setPicked] = useState<readonly AskAttachedShown[]>([]);
-  const photos = useAskPhotos();
-  const [dropped, setDropped] = useState<string | null>(null);
+export function useAskAttachments(
+  opened: AskAttachedShown | null,
+  field: AskFieldStore,
+) {
+  const { picked, dropped } = useField(field);
+  const photos = useAskPhotos(field);
   const openedKey = opened ? attachedKey(opened) : null;
   // Opening another record clears the X, so coming back to the first one
-  // brings its chip back (state from the previous render, as React's
-  // "storing information from previous renders" does).
-  const [seenKey, setSeenKey] = useState(openedKey);
-  if (openedKey !== seenKey) {
-    setSeenKey(openedKey);
-    if (openedKey !== null && openedKey !== dropped) setDropped(null);
-  }
+  // brings its chip back.
+  useEffect(() => {
+    if (openedKey === null) return;
+    field.set((now) =>
+      now.dropped === null || now.dropped === openedKey
+        ? now
+        : { ...now, dropped: null },
+    );
+  }, [field, openedKey]);
   const openChip = opened && openedKey !== dropped ? opened : null;
   const chips = useMemo(
     () =>
@@ -65,16 +119,20 @@ export function useAskAttachments(opened: AskAttachedShown | null) {
       if (full || chips.some((c) => attachedKey(c) === attachedKey(record))) {
         return;
       }
-      setPicked((now) => [...now, record]);
+      field.set((now) => ({ ...now, picked: [...now.picked, record] }));
     },
     remove: (record: AskAttached) => {
       const key = attachedKey(record);
-      if (openChip && attachedKey(openChip) === key) setDropped(key);
-      setPicked((now) => now.filter((chip) => attachedKey(chip) !== key));
+      const isOpened = openChip !== null && attachedKey(openChip) === key;
+      field.set((now) => ({
+        ...now,
+        dropped: isOpened ? key : now.dropped,
+        picked: now.picked.filter((chip) => attachedKey(chip) !== key),
+      }));
     },
     /** The question went: what the + attached goes with it. */
     sent: () => {
-      setPicked([]);
+      field.set((now) => ({ ...now, picked: [] }));
       photos.sent();
     },
     photos,
@@ -88,7 +146,7 @@ export function useAskAttachments(opened: AskAttachedShown | null) {
  */
 export interface AskPhotoAttached {
   url: string;
-  /** Absent on a kept turn read back from History, which is never re-sent. */
+  /** Absent on a kept turn read back from the server, which is never re-sent. */
   storagePath?: string;
 }
 
@@ -108,24 +166,25 @@ let nextPhoto = 0;
  * Send: it waits while one is still going up, and while one failed, until
  * its X takes it off.
  */
-export function useAskPhotos() {
-  const [chips, setChips] = useState<readonly AskPhotoChip[]>([]);
-  // Each chip's upload, kept to try again. One that finishes after its
-  // chip's X, after the question went, or after a newer try, changes nothing.
-  const jobs = useRef(new Map<string, () => Promise<string>>());
-  const tries = useRef(new Map<string, number>());
+export function useAskPhotos(field: AskFieldStore) {
+  const { photos: chips } = useField(field);
+  const { jobs, tries } = field;
+  const setChips = (
+    change: (now: readonly AskPhotoChip[]) => readonly AskPhotoChip[],
+  ) => field.set((now) => ({ ...now, photos: change(now.photos) }));
   const full = chips.length >= ASK_PHOTOS_MAX;
   const patch = (key: string, change: Partial<AskPhotoChip>) =>
     setChips((now) =>
       now.map((chip) => (chip.key === key ? { ...chip, ...change } : chip)),
     );
   const run = (key: string) => {
-    const upload = jobs.current.get(key);
+    const upload = jobs.get(key);
     if (!upload) return;
-    const attempt = (tries.current.get(key) ?? 0) + 1;
-    tries.current.set(key, attempt);
-    const current = () =>
-      jobs.current.has(key) && tries.current.get(key) === attempt;
+    const attempt = (tries.get(key) ?? 0) + 1;
+    tries.set(key, attempt);
+    // One that finishes after its chip's X, after the question went, or
+    // after a newer try, changes nothing.
+    const current = () => jobs.has(key) && tries.get(key) === attempt;
     upload().then(
       (storagePath) => {
         if (current()) patch(key, { status: "ready", storagePath });
@@ -137,7 +196,7 @@ export function useAskPhotos() {
   };
   const failed = chips.filter((chip) => chip.status === "failed");
   const retry = (key: string) => {
-    if (!jobs.current.has(key)) return;
+    if (!jobs.has(key)) return;
     patch(key, { status: "uploading" });
     run(key);
   };
@@ -171,7 +230,7 @@ export function useAskPhotos() {
     add: (url: string, upload: () => Promise<string>): string | null => {
       if (chips.length >= ASK_PHOTOS_MAX) return null;
       const key = `photo-${(nextPhoto += 1)}`;
-      jobs.current.set(key, upload);
+      jobs.set(key, upload);
       setChips((now) => [
         ...now,
         { key, url, status: "uploading", storagePath: null },
@@ -182,8 +241,8 @@ export function useAskPhotos() {
     /** A photo that didn't go up, tried again (the phone's tap on it). */
     retry,
     remove: (key: string) => {
-      jobs.current.delete(key);
-      tries.current.delete(key);
+      jobs.delete(key);
+      tries.delete(key);
       setChips((now) => now.filter((chip) => chip.key !== key));
     },
     /** The photos to send with the question: every one, once all are up. */
@@ -195,9 +254,9 @@ export function useAskPhotos() {
       ),
     /** The question went, and its photos with it. */
     sent: () => {
-      jobs.current.clear();
-      tries.current.clear();
-      setChips([]);
+      jobs.clear();
+      tries.clear();
+      setChips(() => []);
     },
   };
 }

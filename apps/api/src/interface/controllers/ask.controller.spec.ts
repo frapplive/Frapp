@@ -295,7 +295,7 @@ describe('AskController', () => {
     expect(link.storage_path).toBe('p');
   });
 
-  it('saves to History only when asked, and never a question from a channel (#7363)', async () => {
+  it('saves only when asked, whichever door the question came through (#7363, #8548)', async () => {
     const { ask, conversation } = build(async function* () {
       yield done;
     });
@@ -305,6 +305,9 @@ describe('AskController', () => {
     // An explicit null is not a chat, and does not ask to save.
     await ask(undefined, { conversation_id: null as unknown as string });
     await ask(undefined, { door: 'chat_private', save_history: true });
+    await ask(undefined, { door: 'chat_private', conversation_id: 'chat-2' });
+    // Every build that shipped before channel threads asks like this.
+    await ask(undefined, { door: 'chat_private' });
     const saves = conversation.converse.mock.calls.map(
       (call) => (call as unknown as [{ save?: unknown }])[0].save,
     );
@@ -313,6 +316,8 @@ describe('AskController', () => {
       { conversationId: null },
       { conversationId: 'chat-1' },
       undefined,
+      { conversationId: null },
+      { conversationId: 'chat-2' },
       undefined,
     ]);
   });

@@ -1,4 +1,6 @@
 import {
+  Children,
+  isValidElement,
   useCallback,
   useEffect,
   useMemo,
@@ -13,8 +15,7 @@ import {
   type LayoutChangeEvent,
   type TextInput,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   ASK_STARTER_KEY_PREFIX,
@@ -26,17 +27,18 @@ import {
   useAskOpenedRecord,
   useAskStarter,
   useAskSuggestions,
+  useAskThreads,
   useMyPermissions,
   useMinutesMeetings,
   useViewerDisplayName,
   useViewerUserId,
-  type AskExchange,
   type AskOptions,
+  type AskThreadView,
 } from "@repo/hooks";
 import {
   ASK_COPY,
-  ASK_HISTORY_COPY,
-  SHELL_WORDS,
+  ASK_THREADS_COPY,
+  SIDE_PANE_WORDS,
   can,
   askSourceOpenTarget,
   type AskSource,
@@ -45,15 +47,24 @@ import {
 import { useAskSourceOpener } from "@/lib/ask/use-ask-source-opener";
 import { KeyboardAvoidingArea, ScreenBottomEdge } from "@/lib/keyboard";
 import { useClearedOnSend } from "@/lib/use-cleared-on-send";
-import { SHELL_PATHS, channelPath, type AskFromKind } from "../shell/places";
+import {
+  ConversationFrame,
+  ConversationStage,
+  InRoom,
+  useConversationRoom,
+  type ConversationRoom,
+} from "../chat/screen-channel";
+import {
+  ASK_THREAD_PARAM,
+  TABS,
+  askThreadsPath,
+  channelPath,
+} from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, scrollbar, size, space } from "../theme";
-import { IconButton } from "../ui/button";
 import { Header } from "../ui/header";
-import { Screen } from "../ui/screen";
-import { Skeleton, SkeletonLine } from "../ui/states";
-import { Wash } from "../ui/wash";
-import { useMayAsk, useKeptAskDraft } from "./ask-access";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
+import { useMayAsk } from "./ask-access";
 import { AskTurn } from "./ask-answer";
 import {
   AskOpenersProvider,
@@ -62,10 +73,10 @@ import {
 } from "./ask-sources";
 import { AskCardFormsProvider } from "./ask-card";
 import { AskField } from "./ask-field";
-import { AskGreeting, AskStart } from "./ask-start";
+import { AskStart } from "./ask-start";
 import { useMeetGate } from "./meet-sheet";
-import { NewActions } from "./new-actions";
 import { askSourcePath } from "./source-path";
+import { FrappIntelligenceMark } from "./wordmark";
 
 /** Where the phone remembers a member has seen the first-open starter. */
 const ASK_STARTER_STORE = askStarterStore({
@@ -73,85 +84,74 @@ const ASK_STARTER_STORE = askStarterStore({
   keyPrefix: ASK_STARTER_KEY_PREFIX.phone,
 });
 
-/**
- * Frapp Intelligence's page on the phone, at `/ask` (3E5, #7366; boards
- * R11Phones frame 1, R15Ask's phone states), pushed over wherever the
- * member was by the plus's ask line or Search's "Ask about…". Web's
- * `frapp/ask/ask-page.tsx` mirrored, part for part, in its words and order:
- *
- * - A member with Frapp Intelligence gets the conversation, titled Frapp
- *   Intelligence: the start view before the first question, then the turns
- *   with the field pinned under them.
- * - A member without it (the chapter has it off, their role may not use it,
- *   a council) gets a page titled New with the greeting and what they can
- *   start, and no field (R15Ask, "A member without it"): nothing says what
- *   is missing.
- * - While that is not yet known, the field's place, so the page never
- *   stands empty under its title.
- *
- * It replaces, for behaviour, today's Ask sheet (`components/ask/`).
- */
-export function AskScreen({
-  opened = null,
-}: {
-  /** The record a screen's ⋯ opened Ask with (#7997): its chip. */
-  opened?: { kind: AskFromKind; id: string } | null;
-} = {}) {
-  const access = useMayAsk();
-  if (access === "yes") return <AskConversation opened={opened} />;
-  return (
-    <Screen
-      header={
-        <Header
-          lead="back"
-          title={access === "no" ? SHELL_WORDS.new : SHELL_WORDS.ask}
-        />
-      }
-    >
-      {access === "no" ? <NewWithoutAssistant /> : <AskLoading />}
-    </Screen>
+/** Goes to the start of a new thread, on this screen. */
+function useNewThread(): () => void {
+  const router = useRouter();
+  const { startThread } = useAskThreads();
+  return useCallback(
+    () => router.setParams({ [ASK_THREAD_PARAM]: startThread() }),
+    [router, startThread],
   );
 }
 
-function NewWithoutAssistant() {
-  const displayName = useViewerDisplayName();
-  return (
-    <View style={[styles.inset, styles.newWithout]}>
-      <AskGreeting displayName={displayName} />
-      <NewActions />
-    </View>
+/**
+ * Frapp Intelligence on the phone, at `/ask?thread=<key>` (3E5, #7366;
+ * #8548), pushed over wherever the member was: one thread, its question
+ * field at the foot and its name under the wordmark once it has one. Web
+ * shows the same thread in its panel.
+ *
+ * A link that names no thread gets a new one. Someone without Frapp
+ * Intelligence is on Chat instead (`spec/ui/mobile/navigation.md`), and while
+ * that isn't known yet the screen holds the field's place.
+ */
+export function AskScreen({ threadKey }: { threadKey: string | null }) {
+  const access = useMayAsk();
+  const router = useRouter();
+  const newThread = useNewThread();
+  // Only in front: `setParams` names whichever screen is.
+  useFocusEffect(
+    useCallback(() => {
+      if (access === "no") router.dismissTo(TABS.chat.path);
+      else if (access === "yes" && !threadKey) newThread();
+    }, [access, threadKey, router, newThread]),
   );
+  if (access !== "yes" || !threadKey) {
+    return (
+      <ConversationFrame
+        header={
+          <Header
+            floating
+            lead="back"
+            title={ASK_COPY.name}
+            titleMark={<FrappIntelligenceMark size="body" />}
+          />
+        }
+      >
+        <AskLoading />
+      </ConversationFrame>
+    );
+  }
+  return <AskThread key={threadKey} threadKey={threadKey} />;
 }
 
 function AskLoading() {
   return (
-    <View style={[styles.inset, styles.loading]}>
+    <InRoom style={styles.waiting}>
       <Skeleton label="Loading Frapp Intelligence">
         <View style={styles.loadingField}>
           <SkeletonLine width="full" />
         </View>
       </Skeleton>
-    </View>
+    </InRoom>
   );
 }
 
-function AskConversation({
-  opened,
-}: {
-  opened: { kind: AskFromKind; id: string } | null;
-}) {
-  const insets = useSafeAreaInsets();
+function AskThread({ threadKey }: { threadKey: string }) {
   const router = useRouter();
-  const {
-    exchanges,
-    working,
-    ask,
-    retry,
-    reset,
-    setProposal,
-    resolveProposal,
-    resolveCard,
-  } = useAsk();
+  const newThread = useNewThread();
+  const thread = useAsk(threadKey);
+  const { exchanges, working, ask, retry, title, reading } = thread;
+  const { setProposal, resolveProposal, resolveCard } = thread;
   const { ensureConsent, consentSheet } = useMeetGate();
   // A request comes back as a card (`./ask-card`, 3E7), as on web's page.
   // No request for a member without `ai:act`: the server would answer 403.
@@ -176,24 +176,24 @@ function AskConversation({
     canAct,
     store: ASK_STARTER_STORE,
   });
-  // What is typed survives following a source away and coming back.
-  const kept = useKeptAskDraft();
-  const [draft, setDraftState] = useState(() => kept.keptDraft());
+  // What is typed stays with its thread: it is there again after following
+  // a source away, or going to another thread and back.
+  const [draft, setDraftState] = useState(thread.draft);
   const setDraft = (words: string) => {
     setDraftState(words);
-    kept.keepDraft(words);
+    thread.keepDraft(words);
   };
   const field = useRef<TextInput>(null);
   // The box on screen empties with the draft on a send, as the chat
   // composer's does: iOS can put the question back after the clear.
   const { markSent, isStaleEcho } = useClearedOnSend(field, draft, "ask");
-  const starting = exchanges.length === 0;
-
-  // The field takes the focus when the page opens, and follows the field
-  // when it moves between the start view and the foot of the thread.
+  const blank = title === null;
+  // Only a new thread opens to be typed in: one with an answer in it opens
+  // to be read, with no keyboard over it.
+  const opensBlank = useRef(blank);
   useEffect(() => {
-    field.current?.focus();
-  }, [starting]);
+    if (opensBlank.current) field.current?.focus();
+  }, []);
 
   // A source the new tree has a screen for opens it by the shell's own
   // navigation, so a tab (Calendar) is gone down to, never pushed over Ask.
@@ -226,10 +226,13 @@ function AskConversation({
     [openSource, sources.openingKey, navigate],
   );
 
-  // What the page was opened from rides on every question until its chip's
-  // X takes it off, as web's panel sends the page beside it; the plus adds
-  // more (`useAskAttachments`).
-  const attach = useAskAttachments(useAskOpenedRecord(opened));
+  // The record the thread was started from rides on every question until
+  // its chip's X takes it off, as web's panel sends the page beside it; the
+  // plus adds more (`useAskAttachments`).
+  const attach = useAskAttachments(
+    useAskOpenedRecord(thread.from),
+    thread.field,
+  );
   const attachKinds = useAskAttachKinds();
 
   const options = (): AskOptions => ({
@@ -237,18 +240,27 @@ function AskConversation({
     // arrives, or after it failed to load, must still come back as a card.
     actions: mayAct,
     cardEdits: true,
-    // The field's chips: the record this page was opened from, until its
+    // The field's chips: the record the thread was started from, until its
     // X (#7997), and what the plus attached.
     attached: attach.chips,
     // Its photos, once each is up (#8327).
     photos: attach.photos.ready(),
     gate: ensureConsent,
-    // Ask's own page keeps its turns in the member's History (#7369).
+    // Its turns are kept in the member's threads (#7369).
     save: true,
   });
 
+  // Only a thread that is all here, and isn't answering, takes a question.
+  // An allowance used is the server's to say each time, so Send never waits
+  // on a stale one after it is back (R15Ask greys it; see web's page).
+  const unmet = working
+    ? ASK_COPY.still_answering_word
+    : reading === "loading"
+      ? SIDE_PANE_WORDS.threadLoading
+      : null;
+
   function send() {
-    if (!draft.trim() || working || attach.photos.unmet) return;
+    if (!draft.trim() || unmet || attach.photos.unmet) return;
     const words = draft;
     const sending = options();
     setDraft("");
@@ -259,7 +271,7 @@ function AskConversation({
 
   function pick(suggestion: AskSuggestion) {
     // A photo still going up would be dropped by the send.
-    if (working || attach.photos.unmet) return;
+    if (unmet || attach.photos.unmet) return;
     // A question can name a record someone else wrote, so it is sent as a
     // suggestion; the one request holds none and goes like typed words.
     const sending = { ...options(), suggested: !suggestion.request };
@@ -267,20 +279,10 @@ function AskConversation({
     void ask(suggestion.text, sending);
   }
 
-  // Taken apart here: lint reads the whole object as a ref once one part of
-  // it is handed to `ref`.
-  const {
-    view: threadView,
-    contentSized,
-    viewLaidOut,
-    threadLaidOut,
-    newestLaidOut,
-    unpin,
-    scrolled,
-  } = useFollowNewest(exchanges);
-
-  const fieldBlock = (
-    <View style={styles.fieldBlock}>
+  const foot = (
+    // Clear of the home bar, or a gap over the keyboard, following it frame
+    // by frame as the composer does (#8028).
+    <ScreenBottomEdge gap={space[3]} style={styles.foot}>
       <AskField
         field={field}
         value={draft}
@@ -289,15 +291,11 @@ function AskConversation({
           setDraft(next);
         }}
         onSend={send}
-        // Only a question still being answered holds Send. An allowance
-        // used is the server's to say each time, so Send never waits on a
-        // stale one after it is back (R15Ask greys it; see web's page).
-        unmet={working ? ASK_COPY.still_answering_word : null}
-        tall={starting}
+        unmet={unmet}
         attach={attach}
         attachKinds={attachKinds}
       />
-    </View>
+    </ScreenBottomEdge>
   );
 
   return (
@@ -305,106 +303,92 @@ function AskConversation({
       <AskCardFormsProvider value={forms}>
         {form ? <View style={styles.screen}>{form}</View> : null}
         <View style={[styles.screen, form ? styles.hidden : null]}>
-          <Wash />
-          <View style={{ paddingTop: insets.top }}>
-            <Header
-              lead="back"
-              title={ASK_COPY.name}
-              action={
-                <>
-                  {/* History, always: the kept chats to carry on in (#7369;
-                      R11Phones frame 1). */}
-                  <IconButton
-                    symbol="history"
-                    label={ASK_HISTORY_COPY.title}
-                    surface="glass"
-                    onPress={() => router.push(SHELL_PATHS.askHistory)}
-                  />
-                  {/* Nothing to start over from before the first question (R11Start). */}
-                  {starting ? null : (
-                    <IconButton
-                      symbol="compose"
-                      label={ASK_COPY.new_conversation}
-                      surface="glass"
-                      onPress={() => {
-                        reset();
-                        field.current?.focus();
-                      }}
+          <ConversationFrame
+            header={
+              <Header
+                floating
+                lead="back"
+                title={ASK_COPY.name}
+                titleMark={<FrappIntelligenceMark size="body" />}
+                titleLine={title ?? undefined}
+                pair={[
+                  {
+                    symbol: "history",
+                    label: ASK_THREADS_COPY.title,
+                    track: "All threads",
+                    onPress: () => router.push(askThreadsPath(threadKey)),
+                  },
+                  {
+                    symbol: "compose",
+                    label: ASK_COPY.new_thread,
+                    track: "New thread",
+                    // A blank thread is already a new one.
+                    onPress: () =>
+                      blank ? field.current?.focus() : newThread(),
+                  },
+                ]}
+              />
+            }
+          >
+            <KeyboardAvoidingArea style={styles.fill} atScreenBottom>
+              {reading === "gone" || reading === "failed" ? (
+                // Nothing can be asked in it, so there is no field.
+                <InRoom style={styles.waiting}>
+                  {reading === "gone" ? (
+                    <EmptyLine line={ASK_THREADS_COPY.gone} />
+                  ) : (
+                    <ErrorCard
+                      title={ASK_THREADS_COPY.openFailed}
+                      retryLabel={ASK_THREADS_COPY.tryAgain}
+                      onRetry={thread.readAgain}
                     />
                   )}
-                </>
-              }
-            />
-          </View>
-          <KeyboardAvoidingArea style={styles.fill} atScreenBottom>
-            <ScrollView
-              ref={threadView}
-              style={styles.fill}
-              contentContainerStyle={styles.thread}
-              keyboardShouldPersistTaps="handled"
-              keyboardDismissMode="on-drag"
-              indicatorStyle={scrollbar.indicatorOnPhone}
-              onLayout={viewLaidOut}
-              onContentSizeChange={contentSized}
-              onScroll={scrolled}
-              onScrollBeginDrag={unpin}
-              scrollEventThrottle={16}
-            >
-              {starting ? (
-                <AskStart
-                  displayName={displayName}
-                  mode={opening.mode}
-                  onStarterShown={opening.starterShown}
-                  canAct={canAct}
-                  suggestions={suggestions}
-                  onPick={pick}
-                >
-                  {fieldBlock}
-                  <NewActions />
-                </AskStart>
+                </InRoom>
               ) : (
-                <View style={styles.turns} onLayout={threadLaidOut}>
-                  {exchanges.map((exchange, index) => {
-                    const newest = index === exchanges.length - 1;
-                    return (
-                      <NewestHolder
-                        key={exchange.id}
-                        onLayout={newest ? newestLaidOut : undefined}
-                      >
-                        <AskTurn
-                          exchange={exchange}
-                          cards={{ setProposal, resolveProposal, resolveCard }}
-                          busy={working && exchange.phase !== "working"}
-                          onRetry={() => void retry(exchange.id, options())}
-                          onThinkHarder={() =>
-                            void retry(exchange.id, {
-                              ...options(),
-                              effort: "more",
-                            })
-                          }
-                          onAnswerConsent={() =>
-                            void retry(exchange.id, options())
-                          }
+                <ConversationStage foot={foot}>
+                  {reading === "loading" ? (
+                    <ThreadLoading />
+                  ) : (
+                    <ThreadScroll thread={thread}>
+                      {exchanges.length === 0 ? (
+                        <AskStart
+                          displayName={displayName}
+                          mode={opening.mode}
+                          onStarterShown={opening.starterShown}
+                          canAct={canAct}
+                          suggestions={suggestions}
+                          onPick={pick}
                         />
-                      </NewestHolder>
-                    );
-                  })}
-                </View>
+                      ) : (
+                        exchanges.map((exchange) => (
+                          <AskTurn
+                            key={exchange.id}
+                            exchange={exchange}
+                            cards={{
+                              setProposal,
+                              resolveProposal,
+                              resolveCard,
+                            }}
+                            busy={working && exchange.phase !== "working"}
+                            onRetry={() => void retry(exchange.id, options())}
+                            onThinkHarder={() =>
+                              void retry(exchange.id, {
+                                ...options(),
+                                effort: "more",
+                              })
+                            }
+                            onAnswerConsent={() =>
+                              void retry(exchange.id, options())
+                            }
+                          />
+                        ))
+                      )}
+                    </ThreadScroll>
+                  )}
+                </ConversationStage>
               )}
-            </ScrollView>
-            {starting ? (
-              // The area lifts by the keyboard less the home bar, so the
-              // start's field and actions keep the home bar's room under
-              // them, keyboard up or down (#8028).
-              <ScreenBottomEdge gap={0}>{null}</ScreenBottomEdge>
-            ) : (
-              // Clear of the home bar, or a gap over the keyboard, following
-              // it frame by frame as the composer does (#8028).
-              <ScreenBottomEdge gap={space[3]} style={styles.foot}>
-                {fieldBlock}
-              </ScreenBottomEdge>
-            )}
-          </KeyboardAvoidingArea>
+            </KeyboardAvoidingArea>
+          </ConversationFrame>
           {consentSheet}
         </View>
       </AskCardFormsProvider>
@@ -412,27 +396,100 @@ function AskConversation({
   );
 }
 
-function NewestHolder({
-  onLayout,
-  children,
-}: {
-  onLayout?: (event: LayoutChangeEvent) => void;
-  children: ReactNode;
-}) {
-  return <View onLayout={onLayout}>{children}</View>;
+/** A thread being read back: a question, then its answer's lines. */
+function ThreadLoading() {
+  return (
+    <InRoom style={styles.waiting}>
+      <Skeleton label={SIDE_PANE_WORDS.threadLoading}>
+        <View style={styles.loadingLines}>
+          <SkeletonLine width="medium" />
+          <SkeletonLine width="full" />
+          <SkeletonLine width="long" />
+        </View>
+      </Skeleton>
+    </InRoom>
+  );
 }
 
 /**
- * Where the thread's view sits, as web's page does it (`useFollowNewest`
- * in `frapp/ask/ask-page.tsx`): a new question is scrolled to only as far
- * as the thread's words reach, so while there is room below nothing above
- * it moves (Paul, 2026-12-15), and while the member hasn't scrolled up the
- * view follows the newest words as they grow. The member's own drag lets
- * go, so the line being read never moves; a new question takes hold again.
+ * A thread's turns, or what a blank one opens with, scrolling under the
+ * header and the field (`ConversationStage`).
  */
-function useFollowNewest(exchanges: readonly AskExchange[]) {
+function ThreadScroll({
+  thread,
+  children,
+}: {
+  thread: AskThreadView;
+  children: ReactNode;
+}) {
+  const room = useConversationRoom();
+  const {
+    view,
+    contentSized,
+    viewLaidOut,
+    threadLaidOut,
+    newestLaidOut,
+    letGo,
+    scrolled,
+  } = useFollowNewest(thread, room);
+  const turns = Children.toArray(children);
+  return (
+    <ScrollView
+      ref={view}
+      style={styles.fill}
+      contentContainerStyle={[
+        styles.thread,
+        { paddingTop: room.top + space[2], paddingBottom: room.bottom },
+      ]}
+      scrollIndicatorInsets={{ top: room.top, bottom: room.bottom }}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      indicatorStyle={scrollbar.indicatorOnPhone}
+      onLayout={viewLaidOut}
+      onContentSizeChange={contentSized}
+      onScroll={scrolled}
+      onScrollBeginDrag={letGo}
+      scrollEventThrottle={16}
+    >
+      <View style={styles.turns} onLayout={threadLaidOut}>
+        {turns.map((turn, index) => (
+          <View
+            key={isValidElement(turn) && turn.key ? turn.key : index}
+            onLayout={index === turns.length - 1 ? newestLaidOut : undefined}
+          >
+            {turn}
+          </View>
+        ))}
+      </View>
+    </ScrollView>
+  );
+}
+
+/** Within this of the end, the member is reading the newest words. */
+const AT_END_WITHIN = space[6];
+
+/**
+ * Where the thread's view sits, as web's pane does it: a new question is
+ * scrolled to only as far as the thread's words reach, so while there is
+ * room below nothing above it moves (Paul, 2026-12-15), and while the member
+ * hasn't scrolled up the view follows the newest words as they grow. The
+ * member's own drag lets go, so the line being read never moves; a new
+ * question takes hold again.
+ *
+ * Each thread keeps the place it was left at. One left partway up opens
+ * there again, not at its end.
+ *
+ * `room` is what the header and the field cover of the view: the part
+ * between them is what the member sees.
+ */
+function useFollowNewest(thread: AskThreadView, room: ConversationRoom) {
+  const { exchanges, place, keepPlace } = thread;
   const view = useRef<ScrollView>(null);
-  const pinned = useRef(true);
+  const [left] = useState(place);
+  const partway = left !== null && !left.atEnd;
+  // The place to go back to, until its words are drawn.
+  const leftAt = useRef(partway ? left.top : null);
+  const pinned = useRef(!partway);
   const viewHeight = useRef(0);
   const threadTop = useRef(0);
   const newest = useRef({ top: 0, height: 0 });
@@ -440,24 +497,29 @@ function useFollowNewest(exchanges: readonly AskExchange[]) {
   const contentHeight = useRef(0);
 
   // The newest turn's top, or its last line at the bottom when it is taller
-  // than the view.
+  // than what shows.
   const settle = useCallback(() => {
-    if (!pinned.current || viewHeight.current === 0) return;
-    const top = threadTop.current + newest.current.top;
-    const wanted = Math.max(
-      top,
-      top + newest.current.height - viewHeight.current,
-    );
+    if (viewHeight.current === 0 || contentHeight.current === 0) return;
     // Never past the end of the words: a thread that still fits stays put.
-    const to = Math.min(
-      wanted,
-      Math.max(contentHeight.current - viewHeight.current, 0),
-    );
+    const end = Math.max(contentHeight.current - viewHeight.current, 0);
+    let to: number;
+    if (leftAt.current !== null) {
+      to = Math.min(leftAt.current, end);
+      if (end >= leftAt.current) leftAt.current = null;
+    } else if (pinned.current) {
+      const top = threadTop.current + newest.current.top - room.top;
+      const shows = viewHeight.current - room.top - room.bottom;
+      to = Math.min(Math.max(top, top + newest.current.height - shows), end);
+    } else {
+      return;
+    }
     if (Math.abs(offset.current - to) > 1) {
       view.current?.scrollTo({ y: to, animated: false });
       offset.current = to;
     }
-  }, []);
+  }, [room.top, room.bottom]);
+  // The field grew or the header did: the same words stay in view.
+  useEffect(settle, [settle]);
 
   const viewLaidOut = useCallback(
     (event: LayoutChangeEvent) => {
@@ -482,22 +544,31 @@ function useFollowNewest(exchanges: readonly AskExchange[]) {
     [settle],
   );
 
-  // A new question takes hold again and goes to the top of the view.
+  // A new question takes hold again and goes to the top of the view. The
+  // turns a thread opens with are not new.
   const lastId = exchanges.at(-1)?.id ?? null;
+  const drawnId = useRef(lastId);
   useEffect(() => {
-    if (lastId === null) return;
+    if (lastId === null || lastId === drawnId.current) return;
+    drawnId.current = lastId;
+    leftAt.current = null;
     pinned.current = true;
     settle();
   }, [lastId, settle]);
 
-  const unpin = useCallback(() => {
+  const letGo = useCallback(() => {
+    leftAt.current = null;
     pinned.current = false;
   }, []);
   const scrolled = useCallback(
     (event: { nativeEvent: { contentOffset: { y: number } } }) => {
-      offset.current = event.nativeEvent.contentOffset.y;
+      const top = event.nativeEvent.contentOffset.y;
+      offset.current = top;
+      if (lastId === null || leftAt.current !== null) return;
+      const below = contentHeight.current - viewHeight.current - top;
+      keepPlace({ top, atEnd: below <= AT_END_WITHIN });
     },
-    [],
+    [lastId, keepPlace],
   );
 
   const contentSized = useCallback(
@@ -514,7 +585,7 @@ function useFollowNewest(exchanges: readonly AskExchange[]) {
     viewLaidOut,
     threadLaidOut,
     newestLaidOut,
-    unpin,
+    letGo,
     scrolled,
   };
 }
@@ -523,18 +594,14 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.ground },
   hidden: { display: "none" },
   fill: { flex: 1 },
-  inset: { paddingHorizontal: size.screenInset },
-  newWithout: { gap: space[5], paddingBottom: space[6] },
-  loading: { paddingTop: space[12], paddingBottom: space[6] },
+  waiting: { paddingHorizontal: size.screenInset },
   loadingField: { height: size.composer, justifyContent: "center" },
-  thread: {
-    flexGrow: 1,
+  loadingLines: { gap: space[3], paddingTop: space[3] },
+  thread: { flexGrow: 1, paddingHorizontal: size.screenInset },
+  turns: { gap: space[8] },
+  foot: {
+    gap: space[2],
     paddingHorizontal: size.screenInset,
     paddingTop: space[2],
-    paddingBottom: space[4],
   },
-  turns: { gap: space[8] },
-  fieldBlock: { gap: space[2] },
-  // The chip sits at the field's start, never stretched across it.
-  foot: { paddingHorizontal: size.screenInset, paddingTop: space[2] },
 });

@@ -42,7 +42,7 @@ This page replaced a 35,040-word spec of the old look in December 2026 (#8487). 
 - The phone's chat runs on the same shared models web uses (plus menu, message actions, markdown, history paging, cards in `@repo/chat-core` and `@repo/hooks`), so a rule changed there changes both apps.
 - The photo pipeline (HEIC transcode, shrink to 2560px, signed-URL PUT) also uploads s21's document photos and s20's service-hour proof.
 - While the app doesn't yet know whether the member has Ask, a message naming `@Frapp` is held and never posted, and no typing ping is sent for such a draft.
-- An `@Frapp` answer in a channel and the Ask sheet show the same turn, because both read one conversation held above the screens.
+- An `@Frapp` answer in a channel and its thread in Frapp Intelligence show the same turn, because both read the one thread, held above the screens.
 - The message list's `renderItem` doesn't change when an Ask answer arrives, so no message row is drawn again.
 - A thread reply has no outbox, so offline a thread doesn't offer scheduling.
 

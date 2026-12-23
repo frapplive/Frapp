@@ -74,9 +74,12 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Recruitment prospects can be invited to Frapp from their own page, and are marked Joined when they join.",
       "Buttons and dropdowns now match everywhere, and on your phone the Directory's lists are one dropdown with counts.",
       "An invite's link now sits beside Send, with the day it stops working.",
+      "A question you ask @Frapp in a channel is now kept as a thread you can come back to.",
+      "Frapp Intelligence is now in your chat list, with your latest threads right under it.",
     ],
     web: [
       "Text boxes on the web are now round and filled, like the ones on your phone.",
+      "New now opens beside your chat or page instead of taking its place.",
     ],
   },
   {

@@ -20,7 +20,7 @@ A member opens Frapp with one of three questions, and the product has exactly on
 
 Three rules follow from it.
 
-- **Frapp Intelligence works across all three, and is to be what New opens.** Today it opens from its own bar on both apps, and the phone's + starts the direct actions without it; New opening it, with those actions under its field, is [#5946](https://github.com/pdcarlson/Frapp/issues/5946). A sentence becomes an event, posted minutes become suggested tasks, and a question is answered from the chapter's records. That connection is what a group chat, a calendar and a shared drive kept side by side cannot do, and it is why the three live in one app. Scope and non-goals: [`spec/behavior/ai.md`](../behavior/ai.md).
+- **Frapp Intelligence works across all three, and has its own row in the chat list.** New holds the direct actions without it (changed in #8548 by Paul, 2026-12-22; [#5946](https://github.com/pdcarlson/Frapp/issues/5946) had New open it). A sentence becomes an event, posted minutes become suggested tasks, and a question is answered from the chapter's records. That connection is what a group chat, a calendar and a shared drive kept side by side cannot do, and it is why the three live in one app. Scope and non-goals: [`spec/behavior/ai.md`](../behavior/ai.md).
 - **Standing is never a destination.** Points, hours and attendance are facts about a person. They are shown on the person (their profile, the directory) and on the event or task that earned them, and officers manage them in Chapter settings. They are not pages a member visits.
 - **A feature that answers none of the three for a member in an ordinary week is officer setup or dead weight.** Setup lives in Chapter settings; dead weight is deleted, not kept in case.
 

@@ -97,16 +97,25 @@ export class SupabaseAskHistoryRepository implements IAskHistoryRepository {
     owner: AskConversationOwner,
     openedAfter: Date,
   ): Promise<AskConversationRow[]> {
-    const { data, error } = await this.supabase
-      .from('ai_ask_conversations')
-      .select(CONVERSATION_SELECT)
-      .eq('user_id', owner.userId)
-      .eq('chapter_id', owner.chapterId)
-      .gt('last_opened_at', openedAfter.toISOString())
-      .order('last_opened_at', { ascending: false })
-      .order('id', { ascending: true });
-    if (error) throw new SupabaseQueryError(error);
-    return data ?? [];
+    // Paged, so every chat is there: the clients order them by
+    // `updated_at`, and one response's cap would drop the tail of this
+    // order without a word.
+    return fetchAllPages(
+      (from, to, withCount) =>
+        this.supabase
+          .from('ai_ask_conversations')
+          .select(
+            CONVERSATION_SELECT,
+            withCount ? { count: 'exact' } : undefined,
+          )
+          .eq('user_id', owner.userId)
+          .eq('chapter_id', owner.chapterId)
+          .gt('last_opened_at', openedAfter.toISOString())
+          .order('last_opened_at', { ascending: false })
+          .order('id', { ascending: true })
+          .range(from, to),
+      { pageSize: 1000 },
+    );
   }
 
   async appendTurn(input: {
@@ -225,11 +234,10 @@ export class SupabaseAskHistoryRepository implements IAskHistoryRepository {
     id: string,
     owner: AskConversationOwner,
     sealedTitle: string,
-    now: Date,
   ): Promise<boolean> {
     const { data, error } = await this.supabase
       .from('ai_ask_conversations')
-      .update({ sealed_title: sealedTitle, updated_at: now.toISOString() })
+      .update({ sealed_title: sealedTitle })
       .eq('id', id)
       .eq('user_id', owner.userId)
       .eq('chapter_id', owner.chapterId)

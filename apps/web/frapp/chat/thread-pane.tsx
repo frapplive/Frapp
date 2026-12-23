@@ -46,6 +46,7 @@ import { Button } from "../ui/button";
 import type { MenuEntry } from "../ui/menu";
 import { cn } from "../ui/cn";
 import { Pane, paneEdgeClass } from "../ui/pane";
+import { paneEscape } from "../ui/pane-escape";
 import { PaneHeader } from "../ui/pane-header";
 import { scrollWithin } from "../ui/scroll-within";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
@@ -733,17 +734,8 @@ export function ThreadPane({
       ref={pane}
       width={back ? "fill" : "side"}
       aria-label={SIDE_PANE_WORDS.thread}
-      // Escape closes the thread, or goes back from it in a narrow window,
-      // as today's does, once nothing inside (a menu, an edit) has used it.
-      onKeyDown={(event) => {
-        if (event.key !== "Escape" || event.defaultPrevented) return;
-        if (event.nativeEvent.isComposing) return;
-        // A menu or a dialog drawn elsewhere still bubbles its keys here
-        // through React; its own Escape closes only it.
-        if (!event.currentTarget.contains(event.target as Node)) return;
-        event.preventDefault();
-        (back?.onBack ?? onClose)();
-      }}
+      // Escape closes the thread, or goes back from it in a narrow window.
+      onKeyDown={paneEscape(back?.onBack ?? onClose)}
     >
       <PaneHeader
         compact

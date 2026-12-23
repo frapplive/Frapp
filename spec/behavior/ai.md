@@ -110,27 +110,40 @@ A No isn't a promise that nothing about the member reaches a model, and the priv
 - The opening questions come from the member's own account, not from presets, and there are no suggested follow-ups (Paul, 2026-11-13). No model writes them, so they need no yes.
 - A tapped opening question isn't the member's own words, because it can hold a name someone else wrote. It never asks for a card, and a model that may propose cards doesn't see it among the earlier turns.
 
-### One conversation
+### Threads
 
 - Questions and requests share one field, with no Ask and Do sides (Paul, 2026-11-13).
+- Frapp Intelligence's row in the chat list, New thread, Search, the phone's plus and the ⋯ on an event, a task or a channel each start a new thread, with what the member came from. Nobody lands in whatever thread was open last (#8548).
+- A thread started from Search asks across the chapter, because the search did. The record open beside it isn't attached.
+- A new thread with words not sent yet is kept, and starting one gives it back, the newest first, so nothing typed is lost.
+- Starting or opening a thread never stops a question still being answered in another, so two can be answered at once. Only deleting the thread, closing the app, or changing chapter or account stops one.
+- Threads are in the order they were last asked in. Opening or renaming one doesn't move it, though opening it restarts its 90 days.
+- A thread is named by its member's own question, so the name never goes to analytics, an address or a toast.
 - Earlier turns are context, never a source.
 - An answer the model wrote with chat in front of it, cited or not, is never sent back as an earlier turn. Only its question is, so members' words don't go to the provider twice.
-- A client that doesn't ask to save keeps the conversation on the device. A question from a channel is never saved.
-- A kept chat is its member's alone.
-- A chat goes 90 days after it was last opened, and sooner when the member deletes it, says No (every chat, in every chapter), leaves the chapter or deletes their account.
-- Deleting chats works with AI off and without `ai:use`, so a member can always remove what is theirs *(untested)*.
-- Opening a chat checks every answer again as the member is now. One that read something they can no longer open is erased for good, and so is a follow-up that leaned on it (Paul, 2026-12-11).
+- A client that doesn't ask to save keeps the thread on the device.
+- A question asked with `@Frapp` in a channel is saved as a thread with that channel attached (Paul, 2026-12-21, #8548). Phone builds up to 0.20.0 never ask to save one, so theirs aren't.
+- One asked in a direct message is saved too, with nothing attached, because the server never looks up a direct message for Ask.
+- A kept thread is its member's alone.
+- A thread goes 90 days after it was last opened, and sooner when the member deletes it, says No (every thread, in every chapter), leaves the chapter or deletes their account.
+- Deleting threads works with AI off and without `ai:use`, so a member can always remove what is theirs *(untested)*.
+- Opening a kept thread checks every answer again as the member is now. One that read something they can no longer open is erased for good, and so is a follow-up that leaned on it (Paul, 2026-12-11).
+- A thread asked in since the app started shows as it was left while that check runs, and stays so if the check can't be read.
+- A turn that ended in a card has no answer to erase. It loses only the name of what was attached to it, once the member can no longer open that.
 - When that check can't be read, the answer is neither served nor erased.
 - Two accepted gaps: a stretch of chat read as one passage is checked by its channel and first message only (#7703), and a live read is checked by its tool's permission, not record by record.
 - History is grouped by day where Paul picked Today, This week and Earlier. Pending his review.
-- The server reads only the asking member's own photos. A photo goes with its own question, never with a later turn *(untested)*. It is deleted with its chat or on a No, and after a day if it was never sent.
+  Changed in #8548 by Paul, 2026-12-22: History is now All threads.
+- The server reads only the asking member's own photos. A photo goes with its own question, never with a later turn *(untested)*. It is deleted with its thread or on a No, and after a day if it was never sent.
 
 ### Asking from a channel
 
 - The answer goes to the asker alone, who may then post it (Paul, 2026-11-13). Nobody else gets a message, a notification, an unread count or a typing sign *(typing sign untested)*.
 - `@Frapp` anywhere in a message makes the whole message a question, and until the app knows whether the member has Ask the message is held. Both are because a question posted by mistake can't be taken back.
 - In a thread, a reply naming `@Frapp` is refused rather than posted, because the member expects a private answer.
-- Only the typed words are sent, plus the channel's name. The messages around the question and a staged reply are not, so channel text is never an instruction *(staged reply untested)*.
+- A channel's questions share one thread, and each builds on the newest answer still shown there (Paul, 2026-12-22: "Yes, keep building on it"). One channel's never builds on another's.
+- Once every answer in a channel is dismissed or posted, or the app is reopened or reloaded, the next question there starts a new thread.
+- Only the typed words are sent, plus the channel's name and the earlier turns of that thread. The messages around the question and a staged reply are not, so channel text is never an instruction *(staged reply untested)*.
 
 ### Posting an answer to the channel
 
@@ -140,7 +153,7 @@ A No isn't a promise that nothing about the member reaches a model, and the priv
 - The check runs again on the post itself. If the list grew, nothing is posted.
 - What is posted is the server's sealed copy, never text from the app. It works for that member, in that chapter, for a day.
 - The seal proves the model wrote the words, not that nothing steered them, which is why the question is posted above the answer.
-- An answer to a follow-up is never posted, because the earlier turns come from the app and the server can't check them.
+- An answer to a follow-up is never posted, because the earlier turns come from the app and the server can't check them. So in a channel's thread only the first answer can be.
 - An answer that read chat is never posted, because the authors chose their own channel's audience. Whether it may be is still Paul's to say, and so is whether a channel and Ask should share one daily limit, as they do now.
 - Posting is refused once Ask is off or the asker has said No.
 - Posting changes nobody's access. A source opens by its own rules, and a posted answer carries no quoted passage *(untested)*.
@@ -257,7 +270,7 @@ A member back after hours away finds **While you were away** at the top of Chann
 
 ## Stored AI text
 
-Frapp keeps the text of prompts and answers in these five places. The last, Ask chats, is pending Paul's review of #7430. Besides them, a waiting suggestion or card holds its text and quote, and the question behind it encrypted, until it is decided or expires, and a minutes draft is held until the minutes are posted.
+Frapp keeps the text of prompts and answers in these five places. The last, Ask threads, is pending Paul's review of #7430. Besides them, a waiting suggestion or card holds its text and quote, and the question behind it encrypted, until it is decided or expires, and a minutes draft is held until the minutes are posted.
 
 | What | Who reads it | How long |
 | --- | --- | --- |
@@ -265,7 +278,7 @@ Frapp keeps the text of prompts and answers in these five places. The last, Ask 
 | Suggested agenda items, added or dismissed | The event's editors, then the prompt for meetings with the same audience | Until the event, or the minutes they came from, are deleted |
 | What people change in a suggestion | The Frapp team, and later suggestions in the same chapter | 90 days, words encrypted |
 | AI's note on a request for more time | The officers who decide it | With the request, or the member's account *(untested)* |
-| A member's Ask chats, with photos | The member alone | 90 days after last opened. The text is encrypted; the photos sit in a private bucket |
+| A member's Ask threads, with photos | The member alone | 90 days after last opened. The text is encrypted; the photos sit in a private bucket |
 
 - No prompt or answer text goes to a log, error tracking or analytics. This has no exception.
 - The usage ledger has no text column. Every Ask turn leaves a trace, and each field in it is a code, checked in the API and again by the database.
@@ -276,7 +289,7 @@ Frapp keeps the text of prompts and answers in these five places. The last, Ask 
 - A posted answer is a chat message from then on, kept and deleted as one, because the asker chose to publish it.
 - A suggestion sent to the next agenda keeps a copy of its words for a day, so Undo can put it back.
 
-Ask chats:
+Ask threads:
 
 - Without the encryption key nothing is kept. There is no plaintext fallback.
 - They keep answers that drew on chat, because only the member who was shown the answer reads it again. Such an answer is taken out when one of those authors stops sharing with AI: at once on a No, within the hour otherwise.
