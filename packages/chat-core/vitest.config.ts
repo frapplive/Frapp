@@ -1,6 +1,8 @@
 import { defineConfig } from "vitest/config";
+import { sharedWorker } from "../../scripts/vitest/shared-worker.mjs";
 
 export default defineConfig({
+  plugins: [sharedWorker()],
   test: {
     // jsdom, not node: the realtime-manager suite exercises the browser-default
     // adapters against real `window.localStorage` and real online/offline

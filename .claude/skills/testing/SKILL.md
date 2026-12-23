@@ -124,6 +124,18 @@ false pass:
 - Stale `packages/*/dist` and turbo cache from a dev-tree build turn the package builds into cache
   hits. Add `--force`.
 
+## Vitest suites (web, phone, hooks, chat-core)
+
+Spec files share worker processes, because a process for each one took most of a run.
+[`scripts/vitest/shared-worker-runner.mjs`](../../../scripts/vitest/shared-worker-runner.mjs)
+puts back what a file changed before the next one starts, and says what it can't put back.
+
+- A failure CI shows and one file alone doesn't: `npm test -w <workspace> -- --isolate` gives each
+  file its own process again, and `-- --sequence.seed=<n>` runs the files in another order.
+- "Not run: a test in X never finished its act()": fix X. The files that say it are fine.
+- A package that remembers something between files goes in that suite's
+  `sharedWorker({ inline: [...] })`.
+
 ## API unit tests
 
 Specs live beside their source under `apps/api/src/`. Service specs mock repositories with
