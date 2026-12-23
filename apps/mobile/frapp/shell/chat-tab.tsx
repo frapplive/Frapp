@@ -139,31 +139,33 @@ export function ChatTab() {
         />
       }
     >
-      {/* Not while the launch may still open the last channel over the
-          list: the list holds back for it, so the cards do too. */}
-      {holding ? null : (
-        <HomePlacesProvider value={homePlaces}>
-          <CouncilNotice />
-          <SetupRow onOpenPath={open} />
-          <AwayCard onOpenPath={open} />
-          <NotificationsCard />
-          <NowOrNext onOpenPath={open} />
-          <NeedsYou onOpenPath={open} />
-        </HomePlacesProvider>
-      )}
-      <ChannelList
-        holding={holding}
-        onOpen={(channelId) => open(channelPath(channelId))}
-        onArrange={
-          arranges ? () => open(SHELL_PATHS.arrangeChannels) : undefined
-        }
-        returnTo={swipe.returnTo}
-        unreadJump={{
-          onTargets: setTargets,
-          refFor: unread.refFor,
-          litKey: unread.litKey,
-        }}
-      />
+      <HomePlacesProvider value={homePlaces}>
+        {/* Not while the launch may still open the last channel over the
+            list: the list holds back for it, so the cards do too. */}
+        {holding ? null : (
+          <>
+            <CouncilNotice />
+            <SetupRow onOpenPath={open} />
+            <AwayCard onOpenPath={open} />
+            <NotificationsCard />
+            <NowOrNext onOpenPath={open} />
+            <NeedsYou onOpenPath={open} />
+          </>
+        )}
+        <ChannelList
+          holding={holding}
+          onOpen={(channelId) => open(channelPath(channelId))}
+          onArrange={
+            arranges ? () => open(SHELL_PATHS.arrangeChannels) : undefined
+          }
+          returnTo={swipe.returnTo}
+          unreadJump={{
+            onTargets: setTargets,
+            refFor: unread.refFor,
+            litKey: unread.litKey,
+          }}
+        />
+      </HomePlacesProvider>
     </Screen>,
   );
 }

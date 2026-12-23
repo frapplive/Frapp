@@ -7,11 +7,9 @@ import { CHAT_PATH, PAGE_PATHS, shellPage } from "../shell/pages";
 import { cn } from "../ui/cn";
 import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
+import { COLUMN_CLASS } from "./ask-bars";
 import { AskGreeting } from "./ask-start";
 import { NewActions } from "./new-actions";
-
-/** The column New keeps to, matching Ask's start view. */
-const COLUMN_CLASS = "fr:mx-auto fr:w-full fr:max-w-ask-column";
 
 /**
  * New's own page at `/new` (#8548): the greeting and the six things a member

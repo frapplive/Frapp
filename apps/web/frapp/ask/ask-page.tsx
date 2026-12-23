@@ -1,6 +1,5 @@
 "use client";
 
-import { AskBars, COLUMN_CLASS } from "./ask-bars";
 import { useRouter } from "next/navigation";
 import {
   useCallback,
@@ -40,6 +39,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { S } from "../ui/symbol";
 import { Wordmark } from "../ui/wordmark";
 import { AskTurn } from "./ask-answer";
+import { AskBars, COLUMN_CLASS } from "./ask-bars";
 import { AskHistoryPane } from "./ask-history";
 import { AskField } from "./ask-field";
 import { useAskHost } from "./ask-host";

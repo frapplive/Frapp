@@ -35,7 +35,8 @@ const PAGES = [
   "/rush",
   "/members",
   "/profile",
-  "/ask",
+  // The demo chapter has no Frapp Intelligence, so `/ask` sends it here (#8548).
+  "/new",
   "/settings/notifications",
   "/settings/chapter/members",
 ] as const;

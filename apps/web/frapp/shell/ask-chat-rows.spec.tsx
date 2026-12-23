@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { WEB_PRESS_NAME_ATTRIBUTE } from "@repo/observability";
+import { HomePlacesProvider } from "@repo/hooks/home-places";
 import { ASK_HISTORY_COPY } from "@repo/validation";
 
 const state = vi.hoisted(() => ({
@@ -124,6 +125,19 @@ describe("AskChatRows atop web chat list (#8548)", () => {
 
     await userEvent.click(t1);
     expect(state.openerStart).toHaveBeenCalledWith("t1");
+  });
+
+  it("holds the room it took last time until it is known who has it", () => {
+    state.access = "unknown";
+    const { container } = render(
+      <HomePlacesProvider value={{ held: { ask: 112 }, settled: vi.fn() }}>
+        <AskChatRows />
+      </HomePlacesProvider>,
+    );
+    expect((container.firstElementChild as HTMLElement).style.minHeight).toBe(
+      "112px",
+    );
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("leaves the row alone with no error message when the thread read fails", () => {

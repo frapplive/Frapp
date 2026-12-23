@@ -48,6 +48,7 @@ import {
 } from "@repo/hooks";
 import { useKeptShell, useWhileOut } from "@repo/hooks/kept-shell";
 import { onFirstTry } from "@repo/hooks/first-try";
+import { HomePlacesProvider, useKeptHomePlaces } from "@repo/hooks/home-places";
 import {
   CHANNEL_LIST_WORDS,
   can,
@@ -56,6 +57,7 @@ import {
   UNREAD_JUMP_WORDS,
   showAllLabel,
 } from "@repo/validation";
+import { useKeepHomeHeights } from "@/lib/shell-cache/use-kept-copy";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
 import { FOCUS_CLASS } from "../ui/focus";
@@ -171,6 +173,7 @@ export function ChannelList({
   openChannelId: string | null;
   onOpen: (channelId: string) => void;
 }) {
+  const places = useKeptHomePlaces(useKeepHomeHeights());
   const channelsQuery = useChannels();
   const categoriesQuery = useCategories();
   // The kept headings while the live ones are out (#8691), so the sections
@@ -353,12 +356,12 @@ export function ChannelList({
       <ChannelListSkeleton />
     );
     return (
-      <>
+      <HomePlacesProvider value={places}>
         {head}
         {menus.dialogs}
         <AskChatRows />
         {body}
-      </>
+      </HomePlacesProvider>
     );
   }
 
@@ -485,7 +488,7 @@ export function ChannelList({
   }
 
   return (
-    <>
+    <HomePlacesProvider value={places}>
       {menus.dialogs}
       <ChannelScroller menu={listMenu} label={CHANNEL_LIST_WORDS.list}>
         <HomeSections />
@@ -499,7 +502,7 @@ export function ChannelList({
           <EmptyLine>{NO_MATCHING_CHANNELS}</EmptyLine>
         ) : null}
       </ChannelScroller>
-    </>
+    </HomePlacesProvider>
   );
 }
 

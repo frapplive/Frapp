@@ -32,9 +32,7 @@ import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { S, type SymbolIcon } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
 import { Wordmark } from "../ui/wordmark";
-
-/** The column every part of Ask keeps to (R11History). */
-const COLUMN_CLASS = "fr:mx-auto fr:w-full fr:max-w-ask-column";
+import { COLUMN_CLASS } from "./ask-bars";
 
 /** The symbol each kind of thing a chat made shows as (R11History). */
 const MADE_ICONS: Record<AskHistoryMade, SymbolIcon> = {

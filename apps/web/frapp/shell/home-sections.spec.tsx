@@ -22,7 +22,6 @@ const data = vi.hoisted(() => ({
   clear: vi.fn(),
   remind: vi.fn(),
   push: vi.fn(),
-  keep: vi.fn(),
   state: "in",
 }));
 
@@ -31,9 +30,6 @@ vi.mock("next/navigation", () => ({
 }));
 // A new chapter's setup, over these, has its own spec.
 vi.mock("./setup-row", () => ({ SetupRow: () => null }));
-vi.mock("@/lib/shell-cache/use-kept-copy", () => ({
-  useKeepHomeHeights: () => data.keep,
-}));
 vi.mock("@repo/hooks/shell-look", () => ({
   useShellLook: () => ({ chapter: {}, access: { kind: data.kind } }),
 }));

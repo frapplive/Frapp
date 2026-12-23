@@ -5,6 +5,8 @@ import {
   useAskConversations,
   useOpenAskConversation,
 } from "@repo/hooks";
+import { readsState } from "@repo/hooks/first-try";
+import { useTakesHomePlace } from "@repo/hooks/home-places";
 import { ASK_COPY, ASK_HISTORY_COPY } from "@repo/validation";
 import { asRoute } from "@/lib/href";
 import { useOpenAsk } from "../ask/ask-open";
@@ -18,6 +20,7 @@ import { emojiText } from "../ui/emoji";
 import { Group, Row } from "../ui/row";
 import { errorToast } from "../ui/toast";
 import { Wordmark } from "../ui/wordmark";
+import { HomePlace } from "./home-place";
 import { IndentedRow } from "./thread-rows";
 
 /** Latest Frapp Intelligence threads shown under its row on the phone (#8548). */
@@ -27,11 +30,17 @@ const MAX_THREADS = 2;
  * Frapp Intelligence's row and its latest two threads pinned atop the phone
  * chat list (#8548), above every section regardless of filters. Shown only
  * for a member who has Frapp Intelligence (`useAskBridgeAccess() === "yes"`).
+ * Until its reads are in it holds the room it took last time (`HomePlace`).
  */
 export function AskChatRows() {
   const access = useAskBridgeAccess();
-  if (access !== "yes") return null;
-  return <AskChatRowsBody />;
+  if (!useTakesHomePlace("ask", access)) return null;
+  if (access === "yes") return <AskChatRowsBody />;
+  return (
+    <HomePlace part="ask" state="coming">
+      {null}
+    </HomePlace>
+  );
 }
 
 function AskChatRowsBody() {
@@ -69,36 +78,38 @@ function AskChatRowsBody() {
   };
 
   return (
-    <Group look="bare">
-      <View testID="ask-chat-rows">
-        <Row
-          size="compact"
-          title={ASK_COPY.name}
-          titleNode={<Wordmark role="body" />}
-          track="frapp intelligence: new thread"
-          onOpen={() => openAsk()}
-        />
-        {rows.length > 0 ? (
-          <View
-            accessibilityLabel={ASK_HISTORY_COPY.title}
-            testID="ask-thread-rows"
-          >
-            {rows.map((row, index) => (
-              <IndentedRow
-                key={row.id}
-                lead="channel"
-                last={index === rows.length - 1}
-                label={row.title}
-                track="frapp intelligence: open thread"
-                testID="ask-thread-row"
-                onOpen={() => openThreadRow(row.id)}
-              >
-                {emojiText(row.title, "body")}
-              </IndentedRow>
-            ))}
-          </View>
-        ) : null}
-      </View>
-    </Group>
+    <HomePlace part="ask" state={readsState([list])}>
+      <Group look="bare">
+        <View testID="ask-chat-rows">
+          <Row
+            size="compact"
+            title={ASK_COPY.name}
+            titleNode={<Wordmark role="body" />}
+            track="frapp intelligence: new thread"
+            onOpen={() => openAsk()}
+          />
+          {rows.length > 0 ? (
+            <View
+              accessibilityLabel={ASK_HISTORY_COPY.title}
+              testID="ask-thread-rows"
+            >
+              {rows.map((row, index) => (
+                <IndentedRow
+                  key={row.id}
+                  lead="channel"
+                  last={index === rows.length - 1}
+                  label={row.title}
+                  track="frapp intelligence: open thread"
+                  testID="ask-thread-row"
+                  onOpen={() => openThreadRow(row.id)}
+                >
+                  {emojiText(row.title, "body")}
+                </IndentedRow>
+              ))}
+            </View>
+          ) : null}
+        </View>
+      </Group>
+    </HomePlace>
   );
 }

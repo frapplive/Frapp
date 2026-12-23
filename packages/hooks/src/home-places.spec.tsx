@@ -3,7 +3,11 @@ import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { HomeHeights } from "./home-places";
-import { useKeptHomePlaces } from "./home-places";
+import {
+  HomePlacesProvider,
+  useKeptHomePlaces,
+  useTakesHomePlace,
+} from "./home-places";
 import {
   KEPT_HOME_PART,
   KeptShellContextProvider,
@@ -113,5 +117,32 @@ describe("useKeptHomePlaces", () => {
       undefined,
     ])
       expect(places(home, vi.fn()).held).toEqual({});
+  });
+});
+
+describe("useTakesHomePlace (#8548)", () => {
+  const takes = (has: "yes" | "no" | "unknown", held: HomeHeights) => {
+    const settled = vi.fn();
+    const { result } = renderHook(() => useTakesHomePlace("ask", has), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <HomePlacesProvider value={{ held, settled }}>
+          {children}
+        </HomePlacesProvider>
+      ),
+    });
+    return { takes: result.current, settled };
+  };
+
+  it("holds a place before it is known whether a member has the section, only where it stood last time", () => {
+    expect(takes("unknown", { ask: 112 }).takes).toBe(true);
+    expect(takes("unknown", { ask: 0 }).takes).toBe(false);
+    expect(takes("unknown", {}).takes).toBe(false);
+    expect(takes("yes", {}).takes).toBe(true);
+  });
+
+  it("gives the place up, for the next visit too, once a member is known not to have it", () => {
+    const { takes: held, settled } = takes("no", { ask: 112 });
+    expect(held).toBe(false);
+    expect(settled).toHaveBeenCalledWith("ask", 0);
   });
 });

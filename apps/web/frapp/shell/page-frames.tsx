@@ -12,6 +12,7 @@ import { RecruitmentBars } from "../recruitment/recruitment-bars";
 import { ResourcesBars } from "../resources/resources-bars";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
+import { Wordmark } from "../ui/wordmark";
 import { CHAT_PATH, PAGE_PATHS, PLACE_PATHS, shellPage } from "./pages";
 
 /** A page's header over the bars the page itself draws while it loads. */
@@ -50,7 +51,10 @@ function ProfileFrame() {
 function AskFrame() {
   return (
     <Pane>
-      <PaneHeader title={shellPage(PAGE_PATHS.ask).title} />
+      <PaneHeader
+        title={shellPage(PAGE_PATHS.ask).title}
+        titleNode={<Wordmark role="display" />}
+      />
       <AskBars />
     </Pane>
   );

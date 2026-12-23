@@ -1,13 +1,13 @@
 "use client";
 
-import { createContext, useContext, useMemo } from "react";
+import { createContext, useContext, useEffect, useMemo } from "react";
 import { useKeptShell, type HomeHeights, type HomePart } from "./kept-shell";
 
 export type { HomeHeights, HomePart };
 
 /**
  * The places of the sections over the channel list, on both apps: Setup, Now
- * or Up next, and Needs you. Each answers in its own time, and one that
+ * or Up next, Needs you, and Frapp Intelligence with its threads. Each answers in its own time, and one that
  * landed used to push the channels down under a member's pointer. So a
  * device remembers how tall each was last time, and holds that height while
  * the section's reads are out.
@@ -54,4 +54,20 @@ export function useKeptHomePlaces(
 /** One section's place: the height to hold, and where it says its own. */
 export function useHomePlaces(): HomePlaces {
   return useContext(HomePlacesContext);
+}
+
+/**
+ * Whether a section only some members have takes a place: once they are known
+ * to have it, and before that where it stood last time. A member known not to
+ * have it is kept as such, so their next visit holds nothing for it.
+ */
+export function useTakesHomePlace(
+  part: HomePart,
+  has: "yes" | "no" | "unknown",
+): boolean {
+  const { held, settled } = useHomePlaces();
+  useEffect(() => {
+    if (has === "no") settled(part, 0);
+  }, [has, part, settled]);
+  return has === "yes" || (has === "unknown" && !!held[part]);
 }
