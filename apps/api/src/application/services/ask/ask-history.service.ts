@@ -1,10 +1,4 @@
-import {
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-  type OnModuleInit,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import {
   ASK_HISTORY_KEEP_DAYS,
   ASK_HISTORY_MADE,
@@ -46,7 +40,7 @@ import {
   readsOfOldAnswer,
   type AskHistoryRead,
 } from './ask-history-reads';
-import { ServerError } from '#domain/errors/domain-error';
+import { NotFoundError, ServerError } from '#domain/errors/domain-error';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -112,8 +106,8 @@ export function turnSuggestionIds(outcome: AskHistoryOutcome): string[] {
   return [...(outcome.answer.proposals ?? [])];
 }
 
-function notFound(): NotFoundException {
-  return new NotFoundException({
+function notFound(): NotFoundError {
+  return new NotFoundError({
     code: 'ai.ask.conversation.not_found',
     message: 'That thread is no longer here.',
   });

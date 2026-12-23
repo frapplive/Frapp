@@ -21,7 +21,7 @@
  *
  * Web keys outbox rows on `userId + chapterId`, to stop a row queued in one
  * chapter from flushing in another — a send carries the active chapter in a
- * header that `ChatService.sendMessage` checks against the channel, so a
+ * header that `ChatSendService.sendMessage` checks against the channel, so a
  * mismatch is a 4xx. Mobile deliberately keys on the member alone, for two
  * reasons that only apply here.
  *

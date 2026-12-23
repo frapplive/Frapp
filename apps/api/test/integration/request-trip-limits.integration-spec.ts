@@ -9,8 +9,8 @@
 // everyone, so say why in the pull request that does it.
 //
 // Run: `npm run test:integration -w apps/api -- request-trip-limits` (needs a
-// local Supabase stack; skips cleanly without one). CI runs it in the advisory
-// `api-integration-tests` job (docs/guides/testing.md §6a).
+// local Supabase stack; skips cleanly without one). CI runs it on every API change
+// (docs/guides/testing.md §6a).
 
 // The app validates these at import. Nothing here reaches Stripe.
 process.env.STRIPE_SECRET_KEY ||= 'sk_test_dummy';

@@ -69,13 +69,9 @@
   --color-house-lit: #2a241d;
   --color-house-lit-edge: rgba(255, 226, 180, 0.28);
   --color-house-glow: rgba(255, 196, 120, 0.16);
-  --color-house-dark: #0c0b10;
-  --color-house-dark-edge: rgba(255, 255, 255, 0.05);
-  --color-house-edge: rgba(255, 255, 255, 0.12);
   --color-house-door-top: #4a3d2c;
   --color-house-door-bottom: #2c241b;
   --color-house-door-edge: rgba(255, 226, 180, 0.22);
-  --color-house-blueprint: rgba(255, 255, 255, 0.3);
   --color-focus: rgba(255, 255, 255, 0.7);
 
   /* Event types */
@@ -221,6 +217,7 @@
   --spacing-hover-word-arrow: 8px;
   --spacing-dialog: 420px;
   --spacing-dialog-wide: 580px;
+  --spacing-dialog-split: 760px;
   --spacing-toast: 440px;
   --spacing-field-area: 6rem;
   --spacing-field-area-tall: 11.75rem;

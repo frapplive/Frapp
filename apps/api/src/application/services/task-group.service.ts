@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { TASK_REPOSITORY } from '#domain/repositories/task.repository.interface';
 import type { ITaskRepository } from '#domain/repositories/task.repository.interface';
 import type {
@@ -38,6 +33,7 @@ import { TaskReadService } from './task-read.service';
 import { TaskEditService } from './task-edit.service';
 import { TaskPhotoService } from './task-photo.service';
 import { TaskViewService } from './task-view.service';
+import { InvalidInputError, NotFoundError } from '#domain/errors/domain-error';
 
 /**
  * The copy a group's new copies are made from (#5905): the group as it
@@ -128,13 +124,13 @@ export class TaskGroupService {
   ): Promise<CreateTaskResult> {
     const dueDate = checkedDueDate(input.due_date ?? null);
     if (input.recurrence_rule != null) {
-      throw new BadRequestException(TASK_AUDIENCE_COPY.noRepeat);
+      throw new InvalidInputError(TASK_AUDIENCE_COPY.noRepeat);
     }
     if ((input.reference_photo_paths ?? []).length > 0) {
-      throw new BadRequestException(TASK_AUDIENCE_COPY.noPhotos);
+      throw new InvalidInputError(TASK_AUDIENCE_COPY.noPhotos);
     }
     if (input.channel_id || input.client_message_id) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         "A task for everyone can't be posted to chat yet",
       );
     }
@@ -197,9 +193,9 @@ export class TaskGroupService {
     chapterId: string,
   ): Promise<{ task: Task; groupId: string }> {
     const task = await this.taskRepo.findById(id, chapterId);
-    if (!task) throw new NotFoundException('Task not found');
+    if (!task) throw new NotFoundError('Task not found');
     if (!task.group_id) {
-      throw new BadRequestException("This task isn't for a group");
+      throw new InvalidInputError("This task isn't for a group");
     }
     return { task, groupId: task.group_id };
   }
@@ -219,12 +215,12 @@ export class TaskGroupService {
   ): Promise<TaskView> {
     const { task, groupId } = await this.groupCopyOrThrow(id, chapterId);
     if (input.assignee_id !== undefined) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         "Hand one member's copy to someone else on that copy alone",
       );
     }
     if (input.reference_photo_paths !== undefined) {
-      throw new BadRequestException(TASK_AUDIENCE_COPY.noPhotos);
+      throw new InvalidInputError(TASK_AUDIENCE_COPY.noPhotos);
     }
     const { followed_by, ...rest } = input;
     // Checked first, written last: an edit refused below changes nothing.
@@ -259,7 +255,7 @@ export class TaskGroupService {
       await this.taskRepo.findGroupCopies(chapterId, [groupId])
     ).filter((copy) => !copy.points_awarded);
     if (open.length === 0) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Every copy is already confirmed, so none can change',
       );
     }
@@ -281,7 +277,7 @@ export class TaskGroupService {
         const error: unknown = result.reason;
         const raceLost =
           batch[index].id !== id &&
-          error instanceof BadRequestException &&
+          error instanceof InvalidInputError &&
           /confirmed/.test(error.message);
         if (raceLost) return;
         failures.push(
@@ -335,12 +331,12 @@ export class TaskGroupService {
     const asked = new Set(assigneeIds);
     const picked = copies.filter((copy) => asked.has(copy.assignee_id));
     if (picked.some((copy) => copy.points_awarded)) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'A confirmed copy stays: its points were paid on it',
       );
     }
     if (picked.length > 0 && picked.length === copies.length) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'That is everyone: delete the task for everyone instead',
       );
     }
@@ -365,7 +361,7 @@ export class TaskGroupService {
     const summary = (await this.views.groupSummaries(chapterId, [task])).get(
       groupId,
     );
-    if (!summary) throw new NotFoundException('Task not found');
+    if (!summary) throw new NotFoundError('Task not found');
     return {
       removed: picked
         .filter((copy) => removedSet.has(copy.id))
@@ -415,7 +411,7 @@ export class TaskGroupService {
     const summary = (await this.views.groupSummaries(chapterId, [task])).get(
       groupId,
     );
-    if (!summary) throw new NotFoundException('Task not found');
+    if (!summary) throw new NotFoundError('Task not found');
     return { added: made.map((copy) => copy.assignee_id), group: summary };
   }
 }

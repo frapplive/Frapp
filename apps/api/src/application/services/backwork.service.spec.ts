@@ -1,12 +1,6 @@
 import * as Sentry from '@sentry/nestjs';
 import { Test, TestingModule } from '@nestjs/testing';
-import {
-  NotFoundException,
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Logger,
-} from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import { MAX_BACKWORK_UPLOAD_BYTES, MAX_UPLOAD_BYTES } from '@repo/validation';
 import { AI_FILL_CLAIM_STALE_MS, BackworkService } from './backwork.service';
 import {
@@ -34,6 +28,12 @@ import type {
   BackworkProfessor,
   BackworkCourse,
 } from '#domain/entities/backwork.entity';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 /** The file names the confirms and checks below upload. */
 const UPLOADED_NAMES = [
@@ -245,7 +245,7 @@ describe('BackworkService', () => {
       expect(result.storagePath).toContain('midterm1.pdf');
       expect(result.resourceId).toBeDefined();
     });
-    it('should throw BadRequestException for disallowed extensions', async () => {
+    it('should throw InvalidInputError for disallowed extensions', async () => {
       await expect(
         service.requestUploadUrl({
           chapterId: 'ch-1',
@@ -254,11 +254,11 @@ describe('BackworkService', () => {
         }),
       ).rejects.toThrow(
         // Backwork has always named the refused extension (#4645 kept it).
-        new BadRequestException('File extension ".exe" is not allowed'),
+        new InvalidInputError('File extension ".exe" is not allowed'),
       );
     });
 
-    it('should throw BadRequestException for disallowed content types', async () => {
+    it('should throw InvalidInputError for disallowed content types', async () => {
       await expect(
         service.requestUploadUrl({
           chapterId: 'ch-1',
@@ -266,7 +266,7 @@ describe('BackworkService', () => {
           contentType: 'application/x-msdownload',
         }),
       ).rejects.toThrow(
-        new BadRequestException(
+        new InvalidInputError(
           'Content type "application/x-msdownload" is not allowed',
         ),
       );
@@ -323,7 +323,7 @@ describe('BackworkService', () => {
       expect(result.signedUrl).toBeDefined();
     });
 
-    it('throws BadRequestException for a declared size one byte over the backwork ceiling', async () => {
+    it('throws InvalidInputError for a declared size one byte over the backwork ceiling', async () => {
       await expect(
         service.requestUploadUrl({
           chapterId: 'ch-1',
@@ -347,7 +347,7 @@ describe('BackworkService', () => {
         draft: true,
       });
 
-      await expect(attempt).rejects.toThrow(BadRequestException);
+      await expect(attempt).rejects.toThrow(InvalidInputError);
       await expect(attempt).rejects.toThrow(
         "We couldn't find the uploaded file.",
       );
@@ -406,7 +406,7 @@ describe('BackworkService', () => {
           document_variant: 'Student Copy',
           is_redacted: false,
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockResourceRepo.create).not.toHaveBeenCalled();
       expect(mockDepartmentRepo.create).not.toHaveBeenCalled();
     });
@@ -562,7 +562,7 @@ describe('BackworkService', () => {
       it('is not rewritten when another row already files the path', async () => {
         mockResourceRepo.countByStoragePath.mockResolvedValue(1);
 
-        await expect(confirmScan()).rejects.toThrow(ConflictException);
+        await expect(confirmScan()).rejects.toThrow(ConflictError);
         expect(mockStorageProvider.uploadFile).not.toHaveBeenCalled();
         expect(mockResourceRepo.create).not.toHaveBeenCalled();
       });
@@ -578,7 +578,7 @@ describe('BackworkService', () => {
           storage_path: 'chapters/ch-1/backwork/res-2/same.pdf',
           file_hash: 'abc123hash',
         }),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
     });
 
     it.each([
@@ -599,7 +599,7 @@ describe('BackworkService', () => {
             storage_path: storagePath,
             file_hash: 'newhash',
           }),
-        ).rejects.toThrow(BadRequestException);
+        ).rejects.toThrow(InvalidInputError);
         expect(mockResourceRepo.create).not.toHaveBeenCalled();
       },
     );
@@ -612,7 +612,7 @@ describe('BackworkService', () => {
           storage_path: 'chapters/other-ch/backwork/res-1/leak.pdf',
           file_hash: 'newhash',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockResourceRepo.findByFileHash).not.toHaveBeenCalled();
       expect(mockResourceRepo.create).not.toHaveBeenCalled();
     });
@@ -625,7 +625,7 @@ describe('BackworkService', () => {
           storage_path: 'chapters/ch-1/documents/doc-1/leak.pdf',
           file_hash: 'newhash',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockResourceRepo.create).not.toHaveBeenCalled();
     });
 
@@ -824,11 +824,11 @@ describe('BackworkService', () => {
       );
     });
 
-    it('should throw NotFoundException when resource not found', async () => {
+    it('should throw NotFoundError when resource not found', async () => {
       mockResourceRepo.findById.mockResolvedValue(null);
 
       await expect(service.findById('res-x', 'ch-1')).rejects.toThrow(
-        NotFoundException,
+        NotFoundError,
       );
     });
   });
@@ -978,11 +978,11 @@ describe('BackworkService', () => {
       });
     });
 
-    it('should throw NotFoundException when resource not found', async () => {
+    it('should throw NotFoundError when resource not found', async () => {
       mockResourceRepo.findById.mockResolvedValue(null);
 
       await expect(service.delete('res-x', 'ch-1')).rejects.toThrow(
-        NotFoundException,
+        NotFoundError,
       );
       expect(mockResourceRepo.delete).not.toHaveBeenCalled();
       expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
@@ -1022,7 +1022,7 @@ describe('BackworkService', () => {
         service.updateDepartment('dept-other-chapter', 'ch-1', {
           name: 'Hijacked',
         }),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockDepartmentRepo.update).toHaveBeenCalledWith(
         'dept-other-chapter',
         'ch-1',
@@ -1063,7 +1063,7 @@ describe('BackworkService', () => {
         service.updateProfessor('prof-other-chapter', 'ch-1', {
           name: 'Hijacked',
         }),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
     });
   });
 
@@ -1087,7 +1087,7 @@ describe('BackworkService', () => {
       mockResourceRepo.countByDepartment.mockResolvedValue(3);
 
       await expect(service.deleteDepartment('dept-1', 'ch-1')).rejects.toThrow(
-        BadRequestException,
+        InvalidInputError,
       );
       expect(mockDepartmentRepo.delete).not.toHaveBeenCalled();
     });
@@ -1102,7 +1102,7 @@ describe('BackworkService', () => {
 
       await expect(
         service.deleteDepartment('dept-other-chapter', 'ch-1'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockResourceRepo.countByDepartment).not.toHaveBeenCalled();
       expect(mockDepartmentRepo.delete).not.toHaveBeenCalled();
     });
@@ -1124,7 +1124,7 @@ describe('BackworkService', () => {
       mockResourceRepo.countByProfessor.mockResolvedValue(1);
 
       await expect(service.deleteProfessor('prof-1', 'ch-1')).rejects.toThrow(
-        BadRequestException,
+        InvalidInputError,
       );
       expect(mockProfessorRepo.delete).not.toHaveBeenCalled();
     });
@@ -1134,7 +1134,7 @@ describe('BackworkService', () => {
 
       await expect(
         service.deleteProfessor('prof-other-chapter', 'ch-1'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockResourceRepo.countByProfessor).not.toHaveBeenCalled();
       expect(mockProfessorRepo.delete).not.toHaveBeenCalled();
     });
@@ -1251,7 +1251,7 @@ describe('BackworkService', () => {
     it('rejects merging a department into itself', async () => {
       await expect(
         service.mergeDepartments('dept-1', 'dept-1', 'ch-1'),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockDepartmentRepo.findById).not.toHaveBeenCalled();
     });
 
@@ -1260,7 +1260,7 @@ describe('BackworkService', () => {
 
       await expect(
         service.mergeDepartments('dept-1', 'dept-other-chapter', 'ch-1'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockResourceRepo.reassignDepartment).not.toHaveBeenCalled();
       expect(mockDepartmentRepo.delete).not.toHaveBeenCalled();
     });
@@ -1294,7 +1294,7 @@ describe('BackworkService', () => {
     it('rejects merging a professor into itself', async () => {
       await expect(
         service.mergeProfessors('prof-1', 'prof-1', 'ch-1'),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
     });
 
     it('404s when the source or target is not in this chapter', async () => {
@@ -1302,7 +1302,7 @@ describe('BackworkService', () => {
 
       await expect(
         service.mergeProfessors('prof-1', 'prof-other-chapter', 'ch-1'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockResourceRepo.reassignProfessor).not.toHaveBeenCalled();
       expect(mockProfessorRepo.delete).not.toHaveBeenCalled();
     });
@@ -1398,7 +1398,7 @@ describe('BackworkService', () => {
 
       await expect(
         service.upsertCourse('ch-1', { ...input, name: 'X' }, true),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockCourseRepo.write).not.toHaveBeenCalled();
     });
 
@@ -1407,13 +1407,13 @@ describe('BackworkService', () => {
 
       await expect(
         service.upsertCourse('ch-1', { ...input, name: 'X' }, true),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
     });
 
     it('refuses an empty first write', async () => {
       await expect(
         service.upsertCourse('ch-1', { ...input, add_nicknames: [] }, false),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockCourseRepo.write).not.toHaveBeenCalled();
     });
 
@@ -1429,7 +1429,7 @@ describe('BackworkService', () => {
           { ...input, add_nicknames: ['one more'] },
           true,
         ),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockCourseRepo.write).not.toHaveBeenCalled();
     });
 
@@ -1441,7 +1441,7 @@ describe('BackworkService', () => {
           { ...input, add_nicknames: ['❤️'.repeat(60)] },
           true,
         ),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockCourseRepo.write).not.toHaveBeenCalled();
     });
 
@@ -1452,7 +1452,7 @@ describe('BackworkService', () => {
 
       await expect(
         service.upsertCourse('ch-1', { ...input, name: 'X' }, true),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
     });
 
     it('403s an uploader renaming a named course, and writes nothing', async () => {
@@ -1463,7 +1463,7 @@ describe('BackworkService', () => {
 
       await expect(
         service.upsertCourse('ch-1', { ...input, name: 'CS Intro' }, false),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockCourseRepo.write).not.toHaveBeenCalled();
     });
 
@@ -1479,7 +1479,7 @@ describe('BackworkService', () => {
           { ...input, remove_nicknames: ['Intro'] },
           false,
         ),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
     });
 
     it("passes an admin's clear and removal through", async () => {
@@ -1507,7 +1507,7 @@ describe('BackworkService', () => {
       mockCourseRepo.findById.mockResolvedValue(null);
 
       await expect(service.deleteCourse('course-x', 'ch-1')).rejects.toThrow(
-        NotFoundException,
+        NotFoundError,
       );
       expect(mockCourseRepo.delete).not.toHaveBeenCalled();
     });
@@ -1583,7 +1583,7 @@ describe('BackworkService', () => {
           file_hash: 'h',
           draft: true,
         }),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
     });
 
     it("lists only the caller's drafts", async () => {
@@ -1902,7 +1902,7 @@ describe('BackworkService', () => {
 
       await expect(
         service.deleteDraft('draft-1', 'ch-1', 'user-2'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockResourceRepo.deleteDraft).not.toHaveBeenCalled();
       expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
     });
@@ -1925,9 +1925,9 @@ describe('BackworkService', () => {
           draft: true,
         });
 
-        await expect(attempt).rejects.toThrow(ConflictException);
+        await expect(attempt).rejects.toThrow(ConflictError);
         await expect(attempt).rejects.toMatchObject({
-          response: { message, existingResourceId: 'draft-1' },
+          body: { message, existingResourceId: 'draft-1' },
         });
       },
     );
@@ -2045,7 +2045,7 @@ describe('BackworkService', () => {
         mockResourceRepo.findDraftsByIds.mockResolvedValueOnce([]);
         await expect(
           service.draftFileUrl('draft-1', 'ch-1', 'user-2'),
-        ).rejects.toThrow(NotFoundException);
+        ).rejects.toThrow(NotFoundError);
       });
 
       it('marks a draft checked by clearing only that key, so its fields and earlier fill stay', async () => {
@@ -2129,7 +2129,7 @@ describe('BackworkService', () => {
 
         await expect(
           service.checkDraft('draft-1', 'ch-1', 'user-1', replacement),
-        ).rejects.toThrow(ConflictException);
+        ).rejects.toThrow(ConflictError);
         expect(mockResourceRepo.replaceDraftFile).not.toHaveBeenCalled();
       });
 
@@ -2142,7 +2142,7 @@ describe('BackworkService', () => {
             ...replacement,
             storage_path: baseResource.storage_path,
           }),
-        ).rejects.toThrow(ConflictException);
+        ).rejects.toThrow(ConflictError);
         expect(mockResourceRepo.replaceDraftFile).not.toHaveBeenCalled();
         expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
       });
@@ -2152,7 +2152,7 @@ describe('BackworkService', () => {
 
         await expect(
           service.checkDraft('draft-1', 'ch-1', 'user-1', replacement),
-        ).rejects.toThrow(ConflictException);
+        ).rejects.toThrow(ConflictError);
         expect(mockResourceRepo.replaceDraftFile).not.toHaveBeenCalled();
       });
 
@@ -2181,7 +2181,7 @@ describe('BackworkService', () => {
             file_hash: 'h',
             draft: true,
           }),
-        ).rejects.toThrow(ConflictException);
+        ).rejects.toThrow(ConflictError);
         expect(mockResourceRepo.create).not.toHaveBeenCalled();
       });
 
@@ -2190,7 +2190,7 @@ describe('BackworkService', () => {
 
         await expect(
           service.checkDraft('draft-1', 'ch-1', 'user-2'),
-        ).rejects.toThrow(NotFoundException);
+        ).rejects.toThrow(NotFoundError);
         expect(mockResourceRepo.editDraftFields).not.toHaveBeenCalled();
       });
     });

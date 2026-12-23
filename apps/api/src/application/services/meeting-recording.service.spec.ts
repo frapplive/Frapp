@@ -1,10 +1,3 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  HttpException,
-  NotFoundException,
-} from '@nestjs/common';
 import { MEETING_RECORDING_FAILURE_COPY } from '@repo/validation';
 import type {
   IMeetingRecordingRepository,
@@ -22,6 +15,13 @@ import {
   MEETING_AUDIO_BUCKET,
   MeetingRecordingService,
 } from './meeting-recording.service';
+import {
+  ConflictError,
+  DomainError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const CHAPTER = '0a000000-0000-4000-8000-000000000001';
 const MEETING = '0a000000-0000-4000-8000-0000000000a1';
@@ -315,7 +315,7 @@ describe('MeetingRecordingService', () => {
         await expect(
           service.start(CHAPTER, MEETING, SECRETARY, FILE),
         ).rejects.toMatchObject({
-          response: {
+          body: {
             code: expect.stringMatching(
               /meeting\.(standards_refused|draft_posted)/,
             ),
@@ -334,7 +334,7 @@ describe('MeetingRecordingService', () => {
           notice_confirmed: false,
         }),
       ).rejects.toMatchObject({
-        response: { code: 'meeting.recording_notice_required' },
+        body: { code: 'meeting.recording_notice_required' },
       });
       expect(storage.getSignedUploadUrl).not.toHaveBeenCalled();
     });
@@ -348,7 +348,7 @@ describe('MeetingRecordingService', () => {
       await expect(
         service.start(CHAPTER, MEETING, SECRETARY, { ...FILE, ...change }),
       ).rejects.toMatchObject({
-        response: { code: `meeting.recording_${code}` },
+        body: { code: `meeting.recording_${code}` },
       });
       expect(storage.getSignedUploadUrl).not.toHaveBeenCalled();
     });
@@ -358,9 +358,9 @@ describe('MeetingRecordingService', () => {
         limits: { maxDurationSeconds: 1800, maxBytes: 100 * 1024 * 1024 },
       });
       const refusal = service.start(CHAPTER, MEETING, SECRETARY, FILE);
-      await expect(refusal).rejects.toBeInstanceOf(BadRequestException);
+      await expect(refusal).rejects.toBeInstanceOf(InvalidInputError);
       await expect(refusal).rejects.toMatchObject({
-        response: {
+        body: {
           code: 'meeting.recording_too_long',
           message: expect.stringContaining('30 minutes'),
         },
@@ -377,7 +377,7 @@ describe('MeetingRecordingService', () => {
       await expect(
         service.start(CHAPTER, MEETING, SECRETARY, FILE),
       ).rejects.toMatchObject({
-        response: { code: 'meeting.recording_unavailable' },
+        body: { code: 'meeting.recording_unavailable' },
       });
       await expect(
         service.state(CHAPTER, MEETING, SECRETARY),
@@ -392,8 +392,8 @@ describe('MeetingRecordingService', () => {
         consent: { allowed: false, reason },
       });
       const refusal = service.start(CHAPTER, MEETING, SECRETARY, FILE);
-      await expect(refusal).rejects.toBeInstanceOf(ForbiddenException);
-      await expect(refusal).rejects.toMatchObject({ response: { code } });
+      await expect(refusal).rejects.toBeInstanceOf(NotAllowedError);
+      await expect(refusal).rejects.toMatchObject({ body: { code } });
       expect(storage.getSignedUploadUrl).not.toHaveBeenCalled();
     });
 
@@ -486,7 +486,7 @@ describe('MeetingRecordingService', () => {
       await expect(
         service.uploaded(CHAPTER, MEETING, SECRETARY, state.upload!.upload_id),
       ).rejects.toMatchObject({
-        response: { code: 'meeting.recording_incomplete' },
+        body: { code: 'meeting.recording_incomplete' },
       });
       expect(runs.enqueue).not.toHaveBeenCalled();
     });
@@ -500,7 +500,7 @@ describe('MeetingRecordingService', () => {
         SECRETARY,
         '0a000000-0000-4000-8000-0000000000ee',
       );
-      await expect(refusal).rejects.toBeInstanceOf(ConflictException);
+      await expect(refusal).rejects.toBeInstanceOf(ConflictError);
     });
 
     it('refuses, and keeps nothing, when the chapter or the officer said no while the file was uploading', async () => {
@@ -513,7 +513,7 @@ describe('MeetingRecordingService', () => {
       });
       await expect(
         service.uploaded(CHAPTER, MEETING, SECRETARY, target.upload_id),
-      ).rejects.toBeInstanceOf(HttpException);
+      ).rejects.toBeInstanceOf(DomainError);
       expect(runs.enqueue).not.toHaveBeenCalled();
       expect(meetings.notifyRecordingUploaded).not.toHaveBeenCalled();
       expect(recordings.row).toMatchObject({
@@ -531,7 +531,7 @@ describe('MeetingRecordingService', () => {
       );
       await expect(
         service.uploaded(CHAPTER, MEETING, SECRETARY, target.upload_id),
-      ).rejects.toBeInstanceOf(HttpException);
+      ).rejects.toBeInstanceOf(DomainError);
       expect(runs.enqueue).not.toHaveBeenCalled();
       expect(meetings.notifyRecordingUploaded).not.toHaveBeenCalled();
     });
@@ -802,7 +802,7 @@ describe('MeetingRecordingService', () => {
     it('sends nothing when the officer can no longer edit the minutes, or they became Standards', async () => {
       for (const change of [
         (h: ReturnType<typeof setup>) =>
-          h.meetings.editableBy.mockRejectedValue(new NotFoundException()),
+          h.meetings.editableBy.mockRejectedValue(new NotFoundError()),
         (h: ReturnType<typeof setup>) =>
           h.meetings.editableBy.mockResolvedValue(
             meeting({ meeting_type: 'standards' as never }),

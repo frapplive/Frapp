@@ -1,11 +1,10 @@
 /**
  * The new look, as an email has to carry it (Cutover 4.8, #6566). A mail app
  * reads no stylesheet variables and no fonts of ours, so the API's email
- * layout and the bid email's picture of the house take fixed values from
- * here. Each value that the app also draws is a copy of a token in
- * `@repo/theme/tokens`, and `packages/theme/src/email-look.spec.ts` holds
- * every copy equal to its token, so a token change that isn't carried here
- * fails a test rather than drifting.
+ * layout takes fixed values from here. Each value that the app also draws is a
+ * copy of a token in `@repo/theme/tokens`, and
+ * `packages/theme/src/email-look.spec.ts` holds every copy equal to its token,
+ * so a token change that isn't carried here fails a test rather than drifting.
  *
  * Here rather than in the theme because the API can import this package
  * (`@repo/validation` is built to `dist` for it) and can't import the theme,
@@ -41,13 +40,4 @@ export const EMAIL_LIGHT = {
   text: "#1b1a22",
   textMuted: "#5d5a6b",
   textFaint: "#6b6878",
-} as const;
-
-/**
- * Frapp's own gold, for the house in the bid email of a chapter with no
- * colour of its own: copies of `accent.primary` and `accent.onPrimary`.
- */
-export const EMAIL_ACCENT = {
-  primary: "#ddb844",
-  onPrimary: "#292109",
 } as const;

@@ -23,7 +23,7 @@ import {
 } from "@repo/hooks";
 import { currentUserIdOf } from "@repo/hooks/use-user";
 import { chapterAccentVars } from "@repo/chapter-theme/accent-vars";
-import { JOIN_WORDS, type NameParts } from "@repo/validation";
+import { JOIN_WORDS } from "@repo/validation";
 import { CHAT_PATH } from "../../shell/pages";
 import { Pane } from "../../ui/pane";
 import { Window } from "../../ui/window";
@@ -43,28 +43,8 @@ import { rememberHeldAccount } from "../welcome-back/welcome-back-memory";
  * Your room alone, then the chapter.
  */
 export function WelcomePage() {
-  const only = useSearchParams().get(NAME_ONLY_PARAM);
-  return <WelcomeSteps nameOnly={isNameOnlyVisit(only)} />;
-}
-
-/**
- * Your room, the door and then the chapter: `/welcome`'s steps, and the
- * same steps after a yes to a bid (Cutover 4.3, #6561), which ends in the
- * class's own channel (`finishPath`) and fills the name from the rush
- * sign-up (`prefill`).
- */
-export function WelcomeSteps({
-  finishPath = CHAT_PATH,
-  prefill = null,
-  nameOnly = false,
-}: {
-  /** Where the last step goes: the chapter's channel by default. */
-  finishPath?: string;
-  /** A name to offer when sign-in carried none (`offeredName`). */
-  prefill?: NameParts | null;
-  /** Your room alone, for a member who owes only their real name. */
-  nameOnly?: boolean;
-} = {}) {
+  // Your room alone, for a member who owes only their real name.
+  const nameOnly = isNameOnlyVisit(useSearchParams().get(NAME_ONLY_PARAM));
   const router = useRouter();
   const me = useCurrentUser();
   const frontDoorPending = useFrontDoorPending();
@@ -94,12 +74,12 @@ export function WelcomeSteps({
   const goTo = useCallback(
     (next: JoinStep) => {
       if (next === "chapter") {
-        router.replace(finishPath);
+        router.replace(CHAT_PATH);
         return;
       }
       setStep(next);
     },
-    [finishPath, router],
+    [router],
   );
 
   const user = me.data as
@@ -133,7 +113,6 @@ export function WelcomeSteps({
         className="fr:max-h-full fr:w-dialog-wide fr:max-w-full fr:flex-none fr:overflow-y-auto fr:p-7"
       >
         <YourRoom
-          prefill={prefill}
           finishes={finishesOnboarding(steps, "your-room")}
           onDone={() => goTo(nextJoinStep(steps, "your-room"))}
         />

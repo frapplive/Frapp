@@ -975,7 +975,8 @@ export const MORE_CARD_WORDS = {
   vote: "Vote",
   voted: "Voted",
   voteFailed: "Couldn't record that vote.",
-  bidFailed: "Couldn't extend that bid.",
+  /** To the prospect's own page, where the bid is marked. */
+  openProspect: "Open prospect",
   /** The phone's line: "Added by Sam Abernathy · 3 votes". */
   addedBy: (name: string) => `Added by ${name}`,
   /** Web's, after the candidate: "Jordan Ellis · added by Sam Abernathy". */

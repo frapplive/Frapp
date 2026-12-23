@@ -2902,6 +2902,23 @@ describe("ChatRealtimeManager — inbox and resume keep every channel live (#369
     expect(activity).toHaveBeenCalledWith({ type: "resync" });
   });
 
+  test("a drop, and going offline, say the feed is down before any rejoin (#8804)", () => {
+    inbox().trigger("SUBSCRIBED");
+    activity.mockClear();
+    netListener!(false);
+    expect(activity.mock.calls).toEqual([[{ type: "dropped" }]]);
+    activity.mockClear();
+    inbox().trigger("CHANNEL_ERROR");
+    expect(activity.mock.calls).toEqual([[{ type: "dropped" }]]);
+  });
+
+  test("taking the inbox down itself says the feed is down, once (#8804)", () => {
+    inbox().trigger("SUBSCRIBED");
+    activity.mockClear();
+    chatRealtime.destroy();
+    expect(activity.mock.calls).toEqual([[{ type: "dropped" }]]);
+  });
+
   test("a first join that only lands after failing reports a resync", async () => {
     const first = inbox();
     first.trigger("TIMED_OUT");
@@ -3029,6 +3046,8 @@ describe("ChatRealtimeManager — inbox and resume keep every channel live (#369
       await vi.advanceTimersByTimeAsync(120_000);
       expect(second.teardown).toHaveBeenCalled();
       expect(inbox()).toBe(second);
+      // It delivers nothing, so no client may lean on it (#8804).
+      expect(activity).toHaveBeenLastCalledWith({ type: "dropped" });
 
       emitAuth("TOKEN_REFRESHED", "another-token");
       await vi.advanceTimersByTimeAsync(RETRY_AFTER_TOKEN_MS);
@@ -3309,6 +3328,7 @@ describe("ChatRealtimeManager — inbox and resume keep every channel live (#369
       offline = true;
       netListener!(false);
       backfill.mockClear();
+      activity.mockClear();
 
       chatRealtime.resume();
 

@@ -13,7 +13,7 @@ export { rushKeys };
 export type RushCandidateView = components["schemas"]["RushCandidateViewDto"];
 
 /**
- * One candidate, for a chat rush card's live tally and bid. The route needs
+ * One candidate, for a chat rush card's live tally and badge. The route needs
  * `members:view` and `rush:view`; a caller passes `undefined` when the viewer
  * lacks either (`canReadCardRushCandidate`), and the hook asks nothing. Its
  * `vote_count` is absent for a viewer without `rush:view_results` (#4084).
@@ -69,45 +69,6 @@ export function useVoteRushCandidate() {
     onSuccess: (view) => {
       queryClient.setQueryData(rushKeys.detail(chapterId, view.id), view);
       // The pipeline shows the same vote (#5924).
-      void queryClient.invalidateQueries({
-        queryKey: rushPipelineKeys.pipeline(chapterId),
-      });
-    },
-  });
-}
-
-/**
- * Extend a bid to a candidate (`rush:bid`). Taken only with no bid out or an
- * expired one; any other state is a 409 that says why (#5973). The returned
- * view replaces the card's live read.
- */
-export function useBidRushCandidate() {
-  const client = useFrappClient();
-  const queryClient = useQueryClient();
-  const chapterId = useActiveChapterId();
-  return useMutation({
-    mutationKey: ["rush", "bid-rush-candidate"],
-    mutationFn: async (id: string) => {
-      const { data, error } = await client.POST(
-        "/v1/rush/candidates/{id}/bid",
-        {
-          params: { path: { id } },
-        },
-      );
-      if (error) throw error;
-      return data;
-    },
-    onSuccess: (view) => {
-      queryClient.setQueryData(rushKeys.detail(chapterId, view.id), view);
-    },
-    // Refreshed after a refusal too: a 409 means someone else moved the bid,
-    // so the card and the pipeline (#5924) both read stale.
-    onSettled: (_view, error, id) => {
-      if (error) {
-        void queryClient.invalidateQueries({
-          queryKey: rushKeys.detail(chapterId, id),
-        });
-      }
       void queryClient.invalidateQueries({
         queryKey: rushPipelineKeys.pipeline(chapterId),
       });

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 /**
  * The API emits nothing to Supabase Realtime Broadcast (#472).
  *
- * `ChatService.sendMessage` used to publish a `new_message` broadcast to a
+ * `ChatSendService.sendMessage` used to publish a `new_message` broadcast to a
  * bespoke `chapter:<channel_id>` topic — a leftover from the `chat-send` Edge
  * Function that ADR-11 retired. It was dead on both halves independently:
  * clients join `chat:channel:<id>` (ADR-10, `realtime-manager.ts`) and read
@@ -57,7 +57,7 @@ import { join } from 'node:path';
  *
  * Comments are stripped before matching. Not for this file's sake — it is a
  * `.spec.ts` and `sourceFiles` never scans it — but for the scanned files
- * that discuss the rule, `chat.service.ts` above all: its `sendMessage`
+ * that discuss the rule, `chat-send.service.ts` above all: its `sendMessage`
  * docstring explains the removed emit and is one placeholder edit
  * (`chapter:<id>` → `chapter:${channelId}`) away from failing the topic
  * assertion on a comment-only change.
@@ -117,10 +117,10 @@ describe('API Realtime carrier', () => {
     // Anchors the two greps below: a rename, a move, or a bad path would
     // otherwise make every `not.toMatch` pass vacuously.
     expect(files.length).toBeGreaterThan(100);
-    const chatService = files.find((f) => f.endsWith('chat.service.ts'));
-    expect(chatService).toBeDefined();
-    expect(readFileSync(chatService as string, 'utf8')).toMatch(
-      /export class ChatService/,
+    const chatSend = files.find((f) => f.endsWith('chat-send.service.ts'));
+    expect(chatSend).toBeDefined();
+    expect(readFileSync(chatSend as string, 'utf8')).toMatch(
+      /export class ChatSendService/,
     );
   });
 

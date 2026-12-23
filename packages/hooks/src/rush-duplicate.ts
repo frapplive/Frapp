@@ -5,8 +5,9 @@ import {
   parseBareDateLocalNoon,
 } from "@repo/formatting";
 import { RUSH_RATING_MAX } from "@repo/validation";
-import { rushBidBadge, rushInstantInSentence } from "./rush-bids";
+import { rushInstantInSentence } from "./rush-dates";
 import {
+  RUSH_BID_STATE_WORDS,
   rushAddedByLine,
   rushNotesMode,
   rushStageLabel,
@@ -142,7 +143,13 @@ export function rushCompareRows({
     {
       key: "bid",
       label: WORDS.bid,
-      ...pick((c) => ({ text: rushBidBadge(c)?.label ?? null }), false),
+      ...pick(
+        (c) => ({
+          text:
+            c.bid_state === "none" ? null : RUSH_BID_STATE_WORDS[c.bid_state],
+        }),
+        false,
+      ),
     },
     {
       key: "owner",
@@ -385,9 +392,11 @@ export function useRushCompare({
         }),
     merge: {
       unmet:
-        form.bid_state === "extended" || form.bid_state === "accepted"
-          ? WORDS.rescindFirst
-          : null,
+        form.bid_state === "extended"
+          ? WORDS.undoBidFirst
+          : form.bid_state === "accepted"
+            ? WORDS.undoJoinedFirst
+            : null,
       pending: merge.isPending,
       run: () => {
         if (merge.isPending || different.isPending) return;

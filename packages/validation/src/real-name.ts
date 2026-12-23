@@ -88,39 +88,19 @@ export function realNameReady(parts: NameParts): boolean {
  * What Your room's two boxes start with. A confirmed name is the member's
  * own and shows as it is. Otherwise the name sign-in carried, split
  * (`nameParts`): Apple's first and last as Apple sent them, Google's one
- * string split at the last word, for the member to check. A name from
- * elsewhere (a bid's rush sign-up) is offered when sign-in carried none.
- * A stand-in sign-in left (none, `Member`, the email's local part) starts
- * the boxes empty.
+ * string split at the last word, for the member to check. A stand-in sign-in
+ * left (none, `Member`, the email's local part) starts the boxes empty.
  */
-export function realNameStart(
-  me: {
-    display_name?: string | null;
-    first_name?: string | null;
-    last_name?: string | null;
-    email?: string | null;
-    name_confirmed_at?: string | null;
-  },
-  offered: NameParts | null = null,
-): NameParts {
+export function realNameStart(me: {
+  display_name?: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
+  email?: string | null;
+  name_confirmed_at?: string | null;
+}): NameParts {
   if (me.name_confirmed_at) return nameParts(me);
   if (!needsName(me.display_name, me.email ?? null)) return nameParts(me);
-  if (offered && (offered.first.trim() || offered.last.trim())) {
-    return { first: offered.first.trim(), last: offered.last.trim() };
-  }
   return { first: "", last: "" };
-}
-
-/**
- * A name from elsewhere offered to Your room's boxes: a bid's rush sign-up
- * carries the prospect's first and last (#6561). Null when it holds neither.
- */
-export function offeredName(
-  from: { first_name?: string | null; last_name?: string | null } | null,
-): NameParts | null {
-  const first = tidyNamePart(from?.first_name);
-  const last = tidyNamePart(from?.last_name);
-  return first || last ? { first, last } : null;
 }
 
 /**

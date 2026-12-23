@@ -1,9 +1,4 @@
-import {
-  ForbiddenException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { CHAT_MESSAGE_LINK_REPOSITORY } from '#domain/repositories/chat-message-link.repository.interface';
 import type { IChatMessageLinkRepository } from '#domain/repositories/chat-message-link.repository.interface';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
@@ -17,6 +12,7 @@ import type {
 import { ChannelAccessService } from './channel-access.service';
 import { ChatBlockService } from './chat-block.service';
 import { displayNamesById } from './display-names';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 /** How long a link shows on Activity, from when it was posted. */
 export const ACTIVITY_LINK_WINDOW_DAYS = 30;
@@ -37,7 +33,7 @@ export const CHANNEL_LINK_LIMIT = 100;
 /**
  * What the Activity read already knows about the caller in chat, read once
  * per request and shared with the polls section: chat's own channel list for
- * them (`ChatService.getChannels`, the access rule) and their block list.
+ * them (`ChatChannelListService.getChannels`, the access rule) and their block list.
  */
 export interface ChatReads {
   channels: Pick<ChatChannel, 'id' | 'name' | 'type' | 'activity_excluded'>[];
@@ -102,7 +98,7 @@ export interface ChannelLink extends ActivityLink {
  *
  * The channel access rule is chat's own, by two doors. Activity's list takes
  * a link only from a channel in the caller's chat channel list
- * (`ChatService.getChannels`, passed in as {@link ChatReads}). A channel's own
+ * (`ChatChannelListService.getChannels`, passed in as {@link ChatReads}). A channel's own
  * list, and every state write, needs the channel to pass
  * {@link ChannelAccessService.assertChannelAccess} for a read. The index
  * itself is written by database triggers on `chat_messages`, never here.
@@ -186,7 +182,11 @@ export class ActivityLinkService {
     userId: string,
     channelId: string,
   ): Promise<ChannelLink[]> {
-    const channel = await this.readableChannel(chapterId, userId, channelId);
+    const channel = await this.channelAccess.readableOrNotFound(
+      channelId,
+      chapterId,
+      userId,
+    );
     const [showing, blockedUserIds] = await Promise.all([
       this.linkRepo.findShowing(chapterId, {
         channelIds: [channel.id],
@@ -251,35 +251,7 @@ export class ActivityLinkService {
       linkId,
       removedBy,
     );
-    if (!updated) throw new NotFoundException('Link not found');
-  }
-
-  /**
-   * A channel the caller can read. One they can't answers as missing, so the
-   * route can't be used to learn which channels exist.
-   */
-  private async readableChannel(
-    chapterId: string,
-    userId: string,
-    channelId: string,
-    missing = 'Channel not found',
-  ): Promise<ChatChannel> {
-    try {
-      return await this.channelAccess.assertChannelAccess(
-        channelId,
-        chapterId,
-        userId,
-        'read',
-      );
-    } catch (error) {
-      if (
-        error instanceof ForbiddenException ||
-        error instanceof NotFoundException
-      ) {
-        throw new NotFoundException(missing);
-      }
-      throw error;
-    }
+    if (!updated) throw new NotFoundError('Link not found');
   }
 
   /**
@@ -293,11 +265,11 @@ export class ActivityLinkService {
     linkId: string,
   ): Promise<ChatMessageLink> {
     const link = await this.linkRepo.findById(chapterId, linkId);
-    if (!link) throw new NotFoundException('Link not found');
-    await this.readableChannel(
+    if (!link) throw new NotFoundError('Link not found');
+    await this.channelAccess.readableOrNotFound(
+      link.channel_id,
       chapterId,
       userId,
-      link.channel_id,
       'Link not found',
     );
     return link;

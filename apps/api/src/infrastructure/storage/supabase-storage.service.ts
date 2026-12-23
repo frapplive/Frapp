@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  Inject,
-  Injectable,
-  InternalServerErrorException,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { parseInstant } from '@repo/formatting';
 import { SUPABASE_CLIENT } from '../supabase/supabase.provider';
 import type {
@@ -13,34 +8,20 @@ import type {
 import { assertSafeStoragePath } from '#domain/utils/storage-path';
 import type { FrappSupabaseClient } from '../supabase/database.types';
 import { toReportableError } from '../observability/reportable-error';
+import { InternalFaultError } from '#domain/errors/domain-error';
 
 /**
- * Reject object paths that can escape their bucket.
+ * Every method below runs `assertSafeStoragePath` on the paths it is given,
+ * here rather than only at each call site: this class is the single chokepoint
+ * every storage operation passes through, and the paths it receives come from
+ * database columns that were themselves populated from client input.
  *
- * Guarding here rather than only at each call site: this class is the single
- * chokepoint every storage operation passes through, and the paths it receives
- * come from database columns that were themselves populated from client input.
- * See `assertSafeStoragePath` for why a raw `..` check is not sufficient.
- *
- * `assertSafeStoragePath` is domain-layer code and throws a plain `Error`;
- * this is the boundary that translates it into the `BadRequestException`
- * every caller of this class has always seen on an unsafe path.
- */
-const assertSafeObjectPath = (path: string): void => {
-  try {
-    assertSafeStoragePath(path);
-  } catch (error) {
-    throw new BadRequestException((error as Error).message);
-  }
-};
-
-/**
- * Same guard for folder prefixes, which — unlike object paths — may legitimately
- * be empty (the bucket root).
+ * A folder prefix gets the same guard, but unlike an object path it may
+ * legitimately be empty (the bucket root).
  */
 function assertSafePrefix(prefix: string): void {
   if (prefix.length === 0) return;
-  assertSafeObjectPath(prefix);
+  assertSafeStoragePath(prefix);
 }
 
 /**
@@ -93,14 +74,14 @@ export class SupabaseStorageService implements IStorageProvider {
     // would pin nothing and would restore exactly the false impression of a
     // second enforcement point that #1230 exists to remove;
     // `supabase-storage.service.spec.ts` fails if you try.
-    assertSafeObjectPath(path);
+    assertSafeStoragePath(path);
     const { data, error } = await this.supabase.storage
       .from(bucket)
       .createSignedUploadUrl(path);
 
     if (error) {
       const detail = toReportableError(error).message;
-      throw new InternalServerErrorException(
+      throw new InternalFaultError(
         `Failed to mint a signed upload URL for bucket "${bucket}": ${detail}. Confirm the bucket exists and the service role can mint signed URLs.`,
       );
     }
@@ -109,7 +90,7 @@ export class SupabaseStorageService implements IStorageProvider {
       // "missing signed URL" with no API exception. Fail closed here so
       // a missing bucket / service-role grant is a 500 with a readable
       // reason instead of a successful-looking empty ticket.
-      throw new InternalServerErrorException(
+      throw new InternalFaultError(
         `Storage did not return a signed upload URL for bucket "${bucket}". Confirm the bucket exists and the service role can mint signed URLs.`,
       );
     }
@@ -122,7 +103,7 @@ export class SupabaseStorageService implements IStorageProvider {
     expiresIn = 3600,
     downloadAs?: string,
   ): Promise<string> {
-    assertSafeObjectPath(path);
+    assertSafeStoragePath(path);
     const { data, error } = await this.supabase.storage
       .from(bucket)
       .createSignedUrl(path, expiresIn);
@@ -149,7 +130,7 @@ export class SupabaseStorageService implements IStorageProvider {
     expiresIn = 3600,
     forceDownload = false,
   ): Promise<Record<string, string>> {
-    paths.forEach(assertSafeObjectPath);
+    paths.forEach((path) => assertSafeStoragePath(path));
     const result: Record<string, string> = {};
     // `createSignedUrls` natively accepts a batch; chunk defensively so a
     // pathological caller cannot produce an oversized request, mirroring
@@ -178,7 +159,7 @@ export class SupabaseStorageService implements IStorageProvider {
     body: Uint8Array,
     contentType: string,
   ): Promise<void> {
-    assertSafeObjectPath(path);
+    assertSafeStoragePath(path);
 
     const { error } = await this.supabase.storage
       .from(bucket)
@@ -193,7 +174,7 @@ export class SupabaseStorageService implements IStorageProvider {
   }
 
   async downloadFile(bucket: string, path: string): Promise<Uint8Array | null> {
-    assertSafeObjectPath(path);
+    assertSafeStoragePath(path);
     const { data, error } = await this.supabase.storage
       .from(bucket)
       .download(path);
@@ -215,7 +196,7 @@ export class SupabaseStorageService implements IStorageProvider {
     bucket: string,
     path: string,
   ): Promise<{ sizeBytes?: number } | null> {
-    assertSafeObjectPath(path);
+    assertSafeStoragePath(path);
     const { data, error } = await this.supabase.storage.from(bucket).info(path);
     // Matched narrowly on *object*, as `downloadFile` does and for its
     // reason: a missing bucket is a misconfiguration, not a missing file.
@@ -230,13 +211,13 @@ export class SupabaseStorageService implements IStorageProvider {
   }
 
   async deleteFile(bucket: string, path: string): Promise<void> {
-    assertSafeObjectPath(path);
+    assertSafeStoragePath(path);
     const { error } = await this.supabase.storage.from(bucket).remove([path]);
     if (error) throw error;
   }
 
   async deleteFiles(bucket: string, paths: string[]): Promise<void> {
-    paths.forEach(assertSafeObjectPath);
+    paths.forEach((path) => assertSafeStoragePath(path));
     // `remove` natively accepts a batch; chunk defensively so a pathological
     // folder cannot produce an oversized request.
     for (let i = 0; i < paths.length; i += 100) {

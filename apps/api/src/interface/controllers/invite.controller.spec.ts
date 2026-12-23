@@ -74,15 +74,35 @@ describe('InviteController', () => {
         .spyOn(inviteService, 'create')
         .mockResolvedValue(expectedResult as any);
 
-      const result = await controller.create(chapterId, userId, dto);
+      const result = await controller.create(chapterId, userId, null, dto);
 
       expect(inviteService.create).toHaveBeenCalledWith(
         chapterId,
         userId,
         dto.role,
         ['Chair'],
+        null,
       );
       expect(result).toEqual(expectedResult);
+    });
+
+    it('passes on the prospect a link is made for, and the module switches', async () => {
+      const create = jest
+        .spyOn(inviteService, 'create')
+        .mockResolvedValue({ token: 'invite-token-1' } as any);
+      await controller.create(
+        'chapter-1',
+        'user-1',
+        { rush: true },
+        { role: 'Member', rush_candidate_id: 'cand-1' },
+      );
+      expect(create).toHaveBeenCalledWith(
+        'chapter-1',
+        'user-1',
+        'Member',
+        undefined,
+        { candidateId: 'cand-1', enabledModules: { rush: true } },
+      );
     });
   });
 
@@ -160,7 +180,12 @@ describe('InviteController', () => {
         .spyOn(inviteService, 'createWithEmails')
         .mockResolvedValue(expectedResult as any);
 
-      const result = await controller.createWithEmails(chapterId, userId, dto);
+      const result = await controller.createWithEmails(
+        chapterId,
+        userId,
+        null,
+        dto,
+      );
 
       expect(inviteService.createWithEmails).toHaveBeenCalledWith(
         chapterId,
@@ -168,8 +193,29 @@ describe('InviteController', () => {
         dto.role,
         dto.emails,
         undefined,
+        null,
       );
       expect(result).toEqual(expectedResult);
+    });
+
+    it('passes on the prospect an invite is sent from', async () => {
+      const create = jest
+        .spyOn(inviteService, 'createWithEmails')
+        .mockResolvedValue({ invites: [], failed: [] });
+      await controller.createWithEmails(
+        'chapter-1',
+        'user-1',
+        { rush: true },
+        { emails: ['a@example.com'], rush_candidate_id: 'cand-1' },
+      );
+      expect(create).toHaveBeenCalledWith(
+        'chapter-1',
+        'user-1',
+        undefined,
+        ['a@example.com'],
+        undefined,
+        { candidateId: 'cand-1', enabledModules: { rush: true } },
+      );
     });
   });
 
@@ -177,7 +223,11 @@ describe('InviteController', () => {
     it('should call inviteService.redeem with correct arguments', async () => {
       const userId = 'user-1';
       const dto: RedeemInviteDto = { token: 'invite-token-1' };
-      const expectedResult = { chapterId: 'chapter-1', memberId: 'member-1' };
+      const expectedResult = {
+        chapterId: 'chapter-1',
+        memberId: 'member-1',
+        prospectJoined: false,
+      };
 
       jest.spyOn(inviteService, 'redeem').mockResolvedValue(expectedResult);
 
@@ -198,9 +248,11 @@ describe('InviteController', () => {
         token: 'invite-token-1',
         accept_terms_privacy: true,
       };
-      jest
-        .spyOn(inviteService, 'redeem')
-        .mockResolvedValue({ chapterId: 'chapter-1', memberId: 'member-1' });
+      jest.spyOn(inviteService, 'redeem').mockResolvedValue({
+        chapterId: 'chapter-1',
+        memberId: 'member-1',
+        prospectJoined: false,
+      });
 
       await controller.redeem('user-1', null, dto);
 
@@ -213,9 +265,11 @@ describe('InviteController', () => {
     });
 
     it('asks for the existing-member check with the verified address only when the screen does (#5775)', async () => {
-      jest
-        .spyOn(inviteService, 'redeem')
-        .mockResolvedValue({ chapterId: 'chapter-1', memberId: 'member-1' });
+      jest.spyOn(inviteService, 'redeem').mockResolvedValue({
+        chapterId: 'chapter-1',
+        memberId: 'member-1',
+        prospectJoined: false,
+      });
 
       await controller.redeem('user-1', 'kg@example.com', {
         token: 'invite-token-1',

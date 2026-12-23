@@ -1,4 +1,3 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { assertContentFreeProperties } from '@repo/validation';
 import {
   ASK_RATED_EVENT,
@@ -6,6 +5,7 @@ import {
   ASK_SIGNAL_EVENT,
   AskFeedbackService,
 } from './ask-feedback.service';
+import { InvalidInputError, NotFoundError } from '#domain/errors/domain-error';
 
 const ASK = '0a000000-0000-4000-8000-000000004902';
 const CHAPTER = '0b000000-0000-4000-8000-000000004902';
@@ -103,8 +103,8 @@ describe('AskFeedbackService', () => {
       ),
     );
     for (const refusal of refusals) {
-      expect(refusal).toBeInstanceOf(NotFoundException);
-      expect((refusal as NotFoundException).getResponse()).toEqual(
+      expect(refusal).toBeInstanceOf(NotFoundError);
+      expect((refusal as NotFoundError).getResponse()).toEqual(
         expect.objectContaining({ code: 'ai.ask.feedback.not_found' }),
       );
     }
@@ -114,7 +114,7 @@ describe('AskFeedbackService', () => {
   it('refuses a reason on a thumbs up before reading anything', async () => {
     const { service, traces } = build();
     await expect(service.rate(mine, 'up', 'wrong', NOW)).rejects.toBeInstanceOf(
-      BadRequestException,
+      InvalidInputError,
     );
     expect(traces.findForAsker).not.toHaveBeenCalled();
   });
@@ -123,7 +123,7 @@ describe('AskFeedbackService', () => {
     const { service, traces, analytics } = build();
     traces.upsertFeedback.mockResolvedValueOnce(null as never);
     await expect(service.rate(mine, 'down', null, NOW)).rejects.toBeInstanceOf(
-      NotFoundException,
+      NotFoundError,
     );
     expect(analytics.track).not.toHaveBeenCalled();
   });
@@ -200,7 +200,7 @@ describe('AskFeedbackService', () => {
     const { service, traces } = build();
     await expect(
       service.clear({ ...mine, userId: OTHER }),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    ).rejects.toBeInstanceOf(NotFoundError);
     expect(traces.deleteFeedback).not.toHaveBeenCalled();
   });
 
@@ -230,7 +230,7 @@ describe('AskFeedbackService', () => {
     expect(traces.upsertFeedback).not.toHaveBeenCalled();
     await expect(
       service.signal({ ...mine, userId: OTHER }, 'retried'),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    ).rejects.toBeInstanceOf(NotFoundError);
     expect(events()).toHaveLength(1);
   });
 });

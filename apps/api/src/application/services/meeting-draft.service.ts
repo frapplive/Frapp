@@ -1,15 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { LanguageModelUsage } from '#domain/adapters/language-model.interface';
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-  type OnModuleInit,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import {
   EMPTY_MEETING_DRAFT_REVIEW,
   MEETING_DRAFT_FAILURE_COPY,
@@ -89,6 +80,12 @@ import {
   type NotifyPayload,
 } from './notification.service';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 /** The catalog task, and the AI run kind, for a draft from notes. */
 const MINUTES_DRAFT_TASK = 'minutes.draft';
@@ -306,12 +303,12 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
 
     const notes = (input.notes ?? '').trim();
     if (notes.length > MEETING_NOTES_MAX_LENGTH) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `Notes can be up to ${MEETING_NOTES_MAX_LENGTH.toLocaleString('en-US')} characters. Shorten them, or draft the meeting in two parts.`,
       );
     }
     if (meeting.updated_at !== input.expected_updated_at) {
-      throw new ConflictException({
+      throw new ConflictError({
         code: 'meeting.stale',
         message:
           'Someone else saved these minutes while you were editing. Reload to see their changes.',
@@ -440,7 +437,7 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
         ? draftedSections(stored.content as Record<string, unknown>)
         : null;
     if (!draft || draft.status !== 'ready' || !drafted) {
-      throw new ConflictException({
+      throw new ConflictError({
         code: 'meeting.draft_not_waiting',
         message: 'There is no draft waiting to be used. Ask for one again.',
       });
@@ -579,7 +576,7 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
       : undefined;
     const picked = conflict?.versions[input.version];
     if (!draft || draft.status !== 'applied' || !parsed.success || !picked) {
-      throw new ConflictException({
+      throw new ConflictError({
         code: 'meeting.draft_not_waiting',
         message:
           'That disagreement is no longer in the draft. Ask for a draft again.',
@@ -689,10 +686,10 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
       this.assertDraftable(meeting);
     } catch (error) {
       if (
-        error instanceof NotFoundException ||
-        error instanceof ForbiddenException ||
-        error instanceof BadRequestException ||
-        error instanceof ConflictException
+        error instanceof NotFoundError ||
+        error instanceof NotAllowedError ||
+        error instanceof InvalidInputError ||
+        error instanceof ConflictError
       ) {
         return fail('not_permitted', 'not_permitted');
       }
@@ -767,7 +764,7 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
         content: verified.content,
       });
     } catch (error) {
-      if (error instanceof ConflictException) {
+      if (error instanceof ConflictError) {
         // Someone saved since: the draft waits, sections and all, for the
         // officer to use.
         const waiting = await this.drafts.finish(
@@ -785,14 +782,11 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
         }
         return { meeting_id: meetingId, applied: false, ...counts };
       }
-      if (
-        error instanceof NotFoundException ||
-        error instanceof ForbiddenException
-      ) {
+      if (error instanceof NotFoundError || error instanceof NotAllowedError) {
         return fail('not_permitted', 'not_permitted');
       }
       // The minutes refused what was drafted (an owner who has since left).
-      if (error instanceof BadRequestException) {
+      if (error instanceof InvalidInputError) {
         return fail('failed', 'handler_failed');
       }
       throw error;
@@ -1129,7 +1123,7 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
             'failed';
         }
       } catch (error) {
-        if (!(error instanceof NotFoundException)) throw error;
+        if (!(error instanceof NotFoundError)) throw error;
         // The run is gone, or AI was switched off since.
         failure = 'unavailable';
       }
@@ -1184,13 +1178,13 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
  */
 export function assertMeetingDraftable(meeting: Meeting): void {
   if ((meeting.meeting_type as string) === STANDARDS_MEETING_TYPE) {
-    throw new BadRequestException({
+    throw new InvalidInputError({
       code: 'meeting.standards_refused',
       message: STANDARDS_MEETING_REFUSAL,
     });
   }
   if (meeting.status !== 'draft') {
-    throw new ConflictException({
+    throw new ConflictError({
       code: 'meeting.draft_posted',
       message: 'These minutes are already posted. Edit them by hand from here.',
     });

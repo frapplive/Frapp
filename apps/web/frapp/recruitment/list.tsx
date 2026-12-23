@@ -4,12 +4,12 @@ import { useMemo, useState } from "react";
 import {
   RUSH_BOARD_WORDS,
   RUSH_MOVE_WORDS,
+  rushCardMoves,
+  rushClosedReasonLabel,
   rushMemberOptions,
-  rushMovableStages,
-  rushMoveTargets,
   rushMayBeDuplicate,
   rushRowMark,
-  rushStageLabel,
+  rushStandingLabel,
   useChapterRoster,
   useMemberDisplayNames,
   useSetRushOwner,
@@ -31,11 +31,7 @@ import {
   type RushListSortKey,
 } from "@repo/hooks/rush-list";
 import { size } from "@repo/theme/tokens";
-import {
-  RUSH_CLOSED_REASON_LABELS,
-  formatRushDay,
-  formatRushRatingAverage,
-} from "@repo/validation";
+import { formatRushDay, formatRushRatingAverage } from "@repo/validation";
 import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
 import { cn } from "../ui/cn";
@@ -83,20 +79,22 @@ export type ProspectListProps = {
 };
 
 /** A column a narrow list can leave out. */
-type Foldable = "lastContact" | "rating" | "owner" | "followUp";
+type Foldable = "lastContact" | "rating" | "owner" | "followUp" | "stage";
 
 /**
  * Below what width each column folds, least read first, on the list's own
  * width: beside chat the list is often under 600, and a table that scrolls
- * sideways hides the row's "..." off the edge. Name, Stage
- * and the "..." always show; the prospect's pane holds every fact a folded
- * column drops. Follow-up's width holds the closed list's reason too.
+ * sideways hides the row's "..." off the edge. Name and the "..." always
+ * show, and Stage down to a phone's window, where it left a name one
+ * letter; the prospect's pane holds every fact a folded column drops.
+ * Follow-up's width holds the closed list's reason too.
  */
 const FOLDS: Readonly<Record<Foldable, number>> = {
   lastContact: size.paneNarrow + size.row * 4,
   rating: size.paneNarrow + size.row * 2,
   owner: size.paneNarrow,
   followUp: size.paneNarrow - size.row,
+  stage: size.paneNarrow / 2,
 };
 
 /**
@@ -144,7 +142,6 @@ export function ProspectList({
   const roster = useChapterRoster({ enabled: canGive });
   const members = rushMemberOptions(roster.data, viewerId);
   const setOwner = useSetRushOwner();
-  const movable = rushMovableStages(stages);
 
   const rows = useMemo(
     () => rushListSorted(candidates, stages, sort, staleDays, today),
@@ -186,7 +183,7 @@ export function ProspectList({
         onSelect: () => onOpen(candidate),
       },
       ...(canMove
-        ? rushMoveTargets(candidate, movable).map((stage): MenuEntry => ({
+        ? rushCardMoves(candidate, stages).map((stage): MenuEntry => ({
             label: `${RUSH_MOVE_WORDS.moveTo} ${stage.label}`,
             track: "list: move to",
             icon: <S.goTo />,
@@ -226,7 +223,7 @@ export function ProspectList({
         <thead>
           <tr>
             {header("name", RUSH_LIST_WORDS.name)}
-            {header("stage", RUSH_LIST_WORDS.stage)}
+            {shows("stage") ? header("stage", RUSH_LIST_WORDS.stage) : null}
             {closed && shows("followUp")
               ? header("closed_reason", RUSH_LIST_WORDS.closedReason)
               : null}
@@ -255,6 +252,7 @@ export function ProspectList({
               stages.find((s) => s.key === candidate.stage)?.category ===
                 "closed",
             );
+            const reason = rushClosedReasonLabel(candidate);
             const rating =
               candidate.rating_average != null
                 ? formatRushRatingAverage(candidate.rating_average)
@@ -277,19 +275,17 @@ export function ProspectList({
                     ) : null}
                   </span>
                 </TableCell>
-                <TableCell muted>
-                  {closed
-                    ? (stages.find((s) => s.key === candidate.stage)?.label ??
-                      rushStageLabel(stages, candidate))
-                    : rushStageLabel(stages, candidate)}
-                </TableCell>
+                {shows("stage") ? (
+                  <TableCell muted>
+                    {closed
+                      ? (stages.find((s) => s.key === candidate.stage)?.label ??
+                        rushStandingLabel(stages, candidate))
+                      : rushStandingLabel(stages, candidate)}
+                  </TableCell>
+                ) : null}
                 {closed && shows("followUp") ? (
                   <TableCell muted>
-                    {candidate.closed_reason ? (
-                      RUSH_CLOSED_REASON_LABELS[candidate.closed_reason]
-                    ) : (
-                      <TableNothing label={RUSH_LIST_WORDS.none} />
-                    )}
+                    {reason ?? <TableNothing label={RUSH_LIST_WORDS.none} />}
                   </TableCell>
                 ) : null}
                 {shows("owner") ? (

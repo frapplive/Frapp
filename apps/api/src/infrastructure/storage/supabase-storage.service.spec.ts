@@ -1,10 +1,10 @@
-import {
-  BadRequestException,
-  InternalServerErrorException,
-} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { SupabaseStorageService } from './supabase-storage.service';
 import { SUPABASE_CLIENT } from '../supabase/supabase.provider';
+import {
+  InternalFaultError,
+  InvalidInputError,
+} from '#domain/errors/domain-error';
 
 describe('SupabaseStorageService', () => {
   let service: SupabaseStorageService;
@@ -470,7 +470,7 @@ describe('SupabaseStorageService', () => {
       async (path) => {
         await expect(
           service.getSignedDownloadUrls('profiles', ['p/ok.png', path]),
-        ).rejects.toBeInstanceOf(BadRequestException);
+        ).rejects.toBeInstanceOf(InvalidInputError);
         expect(createSignedUrls).not.toHaveBeenCalled();
       },
     );
@@ -537,7 +537,7 @@ describe('SupabaseStorageService', () => {
     it.each(TRAVERSALS)('downloadFile rejects %p', async (path) => {
       await expect(
         service.downloadFile('branding', path),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(download).not.toHaveBeenCalled();
     });
 
@@ -549,27 +549,27 @@ describe('SupabaseStorageService', () => {
           new Uint8Array([1]),
           'application/pdf',
         ),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(upload).not.toHaveBeenCalled();
     });
 
     it.each(TRAVERSALS)('getSignedDownloadUrl rejects %p', async (path) => {
       await expect(
         service.getSignedDownloadUrl('reports', path),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(createSignedUrl).not.toHaveBeenCalled();
     });
 
     it.each(TRAVERSALS)('getSignedUploadUrl rejects %p', async (path) => {
       await expect(
         service.getSignedUploadUrl('branding', path, 'image/png'),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(createSignedUploadUrl).not.toHaveBeenCalled();
     });
 
     it.each(TRAVERSALS)('deleteFile rejects %p', async (path) => {
       await expect(service.deleteFile('reports', path)).rejects.toBeInstanceOf(
-        BadRequestException,
+        InvalidInputError,
       );
       expect(remove).not.toHaveBeenCalled();
     });
@@ -577,7 +577,7 @@ describe('SupabaseStorageService', () => {
     it('rejects a traversal hidden among valid batch deletes', async () => {
       await expect(
         service.deleteFiles('reports', ['chapters/a/ok.pdf', '../../etc/x']),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(remove).not.toHaveBeenCalled();
     });
 
@@ -654,7 +654,7 @@ describe('SupabaseStorageService', () => {
       await expect(service.listFiles('reports', '')).resolves.toEqual([]);
       await expect(
         service.listFiles('reports', '../other'),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
     });
   });
 
@@ -669,7 +669,7 @@ describe('SupabaseStorageService', () => {
 
       await expect(
         service.getSignedUploadUrl('backwork', path, 'application/pdf'),
-      ).rejects.toBeInstanceOf(InternalServerErrorException);
+      ).rejects.toBeInstanceOf(InternalFaultError);
     });
 
     it('throws when data is null without an error', async () => {
@@ -680,7 +680,7 @@ describe('SupabaseStorageService', () => {
 
       await expect(
         service.getSignedUploadUrl('backwork', path, 'application/pdf'),
-      ).rejects.toBeInstanceOf(InternalServerErrorException);
+      ).rejects.toBeInstanceOf(InternalFaultError);
     });
 
     it('wraps a Storage API error as a readable 500', async () => {

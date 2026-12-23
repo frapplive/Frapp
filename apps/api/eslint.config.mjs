@@ -4,7 +4,6 @@ import eslint from '@eslint/js';
 import { builtinRules } from 'eslint/use-at-your-own-risk';
 import eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended';
 import globals from 'globals';
-import { readFileSync } from 'node:fs';
 import tseslint from 'typescript-eslint';
 
 // Pattern bans, one rule name each. Every rule below is the core
@@ -25,20 +24,6 @@ const frapp = {
     'no-nest-exception-in-core': restrictedSyntax,
   },
 };
-
-/**
- * The files that still import a Nest exception where only domain errors
- * belong (#7760, plan 353). It only shrinks: the `nest-exception-baseline.json`
- * block of `src/eslint-bans.spec.ts` fails on an entry that no longer imports
- * one, and on a list longer than its ceiling, which only goes down. The series
- * ends by deleting it. Adding a file to it is never the fix for a new import.
- */
-const NEST_EXCEPTION_BASELINE = JSON.parse(
-  readFileSync(
-    new URL('./nest-exception-baseline.json', import.meta.url),
-    'utf8',
-  ),
-).files;
 
 /** `logger.<level>(…)` / `this.logger.<level>(…)`, any receiver ending in `logger`. */
 const loggerCall = (levels) =>
@@ -249,7 +234,7 @@ export default tseslint.config(
       'src/infrastructure/**/*.ts',
       'src/interface/controllers/**/*.ts',
     ],
-    ignores: ['**/*.spec.ts', ...NEST_EXCEPTION_BASELINE],
+    ignores: ['**/*.spec.ts'],
     rules: {
       'frapp/no-nest-exception-in-core': [
         'error',
@@ -257,7 +242,7 @@ export default tseslint.config(
           selector:
             'ImportDeclaration[source.value=/^@nestjs\\//] > ImportSpecifier[imported.name=/Exception$/]',
           message:
-            "Throw a domain error from #domain/errors/domain-error here, not a Nest exception (#7760): each kind's status is one row of DOMAIN_ERROR_STATUS, and the filter answers with it. Only guards, pipes, middleware and the filter use Nest's exceptions. Tell a refusal apart with isRefusal(), not instanceof HttpException.",
+            "Throw a domain error from #domain/errors/domain-error here, not a Nest exception (#7760): each kind's status is one row of DOMAIN_ERROR_STATUS, and the filter answers with it. Only guards, pipes, middleware and the filter use Nest's exceptions. Tell a refusal apart with isRefusal(), not instanceof HttpException. `node scripts/codemods/domain-errors.mjs <file> <its spec>` from the repo root converts both.",
         },
       ],
     },

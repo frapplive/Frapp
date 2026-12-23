@@ -249,7 +249,6 @@ jobs:
               - 'packages/chat-core/src/realtime-manager.spec.ts'
               - 'scripts/pglite/**'
               - 'packages/hooks/src/presence-topics.ts'
-              - 'packages/theme/fonts/**'
               - 'scripts/ci/api-integration-stack.sh'
               - 'scripts/ci/disposable-stack-env.sh'
               - 'scripts/ci/lib/shipped-builds-registry.mjs'
@@ -757,42 +756,6 @@ jobs:
         run: npm run test:ai-evals -w apps/api
         env:
           AI_EVALS_REQUIRE_AGENT: '1'
-
-  # ── API live-database integration tests (#1568) ─────────────────────────
-  # Runs the API's live-PostgREST integration specs
-  # (`apps/api/test/integration/*.integration-spec.ts`) against the same
-  # disposable local Supabase stack `web-app-walk` uses. Advisory until Paul
-  # makes it required (#1568): `continue-on-error` on the job, so a red run
-  # shows on the PR without failing a push run on `main`, which would hold back
-  # `deploy-staging.yml`. Runs on the same `changes.api` filter as `api-tests`
-  # (API, migrations, shared packages). 20 minutes: the same stack in
-  # `web-app-walk` takes 3.3 to 5.0 minutes, and a rate-limited image pull can
-  # add 6 (scripts/ci/supabase-start-disposable.sh).
-  api-integration-tests:
-    needs: changes
-    continue-on-error: true
-    if: ${{ needs.changes.outputs.skip_suite != 'true' && (github.event_name == 'push' || needs.changes.outputs.api == 'true') }}
-    permissions:
-      contents: read
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Setup Node and install dependencies
-        uses: ./.github/actions/node-setup
-        with:
-          install: ci
-
-      - name: Build shared packages
-        uses: ./.github/actions/turbo-packages-build
-
-      - name: Setup Supabase CLI
-        uses: ./.github/actions/supabase-cli
-
-      - name: Run API integration tests against disposable Supabase
-        run: bash scripts/ci/api-integration-stack.sh
 
   # ── Web unit tests (Vitest / jsdom) ─────────────────────────────────────
   web-tests:
@@ -1319,6 +1282,19 @@ jobs:
       - name: Assert the fold holds the boards' geometry
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && (github.event_name == 'push' || needs.changes.outputs.landing == 'true') }}
         run: npm run test:fold -w apps/landing
+
+      # The API's own queries on the real database (#1568): the unit tests fake
+      # it, so a renamed column or a wrong join passes them. It ran as a job of
+      # its own that could only warn, on a second copy of this stack, until
+      # #8842. Before the demo data goes in, so each spec sees only its own
+      # rows and the walk sees none of them. To make it a warning again, give this
+      # step `continue-on-error: true`. Ten minutes, so a hang leaves the walk its
+      # turn: it takes about 2, and a rate-limited image pull can add 6
+      # (scripts/ci/supabase-start-disposable.sh).
+      - name: Run the live database tests
+        timeout-minutes: 10
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && (github.event_name == 'push' || needs.changes.outputs.api == 'true') }}
+        run: bash scripts/ci/api-integration-stack.sh
 
       - name: Bring up the stack
         id: stack

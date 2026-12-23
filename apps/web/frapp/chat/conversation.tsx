@@ -1289,7 +1289,10 @@ export function Conversation({
   // (`OverBackgroundContext` says why).
   const background = useConversationBackground(channel);
   // Today's "1 important message" (#4186), over the top of the messages.
-  const important = useImportantMessages(channelId, chat.messages);
+  const important = useImportantMessages(
+    channelId,
+    chat.isLoading ? undefined : chat.messages,
+  );
   const kit = useMemo<RowKit>(
     () => ({
       viewerId,

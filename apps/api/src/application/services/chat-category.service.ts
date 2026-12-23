@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import {
   CHAT_CATEGORY_REPOSITORY,
   CHAT_CHANNEL_REPOSITORY,
@@ -12,6 +12,7 @@ import type {
 import { ChannelAccessListService } from './channel-access-list.service';
 import { ChannelAccessService } from './channel-access.service';
 import { ChannelCacheService } from './channel-cache.service';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 export interface CreateCategoryInput {
   chapter_id: string;
@@ -85,7 +86,7 @@ function followsCategory(
 /**
  * A chapter's channel categories: the sidebar's officer-managed groupings.
  *
- * Split out of `ChatService` (#1380). It reads and writes only
+ * It reads and writes only
  * `chat_channel_categories`, and nothing on the chat hot path calls it. The
  * routes' `channels:manage` gate lives on the controller; the chapter scoping
  * lives here, in every lookup.
@@ -139,7 +140,7 @@ export class ChatCategoryService {
     chapterId: string,
   ): Promise<ChatChannelCategory> {
     const category = await this.categoryRepo.findById(id, chapterId);
-    if (!category) throw new NotFoundException('Category not found');
+    if (!category) throw new NotFoundError('Category not found');
     return category;
   }
 

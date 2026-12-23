@@ -33,4 +33,20 @@ export function makeFetchMock(routes) {
   return { fetchImpl, calls };
 }
 
+/**
+ * Replaces the global `fetch` for one test: the first call answers 503, every
+ * later one answers `body`. Use it to prove that code passing no `fetchImpl` of
+ * its own retries. The backoff between attempts passes at once. Returns the
+ * URLs that were fetched.
+ */
+export function failsOnceThenAnswers(t, body) {
+  const calls = [];
+  t.mock.method(globalThis, "setTimeout", (done) => queueMicrotask(done));
+  t.mock.method(globalThis, "fetch", async (url) => {
+    calls.push(String(url));
+    return calls.length === 1 ? new Response("down", { status: 503 }) : Response.json(body);
+  });
+  return calls;
+}
+
 export const quiet = { log: () => {} };

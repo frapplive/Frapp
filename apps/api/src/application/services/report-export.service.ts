@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import {
   REPORT_PDF_RENDERER,
@@ -20,6 +20,7 @@ import {
 import { REPORTS_BUCKET, reportsFolderPrefix } from '#domain/constants/storage';
 import { REPORT_MAX_ROWS } from './report.service';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 /**
  * Private bucket holding generated report artifacts (see the reports_bucket
@@ -92,7 +93,7 @@ export class ReportExportService {
     truncationNote?: string,
   ): Promise<ReportExportResult> {
     const chapter = await this.chapterRepo.findById(chapterId);
-    if (!chapter) throw new NotFoundException('Chapter not found');
+    if (!chapter) throw new NotFoundError('Chapter not found');
 
     const generatedAt = new Date();
     const bytes = await this.renderer.render({

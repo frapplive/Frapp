@@ -181,8 +181,8 @@ export const CHAT_MESSAGE_KINDS = [
   // Posted minutes sent to a channel (#7285): a link with the meeting's
   // name and day, never the minutes' words. Written only by the server.
   "minutes",
-  // A prospect's yes to a bid, posted to the # Rush channel (#6561). Written
-  // only by the server; a build that doesn't know it shows `content`.
+  // A prospect's yes to a bid, on old messages (#6561). Nothing writes it, and
+  // every client shows its `content`.
   "bid_accepted",
   // The day's sign-ups in the recruitment card channel (#5985): the day, and
   // nobody's name. Written only by the server.

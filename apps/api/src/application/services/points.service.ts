@@ -1,15 +1,5 @@
 import { memberLabel } from '@repo/validation';
-import {
-  Inject,
-  Injectable,
-  Logger,
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  HttpException,
-  HttpStatus,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   POINT_TRANSACTION_REPOSITORY,
   PointTransactionDuplicateError,
@@ -29,7 +19,7 @@ import type {
   PointCategory,
 } from '#domain/entities/point-transaction.entity';
 import { NotificationService } from './notification.service';
-import { ChatService } from './chat.service';
+import { ChatSendService } from './chat-send.service';
 import { ChapterPointsConfigService } from './chapter-points-config.service';
 import { RbacService } from './rbac.service';
 import { clampListLimit } from '#domain/constants/list-query-limits';
@@ -41,6 +31,13 @@ import {
 import { resolveSemesterArchiveRangeOrThrow } from './resolve-semester-archive-range';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+  RateLimitedError,
+} from '#domain/errors/domain-error';
 
 // Re-exported so existing importers (points.controller, etc.) keep their path;
 // the canonical definition now lives in domain/utils/points-window.
@@ -99,7 +96,7 @@ export class PointsService {
     @Inject(MEMBER_REPOSITORY)
     private readonly memberRepo: IMemberRepository,
     private readonly notificationService: NotificationService,
-    private readonly chatService: ChatService,
+    private readonly chatSends: ChatSendService,
     private readonly chapterPointsConfig: ChapterPointsConfigService,
     private readonly rbacService: RbacService,
   ) {}
@@ -299,7 +296,7 @@ export class PointsService {
       since = (await this.getSemesterRange(chapterId))?.after ?? null;
     } else {
       const exhaustive: never = window;
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `Unsupported points window: ${String(exhaustive)}`,
       );
     }
@@ -404,11 +401,11 @@ export class PointsService {
 
   async adjustPoints(input: AdjustPointsInput): Promise<AdjustPointsResult> {
     if (!input.reason || input.reason.trim().length === 0) {
-      throw new BadRequestException('Reason is required for point adjustments');
+      throw new InvalidInputError('Reason is required for point adjustments');
     }
 
     if (input.adminUserId === input.targetUserId) {
-      throw new ForbiddenException('Admins cannot adjust their own points');
+      throw new NotAllowedError('Admins cannot adjust their own points');
     }
 
     // The target must be a member of THIS chapter (#3092). Every guard on the
@@ -429,7 +426,7 @@ export class PointsService {
       input.chapterId,
     );
     if (!target) {
-      throw new NotFoundException('Member not found');
+      throw new NotFoundError('Member not found');
     }
 
     // Idempotency (#1719). A `/points` dispatch whose response was lost — a
@@ -472,9 +469,8 @@ export class PointsService {
       const raced = await this.resolveReplay(input);
       if (raced) return this.completeReplay(raced, input);
 
-      throw new HttpException(
+      throw new RateLimitedError(
         `You've made ${rateLimit} point adjustments in this chapter in the last hour, the most allowed. Try again later.`,
-        HttpStatus.TOO_MANY_REQUESTS,
       );
     }
 
@@ -603,7 +599,7 @@ export class PointsService {
       metadata.adjusted_by === input.adminUserId;
 
     if (!sameAdjustment) {
-      throw new ConflictException(
+      throw new ConflictError(
         'This idempotency key was already used for a different point adjustment. Retry with the original request, or a new client_message_id for a new adjustment.',
       );
     }
@@ -618,7 +614,7 @@ export class PointsService {
       input.channelId &&
       existing.channel_id !== input.channelId
     ) {
-      throw new ConflictException(
+      throw new ConflictError(
         'This idempotency key was already used in a different channel. Retry with the original request, or a new client_message_id for a new adjustment.',
       );
     }
@@ -635,7 +631,7 @@ export class PointsService {
    * `(channel_id, sender_id, client_message_id)` — not by key alone. Posting
    * into the request's channel would therefore not collide with a card that
    * already landed in the origin, and a FINE would re-broadcast. Using the
-   * stored channel makes the second send a no-op against that index (ChatService
+   * stored channel makes the second send a no-op against that index (`sendMessage`
    * returns the existing row) when the original post succeeded, and a heal
    * when it failed.
    *
@@ -667,7 +663,7 @@ export class PointsService {
   /**
    * The `/points` slash command asks us to surface an append-only card in chat.
    * The card is server-originated (a client cannot forge `kind:"points"` — see
-   * ChatService.SERVER_ONLY_KINDS) and best-effort: the ledger row is the
+   * `SERVER_ONLY_KINDS` in chat-send.service.ts) and best-effort: the ledger row is the
    * source of truth, so a failed post is logged and never rolls the txn back.
    *
    * Returns whether the card posted, or `undefined` when no card was due
@@ -698,7 +694,7 @@ export class PointsService {
    * here and embedded in the payload so the card stays a correct immutable audit
    * record even if a member later leaves the chapter. Posts as the admin (the
    * actor) into the channel they ran the command from; channel access is
-   * re-checked by `ChatService.sendMessage`.
+   * re-checked by `ChatSendService.sendMessage`.
    */
   private async postPointsCard(
     input: AdjustPointsInput,
@@ -730,7 +726,7 @@ export class PointsService {
     const preposition = isFine ? 'from' : 'to';
     const content = `${verb} ${Math.abs(txn.amount)} points ${preposition} ${recipientName}: ${input.reason}`;
 
-    await this.chatService.sendMessage({
+    await this.chatSends.sendMessage({
       chapter_id: input.chapterId,
       channel_id: input.channelId!,
       sender_id: input.adminUserId,

@@ -1,4 +1,3 @@
-import { BadRequestException } from '@nestjs/common';
 import {
   isAllowedUploadExtension,
   isAllowedUploadMime,
@@ -12,7 +11,7 @@ import {
   safeObjectFilename,
 } from '#domain/constants/storage';
 import { isUnsafeStoragePath } from '#domain/utils/storage-path';
-import { ServerError } from '#domain/errors/domain-error';
+import { InvalidInputError, ServerError } from '#domain/errors/domain-error';
 
 /**
  * The upload-first proof flow service hours introduced
@@ -42,14 +41,14 @@ export function assertUploadRequestAllowed(
     ? input.filename.slice(input.filename.lastIndexOf('.')).toLowerCase()
     : '';
   if (!isAllowedUploadExtension(kind, ext)) {
-    throw new BadRequestException(
+    throw new InvalidInputError(
       options.nameRefusedExtension
         ? `File extension "${ext}" is not allowed`
         : 'File extension is not allowed',
     );
   }
   if (!isAllowedUploadMime(kind, input.contentType)) {
-    throw new BadRequestException(
+    throw new InvalidInputError(
       `Content type "${input.contentType}" is not allowed`,
     );
   }
@@ -57,7 +56,7 @@ export function assertUploadRequestAllowed(
     input.sizeBytes !== undefined &&
     !isWithinUploadSizeLimit(input.sizeBytes, options.limit?.bytes)
   ) {
-    throw new BadRequestException(
+    throw new InvalidInputError(
       `File exceeds the ${options.limit?.label ?? MAX_UPLOAD_LABEL} upload limit`,
     );
   }
@@ -180,13 +179,13 @@ export async function assertUploadedPathUnder(
       (segment) => segment === '' || segment === '.' || segment === '..',
     )
   ) {
-    throw new BadRequestException(messages.outsidePrefix);
+    throw new InvalidInputError(messages.outsidePrefix);
   }
   // The literal-segment check above misses the percent-encoded and
   // control-character spellings, so run the shared helper too. It runs
   // second so a plainly wrong path keeps its more helpful message.
   if (isUnsafeStoragePath(path)) {
-    throw new BadRequestException(
+    throw new InvalidInputError(
       `${messages.field} must not contain relative path segments`,
     );
   }
@@ -194,6 +193,6 @@ export async function assertUploadedPathUnder(
   const folder = path.slice(0, path.lastIndexOf('/'));
   const uploaded = await storage.listFiles(bucket, folder);
   if (!uploaded.includes(path)) {
-    throw new BadRequestException(messages.missing);
+    throw new InvalidInputError(messages.missing);
   }
 }

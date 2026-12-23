@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { TASK_REPOSITORY } from '#domain/repositories/task.repository.interface';
 import type { ITaskRepository } from '#domain/repositories/task.repository.interface';
 import type {
@@ -27,6 +21,7 @@ import {
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { stripUploadedPhotoMetadata } from './uploaded-photo-metadata';
+import { InvalidInputError, NotFoundError } from '#domain/errors/domain-error';
 
 /** Task photos' private bucket (#4565). */
 const TASKS_BUCKET = 'tasks';
@@ -106,7 +101,7 @@ export class TaskPhotoService {
       },
     );
     if (await this.taskRepo.isPhotoPathInUse(chapterId, path)) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `${field} is already attached to a task; upload the photo again`,
       );
     }
@@ -133,7 +128,7 @@ export class TaskPhotoService {
       ...new Set(paths.map((path) => path.trim()).filter(Boolean)),
     ];
     if (unique.length > TASK_PHOTOS_MAX) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `${field} takes at most ${TASK_PHOTOS_MAX} photos`,
       );
     }
@@ -161,7 +156,7 @@ export class TaskPhotoService {
     // Only paths this API minted and checked are ever stored, but sign
     // nothing outside the chapter's prefix regardless.
     if (!photo || !photo.storage_path.startsWith(taskPhotoPrefix(chapterId))) {
-      throw new NotFoundException('This task has no such photo');
+      throw new NotFoundError('This task has no such photo');
     }
     try {
       const url = await this.storageProvider.getSignedDownloadUrl(
@@ -172,7 +167,7 @@ export class TaskPhotoService {
       return { url };
     } catch (error) {
       if (/not.?found/i.test(String((error as Error)?.message))) {
-        throw new NotFoundException('This photo is no longer available');
+        throw new NotFoundError('This photo is no longer available');
       }
       throw error;
     }

@@ -8,6 +8,10 @@ import {
   type useInviteRoleChoices,
 } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
+import {
+  RUSH_INVITE_ADDRESS_HINT,
+  type RushInviteProspect,
+} from "@repo/hooks/rush-invite";
 import { mintJoinUrl, splitAddresses } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Radio } from "../ui/checkbox";
@@ -39,18 +43,27 @@ const NONE_PENDING: ReadonlySet<string> = new Set();
  *   link grants them, which copies the link it makes. The button itself says
  *   Copied or Couldn't copy (#8554). Nobody is ever handed a token
  *   (rulebook § 4).
+ *
+ * Opened from a prospect (`prospect`), it starts with the address they signed
+ * up with and the chapter's new-member role, and goes to that one address.
+ * Its link is a single-use one of theirs, and the line beside it says so, so
+ * either way the join marks them.
  */
 export function InviteDialog({
   open,
   onOpenChange,
   chapterName,
+  prospect,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   chapterName: string | null;
+  /** Who it is for, when it was opened from their page. */
+  prospect?: RushInviteProspect;
 }) {
   const draft = useInviteDraft({
     open,
+    prospect,
     copying: useCopying(open),
     mint: (token) => mintJoinUrl(window.location.origin, token),
     onMakeFailed: (error) =>
@@ -174,7 +187,11 @@ export function InviteDialog({
                 aria-label={WORDS.inviteAddresses}
                 aria-describedby={toId}
                 placeholder={
-                  draft.emails.length === 0 ? WORDS.inviteAddressesHint : ""
+                  draft.emails.length > 0
+                    ? ""
+                    : prospect
+                      ? RUSH_INVITE_ADDRESS_HINT
+                      : WORDS.inviteAddressesHint
                 }
                 value={draft.typed}
                 onChange={(event) => draft.setTyped(event.target.value)}

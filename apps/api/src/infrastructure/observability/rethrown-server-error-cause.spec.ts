@@ -236,7 +236,7 @@ describe('5xx rethrown from a catch keeps its cause (#2131)', () => {
     expect(sites).toContainEqual(
       expect.objectContaining({
         file: 'application/services/billing.service.ts',
-        exception: 'ServiceUnavailableException',
+        exception: 'UnavailableError',
       }),
     );
   });

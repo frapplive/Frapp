@@ -1,8 +1,3 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-} from '@nestjs/common';
 import { moduleDisabledMessage } from '@repo/validation';
 import { ChatReactionService } from './chat-reaction.service';
 import {
@@ -20,8 +15,12 @@ import type {
   ChatMessage,
   ChatMessageAction,
 } from '#domain/entities/chat.entity';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+} from '#domain/errors/domain-error';
 
-// Moved out of `chat.service.spec.ts` with the methods (#1380).
 describe('ChatReactionService', () => {
   let reactions: ChatReactionService;
   let mockChannelRepo: ChatServiceFixture['mockChannelRepo'];
@@ -93,7 +92,7 @@ describe('ChatReactionService', () => {
           { action_type: 'reaction:👍' },
           null,
         )
-        .catch((e: ForbiddenException) => e.getResponse());
+        .catch((e: NotAllowedError) => e.getResponse());
       expect(error).toEqual(
         expect.objectContaining({ code: 'chat.timed_out' }),
       );
@@ -259,7 +258,7 @@ describe('ChatReactionService', () => {
               { action_type: 'signup', payload: { slot_ids: ['fri'] } },
               null,
             ),
-          ).rejects.toThrow(ForbiddenException);
+          ).rejects.toThrow(NotAllowedError);
           expect(mockActionRepo.claimSignupSlots).not.toHaveBeenCalled();
         });
 
@@ -274,7 +273,7 @@ describe('ChatReactionService', () => {
               { action_type: 'vote', payload: { option_id: 'opt-a' } },
               null,
             ),
-          ).rejects.toThrow(ForbiddenException);
+          ).rejects.toThrow(NotAllowedError);
           expect(mockActionRepo.create).not.toHaveBeenCalled();
         });
 
@@ -301,7 +300,7 @@ describe('ChatReactionService', () => {
               },
               null,
             ),
-          ).rejects.toThrow(ForbiddenException);
+          ).rejects.toThrow(NotAllowedError);
           expect(mockActionRepo.create).not.toHaveBeenCalled();
         });
 
@@ -424,7 +423,7 @@ describe('ChatReactionService', () => {
           },
         });
         await expect(answer({ answers: { a: 'yes' } })).rejects.toThrow(
-          BadRequestException,
+          InvalidInputError,
         );
         expect(mockActionRepo.create).not.toHaveBeenCalled();
       });
@@ -504,7 +503,7 @@ describe('ChatReactionService', () => {
         );
 
         await expect(claim({ slot_ids: ['fri'] })).rejects.toBeInstanceOf(
-          ConflictException,
+          ConflictError,
         );
       });
 
@@ -523,7 +522,7 @@ describe('ChatReactionService', () => {
         mockMessageRepo.findById.mockResolvedValue(signupMessage);
 
         await expect(claim({ slot_ids: 'fri' })).rejects.toBeInstanceOf(
-          BadRequestException,
+          InvalidInputError,
         );
         expect(mockActionRepo.claimSignupSlots).not.toHaveBeenCalled();
       });
@@ -679,8 +678,8 @@ describe('ChatReactionService', () => {
           },
         ).catch((error: unknown) => error);
 
-        expect(refusal).toBeInstanceOf(ForbiddenException);
-        expect((refusal as ForbiddenException).getResponse()).toEqual({
+        expect(refusal).toBeInstanceOf(NotAllowedError);
+        expect((refusal as NotAllowedError).getResponse()).toEqual({
           code: 'chapter.module.disabled',
           message: moduleDisabledMessage('polls'),
         });
@@ -740,7 +739,7 @@ describe('ChatReactionService', () => {
         });
 
         await expect(vote({ option_id: 'opt-a' })).rejects.toThrow(
-          BadRequestException,
+          InvalidInputError,
         );
         expect(mockActionRepo.create).not.toHaveBeenCalled();
       });
@@ -861,7 +860,7 @@ describe('ChatReactionService', () => {
           });
 
           await expect(vote({ option_id: 'opt-a' })).rejects.toThrow(
-            BadRequestException,
+            InvalidInputError,
           );
           expect(mockActionRepo.create).not.toHaveBeenCalled();
         },
@@ -947,7 +946,7 @@ describe('ChatReactionService', () => {
           },
           null,
         ),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockActionRepo.create).not.toHaveBeenCalled();
     });
 

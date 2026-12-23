@@ -1,12 +1,6 @@
 import { isUUID } from 'class-validator';
 import { sha256Hex } from '#domain/utils/token-hash';
-import {
-  ConflictException,
-  Inject,
-  Injectable,
-  NotFoundException,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import {
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
   RELEASE_NOTES,
@@ -25,6 +19,11 @@ import type {
 } from '#domain/repositories/chat.repository.interface';
 import { constantTimeEquals } from '#domain/utils/constant-time';
 import { type Env, envValue } from '#domain/utils/env-value';
+import {
+  ConflictError,
+  NotFoundError,
+  UnauthenticatedError,
+} from '#domain/errors/domain-error';
 
 /**
  * The team's Dev log channel (#4145): GitHub Actions posts into one channel of
@@ -397,18 +396,18 @@ export class DevLogService {
    */
   assertToken(presented: string | undefined): void {
     const config = resolveDevLogConfig(process.env);
-    if (!config) throw new NotFoundException();
+    if (!config) throw new NotFoundError();
     if (
       !presented ||
       !constantTimeEquals(sha256Hex(presented), config.tokenHash)
     ) {
-      throw new UnauthorizedException('dev_log.token.invalid');
+      throw new UnauthenticatedError('dev_log.token.invalid');
     }
   }
 
   /**
    * Post into the configured channel as Frapp. A `text` row from the system
-   * sender, written through the repository because `ChatService.sendMessage`
+   * sender, written through the repository because `ChatSendService.sendMessage`
    * refuses `SYSTEM_SENDER_ID` as a poster (as the poll and welcome notices
    * do). `text`, not `system_audit`: that kind draws its words unlinked and
    * defaults push to off, and a member who wants a ping here sets the channel
@@ -416,7 +415,7 @@ export class DevLogService {
    */
   async post(post: DevLogPost): Promise<'posted' | 'duplicate'> {
     const config = resolveDevLogConfig(process.env);
-    if (!config) throw new NotFoundException();
+    if (!config) throw new NotFoundError();
 
     const channel = await this.channelRepo.findById(
       config.channelId,
@@ -425,7 +424,7 @@ export class DevLogService {
     // A deleted or archived channel is a setup problem the workflow run
     // should show, not a post to drop quietly, and not the 404 that means off.
     if (!channel || channel.archived_at) {
-      throw new ConflictException('dev_log.channel.missing');
+      throw new ConflictError('dev_log.channel.missing');
     }
 
     const result = await this.messageRepo.insertIdempotent({

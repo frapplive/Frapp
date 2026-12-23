@@ -318,7 +318,7 @@ describe("dexieOutboxStore", () => {
   describe("a chapter switch cannot flush the other chapter's queue", () => {
     it("hides rows queued in another chapter", async () => {
       /*
-        Not tidiness. `ChatService.sendMessage` runs
+        Not tidiness. `ChatSendService.sendMessage` runs
         `assertChannelAccess(channel_id, chapter_id, …)` against the chapter the
         client sends in its header, so flushing a chapter-1 row while the client
         is on chapter 2 is a 4xx — the row is marked `failed` and the member is

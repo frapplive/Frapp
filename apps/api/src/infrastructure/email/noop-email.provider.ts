@@ -5,9 +5,8 @@ import type {
   SendInterestFormPushedUpEmailParams,
   SendInterestFormReceiptEmailParams,
   SendInviteEmailParams,
-  SendBidConfirmEmailParams,
-  SendBidEmailParams,
   SendCouncilDecisionEmailParams,
+  SendCouncilSchoolShareEmailParams,
   SendCouncilFormReceiptEmailParams,
   SendCouncilWaitingEmailParams,
   SendSchoolCodeEmailParams,
@@ -86,21 +85,6 @@ export class NoopEmailProvider implements IEmailProvider {
     return Promise.resolve(!this.reportDeliveryFailure);
   }
 
-  /** Logs neither the link (its token confirms the bid) nor the address. */
-  sendBidConfirmEmail(params: SendBidConfirmEmailParams): Promise<boolean> {
-    this.logger.debug(
-      `email(noop${this.reportDeliveryFailure ? ',undelivered' : ''}) bid confirmation for ${params.chapterName}`,
-    );
-    return Promise.resolve(!this.reportDeliveryFailure);
-  }
-
-  sendBidEmail(params: SendBidEmailParams): Promise<boolean> {
-    this.logger.debug(
-      `email(noop${this.reportDeliveryFailure ? ',undelivered' : ''}) bid for ${params.chapterName}`,
-    );
-    return Promise.resolve(!this.reportDeliveryFailure);
-  }
-
   /** Not the link: its token opens the review. */
   sendCouncilWaitingEmail(
     params: SendCouncilWaitingEmailParams,
@@ -116,6 +100,15 @@ export class NoopEmailProvider implements IEmailProvider {
   ): Promise<boolean> {
     this.logger.debug(
       `email(noop${this.reportDeliveryFailure ? ',undelivered' : ''}) council ${params.decision}: ${params.councilName}`,
+    );
+    return Promise.resolve(!this.reportDeliveryFailure);
+  }
+
+  sendCouncilSchoolShareEmail(
+    params: SendCouncilSchoolShareEmailParams,
+  ): Promise<boolean> {
+    this.logger.debug(
+      `email(noop${this.reportDeliveryFailure ? ',undelivered' : ''}) school share from ${params.councilName}`,
     );
     return Promise.resolve(!this.reportDeliveryFailure);
   }

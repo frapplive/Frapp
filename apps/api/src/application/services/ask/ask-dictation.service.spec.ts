@@ -1,4 +1,4 @@
-import { ForbiddenException, Logger, NotFoundException } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import { LanguageModelError } from '#domain/adapters/language-model.interface';
 import type { AiGatewayService } from '../ai/ai-gateway.service';
 import {
@@ -8,6 +8,7 @@ import {
   ASK_DICTATION_SYSTEM,
 } from './ask-dictation-prompt';
 import { AskDictationService, dictationCeiling } from './ask-dictation.service';
+import { NotAllowedError, NotFoundError } from '#domain/errors/domain-error';
 
 const SAID = 'um so when is the uh chapter meeting thursday no friday';
 const CLEANED = 'When is the chapter meeting Friday?';
@@ -92,8 +93,8 @@ describe('AskDictationService', () => {
       detail,
     });
     const error = await clean(service).catch((caught: unknown) => caught);
-    expect(error).toBeInstanceOf(ForbiddenException);
-    expect((error as ForbiddenException).getResponse()).toMatchObject({
+    expect(error).toBeInstanceOf(NotAllowedError);
+    expect((error as NotAllowedError).getResponse()).toMatchObject({
       code,
     });
   });
@@ -103,8 +104,8 @@ describe('AskDictationService', () => {
     async (reason) => {
       const { service } = build({ status: 'unavailable', reason });
       const error = await clean(service).catch((caught: unknown) => caught);
-      expect(error).toBeInstanceOf(NotFoundException);
-      expect((error as NotFoundException).getResponse()).toMatchObject({
+      expect(error).toBeInstanceOf(NotFoundError);
+      expect((error as NotFoundError).getResponse()).toMatchObject({
         code: 'ai.not_available',
       });
     },

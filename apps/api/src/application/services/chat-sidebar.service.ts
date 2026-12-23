@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import {
   categoryIdFromSectionKey,
   DEFAULT_SIDEBAR_SORT,
@@ -22,6 +17,7 @@ import {
   type IChatCategoryRepository,
 } from '#domain/repositories/chat.repository.interface';
 import { ChannelAccessService } from './channel-access.service';
+import { InvalidInputError, NotFoundError } from '#domain/errors/domain-error';
 
 /** What every `/v1/chat-sidebar` route answers with. */
 export interface ChatSidebarView {
@@ -43,9 +39,8 @@ export interface ChatSidebarView {
  * unread counts, notification levels), and the unread and muted inputs to it
  * are still the server's own numbers.
  *
- * **A separate service from `ChatService`**, : it shares nothing with the chat hot path but the authorization seam,
- * `ChannelAccessService`, and #1380 is open to split `ChatService` rather than
- * grow it.
+ * It shares nothing with the chat hot path but the authorization seam,
+ * `ChannelAccessService`.
  *
  * No route or method takes a user id from the caller; the owner is always the
  * authenticated member, so nobody, an officer included, can read or change
@@ -120,7 +115,7 @@ export class ChatSidebarService {
       given.sort = filters.sort;
     }
     if (Object.keys(given).length === 0) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Send unread_only, hide_muted, sort, or several.',
       );
     }
@@ -145,14 +140,14 @@ export class ChatSidebarService {
     collapsed: boolean,
   ): Promise<ChatSidebarView> {
     if (!isSidebarSectionKey(sectionKey)) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `Unknown sidebar section. Use ${SIDEBAR_FIXED_SECTION_KEYS.join(', ')}, or category:<id>.`,
       );
     }
     const categoryId = categoryIdFromSectionKey(sectionKey);
     if (collapsed && categoryId !== null) {
       const category = await this.categoryRepo.findById(categoryId, chapterId);
-      if (!category) throw new NotFoundException('Category not found');
+      if (!category) throw new NotFoundError('Category not found');
     }
     await this.sidebarRepo.setSectionCollapsed(
       chapterId,

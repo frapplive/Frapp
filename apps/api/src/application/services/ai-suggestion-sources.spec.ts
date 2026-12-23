@@ -1,9 +1,9 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import {
   ChannelSuggestionSource,
   EventSuggestionSource,
   MeetingSuggestionSource,
 } from './ai-suggestion-sources';
+import { NotAllowedError, NotFoundError } from '#domain/errors/domain-error';
 
 const CHAPTER = '11111111-1111-4111-8111-111111111111';
 const USER = '22222222-2222-4222-8222-222222222222';
@@ -17,7 +17,7 @@ describe('AI suggestion source access (#4309)', () => {
 
     it('keeps the events the viewer can open, asking once per event', async () => {
       const findById = jest.fn(async (eventId: string) => {
-        if (eventId === HIDDEN) throw new NotFoundException();
+        if (eventId === HIDDEN) throw new NotFoundError();
         return { id: eventId };
       });
       const open = await build(findById).filterOpenable(CHAPTER, USER, [
@@ -32,11 +32,11 @@ describe('AI suggestion source access (#4309)', () => {
 
     it('fails the read on anything but not-found, instead of guessing', async () => {
       const findById = jest.fn(async () => {
-        throw new ForbiddenException();
+        throw new NotAllowedError();
       });
       await expect(
         build(findById).filterOpenable(CHAPTER, USER, [OPEN]),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
     });
   });
 

@@ -1,16 +1,15 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { DOCUMENT_TYPES_MAX, documentTypeKey } from '@repo/validation';
 import {
   CHAPTER_DOCUMENT_TYPE_REPOSITORY,
   type IChapterDocumentTypeRepository,
 } from '#domain/repositories/chapter-document-type.repository.interface';
 import type { ChapterDocumentType } from '#domain/entities/chapter-document.entity';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 /**
  * A chapter's document types (#3642 piece 4,
@@ -47,7 +46,7 @@ export class ChapterDocumentTypeService {
       throw this.nameTaken(typeName);
     }
     if (existing.length >= DOCUMENT_TYPES_MAX) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `A chapter can have at most ${DOCUMENT_TYPES_MAX} document types`,
       );
     }
@@ -69,7 +68,7 @@ export class ChapterDocumentTypeService {
     changes: { name?: string; sort_order?: number },
   ): Promise<ChapterDocumentType> {
     const type = await this.typeRepo.findById(id, chapterId);
-    if (!type) throw new NotFoundException('Document type not found');
+    if (!type) throw new NotFoundError('Document type not found');
 
     const rename =
       changes.name !== undefined ? normalizeTypeName(changes.name) : undefined;
@@ -87,7 +86,7 @@ export class ChapterDocumentTypeService {
       // (`rename_chapter_document_type`).
       const renamed = await this.typeRepo.rename(chapterId, id, rename);
       if (renamed === undefined) {
-        throw new NotFoundException('Document type not found');
+        throw new NotFoundError('Document type not found');
       }
       if (renamed === null) throw this.nameTaken(rename);
       current = renamed;
@@ -101,7 +100,7 @@ export class ChapterDocumentTypeService {
         chapterId,
         changes.sort_order,
       );
-      if (!moved) throw new NotFoundException('Document type not found');
+      if (!moved) throw new NotFoundError('Document type not found');
       current = moved;
     }
     return current;
@@ -110,7 +109,7 @@ export class ChapterDocumentTypeService {
   /** Deletes a type; its documents keep everything but the type. */
   async delete(id: string, chapterId: string): Promise<void> {
     const deleted = await this.typeRepo.deleteWithDocuments(chapterId, id);
-    if (!deleted) throw new NotFoundException('Document type not found');
+    if (!deleted) throw new NotFoundError('Document type not found');
   }
 
   /**
@@ -130,7 +129,7 @@ export class ChapterDocumentTypeService {
 
     const all = await this.typeRepo.findByChapter(chapterId);
     if (all.length >= DOCUMENT_TYPES_MAX) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `This chapter already has ${DOCUMENT_TYPES_MAX} document types. Pick one of them, or ask an officer to remove one.`,
       );
     }
@@ -146,8 +145,8 @@ export class ChapterDocumentTypeService {
     throw this.nameTaken(typeName);
   }
 
-  private nameTaken(name: string): ConflictException {
-    return new ConflictException(
+  private nameTaken(name: string): ConflictError {
+    return new ConflictError(
       `This chapter already has a document type named "${name}"`,
     );
   }
@@ -169,8 +168,8 @@ function sameType(a: string, b: string): boolean {
   return documentTypeKey(a) === documentTypeKey(b);
 }
 
-function emptyName(): BadRequestException {
-  return new BadRequestException(
+function emptyName(): InvalidInputError {
+  return new InvalidInputError(
     'A type name needs at least one letter or number',
   );
 }

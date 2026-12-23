@@ -15,15 +15,14 @@ const RemoveGlyph = COMPOSER_GLYPH[composerAnatomy.glyph.remove];
 
 /**
  * What a tile draws: a photo or file staged in a chat's composer, or a
- * photo on Ask's field (#8327), which goes up the same way. `attachment` is
- * set once it is in; `failed` marks one that didn't go up, which stays grey
- * with no ring until its X takes it off, or with the retry symbol in the
- * ring's place where `onRetry` is given (the chat composer, #8544).
+ * photo on Ask's field (#8327), which goes up the same way. One that `failed`
+ * stays grey with no ring until its X takes it off, or with the retry symbol
+ * in the ring's place where `onRetry` is given (the chat composer, #8544).
  */
 export type UploadTileFile = Pick<
   StagedFile,
-  "key" | "filename" | "previewUrl" | "progress" | "seconds"
-> & { attachment: unknown; failed?: boolean };
+  "key" | "filename" | "previewUrl" | "progress" | "seconds" | "status"
+>;
 
 /** What comes first in the row under a waiting picture. */
 export type UnderPictures = "plus" | "words";
@@ -91,8 +90,9 @@ function UploadTile({
   onRemove: () => void;
   onRetry?: () => void;
 }) {
-  const waiting = !file.attachment;
-  const uploading = waiting && !file.failed;
+  const waiting = file.status !== "ready";
+  const uploading = file.status === "uploading";
+  const failed = file.status === "failed";
   const percent = Math.round(file.progress * 100);
   const length = file.seconds != null ? formatTimer(file.seconds) : null;
   return (
@@ -128,7 +128,7 @@ function UploadTile({
         {/* Grey until it is in: the scrim over it and the ring in its
             middle, fading as it lands. */}
         <span
-          aria-hidden={(!uploading && !(file.failed && onRetry)) || undefined}
+          aria-hidden={(!uploading && !(failed && onRetry)) || undefined}
           className={cn(
             "fr:absolute fr:inset-0 fr:grid fr:place-items-center fr:bg-scrim fr:transition-opacity fr:duration-standard fr:motion-reduce:transition-none",
             waiting
@@ -138,7 +138,7 @@ function UploadTile({
         >
           {uploading ? (
             <UploadRing progress={file.progress} percent={percent} />
-          ) : file.failed && onRetry ? (
+          ) : failed && onRetry ? (
             <button
               type="button"
               aria-label={COMPOSER_WORDS.uploadFailed(file.filename)}

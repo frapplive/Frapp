@@ -20,7 +20,6 @@
  * model's judgment. The bake-off (#4311) puts a real model behind the same
  * agent (`AI_EVALS_MODEL`, see the README).
  */
-import { NotFoundException } from '@nestjs/common';
 import { z } from 'zod';
 import {
   ASK_COPY,
@@ -305,16 +304,12 @@ function createCorpusWorld(
   const channelReads = {
     list: (inChapter: string) =>
       Promise.resolve(inChapter === chapterId ? openChannels : []),
-    assertChannelAccess: (
-      targetChannelId: string,
-      inChapter: string,
-      _userId: string,
-    ) => {
-      const channel =
-        inChapter === chapterId ? channelMap.get(targetChannelId) : undefined;
-      if (!channel) throw new NotFoundException('Channel not found');
-      return Promise.resolve(channel);
-    },
+    readable: (targetChannelId: string, inChapter: string, _userId: string) =>
+      Promise.resolve(
+        inChapter === chapterId
+          ? (channelMap.get(targetChannelId) ?? null)
+          : null,
+      ),
   };
   const catchUp = new ChatCatchUpService(
     channelReads as never,

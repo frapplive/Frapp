@@ -1,5 +1,4 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { NotFoundException } from '@nestjs/common';
 import {
   REPORT_AGGREGATE_MAX_ROWS,
   REPORT_MAX_ROWS,
@@ -13,6 +12,7 @@ import {
 import { SEMESTER_ARCHIVE_REPOSITORY } from '#domain/repositories/semester-archive.repository.interface';
 import { ROLE_REPOSITORY } from '#domain/repositories/role.repository.interface';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 /**
  * `ReportService` turns the repository's rows into reports. Paging, the
@@ -348,14 +348,14 @@ describe('ReportService', () => {
         expect(pointsFilters().until).toBeNull();
       });
 
-      it('throws NotFoundException for an archive id that is unknown or belongs to another chapter', async () => {
+      it('throws NotFoundError for an archive id that is unknown or belongs to another chapter', async () => {
         mockSemesterArchiveRepo.findById.mockResolvedValue(null);
 
         await expect(
           service.getPointsReport('ch-1', {
             semester_archive_id: 'not-a-real-id',
           }),
-        ).rejects.toThrow(NotFoundException);
+        ).rejects.toThrow(NotFoundError);
         expect(repo.findPointsTotals).not.toHaveBeenCalled();
       });
     });

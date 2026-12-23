@@ -1,9 +1,4 @@
-import {
-  Controller,
-  Get,
-  Inject,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Controller, Get, Inject } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import * as Sentry from '@sentry/nestjs';
 import { SUPABASE_CLIENT } from '../../infrastructure/supabase/supabase.provider';
@@ -13,6 +8,7 @@ import { toReportableError } from '../../infrastructure/observability/reportable
 import { StripePriceConsistencyService } from '../../infrastructure/billing/stripe-price-consistency.service';
 import { StripePriceAccountMismatchError } from '../../infrastructure/billing/stripe-price-consistency';
 import { HealthPayloadDto, type DependencyStatus } from '../dtos/health.dto';
+import { UnavailableError } from '#domain/errors/domain-error';
 
 // The Supabase client (apps/api/src/infrastructure/supabase/supabase.provider.ts)
 // sets no `db.timeout`, so a probe's underlying fetch has no bound of its own —
@@ -136,7 +132,7 @@ export class HealthController {
     );
 
     if (payload.status === 'degraded') {
-      throw new ServiceUnavailableException({
+      throw new UnavailableError({
         code: 'DEGRADED',
         message: `database: ${payload.database}, storage: ${payload.storage}`,
       });
@@ -152,7 +148,7 @@ export class HealthController {
     // `cause` keep the full detail.
     const mismatch = await this.stripeCheck.get(() => this.checkStripePrice());
     if (mismatch) {
-      throw new ServiceUnavailableException(
+      throw new UnavailableError(
         {
           code: 'DEGRADED',
           message: `database: ${payload.database}, storage: ${payload.storage}, billing: ${mismatch.category}`,

@@ -1,15 +1,5 @@
 import { createHash, randomBytes, randomInt } from 'node:crypto';
-import {
-  BadRequestException,
-  ConflictException,
-  HttpException,
-  HttpStatus,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { normalizeIp } from '@nestjs/throttler';
 import { IPV6_BUCKET_PREFIX } from '#domain/constants/ip-bucketing';
 import {
@@ -41,6 +31,13 @@ import type {
   SchoolMember,
   SchoolMemberStatus,
 } from '#domain/entities/school.entity';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotFoundError,
+  RateLimitedError,
+  UnavailableError,
+} from '#domain/errors/domain-error';
 
 /** A school as the onboarding step lists it. */
 export interface SchoolSummary {
@@ -103,8 +100,8 @@ export function hashCodeIp(
   return createHash('sha256').update(`${scope}:${normalized}`).digest('hex');
 }
 
-function unavailable(): ConflictException {
-  return new ConflictException({
+function unavailable(): ConflictError {
+  return new ConflictError({
     code: SCHOOL_REFUSAL.unavailable,
     message: SCHOOL_STEP_COPY.notSetUp,
   });
@@ -212,7 +209,7 @@ export class SchoolService {
     // Only a plain `local@domain` address: a quoted local part could carry
     // a second `@` and name a domain other than the one mail goes to.
     if (!isPlainSchoolEmail(email)) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: SCHOOL_REFUSAL.invalidEmail,
         message: SCHOOL_STEP_COPY.notAnEmail,
       });
@@ -245,25 +242,19 @@ export class SchoolService {
         case 'school_not_verifiable':
           throw unavailable();
         case 'cooldown':
-          throw new HttpException(
-            {
-              code: SCHOOL_REFUSAL.cooldown,
-              message: schoolRateLimitedLine(result.retry_after_seconds ?? 60),
-            },
-            HttpStatus.TOO_MANY_REQUESTS,
-          );
+          throw new RateLimitedError({
+            code: SCHOOL_REFUSAL.cooldown,
+            message: schoolRateLimitedLine(result.retry_after_seconds ?? 60),
+          });
         default:
           // address_limit, ip_limit, account_limit: one sentence for all
           // three, so the refusal doesn't say whose ceiling it is.
-          throw new HttpException(
-            {
-              code: SCHOOL_REFUSAL.rateLimited,
-              message: schoolRateLimitedLine(
-                result.retry_after_seconds ?? SCHOOL_CODE_WINDOW_SECONDS,
-              ),
-            },
-            HttpStatus.TOO_MANY_REQUESTS,
-          );
+          throw new RateLimitedError({
+            code: SCHOOL_REFUSAL.rateLimited,
+            message: schoolRateLimitedLine(
+              result.retry_after_seconds ?? SCHOOL_CODE_WINDOW_SECONDS,
+            ),
+          });
       }
     }
 
@@ -285,7 +276,7 @@ export class SchoolService {
       this.logger.warn(
         `School code email did not go out (school ${school.id})`,
       );
-      throw new ServiceUnavailableException({
+      throw new UnavailableError({
         code: SCHOOL_REFUSAL.sendFailed,
         message: SCHOOL_REFUSAL_COPY.sendFailed,
       });
@@ -312,7 +303,7 @@ export class SchoolService {
     // (exhausted, used) answers why it no longer works.
     const open = await this.schools.findLatestVerification(school.id, userId);
     if (!open) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: SCHOOL_REFUSAL.noCode,
         message: SCHOOL_REFUSAL_COPY.noCode,
       });
@@ -333,32 +324,29 @@ export class SchoolService {
     if (!result.ok) {
       switch (result.reason) {
         case 'expired':
-          throw new BadRequestException({
+          throw new InvalidInputError({
             code: SCHOOL_REFUSAL.expired,
             message: SCHOOL_REFUSAL_COPY.expired,
           });
         case 'too_many_attempts':
-          throw new HttpException(
-            {
-              code: SCHOOL_REFUSAL.tooManyAttempts,
-              message: SCHOOL_REFUSAL_COPY.tooManyAttempts,
-            },
-            HttpStatus.TOO_MANY_REQUESTS,
-          );
+          throw new RateLimitedError({
+            code: SCHOOL_REFUSAL.tooManyAttempts,
+            message: SCHOOL_REFUSAL_COPY.tooManyAttempts,
+          });
         case 'wrong_code':
-          throw new BadRequestException({
+          throw new InvalidInputError({
             code: SCHOOL_REFUSAL.wrongCode,
             message: SCHOOL_REFUSAL_COPY.wrongCode,
           });
         case 'address_taken':
-          throw new ConflictException({
+          throw new ConflictError({
             code: SCHOOL_REFUSAL.emailTaken,
             message: SCHOOL_REFUSAL_COPY.emailTaken,
           });
         case 'school_not_verifiable':
           throw unavailable();
         default:
-          throw new BadRequestException({
+          throw new InvalidInputError({
             code: SCHOOL_REFUSAL.noCode,
             message: SCHOOL_REFUSAL_COPY.noCode,
           });
@@ -423,7 +411,7 @@ export class SchoolService {
   private async requireSchool(schoolId: string): Promise<School> {
     const school = await this.schools.findById(schoolId);
     if (!school || school.status === 'suspended') {
-      throw new NotFoundException({
+      throw new NotFoundError({
         code: SCHOOL_REFUSAL.notFound,
         message: SCHOOL_REFUSAL_COPY.notFound,
       });
@@ -431,8 +419,8 @@ export class SchoolService {
     return school;
   }
 
-  private wrongDomain(school: School, domains: string[]): BadRequestException {
-    return new BadRequestException({
+  private wrongDomain(school: School, domains: string[]): InvalidInputError {
+    return new InvalidInputError({
       code: SCHOOL_REFUSAL.wrongDomain,
       message: schoolWrongDomainLine(school.name, domains),
     });

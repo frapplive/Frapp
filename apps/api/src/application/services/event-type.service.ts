@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import {
   EVENT_TYPES_MAX,
   eventTypeColorKeyOrNull,
@@ -15,6 +9,11 @@ import {
 import { EVENT_TYPE_REPOSITORY } from '#domain/repositories/event-type.repository.interface';
 import type { IEventTypeRepository } from '#domain/repositories/event-type.repository.interface';
 import type { EventType } from '#domain/entities/event-type.entity';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 /**
  * A chapter's event types (#3730, `spec/behavior/events.md` § Event types).
@@ -49,7 +48,7 @@ export class EventTypeService {
   ): Promise<EventType> {
     const existing = await this.eventTypeRepo.findByChapter(chapterId);
     if (existing.length >= EVENT_TYPES_MAX) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         `A chapter can have at most ${EVENT_TYPES_MAX} event types`,
       );
     }
@@ -115,12 +114,12 @@ export class EventTypeService {
     }
     if (Object.keys(patch).length === 0) {
       const found = await this.eventTypeRepo.findById(id, chapterId);
-      if (!found) throw new NotFoundException('Event type not found');
+      if (!found) throw new NotFoundError('Event type not found');
       return found;
     }
     const updated = await this.eventTypeRepo.update(id, chapterId, patch);
     if (updated === undefined) {
-      throw new NotFoundException('Event type not found');
+      throw new NotFoundError('Event type not found');
     }
     if (updated === null) throw this.nameTaken(input.name ?? '');
     return updated;
@@ -129,7 +128,7 @@ export class EventTypeService {
   /** Its events keep their points and attendance and lose the type. */
   async remove(id: string, chapterId: string): Promise<void> {
     const found = await this.eventTypeRepo.findById(id, chapterId);
-    if (!found) throw new NotFoundException('Event type not found');
+    if (!found) throw new NotFoundError('Event type not found');
     await this.eventTypeRepo.delete(id, chapterId);
   }
 
@@ -144,7 +143,7 @@ export class EventTypeService {
   ): Promise<void> {
     if (id === null || id === undefined) return;
     const found = await this.eventTypeRepo.findById(id, chapterId);
-    if (!found) throw new BadRequestException('Event type not found');
+    if (!found) throw new InvalidInputError('Event type not found');
   }
 
   /**
@@ -163,8 +162,8 @@ export class EventTypeService {
     return type?.counts_study_hours ?? false;
   }
 
-  private nameTaken(name: string): ConflictException {
-    return new ConflictException(
+  private nameTaken(name: string): ConflictError {
+    return new ConflictError(
       `This chapter already has an event type named "${name.trim()}"`,
     );
   }

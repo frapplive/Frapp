@@ -4,7 +4,7 @@ import type { IUserRepository } from '#domain/repositories/user.repository.inter
 import type { Task, TaskView } from '#domain/entities/task.entity';
 import { memberLabel, type MentionPick } from '@repo/validation';
 import { typedCardNote } from '#domain/utils/card-note';
-import { ChatService } from './chat.service';
+import { ChatSendService } from './chat-send.service';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { type CreateTaskInput } from './task-inputs';
 
@@ -15,7 +15,7 @@ export class TaskCardService {
 
   constructor(
     @Inject(USER_REPOSITORY) private readonly userRepo: IUserRepository,
-    private readonly chatService: ChatService,
+    private readonly chatSends: ChatSendService,
   ) {}
 
   /**
@@ -49,7 +49,7 @@ export class TaskCardService {
    * task id; the renderer reads live status back through the task query (the
    * chat message row is never mutated). Posts as the admin (the creator) into
    * the channel they ran the command from; channel access is re-checked by
-   * `ChatService.sendMessage`.
+   * `ChatSendService.sendMessage`.
    */
   private async postTaskCard(
     input: CreateTaskInput,
@@ -73,7 +73,7 @@ export class TaskCardService {
    * `/task` posts, so it reads the task's live status the same way; it is
    * sent as the member who linked it, and names the task's own creator as
    * the assigner. The caller has checked the member may read the task;
-   * channel access is re-checked by `ChatService.sendMessage`. A note sent
+   * channel access is re-checked by `ChatSendService.sendMessage`. A note sent
    * with it (#8187) is the message's text, as on a create.
    */
   async shareToChat(
@@ -146,7 +146,7 @@ export class TaskCardService {
     // above, which a reader that draws the card knows not to show.
     const note = typedCardNote(card.content);
 
-    await this.chatService.sendMessage({
+    await this.chatSends.sendMessage({
       chapter_id: card.chapter_id,
       channel_id: card.channel_id,
       sender_id: card.sender_id,

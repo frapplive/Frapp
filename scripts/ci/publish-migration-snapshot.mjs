@@ -4,10 +4,9 @@
 // as a file (#2518).
 //
 // ── Why the read moved here ─────────────────────────────────────────────────
-// `migration-order`, `migration-replay` and `migration-drift` run on
-// `pull_request`. A same-repository PR runs its own branch's workflow
-// definitions, so any credential those jobs can read, any branch can read. They
-// used to inject Infisical `prod` for one read, and the account-level
+// `migration-order` and `migration-replay` run on `pull_request`. A
+// same-repository PR runs its own branch's workflow definitions, so any
+// credential those jobs can read, any branch can read. They used to inject Infisical `prod` for one read, and the account-level
 // `SUPABASE_ACCESS_TOKEN` that answered it then also managed production. This
 // script makes that read instead, in `migration-snapshot.yml`, whose job names
 // the `automation` environment, which admits `main` only (#2583). The PR jobs
@@ -44,9 +43,9 @@
 //   0 — every project was read and the snapshot was written
 //   1 — a project could not be read, or answered with an empty history;
 //       nothing is written. Consumers keep using the last good snapshot until
-//       a deploy outdates it for the gates off main (the download
-//       action waits, then refuses one read before the latest deploy on
-//       main) or it ages out
+//       a Deploy production run outdates it for the gates off main (the
+//       download action waits, then refuses one read before that run finished)
+//       or it ages out
 //   2 — the invocation itself is wrong (a project with no token, no --out,
 //       unreadable config)
 //
@@ -55,9 +54,10 @@
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { fetchAppliedWithRetry } from "./check-migration-drift-gate.mjs";
+import { fetchAppliedMigrations } from "./check-migration-drift.mjs";
 import { newestVersion, VERSION_PATTERN } from "./check-migration-order.mjs";
 import { ENVIRONMENTS, loadEnvironments, supabaseAccessTokenFor } from "./lib/environments.mjs";
+import { resilientFetch } from "./lib/http.mjs";
 import { buildSnapshot, SNAPSHOT_ARTIFACT_NAME } from "./lib/migration-snapshot.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 
@@ -82,11 +82,10 @@ export async function publishSnapshot({
   tokenFor = accessToken === undefined ? (name) => supabaseAccessTokenFor(name) : () => accessToken,
   outPath,
   environments,
-  fetchImpl = fetch,
+  fetchImpl = resilientFetch,
   nowMs = Date.now(),
   sha = process.env.GITHUB_SHA ?? null,
   runUrl = process.env.RUN_URL ?? null,
-  sleepImpl,
   writeFile = defaultWriteFile,
   writeSummary = defaultWriteSummary,
   log = console.log,
@@ -123,13 +122,7 @@ export async function publishSnapshot({
     const target = resolved[name];
     if (!target) continue;
     const ref = target.supabaseProjectRef;
-    const applied = await fetchAppliedWithRetry({
-      accessToken: tokenFor(name),
-      projectRef: ref,
-      fetchImpl,
-      log,
-      ...(sleepImpl ? { sleepImpl } : {}),
-    });
+    const applied = await fetchAppliedMigrations({ accessToken: tokenFor(name), projectRef: ref, fetchImpl });
     if (!applied.ok) {
       allOk = false;
       rows.push(`| \`${name}\` | \`${ref}\` | — | ❌ ${applied.error} |`);

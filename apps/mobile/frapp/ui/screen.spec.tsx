@@ -12,8 +12,10 @@ vi.mock("react-native", async () => {
   return reactNativeStub;
 });
 
+import { StyleSheet, type ViewStyle } from "react-native";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import type { ScreenScroll } from "@/lib/screen-scroll";
+import { size } from "../theme";
 import { Screen } from "./screen";
 
 const VIEWPORT = 600;
@@ -206,5 +208,28 @@ describe("Screen keep", () => {
       viewport: VIEWPORT,
       content: 3000,
     });
+  });
+});
+
+describe("Screen fills", () => {
+  const foot = (fills: boolean) => {
+    act(() => {
+      tree = create(<Screen fills={fills}>{null}</Screen>);
+    });
+    return StyleSheet.flatten(
+      list().contentContainerStyle as ViewStyle[],
+    ) as ViewStyle;
+  };
+
+  it("reaches the foot of the screen, where a floating bar would stand", () => {
+    const { flexGrow, paddingBottom } = foot(true);
+    expect(flexGrow).toBe(1);
+    expect(paddingBottom).toBe(size.floatingBarFoot);
+  });
+
+  it("otherwise is as tall as its content, over the room a bar takes", () => {
+    const { flexGrow, paddingBottom } = foot(false);
+    expect(flexGrow).toBeUndefined();
+    expect(paddingBottom).toBeGreaterThan(size.floatingBar);
   });
 });

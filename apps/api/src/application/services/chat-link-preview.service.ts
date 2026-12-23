@@ -1,10 +1,4 @@
-import {
-  ForbiddenException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   CHAT_LINK_PREVIEW_REPOSITORY,
   type IChatLinkPreviewRepository,
@@ -26,6 +20,7 @@ import {
   type MaskedChatMessage,
 } from './chat-block-mask';
 import { objectKey, signForcedDownloads } from './signed-objects';
+import { NotAllowedError, NotFoundError } from '#domain/errors/domain-error';
 
 /** A preview image's signed URL lives an hour, as an attachment's does. */
 const PREVIEW_IMAGE_URL_TTL_SECONDS = 3600;
@@ -70,7 +65,7 @@ export class ChatLinkPreviewService {
       userId,
     );
     if (message.sender_id !== userId) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'Only the sender can remove a message’s preview',
       );
     }
@@ -80,7 +75,7 @@ export class ChatLinkPreviewService {
     const after = message.link_preview
       ? await this.messageRepo.findById(messageId)
       : message;
-    if (!after) throw new NotFoundException('Message not found');
+    if (!after) throw new NotFoundError('Message not found');
     // The row carries other members' words too (a thread's latest reply, a
     // forward's copy), so it is masked against the caller's own list, as
     // every message read is.

@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { useRef } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useMemberDisplayNames } from "@repo/hooks";
 import {
   TASK_VIEW_WORDS,
@@ -31,7 +31,7 @@ import { ConfirmStep } from "../tasks/task-sheets";
 import { accent, size, space } from "../theme";
 import { TasksBars } from "./calendar-bars";
 import { Button } from "../ui/button";
-import { TaskCircle } from "../ui/day-list";
+import { CircleButton, TaskCircle } from "../ui/day-list";
 import { Face, FaceStack } from "../ui/face";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
@@ -314,20 +314,18 @@ function Tick({
   const hold = usePaidWriteHold();
   const held = hold.hold !== null;
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={
+    <CircleButton
+      label={
         done
           ? TASK_VIEW_WORDS.untick(task.title)
           : TASK_VIEW_WORDS.tick(task.title)
       }
-      accessibilityState={{ disabled: held }}
+      track={done ? "tasks-view: mark not done" : "tasks-view: mark done"}
+      overdue={!done && rowIsOverdue(task)}
+      done={done}
       disabled={held}
-      hitSlop={space[2]}
       onPress={() => onPress(task)}
-    >
-      <TaskCircle overdue={!done && rowIsOverdue(task)} done={done} />
-    </Pressable>
+    />
   );
 }
 

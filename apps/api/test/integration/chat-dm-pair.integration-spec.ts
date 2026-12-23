@@ -1,19 +1,20 @@
 // One 1:1 DM per chapter and member pair (#2788), against a real PostgREST.
 //
-// The unit suites prove that `ChatService.getOrCreateDm` creates through
+// The unit suites prove that `ChatConversationService.getOrCreateDm` creates through
 // `createDm`, and that `createDm` re-selects on a `23505`. What only a live
 // database answers is that the `23505` actually happens: that
 // `chat_channels_dm_pair_key` refuses a second DM for a pair whichever order
 // its ids are stored in and whatever it is named, that the CHECK keeps a DM at
 // two members, and that two overlapping `getOrCreateDm` calls end with one
-// row. So this drives the real `ChatService.getOrCreateDm` over the real
+// row. So this drives the real `ChatConversationService.getOrCreateDm` over the real
 // channel repository.
 //
 // Run: `npm run test:integration -w apps/api` (needs a local Supabase stack;
-// skips cleanly without one). CI runs it in the advisory `api-integration-tests` job (docs/guides/testing.md §6a).
+// skips cleanly without one). CI runs it on every API change
+// (docs/guides/testing.md §6a).
 
 import { randomUUID } from 'node:crypto';
-import { ChatService } from '../../src/application/services/chat.service';
+import { ChatConversationService } from '../../src/application/services/chat-conversation.service';
 import { SupabaseChatChannelRepository } from '../../src/infrastructure/supabase/repositories/supabase-chat-channel.repository';
 import { SupabaseMemberRepository } from '../../src/infrastructure/supabase/repositories/supabase-member.repository';
 import type { FrappSupabaseClient } from '../../src/infrastructure/supabase/database.types';
@@ -22,7 +23,7 @@ import { createServiceRoleClient, describeIntegration } from './stack';
 describeIntegration('One DM per pair against live PostgREST', () => {
   let supabase: FrappSupabaseClient;
   let repo: SupabaseChatChannelRepository;
-  let chat: ChatService;
+  let chat: ChatConversationService;
 
   const chapterId = randomUUID();
   const otherChapterId = randomUUID();
@@ -53,22 +54,13 @@ describeIntegration('One DM per pair against live PostgREST', () => {
     // read-receipt repository when an opener reopens a DM, which no call here
     // passes.
     const unused = {} as never;
-    chat = new ChatService(
+    chat = new ChatConversationService(
       repo,
-      unused,
       unused,
       new SupabaseMemberRepository(supabase),
       unused,
       unused,
       unused,
-      unused,
-      unused,
-      unused,
-      unused,
-      unused,
-      unused,
-      unused,
-      { wake: () => undefined } as never,
     );
 
     assertOk(

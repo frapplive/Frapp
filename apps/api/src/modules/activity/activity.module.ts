@@ -59,8 +59,8 @@ import { TaskModule } from '../task/task.module';
 
 @Module({
   // One import per module this page reads through, so every section stays
-  // behind the service that owns its rule (repositories are provided below). `ChatModule` → `ChatService`, whose
-  // channel list is the access rule for polls; `ChatBlockModule` → the one
+  // behind the service that owns its rule (repositories are provided below).
+  // `ChatModule` → `ChatChannelListService`, the access rule for polls; `ChatBlockModule` → the one
   // `ChatBlockService` instance every chat read masks with; `AuthModule` →
   // `USER_REPOSITORY`, for the names on task and hours rows.
   imports: [

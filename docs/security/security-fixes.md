@@ -293,7 +293,7 @@ A high-severity security vulnerability related to unrestricted file uploads was 
 ### Details
 Previously, the `requestLogoUploadUrl` method in `ChapterService` generated signed upload URLs without validating the provided `contentType` or file extension. This allowed an attacker to upload arbitrary files (e.g., `.html`, `.php`, `.exe`) to the branding storage bucket, posing a significant risk of Cross-Site Scripting (XSS) or other attacks if these assets were later served.
 
-To fix this, the logo path began validating both the `contentType` header and the extracted file extension against an image allowlist (`image/jpeg`, `image/png`, and the rest of the `image` kind now in `@repo/validation`). If either check fails, a `BadRequestException` is thrown, preventing the generation of the signed URL for malicious files.
+To fix this, the logo path began validating both the `contentType` header and the extracted file extension against an image allowlist (`image/jpeg`, `image/png`, and the rest of the `image` kind now in `@repo/validation`). If either check fails, the request is refused with a 400, preventing the generation of the signed URL for malicious files.
 
 ### Prevention
 Always enforce strict content-type and extension allowlists when generating signed storage URLs for user-uploaded content.
@@ -306,7 +306,7 @@ A high-severity tenant-isolation gap was fixed in `apps/api/src/application/serv
 ### Details
 The upload-URL methods generate chapter-scoped storage paths (`chapters/{chapter_id}/backwork/{resource_id}/…` and `chapters/{chapter_id}/documents/{document_id}/…`) server-side, but `confirmUpload` persisted whatever `storage_path` the client submitted without validation. Later download flows mint signed download URLs from that persisted path, so a malicious or buggy client could register metadata pointing outside its own chapter folder and expose another object's signed download URL through a legitimate chapter-scoped resource.
 
-Both `confirmUpload` methods now reject any `storage_path` that does not start with the caller's chapter prefix (`chapters/${chapter_id}/backwork/` and `chapters/${chapter_id}/documents/` respectively), throwing `BadRequestException` before any persistence. This mirrors the existing `ChapterService.confirmLogoUpload` branding-path validation. Download issuance was already scoped by `(id, chapter_id)`, so it remains correct.
+Both `confirmUpload` methods now reject any `storage_path` that does not start with the caller's chapter prefix (`chapters/${chapter_id}/backwork/` and `chapters/${chapter_id}/documents/` respectively), refusing with a 400 before any persistence. This mirrors the existing `ChapterService.confirmLogoUpload` branding-path validation. Download issuance was already scoped by `(id, chapter_id)`, so it remains correct.
 
 ### Prevention
 When a client echoes back a server-generated storage path on a confirm step, always validate it against the expected chapter-scoped prefix before persisting metadata that later mints signed URLs.

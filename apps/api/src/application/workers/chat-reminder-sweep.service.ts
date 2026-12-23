@@ -1,10 +1,4 @@
-import {
-  ForbiddenException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CronExpression } from '@nestjs/schedule';
 import { ReportedCron } from './reported-cron.decorator';
 import { ScheduledWorkProbe } from './scheduled-work-probe.service';
@@ -13,7 +7,6 @@ import type {
   IChatMessageReminderRepository,
   StoredChatMessageReminder,
 } from '#domain/repositories/chat-message-reminder.repository.interface';
-import type { ChatChannel } from '#domain/entities/chat.entity';
 import { ChannelAccessService } from '../services/channel-access.service';
 import { ChatBlockService } from '../services/chat-block.service';
 import { maskBlockedReminderMessage } from '../services/chat-block-mask';
@@ -117,7 +110,11 @@ export class ChatReminderSweepService {
 
   /** Sends the reminder's notification; false when there was none to send. */
   private async deliver(reminder: StoredChatMessageReminder): Promise<boolean> {
-    const channel = await this.readableChannel(reminder);
+    const channel = await this.channelAccess.readable(
+      reminder.message.channel_id,
+      reminder.chapter_id,
+      reminder.user_id,
+    );
     if (!channel) return false;
     const blocked = new Set(
       await this.chatBlocks.listBlockedUserIds(
@@ -163,26 +160,5 @@ export class ChatReminderSweepService {
       },
     );
     return true;
-  }
-
-  private async readableChannel(
-    reminder: StoredChatMessageReminder,
-  ): Promise<ChatChannel | null> {
-    try {
-      return await this.channelAccess.assertChannelAccess(
-        reminder.message.channel_id,
-        reminder.chapter_id,
-        reminder.user_id,
-        'read',
-      );
-    } catch (error) {
-      if (
-        error instanceof ForbiddenException ||
-        error instanceof NotFoundException
-      ) {
-        return null;
-      }
-      throw error;
-    }
   }
 }

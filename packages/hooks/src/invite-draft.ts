@@ -11,13 +11,13 @@ import {
   useInviteRoleChoices,
   type InviteRoleChoice,
 } from "./invite-role-choices";
-import { useInviteLink } from "./use-invite-link";
 import {
-  chapterLinkExpiryLabel,
-  useChapterLinks,
-  useCreateChapterLink,
-  useEmailInvites,
-} from "./use-invites";
+  RUSH_INVITE_ONE_ADDRESS,
+  rushInviteLinkLine,
+  type RushInviteProspect,
+} from "./rush-invite";
+import { useInviteLink, useInviteLinks } from "./use-invite-link";
+import { chapterLinkExpiryLabel, useEmailInvites } from "./use-invites";
 
 /** The roles the invite sheet offers, as `useInviteRoleChoices` reads them. */
 type Roles = Pick<
@@ -25,12 +25,16 @@ type Roles = Pick<
   "defaultRole" | "everyone" | "bases" | "extras"
 >;
 
-/** What is wrong with a list of addresses, or null. */
-function addressProblem(addresses: readonly string[]): string | null {
+/** What is wrong with a list of addresses, or null. A prospect's takes one. */
+function addressProblem(
+  addresses: readonly string[],
+  forProspect: boolean,
+): string | null {
   const wrong = addresses.filter((email) => !isInviteEmail(email)).length;
   if (wrong > 0) {
     return wrong === 1 ? WORDS.notAnAddress : WORDS.notAddresses(wrong);
   }
+  if (forProspect && addresses.length > 1) return RUSH_INVITE_ONE_ADDRESS;
   return addresses.length > MAX_INVITE_EMAILS
     ? WORDS.tooManyAddresses(MAX_INVITE_EMAILS)
     : null;
@@ -55,16 +59,20 @@ const has = (list: readonly InviteRoleChoice[], name: string | null) =>
  * - `extraRoles` are the rest, for the API's `extra_roles`.
  * - `summary` is what the row says: "Alumni, Social Chair", or "No role".
  */
-export function useInviteJoinsAs(roles: Roles) {
+export function useInviteJoinsAs(
+  roles: Roles,
+  /** Where it starts instead of the default role: a prospect's new-member role. */
+  startOn: string | null = null,
+) {
   const [chosen, setChosen] = useState<Pick_ | null>(null);
   const start = useMemo((): Pick_ => {
-    const named = roles.defaultRole ?? null;
+    const named = startOn ?? roles.defaultRole ?? null;
     if (has(roles.bases, named)) return { base: named, extras: [] };
     if (named !== null && has(roles.extras, named)) {
       return { base: null, extras: [named] };
     }
     return { base: null, extras: [] };
-  }, [roles.defaultRole, roles.bases, roles.extras]);
+  }, [startOn, roles.defaultRole, roles.bases, roles.extras]);
   const raw = chosen ?? start;
   const base = has(roles.bases, raw.base) ? raw.base : null;
   // In the roles' own order, whatever order they were ticked in.
@@ -103,24 +111,35 @@ export function useInviteJoinsAs(roles: Roles) {
  * addresses typed so far, what Send waits for, the roles a new member joins
  * with, and the chapter link that grants those same roles. Each platform
  * draws it and says the outcome its own way.
+ *
+ * Asked for from a prospect, it opens with their address and the chapter's
+ * new-member role, and goes to that one address; its link is a single-use
+ * one of theirs, so either way the join marks them.
  */
 export function useInviteDraft({
   open,
+  prospect,
   copying,
   mint,
   onMakeFailed,
 }: {
   open: boolean;
+  /** Who it is for, when it was asked for from their page. */
+  prospect?: RushInviteProspect;
 } & Pick<
   Parameters<typeof useInviteLink>[0],
   "copying" | "mint" | "onMakeFailed"
 >) {
-  const [emails, setEmails] = useState<string[]>([]);
+  const startEmail = prospect?.email ?? null;
+  const start = useMemo(() => (startEmail ? [startEmail] : []), [startEmail]);
+  // `null` until the addresses are touched.
+  const [edited, setEdited] = useState<string[] | null>(null);
+  const emails = edited ?? start;
   const [typed, setTyped] = useState("");
   const roles = useInviteRoleChoices();
-  const joinsAs = useInviteJoinsAs(roles);
+  const joinsAs = useInviteJoinsAs(roles, prospect?.role ?? null);
   const sending = useEmailInvites();
-  const linksRead = useChapterLinks({ enabled: open });
+  const links = useInviteLinks({ open, prospect });
   const {
     link,
     failed: linkFailed,
@@ -131,12 +150,13 @@ export function useInviteDraft({
       joinsAs.primary === undefined
         ? null
         : { role: joinsAs.primary, extraRoles: joinsAs.extraRoles },
-    read: linksRead,
-    create: useCreateChapterLink(),
+    ...links,
     copying,
     mint,
     onMakeFailed,
   });
+
+  const expiry = link ? chapterLinkExpiryLabel(link) : null;
 
   const all = typed.trim()
     ? dedupeEmails([...emails, ...splitAddresses(typed)])
@@ -146,16 +166,16 @@ export function useInviteDraft({
       ? WORDS.addAddressFirst
       : joinsAs.primary === undefined
         ? WORDS.pickRoleFirst
-        : addressProblem(all);
+        : addressProblem(all, prospect !== undefined);
 
   const take = (words: string) => {
     const parts = splitAddresses(words);
     if (parts.length === 0) return;
     // Kept whole, never cut: past the cap Send waits and says so.
-    setEmails((current) => dedupeEmails([...current, ...parts]));
+    setEdited((current) => dedupeEmails([...(current ?? start), ...parts]));
   };
   const reset = () => {
-    setEmails([]);
+    setEdited(null);
     setTyped("");
     joinsAs.reset();
   };
@@ -172,8 +192,8 @@ export function useInviteDraft({
       setTyped("");
     },
     remove: (email: string) =>
-      setEmails((current) => current.filter((each) => each !== email)),
-    dropLast: () => setEmails((current) => current.slice(0, -1)),
+      setEdited(emails.filter((each) => each !== email)),
+    dropLast: () => setEdited(emails.slice(0, -1)),
     /** Whether an address is one an invite can go to. */
     wrong: (email: string) => !isInviteEmail(email),
     unmet,
@@ -181,14 +201,30 @@ export function useInviteDraft({
      * What is wrong with the addresses taken, said in red under them. The one
      * still being typed is never counted: Send only waits for it (`unmet`).
      */
-    loud: addressProblem(emails),
-    changed: emails.length > 0 || typed.trim().length > 0,
+    loud: addressProblem(emails, prospect !== undefined),
+    /**
+     * A prospect's invite goes to one address: once it has one, there is
+     * nothing left to type.
+     */
+    takesMore: !(prospect && emails.length > 0 && !typed),
+    // An address it opened with isn't the member's own work: taking it off
+    // leaves nothing to lose.
+    changed:
+      emails.some((email) => !start.includes(email)) || typed.trim().length > 0,
     reset,
     roles,
     joinsAs,
     link,
-    /** When the link stops working: "Works until Wednesday, January 6". */
-    linkLine: link ? chapterLinkExpiryLabel(link) : null,
+    /**
+     * What the link's button is about, beside it: "Works until Wednesday,
+     * January 6", or for a prospect's own link "One-time link", with the date
+     * once it is made.
+     */
+    linkLine: prospect ? rushInviteLinkLine(expiry) : expiry,
+    /** The same on a line of its own: "The link works until Wednesday, January 6". */
+    aboutLink: prospect
+      ? rushInviteLinkLine(expiry)
+      : expiry && WORDS.aboutLink(expiry),
     sending: sending.isPending,
     /** Sends the invites; `done` hears the toast's line, `failed` the error. */
     send: (done: (line: string) => void, failed: (error: unknown) => void) => {
@@ -198,6 +234,7 @@ export function useInviteDraft({
           role: joinsAs.primary,
           extraRoles: joinsAs.extraRoles,
           emails: all,
+          ...(prospect ? { rushCandidateId: prospect.candidateId } : {}),
         },
         {
           onSuccess: (answer) => {

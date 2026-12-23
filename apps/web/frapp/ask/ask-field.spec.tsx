@@ -233,7 +233,11 @@ describe("Ask's field with photos", () => {
         line: ASK_ATTACH_COPY.photoFailed,
       }),
     );
+    // Grey with nothing turning over it: it isn't on its way.
+    expect(screen.getByAltText("photo")).toBeTruthy();
+    expect(screen.queryByRole("progressbar")).toBeNull();
     await act(async () => said.toast.mock.calls[0]![0].retry());
+    expect(screen.getByRole("progressbar")).toBeTruthy();
     await act(async () => uploads.finish[1]!("c/u/flyer.png"));
     expect(
       screen

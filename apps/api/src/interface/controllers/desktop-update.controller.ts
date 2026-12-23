@@ -1,12 +1,4 @@
-import {
-  Controller,
-  Get,
-  Logger,
-  NotFoundException,
-  Param,
-  Res,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Controller, Get, Logger, Param, Res } from '@nestjs/common';
 import {
   ApiFoundResponse,
   ApiNotFoundResponse,
@@ -19,6 +11,7 @@ import type { Response } from 'express';
 import { DesktopUpdateService } from '../../application/services/desktop-update/desktop-update.service';
 import { toReportableError } from '../../infrastructure/observability/reportable-error';
 import { DesktopReleaseStoreError } from '#domain/adapters/desktop-release-store.interface';
+import { NotFoundError, UnavailableError } from '#domain/errors/domain-error';
 
 /**
  * Where an installed desktop app looks for updates (#4843, ADR-29 decision
@@ -64,11 +57,11 @@ export class DesktopUpdateController {
     } catch (error) {
       if (!(error instanceof DesktopReleaseStoreError)) throw error;
       this.logger.warn(`Desktop update link unavailable: ${error.reason}`);
-      throw new ServiceUnavailableException('Desktop updates are unavailable', {
+      throw new UnavailableError('Desktop updates are unavailable', {
         cause: toReportableError(error),
       });
     }
-    if (!link) throw new NotFoundException();
+    if (!link) throw new NotFoundError();
     // The link is good for an hour and differs per signing; nothing between
     // the app and this API may keep the redirect.
     response.setHeader('Cache-Control', 'no-store');

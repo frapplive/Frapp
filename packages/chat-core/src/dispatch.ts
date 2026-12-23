@@ -1783,7 +1783,7 @@ async function dispatchRush(
   const fallback =
     parsed.value.action === "vote"
       ? "Couldn't record that vote"
-      : "Couldn't extend that bid";
+      : "Couldn't mark that bid given";
 
   try {
     const result = await ctx.apiClient.POST(path, {

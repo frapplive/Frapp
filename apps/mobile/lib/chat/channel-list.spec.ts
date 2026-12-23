@@ -20,7 +20,7 @@ import {
  *
  * The DM cases are not hypothetical: the server names DM channels
  * `dm-<uuidA>-<uuidB>` and group DMs `group-dm-<epoch>`
- * (`apps/api/src/application/services/chat.service.ts`), so the first version of
+ * (`apps/api/src/application/services/chat-conversation.service.ts`), so the first version of
  * this screen rendered a wall of uuid as the row title.
  */
 

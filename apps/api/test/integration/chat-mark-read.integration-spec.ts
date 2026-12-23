@@ -7,8 +7,8 @@
 // leaves the receipt standing.
 //
 // Run: `npm run test:integration -w apps/api -- chat-mark-read` (needs a local
-// Supabase stack; skips cleanly without one). CI runs it in the advisory
-// `api-integration-tests` job (docs/guides/testing.md §6a).
+// Supabase stack; skips cleanly without one). CI runs it on every API change
+// (docs/guides/testing.md §6a).
 
 import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';

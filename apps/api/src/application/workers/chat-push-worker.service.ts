@@ -91,7 +91,7 @@ interface ChatMessageRow {
    */
   mentions: string[] | null;
   /**
-   * Carries `attachment_count` on a message with files (`ChatService.sendMessage`),
+   * Carries `attachment_count` on a message with files (`ChatSendService.sendMessage`),
    * which is how a file-only message, whose `content` is empty, is told apart.
    */
   metadata?: Record<string, unknown> | null;
@@ -384,7 +384,7 @@ export class ChatPushWorkerService
     private readonly channelAccess: ChannelAccessService,
     /**
      * Channel rows, cached to keep a hot channel from re-querying per message.
-     * Shared with `ChatService` (see `ChannelCacheModule`), which evicts an
+     * Shared with `ChatChannelService` (see `ChannelCacheModule`), which evicts an
      * entry when its `updateChannel` write can change `member_ids` or
      * `who_can_see` — both are push-audience authorization inputs, not
      * display data, so a stale entry lets the worker decide from a permission
@@ -1320,7 +1320,7 @@ export class ChatPushWorkerService
    * mismatch once let URGENT pushes escape the member's Chat switch, #1041).
    *
    * **The channel decides, never the message's `kind`.** `kind` comes from the
-   * client (`SendMessageDto.kind`), and `ChatService.sendMessage` used to
+   * client (`SendMessageDto.kind`), and `ChatSendService.sendMessage` used to
    * accept `announcement` from any member in any channel it may post in, so
    * trusting it let a member who couldn't post in #announcements send an
    * URGENT push that skips quiet hours to everyone at `all` in #general, or in

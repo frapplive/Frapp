@@ -15,6 +15,7 @@ import {
 } from "./use-frapp-client";
 import { markLegalAcceptanceRecorded } from "./legal-acceptance";
 import { inviteLongDate } from "./invite-card";
+import { rushPipelineKeys } from "./use-rush-pipeline";
 import type { components } from "@repo/api-sdk";
 
 /**
@@ -307,38 +308,90 @@ export function chapterLinkExpiryLabel(
 }
 
 /**
+ * Refresh what lists invites, and the prospect one was sent from, whose page
+ * says it went.
+ */
+function useInvitesChanged() {
+  const chapterId = useActiveChapterId();
+  const queryClient = useQueryClient();
+  return (prospectId?: string) => {
+    void queryClient.invalidateQueries({ queryKey: ["invites", chapterId] });
+    if (prospectId) {
+      void queryClient.invalidateQueries({
+        queryKey: rushPipelineKeys.pipeline(chapterId),
+      });
+    }
+  };
+}
+
+/**
+ * A single-use link of a prospect's own (`POST /v1/invites`), which marks
+ * them joined as an emailed invite does.
+ */
+export function useCreateProspectLink() {
+  const client = useFrappClient();
+  const changed = useInvitesChanged();
+  return useMutation({
+    mutationKey: ["invites", "create-prospect-link"],
+    mutationFn: async ({
+      role,
+      extraRoles,
+      rushCandidateId,
+    }: {
+      role: string;
+      /** Other roles joining grants beside `role` (#8315), by name. */
+      extraRoles: readonly string[];
+      rushCandidateId: string;
+    }) => {
+      const { data, error } = await client.POST("/v1/invites", {
+        body: {
+          role,
+          ...(extraRoles.length ? { extra_roles: [...extraRoles] } : {}),
+          rush_candidate_id: rushCandidateId,
+        },
+      });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (_link, body) => changed(body.rushCandidateId),
+  });
+}
+
+/**
  * Email each address an invite at `role` (the chapter's default invite role
  * when left out), plus `extraRoles`, other roles joining grants beside it
  * (#8315), by name. `extra_roles` is sent only when there are some.
  */
 export function useEmailInvites() {
   const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  const queryClient = useQueryClient();
+  const changed = useInvitesChanged();
   return useMutation({
     mutationKey: ["invites", "email-invites"],
     mutationFn: async ({
       role,
       extraRoles,
       emails,
+      rushCandidateId,
     }: {
       role?: string;
+      /** Other roles joining grants beside `role` (#8315), by name. */
       extraRoles?: string[];
       emails: string[];
+      /** The prospect it was sent from, whom the join marks (one address). */
+      rushCandidateId?: string;
     }) => {
       const { data, error } = await client.POST("/v1/invites/email", {
         body: {
           ...(role !== undefined ? { role } : {}),
           ...(extraRoles?.length ? { extra_roles: extraRoles } : {}),
           emails,
+          ...(rushCandidateId ? { rush_candidate_id: rushCandidateId } : {}),
         },
       });
       if (error) throw error;
       return data;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["invites", chapterId] });
-    },
+    onSuccess: (_answer, body) => changed(body.rushCandidateId),
   });
 }
 

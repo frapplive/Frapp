@@ -1,4 +1,3 @@
-import { BadRequestException } from '@nestjs/common';
 import { Event } from '#domain/entities/event.entity';
 import type { GeofenceCoordinate } from '#domain/entities/geofence.entity';
 import {
@@ -19,6 +18,7 @@ import {
   type MentionPick,
 } from '@repo/validation';
 import type { FrappLinkInput } from './frapp-link/frapp-link-input';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 export interface CreateEventInput {
   chapter_id: string;
@@ -357,7 +357,7 @@ export function normalizeCheckInZone(
   if (zone === undefined) return undefined;
   if (zone === null || zone.length === 0) return null;
   if (zone.length < 3) {
-    throw new BadRequestException(
+    throw new InvalidInputError(
       'check_in_zone must have at least 3 points, or be empty to clear it',
     );
   }
@@ -384,7 +384,7 @@ export function normalizeAgenda(
     ),
   );
   const problem = agendaProblem(cleaned);
-  if (problem) throw new BadRequestException(problem);
+  if (problem) throw new InvalidInputError(problem);
   assertUniqueIds(cleaned, 'agenda');
   return normalizeAgendaOutline(cleaned);
 }
@@ -474,10 +474,10 @@ function assertUniqueIds(
   const seen = new Set<string>();
   for (const { id } of items) {
     if (!id.trim()) {
-      throw new BadRequestException(`Every ${field} entry needs an id.`);
+      throw new InvalidInputError(`Every ${field} entry needs an id.`);
     }
     if (seen.has(id)) {
-      throw new BadRequestException(`${field} has two entries with id ${id}.`);
+      throw new InvalidInputError(`${field} has two entries with id ${id}.`);
     }
     seen.add(id);
   }
@@ -534,7 +534,7 @@ export function normalizePeople(input: PeopleLists): PeopleLists {
     const ids = [...new Set((list ?? []).map((id) => id.toLowerCase()))];
     for (const id of ids) {
       if (seen.has(id)) {
-        throw new BadRequestException(
+        throw new InvalidInputError(
           'A member can be in only one of required_user_ids, optional_user_ids and excluded_user_ids.',
         );
       }
@@ -584,7 +584,7 @@ export function peopleNamed(lists: PeopleLists): string[] {
 export function calendarOnlyShape(input: CreateEventInput): CreateEventInput {
   if (!input.calendar_only) return input;
   const problem = calendarOnlyRolesProblem(input);
-  if (problem) throw new BadRequestException(problem);
+  if (problem) throw new InvalidInputError(problem);
   return {
     ...input,
     point_value: 0,

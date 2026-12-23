@@ -2,13 +2,7 @@ import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.inte
 import { Test, TestingModule } from '@nestjs/testing';
 import { ChannelAccessService } from './channel-access.service';
 import { CHAT_MUTE_REPOSITORY } from '#domain/repositories/chat-mute.repository.interface';
-import {
-  NotFoundException,
-  ForbiddenException,
-  BadRequestException,
-  ConflictException,
-  Logger,
-} from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import { GIVE_ROLE_FAILED_MESSAGE, MemberService } from './member.service';
 import { ProfilePhotoUrlService } from './profile-photo-url.service';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
@@ -47,6 +41,12 @@ import {
   roleFixture,
   userFixture,
 } from '#test/helpers/entity-fixtures';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 // Nicknames are on unless a test turns them off (#8231).
 const mockChapterRepo = {
@@ -270,12 +270,12 @@ describe('MemberService', () => {
     expect(result).toEqual(member);
   });
 
-  it('should throw NotFoundException when member not found', async () => {
+  it('should throw NotFoundError when member not found', async () => {
     mockRepo.findByUserAndChapter.mockResolvedValue(null);
 
     await expect(
       service.findByUserAndChapter('user-1', 'chapter-1'),
-    ).rejects.toThrow(NotFoundException);
+    ).rejects.toThrow(NotFoundError);
     await expect(
       service.findByUserAndChapter('user-1', 'chapter-1'),
     ).rejects.toThrow('Member not found');
@@ -379,7 +379,7 @@ describe('MemberService', () => {
         { id: 'user-2', display_name: 'Chris Lee', avatar_url: null },
       ]);
       await expect(service.setOwnNickname(me, 'chris-lee')).rejects.toThrow(
-        BadRequestException,
+        InvalidInputError,
       );
       expect(mockRepo.update).not.toHaveBeenCalled();
       // Only the others are read: the caller's own name is theirs to use.
@@ -434,9 +434,9 @@ describe('MemberService', () => {
     it('refuses a link or a nickname over the limit', async () => {
       await expect(
         service.setOwnNickname(me, 'see frapp.live'),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       await expect(service.setOwnNickname(me, 'x'.repeat(33))).rejects.toThrow(
-        BadRequestException,
+        InvalidInputError,
       );
       expect(mockRepo.update).not.toHaveBeenCalled();
     });
@@ -444,7 +444,7 @@ describe('MemberService', () => {
     it('refuses while the chapter has nicknames off', async () => {
       mockChapterRepo.findById.mockResolvedValue({ nicknames_enabled: false });
       await expect(service.setOwnNickname(me, 'Jordo')).rejects.toThrow(
-        ForbiddenException,
+        NotAllowedError,
       );
       expect(mockRepo.update).not.toHaveBeenCalled();
     });
@@ -637,7 +637,7 @@ describe('MemberService', () => {
     });
 
     it('skips a member whose user row is missing instead of throwing', async () => {
-      // findByChapter throws NotFoundException here; the roster must not, or one
+      // findByChapter throws NotFoundError here; the roster must not, or one
       // orphaned membership row takes the whole chat surface down.
       mockRepo.findByChapter.mockResolvedValue([
         memberRow('user-1'),
@@ -918,7 +918,7 @@ describe('MemberService', () => {
           'chapter-1',
           'user-actor',
         ),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
       expect(mockRepo.setRoleIds).toHaveBeenCalledWith(
         'chapter-1',
         'member-1',
@@ -937,7 +937,7 @@ describe('MemberService', () => {
 
       await expect(
         service.updateRoles('member-1', ['role-1'], 'chapter-1', 'user-actor'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
     });
 
     describe('the Everyone role and the base roles (2026-11-21)', () => {
@@ -1017,7 +1017,7 @@ describe('MemberService', () => {
             ['role-actives', 'role-alumni'],
           ),
         ).rejects.toMatchObject({
-          response: expect.objectContaining({ code: 'role.base_conflict' }),
+          body: expect.objectContaining({ code: 'role.base_conflict' }),
         });
       });
     });
@@ -1027,7 +1027,7 @@ describe('MemberService', () => {
 
       await expect(
         service.updateRoles('member-x', ['role-1'], 'chapter-1', 'user-actor'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
     });
 
     it('throws when member belongs to a different chapter', async () => {
@@ -1038,7 +1038,7 @@ describe('MemberService', () => {
 
       await expect(
         service.updateRoles('member-1', ['role-1'], 'chapter-1', 'user-actor'),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
     });
 
     it('rejects role IDs that do not belong to the chapter', async () => {
@@ -1052,7 +1052,7 @@ describe('MemberService', () => {
           'chapter-1',
           'user-actor',
         ),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(mockRepo.setRoleIds).not.toHaveBeenCalled();
     });
 
@@ -1067,7 +1067,7 @@ describe('MemberService', () => {
           'chapter-1',
           'user-actor',
         ),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockRepo.setRoleIds).not.toHaveBeenCalled();
     });
 
@@ -1080,7 +1080,7 @@ describe('MemberService', () => {
 
       await expect(
         service.updateRoles('member-1', ['role-1'], 'chapter-1', 'user-actor'),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockRepo.setRoleIds).not.toHaveBeenCalled();
     });
 
@@ -1175,7 +1175,7 @@ describe('MemberService', () => {
           'chapter-1',
           'user-actor',
         ),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockRepo.setRoleIds).not.toHaveBeenCalled();
 
       // (b) held [president]; payload [president, president, member role] —
@@ -1230,7 +1230,7 @@ describe('MemberService', () => {
           'chapter-1',
           'user-actor',
         ),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockRepo.setRoleIds).not.toHaveBeenCalled();
     });
 
@@ -1325,7 +1325,7 @@ describe('MemberService', () => {
       mockUserRepo.markFrontDoorSeen.mockResolvedValue(null);
 
       await expect(service.markFrontDoorSeen('user-1')).rejects.toThrow(
-        NotFoundException,
+        NotFoundError,
       );
     });
   });
@@ -1489,7 +1489,7 @@ describe('MemberService', () => {
       it("is a 400, with nobody read, for a role that isn't the chapter's", async () => {
         await expect(
           give([TIERED_MEMBER.brother], 'role-of-another-chapter'),
-        ).rejects.toBeInstanceOf(BadRequestException);
+        ).rejects.toBeInstanceOf(InvalidInputError);
         expect(mockRepo.findById).not.toHaveBeenCalled();
       });
 
@@ -1561,7 +1561,7 @@ describe('MemberService', () => {
           [ROLE.riskChair, ROLE.brother, ROLE.vicePresident],
           USER.riskChair,
         ),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(mockRepo.setRoleIds).not.toHaveBeenCalled();
     });
 
@@ -1572,7 +1572,7 @@ describe('MemberService', () => {
           [ROLE.brother, ROLE.socialChair],
           USER.riskChair,
         ),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
     });
 
     it('stops a chair handing themselves a lower role that carries more than they hold', async () => {
@@ -1588,7 +1588,7 @@ describe('MemberService', () => {
     it("stops a chair taking an officer's own role away from an officer who outranks them", async () => {
       await expect(
         save(TIERED_MEMBER.vicePresident, [ROLE.brother], USER.riskChair),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
     });
 
     it('lets a chair give a brother a role below the chairs', async () => {
@@ -1649,8 +1649,8 @@ describe('MemberService', () => {
           USER.vicePresident,
         )
         .catch((error: unknown) => error);
-      expect(refusal).toBeInstanceOf(ForbiddenException);
-      expect((refusal as ForbiddenException).getResponse()).toEqual({
+      expect(refusal).toBeInstanceOf(NotAllowedError);
+      expect((refusal as NotAllowedError).getResponse()).toEqual({
         code: 'role.assign_permission_not_held',
         message:
           'You can only give roles whose permissions you hold: backwork:upload.',
@@ -1664,7 +1664,7 @@ describe('MemberService', () => {
         [ROLE.brother, ROLE.socialChair],
         USER.riskChair,
       ).catch((error: unknown) => error);
-      expect((refusal as ForbiddenException).getResponse()).toMatchObject({
+      expect((refusal as NotAllowedError).getResponse()).toMatchObject({
         code: 'role.assign_out_of_reach',
       });
     });
@@ -1700,7 +1700,7 @@ describe('MemberService', () => {
           [ROLE.socialChair, ROLE.brother, ROLE.riskChair],
           USER.riskChair,
         ).catch((error: unknown) => error);
-        expect((refusal as ForbiddenException).getResponse()).toMatchObject({
+        expect((refusal as NotAllowedError).getResponse()).toMatchObject({
           code: 'role.assign_out_of_reach',
         });
         expect(mockRepo.setRoleIds).not.toHaveBeenCalled();
@@ -1709,7 +1709,7 @@ describe('MemberService', () => {
       it("refuses taking a fellow chair's own chair role away", async () => {
         await expect(
           save(SOCIAL_CHAIR_MEMBER, [ROLE.brother], USER.riskChair),
-        ).rejects.toBeInstanceOf(ForbiddenException);
+        ).rejects.toBeInstanceOf(NotAllowedError);
         expect(mockRepo.setRoleIds).not.toHaveBeenCalled();
       });
 
@@ -1735,7 +1735,7 @@ describe('MemberService', () => {
             [ROLE.socialChair, ROLE.brother, ROLE.riskChair],
             USER.riskChair,
           ),
-        ).rejects.toBeInstanceOf(ForbiddenException);
+        ).rejects.toBeInstanceOf(NotAllowedError);
         expect(mockRepo.setRoleIds).not.toHaveBeenCalled();
       });
 
@@ -1770,7 +1770,7 @@ describe('MemberService', () => {
             USER.riskChair,
             OWN,
           ),
-        ).rejects.toBeInstanceOf(ForbiddenException);
+        ).rejects.toBeInstanceOf(NotAllowedError);
         await expect(
           save(
             TIERED_MEMBER.brother,
@@ -1778,7 +1778,7 @@ describe('MemberService', () => {
             USER.riskChair,
             OWN,
           ),
-        ).rejects.toBeInstanceOf(ForbiddenException);
+        ).rejects.toBeInstanceOf(NotAllowedError);
         expect(mockRepo.setRoleIds).not.toHaveBeenCalled();
       });
 
@@ -1863,7 +1863,7 @@ describe('MemberService', () => {
             USER.vicePresident,
             extra,
           ).catch((error: unknown) => error);
-          expect((refusal as ForbiddenException).getResponse()).toMatchObject({
+          expect((refusal as NotAllowedError).getResponse()).toMatchObject({
             code: 'role.assign_out_of_reach',
           });
         }
@@ -1875,14 +1875,14 @@ describe('MemberService', () => {
           save(PRESIDENT_TREASURER, [ROLE.president], USER.vicePresident, [
             'roles:assign_own_level',
           ]),
-        ).rejects.toBeInstanceOf(ForbiddenException);
+        ).rejects.toBeInstanceOf(NotAllowedError);
         expect(mockRepo.setRoleIds).not.toHaveBeenCalled();
       });
 
       it("refuses taking a role at or above the caller's rank from a member above them", async () => {
         await expect(
           save(TIERED_MEMBER.vicePresident, [ROLE.brother], USER.riskChair),
-        ).rejects.toBeInstanceOf(ForbiddenException);
+        ).rejects.toBeInstanceOf(NotAllowedError);
         expect(mockRepo.setRoleIds).not.toHaveBeenCalled();
       });
 
@@ -1932,7 +1932,7 @@ describe('MemberService', () => {
             USER.vicePresident,
           )
           .catch((error: unknown) => error);
-        expect((refusal as ForbiddenException).getResponse()).toMatchObject({
+        expect((refusal as NotAllowedError).getResponse()).toMatchObject({
           code: 'role.assign_out_of_reach',
         });
         expect(mockRepo.setRoleIds).not.toHaveBeenCalled();
@@ -2150,7 +2150,7 @@ describe('MemberService', () => {
 
       await expect(
         service.remove('member-x', 'chapter-1', 'actor-1'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockRepo.delete).not.toHaveBeenCalled();
       expect(mockAuditLogService.record).not.toHaveBeenCalled();
       expect(mockRbacService.flagIfPresidentRemoved).not.toHaveBeenCalled();
@@ -2164,7 +2164,7 @@ describe('MemberService', () => {
 
       await expect(
         service.remove('member-1', 'chapter-1', 'actor-1'),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       expect(mockRepo.delete).not.toHaveBeenCalled();
       expect(mockAuditLogService.record).not.toHaveBeenCalled();
       expect(mockRbacService.flagIfPresidentRemoved).not.toHaveBeenCalled();
@@ -2314,7 +2314,7 @@ describe('MemberService', () => {
     it('stops an officer removing themselves', async () => {
       await expect(
         removeAs(TIERED_MEMBER.vicePresident, USER.vicePresident),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(mockRepo.delete).not.toHaveBeenCalled();
     });
 
@@ -2330,7 +2330,7 @@ describe('MemberService', () => {
     it('stops an officer removing the President', async () => {
       await expect(
         removeAs(TIERED_MEMBER.president, USER.vicePresident),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(mockRepo.delete).not.toHaveBeenCalled();
     });
 
@@ -2750,7 +2750,7 @@ describe('MemberService', () => {
         correctAs(TIERED_MEMBER.president, USER.vicePresident, {
           display_name: 'Someone',
         }),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
     });
 
     it('refuses a member who is also in another chapter', async () => {
@@ -2795,7 +2795,7 @@ describe('MemberService', () => {
         display_name: 'Someone',
       });
       mockUserRepo.correctSingleChapterProfile.mockResolvedValue('missing');
-      await expect(pending).rejects.toBeInstanceOf(NotFoundException);
+      await expect(pending).rejects.toBeInstanceOf(NotFoundError);
       expect(mockAuditLogService.record).not.toHaveBeenCalled();
     });
 
@@ -2962,7 +2962,7 @@ describe('MemberService', () => {
 
       await expect(
         service.findProfileByUserId('user-9', 'chapter-1', 'viewer-1'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       expect(mockRepo.findById).not.toHaveBeenCalled();
     });
   });
@@ -3080,18 +3080,18 @@ describe('MemberService', () => {
       expect(result.custom_fields).toHaveLength(1);
     });
 
-    it('should throw NotFoundException when member not found', async () => {
+    it('should throw NotFoundError when member not found', async () => {
       mockRepo.findById.mockResolvedValue(null);
 
       await expect(
         service.findProfileById('member-x', 'chapter-1', 'viewer-1'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
       await expect(
         service.findProfileById('member-x', 'chapter-1', 'viewer-1'),
       ).rejects.toThrow('Member not found');
     });
 
-    it('should throw ForbiddenException when member not in chapter', async () => {
+    it('should throw NotAllowedError when member not in chapter', async () => {
       mockRepo.findById.mockResolvedValue(
         memberFixture({
           chapter_id: 'chapter-other',
@@ -3100,7 +3100,7 @@ describe('MemberService', () => {
 
       await expect(
         service.findProfileById('member-1', 'chapter-1', 'viewer-1'),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
       await expect(
         service.findProfileById('member-1', 'chapter-1', 'viewer-1'),
       ).rejects.toThrow('Member not in current chapter');
@@ -3705,7 +3705,7 @@ describe('MemberService', () => {
       mockRepo.findById.mockResolvedValue(null);
 
       await expect(service.dismissOpsNudge('missing', 'dues')).rejects.toThrow(
-        NotFoundException,
+        NotFoundError,
       );
       expect(mockRepo.update).not.toHaveBeenCalled();
     });

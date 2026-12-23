@@ -7,7 +7,7 @@ console.log("\n=== Functional: one check-in and one award per member per event (
   // the table's unique pair, and returns no row when that fires. Every unit
   // suite mocks the RPC, and the live-PostgREST spec
   // (apps/api/test/integration/check-in-once.integration-spec.ts, which also
-  // races two calls) isn't run in CI. This is the CI-run proof that a second
+  // races two calls) needs Docker. This is the proof without it that a second
   // check-in writes neither a row nor a second ledger award, and that the pair
   // is per occurrence of a series.
   const CHAPTER = "a3703000-0000-4000-8000-00000000000c";

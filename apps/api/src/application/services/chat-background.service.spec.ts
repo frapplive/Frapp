@@ -1,10 +1,10 @@
-import { BadRequestException } from '@nestjs/common';
 import { ChatBackgroundService } from './chat-background.service';
 import type { ChatChannel } from '#domain/entities/chat.entity';
 import {
   CLEAN_PHOTO,
   downloadsGeotaggedPhoto,
 } from '#test/helpers/geotagged-photo.fixture';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 const CHAPTER = 'chapter-1';
 const FOLDER = `chapters/${CHAPTER}/chat-backgrounds`;
@@ -253,7 +253,7 @@ describe('ChatBackgroundService (#3973)', () => {
           'photo',
           storagePath,
         ),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(messageRepo.create).not.toHaveBeenCalled();
       expect(channelRepo.update).not.toHaveBeenCalled();
     });
@@ -285,7 +285,7 @@ describe('ChatBackgroundService (#3973)', () => {
           'midnight',
           undefined,
         ),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
     });
   });
 
@@ -299,7 +299,7 @@ describe('ChatBackgroundService (#3973)', () => {
       });
       await expect(
         service.setChannelBackground('ch-1', CHAPTER, 'actor', 'photo', PHOTO),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(messageRepo.create).not.toHaveBeenCalled();
       expect(channelRepo.update).not.toHaveBeenCalled();
     });
@@ -435,7 +435,7 @@ describe('ChatBackgroundService (#3973)', () => {
       });
       await expect(
         service.setChapterDefault(CHAPTER, 'actor', 'photo', PHOTO),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidInputError);
       expect(chapterRepo.update).not.toHaveBeenCalled();
     });
   });
@@ -533,7 +533,7 @@ describe('ChatBackgroundService (#3973)', () => {
     const { service } = setup();
     await expect(
       service.requestPhotoUploadUrl(CHAPTER, 'x.svg', 'image/svg+xml'),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toBeInstanceOf(InvalidInputError);
   });
 
   it('mints photo uploads into the chapter folder', async () => {

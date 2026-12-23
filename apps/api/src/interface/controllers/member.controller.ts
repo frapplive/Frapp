@@ -1,7 +1,6 @@
 import { TenantKinds } from '../decorators/tenant-kinds.decorator';
 import {
   Body,
-  ConflictException,
   Controller,
   Delete,
   Get,
@@ -61,6 +60,7 @@ import {
   FeatureEvent,
   type FeatureEventInput,
 } from '../decorators/feature-event.decorator';
+import { ConflictError } from '#domain/errors/domain-error';
 
 @ApiTags('Members')
 @ApiBearerAuth()
@@ -295,7 +295,7 @@ export class MemberController {
     // folded roles, so saving it would quietly take them away: ask for a
     // reload instead.
     if (dto.custom_role_ids && dto.custom_role_ids.length > 0) {
-      throw new ConflictException(
+      throw new ConflictError(
         "This member's roles changed since the page loaded. Reload and try again.",
       );
     }

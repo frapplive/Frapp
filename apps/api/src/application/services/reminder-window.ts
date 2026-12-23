@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 /** How far ahead a reminder may be set: a chat message's or a minutes date's. */
 export const REMINDER_MAX_AHEAD_DAYS = 365;
@@ -17,13 +17,13 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export function assertReminderWindow(remindAt: Date, now: Date): void {
   const at = remindAt.getTime();
   if (Number.isNaN(at)) {
-    throw new BadRequestException('remind_at must be a date and time');
+    throw new InvalidInputError('remind_at must be a date and time');
   }
   if (at < now.getTime() - REMINDER_PAST_GRACE_MS) {
-    throw new BadRequestException('remind_at must not be in the past');
+    throw new InvalidInputError('remind_at must not be in the past');
   }
   if (at > now.getTime() + REMINDER_MAX_AHEAD_DAYS * DAY_MS) {
-    throw new BadRequestException(
+    throw new InvalidInputError(
       `remind_at must be within ${REMINDER_MAX_AHEAD_DAYS} days`,
     );
   }

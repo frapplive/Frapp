@@ -260,7 +260,7 @@ export function tombstonePayload(
  * what it said (#1575).
  *
  * The delete clears `content`, `metadata` and `payload` when it lands
- * (`ChatService.softDeleteMessage`). This is the read half, for a row whose
+ * (`ChatEditService.softDeleteMessage`). This is the read half, for a row whose
  * write did not: everything deleted before the delete cleared `payload` still
  * holds a card's data in it (an event's name and place, a poll's question and
  * options). Every read that serves message rows to a member goes through

@@ -330,7 +330,7 @@ export function gitSpawnOptions(options = {}) {
 /**
  * Run git for stdout; null when git itself failed (not installed, no repo, offline,
  * or timed out — spawnSync reports a timeout kill as `error`).
- * Exported as the DI seam the tests drive, matching `scripts/ci/check-migration-drift-gate.mjs`.
+ * Exported as the DI seam the tests drive.
  */
 export function defaultRunGit(args, options = {}) {
   const result = spawnSync("git", args, gitSpawnOptions(options));

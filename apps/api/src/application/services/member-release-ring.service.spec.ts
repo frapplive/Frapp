@@ -1,8 +1,8 @@
-import { ForbiddenException } from '@nestjs/common';
 import type { ChapterAuditLogService } from './chapter-audit-log.service';
 import type { MemberService } from './member.service';
 import { MemberReleaseRingService } from './member-release-ring.service';
 import type { ReleaseRingService } from './release-ring.service';
+import { NotAllowedError } from '#domain/errors/domain-error';
 
 const ASK = { memberId: 'm1', chapterId: 'c1', actorUserId: 'officer-1' };
 
@@ -48,9 +48,9 @@ describe('MemberReleaseRingService', () => {
 
   it('neither reads nor writes the ring of a member out of reach', async () => {
     const { service, rings, members } = setup('stable');
-    members.memberInProfileReach.mockRejectedValue(new ForbiddenException());
-    await expect(service.get(ASK)).rejects.toThrow(ForbiddenException);
-    await expect(service.set(ASK, 'beta')).rejects.toThrow(ForbiddenException);
+    members.memberInProfileReach.mockRejectedValue(new NotAllowedError());
+    await expect(service.get(ASK)).rejects.toThrow(NotAllowedError);
+    await expect(service.set(ASK, 'beta')).rejects.toThrow(NotAllowedError);
     expect(rings.ringOf).not.toHaveBeenCalled();
     expect(rings.setRingOf).not.toHaveBeenCalled();
   });

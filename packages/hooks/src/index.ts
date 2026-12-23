@@ -120,7 +120,6 @@ export * from "./resources-view";
 export * from "./role-channels";
 export * from "./role-preview";
 export * from "./roles-page";
-export * from "./rush-bids";
 export * from "./rush-card";
 export * from "./rush-dashboard";
 export * from "./rush-entry";
@@ -183,8 +182,6 @@ export * from "./use-attendance";
 export * from "./use-away-card";
 export * from "./use-away-stretch";
 export * from "./use-backwork";
-// A yes to a bid, in the house (Cutover 4.3, #6561).
-export * from "./use-bids";
 export * from "./use-billing";
 export * from "./use-calendar-feed";
 export * from "./use-changed-conversations";
@@ -294,7 +291,6 @@ export * from "./welcome-back";
 export * from "./whats-new-seen";
 export * from "./whats-new-seen-query";
 export * from "./your-room-name";
-// The chapter house and the bid's counts live in @repo/validation, so the
-// API's bid email draws the same house (#6566); exported from here too.
-export * from "@repo/validation/bid-house";
+// The chapter house's drawing lives in @repo/validation; exported from here
+// too.
 export * from "@repo/validation/house";

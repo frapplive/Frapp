@@ -1,10 +1,4 @@
 import { Test } from '@nestjs/testing';
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
 import { EventExcuseService } from './event-excuse.service';
 import { AttendanceService } from './attendance.service';
 import { NotificationService } from './notification.service';
@@ -17,6 +11,12 @@ import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface'
 import type { Event } from '#domain/entities/event.entity';
 import type { EventExcuse } from '#domain/entities/event-excuse.entity';
 import { SystemPermissions } from '#domain/constants/permissions';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const HOUR = 60 * 60 * 1000;
 
@@ -269,7 +269,7 @@ describe('EventExcuseService', () => {
 
       await expect(
         service.submit('evt-1', 'member', 'ch-1', 'Sick'),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
     });
 
     it('refuses an event that does not require the member', async () => {
@@ -277,7 +277,7 @@ describe('EventExcuseService', () => {
 
       await expect(
         service.submit('evt-1', 'member', 'ch-1', 'Sick'),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(excuseRepo.create).not.toHaveBeenCalled();
     });
 
@@ -311,7 +311,7 @@ describe('EventExcuseService', () => {
 
         await expect(
           service.submit('evt-1', 'member', 'ch-1', 'Sick'),
-        ).rejects.toThrow(ConflictException);
+        ).rejects.toThrow(ConflictError);
       },
     );
 
@@ -330,7 +330,7 @@ describe('EventExcuseService', () => {
 
       await expect(
         service.submit('evt-1', 'member', 'ch-1', 'Sick'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
     });
 
     it('still succeeds when the push fails', async () => {
@@ -378,7 +378,7 @@ describe('EventExcuseService', () => {
       excuseRepo.findByEventAndUser.mockResolvedValue(excuse());
 
       await expect(service.withdraw('evt-1', 'member', 'ch-1')).rejects.toThrow(
-        ConflictException,
+        ConflictError,
       );
       expect(excuseRepo.withdrawAtomic).not.toHaveBeenCalled();
     });
@@ -430,7 +430,7 @@ describe('EventExcuseService', () => {
 
       await expect(
         service.edit('evt-1', 'member', 'ch-1', 'Sick'),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InvalidInputError);
       expect(excuseRepo.editReason).not.toHaveBeenCalled();
     });
 
@@ -489,7 +489,7 @@ describe('EventExcuseService', () => {
 
       await expect(
         service.edit('evt-1', 'member', 'ch-1', 'Sick'),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
       expect(excuseRepo.editReason).not.toHaveBeenCalled();
     });
 
@@ -506,7 +506,7 @@ describe('EventExcuseService', () => {
     it('404s with no excuse', async () => {
       await expect(
         service.edit('evt-1', 'member', 'ch-1', 'Sick'),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toThrow(NotFoundError);
     });
 
     it('409s when it was decided in the meantime', async () => {
@@ -613,7 +613,7 @@ describe('EventExcuseService', () => {
       });
       await expect(
         service.decide('evt-1', 'member', 'ch-1', 'creator', 'APPROVED'),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
       expect(excuseRepo.decideAtomic).not.toHaveBeenCalled();
     });
 
@@ -640,13 +640,13 @@ describe('EventExcuseService', () => {
     it('refuses anyone else', async () => {
       await expect(
         service.decide('evt-1', 'member', 'ch-1', 'someone', 'APPROVED'),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
     });
 
     it('refuses a creator deciding their own excuse', async () => {
       await expect(
         service.decide('evt-1', 'creator', 'ch-1', 'creator', 'APPROVED'),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotAllowedError);
     });
 
     it('409s an excuse already decided, and one decided in the meantime', async () => {
@@ -660,7 +660,7 @@ describe('EventExcuseService', () => {
       excuseRepo.decideAtomic.mockResolvedValueOnce(null);
       await expect(
         service.decide('evt-1', 'member', 'ch-1', 'creator', 'DECLINED'),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(ConflictError);
     });
   });
 
@@ -730,7 +730,7 @@ describe('EventExcuseService', () => {
 
     it('refuses a member who is neither the creator nor an officer', async () => {
       await expect(service.list('evt-1', 'ch-1', 'member')).rejects.toThrow(
-        ForbiddenException,
+        NotAllowedError,
       );
     });
   });

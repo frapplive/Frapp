@@ -1,12 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   TASK_EXTENSION_BLOCK_COUNT,
   TASK_EXTENSION_BLOCK_DAYS,
@@ -52,6 +44,12 @@ import { displayNameFor, notifyQuietly } from '../task-push';
 import { TaskNoticeService } from '../task-notice.service';
 import { TaskEditService } from '../task-edit.service';
 import { TaskExtensionReasonService } from './task-extension-reason.service';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 /** The refusal codes the apps read (`spec/behavior/tasks.md` § Asking for more time). */
 export const TASK_EXTENSION_ERRORS = {
@@ -113,34 +111,34 @@ export class TaskExtensionService {
   ): Promise<{ extension: TaskExtensionSummary; now_blocked: boolean }> {
     const { chapterId, userId } = input;
     const task = await this.taskRepo.findById(input.taskId, chapterId);
-    if (!task) throw new NotFoundException('Task not found');
+    if (!task) throw new NotFoundError('Task not found');
     if (task.assignee_id !== userId) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         'Only the member a task is for can ask for more time on it',
       );
     }
     if (task.points_awarded || task.status === TaskStatus.COMPLETED) {
-      throw new BadRequestException('This task is already done');
+      throw new InvalidInputError('This task is already done');
     }
     if (!task.due_date) {
-      throw new BadRequestException('This task has no due date to move');
+      throw new InvalidInputError('This task has no due date to move');
     }
     if (task.fixed_deadline) {
-      throw new BadRequestException({
+      throw new InvalidInputError({
         code: TASK_EXTENSION_ERRORS.fixed,
         message: "This task has a fixed deadline, so it can't be extended",
       });
     }
     const standing = await this.requests.standing(chapterId, userId);
     if (standing?.blocked_at) {
-      throw new ForbiddenException({
+      throw new NotAllowedError({
         code: TASK_EXTENSION_ERRORS.blocked,
         message: TASK_EXTENSION_COPY.blocked,
       });
     }
 
     const reason = input.reason.trim();
-    if (!reason) throw new BadRequestException('Say why you need more time');
+    if (!reason) throw new InvalidInputError('Say why you need more time');
     const from = { due_date: task.due_date.slice(0, 10), due_at: task.due_at };
     const to = this.checkedNewDue(task, input);
 
@@ -152,7 +150,7 @@ export class TaskExtensionService {
       (row) => row.status !== 'withdrawn' && row.requester_id === userId,
     );
     if (earlier.some((row) => row.status === 'pending')) {
-      throw new ConflictException({
+      throw new ConflictError({
         code: TASK_EXTENSION_ERRORS.waiting,
         message: 'You already asked for more time on this task',
       });
@@ -197,7 +195,7 @@ export class TaskExtensionService {
       decline_reason: null,
     });
     if (!created) {
-      throw new ConflictException({
+      throw new ConflictError({
         code: TASK_EXTENSION_ERRORS.waiting,
         message: 'You already asked for more time on this task',
       });
@@ -218,7 +216,7 @@ export class TaskExtensionService {
         decided_by: null,
         decided_at: new Date().toISOString(),
       });
-      throw new ConflictException({
+      throw new ConflictError({
         code: TASK_EXTENSION_ERRORS.stale,
         message:
           'The task changed while you were asking. Look again and retry.',
@@ -294,7 +292,7 @@ export class TaskExtensionService {
     reason: string,
   ): Promise<TaskExtensionRequest> {
     const trimmed = reason.trim();
-    if (!trimmed) throw new BadRequestException('Say why not');
+    if (!trimmed) throw new InvalidInputError('Say why not');
     const { task, request } = await this.waiting(
       chapterId,
       taskId,
@@ -320,7 +318,7 @@ export class TaskExtensionService {
       new Date().toISOString(),
     );
     if (!restored) {
-      throw new NotFoundException('This member can already ask for more time');
+      throw new NotFoundError('This member can already ask for more time');
     }
   }
 
@@ -337,13 +335,13 @@ export class TaskExtensionService {
     let dueAt: string | null = null;
     if (task.due_at) {
       if (!input.dueAt) {
-        throw new BadRequestException(
+        throw new InvalidInputError(
           'This task is due at a time, so ask for a new time too',
         );
       }
       dueAt = checkedDueAt(dueDate, input.dueAt);
     } else if (input.dueAt) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'This task is due by a day, so ask for a new day',
       );
     }
@@ -353,7 +351,7 @@ export class TaskExtensionService {
       to,
     );
     if (hours === null || hours <= 0) {
-      throw new BadRequestException('Ask for a due later than the one it has');
+      throw new InvalidInputError('Ask for a due later than the one it has');
     }
     // A day ends at the member's midnight, which the server doesn't know:
     // the day still counts until it has ended everywhere (UTC-12), so an
@@ -362,7 +360,7 @@ export class TaskExtensionService {
       ? Date.parse(dueAt)
       : Date.parse(`${dueDate}T00:00:00.000Z`) + DAY_MS + LAST_ZONE_MS;
     if (endOf <= Date.now()) {
-      throw new BadRequestException('Ask for a due that is still to come');
+      throw new InvalidInputError('Ask for a due that is still to come');
     }
     return to;
   }
@@ -408,23 +406,23 @@ export class TaskExtensionService {
   ): Promise<{ task: Task; request: TaskExtensionRequest }> {
     const request = await this.requests.findById(chapterId, requestId);
     if (!request || request.task_id !== taskId) {
-      throw new NotFoundException('Request not found');
+      throw new NotFoundError('Request not found');
     }
     if (request.requester_id === officerId) {
-      throw new ForbiddenException(
+      throw new NotAllowedError(
         "You can't decide your own request for more time",
       );
     }
     if (request.status !== 'pending') throw this.alreadyDecided();
     const task = await this.taskRepo.findById(taskId, chapterId);
-    if (!task) throw new NotFoundException('Task not found');
+    if (!task) throw new NotFoundError('Task not found');
     if (!stillFits(task, request)) {
       await this.requests.decide(chapterId, request.id, {
         status: 'withdrawn',
         decided_by: null,
         decided_at: new Date().toISOString(),
       });
-      throw new ConflictException({
+      throw new ConflictError({
         code: TASK_EXTENSION_ERRORS.stale,
         message:
           'The task changed since they asked (done, handed over or re-dated), so the request is closed',
@@ -451,8 +449,8 @@ export class TaskExtensionService {
     }
   }
 
-  private alreadyDecided(): ConflictException {
-    return new ConflictException('Someone already answered this request');
+  private alreadyDecided(): ConflictError {
+    return new ConflictError('Someone already answered this request');
   }
 
   /** The officer's edit, so the reminders re-arm (tasks.md § Task Lifecycle). */

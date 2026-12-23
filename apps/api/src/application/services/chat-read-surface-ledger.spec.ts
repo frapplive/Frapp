@@ -97,7 +97,6 @@ const REPO_ROOT = join(API_ROOT, '..', '..');
 const MIGRATIONS = join(REPO_ROOT, 'supabase', 'migrations');
 const PGLITE_HARNESS = join(REPO_ROOT, 'scripts', 'pglite');
 
-const CHAT_SERVICE_SPEC = 'application/services/chat.service.spec.ts';
 const CHAT_ATTACHMENT_SERVICE_SPEC =
   'application/services/chat-attachment.service.spec.ts';
 const CHAT_REACTION_SERVICE_SPEC =
@@ -261,7 +260,7 @@ const HTTP_LEDGER: Record<string, Entry> = {
   ChatController_getMessages_v1: {
     status: 'masked',
     proof: {
-      spec: CHAT_SERVICE_SPEC,
+      spec: 'application/services/chat-message-read.service.spec.ts',
       test: 'masks messages from a member the caller has blocked',
     },
   },
@@ -288,7 +287,7 @@ const HTTP_LEDGER: Record<string, Entry> = {
   ChatController_getPinnedMessages_v1: {
     status: 'masked',
     proof: {
-      spec: CHAT_SERVICE_SPEC,
+      spec: 'application/services/chat-message-read.service.spec.ts',
       test: 'masks the pinned list too, which is channel content and not an officer surface',
     },
   },
@@ -351,7 +350,7 @@ const HTTP_LEDGER: Record<string, Entry> = {
   ChatController_forwardMessage_v1: {
     status: 'masked',
     proof: {
-      spec: CHAT_SERVICE_SPEC,
+      spec: 'application/services/chat-forward.service.spec.ts',
       test: 'withholds the copy in its answer when the caller blocked the author',
     },
   },
@@ -382,14 +381,14 @@ const HTTP_LEDGER: Record<string, Entry> = {
   ChatController_setMessageFlag_v1: {
     status: 'masked',
     proof: {
-      spec: CHAT_SERVICE_SPEC,
+      spec: 'application/services/chat-mark.service.spec.ts',
       test: 'masks the flagged message it answers with, for a sender the caller has blocked',
     },
   },
   ChatController_clearMessageFlag_v1: {
     status: 'masked',
     proof: {
-      spec: CHAT_SERVICE_SPEC,
+      spec: 'application/services/chat-mark.service.spec.ts',
       test: 'masks the flagged message it answers with, for a sender the caller has blocked',
     },
   },

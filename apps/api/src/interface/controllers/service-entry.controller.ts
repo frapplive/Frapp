@@ -2,9 +2,7 @@ import {
   Body,
   Controller,
   Delete,
-  ForbiddenException,
   Get,
-  InternalServerErrorException,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -53,6 +51,10 @@ import {
 } from '../dtos/service-entry.dto';
 import { SystemPermissions } from '#domain/constants/permissions';
 import type { ServiceEntry } from '#domain/entities/service-entry.entity';
+import {
+  InternalFaultError,
+  NotAllowedError,
+} from '#domain/errors/domain-error';
 
 @ApiTags('Service Entries')
 @ApiBearerAuth()
@@ -152,7 +154,7 @@ export class ServiceEntryController {
       [SystemPermissions.SERVICE_APPROVE],
     );
     if (entry.user_id !== userId && !isAdmin) {
-      throw new ForbiddenException('Access denied to this service entry');
+      throw new NotAllowedError('Access denied to this service entry');
     }
     return entry;
   }
@@ -181,7 +183,7 @@ export class ServiceEntryController {
       sizeBytes: dto.size_bytes,
     });
     if (!ticket.signedUrl || !ticket.storagePath) {
-      throw new InternalServerErrorException(
+      throw new InternalFaultError(
         'Storage did not return a signed upload URL or storage path.',
       );
     }

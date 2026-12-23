@@ -1,9 +1,3 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
 import { RoleTierService } from './role-tier.service';
 import type { RbacService } from './rbac.service';
 import type { IRoleTierRepository } from '#domain/repositories/role-tier.repository.interface';
@@ -19,6 +13,12 @@ import {
   tieredChapterTiers,
   tieredRankContext,
 } from '#test/helpers/tiered-chapter.fixture';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 /** The rank rules on the tier routes (#4071), over a real chapter's shape. */
 describe('RoleTierService', () => {
@@ -72,7 +72,7 @@ describe('RoleTierService', () => {
           service.update(tierId, CHAPTER_ID, USER.riskChair, {
             permissions: ['members:view'],
           }),
-        ).rejects.toBeInstanceOf(ForbiddenException);
+        ).rejects.toBeInstanceOf(NotAllowedError);
       }
       expect(repo.update).not.toHaveBeenCalled();
     });
@@ -98,7 +98,7 @@ describe('RoleTierService', () => {
           TIER.chairs,
           TIER.pledges,
         ]),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
       expect(repo.reorder).not.toHaveBeenCalled();
     });
 
@@ -138,13 +138,13 @@ describe('RoleTierService', () => {
         name: 'Probationary',
         permissions: ['tasks:manage'],
       }),
-    ).rejects.toBeInstanceOf(ForbiddenException);
+    ).rejects.toBeInstanceOf(NotAllowedError);
   });
 
   it('refuses a member outside every tier', async () => {
     await expect(
       service.create(CHAPTER_ID, 'user-stranger', { name: 'Anything' }),
-    ).rejects.toBeInstanceOf(ForbiddenException);
+    ).rejects.toBeInstanceOf(NotAllowedError);
   });
 
   it('lets the President reorder every tier, with nothing held fixed', async () => {
@@ -156,7 +156,7 @@ describe('RoleTierService', () => {
   it('refuses a reorder that does not list every tier once', async () => {
     await expect(
       service.reorder(CHAPTER_ID, USER.president, [TIER.board, TIER.board]),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toBeInstanceOf(InvalidInputError);
   });
 
   it('answers a reorder the database found stale with 409', async () => {
@@ -168,7 +168,7 @@ describe('RoleTierService', () => {
         TIER.brothers,
         TIER.pledges,
       ]),
-    ).rejects.toBeInstanceOf(ConflictException);
+    ).rejects.toBeInstanceOf(ConflictError);
   });
 
   // #4548: the database refuses an order lifting New members or Alumni
@@ -181,9 +181,9 @@ describe('RoleTierService', () => {
       TIER.pledges,
       TIER.brothers,
     ]);
-    await expect(refusal).rejects.toBeInstanceOf(BadRequestException);
+    await expect(refusal).rejects.toBeInstanceOf(InvalidInputError);
     await expect(refusal).rejects.toMatchObject({
-      response: { code: 'role_tier.below_everyone' },
+      body: { code: 'role_tier.below_everyone' },
     });
     expect(audit.record).not.toHaveBeenCalled();
   });
@@ -193,13 +193,13 @@ describe('RoleTierService', () => {
       service.update(TIER.pledges, CHAPTER_ID, USER.president, {
         permissions: ['*'],
       }),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toBeInstanceOf(InvalidInputError);
   });
 
   it('refuses to delete a tier that still has roles, and deletes an empty one', async () => {
     await expect(
       service.delete(TIER.pledges, CHAPTER_ID, USER.president),
-    ).rejects.toBeInstanceOf(ConflictException);
+    ).rejects.toBeInstanceOf(ConflictError);
     expect(repo.delete).not.toHaveBeenCalled();
 
     tiers.push({ ...tiers[3], id: 'tier-empty', position: 5 });
@@ -219,7 +219,7 @@ describe('RoleTierService', () => {
     for (const tierId of ['tier-empty-top', TIER.chairs]) {
       await expect(
         service.delete(tierId, CHAPTER_ID, USER.riskChair),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotAllowedError);
     }
     expect(repo.delete).not.toHaveBeenCalled();
   });
@@ -229,7 +229,7 @@ describe('RoleTierService', () => {
     repo.delete.mockResolvedValueOnce('missing');
     await expect(
       service.delete('tier-empty', CHAPTER_ID, USER.president),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    ).rejects.toBeInstanceOf(NotFoundError);
     expect(audit.record).not.toHaveBeenCalled();
   });
 
@@ -276,7 +276,7 @@ describe('RoleTierService', () => {
     await expect(
       service.create(CHAPTER_ID, USER.president, { name: 'Frapp Team' }),
     ).rejects.toMatchObject({
-      response: {
+      body: {
         code: 'role.everyone_name',
         message:
           '"Frapp Team" starts with @Frapp, which is kept for asking Frapp, so nobody could mention it. Pick another name.',
@@ -286,7 +286,7 @@ describe('RoleTierService', () => {
       service.update(TIER.pledges, CHAPTER_ID, USER.president, {
         name: 'everyone',
       }),
-    ).rejects.toMatchObject({ response: { code: 'role.everyone_name' } });
+    ).rejects.toMatchObject({ body: { code: 'role.everyone_name' } });
     expect(repo.create).not.toHaveBeenCalled();
     expect(repo.update).not.toHaveBeenCalled();
   });
@@ -307,7 +307,7 @@ describe('RoleTierService', () => {
       service.update(TIER.pledges, CHAPTER_ID, USER.president, {
         name: 'Brothers',
       }),
-    ).rejects.toBeInstanceOf(ConflictException);
+    ).rejects.toBeInstanceOf(ConflictError);
   });
 
   // `school-layer.md` § 4.2 rule 3 (#5933): every tier write passes its
@@ -315,14 +315,14 @@ describe('RoleTierService', () => {
   // a chapter.
   it('checks a new tier for reserved keys', async () => {
     assertNoReservedPermissions.mockRejectedValue(
-      new BadRequestException({ code: 'roles.permission.reserved' }),
+      new InvalidInputError({ code: 'roles.permission.reserved' }),
     );
     await expect(
       service.create(CHAPTER_ID, USER.president, {
         name: 'Council liaisons',
         permissions: ['council:announce'],
       }),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toBeInstanceOf(InvalidInputError);
     expect(assertNoReservedPermissions).toHaveBeenCalledWith(CHAPTER_ID, [
       'council:announce',
     ]);
@@ -331,13 +331,13 @@ describe('RoleTierService', () => {
 
   it('checks a re-permissioned tier for reserved keys', async () => {
     assertNoReservedPermissions.mockRejectedValue(
-      new BadRequestException({ code: 'roles.permission.reserved' }),
+      new InvalidInputError({ code: 'roles.permission.reserved' }),
     );
     await expect(
       service.update(TIER.chairs, CHAPTER_ID, USER.president, {
         permissions: ['council:announce'],
       }),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toBeInstanceOf(InvalidInputError);
     expect(repo.update).not.toHaveBeenCalled();
   });
 });

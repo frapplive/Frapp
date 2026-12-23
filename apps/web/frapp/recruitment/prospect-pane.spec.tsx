@@ -34,11 +34,9 @@ const state = vi.hoisted(() => ({
   clearFollowUp: vi.fn(),
   editNote: vi.fn(),
   deleteNote: vi.fn(),
-  extend: vi.fn(),
-  accept: vi.fn(),
-  decline: vi.fn(),
-  confirm: vi.fn(),
-  rescind: vi.fn(),
+  mark: vi.fn(),
+  followUp: vi.fn(),
+  invite: vi.fn(),
   candidates: [] as unknown[],
   form: null as unknown,
   merge: vi.fn(),
@@ -71,7 +69,7 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
     ],
   }),
   useMemberDisplayNames: () => ({
-    nameFor: (id: string) => id,
+    nameFor: (id: string) => (id === "me" ? "Finn Gallagher" : id),
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
@@ -98,25 +96,46 @@ vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
     mutate: state.clearFollowUp,
     isPending: false,
   }),
-  useSetRushFollowUp: () => ({ mutate: vi.fn(), isPending: false }),
+  useSetRushFollowUp: () => ({
+    mutate: vi.fn(),
+    mutateAsync: async (input: unknown) => state.followUp(input),
+    isPending: false,
+  }),
   useSetRushOwner: () => ({ mutate: vi.fn(), isPending: false }),
   useRateRushCandidate: () => ({ mutate: vi.fn(), isPending: false }),
   useCreateRushTag: () => ({ mutate: vi.fn(), isPending: false }),
   useSetRushCandidateTags: () => ({ change: vi.fn(), isPending: false }),
-  // The bid's writes are called by `@repo/hooks/rush-bid-strip` at their
-  // own paths, which a barrel mock doesn't reach.
-  useRecordRushAcceptance: () => ({ mutate: state.accept, isPending: false }),
-  useRecordRushDecline: () => ({ mutate: state.decline, isPending: false }),
-  useConfirmRushAcceptance: () => ({
-    mutate: state.confirm,
+  useRushMark: (mark: string) => ({
+    mutateAsync: async (input: unknown) => state.mark(mark, input),
     isPending: false,
   }),
-  useRescindRushBid: () => ({ mutate: state.rescind, isPending: false }),
+  useRushSettings: () => query({ new_member_role_id: "r-new" }),
+}));
+vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-invites")>()),
+  useInvitableRoleIds: () => query(["r-new"]),
+}));
+vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-roles")>()),
+  useRoles: () => query([{ id: "r-new", name: "New Member" }]),
+}));
+vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chapters")>()),
+  useCurrentChapter: () => query({ name: "Northfield" }),
+}));
+vi.mock("../directory/invite-dialog", () => ({
+  InviteDialog: (props: { onOpenChange: (open: boolean) => void }) => {
+    state.invite(props);
+    return (
+      <button onClick={() => props.onOpenChange(false)}>
+        Close the invite
+      </button>
+    );
+  },
 }));
 vi.mock("@repo/hooks/use-rush", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-rush")>()),
   useVoteRushCandidate: () => ({ mutate: vi.fn(), isPending: false }),
-  useBidRushCandidate: () => ({ mutate: state.extend, isPending: false }),
 }));
 vi.mock("@repo/hooks/use-interest-form", () => ({
   useCandidateForm: () => query(state.form),
@@ -191,8 +210,8 @@ const STAGES = [
   stage("bid_ready", "Bid ready", 3, "bid_ready"),
   stage("closed", "Closed", 4, "closed"),
 ];
-const CHAIR = [...ALL, "rush:bid", "rush:manage"];
 const RECRUITER = [...ALL, "rush:bid"];
+const CHAIR = [...RECRUITER, "rush:manage", "members:invite"];
 
 function prospect(overrides: Partial<RushPipelineCandidate> = {}) {
   return rushCandidateFixture({
@@ -261,6 +280,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   state.addNote.mockResolvedValue({});
   state.logAsync.mockResolvedValue({});
+  state.mark.mockResolvedValue({});
 });
 afterEach(cleanup);
 
@@ -501,214 +521,244 @@ describe("ProspectPane", () => {
   });
 });
 
-/** An ISO time `days` from now, at noon on this device. */
-function inDays(days: number): string {
-  const at = new Date();
-  at.setHours(12, 0, 0, 0);
-  at.setDate(at.getDate() + days);
-  return at.toISOString();
-}
-
-const OPEN_BID = {
+const GIVEN = {
   stage: "bid_ready",
   bid_state: "extended" as const,
-  bid_extended_at: inDays(-1),
+  bid_extended_at: daysAgo(1, 20, 15).toISOString(),
   bid_extended_by_name: "Adrian Soto",
-  bid_expires_at: inDays(5),
+};
+const JOINED = {
+  ...GIVEN,
+  bid_state: "accepted" as const,
+  bid_answered_at: daysAgo(0, 11, 40).toISOString(),
+  bid_answered_by_name: "Adrian Soto",
+  bid_answered_via: "member" as const,
+};
+const SAID_NO = {
+  ...JOINED,
+  stage: "closed",
+  closed_reason: "not_interested" as const,
+  bid_state: "declined" as const,
 };
 
-describe("ProspectPane's bid and closing (R15Recruit, 3G5)", () => {
-  it("draws an open bid's strip and records an answer from the main button", async () => {
-    const user = userEvent.setup();
-    const logged = vi
-      .spyOn(console, "error")
-      .mockImplementation(() => undefined);
-    renderPane(CHAIR, prospect(OPEN_BID));
-    // The bid's dialogs share one fragment, so their keys must differ.
-    expect(
-      logged.mock.calls.some((call) => String(call[0]).includes("same key")),
-    ).toBe(false);
-    logged.mockRestore();
-    expect(
-      screen.getByText(/^Bid extended yesterday by Adrian Soto/),
-    ).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Record an answer" }));
-    const menu = await screen.findByRole("menu");
-    expect(
-      within(menu)
-        .getAllByRole("menuitem")
-        .map((item) => item.textContent),
-    ).toEqual(["Accepted", "Declined", "Rescind the bid"]);
-    await user.click(within(menu).getByRole("menuitem", { name: "Declined" }));
-    // Declining ends the bid, so it asks first.
-    const dialog = await screen.findByRole("dialog", {
-      name: "Record that Owen Bradley declined?",
-    });
-    await user.click(
-      within(dialog).getByRole("button", { name: "Record decline" }),
-    );
-    expect(state.decline).toHaveBeenCalledWith(
-      { candidateId: "p1" },
-      expect.anything(),
-    );
-  });
+/** The header's "..." opened, as its rows' words. */
+async function openMore(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(
+    screen.getByRole("button", { name: "More for Owen Bradley" }),
+  );
+  const menu = await screen.findByRole("menu");
+  return within(menu)
+    .getAllByRole("menuitem")
+    .map((item) => item.textContent);
+}
+/** A line of the thread, whose member's name is its own element. */
+const threadLine = (words: string) =>
+  screen.getByText((_, el) => el?.tagName === "P" && el.textContent === words);
 
-  it("checks the email before recording an acceptance, and sends an empty one as none", async () => {
-    const user = userEvent.setup();
-    renderPane(RECRUITER, prospect(OPEN_BID));
-    await user.click(screen.getByRole("button", { name: "Record an answer" }));
-    const menu = await screen.findByRole("menu");
-    // Rescinding is the chair's.
-    expect(
-      within(menu).queryByRole("menuitem", { name: "Rescind the bid" }),
-    ).toBeNull();
-    await user.click(within(menu).getByRole("menuitem", { name: "Accepted" }));
-    const dialog = await screen.findByRole("dialog", {
-      name: "Record their acceptance",
-    });
-    const field = within(dialog).getByRole("textbox", { name: "Their email" });
-    await user.type(field, "owen@");
-    await user.click(
-      within(dialog).getByRole("button", { name: "Record acceptance" }),
-    );
-    expect(state.accept).not.toHaveBeenCalled();
-    expect(
-      within(dialog).getByText("Check the email address"),
-    ).toBeInTheDocument();
-    await user.clear(field);
-    await user.type(field, " owen@example.edu ");
-    await user.click(
-      within(dialog).getByRole("button", { name: "Record acceptance" }),
-    );
-    expect(state.accept).toHaveBeenLastCalledWith(
-      { candidateId: "p1", email: "owen@example.edu" },
-      expect.anything(),
-    );
-  });
+describe("ProspectPane's bid, marked by hand (#8823)", () => {
+  it.each([
+    [
+      "ready for a bid",
+      { stage: "bid_ready" },
+      "Bid ready · No contact logged yet",
+      "Mark bid given",
+      "bidGiven",
+    ],
+    ["given a bid", GIVEN, "Bid given yesterday", "Mark joined", "joined"],
+  ])(
+    "marks someone %s in one press, asking nothing",
+    async (_where, over, line, button, mark) => {
+      const user = userEvent.setup();
+      renderPane(CHAIR, prospect(over));
+      expect(screen.getByText(line)).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: button }));
+      expect(state.mark).toHaveBeenCalledExactlyOnceWith(mark, {
+        candidateId: "p1",
+        byName: "Finn Gallagher",
+      });
+      expect(screen.queryByRole("dialog")).toBeNull();
+    },
+  );
 
-  it("lets the chair confirm a recorded acceptance, and a recruiter only decline it", async () => {
-    const waiting = prospect({
-      ...OPEN_BID,
-      bid_acceptance_recorded_at: inDays(0),
-      bid_acceptance_recorded_by_name: "Cole Hartman",
-    });
+  it("offers Undo for a mark that takes them off the board, and only then", async () => {
     const user = userEvent.setup();
-    renderPane(CHAIR, waiting);
-    expect(
-      screen.getByText("Recorded by Cole Hartman, waiting to be confirmed"),
-    ).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Confirm" }));
-    expect(state.confirm).toHaveBeenCalledWith(
-      { candidateId: "p1" },
-      expect.anything(),
-    );
+    renderPane(CHAIR, prospect({ stage: "bid_ready" }));
+    await user.click(screen.getByRole("button", { name: "Mark bid given" }));
     cleanup();
-    renderPane(RECRUITER, waiting);
-    expect(screen.queryByRole("button", { name: "Confirm" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Record an answer" }));
-    const menu = await screen.findByRole("menu");
-    expect(
-      within(menu)
-        .getAllByRole("menuitem")
-        .map((item) => item.textContent),
-    ).toEqual(["Declined"]);
+    renderPane(CHAIR, prospect({ ...GIVEN, follow_up_on: "2026-12-30" }));
+    await openMore(user);
+    await user.click(screen.getByRole("menuitem", { name: "Said no" }));
+    await vi.waitFor(() => expect(state.toast).toHaveBeenCalledOnce());
+    const [said] = state.toast.mock.calls[0]!;
+    expect(said).toMatchObject({
+      line: "Marked that Owen said no",
+      action: { label: "Undo" },
+    });
+    said.action.onAction();
+    await vi.waitFor(() => expect(state.followUp).toHaveBeenCalledOnce());
+    expect(state.mark).toHaveBeenLastCalledWith(
+      "notSaidNo",
+      expect.objectContaining({ candidateId: "p1" }),
+    );
   });
 
-  it("asks why before rescinding, and keeps Rescind greyed until a reason is written", async () => {
+  it("keeps the rest of a given bid behind More", async () => {
     const user = userEvent.setup();
-    renderPane(CHAIR, prospect(OPEN_BID));
-    await user.click(screen.getByRole("button", { name: "Record an answer" }));
-    await user.click(
-      await screen.findByRole("menuitem", { name: "Rescind the bid" }),
-    );
-    const dialog = await screen.findByRole("dialog", {
-      name: "Rescind Owen Bradley's bid?",
-    });
-    const rescind = within(dialog).getByRole("button", {
-      name: "Rescind the bid",
-    });
-    expect(rescind).toHaveAttribute("aria-disabled", "true");
-    await user.click(rescind);
-    expect(state.rescind).not.toHaveBeenCalled();
-    await user.type(
-      within(dialog).getByRole("textbox", { name: "Why" }),
-      "Grades came back",
-    );
-    expect(within(dialog).getByText("16 of 200")).toBeInTheDocument();
-    await user.click(rescind);
-    expect(state.rescind).toHaveBeenCalledWith(
-      { candidateId: "p1", reason: "Grades came back" },
+    renderPane(CHAIR, prospect(GIVEN));
+    expect(await openMore(user)).toEqual([
+      "Said no",
+      "Bid not given",
+      "Invite to Frapp",
+      "Close prospect",
+    ]);
+    await user.click(screen.getByRole("menuitem", { name: "Said no" }));
+    expect(state.mark).toHaveBeenLastCalledWith("saidNo", expect.anything());
+    await openMore(user);
+    await user.click(screen.getByRole("menuitem", { name: "Bid not given" }));
+    expect(state.mark).toHaveBeenLastCalledWith(
+      "bidNotGiven",
       expect.anything(),
     );
   });
 
-  it("closes Rescind on Escape when untouched and asks before discarding a typed reason", async () => {
+  it("offers a bid behind More before Bid ready, where the next stage leads", async () => {
     const user = userEvent.setup();
-    renderPane(CHAIR, prospect(OPEN_BID));
-    await user.click(screen.getByRole("button", { name: "Record an answer" }));
-    await user.click(
-      await screen.findByRole("menuitem", { name: "Rescind the bid" }),
-    );
-    await screen.findByRole("dialog", { name: "Rescind Owen Bradley's bid?" });
-    await user.keyboard("{Escape}");
-    expect(
-      screen.queryByRole("dialog", { name: "Rescind Owen Bradley's bid?" }),
-    ).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Record an answer" }));
-    await user.click(
-      await screen.findByRole("menuitem", { name: "Rescind the bid" }),
-    );
-    const dialog = await screen.findByRole("dialog", {
-      name: "Rescind Owen Bradley's bid?",
-    });
-    await user.type(
-      within(dialog).getByRole("textbox", { name: "Why" }),
-      "Grades came back",
-    );
-    await user.keyboard("{Escape}");
-    expect(
-      screen.getByRole("dialog", { name: "Discard your changes?" }),
-    ).toBeInTheDocument();
-  });
-
-  it("offers Extend again on an expired bid, and a first bid behind More", async () => {
-    const user = userEvent.setup();
-    renderPane(
-      RECRUITER,
-      prospect({ bid_state: "expired", bid_answered_at: inDays(-2) }),
-    );
-    expect(screen.getByText(/^Bid expired/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Extend again" }));
-    expect(state.extend).toHaveBeenCalledWith("p1", expect.anything());
-    cleanup();
     renderPane(RECRUITER, prospect());
-    // The next stage keeps the main button before a bid.
     expect(
       screen.getByRole("button", { name: "Move to Bid ready" }),
     ).toBeInTheDocument();
-    await user.click(
-      screen.getByRole("button", { name: "More for Owen Bradley" }),
-    );
-    await user.click(
-      await screen.findByRole("menuitem", { name: "Extend bid" }),
-    );
-    expect(state.extend).toHaveBeenLastCalledWith("p1", expect.anything());
+    expect((await openMore(user))[0]).toBe("Mark bid given");
   });
 
-  it("offers no bid action without rush:bid, and none to a prospect who is the viewer", () => {
-    renderPane(ALL, prospect(OPEN_BID));
-    expect(screen.getByText(/^Bid extended/)).toBeInTheDocument();
+  it("draws no strip for a bid, only for a closed prospect", () => {
+    renderPane(CHAIR, prospect(GIVEN));
+    expect(screen.queryByText(/^Closed/)).toBeNull();
+    cleanup();
+    renderPane(CHAIR, prospect(SAID_NO));
+    expect(screen.getByText("Closed · Said no to a bid")).toBeInTheDocument();
+    // Offered another, from More: Reopen is the button.
+    expect(screen.getByRole("button", { name: "Reopen" })).toBeInTheDocument();
+  });
+
+  it("says who invited them, and offers another behind More until it is used", async () => {
+    const user = userEvent.setup();
+    const invite = {
+      sent_at: daysAgo(0, 12, 0).toISOString(),
+      sent_by_name: "Cole Hartman",
+      pending: true,
+    };
+    renderPane(CHAIR, prospect({ ...JOINED, invite }));
     expect(
-      screen.queryByRole("button", { name: "Record an answer" }),
+      threadLine("Cole Hartman invited Owen to Frapp"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Invite to Frapp" }),
+    ).toBeNull();
+    expect(await openMore(user)).toEqual(["Invite again", "Not joined"]);
+  });
+
+  it("says each mark in the thread, with who made it", () => {
+    renderPane(CHAIR, prospect(JOINED));
+    expect(threadLine("Adrian Soto gave Owen a bid")).toBeInTheDocument();
+    expect(threadLine("Adrian Soto marked Owen joined")).toBeInTheDocument();
+    cleanup();
+    renderPane(CHAIR, prospect(SAID_NO));
+    expect(
+      threadLine("Adrian Soto marked that Owen said no"),
+    ).toBeInTheDocument();
+    cleanup();
+    // Joined from their invite: nobody marked it.
+    renderPane(
+      CHAIR,
+      prospect({
+        ...JOINED,
+        user_id: "u9",
+        bid_answered_by_name: null,
+        bid_answered_via: "pnm",
+      }),
+    );
+    expect(threadLine("Owen joined Frapp")).toBeInTheDocument();
+  });
+
+  it("invites someone who joined with their address, the new-member role and their id", async () => {
+    const user = userEvent.setup();
+    state.form = { answers: [], email: "owen@example.edu" };
+    renderPane(CHAIR, prospect({ ...JOINED, origin: "pnm" }));
+    expect(screen.getByText("Joined today")).toBeInTheDocument();
+    // Nothing is left to log once they joined.
+    expect(screen.queryByRole("group", { name: "Log a contact" })).toBeNull();
+    expect(state.invite).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Invite to Frapp" }));
+    expect(state.invite).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        open: true,
+        chapterName: "Northfield",
+        prospect: {
+          candidateId: "p1",
+          email: "owen@example.edu",
+          role: "New Member",
+        },
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: "Close the invite" }));
+    expect(
+      screen.queryByRole("button", { name: "Close the invite" }),
+    ).toBeNull();
+    expect(await openMore(user)).toEqual(["Not joined"]);
+  });
+
+  it("offers no invite to someone already in the chapter", () => {
+    renderPane(CHAIR, prospect({ ...JOINED, user_id: "u2" }));
+    expect(
+      screen.queryByRole("button", { name: "Invite to Frapp" }),
+    ).toBeNull();
+  });
+
+  it("offers no mark without rush:bid, and none on the viewer themselves", () => {
+    renderPane(ALL, prospect(GIVEN));
+    expect(screen.getByText("Bid given yesterday")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Mark joined" })).toBeNull();
+    cleanup();
+    renderPane(CHAIR, prospect({ ...GIVEN, user_id: "me" }));
+    expect(screen.queryByRole("button", { name: "Mark joined" })).toBeNull();
+  });
+
+  it("says a refused mark in a toast", async () => {
+    state.mark.mockRejectedValue({ statusCode: 409 });
+    const user = userEvent.setup();
+    renderPane(CHAIR, prospect(GIVEN));
+    await user.click(screen.getByRole("button", { name: "Mark joined" }));
+    await vi.waitFor(() =>
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "Couldn't mark them joined.",
+        }),
+      ),
+    );
+  });
+
+  it("greys the main button under a paid-write hold, and takes More away", async () => {
+    state.hold = "Payment past due";
+    const user = userEvent.setup();
+    renderPane(CHAIR, prospect(GIVEN));
+    const button = screen.getByRole("button", { name: "Mark joined" });
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    await user.click(button);
+    expect(state.mark).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole("button", { name: "More for Owen Bradley" }),
     ).toBeNull();
     cleanup();
-    renderPane(CHAIR, prospect({ ...OPEN_BID, user_id: "me" }));
-    expect(
-      screen.queryByRole("button", { name: "Record an answer" }),
-    ).toBeNull();
+    renderPane(
+      ALL,
+      prospect({ stage: "closed", closed_reason: "no_response" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Reopen" }));
+    expect(onMove).not.toHaveBeenCalled();
   });
+});
 
+describe("ProspectPane's closing (R15Recruit, 3G5)", () => {
   it("closes with a reason from More, and reopens a closed prospect to the first stage", async () => {
     const user = userEvent.setup();
     renderPane(ALL, prospect());
@@ -740,175 +790,6 @@ describe("ProspectPane's bid and closing (R15Recruit, 3G5)", () => {
       expect.objectContaining({ id: "p1" }),
       [expect.objectContaining({ key: "new" })],
     );
-  });
-
-  it("greys the bid's main button under a paid-write hold", () => {
-    state.hold = "Payment past due";
-    renderPane(CHAIR, prospect(OPEN_BID));
-    expect(
-      screen.getByRole("button", { name: "Record an answer" }),
-    ).toHaveAttribute("aria-disabled", "true");
-  });
-
-  it("greys Confirm, Extend again and Reopen under a paid-write hold, and leaves Close out", async () => {
-    state.hold = "Payment past due";
-    const user = userEvent.setup();
-    renderPane(
-      CHAIR,
-      prospect({
-        ...OPEN_BID,
-        bid_acceptance_recorded_at: inDays(0),
-        bid_acceptance_recorded_by_name: "Cole Hartman",
-      }),
-    );
-    await user.click(screen.getByRole("button", { name: "Confirm" }));
-    expect(state.confirm).not.toHaveBeenCalled();
-    cleanup();
-    renderPane(
-      CHAIR,
-      prospect({ bid_state: "expired", bid_answered_at: inDays(-2) }),
-    );
-    await user.click(screen.getByRole("button", { name: "Extend again" }));
-    expect(state.extend).not.toHaveBeenCalled();
-    expect(
-      screen.queryByRole("button", { name: "More for Owen Bradley" }),
-    ).toBeNull();
-    cleanup();
-    renderPane(
-      ALL,
-      prospect({ stage: "closed", closed_reason: "no_response" }),
-    );
-    await user.click(screen.getByRole("button", { name: "Reopen" }));
-    expect(onMove).not.toHaveBeenCalled();
-  });
-
-  it("says an accepted bid and offers no closing, reopening or bid action", async () => {
-    const user = userEvent.setup();
-    renderPane(
-      CHAIR,
-      prospect({
-        stage: "closed",
-        bid_state: "accepted",
-        bid_extended_at: inDays(-3),
-        bid_extended_by_name: "Dana",
-        bid_answered_via: "pnm",
-        bid_answered_at: inDays(0),
-      }),
-    );
-    expect(
-      screen.getByText(/^Accepted, confirmed by them today/),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Reopen" })).toBeNull();
-    expect(
-      screen.queryByRole("button", { name: "Record an answer" }),
-    ).toBeNull();
-    // Nothing is left to do (R15Recruit): no Log a contact.
-    expect(screen.queryByRole("group", { name: "Log a contact" })).toBeNull();
-    expect(
-      await screen.findByText(
-        (_, el) =>
-          el?.tagName === "P" &&
-          el.textContent === "Owen confirmed from the email",
-      ),
-    ).toBeInTheDocument();
-    const more = screen.queryByRole("button", {
-      name: "More for Owen Bradley",
-    });
-    if (more) {
-      await user.click(more);
-      expect(
-        screen.queryByRole("menuitem", { name: "Close prospect" }),
-      ).toBeNull();
-    }
-  });
-
-  it("names a declined and a rescinded bid in the strip and the thread", async () => {
-    renderPane(
-      CHAIR,
-      prospect({ bid_state: "declined", bid_answered_by_name: "Dana" }),
-    );
-    expect(screen.getByText(/^Declined, recorded by Dana/)).toBeInTheDocument();
-    cleanup();
-    renderPane(
-      CHAIR,
-      prospect({
-        bid_state: "rescinded",
-        bid_extended_at: inDays(-3),
-        bid_extended_by_name: "Chris",
-        bid_answered_at: inDays(0),
-        bid_answered_by_name: "Dana",
-        bid_rescind_reason: "Grades came back",
-      }),
-    );
-    expect(screen.getByText(/^Rescinded by Dana/)).toBeInTheDocument();
-    // The strip and the thread's rescind line both carry the reason.
-    expect(
-      await screen.findByText(
-        (_, el) =>
-          el?.tagName === "P" && el.textContent === "Dana rescinded the bid",
-      ),
-    ).toBeInTheDocument();
-    expect(screen.getAllByText(/Grades came back/)).toHaveLength(2);
-  });
-
-  it("shows the chair a disowned yes and a decline's note, quietly under the strip (#6561)", () => {
-    renderPane(
-      CHAIR,
-      prospect({
-        display_name: "Leo Park",
-        bid_state: "extended",
-        bid_extended_at: inDays(-1),
-        bid_expires_at: inDays(5),
-        bid_disowned_at: inDays(0),
-      }),
-    );
-    expect(screen.getByText("Leo said it wasn't them")).toBeInTheDocument();
-    cleanup();
-    renderPane(
-      CHAIR,
-      prospect({
-        bid_state: "declined",
-        bid_answered_via: "pnm",
-        bid_answered_at: inDays(0),
-        bid_decline_note: "Going elsewhere",
-      }),
-    );
-    expect(
-      screen.getByText("Their note: “Going elsewhere”"),
-    ).toBeInTheDocument();
-  });
-
-  it("offers no Extend again without rush:bid", () => {
-    renderPane(
-      ALL,
-      prospect({ bid_state: "expired", bid_answered_at: inDays(-2) }),
-    );
-    expect(screen.queryByRole("button", { name: "Extend again" })).toBeNull();
-  });
-
-  it("says a refused acceptance in a toast and keeps the dialog open", async () => {
-    state.accept.mockImplementation(
-      (_vars: unknown, options: { onError: (error: unknown) => void }) =>
-        options.onError(new Error("The bid expired")),
-    );
-    const user = userEvent.setup();
-    renderPane(RECRUITER, prospect(OPEN_BID));
-    await user.click(screen.getByRole("button", { name: "Record an answer" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Accepted" }));
-    const dialog = await screen.findByRole("dialog", {
-      name: "Record their acceptance",
-    });
-    await user.click(
-      within(dialog).getByRole("button", { name: "Record acceptance" }),
-    );
-    expect(state.toast).toHaveBeenCalledWith(
-      expect.objectContaining({
-        line: "Couldn't record the acceptance.",
-      }),
-    );
-    expect(
-      screen.getByRole("dialog", { name: "Record their acceptance" }),
-    ).toBeInTheDocument();
   });
 
   it("moves a closed prospect between closed stages from More", async () => {

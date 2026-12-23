@@ -14,6 +14,7 @@ import type {
   RushCandidateRating,
   RushCandidateTag,
   RushFormSubmission,
+  RushProspectInviteRow,
   RushSettingsPatch,
   RushSettingsRow,
   RushStage,
@@ -330,6 +331,33 @@ export class SupabaseRushPipelineRepository implements IRushPipelineRepository {
     );
     return rows.flatMap((row) =>
       row.candidate_id ? [{ ...row, candidate_id: row.candidate_id }] : [],
+    );
+  }
+
+  async listProspectInvites(
+    chapterId: string,
+  ): Promise<RushProspectInviteRow[]> {
+    const { rows } = await fetchCountedPages(
+      (from, to, withCount) =>
+        this.supabase
+          .from('invites')
+          .select(
+            'rush_candidate_id, created_by, created_at, used_at, expires_at',
+            withCount ? { count: 'exact' } : undefined,
+          )
+          .eq('chapter_id', chapterId)
+          .not('rush_candidate_id', 'is', null)
+          .is('revoked_at', null)
+          .is('email_failed_at', null)
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: true })
+          .range(from, to),
+      { pageSize: 1000 },
+    );
+    return rows.flatMap((row) =>
+      row.rush_candidate_id
+        ? [{ ...row, rush_candidate_id: row.rush_candidate_id }]
+        : [],
     );
   }
 

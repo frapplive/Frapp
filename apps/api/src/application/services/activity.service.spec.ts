@@ -1,4 +1,3 @@
-import { BadRequestException } from '@nestjs/common';
 import * as caughtFailure from '../../infrastructure/observability/report-caught-failure';
 import { ActivityService } from './activity.service';
 import { minutesToWriteWindow } from './activity-minutes.service';
@@ -12,6 +11,7 @@ import type { Event } from '#domain/entities/event.entity';
 import type { EventAttendance } from '#domain/entities/event-attendance.entity';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { EVENTS_NOW_LIMIT } from '@repo/validation';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 const CHAPTER = 'chapter-1';
 const ME = 'user-me';
@@ -2697,7 +2697,7 @@ describe('ActivityService', () => {
 
         await expect(
           service.snooze(CHAPTER, ME, item, new Date(at(-HOUR)), LATER),
-        ).rejects.toBeInstanceOf(BadRequestException);
+        ).rejects.toBeInstanceOf(InvalidInputError);
         await expect(
           service.snooze(
             CHAPTER,
@@ -2706,7 +2706,7 @@ describe('ActivityService', () => {
             new Date(at(91 * 24 * HOUR)),
             LATER,
           ),
-        ).rejects.toBeInstanceOf(BadRequestException);
+        ).rejects.toBeInstanceOf(InvalidInputError);
         expect(readRepo.snooze).toHaveBeenCalledTimes(1);
       });
 

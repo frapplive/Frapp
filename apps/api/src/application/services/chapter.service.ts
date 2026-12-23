@@ -1,13 +1,5 @@
 import * as path from 'path';
-import {
-  BadRequestException,
-  ForbiddenException,
-  Inject,
-  InternalServerErrorException,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   CHAPTER_BILLING_BETA_OFF,
   fileExtension,
@@ -72,6 +64,12 @@ import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { toReportableError } from '../../infrastructure/observability/reportable-error';
 import { stripUploadedPhotoMetadata } from './uploaded-photo-metadata';
+import {
+  InternalFaultError,
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 /**
  * The core `chapters` columns `PATCH /v1/chapters/current` can write, and so
@@ -252,7 +250,7 @@ export class ChapterService {
       chapterId,
     );
     if (!membership) {
-      throw new ForbiddenException('You are not a member of this chapter');
+      throw new NotAllowedError('You are not a member of this chapter');
     }
 
     await this.userRepo.update(userId, { active_chapter_id: chapterId });
@@ -260,7 +258,7 @@ export class ChapterService {
 
   async findById(id: string): Promise<Chapter> {
     const chapter = await this.chapterRepo.findById(id);
-    if (!chapter) throw new NotFoundException('Chapter not found');
+    if (!chapter) throw new NotFoundError('Chapter not found');
     return chapter;
   }
 
@@ -460,7 +458,7 @@ export class ChapterService {
         this.logger.error(
           `Starting tier missing for role ${roleDef.system_key ?? roleDef.name} in chapter ${chapter.id}`,
         );
-        throw new InternalServerErrorException(
+        throw new InternalFaultError(
           'Failed to create the starting role tiers',
         );
       }
@@ -498,7 +496,7 @@ export class ChapterService {
       this.logger.error(
         `Failed to create default roles for chapter ${chapter.id}`,
       );
-      throw new InternalServerErrorException('Failed to create default roles');
+      throw new InternalFaultError('Failed to create default roles');
     }
 
     const presidentRole = roles.find(
@@ -509,7 +507,7 @@ export class ChapterService {
       this.logger.error(
         `President role missing after default role creation for chapter ${chapter.id}`,
       );
-      throw new InternalServerErrorException(
+      throw new InternalFaultError(
         'President role not found during chapter creation',
       );
     }
@@ -539,7 +537,7 @@ export class ChapterService {
       const entries = access.tiers.map((position) => {
         const tierId = tierIdByPosition.get(position + 1);
         if (!tierId) {
-          throw new InternalServerErrorException(
+          throw new InternalFaultError(
             'Failed to create the starting role tiers',
           );
         }
@@ -572,7 +570,7 @@ export class ChapterService {
         `Failed to insert default chat channels for chapter ${chapter.id}`,
         err,
       );
-      throw new InternalServerErrorException(CHANNEL_SEEDING_ERROR_MESSAGE, {
+      throw new InternalFaultError(CHANNEL_SEEDING_ERROR_MESSAGE, {
         cause: toReportableError(err),
       });
     }
@@ -812,13 +810,13 @@ export class ChapterService {
     const ext = filename.includes('.') ? fileExtension(filename) : 'png';
 
     if (!isAllowedUploadMime('image', contentType)) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Invalid content type. Only images are allowed.',
       );
     }
 
     if (!isAllowedUploadExtension('image', ext)) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'Invalid file extension. Only image files are allowed.',
       );
     }
@@ -849,7 +847,7 @@ export class ChapterService {
   ): Promise<Chapter> {
     const folder = logoFolder(chapterId);
     if (!storagePath.startsWith(`${folder}/`)) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'storage_path must be within the chapter branding folder',
       );
     }
@@ -857,20 +855,12 @@ export class ChapterService {
     // satisfies it and still climbs out, and the stored value is later read back
     // to embed the logo in exported PDFs. Percent-encoded dot segments count —
     // see assertSafeStoragePath for why.
-    //
-    // `assertSafeStoragePath` is domain-layer code and throws a plain `Error`;
-    // this catch is what turns that into the `BadRequestException` (400) API
-    // consumers have always seen on an unsafe path.
-    try {
-      assertSafeStoragePath(
-        storagePath,
-        'storage_path must not contain relative path segments',
-      );
-    } catch (error) {
-      throw new BadRequestException((error as Error).message);
-    }
+    assertSafeStoragePath(
+      storagePath,
+      'storage_path must not contain relative path segments',
+    );
     const existing = await this.chapterRepo.findById(chapterId);
-    if (!existing) throw new NotFoundException('Chapter not found');
+    if (!existing) throw new NotFoundError('Chapter not found');
     // The upload has to have happened (#2592). Confirm used to take any path
     // under the folder, so it could point `logo_path` at nothing. The listing
     // is direct children only, so a path in a sub-folder is refused here too.
@@ -880,7 +870,7 @@ export class ChapterService {
       folder,
     );
     if (!stored.some((object) => object.path === storagePath)) {
-      throw new BadRequestException(
+      throw new InvalidInputError(
         'storage_path does not reference an uploaded logo',
       );
     }
@@ -983,7 +973,7 @@ export class ChapterService {
     actorUserId: string,
   ): Promise<Chapter> {
     const existing = await this.chapterRepo.findById(chapterId);
-    if (!existing) throw new NotFoundException('Chapter not found');
+    if (!existing) throw new NotFoundError('Chapter not found');
     // Object first, then the column: the order `backwork` and chapter
     // documents use. A failure between the two leaves the column naming a
     // deleted object, which a retried DELETE repairs, since the column still

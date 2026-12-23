@@ -865,7 +865,7 @@ function dispatchHoursCmd(ctx: ChatActionContext) {
 
 const RUSH_COMMAND: SlashCommand = {
   name: "rush",
-  description: "Add a candidate, vote, or extend a bid",
+  description: "Add a candidate, vote, or mark a bid given",
   requiredModule: "rush",
   implemented: true,
 };
@@ -1540,7 +1540,7 @@ describe("dispatchRush — vote and bid", () => {
     });
   });
 
-  it("extends a bid by name without a placeholder", async () => {
+  it("marks a bid given by name without a placeholder", async () => {
     const get = vi.fn().mockResolvedValue({
       data: { id: "cand-1" },
       error: null,

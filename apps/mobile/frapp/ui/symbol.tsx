@@ -68,6 +68,7 @@ import FolderUp from "lucide-react-native/icons/folder-up";
 import Forward from "lucide-react-native/icons/forward";
 import Gift from "lucide-react-native/icons/gift";
 import Globe from "lucide-react-native/icons/globe";
+import GraduationCap from "lucide-react-native/icons/graduation-cap";
 import GripVertical from "lucide-react-native/icons/grip-vertical";
 import Hand from "lucide-react-native/icons/hand";
 import Handshake from "lucide-react-native/icons/handshake";
@@ -104,7 +105,6 @@ import Merge from "lucide-react-native/icons/merge";
 import MessageCircle from "lucide-react-native/icons/message-circle";
 import MessageSquare from "lucide-react-native/icons/message-square";
 import MessageSquareOff from "lucide-react-native/icons/message-square-off";
-import MessageSquareReply from "lucide-react-native/icons/message-square-reply";
 import MessagesSquare from "lucide-react-native/icons/messages-square";
 import Mic from "lucide-react-native/icons/mic";
 import Minimize2 from "lucide-react-native/icons/minimize-2";
@@ -228,6 +228,7 @@ const ICON: Record<IconName, LucideIcon> = {
   photos: Images,
   recruitment: Handshake,
   council: Landmark,
+  school: GraduationCap,
   settings: Settings,
   news: Gift,
   notifications: Bell,
@@ -256,7 +257,6 @@ const ICON: Record<IconName, LucideIcon> = {
   send: ArrowUp,
   reply: Reply,
   thread: MessageSquare,
-  threadReply: MessageSquareReply,
   forward: Forward,
   copy: Copy,
   duplicate: CopyPlus,
