@@ -183,7 +183,7 @@ for (const [mode, fill] of Object.entries(GLASS_FILLS)) {
   add("An action bar's meta line", "textMuted", color.textMuted, on, stack);
   // The composer's box is the same glass (#7834, #8087).
   add(
-    "The composer's placeholder, a reply's quoted line",
+    "The composer's placeholder",
     tokenOf(COMPOSER_QUIET_INK),
     COMPOSER_QUIET_INK,
     on,

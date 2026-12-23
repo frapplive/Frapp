@@ -242,6 +242,7 @@ import { composerAnatomy } from "@/frapp/theme";
 import { FrappUi } from "@/frapp/ui/provider";
 import type { ComposerSendLater } from "@repo/hooks/composer-send-later";
 import { errorCopy } from "@repo/hooks/error-copy";
+import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import { composerSendFailure } from "@repo/chat-core/failed-send-notice";
 import { flatStyle } from "@/test/flat-style";
 import { Composer } from "./composer";
@@ -729,6 +730,32 @@ describe("the composer's plus on the phone", () => {
     expect(focusField).toHaveBeenCalledOnce();
   });
 
+  it("brings the keyboard up for Reply and Edit, picked again too (#8755)", async () => {
+    focusField.mockClear();
+    const reply = () => ({
+      kind: "reply" as const,
+      messageId: "m1",
+      name: "Maya",
+      text: "Rides at six?",
+    });
+    const waiting = reply();
+    await draw();
+    expect(focusField).not.toHaveBeenCalled();
+    await draw({ target: waiting });
+    expect(focusField).toHaveBeenCalledTimes(1);
+    // Drawn again with nothing new picked.
+    await draw({ target: waiting, draft: "Yes" });
+    expect(focusField).toHaveBeenCalledTimes(1);
+    await draw({ target: reply(), draft: "Yes" });
+    expect(focusField).toHaveBeenCalledTimes(2);
+    await draw({
+      target: { kind: "edit", messageId: "m2", text: "Rides at seven?" },
+    });
+    expect(focusField).toHaveBeenCalledTimes(3);
+    await draw({ target: null });
+    expect(focusField).toHaveBeenCalledTimes(3);
+  });
+
   it("tries a photo that didn't upload again on a tap", async () => {
     const attach = attachOf({
       photos: [{ ...photo("p1", "failed"), reason: "It didn't upload." }],
@@ -1127,7 +1154,7 @@ describe("what the plus adds (useComposerAttach)", () => {
 
 /**
  * A message waiting to be forwarded (#7028), as web's Forward cases
- * (`conversation.spec`, #6524): it waits in a strip above the field with a
+ * (`conversation.spec`, #6524): it waits inside the box over the field with a
  * remove, the note is the field's own words, and Send forwards the two.
  */
 describe("a message waiting to be forwarded on the phone", () => {
@@ -1186,13 +1213,13 @@ describe("a message waiting to be forwarded on the phone", () => {
     expect(said()).toContain(COMPOSER_WORDS.forwardingFrom);
     expect(said()).toContain("Maya Kim");
     expect(said()).toContain("Rides leave at six");
-    // Where its author can't be named, the strip doesn't try.
+    // Where its author can't be named, the quote doesn't try.
     await draw({ target: { ...TARGET, name: null } });
     expect(said()).toContain(COMPOSER_WORDS.forwarding);
     expect(said()).not.toContain(COMPOSER_WORDS.forwardingFrom);
   });
 
-  it("draws no strip with nothing waiting", async () => {
+  it("draws no quote with nothing waiting", async () => {
     await draw({ target: null });
     expect(byLabel(COMPOSER_WORDS.stopForwarding)).toHaveLength(0);
     expect(sendButton().props.accessibilityState.disabled).toBe(true);
@@ -1360,14 +1387,14 @@ describe("a message waiting to be forwarded on the phone", () => {
     await draw({ onForward, hold: COMPOSER_WORDS.forwardOffline });
     expect(said()).toContain(COMPOSER_WORDS.forwardOffline);
     expect(sendButton().props.disabled).toBe(true);
-    // The strip and its remove stay.
+    // The quote and its remove stay.
     expect(byLabel(COMPOSER_WORDS.stopForwarding)).toHaveLength(1);
   });
 });
 
 /**
  * #6990: a reply or an edit picked from a message's sheet waits in the
- * strip Forward uses, in web's words.
+ * place Forward uses, in web's words.
  */
 describe("a reply or an edit waiting above the field on the phone", () => {
   let tree: ReactTestRenderer | undefined;
@@ -1886,7 +1913,7 @@ describe("the phone's composer against the shared composer states", () => {
     "%s",
     async (_name, s) => {
       const handlers = await drawState(s);
-      const parts = ["drop", "error", "target", "status", "dictated", "box"];
+      const parts = ["drop", "error", "status", "dictated", "box"];
       expect(inOrder(parts.map((part) => `composer-${part}`))).toEqual(
         s.expect.parts.map((part) => `composer-${part}`),
       );
@@ -1899,6 +1926,18 @@ describe("the phone's composer against the shared composer states", () => {
         bar.findAll((node) => node.props.testID === "composer-uploads").length >
           0,
       ).toBe(s.expect.uploads ?? false);
+      // What is replied to or changed sits inside the box too, first in it,
+      // never as a strip over it (Paul, 2026-12-22, #8755).
+      expect(inOrder(["composer-quote"])).toHaveLength(s.expect.quote ? 1 : 0);
+      expect(
+        bar.findAll((node) => node.props.testID === "composer-quote").length >
+          0,
+      ).toBe(s.expect.quote ?? false);
+      if (s.expect.quote) {
+        expect(
+          inOrder(["composer-quote", "composer-uploads", "composer-row"])[0],
+        ).toBe("composer-quote");
+      }
       // A card waits inside the box too, never as a strip over it (#8187).
       expect(
         bar.findAll((node) => node.props.testID === "composer-card").length > 0,
@@ -2261,6 +2300,19 @@ describe("the phone composer's mic, camera and two rows", () => {
     expect(twoRows()).toBe(false);
   });
 
+  it("keeps the same field, still mounted, as a reply comes and goes (#8755)", async () => {
+    await draw({ draft: "Rides at" });
+    const field = byId("composer-field")[0]!;
+    const show = (target: ComposerTarget | null) =>
+      act(async () => tree!.update(ui({ draft: "Rides at", target })));
+    await show({ kind: "reply", messageId: "m1", name: "Maya", text: "When?" });
+    expect(byId("composer-quote")).toHaveLength(1);
+    expect(byId("composer-field")[0]).toBe(field);
+    await show(null);
+    expect(byId("composer-quote")).toHaveLength(0);
+    expect(byId("composer-field")[0]).toBe(field);
+  });
+
   it("goes to two rows once the words wrap, and stays there until they get shorter", async () => {
     const onDraft = vi.fn();
     const line = "Who's driving to the game on Saturday?";
@@ -2394,6 +2446,19 @@ describe("the phone composer's mic, camera and two rows", () => {
     expect(strip.borderTopRightRadius).toBe(box.borderRadius);
   });
 
+  it("clips the photo strip square under a reply, and never over it (#8755)", async () => {
+    await draw({
+      attach: attachOf({ photos: [photo("p1"), photo("p2")] }),
+      target: { kind: "reply", messageId: "m1", name: "Maya", text: "Rides?" },
+    });
+    expect(byId("composer-quote")).toHaveLength(1);
+    const box = StyleSheet.flatten(byId("composer-bar")[0]!.props.style);
+    const strip = StyleSheet.flatten(byId("composer-uploads")[0]!.props.style);
+    expect(strip.marginHorizontal).toBe(-Number(box.paddingRight));
+    expect(strip.marginTop ?? 0).toBe(0);
+    expect(strip.borderTopLeftRadius ?? 0).toBe(0);
+  });
+
   it("stands clear of the home bar, and a gap over the keyboard once it is up (Paul, 2026-12-19: no gap)", async () => {
     // The sums are `ScreenBottomEdge`'s own spec's; this is that the box
     // stands on it, with a gap. In points, not read back from the theme.
@@ -2431,7 +2496,7 @@ describe("the phone composer's mic, camera and two rows", () => {
 /**
  * `@Frapp` in the phone's channel composer (3E9, #7370): asked, never
  * posted, for a member with Ask; held while that isn't known, or from a
- * thread's reply; and an answer waiting in the strip posts with Send.
+ * thread's reply; and an answer waiting in the box posts with Send.
  */
 describe("asking Frapp from the phone's composer", () => {
   let tree: ReactTestRenderer | undefined;
@@ -2509,7 +2574,7 @@ describe("asking Frapp from the phone's composer", () => {
     expect(onSend).toHaveBeenCalledOnce();
   });
 
-  it("posts an answer waiting in the strip with what was written, Post anyway when warned", async () => {
+  it("posts an answer waiting in the box with what was written, Post anyway when warned", async () => {
     const post = vi.fn();
     await draw({
       draft: "bring a date",
