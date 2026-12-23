@@ -345,7 +345,7 @@ function ColumnCell({
     case "email": {
       const reach = emailReach(member.email);
       return reach === "hidden" ? (
-        <span className="fr:inline-flex fr:items-center fr:gap-1.5">
+        <span className="fr:flex fr:items-center fr:gap-1.5">
           <S.lock aria-hidden="true" className="fr:size-icon-small" />
           {WORDS.hiddenByApple}
         </span>
