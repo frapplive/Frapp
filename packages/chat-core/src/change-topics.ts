@@ -95,6 +95,6 @@ export interface ChatMessageSignal {
 export interface ChatActionSignal {
   op: "INSERT" | "UPDATE" | "DELETE";
   channel_id: string;
-  /** Whole rows, or for a DELETE only their ids. `null` as above. */
+  /** Whole rows, or for a DELETE only their ids. `null` when too many to send. */
   rows: Array<{ id: string }> | null;
 }

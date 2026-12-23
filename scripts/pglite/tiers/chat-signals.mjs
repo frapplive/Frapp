@@ -31,8 +31,10 @@ console.log("\n=== Functional: who gets chat's live signals (#5754) ===");
     annOnly: id(33),
     dm: id(34),
     pair: id(36),
+    tier: id(37),
     other: id(35),
   };
+  const TIER = id(41);
   const nameOf = Object.fromEntries(
     Object.entries(U).map(([name, user]) => [`inbox:${user}`, name]),
   );
@@ -73,6 +75,9 @@ console.log("\n=== Functional: who gets chat's live signals (#5754) ===");
         ('${R.bro}', '${HOUSE}', 'Brother', '{members:view}'),
         ('${R.none}', '${HOUSE}', 'Nothing', '{}'),
         ('${R.other}', '${OTHER_HOUSE}', 'Head', '{*}');
+      insert into role_tiers (id, chapter_id, position, name)
+      values ('${TIER}', '${HOUSE}', 900, 'Tier under test');
+      update roles set tier_id = '${TIER}' where id = '${R.bro}';
       insert into users (id, supabase_auth_id, email) values
         ${Object.entries(U)
           .map(
@@ -91,6 +96,7 @@ console.log("\n=== Functional: who gets chat's live signals (#5754) ===");
       insert into chat_channels (id, chapter_id, name, type, who_can_see) values
         ('${C.general}', '${HOUSE}', 'general-t', 'PUBLIC', null),
         ('${C.exec}', '${HOUSE}', 'exec-t', 'ROLE_GATED', '{role:${R.pres}}'),
+        ('${C.tier}', '${HOUSE}', 'tier-t', 'ROLE_GATED', '{tier:${TIER}}'),
         ('${C.other}', '${OTHER_HOUSE}', 'general-t', 'PUBLIC', null);
       insert into chat_channels (id, chapter_id, name, type, member_ids) values
         ('${C.annOnly}', '${HOUSE}', 'private-t', 'PRIVATE', '{${U.ann}}'),
@@ -137,6 +143,11 @@ console.log("\n=== Functional: who gets chat's live signals (#5754) ===");
       "a role's channel reaches that role",
       who(await sent(message(102, C.exec, U.pres))),
       ["pres"],
+    );
+    check(
+      "a channel open to a tier reaches the roles in it, and the president",
+      who(await sent(message(110, C.tier, U.ann))),
+      ["ann", "ben", "pres"],
     );
     check(
       "a private channel reaches its people, not the president",
@@ -271,6 +282,48 @@ console.log("\n=== Functional: who gets chat's live signals (#5754) ===");
       "a message purged with its reactions tells nobody",
       who(await sent(`delete from chat_messages where id = '${id(101)}'`)),
       [],
+    );
+
+    await db.query(message(111, C.general, U.ann));
+    check(
+      "every reaction signal is private too, as each kind of write",
+      [
+        ...(await sent(act(206, 111, U.ann, "reaction:👏"))),
+        ...(await sent(
+          `update chat_message_actions set payload = '{}' where id = '${id(206)}'`,
+        )),
+        ...(await sent(
+          `delete from chat_message_actions where id = '${id(206)}'`,
+        )),
+      ]
+        .map((s) => `${s.payload.op} ${s.event} ${s.private}`)
+        .filter((each, i, all) => all.indexOf(each) === i),
+      ["INSERT action true", "UPDATE action true", "DELETE action true"],
+    );
+    // Both people are in both houses for this one; the block is in one.
+    await db.exec(`
+      insert into members (user_id, chapter_id, role_ids)
+      select u, '${OTHER_HOUSE}', '{${R.other}}' from unnest(array['${U.ann}', '${U.ben}']::uuid[]) u`);
+    check(
+      "a block in one house hides nothing in another",
+      who(await sent(act(207, 105, U.ann, "reaction:👏"))),
+      ["ann", "ben", "outsider"],
+    );
+    await db.exec(
+      `delete from members where chapter_id = '${OTHER_HOUSE}' and user_id in ('${U.ann}', '${U.ben}')`,
+    );
+    const many = (n) =>
+      `insert into chat_message_actions (message_id, user_id, action_type, payload)
+       select '${id(104)}', '${U.ann}', 'reaction:' || g, '{}' from generate_series(1, ${n}) g`;
+    const fifty = await sent(many(50));
+    await db.exec(
+      `delete from chat_message_actions where action_type ~ 'reaction:[0-9]'`,
+    );
+    const more = await sent(many(51));
+    check(
+      "fifty reactions in one write are sent, more are not named",
+      [fifty[0].payload.rows.length, more[0].payload.rows],
+      [50, null],
     );
 
     // ── Access that ends ──────────────────────────────────────────────────

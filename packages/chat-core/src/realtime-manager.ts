@@ -673,8 +673,7 @@ class ChatRealtimeManager {
     this.inboxAttachSeq += 1;
     this.inboxFirstRefusedAt = null;
     this.inboxRefused = false;
-    for (const early of this.earlyActions.values()) clearTimeout(early.timer);
-    this.earlyActions.clear();
+    this.dropEarlyActions();
     this.inboxLive = false;
     this.inboxEpoch = 0;
     this.channelActivityEpoch.clear();
@@ -1693,7 +1692,13 @@ class ChatRealtimeManager {
     const viewerId = this.ctx?.viewerId ?? null;
     const topic = viewerId ? inboxTopic(viewerId) : null;
     if (this.inboxTopic === topic && (this.inboxChannel || !topic)) return;
-    if (this.inboxTopic !== topic) this.inboxFirstRefusedAt = null;
+    if (this.inboxTopic !== topic) {
+      // No refusal, backoff or held reaction is the next member's.
+      this.inboxFirstRefusedAt = null;
+      this.inboxRefused = false;
+      this.inboxBackoffStep = 0;
+      this.dropEarlyActions();
+    }
     this.reopenInbox();
   }
 
@@ -1853,11 +1858,17 @@ class ChatRealtimeManager {
 
   private onMessageSignal(signal: ChatMessageSignal): void {
     // Too many rows to name (a bulk update): read again instead.
+    const channelId = signal.channel_id;
     if (!signal.rows) {
+      this.bumpChannelActivity(channelId);
       this.inboxMissed();
+      const state = this.channels.get(channelId);
+      if (state?.status === "live" && state.skippedInitialBackfill) {
+        state.skippedInitialBackfill = false;
+        void this.runBackfill(channelId, { held: true });
+      }
       return;
     }
-    const channelId = signal.channel_id;
     for (const row of signal.rows) {
       this.bumpChannelActivity(channelId);
       this.healSkippedBackfill(channelId, row, signal.op);
@@ -1887,6 +1898,8 @@ class ChatRealtimeManager {
   }
 
   private onActionSignal(signal: ChatActionSignal): void {
+    // Unnamed rows (over 50 in one statement, which nothing writes today) wait
+    // for the thread's next page read, as missed ones do (#3039).
     if (!signal.rows || !this.channels.has(signal.channel_id)) return;
     for (const row of signal.rows) {
       this.forgetEarlyAction(row.id);
@@ -1927,6 +1940,11 @@ class ChatRealtimeManager {
     if (!early) return;
     clearTimeout(early.timer);
     this.earlyActions.delete(actionId);
+  }
+
+  private dropEarlyActions(): void {
+    for (const early of this.earlyActions.values()) clearTimeout(early.timer);
+    this.earlyActions.clear();
   }
 
   private applyEarlyActions(messageId: string): void {
@@ -1988,6 +2006,11 @@ class ChatRealtimeManager {
           // asking on its own timer too, and wait for another token.
           this.inboxRefused = true;
           this.inboxChannel = null;
+          if (this.inboxRetryTimer) clearTimeout(this.inboxRetryTimer);
+          this.inboxRetryTimer = null;
+          console.warn(
+            "chat: inbox join refused; no live badges or reactions until the session's token changes",
+          );
           void this.releaseTopic(topic);
           return;
         }

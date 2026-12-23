@@ -3037,6 +3037,27 @@ describe("ChatRealtimeManager — inbox and resume keep every channel live (#369
       third.trigger("SUBSCRIBED");
       expect(activity).toHaveBeenLastCalledWith({ type: "resync" });
     });
+
+    test("the next member's first passing refusal is not held against them", async () => {
+      const topic = inboxTopic(VIEWER);
+      inbox().trigger("CHANNEL_ERROR", deniedJoin(topic));
+      await vi.advanceTimersByTimeAsync(REFUSAL_CONFIRM_MS);
+      inbox().trigger("CHANNEL_ERROR", deniedJoin(topic));
+
+      chatRealtime.configure({
+        queryClient,
+        supabase,
+        backfill,
+        kv: memoryStore(),
+        viewerId: OTHER,
+        onMessageActivity: activity,
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      const first = inbox(OTHER);
+      first.trigger("CHANNEL_ERROR", deniedJoin(inboxTopic(OTHER)));
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(inbox(OTHER)).not.toBe(first);
+    });
   });
 
   describe("reactions and votes", () => {
@@ -3084,6 +3105,24 @@ describe("ChatRealtimeManager — inbox and resume keep every channel live (#369
       );
       await vi.advanceTimersByTimeAsync(EARLY_ACTION_MS);
       expect(held("m-c1")).toEqual(["act-1"]);
+    });
+
+    test("one held for a member who signed out never reaches the next one", async () => {
+      signalAction(inbox(), "INSERT", reaction("m-c1"), "c1");
+      chatRealtime.configure({
+        queryClient,
+        supabase,
+        backfill,
+        kv: memoryStore(),
+        viewerId: OTHER,
+        onMessageActivity: activity,
+      });
+      queryClient.setQueryData<ChannelCache>(
+        chatMessagesKey("c1"),
+        mergeServerRows(emptyCache(), [row("c1")]),
+      );
+      await vi.advanceTimersByTimeAsync(EARLY_ACTION_MS);
+      expect(held("m-c1")).toEqual([]);
     });
 
     test("one in a channel nobody here has open is ignored", async () => {

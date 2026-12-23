@@ -202,7 +202,7 @@ Traps:
 
 - A table that isn't in the `supabase_realtime` publication joins fine and stays silent. So does a ping topic that doesn't match its trigger.
 - Ping and inbox topics are spelled in `packages/chat-core/src/change-topics.ts`, in the `realtime_notify_*` triggers, and in the `realtime_messages_scoped_select` policy. Change them together, in a new migration.
-- Realtime sends a table's deletes to everyone who listens to it, whatever row level security says. That is why no client listens for them: a reaction taken back travels through the inbox. App builds from before 2026-12-23 still listen, and get only bare ids.
+- Realtime sends a table's deletes to everyone who listens to it, whatever row level security says. The open thread is the only listener, and gets bare ids. A reaction taken back travels through the inbox. App builds from before 2026-12-23 listen for those deletes too.
 - A private topic is checked when it is joined, not per message. So a trigger that sends to one member's topic must decide each time whether they may still have it.
 - Supabase counts every broadcast once per member it goes to, against a limit for the whole project. Over the limit it drops them or disconnects listeners, and the writer is not told. A dropped inbox signal leaves a badge or a reaction stale until the app next reads.
 

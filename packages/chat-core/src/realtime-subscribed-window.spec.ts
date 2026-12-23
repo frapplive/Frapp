@@ -181,6 +181,12 @@ function makeServer() {
         }
       }
     },
+    /** One statement wrote too many rows to name. */
+    signalBulk(channelId: string) {
+      byTopic.get(INBOX)?.onSignal?.({
+        payload: { op: "INSERT", channel_id: channelId, rows: null },
+      });
+    },
     /** Only the inbox hears of it, as when it outruns the thread's own row. */
     signal(op: "INSERT" | "UPDATE", row: RawChatMessage) {
       const inbox = byTopic.get(INBOX);
@@ -293,6 +299,33 @@ describe("ChatRealtimeManager — SUBSCRIBED means streaming (#5022)", () => {
       "wrote after",
       "reported after",
     ]);
+  });
+
+  test("a bulk write in the open gap is read by the thread that skipped its first read", async () => {
+    const backfill = vi.fn(async (channelId: string) =>
+      server.rows.filter((r) => r.channel_id === channelId),
+    ) as ReturnType<typeof vi.fn> & BackfillFetcher;
+    chatRealtime.destroy();
+    chatRealtime.configure({
+      queryClient,
+      viewerId: VIEWER,
+      supabase: server.supabase,
+      backfill,
+      onMessageActivity: activity,
+    });
+    await flush();
+    server.join(INBOX);
+    chatRealtime.beginNewestRead("c1").complete(null);
+    chatRealtime.subscribe("c1");
+    await flush();
+    server.join("chat:channel:c1");
+    server.startStreaming("chat:channel:c1");
+    await flush();
+    expect(backfill).not.toHaveBeenCalled();
+
+    server.signalBulk("c1");
+    await flush();
+    expect(backfill).toHaveBeenCalledTimes(1);
   });
 
   test("a signal that outruns its row costs no read; one whose row never comes does", async () => {
