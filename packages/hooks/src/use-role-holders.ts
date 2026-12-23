@@ -16,7 +16,7 @@ import type { SaysToasts } from "./use-failure-line";
 export type RoleHolder = {
   userId: string;
   name: string;
-  /** Remove's label: "Remove Treasurer from Sam". */
+  /** Remove's label: "Remove Sam from Treasurer". */
   removeLabel: string;
   /** Takes the role from them, or `null` for a viewer who may not. */
   take: (() => void) | null;

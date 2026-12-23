@@ -265,7 +265,7 @@ function useDeleteField(onDeleted: () => void) {
 /**
  * One field: its name, then what it asks and who sees it, each saved the
  * moment it changes. The type is fixed once made, since the API can't
- * change it. Delete is the header's "...", red and last.
+ * change it. Delete is a button in the header, and asks first.
  */
 function FieldEditor({
   field,
@@ -410,7 +410,7 @@ function LengthField({
 
 /**
  * A pick-one field's options: one row each, dragged into order, removed
- * from its menu, and "Add an option" last. Each change saves the whole
+ * with its button, and "Add an option" last. Each change saves the whole
  * list, which the API takes in place of the old one; a made field keeps at
  * least one, since a pick-one field must offer one.
  */

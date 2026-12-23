@@ -25,6 +25,7 @@ const state = vi.hoisted(() => ({
   updateField: vi.fn(),
   createField: vi.fn(),
   deleteField: vi.fn(),
+  moveField: vi.fn(),
   classes: undefined as { id: string; name: string }[] | undefined,
   members: undefined as Record<string, unknown>[] | undefined,
   assign: vi.fn(),
@@ -63,7 +64,7 @@ vi.mock("@repo/hooks/members-settings", async (importOriginal) => ({
     },
     fields: state.fields ?? [],
     saving: false,
-    move: vi.fn(),
+    move: state.moveField,
   }),
 }));
 vi.mock("@repo/hooks/use-custom-fields", async (importOriginal) => ({
@@ -377,6 +378,83 @@ describe("the phone's Members and invites", () => {
       id: "f1",
       body: { sensitive: true },
     });
+  });
+
+  /** What a drawn control was handed, found by its label and handler. */
+  const control = (label: string, handler: string) =>
+    tree!.root.findAll(
+      (node) =>
+        (node.props.label === label ||
+          node.props.accessibilityLabel === label) &&
+        typeof node.props[handler] === "function",
+    )[0]!.props;
+  const type = async (label: string, words: string) => {
+    await act(async () => control(label, "onChangeText").onChangeText(words));
+    await act(async () => control(label, "onSubmitEditing").onSubmitEditing());
+  };
+
+  it("saves each of a field's rows as its own change", async () => {
+    await draw(<MembersPageScreen view="fields" item="f1" />);
+    await type("Name", "Home town");
+    await type("Longest answer", "40");
+    await act(async () => control("Visible to", "onChange").onChange("exec"));
+    await act(async () => toggle("Required").props.onValueChange(true));
+    expect(state.updateField.mock.calls.map(([sent]) => sent)).toEqual([
+      { id: "f1", body: { label: "Home town" } },
+      { id: "f1", body: { options: { max_length: 40 } } },
+      { id: "f1", body: { visibility: "exec" } },
+      { id: "f1", body: { required: true } },
+    ]);
+  });
+
+  it("adds, removes and moves a pick-one field's options", async () => {
+    state.fields![1] = {
+      ...state.fields![1],
+      type: "select",
+      options: { choices: ["S", "M"] },
+    };
+    await draw(<MembersPageScreen view="fields" item="f2" />);
+    await type("Add an option", "L");
+    await press("Remove S");
+    await act(async () => void control("Options", "onMove").onMove(0, 1));
+    expect(
+      state.updateField.mock.calls.map(([sent]) => sent.body.options.choices),
+    ).toEqual([["S", "M", "L"], ["M"], ["M", "S"]]);
+  });
+
+  it("deletes a field after asking, then goes back", async () => {
+    await draw(<MembersPageScreen view="fields" item="f2" />);
+    await press("Delete field");
+    expect(state.deleteField).not.toHaveBeenCalled();
+    expect(screenText(tree!)).toContain("Delete Shirt size?");
+    // The box's own button, drawn after the header's.
+    const red = tree!.root
+      .findAll((node) => (node.type as unknown) === "Pressable")
+      .filter((node) => node.props.accessibilityLabel === "Delete field")
+      .at(-1)!;
+    await act(async () => red.props.onPress());
+    expect(state.deleteField).toHaveBeenCalledWith("f2");
+    expect(router.back).toHaveBeenCalledTimes(1);
+  });
+
+  it("moves a field in the list", async () => {
+    await draw(<MembersPageScreen view="fields" />);
+    await act(async () => void control("Member fields", "onMove").onMove(0, 1));
+    expect(state.moveField).toHaveBeenCalledWith(0, 1);
+  });
+
+  it("drops what only the old type used, and goes back from an unnamed answer", async () => {
+    await draw(<MembersPageScreen view="fields" item="new" />);
+    await act(async () => control("Name", "onChangeText").onChangeText("Size"));
+    expect(screenText(tree!)).toContain("Longest answer");
+    await act(async () => control("Type", "onChange").onChange("select"));
+    expect(screenText(tree!)).not.toContain("Longest answer");
+    await type("Add an option", "S");
+    await press("Add field");
+    expect(state.createField).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "select", options: { choices: ["S"] } }),
+    );
+    expect(router.back).toHaveBeenCalledTimes(1);
   });
 
   it("makes a new field and opens it in its place", async () => {

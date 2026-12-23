@@ -134,7 +134,7 @@ export function useRoleView(
     /** A save is in flight: the switches and Color hold. */
     saving: updateRole.isPending,
     saveQuietly,
-    /** A failed rename says "Couldn't rename X" under the name (#7595). */
+    /** A failed rename says "Couldn't rename X" in a toast (#7595). */
     rename: (name: string) =>
       savedOrSaid(
         () => updateRole.mutateAsync({ id: role.id, body: { name } }),

@@ -73,8 +73,8 @@ const data = {
 
 const toast = vi.fn();
 const failed = vi.fn();
-const draw = (writable = true) =>
-  renderHook(() => useRoleHolders(data, social, { writable, failed, toast }))
+const draw = (writable = true, over = data, role = social) =>
+  renderHook(() => useRoleHolders(over, role, { writable, failed, toast }))
     .result;
 
 /** An opened role's Members list, on web and the phone (#7898 row 1). */
@@ -92,6 +92,45 @@ describe("useRoleHolders", () => {
 
   it("offers no Remove on a role the viewer may not change", () => {
     expect(draw(false).current.map((row) => row.take)).toEqual([null, null]);
+  });
+
+  it("offers no Remove on a holder who outranks the viewer", () => {
+    // The role sits at the viewer's own rank, and Alex above it.
+    const exec = { ...social, tier_id: "t-exec" };
+    const president = { ...social, id: "president", tier_id: "t-top" };
+    const over = {
+      ...data,
+      roles: [exec, treasurer, president],
+      tiers: [{ ...data.tiers[0]!, id: "t-top", position: 1 }, ...data.tiers],
+      membersQuery: {
+        data: [
+          member("Sam", ["social"]),
+          member("Alex", ["social", "president"]),
+        ],
+      },
+    } as unknown as RolesPageData;
+    expect(
+      draw(true, over, exec).current.map((row) => [
+        row.name,
+        row.take !== null,
+      ]),
+    ).toEqual([
+      ["Alex", false],
+      ["Sam", true],
+    ]);
+  });
+
+  it("holds each row on its own when two are taken at once", async () => {
+    const land: (() => void)[] = [];
+    take.mockImplementation(
+      () => new Promise<void>((resolve) => land.push(resolve)),
+    );
+    const result = draw();
+    act(() => result.current[0]!.take!());
+    act(() => result.current[1]!.take!());
+    expect(result.current.map((row) => row.taking)).toEqual([true, true]);
+    await act(async () => land[0]!());
+    expect(result.current.map((row) => row.taking)).toEqual([false, true]);
   });
 
   it("takes the role once, holds that row meanwhile, then says so", async () => {
@@ -126,7 +165,7 @@ describe("useRoleHolders", () => {
     take.mockRejectedValue(refusal);
     const result = draw();
     await act(async () => result.current[1]!.take!());
-    expect(failed).toHaveBeenCalledWith(expect.any(String), refusal);
+    expect(failed).toHaveBeenCalledWith("Couldn't change their roles", refusal);
     expect(toast).not.toHaveBeenCalled();
     expect(result.current[1]!.taking).toBe(false);
   });

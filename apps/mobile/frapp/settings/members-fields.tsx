@@ -366,8 +366,8 @@ function SwitchRow({
 }
 
 /**
- * A pick-one field's options, dragged into order, removed from a row's
- * menu, and "Add an option" last (web's `OptionsList`).
+ * A pick-one field's options, dragged into order, removed with a row's
+ * button, and "Add an option" last (web's `OptionsList`).
  */
 function OptionsList({
   choices,

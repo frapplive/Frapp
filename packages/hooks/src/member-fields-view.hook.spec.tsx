@@ -1,5 +1,9 @@
 import { act, renderHook } from "@testing-library/react";
-import type { ChapterCustomField } from "@repo/validation";
+import {
+  MEMBER_FIELD_TYPES,
+  MEMBER_FIELD_VISIBILITIES,
+  type ChapterCustomField,
+} from "@repo/validation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { state } = vi.hoisted(() => ({
@@ -56,7 +60,9 @@ const field = (extra: Partial<ChapterCustomField> = {}): ChapterCustomField =>
 const errorToast = vi.fn(() => 1);
 const online = () => false;
 const offline = () => true;
-const nope = { statusCode: 400, message: "Not that one" };
+const nope = { statusCode: 403, message: "Forbidden" };
+/** A failure's whole line: what failed, then why. */
+const refused = (what: string) => `${what}. Your role can't do this.`;
 
 /**
  * Member fields (#7508): the rules web's and the phone's pages both read.
@@ -84,11 +90,20 @@ describe("member fields", () => {
     expect(meta.endsWith(` · ${visibility.label}`)).toBe(true);
   });
 
+  it("offers every type and everyone a field can be shown to", () => {
+    expect(MEMBER_FIELD_TYPE_OPTIONS.map((option) => option.value)).toEqual([
+      ...MEMBER_FIELD_TYPES,
+    ]);
+    expect(
+      MEMBER_FIELD_VISIBILITY_OPTIONS.map((option) => option.value),
+    ).toEqual([...MEMBER_FIELD_VISIBILITIES]);
+  });
+
   it("says a move that failed", () => {
     renderHook(() => useMemberFieldList({ errorToast }));
     state.orderFailed!(nope);
     expect(errorToast).toHaveBeenCalledWith({
-      line: expect.stringMatching(/^Couldn't save the order/),
+      line: refused("Couldn't save the order"),
       track: "members-fields: order failed",
     });
   });
@@ -124,9 +139,24 @@ describe("member fields", () => {
       await act(async () => switches.setRequired(true));
       expect(errorToast).toHaveBeenCalledTimes(1);
       expect(errorToast).toHaveBeenCalledWith({
-        line: expect.stringMatching(/^Couldn't change Hometown/),
+        line: refused("Couldn't change Hometown"),
         track: "members-fields: failed",
       });
+    });
+
+    it("says a failed Visible to or Sensitive in the same words", async () => {
+      state.update.mockRejectedValue(nope);
+      const controls = edit();
+      await act(async () => controls.setVisibility("exec"));
+      await act(async () => controls.setSensitive(true));
+      expect(errorToast.mock.calls).toEqual(
+        Array(2).fill([
+          {
+            line: refused("Couldn't change Hometown"),
+            track: "members-fields: failed",
+          },
+        ]),
+      );
     });
 
     it("sends no switch while offline", () => {
@@ -141,8 +171,8 @@ describe("member fields", () => {
         body: { label: "Home city" },
       });
       state.update.mockRejectedValue(nope);
-      await expect(edit().rename("X")).resolves.toMatch(
-        /^Couldn't rename Hometown/,
+      await expect(edit().rename("X")).resolves.toBe(
+        refused("Couldn't rename Hometown"),
       );
       expect(errorToast).not.toHaveBeenCalled();
     });
@@ -166,9 +196,11 @@ describe("member fields", () => {
         id: "f1",
         body: { options: { max_length: 12 } },
       });
+      await long.saveMaxLength("");
+      expect(state.update.mock.lastCall![0].body.options).toBeNull();
       state.update.mockRejectedValue(nope);
-      await expect(long.saveMaxLength("13")).resolves.toMatch(
-        /^Couldn't change Hometown/,
+      await expect(long.saveMaxLength("13")).resolves.toBe(
+        refused("Couldn't change Hometown"),
       );
     });
 
@@ -184,7 +216,7 @@ describe("member fields", () => {
       });
       expect(errorToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          line: expect.stringMatching(/^Couldn't change the options/),
+          line: refused("Couldn't change the options"),
         }),
       );
     });
@@ -270,7 +302,7 @@ describe("member fields", () => {
       await act(async () => result.current.confirm());
       expect(onDeleted).not.toHaveBeenCalled();
       expect(errorToast).toHaveBeenCalledWith({
-        line: expect.stringMatching(/^Couldn't delete Hometown/),
+        line: refused("Couldn't delete Hometown"),
         track: "members-fields: delete failed",
       });
     });
@@ -353,7 +385,7 @@ describe("member fields", () => {
       act(() => result.current.set({ label: "A" }));
       await act(async () => result.current.submit());
       expect(errorToast).toHaveBeenCalledWith({
-        line: expect.stringMatching(/^Couldn't add the field/),
+        line: refused("Couldn't add the field"),
         track: "members-fields: add field failed",
       });
       expect(result.current.draft.label).toBe("A");

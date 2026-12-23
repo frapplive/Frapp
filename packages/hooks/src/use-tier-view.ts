@@ -140,7 +140,7 @@ export function useTierView(
     setConfirming,
     confirmWords: deleteTierConfirm(tier.name, words.singular, words.plural),
     remove,
-    /** A failed rename says "Couldn't rename X" under the name. */
+    /** A failed rename says "Couldn't rename X" in a toast. */
     rename: (name: string) =>
       savedOrSaid(
         () => updateTier.mutateAsync({ id: tier.id, body: { name } }),
