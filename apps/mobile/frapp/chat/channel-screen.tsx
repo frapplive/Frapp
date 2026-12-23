@@ -554,7 +554,10 @@ function Conversation({
   const { cancel: cancelForward } = forward;
   // `@Frapp` from this channel's composer (#4713, #7370): asked, not sent,
   // and drawn here for this member alone under the message newest now.
-  const channelAsk = useChannelAsk(channel.id);
+  const channelAsk = useChannelAsk(
+    channel.id,
+    isDirectChannel(channel) ? null : channel.name,
+  );
   const newestKey = rows.at(-1)?.row.message.client_message_id ?? null;
   const askSend = channelAsk.send;
   const composerAsk = useMemo(

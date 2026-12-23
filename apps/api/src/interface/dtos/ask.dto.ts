@@ -180,7 +180,7 @@ export class AskRequestDto {
   @ApiPropertyOptional({
     enum: ASK_DOORS,
     description:
-      'Where the member asked from: Ask’s own screen (`ask`, the default), or `@Frapp` typed in a chat composer and answered to the asker alone (`chat_private`). It is counted and changes nothing about the answer. No door writes to a channel: this route never posts a message.',
+      'Where the member asked from: Ask’s own screen (`ask`, the default), or `@Frapp` typed in a chat composer and answered to the asker alone (`chat_private`). It is counted and changes nothing about the answer; photos sent through `chat_private` are not read. No door writes to a channel: this route never posts a message.',
   })
   @IsOptional()
   @IsIn(ASK_DOORS)
@@ -188,7 +188,7 @@ export class AskRequestDto {
 
   @ApiPropertyOptional({
     description:
-      'Save this turn to the caller’s History (#7363): a new chat, named from this question, unless `conversation_id` names one. The stream then carries a `conversation` event with the chat’s id and name just before `done` or `proposal`. Only Ask’s own door saves: a question from `chat_private` is never saved. Left out, nothing is saved, which is every build from before History.',
+      'Save this turn as one of the caller’s threads (#7363): a new one, named from this question, unless `conversation_id` names one. The stream then carries a `conversation` event with the thread’s id and name just before `done` or `proposal`. Either door saves; a question from `chat_private` keeps the channel in `from` as its attached record. Left out, nothing is saved, which is every build from before threads were kept and every channel question from a build before #8548.',
   })
   @IsOptional()
   @IsStrictBoolean()

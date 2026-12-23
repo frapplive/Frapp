@@ -2,13 +2,19 @@ import type { ReactNode } from "react";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+interface PaneProps {
+  back: { to: string } | null;
+  onClose: () => void;
+}
+
 const { pass, ask, form, address, routerPush, find } = vi.hoisted(() => ({
   pass: ({ children }: { children?: ReactNode }) => children,
   ask: {
-    host: null as null | {
-      access: string;
-      panel: boolean;
-      setPanel: (open: boolean) => void;
+    access: "yes" as "yes" | "no" | "unknown",
+    chapterId: "chapter-1",
+    threads: {
+      startThread: () => "k1",
+      openThread: (row: { key: string }) => row.key,
     },
   },
   form: { now: "wide" as "wide" | "narrow" | "rail" },
@@ -26,15 +32,32 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: routerPush, replace: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));
-vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
+vi.mock("@repo/hooks", () => ({
+  useChapterAccent: () => null,
+  useActiveChapterId: () => ask.chapterId,
+  useAskThreads: () => ask.threads,
+}));
 vi.mock("@/lib/follow-release-ring", () => ({ useFollowReleaseRing: vi.fn() }));
 vi.mock("../ask/ask-host", () => ({
   AskHost: pass,
-  useAskHost: () => ask.host,
+  useAskHost: () => ({ access: ask.access }),
 }));
 vi.mock("../ask/ask-panel", () => ({
-  AskPanel: ({ over }: { over: boolean }) => (
-    <section aria-label="Frapp Intelligence" data-over={String(over)} />
+  AskPanel: ({ view, back }: Pick<PaneProps, "back"> & { view: object }) => (
+    <section
+      aria-label="Frapp Intelligence"
+      data-view={JSON.stringify(view)}
+      data-back={back?.to ?? ""}
+    />
+  ),
+}));
+vi.mock("./new-pane", () => ({
+  NewPane: ({ back, onClose }: PaneProps) => (
+    <section aria-label="New" data-back={back?.to ?? ""}>
+      <button type="button" onClick={onClose}>
+        Close New
+      </button>
+    </section>
   ),
 }));
 vi.mock("../ui/window", () => ({ Window: pass }));
@@ -72,6 +95,9 @@ vi.mock("./sidebar", () => ({
       <button type="button" onClick={onSearch}>
         Search
       </button>
+      <button type="button" aria-current="page">
+        The open page&apos;s row
+      </button>
     </nav>
   ),
 }));
@@ -86,17 +112,36 @@ vi.mock("./shell-notices", () => ({
 import { useContext } from "react";
 import { GateOpenProvider } from "@repo/hooks/kept-gate";
 import { FrappShell } from "./frapp-shell";
+import { useShellPanel } from "./shell-panel";
 import { PanelBesideContext } from "./use-window-form";
 
-/** A page that says whether the shell has told it the panel is beside it. */
-function BesideProbe() {
+/** A page that starts a thread, and says whether it was told the panel is beside it. */
+function Page() {
+  const panel = useShellPanel();
   return (
     <section
       aria-label="The page"
       data-beside={String(useContext(PanelBesideContext))}
-    />
+    >
+      <button type="button" onClick={() => panel?.startThread()}>
+        Ask
+      </button>
+    </section>
   );
 }
+
+const shell = () => (
+  <FrappShell>
+    <Page />
+  </FrappShell>
+);
+const page = () =>
+  screen.getByRole("region", { name: "The page", hidden: true });
+const press = (name: string) =>
+  act(() => screen.getByRole("button", { name, hidden: true }).click());
+const newPane = () => screen.queryByRole("region", { name: "New" });
+const askPane = () =>
+  screen.queryByRole("region", { name: "Frapp Intelligence" });
 
 /** The new web shell's frame (3H, #7693): its notices sit over the page. */
 describe("FrappShell", () => {
@@ -164,104 +209,125 @@ describe("FrappShell", () => {
     ).toBeTruthy();
   });
 
-  it("docks Frapp Intelligence beside the page, and New closes it", () => {
-    const setPanel = vi.fn();
-    ask.host = { access: "yes", panel: true, setPanel };
-    render(
-      <FrappShell>
-        <section aria-label="The page" />
-      </FrappShell>,
-    );
-    const page = screen.getByRole("region", { name: "The page" });
-    const beside = screen.getByRole("region", { name: "Frapp Intelligence" });
-    expect(page).toBeVisible();
-    expect(beside.dataset.over).toBe("false");
-    expect(page.closest("main")).toBe(beside.closest("main"));
-    expect(screen.getByRole("button", { name: "New" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    screen.getByRole("button", { name: "New" }).click();
-    expect(setPanel).toHaveBeenCalledWith(false);
-    ask.host = null;
-  });
+  describe("the panel beside the page (#7997, #8548)", () => {
+    afterEach(() => {
+      ask.access = "yes";
+      ask.chapterId = "chapter-1";
+      form.now = "wide";
+      address.path = "/messages";
+    });
 
-  it("gives the panel the page's room in a narrow window, keeping the page mounted", () => {
-    ask.host = { access: "yes", panel: true, setPanel: vi.fn() };
-    form.now = "narrow";
-    render(
-      <FrappShell>
-        <section aria-label="The page" />
-      </FrappShell>,
-    );
-    const page = screen.getByRole("region", { name: "The page", hidden: true });
-    expect(page.parentElement).toHaveClass("fr:hidden");
-    expect(
-      screen.getByRole("region", { name: "Frapp Intelligence" }).dataset.over,
-    ).toBe("true");
-    ask.host = null;
-    form.now = "wide";
-  });
+    it("docks New beside the page, told it is there, and New closes it", () => {
+      render(shell());
+      expect(page().dataset.beside).toBe("false");
+      press("New");
+      expect(newPane()?.dataset.back).toBe("");
+      expect(page()).toBeVisible();
+      expect(page().dataset.beside).toBe("true");
+      expect(newPane()?.closest("main")).toBe(page().closest("main"));
+      expect(screen.getByRole("button", { name: "New" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      press("New");
+      expect(newPane()).toBeNull();
+    });
 
-  it("tells the page the panel is beside it, so it keeps one column (#7997)", () => {
-    ask.host = { access: "yes", panel: true, setPanel: vi.fn() };
-    const { unmount } = render(
-      <FrappShell>
-        <BesideProbe />
-      </FrappShell>,
-    );
-    expect(
-      screen.getByRole("region", { name: "The page" }).dataset.beside,
-    ).toBe("true");
-    unmount();
-    ask.host = { access: "yes", panel: false, setPanel: vi.fn() };
-    render(
-      <FrappShell>
-        <BesideProbe />
-      </FrappShell>,
-    );
-    expect(
-      screen.getByRole("region", { name: "The page" }).dataset.beside,
-    ).toBe("false");
-    ask.host = null;
-  });
+    it("gives the focus back to what opened it, and leaves it where the member put it", () => {
+      render(shell());
+      const at = (name: string) => {
+        const button = screen.getByRole("button", { name });
+        act(() => button.focus());
+        return button;
+      };
+      const opener = at("New");
+      press("New");
+      at("Close New");
+      press("Close New");
+      expect(newPane()).toBeNull();
+      expect(opener).toHaveFocus();
 
-  it("closes the panel over the page when the member moves to another page (#7997)", () => {
-    const setPanel = vi.fn();
-    ask.host = { access: "yes", panel: true, setPanel };
-    form.now = "narrow";
-    const { rerender } = render(
-      <FrappShell>
-        <section aria-label="The page" />
-      </FrappShell>,
-    );
-    expect(setPanel).not.toHaveBeenCalled();
-    address.path = "/members";
-    rerender(
-      <FrappShell>
-        <section aria-label="The page" />
-      </FrappShell>,
-    );
-    expect(setPanel).toHaveBeenCalledWith(false);
-    address.path = "/messages";
-    ask.host = null;
-    form.now = "wide";
-  });
+      press("New");
+      const ask = at("Ask");
+      press("Close New");
+      expect(ask).toHaveFocus();
+    });
 
-  it("opens New's page for a member without Frapp Intelligence", () => {
-    const setPanel = vi.fn();
-    ask.host = { access: "no", panel: false, setPanel };
-    render(
-      <FrappShell>
-        <section aria-label="The page" />
-      </FrappShell>,
-    );
-    screen.getByRole("button", { name: "New" }).click();
-    expect(setPanel).not.toHaveBeenCalled();
-    expect(
-      screen.queryByRole("region", { name: "Frapp Intelligence" }),
-    ).toBeNull();
-    ask.host = null;
+    it("opens New for a member without Frapp Intelligence too", () => {
+      ask.access = "no";
+      render(shell());
+      press("New");
+      expect(newPane()).toBeInTheDocument();
+    });
+
+    it("draws one view at a time: New takes a thread's place", () => {
+      render(shell());
+      press("Ask");
+      expect(JSON.parse(askPane()?.dataset.view ?? "")).toEqual({
+        kind: "thread",
+        key: "k1",
+      });
+      expect(screen.getByRole("button", { name: "New" })).toHaveAttribute(
+        "aria-pressed",
+        "false",
+      );
+      press("New");
+      expect(newPane()).toBeInTheDocument();
+      expect(askPane()).toBeNull();
+    });
+
+    it("stays while the page beside it changes", () => {
+      const { rerender } = render(shell());
+      press("Ask");
+      address.path = "/members";
+      rerender(shell());
+      expect(askPane()).toBeInTheDocument();
+    });
+
+    it("takes the page's room in a narrow window, the page still mounted, with the way back", () => {
+      form.now = "narrow";
+      render(shell());
+      press("Ask");
+      expect(page().parentElement).toHaveClass("fr:hidden");
+      expect(page().dataset.beside).toBe("false");
+      expect(askPane()?.dataset.back).toBe("Messages");
+    });
+
+    it("closes over the page when the member moves to another page", () => {
+      form.now = "narrow";
+      const { rerender } = render(shell());
+      press("Ask");
+      address.path = "/members";
+      rerender(shell());
+      expect(askPane()).toBeNull();
+    });
+
+    it("closes over the page when the page's own row is pressed again", () => {
+      form.now = "narrow";
+      render(shell());
+      press("Ask");
+      press("The open page's row");
+      expect(askPane()).toBeNull();
+    });
+
+    it("closes a thread for a member who no longer has it, and in another chapter", () => {
+      const { rerender } = render(shell());
+      press("Ask");
+      // A read that is out says nothing about who has it.
+      ask.access = "unknown";
+      rerender(shell());
+      expect(askPane()).toBeInTheDocument();
+      ask.access = "no";
+      rerender(shell());
+      expect(askPane()).toBeNull();
+
+      ask.access = "yes";
+      rerender(shell());
+      press("Ask");
+      ask.chapterId = "chapter-2";
+      rerender(shell());
+      expect(askPane()).toBeNull();
+    });
   });
 
   it("routes FindDialog onOpenChannel with or without messageId via chatDeepLink", () => {

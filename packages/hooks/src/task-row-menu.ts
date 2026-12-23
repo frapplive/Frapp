@@ -111,6 +111,21 @@ export function menuWithLines<K, E>(
   return entries;
 }
 
+/**
+ * Entries with a row put last before their first line, or last when they
+ * have none: "Ask Frapp Intelligence" on a page's ⋯. Null adds nothing.
+ */
+export function beforeTheLine<E>(
+  entries: readonly (E | "separator")[],
+  row: E | null,
+): (E | "separator")[] {
+  if (row === null) return [...entries];
+  const line = entries.indexOf("separator");
+  return line < 0
+    ? [...entries, row]
+    : [...entries.slice(0, line), row, ...entries.slice(line)];
+}
+
 /** One of Due date's quick days. */
 export interface TaskQuickDue {
   key: "today" | "tomorrow" | "nextWeek";

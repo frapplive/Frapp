@@ -18469,11 +18469,11 @@ export interface components {
             /** @description True when the client, with `card_shapes`, draws the cards that change an existing event (`agenda_items` and `event_change`, #7997). Without it Ask is not offered them. */
             card_edits?: boolean;
             /**
-             * @description Where the member asked from: Ask’s own screen (`ask`, the default), or `@Frapp` typed in a chat composer and answered to the asker alone (`chat_private`). It is counted and changes nothing about the answer. No door writes to a channel: this route never posts a message.
+             * @description Where the member asked from: Ask’s own screen (`ask`, the default), or `@Frapp` typed in a chat composer and answered to the asker alone (`chat_private`). It is counted and changes nothing about the answer; photos sent through `chat_private` are not read. No door writes to a channel: this route never posts a message.
              * @enum {string}
              */
             door?: "ask" | "chat_private";
-            /** @description Save this turn to the caller’s History (#7363): a new chat, named from this question, unless `conversation_id` names one. The stream then carries a `conversation` event with the chat’s id and name just before `done` or `proposal`. Only Ask’s own door saves: a question from `chat_private` is never saved. Left out, nothing is saved, which is every build from before History. */
+            /** @description Save this turn as one of the caller’s threads (#7363): a new one, named from this question, unless `conversation_id` names one. The stream then carries a `conversation` event with the thread’s id and name just before `done` or `proposal`. Either door saves; a question from `chat_private` keeps the channel in `from` as its attached record. Left out, nothing is saved, which is every build from before threads were kept and every channel question from a build before #8548. */
             save_history?: boolean;
             /**
              * Format: uuid
@@ -18532,7 +18532,7 @@ export interface components {
             created_at: string;
             /**
              * Format: date-time
-             * @description When a turn was last added or the chat was renamed.
+             * @description When a turn was last added. Opening or renaming the chat does not move it.
              */
             updated_at: string;
             /**
@@ -18577,9 +18577,9 @@ export interface components {
             } | null;
             /** @description The card the turn ended in, in place of an answer. */
             card: components["schemas"]["AskConversationCardDto"] | null;
-            /** @description The answer was taken out: it used channel messages whose author no longer shares them with AI, or, when the chat was opened, something the caller can no longer open (a channel, a message, a document, minutes, backwork, a live read their role no longer allows, or a member they have blocked). Its text is empty and it has no sources; the question and any card ids stay. A client shows `ASK_HISTORY_COPY.removedAnswer` in its place. When a check could not be read (a database error), the answer comes back the same way in that response only, and a later open may show it again. */
+            /** @description The answer was taken out: it used channel messages whose author no longer shares them with AI, or, when the chat was opened, something the caller can no longer open (a channel, a message, a document, minutes, backwork, a live read their role no longer allows, or a member they have blocked). Its text is empty and it has no sources; the question and any card ids stay. A client shows `ASK_THREADS_COPY.removedAnswer` in its place. When a check could not be read (a database error), the answer comes back the same way in that response only, and a later open may show it again. */
             removed: boolean;
-            /** @description The records attached to the question, named as they were when it was asked. Absent on turns from before attaching and on a turn whose answer was taken out. */
+            /** @description The records attached to the question, or the channel it was asked from, named as they were when it was asked. Absent on turns from before attaching, on a turn whose answer was taken out, and on a turn that ended in a card once the caller can no longer open one of them. */
             attached?: components["schemas"]["AskAttachedShownDto"][];
             /** @description Photos attached to the question (#8327), shown over it. Each link works for an hour. Absent on turns with none; a photo whose link could not be made is left out. */
             photos?: components["schemas"]["AskConversationPhotoDto"][];
@@ -18595,7 +18595,7 @@ export interface components {
             created_at: string;
             /**
              * Format: date-time
-             * @description When a turn was last added or the chat was renamed.
+             * @description When a turn was last added. Opening or renaming the chat does not move it.
              */
             updated_at: string;
             /**
@@ -18617,7 +18617,7 @@ export interface components {
             created_at: string;
             /**
              * Format: date-time
-             * @description When a turn was last added or the chat was renamed.
+             * @description When a turn was last added. Opening or renaming the chat does not move it.
              */
             updated_at: string;
             /**

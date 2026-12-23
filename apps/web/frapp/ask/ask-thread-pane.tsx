@@ -1,7 +1,5 @@
 "use client";
 
-import { AskBars, COLUMN_CLASS } from "./ask-bars";
-import { useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
@@ -16,6 +14,7 @@ import {
   useAsk,
   useAskAttachKinds,
   useAskAttachments,
+  useAskOpenedRecord,
   useAskStarter,
   useAskSuggestions,
   useMyPermissions,
@@ -23,29 +22,30 @@ import {
   useViewerUserId,
   type AskExchange,
   type AskOptions,
+  type AskThreadFrom,
+  type AskThreadPlace,
 } from "@repo/hooks";
 import {
   ASK_COPY,
-  ASK_HISTORY_COPY,
-  SHELL_WORDS,
+  ASK_THREADS_COPY,
   can,
-  type AskAttachedShown,
   type AskSuggestion,
 } from "@repo/validation";
-import { CHAT_PATH, PAGE_PATHS, shellPage } from "../shell/pages";
+import type { ShellPanelView } from "../shell/shell-panel";
 import { cn } from "../ui/cn";
 import { growField } from "../ui/grow-field";
 import { IconButton } from "../ui/icon-button";
 import { Pane, paneEdgeClass } from "../ui/pane";
-import { PaneHeader } from "../ui/pane-header";
+import { paneEscape } from "../ui/pane-escape";
+import { PaneBack, PaneHeader } from "../ui/pane-header";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonWords } from "../ui/states";
 import { S } from "../ui/symbol";
 import { AskTurn } from "./ask-answer";
-import { AskHistoryPane } from "./ask-history";
+import { ASK_COLUMN_CLASS } from "./ask-column";
 import { AskField } from "./ask-field";
-import { useAskHost } from "./ask-host";
-import { AskGreeting, AskStart } from "./ask-start";
+import { AskStart } from "./ask-start";
 import { useMeetGate } from "./meet-dialog";
-import { NewActions } from "./new-actions";
+import { FrappIntelligenceMark } from "./wordmark";
 
 /** Where this browser remembers a member has seen the first-open starter. */
 const ASK_STARTER_STORE = askStarterStore({
@@ -63,88 +63,35 @@ function offsetIn(view: HTMLElement, child: HTMLElement): number {
 }
 
 /**
- * New's page in the new app, at `/ask` (3E4, #7365; boards R10New, R11Start,
- * R11Answer, R15Ask). The sidebar's New opens it.
+ * One thread with Frapp Intelligence, beside the page (#7365, #7997, #8548;
+ * boards R11Start, R11Answer). A blank one is the start view: the greeting,
+ * the field, then what the member could ask. After its first question it is
+ * one column of turns with the field under them, named in its header by the
+ * thread's name, which is the member's own words and so never a press name.
  *
- * - A member with Frapp Intelligence gets the conversation, titled Frapp
- *   Intelligence: the start view before the first question, then one
- *   centred column of turns with the field pinned under it.
- * - A member without it (the chapter has it off, their role may not use it,
- *   a council, an officer viewing as a role) gets a page titled New with
- *   the greeting and what they can start, and no field (R15Ask, "A member
- *   without it"): nothing says what is missing.
- * - While that is not yet known, the field's place, so the page never
- *   stands empty under its title.
+ * Mounted afresh for each thread (its owner keys it): what is typed, what is
+ * attached to it and where it was scrolled are the thread's own (`useAsk`), so
+ * it opens as it was left.
  */
-export function AskPage() {
-  const router = useRouter();
-  const host = useAskHost();
-  const access = host?.access ?? "unknown";
-  const page = shellPage(PAGE_PATHS.ask);
-  const close = page.closes ? () => router.push(CHAT_PATH) : undefined;
-  if (access === "yes") return <AskConversationPane onClose={close} />;
-  return (
-    <Pane>
-      <PaneHeader
-        title={access === "no" ? SHELL_WORDS.new : page.title}
-        onClose={close}
-      />
-      {access === "no" ? <NewWithoutAssistant /> : <AskBars />}
-    </Pane>
-  );
-}
-
-/** The column every part of the page keeps to (R11Start, R11Answer). */
-
-function NewWithoutAssistant() {
-  const displayName = useViewerDisplayName();
-  return (
-    <div
-      data-scroll-gutter
-      className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:overflow-y-auto fr:px-pane-pad fr:pb-6"
-    >
-      <div className={cn(COLUMN_CLASS, "fr:flex fr:flex-col fr:gap-5")}>
-        <AskGreeting displayName={displayName} />
-        <NewActions />
-      </div>
-    </div>
-  );
-}
-
-/** The conversation docked beside a page (`./ask-panel.tsx`). */
-export interface AskPanelProps {
-  /** The record the page beside has open: the field's first chip. */
-  opened: AskAttachedShown | null;
-  /** Opens the same thread as `/ask`. */
-  onFullPage: () => void;
+export function AskThreadPane({
+  view,
+  beside,
+  back,
+  onAllThreads,
+  onNew,
+  onClose,
+}: {
+  view: Extract<ShellPanelView, { kind: "thread" }>;
+  /** The record the page beside has open: the first chip of a thread started from none, unless Search started it. */
+  beside: AskThreadFrom | null;
   /** In a window too narrow for both: back to the page, in place of close. */
   back: { to: string; onBack: () => void } | null;
-}
-
-export function AskConversationPane({
-  onClose,
-  panel,
-}: {
-  onClose?: () => void;
-  /** Set when the conversation is docked beside a page, not its own page. */
-  panel?: AskPanelProps;
+  onAllThreads: () => void;
+  onNew: () => void;
+  onClose: () => void;
 }) {
-  const host = useAskHost();
-  const {
-    exchanges,
-    working,
-    ask,
-    retry,
-    reset,
-    setProposal,
-    resolveProposal,
-    resolveCard,
-    conversationId,
-    open,
-  } = useAsk();
-  // History is its own view on this page (R11History), not a route: the
-  // conversation and the draft stay as they were behind it.
-  const [view, setView] = useState<"chat" | "history">("chat");
+  const thread = useAsk(view.key);
+  const { exchanges, working, reading } = thread;
   const { ensureConsent, consentDialog } = useMeetGate();
   // A request comes back as a card (`./ask-card`, 3E6). No request for a
   // member without `ai:act`: the server would answer 403. Which actions the
@@ -155,45 +102,39 @@ export function AskConversationPane({
   const canAct = acts !== null && acts.length > 0;
   const { suggestions } = useAskSuggestions({ enabled: true });
   const displayName = useViewerDisplayName();
+  const starting = reading === "ready" && exchanges.length === 0;
   const opening = useAskStarter({
     userId: useViewerUserId(),
     open: true,
-    empty: exchanges.length === 0,
+    empty: starting,
     canAct,
     store: ASK_STARTER_STORE,
   });
-  // What is typed survives following a source away and coming back.
-  const [draft, setDraftState] = useState(() => host?.keptDraft() ?? "");
+  const [draft, setDraftState] = useState(() => thread.draft());
   const setDraft = (text: string) => {
     setDraftState(text);
-    host?.keepDraft(text);
+    thread.keepDraft(text);
   };
+  const pane = useRef<HTMLElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
-  // Words handed over while the page is already open (Find, #7427) go into
-  // the field too; a hand-off from before it opened is already in `draft`.
-  const handed = host?.handed ?? null;
-  const seenHandOff = useRef(handed?.count ?? 0);
-  useEffect(() => {
-    if (!handed || handed.count === seenHandOff.current) return;
-    seenHandOff.current = handed.count;
-    setDraftState(handed.text);
-    setView("chat");
-  }, [handed]);
-  const starting = exchanges.length === 0;
-  // The page beside the panel rides along with each question until its X
-  // takes it off; the plus adds more (`useAskAttachments`).
-  const attach = useAskAttachments(panel?.opened ?? null);
+  // The record rides along with each question until its X takes it off; the
+  // plus adds more (`useAskAttachments`).
+  const attach = useAskAttachments(
+    useAskOpenedRecord(thread.from ?? (thread.searched ? null : beside)),
+    thread.field,
+  );
   const attachKinds = useAskAttachKinds();
   // Beside the page it is a side pane; over it, in a window too narrow for
   // both, it takes the page's room as any pane with a back arrow does.
-  const paneWidth = panel && !panel.back ? "side" : "fill";
+  const paneWidth = back ? "fill" : "side";
 
-  // The field takes the focus when the page opens, follows the field when
-  // it moves between the start view and the foot of the thread, and comes
-  // back to it from History.
+  // The field takes the focus each time the thread is opened, and again when
+  // it moves between the start view and the foot. A thread that is gone has
+  // none, so the pane takes it and Escape still closes it.
+  const gone = reading === "gone";
   useEffect(() => {
-    if (view === "chat") field.current?.focus({ preventScroll: true });
-  }, [starting, view]);
+    (field.current ?? pane.current)?.focus({ preventScroll: true });
+  }, [starting, gone, view]);
 
   // The field grows with what is typed.
   useLayoutEffect(() => {
@@ -208,70 +149,50 @@ export function AskConversationPane({
     attached: attach.chips,
     photos: attach.photos.ready(),
     gate: ensureConsent,
-    // Ask's own page keeps its conversation in History (#7369).
     save: true,
   });
+  const held = working || reading !== "ready" || attach.photos.unmet !== null;
 
   function send() {
-    if (!draft.trim() || working || attach.photos.unmet) return;
+    if (!draft.trim() || held) return;
     const text = draft;
     const sending = options();
     setDraft("");
     attach.sent();
-    void ask(text, sending);
+    void thread.ask(text, sending);
   }
 
   function pick(suggestion: AskSuggestion) {
     // A photo still going up would be dropped by the send.
-    if (working || attach.photos.unmet) return;
+    if (held) return;
     // A question can name a record someone else wrote, so it is sent as a
     // suggestion; the one request holds none and goes like typed words.
     const sending = { ...options(), suggested: !suggestion.request };
     attach.sent();
-    void ask(suggestion.text, sending);
+    void thread.ask(suggestion.text, sending);
   }
 
   const { attachView, attachThread, attachNewest, unpin, scrolled } =
-    useFollowNewest(exchanges);
-
-  const startNew = () => {
-    reset();
-    setView("chat");
-    field.current?.focus({ preventScroll: true });
-  };
-
-  if (view === "history") {
-    return (
-      <>
-        <AskHistoryPane
-          currentId={conversationId}
-          onBack={() => setView("chat")}
-          onNew={startNew}
-          onOpen={(chat) => {
-            open(chat);
-            setView("chat");
-          }}
-          onCurrentDeleted={reset}
-          onClose={onClose}
-          width={paneWidth}
-          compact={!!panel}
-        />
-        {consentDialog}
-      </>
-    );
-  }
+    useFollowNewest(exchanges, thread);
 
   const fieldBlock = (
-    <div className={cn(COLUMN_CLASS, "fr:flex fr:flex-col fr:gap-2")}>
+    <div className={cn(ASK_COLUMN_CLASS, "fr:flex fr:flex-col fr:gap-2")}>
       <AskField
         field={field}
         value={draft}
         onChange={setDraft}
         onSend={send}
-        // Only a question still being answered holds Send. An allowance
-        // used is the server's to say each time, so Send never waits on a
-        // stale one after it is back (R15Ask greys it; see the PR).
-        unmet={working ? ASK_COPY.still_answering_word : null}
+        // A question still being answered holds Send, and so does a thread
+        // whose turns aren't here yet. An allowance used is the server's to
+        // say each time, so Send never waits on a stale one after it is back
+        // (R15Ask greys it; see the PR).
+        unmet={
+          working
+            ? ASK_COPY.still_answering_word
+            : reading === "ready"
+              ? null
+              : ""
+        }
         tall={starting}
         attach={attach}
         attachKinds={attachKinds}
@@ -280,34 +201,31 @@ export function AskConversationPane({
   );
 
   return (
-    <Pane width={paneWidth}>
+    <Pane
+      ref={pane}
+      width={paneWidth}
+      tabIndex={-1}
+      aria-label={ASK_COPY.name}
+      className="fr:outline-none"
+      onKeyDown={paneEscape(onClose)}
+    >
       <PaneHeader
-        // The panel's header is a side pane's, so the name keeps its letters.
-        compact={!!panel}
+        compact
+        stacked
         title={ASK_COPY.name}
-        {...(panel?.back ? { back: panel.back } : {})}
+        titleMark={<FrappIntelligenceMark size="title" />}
+        meta={thread.title ?? undefined}
+        lead={back ? <PaneBack {...back} /> : undefined}
         action={
           <>
-            <IconButton
-              label={ASK_HISTORY_COPY.title}
-              onClick={() => setView("history")}
-            >
+            <IconButton label={ASK_THREADS_COPY.title} onClick={onAllThreads}>
               <S.history aria-hidden="true" />
             </IconButton>
             {/* Nothing to start over from before the first question (R11Start). */}
-            {starting ? null : (
-              <IconButton label={ASK_COPY.new_conversation} onClick={startNew}>
-                <S.compose aria-hidden="true" />
-              </IconButton>
-            )}
-            {panel ? (
-              <IconButton label={ASK_COPY.full_page} onClick={panel.onFullPage}>
-                <S.expandPane aria-hidden="true" />
-              </IconButton>
-            ) : null}
+            {starting ? null : <NewThreadButton onClick={onNew} />}
           </>
         }
-        onClose={onClose}
+        onClose={back ? undefined : onClose}
       />
       <div
         ref={attachView}
@@ -323,8 +241,22 @@ export function AskConversationPane({
           paneEdgeClass(paneWidth),
         )}
       >
-        {starting ? (
-          <div className={COLUMN_CLASS}>
+        {reading === "loading" ? (
+          <ThreadBars />
+        ) : reading === "failed" ? (
+          <div className={cn(ASK_COLUMN_CLASS, "fr:pt-2")}>
+            <ErrorCard
+              title={ASK_THREADS_COPY.openFailed}
+              onRetry={thread.readAgain}
+              retryLabel={ASK_THREADS_COPY.tryAgain}
+            />
+          </div>
+        ) : gone ? (
+          <EmptyLine className={ASK_COLUMN_CLASS}>
+            {ASK_THREADS_COPY.gone}
+          </EmptyLine>
+        ) : starting ? (
+          <div className={ASK_COLUMN_CLASS}>
             <AskStart
               displayName={displayName}
               mode={opening.mode}
@@ -334,13 +266,15 @@ export function AskConversationPane({
               onPick={pick}
             >
               {fieldBlock}
-              <NewActions />
             </AskStart>
           </div>
         ) : (
           <div
             ref={attachThread}
-            className={cn(COLUMN_CLASS, "fr:flex fr:flex-col fr:gap-8 fr:pt-2")}
+            className={cn(
+              ASK_COLUMN_CLASS,
+              "fr:flex fr:flex-col fr:gap-8 fr:pt-2",
+            )}
           >
             {exchanges.map((exchange, index) => {
               const newest = index === exchanges.length - 1;
@@ -352,13 +286,18 @@ export function AskConversationPane({
                 >
                   <AskTurn
                     exchange={exchange}
-                    cards={{ setProposal, resolveProposal, resolveCard }}
+                    cards={thread}
                     busy={working && exchange.phase !== "working"}
-                    onRetry={() => void retry(exchange.id, options())}
+                    onRetry={() => void thread.retry(exchange.id, options())}
                     onThinkHarder={() =>
-                      void retry(exchange.id, { ...options(), effort: "more" })
+                      void thread.retry(exchange.id, {
+                        ...options(),
+                        effort: "more",
+                      })
                     }
-                    onAnswerConsent={() => void retry(exchange.id, options())}
+                    onAnswerConsent={() =>
+                      void thread.retry(exchange.id, options())
+                    }
                   />
                 </div>
               );
@@ -366,7 +305,7 @@ export function AskConversationPane({
           </div>
         )}
       </div>
-      {starting ? null : (
+      {starting || gone ? null : (
         <div
           className={cn(
             "fr:shrink-0 fr:pt-2 fr:pb-5",
@@ -381,6 +320,32 @@ export function AskConversationPane({
   );
 }
 
+/** New thread, the same quiet button wherever threads are shown. */
+export function NewThreadButton({ onClick }: { onClick: () => void }) {
+  return (
+    <IconButton label={ASK_COPY.new_thread} onClick={onClick}>
+      <S.compose aria-hidden="true" />
+    </IconButton>
+  );
+}
+
+/** A kept thread while it is read: a question, and the answer under it. */
+function ThreadBars() {
+  return (
+    <Skeleton
+      label="Loading this thread"
+      className={cn(ASK_COLUMN_CLASS, "fr:flex fr:flex-col fr:gap-3 fr:pt-2")}
+    >
+      <div className="fr:h-control fr:w-3/5 fr:self-end fr:rounded-group fr:bg-raised" />
+      <div>
+        <SkeletonWords width="full" />
+        <SkeletonWords width="long" />
+        <SkeletonWords width="medium" />
+      </div>
+    </Skeleton>
+  );
+}
+
 /**
  * Where the thread's view sits: a new question is scrolled to only as far
  * as the thread's own words reach, so while there is room below, nothing
@@ -392,8 +357,20 @@ export function AskConversationPane({
  * the question reaches the top. Scrolling up (wheel, touch, keys, the
  * scrollbar) lets go, so the line being read never moves; a new question
  * takes hold again.
+ *
+ * A thread opened again while the app runs is where it was left: at the
+ * line it was scrolled to, or still following the newest.
  */
-function useFollowNewest(exchanges: readonly AskExchange[]) {
+function useFollowNewest(
+  exchanges: readonly AskExchange[],
+  {
+    place,
+    keepPlace,
+  }: {
+    place: () => AskThreadPlace | null;
+    keepPlace: (place: AskThreadPlace) => void;
+  },
+) {
   const view = useRef<HTMLDivElement | null>(null);
   const [viewNode, setViewNode] = useState<HTMLDivElement | null>(null);
   const [threadNode, setThreadNode] = useState<HTMLDivElement | null>(null);
@@ -432,13 +409,18 @@ function useFollowNewest(exchanges: readonly AskExchange[]) {
     return () => observer.disconnect();
   }, [viewNode, threadNode, settle]);
 
-  // A new question takes hold again and goes to the top of the view.
+  // A new question takes hold again and goes to the top of the view. The
+  // first turns drawn are the thread opening, so they go to where it was.
   const lastId = exchanges.at(-1)?.id ?? null;
+  const opened = useRef(false);
   useLayoutEffect(() => {
     if (lastId === null) return;
-    pinned.current = true;
+    const left = opened.current ? null : place();
+    opened.current = true;
+    pinned.current = left?.atEnd ?? true;
+    if (left && !left.atEnd && view.current) view.current.scrollTop = left.top;
     settle();
-  }, [lastId, settle]);
+  }, [lastId, place, settle]);
 
   const unpin = useCallback(() => {
     pinned.current = false;
@@ -449,7 +431,10 @@ function useFollowNewest(exchanges: readonly AskExchange[]) {
     // A move up is the member's: ours only ever go down to the newest words.
     if (element.scrollTop < lastTop.current - 1) pinned.current = false;
     lastTop.current = element.scrollTop;
-  }, []);
+    if (newest.current) {
+      keepPlace({ top: element.scrollTop, atEnd: pinned.current });
+    }
+  }, [keepPlace]);
 
   return {
     attachView,

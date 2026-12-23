@@ -6,6 +6,7 @@ import {
   type PhoneSettingsPage,
 } from "@repo/validation";
 import { MODULE_SETTINGS } from "./module-settings";
+import { INTELLIGENCE_PAGE_WORDS } from "./settings-user-pages";
 
 /**
  * Settings search: one list of every setting a member can change or, in
@@ -1550,15 +1551,22 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
     phone: { screen: "/preferences", page: "ai", anchor: "ai" },
   },
   {
-    // Delete your History (R15Settings, Paul's pick of November 30): only
+    // Delete your threads (R15Settings, Paul's pick of November 30): only
     // the new Settings has it (`newSettingsOnly`), so today's search never
     // sends anyone to a page without it.
     id: "delete-history",
-    label: "Delete your History",
+    label: INTELLIGENCE_PAGE_WORDS.deleteHistory,
     area: "personal",
     section: "Frapp Intelligence",
     home: { page: "intelligence" },
-    keywords: ["ask history", "clear chats", "delete chats", "ai history"],
+    keywords: [
+      "delete threads",
+      "clear threads",
+      "ask history",
+      "clear chats",
+      "delete chats",
+      "ai history",
+    ],
     needsAi: true,
     newSettingsOnly: true,
     web: { page: "ai", anchor: "ai" },

@@ -14,8 +14,8 @@ import {
  * action opens is `components/quick-actions/quick-actions-host.tsx`.
  *
  * The actions, their order, their words and who may use each are the app's
- * New list (`@repo/validation` `sections.ts`, #5943), which web's New page
- * reads too (#5946).
+ * New list (`@repo/validation` `sections.ts`, #5943), which web's New reads
+ * too (#5946).
  */
 export type QuickActionKey = NewActionKey;
 
@@ -40,8 +40,7 @@ export type QuickActionAccess = NewActionAccess;
 
 /**
  * The actions this member can use in this chapter: the app's one rule
- * (`availableNewActions` in `@repo/validation`), which web's New page reads
- * too, so the two never offer different things to the same member.
+ * (`availableNewActions` in `@repo/validation`), which web's New reads too, so the two never offer different things to the same member.
  */
 export function availableQuickActions(
   access: QuickActionAccess,

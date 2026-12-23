@@ -56,10 +56,10 @@ Treat the output as the stored text it is: don't paste it into an issue, a PR, S
 
 ## Ask History
 
-A member's own chats with Frapp (#7363, #7364; the rules are [`ai.md` § Stored AI text](../../spec/behavior/ai.md#stored-ai-text)) live in `ai_ask_conversations` and `ai_ask_conversation_turns` (`20261208180921_ask_conversations.sql`), sealed with `AI_STORED_TEXT_KEY` and bound to the member, so a row moved to another member does not open. Unlike reports, this one is the member's and not the team's: only the member reads it, through `GET /v1/ai/ask/conversations`, and there is no reader script and no team process for opening it. Don't write one. A question about a member's chat is answered by the member, or by Report this on the answer, which keeps its own copy as above.
+The code's name for a member's own threads with Frapp, the ones asked from a channel included (#7363, #7364; the rules are [`ai.md` § Stored AI text](../../spec/behavior/ai.md#stored-ai-text)), which live in `ai_ask_conversations` and `ai_ask_conversation_turns` (`20261208180921_ask_conversations.sql`), sealed with `AI_STORED_TEXT_KEY` and bound to the member, so a row moved to another member does not open. Unlike reports, this one is the member's and not the team's: only the member reads it, through `GET /v1/ai/ask/conversations`, and there is no reader script and no team process for opening it. Don't write one. A question about a member's chat is answered by the member, or by Report this on the answer, which keeps its own copy as above.
 
 What an operator may need:
 
-- **Without the key nothing is saved**: the stream sends no `conversation` event and History stays empty. Whether production has one is in Infisical (`AI_STORED_TEXT_KEY`, environment `prod`).
+- **Without the key nothing is saved**: the stream sends no `conversation` event, and a thread lasts only until the app restarts. Whether production has one is in Infisical (`AI_STORED_TEXT_KEY`, environment `prod`).
 - **How many chats there are, and how old**: `select count(*), min(last_opened_at) from ai_ask_conversations;`. Nothing older than 90 days should be there for more than an hour: the `AskHistorySweepService` cron (hourly, whether or not the server has AI) deletes it, and reads stop serving a chat at the 90-day mark whether or not it ran.
 - **Answers taken out for chat consent**: the same sweep checks every turn's `chat_author_ids` against who shares chat with AI in that chapter and takes out each answer that read anyone who no longer does. A No on the AI sheet does it at once.

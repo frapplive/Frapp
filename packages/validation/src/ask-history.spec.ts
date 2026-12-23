@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ASK_HISTORY_TITLE_MAX_LENGTH,
-  ASK_HISTORY_COPY,
+  ASK_THREADS_COPY,
   AskStreamEventSchema,
   askHistoryMadeKind,
   askHistoryTitle,
@@ -72,8 +72,8 @@ describe("History's rows (#7369)", () => {
   });
 
   it("counts questions in the row's words", () => {
-    expect(ASK_HISTORY_COPY.rowMeta("9:34 PM", 1)).toBe("9:34 PM · 1 question");
-    expect(ASK_HISTORY_COPY.rowMeta("9:34 PM", 6)).toBe(
+    expect(ASK_THREADS_COPY.rowMeta("9:34 PM", 1)).toBe("9:34 PM · 1 question");
+    expect(ASK_THREADS_COPY.rowMeta("9:34 PM", 6)).toBe(
       "9:34 PM · 6 questions",
     );
   });

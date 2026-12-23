@@ -21,11 +21,12 @@ export type { HomeHeights, HomePart };
 
 /**
  * The places of the sections over the channel list, on both apps: Setup, Now
- * or Up next, and Needs you. Each answers in its own time, and one that
- * landed used to push the channels down under a member's pointer. So a
- * device remembers how tall each was last time, and holds that height while
- * the section's reads are out. A device that remembers none, on a first
- * visit, draws the sections and the channels together instead.
+ * or Up next, Needs you, and Frapp Intelligence with the member's latest
+ * threads (#8548). Each answers in its own time, and one that landed used to
+ * push the channels down under a member's pointer. So a device remembers how
+ * tall each was last time, and holds that height while the section's reads
+ * are out. A device that remembers none, on a first visit, draws the
+ * sections and the channels together instead.
  *
  * While you were away isn't one: it comes with the member's return, never
  * with the page.

@@ -34,6 +34,7 @@ import {
   minutesTabAddressValue,
 } from "@repo/validation";
 import { replaceAddress } from "@/lib/address/address";
+import { useAskAboutRow } from "../ask/ask-from";
 import {
   PANEL_MARK,
   usePanelBack,
@@ -235,6 +236,9 @@ export function EventPage({
     }
   }, [wantsAttend]);
 
+  // Ask with this event attached (#8548), before the deletes.
+  const askRow = useAskAboutRow("event", eventId);
+
   const title = page.status === "ready" ? page.event.name : calendar.title;
   if (changing) {
     return (
@@ -270,7 +274,9 @@ export function EventPage({
         without: draft ? ["edit"] : [],
       })
     : { rows: [], last: [] };
-  const minutesRows: MenuEntry[] = minutesParts.rows;
+  const minutesRows: MenuEntry[] = askRow
+    ? [...minutesParts.rows, askRow]
+    : minutesParts.rows;
   // The event's Edit, its whole form, is the ⋯'s first row: the name,
   // when, where and details change in place on the page itself (Paul,
   // 2026-12-16), so the rest is a rare action, never a loud button.

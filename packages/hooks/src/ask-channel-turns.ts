@@ -18,6 +18,7 @@ import {
   type AskAnswer,
   type MentionPick,
 } from "@repo/validation";
+import { useAskThreadsHeld } from "./ask-threads";
 import {
   askChannelPostOffer,
   useAskPostFlow,
@@ -25,28 +26,33 @@ import {
 } from "./use-ask-post";
 import {
   askTurnsInChannel,
-  useAsk,
-  type AskConversation,
   type AskExchange,
   type AskOptions,
+  type AskTurnActions,
 } from "./use-ask";
 import { useMyPermissions } from "./use-user";
 
 /**
- * The turns of the one Ask conversation a channel draws (#4713, #7370),
- * shared by the new web and phone chats so neither copies the other.
+ * The questions a member asked `@Frapp` from a channel, as that channel draws
+ * them (#4713, #7370), shared by the new web and phone chats so neither
+ * copies the other.
  *
- * The conversation changes with every piece of an answer that arrives, from
- * any door. A channel must not redraw for each one: it reads which turns are
- * in it and where (`useChannelAskPlaces`), which a streamed answer does not
- * change, and each turn's row reads its own turn (`useAskTurnIn`). The turns
- * sit in a small store outside React's render path for that.
+ * Each channel's questions are one thread of the member's (#8548; Paul,
+ * 2026-12-22: "keep building on it"): the next one goes into the thread
+ * holding the newest answer still shown there, and one channel's never
+ * carries another's (`forChannel`, `ask-thread-store.ts`).
+ *
+ * The turns change with every piece of an answer that arrives. A channel must
+ * not redraw for each one: it reads which turns are in it and where
+ * (`useChannelAskPlaces`), which a streamed answer does not change, and each
+ * turn's row reads its own turn (`useAskTurnIn`). The turns sit in a small
+ * store outside React's render path for that.
  */
 
 /** A turn as a channel places it: which one, and where it was asked. */
 export type AskChannelPlace = Pick<AskExchange, "id" | "origin">;
 
-/** The conversation's turns, outside React's render path. */
+/** The turns asked from channels, outside React's render path. */
 export interface AskTurnsStore {
   subscribe: (listener: () => void) => () => void;
   get: () => readonly AskExchange[];
@@ -120,7 +126,7 @@ export function useChannelAskPlaces(
   );
 }
 
-/** One turn of the conversation, redrawn as its answer arrives. */
+/** One turn, redrawn as its answer arrives. */
 export function useAskTurnIn(
   store: AskTurnsStore | null,
   id: string | null,
@@ -153,7 +159,7 @@ const NOTHING_TO_POST: Pick<AskAnswer, "report_receipt" | "read_chat"> = {
  * is one, and the composer's Send posts it (`flow.confirm`). One answer
  * waits at a time: staging another drops the first. A check that fails puts
  * the action back with why (`askTurnPostState`). Once posted, the turn is
- * taken out of the channel (it stays in Ask) and `posted` counts up.
+ * taken out of the channel (it stays in its thread) and `posted` counts up.
  *
  * The same object comes back while nothing about the post changes, so a
  * turn's row reading it doesn't redraw as the member types.
@@ -177,7 +183,7 @@ export function useAskPostStage({
 }: {
   channelId: string;
   store: AskTurnsStore | null;
-  /** Takes a turn out of the channel (`useAsk().dismissFromChannel`). */
+  /** Takes a turn out of the channel (`ChannelAskCore.conversation`). */
   dismiss: (turnId: string) => void;
 }): AskPostStage {
   // A new object each time a turn is staged, so staging the same turn again
@@ -437,24 +443,31 @@ export function useAskPostInComposer({
  * the rows reading its turn, never the conversation around them.
  */
 export interface ChannelAskCore {
-  /** A question is being answered: a second one waits its turn. */
-  busy: boolean;
-  /** Ask from `channelId`'s composer; `after` is its newest message's key. */
-  send: (channelId: string, question: string, after: string | null) => void;
+  /**
+   * The channels whose last question is still being answered: a second one
+   * there waits its turn. Another channel's does not.
+   */
+  busyChannels: ReadonlySet<string>;
+  /** Asks from a channel's composer, in that channel's thread. */
+  send: (ask: {
+    channelId: string;
+    /** For the chip the turn carries; null in a direct conversation. */
+    channelName: string | null;
+    question: string;
+    /** The key of the channel's newest message. */
+    after: string | null;
+  }) => void;
   /** `harder` asks it again with more effort: Think harder. */
   retry: (id: string, harder?: boolean) => void;
-  conversation: Pick<
-    AskConversation,
-    "setProposal" | "resolveProposal" | "resolveCard" | "dismissFromChannel"
-  >;
+  conversation: AskTurnActions;
 }
 
 /**
- * The one place both trees' bridges read the conversation from. `enabled`
- * is whether this member has Ask: without it the store holds no turns and
- * `core` is null. `gate` is the tree's consent prompt (Meet Frapp
- * Intelligence). A question from a channel never carries the saved line,
- * so the server keeps nothing from it.
+ * The one place both trees' bridges ask and read a channel's questions from.
+ * `enabled` is whether this member has Ask: without it the store holds no
+ * turns and `core` is null. `gate` is the tree's consent prompt (Meet Frapp
+ * Intelligence). Each question is kept in the member's threads (#8548), for
+ * them alone: nothing about it is sent to the channel.
  */
 export function useChannelAskCore({
   enabled,
@@ -463,33 +476,42 @@ export function useChannelAskCore({
   enabled: boolean;
   gate: () => Promise<boolean>;
 }): { store: AskTurnsStore; core: ChannelAskCore | null } {
-  const {
-    exchanges,
-    working,
-    ask,
-    retry,
-    setProposal,
-    resolveProposal,
-    resolveCard,
-    dismissFromChannel,
-  } = useAsk();
+  const { store: threads, ask, retry, actions } = useAskThreadsHeld();
   const permissions = useMyPermissions().data?.permissions;
   const mayAct = !!permissions && can("ai:act", permissions);
   const [store] = useState(createAskTurnsStore);
-  // Before paint, so a question's row is there in the frame its words leave
-  // the composer.
+  // Straight from one store to the other, so an answer streaming in never
+  // renders the bridge this is called from; before paint, so a question's
+  // row is there in the frame its words leave the composer.
   useLayoutEffect(() => {
-    store.set(enabled ? exchanges : NO_ASK_TURNS);
-  }, [store, enabled, exchanges]);
+    const copy = () =>
+      store.set(enabled ? threads.channelTurns() : NO_ASK_TURNS);
+    copy();
+    return threads.subscribe(copy);
+  }, [store, enabled, threads]);
+  const busyChannels = useSyncExternalStore(
+    threads.subscribe,
+    threads.busyChannels,
+    threads.busyChannels,
+  );
   const options = useCallback(
-    (): AskOptions => ({ actions: mayAct, gate }),
+    (): AskOptions => ({ actions: mayAct, gate, save: true }),
     [mayAct, gate],
   );
-  const send = useCallback(
-    (channelId: string, question: string, after: string | null) => {
-      void ask(question, { ...options(), channelId, afterMessage: after });
+  const send = useCallback<ChannelAskCore["send"]>(
+    ({ channelId, channelName, question, after }) => {
+      const thread = threads.forChannel(
+        channelId,
+        channelName ? { kind: "channel", id: channelId } : null,
+      );
+      void ask(thread, question, {
+        ...options(),
+        channelId,
+        channelName,
+        afterMessage: after,
+      });
     },
-    [ask, options],
+    [threads, ask, options],
   );
   const retryTurn = useCallback(
     (id: string, harder?: boolean) =>
@@ -499,28 +521,9 @@ export function useChannelAskCore({
   const core = useMemo<ChannelAskCore | null>(
     () =>
       enabled
-        ? {
-            busy: working,
-            send,
-            retry: retryTurn,
-            conversation: {
-              setProposal,
-              resolveProposal,
-              resolveCard,
-              dismissFromChannel,
-            },
-          }
+        ? { busyChannels, send, retry: retryTurn, conversation: actions }
         : null,
-    [
-      enabled,
-      working,
-      send,
-      retryTurn,
-      setProposal,
-      resolveProposal,
-      resolveCard,
-      dismissFromChannel,
-    ],
+    [enabled, busyChannels, send, retryTurn, actions],
   );
   return { store, core };
 }

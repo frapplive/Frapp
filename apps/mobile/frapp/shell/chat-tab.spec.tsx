@@ -66,6 +66,11 @@ vi.mock("@repo/hooks", async (importOriginal) => {
       remind: vi.fn(),
     }),
     useNowDate: () => now,
+    useAskThreads: () => ({ startThread: vi.fn(), openThread: vi.fn() }),
+    useAskThreadRows: () => ({
+      rows: askRows.rows,
+      reads: "in",
+    }),
   };
 });
 vi.mock("@repo/hooks/shell-look", async (original) => {
@@ -95,6 +100,15 @@ vi.mock("@/frapp/chat/channel-row-menu", () => ({
   }),
 }));
 
+const askRows = vi.hoisted(() => ({
+  access: "no" as "yes" | "no",
+  rows: [] as { key: string; title: string }[],
+}));
+vi.mock("../ask/ask-access", () => ({
+  useMayAsk: () => askRows.access,
+  useMayAskReads: () => "in",
+}));
+
 const reminder = vi.hoisted(() => ({
   show: false,
   action: "ask" as const,
@@ -111,6 +125,7 @@ import { ChatTab } from "@/frapp/shell/chat-tab";
 import { claimLaunchJump } from "@/lib/chat/last-channel";
 import { FrappUi } from "@/frapp/ui/provider";
 import { chatList, resetChatList } from "@/test/chat-list-fakes";
+import { screenText } from "@/test/screen-text";
 import { expectSettles } from "@/test/settles";
 
 const home = (
@@ -123,6 +138,42 @@ describe("Chat home, drawn with its real channel list", () => {
   beforeEach(() => {
     resetChatList();
     reminder.show = false;
+    askRows.access = "no";
+    askRows.rows = [];
+  });
+
+  it("draws Frapp Intelligence and its threads last over the channels, under Needs you (#8548)", async () => {
+    claimLaunchJump();
+    askRows.access = "yes";
+    askRows.rows = [
+      { key: "t2", title: "formal dates" },
+      { key: "t1", title: "the van" },
+    ];
+    chatList.needsYou = {
+      rows: [
+        {
+          kind: "task",
+          key: "task:t",
+          taskId: "t",
+          title: "Book the bus",
+          detail: "Due today",
+          day: "Today",
+          late: false,
+        },
+      ],
+      reminders: [],
+    };
+    let tree: ReactTestRenderer | undefined;
+    await act(async () => {
+      tree = create(home);
+    });
+    const said = screenText(tree!);
+    const order = ["Book the bus", "Frapp", "formal dates", "general"].map(
+      (words) => said.indexOf(words),
+    );
+    expect(order.every((at) => at > -1)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    act(() => tree!.unmount());
   });
 
   it("carries a council's approval (#8756)", async () => {
