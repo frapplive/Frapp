@@ -95,8 +95,10 @@ on:
       restore_production:
         description: >-
           After production's dump, load it into a throwaway database on the
-          runner and compare every table's row count with the dump. It reads
-          the bucket and writes nothing outside the runner.
+          runner and compare every table's row count with the dump, then read
+          every file back from the mirror, compare it with what Storage
+          recorded, and put a sample into the throwaway stack. It writes
+          nothing outside the runner.
         type: boolean
         default: false
 
@@ -269,15 +271,16 @@ jobs:
         if: steps.storage.outputs.behind == 'true'
         run: echo "::warning::The production Storage mirror is behind and catching up; the next run carries on. frapp-internal/database/backup-job-failed.mdx."
 
-  # The proof that the dump above can be restored (#8663), when a dispatch asks
-  # for it. It loads real members' data on the runner and nowhere else, and
+  # The proof that both backups above can be restored (#8663, #7643), when a
+  # dispatch asks for it. It loads real members' data on the runner and nowhere else, and
   # scripts/ci/restore-newest-backup.mjs prints totals only: these logs are public.
   restore-production:
-    needs: backup-production
-    if: inputs.restore_production == true
+    needs: [backup-production, backup-production-storage]
+    # The mirror's failure must not skip the database's proof; it reds the run by itself.
+    if: ${{ !cancelled() && inputs.restore_production == true && needs.backup-production.result == 'success' }}
     runs-on: ubuntu-latest
     environment: production-backup
-    timeout-minutes: 30
+    timeout-minutes: 150
 
     steps:
       - name: Checkout
@@ -330,6 +333,10 @@ jobs:
         env:
           LABEL: ${{ steps.dump.outputs.label }}
         run: node scripts/ci/restore-newest-backup.mjs restore "$RUNNER_TEMP/dump"
+
+      # The injected SUPABASE_* names are production's, which this only reads.
+      - name: Read every file back and restore a sample
+        run: node scripts/ci/restore-newest-backup.mjs files production
 
       - name: Remove the dump
         if: always()
