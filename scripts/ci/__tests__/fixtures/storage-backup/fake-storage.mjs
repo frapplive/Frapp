@@ -14,6 +14,8 @@
 //            `bytes`: a transient Storage error the backup retries (#3099);
 //   { bytes, slow } -- its download takes `slow` milliseconds (a real wait),
 //            so a short budget runs out with transfers in flight.
+// FAKE_LISTING_503S=n makes the bucket list, and the listing of each bucket,
+// answer 503 the first n times.
 // The backup waits between retries (TRANSFER_RETRY_DELAYS_MS); this preload
 // cuts every timer to zero so a test of a 500 doesn't spend 12 seconds waiting.
 // "Not found" is HTTP 400 with "404" only in the body, as storage-api answers
@@ -35,9 +37,15 @@ const notFound = () => ({
   arrayBuffer: async () => Buffer.from(""),
 });
 
+const listing503s = new Map();
+
 globalThis.fetch = async (url, init = {}) => {
   const { pathname } = new URL(url);
   const json = (body) => ({ ok: true, status: 200, json: async () => body });
+  if (/^\/storage\/v1\/(bucket$|object\/list\/)/.test(pathname) && (listing503s.get(pathname) ?? 0) < Number(process.env.FAKE_LISTING_503S ?? 0)) {
+    listing503s.set(pathname, (listing503s.get(pathname) ?? 0) + 1);
+    return { ok: false, status: 503, json: async () => ({}) };
+  }
   if (pathname === "/storage/v1/bucket") return json(Object.keys(state).map((name) => ({ name })));
 
   let match = pathname.match(/^\/storage\/v1\/object\/list\/([^/]+)$/);

@@ -38,6 +38,14 @@ const state = vi.hoisted(() => ({
   scrolledTo: [] as unknown[],
 }));
 
+vi.mock("@repo/hooks/place-reads", () => ({
+  useWarmPlace: () => () => {},
+  useWarmRecord: () => () => {},
+}));
+vi.mock("@repo/hooks/shell-look", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useShellLook: () => ({ access: { permissions: state.permissions } }),
+}));
 vi.mock("@repo/hooks/use-task-nudges", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-task-nudges")>()),
   useNudgeTask: () => ({ mutate: state.nudge, isPending: false }),
@@ -137,22 +145,46 @@ vi.mock("@repo/hooks/use-task-row-menu", async (importOriginal) => {
       },
   };
 });
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
+vi.mock("@repo/hooks/use-events", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-events")>()),
   useDeleteEvent: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+vi.mock("@repo/hooks/use-tasks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-tasks")>()),
   useConfirmTask: () => ({ mutate: vi.fn(), isPending: false }),
-  useReleaseTask: () => ({ mutate: vi.fn(), isPending: false }),
   useDeleteTask: () => ({ mutate: vi.fn(), isPending: false }),
   useTasks: () => ({ data: [] }),
   useUpdateTask: () => ({ mutate: state.updateTask, isPending: false }),
+}));
+vi.mock("@repo/hooks/use-open-tasks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-open-tasks")>()),
+  useReleaseTask: () => ({ mutate: vi.fn(), isPending: false }),
   useClaimOpenTask: () => ({ mutate: state.claim, isPending: false }),
+}));
+vi.mock("@repo/hooks/use-ai-suggestions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-ai-suggestions")>()),
   // This time last year's Create task accepts through it (#7811).
   useAcceptAiSuggestion: () => ({ mutateAsync: vi.fn() }),
+}));
+vi.mock("@repo/hooks/use-chapter-accent", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chapter-accent")>()),
   useChapterAccent: () => null,
+}));
+vi.mock("@repo/hooks/use-now", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-now")>()),
   useNow: () => NOW.getTime(),
+}));
+vi.mock("@repo/hooks/calendar-view", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/calendar-view")>()),
   useCalendarData: () => state.data,
+}));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   useViewerUserId: () => "me",
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
   useMemberDisplayNames: () => ({
     nameFor: (id: string) => id,
     avatarFor: () => null,
@@ -341,6 +373,17 @@ describe("the phone's Calendar", () => {
     await press("Power Point Night");
     expect(state.opened).toHaveLength(1);
     expect(state.opened[0]).toContain("power");
+  });
+
+  it("says today is empty only once the tasks are read", async () => {
+    const none = { events: [], tasks: [], birthdays: [] };
+    state.data = calendar({}, { ...none, tasksLoading: true });
+    await draw();
+    expect(screenText(tree!)).not.toContain("Nothing on today.");
+    act(() => tree?.unmount());
+    state.data = calendar({}, none);
+    await draw();
+    expect(screenText(tree!)).toContain("Nothing on today.");
   });
 
   it("offers New event to who may make one, and New task on Tasks (#7008)", async () => {
@@ -771,7 +814,9 @@ describe("the phone's Calendar", () => {
     expect(screenText(tree!)).toContain("December");
     expect(named("Today")).toBeUndefined();
     // A link's day wins over the month it was left on.
-    await reopen(<CalendarScreen initialView="month" initialDay="2027-03-09" />);
+    await reopen(
+      <CalendarScreen initialView="month" initialDay="2027-03-09" />,
+    );
     expect(screenText(tree!)).toContain("March");
   });
 

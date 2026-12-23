@@ -118,8 +118,6 @@ describe('DTO constraint coverage (#849)', () => {
       'not stored; the service refuses one past MAX_UPLOAD_BYTES with its own message',
     'RequestAvatarUploadUrlDto.size_bytes':
       'not stored; the service refuses one past MAX_UPLOAD_BYTES with its own message',
-    'DiscordImportUploadFileDto.byte_size':
-      'bigint column; the service refuses one past MAX_ARCHIVE_UPLOAD_BYTES',
     'ConfirmDocumentUploadDto.byte_size': 'bigint column',
     'MessageAttachmentDto.byte_size': 'bigint column',
     'MessageAttachmentDto.width':
@@ -232,18 +230,6 @@ describe('DTO constraint coverage (#849)', () => {
     ['UpdateCategoryDto', 'display_order', 'int4 overflow', 3_000_000_000],
     ['CreateCustomFieldDto', 'sort', 'int4 overflow', 3_000_000_000],
     ['UpdateCustomFieldDto', 'sort', 'int4 overflow', 3_000_000_000],
-    [
-      'DiscordImportUploadFileDto',
-      'part_index',
-      'int4 overflow',
-      3_000_000_000,
-    ],
-    [
-      'DiscordChannelMappingDto',
-      'message_count',
-      'int4 overflow',
-      3_000_000_000,
-    ],
     // #3485: role colors paint chat text, so only the contrast-checked palette.
     ['CreateRoleDto', 'color', 'off-palette hex', '#123456'],
     ['UpdateRoleDto', 'color', 'old President seed', '#FFD700'],

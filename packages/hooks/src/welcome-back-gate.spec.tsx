@@ -1,10 +1,12 @@
 /** @vitest-environment jsdom */
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { onlineManager } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createHookWrapper } from "./test-utils";
 import { WELCOME_BACK_WAIT_MS } from "./welcome-back";
-import { useWelcomeBackDecision } from "./welcome-back-gate";
+import { GateOpenProvider } from "./kept-gate";
+import { useSignedInCard, useWelcomeBackDecision } from "./welcome-back-gate";
 
 const fresh = () => new Date(Date.now() - 60_000).toISOString();
 
@@ -151,5 +153,32 @@ describe("useWelcomeBackDecision", () => {
       "/v1/users/me/devices",
       expect.anything(),
     );
+  });
+});
+
+describe("useSignedInCard", () => {
+  // It says "Your messages, channels and settings are here", which a saved
+  // copy whose check may still fail can't promise.
+  it("waits for the gate to open", async () => {
+    const client = clientFor({
+      "/v1/users/me/devices": { data: devicesFor(fresh()) },
+    });
+    const Client = createHookWrapper({ client });
+    let open = false;
+    const { result, rerender } = renderHook(
+      () => useSignedInCard("u1", "u1", () => undefined),
+      {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <Client>
+            <GateOpenProvider value={open}>{children}</GateOpenProvider>
+          </Client>
+        ),
+      },
+    );
+    expect(client.GET).not.toHaveBeenCalled();
+    expect(result.current.ready).toBe(false);
+    open = true;
+    rerender();
+    await waitFor(() => expect(result.current.ready).toBe(true));
   });
 });

@@ -48,6 +48,23 @@ started="$(date +%s)"
 adb install -r -g "$APK"
 echo "install_s=$(( $(date +%s) - started ))" >>"$RESULTS/timings.txt"
 
+# Two photos in the phone's gallery for the flow to pick (#8707), where a camera
+# puts its own. Read back, so a walk that can't pick them is the app's failure.
+node scripts/ci/walk-photo.mjs "$RESULTS/walk-photo-1.jpg" "$RESULTS/walk-photo-2.jpg"
+adb shell mkdir -p /sdcard/DCIM/Camera
+adb push "$RESULTS/walk-photo-1.jpg" "$RESULTS/walk-photo-2.jpg" /sdcard/DCIM/Camera/
+adb shell content call --uri content://media --method scan_volume --arg external_primary
+gallery=""
+for _ in $(seq 1 20); do
+  gallery="$(adb shell content query --uri content://media/external/images/media --projection _display_name || true)"
+  case "$gallery" in *walk-photo-1.jpg*walk-photo-2.jpg* | *walk-photo-2.jpg*walk-photo-1.jpg*) break ;; esac
+  sleep 1
+done
+case "$gallery" in
+  *walk-photo-1.jpg*walk-photo-2.jpg* | *walk-photo-2.jpg*walk-photo-1.jpg*) ;;
+  *) echo "::error::the walk's photos never reached the emulator's gallery: $gallery"; exit 1 ;;
+esac
+
 # A recording of the first run only: screenrecord stops at 180 s, and the
 # screenshots each open takes cover the rest.
 adb shell screenrecord --time-limit 180 /sdcard/proof-run-1.mp4 &
@@ -58,6 +75,7 @@ for i in $(seq 1 "$REPEATS"); do
   mkdir -p "$run"
   api_from="$(wc -l </tmp/web-walk-api.log 2>/dev/null || echo 0)"
   started="$(date +%s)"
+  since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   set +e
   # Flattened, so Maestro's log (which holds the flow's console lines) and
   # every screenshot land in this run's folder, not a hidden `.maestro/`.
@@ -136,6 +154,8 @@ for i in $(seq 1 "$REPEATS"); do
   echo "::group::${run##*/}: API requests (count, method, path, status)"
   cat "$run/api.txt"
   echo "::endgroup::"
+  # The key and address demo-stack.sh wrote for the API, of this stack alone.
+  node --env-file=apps/api/.env.local scripts/ci/walk-arrived.mjs "$since" "$run/arrived.json"
   if [ "$i" -eq 1 ]; then
     kill "$recorder" 2>/dev/null || true
     sleep 2

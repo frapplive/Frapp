@@ -13,16 +13,30 @@ import { Symbol } from "./symbol";
  * quiet action after it. A search that matched nothing, a quiet week, a
  * list with nothing in it yet. Never a card, never a picture, never a
  * paragraph. Inside a `Group` it reads as the group's only row.
+ *
+ * `waiting`: whether there is nothing isn't known yet, so a bar stands in the
+ * line's own height instead of the words.
  */
 export function EmptyLine({
   line,
   action,
+  waiting = false,
 }: {
   /** The screen's line, or `nothingMatchesLine(query)` for a search miss. */
   line: string;
   /** The first action, as a `LinkButton`: "Give a task". */
   action?: ReactNode;
+  waiting?: boolean;
 }) {
+  if (waiting) {
+    return (
+      <View style={styles.empty}>
+        <SkeletonLine />
+        {/* The words' own height, so they land without moving anything. */}
+        <Text style={styles.emptyLine}>{"\u00a0"}</Text>
+      </View>
+    );
+  }
   return (
     <View style={styles.empty}>
       <Text style={styles.emptyLine}>{line}</Text>

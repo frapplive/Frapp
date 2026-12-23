@@ -12,6 +12,7 @@ import type {
 import { CHAPTER_GROUP_KINDS, groupKindOpensChannels } from '@repo/validation';
 import { SupabaseQueryError } from '../supabase-query-error';
 import { hasSharedRead, readOnceShared } from '../request-reads';
+import { sharedReadKeys } from '../shared-read-keys';
 import { fetchAllPages } from '../supabase.utils';
 
 /**
@@ -20,10 +21,6 @@ import { fetchAllPages } from '../supabase.utils';
  * rule opens it.
  */
 const CHANNEL_KINDS = CHAPTER_GROUP_KINDS.filter(groupKindOpensChannels);
-
-/** `findMemberships`' shared-read key (#5755). */
-const membershipsByChapterKey = (chapterId: string) =>
-  `chapter_group_memberships:chapter:${chapterId}`;
 
 /** Rows per membership page; the server's own cap may be lower. */
 const MEMBERSHIP_PAGE = 1000;
@@ -40,7 +37,14 @@ export class SupabaseChapterGroupRepository implements IChapterGroupRepository {
     private readonly supabase: FrappSupabaseClient,
   ) {}
 
-  async findByChapter(chapterId: string): Promise<ChapterGroup[]> {
+  /** Shared inside a read-only scope (`readOnceShared`). */
+  findByChapter(chapterId: string): Promise<ChapterGroup[]> {
+    return readOnceShared(sharedReadKeys.chapterGroups(chapterId), () =>
+      this.findByChapterQuery(chapterId),
+    );
+  }
+
+  private async findByChapterQuery(chapterId: string): Promise<ChapterGroup[]> {
     const { data, error } = await this.supabase
       .from('chapter_groups')
       .select('*')
@@ -79,7 +83,7 @@ export class SupabaseChapterGroupRepository implements IChapterGroupRepository {
 
   /** Shared inside a bootstrap's sections (`readOnceShared`, #5755). */
   findMemberships(chapterId: string): Promise<ChapterGroupMembership[]> {
-    return readOnceShared(membershipsByChapterKey(chapterId), () =>
+    return readOnceShared(sharedReadKeys.groupMemberships(chapterId), () =>
       this.findMembershipsQuery(chapterId),
     );
   }
@@ -131,7 +135,7 @@ export class SupabaseChapterGroupRepository implements IChapterGroupRepository {
     chapterId: string,
     userId: string,
   ): Promise<string[]> {
-    if (hasSharedRead(membershipsByChapterKey(chapterId))) {
+    if (hasSharedRead(sharedReadKeys.groupMemberships(chapterId))) {
       const all = await this.findMemberships(chapterId).catch(() => null);
       if (all) {
         return all

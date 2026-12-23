@@ -42,8 +42,9 @@
  *    in its channel query all hang off slash dispatch.
  * 5. **The draft and the staged attachments live here.** Web's draft has its
  *    own hook (`useChannelDraft`, #2176) and its composer owns the attachments
- *    it passes to `send`. Here `send` claims whatever is staged, and both reset
- *    on a channel switch.
+ *    it passes to `send`. Here `send` claims whatever is staged. Both are kept
+ *    per member and channel: the draft on disk, the photos in memory
+ *    (`staged-photos.ts`, #8182).
  * 6. **The realtime attach waits on `bootChatAdapters()`** and on the viewer;
  *    the comment on that effect has the ordering it protects.
  * 7. **Surface-only members.** Mobile has `reload`, `canSend` and `viewerId`
@@ -61,6 +62,7 @@ import {
   type MentionPick,
   type MentionRolePick,
 } from "@repo/validation";
+import { useGateOpen } from "@repo/hooks/kept-gate";
 import { errorCopy, MemberFacingError } from "@repo/hooks/error-copy";
 import {
   useCallback,
@@ -157,10 +159,8 @@ import {
 import { dismissDeletedMessagePushes } from "@/lib/notifications/push";
 
 import { getSupabaseClient } from "@/lib/supabase";
-import {
-  CHANNEL_MESSAGES_GC_TIME,
-  CHANNEL_REREAD_AFTER_MS,
-} from "./channel-cache-life";
+import { CHANNEL_MESSAGES_GC_TIME } from "@repo/chat-core/channel-cache-life";
+import { useKeptChannel } from "@repo/hooks/use-kept-channel";
 import { takeReadAhead } from "./prefetch-channel";
 import { bootChatAdapters, useChatRuntime } from "./use-chat-runtime";
 
@@ -172,6 +172,7 @@ setCacheOrderReporter(sentryCacheOrderReporter(Sentry));
 /** Matches web's debounce so a draft write never rides every keystroke. */
 const DRAFT_SAVE_DEBOUNCE_MS = 400;
 
+import { removeStagedPhotos } from "./staged-photos";
 import {
   useStagedPhotos,
   type NewStagedPhoto,
@@ -253,6 +254,8 @@ export interface UseChatChannelResult {
   reload: () => void;
   /** A read of the newest page is in flight (the first, or a `reload`). */
   isReloading: boolean;
+  /** A kept copy is on screen while its newest page is read (`useKeptChannel`). */
+  isCatchingUp: boolean;
   /**
    * Whether older history may exist beyond the loaded rows (#2772). True
    * until a read comes back short, so a channel the member has not scrolled to
@@ -590,32 +593,12 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   // here behind the rows already shown: nothing kept it current while no
   // thread had the channel open, and this read, through the pager, is the one
   // that records where a short channel's history starts.
-  //
-  // The same for a copy kept from an earlier visit once it is older than
-  // `CHANNEL_REREAD_AFTER_MS`: the join's backfill adds the rows that arrived
-  // since, but not the votes, reactions, reply counts and pins that changed
-  // on rows already kept, and a channel is now kept for hours. Behind the
-  // rows, never in place of them, so a member opening it during a network
-  // outage still reads what was there.
   const hasData = query.data !== undefined;
   useEffect(() => {
-    if (!channelId || !hasData) return;
-    if (takeReadAhead(channelId)) {
-      void refetch();
-      return;
-    }
-    const keptSince = queryClient.getQueryState(
-      chatMessagesKey(channelId),
-    )?.dataUpdatedAt;
-    if (
-      keptSince !== undefined &&
-      Date.now() - keptSince > CHANNEL_REREAD_AFTER_MS
-    ) {
-      // Joins a read already out (a seeded copy's own refresh) rather than
-      // restarting it.
-      void refetch({ cancelRefetch: false });
-    }
-  }, [channelId, hasData, refetch, queryClient]);
+    if (channelId && hasData && takeReadAhead(channelId)) void refetch();
+  }, [channelId, hasData, refetch]);
+  // The same for a copy kept from an earlier visit, once it is old.
+  const isCatchingUp = useKeptChannel(channelId, query);
 
   // Older history (#2772), one page per call, merged into the same cache the
   // realtime merge, the outbox and the reconnect backfill write to. It only
@@ -717,8 +700,11 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     the viewer actually changes — which *should* re-attach — so it does not
     churn the way an object identity does.
   */
+  // Not while the access check is out: a channel drawn from the kept copy
+  // takes no live message (#8691, as web's `LiveBindings` waits).
+  const checked = useGateOpen();
   useEffect(() => {
-    if (!channelId || !viewerId) return;
+    if (!channelId || !viewerId || !checked) return;
     let cancelled = false;
     let attached = false;
 
@@ -734,7 +720,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       // races the boot would decrement someone else's subscription.
       if (attached) chatRealtime.unsubscribe(channelId);
     };
-  }, [channelId, viewerId]);
+  }, [channelId, viewerId, checked]);
 
   // The outbox hydrate genuinely does depend on the scope — it replays this
   // member's unsent rows — so it keeps `ctx` and runs on its own, exactly as
@@ -837,11 +823,10 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   const clearSendError = useCallback(() => setSendError(null), []);
   const {
     photos,
-    setPhotos,
     addPhotos,
     removePhoto,
     retryPhoto,
-    forgetJobs: forgetPhotoJobs,
+    putBack: putBackPhotos,
   } = useStagedPhotos(channelId, {
     onMutate: composerChanged,
     onRetry: clearSendError,
@@ -1178,8 +1163,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       latestDraftPicksRef.current = NO_DRAFT_PICKS;
       setDraftPicksState(NO_DRAFT_PICKS);
       if (staged.length > 0) {
-        const keys = new Set(staged.map((photo) => photo.key));
-        setPhotos((current) => current.filter((photo) => !keys.has(photo.key)));
+        removeStagedPhotos(staged.map((photo) => photo.key));
       }
       setSendError(null);
       try {
@@ -1197,7 +1181,6 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         });
         // A send confirmed live may have a hint for its sender (#6299).
         if (result.sent) void askChatHint(apiClient, result.sent);
-        forgetPhotoJobs(staged.map((photo) => photo.key));
         queued = true;
         // Only when the composer is still empty. A member who started the
         // next message while this POST was out has text on screen and a
@@ -1240,9 +1223,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
             setDraftPicksState(sentPicks);
             // Put the photos back too, or the member loses a photo that is
             // still sitting in the bucket with no way to reach it again.
-            if (staged.length > 0) {
-              setPhotos((current) => [...staged, ...current]);
-            }
+            putBackPhotos(staged);
             setSendError(errorCopy(error, "Couldn't queue that message"));
           }
         }
@@ -1251,7 +1232,16 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       }
       return queued;
     },
-    [alreadySent, apiClient, forgetPhotoJobs, photos, cancelDraftTimer, channelId, ctx, drafts, setPhotos],
+    [
+      alreadySent,
+      apiClient,
+      putBackPhotos,
+      photos,
+      cancelDraftTimer,
+      channelId,
+      ctx,
+      drafts,
+    ],
   );
   const sendInFlight = useCallback(
     () => alreadySent(currentChannelIdRef.current),
@@ -1604,6 +1594,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     loadError: query.error ?? null,
     reload,
     isReloading: query.isFetching,
+    isCatchingUp,
     ...olderHistoryView(pagerState, channelId, query.data),
     loadOlder,
     loadNewer,

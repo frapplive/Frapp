@@ -40,6 +40,7 @@ import { scrollWithin } from "../ui/scroll-within";
 import { Composer } from "./composer";
 import { ThreadPane, type ThreadTools } from "./thread-pane";
 import type { ComposerMentions } from "./mention-list";
+import { messageMenuButton } from "@/tests/message-rows";
 import { resetStagedFilesForTests, useStagedFiles } from "./staged-files";
 import { emojiSources, notoPath } from "@/tests/emoji";
 
@@ -309,6 +310,24 @@ function pane(
   );
 }
 
+/** The pane again, over whatever `thread.current` now holds. */
+const again = (
+  view: ReturnType<typeof render>,
+  props: Partial<Parameters<typeof ThreadPane>[0]>,
+) =>
+  view.rerender(
+    <ThreadPane
+      channelId="c1"
+      name="Brothers"
+      direct={false}
+      rootId="root"
+      heldRoot={null}
+      tools={tools()}
+      onClose={vi.fn()}
+      {...props}
+    />,
+  );
+
 const ROSTER = [{ user_id: "u2", display_name: "Maya Kim", avatar_url: null }];
 const JOINED = {
   user_id: "new-joiner",
@@ -524,9 +543,7 @@ describe("the thread pane", () => {
     const own = screen
       .getAllByRole("listitem")
       .find((item) => item.dataset.messageId === "r2")!;
-    await userEvent.click(
-      within(own).getByRole("button", { name: MESSAGE_MENU_WORDS.menuLabel }),
-    );
+    await userEvent.click(messageMenuButton(own));
     await userEvent.click(
       screen.getByRole("menuitem", { name: MESSAGE_MENU_WORDS.edit }),
     );
@@ -547,9 +564,7 @@ describe("the thread pane", () => {
     const other = screen
       .getAllByRole("listitem")
       .find((item) => item.dataset.messageId === "r1")!;
-    await userEvent.click(
-      within(other).getByRole("button", { name: MESSAGE_MENU_WORDS.menuLabel }),
-    );
+    await userEvent.click(messageMenuButton(other));
     expect(
       screen.queryByRole("menuitem", { name: MESSAGE_MENU_WORDS.reply }),
     ).toBeNull();
@@ -676,9 +691,7 @@ describe("the thread pane", () => {
     const reply = screen
       .getAllByRole("listitem")
       .find((item) => item.dataset.messageId === "r1")!;
-    await userEvent.click(
-      within(reply).getByRole("button", { name: MESSAGE_MENU_WORDS.menuLabel }),
-    );
+    await userEvent.click(messageMenuButton(reply));
     await userEvent.click(
       screen.getByRole("menuitem", { name: CONTROL_WORDS.more }),
     );
@@ -697,9 +710,7 @@ describe("the thread pane", () => {
     const own = screen
       .getAllByRole("listitem")
       .find((item) => item.dataset.messageId === "r2")!;
-    await userEvent.click(
-      within(own).getByRole("button", { name: MESSAGE_MENU_WORDS.menuLabel }),
-    );
+    await userEvent.click(messageMenuButton(own));
     await userEvent.click(
       screen.getByRole("menuitem", { name: CONTROL_WORDS.more }),
     );
@@ -734,9 +745,7 @@ describe("the thread pane", () => {
     const own = screen
       .getAllByRole("listitem")
       .find((item) => item.dataset.messageId === "r1")!;
-    await userEvent.click(
-      within(own).getByRole("button", { name: MESSAGE_MENU_WORDS.menuLabel }),
-    );
+    await userEvent.click(messageMenuButton(own));
     await userEvent.click(
       screen.getByRole("menuitem", { name: CONTROL_WORDS.more }),
     );
@@ -762,9 +771,7 @@ describe("the thread pane", () => {
     const first = screen
       .getAllByRole("listitem")
       .find((item) => item.dataset.messageId === "root")!;
-    await userEvent.click(
-      within(first).getByRole("button", { name: MESSAGE_MENU_WORDS.menuLabel }),
-    );
+    await userEvent.click(messageMenuButton(first));
     await userEvent.click(
       screen.getByRole("menuitem", { name: MESSAGE_MENU_WORDS.edit }),
     );
@@ -953,9 +960,7 @@ describe("the thread pane", () => {
     const own = screen
       .getAllByRole("listitem")
       .find((item) => item.dataset.messageId === "r2")!;
-    await userEvent.click(
-      within(own).getByRole("button", { name: MESSAGE_MENU_WORDS.menuLabel }),
-    );
+    await userEvent.click(messageMenuButton(own));
     await userEvent.click(
       screen.getByRole("menuitem", { name: MESSAGE_MENU_WORDS.edit }),
     );
@@ -1289,11 +1294,7 @@ describe("files and photos in a thread's reply", () => {
     const editRow = screen
       .getByText("yes")
       .closest<HTMLElement>("[data-message-id]")!;
-    await user.click(
-      within(editRow).getByRole("button", {
-        name: MESSAGE_MENU_WORDS.menuLabel,
-      }),
-    );
+    await user.click(messageMenuButton(editRow));
     await user.click(
       screen.getByRole("menuitem", { name: MESSAGE_MENU_WORDS.edit }),
     );
@@ -1412,6 +1413,91 @@ it("draws who is typing in the thread in Noto, keeping the characters", () => {
   expect(emojiSources(name)).toEqual([notoPath("🏈")]);
 });
 
+describe("the newest reply, as the rows change height", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** The pane drawn with a list 1000 tall, and the resize it would hear. */
+  function sized() {
+    const heard: { on: Element[]; tell: () => void }[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        on: Element[] = [];
+        constructor(tell: () => void) {
+          heard.push({ on: this.on, tell });
+        }
+        observe(node: Element) {
+          this.on.push(node);
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const view = pane();
+    const { container } = view;
+    const list = screen.getByRole("list", { name: SIDE_PANE_WORDS.thread });
+    let height = 1000;
+    Object.defineProperty(list, "scrollHeight", { get: () => height });
+    Object.defineProperty(list, "clientHeight", { get: () => 400 });
+    // As a browser holds it: never past the end.
+    let top = 0;
+    Object.defineProperty(list, "scrollTop", {
+      get: () => top,
+      set: (to: number) => {
+        top = Math.max(0, Math.min(to, height - 400));
+      },
+    });
+    const row = container.querySelector('[data-slot="typing-row"]')!;
+    const grow = (to: number, told = true) => {
+      height = to;
+      if (!told) return;
+      for (const { on, tell } of heard)
+        if (on.some((node) => node !== list && node.contains(row))) tell();
+    };
+    return { view, list, grow };
+  }
+
+  it("stays in sight at the end, as when the typing row opens (Paul, 2026-12-22)", () => {
+    const { list, grow } = sized();
+    list.scrollTop = 600;
+    fireEvent.scroll(list);
+    grow(1040);
+    expect(list.scrollTop).toBe(640);
+  });
+
+  it("doesn't take its own scroll, heard after a row grew, for the member leaving (#8076)", () => {
+    const { list, grow } = sized();
+    // Put at the end by the pane, as when the rows first measure.
+    list.scrollTop = 600;
+    fireEvent.scroll(list);
+    grow(1040);
+    // A photo loads below before the browser reports that scroll.
+    grow(1300, false);
+    fireEvent.scroll(list);
+    expect(list.scrollTop).toBe(900);
+    grow(1340);
+    expect(list.scrollTop).toBe(940);
+  });
+
+  it("follows on from a link whose reply was already in view, which scrolls nothing", () => {
+    const { view, list, grow } = sized();
+    list.scrollTop = 600;
+    fireEvent.scroll(list);
+    again(view, { seek: "r1" });
+    expect(scrollWithin).toHaveBeenCalled();
+    grow(1040);
+    expect(list.scrollTop).toBe(640);
+  });
+
+  it("leaves a member who is reading back where they are", () => {
+    const { list, grow } = sized();
+    list.scrollTop = 200;
+    fireEvent.scroll(list);
+    grow(1040);
+    expect(list.scrollTop).toBe(200);
+  });
+});
+
 describe("emoji in people's names (#6796)", () => {
   it("draws the person a direct thread is with, under its title, in Noto", () => {
     pane({ name: "Sam 🏈", direct: true });
@@ -1440,24 +1526,6 @@ describe("a link to a reply (#7194)", () => {
   /** What the thread says over its replies about the link's reply. */
   const jumpLine = () =>
     document.querySelector('[data-slot="jump-line"]') as HTMLElement;
-
-  /** The pane again, over whatever `thread.current` now holds. */
-  const again = (
-    view: ReturnType<typeof render>,
-    props: Partial<Parameters<typeof ThreadPane>[0]>,
-  ) =>
-    view.rerender(
-      <ThreadPane
-        channelId="c1"
-        name="Brothers"
-        direct={false}
-        rootId="root"
-        heldRoot={null}
-        tools={tools()}
-        onClose={vi.fn()}
-        {...props}
-      />,
-    );
 
   it("pages back for a reply older than the loaded ones, then goes to it", async () => {
     const onSought = vi.fn();
@@ -1520,11 +1588,15 @@ describe("a link to a reply (#7194)", () => {
     thread.current = { ...thread.current, hasOlder: true, loadOlder };
     pane({ seek: "r0", onSought });
     // The line is drawn and the link let go in separate commits, so wait
-    // for both (the second came late on a loaded CI runner).
-    await waitFor(() => {
-      expect(jumpLine()).toHaveTextContent(UNREACHABLE_COPY.far);
-      expect(onSought).toHaveBeenCalledWith("r0");
-    });
+    // for both. Every page up to the bound is a commit of its own before
+    // them, which a busy machine can't do in the default second (#8745).
+    await waitFor(
+      () => {
+        expect(jumpLine()).toHaveTextContent(UNREACHABLE_COPY.far);
+        expect(onSought).toHaveBeenCalledWith("r0");
+      },
+      { timeout: 4000 },
+    );
     expect(loadOlder).toHaveBeenCalledTimes(JUMP_MAX_OLDER_PAGES);
   });
 
@@ -1538,4 +1610,40 @@ describe("a link to a reply (#7194)", () => {
     pane({ seek: "r1", onSought });
     await waitFor(() => expect(onSought).toHaveBeenCalledWith("r1"));
   });
+});
+
+/**
+ * The box puts its tools under the words at the first letter in a pane this
+ * narrow (#8151), which takes that height from the list above it.
+ */
+it("keeps the newest reply in sight as the box grows, for a member at the end", () => {
+  const told = new Map<Element, () => void>();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(private readonly tell: () => void) {}
+      observe(node: Element) {
+        told.set(node, this.tell);
+      }
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  try {
+    pane();
+    const list = screen.getByRole("list", { name: SIDE_PANE_WORDS.thread });
+    Object.defineProperty(list, "scrollHeight", { value: 900 });
+    Object.defineProperty(list, "clientHeight", { value: 400 });
+    list.scrollTop = 500;
+    fireEvent.scroll(list);
+    told.get(list)!();
+    expect(list.scrollTop).toBe(900);
+    // Reading further up, they are left where they are.
+    list.scrollTop = 100;
+    fireEvent.scroll(list);
+    told.get(list)!();
+    expect(list.scrollTop).toBe(100);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

@@ -1,23 +1,21 @@
 #!/usr/bin/env node
-// Emails the owner when an app release run fails: the Staging app workflow
-// (`staging-app.yml`, after every staging deploy), Deploy production's app
+// Emails the owner when an app release run fails: Deploy production's app
 // release (its `mobile-plan`, `walk`, `mobile` and `ota` jobs), and the desktop apps'
 // releases (`desktop-release.yml`, and Deploy production's `desktop` job,
 // #6409).
 //
-// Why it exists (Paul, 2026-11-18, "I need to know about that sooner"): a
-// staging merge added the Associated Domains entitlement to Frapp Staging, and
-// every Staging app run for the next three hours failed its iOS build on the
-// signing profile. Nobody heard. A `workflow_run` run that fails emails only
-// its actor, here the merge queue bot, and an OTA update for a runtime no
-// binary carries reaches no phone, so the app just stopped updating. Deploy
-// production's `deploy-outcome` alert reads only `deploy` and `release`, so a
-// failed store build or OTA after a good ship raised nothing either.
+// Why it exists (Paul, 2026-11-18, "I need to know about that sooner"): the
+// phone app's iOS builds failed on the signing profile for three hours after a
+// merge added an entitlement, and nobody heard. A `workflow_run` run that fails
+// emails only its actor, here the merge queue bot, and an OTA update for a
+// runtime no binary carries reaches no phone, so the app just stopped updating.
+// Deploy production's `deploy-outcome` alert reads only `deploy` and `release`,
+// so a failed store build or OTA after a good ship raised nothing either.
 //
 // It raises one `incident` alert per workflow (lib/alert-issue.mjs), which is
 // assigned to the owner and so reaches him by email, the pager (ADR-24). The
-// alert comments only when what fails changes (the failing jobs and, for
-// staging, the runtime), so a merge train behind one broken build is one
+// alert comments only when what fails changes (the failing jobs and, for the
+// desktop apps, the wrapper), so a merge train behind one broken build is one
 // email, not one per merge. It closes on the first run that proves the release
 // path works again: an `auto` run in which every job that ran succeeded. A run
 // for a named platform, or `none`, can skip a platform that still can't build,
@@ -26,15 +24,15 @@
 // Env inputs:
 //   GITHUB_TOKEN       — required (issues: write, actions: read)
 //   GITHUB_REPOSITORY  — required, owner/repo
-//   ALERT_CONFIG       — required, `staging-app`, `production-mobile`,
-//                        `desktop-release` or `production-desktop`
+//   ALERT_CONFIG       — required, `production-mobile`, `desktop-release` or
+//                        `production-desktop`
 //   NEEDS              — required, `toJSON(needs)` from the workflow
-//   BUILD              — the run's build choice (`auto`, `ios`, ...). Staging:
-//                        `inputs.build || 'auto'`; production: `inputs.mobile_build`;
-//                        its desktop app: `late` while a build is being signed
+//   BUILD              — the run's build choice (`auto`, `ios`, ...). The phone
+//                        app: `inputs.mobile_build`; production's desktop
+//                        app: `late` while a build is being signed
 //   HELD               — production's phone app only: the platforms `mobile_build:
 //                        update` left without a store build they need
-//   RUNTIME            — staging only, the plan's runtime
+//   RUNTIME            — Desktop release only: the wrapper's fingerprint
 //   SHA                — the commit the run released
 //   RUN_URL, RUN_ID, RUN_ATTEMPT — this run, to link it and to name the
 //                        failed steps
@@ -63,42 +61,6 @@ import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 
 const MOBILE_DOC = "docs/ops/deployment/mobile.md";
 
-/** Frapp Staging: `staging-app.yml`. */
-export const STAGING_APP_CONFIG = {
-  name: "staging-app",
-  workflowLabel: "Staging app",
-  workflowFile: ".github/workflows/staging-app.yml",
-  // Skipped when the staging deploy shipped nothing, which Deploy staging's own
-  // alert covers. No verdict then.
-  gateJob: "plan",
-  jobs: {
-    plan: "decide which binaries the commit needs",
-    update: "publish the OTA update to the `staging` channel",
-    ios: "build Frapp Staging for iOS and upload it to TestFlight",
-    android: "build Frapp Staging for Android and upload it to the Play internal track",
-    confirm: "confirm the store uploads finished",
-    record: "record the installable builds for the staging update check (#6487)",
-  },
-  alert: defineAlert({
-    title: "Staging app updates are failing — phones with Frapp Staging are not getting merges",
-    labels: ["area:ci", "P1"],
-  }),
-  impact:
-    "Frapp Staging on phones stays on whatever it last received. The OTA update is published on " +
-    "every run, but an update for a runtime no uploaded binary carries reaches no phone, so a failed " +
-    "build stops every later merge from arriving too, until a build of that runtime uploads. A failed " +
-    "`record` alone means the staging update check (#6487) didn't learn what this run built or " +
-    "published: phones update as usual, but one stranded on a retired runtime may not be told.",
-  howToFix:
-    `Open the failed step's log from the run link. An iOS build that fails on "Provisioning profile ... ` +
-    `doesn't include the ... capability" needs the owner's interactive \`npm run eas -- credentials ` +
-    `--platform ios\` on the \`staging\` profile, then a dispatch of Staging app with \`build: ios\` ` +
-    `(${MOBILE_DOC} § 6.6 and § 6.8). A failed \`record\` is fixed at its cause (the Infisical ` +
-    `\`staging\` identity, or staging's Supabase), then by re-running that run's failed jobs: the next ` +
-    `run records its own runtime but not this run's build.`,
-  closesOn: "the next automatic (or `build: auto`) Staging app run in which every job that ran succeeds",
-};
-
 /** Deploy production's app release: `deploy-production.yml`'s `mobile-plan`, `walk`, `mobile` and `ota`. */
 export const PRODUCTION_MOBILE_CONFIG = {
   name: "production-mobile",
@@ -109,7 +71,7 @@ export const PRODUCTION_MOBILE_CONFIG = {
   gateJob: "mobile-plan",
   jobs: {
     "mobile-plan": "decide the app release (OTA update or store build)",
-    walk: "open the shipped app on an Android emulator, sign in and send a message, so this run gives no phone an update",
+    walk: "open the shipped app on an Android emulator, sign in and send a message and two photos, so this run gives no phone an update",
     mobile: "build the shipped commit for the stores and upload it",
     ota: "publish the shipped commit as an OTA update to the `production` channel",
   },
@@ -194,7 +156,6 @@ export const PRODUCTION_DESKTOP_CONFIG = {
 };
 
 export const ALERT_CONFIGS = {
-  [STAGING_APP_CONFIG.name]: STAGING_APP_CONFIG,
   [PRODUCTION_MOBILE_CONFIG.name]: PRODUCTION_MOBILE_CONFIG,
   [DESKTOP_RELEASE_CONFIG.name]: DESKTOP_RELEASE_CONFIG,
   [PRODUCTION_DESKTOP_CONFIG.name]: PRODUCTION_DESKTOP_CONFIG,

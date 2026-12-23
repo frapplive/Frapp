@@ -3,6 +3,7 @@ import type { ScrollView } from "react-native";
 import type { UnreadJumpTarget } from "@repo/hooks/unread-jump";
 import { useUnreadJump } from "@/lib/chat/use-unread-jump";
 import { useListChapters, usePermissionList } from "@repo/hooks";
+import { useShellLook } from "@repo/hooks/shell-look";
 import {
   SHELL_WORDS,
   can,
@@ -28,7 +29,6 @@ import { BellButton } from "./bell-button";
 import { chapterPageHasRows, useHasChapterSettings } from "./chapter-page";
 import { useLandingThen } from "./land-in-app";
 import { SHELL_PATHS, channelPath } from "./places";
-import { useShellAccess } from "./use-shell-access";
 import { useShellNav } from "./use-shell-nav";
 
 /**
@@ -53,7 +53,8 @@ import { useShellNav } from "./use-shell-nav";
  */
 export function ChatTab() {
   const open = useShellNav();
-  const { chapter, places, access } = useShellAccess();
+  // As this phone last saw them until the live answers land (#8691).
+  const { chapter, places, access } = useShellLook();
   const memberships = useListChapters().data;
   const name = chapter?.name?.trim() || SHELL_WORDS.chat;
   // A landing from outside the app's stack opens its page over the tab

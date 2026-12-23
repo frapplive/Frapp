@@ -65,11 +65,13 @@ import {
   CONVERSATION_PATHS,
   useGoToConversation,
   useOpenChannel,
+  useOpenChannelDesk,
 } from "../shell/open-channel";
 import { useChannelRowMenus } from "../shell/channel-menu";
 import { listsThread, ThreadRows } from "../shell/thread-rows";
 import { UnreadDot } from "../shell/count";
 import { useWindowForm } from "../shell/use-window-form";
+import { warmsAddress } from "../shell/warms-address";
 import { cn } from "../ui/cn";
 import { ContextMenu } from "../ui/menu";
 import { EmojiText } from "../ui/emoji";
@@ -240,7 +242,8 @@ export function MessagesPage() {
   );
   const open = state.kind === "open" ? state.channel : null;
   const go = useGoToConversation();
-  const { askPane, threadId: openThreadId } = useOpenChannel();
+  const { threadId: openThreadId } = useOpenChannel();
+  const { askPane } = useOpenChannelDesk();
   // A conversation's own menu on a right click (#7899): the rows and order
   // of its header's ⋯ and of a channel's in the sidebar.
   const menus = useChannelRowMenus({
@@ -316,6 +319,7 @@ export function MessagesPage() {
       <button
         type="button"
         aria-current={current ? "page" : undefined}
+        {...warmsAddress(chatAddress(channel.id, "direct"))}
         onClick={onOpen}
         className={cn(
           "fr:flex fr:h-row-large fr:w-full fr:cursor-pointer fr:items-center fr:gap-3 fr:rounded-control fr:border-0 fr:px-2.5 fr:text-left fr:text-text",
@@ -634,7 +638,7 @@ function useNamedConversation(
   const chapterId = useActiveChapterId();
   const queryClient = useContext(QueryClientContext);
   const apiClient = useFrappClientIfAny();
-  const { show } = useOpenChannel();
+  const { show } = useOpenChannelDesk();
   const last = viewerId
     ? readLastChannel(viewerId, chapterId, view)
     : undefined;

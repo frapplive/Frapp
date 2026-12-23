@@ -98,15 +98,6 @@ export interface IChatChannelRepository {
    * Does not filter `archived_at` — that distinction stays with the caller (#348).
    */
   findByIds(chapterId: string, ids: string[]): Promise<ChatChannel[]>;
-  /**
-   * Every `ROLE_GATED` channel in the chapter with its gate, archived ones
-   * included, read whole (paged). A Discord import checks a read permission
-   * it is about to mint against these, because a gate outlives the role that
-   * held it: a string no role holds may still open a channel (#2818).
-   */
-  findRoleGates(
-    chapterId: string,
-  ): Promise<{ id: string; required_permissions: string[] }[]>;
   findDm(chapterId: string, memberIds: string[]): Promise<ChatChannel | null>;
   /**
    * The channels in a category that can follow it (#7906): its PUBLIC and
@@ -641,9 +632,8 @@ export interface IChatMessageAttachmentRepository {
    * Exists so deleting a message can purge its Storage objects without
    * destroying another message's. The unique constraint on this table is
    * `(message_id, bucket, storage_path)` — per message, not per object — and
-   * the Discord importer deliberately maps every reference to a deduplicated
-   * export file onto the *same* object (`domain/utils/discord-export.ts`), so
-   * two messages sharing one object is a supported state, not a corruption.
+   * a Discord import mapped every reference to a deduplicated export file onto
+   * the *same* object, so two messages sharing one object is a supported state, not a corruption.
    *
    * A row points at an object through either column that names one: its
    * `storage_path` or its photo `preview_storage_path` (2026-11-07).

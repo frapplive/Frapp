@@ -6,7 +6,6 @@ import {
   calendarFilterCount,
   useCalendarData,
   useCalendarSchedule,
-  useMyPermissions,
   useNow,
   type CalendarData,
   type CalendarScope,
@@ -17,6 +16,7 @@ import {
   type TaskViewScope,
 } from "@repo/hooks/calendar-task-view";
 import { useKeptView } from "@repo/hooks/kept-view";
+import { useShellLook } from "@repo/hooks/shell-look";
 import {
   EVENT_CREATE_PERMISSIONS,
   SHELL_PLACE_NAMES,
@@ -144,7 +144,10 @@ export function CalendarScreen({
 } = {}) {
   const router = useRouter();
   const now = new Date(useNow());
-  const permissions = useMyPermissions().data?.permissions;
+  // As this phone last saw them until the live ones land (#8691), so New
+  // doesn't arrive late and take the filter's place. The form it opens checks
+  // the live ones.
+  const { permissions } = useShellLook().access;
   const canCreate = canAll(EVENT_CREATE_PERMISSIONS, permissions);
   const canGive = canAll(TASK_CREATE_PERMISSIONS, permissions);
   const hold = usePaidWriteHold();
@@ -204,6 +207,7 @@ export function CalendarScreen({
         earlier={schedule.earlier}
         overdue={schedule.overdue}
         required={data.picks.required}
+        waiting={data.tasksLoading}
         onOverdue={() => setView("tasks")}
       />
     );

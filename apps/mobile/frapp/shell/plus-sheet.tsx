@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useCurrentUser } from "@repo/hooks";
+import { useShellLook } from "@repo/hooks/shell-look";
 import { NEW_ACTION_LABELS, PLUS_SHEET_WORDS } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import {
@@ -17,7 +18,6 @@ import {
   SHELL_PATHS,
   type PlusSheetActionKey,
 } from "./places";
-import { useShellAccess } from "./use-shell-access";
 
 /**
  * The plus (R10Phones, "The plus"): a sheet over the tab bar holding the
@@ -48,7 +48,7 @@ export function PlusSheet({
   /** Opens a path, by the shell's rule (`useShellNav`). */
   onOpen: (path: string) => void;
 }) {
-  const { council } = useShellAccess();
+  const council = useShellLook().access.kind === "council";
   const askAccess = useMayAsk();
   const { chapterId } = useAuthSession();
   const userId = (useCurrentUser().data as { id?: string } | undefined)?.id;

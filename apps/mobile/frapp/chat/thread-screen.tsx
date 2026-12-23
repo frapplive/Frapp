@@ -459,21 +459,26 @@ function Thread({
   // may be measured before or after the jump reaches it, so both ask.
   const places = useRef(new Map<string, { y: number; height: number }>());
   const view = useRef({ height: 0, top: 0, bottom: 0 });
+  const contentHeight = useRef(0);
   const landed = useRef<number | null>(null);
   const goToLanding = useCallback(() => {
     if (!landing || landed.current === landing.key) return;
     const place = places.current.get(landing.id);
     if (!place || view.current.height === 0) return;
     landed.current = landing.key;
-    // The reader is where the row put them, not at the newest.
-    atEnd.current = false;
     // In the middle of what shows between the header and the composer.
     const { height, top, bottom } = view.current;
     const shown = height - top - bottom;
-    list.current?.scrollTo({
-      y: Math.max(0, place.y - top - Math.max(0, shown - place.height) / 2),
-      animated: false,
-    });
+    const y = Math.max(
+      0,
+      place.y - top - Math.max(0, shown - place.height) / 2,
+    );
+    // The reader is where the row put them, not always at the newest. Said
+    // here, since a list already in that place sends no scroll to say so.
+    const all = contentHeight.current;
+    atEnd.current =
+      all >= place.y + place.height && all - y - height < AT_END_WITHIN;
+    list.current?.scrollTo({ y, animated: false });
   }, [landing]);
   useEffect(goToLanding, [goToLanding]);
 
@@ -595,14 +600,23 @@ function Thread({
                       AT_END_WITHIN;
                   }}
                   onLayout={({ nativeEvent }) => {
+                    const { height } = nativeEvent.layout;
+                    const shorter = height < view.current.height;
                     view.current = {
-                      height: nativeEvent.layout.height,
+                      height,
                       top: room.top,
                       bottom: room.bottom,
                     };
+                    // The keyboard takes its height from the list's, so the
+                    // newest reply stays over the composer as it opens. Not
+                    // as it closes: a drag up the replies closes it, and the
+                    // list must follow the finger.
+                    if (shorter && atEnd.current)
+                      list.current?.scrollToEnd({ animated: false });
                     goToLanding();
                   }}
-                  onContentSizeChange={() => {
+                  onContentSizeChange={(_, height) => {
+                    contentHeight.current = height;
                     if (atEnd.current)
                       list.current?.scrollToEnd({ animated: false });
                   }}

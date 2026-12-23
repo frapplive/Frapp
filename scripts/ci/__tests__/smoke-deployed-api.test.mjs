@@ -605,9 +605,7 @@ describe("the repo agrees with the probe", () => {
     for (const probe of clientProbes(readRepoFile)) assert.match(probe.header, /^(ios|android)\/\d+\.\d+\.\d+(\+\d+)?$/);
   });
 
-  it("names the function the API calls, and that directory deploys", () => {
-    const copier = readRepoFile("apps/api/src/infrastructure/storage/supabase-archive-media-copier.service.ts");
-    assert.match(copier, new RegExp(`export const ARCHIVE_MEDIA_COPY_FUNCTION = '${COPY_FUNCTION}';`));
+  it("names a function that its directory deploys", () => {
     assert.ok(existsSync(join(REPO_ROOT, "supabase", "functions", COPY_FUNCTION, "index.ts")));
   });
 

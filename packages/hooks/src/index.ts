@@ -213,8 +213,6 @@ export * from "./use-custom-fields";
 export * from "./use-debounced-value";
 export * from "./use-directory";
 export * from "./use-discord-author-link";
-export * from "./use-discord-connection";
-export * from "./use-discord-import";
 export * from "./use-documents";
 export * from "./use-event-agenda";
 export * from "./use-event-excuses";

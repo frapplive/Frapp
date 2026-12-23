@@ -4,6 +4,7 @@ import { createContext, useContext, type ReactNode } from "react";
 import { useChapterPresence } from "@/lib/realtime/use-chapter-presence";
 import type { ChapterPresence } from "@/lib/realtime/use-chapter-presence";
 import { useActiveChapterId } from "@repo/hooks";
+import { useGateOpen } from "@repo/hooks/kept-gate";
 import { useFrappUser } from "@/lib/auth/use-frapp-user";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { useOwnStatus, useOwnStatusSync } from "@/lib/realtime/use-own-status";
@@ -39,6 +40,8 @@ export function ChapterPresenceProvider({ children }: { children: ReactNode }) {
   const chapterId = useActiveChapterId();
   const { userId: viewerId } = useFrappUser();
   const { linkOnline } = useNetwork();
+  // Nobody is shown online, or shown who is, before the access check (#8691).
+  const checked = useGateOpen();
   // The member's own picked status (#3845). `null` until their settings load,
   // which holds the publish back so a saved Invisible never flashes Online.
   const own = useOwnStatus();
@@ -52,7 +55,7 @@ export function ChapterPresenceProvider({ children }: { children: ReactNode }) {
   const presence = useChapterPresence({
     chapterId,
     viewerId,
-    enabled: linkOnline,
+    enabled: linkOnline && checked,
     own,
   });
 

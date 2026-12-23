@@ -573,8 +573,15 @@ const styles = StyleSheet.create({
     gap: space[2],
     paddingHorizontal: size.screenInset,
   },
-  // Each side takes half of what the pill leaves, at least its button.
-  side: { flex: 1, flexDirection: "row", alignItems: "center" },
+  // Each side takes half of what the pill leaves, at least its button: a
+  // phone's layout gives a side no least width of its own, so a long title
+  // would cover the way back.
+  side: {
+    flex: 1,
+    minWidth: size.touch,
+    flexDirection: "row",
+    alignItems: "center",
+  },
   // The mark before the menu stands off it as the header's pieces do.
   sideEnd: { justifyContent: "flex-end", gap: space[2] },
   // With the mark up, both sides keep room for two rounds, so the title

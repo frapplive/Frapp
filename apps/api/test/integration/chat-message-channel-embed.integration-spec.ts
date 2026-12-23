@@ -21,7 +21,6 @@
 
 import { randomUUID } from 'node:crypto';
 import { SupabaseChatMessageRepository } from '../../src/infrastructure/supabase/repositories/supabase-chat-message.repository';
-import { SupabaseDiscordImportRepository } from '../../src/infrastructure/supabase/repositories/supabase-discord-import.repository';
 import { SupabaseScheduledJobsRepository } from '../../src/infrastructure/supabase/repositories/supabase-scheduled-jobs.repository';
 import type { FrappSupabaseClient } from '../../src/infrastructure/supabase/database.types';
 import { createServiceRoleClient, describeIntegration } from './stack';
@@ -178,20 +177,6 @@ describeIntegration(
           { id: otherPollId, chapter_id: otherChapterId },
         ].sort((a, b) => a.id.localeCompare(b.id)),
       );
-    });
-
-    it('deleteImportedMessages purges only the chapter’s own imported rows', async () => {
-      const repo = new SupabaseDiscordImportRepository(supabase);
-      await expect(
-        repo.deleteImportedMessages(importId, chapterId, 10),
-      ).resolves.toBe(1);
-
-      const { data, error } = await supabase
-        .from('chat_messages')
-        .select('id')
-        .in('id', [importedId, otherImportedId]);
-      expect(error).toBeNull();
-      expect((data ?? []).map((row) => row.id)).toEqual([otherImportedId]);
     });
   },
 );

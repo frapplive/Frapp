@@ -9,6 +9,8 @@ import type {
 import type { IChatCategoryRepository } from '#domain/repositories/chat.repository.interface';
 import { ChatChannelCategory } from '#domain/entities/chat.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { readOnceShared } from '../request-reads';
+import { sharedReadKeys } from '../shared-read-keys';
 
 @Injectable()
 export class SupabaseChatCategoryRepository implements IChatCategoryRepository {
@@ -34,24 +36,29 @@ export class SupabaseChatCategoryRepository implements IChatCategoryRepository {
    * authoritative rather than re-sorting, so an unstable tie would visibly
    * shuffle a member's sidebar between refetches with no data change.
    */
-  async findByChapter(chapterId: string): Promise<ChatChannelCategory[]> {
-    // Paged and counted as the chapter's channels are (#6269), with the same
-    // offset-paging limit: no row past PostgREST's 1000-row cap goes missing,
-    // one page stays one request, and `id` makes the order total so tied rows
-    // don't repeat or skip at a page boundary.
-    const { rows } = await fetchCountedPages(
-      (from, to, withCount) =>
-        this.supabase
-          .from('chat_channel_categories')
-          .select('*', withCount ? { count: 'exact' } : undefined)
-          .eq('chapter_id', chapterId)
-          .order('display_order', { ascending: true })
-          .order('created_at', { ascending: true })
-          .order('id', { ascending: true })
-          .range(from, to),
-      { pageSize: 1000 },
+  findByChapter(chapterId: string): Promise<ChatChannelCategory[]> {
+    return readOnceShared(
+      sharedReadKeys.chatCategories(chapterId),
+      async () => {
+        // Paged and counted as the chapter's channels are (#6269), with the same
+        // offset-paging limit: no row past PostgREST's 1000-row cap goes missing,
+        // one page stays one request, and `id` makes the order total so tied rows
+        // don't repeat or skip at a page boundary.
+        const { rows } = await fetchCountedPages(
+          (from, to, withCount) =>
+            this.supabase
+              .from('chat_channel_categories')
+              .select('*', withCount ? { count: 'exact' } : undefined)
+              .eq('chapter_id', chapterId)
+              .order('display_order', { ascending: true })
+              .order('created_at', { ascending: true })
+              .order('id', { ascending: true })
+              .range(from, to),
+          { pageSize: 1000 },
+        );
+        return rows;
+      },
     );
-    return rows;
   }
 
   async create(

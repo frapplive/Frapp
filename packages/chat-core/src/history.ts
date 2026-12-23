@@ -29,6 +29,7 @@ import {
   reconcileNewestPage,
 } from "./cache";
 import type { FrappApiClient } from "./chat-client";
+import { noteNewestRead } from "./kept-channel";
 import {
   chatMessagesKey,
   type ChannelCache,
@@ -108,8 +109,8 @@ export type FetchHistoryPage = (
 
 /**
  * What a read throws when the server holds no message by its `since` id in
- * that channel (#2807): one hard-deleted since the client stored it (the
- * Discord import purge), or another channel's message. Told apart from the
+ * that channel (#2807): one hard-deleted since the client stored it, or
+ * another channel's message. Told apart from the
  * route's other 404, a channel the viewer can't read, by its code, so a
  * caller can drop the id and read the newest page instead.
  */
@@ -261,13 +262,13 @@ export async function readNewestPage(
   // A thread with nothing cached is being opened (#7465); a refetch of one
   // that holds rows is a catch-up, read on its own route.
   const opening =
-    options?.opening ??
-    !queryClient.getQueryData(chatMessagesKey(channelId));
+    options?.opening ?? !queryClient.getQueryData(chatMessagesKey(channelId));
   const { rows, actions } = await fetchPage(
     channelId,
     { limit: FIRST_PAGE_LIMIT },
     { opening },
   );
+  noteNewestRead(queryClient, channelId);
   // Read after the await, so it is the cache as it is now: an outbox hydrate
   // or a Realtime row that landed during the read is in it (#2486).
   const cache = reconcileNewestPage(

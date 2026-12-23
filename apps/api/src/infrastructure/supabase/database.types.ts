@@ -85,12 +85,6 @@ import type {
   CouncilPnmAccessLogRow,
   CouncilRecruitmentSeason,
   DiscordAuthorLink,
-  DiscordConnection,
-  DiscordImport,
-  DiscordImportChannel,
-  DiscordImportCreatedCategory,
-  DiscordImportCreatedChannel,
-  DiscordImportFile,
   DiscordOAuthState,
   Event,
   EventAgendaSuggestion,
@@ -183,6 +177,7 @@ import type {
   TenantSlug,
   User,
   UserAiConsent,
+  UserDisplayIdentity,
   UserReleaseRing,
   UserSettings,
   VisibleAlbumPhoto,
@@ -320,12 +315,6 @@ export interface Database {
       council_pnm_access_log: TableDefinition<CouncilPnmAccessLogRow>;
       council_recruitment_seasons: TableDefinition<CouncilRecruitmentSeason>;
       discord_author_links: TableDefinition<DiscordAuthorLink>;
-      discord_connections: TableDefinition<DiscordConnection>;
-      discord_import_channels: TableDefinition<DiscordImportChannel>;
-      discord_import_created_categories: TableDefinition<DiscordImportCreatedCategory>;
-      discord_import_created_channels: TableDefinition<DiscordImportCreatedChannel>;
-      discord_import_files: TableDefinition<DiscordImportFile>;
-      discord_imports: TableDefinition<DiscordImport>;
       discord_oauth_states: TableDefinition<DiscordOAuthState>;
       event_agenda_suggestion_runs: TableDefinition<EventAgendaSuggestionRun>;
       event_agenda_suggestions: TableDefinition<EventAgendaSuggestion>;
@@ -1062,24 +1051,6 @@ export interface Database {
         Args: { p_chapter_id: string; p_folder_id: string };
         Returns: boolean;
       };
-      /**
-       * `20261105220000`. Deletes the channel groups a `purging` import
-       * created that now hold no channel, and returns their ids. A no-op for
-       * any other status.
-       */
-      delete_empty_discord_import_categories: {
-        Args: { p_import_id: string; p_chapter_id: string };
-        Returns: string[];
-      };
-      /**
-       * `20260930030000` (#2905). Deletes the channels a `purging` import
-       * created that now hold nothing, and returns their ids. A no-op for any
-       * other status.
-       */
-      delete_empty_discord_import_channels: {
-        Args: { p_import_id: string; p_chapter_id: string };
-        Returns: string[];
-      };
       /** `20261124223705` (#5974) — deletes a PNM and its cascade; returns the count. */
       delete_pnm: {
         Args: { p_pnm_id: string };
@@ -1121,50 +1092,6 @@ export interface Database {
       discard_school_email_verification: {
         Args: { p_user_id: string; p_verification_id: string };
         Returns: undefined;
-      };
-      /**
-       * `20261106170000`. An import's rows being imported, added up per
-       * Discord category, a thread under its parent's category.
-       */
-      discord_import_category_progress: {
-        Args: { p_import_id: string; p_chapter_id: string };
-        Returns: {
-          category: string | null;
-          channels: number;
-          threads: number;
-          done: number;
-          failed: number;
-        }[];
-      };
-      /**
-       * `20260905010000` (#1243). Registers Discord-import manifest rows and
-       * enforces the two `chat-archive` byte ceilings in one transaction,
-       * returning the rows it wrote.
-       *
-       * Raises `check_violation` with a `discord_import_archive_quota:`-prefixed
-       * message when a ceiling is crossed, in which case the whole batch is
-       * rolled back. `p_rows` carries the same shape as a
-       * `discord_import_files` insert, minus the columns the function supplies
-       * itself (`import_id`, `chapter_id`).
-       */
-      discord_import_register_files: {
-        Args: {
-          p_chapter_id: string;
-          p_import_id: string;
-          p_rows: {
-            relative_path: string;
-            kind: string;
-            part_index: number | null;
-            bucket: string;
-            storage_path: string;
-            content_type: string | null;
-            byte_size: number | null;
-          }[];
-          /** `bigint` in SQL; sent and returned as a JSON number. */
-          p_import_cap: number;
-          p_chapter_cap: number;
-        };
-        Returns: DiscordImportFile[];
       };
       /**
        * `20261211033614` (#7606, PROOF ONLY) — the folders a member sees,
@@ -1666,6 +1593,57 @@ export interface Database {
         Returns: Json;
       };
       /**
+       * `20261222165646`. What `read_chapter_people` answers, plus the channel,
+       * its newest `p_limit` messages, the reactions, files and link images on
+       * them, and the messages its photo background rests on. Null for a caller who is no member of the chapter; only
+       * `user_id` and a null `channel` for a channel that isn't the chapter's.
+       * Rows only: the service decides who may see the channel.
+       */
+      read_channel_open: {
+        Args: {
+          p_auth_id: string;
+          p_chapter_id: string;
+          p_channel_id: string;
+          p_limit: number;
+        };
+        Returns:
+          | ({
+              user_id: string;
+              channel: ChatChannel;
+              messages: ChatMessage[];
+              background_lines: ChatMessage[];
+              blocked_user_ids: string[];
+              actions: ChatMessageAction[];
+              attachments: (ChatMessageAttachment & {
+                sender_id: string | null;
+              })[];
+              link_images: {
+                message_id: string;
+                image_path: string;
+                sender_id: string | null;
+              }[];
+            } & Database['public']['Functions']['read_chapter_people']['Returns'])
+          | { user_id: string; channel: null }
+          | null;
+      };
+      /**
+       * `20261222165646`. The chapter, its members with the names and pictures
+       * they show, and the roles, tiers and groups that decide what each may
+       * see.
+       */
+      read_chapter_people: {
+        Args: { p_chapter_id: string };
+        Returns: {
+          chapter: Chapter;
+          members: Member[];
+          identities: UserDisplayIdentity[];
+          roles: Role[];
+          tiers: RoleTier[];
+          groups: ChapterGroup[];
+          memberships: ChapterGroupMembership[];
+        };
+      };
+      /**
        * `20261112170000` (#4314), `kind` since `20261116171551` — a chat window's readable messages, oldest
        * conversation first; one row with a null `message_id` when it holds
        * none, no row when it is gone or its channel is a DM.
@@ -1711,6 +1689,48 @@ export interface Database {
           source_at: string | null;
           chunk_count: number;
         }[];
+      };
+      /**
+       * `20261222173333` (#8721). The rows behind the first-screen sections
+       * named by `p_parts`, each part's keys present only when asked for. Null
+       * for a caller who is no member of the chapter. Rows only: the services
+       * decide who may see what.
+       */
+      read_first_screen: {
+        Args: {
+          p_auth_id: string;
+          p_chapter_id: string;
+          p_parts: string[];
+          p_files: number;
+          p_notices: number;
+        };
+        Returns:
+          | ({ user_id: string } & Partial<
+              Database['public']['Functions']['read_chapter_people']['Returns']
+            > & {
+                user?: User;
+                settings?: UserSettings | null;
+                new_frapp_preview?: NewFrappPreview | null;
+                release_ring?: ReleaseRingParts | null;
+                own_memberships?: Member[];
+                own_chapters?: Chapter[];
+                slugs?: TenantSlug[];
+                channels?: ChatChannel[];
+                hidden_channel_ids?: string[];
+                categories?: ChatChannelCategory[];
+                levels?: ChatNotificationPreference[];
+                sidebar?: ChatSidebarPreferences | null;
+                pins?: string[];
+                unread?: Database['public']['Functions']['get_channel_unread_counts']['Returns'];
+                blocked_user_ids?: string[];
+                events?: Event[];
+                geofences?: StudyGeofence[];
+                files?: Partial<ChapterDocument>[];
+                restricted_folders?: Partial<ChapterDocumentFolder>[];
+                notices?: Notification[];
+                chat_notices?: Notification[];
+              })
+          | null;
       };
       /**
        * `20261205014255` (#6611). Records a member's use of an app today, or

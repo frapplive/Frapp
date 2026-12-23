@@ -21,6 +21,7 @@ import {
   readSharedInBurst,
   readOnceShared,
 } from '../request-reads';
+import { sharedReadKeys } from '../shared-read-keys';
 import { forgetRequestContext } from '../request-context-cache';
 
 /**
@@ -98,7 +99,7 @@ export class SupabaseMemberRepository implements IMemberRepository {
 
   /** Shared inside a bootstrap's sections (`readOnceShared`, #5755). */
   findByUser(userId: string): Promise<Member[]> {
-    return readOnceShared(`members:user:${userId}`, () =>
+    return readOnceShared(sharedReadKeys.memberships(userId), () =>
       this.findByUserQuery(userId),
     );
   }
@@ -131,7 +132,7 @@ export class SupabaseMemberRepository implements IMemberRepository {
     // Shared inside a read-only scope (`readOnceShared`): the channel open
     // (#7465) reads the roster for its member list and again for its mention
     // picker. Outside a scope it reads every time.
-    return readOnceShared(`members:chapter:${chapterId}`, () =>
+    return readOnceShared(sharedReadKeys.roster(chapterId), () =>
       this.findByChapterQuery(chapterId),
     );
   }

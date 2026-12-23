@@ -1,9 +1,12 @@
 import {
   hasSharedRead,
+  readEarly,
+  readMessageRowsShared,
   readOncePerRequest,
   readOnceShared,
   readSharedInBurst,
   requestReadsActive,
+  runWithEarlyReads,
   runWithRequestReads,
   runWithSharedReads,
   sealRequestReadsForWrites,
@@ -304,6 +307,89 @@ describe('request reads', () => {
         }),
       ]);
       expect(read).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  // One call started beside the session check, answering the handler's reads
+  // (#7465).
+  describe('early reads', () => {
+    const rows = (entries: [string, unknown][]) =>
+      jest.fn(() => Promise.resolve(new Map(entries)));
+
+    it('answers the handler’s reads from what was fetched early', async () => {
+      const load = rows([['channel', { id: 'c1' }]]);
+      const channel = counting({ id: 'never' });
+      const roles = counting(['r1']);
+      const got = await runWithRequestReads('GET', () => {
+        readEarly(load);
+        return runWithEarlyReads(async () => [
+          await readOnceShared('channel', channel),
+          await readOnceShared('roles', roles),
+        ]);
+      });
+      expect(got).toEqual([{ id: 'c1' }, ['r1']]);
+      expect(channel).not.toHaveBeenCalled();
+      expect(roles).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the rows from every read outside that scope', async () => {
+      const read = counting('fresh');
+      await runWithRequestReads('GET', async () => {
+        readEarly(rows([['k', 'early']]));
+        await expect(readOnceShared('k', read)).resolves.toBe('fresh');
+        await expect(
+          runWithSharedReads(() => readOnceShared('k', read)),
+        ).resolves.toBe('fresh');
+      });
+    });
+
+    it('fetches nothing outside a request', () => {
+      const load = rows([]);
+      readEarly(load);
+      expect(load).not.toHaveBeenCalled();
+    });
+
+    it('is an ordinary shared scope when nothing was fetched early', async () => {
+      const read = counting('row');
+      await runWithEarlyReads(async () => {
+        await readOnceShared('k', read);
+        await readOnceShared('k', read);
+      });
+      expect(read).toHaveBeenCalledTimes(1);
+    });
+
+    describe('rows on messages', () => {
+      const kept = {
+        messageIds: ['m1', 'm2', 'm3'],
+        rows: [
+          { id: 1, message_id: 'm1' },
+          { id: 2, message_id: 'm2' },
+          { id: 3, message_id: 'm1' },
+        ],
+      };
+      const ask = (messageIds: string[], read: () => Promise<any[]>) =>
+        runWithRequestReads('GET', () => {
+          readEarly(rows([['rows', kept]]));
+          return runWithEarlyReads(() =>
+            readMessageRowsShared('rows', messageIds, read),
+          );
+        });
+
+      it('picks out the messages asked for', async () => {
+        const read = counting([]);
+        await expect(ask(['m1', 'm3'], read)).resolves.toEqual([
+          { id: 1, message_id: 'm1' },
+          { id: 3, message_id: 'm1' },
+        ]);
+        expect(read).not.toHaveBeenCalled();
+      });
+
+      it('reads for itself when one of them wasn’t fetched', async () => {
+        const read = counting([{ id: 9, message_id: 'm9' }]);
+        await expect(ask(['m1', 'm9'], read)).resolves.toEqual([
+          { id: 9, message_id: 'm9' },
+        ]);
+      });
     });
   });
 });

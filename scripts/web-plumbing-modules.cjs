@@ -56,6 +56,7 @@ const WEB_PLUMBING_MODULES = [
   "shell-cache/shell-cache",
   "shell-cache/shell-cache-clear",
   "shell-cache/shell-cache-sync",
+  "shell-cache/use-kept-copy",
   // Error and usage reporting.
   "sentry/options",
   // Which ring's build this browser is served, and moving it to its member's

@@ -42,6 +42,15 @@ const state = vi.hoisted(() => ({
 const pointWords = vi.hoisted(() => ({
   current: { point: "point", points: "points" },
 }));
+vi.mock("@repo/hooks/shell-look", async (original) => {
+  const { shellLook } =
+    await original<typeof import("@repo/hooks/shell-look")>();
+  return {
+    shellLook,
+    useShellLook: () =>
+      shellLook({ name: "", enabled_modules: {} }, state.permissions),
+  };
+});
 vi.mock("@repo/hooks/use-point-words", () => ({
   usePointWords: () => pointWords.current,
   pointWordsOf: () => pointWords.current,
@@ -82,6 +91,21 @@ vi.mock("@/lib/ai/availability", () => ({
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({ userId: "user-1", chapterId: "chapter-1" }),
 }));
+vi.mock("@repo/hooks/use-ask-feedback", () => ({
+  useAskThumbs: () => ({
+    state: { rating: state.rating, reason: state.reason },
+    failed: false,
+    rate: state.rate,
+    giveReason: () => undefined,
+  }),
+}));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+}));
+vi.mock("@repo/hooks/use-chat", () => ({
+  useChannels: () => ({ data: [{ id: "c-gen", name: "general" }] }),
+}));
 vi.mock("@repo/hooks", async () => ({
   // The field's chips are the real ones (`useAskAttachments`).
   ...(await vi.importActual<typeof import("@repo/hooks/ask-attach")>(
@@ -118,10 +142,6 @@ vi.mock("@repo/hooks", async () => ({
         : [],
     loading: false,
   }),
-  // How a card that ended reads, the shared rule (`useAskProposalCard`).
-  ...(await vi.importActual<typeof import("@repo/hooks/use-ask-proposal-card")>(
-    "@repo/hooks/use-ask-proposal-card",
-  )),
   ASK_STARTER_KEY_PREFIX: { phone: "phone-prefix" },
   useMinutesMeetings: () => ({ byId: new Map() }),
   minutesOpening: () => ({ kind: "today", meetingId: "" }),
@@ -153,14 +173,7 @@ vi.mock("@repo/hooks", async () => ({
   useChapterAccent: () => null,
   useViewerDisplayName: () => "Jordan",
   useViewerUserId: () => "user-1",
-  useAskThumbs: () => ({
-    state: { rating: state.rating, reason: state.reason },
-    failed: false,
-    rate: state.rate,
-    giveReason: () => undefined,
-  }),
   useAskSignal: () => state.signal,
-  useChannels: () => ({ data: [{ id: "c-gen", name: "general" }] }),
   // The record a screen's ⋯ opened Ask with (#7997), read to name its chip.
   useEvent: (id: string) => ({
     data: id ? { id, name: "Work Week Day 1" } : undefined,

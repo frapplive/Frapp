@@ -416,6 +416,19 @@ export function readAppUserId(
 }
 
 /**
+ * The chapter this guard will check the caller against, when the request
+ * names one, or null when the guard has to resolve or refuse it. For work
+ * `SupabaseAuthGuard` starts before this guard runs.
+ */
+export function explicitChapterId(
+  claims: JwtPayload | undefined,
+  headers: RequestContext['headers'],
+): string | null {
+  const requested = readRequestedChapter(claims, headers);
+  return requested.kind === 'explicit' ? requested.chapterId : null;
+}
+
+/**
  * Reads the active chapter the caller named, per ADR-27 decision 3
  * (`spec/architecture/adr/adr-27.md`):
  *

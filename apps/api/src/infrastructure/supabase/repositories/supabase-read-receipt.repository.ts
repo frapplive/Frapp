@@ -12,6 +12,7 @@ import {
 import { SupabaseQueryError } from '../supabase-query-error';
 import { fetchCountedPages } from '../supabase.utils';
 import { readOnceShared } from '../request-reads';
+import { sharedReadKeys } from '../shared-read-keys';
 
 @Injectable()
 export class SupabaseReadReceiptRepository implements IChannelReadReceiptRepository {
@@ -47,7 +48,18 @@ export class SupabaseReadReceiptRepository implements IChannelReadReceiptReposit
     // as the channel list is (#6269): PostgREST caps an RPC's rows at 1000
     // with no error, which dropped the badge of any channel past it.
     // `channel_id` is unique per row, so the order is total.
-    const { rows: data } = await fetchCountedPages(
+    const rows = await readOnceShared(
+      sharedReadKeys.unreadCounts(chapterId, userId),
+      () => this.getUnreadCountsQuery(chapterId, userId),
+    );
+    return rows.map(toUnreadCount);
+  }
+
+  private async getUnreadCountsQuery(
+    chapterId: string,
+    userId: string,
+  ): Promise<UnreadCountRow[]> {
+    const { rows } = await fetchCountedPages(
       (from, to, withCount) =>
         this.supabase
           .rpc(
@@ -59,7 +71,7 @@ export class SupabaseReadReceiptRepository implements IChannelReadReceiptReposit
           .range(from, to),
       { pageSize: 1000 },
     );
-    return (data ?? []).map(toUnreadCount);
+    return rows;
   }
 
   /**
@@ -120,7 +132,7 @@ export class SupabaseReadReceiptRepository implements IChannelReadReceiptReposit
     userId: string,
   ): Promise<Set<string>> {
     const ids = await readOnceShared(
-      `get_hidden_channel_ids:${chapterId}:${userId}`,
+      sharedReadKeys.hiddenChannels(chapterId, userId),
       () => this.findHiddenChannelIdsQuery(chapterId, userId),
     );
     return new Set(ids);

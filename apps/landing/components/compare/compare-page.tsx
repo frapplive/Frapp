@@ -92,8 +92,6 @@ function Tick({ on }: { on: boolean }) {
   );
 }
 
-const CHANNELS = ["# everyone", "# announcements", "# tailgate", "# rush", "# house", "# grad-dinner", "# intramurals"];
-
 export function ComparePage({ other }: { other: Other }) {
   const page = PAGES[other];
   return (
@@ -278,30 +276,6 @@ export function ComparePage({ other }: { other: Other }) {
           </tbody>
         </table>
       </section>
-
-      {other === "discord" ? (
-        <section className="wrap vs-move" aria-labelledby="vs-move-title">
-          <div className="bc move">
-            <Glow style={{ width: 520, height: 520, right: -160, top: -300, background: "#23636e", opacity: 0.6 }} />
-            <div>
-              <h2 className="d" id="vs-move-title">
-                Your Discord comes with you.
-              </h2>
-              <p>
-                Channels and message history are brought across. Each member links their old messages to their
-                new account.
-              </p>
-            </div>
-            <div className="chans" aria-hidden="true">
-              {CHANNELS.map((c) => (
-                <span key={c} className="chan">
-                  {c}
-                </span>
-              ))}
-            </div>
-          </div>
-        </section>
-      ) : null}
     </SiteShell>
   );
 }

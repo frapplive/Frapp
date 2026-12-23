@@ -6,6 +6,8 @@ import type { UserSettings } from '#domain/entities/notification.entity';
 import { chunkIds } from '#domain/utils/chunk-ids';
 import { fetchAllPages } from '../supabase.utils';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { readOnceShared } from '../request-reads';
+import { sharedReadKeys } from '../shared-read-keys';
 
 /**
  * Request size for a batched settings read. One row per user, so a 100-id
@@ -21,15 +23,17 @@ export class SupabaseUserSettingsRepository implements IUserSettingsRepository {
     private readonly supabase: FrappSupabaseClient,
   ) {}
 
-  async findByUser(userId: string): Promise<UserSettings | null> {
-    const { data, error } = await this.supabase
-      .from('user_settings')
-      .select('*')
-      .eq('user_id', userId)
-      .maybeSingle();
+  findByUser(userId: string): Promise<UserSettings | null> {
+    return readOnceShared(sharedReadKeys.userSettings(userId), async () => {
+      const { data, error } = await this.supabase
+        .from('user_settings')
+        .select('*')
+        .eq('user_id', userId)
+        .maybeSingle();
 
-    if (error) throw new SupabaseQueryError(error);
-    return data;
+      if (error) throw new SupabaseQueryError(error);
+      return data;
+    });
   }
 
   async findByUserIds(userIds: string[]): Promise<UserSettings[]> {

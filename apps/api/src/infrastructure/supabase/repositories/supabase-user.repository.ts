@@ -17,6 +17,7 @@ import {
 import { chunkIds } from '#domain/utils/chunk-ids';
 import { SupabaseQueryError } from '../supabase-query-error';
 import { readOnceShared } from '../request-reads';
+import { sharedReadKeys } from '../shared-read-keys';
 import { forgetRequestContext } from '../request-context-cache';
 
 @Injectable()
@@ -28,7 +29,9 @@ export class SupabaseUserRepository implements IUserRepository {
 
   /** Shared inside a bootstrap's sections (`readOnceShared`, #5755). */
   findById(id: string): Promise<User | null> {
-    return readOnceShared(`users:id:${id}`, () => this.findByIdQuery(id));
+    return readOnceShared(sharedReadKeys.user(id), () =>
+      this.findByIdQuery(id),
+    );
   }
 
   private async findByIdQuery(id: string): Promise<User | null> {
@@ -55,8 +58,7 @@ export class SupabaseUserRepository implements IUserRepository {
     ids: string[],
   ): Promise<UserDisplayIdentity[]> {
     if (!ids.length) return [];
-    const key = `users:display:${[...new Set(ids)].sort().join(',')}`;
-    return readOnceShared(key, () =>
+    return readOnceShared(sharedReadKeys.displayIdentities(ids), () =>
       this.findColumnsByIds(ids, 'id, display_name, avatar_url'),
     );
   }

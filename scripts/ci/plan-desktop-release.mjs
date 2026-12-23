@@ -18,11 +18,11 @@
 // MANUAL RUNS (`action: release`) build the app and OSes they name, every
 // time, from `main`'s tip or a commit of `main` they name, and publish to beta.
 //
-// THE KEPT PRODUCTION BUILDS ARE ACTIONS ARTIFACTS, as for the phone's
-// Staging app (plan-staging-app.mjs, whose header says why):
+// THE KEPT PRODUCTION BUILDS ARE ACTIONS ARTIFACTS:
 // `desktop-production-signed-<os>-<fingerprint>`, the signed files, kept 90
-// days. Only one uploaded by this repository's own run on `main` counts, and
-// the newest wins. An expired one costs a rebuild, never a wrong release.
+// days. Only one uploaded by this repository's own run on `main` counts
+// (lib/trusted-artifact.mjs), and the newest wins. An expired one costs a
+// rebuild, never a wrong release.
 //
 // THE VERSION is apps/desktop/package.json's major.minor and, as its patch,
 // the number of commits in the released commit's history. `main` only moves
@@ -51,7 +51,7 @@ import { deployerAccessToken } from "./lib/gcp.mjs";
 import { GITHUB_API, githubHeaders } from "./lib/github.mjs";
 import { fetchWithRetry } from "./lib/http.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
-import { trustedArtifact } from "./plan-staging-app.mjs";
+import { trustedArtifact } from "./lib/trusted-artifact.mjs";
 
 // Linux (#6550) is an AppImage. Nothing signs one: no store or system checks
 // a Linux app's publisher, so its leg packages and publishes with no secret.

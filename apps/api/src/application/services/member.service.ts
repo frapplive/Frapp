@@ -597,7 +597,7 @@ export class MemberService {
    *   President on a committee but a chair cannot strip an officer's
    *   officer role;
    * - a caller holding `roles:assign_own_level` also reaches their own rank
-   *   for the roles (`canAssignAt`, #5725) on a member at or below that
+   *   for the roles (`assignsAtRank`, #5725) on a member at or below that
    *   rank, so a cabinet officer can make another cabinet officer
    *   Stewardship Chair, but never on a member ranked above them;
    * - on their own row, the caller may not end up holding a permission they

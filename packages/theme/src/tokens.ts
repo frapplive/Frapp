@@ -1037,6 +1037,14 @@ export const composerAnatomy = {
   /** Between the words row and the tool row under it, while the box is two rows (#7627). */
   rowGap: space[1],
   /**
+   * Web's box puts its tools under the words, as the phone's does, while it
+   * is narrower than this (#8151): in one row the plus, emoji, Send later and
+   * Send leave the words about 200 less than the box. A box this narrow is a
+   * phone-width window's, a thread's pane, or a conversation squeezed beside
+   * one.
+   */
+  stackBelow: 480,
+  /**
    * The phone's, while it listens: the square on Stop, and the space that
    * keeps Stop apart from Send (Paul, 2026-12-14: "they look like they touch").
    */
@@ -1348,6 +1356,11 @@ export const timing = {
   hoverWordDetailShown: 4000,
   /** How long typing rests before a search goes out. */
   searchDebounce: 200,
+  /**
+   * The phone: how long a photo pick still holds its place in the message
+   * box, and Send with it, once its screen has gone (#8182).
+   */
+  pickHeldAfterLeaving: 60_000,
   /** How long a Copy button's check stands in for its symbol once copied. */
   copiedShown: 2000,
   /**
@@ -1406,13 +1419,6 @@ export const timing = {
    * nothing, short enough that the reads are on their way before a click.
    */
   warmRest: 120,
-  /**
-   * A finished Discord import's landing (#3493): how long after the import
-   * finished it may still play (a week: the finish notification brings the
-   * admin back), and how long it waits for what it lands before resting.
-   */
-  importLandingWindow: 7 * 24 * 60 * 60 * 1000,
-  importLandingWait: 1000,
   /**
    * How long the pointer rests on a web photo viewer before its bar, side
    * arrows and thumbnails fade, leaving the photo (#8280). Any movement or

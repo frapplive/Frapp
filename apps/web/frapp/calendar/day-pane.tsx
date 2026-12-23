@@ -128,6 +128,7 @@ export function DayPane({
               isToday={isToday}
               showHeading={false}
               empty={empty}
+              waiting={data.tasksLoading}
               menu={menu}
             />
           </TaskMenuHost>

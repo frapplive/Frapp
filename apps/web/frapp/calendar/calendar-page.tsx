@@ -8,7 +8,6 @@ import {
   calendarTaskOpenId,
   useCalendarData,
   useCalendarDay,
-  useMyPermissions,
   useNow,
   type CalendarViewKey,
 } from "@repo/hooks";
@@ -19,6 +18,7 @@ import {
   canAll,
 } from "@repo/validation";
 import { useKeptView } from "@repo/hooks/kept-view";
+import { useShellLook } from "@repo/hooks/shell-look";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import {
   CHAT_PATH,
@@ -153,15 +153,18 @@ export function CalendarPage({
     return items;
   }, [day, dayEntry.rows]);
   useRegisterDayItems(dayItems);
-  const permissions = useMyPermissions();
+  // As this browser last saw them until the live ones land (#8691), so New
+  // doesn't arrive late and take the views' place. The form it opens checks
+  // the live ones.
+  const { permissions } = useShellLook().access;
   const settle = useSettleHere();
   const canCreate = canAll(
     EVENT_CREATE_PERMISSIONS,
-    permissions.data?.permissions,
+    permissions,
   );
   const canGive = canAll(
     TASK_CREATE_PERMISSIONS,
-    permissions.data?.permissions,
+    permissions,
   );
   const hold = usePaidWriteHold();
 

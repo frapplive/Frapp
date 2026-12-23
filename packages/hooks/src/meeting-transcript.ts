@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { codeOf } from "@repo/api-sdk";
 import {
   MEETING_DRAFT_FAILURE_COPY,
@@ -12,7 +13,11 @@ import {
 } from "@repo/validation";
 import { errorCopy, failureLine } from "./error-copy";
 import { useFrappClient } from "./use-frapp-client";
-import { useRequestMeetingDraft, useSaveMeetingNotes } from "./use-meetings";
+import {
+  readBetweenNoteSaves,
+  useRequestMeetingDraft,
+  useSaveMeetingNotes,
+} from "./use-meetings";
 
 /**
  * Why a draft was refused, in the words the start card and the Start
@@ -52,6 +57,7 @@ export function useSendMeetingTranscript(): {
   }) => Promise<TranscriptSent>;
 } {
   const client = useFrappClient();
+  const queryClient = useQueryClient();
   const save = useSaveMeetingNotes();
   const requestDraft = useRequestMeetingDraft();
   const [pending, setPending] = useState(false);
@@ -61,9 +67,12 @@ export function useSendMeetingTranscript(): {
     send: async ({ meetingId, eventStart, transcript }) => {
       setPending(true);
       try {
-        const read = await client.GET("/v1/meetings/{id}/notes", {
-          params: { path: { id: meetingId } },
-        });
+        // The start card may be saving the same notes (#8475).
+        const read = await readBetweenNoteSaves(queryClient, () =>
+          client.GET("/v1/meetings/{id}/notes", {
+            params: { path: { id: meetingId } },
+          }),
+        );
         if (read.error) return { ok: false, problem: errorCopy(read.error) };
         const notes = notesWithTranscript(read.data?.mine.notes ?? "", transcript);
         if (notes.length > MEETING_NOTES_MAX_LENGTH) {

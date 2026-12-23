@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { useMarkNotificationScreensSeen, useMyChatTimeout } from "@repo/hooks";
+import { useGateOpen } from "@repo/hooks/kept-gate";
 import { useFrappUser } from "@/lib/auth/use-frapp-user";
 import { notificationScreensForPath } from "./seen-screens";
 import { usePageVisible } from "./use-page-visible";
@@ -38,12 +39,17 @@ import { ToastBridge } from "../root/toast-bridge";
  * - **The member's own timeout and mutes** (`useMyChatTimeout`), which
  *   hold a channel's composer (#8299).
  * - **Toasts** the plumbing reports, drawn in the new look (`ToastBridge`).
+ *
+ * While the shell is drawn from its kept copy and the access check is still
+ * out (`useGateOpen`, #8691), only chat's boot work runs: that is what puts
+ * the kept channels and messages on screen.
  */
 export function ShellLive({ children }: { children: ReactNode }) {
+  const checked = useGateOpen();
   return (
     <ChapterPresenceProvider>
       <ChatProvider>
-        <LiveBindings />
+        {checked ? <LiveBindings /> : null}
         {children}
       </ChatProvider>
     </ChapterPresenceProvider>

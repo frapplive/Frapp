@@ -35,6 +35,7 @@ import {
   markChannelGone,
   type GoneQuery,
 } from "./gone-record";
+import { useQuietMutation } from "./use-quiet-mutation";
 import { useChapterScope } from "./chapter-scope";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 import { putSignedUpload } from "./put-signed-upload";
@@ -344,10 +345,15 @@ export function useChannelMembers(
   });
 }
 
+/** The categories read's key, which carries no chapter. */
+export function categoriesQueryKey() {
+  return ["channels", "categories"] as const;
+}
+
 /** The read useCategories makes, for a screen that loads it ahead (#7605). */
 export function categoriesQuery(client: FrappClient) {
   return queryOptions({
-    queryKey: ["channels", "categories"],
+    queryKey: categoriesQueryKey(),
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/channels/categories/list", {
         signal,
@@ -1167,7 +1173,7 @@ export function markChannelReadInCounts(
 export function useMarkChannelRead() {
   const client = useFrappClient();
   const queryClient = useQueryClient();
-  return useMutation({
+  return useQuietMutation({
     mutationKey: markChannelReadMutationKey,
     // Ordered with Mark unread (#3723), which must land after it.
     scope: READ_CURSOR_SCOPE,
@@ -1259,7 +1265,7 @@ const READ_CURSOR_SCOPE = { id: "chat-read-cursor" } as const;
 export function useMarkMessageUnread() {
   const client = useFrappClient();
   const queryClient = useQueryClient();
-  return useMutation({
+  return useQuietMutation({
     mutationKey: ["channels", "unread"],
     scope: READ_CURSOR_SCOPE,
     mutationFn: async (messageId: string) => {

@@ -89,7 +89,11 @@ export type ComposerInput = {
    * (Poll, Event, Task) the shared `plusCreateRows` gave.
    */
   adds: { photos: boolean; gif: boolean; forms: number };
-  /** The field has focus: the member is writing (#7627). */
+  /**
+   * The member is writing (#7627). The phone's field has focus. Web's has
+   * words in it instead: a press on a tool takes a web field's focus, and a
+   * box that changed shape under the press would move the tool away from it.
+   */
   focused: boolean;
   /**
    * The field's words run past one line. Only words count: an empty field
@@ -99,7 +103,9 @@ export type ComposerInput = {
   multiline: boolean;
   /**
    * Whether this shell draws two rows while typing (#7627, Paul's shape C,
-   * 2026-12-10): the phone's does; web's stays one row and grows.
+   * 2026-12-10): the phone's does; web's does while its box is narrower than
+   * `composerAnatomy.stackBelow` (#8151), and otherwise stays one row and
+   * grows.
    */
   stacks: boolean;
   /**

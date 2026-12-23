@@ -60,6 +60,15 @@ vi.mock("../ask/ask-in-channel", () => ({
   useChannelAskAccess: () => hooks.askAccess,
 }));
 
+// How wide the box is drawn: jsdom lays nothing out.
+const box = vi.hoisted(() => ({ width: null as number | null }));
+vi.mock("../ui/element-width", async () => {
+  const { useRef } = await import("react");
+  return {
+    useElementWidth: () => ({ ref: useRef(null), width: box.width }),
+  };
+});
+
 const toast = vi.hoisted(() => vi.fn());
 const toastDown = vi.hoisted(() => vi.fn());
 
@@ -126,6 +135,7 @@ vi.mock("../ui/toast", async (importOriginal) => ({
 
 beforeEach(() => {
   hooks.askAccess = "no";
+  box.width = null;
   hooks.gifs = { available: true, provider: "KLIPY" };
   hooks.results = [];
   let next = 0;
@@ -262,6 +272,49 @@ describe("the composer's box", () => {
       expect(button.className).toContain("fr:rounded-send");
       expect(button.className).not.toContain("fr:rounded-button");
     }
+  });
+});
+
+describe("a box too narrow for one row (#8151)", () => {
+  const shape = () =>
+    document.querySelector('[data-part="box"]')?.getAttribute("data-shape");
+
+  it("puts the tools under the words while there are any", async () => {
+    box.width = composerAnatomy.stackBelow - 1;
+    const user = userEvent.setup();
+    render(<Harness />);
+    const field = screen.getByRole("textbox");
+    expect(shape()).toBe("row");
+    await user.type(field, "Hi");
+    expect(shape()).toBe("stacked");
+    // The same field, still being written in, and every tool still there.
+    expect(screen.getByRole("textbox")).toBe(field);
+    expect(field).toHaveFocus();
+    for (const name of [
+      COMPOSER_WORDS.add,
+      COMPOSER_WORDS.emoji,
+      COMPOSER_WORDS.send,
+    ]) {
+      expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    }
+    // Tab moves as it is drawn: the words, then the plus under them (#8151).
+    await user.tab();
+    expect(
+      screen.getByRole("button", { name: COMPOSER_WORDS.add }),
+    ).toHaveFocus();
+    act(() => field.focus());
+    // A press on a tool takes the field's focus: nothing moves under it.
+    act(() => field.blur());
+    expect(shape()).toBe("stacked");
+    await user.clear(field);
+    expect(shape()).toBe("row");
+  });
+
+  it("stays one row where there is room for it", async () => {
+    box.width = composerAnatomy.stackBelow;
+    render(<Harness />);
+    await userEvent.setup().type(screen.getByRole("textbox"), "Hi");
+    expect(shape()).toBe("row");
   });
 });
 

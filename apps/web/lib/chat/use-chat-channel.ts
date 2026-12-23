@@ -41,6 +41,7 @@ import {
 import { getRealtimeClient } from "@/lib/realtime/supabase-realtime";
 import { useChannelDraft } from "./use-channel-draft";
 import { useChatViewerId } from "@/lib/chat/viewer-id";
+import { accessHold } from "@repo/hooks/access-hold";
 import { useToast } from "@/lib/hooks/use-toast";
 import { AnalyticsContext } from "@/lib/providers/analytics-provider";
 import {
@@ -59,6 +60,8 @@ import {
   setCacheOrderReporter,
   trimOlderThan,
 } from "@repo/chat-core/cache";
+import { CHANNEL_MESSAGES_GC_TIME } from "@repo/chat-core/channel-cache-life";
+import { useKeptChannel } from "@repo/hooks/use-kept-channel";
 import {
   createHistoryPageFetcher,
   createHistoryPager,
@@ -141,6 +144,8 @@ export interface UseChatChannelResult {
   messages: ChatMessage[];
   isLoading: boolean;
   loadError: Error | null;
+  /** A kept copy is on screen while its newest page is read (`useKeptChannel`). */
+  isCatchingUp: boolean;
   /**
    * Whether older history may exist beyond the loaded rows. True until a read
    * comes back short, so a channel the member has not scrolled to the top of
@@ -453,6 +458,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       queryClient,
       apiClient,
       supabase,
+      holdDirectWrite: accessHold,
       userId,
       toast,
       track: track ?? undefined,
@@ -497,6 +503,9 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     queryKey: channelId ? chatMessagesKey(channelId) : ["chat", "none"],
     enabled: !!channelId,
     staleTime: Infinity,
+    // Kept for hours after the member leaves, as the phone keeps it, so a
+    // channel read earlier opens on its messages and not on a skeleton.
+    gcTime: CHANNEL_MESSAGES_GC_TIME,
     queryFn: async () => {
       if (!channelId) return emptyCache();
       const read = chatRealtime.beginNewestRead(channelId);
@@ -520,6 +529,8 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       });
     },
   });
+
+  const isCatchingUp = useKeptChannel(channelId, query);
 
   /*
     Older history (#1571), one page per call, merged into the live cache by
@@ -1093,6 +1104,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     messages,
     isLoading: query.isPending,
     loadError: query.error ?? null,
+    isCatchingUp,
     ...olderHistoryView(pagerState, channelId, query.data),
     loadOlder,
     loadNewer,

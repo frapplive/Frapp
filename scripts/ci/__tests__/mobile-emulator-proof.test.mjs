@@ -65,23 +65,23 @@ describe("emulator-open-times", () => {
     assert.match(verdict.problems[2], /run-3: logged 0 of 6 opens/);
   });
 
+  // A finished run, and what walk-arrived.mjs wrote beside it.
+  const finished = (arrived) => {
+    const dir = mkdtempSync(join(tmpdir(), "open-times-sent-"));
+    mkdirSync(join(dir, "run-1"));
+    writeFileSync(join(dir, "run-1", "exit"), "0\n");
+    writeFileSync(join(dir, "run-1", "maestro.out"), `${six(900).map((o) => `FRAPP_OPEN_MS ${o.channel} ${o.ms}`).join("\n")}\nFRAPP_IDLE_ON home\n`);
+    writeFileSync(join(dir, "run-1", "threads-before.txt"), `${stat(7, "mqt_v_js", 0, 0)}\n`);
+    writeFileSync(join(dir, "run-1", "threads-after.txt"), `${stat(7, "mqt_v_js", 10, 0)}\n`);
+    if (arrived) writeFileSync(join(dir, "run-1", "arrived.json"), JSON.stringify(arrived));
+    return judge(readRuns(dir), 5000, 6, 30).problems;
+  };
+
   // The row shows the moment Send is tapped, and "Not sent" only once the app gives up.
-  it("fails a run whose message the API never took, though the screen showed it (#8687)", () => {
-    const sent = (api) => {
-      const dir = mkdtempSync(join(tmpdir(), "open-times-sent-"));
-      mkdirSync(join(dir, "run-1"));
-      writeFileSync(join(dir, "run-1", "exit"), "0\n");
-      writeFileSync(join(dir, "run-1", "maestro.out"), `${six(900).map((o) => `FRAPP_OPEN_MS ${o.channel} ${o.ms}`).join("\n")}\nFRAPP_IDLE_ON home\n`);
-      writeFileSync(join(dir, "run-1", "threads-before.txt"), `${stat(7, "mqt_v_js", 0, 0)}\n`);
-      writeFileSync(join(dir, "run-1", "threads-after.txt"), `${stat(7, "mqt_v_js", 10, 0)}\n`);
-      writeFileSync(join(dir, "run-1", "api.txt"), api);
-      return judge(readRuns(dir), 5000, 6, 30).problems;
-    };
-    const read = "      6 POST /v1/channels/c0ffee00/read 201\n";
-    assert.deepEqual(sent(`${read}      1 POST /v1/channels/c0ffee00/messages 201\n`), []);
-    for (const api of [read, "", `${read}      3 POST /v1/channels/c0ffee00/messages 500\n`]) {
-      assert.deepEqual(sent(api), ["run-1: the message showed on screen, but the API never took it"]);
-    }
+  it("fails a run whose message or photos the server doesn't have, though the screen showed it (#8687, #8707)", () => {
+    assert.deepEqual(finished({ missing: [] }), []);
+    assert.deepEqual(finished({ missing: ["no message", "no photos"] }), ["run-1: no message", "run-1: no photos"]);
+    assert.deepEqual(finished(null), ["run-1: nothing recorded what the server got"]);
   });
 
   it("counts a catch only from a run that reached Chat home and then lost an open", () => {
@@ -195,6 +195,7 @@ describe("emulator-open-times", () => {
     // The JS thread at 40 % of a core over the 10 s sample.
     writeFileSync(join(dir, "run-1", "threads-before.txt"), `${stat(7, "mqt_v_js", 0, 0)}\n`);
     writeFileSync(join(dir, "run-1", "threads-after.txt"), `${stat(7, "mqt_v_js", 400, 0)}\n`);
+    writeFileSync(join(dir, "run-1", "arrived.json"), '{"missing":[]}');
     const script = join(dirname(fileURLToPath(import.meta.url)), "..", "emulator-open-times.mjs");
     const run = (cpu) => spawnSync(process.execPath, [script, dir, "5000", "6", cpu], { encoding: "utf8", env: { ...process.env, GITHUB_STEP_SUMMARY: "" } });
     assert.equal(run("50").status, 0);
@@ -226,8 +227,8 @@ describe("emulator-open-times", () => {
     assert.deepEqual([runs[0].reachedChatHome, runs[2].reachedChatHome], [false, true]);
     assert.deepEqual([runs[0].openTimedOut, runs[2].openTimedOut], [false, true]);
     assert.deepEqual(runs.map((r) => r.leftOnChatHome), [false, true, false]);
-    // run-10's missing exit, and no run proved an idle sample on Chat home.
-    assert.equal(judge(runs, 5000, 1).problems.length, 4);
+    // run-10's missing exit; no run proved an idle sample on Chat home, or says what the server got.
+    assert.equal(judge(runs, 5000, 1).problems.length, 7);
     writeFileSync(join(dir, "run-1", "idle-on.log"), "FRAPP_IDLE_ON home\n");
     writeFileSync(join(dir, "run-1", "threads-before.txt"), `${stat(7, "mqt_js", 10, 0)}\n`);
     writeFileSync(join(dir, "run-1", "threads-after.txt"), `${stat(7, "mqt_js", 30, 0)}\n`);

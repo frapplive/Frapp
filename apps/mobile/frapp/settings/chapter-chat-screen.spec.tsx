@@ -168,7 +168,6 @@ describe("the phone's Chapter › Chat", () => {
       "2 channels",
       "Reports",
       "1 open",
-      "Discord import",
       "Birthday posts",
     ].map((word) => said.indexOf(word));
     expect(order.every((at) => at >= 0)).toBe(true);
@@ -250,25 +249,6 @@ describe("the phone's Chapter › Chat", () => {
     await draw(<ChannelsScreen />);
     await press("general");
     expect(router.push).toHaveBeenCalledWith("/channel-details?channel=c1");
-  });
-
-  it("shows Discord import as a fact, not a row that opens (#7899 row 16)", async () => {
-    await draw(<ChapterChatScreen />);
-    const row = tree!.root.findAll(
-      (node) =>
-        typeof node.props.accessibilityLabel === "string" &&
-        node.props.accessibilityLabel.startsWith("Discord import") &&
-        node.props.accessibilityRole === "button",
-    );
-    expect(row).toHaveLength(0);
-    // On the web is the symbol's word, read as its name and shown on a tap.
-    expect(
-      tree!.root.findAll(
-        (node) =>
-          node.props.accessibilityLabel === "On the web" &&
-          node.props.accessibilityRole === "button",
-      ).length,
-    ).toBeGreaterThan(0);
   });
 
   it("shows one channel's reports when its details opened the queue (#7899 row 14)", async () => {

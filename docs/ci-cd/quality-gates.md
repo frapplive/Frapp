@@ -48,14 +48,14 @@ To run it, start the API on the demo seed (CI uses `scripts/ci/demo-stack.sh`) a
 
 ```bash
 PLAYWRIGHT_BASE_URL=http://localhost:3000 APP_WALK=1 npx playwright test app-walk
-PLAYWRIGHT_BASE_URL=http://localhost:3000 FLOOR_SIGN_IN=1 npx playwright test responsive-floor document-fit nav-fit
+PLAYWRIGHT_BASE_URL=http://localhost:3000 FLOOR_SIGN_IN=1 npx playwright test responsive-floor document-fit nav-fit composer-width
 ```
 
 A new screen is walked only once you add it to the lists in `tests/visual/app-walk.spec.ts`. A green walk says nothing about the phone app, wrong content on a screen that loads, a break that needs several steps, or a fault that a retry hides.
 
 ## The emulator walk
 
-[`mobile-emulator-proof.yml`](../../.github/workflows/mobile-emulator-proof.yml) signs in, opens channels and sends a message in the phone app on an Android emulator. Deploy production runs it for the commit it ships, and no phone update goes out unless it passed: [`mobile.md` § 6.7](../ops/deployment/mobile.md#67-ota-updates) says what to do when it didn't.
+[`mobile-emulator-proof.yml`](../../.github/workflows/mobile-emulator-proof.yml) signs in, opens channels and sends a message and two photos in the phone app on an Android emulator, then checks the server has them. Deploy production runs it for the commit it ships, and no phone update goes out unless it passed: [`mobile.md` § 6.7](../ops/deployment/mobile.md#67-ota-updates) says what to do when it didn't.
 
 It doesn't run on phone pull requests (Paul, 2026-12-22, #8687). There it was advisory, on its way to becoming a required check. From 2026-12-18 to 2026-12-22 it made 177 walks in 98 machine-hours; 18 were red, none for a bug that nothing else saw. Its one real catch, [#8168](https://github.com/frapplive/Frapp/issues/8168), merged anyway. So a phone change that moves what the walk taps is found only at the next update, unless its author walks the branch by hand ([`testing.md`](../mobile/testing.md#the-emulator-proof-on-githubs-runners-8066)).
 

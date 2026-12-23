@@ -166,13 +166,6 @@ describe("settings search", () => {
     expect(
       ids("push notifications", { ...MEMBER, platform: "phone" }),
     ).toContain("push");
-    // A setting only web changes is still listed on the phone, marked so.
-    const phone = searchSettings("discord import", {
-      ...PRESIDENT,
-      platform: "phone",
-    });
-    const webOnly = phone.find((m) => m.entry.id === "discord-import");
-    expect(webOnly?.opensHere).toBe(false);
     // A module's goal opens its phone screen since #6030.
     const goal = searchSettings("points goal", {
       ...PRESIDENT,
@@ -227,9 +220,6 @@ describe("settings search", () => {
   it("builds the web address that opens and lights it", () => {
     expect(settingWebPath(settingEntryById("donation-link")!)).toBe(
       "/settings?tab=org&setting=donation-link",
-    );
-    expect(settingWebPath(settingEntryById("discord-import")!)).toBe(
-      "/settings?tab=chat&tool=discord-import&setting=discord-import",
     );
     expect(settingWebPath(settingEntryById("quiet-hours")!)).toBe(
       "/preferences?section=notifications&setting=quiet-hours",

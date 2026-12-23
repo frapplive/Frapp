@@ -85,7 +85,8 @@ export type FreshAuthTokenReader = (() => Promise<string | null>) & {
  * 401 then reaches `onUnauthorized`, which owns deciding whether the session
  * is over (`lib/rejected-session.ts`). The exception is a token already past
  * `exp` while Auth can't be reached: that request is failed here, unsent
- * (#5935).
+ * (#5935). A session that can't be found while the app still holds a token is
+ * treated the same way (#8725).
  *
  * `exp` is stamped by Auth's clock and compared with the device's. On a phone
  * running an hour fast, every new token would look stale and every request
@@ -98,6 +99,8 @@ export type FreshAuthTokenReader = (() => Promise<string | null>) & {
 export function createFreshAuthTokenReader(deps: {
   readToken: () => Promise<string | null>;
   getSupabase: () => SupabaseClient | null;
+  /** The app holds a token but storage gave Auth no session (#8725). */
+  onSessionUnreadable?: () => void;
   now?: () => number;
 }): FreshAuthTokenReader {
   const now = deps.now ?? Date.now;
@@ -141,9 +144,21 @@ export function createFreshAuthTokenReader(deps: {
       }
       return token;
     }
-    // No error and no session is a signed-out client. Send no token rather
-    // than one Auth has already let go of.
-    const fresh = data.session?.access_token ?? null;
+    if (!data.session) {
+      // No error and no session is a signed-out client, which has cleared the
+      // mirror too: send no token. With a token still in the mirror, the
+      // session couldn't be read (a locked phone refuses the keychain, and the
+      // adapter answers that as "none"). Sending no token then is how a whole
+      // screen was refused (FRAPP-API-E, #8725), so an expired one is held
+      // back like the unreachable refresh above.
+      const held = await deps.readToken();
+      if (!held) return null;
+      const heldTimes = accessTokenTimes(held);
+      if (!heldTimes || heldTimes.expiresAt > now() + offsetMs) return held;
+      deps.onSessionUnreadable?.();
+      throw new TypeError(SIGN_IN_REFRESH_UNREACHABLE_MESSAGE);
+    }
+    const fresh = data.session.access_token;
     // Learn the offset only when Auth just issued a token and it still looks
     // stale: with a right clock a refreshed token has its full lifetime
     // left, so only skew explains it.
@@ -155,7 +170,7 @@ export function createFreshAuthTokenReader(deps: {
     // offset to minus an hour: every token after that looked an hour
     // younger than it was, and expired ones went out unrefreshed. That is
     // the 401 burst FRAPP-API-E caught again on ios/0.11.0+20, 2026-11-12.
-    const freshTimes = fresh ? accessTokenTimes(fresh) : null;
+    const freshTimes = accessTokenTimes(fresh);
     if (
       fresh !== token &&
       freshTimes?.issuedAt != null &&

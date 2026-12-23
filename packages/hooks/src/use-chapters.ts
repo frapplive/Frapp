@@ -88,10 +88,15 @@ export function currentChapterQueryKey(chapterId: string | null | undefined) {
   return chapterQueryKey("current", chapterId);
 }
 
+/** The key {@link useListChapters} reads: the member's own, whatever chapter is open. */
+export function accessibleChaptersKey() {
+  return chapterQueryKey("accessible");
+}
+
 /** The read useListChapters / useAccessibleChapters makes, for prefetching (#7605). */
 export function accessibleChaptersQuery(client: FrappClient) {
   return queryOptions({
-    queryKey: chapterQueryKey("accessible"),
+    queryKey: accessibleChaptersKey(),
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/chapters", { signal });
       if (error) throw error;

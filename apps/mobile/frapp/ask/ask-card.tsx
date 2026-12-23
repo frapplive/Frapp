@@ -1,69 +1,43 @@
-import {
-  createContext,
-  useContext,
-  useMemo,
-  useState,
-  type ReactNode,
-} from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { eventFormDraftOfProposal } from "@repo/chat-core/event-form";
 import {
-  askEditedEventDay,
   askEventChangeLines,
-  askCardHeadline,
-  askCardNoteLines,
-  askCardResolutionLine,
-  askCardResultLink,
-  askEventInvitedLine,
-  askEventInvitees,
-  askEventPointsEdit,
-  askPointsCardEdits,
-  askPointsShownAmount,
   askTaskDueLine,
-  useAskCardKept,
-  useAskCards,
-  useAskEventPick,
-  useAskProposalCard,
   type AskCardFailure,
-  useChapterRoster,
-  useEventTypes,
   useMemberDisplayNames,
-  useMembers,
-  useMyPermissions,
-  useViewerUserId,
   type ActResponse,
-  type AiSuggestion,
-  type AskCardEdits,
   type AskCardEnd,
-  type AskCardEnds,
-  type AskCardFieldProblem,
   type AskCardRoutes,
   type AskProposalResolution,
 } from "@repo/hooks";
+import {
+  askCardRetry,
+  useAskAgendaCard,
+  useAskAnswerCards,
+  useAskCardFold,
+  useAskCardReport,
+  useAskEventCard,
+  useAskEventChangeCard,
+  useAskPointsCard,
+  useAskTurnCard,
+  useAskWaitingCard,
+  type AskCardState,
+  type AskWaitingCard,
+} from "@repo/hooks/use-ask-card-views";
 import { followerName, tickedIds, whoLabel } from "@repo/hooks/task-who-picker";
 import { useWhoDirectory } from "@repo/hooks/use-who-directory";
 import {
   ACT_COPY,
   AI_REPORT_COPY,
   ASK_CARDS_COPY,
-  actActionLabel,
   actAttendanceLine,
   actEventPointsLine,
-  actInvitedCountLine,
-  actMissingLine,
-  actPointsAction,
   actPointsCopy,
   actPointsFromLine,
-  actPointsHeadline,
-  actPointsTotalLine,
-  actRepeatParts,
   actTaskFactLines,
   actWhenLine,
-  actWhenParts,
-  can,
   moreLabel,
   taskWhoOf,
-  type AskAnswer,
 } from "@repo/validation";
 import { NewEventScreen } from "../events/event-form-screen";
 import { CALENDAR_TASKS_PATH, PLACE_PATHS, eventPath } from "../shell/places";
@@ -88,7 +62,8 @@ import { usePointWords } from "@repo/hooks/use-point-words";
  * A request's card in Frapp Intelligence on the phone (R11Phones frame 2,
  * R15Ask's phone frames; cutover 3E7, #7368): web's
  * `apps/web/frapp/ask/ask-card.tsx` mirrored, with its structure, words
- * and order. Both hold `@repo/hooks`' `use-ask-proposal-card`.
+ * and order. Both draw `@repo/hooks`' `use-ask-card-views`, which holds what a
+ * card says and keeps.
  *
  * What differs is where Edit goes. On web the event form grows inside the
  * card; on the phone New event and New task are screens of their own (a
@@ -129,11 +104,6 @@ const FormsContext = createContext<AskCardForms | null>(null);
 /** Gives the cards under it a place to open their forms. */
 export const AskCardFormsProvider = FormsContext.Provider;
 
-const NO_NOTES: ActResponse["notes"] = [];
-
-/** Before the members are read. */
-const NO_MEMBERS: never[] = [];
-
 /**
  * A turn's own card: the proposal, the choice of event a points request
  * waits on, or what was left unsaid. Web's `AskProposalCard`.
@@ -151,39 +121,22 @@ export function AskProposalCard({
   onResolved: (resolution: AskProposalResolution) => void;
   inChannel?: boolean;
 }) {
-  const words = usePointWords();
-  const eventPick = useAskEventPick(proposal, onProposal);
-  useFailureToast(eventPick.failure, {
-    track: "Ask card: event pick failed",
-    retry: eventPick.retry,
+  const { view, pickFailure, retryPick } = useAskTurnCard({
+    proposal,
+    resolution,
+    onProposal,
+    onResolved,
   });
-  if (resolution) {
-    return (
-      <AskCardFold
-        headline={
-          proposal.suggestion ? askCardHeadline(proposal.suggestion) : null
-        }
-        resolution={resolution}
-      />
-    );
+  useFailureToast(pickFailure, {
+    track: "Ask card: event pick failed",
+    retry: retryPick,
+  });
+  if (view.kind === "fold") return <AskCardFold {...view.end} />;
+  if (view.kind === "card") {
+    return <LiveCard waiting={view.card} inChannel={inChannel} />;
   }
-  if (proposal.status === "proposed" && proposal.suggestion) {
-    return (
-      <LiveCard
-        suggestion={proposal.suggestion}
-        notes={proposal.notes}
-        inChannel={inChannel}
-        ends={{
-          onDone: (line, page, made) =>
-            onResolved({ kind: "done", line, page, ...made }),
-          onCancelled: (shown) => onResolved({ kind: "cancelled", shown }),
-          onGone: (shown) => onResolved({ kind: "gone", shown }),
-        }}
-      />
-    );
-  }
-  if (proposal.status === "needs_event" && proposal.event_choice) {
-    const { events } = proposal.event_choice;
+  if (view.kind === "pickEvent") {
+    const { events, busy, pick } = view;
     if (events.length === 0) {
       return <Text style={styles.body}>{ACT_COPY.no_recent_events}</Text>;
     }
@@ -195,9 +148,9 @@ export function AskProposalCard({
             key={event.id}
             accessibilityRole="button"
             accessibilityLabel={`${event.name}, ${actWhenLine(event.start_time, "")}`}
-            accessibilityState={{ disabled: eventPick.busy }}
-            disabled={eventPick.busy}
-            onPress={() => void eventPick.pick(event.id)}
+            accessibilityState={{ disabled: busy }}
+            disabled={busy}
+            onPress={() => pick(event.id)}
             style={styles.choice}
           >
             <Text style={styles.label}>{event.name}</Text>
@@ -207,11 +160,8 @@ export function AskProposalCard({
       </View>
     );
   }
-  if (proposal.status === "no_action") {
-    const labels = proposal.available_actions.flatMap((action) => {
-      const label = actActionLabel(action, words);
-      return label ? [label] : [];
-    });
+  if (view.kind === "noAction") {
+    const { labels } = view;
     return (
       <View style={styles.stackTight}>
         <Text style={styles.body}>{ACT_COPY.no_action}</Text>
@@ -228,133 +178,66 @@ export function AskProposalCard({
       </View>
     );
   }
-  return (
-    <Text style={styles.body}>{actMissingLine(proposal.missing, words)}</Text>
-  );
+  return <Text style={styles.body}>{view.line}</Text>;
 }
 
 /** The cards an answer came with (#4904). Web's `AskAnswerCards`. */
 export function AskAnswerCards({
-  ids,
-  notes,
-  ended,
-  onEnded,
   inChannel = false,
-}: {
-  ids: readonly string[];
-  notes?: AskAnswer["proposal_notes"];
-  ended: Readonly<Record<string, AskCardEnd>>;
-  onEnded: (suggestionId: string, end: AskCardEnd) => void;
-  inChannel?: boolean;
-}) {
-  const waiting = useMemo(() => ids.filter((id) => !ended[id]), [ids, ended]);
-  const cards = useAskCards(waiting);
+  ...answer
+}: Parameters<typeof useAskAnswerCards>[0] & { inChannel?: boolean }) {
+  const { cards, retry } = useAskAnswerCards(answer);
   return (
     <View style={styles.stack} testID="ask-answer-cards">
-      {ids.map((id) => {
-        const end = ended[id];
-        if (end) {
-          return (
-            <AskCardFold
-              key={id}
-              headline={end.headline}
-              resolution={end.resolution}
-            />
-          );
-        }
-        const suggestion = cards.byId.get(id);
-        if (suggestion) {
-          const headline = askCardHeadline(suggestion);
-          return (
-            <LiveCard
-              key={id}
-              suggestion={suggestion}
-              notes={notes?.[id] ?? NO_NOTES}
-              inChannel={inChannel}
-              ends={{
-                onDone: (line, page, made) =>
-                  onEnded(id, {
-                    resolution: { kind: "done", line, page, ...made },
-                    headline,
-                  }),
-                onCancelled: (shown) =>
-                  onEnded(id, {
-                    resolution: { kind: "cancelled", shown },
-                    headline,
-                  }),
-                onGone: (shown) =>
-                  onEnded(id, {
-                    resolution: { kind: "gone", shown },
-                    headline,
-                  }),
-              }}
-            />
-          );
-        }
-        // What the server said became of it (#7740), whatever the others
-        // are doing.
-        const why = cards.ends.get(id);
-        if (why) {
-          return (
-            <AskCardFold
-              key={id}
-              headline={null}
-              resolution={{ kind: "gone", why }}
-            />
-          );
-        }
-        if (!cards.settled) {
-          return cards.failed ? (
-            <View key={id} style={styles.card}>
-              <Text accessibilityRole="alert" style={styles.meta}>
-                {ASK_CARDS_COPY.unread}
-              </Text>
-              <View style={styles.buttons}>
-                <Button label={ASK_CARDS_COPY.retry} onPress={cards.retry} />
+      {cards.map((card) => {
+        switch (card.kind) {
+          case "fold":
+            return <AskCardFold key={card.id} {...card.end} />;
+          case "card":
+            return (
+              <LiveCard
+                key={card.id}
+                waiting={card.card}
+                inChannel={inChannel}
+              />
+            );
+          case "unread":
+            return (
+              <View key={card.id} style={styles.card}>
+                <Text accessibilityRole="alert" style={styles.meta}>
+                  {ASK_CARDS_COPY.unread}
+                </Text>
+                <View style={styles.buttons}>
+                  <Button label={ASK_CARDS_COPY.retry} onPress={retry} />
+                </View>
               </View>
-            </View>
-          ) : (
-            <View
-              key={id}
-              testID="ask-card-waiting"
-              accessibilityState={{ busy: true }}
-              style={[styles.card, styles.holding]}
-            />
-          );
+            );
+          case "reading":
+            return (
+              <View
+                key={card.id}
+                testID="ask-card-waiting"
+                accessibilityState={{ busy: true }}
+                style={[styles.card, styles.holding]}
+              />
+            );
         }
-        return (
-          <AskCardFold key={id} headline={null} resolution={{ kind: "gone" }} />
-        );
       })}
     </View>
   );
 }
 
 /** A card that ended, folded to one line (R11Card). Web's `AskCardFold`. */
-export function AskCardFold({
-  headline,
-  resolution,
-}: {
-  headline: string | null;
-  resolution: AskProposalResolution;
-}) {
+export function AskCardFold(end: AskCardEnd) {
   const accent = useAccent();
   const navigate = useShellNav();
-  const permissions = useMyPermissions().data?.permissions;
-  const link = askCardResultLink(
-    resolution,
-    !!permissions && can("points:view_all", permissions),
-    ROUTES,
-  );
-  const done = resolution.kind === "done";
+  const { kind, line, name, link } = useAskCardFold(end, ROUTES);
+  const done = kind === "done";
   const symbol: SymbolName = done
     ? "done"
-    : resolution.kind === "gone"
+    : kind === "gone"
       ? "waiting"
       : "close";
-  const name = resolution.shown ? askCardHeadline(resolution.shown) : headline;
-  // A card that stopped waiting still says what it was about, quietly.
-  const named = name;
   return (
     <View testID="ask-card-fold" style={styles.fold}>
       <Symbol
@@ -362,27 +245,25 @@ export function AskCardFold({
         size="small"
         tint={done ? color.ok : color.textMuted}
       />
-      <Text style={[styles.label, !done && styles.muted]}>
-        {askCardResolutionLine(resolution)}
-      </Text>
-      {named ? (
+      <Text style={[styles.label, !done && styles.muted]}>{line}</Text>
+      {name ? (
         link ? (
           <Text
             accessibilityRole="link"
             onPress={() => navigate(link.href)}
             style={[styles.foldLink, { color: accent.text }]}
           >
-            {named}
+            {name}
           </Text>
         ) : (
           <Text
             style={[
               styles.label,
               styles.muted,
-              resolution.kind === "cancelled" && styles.struck,
+              kind === "cancelled" && styles.struck,
             ]}
           >
-            {named}
+            {name}
           </Text>
         )
       ) : link ? (
@@ -399,45 +280,23 @@ export function AskCardFold({
 }
 
 function LiveCard({
-  suggestion,
-  notes,
-  ends,
+  waiting,
   inChannel,
 }: {
-  suggestion: AiSuggestion;
-  notes: ActResponse["notes"];
-  ends: AskCardEnds;
+  waiting: AskWaitingCard;
   inChannel: boolean;
 }) {
-  const words = usePointWords();
-  const card = useAskProposalCard(suggestion, ends, words);
-  const { nameFor, typistLabelFor } = useMemberDisplayNames();
-  // As web's: unnamed, or before the roster is read, as the timeline names
-  // them; only one the read roster doesn't hold has left.
-  const nameOf = (userId: string) =>
-    nameFor(userId) ?? typistLabelFor(userId) ?? ACT_COPY.former_member;
-  const shared = {
-    suggestion,
-    card,
-    notes: askCardNoteLines(notes, nameOf, words),
-    nameOf,
-    inChannel,
-  };
-  if (suggestion.points) return <PointsCard {...shared} />;
-  if (suggestion.task) return <TaskCard {...shared} />;
-  if (suggestion.new_event) return <EventCard {...shared} />;
-  if (suggestion.agenda_items) return <AgendaCard {...shared} />;
-  if (suggestion.event_change) return <EventChangeCard {...shared} />;
+  const state = { ...useAskWaitingCard(waiting), inChannel };
+  const { suggestion } = state;
+  if (suggestion.points) return <PointsCard {...state} />;
+  if (suggestion.task) return <TaskCard {...state} />;
+  if (suggestion.new_event) return <EventCard {...state} />;
+  if (suggestion.agenda_items) return <AgendaCard {...state} />;
+  if (suggestion.event_change) return <EventChangeCard {...state} />;
   return null;
 }
 
-type CardState = {
-  suggestion: AiSuggestion;
-  card: ReturnType<typeof useAskProposalCard>;
-  notes: string[];
-  nameOf: (userId: string) => string;
-  inChannel: boolean;
-};
+type CardState = AskCardState & { inChannel: boolean };
 
 /** The card's frame: its mark and kind, the ···, then what it holds. */
 function CardFrame({
@@ -461,10 +320,7 @@ function CardFrame({
   stripe?: Parameters<typeof CardShell>[0]["stripe"];
   children: ReactNode;
 }) {
-  const [reporting, setReporting] = useState(false);
-  const [reported, setReported] = useState(false);
-  const permissions = useMyPermissions().data?.permissions;
-  const canReport = !!permissions && can("ai:use", permissions);
+  const report = useAskCardReport();
   const body = (
     <View
       accessible={false}
@@ -482,15 +338,15 @@ function CardFrame({
             label={moreLabel(title)}
             entries={[
               { label: ACT_COPY.dismiss, icon: "close", onSelect: onDismiss },
-              ...(canReport
+              ...(report.offered
                 ? [
                     {
-                      label: reported
+                      label: report.reported
                         ? AI_REPORT_COPY.reported
                         : AI_REPORT_COPY.action,
                       icon: "report" as const,
-                      disabled: reported,
-                      onSelect: () => setReporting(true),
+                      disabled: report.reported,
+                      onSelect: () => report.setOpen(true),
                     },
                   ]
                 : []),
@@ -500,9 +356,9 @@ function CardFrame({
       </View>
       {children}
       <ReportSuggestionSheet
-        suggestionId={reporting ? suggestionId : null}
-        onClose={() => setReporting(false)}
-        onReported={() => setReported(true)}
+        suggestionId={report.open ? suggestionId : null}
+        onClose={() => report.setOpen(false)}
+        onReported={report.onReported}
       />
     </View>
   );
@@ -584,7 +440,7 @@ function CardFoot({
 }) {
   useFailureToast(failure, {
     track: "Ask card: failed",
-    retry: failure?.of === "dismiss" ? onDismiss : onConfirm,
+    retry: askCardRetry(failure, onDismiss, onConfirm),
   });
   return (
     <>
@@ -607,103 +463,41 @@ function CardFoot({
 }
 
 function PointsCard({ suggestion, card, notes, nameOf, inChannel }: CardState) {
-  const words = usePointWords();
-  const points = suggestion.points!;
-  const me = useViewerUserId();
-  const roster = useChapterRoster().data;
-  // Kept past the card, as on web, so a member taken off stays off.
-  const [targets, setTargets] = useAskCardKept<string[]>(
-    suggestion.id,
-    "targets",
-    points.target_user_ids,
-  );
-  const [editing, setEditing] = useAskCardKept(suggestion.id, "editing", false);
-  const [amount, setAmount] = useAskCardKept(
-    suggestion.id,
-    "amount",
-    String(points.amount),
-  );
-  const [reason, setReason] = useAskCardKept(
-    suggestion.id,
-    "reason",
-    points.reason,
-  );
-  const [problem, setProblem] = useState<AskCardFieldProblem>(null);
-  const [flagged, setFlagged] = useState(false);
-  const shownAmount = askPointsShownAmount(points, editing, amount);
-  const title =
-    shownAmount < 0
-      ? actPointsCopy(words).card_points_title_take
-      : actPointsCopy(words).card_points_title_give;
-  const addable = (roster ?? [])
-    .map((row) => row.user_id)
-    .filter((id): id is string => !!id && id !== me && !targets.includes(id));
+  const view = useAskPointsCard({ suggestion, card });
+  const { points, targets, addable, editing, amount, reason } = view;
   const { avatarFor, avatarTintFor } = useMemberDisplayNames();
-
-  async function confirm() {
-    const read = askPointsCardEdits(points, {
-      targets,
-      editing,
-      amount,
-      reason,
-      words,
-    });
-    if (!read.ok) {
-      if ("flag" in read) setFlagged(true);
-      else setProblem({ field: read.field, error: read.error });
-      return;
-    }
-    await card.confirm(read.edits ? { points: read.edits } : {}, targets);
-  }
-
   return (
     <CardFrame
-      kind={title}
+      kind={view.title}
       mark={<Symbol name="points" size="small" tint={color.textMuted} />}
-      title={title}
+      title={view.title}
       suggestionId={suggestion.id}
       busy={card.busy}
       onDismiss={() => void card.dismiss()}
       inChannel={inChannel}
     >
       <View style={styles.stackTight}>
-        <CardTitle>
-          {actPointsHeadline(shownAmount, targets.length, words)}
-        </CardTitle>
-        <Text style={styles.meta}>
-          {actPointsTotalLine(shownAmount, targets.length, words)}
-        </Text>
+        <CardTitle>{view.headline}</CardTitle>
+        <Text style={styles.meta}>{view.total}</Text>
       </View>
       {editing ? (
         <View style={styles.stack}>
-          <Field
-            label={actPointsCopy(words).field_amount}
-            error={problem?.field === "amount" ? problem.error : null}
-          >
+          <Field label={amount.label} error={amount.problem}>
             <TextField
               keyboardType="numbers-and-punctuation"
-              value={amount}
+              value={amount.value}
               disabled={card.busy}
-              onChangeText={(next) => {
-                setAmount(next);
-                setProblem(null);
-              }}
+              onChangeText={amount.type}
             />
           </Field>
-          {problem?.field === "amount" ? null : (
-            <Text style={styles.meta}>{actPointsCopy(words).amount_hint}</Text>
+          {amount.problem ? null : (
+            <Text style={styles.meta}>{amount.hint}</Text>
           )}
-          <Field
-            label={ACT_COPY.field_reason}
-            error={problem?.field === "reason" ? problem.error : null}
-          >
+          <Field label={ACT_COPY.field_reason} error={reason.problem}>
             <TextField
-              value={reason}
+              value={reason.value}
               disabled={card.busy}
-              onChangeText={(next) => {
-                setReason(next);
-                setProblem(null);
-              }}
+              onChangeText={reason.type}
             />
           </Field>
         </View>
@@ -736,14 +530,7 @@ function PointsCard({ suggestion, card, notes, nameOf, inChannel }: CardState) {
                 tint={avatarTintFor(userId)}
               />
             }
-            onRemove={
-              card.busy
-                ? undefined
-                : () =>
-                    setTargets((list) =>
-                      list.filter((other) => other !== userId),
-                    )
-            }
+            onRemove={card.busy ? undefined : () => view.remove(userId)}
             removeLabel={`${ACT_COPY.remove_member} ${nameOf(userId)}`}
           />
         ))}
@@ -758,24 +545,21 @@ function PointsCard({ suggestion, card, notes, nameOf, inChannel }: CardState) {
             value: userId,
             label: nameOf(userId),
           }))}
-          onChange={(userId) => {
-            setTargets((list) => [...list, userId]);
-            setFlagged(false);
-          }}
+          onChange={view.add}
         />
       ) : null}
-      {flagged && targets.length === 0 ? (
+      {view.flagged && targets.length === 0 ? (
         <RowProblem>{ACT_COPY.no_members}</RowProblem>
       ) : null}
       <CardFoot
         push={ACT_COPY.points_push}
         failure={card.failure}
         onDismiss={() => void card.dismiss()}
-        action={actPointsAction(shownAmount, words)}
+        action={view.action}
         accepting={card.accepting}
         busy={card.busy}
-        onConfirm={() => void confirm()}
-        onEdit={editing ? undefined : () => setEditing(true)}
+        onConfirm={() => void view.confirm()}
+        onEdit={editing ? undefined : view.edit}
       />
     </CardFrame>
   );
@@ -904,42 +688,16 @@ function TaskCard({ suggestion, card, notes, inChannel }: CardState) {
 
 function EventCard({ suggestion, card, notes, inChannel }: CardState) {
   const words = usePointWords();
-  const event = suggestion.new_event!;
   const forms = useContext(FormsContext);
-  const types = useEventTypes().data ?? [];
-  const type = types.find((one) => one.id === event.event_type_id) ?? null;
-  const listed = !!event.attendance;
-  const members = useMembers({ enabled: listed }).data ?? NO_MEMBERS;
-  // The roles' names, from the same reads New task's Who picker makes.
-  const sets = useWhoDirectory({ enabled: listed }).directory.sets;
   const { avatarFor, avatarTintFor, nameFor } = useMemberDisplayNames();
-  const invitees = askEventInvitees(
-    event,
-    members.flatMap((member) =>
-      member.user_id ? [{ ...member, user_id: member.user_id }] : [],
-    ),
-    (roleId) => sets.get(roleId)?.name ?? null,
-  );
-  const [eventPoints, setEventPoints] = useAskCardKept(
-    suggestion.id,
-    "eventPoints",
-    "",
-  );
-  const [problem, setProblem] = useState<string | null>(null);
-  const when = actWhenParts(event.start_time, event.end_time, undefined, event);
-  const noTime = event.timing === "time_tbd";
-  const repeat = actRepeatParts(event.recurrence_rule, event.start_time);
-  const needsPoints = event.point_value === null;
-  const colour = type?.color_key ?? null;
+  const view = useAskEventCard({ suggestion, card });
+  const { event, invitees, noTime, points, repeat, colour } = view;
 
   /** Edit, or an Add in a row: New event's own screen, seeded from the card. */
   function openForm() {
     forms?.open(
       <NewEventScreen
-        seed={{
-          key: `ask:${suggestion.id}`,
-          draft: eventFormDraftOfProposal(event, eventPoints),
-        }}
+        seed={view.formSeed()}
         onClose={() => forms.close()}
         onCreated={(eventId) => {
           forms.close();
@@ -949,20 +707,9 @@ function EventCard({ suggestion, card, notes, inChannel }: CardState) {
     );
   }
 
-  async function confirm() {
-    const read = askEventPointsEdit(event, eventPoints, words);
-    if (!read.ok) {
-      if ("error" in read) setProblem(read.error);
-      return;
-    }
-    const edits: AskCardEdits =
-      read.edits !== undefined ? { newEventPoints: read.edits } : {};
-    await card.confirm(edits);
-  }
-
   return (
     <CardFrame
-      kind={type?.name ?? ACT_COPY.card_event_title}
+      kind={view.kind}
       mark={
         colour ? (
           <EventDot type={colour as Parameters<typeof EventDot>[0]["type"]} />
@@ -982,11 +729,7 @@ function EventCard({ suggestion, card, notes, inChannel }: CardState) {
       <View style={styles.stackTight}>
         <CardTitle>{event.name}</CardTitle>
         <View style={styles.chips}>
-          {when ? (
-            <Text style={styles.strong}>
-              {noTime ? when.date : `${when.date} · ${when.times}`}
-            </Text>
-          ) : null}
+          {view.when ? <Text style={styles.strong}>{view.when}</Text> : null}
           {noTime ? (
             <Chip label={ACT_COPY.add_time} onPress={openForm} />
           ) : null}
@@ -1023,18 +766,13 @@ function EventCard({ suggestion, card, notes, inChannel }: CardState) {
                 ) : null}
               </View>
               {invitees.people.length > 0 ? (
-                <Text style={styles.meta}>
-                  {actInvitedCountLine(
-                    invitees.people.length,
-                    invitees.allRequired,
-                  )}
-                </Text>
+                <Text style={styles.meta}>{view.invitedLine}</Text>
               ) : (
-                <FactWords>{event.attendance_line}</FactWords>
+                <FactWords>{view.invitedLine}</FactWords>
               )}
             </>
           ) : (
-            <FactWords>{askEventInvitedLine(event)}</FactWords>
+            <FactWords>{view.invitedLine}</FactWords>
           )}
           {actPointsFromLine(event.attendance_from) ? (
             <Text style={styles.meta}>
@@ -1051,21 +789,21 @@ function EventCard({ suggestion, card, notes, inChannel }: CardState) {
           </FactRow>
         ) : null}
         <FactRow symbol="points" label={actPointsCopy(words).field_task_points}>
-          {needsPoints ? (
+          {points.needed ? (
             <>
-              <Field label={actPointsCopy(words).points_label} error={problem}>
+              <Field
+                label={actPointsCopy(words).points_label}
+                error={points.problem}
+              >
                 <TextField
                   size="small"
                   keyboardType="numbers-and-punctuation"
-                  value={eventPoints}
+                  value={points.value}
                   disabled={card.busy}
-                  onChangeText={(next) => {
-                    setEventPoints(next);
-                    setProblem(null);
-                  }}
+                  onChangeText={points.type}
                 />
               </Field>
-              {problem ? null : (
+              {points.problem ? null : (
                 <Text style={styles.warn}>{ACT_COPY.points_missing}</Text>
               )}
             </>
@@ -1097,10 +835,10 @@ function EventCard({ suggestion, card, notes, inChannel }: CardState) {
         failure={card.failure}
         onDismiss={() => void card.dismiss()}
         action={ACT_COPY.create_event}
-        unmet={noTime ? ACT_COPY.time_first : null}
+        unmet={view.unmet}
         accepting={card.accepting}
         busy={card.busy}
-        onConfirm={() => void confirm()}
+        onConfirm={() => void view.confirm()}
         onEdit={openForm}
       />
     </CardFrame>
@@ -1110,14 +848,8 @@ function EventCard({ suggestion, card, notes, inChannel }: CardState) {
 /** Items for an existing event's agenda, and which event (#7997). */
 function AgendaCard({ suggestion, card, notes, inChannel }: CardState) {
   const navigate = useShellNav();
-  const agenda = suggestion.agenda_items!;
-  const [eventId, setEventId] = useAskCardKept(
-    suggestion.id,
-    "agendaEvent",
-    agenda.event_id,
-  );
-  const picked =
-    agenda.events.find((event) => event.id === eventId) ?? agenda.events[0];
+  const view = useAskAgendaCard({ suggestion, card });
+  const { picked } = view;
   return (
     <CardFrame
       kind={ACT_COPY.card_agenda_title}
@@ -1130,35 +862,24 @@ function AgendaCard({ suggestion, card, notes, inChannel }: CardState) {
     >
       <NotesStrip lines={notes} />
       <View>
-        <FactRow
-          symbol="task"
-          label={
-            agenda.items.length === 1
-              ? ACT_COPY.field_item
-              : ACT_COPY.field_items
-          }
-        >
-          {agenda.items.map((item) => (
+        <FactRow symbol="task" label={view.itemsLabel}>
+          {view.items.map((item) => (
             <FactWords key={item}>{item}</FactWords>
           ))}
         </FactRow>
         <FactRow symbol="calendar" label={ACT_COPY.field_event}>
-          {agenda.events.length > 1 ? (
+          {view.choices ? (
             <Picker
               size="small"
               value={picked?.id ?? null}
-              onChange={setEventId}
+              onChange={view.pick}
               label={ACT_COPY.field_event}
               disabled={card.busy}
-              options={agenda.events.map((event) => ({
-                value: event.id,
-                label: event.name,
-                detail: askEditedEventDay(event),
-              }))}
+              options={view.choices}
               says={(option) => `${option.label} · ${option.detail ?? ""}`}
             />
           ) : picked ? (
-            <FactWords>{`${picked.name} · ${askEditedEventDay(picked)}`}</FactWords>
+            <FactWords>{picked.line}</FactWords>
           ) : null}
         </FactRow>
       </View>
@@ -1169,13 +890,7 @@ function AgendaCard({ suggestion, card, notes, inChannel }: CardState) {
         action={ACT_COPY.add_to_agenda}
         accepting={card.accepting}
         busy={card.busy}
-        onConfirm={() =>
-          void card.confirm(
-            picked && picked.id !== agenda.event_id
-              ? { agendaEventId: picked.id }
-              : {},
-          )
-        }
+        onConfirm={() => void view.confirm()}
         onEdit={() => picked && navigate(ROUTES.event(picked.id))}
       />
     </CardFrame>
@@ -1185,12 +900,8 @@ function AgendaCard({ suggestion, card, notes, inChannel }: CardState) {
 /** A change to an existing event, old struck, new in green (#7997). */
 function EventChangeCard({ suggestion, card, notes, inChannel }: CardState) {
   const navigate = useShellNav();
-  const change = suggestion.event_change!;
-  const [scope, setScope] = useAskCardKept<"instance" | "series">(
-    suggestion.id,
-    "changeScope",
-    change.scope,
-  );
+  const view = useAskEventChangeCard({ suggestion, card });
+  const { change } = view;
   return (
     <CardFrame
       kind={ACT_COPY.card_event_change_title}
@@ -1204,7 +915,7 @@ function EventChangeCard({ suggestion, card, notes, inChannel }: CardState) {
       <NotesStrip lines={notes} />
       <View>
         <FactRow symbol="calendar" label={ACT_COPY.field_event}>
-          <FactWords>{`${change.event.name} · ${askEditedEventDay(change.event)}`}</FactWords>
+          <FactWords>{view.eventLine}</FactWords>
         </FactRow>
         {askEventChangeLines(change).map((line) => (
           <FactRow
@@ -1230,8 +941,8 @@ function EventChangeCard({ suggestion, card, notes, inChannel }: CardState) {
             <Choice
               size="small"
               label={ACT_COPY.field_repeats}
-              value={scope}
-              onChange={setScope}
+              value={view.scope}
+              onChange={view.setScope}
               options={[
                 { value: "instance", label: ACT_COPY.scope_this },
                 { value: "series", label: ACT_COPY.scope_all },
@@ -1247,9 +958,7 @@ function EventChangeCard({ suggestion, card, notes, inChannel }: CardState) {
         action={ACT_COPY.save_change}
         accepting={card.accepting}
         busy={card.busy}
-        onConfirm={() =>
-          void card.confirm(change.repeats ? { eventChangeScope: scope } : {})
-        }
+        onConfirm={() => void view.confirm()}
         onEdit={() => navigate(ROUTES.event(change.event.id))}
       />
     </CardFrame>

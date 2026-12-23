@@ -171,10 +171,7 @@ describe("the new Settings' pages", () => {
 
   it("lists a page's settings the viewer can change", () => {
     const chat = settingsOnPage("chapter-chat", as(["channels:manage"]));
-    expect(chat.map((entry) => entry.id)).toEqual([
-      "channels",
-      "discord-import",
-    ]);
+    expect(chat.map((entry) => entry.id)).toEqual(["channels"]);
   });
 
   it("names where a setting lives by its page and tab", () => {

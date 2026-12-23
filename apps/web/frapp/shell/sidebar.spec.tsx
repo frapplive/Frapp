@@ -14,6 +14,8 @@ const data = vi.hoisted(() => ({
   eventOn: false,
 }));
 
+const prefetch = vi.hoisted(() => vi.fn());
+vi.mock("./use-prefetch-pages", () => ({ usePrefetchPages: () => prefetch }));
 vi.mock("next/link", () => ({
   default: ({
     href,
@@ -32,6 +34,14 @@ vi.mock("@repo/hooks", () => ({
   useCurrentChapter: () => ({ data: data.chapter }),
   useMyPermissions: () => ({ data: { permissions: data.permissions } }),
 }));
+vi.mock("@repo/hooks/shell-look", async (original) => {
+  const { shellLook } =
+    await original<typeof import("@repo/hooks/shell-look")>();
+  return {
+    shellLook,
+    useShellLook: () => shellLook(data.chapter as never, data.permissions),
+  };
+});
 vi.mock("@repo/hooks/tab-counts", () => ({
   useChatTabCounts: () => ({ pings: 0, conversations: data.conversations }),
   useDueTaskCount: () => data.due,
@@ -71,7 +81,6 @@ function draw(
       currentRow={currentRow}
       newOpen={false}
       onNew={vi.fn()}
-      openChannelId={null}
       onOpenChannel={vi.fn()}
       onNavigate={vi.fn()}
       onSearch={vi.fn()}
@@ -235,7 +244,6 @@ describe("the sidebar's New", () => {
           currentRow={null}
           newOpen={false}
           onNew={onNew}
-          openChannelId={null}
           onOpenChannel={vi.fn()}
           onNavigate={vi.fn()}
           onSearch={vi.fn()}

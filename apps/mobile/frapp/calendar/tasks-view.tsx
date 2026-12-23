@@ -16,6 +16,7 @@ import {
 import { failureLine } from "@repo/hooks/error-copy";
 import { useKeptView } from "@repo/hooks/kept-view";
 import { claimedTaskId } from "@repo/hooks/open-task-lines";
+import { useWarmRecord } from "@repo/hooks/place-reads";
 import { rowIsOverdue, type TaskRowModel } from "@repo/hooks/task-page";
 import { lingerInView, useTaskTicks } from "@repo/hooks/task-ticks";
 import { useNudgeTasks } from "@repo/hooks/use-task-nudges";
@@ -266,6 +267,7 @@ function TaskViewRowView({
   onUntick: (task: TaskRowModel) => void;
 }) {
   const { avatarFor, avatarTintFor, nameFor } = useMemberDisplayNames();
+  const warm = useWarmRecord();
   // A long press is the task's menu (#8003); a group's acts on every copy.
   const taskId =
     row.kind === "task" || row.kind === "group" ? row.taskId : undefined;
@@ -297,6 +299,7 @@ function TaskViewRowView({
         title={row.title}
         meta={row.meta}
         onOpen={() => openTask(row.taskId)}
+        onPressIn={() => warm({ kind: "task", id: row.taskId })}
         trailing={
           <FaceStack>
             {row.faces.map((userId) => face(userId, "small"))}
@@ -325,6 +328,7 @@ function TaskViewRowView({
       title={row.title}
       meta={row.meta}
       onOpen={() => openTask(row.taskId)}
+      onPressIn={() => warm({ kind: "task", id: row.taskId })}
     />
   );
 }

@@ -13,6 +13,7 @@ import {
   useSidebarPreferences,
   type NeedsYouRow,
 } from "@repo/hooks";
+import { useShellLook } from "@repo/hooks/shell-look";
 import {
   CHANNELS_HOME_WORDS,
   channelsHomeReads,
@@ -35,7 +36,7 @@ import { HOME_ROW_CLASS, HOME_ROW_SYMBOL_CLASS, QuietLine } from "./home-row";
 import { LIST_HEADING_CLASS, ListHeading } from "./list-heading";
 import { useGoToConversation } from "./open-channel";
 import { SetupRow } from "./setup-row";
-import { useShellAccess } from "./use-shell-access";
+import { warmsAddress } from "./warms-address";
 
 /** Each kind of row's symbol, and the name its press is recorded under. */
 const KIND: Record<NeedsYouRow["kind"], { icon: SymbolIcon; track: string }> = {
@@ -90,7 +91,7 @@ export function HomeSections() {
 /** Now with a row for each event that is on, or Up next with the one ahead. */
 function NowOrNext() {
   const router = useRouter();
-  const { events } = channelsHomeReads(useShellAccess().access);
+  const { events } = channelsHomeReads(useShellLook().access);
   const shown = useNowOrNext({ enabled: events });
   if (!shown) return null;
   const on = shown.kind === "now";
@@ -109,6 +110,7 @@ function NowOrNext() {
             key={row.eventId}
             type="button"
             {...pressAttributes(on ? "Now event" : "Up next event")}
+            {...warmsAddress(eventWebHref(row.eventId))}
             onClick={() => router.push(eventWebHref(row.eventId))}
             className={cn(
               HOME_ROW_CLASS,
@@ -168,7 +170,7 @@ export function OnDot({ className }: { className?: string }) {
 function NeedsYou() {
   const router = useRouter();
   const go = useGoToConversation();
-  const { tasks } = channelsHomeReads(useShellAccess().access);
+  const { tasks } = channelsHomeReads(useShellLook().access);
   const list = useNeedsYou({ tasks });
   const folded = useSidebarPreferences().collapsed.has("needs-you");
   const fold = useSetSidebarSectionCollapsed(SAVE_FAILED);
@@ -189,10 +191,10 @@ function NeedsYou() {
   );
   if (!list) return dialog;
 
+  const addressOf = (row: NeedsYouRow) =>
+    row.kind === "task" ? taskPagePath(row.taskId) : chatDeepLink(row);
   const open = (row: NeedsYouRow) =>
-    row.kind === "task"
-      ? router.push(taskPagePath(row.taskId))
-      : go(chatDeepLink(row));
+    row.kind === "task" ? router.push(addressOf(row)) : go(addressOf(row));
 
   const menuOf = (row: NeedsYouRow, due: boolean): MenuEntry[] => {
     if (row.kind === "task") return [];
@@ -242,6 +244,7 @@ function NeedsYou() {
       row={row}
       due={due}
       menu={menuOf(row, due)}
+      address={addressOf(row)}
       onOpen={
         row.kind === "reminder" && !row.opens ? undefined : () => open(row)
       }
@@ -301,6 +304,7 @@ function NeedsYouLine({
   row,
   due,
   menu,
+  address,
   onOpen,
   onClear,
 }: {
@@ -308,6 +312,8 @@ function NeedsYouLine({
   /** False for a reminder still to come, which ends in an x. */
   due: boolean;
   menu: readonly MenuEntry[];
+  /** What `onOpen` opens. */
+  address: string;
   onOpen?: () => void;
   onClear: (messageId: string) => void;
 }) {
@@ -322,6 +328,7 @@ function NeedsYouLine({
         {...pressAttributes(KIND[row.kind].track)}
         aria-label={`${row.title}, ${row.detail}`}
         aria-disabled={onOpen ? undefined : true}
+        {...(onOpen ? warmsAddress(address) : {})}
         onClick={onOpen}
         className={cn(
           HOME_ROW_CLASS,

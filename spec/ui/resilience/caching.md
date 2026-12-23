@@ -13,6 +13,7 @@ The old text is in Git history at `d12b766`.
 - Two kinds of store, with opposite rules:
   - Kept reads (chat's first screen, the shell rows, unread counts, channel backgrounds) are deleted on sign-out and when the account changes.
   - Unsent work (drafts, the outbox, slash commands with no answer yet) is keyed but never wiped, pruned or swept, because deleting it loses a message. It waits for its writer's next sign-in, and nobody else can reach it. An abandoned browser therefore keeps one member's unsent text, which is accepted.
+- Photos and files waiting in the message box are unsent work kept in memory, so they last as long as the app stays open, or the browser tab. They are kept per conversation: a look at another one and back finds them, their uploads still going. On the phone they are filed under the member too, and signing out, changing account or switching chapter drops them all, because the rest of their uploads would be asked for under the wrong sign-in or chapter. A file already on its way finishes and is never shown (#8182).
 - The two kinds live in separate databases on web, so that dropping every kept read can never touch unsent work.
 - Unsent work remembers the last member signed in on the page. Kept reads ask who is signed in right now. Offline, an expired session reads as nobody, and that must not stop a message from being saved.
 - With no member or no chapter known, saving to web's outbox fails loudly. Never report a message as queued when it wasn't written.
@@ -27,23 +28,39 @@ The old text is in Git history at `d12b766`.
 
 ## Shell cache
 
-- Web and the phone keep a few answers so a return visit can draw before the network answers (Paul, 2026-11-26: "some of this should be cached and queried in layers"). Today only the roster is drawn from, for members' names.
+- Web and the phone keep a few answers so a return visit can draw before the network answers (Paul, 2026-11-26: "some of this should be cached and queried in layers"). The answers are one list for both apps, `KEPT_SHELL_PARTS` in `@repo/hooks`: the roster, the chapter's name and look, its events, the channel categories, and the member's own permissions, roles and channel-list arrangement.
+- They are drawn before the access check finishes, for a member the check let in on the last visit to this device (Paul, 2026-12-22, [#8691](https://github.com/frapplive/Frapp/issues/8691)). The member sees only what they already saw there. Someone just removed can see their old copy for a moment.
+- Until the check finishes:
+  - nothing new reaches the screen, and no write leaves. The API client holds every request but the check's own and the release ring's (`accessHoldFor`), and drops them if the check refuses or the open chapter changes. A read sent in the instant before the copy was read off the device does leave, and its answer is held;
+  - only the shell, the open channel, the phone's channel list and the Calendar are drawn. Any other page keeps its loading shape;
+  - nothing starts by itself: no open channel takes live messages, no What's new, and on web no other Realtime or presence. The phone's own connection and presence start with the app, above the gate.
+- When the check says the member has lost the chapter, everything kept is deleted, chat's copy included. On the phone, whatever was kept of another chapter or member also goes each time a chapter opens, because a renewed sign-in no longer names the chapter that was lost.
+- A check that failed (a server error, a timeout) deletes nothing and takes nothing off the screen. A toast says so with Try again, and the check runs again by itself.
 - A kept row is read by the screen that draws it, and only while its live read is out. It is never put into the query cache, because a redirect, a module gate or an editor would act on a week-old answer as if it were live.
-- It never covers a failed read, and no menu or editor opens from it.
+- It never covers a failed read once the check has passed, and no editor opens from it. A menu may list what the kept permissions allow, because what it opens waits for the check.
 - What is left out, and why:
   - the member's whole profile, because the profile form would start from it;
-  - messages, and anything from Activity that carries chat text or another member's own words about themselves;
+  - messages (chat keeps its own first screen), and anything from Activity that carries chat text or another member's own words about themselves;
   - an event's notes, agenda, description, attachments and check-in zone, because no list draws them;
+  - who may see or post in a category, because that decides something;
   - money, and anyone else's contact details.
-- `keptActivity` names the sections it keeps, but keeps each row in them whole. A free-text field added to one of those rows is kept too, so whoever adds it decides here whether it may be.
 - A row from another build is dropped unread, so an old shape is never drawn after a deploy.
 - Sign-out closes web's store before it starts, so an answer that lands during the sign-out isn't written back.
 - Accepted: a session revoked from another device still draws its member's rows on this one until a live read is refused.
 
+## Opening a page
+
+- A page opened from a list draws at once from the row that was pressed, when the app holds that list ([#7607](https://github.com/frapplive/Frapp/issues/7607)). Its own read replaces it.
+- The row is never cached as the page's answer. No form starts from it. A change made to its attachments or agenda is replayed on the event as the server holds it before it is saved. What only the server decides (who takes attendance, who decides excuses) waits for the read.
+- If the page's own read fails, the row stays up with an error toast and Try again. A thing that is gone or not theirs still says so.
+- A list as long as the API makes it can't say something is missing, so the page waits for its own read.
+- What a row opens starts loading before the press: on web when the pointer or the focus rests on it, on the phone when a finger lands on it. Passing over a list starts nothing.
+- Only reads the page itself would make are started, and only for a place the member has. In a browser that asks to save data, none are.
+
 ## Per-Domain Cache Configuration
 
 - Chat messages never go stale on their own, because Realtime keeps them fresh. Any path that can miss a live update must read again itself.
-- Realtime's catch-up brings new messages, not the votes, reactions, reply counts or pins changed on kept ones. A channel the phone has kept for long is therefore read again behind its rows when it opens.
+- Realtime's catch-up brings new messages, not the votes, reactions, reply counts or pins changed on kept ones. Both apps keep a channel's messages for hours after the member leaves it, so it opens on them. One left for ten minutes or more is read again behind its rows as it opens.
 - A read that returns a signed link goes stale well before the link expires. A press that opens or downloads a file asks for a new link (`staleTime: 0`, or a mutation).
 
 ## Cache Invalidation Triggers

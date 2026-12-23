@@ -5,9 +5,10 @@ import {
   useQuery,
   useQueryClient,
   queryOptions,
+  type QueryClient,
 } from "@tanstack/react-query";
 import { throwUnlessOk, type components } from "@repo/api-sdk";
-import { can, isModuleEnabled } from "@repo/validation";
+import { can, isModuleEnabled, MEETING_LIST_LIMIT } from "@repo/validation";
 import {
   useActiveChapterId,
   useFrappClient,
@@ -47,17 +48,13 @@ const meetingKey = (chapterId: string | null | undefined, id: string) =>
 const templateKey = (chapterId: string | null | undefined) =>
   ["meetings", chapterId, "template"] as const;
 
-/**
- * The minutes the viewer may read, newest meeting first
- * (`spec/behavior/meetings.md` § Who can read minutes): posted minutes whose
- * event invites them, and drafts they started. With `eventId`, only that
- * event's minutes, which the event sheet uses to offer "Open minutes".
- */
-export function useMeetings(options?: { enabled?: boolean; eventId?: string }) {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  const eventId = options?.eventId;
-  return useQuery({
+/** The read useMeetings makes, for a screen that loads it ahead (#7607). */
+export function meetingsQuery(
+  client: FrappClient,
+  chapterId: string | null,
+  eventId?: string,
+) {
+  return queryOptions({
     queryKey: eventId
       ? ([...meetingsKey(chapterId), "event", eventId] as const)
       : meetingsKey(chapterId),
@@ -69,8 +66,61 @@ export function useMeetings(options?: { enabled?: boolean; eventId?: string }) {
       if (error) throw error;
       return data;
     },
-    enabled: (options?.enabled ?? true) && !!chapterId,
   });
+}
+
+/**
+ * The minutes the viewer may read, newest meeting first
+ * (`spec/behavior/meetings.md` § Who can read minutes): posted minutes whose
+ * event invites them, and drafts they started. With `eventId`, only that
+ * event's minutes, which the event sheet uses to offer "Open minutes".
+ */
+export function useMeetings(options?: {
+  enabled?: boolean;
+  eventId?: string;
+  /**
+   * With `eventId`, start from the whole list when this app holds it (#7607),
+   * so the event's page knows at once whether it has minutes. Only for a
+   * page that shows them, never one that decides on them (the recorder); a
+   * start from it that turns out late is refused by the API (409).
+   */
+  fromList?: boolean;
+}) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  const queryClient = useQueryClient();
+  const eventId = options?.eventId;
+  return useQuery({
+    ...meetingsQuery(client, chapterId, eventId),
+    enabled: (options?.enabled ?? true) && !!chapterId,
+    placeholderData:
+      options?.fromList && eventId
+        ? () =>
+            heldEventMinutes(
+              queryClient.getQueryData<MeetingSummary[]>(
+                meetingsKey(chapterId),
+              ),
+              eventId,
+            )
+        : undefined,
+  });
+}
+
+/**
+ * An event's minutes out of the whole list, or `undefined` when the list
+ * can't say: it isn't held, or it is as long as the API makes it. A guess
+ * for the first paint only: the API leaves out rows this member can't read
+ * after it counts them, so a list cut short can come back shorter than its
+ * limit. The event's own read replaces the guess, and starting minutes that
+ * exist is refused.
+ */
+export function heldEventMinutes(
+  list: readonly MeetingSummary[] | undefined,
+  eventId: string,
+): MeetingSummary[] | undefined {
+  const rows = list?.filter((row) => row.event_id === eventId);
+  if (!list || !rows) return undefined;
+  return rows.length > 0 || list.length < MEETING_LIST_LIMIT ? rows : undefined;
 }
 
 /** The key of the chapter's live recordings read. */
@@ -618,13 +668,55 @@ export function useMeetingNotes(
   });
 }
 
-/** Save the caller's own notes; empty clears them. */
+const notesSaveKey = ["meetings", "notes", "save"] as const;
+
+/**
+ * Reads notes to build on, with no save of them from this device under way or
+ * landing meanwhile (#8475): a save that did is not in what was read, so it
+ * is read again. A save begun after this answers waits its turn behind the
+ * caller's own (`useSaveMeetingNotes`' scope).
+ */
+export async function readBetweenNoteSaves<T>(
+  queryClient: QueryClient,
+  read: () => Promise<T>,
+): Promise<T> {
+  const saves = queryClient.getMutationCache();
+  const saving = () => queryClient.isMutating({ mutationKey: notesSaveKey }) > 0;
+  for (;;) {
+    if (saving()) {
+      await new Promise<void>((resolve) => {
+        const stop = saves.subscribe(() => {
+          if (saving()) return;
+          stop();
+          resolve();
+        });
+      });
+    }
+    let saved = false;
+    const stop = saves.subscribe(() => {
+      saved ||= saving();
+    });
+    try {
+      const answer = await read();
+      if (!saved) return answer;
+    } finally {
+      stop();
+    }
+  }
+}
+
+/**
+ * Save the caller's own notes; empty clears them. Each save sends the whole
+ * text, so they go one at a time, in order: two at once could land the older
+ * one last.
+ */
 export function useSaveMeetingNotes() {
   const client = useFrappClient();
   const queryClient = useQueryClient();
   const chapterId = useActiveChapterId();
   return useMutation({
-    mutationKey: ["meetings", "notes", "save"],
+    mutationKey: notesSaveKey,
+    scope: { id: notesSaveKey.join("-") },
     mutationFn: async ({ id, notes }: { id: string; notes: string }) => {
       const { data, error } = await client.PUT("/v1/meetings/{id}/notes", {
         params: { path: { id } },
@@ -633,7 +725,11 @@ export function useSaveMeetingNotes() {
       if (error) throw error;
       return data;
     },
-    onSuccess: (data, { id, notes }) => {
+    onSuccess: async (data, { id, notes }) => {
+      // A read that began before this save would answer with the older text.
+      await queryClient.cancelQueries({
+        queryKey: meetingNotesKey(chapterId, id),
+      });
       queryClient.setQueryData(meetingNotesKey(chapterId, id), data);
       // The draft read's `notes` are the caller's own notes, the same store:
       // keep it in step, so the officer's notes box reopens on what was saved
@@ -641,7 +737,7 @@ export function useSaveMeetingNotes() {
       queryClient.setQueryData<MeetingDraftState>(
         meetingDraftKey(chapterId, id),
         (draft) =>
-          draft ? { ...draft, notes: notes.replace(/\s+$/u, "") } : draft,
+          draft ? { ...draft, notes: notes.trimEnd() } : draft,
       );
       void queryClient.invalidateQueries({
         queryKey: noteTakingKey(chapterId),

@@ -71,8 +71,8 @@ const PUBLIC_ROUTES: Record<string, string> = {
     'Minimum app version, read before sign-in so an outdated build can be told to update.',
   'WebhookController.handleStripeWebhook':
     'Stripe calls it; the Stripe signature is verified in the handler.',
-  'DiscordConnectionController.callback':
-    "Discord's OAuth redirect; the signed state parameter binds it to the officer who started it.",
+  'DiscordCallbackController.callback':
+    "Discord's OAuth redirect; the single-use state row binds it to the member who started it.",
   'CalendarFeedFetchController.fetch':
     "A calendar app fetches a member's .ics feed; the 256-bit token in the query is the credential, checked in the service.",
   'DesktopDownloadController.download':

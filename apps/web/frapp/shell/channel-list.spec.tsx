@@ -18,7 +18,7 @@ type Channel = {
 const state = vi.hoisted(() => ({
   channels: undefined as Channel[] | undefined,
   channelsFailed: false,
-  categories: [] as { id: string; name: string }[],
+  categories: [] as { id: string; name: string }[] | undefined,
   unread: [] as {
     channel_id: string;
     unread_count: number;
@@ -54,8 +54,6 @@ vi.mock("./open-channel", async (importOriginal) => ({
   useOpenChannel: () => ({
     channelId: null,
     threadId: state.threadId,
-    show: vi.fn(),
-    askPane: vi.fn(),
   }),
 }));
 vi.mock("next/navigation", () => ({
@@ -201,6 +199,10 @@ import {
   categorySectionKey,
   UNREAD_JUMP_WORDS,
 } from "@repo/validation";
+import {
+  KeptShellContextProvider,
+  keptShellFrom,
+} from "@repo/hooks/kept-shell";
 import { ChannelList } from "./channel-list";
 
 /**
@@ -278,6 +280,37 @@ describe("the channel list", () => {
     expect(
       screen.getByRole("button", { name: "everyone" }),
     ).toBeInTheDocument();
+  });
+
+  it("heads its sections from the kept copy while the categories are out (#8691)", () => {
+    state.channels = [{ ...channel("a", "announcements"), category_id: "k1" }];
+    state.categories = undefined;
+    const kept = keptShellFrom(
+      (part) =>
+        part === "categories"
+          ? [{ id: "k1", name: "Chapter", display_order: 0 }]
+          : undefined,
+      null,
+    );
+    const list = (
+      <KeptShellContextProvider value={kept}>
+        <ChannelList openChannelId={null} onOpen={vi.fn()} />
+      </KeptShellContextProvider>
+    );
+    const { rerender } = render(list);
+    expect(screen.getByRole("button", { expanded: true })).toHaveTextContent(
+      "Chapter",
+    );
+    // The live answer wins the moment it lands.
+    state.categories = [{ id: "k1", name: "Committees" }];
+    rerender(
+      <KeptShellContextProvider value={kept}>
+        <ChannelList openChannelId={null} onOpen={vi.fn()} />
+      </KeptShellContextProvider>,
+    );
+    expect(screen.getByRole("button", { expanded: true })).toHaveTextContent(
+      "Committees",
+    );
   });
 
   it("draws emoji in a channel's name as Noto's, keeping the words (#6735)", () => {

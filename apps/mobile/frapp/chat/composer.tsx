@@ -67,10 +67,7 @@ import {
   failedSendNotice,
   type FailedSendNotice,
 } from "@repo/chat-core/failed-send-notice";
-import {
-  failedUploadsNotice,
-  type FailedUploadsNotice,
-} from "@repo/chat-core/failed-uploads-notice";
+import type { StagedPhoto } from "@/lib/chat/staged-photos";
 import type { WaitingCardWarn } from "@repo/hooks/use-event-reach";
 import {
   composerCardKey,
@@ -527,56 +524,8 @@ export function Composer({
   // Photos wait in the box, kept while editing or forwarding and drawn
   // again after; the model leaves them out of an edit or a forward.
   const staged = attach?.photos ?? [];
-  // Photos that didn't upload are said once, in an error toast (#8544). One
-  // that can be tried again keeps its retry mark in the box; one that was
-  // refused leaves it, with why, since it would be refused the same way.
+  // Said in an error toast by `usePhotoNotices`, whichever screen is open.
   const failedPhotos = staged.filter((photo) => photo.status === "failed");
-  const photosNow = useRef(attach);
-  useEffect(() => {
-    photosNow.current = attach;
-  });
-  const failedNotice = useRef<FailedUploadsNotice | null>(null);
-  useEffect(() => {
-    const notice = failedUploadsNotice(
-      {
-        show: (line, retryAll) =>
-          errorToast({
-            line,
-            track: "composer: photos failed",
-            retry: retryAll,
-          }),
-        dismiss: dismissToast,
-      },
-      (key) => photosNow.current?.retryPhoto(key),
-    );
-    failedNotice.current = notice;
-    return () => {
-      notice.close();
-      failedNotice.current = null;
-    };
-  }, []);
-  const failedSignature = JSON.stringify(
-    failedPhotos.map(({ key, retryable, reason }) => ({
-      key,
-      why: retryable ? null : (reason ?? ""),
-    })),
-  );
-  useEffect(() => {
-    const failed = JSON.parse(failedSignature) as {
-      key: string;
-      why: string | null;
-    }[];
-    failedNotice.current?.update(
-      failed
-        .filter(({ why }) => why === null)
-        .map(({ key }) => ({ key, photo: true })),
-    );
-    for (const { key, why } of failed) {
-      if (why === null) continue;
-      failedNotice.current?.refused({ photo: true, why });
-      photosNow.current?.removePhoto(key);
-    }
-  }, [failedSignature]);
   // The library or camera is open, or its photos are still coming: one
   // tile holds their place, and Send waits for them as for one going up.
   const picking = attach?.picking === true;
@@ -899,6 +848,7 @@ export function Composer({
     const of = targetKey ?? "";
     const shown = text.trim();
     const photosSent = staged;
+    let taken: StagedPhoto[] = [];
     const replyToId = target?.kind === "reply" ? target.messageId : null;
     // The picks in the words, put back with them if it fails (#6844).
     const picks = list.heldPicks();
@@ -935,10 +885,11 @@ export function Composer({
       },
       at,
       words: shown,
-      // The words and their picks clear on the press; the photos leave the
-      // box only once it is scheduled, as today's phone does, and Send
-      // waits meanwhile so they can't go twice.
+      // All of it leaves the box on the press, photos too, as web's: they
+      // outlive this screen, and Send's hold here doesn't, so left in the box
+      // they could go twice after a look elsewhere.
       clear: () => {
+        taken = attach?.tray.take() ?? [];
         setHeld(null);
         setSaid(null);
         voice.sent();
@@ -947,8 +898,10 @@ export function Composer({
         // Read as empty at once: an answer may come before the box draws.
         draftNow.current = "";
       },
-      untouched: () => draftNow.current === "",
+      untouched: () =>
+        draftNow.current === "" && (attach?.tray.waitingNow() ?? 0) === 0,
       restore: () => {
+        attach?.tray.putBack(taken);
         onDraft(text);
         list.restorePicks(picks);
       },
@@ -956,7 +909,6 @@ export function Composer({
       report: (line, { lasting }) =>
         errorToast({ line, track: "composer: schedule failed", lasting }),
       scheduled: () => {
-        for (const photo of photosSent) attach?.removePhoto(photo.key);
         refreshTaskMentions(sentText);
       },
       replyStaged: () => waitingId.current === of,

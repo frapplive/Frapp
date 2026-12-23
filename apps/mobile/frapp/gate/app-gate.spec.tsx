@@ -30,6 +30,9 @@ const state = vi.hoisted(() => ({
   me: undefined as unknown,
   welcomeBack: "not-due" as "deciding" | "due" | "not-due",
   createdAt: [] as unknown[],
+  kept: null as unknown,
+  keepOpen: vi.fn(),
+  forget: vi.fn(),
 }));
 
 vi.mock("@repo/hooks", async () => {
@@ -57,6 +60,12 @@ vi.mock("@/frapp/onboarding/welcome-back/use-welcome-back-gate", () => ({
     return state.welcomeBack;
   },
 }));
+vi.mock("@repo/hooks/kept-shell", () => ({ useKeptShell: () => state.kept }));
+const keptCopy = vi.hoisted(() => ({ value: null as unknown }));
+vi.mock("@/lib/launch/kept-shell-provider", () => ({
+  useKeptCopy: () =>
+    (keptCopy.value ??= { keepOpen: state.keepOpen, forget: state.forget }),
+}));
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({
     chapterId: state.chapterId,
@@ -66,8 +75,24 @@ vi.mock("@/lib/auth-session", () => ({
 }));
 
 import { APP_GATE_WORDS, NO_ACCESS_WORDS } from "@repo/validation";
+import { accessHoldFor, endAccessHold } from "@repo/hooks/access-hold";
+import { useGateOpen } from "@repo/hooks/kept-gate";
+import type { KeptShell } from "@repo/hooks/kept-shell";
 import { AppGate } from "@/frapp/gate/app-gate";
 import { screenText } from "@/test/screen-text";
+
+/** What a device keeps for a member it opened the app for before (#8691). */
+const KEPT: KeptShell = {
+  open: true,
+  me: null,
+  permissions: ["members:view"],
+  chapter: { name: "Alpha", kind: "chapter" },
+  events: null,
+  roleIds: null,
+  alumniRoleId: null,
+  categories: null,
+  arrangement: null,
+};
 
 const member = (id: string, done = true) => ({
   chapter_id: id,
@@ -95,6 +120,7 @@ describe("the new Frapp's gate on the phone", () => {
     state.me = read({ id: "u1", name_confirmed_at: "2026-12-17T12:00:00Z" });
     state.welcomeBack = "not-due";
     state.createdAt = [];
+    state.kept = null;
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -288,5 +314,90 @@ describe("the new Frapp's gate on the phone", () => {
     state.welcomeBack = "due";
     draw();
     expect(vi.mocked(router.replace).mock.calls).toEqual([["/welcome"]]);
+  });
+
+  /**
+   * A returning member's own app while the check is out (#8691; Paul,
+   * 2026-12-22), by the hook web's gate uses.
+   */
+  describe("drawing from the kept copy", () => {
+    function Page() {
+      return <Text>{useGateOpen() ? "checked app" : "kept app"}</Text>;
+    }
+    const gate = () => (
+      <AppGate>
+        <Page />
+      </AppGate>
+    );
+    const start = () =>
+      act(() => {
+        tree = create(gate());
+      });
+    const redraw = () => act(() => tree!.update(gate()));
+    const held = () => accessHoldFor("/v1/channels") !== null;
+
+    beforeEach(() => {
+      endAccessHold(true);
+      state.kept = KEPT;
+      state.permissions = read(undefined);
+    });
+
+    it("draws the app from the copy, holding every other read, then opens it", () => {
+      start();
+      expect(screenText(tree!)).toBe("kept app");
+      expect(held()).toBe(true);
+      state.permissions = read({ permissions: ["members:view"] });
+      redraw();
+      expect(screenText(tree!)).toBe("checked app");
+      expect(held()).toBe(false);
+      expect(state.keepOpen).toHaveBeenLastCalledWith(true);
+    });
+
+    it("draws at launch, before the router knows which screen is opening", () => {
+      // As on a device: nothing under the gate is mounted, so it reads "/".
+      vi.mocked(usePathname).mockReturnValue("/");
+      start();
+      expect(screenText(tree!)).toBe("kept app");
+    });
+
+    it("draws the still shape with nothing kept", () => {
+      state.kept = null;
+      start();
+      expect(screenText(tree!)).toBe("");
+      expect(held()).toBe(false);
+    });
+
+    it("goes on drawing when the launch opens the last channel over the list", () => {
+      start();
+      vi.mocked(usePathname).mockReturnValue("/channel");
+      redraw();
+      expect(screenText(tree!)).toBe("kept app");
+    });
+
+    it("keeps the app up, and the copy, when the check itself fails", () => {
+      start();
+      state.permissions = read(undefined, true);
+      redraw();
+      expect(screenText(tree!)).toBe("kept app");
+      expect(held()).toBe(true);
+      expect(state.forget).not.toHaveBeenCalled();
+    });
+
+    it("deletes the copy for a member with no access left", () => {
+      start();
+      state.permissions = read({ permissions: [] });
+      redraw();
+      expect(screenText(tree!)).toContain(NO_ACCESS_WORDS.title);
+      expect(state.forget).toHaveBeenCalledTimes(1);
+      expect(state.keepOpen).toHaveBeenLastCalledWith(false);
+    });
+
+    it("deletes the copy as soon as the memberships leave the chapter out", () => {
+      start();
+      state.chapters = read([member("c2")]);
+      redraw();
+      expect(screenText(tree!)).not.toContain("kept app");
+      expect(state.forget).toHaveBeenCalledTimes(1);
+    });
   });
 });

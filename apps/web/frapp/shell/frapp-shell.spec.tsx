@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { act, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const { pass, ask, form, address, routerPush, find } = vi.hoisted(() => ({
   pass: ({ children }: { children?: ReactNode }) => children,
@@ -16,11 +16,11 @@ const { pass, ask, form, address, routerPush, find } = vi.hoisted(() => ({
   routerPush: vi.fn(),
   find: {
     onOpenChannel: null as
-      | null
-      | ((channelId: string, messageId?: string) => void),
+      null | ((channelId: string, messageId?: string) => void),
   },
 }));
 
+vi.mock("./warm-ahead", () => ({ WarmAhead: () => null }));
 vi.mock("next/navigation", () => ({
   usePathname: () => address.path,
   useRouter: () => ({ push: routerPush, replace: vi.fn() }),
@@ -50,7 +50,9 @@ vi.mock("./find-dialog", () => ({
     return <div role="dialog" aria-label="Search" />;
   },
 }));
-vi.mock("./whats-new-host", () => ({ WhatsNewHost: () => null }));
+vi.mock("./whats-new-host", () => ({
+  WhatsNewHost: () => <div role="region" aria-label="What's new" />,
+}));
 vi.mock("./away-host", () => ({ AwayHostProvider: pass }));
 vi.mock("./shell-live", () => ({ ShellLive: pass }));
 vi.mock("./sidebar", () => ({
@@ -82,6 +84,7 @@ vi.mock("./shell-notices", () => ({
 }));
 
 import { useContext } from "react";
+import { GateOpenProvider } from "@repo/hooks/kept-gate";
 import { FrappShell } from "./frapp-shell";
 import { PanelBesideContext } from "./use-window-form";
 
@@ -97,6 +100,50 @@ function BesideProbe() {
 
 /** The new web shell's frame (3H, #7693): its notices sit over the page. */
 describe("FrappShell", () => {
+  /** Drawn from the kept copy, the access check still out (#8691). */
+  describe("before the access check answers", () => {
+    const drawAt = (path: string, open: boolean) => {
+      address.path = path;
+      return (
+        <GateOpenProvider value={open}>
+          <FrappShell>
+            <section aria-label="The page" />
+          </FrappShell>
+        </GateOpenProvider>
+      );
+    };
+    const page = () => screen.queryByRole("region", { name: "The page" });
+    afterEach(() => {
+      address.path = "/messages";
+    });
+
+    it.each(["/chat", "/messages", "/events"])("draws %s", (path) => {
+      render(drawAt(path, false));
+      expect(page()).toBeInTheDocument();
+    });
+
+    it("holds a page with no kept copy to its loading shape, then draws it", () => {
+      const { rerender } = render(drawAt("/directory", false));
+      expect(page()).toBeNull();
+      expect(
+        screen.getByRole("navigation", { name: "Sidebar" }),
+      ).toBeInTheDocument();
+      rerender(drawAt("/directory", true));
+      expect(page()).toBeInTheDocument();
+    });
+
+    it("opens nothing by itself until the check passes", () => {
+      const alone = () => [
+        screen.queryByRole("region", { name: "What's new" }),
+        screen.queryByRole("region", { name: "Shell notices" }),
+      ];
+      const { rerender } = render(drawAt("/chat", false));
+      expect(alone()).toEqual([null, null]);
+      rerender(drawAt("/chat", true));
+      expect(alone()).not.toContain(null);
+    });
+  });
+
   it("draws the shell's notices over the page, beside the sidebar", () => {
     render(
       <FrappShell>

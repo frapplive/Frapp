@@ -170,9 +170,6 @@ const JSON_BODY_LIMIT = '100kb';
  *   and up to 200 items) can pass 100 KB too.
  * - AI reports. "Report this" on an Ask answer hands back the answer's sealed
  *   receipt, up to `AI_REPORT_RECEIPT_MAX_LENGTH` (200,000) characters.
- * - Discord imports. The web client confirms uploaded export files 500 paths
- *   at a time (`CONFIRM_BATCH`), each path around 200 bytes, and the channel
- *   map can list up to 1,000 channels: both pass 100 KB on a large server.
  * - A form card in chat, and a member's answers to one (#3926). A form within
  *   the `FORM_*` limits can carry 40 questions of 30 options at 200
  *   characters each, and its answers 40 paragraphs of 4,000, where a
@@ -190,7 +187,6 @@ const LARGE_JSON_BODY_LIMIT = '1mb';
 export const LARGE_JSON_BODY_PATHS = [
   '/v1/meetings',
   '/v1/ai/reports',
-  '/v1/discord-imports',
   '/v1/channels/:id/messages',
   '/v1/channels/messages/:messageId/form-response',
 ];

@@ -111,14 +111,45 @@ describe("createFreshAuthTokenReader (#3907)", () => {
     await expect(reader(lapsing, offline)()).resolves.toBe(lapsing);
   });
 
-  it("sends no token once Auth says there is no session", async () => {
+  describe("when Auth finds no session", () => {
+    /** The mirror as it reads before, then after, Auth is asked. */
+    function readAcross(before: string, after: string | null) {
+      let mirror: string | null = before;
+      const supabase = fakeSupabase(async () => {
+        mirror = after;
+        return { data: { session: null }, error: null };
+      });
+      const onSessionUnreadable = vi.fn();
+      const read = createFreshAuthTokenReader({
+        readToken: async () => mirror,
+        getSupabase: () => supabase as never,
+        onSessionUnreadable,
+        now: () => NOW,
+      });
+      return { read, onSessionUnreadable };
+    }
     const stale = tokenExpiringAt(NOW - 1_000);
-    const supabase = fakeSupabase(async () => ({
-      data: { session: null },
-      error: null,
-    }));
 
-    await expect(reader(stale, supabase)()).resolves.toBeNull();
+    it("sends no token once the member is signed out", async () => {
+      const { read, onSessionUnreadable } = readAcross(stale, null);
+      await expect(read()).resolves.toBeNull();
+      expect(onSessionUnreadable).not.toHaveBeenCalled();
+    });
+
+    it("never sends a signed-in member's request with no token (#8725)", async () => {
+      const { read, onSessionUnreadable } = readAcross(stale, stale);
+      await expect(read()).rejects.toThrow(SIGN_IN_REFRESH_UNREACHABLE_MESSAGE);
+      expect(onSessionUnreadable).toHaveBeenCalledTimes(1);
+    });
+
+    it("sends the held token while it is still valid, or once refreshed", async () => {
+      const lapsing = tokenExpiringAt(NOW + 30_000);
+      await expect(readAcross(lapsing, lapsing).read()).resolves.toBe(lapsing);
+      const refreshed = tokenExpiringAt(NOW + 60 * 60_000);
+      await expect(readAcross(stale, refreshed).read()).resolves.toBe(
+        refreshed,
+      );
+    });
   });
 
   it("learns a fast device clock from one refresh, then stops refreshing", async () => {
