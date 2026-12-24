@@ -39,6 +39,7 @@ import {
   MySchoolDto,
   SchoolChapterDto,
   SchoolSummaryDto,
+  SchoolsForDomainQueryDto,
   SearchSchoolsQueryDto,
   SentSchoolCodeDto,
   StartSchoolVerificationDto,
@@ -68,6 +69,19 @@ export class SchoolController {
   @ApiOkResponse({ type: [SchoolSummaryDto] })
   search(@Query() query: SearchSchoolsQueryDto): Promise<SchoolSummaryDto[]> {
     return this.schools.search(query.q);
+  }
+
+  @Get('by-domain')
+  @ApiOperation({
+    summary: 'The schools an email domain is',
+    description:
+      "The schools whose verified domain covers this one: one, several campuses that share it, or none. An alumni host is nobody's.",
+  })
+  @ApiOkResponse({ type: [SchoolSummaryDto] })
+  listForDomain(
+    @Query() query: SchoolsForDomainQueryDto,
+  ): Promise<SchoolSummaryDto[]> {
+    return this.schools.listForDomain(query.domain);
   }
 
   @Get('mine')
@@ -114,6 +128,22 @@ export class SchoolController {
       body.email,
       clientAddress(request),
     );
+  }
+
+  @Post(':schoolId/verification/sign-in')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Confirm your school with the email you sign in with',
+    description:
+      "Makes the caller a member of the school by the address their sign-in already verified, with no code. 404 `school.not_found`; 400 `school.email.wrong_domain` when the school doesn't take that address, or the sign-in has no verified one; 409 `school.email.taken` when another account verified it.",
+  })
+  @ApiOkResponse({ type: MySchoolDto })
+  confirmSignInAddress(
+    @CurrentUser('id') userId: string,
+    @Param('schoolId', ParseUUIDPipe) schoolId: string,
+    @CurrentVerifiedEmail() verifiedEmail: string | null,
+  ): Promise<MySchoolDto> {
+    return this.schools.confirmSignInAddress(userId, schoolId, verifiedEmail);
   }
 
   @Post(':schoolId/verification/confirm')

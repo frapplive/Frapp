@@ -44,6 +44,12 @@ describe("resolveNotificationTarget", () => {
     expect(resolveNotificationTarget(payload({ screen: "members" }))).toEqual({
       pathname: "/directory",
     });
+    // "Sam asked to join" a council (#8757): the Invited list.
+    expect(
+      resolveNotificationTarget(
+        payload({ screen: "members", view: "invited" }),
+      ),
+    ).toEqual({ pathname: "/directory", params: { list: "invited" } });
     // The weekly recap push (#4985).
     expect(resolveNotificationTarget(payload({ screen: "activity" }))).toEqual({
       pathname: "/activity",

@@ -5,7 +5,10 @@ import {
   setupLinesFor,
   tierPositionsOf,
   type SetupLineKey,
+  type TenantKind,
 } from '@repo/validation';
+import { AFFILIATION_REPOSITORY } from '#domain/repositories/affiliation.repository.interface';
+import type { IAffiliationRepository } from '#domain/repositories/affiliation.repository.interface';
 import { INVITE_REPOSITORY } from '#domain/repositories/invite.repository.interface';
 import type { IInviteRepository } from '#domain/repositories/invite.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
@@ -24,9 +27,12 @@ import { RbacService } from './rbac.service';
 export interface ChapterSetupLine {
   key: SetupLineKey;
   done: boolean;
-  /** `members`: who is in the chapter. `roles`: who holds an office. */
+  /**
+   * `members` and `council-officers`: who is in it. `roles`: who holds an
+   * office. `council-chapters`: chapters that joined.
+   */
   count: number | null;
-  /** `members`: personal invites nobody has used yet. */
+  /** `members` and the council's two: invites nobody has answered yet. */
   waiting: number | null;
   /** `roles`: the caller is the only one who holds an office. */
   only_you: boolean;
@@ -74,12 +80,15 @@ export class ChapterSetupService {
     private readonly tierRepo: IRoleTierRepository,
     private readonly events: EventService,
     private readonly documents: ChapterDocumentService,
+    @Inject(AFFILIATION_REPOSITORY)
+    private readonly affiliations: IAffiliationRepository,
   ) {}
 
   async read(
     chapterId: string,
     userId: string,
     enabledModules: EnabledModules,
+    kind: TenantKind,
     now: Date,
   ): Promise<ChapterSetup> {
     const permissions = await this.rbac.getEffectivePermissions(
@@ -87,23 +96,30 @@ export class ChapterSetupService {
       userId,
     );
     const readers: Record<SetupLineKey, () => Promise<ChapterSetupLine>> = {
-      members: () => this.members(chapterId, now),
+      members: () => this.members('members', chapterId, now),
       roles: () => this.roles(chapterId, userId),
       event: () => this.event(chapterId, userId, now),
       document: () => this.document(chapterId, userId),
+      'council-chapters': () => this.councilChapters(chapterId),
+      'council-officers': () =>
+        this.members('council-officers', chapterId, now),
     };
     return {
       lines: await Promise.all(
-        setupLinesFor(permissions, enabledModules).map((key) => readers[key]()),
+        setupLinesFor(permissions, enabledModules, kind).map((key) =>
+          readers[key](),
+        ),
       ),
     };
   }
 
   /**
    * Someone else is in, or was asked by name. The chapter's shared link
-   * doesn't count: it can be on with nobody sent it.
+   * doesn't count: it can be on with nobody sent it. A council's people are
+   * its officers, so its Officers line is this one.
    */
   private async members(
+    key: 'members' | 'council-officers',
     chapterId: string,
     now: Date,
   ): Promise<ChapterSetupLine> {
@@ -116,7 +132,7 @@ export class ChapterSetupService {
     ).length;
     return {
       ...EMPTY,
-      key: 'members',
+      key,
       done: count > 1 || waiting > 0,
       count,
       waiting,
@@ -174,5 +190,25 @@ export class ChapterSetupService {
   ): Promise<ChapterSetupLine> {
     const name = await this.documents.firstVisibleTitle(chapterId, userId);
     return { ...EMPTY, key: 'document', done: name !== null, name };
+  }
+
+  /**
+   * A chapter joined, or the council asked one to. One put on hold is
+   * neither, and a chapter's own ask is the council's to answer, not done.
+   */
+  private async councilChapters(councilId: string): Promise<ChapterSetupLine> {
+    const links = await this.affiliations.findLiveLinksForCouncil(councilId);
+    const count = links.filter((link) => link.status === 'accepted').length;
+    const waiting = links.filter(
+      (link) =>
+        link.status === 'proposed' && link.proposed_by_side === 'council',
+    ).length;
+    return {
+      ...EMPTY,
+      key: 'council-chapters',
+      done: count > 0 || waiting > 0,
+      count,
+      waiting,
+    };
   }
 }

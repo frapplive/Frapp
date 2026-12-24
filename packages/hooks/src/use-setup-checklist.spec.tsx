@@ -186,7 +186,13 @@ describe("useSetupChecklist (#6563)", () => {
         };
       },
     ],
-    ["a council", () => void (membership.kind = "council")],
+    [
+      "a council's member who can do no line of its own",
+      () => {
+        membership.kind = "council";
+        permissions = ["members:view", "roles:manage"];
+      },
+    ],
     [
       "a member who can do no line",
       () => void (permissions = ["members:view", "events:create"]),

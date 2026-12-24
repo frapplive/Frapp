@@ -35,16 +35,17 @@ describe('ChapterSetupController', () => {
     ).toBe(true);
   });
 
-  it("reads the guard-resolved chapter for the signed-in member, with the chapter's modules", async () => {
+  it("reads the guard-resolved chapter for the signed-in member, with the chapter's modules and kind", async () => {
     const setup = { lines: [] };
     service.read.mockResolvedValue(setup);
     await expect(
-      controller.read('ch-1', 'user-1', { events: false }),
+      controller.read('ch-1', 'user-1', { events: false }, 'council'),
     ).resolves.toBe(setup);
     expect(service.read).toHaveBeenCalledWith(
       'ch-1',
       'user-1',
       { events: false },
+      'council',
       expect.any(Date),
     );
   });

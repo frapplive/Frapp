@@ -1,10 +1,11 @@
 import { isModuleEnabled } from "./module-enablement";
 import { canAll, EVENT_CREATE_PERMISSIONS } from "./permissions";
+import type { TenantKind } from "./tenant-slug";
 
 /**
  * The officer "Set up your chapter" checklist (#6563;
- * `spec/product/modules.md` § Setup checklist): which lines there are, who
- * gets each, and its words. The API answers the lines with it
+ * `spec/product/modules.md` § Setup checklist), and a council's (#8757):
+ * which lines there are, who gets each, and its words. The API answers the lines with it
  * (`ChapterSetupService`), and both apps ask it whether to read them at all.
  */
 export const SETUP_LINE_KEYS = [
@@ -12,36 +13,63 @@ export const SETUP_LINE_KEYS = [
   "roles",
   "event",
   "document",
+  "council-chapters",
+  "council-officers",
 ] as const;
 
 export type SetupLineKey = (typeof SETUP_LINE_KEYS)[number];
 
-/** What a line takes: every permission its action needs, and its module. */
+/** What a line takes: its kind of space, every permission its action needs, and its module. */
 const SETUP_LINE_RULES: Readonly<
   Record<
     SetupLineKey,
-    { permissions: readonly string[]; module: string | null }
+    {
+      kind: TenantKind;
+      permissions: readonly string[];
+      module: string | null;
+    }
   >
 > = {
-  members: { permissions: ["members:invite"], module: null },
-  roles: { permissions: ["roles:manage"], module: null },
+  members: {
+    kind: "chapter",
+    permissions: ["members:invite"],
+    module: null,
+  },
+  roles: { kind: "chapter", permissions: ["roles:manage"], module: null },
   // An officer's line: every member holds `events:create` (#3709), so it also
   // takes `events:update`, which the officers who run the calendar hold.
   event: {
+    kind: "chapter",
     permissions: [...EVENT_CREATE_PERMISSIONS, "events:update"],
     module: "events",
   },
-  document: { permissions: ["chapter_docs:upload"], module: "documents" },
+  document: {
+    kind: "chapter",
+    permissions: ["chapter_docs:upload"],
+    module: "documents",
+  },
+  "council-chapters": {
+    kind: "council",
+    permissions: ["council:chapters_manage"],
+    module: null,
+  },
+  "council-officers": {
+    kind: "council",
+    permissions: ["members:invite"],
+    module: null,
+  },
 };
 
 /** The lines this officer can do, in the order an officer does them. */
 export function setupLinesFor(
   permissions: readonly string[],
   enabledModules: Record<string, boolean> | null | undefined,
+  tenant: TenantKind = "chapter",
 ): SetupLineKey[] {
   return SETUP_LINE_KEYS.filter((key) => {
-    const { permissions: needs, module } = SETUP_LINE_RULES[key];
+    const { kind, permissions: needs, module } = SETUP_LINE_RULES[key];
     return (
+      kind === tenant &&
       canAll(needs, permissions) &&
       (module === null || isModuleEnabled(enabledModules, module))
     );
@@ -69,6 +97,8 @@ export const SETUP_CHECKLIST_WORDS = {
     roles: "Give your exec their roles",
     event: "Schedule the first event",
     document: "Upload the bylaws",
+    "council-chapters": "Chapters",
+    "council-officers": "Officers",
   } satisfies Record<SetupLineKey, string>,
   /** Said of a line by a screen reader, after its name. */
   lineDone: "done",
@@ -83,6 +113,8 @@ export const SETUP_CHECKLIST_WORDS = {
     count === 1 ? "1 person has one" : `${count} people have one`,
   noEvent: "Nothing on the calendar",
   noDocument: "Nothing in Resources",
+  noChapters: "No chapters yet",
+  inCouncil: (count: number) => `${count} in the council`,
   hide: "Hide setup",
   hidden: "Setup hidden",
   failed: "Setup didn't load",

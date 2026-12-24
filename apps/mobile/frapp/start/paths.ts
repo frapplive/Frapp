@@ -24,6 +24,9 @@ export const CHOOSE_CHAPTER_PATH = "/chapters";
  */
 export const FOUND_FLOW_PATH = "/found";
 
+/** Starting a council: one route, like starting a chapter, for the same reason. */
+export const START_COUNCIL_FLOW_PATH = "/start-council";
+
 /**
  * What a council event's code opens (#8909). It stands before every gate:
  * whoever scans may be signed out, in no chapter, or new to the Terms.
@@ -33,6 +36,7 @@ export const COUNCIL_CHECK_IN_FLOW_PATH = "/council-check-in";
 /** Reached on purpose, so every answer the gate gives lets them stand. */
 export const DELIBERATE_START_PATHS: readonly string[] = [
   FOUND_FLOW_PATH,
+  START_COUNCIL_FLOW_PATH,
   CHOOSE_CHAPTER_PATH,
 ];
 

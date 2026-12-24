@@ -30,6 +30,16 @@ describe("setupLinesFor (#6563)", () => {
       "event",
     ]);
   });
+
+  it("gives a council its own lines and none of a chapter's (#8757)", () => {
+    expect(setupLinesFor(["*"], {}, "council")).toEqual([
+      "council-chapters",
+      "council-officers",
+    ]);
+    expect(setupLinesFor(["members:invite"], {}, "council")).toEqual([
+      "council-officers",
+    ]);
+  });
 });
 
 describe("isNewChapter", () => {

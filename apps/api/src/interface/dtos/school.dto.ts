@@ -14,6 +14,20 @@ export class SearchSchoolsQueryDto {
   q: string;
 }
 
+export class SchoolsForDomainQueryDto {
+  @ApiProperty({
+    description: 'What follows the @ in an email address.',
+    example: 'rpi.edu',
+    maxLength: 253,
+  })
+  @IsString()
+  @MaxLength(253)
+  @Matches(/^\s*[a-z0-9-]+(\.[a-z0-9-]+)+\s*$/i, {
+    message: 'domain must be an email domain, like rpi.edu',
+  })
+  domain: string;
+}
+
 export class StartSchoolVerificationDto {
   @ApiProperty({
     description:

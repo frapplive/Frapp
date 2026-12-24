@@ -130,9 +130,10 @@ export function deepLinkFor(notification: NotificationRow): string {
     case "profile":
       return "/profile";
     // "Alex Smith joined" (`invite.service.ts`). It used to fall through to
-    // Chat, which says nothing about a new member.
+    // Chat, which says nothing about a new member. "Sam asked to join" (a
+    // council, #8757) opens the Invited list, where it is answered.
     case "members":
-      return "/members";
+      return target.view === "invited" ? "/members?tab=invited" : "/members";
     // A recruitment follow-up or stale alert (#5934): the prospect's panel.
     case "rush":
       return target.candidateId

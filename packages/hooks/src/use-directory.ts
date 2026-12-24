@@ -90,6 +90,7 @@ import { useChatOnly } from "./chapter-gates";
 import { useCurrentChapter } from "./use-chapters";
 import { pointWordsOf } from "./use-point-words";
 import { useInvitedList } from "./use-invites";
+import { useOpenJoinRequests } from "./use-join-requests";
 import { useMemberSearch, useMembers, type MemberProfile } from "./use-members";
 import {
   useAssignPledgeClasses,
@@ -216,6 +217,8 @@ export function useDirectory(input: {
   // The chapter's order is outside chat, so a chat only one reads it (#8877).
   const canOrder = !useChatOnly() && can("members:order", permissions);
   const invitedRead = useInvitedList({ enabled: canInvite });
+  // A council's Invited list leads with who asked to join it.
+  const asksRead = useOpenJoinRequests({ enabled: canInvite });
   // Invited only for someone who can invite: anyone else asking for it
   // (a shared link, or a permission taken away while it is open) gets
   // Actives, with Actives' sorts and filters.
@@ -791,7 +794,7 @@ export function useDirectory(input: {
       newMembers: newMembers.length,
       alumni: alumni.length,
       all: current.length,
-      invited: invited?.waiting.length ?? 0,
+      invited: (invited?.waiting.length ?? 0) + (asksRead.data?.length ?? 0),
     },
     can: {
       invite: canInvite,

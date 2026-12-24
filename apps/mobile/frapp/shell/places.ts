@@ -820,7 +820,6 @@ export const CHAPTER_ONLY_PATHS: readonly string[] = [
   SHELL_PATHS.bidVote,
   PLACE_PATHS.photos,
   SHELL_PATHS.photoAlbum,
-  SHELL_PATHS.setup,
   SHELL_PATHS.suggestions,
   SHELL_PATHS.suggestion,
 ];

@@ -8,6 +8,7 @@ import {
   COUNCIL_REVIEW_OWN_COUNCIL_CODE,
   COUNCIL_REVIEW_PATH,
   COUNCIL_REVIEW_WORDS,
+  spaceLink,
   type AnalyticsProperties,
   type CouncilReviewDecision,
   type CouncilReviewState,
@@ -274,7 +275,7 @@ export class CouncilReviewService {
         councilName: mail.council_name,
         schoolName: mail.school_name,
         invitesSent: approved ? mail.invites_waiting : 0,
-        councilUrl: this.appOrigin,
+        councilUrl: spaceLink(this.appOrigin, '/', mail.council_id),
       }));
     if (sent) {
       await this.reviews.settleMail(mail.council_id, mail.status, null);

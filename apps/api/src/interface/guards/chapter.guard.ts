@@ -592,6 +592,7 @@ export class ChapterGuard implements CanActivate {
     request.chapterId = chapterId;
     request.subscriptionStatus = chapter.subscription_status;
     request.enabledModules = structuredClone(chapter.enabled_modules);
+    request.tenantKind = chapter.kind;
 
     this.enforceSubscription(context, request.method, chapter);
 

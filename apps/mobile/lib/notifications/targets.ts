@@ -309,6 +309,14 @@ export function resolveNotificationTarget(
   if (meetingId) return { ...MINUTES, params: { id: meetingId } };
   const taskId = screen === "tasks" ? str(target, "taskId") : null;
   if (taskId) return taskTarget(taskId, str(target, "view"));
+  // "Sam asked to join" (a council, #8757): the Invited list, where it is
+  // answered (`directoryPath("invited")`).
+  if (screen === "members" && str(target, "view") === "invited") {
+    return {
+      pathname: ROUTES.members!.pathname,
+      params: { list: "invited" },
+    };
+  }
   // Suggested tasks from one meeting's minutes (#7811): the push names
   // them (`sourceType`, `sourceId`), so the list opens on those minutes'
   // suggestions, and the new Frapp on the minutes themselves.

@@ -45,6 +45,57 @@ export function useCreateCouncil() {
   });
 }
 
+/** One of a school's councils, and where the caller stands with it (#8757). */
+export type SchoolCouncil = components["schemas"]["SchoolCouncilDto"];
+
+const schoolCouncilsKey = (schoolId: string | null) =>
+  ["schools", schoolId, "councils"] as const;
+
+/** The councils already at a school where the caller is verified. */
+export function useSchoolCouncils(schoolId: string | null) {
+  const client = useFrappClient();
+  return useQuery({
+    queryKey: schoolCouncilsKey(schoolId),
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET(
+        "/v1/schools/{schoolId}/councils",
+        { signal, params: { path: { schoolId: schoolId! } } },
+      );
+      if (error) throw error;
+      return data;
+    },
+    enabled: schoolId !== null,
+  });
+}
+
+/**
+ * Asks to join one of them. The row reads "Asked" once it's sent, and again
+ * from the server, which answers the same whatever the council did with it.
+ */
+export function useAskToJoinCouncil(schoolId: string | null) {
+  const client = useFrappClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: ["councils", "ask"],
+    mutationFn: async (councilId: string) => {
+      const { error } = await client.POST(
+        "/v1/schools/{schoolId}/councils/{councilId}/join-requests",
+        { params: { path: { schoolId: schoolId!, councilId } } },
+      );
+      if (error) throw error;
+    },
+    onSuccess: (_, councilId) => {
+      queryClient.setQueryData<SchoolCouncil[]>(
+        schoolCouncilsKey(schoolId),
+        (rows) =>
+          rows?.map((row) =>
+            row.id === councilId ? { ...row, standing: "asked" } : row,
+          ),
+      );
+    },
+  });
+}
+
 /** The active council's type, model, verification and school. */
 export function useCouncil(
   councilId: string | null | undefined,
@@ -82,7 +133,7 @@ export function councilIdentity(
 }
 
 /**
- * What the Start a council form shows for a failed create. The two council
+ * What the sign-up shows for a failed create. The council
  * refusals carry the API's own sentence, written for members; anything else
  * goes through `errorCopy` with the form's `fallback`.
  */

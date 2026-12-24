@@ -66,6 +66,17 @@ function eventMeta(line: SetupLine, now: Date): string {
 export function setupLineMeta(line: SetupLine, now: Date): string {
   const words = SETUP_CHECKLIST_WORDS;
   switch (line.key) {
+    case "council-chapters": {
+      const waiting = line.waiting ?? 0;
+      if (!line.done) return words.noChapters;
+      return [
+        line.count && words.inCouncil(line.count),
+        waiting && words.waiting(waiting),
+      ]
+        .filter(Boolean)
+        .join(", ");
+    }
+    case "council-officers":
     case "members": {
       const waiting = line.waiting ?? 0;
       if (!line.done) return words.justYou;
@@ -138,13 +149,16 @@ function offeredLines(
   const membership = memberships.find((row) => row.chapter_id === chapterId);
   if (
     !membership ||
-    (membership.kind ?? membership.chapter.kind) === "council" ||
     !isNewChapter(membership.chapter.created_at, now) ||
     membership.dismissed_ops_nudges?.includes(SETUP_CHECKLIST_DISMISS_KEY)
   ) {
     return NO_LINES;
   }
-  return setupLinesFor(permissions, chapter.enabled_modules);
+  return setupLinesFor(
+    permissions,
+    chapter.enabled_modules,
+    membership.kind ?? membership.chapter.kind,
+  );
 }
 
 export interface SetupChecklist {

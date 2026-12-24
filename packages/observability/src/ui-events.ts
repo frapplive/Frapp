@@ -142,6 +142,11 @@ export const UI_EVENTS = {
    * or `app` (its own button, or the screen closed it).
    */
   "sheet-closed": ["sheet", "how"],
+  /**
+   * Start a council came to a step (#8757): `school`, `council`, `waiting`, or
+   * `failed`. Its steps share one address, so no page view tells them apart.
+   */
+  "council-start-step": ["step"],
   /** A toast showed. `toast` is its fixed line or name; `tone` plain or action. */
   "toast-shown": ["toast", "tone"],
   /**

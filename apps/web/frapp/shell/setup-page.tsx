@@ -17,7 +17,7 @@ import { ProgressParts } from "../ui/progress";
 import { Group, Row } from "../ui/row";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { S } from "../ui/symbol";
-import { CHAT_PATH, newIntentPath, PLACE_PATHS } from "./pages";
+import { CHAT_PATH, newIntentPath, PAGE_PATHS, PLACE_PATHS } from "./pages";
 import { useHideSetupEntry } from "./setup-row";
 
 /** The real page each line's work is done on. */
@@ -26,6 +26,8 @@ const OPENS: Readonly<Record<SetupLineKey, string>> = {
   roles: settingsPagePath(settingsPageById("roles")),
   event: newIntentPath(PLACE_PATHS.calendar),
   document: newIntentPath(PLACE_PATHS.resources),
+  "council-chapters": PAGE_PATHS.chapters,
+  "council-officers": newIntentPath(PLACE_PATHS.directory),
 };
 
 /**

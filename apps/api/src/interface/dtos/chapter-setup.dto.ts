@@ -12,7 +12,7 @@ export class ChapterSetupLineDto {
     type: Number,
     nullable: true,
     description:
-      '`members`: how many are in the chapter. `roles`: how many hold an office. Null on the other lines.',
+      '`members` and `council-officers`: how many are in it. `roles`: how many hold an office. `council-chapters`: how many chapters joined. Null on the other lines.',
   })
   count: number | null;
 
@@ -20,7 +20,7 @@ export class ChapterSetupLineDto {
     type: Number,
     nullable: true,
     description:
-      '`members`: personal invites still waiting. Null on the other lines.',
+      '`members`, `council-officers` and `council-chapters`: invites still waiting. Null on the other lines.',
   })
   waiting: number | null;
 

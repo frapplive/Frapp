@@ -4,6 +4,7 @@ import type {
   SendContactEmailCodeParams,
   SendInterestFormCodeEmailParams,
   SendInterestFormPushedUpEmailParams,
+  SendJoinRequestEmailParams,
   SendInterestFormReceiptEmailParams,
   SendInviteEmailParams,
   SendCouncilAskEmailParams,
@@ -34,6 +35,7 @@ import { inviteEmail } from './templates/invite.email';
 import { schoolCodeEmail } from './templates/school-code.email';
 import { billingReminderEmail } from './templates/billing-reminder.email';
 import { suggestionEmail } from './templates/suggestion.email';
+import { joinRequestEmail } from './templates/join-request.email';
 import { waitlistJoinedEmail } from './templates/waitlist.email';
 
 /** What one send posts, besides who it's from. */
@@ -196,6 +198,12 @@ export class ResendEmailProvider implements IEmailProvider {
       ...message(params.to, billingReminderEmail(params)),
       reply_to: FRAPP_TEAM_EMAIL,
     }));
+  }
+
+  sendJoinRequestEmail(params: SendJoinRequestEmailParams): Promise<boolean> {
+    return this.send('join request', () =>
+      message(params.to, joinRequestEmail(params)),
+    );
   }
 
   sendWaitlistJoinedEmail(

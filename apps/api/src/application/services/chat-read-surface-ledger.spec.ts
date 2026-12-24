@@ -833,6 +833,15 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
       },
     ],
   },
+  'application/services/join-request.service.ts': {
+    calls: 1,
+    entries: [
+      {
+        status: 'not-hidden',
+        why: 'Someone at the school asked to join the council, to its officers who can invite (#8757). It names a person who is not in the council yet, so there is no block to honour.',
+      },
+    ],
+  },
   'application/services/rush-bid-vote.service.ts': {
     calls: 3,
     entries: [

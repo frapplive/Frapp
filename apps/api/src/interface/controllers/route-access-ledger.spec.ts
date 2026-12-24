@@ -147,6 +147,10 @@ const USER_ROUTES: Record<string, string> = {
     "What councils share with the caller's own address (#8827), read by the address Auth verified for this sign-in; someone at a school belongs to no council.",
   'CouncilCheckInController.mine':
     "Checks the caller in at a council event (#8909); a scan names no chapter, so the service finds the caller's own among the event's, and the pass from the scanned code is the credential.",
+  'SchoolCouncilsController.list':
+    "A school's councils (#8757), for someone starting or joining one; the service answers none unless they're verified at the school.",
+  'SchoolCouncilsController.ask':
+    "Asks to join a council (#8757); the caller is in none yet, and the service checks it's at a school they're verified at.",
   'ChapterController.listForCurrentUser': "The caller's own chapters.",
   'ChapterController.activate':
     'Activates a chapter the caller is creating; the service checks ownership.',

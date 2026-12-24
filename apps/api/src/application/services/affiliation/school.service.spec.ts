@@ -117,9 +117,13 @@ describe('SchoolService', () => {
       confirmVerification: jest
         .fn()
         .mockResolvedValue({ ok: true, member_id: 'm-1' }),
+      holdSignInAddress: jest
+        .fn()
+        .mockResolvedValue({ ok: true, member_id: 'm-1' }),
       discardVerification: jest.fn().mockResolvedValue(undefined),
       findSchoolIdForDirectoryRow: jest.fn().mockResolvedValue(SCHOOL_ID),
       findSchoolIdsForEmail: jest.fn().mockResolvedValue([]),
+      findSchoolIdsForDomain: jest.fn().mockResolvedValue([]),
       findChaptersAtSchools: jest.fn().mockResolvedValue([]),
     };
     email = {
@@ -135,6 +139,7 @@ describe('SchoolService', () => {
       sendCouncilFormReceiptEmail: jest.fn().mockResolvedValue(true),
       sendInterestFormPushedUpEmail: jest.fn().mockResolvedValue(true),
       sendCouncilAskEmail: jest.fn().mockResolvedValue(true),
+      sendJoinRequestEmail: jest.fn().mockResolvedValue(true),
       sendSuggestionEmail: jest.fn().mockResolvedValue(true),
       sendBillingReminderEmail: jest.fn(),
     };
@@ -441,6 +446,90 @@ describe('SchoolService', () => {
       school: { id: SCHOOL_ID },
       status: 'member',
       verified_email: 'student@rpi.edu',
+    });
+  });
+
+  describe('confirmSignInAddress (#8757)', () => {
+    it('makes them a member by the address their sign-in verified, with no code', async () => {
+      repo.findLiveMembership.mockResolvedValue(
+        membership({ verified_via: 'sso' }),
+      );
+
+      const mine = await service.confirmSignInAddress(
+        USER_ID,
+        SCHOOL_ID,
+        'student@rpi.edu',
+      );
+
+      expect(repo.holdSignInAddress).toHaveBeenCalledWith(
+        USER_ID,
+        SCHOOL_ID,
+        'student@rpi.edu',
+      );
+      expect(mine).toMatchObject({
+        school: { id: SCHOOL_ID },
+        verified_email: 'student@rpi.edu',
+      });
+      expect(email.sendSchoolCodeEmail).not.toHaveBeenCalled();
+    });
+
+    it('refuses a sign-in with no verified address, writing nothing', async () => {
+      const { status, body } = await refusal(
+        service.confirmSignInAddress(USER_ID, SCHOOL_ID, null),
+      );
+
+      expect(status).toBe(400);
+      expect(body.code).toBe(SCHOOL_REFUSAL.wrongDomain);
+      expect(repo.holdSignInAddress).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['school_not_verifiable', 400, SCHOOL_REFUSAL.wrongDomain],
+      ['address_taken', 409, SCHOOL_REFUSAL.emailTaken],
+    ] as const)('answers %s with %d %s', async (reason, status, code) => {
+      repo.holdSignInAddress.mockResolvedValue({ ok: false, reason });
+
+      const answer = await refusal(
+        service.confirmSignInAddress(USER_ID, SCHOOL_ID, 'me@example.com'),
+      );
+
+      expect(answer.status).toBe(status);
+      expect(answer.body.code).toBe(code);
+    });
+
+    it('answers 404 for a suspended school', async () => {
+      repo.findById.mockResolvedValue(school({ status: 'suspended' }));
+
+      const { status } = await refusal(
+        service.confirmSignInAddress(USER_ID, SCHOOL_ID, 'student@rpi.edu'),
+      );
+
+      expect(status).toBe(404);
+      expect(repo.holdSignInAddress).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('listForDomain (#8757)', () => {
+    it('answers every school that shares the domain, by name, but a suspended one', async () => {
+      repo.findSchoolIdsForDomain.mockResolvedValue(['s-b', 's-a', 's-x']);
+      repo.findByIds.mockResolvedValue([
+        school({ id: 's-b', name: 'Westbrook North' }),
+        school({ id: 's-a', name: 'Westbrook East' }),
+        school({ id: 's-x', name: 'Westbrook Closed', status: 'suspended' }),
+      ]);
+
+      const found = await service.listForDomain(' Westbrook.EDU ');
+
+      expect(repo.findSchoolIdsForDomain).toHaveBeenCalledWith('westbrook.edu');
+      expect(found.map(({ name }) => name)).toEqual([
+        'Westbrook East',
+        'Westbrook North',
+      ]);
+    });
+
+    it("answers nothing for nobody's domain, and reads no school", async () => {
+      await expect(service.listForDomain('example.com')).resolves.toEqual([]);
+      expect(repo.findByIds).not.toHaveBeenCalled();
     });
   });
 

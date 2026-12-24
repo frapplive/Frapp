@@ -1614,6 +1614,59 @@
         ]
       }
     },
+    "/v1/schools/by-domain": {
+      "get": {
+        "description": "The schools whose verified domain covers this one: one, several campuses that share it, or none. An alumni host is nobody's.",
+        "operationId": "SchoolController_listForDomain_v1",
+        "parameters": [
+          {
+            "name": "domain",
+            "required": true,
+            "in": "query",
+            "description": "What follows the @ in an email address.",
+            "schema": {
+              "maxLength": 253,
+              "example": "rpi.edu",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SchoolSummaryDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The schools an email domain is",
+        "tags": [
+          "Schools"
+        ]
+      }
+    },
     "/v1/schools/mine": {
       "get": {
         "description": "The schools where the caller proved a school address, newest first. Empty for someone who hasn't verified, or skipped.",
@@ -1748,6 +1801,53 @@
           }
         ],
         "summary": "Send a code to your school email",
+        "tags": [
+          "Schools"
+        ]
+      }
+    },
+    "/v1/schools/{schoolId}/verification/sign-in": {
+      "post": {
+        "description": "Makes the caller a member of the school by the address their sign-in already verified, with no code. 404 `school.not_found`; 400 `school.email.wrong_domain` when the school doesn't take that address, or the sign-in has no verified one; 409 `school.email.taken` when another account verified it.",
+        "operationId": "SchoolController_confirmSignInAddress_v1",
+        "parameters": [
+          {
+            "name": "schoolId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MySchoolDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Confirm your school with the email you sign in with",
         "tags": [
           "Schools"
         ]
@@ -31685,6 +31785,127 @@
         ]
       }
     },
+    "/v1/council/join-requests": {
+      "get": {
+        "description": "People at the school who asked, the longest wait first, with the school address they proved. Someone who joined another way or left the school is not listed.",
+        "operationId": "CouncilController_listJoinRequests_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/JoinRequestDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Who is asking to join the council",
+        "tags": [
+          "Councils"
+        ]
+      }
+    },
+    "/v1/council/join-requests/{requestId}/accept": {
+      "post": {
+        "description": "Emails them the council’s normal invite, within the invites’ own daily limits. 404 `join_request.gone` when another officer answered first.",
+        "operationId": "CouncilController_acceptJoinRequest_v1",
+        "parameters": [
+          {
+            "name": "requestId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Invite someone who asked to join",
+        "tags": [
+          "Councils"
+        ]
+      }
+    },
+    "/v1/council/join-requests/{requestId}/dismiss": {
+      "post": {
+        "description": "The person who asked is not told. 404 `join_request.gone` when another officer answered first.",
+        "operationId": "CouncilController_dismissJoinRequest_v1",
+        "parameters": [
+          {
+            "name": "requestId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Put an ask to join away",
+        "tags": [
+          "Councils"
+        ]
+      }
+    },
     "/v1/council-reviews/open": {
       "post": {
         "description": "404 `council_review.link_gone` once a newer email replaced the link, or after 30 days. 403 `council_review.own_council` for someone in the council.",
@@ -33031,6 +33252,104 @@
         "summary": "Check in as yourself, for the event's chapter you're in",
         "tags": [
           "Council check-in"
+        ]
+      }
+    },
+    "/v1/schools/{schoolId}/councils": {
+      "get": {
+        "description": "Oldest first, with who started each and where the caller stands. Empty for a school the caller isn’t verified at.",
+        "operationId": "SchoolCouncilsController_list_v1",
+        "parameters": [
+          {
+            "name": "schoolId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SchoolCouncilDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A school's councils",
+        "tags": [
+          "Councils"
+        ]
+      }
+    },
+    "/v1/schools/{schoolId}/councils/{councilId}/join-requests": {
+      "post": {
+        "description": "Tells everyone who can invite people to it, and emails whoever started it. Asking again within a week changes nothing. 404 `join_request.council_not_found` for a council that isn’t at a school the caller is verified at.",
+        "operationId": "SchoolCouncilsController_ask_v1",
+        "parameters": [
+          {
+            "name": "schoolId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "councilId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Ask to join a council",
+        "tags": [
+          "Councils"
         ]
       }
     },
@@ -63216,6 +63535,35 @@
           "proof"
         ]
       },
+      "JoinRequestDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "example": "Jordan Reyes"
+          },
+          "school_email": {
+            "type": "string",
+            "nullable": true,
+            "description": "The school address they proved."
+          },
+          "asked_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "school_email",
+          "asked_at"
+        ]
+      },
       "OpenCouncilReviewDto": {
         "type": "object",
         "properties": {
@@ -64931,13 +65279,59 @@
           "here"
         ]
       },
+      "SchoolCouncilDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "RPI IFC"
+          },
+          "council_type": {
+            "type": "string",
+            "enum": [
+              "ifc",
+              "panhellenic",
+              "nphc",
+              "mgc",
+              "other"
+            ]
+          },
+          "started_by_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Who started it; null once their account is gone."
+          },
+          "standing": {
+            "type": "string",
+            "enum": [
+              "member",
+              "asked",
+              "none"
+            ],
+            "description": "Where the caller stands: in it, asked to join within the last week, or neither."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "council_type",
+          "started_by_name",
+          "standing"
+        ]
+      },
       "SetupLineKey": {
         "type": "string",
         "enum": [
           "members",
           "roles",
           "event",
-          "document"
+          "document",
+          "council-chapters",
+          "council-officers"
         ]
       },
       "ChapterSetupLineDto": {
@@ -64956,12 +65350,12 @@
           "count": {
             "type": "number",
             "nullable": true,
-            "description": "`members`: how many are in the chapter. `roles`: how many hold an office. Null on the other lines."
+            "description": "`members` and `council-officers`: how many are in it. `roles`: how many hold an office. `council-chapters`: how many chapters joined. Null on the other lines."
           },
           "waiting": {
             "type": "number",
             "nullable": true,
-            "description": "`members`: personal invites still waiting. Null on the other lines."
+            "description": "`members`, `council-officers` and `council-chapters`: invites still waiting. Null on the other lines."
           },
           "only_you": {
             "type": "boolean",
