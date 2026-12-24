@@ -76,6 +76,7 @@ export function StudyHoursSheet({
             onChange={(hours) => form.set({ hours })}
           />
           <Choice<StudyRequirementKind>
+            size="small"
             label={WORDS.howOften}
             value={draft.kind}
             onChange={(kind) => form.set({ kind })}

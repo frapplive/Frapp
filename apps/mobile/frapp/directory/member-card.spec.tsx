@@ -24,6 +24,8 @@ const state = vi.hoisted(() => ({
   unblock: vi.fn(),
   toast: vi.fn(),
   permissions: [] as string[],
+  /** The leaderboard read failed. */
+  standingsFailed: false,
   memberPoints: undefined as unknown,
   updateRoles: vi.fn(),
   give: vi.fn(),
@@ -172,12 +174,12 @@ vi.mock("@repo/hooks/standings", async (importOriginal) => ({
     tiedOf: () => 1,
     figure: (total: number) => `${total}`,
     isLoading: false,
-    isError: false,
+    isError: state.standingsFailed,
     refetch: vi.fn(),
   }),
 }));
 
-import { Linking } from "react-native";
+import { BackHandler, Linking } from "react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { FrappClientProvider } from "@repo/hooks";
 import { useRouter } from "expo-router";
@@ -313,6 +315,7 @@ const press = async (label: string | RegExp) => {
 };
 
 beforeEach(() => {
+  state.standingsFailed = false;
   vi.clearAllMocks();
   state.dir = directory();
   state.profile = { ...COLE };
@@ -894,6 +897,28 @@ describe("a member's card on the phone", () => {
       await press(CONTROL_WORDS.back);
       expect(text()).not.toContain("Ran the philanthropy table");
       expect(labels()).toContain(WORDS.message);
+    });
+
+    it("steps back from the history on Android's back, then closes (#8216)", async () => {
+      state.permissions = ["points:view_all"];
+      state.memberPoints = LEDGER;
+      const listen = vi.spyOn(BackHandler, "addEventListener");
+      await draw();
+      const back = listen.mock.calls.at(-1)![1] as () => boolean;
+      await press(/^Points, /);
+      await act(async () => void back());
+      expect(text()).not.toContain("Ran the philanthropy table");
+      expect(labels()).toContain(WORDS.message);
+      listen.mockRestore();
+    });
+
+    it("opens the history when the leaderboard can't be read (#8216)", async () => {
+      state.standingsFailed = true;
+      state.permissions = ["points:view_all"];
+      state.memberPoints = LEDGER;
+      await draw();
+      await press("Points, History");
+      expect(text()).toContain("Ran the philanthropy table");
     });
 
     it("gives anyone else no way into a ledger", async () => {

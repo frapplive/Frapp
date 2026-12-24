@@ -232,6 +232,7 @@ export class AiRunWorkerService implements OnApplicationShutdown {
         chapterId: run.chapter_id,
         userId: run.acting_user_id ?? undefined,
       };
+      // lake/answers/pulse.sql leaves these out by how the name starts.
       const name = `ai-run-${run.kind.replace(/_/g, '-')}`;
       const work: Promise<void> = runJob(name, who, () =>
         this.execute(run).catch((error: unknown) => {

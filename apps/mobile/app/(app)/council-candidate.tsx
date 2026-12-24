@@ -1,11 +1,11 @@
 import { useLocalSearchParams } from "expo-router";
 import { COUNCIL_RECRUITMENT_WORDS } from "@repo/hooks/council-recruitment";
 import { CouncilCandidateScreen } from "@/frapp/council/recruitment-record-screens";
+import { GoneScreen } from "@/frapp/shell/gone-screen";
 import {
   COUNCIL_CANDIDATE_PARAM,
   COUNCIL_SEASON_PARAM,
 } from "@/frapp/shell/places";
-import { EmptyLine } from "@/frapp/ui/states";
 import { firstParam } from "@/lib/route-params";
 
 /** One candidate on a council's list (#8788), pushed from Recruitment. */
@@ -15,7 +15,7 @@ export default function NewFrappCouncilCandidate() {
     [COUNCIL_SEASON_PARAM]?: string | string[];
   }>();
   const id = firstParam(params[COUNCIL_CANDIDATE_PARAM]);
-  if (!id) return <EmptyLine line={COUNCIL_RECRUITMENT_WORDS.gone} />;
+  if (!id) return <GoneScreen line={COUNCIL_RECRUITMENT_WORDS.gone} />;
   return (
     <CouncilCandidateScreen
       key={id}

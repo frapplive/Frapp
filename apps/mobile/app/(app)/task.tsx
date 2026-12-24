@@ -1,8 +1,8 @@
 import { useLocalSearchParams } from "expo-router";
 import { TASK_PAGE_WORDS } from "@repo/hooks/use-task-page";
 import { TaskScreen } from "@/frapp/tasks/task-screen";
+import { GoneScreen } from "@/frapp/shell/gone-screen";
 import { TASK_ID_PARAM } from "@/frapp/shell/places";
-import { EmptyLine } from "@/frapp/ui/states";
 import { firstParam } from "@/lib/route-params";
 
 /**
@@ -14,6 +14,6 @@ export default function NewFrappTask() {
     [TASK_ID_PARAM]?: string | string[];
   }>();
   const taskId = firstParam(params[TASK_ID_PARAM]);
-  if (!taskId) return <EmptyLine line={TASK_PAGE_WORDS.gone} />;
+  if (!taskId) return <GoneScreen line={TASK_PAGE_WORDS.gone} />;
   return <TaskScreen key={taskId} taskId={taskId} />;
 }

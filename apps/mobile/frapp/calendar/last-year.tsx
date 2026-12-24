@@ -16,8 +16,8 @@ import { asRoute } from "@/lib/href";
 import { NewEventScreen } from "../events/event-form-screen";
 import { handSuggestionChange } from "../events/suggestion-change";
 import { changeSuggestionPath, lastYearEventPath } from "../shell/places";
-import { accent } from "../theme";
 import { Header } from "../ui/header";
+import { useAccent } from "../ui/provider";
 import { Screen } from "../ui/screen";
 import { Skeleton, SkeletonLine, SkeletonRow } from "../ui/states";
 import type { MenuEntry } from "../ui/menu";
@@ -40,6 +40,7 @@ export function LastYearRowView({
 }) {
   const accept = useAcceptAiSuggestion();
   const decide = useLastYearDecide();
+  const accent = useAccent();
   const granted = useMyPermissions().data?.permissions as
     readonly string[] | undefined;
   // Add to calendar only for who may create events (an officer may edit

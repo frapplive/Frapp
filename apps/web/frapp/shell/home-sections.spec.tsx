@@ -1,10 +1,17 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { NeedsYouList, NeedsYouRow, NowOrNext } from "@repo/hooks";
+import {
+  councilQuestion,
+  type CouncilQuestion,
+  type NeedsYouList,
+  type NeedsYouRow,
+  type NowOrNext,
+} from "@repo/hooks";
 import {
   CHANNELS_HOME_WORDS,
   COUNCIL_INVITE_WORDS,
+  COUNCIL_REQUEST_WORDS,
   councilVisitWebHref,
   eventWebHref,
 } from "@repo/validation";
@@ -28,8 +35,8 @@ const data = vi.hoisted(() => ({
   remind: vi.fn(),
   push: vi.fn(),
   state: "in",
-  invite: {
-    asking: null as { title: string; line: string } | null,
+  council: {
+    asking: null as CouncilQuestion | null,
     open: vi.fn(),
     close: vi.fn(),
     answer: vi.fn(),
@@ -61,7 +68,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     clear: data.clear,
     remind: data.remind,
   }),
-  useCouncilInvite: () => data.invite,
+  useCouncilAnswer: () => data.council,
   useSidebarPreferences: () => ({ collapsed: data.collapsed }),
   useSetSidebarSectionCollapsed: () => ({ mutate: data.fold }),
 }));
@@ -118,10 +125,23 @@ const rows = {
     kind: "council",
     key: "council:link-1",
     linkId: "link-1",
+    askedAt: "2026-12-23T12:00:00",
+    askedBy: null,
     councilName: "Interfraternity Council",
     recruits: true,
     title: "Interfraternity Council",
     detail: "Council invite",
+    day: null,
+  },
+  request: {
+    kind: "council-request",
+    key: "council-request:link-2",
+    linkId: "link-2",
+    askedAt: "2026-12-23T12:00:00",
+    askedBy: null,
+    chapterName: "Phi Gamma Delta",
+    title: "Phi Gamma Delta",
+    detail: "Asks to join",
     day: null,
   },
   vote: {
@@ -145,10 +165,10 @@ const pick = (name: string) =>
 beforeEach(() => {
   data.shown = null;
   data.list = null;
-  data.invite.asking = null;
-  data.invite.open.mockClear();
-  data.invite.close.mockClear();
-  data.invite.answer.mockClear();
+  data.council.asking = null;
+  data.council.open.mockClear();
+  data.council.close.mockClear();
+  data.council.answer.mockClear();
   data.kind = "chapter";
   data.collapsed = new Set();
   for (const spy of [
@@ -278,7 +298,7 @@ describe("Needs you (#8301)", () => {
       COUNCIL_INVITE_WORDS.tag,
     );
     await press(/^Interfraternity Council/);
-    expect(data.invite.open).toHaveBeenCalledWith(rows.council);
+    expect(data.council.open).toHaveBeenCalledWith(rows.council);
     expect(data.push).not.toHaveBeenCalled();
     await rightClick(/^Interfraternity Council/);
     expect(screen.queryByRole("menu")).toBeNull();
@@ -289,17 +309,14 @@ describe("Needs you (#8301)", () => {
     [COUNCIL_INVITE_WORDS.decline, "declined"],
   ])("answers the invite with %s", async (word, answer) => {
     data.list = { rows: [rows.council], reminders: [] };
-    data.invite.asking = {
-      title: "Join Interfraternity Council?",
-      line: COUNCIL_INVITE_WORDS.sees(true)!,
-    };
+    data.council.asking = councilQuestion(rows.council);
     render(<Sections />);
     const dialog = screen.getByRole("dialog", {
       name: "Join Interfraternity Council?",
     });
     expect(dialog).toHaveTextContent(COUNCIL_INVITE_WORDS.sees(true)!);
     await user.click(within(dialog).getByRole("button", { name: word }));
-    expect(data.invite.answer).toHaveBeenCalledWith(answer);
+    expect(data.council.answer).toHaveBeenCalledWith(answer);
   });
 
   it.each([
@@ -313,11 +330,34 @@ describe("Needs you (#8301)", () => {
     ],
   ])("leaves the invite waiting on %s", async (_how, leave) => {
     data.list = { rows: [rows.council], reminders: [] };
-    data.invite.asking = { title: "Join?", line: "" };
+    data.council.asking = councilQuestion(rows.council);
     render(<Sections />);
     await leave();
-    expect(data.invite.close).toHaveBeenCalled();
-    expect(data.invite.answer).not.toHaveBeenCalled();
+    expect(data.council.close).toHaveBeenCalled();
+    expect(data.council.answer).not.toHaveBeenCalled();
+  });
+
+  it("opens a chapter's request with who is asking", async () => {
+    data.list = { rows: [rows.request], reminders: [] };
+    data.council.asking = councilQuestion({
+      ...rows.request,
+      askedBy: {
+        name: "Morgan Ellis",
+        title: "President",
+        school_email: "morgan@northfield.edu",
+      },
+    });
+    render(<Sections />);
+    const dialog = screen.getByRole("dialog", {
+      name: "Let Phi Gamma Delta join?",
+    });
+    expect(dialog).toHaveTextContent("President · morgan@northfield.edu");
+    await user.click(
+      within(dialog).getByRole("button", {
+        name: COUNCIL_REQUEST_WORDS.accept,
+      }),
+    );
+    expect(data.council.answer).toHaveBeenCalledWith("accepted");
   });
 
   it("hides a card from its right click", async () => {

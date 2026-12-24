@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { viewableImageExtension } from "@repo/chat-core/attachments";
-import { formatDayTime } from "@repo/formatting";
+import { formatDayTime, formatMessageTime } from "@repo/formatting";
 import type { MessageAttachment } from "@repo/hooks";
 import { MESSAGE_MENU_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { chatPhotoCacheKey } from "@/lib/chat/photo-cache";
@@ -177,7 +177,10 @@ export function PhotoViewer({
       onShow={onShow}
       onClose={onClose}
       title={sender}
-      meta={formatDayTime(sentAt)}
+      // Beside "10 of 12", the long date loses its day on a narrow phone.
+      meta={
+        pages.length > 1 ? formatMessageTime(sentAt) : formatDayTime(sentAt)
+      }
       actions={actions}
     />
   );

@@ -36,12 +36,13 @@ import {
   type AskAnswer,
   type AskLink,
   type AskSource,
+  MESSAGE_MENU_WORDS,
 } from "@repo/validation";
 import { ownOrigins } from "../chat/own-link";
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
-import { copyText } from "../ui/copy";
+import { CopyButton } from "../ui/copy-button";
 import { useFailureToast } from "../ui/failure-toast";
 import { FOCUS_CLASS } from "../ui/focus";
 import { IconButton } from "../ui/icon-button";
@@ -565,14 +566,12 @@ function ContactLine({
       >
         {value}
       </a>
-      <IconButton
-        track="ask-answer: Copy"
-        size="small"
+      <CopyButton
+        value={value}
         label={`Copy ${label.toLowerCase()}`}
-        onClick={() => copyText(value, ASK_COPY.copied_answer, "Copy answer")}
-      >
-        <S.copy aria-hidden="true" />
-      </IconButton>
+        track="Copy answer"
+        failed={MESSAGE_MENU_WORDS.copyFailed}
+      />
     </div>
   );
 }
@@ -632,19 +631,11 @@ function AnswerActions({
     <div className="fr:flex fr:flex-col fr:gap-2">
       <div className="fr:-ml-2 fr:flex fr:items-center">
         {answer.status === "answered" && answer.text ? (
-          <IconButton
-            size="small"
+          <CopyButton
+            value={askPlainWords(answer)}
             label={ASK_COPY.copy_answer}
-            onClick={() =>
-              copyText(
-                askPlainWords(answer),
-                ASK_COPY.copied_answer,
-                "Copy answer",
-              )
-            }
-          >
-            <S.copy aria-hidden="true" />
-          </IconButton>
+            failed={MESSAGE_MENU_WORDS.copyFailed}
+          />
         ) : null}
         {answer.ask_id ? (
           <>

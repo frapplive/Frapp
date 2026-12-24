@@ -261,6 +261,7 @@ describe("every consumer reads the ids step of its own job", () => {
   const EXPECTED = new Map([
     ["_deploy.yml/deploy", "${{ inputs.environment }}"],
     ["deploy-production.yml/desktop", "production"],
+    ["deploy-production.yml/lake", "production"],
     ["desktop-release.yml/point", "production"],
     ["desktop-release.yml/publish", "production"],
     ["_move-ring.yml/web", "production"],

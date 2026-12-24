@@ -4,7 +4,7 @@ import {
   failureLine,
   shownNeedsYou,
   SIDEBAR_SAVE_FAILED_LINE,
-  useCouncilInvite,
+  useCouncilAnswer,
   useNeedsYou,
   useNeedsYouState,
   useNeedsYouWrites,
@@ -31,7 +31,7 @@ import { SectionHeader } from "../ui/section-header";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { errorToast, tellNoticeAs } from "../ui/toast";
 import { WhenMenu, type WhenStep } from "../ui/when-menu";
-import { CouncilInviteDialog } from "../council/council-invite-dialog";
+import { CouncilAnswerSheet } from "../council/council-answer-sheet";
 import { HomePlace } from "./home-place";
 import { useHomeReads } from "./use-home-reads";
 import { REMIND_TIMES } from "./when-times";
@@ -47,6 +47,10 @@ const KIND: Record<NeedsYouRow["kind"], { symbol: SymbolName; track: string }> =
     form: { symbol: "signup", track: "Needs you form" },
     billing: { symbol: "billing", track: "Needs you plan" },
     council: { symbol: "council", track: "Needs you council invite" },
+    "council-request": {
+      symbol: "council",
+      track: "Needs you council request",
+    },
     "council-event": { symbol: "event", track: "Needs you council event" },
     reminder: { symbol: "remind", track: "Needs you reminder" },
   };
@@ -64,10 +68,10 @@ const sayWrite = tellNoticeAs("needs-you: line");
 
 /**
  * Where a row goes; `null` for a reminder in a channel they have left, and
- * for a council's invite, which is answered here.
+ * for a council's invite or a chapter's request, which are answered here.
  */
 function pathOf(row: NeedsYouRow): string | null {
-  if (row.kind === "council") return null;
+  if (row.kind === "council" || row.kind === "council-request") return null;
   if (row.kind === "task") return taskPath(row.taskId);
   if (row.kind === "bid-vote") return bidVotePath(row.voteId);
   if (row.kind === "council-event") return councilVisitPath(row.eventId);
@@ -81,8 +85,9 @@ function pathOf(row: NeedsYouRow): string | null {
 /**
  * Needs you on chat home (#8301; `useNeedsYou`, one rule with web): the
  * member's tasks that are due, a vote on bids waiting on them, the cards in
- * chat they haven't answered, a council's invite to answer, what the
- * chapter's plan needs from an officer and their reminders, soonest first, three until Show more. It folds like a category,
+ * chat they haven't answered, a council's invite or a chapter's request to
+ * answer, what the chapter's plan needs from an officer and their reminders,
+ * soonest first, three until Show more. It folds like a category,
  * kept with the member's other folds, and is not there at all when nothing
  * waits.
  *
@@ -102,7 +107,7 @@ export function NeedsYou({
   const folded = useSidebarPreferences().collapsed.has("needs-you");
   const fold = useSetSidebarSectionCollapsed(SAVE_FAILED);
   const writes = useNeedsYouWrites(sayWrite);
-  const invite = useCouncilInvite(sayWrite);
+  const council = useCouncilAnswer(sayWrite);
   const [all, setAll] = useState(false);
   const [ahead, setAhead] = useState(false);
   // Remind me later: the reminder it is for, and the row its times open by.
@@ -130,7 +135,7 @@ export function NeedsYou({
           {null}
         </HomePlace>
         {when}
-        <CouncilInviteDialog invite={invite} />
+        <CouncilAnswerSheet answer={council} />
       </>
     );
   }
@@ -144,6 +149,7 @@ export function NeedsYou({
       row.kind === "bid-vote" ||
       row.kind === "billing" ||
       row.kind === "council" ||
+      row.kind === "council-request" ||
       row.kind === "council-event"
     )
       return undefined;
@@ -227,8 +233,8 @@ export function NeedsYou({
           }
           menu={menuOf(row, end)}
           onOpen={
-            row.kind === "council"
-              ? () => invite.open(row)
+            row.kind === "council" || row.kind === "council-request"
+              ? () => council.open(row)
               : path
                 ? () => onOpenPath(path)
                 : undefined
@@ -292,7 +298,7 @@ export function NeedsYou({
         </View>
       </HomePlace>
       {when}
-      <CouncilInviteDialog invite={invite} />
+      <CouncilAnswerSheet answer={council} />
     </>
   );
 }

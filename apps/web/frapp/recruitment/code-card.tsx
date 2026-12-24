@@ -6,7 +6,8 @@ import {
   type RushSignupCode,
 } from "@repo/hooks/rush-signups";
 import { Button } from "../ui/button";
-import { copyText } from "../ui/copy";
+import { useCopying } from "../ui/copy";
+import { CopyWordsButton } from "../ui/copy-button";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import {
@@ -34,6 +35,7 @@ export function CodeCard({
   back?: { to: string; onBack: () => void };
 }) {
   const url = formUrl(code.path);
+  const copying = useCopying();
   const drawing = useQr(url);
   const qr = drawing.data;
   const [full, setFull] = useState(false);
@@ -56,18 +58,14 @@ export function CodeCard({
             {WORDS.fullScreen}
           </Button>
           <div className="fr:flex fr:flex-wrap fr:justify-center fr:gap-2">
-            <Button
-              onClick={() =>
-                copyText(
-                  url,
-                  WORDS.copied,
-                  "Copy sign-up link",
-                  WORDS.copyFailed,
-                )
+            <CopyWordsButton
+              size="base"
+              label={WORDS.copyLink}
+              shown={copying.shownFor("link")}
+              onCopy={() =>
+                void copying.copy("link", () => url, "Copy sign-up link")
               }
-            >
-              {WORDS.copyLink}
-            </Button>
+            />
             <Button
               unmet={drawing.failed ? WORDS.qrFailedWord : null}
               pending={!qr && !drawing.failed}

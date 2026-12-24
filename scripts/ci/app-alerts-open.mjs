@@ -1,8 +1,8 @@
-// Whether Deploy production's two app alerts are open, as `app_alerts=open` or `app_alerts=none`.
+// Whether one of Deploy production's release alerts is open, as `app_alerts=open` or `app_alerts=none`.
 //
-// `validate` runs it, and `mobile-outcome` and `desktop-outcome` read the answer: a run whose
-// app jobs all succeeded has an alert to close only when one is open, and otherwise starts
-// neither job (#8841). It writes `none` only after reading the issues and finding both closed or
+// `validate` runs it, and `mobile-outcome`, `desktop-outcome` and `lake-outcome` read the answer:
+// a run whose release jobs all succeeded has an alert to close only when one is open, and otherwise
+// starts none of the three (#8841). It writes `none` only after reading the issues and finding all closed or
 // absent. A read that fails writes `open`, because a job that wasn't needed costs a minute and an
 // alert that never closes misleads.
 //
@@ -15,10 +15,10 @@ import { appendFileSync } from "node:fs";
 import { findAlertIssuesDetailed } from "./lib/alert-issue.mjs";
 import { requireEnv } from "./lib/env.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
-import { PRODUCTION_DESKTOP_CONFIG, PRODUCTION_MOBILE_CONFIG } from "./mobile-release-alert.mjs";
+import { PRODUCTION_DESKTOP_CONFIG, PRODUCTION_LAKE_CONFIG, PRODUCTION_MOBILE_CONFIG } from "./mobile-release-alert.mjs";
 
 export async function appAlerts({ token, repo, fetchImpl = fetch }) {
-  for (const { alert } of [PRODUCTION_MOBILE_CONFIG, PRODUCTION_DESKTOP_CONFIG]) {
+  for (const { alert } of [PRODUCTION_MOBILE_CONFIG, PRODUCTION_DESKTOP_CONFIG, PRODUCTION_LAKE_CONFIG]) {
     const { issues, lookupOk } = await findAlertIssuesDetailed({ token, repo, fetchImpl, alert });
     if (!lookupOk || issues.some((issue) => issue.state !== "closed")) return "open";
   }

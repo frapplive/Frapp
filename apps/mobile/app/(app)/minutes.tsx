@@ -1,8 +1,8 @@
 import { useLocalSearchParams } from "expo-router";
 import { MINUTES_PAGE_EDITOR_COPY } from "@repo/validation";
 import { MinutesEditorScreen } from "@/frapp/minutes/minutes-editor";
+import { GoneScreen } from "@/frapp/shell/gone-screen";
 import { MINUTES_ID_PARAM } from "@/frapp/shell/places";
-import { EmptyLine } from "@/frapp/ui/states";
 import { firstParam } from "@/lib/route-params";
 
 /**
@@ -15,6 +15,6 @@ export default function NewFrappMinutes() {
     [MINUTES_ID_PARAM]?: string | string[];
   }>();
   const id = firstParam(params[MINUTES_ID_PARAM]);
-  if (!id) return <EmptyLine line={MINUTES_PAGE_EDITOR_COPY.gone} />;
+  if (!id) return <GoneScreen line={MINUTES_PAGE_EDITOR_COPY.gone} />;
   return <MinutesEditorScreen key={id} meetingId={id} />;
 }
