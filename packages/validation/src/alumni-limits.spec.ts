@@ -30,7 +30,6 @@ const ROOTS = [
 ];
 
 const LISTS = "lists or labels alumni; what they may do is not asked here";
-const EMAIL = "which email the chapter sees for them, not what they may do";
 
 /** File, then the function, method or constant that reads it, then why. */
 const ALLOWED: Record<string, Record<string, string>> = {
@@ -66,14 +65,6 @@ const ALLOWED: Record<string, Record<string, string>> = {
     memberLine: "the line under a member's name",
     memberRoles: "which of their roles the page lists",
     useMemberBody: "base-role choice: Alumni is one of the three",
-  },
-  // Which of an alum's two emails the chapter sees (#8922).
-  "apps/api/src/domain/utils/member-email.ts": { memberEmail: EMAIL },
-  "apps/api/src/application/services/search.service.ts": {
-    searchMembers: EMAIL,
-  },
-  "apps/api/src/application/services/report.service.ts": {
-    getRosterReport: EMAIL,
   },
   // Active and alumni counts.
   "apps/api/src/application/services/house.service.ts": {
