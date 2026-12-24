@@ -71,6 +71,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Chapters can ask to join their council, and council invites show up under Needs you.",
       "Minutes: if your saved notes don't load, you get Try again, not an empty box.",
       "A task step you're still typing is kept if the task can't be saved.",
+      "Roles now choose who gets events and tasks for everyone, and who counts in study hours and points.",
     ],
     web: [
       "Closing something on the Calendar goes back, so your browser's Back button doesn't open it again.",
