@@ -21,6 +21,7 @@ import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 import { Button, IconButton } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
+import type { RowAction } from "./row-actions";
 
 /**
  * The album offer under a burst of your own photos (#6462, #6892;
@@ -58,27 +59,13 @@ export const ALBUM_OFFER_ACTIONS = {
  * list while the channel's album is being turned on, as the drawn word
  * greys: offered again, it would do nothing and say nothing.
  */
-export function albumOfferActions(
-  offer: AlbumOfferKit,
-): { name: string; label: string }[] {
+export function albumOfferActions(offer: AlbumOfferKit): RowAction[] {
+  const { make, keep, dismiss } = ALBUM_OFFER_ACTIONS;
   return [
-    ALBUM_OFFER_ACTIONS.make,
-    ...(offer.onKeep && !offer.keeping ? [ALBUM_OFFER_ACTIONS.keep] : []),
-    ALBUM_OFFER_ACTIONS.dismiss,
+    { ...make, run: offer.onMake },
+    ...(offer.onKeep && !offer.keeping ? [{ ...keep, run: offer.onKeep }] : []),
+    { ...dismiss, run: offer.onDismiss },
   ];
-}
-
-/** Runs one of the offer's row actions; false when the name isn't one. */
-export function runAlbumOfferAction(
-  offer: AlbumOfferKit,
-  name: string,
-): boolean {
-  if (name === ALBUM_OFFER_ACTIONS.make.name) offer.onMake();
-  else if (name === ALBUM_OFFER_ACTIONS.keep.name && offer.onKeep) {
-    if (!offer.keeping) offer.onKeep();
-  } else if (name === ALBUM_OFFER_ACTIONS.dismiss.name) offer.onDismiss();
-  else return false;
-  return true;
 }
 
 export function AlbumOfferLine({

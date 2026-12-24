@@ -5,6 +5,7 @@ import {
   searchIndexingHeaders,
   searchRobotsMetadata,
 } from "@repo/validation/search-indexing";
+import { RELEASE_NOTES } from "@repo/validation";
 import { describe, expect, it } from "vitest";
 import { SITE_URL } from "../lib/site";
 import robots from "./robots";
@@ -84,13 +85,33 @@ describe("robots.txt", () => {
     expect(robots().rules).toEqual([{ userAgent: "*", allow: "/" }]);
   });
 
-  it("advertises the sitemap on the served host", () => {
+  it("advertises the site's sitemap and the help pages', on the served host", () => {
     expect(SITE_URL).toBe("https://www.frapp.live");
-    expect(robots().sitemap).toBe("https://www.frapp.live/sitemap.xml");
+    expect(robots().sitemap).toEqual([
+      "https://www.frapp.live/sitemap.xml",
+      "https://www.frapp.live/help/sitemap.xml",
+    ]);
+  });
+
+  it("the help pages' sitemap goes to the help site", () => {
+    const { rewrites } = JSON.parse(
+      readFileSync(join(__dirname, "..", "vercel.json"), "utf8"),
+    ) as { rewrites: { source: string; destination: string }[] };
+    expect(rewrites).toContainEqual({
+      source: "/help/:match*",
+      destination: "https://frapp-live.mintlify.site/help/:match*",
+    });
   });
 
   it("lists every sitemap URL on the served host", () => {
     for (const { url } of sitemap())
       expect(url.startsWith("https://www.frapp.live/")).toBe(true);
+  });
+
+  it("dates only What's new in the sitemap, by its newest entry", () => {
+    const dated = sitemap().filter((entry) => entry.lastModified);
+    expect(dated.map(({ url, lastModified }) => [url, lastModified])).toEqual([
+      ["https://www.frapp.live/changelog", RELEASE_NOTES[0]?.date],
+    ]);
   });
 });
